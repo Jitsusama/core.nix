@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { REFUSAL_ENTRY } from "../../../extensions/mesh-workflow/peer/refusal-kept.ts";
 import { type Host, installHost } from "../../../lib/core/session/host.ts";
 import { refusedFileOf } from "../../../lib/internal/carry/ordered.ts";
 import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
@@ -84,7 +85,7 @@ async function viewedAndSeated() {
 				key === "notify" ? (text: string) => told.push(text) : () => undefined,
 		},
 	);
-	await startSession(
+	const { entries } = await startSession(
 		{},
 		{
 			hasUI: true,
@@ -123,7 +124,7 @@ async function viewedAndSeated() {
 		);
 		renameSync(`${name}.tmp`, name);
 	};
-	return { told, steered };
+	return { told, steered, entries };
 }
 
 // Given 30 s, so one that hangs says so soon: a session first looks at
@@ -142,6 +143,20 @@ describe("an ordered carry of a session a window views", () => {
 		expect(refusedFor()).toContain(
 			"a window is open on it, and a carry its node chose leaves a conversation the person has open where it is",
 		);
+		// Its log keeps the refusal too, by the entry its state hands the
+		// ordering, written after the file its node reads.
+		await until(
+			"its refusal to be kept in its log",
+			() => one.entries.some(({ type }) => type === REFUSAL_ENTRY),
+			10_000,
+		);
+		expect(
+			one.entries.find(({ type }) => type === REFUSAL_ENTRY)?.data,
+		).toEqual({
+			to: "skiff",
+			why: expect.stringContaining("a window is open on it"),
+			at: expect.any(String),
+		});
 	}, 30_000);
 
 	it("is held by no window where an orchestrator ordered it", async () => {

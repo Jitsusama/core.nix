@@ -209,6 +209,7 @@ fn counted(
     classes: &std::collections::BTreeMap<String, crate::config::Class>,
     path: &Path,
 ) -> std::io::Result<Option<crate::accounting::Counted>> {
+    use rustix::fs::OFlags;
     // A machine that swaps to no file has none to place.
     let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
     let swaps: Vec<_> = crate::accounting::swap_files(&listed)
@@ -221,15 +222,24 @@ fn counted(
     let real = std::fs::canonicalize(path)?;
     match crate::counting::disk(&real, classes, &swaps, &env.system_state, &|| false) {
         Err(error) if crate::counting::said::is_another_kind(&error) => {
+            // One handle says what kind of disk this is and which disk
+            // is walked: asked by name twice, a folder on the way aimed
+            // at a Btrfs disk between the two would have that disk
+            // walked, and its trees' count replaced by the walk's.
+            let none = rustix::fs::Mode::empty();
+            let on = rustix::fs::open(&real, OFlags::PATH | OFlags::CLOEXEC, none)?;
             // A Btrfs disk whose trees can't be reached, as where its
             // sysfs isn't mounted, is answered as another kind too.
-            if rustix::fs::statfs(&real).is_ok_and(|said| crate::linux::is_btrfs(&said)) {
+            if crate::linux::is_btrfs(&rustix::fs::fstatfs(&on)?) {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::Unsupported,
                     UNREACHED,
                 ));
             }
-            crate::walked::disk(&real, classes, "the machine's guard", &|| false)
+            let who = "the machine's guard";
+            crate::walked::disk(&on, &real, classes, &swaps, &env.system_state, who, &|| {
+                false
+            })
         }
         counted => counted,
     }
@@ -239,11 +249,19 @@ fn counted(
 /// roots are walked.
 #[cfg(target_os = "macos")]
 fn counted(
-    _env: &Env,
+    env: &Env,
     classes: &std::collections::BTreeMap<String, crate::config::Class>,
     path: &Path,
 ) -> std::io::Result<Option<crate::accounting::Counted>> {
-    crate::walked::disk(path, classes, "the machine's guard", &|| false)
+    use rustix::fs::OFlags;
+    // The whole path, since the count keeps it to be found again from
+    // anywhere. Opened to be asked about and never read, so without
+    // waiting: a pipe's open would wait for a writer.
+    let real = std::fs::canonicalize(path)?;
+    let how = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let on = rustix::fs::open(&real, how, rustix::fs::Mode::empty())?;
+    let who = "the machine's guard";
+    crate::walked::disk(&on, &real, classes, &[], &env.system_state, who, &|| false)
 }
 
 /// A class's row: its name, what only it holds, what it shares and
@@ -290,7 +308,14 @@ fn counted_said(account: &Account) -> Vec<String> {
         let uncounted = "The machine's guard hasn't counted this disk's classes: it counts a \
                          Btrfs disk by night once its machine declares classes, and root can \
                          ask with --count.";
-        return account.pool.iter().map(|_| uncounted.to_owned()).collect();
+        // A count set aside is said in the place of one made.
+        let aside = account.notes.iter().map(|note| format!("{note}."));
+        return account
+            .pool
+            .iter()
+            .map(|_| uncounted.to_owned())
+            .chain(aside)
+            .collect();
     };
     // A wall clock's seconds fit; one that doesn't names no time.
     let at = i64::try_from(crate::units::whole(at)).unwrap_or(i64::MAX);

@@ -8,6 +8,7 @@ import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { forgetRedirects } from "../../../lib/guardian/apply.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import { shortId } from "../../../lib/mesh/message.ts";
 import { stopPresent } from "../../../lib/mesh/present.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
@@ -82,7 +83,10 @@ async function realmNode(
 	});
 	realmServers.push(server);
 	await new Promise<void>((listening) =>
-		server.listen(join(runtime, "mycelium", "personal.sock"), listening),
+		server.listen(
+			socketName(join(runtime, "mycelium", "personal.sock")),
+			listening,
+		),
 	);
 	return heard;
 }

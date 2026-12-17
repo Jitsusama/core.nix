@@ -50,6 +50,17 @@ afterAll(() => vi.restoreAllMocks());
 const SESSION = { PI_SESSION_ID: "0a1b-session" };
 const TEMPORARY = "/home/someone/.cache/pi-sandbox/tmp/0a1b-session";
 
+/**
+ * Makes a hooks folder only its owner writes, whatever the temporary
+ * folder it is made in hands down. A fence's own temporary folder
+ * gives every folder made in it its group's write, which no mode
+ * asked of `mkdirSync` takes back, and hooks a group writes never run.
+ */
+function makeOwnersHooks(hooks: string): void {
+	mkdirSync(hooks);
+	chmodSync(hooks, 0o755);
+}
+
 describe("the strict profile", () => {
 	const rules = strictRules({
 		home: "/home/someone",
@@ -79,10 +90,26 @@ describe("the strict profile", () => {
 				"/home/someone/.config/nix/nix.conf",
 				"/home/someone/.gitconfig",
 				"/home/someone/.local/state/nix/profile",
+				"/home/someone/.local/state/pi/agentic-harness.pi/counts",
 				"/home/someone/.nix-profile",
 				"/home/someone/src/thing",
 			].sort(),
 		);
+	});
+
+	it("reads the day's counts in pi's state, and nothing else there", () => {
+		const state = "/home/someone/.local/state/pi";
+		const inState = rules.filter(
+			([, path]) => path === state || path.startsWith(`${state}/`),
+		);
+		expect(inState, "what of pi's state a strict command reaches").toEqual([
+			["--ro", `${state}/agentic-harness.pi/counts`],
+		]);
+		const holds = rules.filter(
+			([flag, path]) =>
+				flag.startsWith("--r") && `${state}/`.startsWith(`${path}/`),
+		);
+		expect(holds, "rules for a folder holding pi's state").toEqual([]);
 	});
 
 	it("runs what it wrote in its work and its temporary folder", () => {
@@ -283,7 +310,7 @@ describe("the strict profile", () => {
 		};
 
 		it("run from a real folder of the account's, never written", () => {
-			mkdirSync(join(repository, "hooks"));
+			makeOwnersHooks(join(repository, "hooks"));
 			expect(hooksRules({ cwd }), "the hooks run, read-only").toEqual([
 				"--rox",
 			]);
@@ -342,7 +369,7 @@ describe("the strict profile", () => {
 		});
 
 		it("run beside the writes a commit takes in the repository", () => {
-			mkdirSync(join(repository, "hooks"));
+			makeOwnersHooks(join(repository, "hooks"));
 			const commit = ["objects", "refs", "logs", "worktrees"].map((folder) =>
 				join(repository, folder),
 			);
@@ -478,7 +505,7 @@ describe("the strict profile above a repository", () => {
 	beforeEach(() => {
 		world = mkdtempSync(join(tmpdir(), "strict-rules-world-"));
 		mkdirSync(join(world, "world.git/objects"), { recursive: true });
-		mkdirSync(join(world, "world.git/hooks"));
+		makeOwnersHooks(join(world, "world.git/hooks"));
 		writeFileSync(join(world, "world.git/HEAD"), "ref: refs/heads/main\n");
 		writeFileSync(join(world, "world.git/config"), "");
 		mkdirSync(join(world, "trees/zone"), { recursive: true });

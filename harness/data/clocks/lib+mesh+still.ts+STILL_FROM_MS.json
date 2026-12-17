@@ -1,0 +1,7 @@
+{
+	"name": "STILL_FROM_MS",
+	"where": "lib/mesh/still.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long a session rests on its own Waiting line, with no background job of its own out, before its harness gives it a turn; doubled for each turn given in a row. A cell sat three and a half hours on such a line on 16 December 2026, and a shorter rest is most often a wait that is about to end."
+}

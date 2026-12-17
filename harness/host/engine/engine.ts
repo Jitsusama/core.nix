@@ -469,7 +469,8 @@ export async function createEngine(
 			const screens = screensOf(record);
 			if (record.parking && screens?.parked)
 				await screens.parked(sessionId, () => parked.wake(sessionId, false));
-			else await screens?.closed(sessionId, why);
+			// Its viewers are told it closed only where it ended for good.
+			else await screens?.closed(sessionId, why, !leavesItsRun(record.ending));
 		}
 		const agent = record.conversation?.agent;
 		if (leavesItsRun(record.ending)) agent?.park();
@@ -792,9 +793,11 @@ export async function createEngine(
 			warming.stop(sessionId);
 			logs.release(sessionId);
 			requests.forget(sessionId);
-			parked.closed(sessionId, !released.delete(sessionId));
+			// Handed on, to plain pi or a hold of its own, it hasn't ended.
+			const forGood = !released.delete(sessionId);
+			parked.closed(sessionId, forGood);
 			await stopping.dropped(sessionId);
-			await options.screens?.closed(sessionId, why);
+			await options.screens?.closed(sessionId, why, forGood);
 		},
 
 		async abort(sessionId) {

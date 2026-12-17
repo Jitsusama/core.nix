@@ -215,8 +215,12 @@ never types into would then hold every later call.
   with no new boot, leaving its
   marker to say it is parked where nothing will wake it, so it still
   counts for those. Where the boot
-  can't be told, as on a Mac, no marker counts, since one from an
-  earlier boot would spare a session started again since. A park
+  can't be told, no marker counts, since one from an
+  earlier boot would spare a session started again since. A Mac
+  tells its boot since 16 December 2026
+  (`lib/internal/machine/booted.ts`), so there too a session parked
+  this boot is spared now, where none was; one whose `sysctl` gives
+  no answer spares none, as before. A park
   closes a host's conversation, so a session a host still lists busy
   or idle has woken, or its park never landed, and counts whatever
   its presence says; a host's list counts unless its process is

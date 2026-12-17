@@ -3084,7 +3084,24 @@ launcher's own.
   late (E6N55C, 2026-12-16: "at the node's word that his answer is in
   the session's inbox, not at his Return; a failed send leaves the card
   with why on the foot"). It's back where its session says it took
-  nothing of the answer, asks something else or asks again. Where the
+  nothing of the answer, asks something else or asks again. An ask he
+  has written to, in its card, a Talk or its session's own window, is
+  out of the pile the same way while its session says so, which it does
+  until its reply settles the ask; one it then asks again as it was is
+  in the pile again, never kept out by the answer it took (E6N55C, the
+  same day: "never silently kept out"). That its session took his
+  answer and that the ask is written to reach the launcher by two
+  roads, so an ask stays out for twenty seconds after the first is
+  heard: a letter never comes back between the two to leave again.
+  The card that returns so says it, on one line last under what led to
+  it and before its question: "You answered The First Trip, 17:58 ·
+  it asks again.", the time as the launcher says a moment, with its
+  day where that wasn't today, an answer by its label and his own words in quotes,
+  cut at a whole word; where what led to it is cut, that line never is
+  (E6N55C, the same day: "A card that comes back after he answered it,
+  saying nothing of that, will read to him as a card that ignored
+  him"). With no answer kept, as after the shell started again, it says
+  nothing of one. Where the
   last letter left so, For You opens and the foot keeps what he did,
   "answered …"; it says nothing more needs him only once For You
   lists that ask no more, never over a row that says one does.
@@ -3954,6 +3971,142 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A notices history set aside gives none of its ids again**
+  (2026-12-17). A history that doesn't read is set aside and the
+  daemon starts with none, and it began its ids at one again. The
+  shell lives on through that, and where it still held a notice
+  open under an id from before and came back on the socket after
+  the new one was laid, it took the new notice for the one it held:
+  no knock, no letter, nothing said to have come, which a test of
+  the desktop met as a notice the shell never reported. The ids now
+  begin at the seconds since 2026 began as the history was set
+  aside, which is past any it gave, and the journal's line of the
+  setting aside says the number. The second rather than a count
+  kept in a file of its own, since that file is one more thing to
+  tear, and rather than what can be read out of the torn one, since
+  an empty file says nothing. Counted from 2026, before which the
+  daemon gave no id, and no further than a signed number holds,
+  since the shell's arrival line keeps an id as one and a sender's
+  library may. A history torn into bytes that are no text is set
+  aside as any other, where the daemon refused to start over it.
+  The shell is to be mended too, so that a notice whose arrival
+  time differs under an id it holds is one that came; that is not
+  in the tree yet. Known wrong: a history that gave more than a
+  notice a second since 2026 began, or one set aside while the
+  clock stands before then, can still give an id twice; so can a
+  daemon killed between setting a history aside and writing the
+  one begun again, a moment at its start, and a history taken away
+  by a hand, each counting from one as it did; from 2094 a setting
+  aside counts from one again; and the ids after are eight digits
+  long in the journal.
+- **An answer of his outlasts a start of the agents daemon**
+  (2026-12-16). An answer he gave a session that couldn't be reached
+  was held in the daemon's memory alone, since the file of the asks
+  kept is one a program he runs may write. The daemon started six
+  times that day, and each start put every such ask back on his list
+  saying he had answered before, for him to answer twice. The daemon
+  now hands those answers at each change to its service manager as a
+  sealed memory file, which the manager takes from the daemon's main
+  process alone and hands back to the daemon it starts next. An
+  answer is given back only to the ask it was given, by its
+  session's address, its want, the sum of what it said and the count
+  of its raising; one that matches none is dropped and said in the
+  journal, never shown. So a start inside his login shows nothing
+  again: no row, no line, no bell. A file was turned down because
+  anything he runs could write an answer in his name. The manager's
+  store ends with his login, so past a log-out or a reboot the ask
+  still comes back saying when he answered; keeping it across those
+  needs a keeper outside his login and is not built.
+- **What came in a call knocks once as the call ends** (2026-12-16,
+  at Joel's word the day before, "silence the bell in calls for
+  sure"). A message that came while he was in a call made no sound
+  and none after: the shell played a knock through the calls
+  program, which swallowed it where a call was on, and a knock held
+  is never made later, so he left a call to letters nothing had told
+  him of. The shell now holds the knock itself while a call is heard
+  on this machine, by the file the arrival line holds a card by
+  (`CallHeard.qml`), and asks the calls program nothing: the journal
+  says each such knock was held since a call is on, and the notices
+  daemon is told of none. What the call held waits, once each, what
+  chimed and what came of his kind needs beside it, and as the call
+  ends one knock is made for those of them the shell still holds
+  unread, so one he read in the call, or that left, makes none. That
+  knock is made as any is: his locked screen, his away mark, still
+  keys and another knock's two seconds hold it, and one held then is
+  never made later; the daemon is told which notices it sounded for.
+  His safe word's knock sounds in a call as anywhere and waits for
+  nothing. Asking the calls program was what told the daemon of a
+  knock nobody heard, in the two seconds before a call is heard here
+  and in a call on another machine, and left the shell not knowing
+  which knock was made, so it could make none at the end. Known
+  wrong: a call on another of his machines holds no knock here,
+  where the calls program asked them too; a keeper that dies in a
+  call is read as the call's end ten seconds on, and knocks once
+  then; what came of his kind needs and chimed for nothing, as a
+  line behind a conversation's one knock, is knocked for at the
+  call's end though it would have been silent with no call; and the
+  notices' own taking, which hands the knock what came, is still
+  read and not run.
+- **A conversation knocks once while its letter lies unread**
+  (2026-12-16). Two people writing direct messages in runs made ten
+  knocks in eighteen minutes on Joel's laptop that afternoon, twelve
+  from one of them in ninety minutes. He had said the sound is the
+  only way he notices, and also that his computer dings at him
+  instead of bringing him to what he needs to interact with, and that
+  multiples of one thing stall him. A conversation already had one
+  card and one letter however many messages came; it now has one
+  knock as well. The notices daemon keeps when a knock last sounded
+  for a conversation (`knockedAt`), and a notice that takes the
+  place of one still unread carries the mark, a post that isn't to
+  him too. One judged to knock within half an hour of that knock
+  makes no sound: it's to him all the same, its kind and its card
+  unchanged, and it lies for him from its own coming, so his letter
+  is laid as it was before. Only the shell's word marks a
+  conversation, an ask of the daemon naming the notices a knock
+  sounded for (`knocked`), never the daemon's own judging: the
+  shell holds a knock while his screen is locked, he's marked away,
+  his keys have been still an hour, inside another knock's two
+  seconds or while a call is on, and one held is never knocked
+  later, so a conversation marked as it was judged would have stayed
+  silent after a knock nobody heard. Until the shell sends that ask
+  nothing is marked and every message knocks as before. Once he
+  reads the conversation's notice, here or in its program, or puts
+  its card away, the mark goes and the next message knocks anew. The
+  mark lapses after half an hour, so the first message past it
+  knocks again: a read the daemon is never told of, as of a thread's
+  reply or a group's message read in the program, would else leave a
+  conversation silent for days, and a run left unread that long is
+  worth a knock. The first of a conversation always knocks, as does
+  one after notices were held for none of the run before it, and a
+  thread he follows that only lay knocks at the first message to
+  him. A critical notice always knocks; his safe word's stop is no
+  chat program's, sounds by a mark of its own in the shell, and is
+  untouched. An answer from the program's daemon that makes one to
+  him after the fact goes by the same rule, and one that already
+  knocks, or that the rule kept quiet, isn't raised again by an
+  answer saying it's to him, its own or that of one whose place it
+  took. The journal says each notice kept quiet so, by its number
+  and the minutes since its conversation knocked, and each let
+  knock because the half hour had passed, so a day's shows how long
+  letters lay while messages came in silence and how many knocks
+  the lapse cost. A mark of its own, rather than reading it off
+  whether the open notice chimes or stands for another: a reply that
+  lay with no sound stands for itself too, and by that reading the
+  first mention after it would have been silent. Only a chat
+  program's notice in a shape the daemon knows, a direct message's
+  or a channel's, is of a conversation: a meeting's start is held to
+  one knock by the minutes since, as before, since yesterday's
+  notice of a meeting lies unread under today's of the same name,
+  and two notices of a shape not known under one title may be
+  unrelated. Known wrong: a conversation is its program and its
+  notice's title, so in a channel, or a group's direct message, a
+  second person is silent while the first's lies unread, and so are
+  two people who go by one name; read is what the daemon is told,
+  so one he read on his phone knocks again only once the program's
+  daemon says so, a round later, or the half hour is up; sounded is
+  that the shell started its player, not that a speaker played. A
+  knock a call holds is no longer said as sounded: the shell holds
+  it itself and knocks once as the call ends (the decision above).
 - **The knock's line says what it's for, and what knocks is held by
   a check** (2026-12-16, mending what the reviews of the meeting's
   knock and of the ask for quiet channels left for the shell). The
@@ -3973,13 +4126,42 @@ What each studio round settled, newest first, with the reason.
   screen, and one let through before its answer knocks, its card
   up. Known wrong: one heard inside another's burst is named by no
   line, as its knock makes no sound; his safe word's line names no
-  notice, nor one that chimes heard with it; a knock made while a
-  call is on is said as knocked though the calls program let no
-  sound play, so a count of lines is over by those; how the taking
+  notice, nor one that chimes heard with it; how the taking
   works out that one came, which numbers it gathers and that it
   hands them to the knock are still read, not run, since no check
   loads the notices' own taking; and one held at both ends is told to the shell as
   raised though nothing shows or sounds for it.
+- **Slack's daemon says how Slack has a channel set** (2026-12-16,
+  before the lists a machine typed can leave). A day of what the
+  daemon read of his settings on his laptop, set against the
+  channels his machine had typed as telling him every message,
+  shared none: seven typed, four read. One typed channel sent
+  fifteen notices in that day and one of them was a post that names
+  nobody, which Slack tells him of only where the channel tells him
+  every message, so the reading points to a setting the reader
+  misses, and nothing at hand could say which: a word for `desktop`
+  it doesn't know, a channel muted and set to everything, or a
+  setting kept elsewhere. So the daemon says it. At each read of
+  what he set its journal says what his settings are kept under,
+  how many conversations that aren't one person's are set to each
+  word, how many of those are muted, and how one he set nothing for
+  is set, once and again only as that changes. And where a notice
+  it's asked of was a channel's post that names nobody, neither him
+  nor any group, it says how Slack has that channel set, by the
+  channel's id, once for a channel and again only as its own
+  settings change. A setting is said by Slack's name for it, sixteen
+  to a line with the rest counted, and what it's set to only for the
+  seven the daemon names as how loud a conversation is on a desktop
+  or a phone or whether it's muted, since any other may hold words
+  he wrote, as his keywords are. What he set is kept in memory for
+  this from the moment it's read, whatever else of that read fails,
+  where before it went with the answer; it's written nowhere. It
+  changes no judgement. Known wrong: a post Slack told him of for
+  one of his keywords is said the same way, as the daemon can't tell
+  it from one in a channel that tells him all; one that mentions a
+  group is never said, his group or not; nothing is said of a
+  channel until what he set was read once since the daemon started;
+  and the lines are for this one question, to go once it's answered.
 - **Slack's bots are learned from Slack, and a thread's reply that
   names him knocks** (2026-12-16, Joel having asked why channel
   names were typed into a list at all, under the same word of his
@@ -4103,9 +4285,8 @@ What each studio round settled, newest first, with the reason.
   that lifts, and one whose call he was in before its start knocks
   when he leaves it inside those five minutes; two of one name
   starting within ten minutes knock once; the daemon forgets what
-  it knocked for when it restarts; any call on holds it, not only
-  the meeting's own, and where the calls program can't tell whether
-  one is on it knocks; the journal's line for the knock still says
+  it knocked for when it restarts; any call heard on this machine
+  holds it, not only the meeting's own; the journal's line for the knock still says
   it was for a message to him; and that the shell knocks for a
   raise is read, not run by a check, as it was for Slack's, though
   here a reminder still open makes that the usual way; the first

@@ -1,3 +1,5 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import {
@@ -5,7 +7,9 @@ import {
 	unitsOf,
 } from "../../../../lib/compaction/selection/units.ts";
 import {
+	askedBy,
 	entryTexts,
+	markOf,
 	PAGE_CHARS,
 	PAGE_HITS,
 	RECALL_TOOL,
@@ -158,7 +162,26 @@ describe("searching the log", () => {
 		const long = `${"a".repeat(5000)} needle ${"b".repeat(5000)}`;
 		const [hit] = search(entryTexts([said("a1", long)]), "needle");
 		expect(hit?.snippet).toContain("needle");
-		expect(hit?.snippet.length).toBeLessThan(1000);
+		expect(hit?.snippet?.length).toBeLessThan(1000);
+	});
+
+	it("lets a long entry's text go once its window is cut", () => {
+		// A window cut as a slice kept the whole entry alive behind it: a
+		// search of a log of tool output held every matching entry whole.
+		setFlagsFromString("--expose-gc");
+		const gc = runInNewContext("gc") as () => void;
+		const asked = askedBy({ query: "needle" });
+		const mib = 1024 * 1024;
+		gc();
+		const before = process.memoryUsage().heapUsed;
+		const marks = Array.from({ length: 16 }, (_, i) =>
+			markOf(`e${i}`, `needle ${i} ${"x".repeat(4 * mib)}`, asked),
+		);
+		gc();
+		expect(process.memoryUsage().heapUsed - before).toBeLessThan(8 * mib);
+		expect(marks.map((mark) => mark.snippet?.slice(0, 6))).toEqual(
+			marks.map(() => "needle"),
+		);
 	});
 });
 

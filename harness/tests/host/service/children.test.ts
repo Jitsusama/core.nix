@@ -41,6 +41,7 @@ import {
 	type ViewerSink,
 } from "../../../host/service/server.ts";
 import { startTicksFromProcSync } from "../../../lib/internal/process-ticks.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 
 const a = "a0000000-0000-4000-8000-000000000001";
 const b = "b0000000-0000-4000-8000-000000000002";
@@ -189,7 +190,9 @@ async function strangeChild(
 		});
 		socket.on("error", () => undefined);
 	});
-	await new Promise<void>((resolve) => server.listen(path, resolve));
+	await new Promise<void>((resolve) =>
+		server.listen(socketName(path), resolve),
+	);
 	servers.push(server);
 	routes.hold(conversation(sessionId), { socket: path, identity });
 }
@@ -277,7 +280,7 @@ afterEach(async () => {
 
 describe("a host with conversations in children", () => {
 	it("passes a window's attach to the child, and its keys and frames both ways", async () => {
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		const input = line({ type: "input", data: "hello" });
 		// The attach, a whole frame after it and half of one more, in one write.
@@ -314,7 +317,7 @@ describe("a host with conversations in children", () => {
 				socket: childPath,
 				identity: child,
 			});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		window.write(attaching(b));
 
@@ -342,7 +345,7 @@ describe("a host with conversations in children", () => {
 	// 3e: a window that can join a child itself is told where, so what it
 	// types and what it is drawn never cross this host's thread.
 	it("names the child's socket to a window that joins children itself, and passes it nothing", async () => {
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		window.write(attaching(a, ["edit", DIRECT_ATTACH]));
 
 		expect(
@@ -358,7 +361,7 @@ describe("a host with conversations in children", () => {
 		]);
 		expect(childAsked, "the child is asked nothing for it").toEqual([]);
 
-		const there = createConnection(childPath);
+		const there = createConnection(socketName(childPath));
 		const seen = messages(there);
 		there.write(attaching(a, ["edit", DIRECT_ATTACH]));
 		expect((await seen.next()).value).toMatchObject({
@@ -377,7 +380,7 @@ describe("a host with conversations in children", () => {
 				socket: childPath,
 				identity: child,
 			});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		window.write(attaching(b, [DIRECT_ATTACH]));
 
 		expect(await untilClosed(messages(window))).toEqual([
@@ -391,7 +394,7 @@ describe("a host with conversations in children", () => {
 		expect(hostViewed, "the host's own viewer drew none of it").toEqual([]);
 	});
 	it("shows such a window a conversation it runs itself, naming no socket", async () => {
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		window.write(attaching(b, [DIRECT_ATTACH]));
 
@@ -409,7 +412,7 @@ describe("a host with conversations in children", () => {
 			socket: join(dir, "host.d", "gone.sock"),
 			identity: child,
 		});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		window.write(attaching(c, [DIRECT_ATTACH]));
 
 		const answer = (await messages(window).next()).value;
@@ -419,7 +422,7 @@ describe("a host with conversations in children", () => {
 	});
 	// F26: what a window sent after its attach was meant for the child.
 	it("acts on nothing such a window sent after its attach once it names the child's socket", async () => {
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		window.write(
 			attaching(a, [DIRECT_ATTACH]) +
 				line({
@@ -452,7 +455,7 @@ describe("a host with conversations in children", () => {
 			process.getActiveResourcesInfo().filter((kind) => kind === "PipeWrap")
 				.length;
 		const before = pipes();
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		const input = line({ type: "input", data: "hello" });
 		// Half a line with the attach, and the rest after its answer.
@@ -521,7 +524,7 @@ describe("a host with conversations in children", () => {
 			void listeners[1]?.close();
 			return (reply) => settled.push(reply);
 		};
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		window.write(
 			line({
@@ -548,7 +551,7 @@ describe("a host with conversations in children", () => {
 		await strangeChild(b, () => {
 			heard = true;
 		});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		window.write(
 			line({
 				v: 1,
@@ -680,7 +683,7 @@ describe("a host with conversations in children", () => {
 		});
 		const long = await new Promise<unknown>((resolve) => {
 			// The client checks a request as the host does, so it is sent raw.
-			const caller = createConnection(hostPath);
+			const caller = createConnection(socketName(hostPath));
 			const seen = messages(caller);
 			caller.write(
 				line({
@@ -739,7 +742,7 @@ describe("a host with conversations in children", () => {
 		expect(asked).toEqual([]);
 	});
 	it("answers what is asked after a child's answer itself, on the same connection", async () => {
-		const caller = createConnection(hostPath);
+		const caller = createConnection(socketName(hostPath));
 		const seen = messages(caller);
 		caller.write(
 			line({
@@ -843,7 +846,7 @@ describe("a host with conversations in children", () => {
 			childSide = socket;
 			socket.write(line({ v: 1, id: request.id, ok: true, result: {} }));
 		});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		window.write(attaching(b));
 		expect((await seen.next()).value).toMatchObject({ ok: true });
@@ -859,7 +862,7 @@ describe("a host with conversations in children", () => {
 			childSide = socket;
 			socket.write(line({ v: 1, id: request.id, ok: true, result: {} }));
 		});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		window.write(attaching(b));
 		expect((await seen.next()).value).toMatchObject({ ok: true });
@@ -892,7 +895,7 @@ describe("a host with conversations in children", () => {
 			});
 			socket.write(line({ v: 1, id: request.id, ok: true, result: {} }));
 		});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		window.write(attaching(b));
 		expect((await seen.next()).value).toMatchObject({ ok: true });
@@ -914,7 +917,7 @@ describe("a host with conversations in children", () => {
 			childSide = socket;
 			socket.write(line({ v: 1, id: request.id, ok: true, result: {} }));
 		});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		window.write(attaching(b));
 		expect((await seen.next()).value).toMatchObject({ ok: true });
@@ -939,7 +942,7 @@ describe("a host with conversations in children", () => {
 		attachWaits = new Promise((resolve) => {
 			answer = resolve;
 		});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		window.write(attaching(a));
 		await vi.waitFor(() =>
@@ -961,7 +964,7 @@ describe("a host with conversations in children", () => {
 			socket.write(line({ v: 1, id: request.id, ok: true, result: {} }));
 			socket.write(Buffer.alloc(DRAWN, 0x61));
 		});
-		const window = createConnection(hostPath);
+		const window = createConnection(socketName(hostPath));
 		const seen = messages(window);
 		window.write(attaching(b));
 		expect((await seen.next()).value).toMatchObject({ ok: true });

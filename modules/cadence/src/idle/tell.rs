@@ -166,7 +166,7 @@ fn quests_read(quests: &Path) -> BTreeMap<String, String> {
     let folders = match fs::read_dir(quests) {
         Ok(folders) => folders,
         Err(err) => {
-            eprintln!("cadence: reading the quests that route or rest: {err}");
+            eprintln!("cadence: reading the hyphae that route or rest: {err}");
             return BTreeMap::new();
         }
     };
@@ -900,11 +900,11 @@ mod tests {
                 ("QEST-20261112-8GYNJ6".to_owned(), true),
                 ("QEST-20261130-V48DDA".to_owned(), false)
             ]),
-            "the void or a parked quest unmarked, or a copy marked another quest"
+            "the void or a parked hypha unmarked, or a copy marked another hypha"
         );
         assert!(
             quests_read(&store.path().join("gone")).is_empty(),
-            "a store that can't be read named a quest left alone"
+            "a store that can't be read named a hypha left alone"
         );
     }
 
@@ -927,6 +927,8 @@ mod tests {
             quest: Some(quest.into()),
             orchestrated_by: Some("WCJQSG".into()),
             orchestrates: false,
+            driven: None,
+            spoke: None,
             listening: true,
             running: true,
             turned: Some(0),
@@ -941,6 +943,7 @@ mod tests {
             spared: false,
             handed: None,
             starts: None,
+            waits: None,
         }
     }
 
@@ -1139,7 +1142,7 @@ mod tests {
                 ("01a1b8be-isxeg8", false),
                 ("01a23b70-b105f9da", false)
             ],
-            "a detached helper woken, its holder spared, or a session detached from one quest \
+            "a detached helper woken, its holder spared, or a session detached from one hypha \
              spared on another"
         );
         assert!(
@@ -1170,7 +1173,7 @@ mod tests {
                 ("alone", false),
                 ("waiting", false)
             ],
-            "a helper woken to its holder's quest, or a holder or a lone stepless cell spared"
+            "a helper woken to its holder's hypha, or a holder or a lone stepless cell spared"
         );
     }
 
@@ -1196,7 +1199,7 @@ mod tests {
         assert_eq!(
             spared(&aside),
             [("dead", false), ("gone", true), ("holder", false)],
-            "a dead or detached presence's step spared the quest's live holder"
+            "a dead or detached presence's step spared the hypha's live holder"
         );
     }
 
@@ -1286,7 +1289,7 @@ mod tests {
                 session: "successor".to_owned(),
                 on: "QEST-2".to_owned()
             }),
-            "a seat spared as handed on didn't name who carries its quest, or where"
+            "a seat spared as handed on didn't name who carries its hypha, or where"
         );
     }
 
@@ -1315,10 +1318,9 @@ mod tests {
         assert!(
             late.len() == 1
                 && late[0].text.contains(
-                    "It wasn't woken, as SUCCES, on another machine, is attached to QEST-2, \
-                     a sidequest beneath its quest, and so taken to carry it; if SUCCES \
-                     doesn't, detach its session successor from QEST-2 with \
-                     `quest session-detach`."
+                    "It wasn't woken, as SUCCES, on another machine, is attached to QEST-2, an \
+                     anastomosis beneath its hypha, and so taken to carry it; if SUCCES doesn't, \
+                     detach its session successor from QEST-2 with `hypha session-detach`."
                 )
                 && !late[0].text.contains("lists it detached"),
             "a seat spared as handed on was told of with another reason, or not at all: {late:?}"
@@ -1350,7 +1352,7 @@ mod tests {
                 && late[0].to == "WCJQSG"
                 && late[0]
                     .text
-                    .contains("It wasn't woken, as its quest's README lists it detached"),
+                    .contains("It wasn't woken, as its hypha's README lists it detached"),
             "a spared session wasn't told of at two hours, or was woken: {late:?}"
         );
     }
@@ -1403,7 +1405,7 @@ mod tests {
             late.len() == 1
                 && late[0]
                     .text
-                    .contains("It was asked at 1800 to take up its quest")
+                    .contains("It was asked at 1800 to take up its hypha")
                 && !late[0].text.contains("wasn't woken"),
             "a session woken and then spared was told of as never woken: {late:?}"
         );
@@ -1467,11 +1469,11 @@ mod tests {
         );
         assert!(
             !left_alone_on(&alone, Some("M"), None, false, start),
-            "a moving quest's cell left alone"
+            "a moving hypha's cell left alone"
         );
         assert!(
             !left_alone_on(&alone, None, None, false, start),
-            "a cell with no quest left alone"
+            "a cell with no hypha left alone"
         );
     }
 

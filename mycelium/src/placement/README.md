@@ -3,6 +3,10 @@
 What `../placement.rs` keeps apart from itself for its length:
 
 - `asked.rs`: where work asked on a worker is held to.
+- `disks.rs`: the taints a machine's disks lay on it, its home's as
+  its disk guard bands it and its work disk's as it reads, with the
+  lines a work disk is held to, what a disk filling costs, and the
+  key a session's return tolerates for a work disk.
 - `fill.rs`: which machines work fills, and the tightest of them fit
   to fill.
 - `lends.rs`: the cores a machine lends to work, those it declares

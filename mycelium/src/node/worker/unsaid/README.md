@@ -12,8 +12,23 @@ What `../unsaid.rs` keeps apart from itself:
   such a hold is judged inside a minute of the node's start.
 - `judge.rs`: the one judge of a hold's program in which nothing
   presents. Its bound, what it counts from, the look it times for
-  the judgement, and the holds nothing ever presented in.
+  the judgement, the holds nothing ever presented in, and what it
+  answers a part of the node that asks it of one session in one
+  hold, as a regrow does before it ends a hold.
+- `works.rs`: what a hold's program uses of the processor while
+  nothing presents in it, read from the kernel. By it the judge
+  tells a program that stands still, judged at its bound, from
+  one that works, judged once still or at three minutes.
+- `regrows.rs`: the node's own regrow of a session the judge found
+  not presenting. The processor time it counts of the hold's
+  program from the judgement, the thirty seconds of none that show
+  the program is starting nothing, and the one ask it makes; a
+  program that works, or that the kernel says nothing of, is
+  regrown by no node.
 - `web.rs`: a session's own web, read as it is judged not
   presenting. The living sessions it started, those that name it as
   orchestrator and those of its quest: who hears of it, and what
-  its record says hangs on it.
+  its record says hangs on it. A parked session it started or
+  leads hangs on it too where its hypha stands open: weighed and
+  told nothing, said in the log where only such ones weigh, and
+  weighed again at each look until nothing hangs on the session.

@@ -18,15 +18,15 @@
  * both, and no other cell watches. The turn costs what a turn costs,
  * so it is given an hour on and then after twice the rest for each
  * given in a row, three in a row at the most, until something else is
- * written to the session (a person's line, a peer's word, a job's
- * result). Each is kept in the record of strains
+ * written to the session (a person's line, a peer's word put to it, a
+ * job's result). Each is kept in the record of strains
  * (strain.ts) under {@link stillKey}.
  */
 
 import { automatedReasonOf, automatedText } from "../internal/automated.ts";
 import { isRecord } from "../internal/record.ts";
 import { userTextOf } from "../internal/session/driven.ts";
-import { BRINGS_WORK } from "./own-flow.ts";
+import { broughtWork } from "./own-flow.ts";
 import { type StrainLine, strainWhy } from "./strain.ts";
 
 /** How long a session rests on a `Waiting:` line before its first turn. */
@@ -68,15 +68,22 @@ export function isStillSaid(text: string): boolean {
  * in a row: those after the last thing written to it from outside,
  * which is a user's message that is none of them (a line of the
  * person's, or any other turn the harness started) and a custom
- * message that brings work, as a peer's word does (own-flow.ts).
+ * message that brings work, as a peer's word put to one of its `own`
+ * addresses does (own-flow.ts `broughtWork`). News said to a group at
+ * large is written to every member's log and is put to none of them:
+ * counted, it began the count again for every cell in a repository's
+ * group, which then had only its day's turns for a bound.
  */
-export function stillInLog(entries: readonly unknown[]): number {
+export function stillInLog(
+	entries: readonly unknown[],
+	own?: readonly string[],
+): number {
 	let told = 0;
 	for (let at = entries.length - 1; at >= 0; at--) {
 		const entry = entries[at];
 		if (!isRecord(entry)) continue;
 		if (entry.type === "custom_message") {
-			if (BRINGS_WORK.has(String(entry.customType))) break;
+			if (broughtWork(entry, own)) break;
 			continue;
 		}
 		const text = userTextOf(entry);

@@ -1,12 +1,12 @@
 //! What the journal is told of a start and of a pass: a start once its
 //! walk has ended, the first pass to work after it, always, and any pass
-//! that ran past the busiest wait. A start walks every log before its
+//! that took longer than a pass is given. A start walks every log before its
 //! first pass, and a daemon that keeps the history says nothing of itself
 //! until that pass has written the status, so whoever reads a start has
 //! only the journal to say when it was done and what it cost.
 
 use super::{
-    BUSIEST, Lapse, Mark, Steps, TURN, Used, ended, hold_ended, lock, pass_line, start_line, timed,
+    Lapse, Mark, SLOW, Steps, TURN, Used, ended, hold_ended, lock, pass_line, start_line, timed,
     turn_by, turned, walked,
 };
 use crate::config::Config;
@@ -104,36 +104,37 @@ fn the_first_pass_to_work_after_a_start_is_said_however_quick() {
     );
 }
 
-// A later pass is said only once it runs past the busiest wait, in the
-// words it has had: one as long as that wait is still on time, and its
-// steps aren't put into words for nobody.
+// A later pass is said only once it took longer than a pass is given,
+// in words true of a pass due five minutes after the last: one as long
+// as it is given is still on time, and its steps aren't put into words
+// for nobody.
 #[test]
-fn a_later_pass_is_said_only_past_the_busiest_wait() {
+fn a_later_pass_is_said_only_once_it_is_slow() {
     assert_eq!(
         pass_line(Duration::from_secs(3), None, unasked),
         None,
         "a quick pass after the first was journalled"
     );
     assert_eq!(
-        pass_line(BUSIEST, None, unasked),
+        pass_line(SLOW, None, unasked),
         None,
-        "a pass as long as the busiest wait was said to be past it"
+        "a pass as long as a pass is given was said to be past it"
     );
-    let over = BUSIEST + Duration::from_millis(100);
+    let over = SLOW + Duration::from_millis(100);
     assert_eq!(
         pass_line(over, None, steps).as_deref(),
         Some(
-            "a pass took 120.1 s, past the 120 s a busy wait is capped at, so its warnings \
-             came late: logs 1.0 s; picture 2.0 s"
+            "a pass took 120.1 s, past the 120 s a pass is given after the 300 s between \
+             passes, so its warnings came late: logs 1.0 s; picture 2.0 s"
         ),
-        "a pass past the busiest wait wasn't said as it has been"
+        "a slow pass wasn't said in the words of the five minutes between passes"
     );
 }
 
-// A first pass that also ran past the busiest wait says both in its one
-// line: that it was the first, and that its warnings came late.
+// A first pass that was also slow says both in its one line: that it
+// was the first, and that its warnings came late.
 #[test]
-fn a_first_pass_past_the_busiest_wait_says_both() {
+fn a_slow_first_pass_says_both() {
     let said = pass_line(
         Duration::from_secs(300),
         Some((Duration::from_secs(420), between())),
@@ -143,8 +144,9 @@ fn a_first_pass_past_the_busiest_wait_says_both() {
         said.as_deref(),
         Some(
             "the first pass to work ended 420.0 s after the start began and took 300.0 s, \
-             past the 120 s a busy wait is capped at, so its warnings came late: between \
-             the start's walk and it 0.3 s; in it logs 1.0 s; picture 2.0 s"
+             past the 120 s a pass is given after the 300 s between passes, so its \
+             warnings came late: between the start's walk and it 0.3 s; in it logs 1.0 s; \
+             picture 2.0 s"
         ),
         "a slow first pass didn't say both that it was first and that it was late"
     );
@@ -155,9 +157,9 @@ fn a_first_pass_past_the_busiest_wait_says_both() {
 // start's beginning, not the pass's. The two seconds are in no step of
 // the start or the pass, so they are said as their own figure, with what
 // was read in them alone: from the start's last step, not its first, to
-// the pass's beginning, not its end. The pass's own length is from its
-// own beginning. With no start in hand the same pass is quick, and
-// nothing is said of it.
+// the pass's beginning, not its end. The pass's own length, said in the
+// line, is from its own beginning. With no start in hand the same pass
+// is quick, and nothing is said of it.
 #[test]
 fn a_first_pass_is_timed_from_the_start_and_says_what_lay_between() {
     let began = Instant::now();
@@ -166,12 +168,7 @@ fn a_first_pass_is_timed_from_the_start_and_says_what_lay_between() {
     let _ = steps.ended_at("logs", mark(began, 40, 960));
     let _ = steps.ended_at("cleared", mark(began, 42, 960));
     let now = began + Duration::from_secs(42);
-    let (took, said) = timed(&steps, Some(&start), now);
-    assert_eq!(
-        took,
-        Duration::from_secs(3),
-        "a pass's length wasn't counted from its own beginning"
-    );
+    let said = timed(&steps, Some(&start), now);
     assert_eq!(
         said.as_deref(),
         Some(
@@ -179,11 +176,12 @@ fn a_first_pass_is_timed_from_the_start_and_says_what_lay_between() {
              between the start's walk and it 2.0 s, 50 MB read; in it logs 1.0 s, \
              10 MB read; cleared 2.0 s, 0 MB read"
         ),
-        "a first pass wasn't timed from the start, or what lay between wasn't said as spent"
+        "a first pass wasn't timed from the start, its own length from its own beginning, \
+         or what lay between wasn't said as spent"
     );
     assert_eq!(
         timed(&steps, None, now),
-        (Duration::from_secs(3), None),
+        None,
         "a quick pass with no start in hand was journalled"
     );
 }

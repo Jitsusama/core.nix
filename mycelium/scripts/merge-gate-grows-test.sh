@@ -5,7 +5,10 @@
 # waits in main's list, and none arrives; what a head moves out of one
 # it may add to it, and no more. Over a hundred landings once, three of
 # main's five longest files grew by 658, 701 and 753 lines, each by a
-# head the gate let merge.
+# head the gate let merge. And the comments of the crate's Rust that
+# name a day, which no head adds to: one more than main's tree holds
+# is refused, each named by its file and line, and one moved or
+# reworded is not.
 #
 #   merge-gate-grows-test.sh GATE COUNTS
 set -euo pipefail
@@ -30,9 +33,10 @@ git init -q --bare -b main "${work}/origin.git"
 git clone -q "${work}/origin.git" "${work}/tree" 2> /dev/null
 into "${work}/tree"
 # Main holds the counts' rule, the gate, a long file that
-# waits in its list, one that says why, one at the line, a short one
-# and a long page.
+# waits in its list, one that says why, one at the line, a short one,
+# a long page and a comment that names a day.
 mkdir nix src scripts
+echo "// On 1 December 2026 it held." > src/dated.rs
 cp "${counts}" nix/counts.sh
 cp "${gate}" scripts/merge-gate.sh
 lines src/long.rs 900
@@ -119,6 +123,37 @@ git mv src/long.rs src/elsewhere.rs
 sha=$(commit "a head that moves a long file whole")
 expect refuses "${sha}" "src/elsewhere.rs: 0 before, 900 after" \
   "a long file moved whole to another path is refused"
+# A comment that names a day: main's tree holds one, and a head may
+# hold as many, wherever and however worded, and no more.
+way="adds a comment that names a day to the crate's Rust, above by its file and line: say"
+way+=" it in the present, or put the day in the commit."
+git checkout -q --detach "${first}"
+echo "// On 2 December 2026 it fell." >> src/short.rs
+git add src
+sha=$(commit "a head that adds a comment naming a day")
+added="src/short.rs:701: // On 2 December 2026 it fell."
+expect refuses "${sha}" "comments that name a day: 2 in all, main has 1"$'\n'"${added}" \
+  "a head that adds a comment naming a day is refused, the line named by its file and line"
+expect refuses "${sha}" "merge-gate: ${sha:0:12} ${way}" "and its refusal ends on the way"
+said=$(bash "${gate}" --lists "${sha}" 2>&1) || true
+if [[ ${said} == *"src/dated.rs"* || ${said} == *"raises a list"* ||
+  ${said} == *$'\n'"way "* ]]; then
+  echo "FAIL the comment main holds isn't named with the one added, nor a list said, nor" \
+    "the rule's way out twice: ${said}" >&2
+  failed=1
+fi
+git checkout -q --detach "${first}"
+git rm -q src/dated.rs
+echo "    // On 1 December 2026 it held." >> src/short.rs
+git add src
+sha=$(commit "a head that moves a comment naming a day")
+expect merges "${sha}" "no comment naming a day is added to its Rust" \
+  "a head that moves such a comment to another file merges, the yes saying none is added"
+git checkout -q --detach "${first}"
+echo "// Until 3 December 2026 it held fast." > src/dated.rs
+git add src
+sha=$(commit "a head that rewords a comment naming a day")
+expect merges "${sha}" "holds main" "and so does one that rewords it, the sum as main's"
 # Main as it landed is asked nothing of this: what it holds, it holds.
 pass_as_main "${first}"
 gate_flag=--after expect merges "${first}" "may take it" \

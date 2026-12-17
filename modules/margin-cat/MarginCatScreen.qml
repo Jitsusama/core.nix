@@ -858,8 +858,37 @@ PanelWindow {
     }
     readonly property bool sliding: ridesOff || liftKept.phase !== "rests"
     onMovingChanged: {
-        if (moving === null)
+        if (moving === null) {
             rodeAway();
+            binds();
+        }
+    }
+    // Her seat to be and the ms till she sits on it (Shown.bound), said to the ledge in the
+    // turn she sets off for another window and anew each time her way there is planned
+    // again, so her puppy can land by her as she sits; null while she sits or plays, and on
+    // a workspace's slide until niri has said her new column. Set after her clock is, never
+    // by a binding, which would read that clock every frame. With it go that seat's tile
+    // (`column`, as her own is said) and the tops her walk crosses (`tops`, Shown.tops, as
+    // her plan had them; null on a workspace's move), for a puppy that follows her in sight,
+    // and every tile of her workspace whole on the glass (`tiles`, Shown.glass), for one that
+    // goes by other tops where her own way is a climb.
+    property var bound: null
+    property var crossed: null
+    // Those tiles whatever she does, sat too, where `bound` is null, and never null: her
+    // puppy's first coming goes along the tops from the screen's edge (Joel, 2026-12-16
+    // 19:24Z: "the puppy is not racing across the screen, he jumps up and down from the
+    // top"). A binding of its own, so it's worked out as a tile moves and not as she does.
+    readonly property var glass: Shown.glass(Paths.columns(tilesOf(space?.id), 0),
+        modelData?.width ?? 0)
+    function binds(): void {
+        const walks = moving === null;
+        const said = !walks ? (movingTo === null ? null
+            : Shown.bound(moving, mover.elapsedTime * 1000))
+            : going === null || going.kind !== undefined || goingTo === sat ? null
+                : Shown.bound(going, walker.elapsedTime * 1000);
+        bound = said === null ? null : Object.assign(said, {
+            column: tile(walks ? goingTo : movingTo), tops: walks ? crossed : null,
+            tiles: Shown.glass(Paths.columns(tilesOf(space?.id), 0), modelData.width) });
     }
     // What rides off drawn where the slide has it `t` ms into the move.
     function rodeTo(t: real): void {
@@ -1153,9 +1182,12 @@ PanelWindow {
         // that had it drawn, as its plan does.
         unride();
         going = plan;
+        crossed = Shown.tops(plan, Paths.columns(tilesOf(space?.id), 0),
+            { wide: size, tall: size, air });
         if (fresh)
             begunAt = window.FramePresentation.framesBegun;
         goes(walker);
+        binds();
     }
 
     // A move `way` workspaces down (1 to the one below) or, under nought, up: it rides the
@@ -1179,6 +1211,7 @@ PanelWindow {
         leaving.stop();
         movingTo = null;
         moving = plan(way, { x: place.x, y: place.y }, null);
+        binds();
         sayWalked();
         shown = [];
         costs = [];
@@ -1236,6 +1269,7 @@ PanelWindow {
         if (holding || movingTo === null) {
             movingTo = wanted;
             moving = Paths.resumed(plan(moving.way, moving.from, { x: there.x, y: there.y }), t);
+            binds();
         } else if (wanted !== movingTo || !same) {
             cut();
         }
@@ -1494,6 +1528,7 @@ PanelWindow {
             if (going !== null && going.kind !== "puppy" && wanted !== sat) {
                 goingTo = sat;
                 under = tile(sat);
+                binds();
             }
         }
         if (cut && going?.kind === "puppy") {
@@ -1857,6 +1892,8 @@ PanelWindow {
     onGoingChanged: {
         if (!ridesOff)
             playCut();
+        if (going === null)
+            binds();
     }
     // What a play left beside it goes as it sets off on anything else.
     function playCut(): void {
@@ -2248,6 +2285,8 @@ PanelWindow {
             place: window.place,
             sitting: window.going === null,
             departing: window.departing,
+            bound: window.bound,
+            tiles: window.glass,
             moving: window.moving !== null,
             held: window.holding,
             landed: window.landedOn !== null,

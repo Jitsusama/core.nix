@@ -49,6 +49,19 @@ fn for_a_person() -> Option<(Pen, Room)> {
     Some((pen, Room::of_stdout(&environment)))
 }
 
+/// `rows` under `columns` as a table for a person, to the width of
+/// their terminal, its columns going in the order `gives_way` names
+/// them where it is too narrow; and none where no person reads it,
+/// as [`for_a_person`] judges. A list of several parts reads its
+/// [`Person`] once and draws each by them.
+pub(super) fn table(
+    columns: &[(&str, Align)],
+    rows: &[Vec<String>],
+    gives_way: &[usize],
+) -> Option<Vec<String>> {
+    Some(Person::reading()?.table(columns, rows, gives_way))
+}
+
 /// How many cells wide stdout is, where it is a terminal.
 pub(super) fn cells() -> Option<usize> {
     let environment = Environment::here();
@@ -253,7 +266,7 @@ fn opening(lines: &[String], measure: usize) -> Vec<String> {
 /// in `now`'s zone: the time today, the day and the time within a week,
 /// and the date before that, as the swarm's pages say a moment. What is
 /// no instant is said as it came.
-fn moment(at: &str, now: &jiff::Zoned) -> String {
+pub(super) fn moment(at: &str, now: &jiff::Zoned) -> String {
     let Ok(instant) = at.parse::<jiff::Timestamp>() else {
         return at.to_owned();
     };
@@ -316,4 +329,40 @@ fn health(line: &Value, pen: &Pen, room: Room) -> Vec<Vec<String>> {
         blocks.push(vec![pen.voice(&more)]);
     }
     blocks
+}
+
+/// The person a list of several parts is set for, by a read that
+/// draws more than one table: the pen and the width of their
+/// terminal, read once for all of it.
+pub(super) struct Person {
+    pen: Pen,
+    room: Room,
+}
+
+impl Person {
+    /// The person reading stdout, and none where no person reads it,
+    /// as [`for_a_person`] judges.
+    pub(super) fn reading() -> Option<Self> {
+        for_a_person().map(|(pen, room)| Self { pen, room })
+    }
+
+    /// `rows` under `columns` as a table, to the width of their
+    /// terminal, its columns going in the order `gives_way` names
+    /// them where it is too narrow.
+    pub(super) fn table(
+        &self,
+        columns: &[(&str, Align)],
+        rows: &[Vec<String>],
+        gives_way: &[usize],
+    ) -> Vec<String> {
+        table_in(columns, rows, &self.pen, self.room, gives_way)
+    }
+
+    /// `words` as a list says them of itself beside its rows: in the
+    /// command's voice, wrapped at whole words to the width of their
+    /// terminal.
+    pub(super) fn voice(&self, words: &str) -> Vec<String> {
+        let lines = paragraph(words, 0, self.room.for_prose());
+        lines.iter().map(|line| self.pen.voice(line)).collect()
+    }
 }

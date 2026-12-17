@@ -21,7 +21,7 @@ use crate::record::bidding::Bidding;
 use crate::record::letters::shown;
 use crate::store::Store;
 use crate::store::folders::safe;
-use crate::wire::{Bidden, Reply, Response};
+use crate::wire::{Bidden, Reply, Request, Response};
 
 /// The most letters of the name a bidding is handed in: a machine's
 /// name is a file's wherever the mesh keeps one by it.
@@ -32,6 +32,17 @@ const FROM_MOST: usize = 255;
 const WHY_SHOWN: usize = 200;
 
 impl<S: Store> Shared<S> {
+    /// Answers what a link's end hands this node of the person's say
+    /// at another machine: a bidding ([`Self::bidden_asked`]) or an
+    /// arrangement ([`Self::arranged_asked`]).
+    pub(in crate::node) async fn of_a_link(&self, heard: Request) -> Reply {
+        match heard {
+            Request::Bidden(heard) => self.bidden_asked(heard).await,
+            Request::Arranged(heard) => self.arranged_asked(heard).await,
+            _ => Err("only what a link heard of the person's say is answered so".to_owned()),
+        }
+    }
+
     /// Takes the bidding `heard` says a link heard, and answers the
     /// one then held for its change and person: that one where it was
     /// bid later than the one held, and else the one held, which
@@ -41,7 +52,7 @@ impl<S: Store> Shared<S> {
     /// names another person than this node's; and where the node's
     /// biddings don't keep it, saying why. Refused first, the name
     /// never said back, where `from` is no machine's name.
-    pub(in crate::node) async fn bidden_asked(&self, heard: Bidden) -> Reply {
+    async fn bidden_asked(&self, heard: Bidden) -> Reply {
         static SAID: AtomicBool = AtomicBool::new(false);
         let Bidden { from, bidding } = heard;
         if from.len() > FROM_MOST || safe(&from).is_err() {
@@ -75,7 +86,7 @@ impl<S: Store> Shared<S> {
             ));
         }
         let held = self.biddings.bid(bid, &from, jiff::Timestamp::now());
-        held.map(Response::Bidding)
+        held.map(|held| Response::Bidding(Box::new(held)))
             .map_err(|why| format!("{NONE_KEPT}: {why}"))
     }
 
@@ -88,7 +99,7 @@ impl<S: Store> Shared<S> {
     /// what the asker says of itself counts for nothing; and a
     /// machine beside this one is taken from over no link it dialled
     /// yet.
-    async fn hands_biddings(&self, from: &str) -> bool {
+    pub(in crate::node) async fn hands_biddings(&self, from: &str) -> bool {
         let own = |pid| u32::try_from(pid).is_ok_and(|pid| pid == std::process::id());
         if self.client.is_some_and(own) {
             return true;

@@ -28,7 +28,7 @@ fn parked_at(id: &str, address: &str, at: &str, quest: &str) -> Session {
 }
 
 /// A session parked as [`parked_at`] parks one, at eight that morning.
-fn parked(id: &str, address: &str, quest: &str) -> Session {
+pub(super) fn parked(id: &str, address: &str, quest: &str) -> Session {
     parked_at(id, address, "2026-11-18T08:00:00Z", quest)
 }
 
@@ -79,7 +79,7 @@ impl Machine {
     /// Marks `session` parked here, answering to `address`, as
     /// [`Machine::marks_in`] does, its wake file the one a holder
     /// that runs, this process, reads for it in `work.held`.
-    fn marks(&self, session: &str, address: &str) -> PathBuf {
+    pub(super) fn marks(&self, session: &str, address: &str) -> PathBuf {
         self.holds_in(session, "work.held", std::process::id());
         self.marks_in(session, &[address], "work.held")
     }
@@ -159,7 +159,7 @@ fn logged() -> Vec<String> {
 
 /// What the wake file `wake` says: its session and the message it is
 /// woken for, or none where nothing wrote it.
-fn woken_for(wake: &Path) -> Option<(String, String)> {
+pub(super) fn woken_for(wake: &Path) -> Option<(String, String)> {
     let said: Value = serde_json::from_slice(&fs::read(wake).ok()?).expect("a wake");
     let word = |key: &str| said[key].as_str().expect("a word").to_owned();
     Some((word("session"), word("messageId")))

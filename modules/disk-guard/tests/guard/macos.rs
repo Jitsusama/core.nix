@@ -189,7 +189,17 @@ fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
         ("a".to_owned(), class(&first)),
         ("b".to_owned(), class(&second)),
     ]);
-    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
+    let asked = fs::File::open(&dir).unwrap().into();
+    let state = tempfile::tempdir().unwrap();
+    let counted = disk_guard::walked::disk(
+        &asked,
+        &dir,
+        &classes,
+        &[],
+        state.path(),
+        "this case",
+        &|| false,
+    );
     let counted = counted.unwrap().unwrap();
     let whole = fs::metadata(first.join("file")).unwrap().blocks() * 512;
     let held: Vec<_> = counted

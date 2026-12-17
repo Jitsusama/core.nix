@@ -85,6 +85,7 @@ mod record;
 mod records;
 mod reverted;
 mod revive;
+mod said;
 mod speed;
 mod start;
 mod stats;
@@ -781,37 +782,9 @@ impl Core {
     }
 
     /// Each merge to main since `since`, with the first look of the
-    /// follower's that built it.
+    /// follower's that built it ([`landings_asked`]).
     fn landings(&self, since: i64, follower: &records::Follower) -> io::Result<Vec<Landing>> {
-        let log = self.git(&[
-            "log",
-            "--first-parent",
-            "--merges",
-            &format!("--since=@{since}"),
-            "--format=%H %ct %P %s",
-            "main",
-        ])?;
-        let mut landings = Vec::new();
-        for (mut merge, main, branch) in records::parse_merges(&log) {
-            merge.last_commit = self.commit_time(&branch);
-            merge.files = self
-                .git(&records::changed(&main, &merge.sha))?
-                .lines()
-                .map(str::to_owned)
-                .collect();
-            let on = follower
-                .looks
-                .iter()
-                .find(|look| {
-                    look.at >= merge.at
-                        && self
-                            .git(&["merge-base", "--is-ancestor", &merge.sha, &look.core])
-                            .is_ok()
-                })
-                .cloned();
-            landings.push(Landing { merge, on });
-        }
-        Ok(landings)
+        landings_asked(|args| self.git(args), since, follower)
     }
 
     /// The net's round, read from its state, against main; none when it
@@ -835,6 +808,75 @@ impl Core {
             testing,
         })
     }
+}
+
+/// Each merge to main since `since`, with the first look of the
+/// follower's that built it, asked of `git`, which answers as git on
+/// core's clone does. It is asked a set number of times however many
+/// merges the day holds: once for the merges, once for the files they
+/// changed, once for when their branches were last committed to, and
+/// once for each core a look built ([`records::landed_on`]). Asked of
+/// each merge in turn, three gits and more a merge, the 745 merges of
+/// 16 December cost every tick over 2,200 gits and 14 to 18 s of
+/// processor, five minutes apart all day.
+fn landings_asked(
+    mut git: impl FnMut(&[&str]) -> io::Result<String>,
+    since: i64,
+    follower: &records::Follower,
+) -> io::Result<Vec<Landing>> {
+    let since = format!("--since=@{since}");
+    let listed = records::parse_merges(&git(&[
+        "log",
+        "--first-parent",
+        "--merges",
+        &since,
+        "--format=%H %ct %P %s",
+        "main",
+    ])?);
+    let mut files = records::parse_changed(&git(&records::changed_each(&since))?);
+    // Each branch's last commit is read alone, as `Core::commit_time`
+    // reads one, and with none named log would say HEAD's. The tips
+    // are parents of main's own merges, so a log that fails is no
+    // ordinary thing and is said: it costs every merge its time.
+    let mut tips = vec!["log", "--no-walk=unsorted", "--format=%H %ct"];
+    tips.extend(listed.iter().map(|(_, _, branch)| branch.as_str()));
+    let times = if listed.is_empty() {
+        BTreeMap::new()
+    } else {
+        match git(&tips) {
+            Ok(log) => records::parse_times(&log),
+            Err(why) => {
+                eprintln!(
+                    "cadence: git couldn't say when the day's merged branches were last \
+                     committed to ({why}), so this tick reads no merge's time from its \
+                     branch's last commit"
+                );
+                BTreeMap::new()
+            }
+        }
+    };
+    let merges = listed
+        .into_iter()
+        .map(|(mut merge, _, branch)| {
+            merge.last_commit = times.get(&branch).copied();
+            merge.files = files.remove(&merge.sha).ok_or_else(|| {
+                io::Error::other(format!(
+                    "git's log of what each merge changed named no merge {}",
+                    merge.sha
+                ))
+            })?;
+            Ok(merge)
+        })
+        .collect::<io::Result<Vec<_>>>()?;
+    let on = records::landed_on(&merges, &follower.looks, |core| {
+        let without = git(&records::lacked(&since, core)).ok()?;
+        Some(without.lines().map(str::to_owned).collect())
+    });
+    Ok(merges
+        .into_iter()
+        .zip(on)
+        .map(|(merge, on)| Landing { merge, on })
+        .collect())
 }
 
 fn gather(

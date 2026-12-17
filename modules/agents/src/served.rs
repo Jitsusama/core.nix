@@ -8,6 +8,16 @@
 //! Each making is held against the last, so a change sends only the
 //! records that read differently and the keys gone, and a session whose
 //! step alone moved sends nothing.
+//!
+//! A making is whole or light (floor.rs). A light one makes only the
+//! kinds a watch is told of at once ([`LIGHT`]) and is taken in place
+//! of the last's records of those kinds alone; the rest, which cost
+//! most of a making ([`WHOLE`]), stay as the last whole one served
+//! them, and are made as a watch is told of them ([`costly`]). Only
+//! sessions already held saying how they do are made light
+//! ([`doing`]), and only where no row is to come by it
+//! ([`Served::lacks`]): a record new to a watch is told at once
+//! whatever its pace, so whatever may bring one is made whole.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -22,6 +32,94 @@ pub use crate::spacing::SPACING;
 
 /// The launcher's place the rows are in.
 pub const PLACE: &str = "agents";
+
+/// The kinds every making makes, light or whole: what the shell watches
+/// at no pace while the launcher is shut, since each is acted on at
+/// once. The bell rings by a want, a window is found by its session,
+/// the bar shows a cell, and the sessions to reopen are put back as the
+/// desktop starts.
+pub const LIGHT: [&str; 9] = [
+    "reopen",
+    "restoring",
+    "to-reopen",
+    "arrangement",
+    "kept-places",
+    crate::wants::KIND,
+    crate::windows::KIND,
+    crate::cells::KIND,
+    crate::starts::KIND,
+];
+
+/// The kinds only a whole making makes: the rows, each session's
+/// drawer, Recent, Landed with each landing's drawer, and the talks.
+pub const WHOLE: [&str; 8] = [
+    "row",
+    "drawer",
+    "recent",
+    "try",
+    "landed",
+    "landed-days",
+    crate::landed::DRAWER,
+    "talks",
+];
+
+/// Whether a watch of `kind` in `place`, or in every place where it
+/// names none, is told of what only a whole making makes, so that its
+/// telling says when one is made (daemon-serve's `told_in`). The
+/// mycelium's places serve rows and drawers of their own in theirs,
+/// which no making here makes. A landing's drawer and a day of Landed
+/// say nothing of when either, though a whole making makes them: the
+/// shell watches a landing's drawer by its key with no pace and keeps
+/// that watch once the launcher is shut (Agents.qml's
+/// `landingDrawersAhead`), where nothing shows it, and a day in the
+/// place of its date; and while either shows, the launcher is open
+/// and its watch of the rows has no pace.
+pub fn costly(kind: &str, place: Option<&str>) -> bool {
+    let here = place.is_none_or(|place| place == PLACE);
+    here && kind != crate::landed::DRAWER && WHOLE.contains(&kind)
+}
+
+/// The fields by which a session says how it does (turns.rs's
+/// `differing` names them so): its step and what it is doing, how busy
+/// its machine is, what it spent, what it holds, and whether it works
+/// or listens and since when. In a minute at rest the sessions were
+/// said again 545 times, and these were all but 18 of the 1,635
+/// fields that moved, beyond when each was said (journal,
+/// 2026-12-16). None decides whether a record of [`WHOLE`] is there
+/// but a fold's, which is looked for ([`Served::lacks`]), or its
+/// reach, named apart (turns.rs); a field not named here may, so
+/// what it moves is made whole.
+pub const DOING: [&str; 18] = [
+    "step",
+    "doing",
+    "since",
+    "told",
+    "state",
+    "presence.step",
+    "presence.doing",
+    "presence.strip",
+    "presence.trees",
+    "presence.stepDetail",
+    "presence.load",
+    "presence.footer",
+    "presence.usage",
+    "presence.changed",
+    "presence.waits",
+    "presence.since",
+    "presence.state",
+    "presence.busy",
+];
+
+/// Whether `field`, one a session said read otherwise, says only how
+/// it does ([`DOING`]): one of those, or a field under one.
+pub fn doing(field: &str) -> bool {
+    let under = |one: &str| {
+        field
+            .strip_prefix(one)
+            .is_some_and(|rest| rest.starts_with('.'))
+    };
+    DOING.iter().any(|one| field == *one || under(one))
+}
 
 /// What moved from `was` to `now`: the records that read differently,
 /// whole, and the keys gone.
@@ -95,6 +193,8 @@ pub struct Made {
     talks: Vec<Value>,
     /// Each start that ended and isn't told, a whole record (starts.rs).
     starts: Vec<Value>,
+    /// Whether it holds only the kinds every making makes ([`LIGHT`]).
+    light: bool,
 }
 
 impl Made {
@@ -240,6 +340,16 @@ pub fn made(shown: &[Shown]) -> Made {
         wants: Vec::new(),
         talks: Vec::new(),
         starts: Vec::new(),
+        light: false,
+    }
+}
+
+/// A light making, with none of its records yet: those of the kinds
+/// every making makes ([`LIGHT`]) are given it as a whole one's are.
+pub fn light() -> Made {
+    Made {
+        light: true,
+        ..Made::default()
     }
 }
 
@@ -272,6 +382,54 @@ impl Served {
         &self.landed
     }
 
+    /// Whether a row a whole making would lay, named as the rows name
+    /// themselves (row.rs's `laid`), is not served: one to come, which
+    /// a watch is told of at once whatever its pace, so a light making
+    /// that finds one gives way to a whole one.
+    pub fn lacks(&self, rows: &[String]) -> bool {
+        let key = |row: &String| {
+            let id = row
+                .strip_prefix("agent:")
+                .or_else(|| row.strip_prefix("agents:"));
+            key_of(id.unwrap_or(row))
+        };
+        rows.iter().any(|row| !self.records.contains_key(&key(row)))
+    }
+
+    /// Takes a light making in place of the last's records of the kinds
+    /// it makes ([`LIGHT`]), answering what moved among them, in the
+    /// order a whole making says them. Every other record stays as
+    /// served, unread.
+    fn take_light(&mut self, made: Made) -> Moved {
+        let parts = [
+            made.reopens,
+            made.windows,
+            made.cells,
+            made.wants,
+            made.starts,
+        ];
+        let keyed = |whole: Value| Some((whole["key"].as_str()?.to_owned(), whole));
+        let now: BTreeMap<String, Value> = parts.into_iter().flatten().filter_map(keyed).collect();
+        let light = |record: &Value| {
+            let kind = record["kind"].as_str();
+            kind.is_some_and(|kind| LIGHT.contains(&kind))
+        };
+        let was = self.records.iter().filter(|(_, record)| light(record));
+        let gone = was.filter(|(key, _)| !now.contains_key(*key));
+        let gone: Vec<String> = gone.map(|(key, _)| key.clone()).collect();
+        for key in &gone {
+            self.records.remove(key);
+        }
+        let mut changed = Vec::new();
+        for (key, record) in now {
+            if self.records.get(&key) != Some(&record) {
+                changed.push(record.clone());
+                self.records.insert(key, record);
+            }
+        }
+        Moved { changed, gone }
+    }
+
     /// Takes a making in place of the last, each row given its `order`
     /// against what it had before, answering what moved. Landed's records
     /// the last making served too stay as they are, unread and unmoved:
@@ -280,6 +438,9 @@ impl Served {
     /// quarter of the daemon's work while it kept 49% of a core busy
     /// (perf, 2026-11-16).
     pub fn take(&mut self, made: Made) -> Moved {
+        if made.light {
+            return self.take_light(made);
+        }
         let was: Vec<Option<i64>> = made
             .rows
             .iter()
@@ -411,6 +572,29 @@ mod tests {
                     .unwrap_or(-1)
             })
             .collect()
+    }
+
+    // The shut launcher watches a landing's drawer by its key at no
+    // pace, and the places serve rows of their own.
+    #[test]
+    fn only_a_watch_of_what_a_whole_making_makes_here_sets_its_pace() {
+        let asked = [
+            ("row", Some(PLACE)),
+            ("drawer", Some(PLACE)),
+            ("talks", None),
+            ("row", Some("cell")),
+            ("want", Some(PLACE)),
+            ("landed-drawer", Some(PLACE)),
+            ("landed", Some("2026-12-15")),
+            ("summary", None),
+        ];
+        assert_eq!(
+            asked.map(|(kind, place)| costly(kind, place)),
+            [true, true, true, false, false, false, false, false],
+            "the rows, a drawer and the talks in every place do; a place's own row, a \
+             want, a landing's drawer, a day of Landed and a summary don't"
+        );
+        assert_eq!(LIGHT.iter().find(|kind| WHOLE.contains(kind)), None);
     }
 
     #[test]

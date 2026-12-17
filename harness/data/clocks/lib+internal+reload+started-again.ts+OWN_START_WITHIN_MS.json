@@ -1,0 +1,7 @@
+{
+	"name": "OWN_START_WITHIN_MS",
+	"where": "lib/internal/reload/started-again.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "How long after a session wrote that its holder is about to start it again a pi beginning on its log counts as that start, and so as no window somebody reopened: a start takes seconds, and minutes on a loaded machine, while a person who reopens a session does so on no such entry."
+}

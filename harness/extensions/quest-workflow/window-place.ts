@@ -1,25 +1,20 @@
 /**
- * Where a quest's session window goes under niri: on its orchestrator's
- * workspace, with the orchestrator's window first and its sessions
- * after it by title (P9R1KI [871f8a4f], KP0L6A [03caeb43]).
+ * Where a hypha's session window goes under niri: beside the window the
+ * session itself last had, and the library then tries its asker's.
  *
- * A session's orchestrator is the nearest orchestrating quest above its
- * own, and its window the one whose title the session signing with that
- * quest's address last said. An orchestrator goes where the sessions it
- * orchestrates are, and first among them, so two orchestrators never
- * share a workspace. Either falls back to the window the session itself
- * last had, and the library then to the asker's.
+ * Nothing here names a session above it. Until 16 December a window
+ * went to the workspace of a marked hypha's session, that one's first
+ * and the rest after it by title (P9R1KI [871f8a4f], KP0L6A [03caeb43]),
+ * and the launcher was handed that session's address and a workspace
+ * named for it. The launcher places a window by what it is handed, so
+ * it is handed only what the harness holds: the session's name here,
+ * with its hypha and who asked beside it (spawn-launcher.ts).
  */
 
 import { join } from "node:path";
 import { stateDir } from "../../lib/internal/paths.ts";
 import type { QuestIndex } from "../../lib/internal/quest/discovery/discovery.ts";
-import {
-	orchestrationOf,
-	windowWorkspaceOf,
-} from "../../lib/internal/quest/fields/orchestration.ts";
 import type { HandedPlace } from "../../lib/internal/quest/reopening/hand-over.ts";
-import { questAddress } from "../../lib/mesh/address.ts";
 import {
 	createPresences,
 	type Presence,
@@ -37,7 +32,8 @@ function titlesOf(presences: readonly Presence[]): string[] {
 
 /**
  * Where the window of a session on `questId`, in `cwd`, goes: beside
- * the windows that say where its orchestration is, in its order.
+ * the windows `session` itself last had, newest first, and none for a
+ * session that is new.
  */
 export function windowPlaceFor(
 	questId: string,
@@ -46,57 +42,31 @@ export function windowPlaceFor(
 	presences: readonly Presence[],
 	session?: string,
 ): WindowPlace {
-	const read = (id: string) => index.quests.get(id)?.doc.frontMatter;
-	const orchestration = orchestrationOf(questId, read);
 	const title = windowTitle(handedPlaceFor(questId, index).title, cwd);
 	const own = titlesOf(
 		presences.filter((one) => session !== undefined && one.session === session),
 	);
-	if (orchestration.heads) {
-		const address = questAddress(orchestration.heads);
-		const led = titlesOf(
-			presences.filter(
-				(one) => one.orchestratedBy === address && one.session !== session,
-			),
-		);
-		return { beside: [...led, ...own], first: title, title };
-	}
-	if (!orchestration.by) return { beside: own, title };
-	const address = questAddress(orchestration.by);
-	const orchestrator = titlesOf(
-		presences.filter(
-			(one) =>
-				one.session !== session &&
-				(one.orchestrates === address || one.addresses[0] === address),
-		),
-	);
-	return {
-		beside: [...orchestrator, ...own],
-		...(orchestrator[0] ? { first: orchestrator[0] } : {}),
-		title,
-	};
+	return { beside: own, title };
 }
 
 /**
  * What the launcher is told of a session on `questId` to place its
- * window: the orchestrator address its presence will say, the workspace
- * its window opens on by name, and its session name as its window's
- * title will read it.
+ * window: its session name as its window's title will read it.
  */
 export function handedPlaceFor(
 	questId: string,
 	index: QuestIndex,
 ): HandedPlace {
 	const entry = index.quests.get(questId);
-	const read = (id: string) => index.quests.get(id)?.doc.frontMatter;
-	const by = orchestrationOf(questId, read).by;
-	const workspace = windowWorkspaceOf(questId, read);
 	const title = entry ? questSessionName(entry.dir, entry.doc) : undefined;
-	return {
-		...(by ? { orchestratedBy: questAddress(by) } : {}),
-		...(workspace ? { workspace: questAddress(workspace) } : {}),
-		...(title ? { title } : {}),
-	};
+	return title ? { title } : {};
+}
+
+/** What `session`'s presence on this machine says, where it has one. */
+export function presenceHere(session: string): Presence | undefined {
+	return createPresences(join(stateDir("mesh-workflow"), "presence")).of(
+		session,
+	);
 }
 
 /** Every peer's presence on this machine, as the mesh last wrote it. */

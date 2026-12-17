@@ -238,6 +238,12 @@ export interface HeldRow {
 	 * not that no line they typed asks for the act.
 	 */
 	readonly since?: string;
+	/**
+	 * Raise it in place of what the act is held as, inside the half
+	 * day, where its words differ and they have not left it: an act
+	 * whose row must say what the session last said of it.
+	 */
+	readonly replaces?: true;
 }
 
 /**
@@ -360,8 +366,9 @@ function raiseRow(
  * Keep the act `key`, said to the person as `what`, as held for
  * their word since `at`. Answers whether it is newly held, so the
  * caller tells them once: an act asked again while it waits is the
- * same wait, and one that waited half a day is asked anew. With a
- * `row` it is raised as one too, in place of any row it had.
+ * same wait, and one that waited half a day is asked anew, as is one
+ * whose `row` replaces it. With a `row` it is raised as one too, in
+ * place of any row it had.
  */
 export function noteWanted(
 	session: ExtensionContext,
@@ -372,7 +379,9 @@ export function noteWanted(
 ): boolean {
 	const state = wanted(session);
 	const held = state.held.get(key);
-	if (held !== undefined && held.at > at - HELD_FOR_MS) return false;
+	const anew =
+		row?.replaces === true && held?.left !== true && held?.what !== what;
+	if (held !== undefined && held.at > at - HELD_FOR_MS && !anew) return false;
 	held?.lower?.();
 	state.held.set(key, {
 		what,
@@ -514,11 +523,28 @@ export function wentOn(line: string, most: number): string {
 /**
  * Lower the row of the act `key` and forget it was held, as what it
  * held is replaced by another: an answer to it is then taken by none.
+ * With `what`, only where it is held as that and still waits on
+ * their answer: a key several acts share is held for the one first
+ * refused, and an act they left stays left.
  */
-export function dropWanted(session: ExtensionContext, key: string): void {
+export function dropWanted(
+	session: ExtensionContext,
+	key: string,
+	what?: string,
+): void {
 	const state = wanted(session);
-	state.held.get(key)?.lower?.();
+	const held = state.held.get(key);
+	if (what !== undefined && (held?.what !== what || held.left)) return;
+	held?.lower?.();
 	if (state.held.delete(key)) keepRows(idOf(session), state);
+}
+
+/**
+ * Whether the act `key` waits in `session` on the person's word: held
+ * for their yes, or left undone by them on its row.
+ */
+export function waitsOnWord(session: ExtensionContext, key: string): boolean {
+	return wanted(session).held.has(key);
 }
 
 /** Whether the person left the act `key` undone on its row. */

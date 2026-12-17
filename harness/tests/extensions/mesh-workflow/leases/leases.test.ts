@@ -550,7 +550,7 @@ describe("leases as listed", () => {
 		const at = clock({ at: since });
 
 		expect(leasesText([], [present("w", "WCJQSG")], now, jobs)).toBe(
-			`\nLeases:\nWCJQSG: waiting at place 1 to run a walk of World's git objects of push class 0, since ${at} (git fetch origin main); waiting at place 2 to run a walk of World's git objects, since ${at} (git fetch origin main)`,
+			`\nLeases:\nWCJQSG: waiting at place 1 to run a walk of a heavy checkout's git objects of push class 0, since ${at} (git fetch origin main); waiting at place 2 to run a walk of a heavy checkout's git objects, since ${at} (git fetch origin main)`,
 		);
 	});
 
@@ -597,9 +597,13 @@ describe("heavy shell calls", () => {
 		const run = "cd /src/tideline && npm test";
 
 		expect(calls.called("1", run)).toBeUndefined();
-		expect(calls.called("2", run, [])).toBeUndefined();
-		expect(calls.called("3", run, ["shoal"])).toBeUndefined();
-		expect(calls.called("4", run, ["tideline"])).toBe("stamp");
+		expect(calls.called("2", run, {})).toBeUndefined();
+		expect(
+			calls.called("3", run, { timedProjects: ["shoal"] }),
+		).toBeUndefined();
+		expect(calls.called("4", run, { timedProjects: ["tideline"] })).toBe(
+			"stamp",
+		);
 
 		expect(events).toEqual([
 			{ take: { subject: "stamp", why: `why: ${run}` } },

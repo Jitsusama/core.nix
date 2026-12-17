@@ -1,0 +1,7 @@
+{
+	"name": "SAMPLES_KEPT_MS",
+	"where": "extensions/spend-workflow/resources.ts",
+	"number": 90,
+	"unit": "d",
+	"why": "How long after its last write a session's file of resource figures is kept before the ledger keeper's pass takes it away, so the folder holds the sessions of the last ninety days and not every session a machine ever ran."
+}

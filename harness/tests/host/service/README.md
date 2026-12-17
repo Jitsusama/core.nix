@@ -5,7 +5,8 @@ keeps a module a reason to change, so a test sits beside the one it
 checks rather than in a folder grouping several.
 
 Protocol validation, byte framing and session-scoped engine dispatch.
-socket.test.ts checks real private sockets, strict replies and bounded
+address.test.ts checks the realm a host serves and where its socket
+lies, in a runtime folder of any length. socket.test.ts checks real private sockets, strict replies and bounded
 transport with H1 ownership and V Terminals, including reconnect. These
 tests use an injected engine with two sessions in one process.
 framing.test.ts cuts what a screen drew into the frames it is sent
@@ -37,12 +38,14 @@ stop and resume at the next start, and a starting host answers a list
 before it has resumed what it held. The stale-rejection net is mocked,
 so the test worker keeps its own handling; the test checks a host sets
 it before its engine loads. Its cases, and run.test.ts's realm host,
-take their runtime folder from support/short-runtime.ts: under the
-run's temp folder when a child's socket fits there, else under the
-run's short folder in /tmp, since a session's temp folder is too long
-for one. Where /tmp may not be written there is no short folder, so it
-stays under the temp folder and only the cases needing children fail.
-short-runtime.test.ts checks all three, two at the limit's edge.
+keep their runtime folder under the run's temp folder, however long a
+session made it: the host, its children and the cases bind and reach
+each socket by its short name (lib/internal/socket-name.ts), and one
+case moves a conversation to a child in a folder that puts every
+socket past what a Unix address holds, as a Mac's cache folder puts a
+child's. Another, its runtime folder in the run's short one, has the
+host run a conversation itself where no name can be made for a
+child's socket.
 children.test.ts checks a host passing what names a conversation a
 child runs to the child's socket over real sockets with fake backends:
 an attach and the window's keys and frames both ways, a frame split
@@ -85,7 +88,7 @@ say has gone watched, a second one running a conversation stopped, and
 a start waiting on one it couldn't take up under another id.
 support/supervised-children.ts is their fake units, roster and
 children, each child's traits set by the test that starts it; its
-children listen in a folder from support/short-runtime.ts too.
+children listen under the run's temp folder too, by their short names.
 child-policy.test.ts checks the policy file read as it changes: one
 named, all, a missing file and an unreadable one each moving nothing.
 child-hosting.test.ts puts the routes, supervisor and policy together
@@ -164,4 +167,6 @@ carries, and only while what it opened still stands. They do not
 start a production host, copy credential files or use Joel's screen.
 
 - `support/`: helpers these tests share, such as the fake units,
-  roster and children the supervisor's and hosting's tests run.
+  roster and children the supervisor's and hosting's tests run, and
+  the entry a process started with an environment of its own takes to
+  find where the run keeps its sockets' short names.

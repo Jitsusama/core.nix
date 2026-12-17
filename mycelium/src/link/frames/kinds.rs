@@ -5,6 +5,7 @@
 use crate::facts::Machine;
 use crate::hold;
 use crate::lend::{Hands, Lend, Lent};
+use crate::link::asks::chemosense::Sought;
 use crate::link::asks::senses::Senses;
 use crate::link::hyphae::reader::Reader;
 use crate::link::membership::Hello;
@@ -160,7 +161,7 @@ pub enum Frame {
     /// presence that node's own process kept, which this end can
     /// say neither living nor ended until the node answers. It is
     /// owed only an end whose hello says `away` ([`Hello::away`]),
-    /// and no end says it yet.
+    /// and said by an end as `presence/told/going.rs` tells.
     Away {
         /// When this end first found its node gone, by its own
         /// clock, in milliseconds since 1970.
@@ -183,6 +184,16 @@ pub enum Frame {
         /// The bidding, which the node that takes it reads and
         /// refuses for itself.
         bidding: Value,
+    },
+    /// An arrangement this end's node keeps, as that node's file lays
+    /// one out, for the other end's node to keep beside its own. It
+    /// is owed only an end whose hello says `arrangements`
+    /// ([`Hello::arrangements`]); an end its node keeps says it.
+    Arrangement {
+        /// The arrangement, which the node that takes it reads and
+        /// refuses for itself.
+        #[serde(deserialize_with = "crate::heard::word")]
+        arrangement: Value,
     },
     /// Something said about shared quests.
     Share(Say),
@@ -582,6 +593,25 @@ pub enum Frame {
     ///
     /// [`End::senses_here`]: crate::link::End::senses_here
     Senses(Senses),
+    /// Say which of this end's machine's quests say a need's words,
+    /// as a `"Chemosense"` request says it of its node's own
+    /// records ([`crate::wire::Chemosense`]). Sent only to an end
+    /// that said it `chemosense`. Answered by [`Frame::Started`]
+    /// with that node's own answer, and only where the asking end is
+    /// a worker of this machine or a machine its node made, for a
+    /// session this machine's book of starts reads as one of its own
+    /// ([`End::chemosense_here`]): any other is refused before the
+    /// node hears of it.
+    ///
+    /// [`End::chemosense_here`]: crate::link::End::chemosense_here
+    Chemosense {
+        /// Which ask, so what it answers finds it.
+        ask: u64,
+        /// The words asked, who asked them and where its session
+        /// runs.
+        #[serde(flatten)]
+        sought: Sought,
+    },
     /// The other end's machine's answer to an ask, a start's or a steer's.
     Started {
         /// Which ask.

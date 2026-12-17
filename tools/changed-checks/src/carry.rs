@@ -26,6 +26,22 @@
 //! when the keep evaluated nothing and counts one more carry.
 //! On 14 November two keeps past the bound found their bases kept by gates
 //! and evaluated nothing, counting a seventh and an eighth carry.
+//!
+//! A gate reads a base's derivations and nothing else of its record: its
+//! tree is judged from the nearest record that holds what each check read
+//! alone, the base's or an earlier head's. On 16 December the first keeps
+//! to carry on the machines gates run on took 646 and 686 s, 252 and 197 s
+//! of it the derivations and 390 and 485 s tracing what each check read
+//! alone, while main landed a head each 100 s: two keeps at once kept
+//! three heads in ten. So a keep told `CHANGED_CHECKS_SHORT_KEEP` is a
+//! short one: it keeps the base's derivations, carried where they may be,
+//! and ends, recording nothing of what each check read alone, so one keep
+//! that traces can run beside several that don't. Nothing carries from a short keep's
+//! base, which holds no such record, so it lengthens no row and the bound
+//! of 6 doesn't hold it: past a record 6 keeps carried to, its derivations
+//! are a seventh carry, where evaluating whole would take as long as the
+//! whole keep that ends the row, for each head landed meanwhile. A record
+//! over 2 hours old it carries from no more than another keep does.
 
 use std::fs;
 use std::time::Duration;
@@ -42,6 +58,15 @@ const IN_A_ROW: u64 = 6;
 
 /// How old a record may be and still be carried from.
 const CARRIED_FOR: Duration = Duration::from_hours(2);
+
+/// Names a short keep, by anything but nothing or 0.
+const SHORT_KEEP: &str = "CHANGED_CHECKS_SHORT_KEEP";
+
+/// Whether this keep is a short one, which keeps a base's derivations
+/// and records nothing of what each check read alone.
+pub fn short_keep() -> bool {
+    std::env::var(SHORT_KEEP).is_ok_and(|told| !told.is_empty() && told != "0")
+}
 
 /// The record a keep would carry from: its head, its derivations, how many
 /// keeps in a row carried to them, and why a keep may not carry from it,
@@ -173,7 +198,7 @@ fn nearest(root: &str, base: &str, system: &str) -> Option<Record> {
         .ok()
         .and_then(|modified| modified.elapsed().ok())
         .is_none_or(|age| age > CARRIED_FOR);
-    let refused = if carried >= IN_A_ROW {
+    let refused = if carried >= IN_A_ROW && !short_keep() {
         Some(format!(
             "{carried} keeps in a row carried up to {}",
             short(&head)

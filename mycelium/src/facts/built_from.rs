@@ -57,9 +57,6 @@ pub struct SystemFiles {
     /// profile a take of the harness moves, or the link its node was
     /// told of ([`super::Sources::taking`]).
     pub harness: PathBuf,
-    /// How long a measure waits for its reading of that link, which
-    /// is made on a thread of its own ([`BuiltFrom::starts_under`]).
-    pub harness_within: Duration,
 }
 
 impl SystemFiles {
@@ -72,21 +69,17 @@ impl SystemFiles {
             since: "/var/lib/mycelium-system/since".into(),
             harness: (crate::take::harness::Places::here().profiles)
                 .join(crate::take::harness::NAME),
-            harness_within: at_start::WITHIN,
         }
     }
 
     /// Files that stand nowhere, so a machine measured from them
-    /// says nothing of what it was built from. A reading of the
-    /// harness's link is waited for half a minute, so a case that
-    /// lays a link there is read on a busy machine too.
+    /// says nothing of what it was built from.
     #[cfg(test)]
     pub(crate) fn nowhere() -> Self {
         Self {
             commit: "/nowhere/system.json".into(),
             since: "/nowhere/since".into(),
             harness: "/nowhere/node-harness".into(),
-            harness_within: Duration::from_secs(30),
         }
     }
 }
@@ -143,7 +136,7 @@ impl BuiltFrom {
         Some(Self { commit, since })
     }
 
-    /// What the build the link `link` names says the harness was
+    /// What the build the link `sources` name says the harness was
     /// built from, and since when the link names it: the commit its
     /// file says where that file stands, and otherwise the one the
     /// link's own target is named by ([`named_by`]). None where no
@@ -153,12 +146,17 @@ impl BuiltFrom {
     /// stands and is not read as a commit, or its way ends outside
     /// the build ([`stands_at`]), the log then told why as it is of
     /// the system's files: a file that stands is the build's word,
-    /// and its name is never read past it. It says what the next
-    /// session there starts under, and nothing of a session that
-    /// runs there.
+    /// and its name is never read past it. It says the build the
+    /// link names: the next session there starts under it only
+    /// where whatever starts that session starts it on what the
+    /// link names, and a launcher that passes that build over for
+    /// another is asked nothing here. It says nothing of a session
+    /// that runs there.
     ///
-    /// All of it is read within the wait `files` names, a second
-    /// on a machine, or none is said ([`Reads::within`]): the link
+    /// All of it is read within the wait `sources` say for a read
+    /// that may not answer, a second on a machine
+    /// ([`super::Sources::reads_within`]), or none is said
+    /// ([`Reads::within`]): the link
     /// and its build are read on a thread of its own, so a place
     /// that doesn't answer holds a measure that long once, and no
     /// measure after it while that reading is out. A reading done
@@ -169,8 +167,18 @@ impl BuiltFrom {
     /// measure tells the log nothing of it. Measures made at once
     /// each wait for a reading of their own, side by side, and
     /// none is begun while one known to be late is out.
-    pub(super) fn starts_under(files: &SystemFiles) -> Option<Self> {
-        Self::starts_under_by(&files.harness, files.harness_within, Looked::at)
+    pub(super) fn starts_under(sources: &super::Sources) -> Option<Self> {
+        Self::starts_under_from(sources, Looked::at)
+    }
+
+    /// [`Self::starts_under`] of the link `sources` name, waited
+    /// for as long as they say, and read by `look` where that is
+    /// another than the system's own way ([`Looked::at`]).
+    pub(super) fn starts_under_from(
+        sources: &super::Sources,
+        look: impl FnOnce(&Path) -> Option<Looked> + Send + 'static,
+    ) -> Option<Self> {
+        Self::starts_under_by(&sources.system.harness, sources.reads_within, look)
     }
 
     /// [`Self::starts_under`] of `link`, read by `look` where that
@@ -231,25 +239,25 @@ impl Looked {
     /// What stands at `link`, or none where no link does, a folder
     /// in its place being none.
     pub(super) fn at(link: &Path) -> Option<Self> {
-        Self::at_by(link, stands_at)
+        Self::at_by(link, || ())
     }
 
-    /// [`Self::at`], the build's file found by `stands` where that
-    /// is another than the system's own look ([`stands_at`]). The
-    /// place a look found is the place read, whatever the link, or
-    /// a link among its build's folders, is pointed at meanwhile.
-    pub(super) fn at_by(
-        link: &Path,
-        stands: impl FnOnce(&Path) -> Result<Option<PathBuf>, Unread>,
-    ) -> Option<Self> {
+    /// [`Self::at`], with `between` run once the look has found
+    /// the build's file ([`stands_at`]) and before that file is
+    /// read: the step a test moves the way at. The place a look
+    /// found is the place read, whatever the link, or a link among
+    /// its build's folders, is pointed at meanwhile.
+    pub(super) fn at_by(link: &Path, between: impl FnOnce()) -> Option<Self> {
         if !is_link(link) {
             return None;
         }
+        let found = stands_at(link);
+        between();
         // The real place is read, never the path told: read by
         // that, a way moved between the look and the read would be
         // followed anew.
-        let held = stands(link)
-            .and_then(|real| real.map_or(Ok(None), |real| text(&real).map_err(Unread::from)));
+        let held =
+            found.and_then(|real| real.map_or(Ok(None), |real| text(&real).map_err(Unread::from)));
         let named = matches!(held, Ok(None)).then(|| named_by(link)).flatten();
         Some(Self {
             held,
@@ -282,10 +290,14 @@ impl super::Sources {
     /// `builds` are measured from: as [`Self::here`], with the file
     /// its takes' endings are kept in and, where the node was told
     /// the link its sessions' harness stands at, that link alone in
-    /// the place of the harness's profile.
+    /// the place of the harness's profile. They hold what this
+    /// build's reader answers of a hypha's id, asked here, since a
+    /// node alone gathers these and the word is its build's to say
+    /// ([`super::TakesHyph::here`]).
     #[must_use]
     pub fn taking(builds: &crate::take::Given) -> Self {
         let mut sources = Self::here();
+        sources.takes_hyph = super::TakesHyph::here();
         sources.taken.clone_from(&builds.kept);
         if let Some(link) = &builds.starts_under {
             sources.system.harness.clone_from(link);
@@ -302,8 +314,16 @@ fn is_link(path: &Path) -> bool {
 
 /// Where the file that names the commit of the build `link` leads
 /// to really stands, each link on its way followed: the one place
-/// that is read, so what is looked at and what is read are never
-/// two. None where the build is gone or holds no such file, and why
+/// that is read, so what is looked at and what is read are one
+/// whatever a link on its way is pointed at after the look. They
+/// are two where a plain folder or the file on the real way is
+/// itself changed, for a link or for another, between the look and
+/// the read, which opens by name and follows a link laid there.
+/// Whoever can do that can lay a file of their own in the build's
+/// place, so it has this machine say nothing they couldn't have it
+/// say but forty of 0-9 and a-f that a file elsewhere holds alone,
+/// and its log told how such a file that holds other is not read.
+/// None where the build is gone or holds no such file, and why
 /// where the file is not the build's own to say: its way ends
 /// outside the build, where the deepest part of it that stands
 /// lies, or at a link that leads nowhere, or can't be followed.
@@ -315,9 +335,9 @@ fn is_link(path: &Path) -> bool {
 /// two. A way that leaves the build and ends at a file within it
 /// is read: that file is the build's own, though whoever writes
 /// where the way leads chooses which. So what another may lay at
-/// the end of a link is never said as this machine's word, and a
-/// build half laid is not read by its name.
-pub(super) fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
+/// the end of a link that stood at the look is never said as this
+/// machine's word, and a build half laid is not read by its name.
+fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
     let unread = |error: io::Error| Unread::from(format!("can't be read: {error}"));
     let build = match link.canonicalize() {
         Ok(build) => build,
@@ -380,7 +400,7 @@ fn told<R>(
 /// be a line of its own. The place a line says is where the way
 /// ended when that line was first said: a way moved to another end
 /// within the hour is told again only once the hour turns.
-pub(super) struct Unread {
+struct Unread {
     why: String,
     ends: Option<PathBuf>,
 }

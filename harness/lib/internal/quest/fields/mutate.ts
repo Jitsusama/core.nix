@@ -106,7 +106,7 @@ export function mutateQuestFrontMatter(
 		if (!parsed) {
 			return {
 				ok: false as const,
-				guidance: `Quest README ${path} has invalid frontmatter.`,
+				guidance: `Hypha README ${path} has invalid frontmatter.`,
 			};
 		}
 
@@ -121,7 +121,7 @@ export function mutateQuestFrontMatter(
 			if (!(err instanceof LeftUnread)) throw err;
 			return {
 				ok: false as const,
-				guidance: `This machine's sessions of the quest are kept in ${seatSessionsPath(questDir)}, and ${err.message}. Nothing was written, since a write would replace what it holds: make the file readable or move it aside, then try again.`,
+				guidance: `This machine's sessions of the hypha are kept in ${seatSessionsPath(questDir)}, and ${err.message}. Nothing was written, since a write would replace what it holds: make the file readable or move it aside, then try again.`,
 			};
 		}
 		const handed: QuestFrontMatter = beside
@@ -209,7 +209,7 @@ function keepBeside(questDir: string, seat: SeatSessions): string | undefined {
 		keepSeatSessions(questDir, seat);
 		return undefined;
 	} catch (err) {
-		return `This machine's sessions of the quest couldn't be kept in ${seatSessionsPath(questDir)}: ${whyUnwritten(err)}. Nothing was written.`;
+		return `This machine's sessions of the hypha couldn't be kept in ${seatSessionsPath(questDir)}: ${whyUnwritten(err)}. Nothing was written.`;
 	}
 }
 

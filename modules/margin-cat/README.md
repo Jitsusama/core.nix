@@ -111,8 +111,8 @@ when it isn't.
   beside its end or no further than two of its widths from where the bag
   goes. It gathers speed all the way, 150 ms for a fall of its own
   height and by the root of the height past that, never over 0.6 s, so a
-  long fall is a fast one; it lands in a squash, settles with one wag
-  and trots to her.
+  long fall is a fast one; it lands in a squash, is up out of it onto
+  its feet and trots to her, its wag kept for its hail beside her.
 
 It goes out the same ways: a gather and a push off into the bound, or a
 gather and a spring up until it's whole over the screen's top. Only the
@@ -130,9 +130,11 @@ wide top the trot ran to 9.2, and there it drops in now.
 It trots along her top, stops over two shorter steps where the bag
 goes, its tail going on a drawing as it stops, and sets the bag down.
 
-The bag is a satchel wider and taller than a letter (Joel, 2026-12-16:
-"the mailbag is smaller than the letters"). Worn, it hides none of the
-puppy; it comes down the puppy's far side as its head goes down, and
+The bag is a canvas pack, laid wider and taller than a letter (Joel,
+2026-12-16: "the mailbag is smaller than the letters"). Worn, it hangs
+across the puppy's trunk under its back's line, its head, back, tail
+and legs its own (19:24Z: "the bag on his back doesn't look great");
+it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
 pile, so no layer changes as it goes by. A letter in its jaws is drawn
 over the puppy, whole: under it the end at its chest was hidden, up to
@@ -164,6 +166,45 @@ and turned to her as it sits, square on to him for one drawing of each
 turn and never held so (Joel, 2026-12-15: "he just starees at me"). It
 sits side on, turned to her and the pile, wags, and looks up at her.
 
+Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
+a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
+rests 2.5 to 6 seconds and never on a beat. At ease most are small: a
+blink of 150 ms, two, an ear's twitch, up and back and one time in
+three twice, or a breath, which is one drawing in, a hold of under a
+second with no frame drawn, and one drawing out, about one rest in
+five, since at this size a breath is a sigh. About one in four is
+larger: a wag, a look up at her, a scratch, or lying down, which is a
+slide from its sit, its fore paws out under its head and its chest
+down after them, never a stand. A dog that lies down stays down: at
+its first rest its lids go half down and stay so most of a second, a
+rest of their own with no frame drawn, since lids that droop in a
+blink's time are a blink, and then shut, a doze held as one drawing,
+for 25 seconds at the least. Then, at one rest in six, so mostly
+after half a minute to a minute, it stirs: its lids half up for half
+a second, its eyes open, and up through its slide the other way
+about. For a letter, her leaving or a hail its eyes open at once and
+it's up. After a larger one its next is small and its rest from the
+longer half, so no two come back to back. Holding a letter
+out it blinks and breathes the same, the letter a row up with its
+mouth on the breath, and wags about once a minute and never within 25
+seconds of its last, since a letter held out must not nag. All of it
+clocks about 165 frames a minute at ease and 136 with a letter out,
+where its idles before clocked 504 and 226.
+
+Its head goes after her as she plays in sight of it, sat at ease: up at
+her once her square is 20 pixels over her ground and down under 8; and
+about on its seat once her middle is 24 pixels past its own, through
+the square-on drawing for five frames, back once she's 8 short of it.
+Turned about it does only the small things; looking up, none; and
+anything new that's wanted turns it back to the pile first. Its wag
+at a stop is kept for its hail beside her and for its waits; the
+fixed times of its round, a wait's sit-down and wags, a landing and a
+squat, are spread by a roll for each showing, a fifth either way or a
+frame; and a long shove of the pile is slower in its first drawing and
+over its last two pixels. Known wrong: holding a letter out its head
+doesn't go after her; sat with its bag on it has no blink or breath;
+and called from lying it gets to its feet through its old crouch.
+
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,
 and sits up holding the letter out inside two and a half seconds of
@@ -171,9 +212,12 @@ getting there; a forepaw flicks the others out of the bag, drawn back
 and then reached, and they slide out all together inside a third of a
 second as it goes to sit (`MarginCatFollows.js`'s `sweeps`). Those that
 come later, as it sits holding one out, still slide out by themselves
-as it wags. Come by her other side, it turns to her where the
-bag goes with both, the letter laid over it for the one drawing square
-on. Where it has no way in, her top ending short of the bag's place, or
+as it wags, and a pile that waited to close up, its top letters dealt
+with while its jaws were full, closes up as they come, two pixels a
+frame with them, so they lie where the pile's next letters do however
+often letters go and come. Come by her other side, it turns to her
+where the bag goes with both, the letter laid over it for the one
+drawing square on. Where it has no way in, her top ending short of the bag's place, or
 its bag is on beside her with no letter held, that letter is the first
 thing out of the bag. It backs no more than eight pixels: for a longer
 way it turns about and trots forwards. A letter he reads or answers is
@@ -187,7 +231,172 @@ following and not as leaving and coming back (Joel, 2026-12-15: "follow
 after the kitty when I move windows"; `MarginCatFollows.js`). It packs
 the moment she sets off: up off its seat and to the bag at its trot, a
 pixel a frame, where beside the pile it steps at half that; one rake of
-its forepaw takes the pile in; the bag goes on, and it springs from
+its forepaw takes the pile in; and the bag goes on, in about 1.7
+seconds.
+
+Where her way there is all along level tops and over the gaps between,
+it runs after her in sight (Joel, 2026-12-16: "the puppy, when moving
+across windows, needs to jump like the kitty instead of disappearing
+and reappearing"). Her screen says her seat to be, the ms till she sits
+on it and the tops her plan crosses (`doing.bound`). Packed, it stands
+with its bag on; in that turn the ledge is drawn at her seat to be and
+the puppy counted from there with no step of its own, drawn past her
+top's end to the screen's edge (`Follows.heads`), and it sets off after
+her (`Follows.runs`): turned to her first where it faced away, then
+along the tops to the bag's place by her seat, 46 pixels out, where it
+halts with one wag, its hail, and lays the pile out again as ever. It
+jumps each gap where she jumped it, in her shape and time: off the
+ground as its drawing comes over the further top's end, down as it's
+whole on the nearer, rising, tucked for a fifth of it about the top and
+reaching down, ten pixels up and 64 over the ground in 19 frames from
+its trot, flatter and sooner from its gallop, then its landing. Its
+pack hangs across its trunk, so nothing stands over its head and the
+three have eleven rows clear over each with a letter in its jaws: on
+his laptop a top window's top is one of its squares under the screen's,
+and it rises its whole arc all the same (`Follows.LEAPS`), from the
+ground up with no step as it leaves, held where it would pass those
+rows so its head is never cut off. A case reads the rows off the
+drawings, so a redrawn pack can't leave the rule behind. While
+she walks it trails her at her walk's pace (`Trots.hers`): two of its
+pixels a frame on his laptop's screen and three on his desk's, where a
+pixel of its is two thirds of one, its trot's drawings turning by the
+ground so no foot skates. Where she's more than 240 pixels ahead as she
+walks it gallops first, to close, and is down to its trot by 240
+(`Follows.trails`). By what her plan said it's never within 62 pixels of
+her and stops no sooner than a quarter of a second after she sits;
+where that needs it, it stands and watches her go first, its tail
+wagging now and then. Once she has sat it gallops to 64 pixels short of
+its stop, no pile lying there yet. It gallops once in a run: of closing
+first and of trotting till she sits, it takes the way that's there
+sooner. Her plan is only
+a plan, so the view holds it in the drawing it's in, never in the air,
+wherever its next would be nearer her than the bag's place
+(`MarginCatLedge.qml`'s `crowds()`). The pile lies on the side it comes
+from, since it never passes her. Packed as she's 200 pixels ahead, it
+halts about a second and a half after she sits, and the pile is laid a
+second and a half after that. Where she changes her mind as it runs,
+bound for another seat or for none it can run to, its run is cut short
+where it is, on her ground and never in the air: stood, through its
+gather where it galloped, and its hail, a third of a second, and it's
+set after her anew from there (`strays()`, `Follows.stops`), so it never
+runs on past her to a seat she left for another. Known wrong: while
+niri scrolls her window under her it's drawn where the tops will rest.
+
+Where her way climbs or drops, as to a stack's lower window, the next
+column's or a floating one, it can't climb as she does, and it goes
+after her in sight all the same, by a leap from top to top
+(`MarginCatHops.js` finds the way, `MarginCatLeaps.js` plays it). Her
+screen says every tile whole on the glass beside her seat to be
+(`doing.bound.tiles`). Packed, the ledge is drawn at her seat to be
+and the puppy counted from there, `lifted` as far as its own top is
+over hers or under it.
+
+It waits at the end of its own top its way leaves by
+(`MarginCatWaits.js`), so its run there is over before she lands: down
+a stack on the laptop it halts beside her 4.1 s after she's whole on
+her new top by either end, where waiting where it packed took 6.6. By
+the other end than hers it goes at its own gaits and, at a column's
+end, turns to face the window as its hop back wants. By hers it goes
+after her at her pace, the bag's place behind her while any of her
+square is on its top, and on to the very end at an easy trot once
+she's a whole square clear of the corner, so its square and hers
+never touch as she goes over it (`Waits.clears`): a dog goes to the
+edge and looks after the cat. There it waits turned the way she
+went, four pixels short at a column's end, where its turn to face
+the window takes it on. The view holds it the same where she tarries
+(`crowds`). It sits with its bag on where her plan
+has a second and a half left or more, since a dog that waits sits,
+and stands for less. Nothing it does there is by the clock (Joel,
+2026-12-16: "natural flow of what it does"): its head goes up after
+her as her square rises 20 pixels over its top and level under 8
+(`Waits.looks`), it blinks at most of its rests, and it wags once as
+she's whole on her new top, which is its "now", gets up and goes
+(`Waits.hails`, `Leaps.goes`). It sits tall before its pack, and a
+letter in its jaws goes with them, a row lower and two pixels on as
+it sits (`Waits.SAT`'s `jaws`, typed from the drawings). Every hold
+of its wait is one the script may stop at, and the want's key changes
+as her square is whole on her new top, so it's away within a tenth of
+a second. Where she turns back to a seat on the top it waits on, the
+ledge is drawn there and it runs to her along that top
+(`Hops.back`); for another window its way is found again from where
+it sits; with no way it goes by the air (`Leaps.quits`).
+
+- Down or up its own column it goes to the column's end that's the
+  shorter way round, turns to face the window, stands, squats and hops
+  back off the end, five pixels up; falls or springs beside the
+  window's side facing it, in the margin there; and comes in forward on
+  the next top's end. It never moves backward but in that one hop. It
+  may so come to her other side than the one it stood on, and the pile
+  is laid there, between them.
+- To the next column it goes forward all the way: off the inner end of
+  its top, down or up beside the next column's side in the gap, onto
+  that top's end; level tops between it jumps as in its run.
+- To or from a window that floats it goes in one arc, of at most 1.3
+  seconds and 480 pixels across, from as near where it stands as leaves
+  it a leap of 64, down as near the bag's place as that leap is easy.
+  That arc alone crosses a window's face.
+
+A hop beside a side takes what its height gives, up to 1.9 seconds. A
+fall of over half a second is drawn as its drop from above, bag and
+tail trailing up, landed through its landing with the bag settling;
+before a spring that long it gathers ten frames. Each drawing rises no
+further than its ink stays under the screen's top. On her top its last
+run is its run after her as on any top. On his laptop it halts beside
+her about 4.1 seconds after she's whole on her new top down a stack
+and 4.0 from the next column's top to a lower window, all of it
+seen. Where her mind changes as it waits, for a way it can't go by from
+its top, it's up from its seat and springs out from where it stands
+(`Leaps.quits`). Known wrong: its trot to the end it waits at is one
+step that can't be cut short, stood there its head doesn't go after
+her, and it's held mid-stride while she tarries behind it on its top;
+a hop of over 1.9 seconds, a top under 64 pixels wide on its
+way or more than one arc to a floating window, and it goes by the air;
+her old window closing under it isn't handled; and no case runs what
+her screen hands the ledge on a real climb.
+
+On a move between workspaces the row rides off with the one she left
+(below), and the puppy comes in behind her on the next
+(`MarginCatComes.js`): once she's whole on her new seat's top and
+walking to it, the ledge is drawn at her seat to be on the side she
+came from, and it's in over that end of her top, in the jump it makes
+from top to top where the top ends a gap short of the screen's edge,
+its bag on and the letter somebody waits on in its jaws. It trails her
+at her pace, never within 62 pixels of her as she walks and held by
+the view where she tarries (`crowds`), halts at the bag's place under
+a second after she sits, and lays the pile out. It's unseen until its
+way keeps that distance, so she's some 94 pixels along her top as it
+appears. Known wrong: where the end she came by is out in the screen,
+her seat is too near it for the pile, or she's sat before it's told,
+it comes only once she sits, as with new mail: over her top's end, or
+along the tops (below); and no case runs what her screen hands the
+ledge on a real move.
+
+With new mail, or come after a workspace slid off with it, where the
+pile's end of her top is out in the screen it comes to her along the
+tops (`Comes.enters`, `Comes.arrives`; Joel, 2026-12-16 19:24Z: "the
+puppy is not racing across the screen, he jumps up and down from the
+top"). It's in over the screen's edge on the pile's side in its jump,
+onto the top that ends within a bound of that edge, the nearest her
+top's height first; it lands at its gallop with no stand, takes each
+gap between tops in a jump and unlevel tops by a hop beside a side, as
+it goes after her on them (`Hops.heads`), and comes down through its
+trot for the last 64 pixels to its halt at the bag's place, the letter
+somebody waits on in its jaws all the way. On his laptop it halts 2.9
+to 3.7 seconds after the mail came, two or three windows side by side.
+On his desk monitor two windows side by side are 3.8 to 4.7 seconds.
+A way of over five seconds isn't taken (`Comes.LONGEST`, a cap and not
+its pace): then, as where no top ends beside that edge, it drops in
+beside her as above. Its laying out after is under two and a half
+seconds however many the letters, so the last of them lies still, or
+the one somebody waits on is held out, inside the 8.5 seconds no
+coming's news may take. Known wrong: onto a stack's lower window from
+the next column (6.1 seconds on his laptop) it drops yet; its way in
+is one stretch nothing cuts short until it's on her top; and gone
+after her by the air it drops yet.
+
+Where no top serves so, or where her next top has no room for it on the
+side it comes by, it goes after her by
+the air: with the bag on it springs from
 where the bag was with no turn and no wag, gone in about 1.7 seconds
 (1.3 with the letter somebody waits on in its jaws, 2.1 under the
 longest spring). It waits over the screen's top, unseen, and drops at
@@ -198,9 +407,9 @@ fan, and one shove of its nose takes it home: laid about 1.8 seconds
 after she sat, and then it goes to its seat as ever. With a letter
 waited on it lands with that in its jaws, flicks the rest out and
 hurries to its seat with it: held out inside two seconds of her
-sitting. On a hop of about a second it's still packing as she sits, so
-the pile is back three to four seconds after she set off; on a long
-walk of hers it's away for her walk and two seconds more. The ledge
+sitting. On a long walk of hers the pile is away for her walk and two
+seconds more, the puppy out of sight; onto a stack's lower window it
+lands up to 0.6 s after her. The ledge
 asks for this (`Letters.wants`' `after`) as she's off for another
 window or sat there, and not along the top it stands on.
 
@@ -238,11 +447,34 @@ comes to by their ends as before.
 Within 240 pixels of the pile nothing of it moves over two pixels a
 frame (`AGENTS.md`'s bar). Further off than that it goes at her chase's
 pace, four pixels a frame, and past 480 pixels at ten, so no way in is
-over five seconds on his laptop's top, or six across his monitor's. At
+over five seconds on his laptop's top. On his desk's screen, where a
+pixel of its is two thirds of one of the screen's, those two are six
+and fifteen, as fast to the eye on both, as her walk is (`Trots.far`'s
+`glass`, which the view says from its pixel). At
 those two paces it gallops, in the four drawings the theme has of it
 with its bag on: off in the first from whichever stride its trot was in,
 and down to its trot from the last. Its trot's drawings skated there
 until 2026-12-16.
+
+Moved to another workspace and back before the slide is done, the row
+rides home with the workspace she left and goes on as it lay, the puppy
+from the drawing it was held on (`MarginCatLetters.js`'s `slid()`, on her
+screen's `doing.back`). Her screen says the slide over a call before it
+says she's no longer moving, and the row was gone at once there until
+2026-12-16.
+
+Every case above holds the rule the round is planned with. That the view
+asks it rightly, `MarginCatLedge.qml` reading what her screen hands it,
+is held by `tests/margin-cat-ledge-view.qml`, which plays the ledge
+through Quickshell from the account's own files
+(`the-ledge-plays-what-her-screen-hands-it`): her setting off starts its
+pack, her sitting its drop, a slide of the ground holds the row, a row
+ridden home is kept, it's drawn past her top's end only on its way
+in, and her setting off along level tops has it pack, stand and run
+after her over the gap, held behind her where she tarries. It runs on
+the clock, so it holds what was planned and how things
+stand at each rest, and counts no frames. What her screen hands the
+ledge is `MarginCatScreen.qml`'s, and needs niri.
 
 ## The Puppy's Visit at Play
 
@@ -332,6 +564,34 @@ since its hail in passing is a fifth of a second and her eyes would
 only flicker. She glances only sat at rest and watched: never going,
 at play, stretching, in his hand or asleep, and the glance moves
 nothing, so it ends no rest and starts no walk.
+
+She tells it where she's going, too. The puppy followed her only once
+she sat, so on a long way of hers (a window's side climbed whole is
+seven seconds) the ledge lay empty for her walk and its own after
+(Joel, 15 December: "follow after the kitty when I move windows"). Her
+way is planned whole before her first step, so in the turn she sets off
+for another window the ledge is handed her seat to be and the
+milliseconds till she sits on it (`doing.bound`, from
+`MarginCatShown.js`'s `bound()`), and again each time the way is
+planned anew. It's null while she sits or plays, and on a workspace's
+slide until niri has said her new column. Under the launcher's card her
+clock is held and the time isn't said again, so she sits later than
+told by as long as the card was up. With them go that seat's tile
+(`bound.column`) and, for a walk, the tops her plan crosses in order
+(`bound.tops`, from `tops()`), her own first and her seat's last: null
+where her way is anything but walks along level tops and leaps over the
+gaps between, so a climb, a fall, a top at another height or a floating
+window says none, and so does a workspace's move. With those goes
+every tile of her workspace that's whole on the glass (`bound.tiles`,
+from `glass()`), from the left and down each stack, so where her way is
+a climb the puppy can still go by other tops, leap by leap. All are as
+her plan had them, the tiles where niri will bring them to rest. What
+the puppy makes of them is the ledge's. The same list is said beside
+`bound` whatever she does (`doing.tiles`), sat too and never null, an
+empty list where no tile is whole on the glass: the puppy's first
+coming goes along those tops from the screen's edge (Joel, 2026-12-16
+19:24Z: "the puppy is not racing across the screen, he jumps up and
+down from the top").
 
 ## Her Yarn
 

@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 
+use super::super::far::{asking, dialled, handed, said};
 use super::super::presence;
 use super::super::reads::{client_of, worker_below, worker_machine};
 use crate::node::{Shared, document, hyphae};
@@ -57,10 +58,8 @@ fn chemosense(words: &[&str], most: u64) -> Value {
 }
 
 // A session on a worker machine can't open its node's own socket, so
-// the ask that names the quest whose record holds its context reached
-// no cell there (Joel, 7 December 2026: «a clean mechanism to grab
-// these without having direct file access and instead some sort of
-// distributed querying mechanism»).
+// the ask that names the quest whose record holds its context is
+// answered at the worker's.
 #[tokio::test]
 async fn a_fenced_hold_is_answered_which_quests_say_its_words_as_the_nodes_own_socket_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -187,5 +186,214 @@ async fn a_chemosense_is_a_connections_first_and_only_ask() {
         refused,
         json!({"Err": "a watch or a read is asked on a connection of its own"}),
         "a connection holding a presence is answered none"
+    );
+}
+
+/// Skiff as a worker hanging from osprey, its node sharing the store
+/// [`sharing`] lays, the asking process in a fenced hold.
+fn hanging(dir: &Path) -> Shared<Memory> {
+    let mut machine = sharing(worker_machine(dir, Some("\"fence\"")), dir);
+    machine.lends_from = Some("osprey".into());
+    machine
+}
+
+/// What a link osprey dialled says as it connects, carrying a
+/// chemosense where `carries`.
+fn carry(carries: bool) -> Value {
+    json!({"Carry": {
+        "machine": "osprey", "reopens": true, "hyphae": true, "chemosense": carries,
+    }})
+}
+
+/// What skiff's node says of its own records to night and repack.
+fn skiffs() -> Value {
+    json!({
+        "rows": [{
+            "quest": KESTRL, "title": "Teach Kestrel to Hover", "document": "README.md",
+            "passage": "--- status: active --- # Teach Kestrel to Hover The night repack of \
+                        world is stopped since the grant ran out.",
+        }],
+        "kept_home": 0, "unread": 0, "quests": 2, "saying": [2, 1],
+    })
+}
+
+/// What osprey's node says of its own records to the same words.
+fn ospreys() -> Value {
+    json!({
+        "rows": [{
+            "quest": "QEST-20261201-HOMEQ1", "title": "Why the Repack Stopped",
+            "document": "plans/PLAN-20261201-GRANT1.md",
+            "passage": "The night repack waits on a grant that ran out on 30 November.",
+        }],
+        "more": 3, "kept_home": 2, "unread": 1, "quests": 40, "saying": [9, 4],
+    })
+}
+
+/// A link's answer of one machine's records, `said`, under the name
+/// `machine`.
+fn answer_of(machine: &str, said: &Value) -> Value {
+    json!({"Ok": {"Chemosense": {"machines": [{"machine": machine, "said": said}]}}})
+}
+
+// A cell on a worker machine lacks context its maker's records
+// hold: its own node holds only what the worker was given. The words
+// go to the maker's node over the link it dialled, and its rows come
+// back under its name.
+#[tokio::test]
+async fn a_worker_machines_node_asks_the_machine_it_hangs_from_the_same_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut lines, mut writing) = dialled(&machine, &carry(true)).await;
+
+    let mut read = asking(&machine, chemosense(&["night", "repack"], 5));
+    let asked = handed(&mut lines, &mut read).await;
+    said(
+        &mut writing,
+        &json!({"ask": 0, "reply": answer_of("a-name-of-its-own", &ospreys())}),
+    )
+    .await;
+
+    assert_eq!(
+        asked,
+        json!({"ask": 0, "asked": {"Chemosense": {
+            "asked": {"words": ["night", "repack"], "most": 5},
+            "by": "the worker's session in 5e551011", "held": "5e551011",
+        }}}),
+        "the words and the bound as they were asked, and which hold of the machine asked"
+    );
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()},
+            {"machine": "osprey", "said": ospreys()},
+        ]}}}),
+        "its own records first, then its maker's, under the name the link knows it by"
+    );
+}
+
+// The other end chooses what it answers, and a session reads it as
+// that machine's own records: an answer past a bound is left out
+// whole and never cut.
+#[tokio::test]
+async fn a_makers_answer_past_a_bound_is_left_out_whole_and_the_maker_said_silent() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut lines, mut writing) = dialled(&machine, &carry(true)).await;
+    let with = |change: &dyn Fn(&mut Value)| {
+        let mut said = ospreys();
+        change(&mut said);
+        answer_of("osprey", &said)
+    };
+    let two = json!({"Ok": {"Chemosense": {"machines": [
+        {"machine": "osprey", "said": ospreys()}, {"machine": "tern", "said": ospreys()},
+    ]}}});
+    let past = [
+        with(&|said| said["rows"] = json!([said["rows"][0], said["rows"][0]])),
+        with(&|said| said["rows"][0]["passage"] = json!("n".repeat(361))),
+        with(&|said| said["rows"][0]["passage"] = json!("night\nrepack")),
+        with(&|said| said["rows"][0]["quest"] = json!("../QEST-20261201-HOMEQ1")),
+        with(&|said| said["rows"][0]["title"] = json!("t".repeat(201))),
+        with(&|said| said["rows"][0]["document"] = json!("d".repeat(256))),
+        with(&|said| said["saying"] = json!([9, 4, 1])),
+        with(&|said| said["quests"] = json!(u64::from(u32::MAX) + 1)),
+        two,
+        json!({"Ok": {"Hypha": {"record": {"id": KESTRL}}}}),
+    ];
+    for (ask, answer) in past.iter().enumerate() {
+        let mut read = asking(&machine, chemosense(&["night", "repack"], 1));
+        handed(&mut lines, &mut read).await;
+        said(&mut writing, &json!({"ask": ask, "reply": answer})).await;
+
+        let reply = read.await.expect("the asker's run");
+
+        let machines = &reply["Ok"]["Chemosense"]["machines"];
+        assert_eq!(machines[0]["machine"], json!("skiff"), "{reply}");
+        assert!(machines[0]["said"].is_object(), "its own stand: {reply}");
+        let silent = machines[1]["silent"].as_str().unwrap_or_default();
+        assert!(
+            machines[1]["machine"] == json!("osprey")
+                && machines[1].get("said").is_none()
+                && silent.starts_with("osprey answered a chemosense "),
+            "answer {ask} is left out whole: {reply}"
+        );
+    }
+}
+
+// A machine is said with what its node said or with why it said
+// nothing, one of the two. A reader that took the rows of an answer
+// holding both would say as a machine's records what the same answer
+// calls silent, so one holding both, or neither, is no answer.
+#[tokio::test]
+async fn a_makers_answer_that_says_both_or_neither_is_no_answer_and_the_maker_said_silent() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut lines, mut writing) = dialled(&machine, &carry(true)).await;
+    let one = |one: Value| json!({"Ok": {"Chemosense": {"machines": [one]}}});
+    let neither_one = [
+        one(json!({"machine": "osprey", "said": ospreys(), "silent": "it is busy"})),
+        one(json!({"machine": "osprey"})),
+    ];
+    for (ask, answer) in neither_one.iter().enumerate() {
+        let mut read = asking(&machine, chemosense(&["night", "repack"], 5));
+        handed(&mut lines, &mut read).await;
+        said(&mut writing, &json!({"ask": ask, "reply": answer})).await;
+
+        let reply = read.await.expect("the asker's run");
+
+        let machines = &reply["Ok"]["Chemosense"]["machines"];
+        assert!(machines[0]["said"].is_object(), "its own stand: {reply}");
+        assert_eq!(
+            machines[1],
+            json!({
+                "machine": "osprey",
+                "silent": "osprey answered a chemosense past its bounds, so none of it is said",
+            }),
+            "answer {ask} is no machine's records: {reply}"
+        );
+    }
+}
+
+// A maker that says nothing costs a session none of its own node's
+// rows: why it said nothing stands in its place, on one line.
+#[tokio::test]
+async fn a_maker_that_answers_no_chemosense_is_said_silent_beside_this_machines_rows() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let ask = || asking(&machine, chemosense(&["night", "repack"], 5));
+    let silent = |why: &str| {
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()}, {"machine": "osprey", "silent": why},
+        ]}}})
+    };
+
+    let (older, _held) = dialled(&machine, &carry(false)).await;
+    let from_before = ask().await.expect("the asker's run");
+    drop(older);
+
+    assert_eq!(
+        from_before,
+        silent("osprey's link here is too old to carry a chemosense"),
+        "a link from before the ask is handed none"
+    );
+
+    let (mut lines, mut writing) = dialled(&machine, &carry(true)).await;
+    let mut read = ask();
+    let asked = handed(&mut lines, &mut read).await;
+    let refusal = format!(
+        "osprey answers skiff\none chemosense at a time{}",
+        " x".repeat(200)
+    );
+    said(
+        &mut writing,
+        &json!({"ask": asked["ask"], "reply": {"Err": refusal}}),
+    )
+    .await;
+    let refused = read.await.expect("the asker's run");
+
+    let shown: String = refusal.replace('\n', " ").chars().take(200).collect();
+    assert_eq!(
+        refused,
+        silent(&shown),
+        "its refusal is said on one line of 200 letters at the most"
     );
 }

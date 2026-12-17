@@ -34,7 +34,10 @@ import {
 } from "../../../../lib/internal/fence/fence-git-root.ts";
 import { routedPackedRefs } from "../../../../lib/internal/fence/fence-git-route.ts";
 import { gitRun } from "../../../../lib/internal/sandbox/tree-git.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
+import { socketFolder } from "../../../setup/temp-root.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+import { CONNECT_FROM_ITS_FOLDER } from "./support/socket-from-its-folder.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -49,7 +52,12 @@ describe.skipIf(bwrap === undefined)(
 		let temp: string;
 		/**
 		 * Stand-ins for the real `/tmp`'s code caches, outside the home
-		 * folder as those are, so no run touches the machine's own.
+		 * folder as those are, so no run touches the machine's own. They lie
+		 * in the run's own folder of the real `/tmp`, where the run has one,
+		 * and so are the account's alone, as the real ones are. A session's
+		 * temp folder hands its group on to what is made in it, by its mode
+		 * and its ACL, and the fence's overlay takes no write over a file
+		 * whose group the fence's user namespace doesn't map.
 		 */
 		const caches = () => [join(temp, "compiled"), join(temp, "jiti")];
 
@@ -70,7 +78,7 @@ describe.skipIf(bwrap === undefined)(
 
 		beforeAll(async () => {
 			home = realpathSync(mkdtempSync(join(tmpdir(), "fence-bwrap-")));
-			temp = realpathSync(mkdtempSync(join(tmpdir(), "fence-bwrap-tmp-")));
+			temp = realpathSync(socketFolder("fence-bwrap-tmp-"));
 			template = await freshRepo("fence-bwrap");
 			checkout = join(home, "src", "r");
 			mkdirSync(checkout, { recursive: true });
@@ -416,9 +424,12 @@ describe.skipIf(bwrap === undefined)(
 	},
 );
 
-/** A script for node that exits 0 once it connects to its socket. */
+/**
+ * A script for node that exits 0 once it connects to its socket, from
+ * inside the socket's folder, however long that folder's path is.
+ */
 const CONNECT = [
-	"const s = require('node:net').connect(process.argv[1]);",
+	CONNECT_FROM_ITS_FOLDER,
 	"s.on('connect', () => process.exit(0));",
 	"s.on('error', () => process.exit(2));",
 ].join(" ");
@@ -428,7 +439,7 @@ function serve(path: string): Promise<Server> {
 	return new Promise((settle, fail) => {
 		const server = createServer((socket) => socket.end());
 		server.once("error", fail);
-		server.listen(path, () => settle(server));
+		server.listen(socketName(path), () => settle(server));
 	});
 }
 

@@ -108,6 +108,11 @@ export interface ConversationOptions {
 	readonly keptDir?: string;
 	/** Whether to keep requests on disk; `PI_COMPACTION_KEEP_REQUEST`. */
 	readonly keep?: boolean;
+	/**
+	 * Told the request a session's start took back from disk, for what
+	 * else is lost with the process that sent it.
+	 */
+	readonly taken?: (sessionId: string, sent: SentRequest) => void;
 }
 
 /**
@@ -161,6 +166,7 @@ export function conversationProvider(
 		sent = null;
 		if (!keep) return;
 		sent = takeKeptRequest(keptDir, sessionId);
+		if (sent) options.taken?.(sessionId, sent);
 		sweepKeptRequests(keptDir);
 	});
 	pi.on("session_shutdown", async (event, ctx) => {

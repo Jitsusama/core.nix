@@ -124,7 +124,7 @@ fn misnamed(
         return None;
     }
     let line = format!(
-        "{} runs here, yet its quest's record has it on {host}: if that is this machine, \
+        "{} runs here, yet its hypha's record has it on {host}: if that is this machine, \
          which cadence reads as {here}, no session whose record names it is started again.",
         s.address
     );
@@ -1764,7 +1764,7 @@ mod tests {
         );
         let left = [
             Verdict::Alive,
-            Verdict::Left("its quest is concluded".into()),
+            Verdict::Left("its hypha is autolysed".into()),
             Verdict::Stranded("its host is down".into()),
         ]
         .map(|verdict| still_died(&top, verdict));
@@ -1778,7 +1778,7 @@ mod tests {
             left,
             [
                 line("it runs again"),
-                line("its quest is concluded"),
+                line("its hypha is autolysed"),
                 line("its host is down"),
             ],
             "one reopened, ended or stranded while earlier starts waited is started, or \
@@ -2037,7 +2037,7 @@ mod tests {
                  {status}\n    process:\n      hostId: desk\n---\n# Q\n"
             )
         };
-        fs::create_dir_all(store.join("Q")).expect("a quest's folder");
+        fs::create_dir_all(store.join("Q")).expect("a hypha's folder");
         let record = |status: &str| {
             fs::write(store.join("Q/README.md"), readme(status)).expect("its README");
         };
@@ -2066,7 +2066,7 @@ mod tests {
         assert_eq!(
             read(&[]),
             Verdict::Left("it was ended (ended)".into()),
-            "one ended through its quest's record meanwhile read as died still"
+            "one ended through its hypha's record meanwhile read as died still"
         );
     }
 
@@ -2277,7 +2277,7 @@ mod tests {
         // A whole quest is a bare README: only the short one keeps a
         // folder of machines' files, and a torn file in it.
         for named in ["WHOLE", "SHORT"] {
-            fs::create_dir_all(store.join(named)).expect("a quest's folder");
+            fs::create_dir_all(store.join(named)).expect("a hypha's folder");
             fs::write(store.join(named).join("README.md"), readme).expect("its README");
         }
         let torn = store.join("SHORT/attachments/sessions-from-torn.json");
@@ -2295,7 +2295,7 @@ mod tests {
             ),
             (Some((None, 2)), Some((Some(true), 2)), None),
             "a record short a file wasn't marked with what was left out, one read whole \
-             was, a session of either was lost, or a quest with no README was read as one"
+             was, a session of either was lost, or a hypha with no README was read as one"
         );
         // The README has the session on room-7, which leaves it there;
         // judged on that room, it is told with the file that was left out.
@@ -2325,7 +2325,7 @@ mod tests {
                 &mut defects,
             )
         };
-        let line = "ADDR01 runs here, yet its quest's record has it on room-7: if that is this \
+        let line = "ADDR01 runs here, yet its hypha's record has it on room-7: if that is this \
                     machine, which cadence reads as desk, no session whose record names it \
                     is started again.";
         assert_eq!(
@@ -2367,7 +2367,7 @@ mod tests {
                 "---\nid: Q\nstatus: active\nsessions:\n  - id: one\n    cwd: /a\n    status: \
                  active\n    process:\n      hostId: {host}\n---\n# Q\n"
             );
-            fs::create_dir_all(store.join(named)).expect("a quest's folder");
+            fs::create_dir_all(store.join(named)).expect("a hypha's folder");
             fs::write(store.join(named).join("README.md"), readme).expect("its README");
         }
         let read = |named: &str| recorded(&store, &of(named));
@@ -2380,7 +2380,7 @@ mod tests {
                 read("").is_some(),
             ],
             [true, false, false, false, false],
-            "a quest named as a path was read, or one named plainly wasn't"
+            "a hypha named as a path was read, or one named plainly wasn't"
         );
         let said = |named: &str| {
             let (mut memory, mut defects) = (Memory::default(), Vec::new());
@@ -2396,7 +2396,7 @@ mod tests {
         };
         let line = |host: &str| {
             format!(
-                "ADDR01 runs here, yet its quest's record has it on {host}: if that is this \
+                "ADDR01 runs here, yet its hypha's record has it on {host}: if that is this \
                  machine, which cadence reads as desk, no session whose record names it is \
                  started again."
             )

@@ -75,7 +75,7 @@ describe("the count of the person's lines, in words", () => {
 		expect(text.split("\n")).toEqual([
 			`By the record kept on this machine, between ${at(FROM)} and ${at(TO)} the person said 3 lines to 2 sessions.`,
 			`- ABCD12 on QEST-20261204-ABC123: 2 lines, first ${at(NOON)}, last ${at(NOON + 2 * MINUTE)}`,
-			`- DCBA43 on no quest: 1 line, at ${at(NOON + MINUTE)}`,
+			`- DCBA43 on no hypha: 1 line, at ${at(NOON + MINUTE)}`,
 			`The record here runs from ${at(NOON - 24 * HOUR)} to ${at(NOON + 2 * MINUTE)}.`,
 			CLOSING,
 		]);
@@ -160,7 +160,7 @@ describe("the count of the person's lines, in words", () => {
 
 		expect(text).toContain("the person said 2 lines to 1 session.");
 		expect(text).toContain(
-			`- ABCD12 on no quest: 2 lines, first ${at(NOON)}, last ${at(NOON + 2 * MINUTE)}, and 1 handed to it as it started`,
+			`- ABCD12 on no hypha: 2 lines, first ${at(NOON)}, last ${at(NOON + 2 * MINUTE)}, and 1 handed to it as it started`,
 		);
 		// A start's words are a script's, a reopen's or the person's own.
 		expect(text).toContain(

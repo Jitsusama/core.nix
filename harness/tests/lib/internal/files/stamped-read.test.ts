@@ -3,6 +3,7 @@ import {
 	readFileSync,
 	renameSync,
 	rmSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -55,6 +56,40 @@ describe("a stamped read", () => {
 
 		expect(readStamped(kept, path, read)).toBe("second");
 		expect(parses).toBe(2);
+	});
+
+	it("hands a read what the file read as, where only its time moved", async () => {
+		const before: (string | undefined)[] = [];
+		const saying = (text: string) => (_: string, was?: string) => {
+			before.push(was);
+			return text;
+		};
+		const touch = (minutes: number) => {
+			const when = new Date(Date.UTC(2026, 11, 16, 20, minutes));
+			utimesSync(path, when, when);
+		};
+		writeFileSync(path, "words");
+		readStamped(kept, path, saying("first"));
+		touch(1);
+		readStamped(kept, path, saying("second"));
+		touch(2);
+		await readStampedOff(kept, path, async (at, was) =>
+			saying("third")(at, was),
+		);
+		// Written in place at another size, then a new file of that size.
+		writeFileSync(path, "other words");
+		readStamped(kept, path, saying("fourth"));
+		writeFileSync(join(dir, "next.tmp"), "words again");
+		renameSync(join(dir, "next.tmp"), path);
+		readStamped(kept, path, saying("fifth"));
+
+		expect(before).toEqual([
+			undefined,
+			"first",
+			"second",
+			undefined,
+			undefined,
+		]);
 	});
 
 	it("keeps what an unreadable file read as, until it changes", () => {

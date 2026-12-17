@@ -225,7 +225,7 @@ const REALM_SOCKET = /^([a-z][a-z0-9-]{0,31})\.sock$/;
  * and the realm this process was told where it serves none, as on a
  * machine whose sessions ask a node through another socket.
  */
-function realmsHere(): string[] {
+export function realmsHere(): string[] {
 	const dir = socketsDir();
 	let files: string[] = [];
 	try {

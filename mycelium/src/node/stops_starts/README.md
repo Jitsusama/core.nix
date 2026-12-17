@@ -20,8 +20,10 @@ What `../stops_starts.rs` keeps in files of their own:
   at a later look, or left up and given work again.
 - `starts.rs`: how an armed node starts a machine where its
   watch would start one: the file of the machines it stopped by
-  a look, which of them a look starts and how seldom, and the
-  asking itself, by the book's make or the arming file's line.
+  a look, which of them a look starts and how seldom, which
+  machine another stopped it starts where it has none of its
+  own to ask, and the asking itself, by the book's make or the
+  arming file's line.
 - `tests/`: the cases of those four.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens

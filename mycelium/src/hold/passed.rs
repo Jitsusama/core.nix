@@ -141,6 +141,15 @@ pub(super) fn boot_left(path: &Path, stamp: &Stamp) -> bool {
     true
 }
 
+/// How far the system has said what [`boot_left`] judges a record
+/// against: whether it has named this boot, and, on a Mac, whether
+/// it has said when this boot began. Each is kept once read, so two
+/// answers alike here judge every record alike.
+pub(super) fn boot_said() -> (bool, bool) {
+    let began = cfg!(target_os = "macos") && boot_began().is_some();
+    (boot_id().is_some(), began)
+}
+
 /// Whether `written` is before this boot began by more than
 /// [`CLOCK_SET_BY`]; not where either is unknown.
 fn written_before_boot(written: Option<SystemTime>) -> bool {

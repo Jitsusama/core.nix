@@ -1,0 +1,7 @@
+{
+	"name": "NEED_CELL_SPEND_MOST_USD",
+	"where": "lib/mesh/need-start.ts",
+	"number": 40,
+	"unit": "US dollars",
+	"why": "The most a cell started for a need may spend in model calls, as its own log counts them: room to answer a need or land a small change, and little enough that a need nobody weighed can't run up a day's spend."
+}

@@ -80,7 +80,12 @@ let
   # about; the eyes and nose are the darkest itself. The weights are by
   # eye, on Osaka Jade and Flexoki Light at the screen's own size: an
   # outline dark enough to hold its shape over a bright window, a shade
-  # that still reads as the voice.
+  # that still reads as the voice. What an animal wears and isn't of it,
+  # the puppy's pack, is canvas: the theme's muted colour (`%`), a tone
+  # lighter on a light theme, and that a tone darker for its flap (`&`),
+  # so it stands off its coat and off a letter's cream on either theme.
+  # The letters in its mouth are in a letter's own shades, a made
+  # thing's: its light (`~`), its shade (`;`) and its face (`:`).
   mix = import ../theme/mix.nix { inherit lib; };
   tones =
     let
@@ -96,11 +101,18 @@ let
         "w" = lightest;
       };
       outline = mix 0.38 colours.voice darkest;
+      canvas = if dark then colours.muted else mix 0.8 colours.muted lightest;
+      paper = shades colours.text;
     in
     {
       alive = shades colours.voice // {
         "@" = outline;
         "o" = darkest;
+        "%" = canvas;
+        "&" = mix 0.68 canvas darkest;
+        "~" = paper."'";
+        ";" = paper."=";
+        ":" = paper."+";
       };
       # The made things beside them (modules/theme/things.nix), for
       # Theme.made: the same shades mixed from the text's colour, so a
@@ -1085,6 +1097,20 @@ in
       How many seconds with nothing typed or moved count as Joel being away,
       while a notice on screen waits rather than counting down, so one that
       comes while he's gone is there when he's back.
+    '';
+  };
+
+  options.jitsusama.quickshell.notices.waitOutCalls = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether a notice that comes while a call is on on this machine waits
+      for the call's end before it's shown, so no card draws over the
+      people Joel is talking with (2026-12-15: "silence the bell in calls
+      for sure"). It stays open where Super+N reaches it, and takes the
+      arrival line once the call is over. A critical one, his safe word
+      and a meeting of his with others that has begun show through the
+      call. Off, every notice shows as it comes, call or none.
     '';
   };
 
@@ -2429,7 +2455,7 @@ in
               // own file (modules/notices), not from here.
               readonly property var notices: ${
                 object {
-                  inherit (config.jitsusama.quickshell.notices) away opens;
+                  inherit (config.jitsusama.quickshell.notices) away opens waitOutCalls;
                   # Whether the arrival line shows anything: the notices
                   # daemon holds each notice back by the reach itself.
                   cards = lib.elem config.jitsusama.quickshell.notices.reach [

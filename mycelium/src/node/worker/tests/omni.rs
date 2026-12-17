@@ -1,6 +1,7 @@
 //! What a worker's message carries for its harness alone: one `omni`
 //! object, kept as said within its bounds, in which the node reads
-//! nothing.
+//! nothing. And what its harness says it `bears`, kept only as the
+//! one word a node knows.
 
 use super::*;
 
@@ -187,4 +188,30 @@ fn an_omni_that_is_no_object_or_past_a_bound_refuses_the_message() {
         format!("its omni nests 10 deep, and a worker says one at most 8 deep. {ENDS_DEEP}"),
         "one past both is refused for how deep it nests"
     );
+}
+
+// A worker's message was written again with only the fields the
+// mesh reads, so what it said it bears was let go and it went on as
+// one that bore nothing. The one word known is kept, for the judge
+// of what leaves a machine to be asked of where it lands, and any
+// other refuses the message, which no link would carry.
+#[test]
+fn a_worker_says_what_its_message_bears_only_by_the_one_word_a_node_knows() {
+    let said = |bears: Value| {
+        let mut message = message(NOW, &["@P9R1KI"], "question");
+        message["bears"] = bears;
+        rebuilt(&message, &holding(), PID, NOW).map(|(_, body)| body["bears"].clone())
+    };
+    assert_eq!(said(json!("typed-line")), Ok(json!("typed-line")));
+    assert_eq!(said(Value::Null), Ok(Value::Null), "none said is none kept");
+    for other in [json!("voice-note"), json!(true)] {
+        let refused = said(other.clone()).expect_err("a word unknown is refused");
+        assert_eq!(
+            refused,
+            "its `bears` says a word this node's build doesn't know, and no link carries a \
+             message so: say it without `bears`, or once this machine's node is of a later \
+             build",
+            "{other}"
+        );
+    }
 }

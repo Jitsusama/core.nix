@@ -37,8 +37,9 @@
     {
       "id": "jobs:quest",
       "in": "jobs",
-      "name": "Quest",
-      "term": "Agents/quest"
+      "once": ["Quest"],
+      "name": "Hypha",
+      "term": "Agents/hypha"
     },
     {
       "id": "jobs:session",

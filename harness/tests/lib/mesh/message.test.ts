@@ -52,6 +52,13 @@ describe("an envelope", () => {
 		);
 	});
 
+	it("keeps the word it says it bears, and none it does not know", () => {
+		const bearing = { ...message(), bears: "typed-line" };
+		expect(messageFrom(bearing)).toEqual(bearing);
+		expect(messageFrom({ ...message(), bears: "a-call" })).toEqual(message());
+		expect(messageFrom({ ...message(), bears: true })).toEqual(message());
+	});
+
 	it("keeps an end on the person's word only beside the hold it answers", () => {
 		const ending = { ...message(), re: "0-X-1-bbbb", endsHold: true };
 		expect(messageFrom(ending)).toEqual(ending);

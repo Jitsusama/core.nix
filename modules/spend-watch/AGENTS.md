@@ -782,8 +782,10 @@ feed speaks.
 - **Pace.** A pass costs about half a second on four months of heavy use
   (700,000 turns), because the history keeps each hour's turns summed as
   they're added, and a pass reads those rather than the turns. The daemon
-  keeps those sums in memory and rereads only the hours `hour_moves` says
-  moved since its last pass. The machine drops them from its cache within
+  keeps those sums in memory, and the ones waste and work are read from
+  (`src/wasted.rs`), and rereads only the hours `hour_moves` says
+  moved since its last pass; a wake between passes asks the history
+  nothing unless a feed's line came. The machine drops them from its cache within
   30 seconds, so every pass used to read them back off the disk: about 60 MB a pass
   on 2026-11-24, 1.3 to 3.6 MB a second. A name those sums and a pass's
   pieces bear (a session, a model, a quest, a budget) is held once by
@@ -796,11 +798,8 @@ feed speaks.
   (`examples/picture_memory.rs`): on that Mac that day, each read after
   the first taking one hour again, it said 209 MB after one read, 204 MB
   after two and 248 MB after each of the third to the eighth, the picture
-  still held. It says two figures a read, and those are the first of each
-  pair. They are a picture's memory on one Mac and less than a daemon's:
-  its history holds that many hour rows and no turns but the one a
-  session spends between reads, and no log is read and no detector runs. The
-  crate's checks compile it and none runs it, and why the third read adds
+  still held. They are a picture's memory on one Mac and less than a
+  daemon's, as the example says, and why the third read adds
   about 40 MB that later ones don't isn't known. Finding the
   logs is the other cost: on 2026-11-22 the reviewers' pattern read 36,295
   folders for 1,283 logs, 42 seconds a walk on a busy disk and about 4 MB
@@ -813,16 +812,18 @@ feed speaks.
   restarted, saying so and why once in its journal, and each poll is a
   whole walk, the old cost. A count that looks late, or a daemon polling,
   is mended by `systemctl --user restart spend-watch`, which forgets what's
-  settled at the price of one whole walk. It runs at
-  most every 30 seconds while the logs grow and every five minutes while
-  they don't. A slow pass waits four times as long as it took before the
-  next, up to two minutes, since a pass reads its hours from the history,
-  and once the machine drops them from memory each pass reads them from
-  the disk again. On 24 November that was about 60 MB in a pass of 8 to
-  40 seconds, 1.3 to 3.6 MB a second at the busy pace; the half second above
-  is a pass whose hours are still in memory. The two-minute cap bounds how
-  late a warning comes and keeps `budgets.json` within the eleven minutes
-  below, and a pass longer than it says so in the journal, with each of
+  settled at the price of one whole walk. It runs five
+  minutes after its last pass ended, whether the logs grow or not, as
+  soon as its socket is asked to `refresh`, and at once as it starts;
+  a pass that failed is tried again half a minute on, and a laptop
+  woken past the five minutes passes at once. The shell's figures, a
+  feed's record, a warning and the pace a feed is told come up to five
+  minutes and a pass late, and the harness's runs and quests bring no
+  pass.
+  `budgets.json` stays inside the eleven minutes below for passes up to
+  two and a half minutes, a minute and a half where one between fails:
+  `BETWEEN`, `SLOW` and `RETRY` in `src/daemon.rs` say why. A pass
+  longer than two minutes says so in the journal, with each of
   its steps' time, the megabytes and page faults its thread waited on, and
   the pages the service swapped in from the disk and from compressed
   memory, so the step it waited in and what it waited for are named. The
@@ -858,7 +859,7 @@ feed speaks.
   a pass that is counted from when the pass writes its own status;
   once it has ended, from the end of its clearing, a few steps later.
   So a pass that works but reaches its write more than about six
-  minutes in, nine while the logs grow, reads as a stopped watch from
+  minutes in reads as a stopped watch from
   eleven minutes after the last pass ended until it writes; the
   journal says so once a silence, as the first step ends past that,
   where a pass that fails says so only at its end. A pass that begins
@@ -950,8 +951,9 @@ its five hours and its week, and the module gives it to a machine as
 `examples/` holds the measures run by hand and by nothing else, each a
 Cargo example the tests' build and clippy compile: `picture_memory.rs`
 takes again what a picture of a long history holds in memory, as Pace
-says above. They are part of what the package builds from, so an edit
-to one starts the watcher again at the update that carries it.
+says above, and `pass_reads.rs` what a pass reads of one. They are
+part of what the package builds from, so an edit to one starts the
+watcher again at the update that carries it.
 
 [1]: home.nix
 [2]: contract/README.md

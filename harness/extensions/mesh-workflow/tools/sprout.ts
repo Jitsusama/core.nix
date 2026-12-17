@@ -3,9 +3,10 @@
  * cell of its own and tied to this one, as the launcher's Start New
  * Work and `mycelium sprout` start it.
  *
- * From a seat a worker's account runs it begins a lane instead, below
- * the seat's own hold or on a machine beside its own, the latter asked
- * under a name so that asking again joins it.
+ * From a session a worker's account runs it begins a lane instead,
+ * below the session's own hold or on a machine beside its own. Every
+ * start is asked under a name, the call's own where it brings none,
+ * so that asking again joins it.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -17,6 +18,8 @@ import {
 } from "../../../lib/internal/session/person-behind.ts";
 import type { NodeStarted } from "../../../lib/mesh/node.ts";
 import {
+	callsName,
+	type DeclaredFence,
 	freshName,
 	type Lane,
 	type RunProgram,
@@ -36,14 +39,19 @@ export interface SproutParams {
 	readonly machine?: string;
 	/** The name an earlier answer said to ask again under. */
 	readonly name?: string;
+	/** The fence the session it starts must run its commands in. */
+	readonly fence?: "strict";
 }
 
 /** Where the session asking sits, as far as a sprout must know. */
 export interface Seat {
 	/** It reaches its node through the worker socket, as a room's seat does. */
 	readonly worker: boolean;
-	/** A name for one start, when the call brings none. */
-	readonly name?: () => string;
+	/**
+	 * The name of this call's start, when the call brings none; another
+	 * for the start it asks `again` as plain work.
+	 */
+	readonly name?: (again?: string) => string;
 	/**
 	 * The person is behind the session as it calls, by a line of
 	 * theirs or a start they asked themselves
@@ -64,19 +72,24 @@ export interface Seat {
 }
 
 /**
- * Where `session` sits as it calls: whether it reaches its node
- * through the worker socket, and whether the person is behind it,
- * each read as the call is made.
+ * Where `session` sits as it makes the tool call `call`: whether it
+ * reaches its node through the worker socket, and whether the person
+ * is behind it, each read as the call is made, and the name its
+ * start goes under, drawn from the call's own id so the same call
+ * made twice joins the start it began.
  */
 export async function seatOf(
 	session: Pick<ExtensionContext, "sessionManager">,
+	call: string,
 ): Promise<Seat> {
 	const worker = workerSocket() !== undefined;
-	if (sandboxName() === STRICT) return { worker, strict: true };
-	const behind = await personBehind(session, {
+	const name = (again = "") =>
+		callsName(session.sessionManager.getSessionId(), `${call}${again}`);
+	if (sandboxName() === STRICT) return { worker, name, strict: true };
+	const { behind } = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
-	return { worker, ...(handsOn(behind) ? { behind: true } : {}) };
+	return { worker, name, ...(handsOn(behind) ? { behind: true } : {}) };
 }
 
 /** A person's own machine, whose sessions ask the node itself. */
@@ -92,7 +105,7 @@ const AT_THE_NODE: Seat = { worker: false };
  * twice is otherwise two cells.
  */
 const SPROUT_UNASKED =
-	"When the work in hand holds a piece with an outcome of its own that is not this quest's, start it as a cell of its own with mesh_sprout, by your own judgement and asking nobody, unless quest find shows a live quest that already holds it, which is handed it by mesh_send instead: say in its words what done is, and carry on with what is yours. A piece of this quest's own goes to quest spawn, or from a cloud machine to mesh_sprout with the quest named in its words.";
+	"When the work in hand holds a piece with an outcome of its own that is not this hypha's, start it as a cell of its own with mesh_sprout, by your own judgement and asking nobody, unless hypha find shows a live hypha that already holds it, which is handed it by mesh_send instead: say in its words what done is, and carry on with what is yours. A piece of this hypha's own goes to hypha inoculate, or from a cloud machine to mesh_sprout with the hypha named in its words.";
 
 /**
  * The tool as it is registered, but for what runs it. A strict
@@ -114,7 +127,7 @@ export function sproutTool(strict = sandboxName() === STRICT) {
 /** What the tool says of itself and takes. */
 const SPROUT_SAYS = {
 	description:
-		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't. It takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs, which shares the quest with that machine before the session starts. From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this quest's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it. The new session's address is not in the answer: where the node sends it, it follows in a finding once that session stands, and a start the person asked for is told to them with its address in the reply that reads it.",
+		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level hypha, which records that it split from this cell; or it joins a live hypha already holding the work beside whoever works there, which doesn't. It takes no hypha to work on: for a session on a hypha that already exists, use hypha inoculate with that hypha's id and a machine or needs, which shares the hypha with that machine before the session starts. From a cloud room, where hypha inoculate starts nothing, sprout all the same and name the hypha in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this hypha's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it. The new session's address is not in the answer: where the node sends it, it follows in a finding once that session stands, and a start the person asked for is told to them with its address in the reply that reads it.",
 	parameters: Type.Object({
 		words: Type.String({
 			description:
@@ -123,7 +136,7 @@ const SPROUT_SAYS = {
 		folder: Type.Optional(
 			Type.String({
 				description:
-					"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a cloud room's session naming a room beside it, the zone alone, as a path within that room's checkout, never an absolute folder",
+					"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder",
 			}),
 		),
 		machine: Type.Optional(
@@ -138,16 +151,24 @@ const SPROUT_SAYS = {
 					"Only when asking again: the name an earlier answer said to ask again under, with the same words, folder and machine, which joins the start if it began and begins no second. Left out on a first ask",
 			}),
 		),
+		fence: Type.Optional(
+			Type.Literal("strict", {
+				description:
+					"Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says",
+			}),
+		),
 	}),
 };
 
 /**
  * Sprouts what `params` asks from `cwd`, tied to the cell at `address`
  * when this session is on the mesh, answering where it started and how
- * to reach it, or why nothing started. From a worker's `seat` a start
- * on a machine beside it is asked under a name, the call's or a fresh
- * one, which the answer gives back wherever asking again may be wanted.
- * A call that brings a name where none is taken, or one out of shape,
+ * to reach it, or why nothing started. Every start is asked under a
+ * name, the one the call brings or the one drawn for this call, which
+ * the answer gives back wherever asking again may be wanted. Where
+ * this machine's mycelium takes no name at its node's own socket, a
+ * start the call brought none for is asked once more under none. A
+ * call that brings a name out of shape, or one no longer taken,
  * starts nothing.
  */
 export async function sproutFrom(
@@ -158,40 +179,55 @@ export async function sproutFrom(
 	signal?: AbortSignal,
 	seat: Seat = AT_THE_NODE,
 ): Promise<Answer> {
-	// Mycelium takes a name only for a worker's start beside its own
-	// machine (lib/mesh/sprout.ts), and drops one given anywhere else
-	// without a word, so no other start is given one.
-	const takesName = seat.worker && Boolean(params.machine?.trim());
 	const given = params.name?.trim();
-	const refused = nameRefused(given, takesName);
+	const refused = nameRefused(given);
 	if (refused) return answer(`⊘ Nothing was sprouted: ${refused}`, {});
-	const name = takesName ? given || (seat.name ?? freshName)() : undefined;
+	const named = (again?: string) => given || (seat.name ?? freshName)(again);
+	const name = named();
+	// Only a worker's start on a machine it names beside its own is
+	// answered once its lane's session stands; any other is answered as
+	// its node takes the ask, so it is said only to be asked.
+	const waited = seat.worker && Boolean(params.machine?.trim());
 	const sprouting: Sprouting = {
 		words: params.words,
 		...(params.folder !== undefined ? { folder: params.folder } : {}),
 		...(params.machine !== undefined ? { on: params.machine } : {}),
 		...(address ? { from: address } : {}),
-		...(name ? { once: name } : {}),
+		once: name,
 		...(seat.worker ? { worker: true } : {}),
 		...(seat.behind && !seat.strict ? { behind: true } : {}),
+		...(params.fence === "strict" ? { fence: "strict" } : {}),
 	};
 	// A node weighs how new a machine's kit is only for work that needs a
 	// cloud machine, so a start it places says the need. A worker's start
 	// is pinned to its own machine or the one beside it, and placed by
 	// nothing.
 	const placed = !seat.worker && !params.machine?.trim();
-	const first = await sprout(
+	// A name mycelium itself refused reached no node, so nothing began:
+	// the start is asked under none, as it was before a call named one.
+	// One the call brought is an earlier answer's, and its start may
+	// stand, so that refusal is the answer.
+	const asks = async (asked: Sprouting): Promise<SproutAnswer> => {
+		const named = await sprout(asked, cwd, run, signal);
+		if (named.ok || !named.unnamed || given) return named;
+		const { once: _refused, ...unnamed } = asked;
+		return sprout(unnamed, cwd, run, signal);
+	};
+	const first = await asks(
 		placed ? { ...sprouting, needs: [CLOUD] } : sprouting,
-		cwd,
-		run,
-		signal,
 	);
 	// Where no cloud machine takes it, it is asked again as plain work:
 	// nothing the caller asked for is refused for a need it never named.
 	const fell = placed ? fallenBack(first) : undefined;
+	// A node that refused the first ask may answer one under its name
+	// the same, so the plain one goes under a name of its own.
 	const answered =
-		fell === undefined ? first : await sprout(sprouting, cwd, run, signal);
+		fell === undefined
+			? first
+			: await asks({ ...sprouting, once: named(PLAIN) });
 	if (!answered.ok) {
+		const outside = folderRefused(answered, params, seat);
+		if (outside) return answer(`⊘ Nothing was sprouted: ${outside}`, {});
 		const said = unstarted(
 			fell === undefined
 				? answered
@@ -206,18 +242,60 @@ export async function sproutFrom(
 		if (seat.strict) return saying(said, STRICT_UNSAID);
 		return answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
 	};
-	if ("sprouted" in answered) return whole(began(answered.sprouted, name));
+	const asked = params.fence === "strict";
+	if ("sprouted" in answered) {
+		const lane = answered.sprouted;
+		const said = began(lane, waited ? name : undefined);
+		const fence = fenceSaid(lane.fence, asked);
+		return whole(fence ? saying(said, fence) : said);
+	}
 	// A worker's ask names no cell to tie to, and its seat has no launcher.
 	const said = started(
 		answered.started,
 		seat.worker ? undefined : address,
 		seat,
 	);
-	return whole(
+	// A session's start answers no fence, so one asked strict is said
+	// to be one nobody's word holds strict.
+	const fence = fenceSaid(undefined, asked);
+	const landed =
 		fell === undefined
 			? said
-			: saying(said, fell.landed(answered.started.machine)),
-	);
+			: saying(said, fell.landed(answered.started.machine));
+	return whole(fence ? saying(landed, fence) : landed);
+}
+
+/** How an answer names each fence a node declares. */
+const FENCE_NAMED = {
+	strict: "the strict fence",
+	fence: "the agent fence",
+	none: "no fence",
+} as const;
+
+/**
+ * What a start's answer says of the fence its node `declared` for it,
+ * where the call `asked` strict or not: the node's word of what it
+ * asked of the machine that begins the session, which runs it so or
+ * refuses it. A start asked strict that its node declared anything
+ * else for, or said no fence of, is said to be one no stranger's text
+ * goes to, since nothing then says its commands run strict. Nothing
+ * where no fence was asked and none said.
+ */
+function fenceSaid(
+	declared: DeclaredFence | undefined,
+	asked: boolean,
+): string | undefined {
+	if (declared === "strict") {
+		return "Its node declared the strict fence for its start, so its session's commands run in the strict sandbox or it doesn't start: that is its node's word, and the session is told its own sandbox as it starts, so it can say it when asked.";
+	}
+	if (asked) {
+		const why = declared
+			? `its node declared ${FENCE_NAMED[declared]} for its start`
+			: "its node's answer says no fence";
+		return `It was asked strict and ${why}, so nothing says its commands run strict: give it no stranger's text and nothing a stranger wrote to build or run, and end it if that is what it was for.`;
+	}
+	if (declared === undefined) return undefined;
+	return `Its node declared ${FENCE_NAMED[declared]} for its start, not the strict one: give it no stranger's text to read, build or run.`;
 }
 
 /** What the answer to a strict session's start says, where it began or may have. */
@@ -230,6 +308,9 @@ const BEHIND_UNSAID =
 
 /** The need a start the node places says, in the node's word. */
 const CLOUD = "cloud";
+
+/** What tells the name of a call's second ask, as plain work, from its first. */
+const PLAIN = "\nplain";
 
 /** How clap says a program takes no `--need`, as an older mycelium's sprout does. */
 const TAKES_NO_NEED = /unexpected argument '--need/u;
@@ -286,21 +367,55 @@ function saying(said: Answer, more: string): Answer {
 
 /**
  * Why a call that brings the name `given` starts nothing, if it does:
- * begun unnamed, a start would read as safe to ask again under a name
- * mycelium never had, and a name is a model's words, said on to
- * mycelium and back into the conversation.
+ * a name is a model's words, said on to mycelium and back into the
+ * conversation.
  */
-function nameRefused(
-	given: string | undefined,
-	takesName: boolean,
-): string | undefined {
+function nameRefused(given: string | undefined): string | undefined {
 	if (!given) return undefined;
-	if (!takesName) {
-		return "this start takes no name, which only one on a machine beside a worker's session's own does, so leave name out";
-	}
 	return shapedAsName(given)
 		? undefined
 		: "a name is the one an earlier answer gave, of letters, digits, dots and dashes alone, so give it as it was written";
+}
+
+/**
+ * The words a room's node ends on where it refuses the folder a lane
+ * below its asker's hold was to begin in, one that isn't there, isn't
+ * a folder or isn't within that hold's tree: what follows them is the
+ * call mycelium's own command would make, which no tool here takes.
+ */
+const FOLDER_REFUSED = ": a lane begins in a folder within its asker's tree";
+
+/**
+ * What a room's session is told to ask in place of a folder its node
+ * refused. On 16 December 2026 one was refused three folders running
+ * before a fourth took: a zone's path, which mycelium joins to the
+ * session's own folder, its home; its own tree, which only its
+ * account reads and its node runs as another; and the room's
+ * checkout, which lies outside its hold's tree. Each refusal ended on
+ * asking again with the same folder, and none said that the folder
+ * left out begins the lane.
+ */
+const LEAVE_FOLDER_OUT =
+	"Don't ask again with this folder. From a session on a cloud machine that names no machine, call mesh_sprout with folder left out: the lane begins where this machine cuts its trees, and its session cuts a tree of its own, so say the repository or zone in the words. This machine's node takes a folder only within that place and only one its own account can read, which a zone's path, a session's own tree and the machine's checkout are not. To have a tree cut for a zone before the lane starts, name a cloud machine beside this one in machine, with the zone as folder.";
+
+/**
+ * What is said where the node of a worker's `seat` refused the folder
+ * `params` names for a lane on its own machine: the node's own words
+ * of what was wrong with it, then what to ask in its place. Nothing
+ * where the refusal is of anything else, which is said as any is.
+ * No name goes back with it: the node judged the folder before it
+ * started anything, and the ask that works is another ask.
+ */
+function folderRefused(
+	answered: Extract<SproutAnswer, { ok: false }>,
+	params: SproutParams,
+	seat: Seat,
+): string | undefined {
+	if (!seat.worker || answered.mayLand) return undefined;
+	if (!params.folder?.trim() || params.machine?.trim()) return undefined;
+	const at = answered.reason.indexOf(FOLDER_REFUSED);
+	if (at < 0) return undefined;
+	return `${answered.reason.slice(0, at)}. ${LEAVE_FOLDER_OUT}`;
 }
 
 /**
@@ -336,11 +451,12 @@ const ADDRESS_FOLLOWS =
 	"Its address is not in this answer: where the node sends it, a finding that opens with the address comes to this session once the new session stands. Where the person asked for this start, tell them in this reply that its address follows, and say it to them in the reply that reads that finding.";
 
 /**
- * What the `lane` a sprout was answered with says. Asked under `name`,
- * on a machine beside a worker's session's own, the answer waited for
- * the lane's session, so it began. Asked under none it came before the
- * lane's program stood, and one that exited in the second it was asked
- * was answered the same: such a start is said to be asked, no more.
+ * What the `lane` a sprout was answered with says. Given the `name` of
+ * a start on a machine its asker named beside its own, the answer
+ * waited for the lane's session, so it began. Given none it came
+ * before the lane's program stood, and one that exited in the second
+ * it was asked was answered the same: such a start is said to be
+ * asked, no more.
  */
 function began(lane: Lane, name: string | undefined): Answer {
 	const reached =
@@ -371,13 +487,13 @@ function started(
 ): Answer {
 	const { machine, folder, attach } = cell;
 	const split = address
-		? ` A quest it makes records that it split from this cell, ${address}; one it joins doesn't.`
+		? ` A hypha it makes records that it split from this cell, ${address}; one it joins doesn't.`
 		: "";
 	const reach = seat.worker
 		? "join it"
 		: "Go To on it in the launcher's Agents opens it, or join it";
 	return answer(
-		`Sprouted on ${machine} in ${folder}: a session of its own makes its quest, or joins a live one already holding the work, and starts on it. ${ADDRESS_FOLLOWS}${split} It runs in no window; ${reach} from a terminal with: ${attach.join(" ")}`,
+		`Sprouted on ${machine} in ${folder}: a session of its own makes its hypha, or joins a live one already holding the work, and starts on it. ${ADDRESS_FOLLOWS}${split} It runs in no window; ${reach} from a terminal with: ${attach.join(" ")}`,
 		{ started: cell },
 	);
 }

@@ -214,8 +214,9 @@ as a placement names one. A desk's cells start where it is fed until
 feedings cross the link, so a table whose desk names another machine
 in `on` is refused: `desk N: on names MACHINE, which isn't this
 node's machine; a desk's cells start where it is fed until feedings
-cross the link`. This node holds `starts`, `lanes` and `on` to their
-shape and starts no cell by them. A desk
+cross the link`. This node starts a cell by `starts` as Feeding
+says, one for a desk that has none, and holds `lanes` to its shape
+and counts no cells by it. A desk
 that is no set of fields, or one naming its quest by what is no
 quest's id, a reason said any way but as the word `review-asked`, no
 author, one that is no login and no address, what is no repository, a
@@ -386,7 +387,7 @@ no address and this one no login: an author is one receptor's alone
 to say, and nothing that keeps an author need keep which said it.
 
 GitHub's receptor may say how a change came to ask the person's
-review, from 15 December 2026, as `--asked OWNER/NAME#N=directly`,
+review, as `--asked OWNER/NAME#N=directly`,
 asked of the person's own login, or `--asked
 OWNER/NAME#N=through:ORG/SLUG`, asked of a team the person is in
 and not of the login, since it says `directly` where both are asked,
@@ -502,8 +503,9 @@ cell hears it once more each 30 days while it stands.
 
 Which cell owns a change is its quest's word, never a session's: the
 quest's README names the change as a `github-pr` alias, exactly
-`owner/name#N` and never by prefix, and lists the session as `active`,
-and the quest's `realm` is the node's. A call is owned the same way, by
+`owner/name#N` and never by prefix, the quest lists the session as
+`active`, as the next paragraph says, and the quest's `realm` is the
+node's. A call is owned the same way, by
 a `calendar-event` alias naming its event's id exactly, and a claim of
 one kind never draws an item of the other. A claim is a notice and
 grants no read: the cell hears that a summary is written, and of which
@@ -530,6 +532,26 @@ quest's README, and every 30 seconds. An items file that is there but
 can't be trusted (a link, too large, another realm's or source's, or
 malformed) leaves that source's feeding as it stood, rather than
 reading as no items.
+
+A quest lists a session as `active` in one of two places, each read
+as this machine holds the quest's record. Its README's `sessions`
+lists it so. Or the session's own machine does, in the file it keeps
+beside the README, `attachments/sessions-from-<machine>.json`, whose
+`sessions` lists it with `status` `active`: a worker machine writes
+that file in the README's place, since a README two machines wrote
+is kept apart, and the quest's share carries it with the record. Only
+the file named for the machine a session's presence says it runs on
+speaks for that session, so a machine a quest is shared with lists
+its own sessions and no other's. A session the README lists that its
+own machine's file names under `gone` is listed no more. The file is
+read never through a link, to 64 KiB, 500 entries of each list and
+the 64 machines' files of a quest that are least by name; one that
+is no JSON lists nobody, and one past its length lists nobody and is
+said in the node's log once, by its name and size. One reading serves
+a claim and a desk's cell alike. No watch hears such a file change,
+so it is read when its quest next is, within five minutes. A node
+from before this reads the README alone, so it finds a session on a
+worker machine listed by nothing.
 
 A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
@@ -573,10 +595,19 @@ Nor is one GitHub's receptor says was asked through a team, its
 name, so a team's ask reaches no desk, the rest's included, while a
 cell whose quest claims the change is fed it whichever way it was
 asked. A change no desk holds is fed to nobody. The desk's cells are
-fed as a claimant is: each session of this machine, running and not
-ended or out of reach, that says it works on the desk's quest and
-that the quest's README lists as `active`, the README's `realm` the
-node's.
+each session, of this machine or of another the node holds as in
+reach, running and not ended or out of reach, that says it works on
+the desk's quest and that the quest, as this machine holds its
+record, lists as `active`, the README's `realm` the node's. So a desk
+whose quest has no README on this machine has no cell, wherever one
+runs. A cell on this machine is fed as a claimant is. One on another
+machine is said the question that starts its turn and nothing else,
+as below: a link carries a line under a node's name and never a
+receptor's, and the node at the other end takes it, as it holds only
+its own machine's name. A far node from before this takes the
+question as it always did, and a node from before this feeds no cell
+elsewhere. Nothing is said to a cell elsewhere that isn't running,
+parked or not.
 Where none such runs, one cell parked on this machine stands in for
 the desk: a session that ended with its presence saying `parked`, on
 the desk's quest and listed by its README as a running one is, whose
@@ -647,13 +678,13 @@ another address that takes a desk's stand-in's place is fed what
 stands that its own address hasn't been said, and started for it
 unless the same source started a turn at that address in the ten
 minutes before. A desk with a
-cell running on this machine wakes none; a cell of its quest running
-elsewhere is fed nothing and holds no parked cell here back. A
+cell running, on this machine or on another in reach, wakes none. A
 parked cell on a quest no desk names is fed nothing, and so is every
 parked cell where the node's sessions run as an account of their own,
-whose markers aren't the node's to read. Nothing else is started or
-woken for a desk: one with no such cell is fed once it has one, while
-the change still stands. A desk's cell is fed a
+whose markers aren't the node's to read. Nothing else is woken for a
+desk, and one with no such cell that says no `starts` is fed once it
+has one, while the change still stands. One that says `starts` is
+started a cell, as below. A desk's cell is fed a
 change once while it stands, by the count a claimant's feedings keep,
 so a quest that claims the change later has its cell fed as any
 claimant, and the desk hears nothing more of it. While the quest of
@@ -680,9 +711,87 @@ cell's turn. The question names, after its own change, each said
 beside it as an `fyi` in that start, so the turn it starts takes every
 one, since a cell reads an `fyi` as context only. None is dropped. One
 that couldn't be said stays held, an `fyi` for the next start and the
-question for the next pass. A start
+question for the next pass. A cell on another machine is said no
+`fyi`, which would stay on this machine unread: the question alone is
+said, and where the others' words say `Said beside it as fyis` its
+words say `Held beside it and said in this line alone`, before the
+same list. Each change it names counts as fed once the question is
+said, and all stay held where it couldn't be. A start
 the node holds as ahead of its clock, as after the clock is set back,
 holds no turn off.
+
+A desk that says `starts` and has no cell, none running in reach and
+none parked here that the node can wake, is started one where it
+holds a change that no live cell claims and this source has said to
+no cell while it stands. So a change fed to a cell that then ended
+starts none in its place, and a link that drops starts none for what
+the cell beyond it was told. The node asks itself a sprout (The
+Socket) on its own machine, which is where a desk's cells start
+whether its table says `on` or not: in the desk's quest, with no
+repository, saying nobody attends its session, as an agent in the
+agent fence. It counts toward no cell, so with the agents of no
+known cell, by whose number the hour's limits hold it, and the
+person's stop of agents' starts holds it as it holds any agent's
+(The Socket). Its words
+are the desk's feeding of the change it has held longest, as a cell
+on another machine is said it, `Held beside it and said in this line
+alone` and every other change the desk holds among them. The
+first words its command tells its session are those words and then
+`Work this feeding in
+hypha QUEST: extend it now, with hypha extend QUEST, and make none.
+If that is refused, say so in this session, in the refusal's own
+words, and do nothing more.`, the sentence a sprout that names a
+quest says, of `this feeding`, and they say nothing of the person,
+who sprouted nothing. Its seed is as any sprout's that names a quest:
+the feeding as its `words`, the desk's quest and the sprout's id, so
+a harness that writes a session's first words from its seed has the
+feeding there, and tells by `fed`, below, that the node asked and
+not the person. A
+start whose command holds no first words the node can put them in is
+refused: `MACHINE: the node's own start for a desk has no first
+words it can tell the feeding in; nothing is started, and what the
+desk holds is told to the cell that next takes QUEST up`. The desk
+holds its changes still, so a cell of its quest that comes to run in
+reach is fed them as any is, and the node asks the start again each
+ten minutes.
+
+The start's line of the book keeps what the node was fed, `"fed":
+{"source", "change", "reason", "since", "ground"}`: the receptor's
+source, the change as a quest claims one, the reason in its word,
+when the change was first read and the ground the feeding was said
+on. Nothing but this asking writes it, no ask at any socket can say
+it, and a line that says it any other way is read as saying none.
+The session reads it by `StartedOwn` (The Worker Socket), which
+answers `fed` beside `"by": "unknown"`, so a desk's cell tells its
+start from any other agent's no session claimed. The start is asked
+under a `once` of `fed-` and 40 hex digits, hashed of the source,
+the change, the reason and when it was first read, so a start asked
+again for a change that still stands unsaid begins no second
+session, by what The Socket says of a name.
+
+Where the answer says a session of the start is present, every
+change the desk held counts as fed to that session's address as the
+pass that asked read the clock, kept and served as any desk's
+feeding is, and the log says `<source>@<machine> had a cell started
+for desk QUEST, which had none: HELD on MACHINE, told all the desk
+held, N in all`. A start refused, or one of which no session was
+present in time, counts nothing as fed: the log says
+`<source>@<machine> had no cell started for desk QUEST, which has
+none, and asks again in ten minutes while it holds what no cell was
+said: WHY`, WHY the refusal's own words. A desk is asked for at most
+once in ten minutes, whichever sources hold changes for it and
+however its last ask ended, and again at the first pass after that
+while it still holds such a change and has no cell. A start that
+began and whose session wasn't present in time keeps its name for
+the hour it counts, so until then each ask again is refused as the
+first was. Each ask runs apart from the pass that made it, which
+waits for none. Until an ask is answered, and for no longer than
+those ten minutes, its desk is fed nothing: a cell that comes to
+sit at it meanwhile may be that start's own, told all of it
+already. Starts asked are kept in the node's memory alone, so a node
+started again asks at its first pass for a desk that still has no
+cell, and is refused by the name where its book says that start
+landed within the hour.
 
 What a node has fed its desks it keeps for the node started after it,
 in `receptors/<source>.desked`, beside that source's items and written
@@ -1338,6 +1447,38 @@ table of what speaks is where it is none or is longer.
 `sources` opens nothing: a unit of a said source is shut until `open`,
 `fenced` or `unfenced` names it or one above it.
 
+A source may say `stays` beside its `units` and `fields`, a list of 1
+to 16 words, none twice:
+
+```json
+{"unfenced": ["typed/kestrel"],
+ "sources": {"typed": {
+   "units": [[["kestrel", "skiff"], "id"]],
+   "fields": {"at": "time", "chars": "count"},
+   "stays": ["kestrel"]}}}
+```
+
+A unit whose first part is one of those words stays on this machine:
+it is told to this machine's cells as the lists open it, and to no
+worker machine this one made, whatever fence that machine says its
+cell runs in ([A Link](../a-link.md#a-link)). The node answers such a
+unit as shut, as it answers any unit that isn't open, keeps nothing of
+it for the machine that asked and so never has its reader read it for
+one.
+The answer still carries the node's one count of what moved, as every
+answer does, so a machine told nothing of a unit that stays can still
+tell that something on this node moved, and about when. The word
+is for what a machine reads of the person where they sit, as that
+they typed a line there: a worker machine is otherwise told any unit
+one of the lists names, its own table being the only judge of what it
+asks, and that table is its sessions' to change. Each word is one a
+first part of some shape of the source may be, so a word misspelt, or
+one that is a later part's, refuses the table. A word beside it in the
+same level that the list leaves out doesn't stay. A node built before
+`stays` takes no table that says it, as with anything else of a
+source it doesn't know, so a table says it only on a machine whose
+node reads it.
+
 A line of a said source is `{"unit", "fields"}` and no more. Its unit
 is one of the source's shapes, whole, each part held to its level; each
 field is one the source has, holding what its kind may. A line with
@@ -1422,7 +1563,15 @@ other terms each name a value the change now holds. What a sense is
 told changed is cut to the fields it is shown, so a change of names it
 isn't shown is no word to it. A sense newly taken is told at once how
 each change beneath it stands, where its terms take what the change
-holds, with nothing marked as changed. A sense of one change is ended
+holds, with nothing marked as changed. Of a change nothing here sensed
+at some time since a receptor last said it, a sense is told nothing
+as it is taken: what the node holds of it was read for an earlier
+asker, no receptor reads what nothing senses, and the change may have
+moved since. Such a sense is told how that change stands, the same
+way, once a receptor next says it, moved or not, by a saying that may
+wake its cell as a move does; a sense told of the change before is
+told then only what moved. Every change that rested is such a one as
+a node starts. A sense of one change is ended
 once that change is; a sense above it goes on. A sense its source can
 never answer is refused as it is gathered, saying why.
 
@@ -1433,8 +1582,9 @@ record goes with its sense. A change that ended is kept as it ended,
 so said again it is no change, and a line of it that says no state
 opens nothing again: only a state that goes on does. What a change
 holds outlasts its senses, which come and go with each gathering, so
-one said again is told how the change stands and its receptor's next
-line is no change. It goes once no receptor has said it for a day, as
+its receptor's next line is no change, and a sense said again is told
+by that line how the change stands. It goes once no receptor has said
+it for a day, as
 where its receptor stopped reading it without saying it ended, judged
 at each gathering and each saying; and a node that holds as many
 changes as it may lets go those no sense is of before it refuses one.
@@ -1521,7 +1671,21 @@ its spawner's session, whatever it names.
 
 What changes hold, and the count, rest in `sensed.json` in the
 receptors' folder, written whole beside it and moved over it, for the
-node's account alone, one rest at a time. It is written and read as a
+node's account alone, one rest at a time. It is written at most once
+a minute while the node runs: a saying or a gathering within a
+minute of the last rest leaves what moved yet to rest, and the first
+past the minute rests it, which the node's own saying of its cells
+and machines brings inside a second minute where nothing else does.
+A saying that moves nothing moves only when each unit it names was
+last said, and a file that holds the same but for those times is left
+unwritten until something else moves or an hour has passed since it
+was written, so a node at rest writes it once an hour and one that
+starts again reads those times under an hour behind, against the day
+a unit is kept.
+A node that stops rests it whole, whenever it last rested. So a node
+that falls over starts again from a file under two minutes behind
+what its cells were told, as where a rest failed, and one that stops
+from a file that is whole. It is written and read as a
 receptor's own record is: through the folder opened as itself, made
 new under the name it is written by, and read only where it is a file
 of its own, so a link or a pipe planted at either name is neither

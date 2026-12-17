@@ -8,14 +8,15 @@ What `../facts.rs` keeps apart from itself for its length:
 - `misread.rs`: which keys of a machine's record its node said and
   this build read as none said: how they are kept with the record
   as it is read, and the one line in ten minutes the end of the
-  machine's link tells its log of them.
+  machine's link tells its log of them, which names the keys that
+  fit it and counts the rest.
 - `kit.rs`: a realm's kit on one machine, with how its folder is
   listed and how one heard from another node is read.
 - `attended.rs`: whether a person works at a machine, as its node
   says it and as another machine's node reads it.
 - `booted.rs`: when a machine booted and what its network has
   carried since, as its kernel says them and as another machine's
-  node reads them.
+  node reads them, and the id its system mints at each boot.
 - `built_from.rs`: the commit a machine's system was built from and
   since when, as the system's two files say them, the same of the
   harness its sessions start under, as the build its profile names
@@ -54,9 +55,10 @@ What `../facts.rs` keeps apart from itself for its length:
   word.
 - `sources.rs`: where a machine's facts are read from, beyond the
   machine itself: the files and folders its measure reads, how
-  long it waits for a disk that may not answer, a second on a
-  machine and half a minute for one a test measures from nowhere,
-  and which queue's record speaks for its room.
+  long it waits for a read that may not answer, its work disk's
+  or its harness link's, a second on a machine and half a minute
+  for one a test measures from nowhere, and which queue's record
+  speaks for its room.
 - `sys_class.rs`: what Linux says of a machine's power supplies
   and of its accelerators' drivers under /sys/class, each read once
   in half a minute by the clock that goes on through sleep, and
@@ -66,8 +68,16 @@ What `../facts.rs` keeps apart from itself for its length:
   looked, and how another machine's node reads it; what a node
   keeps, in memory alone, of each such word it saw change; and
   whether it is then the one to act.
+- `takes.rs`: what a machine's node's build takes that an older
+  build doesn't, asked of the reader itself by the node alone as it
+  gathers what it measures from: whether it reads a hypha's id
+  under `HYPH`, and how another machine's node reads that word.
 - `talked.rs`: how much a machine's cells talked, as another
   machine's node reads it.
+- `unplaced.rs`: the runs a machine holds for placing on others,
+  sent to no door yet, as the file its placer keeps beside the
+  queue's record says them, when that file says nothing, and how
+  another machine's node reads such a word.
 - `work_disk.rs`: the disk of the data home a machine's node shares
   with another account, said where it is another than its home's;
   how the size of a disk and what is free of it are read, its home's

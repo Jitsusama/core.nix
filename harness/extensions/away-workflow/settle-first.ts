@@ -64,12 +64,13 @@ export function settleFirstText(asked: string): string {
 /**
  * Decide what follows a run that ended asking `asked`, a line nothing
  * says to its person yet, or `undefined` where it asked nothing new:
- * the words to send it back with, or nothing where it goes on to
- * them. Updates `memory`.
+ * the words to send it back with, as `words` says them of its line,
+ * or nothing where it goes on to them. Updates `memory`.
  */
 export function beforeAsking(
 	asked: string | undefined,
 	memory: SettleFirstMemory,
+	words: (asked: string) => string = settleFirstText,
 ): string | undefined {
 	if (memory.sentBack) {
 		memory.sentBack = false;
@@ -77,5 +78,5 @@ export function beforeAsking(
 	}
 	if (asked === undefined) return undefined;
 	memory.sentBack = true;
-	return settleFirstText(asked);
+	return words(asked);
 }

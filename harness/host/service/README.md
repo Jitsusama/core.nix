@@ -7,6 +7,12 @@ input pipeline or screen. No unit or running host is installed yet.
 - address.ts: the host's realm (MYCELIUM_REALM, else PI_HOME_REALM),
   its realm-kind key and its socket in the login's runtime folder
   (AGENTS_RUNTIME_DIR, else XDG_RUNTIME_DIR, else a Mac's cache folder).
+  Every socket of the host's and its children's is bound and reached
+  by its short name (lib/internal/socket-name.ts), since a Mac's cache
+  folder puts a child's socket past what a Unix address holds. The
+  host's own is refused only where its path passes that and no shorter
+  name can be made for it; a child's the same, by the supervisor, and
+  the host then runs every conversation itself and says so.
 - attach-waits.ts: what the journal says of a window's attach that
   waits past ATTACH_SLOW_MS: the step it is on, each later step that
   holds it again, how it ended (answered, or refused and why), and the
@@ -533,7 +539,9 @@ input pipeline or screen. No unit or running host is installed yet.
   and a window attaching to one is handed to the child as bytes. A
   window whose attach names the `direct` feature (protocol.ts
   `DIRECT_ATTACH`) is instead answered with the child's `socket`, once
-  the host has reached it, and attaches there itself; its keys and
+  the host has reached it, and attaches there itself (or asks again
+  to be passed on, where the socket's path passes what a Unix address
+  holds and it can't connect); its keys and
   frames then never cross the host's thread, and a host restart leaves
   it attached. A child the host can't reach is said as
   `child_unreachable`, as for any window.

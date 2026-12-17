@@ -1,0 +1,7 @@
+{
+	"name": "SUMS_WITHIN_MS",
+	"where": "scripts/idle-cells-day.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "How long a count a session started to write a worker machine's day of sums may run before it ends itself. Nobody waits on it, a day of 24 cells and 17,852 model calls took 11 seconds on 16 December, and one that hangs would otherwise hold its claim and a core until the machine stops."
+}

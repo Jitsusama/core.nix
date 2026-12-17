@@ -1123,8 +1123,10 @@ onLinux {
       '';
 
   # A line the person typed to a wanted session is said once, with when,
-  # how many characters, the sum of its words, how it came and its
-  # quest, and never a word of it; a line that came another way, one
+  # how many characters, a sum naming that one line, keyed by a secret
+  # the script keeps and held here to openssl's making of the same,
+  # how it came and its quest, and never a word of it or its plain
+  # sha256; a line that came another way, one
   # carried back, one typed too long ago or to a session nobody wanted is
   # passed by; and of two lines to one session the second waits for the
   # next round (readers/typed-lines.sh). The script is held to each case
@@ -1136,7 +1138,10 @@ onLinux {
   mycelium-typed-reader-hands-on-what-was-typed =
     pkgs.runCommandLocal "mycelium-typed-reader-hands-on-what-was-typed"
       {
-        nativeBuildInputs = [ pkgs.jq ];
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.openssl
+        ];
         reader = toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart;
       }
       ''
@@ -2134,7 +2139,7 @@ onLinux {
         let
           asker = [
             "${builtins.storeDir}/a-node/bin/node"
-            "${builtins.storeDir}/a-harness/scripts/pi-room-ask.ts"
+            "${builtins.storeDir}/a-harness/scripts/pi-machine-ask.ts"
             "file"
           ];
           feeds = {
@@ -4816,6 +4821,7 @@ onLinux {
           ];
           costs_money = false;
           inherit (declaring) taints;
+          takes_bulk = true;
         }
         &&
           map baseNameOf (declared linux).probes.call.run == [
@@ -4979,6 +4985,67 @@ onLinux {
         && refusesAgents (saying {
           elsewhere = "an-agent";
         })
+      );
+
+  # A machine says its node takes a bulk stream only where the end a link
+  # key's `bulk` ask reaches lands one: a session carried to a machine
+  # that says so packs its scratch in parts, and a road that ended in a
+  # refusal there would leave them nowhere. So the word is read from the
+  # sources of the two builds, never said by a machine's own option: the
+  # one its nodes start as and the one its link keys run, core's where
+  # it names none. Core's own source is one of the cases, so a change to
+  # the arm declaration.nix looks for fails here rather than leaving
+  # every machine silent.
+  mycelium-declares-that-its-node-takes-a-bulk-stream =
+    let
+      # What a workstation's account declares where its system says
+      # `system` of mycelium.
+      under =
+        bare: role: system:
+        saidBy (
+          account (bare [
+            role
+            { home-manager.users.someone.jitsusama.mycelium.declares = declaring; }
+            { jitsusama.mycelium = system; }
+          ])
+        );
+      nixos = under bareNixos self.nixosModules.workstation;
+      darwin = under bareDarwin self.darwinModules.workstation;
+      # What one declares whose nodes start as `source`.
+      started =
+        bare: source:
+        saidBy (bare {
+          declares = declaring;
+          nodeFrom = source;
+        });
+      says = said: said.takes_bulk or null == true;
+      silent = said: !(said ? takes_bulk);
+      before = [
+        (standIn "asks-no-bulk")
+        (standIn "older")
+      ];
+    in
+    holds "mycelium-declares-that-its-node-takes-a-bulk-stream"
+      "A machine whose nodes and link keys run core's own mycelium doesn't declare that its node takes a bulk stream, on Linux or on a Mac, or one that names for its nodes or for its link keys a source whose ssh.rs lets no bulk ask through, or holds the arm only in a comment, or that has no such file, declares it all the same."
+      (
+        says (declared linux)
+        && says (declared mac)
+        && says (nixos { })
+        && says (nixos {
+          linkEndFrom = self.lib.myceliumNamed;
+        })
+        && says (started linux self.lib.myceliumNamed)
+        && lib.all (
+          source:
+          silent (started linux source)
+          && silent (started mac source)
+          && silent (nixos {
+            linkEndFrom = source;
+          })
+          && silent (darwin {
+            linkEndFrom = source;
+          })
+        ) before
       );
 
   # A machine names, with what it declares, the one unit whose asking
@@ -6188,7 +6255,7 @@ onLinux {
   # its name, since the node takes a table whole or shuts every unit.
   mycelium-node-is-told-the-sources-a-machine-says =
     holds "mycelium-node-is-told-the-sources-a-machine-says"
-      "A node of a machine saying a source isn't given the store file holding it beside the three lists, a machine saying none is given a table with the word in it, a source said with no unit opened gives a node a table, or a source by a name, with a shape or with a field mycelium takes no table with isn't refused by an assertion naming it, or one it takes is."
+      "A node of a machine saying a source isn't given the store file holding it beside the three lists, a machine saying none is given a table with the word in it, a source said with no unit opened gives a node a table, a source by a name, with a shape or with a field mycelium takes no table with isn't refused by an assertion naming it, or one it takes is, or a word said to stay isn't written once into its source in the table alone, one that opens no unit of a said source isn't refused by an assertion naming the source, or a machine saying one whose nodes start as a mycelium that reads none is built."
       (
         let
           opened = {
@@ -6232,6 +6299,53 @@ onLinux {
             ];
           machine = machineOf (opened // { sources = { inherit threads; }; });
           plain = machineOf opened;
+          # A machine saying its source and that the source's first word
+          # stays, twice, as two modules that each say it would.
+          staying = bareNixos [
+            self.nixosModules.workstation
+            {
+              home-manager.users.someone.jitsusama.mycelium = both // {
+                senses = opened // {
+                  sources = { inherit threads; };
+                };
+                stays.threads = [
+                  "harbour"
+                  "harbour"
+                ];
+              };
+            }
+          ];
+          # Whether a machine saying the source and `settings` beside it
+          # is refused by an assertion that opens with `opens` and says
+          # `why`.
+          refusedFor =
+            settings: opens: why:
+            lib.any
+              (check: !check.assertion && lib.hasPrefix opens check.message && lib.hasInfix why check.message)
+              (linux (
+                both
+                // {
+                  senses = opened // {
+                    sources = { inherit threads; };
+                  };
+                }
+                // settings
+              )).assertions;
+          # Whether a machine saying the words `stays` stay is refused,
+          # by the assertion of what stays, saying `why`, which names the
+          # source.
+          strays =
+            stays:
+            refusedFor { inherit stays; } "jitsusama.mycelium.stays says what mycelium takes no table with";
+          # Whether a machine saying `settings` is refused for nodes that
+          # read no `stays`.
+          unread =
+            settings:
+            refusedFor settings "jitsusama.mycelium.stays keeps units of threads on this machine"
+              "(jitsusama.mycelium.nodeFrom) reads no `stays` in a table of senses";
+          kept = {
+            stays.threads = [ "harbour" ];
+          };
           words = service: lib.splitString " " (toString service.Service.ExecStart);
           given =
             said:
@@ -6354,6 +6468,36 @@ onLinux {
             ]
         # A seventeenth source.
         && refused (lib.genAttrs (lettered "source" 17) (_: threads)) [ "more than 16 sources" ]
+        # A word said to stay is written into its source, once however
+        # often it is said, in the table alone, so a machine saying none
+        # is given the table as it was, which a node built before the
+        # word reads.
+        &&
+          given (words (account staying).systemd.user.services.mycelium) == holding staying (
+            opened
+            // {
+              sources.threads = threads // {
+                stays = [ "harbour" ];
+              };
+            }
+          )
+        && !strays kept.stays ""
+        # A word no unit of the source opens with, a later part's word,
+        # no word, what is no word and a source the table doesn't say:
+        # each would leave what should stay told to a made machine, or
+        # shut every unit, and each is refused naming the source.
+        && strays { threads = [ "harbor" ]; } "threads holds a word no unit of threads opens with"
+        && strays { threads = [ "channels" ]; } "threads holds a word no unit of threads opens with"
+        && strays { threads = [ ]; } "threads holds no word"
+        && strays { threads = [ "Harbour" ]; } "threads holds no word, more than 16 or what is no word"
+        && strays { rooms = [ "harbour" ]; } "rooms is no source"
+        # A node built before `stays` takes no table that says it, so a
+        # machine whose nodes start as a mycelium that reads none is
+        # refused where a word stays, and built where none does or its
+        # nodes start as core's own.
+        && unread (kept // { nodeFrom = standIn "without"; })
+        && !unread kept
+        && !unread { nodeFrom = standIn "without"; }
       );
 
   # What reads each host's changes is the machine's to say, in a shape the
@@ -6932,6 +7076,13 @@ onLinux {
           source (named {
             readers.typed.elsewhere = [ "osprey" ];
           }) == null;
+        "a machine's own word isn't the one word of the lines typed that stays on it, or one giving no word says one stays" =
+          typedReading.jitsusama.mycelium.stays == {
+            typed = [ "kestrel" ];
+          }
+          && making.jitsusama.mycelium.stays == { typed = [ "kestrel" ]; }
+          && bothOn.jitsusama.mycelium.stays == { }
+          && wordless.jitsusama.mycelium.stays == { };
         "a word no table takes isn't refused, or one a table takes is" =
           typeRefuses "Kestrel"
           && typeRefuses "kes.trel"
@@ -13822,6 +13973,22 @@ onLinux {
         # mycelium 2ecf2e1c, where it came in, and again at 067520f6, the
         # lock it is named with.
         "ask attach-on"
+        # Another machine sending parts of a carried session's scratch,
+        # raw bytes over a stream of its own that carries nothing else.
+        # The ask holds no word but the realm, and a part's line names a
+        # quest, a session and a file's bare name, never a path: this
+        # machine alone chooses where a part lies, under that quest's
+        # scratch in a folder by the asker's name, opened through no
+        # link. It takes a part only as a done file names it, with those
+        # bytes and that sum, which this machine already holds in the
+        # handover of the machine its key's line names with --from; so a
+        # key drops here no file a share of that quest didn't say first,
+        # and no more of one than its done file says. It reads its disk
+        # before it takes a byte and refuses what would fill it, lands
+        # two such streams at once and one from any machine, and what it
+        # lays is its group's to read. Read at mycelium/src/bulk, where it
+        # came in; mycelium/protocol/the-bulk-road.md says the whole.
+        "ask bulk"
         "frame Hello"
         "frame Have"
         # Another machine saying a message. What this machine's
@@ -18164,6 +18331,80 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Bidding"
+        # A linked end telling an arrangement its machine's node keeps,
+        # what the person arranged with an author for a repository of
+        # a host, under which that author's requests for their review
+        # are answered in their name, for this machine's node to keep
+        # beside its own. It goes as a bidding does and is taken from
+        # the same machines: an end its node keeps tells each made at
+        # its node, an ended one as any, once as it stands, to an end
+        # whose hello says `arrangements` that it tells its carries
+        # with or that it made (`woken` of
+        # src/link/asks/biddings/told.rs, handed them by `kept_beside`
+        # of src/node/arrangements.rs); one that hears it reads none of
+        # it and gives it to its node only where a bidding would be
+        # given (`takes_a_say` of src/link/asks/biddings.rs,
+        # `take_arrangement` of src/link/asks/arrangements.rs), none
+        # longer than 49152 bytes (`LONGEST` there), 64 waiting at the
+        # most. The node reads it as an arrangement and refuses another
+        # person's, one more than 300 s ahead, and one that finds as
+        # many kept as it keeps with none ended (`arranged_asked` of
+        # src/node/arrangements/heard.rs, `arranged` of
+        # src/node/arrangements/kept.rs), and keeps it with the machine
+        # that told it only where it takes the place of the one held.
+        # So by this frame a proven machine that shows carries or made
+        # this one can lay here, for an author and a repository it
+        # names, the person's standing word on whether reviews post in
+        # their name, or end the one kept, where that word is newer
+        # than the one kept. It crosses no link with the machine that
+        # keeps copies (`crosses` of src/link/frames/copies.rs), and a
+        # body that can't be read is let go, said once a link
+        # (`LET_GO_UNREAD` of src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Arrangement"
+        # A linked end asking this machine's node which of its quests'
+        # records say a need's words, twelve words at the most, for a
+        # session of its own, and answered at most five rows: a
+        # quest's id, its title, a document's name and a passage of
+        # 360 characters, with how many quests the node read. Each end
+        # says `chemosense` in its hello (`Realm::hello` of
+        # src/link/membership.rs), and one from an end that never
+        # said it is dropped unanswered. It is answered only where
+        # the other end is this machine's worker or a machine its
+        # node made, its ask names the hold the session runs in, this
+        # end takes that word of it, and this machine's node says of
+        # its own book of starts that the hold reads as here, which
+        # one it started strict doesn't (`chemosense_here` of
+        # src/link/asks/chemosense.rs, `lets` and `of_node` of
+        # src/link/hyphae/chemosense.rs): a machine beside this one,
+        # and the machine that made it, are answered none, in words
+        # that are the same whatever this machine holds. A worker's
+        # is weighed there and nowhere ahead of it
+        # (`refused_of_worker` of src/link/mod.rs). The node then
+        # answers as its own socket does, of its own records alone
+        # and of no quest that keeps its documents home
+        # (`chemosensed` of src/node/document/chemosense.rs). One is
+        # answered at a time, in one of the turns quests are answered
+        # in, 30 a minute a link, and the answer crosses whole inside
+        # 32,768 bytes or is refused (`turn`, `A_MINUTE`,
+        # `MOST_WRITTEN` and `crossing` of
+        # src/link/hyphae/chemosense.rs). So by this frame a worker,
+        # or a machine this one made, can read out of every quest
+        # this machine's node would send a document of, given it or
+        # not, five passages an ask that say the words it chose, for
+        # a session this machine started and not strict: which is
+        # the frame's purpose, and more than a quest asked for by its
+        # id reaches. The log says who asked, how many words, how it
+        # went and the ids of the quests an answer named (`naming`
+        # there), never a word, a title or a passage. A machine of an
+        # answer that says both its rows and why it was silent is
+        # refused (`only_said` of src/wire/chemosense.rs). It crosses
+        # no link with the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Chemosense"
         "share Shares"
         "share Holds"
         "share Want"

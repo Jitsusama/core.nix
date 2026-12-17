@@ -99,6 +99,7 @@ pub(super) async fn lend<S: Store>(
         made_by: None,
         asked: None,
         starter: None,
+        arrival_kept: false.into(),
         // A borrowed builder is no session and asks nobody, so it
         // says nothing, whoever attends the session that borrows.
         unattended: crate::wire::Unattended::Unsaid,

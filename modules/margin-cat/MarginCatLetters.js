@@ -376,14 +376,26 @@ function rides(rode, now) {
 // then, so what lay on the workspace she left is gone at once
 // (grounded()), and is never found lying on the next one for her seat
 // there being where her last was. A swipe let go back where it began is
-// no move, and the row goes on as it lay.
+// no move, and the row goes on as it lay. So it does where she moved and
+// came `back` before the slide was done, the workspace she left in front
+// again and the row ridden home with it: her screen says the slide over
+// a call before it says she's no longer moving, and read as off for
+// another window then, the puppy would pack beside a cat that never left.
 function slid(rode, now) {
-    return rode.moved ? Object.assign({}, now, { moving: true }) : now;
+    if (!rode.moved) {
+        return now;
+    }
+    return Object.assign({}, now, now.back ? { moving: false, departing: false }
+        : { moving: true });
 }
 
-// Whether two places are one, to half a pixel.
+// Whether two places are one, to half a pixel. A place that's null is
+// nowhere, so nothing is there: her screen says no seat for her as her
+// last window closes or a workspace goes, and the puppy may be running
+// after her just then (the ledge's strays()).
 function there(one, other) {
-    return Math.abs(one.x - other.x) < 0.5 && Math.abs(one.y - other.y) < 0.5;
+    return Boolean(one && other) && Math.abs(one.x - other.x) < 0.5
+        && Math.abs(one.y - other.y) < 0.5;
 }
 
 // Where the ledge is `laid` and where it's `drawn`, from where each `was`
@@ -414,7 +426,9 @@ function lays(was, now) {
 // `gone` from under what lay there, the ends the puppy `leaves` by and
 // `enters` by, as they were given, and whether it's to go `after` her at
 // once: she's `off` for another window, or sat there by now, and not
-// along the top it stands on. With something up it keeps the
+// along the top it stands on; and `along`, as it was given, where her
+// way there is all level tops it can run after her on, in sight
+// (Follows.heads), null where it isn't. With something up it keeps the
 // side it's on, as it's laid there (`rows.held`, laid() on that side);
 // with nothing, it's laid afresh (`rows.free`, laid() on either).
 function wants(up, now, rows) {
@@ -423,7 +437,8 @@ function wants(up, now, rows) {
     const shown = count > 0 && lay.ends >= REACH;
     return { laid: now.here, count, waited: now.waited && shown, side: lay?.side ?? 0,
         gone: !(now.here || now.stands), leaves: now.here ? null : now.left ?? null,
-        enters: now.came ?? 0, after: !now.here && (now.off ?? false) };
+        enters: now.came ?? 0, after: !now.here && (now.off ?? false),
+        along: now.here ? null : now.along ?? null };
 }
 
 // What her report says of the ledge as it `stands` (Mail.frame()), `lies`

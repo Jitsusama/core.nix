@@ -1,0 +1,211 @@
+/**
+ * A session's list of what it keeps of the folders a carry leaves as
+ * made again: the file `KEEP` right in its hypha's scratch.
+ *
+ * A carry leaves the hypha's temporary folder, build output and a
+ * folder a cache's tag marks (scratch-goes.ts), and the machine they
+ * lie on is then turned down. Some of what such a folder holds is
+ * made only at a cost: a release binary a measurement ran against, a
+ * run's output a command wrote under `tmp`. So a session names those
+ * paths in `KEEP`, one to a line, each from the scratch's top, and a
+ * path it names goes: a folder with all it holds, or one file.
+ *
+ * The list takes a path out of «made again» and out of nothing else.
+ * A hidden name, a name for a secret, a link, a checkout and the
+ * harness's own names stay whatever it says, on the way to a path as
+ * at it, and each such path is named as staying and needed.
+ *
+ * It is a stranger's list on both machines: a fenced command can
+ * write one, and the machine a scratch lands on reads it from the
+ * archive, which is the leaving session's word. So it is read only
+ * as a plain file right in the scratch, through no link, once before
+ * the walk, and the bytes read then are the ones packed, so the list
+ * a walk kept by is the list its archive opens with. It is held to
+ * {@link BYTES_MOST} and {@link LINES_MOST}, and a line to
+ * {@link LINE_MOST}. Where it lands the list counts only as the
+ * archive's first entry, which is where a carry packs it, so the
+ * paths it names are judged by it before any is laid.
+ *
+ * A list is a session's one word of what it needs of a folder that
+ * is otherwise lost, so what of it keeps nothing is said, and counts
+ * as needed: a list longer than one is read stays itself, named, and
+ * each line that is no path under the scratch is named. A path it
+ * names in a folder left, where nothing stands, is said and not
+ * needed: a list outlives what it names. One list serves every
+ * session of a hypha, so a session adds its lines and rewrites none.
+ */
+
+import type { Dirent } from "node:fs";
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
+import { type Stayed, WHY, whyNotLaid } from "./scratch-goes.ts";
+import { openingOf } from "./scratch-tagged.ts";
+
+/** The list's name, right in a scratch. */
+export const KEEP_NAME = "KEEP";
+
+/** The most bytes a list is read to; a longer one keeps nothing. */
+const BYTES_MOST = 64 * 1024;
+
+/** How much of a list is read: a byte past its bound, so a longer one is known. */
+export const KEEP_READ = BYTES_MOST + 1;
+
+/** The most lines a list holds; a longer one keeps nothing. */
+const LINES_MOST = 256;
+
+/**
+ * The most of one line that is read as a path, past any path an
+ * archive can name (scratch-tar.ts): a longer line is no path.
+ */
+const LINE_MOST = 1024;
+
+/** Why a list longer than one is read stays, and keeps nothing. */
+const LONG = "a list past 64 KiB or 256 lines, which keeps nothing";
+
+/** Why a line that is no path is named. */
+const NO_PATH = "a line of its list that is no path under the scratch";
+
+/** Why a path a list names in a folder left is said where nothing stands. */
+export const NOT_THERE = "its list names it, and nothing is there";
+
+/** The paths a session keeps, each from the scratch's top. */
+export interface Keep {
+	/** Whether `path` is one it names, or lies under one. */
+	holds(path: string): boolean;
+	/**
+	 * The paths it names under the folder `path`, the scratch itself
+	 * for none: each once, and none that lies under another.
+	 */
+	under(path: string): readonly string[];
+	/** Each line of it that is no path, as one that stays and is needed. */
+	readonly amiss: readonly Stayed[];
+	/** Why the list itself stays, where it is longer than one is read. */
+	readonly long?: string;
+	/**
+	 * The list as it was read in a scratch, and its time in seconds:
+	 * what a carry packs of it. None where it keeps nothing.
+	 */
+	readonly read?: { readonly held: Buffer; readonly modified: number };
+}
+
+/** A list that keeps nothing. */
+export const KEEPS_NONE: Keep = {
+	holds: () => false,
+	under: () => [],
+	amiss: [],
+};
+
+/**
+ * `line` as a path from the scratch's top, or nothing where it is
+ * none: one from the root, one that climbs, one with an empty name
+ * in it, one longer than a line is read. A folder may be named with
+ * a slash last, and a path from `./`, as a listing writes one.
+ */
+function pathIn(line: string): string | undefined {
+	const path = line.replace(/^(\.\/)+/, "").replace(/\/$/, "");
+	if (path.length > LINE_MOST || path.includes("\0")) return undefined;
+	const named = (part: string) => part !== "" && part !== "." && part !== "..";
+	return path.split("/").every(named) ? path : undefined;
+}
+
+/**
+ * The list `held` holds, read as a stranger's: nothing kept where it
+ * is longer than a list is read, and each line that is no path under
+ * the scratch named as amiss. A path is asked for by the folders
+ * above it, none longer than a line, so a line of many names costs
+ * no more than its length.
+ */
+export function keepOf(held: Buffer): Keep {
+	if (held.length > BYTES_MOST) return { ...KEEPS_NONE, long: LONG };
+	const lines = held
+		.toString("utf8")
+		.split("\n")
+		.map((line) => line.trim());
+	if (lines.at(-1) === "") lines.pop();
+	if (lines.length > LINES_MOST) return { ...KEEPS_NONE, long: LONG };
+	const all = new Set<string>();
+	const notPaths = new Set<string>();
+	for (const line of lines) {
+		const path = pathIn(line);
+		if (path !== undefined) all.add(path);
+		else if (line !== "") notPaths.add(line);
+	}
+	const above = (path: string) => {
+		let at = path.indexOf("/");
+		for (; at !== -1 && at <= LINE_MOST; at = path.indexOf("/", at + 1)) {
+			if (all.has(path.slice(0, at))) return true;
+		}
+		return false;
+	};
+	const named = [...all].filter((path) => !above(path)).sort();
+	return {
+		holds: (path) => all.has(path) || above(path),
+		under: (path) =>
+			path === "" ? named : named.filter((one) => one.startsWith(`${path}/`)),
+		amiss: [...notPaths].map((path) => ({ path, why: NO_PATH, needed: true })),
+	};
+}
+
+/** What a walk asks of an entry: its name, and what it is on the disk. */
+export type Entry = Pick<
+	Dirent,
+	"name" | "isDirectory" | "isFile" | "isSymbolicLink"
+>;
+
+/** What stands at `at`, looked at through no link, or nothing. */
+const stoodAt = (at: string) => lstat(at).catch(() => undefined);
+
+/**
+ * What stands at `line`, a path a list names under the folder
+ * `under` of `scratch`, which a carry leaves as made again: the
+ * entry, for the walk to take up; or that it stays, and is needed,
+ * where a name on the way to it or its own stays whatever a list
+ * says, or a link or a checkout stands on the way, the folder left
+ * among them, since one left by its name was asked for no checkout;
+ * or nothing where it isn't there, which is asked first, so a line
+ * holds no machine for what its spelling alone would keep.
+ */
+export async function keptAt(
+	scratch: string,
+	under: string,
+	line: string,
+): Promise<Entry | Stayed | undefined> {
+	const parts = line.split("/");
+	if ((await stoodAt(join(scratch, ...parts))) === undefined) return undefined;
+	const from = under === "" ? 0 : under.split("/").length - 1;
+	for (let at = from; at < parts.length - 1; at += 1) {
+		const path = parts.slice(0, at + 1).join("/");
+		const folder = join(scratch, ...parts.slice(0, at + 1));
+		const stood = await stoodAt(folder);
+		if (stood?.isSymbolicLink()) return { path, why: WHY.link, needed: true };
+		if (!stood?.isDirectory()) return undefined;
+		if ((await stoodAt(join(folder, ".git"))) !== undefined) {
+			return { path: `${path}/`, why: WHY.checkout, needed: true };
+		}
+	}
+	const stood = await stoodAt(join(scratch, ...parts));
+	if (stood === undefined) return undefined;
+	const why = whyNotLaid(line, true);
+	if (why !== undefined) return { path: line, why, needed: true };
+	return {
+		name: parts.at(-1) ?? line,
+		isDirectory: () => stood.isDirectory(),
+		isFile: () => stood.isFile(),
+		isSymbolicLink: () => stood.isSymbolicLink(),
+	};
+}
+
+/**
+ * The list the scratch at `scratch` holds, with the bytes it was
+ * read from: nothing kept where its `KEEP` is no plain file, isn't
+ * there or can't be read.
+ */
+export async function keepIn(scratch: string): Promise<Keep> {
+	const file = join(scratch, KEEP_NAME);
+	const held = await openingOf(file, KEEP_READ);
+	if (held === undefined) return KEEPS_NONE;
+	const keep = keepOf(held);
+	if (keep.long !== undefined) return keep;
+	const written = (await stoodAt(file))?.mtimeMs ?? Date.now();
+	return { ...keep, read: { held, modified: Math.floor(written / 1000) } };
+}

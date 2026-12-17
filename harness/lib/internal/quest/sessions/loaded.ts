@@ -9,7 +9,7 @@
  * workflow without reaching into it.
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { type Booted, machineBooted } from "../../machine/booted.ts";
 import { stateDir } from "../../paths.ts";
@@ -52,18 +52,82 @@ const SAFE_SESSION_ID = /^[A-Za-z0-9._-]+$/;
  * record closed for good while parked still reads parked: both keep
  * a tree longer than they need, never shorter. With no `lostSince`
  * a parked session isn't counted at all.
+ *
+ * Given `ended`, a session its word names is left out
+ * ({@link passedOver}).
  */
 export async function sessionsNobodyClosed(
 	dir: string = sessionRegistryDir(),
 	lostSince?: number,
 	booted: Booted = machineBooted,
+	ended?: EndedAsk,
 ): Promise<ReadonlySet<string>> {
 	const records = await everyRecord(dir);
-	return new Set(
-		records
-			.filter((record) => nobodyClosed(record, lostSince, booted))
-			.map((record) => record.sessionId),
-	);
+	const counted = records
+		.filter((record) => nobodyClosed(record, lostSince, booted))
+		.map((record) => record.sessionId);
+	const out = await passedOver(dir, counted, ended);
+	return new Set(counted.filter((id) => !out.has(id)));
+}
+
+/** Another's word of which sessions ended, and how far it knows. */
+export interface EndedWord {
+	/** The sessions that ended, by id. */
+	sessions: ReadonlySet<string>;
+	/**
+	 * When the word was asked for, in milliseconds since the epoch: it
+	 * knows of nothing later.
+	 */
+	since: number;
+}
+
+/** Which sessions a record counts no more, by another's word of their end. */
+export interface EndedAsk {
+	/** The word, asked for only where some record it may pass over counts. */
+	by(): Promise<EndedWord>;
+	/**
+	 * The sessions something other than a record shows, as the mesh and
+	 * the hosts' rosters do: none of them is passed over, nor is the
+	 * word asked for on their account.
+	 */
+	shown?(): Promise<ReadonlySet<string>>;
+	/** Told of each session whose record was left out by it. */
+	passed?(sessionId: string): void;
+}
+
+/**
+ * Those of `counted`, sessions the records in `dir` count, that the
+ * word of `ended` passes over: each it names that nothing else shows
+ * and whose record was last written before the word was asked for. A
+ * running session writes its record each minute and a restore or a
+ * wake writes it at once, so a record written since is of a session
+ * that came back after the word, which then says nothing of it. A
+ * record that can't be dated is not passed over.
+ */
+async function passedOver(
+	dir: string,
+	counted: readonly string[],
+	ended: EndedAsk | undefined,
+): Promise<ReadonlySet<string>> {
+	const out = new Set<string>();
+	if (ended === undefined || counted.length === 0) return out;
+	const shown = (await ended.shown?.()) ?? new Set<string>();
+	const alone = counted.filter((id) => !shown.has(id));
+	if (alone.length === 0) return out;
+	const word = await ended.by();
+	for (const id of alone) {
+		if (!word.sessions.has(id) || !SAFE_SESSION_ID.test(id)) continue;
+		try {
+			const written = (await stat(join(dir, `${id}.json`))).mtimeMs;
+			if (written >= word.since) continue;
+		} catch {
+			// Gone since the listing: nothing here says when it was written.
+			continue;
+		}
+		out.add(id);
+		ended.passed?.(id);
+	}
+	return out;
 }
 
 /** What bounds how long a parked session's folder keeps what it lies in. */
@@ -90,19 +154,29 @@ export interface ParkedFolders {
  * records still named three sessions parked 17, 21 and 28 November. No boot starts this clock again, as
  * one does a parked session's hold on the trees its record names: a
  * machine booted each week would otherwise free nothing.
+ *
+ * Given `ended`, a session its word names counts no folder
+ * ({@link passedOver}).
  */
 export async function foldersOfSessionsNobodyClosed(
 	dir: string = sessionRegistryDir(),
 	lostSince?: number,
 	parks?: ParkedFolders,
+	ended?: EndedAsk,
 ): Promise<string[]> {
 	const records = await everyRecord(dir);
-	return records
-		.filter((record) =>
-			record.closedAt && record.endReason === "parked"
-				? parkKeepsFolder(record, record.closedAt, parks)
-				: nobodyClosed(record, lostSince),
-		)
+	const counted = records.filter((record) =>
+		record.closedAt && record.endReason === "parked"
+			? parkKeepsFolder(record, record.closedAt, parks)
+			: nobodyClosed(record, lostSince),
+	);
+	const out = await passedOver(
+		dir,
+		counted.map((record) => record.sessionId),
+		ended,
+	);
+	return counted
+		.filter((record) => !out.has(record.sessionId))
 		.flatMap((record) =>
 			typeof record.ranIn === "string"
 				? [record.cwd, record.ranIn]

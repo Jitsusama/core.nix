@@ -30,7 +30,9 @@
  * they hold `"now": true`; a peer's or the machine's `now` is not
  * honoured, so an agent naming itself never breaks into another's task. A
  * program of the machine's writes `"from": "machine"` and may name itself
- * as `by` (`"by": "nix-offload"`), which the session is told. An
+ * as `by` (`"by": "nix-offload"`), which the session is told. A steer that
+ * names a program so is the machine's whomever its `from` claims, the
+ * person or nobody among them (`steerFrom`). An
  * orchestrator's ordered carry, `{"act": "ordered-carry", "to", "why", "by"}`,
  * which mycelium's node writes stamped with the orchestrator's address as
  * `by` and `from`, is read as `ordered`, never as an act, so nothing that
@@ -47,7 +49,9 @@
  * ready. A cell may sign a `pause` or a `resume`, to hold a session or
  * wake it, and no other act (`cellMay`). Anything running
  * as the person that reaches the inbox can write either, so the name says
- * whom the steer claims, not who wrote it. The
+ * whom the steer claims, not who wrote it: a talk, an answer, a close
+ * and a carry that claim the person are his only where this machine's
+ * node says it laid them (steer-vouch.ts). The
  * session going by that address takes it by renaming it again, so two
  * sessions looking at once deliver it once, then reads and removes it.
  * A file that is not a steer is set aside as `.bad`, never retried.
@@ -55,18 +59,15 @@
 
 import { randomBytes } from "node:crypto";
 import {
-	type Dirent,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
 	renameSync,
-	statSync,
 	unlinkSync,
 } from "node:fs";
 import { mkdir, readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { isAutomatedText } from "../internal/automated.ts";
-import { removeTree } from "../internal/files/remove-tree.ts";
 import { isMachineName } from "../internal/machine/machine.ts";
 import { isMoveTarget } from "../internal/session/move.ts";
 import {
@@ -77,6 +78,15 @@ import {
 	NO_RAISING,
 } from "../internal/session/wants.ts";
 import { writeWhole } from "../internal/write-whole.ts";
+import { saysRegrown } from "./regrown-word.ts";
+import {
+	type AsksSteered,
+	asksVouch,
+	type SteerVouch,
+	steerJudged,
+	steerSha,
+	type Vouching,
+} from "./steer-vouch.ts";
 import {
 	FROM_MACHINE,
 	FROM_PERSON,
@@ -90,6 +100,7 @@ import {
 	type OrderedCarry,
 	type OrderedSteer,
 	orderedFrom,
+	programNamed,
 } from "./steer-who.ts";
 import { isTalkId } from "./talk.ts";
 
@@ -99,8 +110,10 @@ import { isTalkId } from "./talk.ts";
  * process ends until a message, a key or a window wakes it (24 November,
  * for the launcher's Park), close the session for good, as /exit does, carry its work to another machine and then
  * close it, move it into a host or back out of one once nothing of its
- * own is out (lib/internal/session/move.ts), or fill its prompt with
- * words left for the person to send.
+ * own is out (lib/internal/session/move.ts), fill its prompt with
+ * words left for the person to send, or ask it to begin again on its
+ * own conversation by its follower's checks, which a cell may ask too
+ * (lib/internal/reload/begin-again.ts).
  * Joel, 8 November, of a to-do that sends him to a session: "it should
  * give me a prompt that gets filled into it stating i'm reayd to deal
  * with it if it is still valid".
@@ -115,6 +128,7 @@ export const STEER_ACTS = [
 	"carry",
 	"move",
 	"answer",
+	"again",
 ] as const;
 
 /** One of STEER_ACTS. */
@@ -126,8 +140,9 @@ function isSteerAct(value: unknown): value is SteerAct {
 
 /**
  * Whether `act` is one a cell may ask of another in a steer `from`
- * signs: to hold it or wake it, as `/cell` does through the node,
- * which passes a steer naming a cell as it was said (Joel, 24 November: "any interface i'm in should be directly
+ * signs: to hold it or wake it, as `/cell` does through the node, or
+ * to ask it to begin again, which its own follower's checks decide
+ * and which is answered to the cell that signed it; the node passes a steer naming a cell as it was said (Joel, 24 November: "any interface i'm in should be directly
  * engagable to a meaningful level"). So `from` is whom the steer
  * claims: what a cell's hold may do is bounded where it lands
  * (extensions/mesh-workflow/pausing.ts), and it never lifts the
@@ -135,14 +150,11 @@ function isSteerAct(value: unknown): value is SteerAct {
  */
 function cellMay(act: SteerAct, from: string | undefined): boolean {
 	return (
-		(act === "pause" || act === "resume") &&
+		(act === "pause" || act === "resume" || act === "again") &&
 		from !== undefined &&
 		isAddress(from)
 	);
 }
-
-/** A program's name as a machine steer's `by` may give it. */
-const PROGRAM_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 
 /** How the words a session is given for the machine's own steer open. */
 export const MACHINE_SAYS = "[Said by this machine's ";
@@ -300,6 +312,19 @@ export interface Steer {
 	 * is never an act of the person's.
 	 */
 	readonly ordered?: OrderedCarry;
+	/** Whether its words are its node's that it regrew the session (regrown-word.ts). */
+	readonly regrown?: true;
+	/**
+	 * What this machine's node laid on it, where the node said at a
+	 * socket that it proved the person asked it (steer-vouch.ts). Never
+	 * read from the file, whose every field its writer chose.
+	 */
+	readonly asked?: SteerVouch;
+	/**
+	 * Why it isn't the person's though its file claimed him: no node
+	 * vouched for it. Its `from` is then `FROM_UNVOUCHED`.
+	 */
+	readonly unvouched?: string;
 	/** The file it came in, for what is said about it on screen. */
 	readonly file: string;
 }
@@ -351,8 +376,15 @@ export function steerFrom(
 		return undefined;
 	}
 	if (typeof parsed !== "object" || parsed === null) return undefined;
-	const from =
+	const claimed =
 		"from" in parsed && typeof parsed.from === "string" ? parsed.from : "";
+	const program = programNamed(parsed);
+	// A steer that names the program that wrote it is the machine's,
+	// though it claims the person or nobody: a file says whom it claims,
+	// never who wrote it, and this one says a program did. Its words go
+	// under the harness's header and its acts are a machine's two.
+	const from =
+		program !== undefined && isFromPerson(claimed) ? FROM_MACHINE : claimed;
 	const ordered = orderedFrom(parsed, from, here);
 	if (ordered) {
 		const at = "at" in parsed && typeof parsed.at === "string" ? parsed.at : "";
@@ -370,7 +402,7 @@ export function steerFrom(
 		};
 	}
 	// Only the person may stop, park, close, carry or move a session; a
-	// cell may hold or wake one, and only the machine may say how a secret
+	// cell may hold or wake one or ask it to begin again, and only the machine may say how a secret
 	// ask sent home ended or what it found of a to-do.
 	const asked =
 		"act" in parsed &&
@@ -439,13 +471,7 @@ export function steerFrom(
 	const re = "re" in parsed && isTalkId(parsed.re) ? parsed.re : undefined;
 	const now =
 		text !== "" && "now" in parsed && parsed.now === true ? true : undefined;
-	const by =
-		from === FROM_MACHINE &&
-		"by" in parsed &&
-		typeof parsed.by === "string" &&
-		PROGRAM_NAME.test(parsed.by)
-			? parsed.by
-			: undefined;
+	const by = from === FROM_MACHINE ? program : undefined;
 	return {
 		text,
 		...(act ? { act } : {}),
@@ -463,85 +489,11 @@ export function steerFrom(
 		...(act === "answer" && (want || look) && raised !== undefined
 			? { raised }
 			: {}),
+		...(!act && text !== "" && saysRegrown(parsed, from)
+			? { regrown: true as const }
+			: {}),
 		file,
 	};
-}
-
-/**
- * Let go of the inboxes of addresses nobody answers now. Each session
- * makes one for its own address and one for its quest's the first time
- * it looks, so without this the folder grew by two for every session
- * the machine ever ran: 118 on 2026-10-29, when a burst of ten in six
- * minutes set the launcher, which lists them, crash-looping.
- *
- * An empty inbox goes once it is older than `quietSince`, so a session
- * that has just made its own, ahead of publishing who it is, keeps it.
- * One holding anything, such as a steer for a session that may yet be
- * restored or a talk's replies, goes once nothing in it has changed
- * since `keptSince`. Returns the addresses let go.
- */
-export function forgetInboxes(
-	root: string,
-	answered: ReadonlySet<string>,
-	quietSince: number,
-	keptSince: number,
-): string[] {
-	let names: string[];
-	try {
-		names = readdirSync(root);
-	} catch {
-		return [];
-	}
-	const forgotten: string[] = [];
-	for (const name of names) {
-		if (answered.has(name)) continue;
-		const inbox = join(root, name);
-		const last = lastChange(inbox);
-		if (last === undefined) continue;
-		if (last.at >= (last.empty ? quietSince : keptSince)) continue;
-		try {
-			removeTree(inbox);
-			forgotten.push(name);
-		} catch {
-			// Left for the next sweep, which tries again.
-		}
-	}
-	return forgotten;
-}
-
-/**
- * When anything in a folder last changed, and whether it holds no file
- * at all; undefined when it is not a folder that can be read.
- */
-function lastChange(dir: string): { at: number; empty: boolean } | undefined {
-	let at: number;
-	let entries: Dirent[];
-	try {
-		const own = statSync(dir);
-		if (!own.isDirectory()) return undefined;
-		at = own.mtimeMs;
-		entries = readdirSync(dir, { withFileTypes: true });
-	} catch {
-		return undefined;
-	}
-	let empty = true;
-	for (const entry of entries) {
-		const path = join(dir, entry.name);
-		if (entry.isDirectory()) {
-			const inner = lastChange(path);
-			if (!inner) continue;
-			at = Math.max(at, inner.at);
-			empty &&= inner.empty;
-			continue;
-		}
-		empty = false;
-		try {
-			at = Math.max(at, statSync(path).mtimeMs);
-		} catch {
-			// Gone as it was read, as a steer taken meanwhile is: still not empty.
-		}
-	}
-	return { at, empty };
 }
 
 /**
@@ -649,6 +601,13 @@ export function takeSteers(inbox: string, taker: string): Taken {
  * what was read is what is claimed. While this machine's record is there
  * but can't be read, a node's carry is taken refused, saying why, and
  * every other steer as ever.
+ *
+ * With `vouches`, each steer claimed that claims the person and is a
+ * talk, an answer, a close or a carry has the node asked for it before
+ * it is settled, and is the person's only on its answer
+ * (steer-vouch.ts). The node answers once for a steer, so it is asked
+ * only of one this taker holds, after the claim; a take where none
+ * asks settles in the turn it claims, as with no `vouches`.
  */
 export async function takenSteers(
 	inbox: string,
@@ -656,6 +615,7 @@ export async function takenSteers(
 	readOff: (path: string) => Promise<string> = (path) => readFile(path, "utf8"),
 	still: () => boolean = () => true,
 	hereMs: number = HERE_READ_MS,
+	vouches?: AsksSteered,
 ): Promise<Taken> {
 	await mkdir(inbox, { recursive: true });
 	const read: { name: string; raw: string }[] = [];
@@ -669,12 +629,38 @@ export async function takenSteers(
 	const here = await hereOr(read, readOff, hereMs);
 	const taken: Taken = { steers: [], bad: [] };
 	if (!still()) return taken;
+	const held: Held[] = [];
 	for (const { name, raw } of read) {
 		const taking = claim(inbox, name, taker);
-		if (taking !== undefined)
-			settle(inbox, name, taking, steerHere(raw, name, here), taken);
+		if (taking === undefined) continue;
+		const steer = steerHere(raw, name, here);
+		if (vouches !== undefined && steer !== undefined && asksVouch(steer))
+			held.push({ name, raw, taking, steer });
+		else settle(inbox, name, taking, steer, taken);
 	}
+	if (vouches === undefined || held.length === 0)
+		return { ...taken, steers: inWrittenOrder(taken.steers) };
+	const address = basename(inbox);
+	const judged = await Promise.all(
+		held.map(({ name, raw }) =>
+			vouches({ address, name, sha: steerSha(raw) }).catch(
+				(): Vouching => ({ kind: "unreached" }),
+			),
+		),
+	);
+	held.forEach(({ name, taking, steer }, at) => {
+		const vouching = judged[at] ?? { kind: "unreached" };
+		settle(inbox, name, taking, steerJudged(steer, vouching), taken);
+	});
 	return { ...taken, steers: inWrittenOrder(taken.steers) };
+}
+
+/** A steer claimed off its inbox whose node is asked before it is settled. */
+interface Held {
+	readonly name: string;
+	readonly raw: string;
+	readonly taking: string;
+	readonly steer: Steer;
 }
 
 /** The steers ready to take among an inbox's `names`, by name. */

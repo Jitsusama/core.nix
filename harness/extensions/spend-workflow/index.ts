@@ -76,8 +76,10 @@ import {
 	type BillPeriod,
 	isBillCut,
 } from "../../lib/internal/spend/spend-watch.ts";
+import { toldLedgerTools } from "../../lib/ledger/index.ts";
 import { builtFromAt } from "../../lib/mesh/built-from.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
+import { boundFolder, RESOURCES_FOLDER } from "./bound.ts";
 import { budgetAsks, registerBudgetItem } from "./budget-item.ts";
 import { formatHoldings, measureQuests } from "./disk.ts";
 import { elsewhereCut, whyUnheard } from "./elsewhere.ts";
@@ -106,7 +108,7 @@ import { recordWhoServed } from "./served.ts";
 import { settlingAfter } from "./unread.ts";
 
 /** Where each session's per-turn resource figures are kept. */
-const resourcesDir = () => join(stateDir("observability"), "resources");
+const resourcesDir = () => join(stateDir("observability"), RESOURCES_FOLDER);
 
 /** The period the bill is asked for when the caller names none. */
 const BILL_PERIOD: BillPeriod = "30 days";
@@ -310,6 +312,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			watermarks,
 			undefined,
 			AbortSignal.any([ending.signal, lost]),
+			toldLedgerTools().relays,
 		)
 			.then(async (outcome) => {
 				// Other machines' sessions write no log here, so each pass
@@ -358,14 +361,16 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 		}
 	};
 
-	// The keeper's pass alone takes away the table nothing reads: it is
-	// the one pass every machine runs unasked, and it is told when its
-	// own lease is lost.
+	// The keeper's pass alone takes away the table nothing reads, and
+	// then keeps the folder within its bound: it is the one pass every
+	// machine runs unasked, and it is told when its own lease is lost.
 	const keeping = settlingAfter(
 		() => stateDir("observability"),
 		open,
 		indexOnce,
 		ending.signal,
+		Date.now,
+		(opened, stop) => boundFolder(stateDir("observability"), opened, stop),
 	);
 	registerKeeper(pi, keeping.pass);
 

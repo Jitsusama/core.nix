@@ -595,18 +595,12 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
         "each said where its ask failed: {first} {second}"
     );
     // Pinned by hand, not red before the name: a refusal printed as
-    // JSON says the name beside it all the same, and the person's own
-    // sprout, asked of the node's own socket, takes none.
+    // JSON says the name beside it all the same.
     let as_json = [&mine[..], &["-o", "json"]].concat();
     let (_, said) = worker_sprouts(home.path(), &rows, worker, &as_json);
     assert!(
         said.contains("asked under the name 01J-mine"),
         "the name beside a refusal printed as JSON: {said}"
-    );
-    let (ran, said) = worker_sprouts(home.path(), &rows, None, &mine);
-    assert!(
-        !ran && said.contains("--once names a sprout a worker's session asks"),
-        "the person's sprout takes no name: {said}"
     );
 }
 

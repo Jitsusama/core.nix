@@ -23,11 +23,16 @@ pub(super) fn shut(folder: &Path) -> bool {
 /// could take hold at a later start, so the node wakes for it; so it
 /// does for one whose `at` reads as no time here, since its reader may
 /// read a time there, and for a pause and a stop, since either may say
-/// no time.
+/// no time. Nor does it wake one for an again, whenever it is dated:
+/// an again asks a program that runs to begin again, a parked session
+/// has none, and it begins again as it wakes.
 pub(super) fn asleep(body: &Map<String, Value>, now: Timestamp) -> bool {
     let at = body.get("at").and_then(Value::as_str);
-    body.get("act").and_then(Value::as_str) == Some(super::PARK)
-        && at.is_some_and(|at| at.parse().is_ok_and(|at: Timestamp| at <= now))
+    match body.get("act").and_then(Value::as_str) {
+        Some(super::PARK) => at.is_some_and(|at| at.parse().is_ok_and(|at: Timestamp| at <= now)),
+        Some(super::AGAIN) => true,
+        _ => false,
+    }
 }
 
 impl super::Steer {

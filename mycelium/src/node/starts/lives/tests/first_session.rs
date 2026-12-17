@@ -1,8 +1,11 @@
 //! The first session that named a start's hold, kept on the start:
 //! with its address and when, once, in the file and on the record.
 
+use std::sync::Arc;
+
 use serde_json::{Value, json};
 
+use super::listed::held_as_told;
 use super::names::present;
 use super::*;
 use crate::node::starts::lives::Stood;
@@ -279,5 +282,31 @@ fn the_kinds_watchers_are_told_as_a_holds_first_session_is_kept() {
         (before, after),
         (false, true),
         "told once a first is kept, and not before"
+    );
+}
+
+// They are told with the book held, as of a start that lands, so
+// no watcher reads the record as it stood before its first session
+// was kept and holds it so until something else moves it.
+#[test]
+fn a_holds_first_session_is_told_while_the_book_is_held() {
+    let (_dir, starts) = asked_for();
+    let starts = Arc::new(starts);
+    present(&starts, &[("s-1", Some(LIVE))], NAMED);
+
+    let held = held_as_told(&starts, |starts| {
+        _ = starts.keeps_first(|_| Some("SKIFF1"), NAMED);
+    });
+
+    assert_eq!(
+        held,
+        Some(true),
+        "the first session was told to nobody (none), or with the book let go \
+         (false), so a reading could come before it is kept"
+    );
+    assert_eq!(
+        first_listed(&starts),
+        skiffs_first(),
+        "and the reading that follows the telling says no such first session"
     );
 }

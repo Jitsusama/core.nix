@@ -10,6 +10,8 @@
  * each tool declared against whether it was called that day, what
  * each line said into the void cost to route, what each quest spent
  * in seven days against what it landed that is live (missions.ts),
+ * on a day's measure the context found through the network against
+ * the context questions put to a hub (context-count.ts),
  * and what this machine's idle cells and their wakes cost on the UTC
  * day before. Its
  * sensor counts the refusals, guard blocks and habits that recurred
@@ -20,7 +22,13 @@
  * ran on, and each reason one failed or was refused, and last how
  * many cells a cell started that day, by the hyphae the machine
  * keeps, and how many of them on the telling that a session's work
- * had outgrown one cell (splits-on-sign.ts). A
+ * had outgrown one cell (splits-on-sign.ts), and after it how many of
+ * that day's recalls here named a record another machine keeps, with
+ * how long this machine's node took over each (recalls-elsewhere.ts).
+ * It then writes the counts a run asked from another machine may
+ * read, a file a section, into the `counts` folder of the package's
+ * state, and says which it wrote and which it left out
+ * (counts-shared.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -47,6 +55,11 @@
  * Either measure also holds, before what the void cost, the asks
  * that reached the person over the last seven days, day by day, by
  * what he did with each (ask-sensor.ts).
+ *
+ * Before what the void cost, either measure says the calls this
+ * machine's sessions had refused or failed over the seven whole days
+ * before, a row a day, with how many went sore and how many of those
+ * a session put to the network (`own-pain.ts`).
  *
  * Just before the idle cells a day's measure says what each
  * receptor of this machine's mycelium nodes fed its cells: how many
@@ -89,20 +102,26 @@ import {
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { toldLedgerTools } from "../lib/ledger/index.ts";
 import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { loadSection } from "./cell-load.ts";
+import { contextSection } from "./context-count.ts";
+import { shareCounts } from "./counts-shared.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { painsSection } from "./own-pain.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
+import { recallsSection } from "./recalls-elsewhere.ts";
 import { receptorsSection } from "./receptors-fed.ts";
-import { runsSection } from "./runs-by-pair.ts";
+import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 import { waitsSection } from "./waits-on-one.ts";
+import { leftOfDay } from "./what-left.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
 const SENSED_DAYS = 7;
@@ -161,6 +180,7 @@ export async function measure(opts: {
 						join(ledgerDir, "ledger-watermarks.json"),
 						undefined,
 						lost.signal,
+						toldLedgerTools().relays,
 					),
 				);
 				passed = true;
@@ -253,33 +273,56 @@ export async function measure(opts: {
 		"",
 		asked.trimEnd(),
 		"",
+		(await painsSection(opts.now, SENSED_DAYS)).trimEnd(),
+		"",
 		theVoid.trimEnd(),
 		"",
 		missions.trimEnd(),
 		"",
 		...(opts.span === "day" ? [receptorsSection(opts.now).trimEnd(), ""] : []),
+		...(opts.span === "day"
+			? [contextSection(lastWholeDay(opts.now)).trimEnd(), ""]
+			: []),
 		idle.trimEnd(),
 		"",
 		waitsSection(opts.now, SENSED_DAYS).trimEnd(),
 		"",
 		sensed.trimEnd(),
 		"",
-		...(opts.span === "day"
-			? [
-					(await loadSection(opts.now)).trimEnd(),
-					"",
-					runsSection(opts.now).trimEnd(),
-					"",
-					splitsSection(lastWholeDay(opts.now)).trimEnd(),
-					"",
-				]
-			: []),
+		...(opts.span === "day" ? await daysEnd(opts.now) : []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);
 	mkdirSync(dirname(out), { recursive: true });
 	writeFileSync(out, report);
 	return out;
+}
+
+/**
+ * What a day's measure ends on: each cell's load, the runs across
+ * machines, what each node's judge let leave the machine, the cells
+ * started, the recalls that named a record another machine keeps,
+ * and the counts written where a run from another machine may read
+ * them, each section offered there by the count it is of.
+ */
+async function daysEnd(now: number): Promise<string[]> {
+	const day = lastWholeDay(now);
+	const runs = runsOfDay(now);
+	const left = leftOfDay(day);
+	return [
+		(await loadSection(now)).trimEnd(),
+		"",
+		runs.section.trimEnd(),
+		"",
+		left.section.trimEnd(),
+		"",
+		splitsSection(day).trimEnd(),
+		"",
+		recallsSection(day).trimEnd(),
+		"",
+		shareCounts(day, [runs.counted, left.counted], runs.machines).trimEnd(),
+		"",
+	];
 }
 
 /** The keepers' lease, once it frees within `waitMs`, or undefined. */

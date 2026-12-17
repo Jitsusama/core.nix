@@ -41,6 +41,7 @@ import {
 	standingRules,
 } from "./orchestration/standing-rules.ts";
 import { questCommandEnvironment } from "./scratch.ts";
+import { answerSessionlessClaims } from "./sessions/sessionless-claims.ts";
 import { createQuestState } from "./state.ts";
 import { watchToolCalls } from "./wiring/calls.ts";
 import { registerQuestCommands } from "./wiring/commands.ts";
@@ -86,6 +87,7 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// So the working layer does not reclaim a tree a quest is holding,
 	// and a quest stops listing one an unattended sweep took.
 	answerTreeClaims(pi, questsRoot);
+	answerSessionlessClaims(pi, questsRoot);
 	forgetSweptTrees(pi, questsRoot);
 
 	// The model calls draw on the budget the loaded quest names, and what

@@ -12,7 +12,9 @@ What `../acts.rs` keeps apart from itself:
   says, its seconds apart in no shape or a key no row holds: the line
   the log keeps of it, once for what the row holds, what whoever
   asks that act is told, and what an ask for a name not declared is
-  told of the rows left out.
+  told of the rows left out; and a row that can't be read at all, or
+  is keyed by the name the library's reader of a value keeps to
+  itself, costs the rows beside it nothing.
 - `unread.rs`: the rows of a declaration as the node reads them, the
   acts and each row left out for its seconds apart or for a key no
   row holds: the cause, the line the log keeps of it once for what

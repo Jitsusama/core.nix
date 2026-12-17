@@ -22,6 +22,8 @@ localhost for the redirect an OAuth login ends in.
   decide with: commit message parsing and format rules, the
   destructive git commands, and the glue that runs the prose,
   section, title and redirect gates against a signature store.
+  How the production cloud guard reads a command is here too, and
+  its README has the terms a head that loosens that guard keeps.
 - `lsp/`: the session-keyed editor registry and process-owned standalone
   pool that `lib/core/lsp/registry.ts` registers into and resolves from.
 - `keyring/`: the desktop's secret store, the Secret Service keyring

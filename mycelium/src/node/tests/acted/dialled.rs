@@ -13,7 +13,7 @@
 //! unblocked it is declared by a third.
 
 use super::super::runs_beside::{GOES_ON, heard, refused, says_beside, taken};
-use super::super::runs_dialled::{WORKER, a_machine_that_dialled, asked_from};
+use super::super::runs_dialled::{WORKER, a_machine_that_dialled, asked_from, saying_asked_on};
 use super::*;
 
 /// The act these cases ask.
@@ -50,16 +50,21 @@ fn acts_begun(link: &Shared<Memory>) -> Vec<Value> {
     lines.filter(|line| line["act"].is_string()).collect()
 }
 
+/// Has skiff declare [`ACT`] as words that say skiff ran.
+fn declares_the_act(link: &Shared<Memory>) {
+    let said = fs::read(&link.declared).expect("skiff declares");
+    let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
+    said["acts"] = json!({ACT: {"runs": [stored("printf"), "skiff ran"]}});
+    fs::write(&link.declared, said.to_string()).expect("its acts are declared");
+}
+
 // A worker's act that names the machine that dialled it runs there,
 // as that machine declares it, and no other machine is asked.
 #[tokio::test]
 async fn a_dialled_workers_act_naming_the_machine_that_dialled_it_runs_what_that_declares() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_that_dialled(dir.path());
-    let said = fs::read(&link.declared).expect("skiff declares");
-    let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
-    said["acts"] = json!({ACT: {"runs": [stored("printf"), "skiff ran"]}});
-    fs::write(&link.declared, said.to_string()).expect("its acts are declared");
+    declares_the_act(&link);
     let wren = link.asks.running_as("wren", Vec::new());
     let (on, said) = (link.run(act_from(WORKER, "skiff")).await).expect("skiff runs it");
     let (out, ended) = heard(said).await;
@@ -88,7 +93,9 @@ async fn a_dialled_workers_act_naming_the_machine_that_dialled_it_runs_what_that
 // the machine that dialled it, so that machine hands the act on to
 // the one machine it names, as its name, its machine and the address
 // the worker's node proved, a strictly fenced agent's whatever the
-// ask said of who asks, and keeps it from the worker.
+// ask said of who asks, and keeps it from the worker. It says which
+// worker it hands the act on for, since the machine named hears it
+// over this machine's link and would keep it as this machine's.
 #[tokio::test]
 async fn a_dialled_workers_act_naming_another_machine_is_handed_on_to_it_strictly_fenced() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -115,11 +122,14 @@ async fn a_dialled_workers_act_naming_another_machine_is_handed_on_to_it_strictl
         name: ACT.to_owned(),
         asker: Some(ASKER.to_owned()),
     }));
+    let mut only = serde_json::to_value(only).expect("a run writes");
+    only["asked_on"] = json!(WORKER);
     assert_eq!(
-        crossed, &only,
+        serde_json::to_value(crossed).expect("a run writes"),
+        only,
         "what crosses is the act's name and machine, as a strictly fenced agent's, with \
-         the address its worker's node proved: no quest, no system and no machine it came \
-         from"
+         the address its worker's node proved and the worker it was asked on: no quest \
+         and no system"
     );
     let kept = acts_begun(&link);
     let [began] = kept.as_slice() else {
@@ -212,4 +222,28 @@ async fn an_act_from_a_machine_this_one_did_not_dial_is_handed_on_to_no_machine(
         "and the machine it names is asked nothing"
     );
     assert!(acts_begun(&link).is_empty(), "nor is anything kept as run");
+}
+
+// The machine an act runs on keeps where the machine that handed it
+// on says it was asked, beside the machine its link proved: 16
+// December 2026, the act a worker's session asked through the
+// machine that made its worker was kept on the machine that ran it
+// as that machine's alone.
+#[tokio::test]
+async fn an_act_from_another_machine_is_kept_with_where_that_machine_says_it_was_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    declares_the_act(&link);
+    let asked = saying_asked_on(&act_from("kestrel", "skiff"), WORKER);
+    let (_, said) = (link.run(asked).await).expect("skiff runs it");
+    assert_eq!(heard(said).await.1, Ran::Exited(0), "and it ends");
+    let kept = acts_begun(&link);
+    let [began] = kept.as_slice() else {
+        panic!("the record of runs keeps the one act: {kept:?}");
+    };
+    assert_eq!(
+        (&began["from"], &began["asked_on"], &began["asker"]),
+        (&json!("kestrel"), &json!(WORKER), &json!(ASKER)),
+        "from the machine its link proved, asked on the one that machine says: {began}"
+    );
 }

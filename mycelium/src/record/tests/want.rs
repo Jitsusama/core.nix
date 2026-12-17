@@ -469,3 +469,49 @@ fn a_choice_keeps_what_picking_it_bids_whole_or_not_at_all() {
         "what a choice of tern's session bids is in the record skiff's node makes of it"
     );
 }
+
+// The look a choice answers showed one draft of a review, and the pick
+// is of that draft alone: so what a choice bids may name the showing,
+// after its mode, and it goes where the rest of the bid goes. One in
+// another shape costs the choice its bid whole, as any part read
+// wrong does.
+#[test]
+fn what_a_choice_bids_names_the_showing_it_was_offered_on_whole_or_is_left_out() {
+    let change = "https://example.com/harbour/skiff/pull/7";
+    let shown = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let offered = |showing: &Value| {
+        let bid = json!({"change": change, "mode": "post", "showing": showing});
+        asking(&json!({"choices": [{"value": "post", "label": "Post It", "bid": bid}]}))
+    };
+    let whole = json!({"change": change, "mode": "post", "showing": shown});
+    assert_eq!(
+        kept(&offered(&json!(shown)))["ask"]["choices"][0]["bid"],
+        whole,
+        "a choice that bids on a showing says which in its record"
+    );
+    for (showing, why) in [
+        (json!(shown[1..]), "a letter short"),
+        (json!(shown.to_uppercase()), "in capitals"),
+        (
+            json!(shown.replace('0', "g")),
+            "with a letter that is no hex",
+        ),
+        (json!(null), "said as nothing"),
+    ] {
+        let said = kept(&offered(&showing));
+        assert_eq!(
+            said["ask"]["choices"],
+            json!([{"value": "post", "label": "Post It"}]),
+            "a bid on a showing {why} is dropped, and its choice stands without it: {said}"
+        );
+    }
+    let mut wants = offered(&json!(shown));
+    wants["id"] = json!(format!("question@{SINCE}"));
+    let far = crate::mesh::session(&carried(&wants), "skiff").expect("the presence is a session's");
+    let said = serde_json::to_value(&far).expect("a record is said");
+    assert_eq!(
+        said["wants"]["ask"]["choices"][0]["bid"], whole,
+        "the showing a choice of tern's session bids on is in the record skiff's node makes \
+         of it"
+    );
+}

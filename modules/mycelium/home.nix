@@ -151,6 +151,18 @@ let
     acts = lib.optionalAttrs ((osConfig.jitsusama.mycelium.account or null) == config.home.username) (
       osConfig.jitsusama.mycelium.actsDeclared or { }
     );
+    # What the nodes start as, and what the link keys run: the build the
+    # system names for them (`linkEndFrom`) where one holds this home and
+    # names one, else core's own, which the account's path names first.
+    builds = [
+      nodeFrom
+      (
+        let
+          named = osConfig.jitsusama.mycelium.linkEndFrom or null;
+        in
+        if named == null then mycelium else named
+      )
+    ];
   } cfg;
   # The node reads the declaration from the store, where only root writes,
   # never from the account's config folder: anything running as the account
@@ -327,7 +339,10 @@ let
   ];
   # Which units of outside sources the machine's cells may sense
   # (senses.nix).
-  senses = import ./senses.nix { inherit config lib pkgs; };
+  senses = import ./senses.nix {
+    inherit config lib pkgs;
+    mycelium = nodeFrom;
+  };
   # What reads the outside sources those cells sense, and the unit that
   # makes its rounds (readers/default.nix).
   readers = import ./readers {
@@ -664,6 +679,7 @@ in
   # A machine still naming the pack loop's option, which went with the
   # loop, is told why nothing reads it now.
   imports = [
+    ../mycelium-repositories/home.nix
     ../signing/home.nix
     ./state-subvolume.nix
     (lib.mkRemovedOptionModule
@@ -890,7 +906,9 @@ in
         and what the switch reads of a node's source come from it: the
         guards a node carries by, the mark of the person's being here,
         its taints' file, the networks it guards and its two readers,
-        each told only where that source names its flag. Every other word a node is told is the
+        each told only where that source names its flag; and whether
+        it reads the words a source says stay (`stays`), which a
+        machine saying one is refused without. Every other word a node is told is the
         one core's module writes, held to the mycelium core holds alone, so a
         build from before such a word ends as it starts: name a build
         that knows them. The command, each program that asks a node and the
@@ -1165,6 +1183,7 @@ in
     { jitsusama.mycelium.senses.sources = refs.source; }
     { inherit (typed) warnings; }
     { jitsusama.mycelium.senses.sources = typed.source; }
+    { jitsusama.mycelium.stays = typed.stays; }
     # The reader runs as a systemd unit, so it reads on Linux alone, where
     # the machine has a node to ask and opens a change to a cell's senses.
     (lib.mkIf isLinux {

@@ -140,11 +140,11 @@ QtObject {
             Expect.same("a talk not yet replied to changes nothing",
                 Said.followed(talk, delivered), null);
             const replied = [Object.assign({}, delivered[0], { stage: "replied",
-                reply: "→ Delta · undo 04:58\nFiled as a to-do." })];
+                reply: "→ Ridge · undo 04:58\nFiled as a to-do." })];
             const answered = Said.followed(talk, replied);
             Expect.same("the answer takes sent's place, where it went first, its undo an act",
                 [answered.said, Said.standing(answered, words), answered.undo],
-                ["answered", "→ Delta\nFiled as a to-do.", "04:58"]);
+                ["answered", "→ Ridge\nFiled as a to-do.", "04:58"]);
             Expect.same("the same reply again changes nothing", Said.followed(answered, replied),
                 null);
             Expect.same("another talk's reply is never this one's",
@@ -220,8 +220,8 @@ QtObject {
                     told).answers, []);
             Expect.same("taken up again after an answer, it waits once more",
                 Said.exchange(routed, written.concat([eleven, { line: "2026-11-13 07:42",
-                    msg: "m6", who: "Delta", event: "taken", at: "07:46" }]), told).waiting,
-                "waiting on Delta");
+                    msg: "m6", who: "Ridge", event: "taken", at: "07:46" }]), told).waiting,
+                "waiting on Ridge");
             // Joel's 16:32 line on 13 November: his orchestrator took it up twice, saying what
             // it would do and then what it did, and the line showed neither (QCXZEB [203d9e2c]).
             const takenUp = [{ line: "2026-11-13 07:42", msg: "m8", who: "Your orchestrator",
@@ -309,7 +309,7 @@ QtObject {
                 reply: "Your orchestrator has it \u00b7 undo 9:05" });
             Expect.same("an answer from an earlier day he hasn't seen still shows",
                 shown(Said.gathered([], lines.concat([yesterday]), events.concat([
-                    { line: "2026-11-12 09:05", msg: "y", who: "Delta", event: "answered",
+                    { line: "2026-11-12 09:05", msg: "y", who: "Ridge", event: "answered",
                         at: "09:10", text: "Fixed." }]), { seen })),
                 ["from yesterday", "line 17:49", "line 17:48", "line 17:46"]);
             const justSaid = Said.begun("VOID", "line 17:49", "line 17:49", at(17, 49) - 900);

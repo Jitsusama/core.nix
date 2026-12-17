@@ -4,17 +4,21 @@
  */
 
 import { hosted } from "../../../lib/core/session/index.ts";
-import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
+import {
+	carryUnderWay,
+	closeLanded,
+} from "../../../lib/internal/carry/under-way.ts";
 import { restMirrors } from "../../../lib/internal/files/mirrors-running.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { contextUsageOf } from "../../../lib/internal/session/context-usage.ts";
-import { isPersonText } from "../../../lib/internal/session/driven.ts";
 import { runStarted } from "../../../lib/internal/session/first-prompt.ts";
 import { isParked } from "../../../lib/internal/session/park.ts";
+import { personSpeaksNow } from "../../../lib/internal/session/person-behind.ts";
 import {
 	leaveInParentLog,
 	ROLLOVER_CARRY,
 } from "../../../lib/internal/session/rollover.ts";
+import { isSaidLine } from "../../../lib/internal/session/said-line.ts";
 import { onTurnEnd } from "../../../lib/internal/session/turn-end.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
 import { keepHolding } from "../../../lib/mesh/kept-holding.ts";
@@ -31,6 +35,7 @@ import { GLANCE, NOTED, noted } from "../delivery.ts";
 import { parkHeavyCalls, parkWaitingCalls, reloading } from "../leases.ts";
 import { assistantText, endsForGood, userText } from "../talks.ts";
 import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
+import { endAsks } from "./asks-end.ts";
 import type { Handing } from "./handing.ts";
 import type { Hearing } from "./hearing.ts";
 import type { HeavyWork } from "./heavy.ts";
@@ -58,6 +63,16 @@ function startedSoFar(m: MeshState): { readonly started?: boolean } {
 		// A stale context: the roll carries no word of it.
 		return {};
 	}
+}
+
+/** Whether a shutdown is pi quitting, by a person's ask or a signal. */
+function quitting(event: unknown): boolean {
+	return (
+		typeof event === "object" &&
+		event !== null &&
+		"reason" in event &&
+		event.reason === "quit"
+	);
 }
 
 /** Follow this peer's session through its runs and its end. */
@@ -142,8 +157,9 @@ export function onRuns(
 		}
 		// That the person wrote in it goes too, and when: the fresh log
 		// holds none of their words, and this presence may be gone by its
-		// start.
-		const spoken = m.presences.of(m.peer.session)?.spoken_at;
+		// start. Both are the peer's own word: the store read back may lag
+		// what it said, or hold no file of it where a node keeps them.
+		const spoken = m.peer.spokenAt;
 		(carry.carried as Record<string, unknown>)[CARRY_NAME] = {
 			session: m.peer.session,
 			...startedSoFar(m),
@@ -156,8 +172,13 @@ export function onRuns(
 	// what they typed is the run, never ended as it starts.
 	m.pi.on("input", async (event) => {
 		// As the log is read at start: a launcher talk or an RPC client's
-		// prompt is a person's too.
-		if (isPersonText(event.text)) m.peer?.setDriven(Date.now());
+		// prompt is a person's too, and a line pi's command line handed
+		// this start is whoever started pi's. Only a line they said is
+		// dated: the two the harness writes under no header (said-line.ts)
+		// come as an extension's too, and are no writing of theirs.
+		if (personSpeaksNow(event.text)) {
+			m.peer?.setDriven(isSaidLine(event.text) ? Date.now() : undefined);
+		}
 		// His first line may make the window his own (own-window.ts).
 		ownWindowNow(m);
 		if (event.source === "interactive") {
@@ -274,6 +295,16 @@ export function onRuns(
 	});
 
 	m.pi.on("session_shutdown", async (event) => {
+		// pi reports a signal that takes the session away as a quit, and
+		// its record is stamped signalled in the dispatch the signal
+		// arrives in (quest-workflow's signal-stamp.ts). One turn of the
+		// microtask queue ends that dispatch, before anything here is put
+		// down, so the record read below says which end this is.
+		if (quitting(event)) await Promise.resolve();
+		// A carry holds the session until its close lands, which is here:
+		// read first, so what it asks its person is left to where it went.
+		const carried =
+			m.peer !== undefined && carryUnderWay(m.peer.session) !== undefined;
 		// Its close has landed, so a carry that carried lets the session go:
 		// a host's process outlives the conversation and may open it again.
 		// A reload keeps the conversation, so its close is still to come.
@@ -306,8 +337,10 @@ export function onRuns(
 		if (m.waiting && !(m.peer && isParked(m.peer.session))) {
 			markOwnerRunning(m.waiting, false);
 		}
-		// Ending for good moves on from its replies; a reload, a park, a
-		// restart in place or a rollover carries on with them (85PKB2).
+		// Ending for good moves on from its replies and, where the session
+		// chose the end, takes back the acts it holds for its person's
+		// word, since nothing is left to do them; a reload, a park, a restart in place
+		// or a rollover carries on with both (85PKB2).
 		if (
 			m.peer &&
 			endsForGood(event, {
@@ -316,6 +349,7 @@ export function onRuns(
 			})
 		) {
 			m.talks.ended();
+			endAsks(m, m.peer, carried);
 		}
 		m.resumes?.stop();
 		clearInterval(m.waitClock);

@@ -9,7 +9,7 @@ use crate::wire::{Bid, Bidden, Request, Response};
 const TIDE: &str = "https://harbour.example/tide/pull/12";
 
 /// Why `said` reads as no ask, in the reader's own words.
-fn unread(said: Value) -> String {
+pub(super) fn unread(said: Value) -> String {
     match serde_json::from_value::<Request>(said) {
         Ok(read) => panic!("wanted no ask, and it read: {read:?}"),
         Err(error) => error.to_string(),
@@ -29,6 +29,7 @@ fn a_bid_is_read_as_its_surface_asks_it_and_written_back_the_same() {
         mode: Mode::Post,
         by: "press".to_owned(),
         surface: "launcher".to_owned(),
+        showing: None,
     };
     assert_eq!(read, Request::Bid(bid), "the ask read as another");
     let written = serde_json::to_value(&read).expect("the ask writes");
@@ -52,10 +53,40 @@ fn a_bid_that_leaves_a_field_out_or_says_one_more_is_no_ask() {
         bid.insert(more.to_owned(), json!("2026-12-14T15:00:00Z"));
         assert_eq!(
             unread(said),
-            format!("unknown field `{more}`, expected one of `change`, `mode`, `by`, `surface`"),
+            format!(
+                "unknown field `{more}`, expected one of `change`, `mode`, `by`, `surface`, \
+                 `showing`"
+            ),
             "a bid naming its `{more}` is refused for another reason"
         );
     }
+}
+
+// A press is on what its row showed, so a bid may name that showing.
+// The socket reads any text there, which the node holds to a
+// showing's shape, and a bid that names none is the ask it always
+// was, to the byte.
+#[test]
+fn a_bid_that_names_its_showing_is_read_and_written_back_with_it() {
+    let shown = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    let mut said = asked();
+    said["Bid"]["showing"] = json!(shown);
+    let read = serde_json::from_value::<Request>(said.clone());
+    let read = read.expect("a bid that names its showing reads");
+    let written = serde_json::to_value(&read).expect("the ask writes");
+    assert_eq!(written, said, "the ask is written otherwise than read");
+    let plain: Request = serde_json::from_value(asked()).expect("the ask reads");
+    assert_eq!(
+        serde_json::to_value(&plain).expect("the ask writes"),
+        asked(),
+        "a bid that names no showing is written with one"
+    );
+    said["Bid"]["showing"] = json!(null);
+    assert_eq!(
+        unread(said),
+        "invalid type: null, expected a string",
+        "a bid whose showing is said as nothing is refused for another reason"
+    );
 }
 
 #[test]
@@ -85,9 +116,10 @@ fn the_bidding_kept_is_answered_as_the_bid_with_its_person_and_its_instant() {
         "at": "2026-12-14T15:00:00Z",
     }});
     let read: Response = serde_json::from_value(said.clone()).expect("the answer reads");
-    let Response::Bidding(Bidding { person, at, .. }) = &read else {
+    let Response::Bidding(kept) = &read else {
         panic!("the answer read as another: {read:?}");
     };
+    let Bidding { person, at, .. } = &**kept;
     assert_eq!(person, "person");
     assert_eq!(at.to_string(), "2026-12-14T15:00:00Z");
     let written = serde_json::to_value(&read).expect("the answer writes");

@@ -79,7 +79,7 @@ mod tests {
     use crate::record::far::newest::NEWEST;
     use crate::record::far::newest::tests::{answer, caught};
     use crate::record::far::tests::{ENDED, Node, WAITS, entering, entry, out, read};
-    use crate::record::talk::{Gained, Part, Printed, Said, Talk, Why};
+    use crate::record::talk::{Came, Gained, Part, Printed, Said, Talk, Why};
     use crate::wrote::{replied, typed};
 
     /// What a call that passed printed, as the entry `id` said
@@ -99,7 +99,7 @@ mod tests {
     fn result(id: &str, lean: bool) -> [Part; 1] {
         let (tool, call) = ("bash".to_owned(), "c1".to_owned());
         let printed = if lean {
-            Printed::Lean(String::new())
+            Printed::Whole(String::new())
         } else {
             Printed::Whole(format!("made {id}"))
         };
@@ -136,8 +136,10 @@ mod tests {
         let node = Node::of("talk-afar-one", vec![answer(&newest), answer(&whole)]);
         let (mut afar, newest) = read(&node).expect("a far talk");
         assert_eq!(newest.entries[1].parts, result("e2", true), "said lean");
+        assert_eq!(newest.entries[1].came, Came::Lean, "and marked so");
         let entry = afar.whole("e2").expect("the one entry, whole");
         assert_eq!(entry.id, "e2", "the entry asked for");
+        assert_eq!(entry.came, Came::Whole, "which came whole");
         assert_eq!(entry.follows.as_deref(), Some("e1"), "what it follows");
         assert_eq!(entry.parts, result("e2", false), "all the tool printed");
         let asked = [

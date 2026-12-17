@@ -75,7 +75,7 @@ async function holds(
 				: undefined;
 		case "quest":
 			return here.quests.includes(reach.id)
-				? `this session's quest is in ${reach.id}`
+				? `this session's hypha is in ${reach.id}`
 				: undefined;
 	}
 	if (machineWide(write.kind)) return undefined;
@@ -192,7 +192,7 @@ function namedIn(name: string, write: Write, here: Here): string | undefined {
 	const found = places.find((place) => place.toLowerCase().includes(name));
 	if (found !== undefined) return `${found} is "${name}"`;
 	if (here.quests.some((quest) => quest.toLowerCase().includes(name))) {
-		return `this session's quest is "${name}"`;
+		return `this session's hypha is "${name}"`;
 	}
 	if (write.repo === undefined && write.dir === undefined)
 		return "where this goes couldn't be told";

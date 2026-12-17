@@ -6,6 +6,7 @@
 //! why held to their bounds.
 
 use super::super::makers::{BESIDE, Keeps, MAKER, a_machine};
+use super::super::sprout_said::surface::hearing;
 use super::super::starter_said::ends_link_with;
 use super::*;
 
@@ -24,14 +25,6 @@ fn waited<T>(asking: impl Future<Output = T>) -> T {
     let ended = async { tokio::time::timeout(PATIENCE, asking).await };
     let ended = runtime.expect("a runtime starts").block_on(ended);
     ended.expect("it ended within the case's patience")
-}
-
-/// Skiff as [`proving`] makes it, asked by its own process, as a link
-/// it keeps there asks it.
-fn hearing() -> (Shared<Memory>, PathBuf, tempfile::TempDir) {
-    let (mut skiff, dir, kept) = proving(By::Person);
-    skiff.client = i32::try_from(std::process::id()).ok();
-    (skiff, dir, kept)
 }
 
 /// What a node answers a bidding handed it by an asker that is no
@@ -63,7 +56,7 @@ async fn a_bidding_a_link_heard_is_taken_from_a_links_end_alone() {
 
 #[test]
 fn a_bidding_a_link_heard_is_kept_with_the_person_and_instant_it_was_told_with() {
-    let (skiff, dir, _dir) = hearing();
+    let (skiff, dir, _dir) = hearing(proving(By::Person));
     let before = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(2);
     let show = told(Mode::Show, before);
     let said = serde_json::to_value(&show).expect("a bidding writes");
@@ -94,7 +87,7 @@ fn a_bidding_a_link_heard_is_kept_with_the_person_and_instant_it_was_told_with()
 
 #[test]
 fn a_bidding_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
-    let (skiff, _, _dir) = hearing();
+    let (skiff, _, _dir) = hearing(proving(By::Person));
     let now = jiff::Timestamp::now();
     let post = told(Mode::Post, now);
     let with = |name: &str, value: Value| {
@@ -116,7 +109,7 @@ fn a_bidding_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
         (
             narrowed,
             "what \"osprey\" told reads as no bidding (unknown field `until`, expected one of \
-             `change`, `person`, `mode`, `by`, `surface`, `at`)",
+             `change`, `person`, `mode`, `by`, `surface`, `at`, `showing`)",
         ),
         (
             another,
@@ -142,6 +135,42 @@ fn a_bidding_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
     }
 }
 
+// The showing a press was made on is the person's word as much as
+// its mode is, so one a link heard is kept with it, in the file as
+// in the answer; and one whose showing is no sum is no bidding, the
+// review held, since a part of the word would name no draft.
+#[test]
+fn a_bidding_a_link_heard_is_kept_with_the_showing_it_was_told_with_or_refused() {
+    let (mut skiff, dir, _dir) = proving(By::Person);
+    // Asked by its own process, as a link it keeps there asks it.
+    skiff.client = i32::try_from(std::process::id()).ok();
+    let before = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(2);
+    let mut said = serde_json::to_value(told(Mode::Post, before)).expect("a bidding writes");
+    said["showing"] = json!(SHOWN[1..]);
+    let why = refused(&skiff, waited(handed(&skiff, said.clone())));
+    assert_eq!(
+        why,
+        "no bidding is kept: what \"osprey\" told reads as no bidding (`showing` is 64 \
+         lowercase hex letters)",
+        "of a showing a letter short"
+    );
+    said["showing"] = json!(SHOWN);
+    let answered = kept(waited(handed(&skiff, said.clone())));
+    assert_eq!(
+        serde_json::to_value(&answered).expect("a bidding writes"),
+        said,
+        "it is answered as told, its showing with it"
+    );
+    let file = fs::read(dir.join("biddings-work.json")).expect("the file reads");
+    let listed: Value = serde_json::from_slice(&file).expect("it lists biddings");
+    said["from"] = json!("osprey");
+    assert_eq!(
+        listed,
+        Value::Array(vec![said]),
+        "the file holds it as told, with its showing and the machine that told it"
+    );
+}
+
 /// What a node answers a bidding handed it in a name that is no
 /// machine's.
 const NO_MACHINE: &str = "no bidding is kept: `from` names no machine: a machine's name is 1 to \
@@ -151,7 +180,7 @@ const NO_MACHINE: &str = "no bidding is kept: `from` names no machine: a machine
 // and with any letter, until it is held to a machine's.
 #[tokio::test]
 async fn a_bidding_handed_in_a_name_that_is_no_machines_is_refused_and_the_name_not_said() {
-    let (mut skiff, _, _dir) = hearing();
+    let (mut skiff, _, _dir) = hearing(proving(By::Person));
     let post = told(Mode::Post, jiff::Timestamp::now());
     let said = serde_json::to_value(&post).expect("a bidding writes");
     let long = "o".repeat(256);
@@ -182,7 +211,7 @@ async fn a_bidding_handed_in_a_name_that_is_no_machines_is_refused_and_the_name_
 // same, and the refusal shows no more of why than a line holds.
 #[tokio::test]
 async fn a_bidding_a_link_heard_is_spelled_as_one_bid_here_and_why_not_shown_past_200_letters() {
-    let (skiff, _, _dir) = hearing();
+    let (skiff, _, _dir) = hearing(proving(By::Person));
     let post = serde_json::to_value(told(Mode::Post, jiff::Timestamp::now()));
     let post = post.expect("a bidding writes");
     let mut cases = vec![];

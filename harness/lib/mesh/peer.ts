@@ -29,7 +29,6 @@
  * pass that state around. Pure readers it uses stand outside it, above.
  */
 
-import { sameProcess } from "../core/process/process.ts";
 import type { LeavingFrom } from "../internal/carry/room-takes.ts";
 import type { TickedOwner } from "../internal/process-ticks.ts";
 import type { Mission } from "../internal/quest/fields/mission.ts";
@@ -64,7 +63,7 @@ import type { Receiver } from "./attention.ts";
 import { heldAsSaid } from "./held-as-said.ts";
 import { takeHeldAtStart } from "./kept-holding.ts";
 import type { LandingKeeper } from "./landing-history.ts";
-import { overNow, type SaidLoad } from "./load.ts";
+import { type SaidLoad, tellsAnew } from "./load.ts";
 import type { Look } from "./looks/looks.ts";
 import type { Listener } from "./message.ts";
 import type { MoveOff, Moving } from "./moving.ts";
@@ -88,10 +87,13 @@ import { type CarrySaid, carryToSay, stepsToSay } from "./presence-carry.ts";
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
+import { type Outgrown, outgrownToSay } from "./presence-outgrown.ts";
 import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
+import { realmChosenKept } from "./presence-realm.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
+import { beganKept, sameRun } from "./presence-run.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
@@ -153,6 +155,12 @@ export interface Peer {
 	 * the log it rolled over from.
 	 */
 	readonly driven: boolean;
+	/**
+	 * When its person last wrote in it, as its presence says it; none
+	 * while no time is known. Its own word, where a store read back may
+	 * lag what it said or hold no file of it.
+	 */
+	readonly spokenAt: string | undefined;
 	/** Whether it is its person's own window (own-window.ts). */
 	readonly ownWindow: boolean;
 	/** What it says of its window's focus; nothing while that is unknown. */
@@ -209,6 +217,12 @@ export interface Peer {
 	readonly keepsHome: boolean;
 	/** What it waits on its person for, standing longest (see want.ts). */
 	readonly wants: Want | undefined;
+	/**
+	 * The acts it holds for its person's word, longest standing first:
+	 * what an end for good takes back, since nobody is left to do them
+	 * (asks-ended.ts). A question or a blocked line is no such act.
+	 */
+	readonly asks: readonly Want[];
 	/**
 	 * The live peer it left its quest's address to, since that peer
 	 * already signed with it (see address.ts).
@@ -299,6 +313,12 @@ export interface Peer {
 	 */
 	end(): void;
 	/**
+	 * Say the end its session is making was chosen, by the session or
+	 * its person, in every presence from here: said once what it held
+	 * for its person's word is settled, and before {@link end}.
+	 */
+	chooseEnd(): void;
+	/**
 	 * Say the step a run is on: the tool it is running, and what the call
 	 * is about (see step.ts). Said at most once every STEP_MS, since the
 	 * desktop watches presence and a run starts a tool every few seconds;
@@ -314,9 +334,10 @@ export interface Peer {
 	/** What the mesh took of its hour and its day, carried in from its last presence. */
 	readonly load: SaidLoad | undefined;
 	/**
-	 * Keep this load (load.ts), said with the next presence written, and
-	 * at once where it puts the hour over a bar or back within them, so
-	 * a sender reads it before it sends the next.
+	 * Keep this load (load.ts), said with the next presence written for
+	 * another reason, and at once where it tells a reader something it
+	 * acts on (`tellsAnew`), so a sender reads it before it sends the
+	 * next. A count that only moved lays no presence.
 	 */
 	setLoad(load: SaidLoad): void;
 	/**
@@ -338,6 +359,12 @@ export interface Peer {
 	 * Say its footer as it stands, at once (see Presence's `footer`).
 	 */
 	setFooter(footer: SaidFooter): void;
+	/**
+	 * Say its last telling that its work has outgrown one cell, at
+	 * once (see Presence's `outgrown`). One out of shape leaves what
+	 * stood as it was.
+	 */
+	setOutgrown(toldAt: string, signs: readonly string[]): void;
 	/**
 	 * Say what the person said in it of themselves, at once: that they
 	 * left or are back, since when. One out of shape leaves what stood
@@ -431,6 +458,11 @@ export interface Surroundings {
 	readonly history?: LandingKeeper;
 	/** How its commands are fenced, when the harness says. */
 	readonly fence?: FenceKind;
+	/**
+	 * The word the starter of this run left that it chose the session's
+	 * realm, as the start took it from its environment (presence-realm.ts).
+	 */
+	readonly realmChosenBy?: string;
 	/** The failed-carry steps its harness believes, when it says. */
 	readonly carryFailedSteps?: readonly string[];
 	/** What its harness leases, when it says (see Presence's `leases`). */
@@ -623,16 +655,8 @@ export function localPeer(at: Surroundings): Peer {
 	// its process and so its window as they were. A park ends the process
 	// or the screen, and what wakes is shown wherever it is opened next.
 	// A process killed leaves its presence as it stood, and a later one
-	// given its pid is told apart by when it started.
-	let screen =
-		before?.screen !== undefined &&
-		before.state !== "parked" &&
-		before.owner !== undefined &&
-		at.owner !== undefined &&
-		before.owner.pid === at.owner.pid &&
-		sameProcess(before.owner.startedAt, at.owner.startedAt)
-			? before.screen
-			: undefined;
+	// given its pid is told apart by when it started (presence-run.ts).
+	let screen = sameRun(before, at.owner) ? before?.screen : undefined;
 	// Words a person wrote stay in its log, whichever process holds it,
 	// and a log rolled over into a fresh one is the same conversation,
 	// which holds none: so that and when they wrote is read from the
@@ -644,8 +668,15 @@ export function localPeer(at: Surroundings): Peer {
 	// Judged anew by each start, from its window and its log.
 	let ownWindow = false;
 	let parked = false;
+	// When its run began, read once: the same at every write after.
+	const began = beganKept(before, at, now());
+	// Who chose its realm: what this start took, or what the session's
+	// own presence here last said, read once as the peer is made.
+	const realmChosenBy = realmChosenKept(before, at);
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
+	// Whether the end it is making was chosen, once it has said so.
+	let endChosen = false;
 	// The file its holder wakes it on, while it's parked.
 	let wakeFile: string | undefined;
 	let scopes: string[] = [];
@@ -788,7 +819,7 @@ export function localPeer(at: Surroundings): Peer {
 		} = want;
 		return {
 			...standing,
-			said: `kept home with ${keptQuest ?? "its quest"}`,
+			said: `kept home with ${keptQuest ?? "its hypha"}`,
 		};
 	};
 	/** Whether the step it is on was said on a quest kept home. */
@@ -862,6 +893,9 @@ export function localPeer(at: Surroundings): Peer {
 	};
 	let usage = carriedUsage(before?.usage, new Date(now()));
 	let load = before?.load;
+	// The load its presence last carried, which a count that only moved
+	// leaves standing (see publish).
+	let loadSaid = load;
 	// Never carried from its last presence: its job host says them again
 	// at each start, and a start asks it (lib/jobs/waits.ts).
 	let waits: readonly JobWait[] = [];
@@ -873,6 +907,9 @@ export function localPeer(at: Surroundings): Peer {
 	// Never carried either: whoever draws the footer says it again as
 	// the session starts (lib/internal/session/footer.ts).
 	let footer: Footer | undefined;
+	// Carried through a start: a session is told again only once it has
+	// compacted since or gained a sign, so nothing would say it anew.
+	let outgrown: Outgrown | undefined = before?.outgrown;
 	// Never carried either: whoever keeps the looks says them again as
 	// the session starts and on each tick of their clock.
 	let looks: readonly SaidLook[] | undefined;
@@ -913,7 +950,10 @@ export function localPeer(at: Surroundings): Peer {
 			...(paused && parked ? { paused: true as const } : {}),
 			...(paused && pausedBy !== undefined ? { pausedBy } : {}),
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
+			began,
+			...(realmChosenBy ? { realmChosenBy } : {}),
 			...(ended ? { ended } : {}),
+			...(endChosen ? { endChosen: true as const } : {}),
 			...(busy && since ? { since } : {}),
 			changed,
 			...(busy && step ? { step: stepName(step) } : {}),
@@ -939,7 +979,7 @@ export function localPeer(at: Surroundings): Peer {
 					}
 				: {}),
 			...(usage ? { usage } : {}),
-			...(load ? { load } : {}),
+			...(loadSaid ? { load: loadSaid } : {}),
 			// An ended session runs nothing, whatever its job host last said.
 			...(waits.length > 0 && !ended ? { waits } : {}),
 			// An ended session carries nothing and refuses nothing more.
@@ -949,6 +989,9 @@ export function localPeer(at: Surroundings): Peer {
 			// gone until it is woken, so none is said for either: what
 			// one held from before would read as how it stands now.
 			...(footer && !ended && !parked ? { footer } : {}),
+			// Said by an ended session too: a cell it started may make its
+			// hypha after, and reads the telling its start came after here.
+			...(outgrown ? { outgrown } : {}),
 			// Said by an ended session too: it is the person's word, not
 			// the session's state.
 			...(person ? { person } : {}),
@@ -1015,11 +1058,13 @@ export function localPeer(at: Surroundings): Peer {
 			...stepsToSay(at.carryFailedSteps),
 			...(at.leases ? { leases: at.leases } : {}),
 		};
-		const text = JSON.stringify(said);
-		if (text === published) return;
+		if (JSON.stringify(said) === published) return;
+		// Laid for another reason, it says the load as it stands.
+		const whole = load ? { ...said, load } : said;
 		try {
-			at.presences.publish({ ...said, at: new Date().toISOString() });
-			published = text;
+			at.presences.publish({ ...whole, at: new Date().toISOString() });
+			loadSaid = load;
+			published = JSON.stringify(whole);
 		} catch {
 			// Unpublished, this peer still hears its groups until it ends;
 			// it is only other senders who cannot see it there.
@@ -1229,6 +1274,9 @@ export function localPeer(at: Surroundings): Peer {
 		get driven() {
 			return spoke.driven;
 		},
+		get spokenAt() {
+			return spoke.spoken_at;
+		},
 		get ownWindow() {
 			return ownWindow;
 		},
@@ -1265,6 +1313,11 @@ export function localPeer(at: Surroundings): Peer {
 		get wants() {
 			return shownFirst(personal());
 		},
+		get asks() {
+			return personal()
+				.filter((one) => one.kind === "approval")
+				.sort((one, other) => Date.parse(one.since) - Date.parse(other.since));
+		},
 		get senses() {
 			return [...senses.values()];
 		},
@@ -1278,9 +1331,10 @@ export function localPeer(at: Surroundings): Peer {
 			return load;
 		},
 		setLoad(next) {
-			const was = overNow(load, now()).length > 0;
 			load = next;
-			if (overNow(next, now()).length > 0 !== was) publish();
+			if (!tellsAnew(loadSaid, next)) return;
+			loadSaid = next;
+			publish();
 		},
 		setWaits(next) {
 			waits = waitsToSay(next);
@@ -1296,6 +1350,12 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setFooter(next) {
 			footer = footerToSay(next);
+			publish();
+		},
+		setOutgrown(toldAt, signs) {
+			const next = outgrownToSay(toldAt, signs);
+			if (next === undefined) return;
+			outgrown = next;
 			publish();
 		},
 		setPerson(word) {
@@ -1467,6 +1527,11 @@ export function localPeer(at: Surroundings): Peer {
 			// A parked session is still there to wake, so it hasn't ended.
 			if (parked) return;
 			ended = new Date(now()).toISOString();
+			publish();
+		},
+		chooseEnd() {
+			if (endChosen) return;
+			endChosen = true;
 			publish();
 		},
 		setStep(tool, detail = "") {

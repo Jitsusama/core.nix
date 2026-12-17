@@ -312,10 +312,22 @@ def feeding(cell: str, ago: int = 0) -> Record:
     return {"key": f"fed:{RECEPTOR}~{cell}", "receptor": RECEPTOR, "cell": cell, "at": said}
 
 
+# The to-do daemon's socket in a case's folder: there only where a case stands one in.
+TO_DO = "to-do.sock"
+
+
+def looks(folder: Path) -> dict[str, object]:
+    """Give the to-do daemon's feed as home.nix declares it, its socket in `folder` or away."""
+    return {"socket": str(folder / TO_DO), "kinds": json.loads(os.environ["TO_DO_KINDS"])}
+
+
 def serve(folder: Path, node: StandIn) -> Iterator[Served]:
-    """Serve the map through the real server beside `node`, its feed as home.nix declares."""
-    feed = {"socket": str(node.path), "kinds": json.loads(os.environ["NODE_KINDS"])}
-    with serving(folder, {"mycelium": os.environ["MYCELIUM_SITE"]}, {"node": feed}) as served:
+    """Serve the map through the real server beside `node`, its feeds as home.nix declares."""
+    feeds = {
+        "node": {"socket": str(node.path), "kinds": json.loads(os.environ["NODE_KINDS"])},
+        "to-do": looks(folder),
+    }
+    with serving(folder, {"mycelium": os.environ["MYCELIUM_SITE"]}, feeds) as served:
         yield served
 
 
@@ -349,11 +361,12 @@ FOLLOWS = f"""(() => {{
 }})();"""
 
 
-def serve_acting(folder: Path, node: StandIn) -> Iterator[Served]:
+def serve_acting(folder: Path, node: StandIn, agents: StandIn) -> Iterator[Served]:
     """Serve the map beside `node` as a machine does: its acts, in a proven browser alone.
 
     The feed takes the acts home.nix names, from a page on the acting name in a browser
-    proven as his, by a word the server keeps in a folder of this case's own.
+    proven as his, by a word the server keeps in a folder of this case's own. An answer
+    is asked of `agents`, which stands in for the launcher's daemon and feeds no page.
     """
     feed = {
         "socket": str(node.path),
@@ -365,7 +378,9 @@ def serve_acting(folder: Path, node: StandIn) -> Iterator[Served]:
     opener.write_text(OPENER)
     opener.chmod(0o755)
     proving = {"proof": str(folder / "proof"), "opener": str(opener)}
-    with serving(folder, mounts, {"node": feed}, acting=ACTING, proving=proving) as served:
+    asked = {"socket": str(agents.path), "kinds": {}}
+    feeds = {"node": feed, "to-do": looks(folder), "agents": asked}
+    with serving(folder, mounts, feeds, acting=ACTING, proving=proving) as served:
         yield served
 
 
@@ -412,9 +427,17 @@ def served(tmp_path: Path, node: StandIn) -> Iterator[Served]:
 
 
 @pytest.fixture
-def acting_served(tmp_path: Path, node: StandIn) -> Iterator[Served]:
+def agents(tmp_path: Path) -> Iterator[StandIn]:
+    """Stand in for the launcher's daemon, which is asked each answer and holds no record."""
+    stand_in = StandIn(tmp_path / "agents.sock", "agents", {}).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def acting_served(tmp_path: Path, node: StandIn, agents: StandIn) -> Iterator[Served]:
     """Serve the map beside the stand-in node, on a server that lets its pages act."""
-    yield from serve_acting(tmp_path, node)
+    yield from serve_acting(tmp_path, node, agents)
 
 
 @pytest.fixture

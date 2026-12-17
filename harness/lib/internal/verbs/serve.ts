@@ -29,6 +29,7 @@ import {
 	knownSecrets,
 	scrubSecrets,
 } from "../secrets/secrets.ts";
+import { socketName } from "../socket-name.ts";
 import { OUTCOMES, recordUse, type UseOutcome } from "./uses.ts";
 import { fillVerb, readVerbs, type Verb, verbRecord } from "./verb.ts";
 
@@ -121,7 +122,7 @@ export function listenForVerbs(
 			chmodSync(dirname(socket), 0o700);
 		}
 		rmSync(socket, { force: true });
-		server.listen(socket, () => {
+		server.listen(socketName(socket), () => {
 			chmodSync(socket, 0o600);
 			done();
 		});

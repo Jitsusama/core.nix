@@ -1,0 +1,7 @@
+{
+	"name": "WILL_KEPT_MS",
+	"where": "lib/mesh/own-wake.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "How long past its time a will is kept whose session is not parked: a session awake lets its own go as it starts, so one still there a day on is of a session that ended or moved to another machine."
+}

@@ -57,10 +57,10 @@
 //! by saying none. A cell that reads strangers' text is told no
 //! more on a worker than here: a unit asked for a cell the ask says
 //! runs strictly fenced, or with no fence said, as an older worker
-//! asks, is judged at the strictest
-//! ([`Open::opens`](crate::sense::Open::opens) of [`Kind::Strict`]).
-//! Each unit not open so is answered as shut, for the worker to tell
-//! its cell so. Only the end of a link this node
+//! asks, is judged at the strictest ([`Open::opens`](crate::sense::Open::opens)
+//! of [`Kind::Strict`]). A unit its source says stays here is open to no worker at any
+//! fence ([`Sources::stays`](crate::sense::Sources::stays)). Each unit not open so is
+//! answered as shut, for the worker to tell its cell so. Only the end of a link this node
 //! dialled by its own program, which releases the machine, and knew
 //! its name before its hello, hands a fence on: a make of its booked
 //! that very name, or the place the program was given, as by a line
@@ -88,7 +88,8 @@
 //! asking again after the count it holds. What that count doesn't
 //! cover is the asker's to know: a worker that comes to ask of a unit
 //! it didn't ask of before, or whose link opened anew, asks after
-//! nought, and is told all the node holds of what it asks of. The
+//! nought, and is told all the node holds of what it asks of, but for
+//! a unit that lay unsensed, until it is said ([`super::unsensed`]). The
 //! five minutes pass as time awake does, so an asker asks more
 //! often than that for what it asks of to go on being read. Nothing
 //! of a worker rests. An ask that would tell nothing is held, over
@@ -474,9 +475,10 @@ fn told(unit: &Unit, kept: &Kept, ends: bool) -> Value {
 /// writes itself: where the table names it, for a cell in an agent's
 /// fence or none, whose reach the worker's own table judged; and where
 /// it opens it to the strictest, for a strict cell or one with no fence
-/// said.
+/// said; and never one its source says stays here, at any fence.
 fn opens_to_machine(open: &Open, fences: &BTreeMap<String, Kind>, unit: &Unit) -> bool {
     match fences.get(&unit.to_string()) {
+        _ if open.sources().stays(unit) => false,
         Some(Kind::None | Kind::Fence) => open.names(unit),
         Some(Kind::Strict) | None => open.opens(unit, Kind::Strict),
     }
@@ -578,6 +580,7 @@ impl Tray {
             drop(held);
             return Err(self.lanes_tell_no_machine(machine));
         }
+        held.lay_asked(&open);
         if let Err(past) = held.machines.keep((machine, source), &open) {
             let line = self.past_a_bound(machine, &past, &held.machines);
             drop(held);
@@ -587,15 +590,7 @@ impl Tray {
             return Err(past.why);
         }
         let after = if after > held.seq { 0 } else { after };
-        // By the count each moved at, which no two share, so a unit
-        // beneath two of those asked is told once.
-        let mut moved = BTreeMap::new();
-        for asked in &open {
-            let beneath = held.units.range(asked..);
-            let beneath = beneath.take_while(|(unit, _)| asked.holds(unit));
-            let untold = beneath.filter(|(_, kept)| kept.moved > after);
-            moved.extend(untold.map(|(unit, kept)| (kept.moved, (unit, kept))));
-        }
+        let moved = held.told_beneath(&open, after);
         Ok(answered(moved, shut, held.seq, ends))
     }
 

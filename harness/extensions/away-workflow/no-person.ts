@@ -10,11 +10,36 @@
  * and asks again where it had not. The wait is a round trip to a
  * node that answers, and a few seconds, a few times, to one that
  * doesn't. A session under a host asks nothing and waits on nothing.
+ *
+ * A reply is no call, so nothing refuses the `Needs you:` line such
+ * a session ends on: its want is said to nobody
+ * (lib/internal/session/wants.ts), and the session rests on an ask
+ * no one reads. So the run is sent back once with the line and what
+ * every road to the person says there ({@link askedOfNobody}), to
+ * decide, end, or tell the work's owner or the network. It is said
+ * in place of what a first ask is sent back with (settle-first.ts),
+ * which promises that the line said again reaches its person.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { learnNoPerson } from "../../lib/internal/session/no-person.ts";
+import {
+	learnNoPerson,
+	noPersonSaid,
+} from "../../lib/internal/session/no-person.ts";
 import { startUnattended } from "../../lib/mesh/started-own.ts";
+
+/** The most of an ask's line that is said back to its session. */
+const MAX_ASKED = 400;
+
+/**
+ * What a run that ended asking `asked` of its person is sent back
+ * with, in a session started with no person.
+ */
+export function askedOfNobody(asked: string): string {
+	const line =
+		asked.length > MAX_ASKED ? `${asked.slice(0, MAX_ASKED)}…` : asked;
+	return `Your last reply asks the person: "${line}". ${noPersonSaid("asked")}`;
+}
 
 /** Ask as the session starts, and have each run wait for the answer. */
 export function learnsNoPerson(

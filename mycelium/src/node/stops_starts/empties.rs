@@ -405,8 +405,8 @@ async fn kept(folder: PathBuf, at: String, line: serde_json::Value) {
         .and_then(|kept| kept.map_err(|error| error.to_string()));
     match kept {
         Ok(true) => {}
-        Ok(false) => said!("how an emptying ended isn't kept: its day's file is full"),
-        Err(error) => said!("how an emptying ended isn't kept: {error}"),
+        Ok(false) => said!("a line of an emptying isn't kept: its day's file is full"),
+        Err(error) => said!("a line of an emptying isn't kept: {error}"),
     }
 }
 
@@ -568,7 +568,9 @@ impl<S: Store> Shared<S> {
 
     /// Empties the machine `asked` names: judged this node's to
     /// stop, cordoned, and its sessions moved by the program, whose
-    /// state is kept under `folder`.
+    /// state is kept under `folder`. As the program is begun a line
+    /// of the day's file there says so, since it may run for hours
+    /// and its end is kept only as it ends.
     async fn empties(&self, asked: &Asked, folder: &Path) -> Moved {
         let machine = asked.machine.as_str();
         if let Err(why) = self.how_to_stop(machine, asked.outside.as_ref()).await {
@@ -578,6 +580,16 @@ impl<S: Store> Shared<S> {
             return Moved::NoLanding;
         };
         self.demand.cordon(machine, WHY);
+        let at = Timestamp::now().to_string();
+        let line = serde_json::json!({
+            "at": at,
+            "machine": self.machine,
+            "word": ARMED,
+            "empty": machine,
+            "to": to,
+            "began": true,
+        });
+        kept(folder.to_owned(), at, line).await;
         match run(&asked.with, &self.realm, (machine, to), folder).await {
             Ok(()) => Moved::Emptied,
             Err((code, said)) => Moved::Unemptied { code, said },

@@ -125,7 +125,14 @@ async fn woken_across_a_start_read_for(
         (Some(missed), _) => missed,
         (None, after) => {
             let after = Duration::from_millis(after.unwrap_or_default());
-            tokio::time::advance(after).await;
+            // Slept through on the paused clock, which steps from
+            // timer to timer, so the look this node armed for what
+            // the node before left is made at its own time, before
+            // the line lands. A jump of the clock only wakes that
+            // look, and it is then made ahead of the judgement
+            // below only where the line's own look, on a thread of
+            // its own, still runs as this thread first waits on it.
+            tokio::time::sleep(after).await;
             let missed = lands(&again, &asked).await;
             again.read_sessions();
             missed

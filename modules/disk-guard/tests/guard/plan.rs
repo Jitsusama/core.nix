@@ -62,7 +62,9 @@ impl Draw {
                 from: bool(self).then(|| self.band()),
             },
             15 => Class::Log,
-            16 => Class::QuestTemp,
+            16 => Class::QuestTemp {
+                keeps: [DAY, 7.0 * DAY][self.index(2)],
+            },
             17 => Class::QuestScratch,
             18 => Class::QuestRoot,
             19 => Class::StoreRoot {
@@ -325,10 +327,10 @@ fn a_cache_is_taken_from_its_own_band_on() {
 #[test]
 fn what_a_quest_at_work_left_in_its_tmp_goes_after_a_week_or_sooner_nearly_full() {
     // A quest's tmp/ may hold what its session still means to read, so
-    // only a week with nothing written takes it, on a disk that's merely
-    // filling too; one nearly full takes a day's, and one critically full
-    // six hours'.
-    let left = |name, idle| candidate(name, Class::QuestTemp, idle);
+    // only a week with nothing written takes it, where its source says
+    // a week, on a disk that's merely filling too; one nearly full takes
+    // a day's, and one critically full six hours'.
+    let left = |name, idle| candidate(name, Class::QuestTemp { keeps: 7.0 * DAY }, idle);
     let all = [
         left("week", 8.0 * DAY),
         left("days", 2.0 * DAY),

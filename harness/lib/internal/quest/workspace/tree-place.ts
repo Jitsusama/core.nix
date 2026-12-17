@@ -50,6 +50,54 @@ export function treesHere(
 }
 
 /**
+ * Whether `tree`, whose record names another machine, is one the quest
+ * cut whose folder stands on this machine with no record of this
+ * machine's among `trees`.
+ *
+ * A tree moved between machines keeps the record of the machine it
+ * left wherever its path is the same on both, as it is between cloud
+ * machines: only cutting or adopting a tree writes a record, and a
+ * move does neither. Read as another machine's, its folder could be
+ * given back nowhere: the machine its record names no longer holds
+ * it. So a release here takes the folder and leaves every record,
+ * none being this machine's to drop.
+ *
+ * Only a tree the quest cut: a release of one it adopted drops a
+ * record and no folder, and there is none of ours; an unmarked one
+ * may be a shared checkout, which another machine's word that it is
+ * the quest's doesn't make this machine's to take. A record of this
+ * machine's at the path is the folder's own, so the other machine's
+ * then says nothing of what stands here.
+ *
+ * The folder is known to be that tree by its path alone. So what a
+ * record of this machine's would allow beyond a plain release is
+ * withheld (the quest workflow's tree-ended.ts).
+ */
+export function standsHereUnrecorded(
+	tree: QuestTree,
+	trees: readonly QuestTree[],
+	sight: PlaceSight = {},
+): boolean {
+	if (tree.origin !== "scaffolded") return false;
+	if (treePlace(tree, sight) !== "elsewhere") return false;
+	const ours = trees.some(
+		(one) => one.path === tree.path && treePlace(one, sight) === "here",
+	);
+	return !ours && (sight.exists ?? existsSync)(tree.path);
+}
+
+/** The machines `trees` name at `path`, each once, in the order listed. */
+export function machinesNaming(
+	path: string,
+	trees: readonly QuestTree[],
+): string[] {
+	const named = trees.flatMap((tree) =>
+		tree.path === path && tree.host !== undefined ? [tree.host] : [],
+	);
+	return [...new Set(named)];
+}
+
+/**
  * The folder a tree's checkout stands in: the tree itself where it has a
  * git of its own, else its `src` where that has one, as a World dev-tree
  * stands as `trees/<name>/src` while tree-add names `trees/<name>`; else

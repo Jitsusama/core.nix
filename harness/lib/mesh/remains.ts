@@ -37,6 +37,7 @@ import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
 import { isRecord } from "../internal/record.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 import { isAddress } from "./address.ts";
+import { asksNamed, type PersonAsk } from "./asks-ended.ts";
 import type { Message } from "./message.ts";
 import type { OpenOnQuest } from "./open-on-quest.ts";
 import { flowFile } from "./own-flow.ts";
@@ -80,6 +81,22 @@ export interface Remains {
 	readonly learnt: readonly string[];
 	/** What it leaves undone and where each stands, in its own words. */
 	readonly undone: readonly string[];
+	/**
+	 * What it asks the person as it ends, which only it could take an
+	 * answer to and which leaves their list with it (asks-ended.ts).
+	 */
+	readonly asks?: readonly PersonAsk[];
+}
+
+/**
+ * What a cell's remains say of what it asks the person, or nothing
+ * where it asks nothing: the asks leave the person's list as it ends,
+ * so a cell that takes its work up is told what to ask again.
+ */
+function asksSaid(asks: readonly PersonAsk[] | undefined): string | false {
+	if (asks === undefined || asks.length === 0) return false;
+	const things = asks.length === 1 ? "1 thing" : `${asks.length} things`;
+	return `It asks the person ${things} that only it could take an answer to, gone from their list as it ends: ${asksNamed(asks)}. A cell that takes its work up asks again what still needs their word.`;
 }
 
 /**
@@ -128,14 +145,17 @@ export function remainsSaid(remains: Remains): string {
 	const open = remains.open;
 	const record =
 		remains.quest === undefined
-			? "It is on no quest, so no record holds anything of it."
-			: `Its quest ${remains.quest} holds open ${counted(open?.planUnchecked, "unchecked plan item", "unchecked plan items")}, ${counted(open?.liveChildren, "live quest under it", "live quests under it")}, ${counted(open?.changes, "open change", "open changes")} and ${counted(open?.waiting, "row waiting on the person", "rows waiting on the person")}; the quest is left open, not sealed.`;
+			? "It is on no hypha, so no record holds anything of it."
+			: `Its hypha ${remains.quest} holds open ${counted(open?.planUnchecked, "unchecked plan item", "unchecked plan items")}, ${counted(open?.liveChildren, "live hypha under it", "live hyphae under it")}, ${counted(open?.changes, "open change", "open changes")} and ${counted(open?.waiting, "row waiting on the person", "rows waiting on the person")}; the hypha is left open, not sealed.`;
 	return [
 		`${REMAINS_OPEN}${remains.cell} means to end itself with its work unfinished: nothing flows to it and nothing holds it.`,
 		record,
 		ownWords(remains),
+		asksSaid(remains.asks),
 		"ONE ANSWER: say what of this you take up, or that it should carry on and with what. It ends once one cell answers; with no answer in two hours it puts this to the network as a need.",
-	].join(" ");
+	]
+		.filter((part) => part !== false)
+		.join(" ");
 }
 
 /** Whether `text` opens as a cell's remains do. */

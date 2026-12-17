@@ -7,6 +7,7 @@
 import { mkdirSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { fixture } from "./mesh.ts";
 
 let servers: Server[] = [];
@@ -77,7 +78,10 @@ export async function node(
 	});
 	servers.push(server);
 	await new Promise<void>((listening) =>
-		server.listen(join(runtime, "mycelium", "work.sock"), listening),
+		server.listen(
+			socketName(join(runtime, "mycelium", "work.sock")),
+			listening,
+		),
 	);
 	return { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: runtime };
 }

@@ -32,8 +32,8 @@ holding a space, as one broken across two lines does, is counted too.
 ## Apps Under Load Unread
 
 - Measures: `apps-under-load`
-- Target: 6 hours with no hour read, counted from the last rest on battery where one
-  followed the last hour: a machine on battery makes no test call.
+- Target: 6 hours with no hour read, the hours a machine rested on battery left out: one on
+  battery makes no test call.
 - Joel, 19 Nov: "have everything be very quick to respond ... run insanely high quality video
   and audio while the machine is totally under all the pressures"
 - Over costs him: nothing watches his apps, so a call or a window going slow under load goes

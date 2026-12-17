@@ -57,6 +57,8 @@ const run = {
 	answered: 0,
 	/** How many runs began, those that rested among them. */
 	began: 0,
+	/** How many of them rested, which write no line. */
+	rested: 0,
 };
 
 // No call is on: the machine's own program is never asked.
@@ -74,7 +76,10 @@ vi.mock("../../../lib/core/work/sweep.ts", () => ({
 			branches: [],
 		};
 		run.began += 1;
-		if (run.rests !== undefined) return { ...none, rested: run.rests };
+		if (run.rests !== undefined) {
+			run.rested += 1;
+			return { ...none, rested: run.rests };
+		}
 		// As the library does: asked before anything is judged, and an ask
 		// that fails is the run's own failure.
 		await deps.claims();
@@ -134,13 +139,21 @@ beforeEach(() => {
 	run.rests = undefined;
 	run.answered = 0;
 	run.began = 0;
+	run.rested = 0;
 	host = installTestHost();
 });
-afterEach(() => {
+afterEach(async () => {
 	host.dispose();
 	vi.useRealTimers();
+	const lines = await sweepsLogged();
 	vi.unstubAllEnvs();
 	rmSync(root, { recursive: true, force: true });
+	// Failed only once the case is cleared away, and by the case that
+	// left the run, so its line can't be taken for the next case's.
+	expect(
+		lines.written,
+		"the lines its runs wrote of themselves by the case's end",
+	).toBeGreaterThanOrEqual(lines.owed);
 });
 
 /**
@@ -274,6 +287,40 @@ function logLines(): Record<string, unknown>[] {
 	}
 }
 
+/** The line of what a sweep said of earlier sweeps' takes, the last one. */
+function saidLine(): Record<string, unknown> | undefined {
+	return logLines()
+		.filter((line) => line.retold !== undefined)
+		.at(-1);
+}
+
+/** How long a case's end waits for its runs' lines, at the most. */
+const LINES_WAIT_MS = 5000;
+
+/**
+ * Wait, on the real clock, until every run that began and didn't rest
+ * has written its own line, the one that says how long it took, and
+ * answer how many are owed and how many are written. A run that leaves
+ * the thread for a read no fake timer moves outlives a case driven by
+ * timers, and then writes its line into the next case's log, since the
+ * log's folder is read from the environment as the line is written.
+ * Until 16 December one did: it weighed the folder the untold takes
+ * wait in, which the list of work names didn't hold, and the case of
+ * two kept sweeps found that line where it looked for its own one run
+ * in eleven on a loaded machine. No run here leaves the thread now;
+ * one that comes to waits here, and fails its own case at the bound.
+ */
+async function sweepsLogged(): Promise<{ owed: number; written: number }> {
+	const owed = run.began - run.rested;
+	const until = Date.now() + LINES_WAIT_MS;
+	const written = () =>
+		logLines().filter((line) => line.ms !== undefined).length;
+	while (written() < owed && Date.now() < until) {
+		await new Promise((turn) => setTimeout(turn, 10));
+	}
+	return { owed, written: written() };
+}
+
 /**
  * Have conversation `a` on `bus` begin a sweep that takes {@link TOOK},
  * and end its load, by a reload or a close, while that run is in flight.
@@ -397,11 +444,30 @@ it("keeps what two sweeps couldn't tell, and tells each by itself, the older fir
 		TOLD,
 		TOLD_LATER,
 	]);
-	expect(logLines().at(-2), "the line of what it said").toMatchObject({
+	expect(saidLine(), "the line of what it said").toMatchObject({
 		retold: 4,
 		retoldBranches: 2,
 	});
 	expect(waitingFiles(), "what still waits").toEqual([]);
+});
+
+it("has the folder they wait in said by no later sweep as one the harness never wrote", async () => {
+	vi.useRealTimers();
+	await keptUntoldAt(EARLIER, TOOK);
+	expect(waitingFiles(), "the takes kept for the next sweep").toHaveLength(1);
+
+	await sweepAndLog({ claimed, swept: hearingInto([]) });
+
+	expect(existsSync(untoldDir()), "the folder stands, emptied").toBe(true);
+	const own = logLines().filter((line) => line.ms !== undefined);
+	expect(own, "each sweep's own line").toHaveLength(2);
+	// It counted, so a folder it didn't know would be named.
+	expect(own[1], "the later sweep's own line").toMatchObject({
+		setAside: { folders: 0 },
+	});
+	expect(own[1], "the later sweep's own line").not.toHaveProperty(
+		"unknownFolders",
+	);
 });
 
 it("leaves waiting the sweep whose tell throws and removes the one it told", async () => {
@@ -418,7 +484,7 @@ it("leaves waiting the sweep whose tell throws and removes the one it told", asy
 		},
 	});
 
-	const line = logLines().at(-2);
+	const line = saidLine();
 	expect(line, "the line of what it said and what waits").toMatchObject({
 		retold: 3,
 		retoldBranches: 1,
@@ -454,7 +520,7 @@ it.skipIf(process.getuid?.() === 0)(
 		} finally {
 			chmodSync(untoldDir(), 0o700);
 		}
-		expect(logLines().at(-2), "the line of what it said").toMatchObject({
+		expect(saidLine(), "the line of what it said").toMatchObject({
 			retold: 3,
 			unremoved: expect.any(String),
 		});
@@ -489,7 +555,7 @@ it("passes over a file among them that holds no sweep's takes, and tells what wa
 	expect(existsSync(stray), "the file that held no takes stands").toBe(true);
 	expect(existsSync(inPart), "the file of a path in part stands").toBe(true);
 	expect(existsSync(noAsides), "the file with no asides stands").toBe(true);
-	expect(logLines().at(-2), "the line of what it said").toMatchObject({
+	expect(saidLine(), "the line of what it said").toMatchObject({
 		retold: 3,
 		passedOver: 3,
 	});

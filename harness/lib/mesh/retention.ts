@@ -46,7 +46,7 @@ import { forgetNeeds } from "./need-route.ts";
 import { forgetNeedStarts } from "./need-start.ts";
 import type { Presence, Presences } from "./presence.ts";
 import { forgetRecalls } from "./recall-kept.ts";
-import { forgetInboxes } from "./steer.ts";
+import { forgetInboxes } from "./steer-forget.ts";
 import { forgetStrains } from "./strain.ts";
 import type { Transport } from "./transport.ts";
 import type { TidyKind } from "./worker-tidies.ts";

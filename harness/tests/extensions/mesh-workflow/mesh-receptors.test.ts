@@ -13,6 +13,7 @@ import {
 	glanceLine,
 	UNVOUCHED,
 } from "../../../extensions/mesh-workflow/delivery.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import { RECEPTOR_SIGNAL, type Said } from "../../../lib/mesh/receptor.ts";
 import {
@@ -87,7 +88,7 @@ async function nodeServing(
 	});
 	const listening = node;
 	await new Promise<void>((done) =>
-		listening.listen(join(runtime, "mycelium", "work.sock"), done),
+		listening.listen(socketName(join(runtime, "mycelium", "work.sock")), done),
 	);
 }
 

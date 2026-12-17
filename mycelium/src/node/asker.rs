@@ -37,6 +37,7 @@ use crate::steer::claims_the_person;
 use crate::wire::By;
 
 pub mod host;
+pub mod looked;
 pub mod one;
 mod persons;
 pub(super) mod surface;
@@ -721,6 +722,23 @@ pub fn proved(
     hosts: &Path,
     logs: &Path,
 ) -> Result<Vec<(String, i32)>, String> {
+    let holds =
+        |procs: &Path, pid, logs: &Path, claim: &Claim| holds_log(procs, pid, logs, &claim.session);
+    proved_by(claims, processes, hosts, logs, holds)
+}
+
+/// As [`proved`], a claim's process taken to hold its session's log
+/// where `holds` says so of the kernel's folder, the process, the
+/// logs' folder and the claim: the node's own look keeps what it
+/// proved of a process before ([`looked`]). Where the machine's
+/// tools tell of its processes `holds` is never asked.
+fn proved_by(
+    claims: &[Claim],
+    processes: &Processes,
+    hosts: &Path,
+    logs: &Path,
+    mut holds: impl FnMut(&Path, i32, &Path, &Claim) -> bool,
+) -> Result<Vec<(String, i32)>, String> {
     let mut seen = std::collections::BTreeSet::new();
     if let Some(twice) = claims
         .iter()
@@ -748,7 +766,7 @@ pub fn proved(
         .iter()
         .filter_map(|claim| {
             let pid = one::backed(claim, claims, procs, hosts)?;
-            holds_log(procs, pid, &logs, &claim.session).then(|| (claim.session.clone(), pid))
+            holds(procs, pid, &logs, claim).then(|| (claim.session.clone(), pid))
         })
         .collect())
 }
@@ -897,58 +915,8 @@ pub fn shown_fence_by(
         .map(|fence| Shown::of(fence, pid, &owners, session))
 }
 
-/// The fence each session here shows it runs in, as [`shown_fence`] tells
-/// it, for every session whose owner is proved and holds no other, read
-/// below each owner alone. None where who owns
-/// what can't be told. A bubblewrap below a pi host whose record names
-/// another session isn't weighed here: what this look finds is kept as
-/// the strictest each session was seen in, for good, and a sibling's
-/// bubblewrap outliving its session, or running before it is proved,
-/// would keep a session read fenced that isn't. A carry's own look
-/// weighs it ([`shown_fence`]). Below a host whose record names this
-/// session alone it is weighed, since no sibling can explain it, so a
-/// record forged for a pi that hosts nothing is kept fenced.
-///
-/// It runs each time the sessions here move, many times a minute, so each
-/// environment is read once for each process, as `began` keeps it,
-/// processes are looked through only below each owner ([`Tree::of`]),
-/// and the line above an owner is read once for all the sessions it
-/// holds. Below a pi host that holds several sessions a pi is held to
-/// the loosest of them that could have started it, never a sibling's
-/// strictest, for the same cause ([`Beside::held_below`]); and a mark
-/// that can't be read leaves a session out rather than strict, as does
-/// a look below it that couldn't tell where no fence shows otherwise.
-pub fn shown_fences(
-    claims: &[Claim],
-    processes: &Processes,
-    hosts: &Path,
-    logs: &Path,
-    began: &Began,
-) -> std::collections::BTreeMap<String, Kind> {
-    began.keep_only(claims, Instant::now());
-    let Processes::Folder(procs) = processes.kernel() else {
-        return std::collections::BTreeMap::new();
-    };
-    let Ok(owners) = proved(claims, processes, hosts, logs) else {
-        return std::collections::BTreeMap::new();
-    };
-    let tree = Tree::of(procs);
-    let beside = Beside {
-        tree: &tree,
-        owners: &owners,
-        claims,
-        weighs_bubblewrap: false,
-        began,
-        lines: RefCell::default(),
-    };
-    owners
-        .iter()
-        .filter_map(|(session, pid)| {
-            let shown = told_fence(procs, hosts, &beside, session, *pid).ok()?;
-            Some((session.clone(), shown))
-        })
-        .collect()
-}
+#[cfg(test)]
+pub use looked::shown_fences;
 
 /// A hold this node started and still remembers starting, for telling
 /// the fence of a session on a machine where none can be read off a
@@ -1712,9 +1680,14 @@ fn line_read(procs: &Path, hosts: &Path, beside: &Beside<'_>, pid: i32) -> Resul
 /// one it was started with, which pi never changes, so it is read once
 /// for each process rather than at every look, when a hundred sessions
 /// read hundreds of kilobytes each time any of them moves. Beside it,
-/// what the look kept for good has said it raised ([`Raised`]).
+/// what the look kept for good has said it raised ([`Raised`]), and
+/// what it found of each session at its last look ([`looked::Looked`]).
 #[derive(Debug, Default)]
-pub struct Began(Mutex<HashMap<(i32, u64), Kind>>, Mutex<Raised>);
+pub struct Began(
+    Mutex<HashMap<(i32, u64), Kind>>,
+    Mutex<Raised>,
+    looked::Looked,
+);
 
 /// How long what was said of a raised session is kept once no look
 /// holds its claim: a session writes its own presence, so one left out
@@ -2763,7 +2736,7 @@ fn left_at_its_time(
 /// running. A start is told to the second, so a later process given
 /// the same id within it reads as the first. What reads a session's
 /// fence off its process stays refused here ([`shown_fence`],
-/// [`shown_fences`]), as does a host's word for a spawner
+/// [`looked::shown_since`]), as does a host's word for a spawner
 /// ([`Spawners::register`]); a carry ordered on a Mac is told its
 /// session's fence from the node's own word of the hold it started
 /// ([`held_fence`]), and refused where the node remembers none.
@@ -3056,6 +3029,8 @@ pub struct Spawners {
     /// digits aside, and when it was last said, kept apart from the runs'
     /// reasons so that no flood of these forgets those.
     refused: Mutex<HashMap<String, Instant>>,
+    /// The machine whose node keeps them, as a refusal names it.
+    here: String,
 }
 
 impl Default for Spawners {
@@ -3071,6 +3046,7 @@ impl Spawners {
             kept: Mutex::default(),
             room,
             refused: Mutex::default(),
+            here: "this machine".to_owned(),
         }
     }
 
@@ -3131,15 +3107,7 @@ impl Spawners {
         owners: &[(String, i32)],
         claims: &[Claim],
     ) -> Result<(), String> {
-        let procs = host::heard(processes).map_err(host::Unproved::of_a_spawner)?;
-        let pid = host
-            .0
-            .ok_or("nothing names the process that says it, so no spawner is told")?;
-        let ticks = host.1.ok_or_else(|| {
-            format!("process {pid}'s start couldn't be read, so its spawner isn't told")
-        })?;
-        host::holds(procs, (pid, ticks), session, owners, claims)
-            .map_err(host::Unproved::of_a_spawner)?;
+        let (procs, (pid, ticks)) = self.host_of(host, session, processes, owners, claims)?;
         let status =
             status_of(&procs.join(spawner.0.to_string())).map_err(|error| match error.kind() {
                 std::io::ErrorKind::NotFound => format!("process {} has gone", spawner.0),
@@ -4672,7 +4640,7 @@ mod tests {
         let mut unhosted = owners.clone();
         unhosted.push(("s-beside".to_owned(), 69));
         assert!(
-            says(69, 70, 70, "s-alone", &unhosted).is_err_and(|why| why.contains("no pi host")),
+            says(69, 70, 70, "s-alone", &unhosted).is_err_and(|why| why.contains("no spawner")),
             "a pi that is no host has no spawner to say"
         );
         assert!(
@@ -5053,22 +5021,22 @@ mod tests {
             "nor one started other than when the host read it, its id given again since"
         );
         assert!(
-            refused(says(78, 1, 82, 82, "s-three"), "no pi host"),
+            refused(says(78, 1, 82, 82, "s-three"), "no owner this node proves"),
             "nor speak for a session it can't prove"
         );
         assert!(
-            refused(says(87, 1, 88, 88, "s-two"), "no pi host"),
+            refused(says(87, 1, 88, 88, "s-two"), "no owner this node proves"),
             "a process the host started can't speak for the host"
         );
         started(procs.path(), 78, "node", 2);
         assert!(
-            refused(says(78, 1, 82, 82, "s-one"), "no pi host"),
+            refused(says(78, 1, 82, 82, "s-one"), "the kernel no longer tells"),
             "nor a process that took the host's id since"
         );
         started(procs.path(), 78, "node", 1);
         assert_eq!(says(78, 1, 87, 87, "s-one"), Ok(()), "a spawner for s-one");
         assert!(
-            refused(says(79, 1, 98, 98, "s-one"), "no pi host"),
+            refused(says(79, 1, 98, 98, "s-one"), "no owner this node proves"),
             "another host's word for a session it doesn't prove is refused"
         );
         fs::remove_dir_all(procs.path().join("90")).ok();

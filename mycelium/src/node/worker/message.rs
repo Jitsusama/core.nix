@@ -14,6 +14,12 @@ use crate::unlike::Kind;
 // message is kept only where a tidy will later move it and let it go.
 pub(super) use crate::store::folders::id_parts;
 
+/// What a session is told of a message that says it bears something
+/// its node doesn't know ([`mesh::bears`]).
+const UNKNOWN_BORNE: &str = "its `bears` says a word this node's build doesn't know, and no link \
+                             carries a message so: say it without `bears`, or once this machine's \
+                             node is of a later build";
+
 /// Why a worker's message isn't kept: what its session is told, and
 /// which difference from a machine made for the person the refusal is
 /// counted as, where it is one and no fault of the message's own shape
@@ -60,7 +66,10 @@ impl From<&str> for Unsaid {
 /// by saying what isn't refused so and, by what refused it, what the
 /// session does or whom it tells. A `program` refuses it too: only
 /// a node writes that, on a line it says under its own name, and a
-/// line kept without it would read as one no program said. Anything
+/// line kept without it would read as one no program said. What it
+/// says it bears is kept where it is the one word known
+/// ([`mesh::bears`]), and refuses the message where it is any other,
+/// which no link would carry. Anything
 /// else in it is let go. Its process is `pid`, the
 /// connection's as this machine's kernel names it, not the one its id
 /// gives: a fenced session runs in a process namespace of its own, where
@@ -107,7 +116,7 @@ pub(super) fn rebuilt(
     if message.get("program").is_some_and(|said| !said.is_null()) {
         let why = "a worker's line names no program, which only a node writes, for a process \
                    that is no session; say it with no program";
-        return Err(why.into());
+        return Err(Unsaid::unlike(Kind::SayProgram, why.to_owned()));
     }
     let to = targets(message.get("to"))?;
     let text = words("text")?.ok_or("a message says something")?;
@@ -152,6 +161,11 @@ pub(super) fn rebuilt(
     }
     if let Some(omni) = mesh::omni_said(message.get("omni"))? {
         body["omni"] = omni.clone();
+    }
+    match mesh::bears(message.get(mesh::BEARS)) {
+        mesh::Bears::Nothing => {}
+        mesh::Bears::TypedLine => body[mesh::BEARS] = json!(mesh::TYPED_LINE),
+        mesh::Bears::Unknown => return Err(UNKNOWN_BORNE.into()),
     }
     Ok((id.to_owned(), body))
 }

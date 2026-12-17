@@ -93,6 +93,22 @@ async fn hello_names_who_leads_a_network_among_what_changes_while_a_record_lives
     }
 }
 
+// A later press on a change is on another showing, and one that names
+// none takes the word away, so a reader that keeps a bidding's record
+// by its lasting words keys nothing on it.
+#[tokio::test]
+async fn hello_names_a_biddings_showing_among_what_changes_while_a_record_lives() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let hello = greeted(&dir.path().join("skiff").join("work.sock")).await;
+    let live = hello["kinds"]["bidding"]["live"].as_array();
+    let live = live.expect("its live fields");
+    assert!(
+        live.contains(&json!("showing")),
+        "a bidding's record changes as its showing does, and hello names none among what \
+         changes in one: {hello}"
+    );
+}
+
 // What a cell is answered by comes as its session asks, moves as one
 // ask is raised over another and goes as it is answered, so a reader
 // that keeps a cell's record by its lasting words keys nothing on it.

@@ -3,10 +3,11 @@
 //! a search asked over it.
 
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{
-    StandIn, asked, credentials, forget, listed, socket, unreads, unreads_from, until, waiting,
-    wants_joel,
+    Running, StandIn, asked, credentials, forget, listed, socket, unreads, unreads_command,
+    unreads_from, until, waiting, wants_joel,
 };
 
 #[test]
@@ -137,7 +138,8 @@ fn posting(line: &str) -> String {
 /// message, #launcher only mentions, one since deleted, a group's
 /// direct message and a person's every message too; the groups, one of
 /// them his; #random's newest, a post that mentions that group, one
-/// another's and one that names him by his id; further back, a post
+/// another's, one that names him by his id and one that names nobody;
+/// further back, a post
 /// whose thread was just replied to, and that thread's replies, one
 /// mentioning each group; and what wants him, as `wants_joel` does.
 fn setting(line: &str) -> String {
@@ -175,7 +177,8 @@ fn setting(line: &str) -> String {
             r#"{"ok": true, "messages": [{"ts": "1730300000.000100", "user": "U9","#,
             r#""text": "<!subteam^S1> lunch at noon?"}, {"ts": "1730299990.000100","#,
             r#""user": "U9", "text": "<!subteam^S2> standup moved"},"#,
-            r#"{"ts": "1730299980.000100", "user": "U9", "text": "<@U0> the freeze is on"}"#
+            r#"{"ts": "1730299980.000100", "user": "U9", "text": "<@U0> the freeze is on"},"#,
+            r#"{"ts": "1730299970.000100", "user": "U9", "text": "coffee is on"}"#
         );
         let more = if line.contains("limit=100") {
             further
@@ -378,6 +381,92 @@ fn what_joel_set_in_slack_is_said_by_each_channels_name_and_his_own() {
     assert_eq!(times("usergroups.list"), 1, "his groups, within the hour");
     program.stop();
     forget(&path);
+}
+
+/// Slack as `setting`, but from the second read of what he set on,
+/// #random is muted and he set nothing else.
+fn muting(line: &str) -> String {
+    static READS: AtomicUsize = AtomicUsize::new(0);
+    if line.contains("users.prefs.get") && READS.fetch_add(1, Ordering::Relaxed) > 0 {
+        let kept = serde_json::json!({
+            "global": {"global_desktop": "mentions_dms"},
+            "channels": {"C3": {"desktop": "everything", "muted": true}},
+        });
+        serde_json::json!({"ok": true, "prefs": {"all_notifications_prefs": kept.to_string()}})
+            .to_string()
+    } else {
+        setting(line)
+    }
+}
+
+#[test]
+fn how_slack_has_a_channel_set_is_journalled_where_it_told_him_of_a_post_naming_nobody() {
+    let stand_in = StandIn::new(muting);
+    let path = credentials("unreads-set-said");
+    let run = path.with_extension("said");
+    // As `unreads` starts it, but for its journal kept in a file.
+    let journal = run.with_extension("journal");
+    let program = Command::new(env!("CARGO_BIN_EXE_slack-unreads"));
+    let mut command = unreads_command(program, &stand_in, &path, &run);
+    command.stderr(std::fs::File::create(&journal).expect("the journal's file is made"));
+    let mut program = Running {
+        child: command.spawn().expect("slack-unreads starts"),
+        run: run.clone(),
+    };
+    until("the socket never came", || socket(&run).exists());
+    let said = |words: &str| {
+        let journal = std::fs::read_to_string(&journal).expect("the journal reads");
+        journal.matches(words).count()
+    };
+    let told = |set: &str| {
+        format!(
+            "<5>Slack told Joel of a post that names nobody in the channel C3: it has it set \
+             as {set}\n"
+        )
+    };
+    let all = |counts: &str| {
+        format!(
+            "<5>Slack holds what Joel set under channels global: of the conversations that \
+             aren't one person's, by what desktop is set to, {counts}; one he set nothing for \
+             is set as global_desktop=mentions_dms\n"
+        )
+    };
+    // Until what he set is read there's nothing to say of the channel.
+    let plain = random_posted(&run, "coffee is on");
+    assert_eq!(plain["post"], true, "{plain}");
+    assert_eq!(plain["named"], false, "{plain}");
+    assert_eq!(said("Slack told Joel"), 0, "said with nothing read");
+    let addressed = serde_json::json!({"id": 1, "ask": "addressed"});
+    asked(&run, &addressed);
+    // A post that names him, one that mentions a group, which may be
+    // his though it couldn't be read, and a thread's reply say nothing.
+    random_posted(&run, "@devs lunch at noon?");
+    random_posted(&run, "@ops standup moved");
+    random_posted(&run, "@ops can you look too?");
+    assert_eq!(said("Slack told Joel"), 0, "said of one that names someone");
+    // Said once, however often such a post comes.
+    for _ in 0..2 {
+        random_posted(&run, "coffee is on");
+    }
+    let heard = told("desktop=everything muted=false");
+    assert_eq!(said(&heard), 1, "how the channel is set");
+    let first = all("everything 3 and 0 muted, mentions_dms 1 and 0 muted");
+    assert_eq!(said(&first), 1, "how they're all set");
+    // What he set is read at each ask, and said again only as it
+    // changed: he's muted the channel since, and set nothing else.
+    for _ in 0..2 {
+        asked(&run, &addressed);
+        random_posted(&run, "coffee is on");
+    }
+    let muted = told("desktop=everything muted=true");
+    assert_eq!(said(&muted), 1, "how the channel is set now");
+    assert_eq!(said("Slack told Joel"), 2, "said again unchanged");
+    let second = all("everything 0 and 1 muted");
+    assert_eq!(said(&second), 1, "how they're all set now");
+    assert_eq!(said("Slack holds what Joel set"), 2, "said again unchanged");
+    program.stop();
+    forget(&path);
+    let _ = std::fs::remove_file(&journal);
 }
 
 /// Slack as it asks to be left alone a minute by whoever asks for a

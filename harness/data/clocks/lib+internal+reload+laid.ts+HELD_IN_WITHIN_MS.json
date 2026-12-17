@@ -1,0 +1,7 @@
+{
+	"name": "HELD_IN_WITHIN_MS",
+	"where": "lib/internal/reload/laid.ts",
+	"number": 3,
+	"unit": "s",
+	"why": "How long a session's node gets to say which folder its hold was begun in. A node that hasn't answered by then names none, and the session is judged as one whose hold's folder nobody told."
+}

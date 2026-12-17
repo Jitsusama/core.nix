@@ -1,0 +1,120 @@
+/**
+ * What a presence file replaced keeps of the presence it read as. A
+ * node vouches for a far session by moving its file's time alone, so
+ * nearly every file in the folder is replaced each minute: 303 of 333
+ * on a laptop on 16 December, 130 of them with the very same bytes.
+ * Each pi read and parsed them all again, and the parses it had kept
+ * for a minute were what its next collection of the whole heap found.
+ *
+ * A presence is scrubbed as it is parsed, by the credentials the
+ * process knows then, so one kept stands only while those do.
+ */
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync, statSync, utimesSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { scrubbedMark } from "../../../../lib/internal/secrets/secrets.ts";
+import {
+	createPresences,
+	type Presence,
+	presenceFileName,
+} from "../../../../lib/mesh/presence.ts";
+import { presence } from "./support/presences.ts";
+
+describe("a presence file replaced", () => {
+	let dir: string;
+	let path: string;
+	const at = "2026-12-16T20:00:00.000Z";
+	const footer = {
+		drawn: true,
+		left: [{ text: "the mesh", rank: 1 }],
+		right: [{ text: "12k", rank: 2 }],
+	};
+	const said = (over: Partial<Presence> = {}): Presence =>
+		presence({ session: "s-2", at, footer, ...over });
+	/** Moves the file's time alone, as a node does to vouch for a far session. */
+	const touch = (minutes: number): void => {
+		const when = new Date(Date.parse(at) + minutes * 60_000);
+		utimesSync(path, when, when);
+	};
+	/** Lays a presence as its file, as the session it is of would, at that minute. */
+	const publish = (one: Presence, minutes: number): void => {
+		createPresences(dir).publish(one);
+		touch(minutes);
+	};
+
+	beforeEach(() => {
+		dir = mkdtempSync(join(tmpdir(), "presence-reread-"));
+		path = join(dir, presenceFileName("s-2"));
+	});
+
+	afterEach(() => {
+		rmSync(dir, { recursive: true, force: true });
+		delete process.env.KESTREL_TOKEN;
+	});
+
+	it("reads as the presence it was, once weighed, where its time alone moved", async () => {
+		const presences = createPresences(dir);
+		publish(said(), 0);
+		const [first] = presences.all();
+		const laid = statSync(path).ino;
+
+		// The first touch after a publish weighs its words; those after find them.
+		touch(1);
+		const [weighed] = presences.all();
+		touch(2);
+		const [touched] = presences.all();
+		touch(3);
+		const [listed] = await presences.listed();
+
+		expect(first?.session).toBe("s-2");
+		expect(statSync(path).ino, "a touch leaves the file it was").toBe(laid);
+		expect(weighed).toEqual(first);
+		expect(touched).toBe(weighed);
+		expect(listed).toBe(weighed);
+		expect(presences.of("s-2")).toBe(weighed);
+	});
+
+	it("reads as what it now says, where its words changed", () => {
+		const presences = createPresences(dir);
+		publish(said(), 0);
+		const [first] = presences.all();
+		touch(1);
+		const [weighed] = presences.all();
+
+		publish(said({ at: "2026-12-16T20:02:00.000Z", worksOn: "its tests" }), 2);
+		const [next] = presences.all();
+
+		expect(first?.worksOn).toBe("the mesh");
+		expect(weighed?.worksOn).toBe("the mesh");
+		expect(next?.at).toBe("2026-12-16T20:02:00.000Z");
+		expect(next?.worksOn).toBe("its tests");
+		expect(next?.footer).toEqual(footer);
+	});
+
+	it("is scrubbed of a credential the process learnt after it was read", () => {
+		// Made as the case runs, so the repository holds no credential.
+		const token = `z9${randomBytes(19).toString("hex")}`;
+		const presences = createPresences(dir);
+		publish(said({ strip: { now: { text: `sends ${token}`, at } } }), 0);
+		presences.all();
+		touch(1);
+		const [before] = presences.all();
+		touch(2);
+		const [kept] = presences.all();
+
+		process.env.KESTREL_TOKEN = token;
+		touch(3);
+		const [after] = presences.all();
+		touch(4);
+		const [held] = presences.all();
+
+		expect(kept).toBe(before);
+		expect(before?.strip?.now?.text).toBe(`sends ${token}`);
+		expect(after?.strip?.now?.text).toBe(
+			`sends ${scrubbedMark("KESTREL_TOKEN")}`,
+		);
+		expect(held).toBe(after);
+	});
+});

@@ -6,11 +6,12 @@ module of it that shares its helpers:
 - `dialled.rs`: an act a worker this machine dialled asks of it.
   One naming this machine runs what this machine declares; one
   naming one other machine is handed on to it as its name, its
-  machine and the address its worker's node proved, a strictly
-  fenced agent's whatever it said, kept here from the worker, and
-  counted among that worker's runs until it ends, refused past
-  them. An act from a machine this one didn't dial is handed on to
-  none.
+  machine, the address its worker's node proved and the worker it
+  was asked on, a strictly fenced agent's whatever it said, kept
+  here from the worker, and counted among that worker's runs until
+  it ends, refused past them. An act from a machine this one didn't
+  dial is handed on to none, and one that runs here is kept with
+  where the machine that sent it says it was asked.
 - `refused.rs`: an act refused. An older node's refusal of the run an
   act is between nodes is heard as what it means, and any other
   failure as its machine said it; and each refusal a node makes of an

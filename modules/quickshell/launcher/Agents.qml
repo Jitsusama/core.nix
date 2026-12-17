@@ -2278,8 +2278,7 @@ Provider {
     // session from the launcher ... it is also a bit non-intuitive"): one
     // row listing the unfinished quests with no session, each the quest's
     // own row, whose Return starts one on it and whose step in holds Start
-    // Here, then Orchestrate (Quests.qml), so whether it orchestrates is
-    // an act, never a question asked first (VKCF3Z, 2026-11-07
+    // Here (Quests.qml), never a question asked first (VKCF3Z, 2026-11-07
     // [9a4b1dd0]).
     function source(name) {
         return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
@@ -2310,7 +2309,7 @@ Provider {
     }
 
     // Start New Work (Joel, 16 November: starting new work was too hard to
-    // do at all): From a Link, With No Repository, On a Quest, then one row
+    // do at all): From a Link, With No Repository, On a Hypha, then one row
     // for each repository the open quests work in, each asking for a link or
     // a few words and asking the agents daemon to sprout them (Sprouting.js), a
     // quest of its own whose session starts held, its window opened for him
@@ -2555,8 +2554,13 @@ Provider {
             : [Object.assign({ key: sprouting }, sproutGiven)]).concat(openings);
     }
     // `on` is "" for work started here, or where it starts elsewhere:
-    // "cloud", or a machine by its name (Cloud.ask).
-    function sprout(key, said, folder, on) {
+    // "cloud", or a machine by its name (Cloud.ask). `door` is "line" where the talk
+    // line asked it, which the daemon says to the node as the start's surface where
+    // the shell asks (modules/agents/src/sprout.rs's door), so the cell begun is told
+    // it came of a line said there; left out, it is the launcher's own. `under` is
+    // the id the void's program minted for the hypha of a cell that line starts
+    // (TalkVoid.js's unheld), which the daemon says to the node as `quest_as`.
+    function sprout(key, said, folder, on, door, under) {
         const elsewhere = String(on ?? "");
         const words = Words.of("agents:start-new-work").said ?? {};
         // Asked from outside, or with no launcher to say whose Return it
@@ -2688,7 +2692,10 @@ Provider {
         };
         // With no daemon to send it to, nothing is kept, so none is to come.
         if (rowsKind && rowsKind.wire !== null)
-            rowsKind.ask(Object.assign({ start: token }, ask), heard);
+            rowsKind.ask(Object.assign({ start: token }, ask,
+                door === "line" ? { surface: door } : {},
+                typeof under === "string" && under !== "" ? { quest_as: under } : {}),
+                heard);
         else
             sprouted(Sprouting.ended(null, sproutWords()));
     }

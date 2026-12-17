@@ -60,7 +60,7 @@ export function ownLinesCountedText(
 				? ""
 				: `, and ${each.started} handed to it as it started`;
 		text.push(
-			`- ${each.address} on ${each.quest ?? "no quest"}: ${lines(each.said)}, ${when}${handed}`,
+			`- ${each.address} on ${each.quest ?? "no hypha"}: ${lines(each.said)}, ${when}${handed}`,
 		);
 	}
 	const others = counted.saidTo - counted.sessions.length;

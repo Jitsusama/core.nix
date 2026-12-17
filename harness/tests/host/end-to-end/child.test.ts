@@ -25,6 +25,7 @@ import {
 	parseWatchLine,
 	parseWatchResult,
 } from "../../../host/service/protocol.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import { residentMb } from "../../support/processes.ts";
 import {
 	collectedFalls,
@@ -196,7 +197,7 @@ function list() {
 
 /** A watch on `socket`: its answer, then each line it sends to its ending. */
 function watching(socket: string) {
-	const connection: Socket = createConnection(socket);
+	const connection: Socket = createConnection(socketName(socket));
 	connection.write(`${JSON.stringify({ v: 1, id: "w", op: "watch" })}\n`);
 	const frames = jsonLines();
 	async function* heard() {

@@ -7,14 +7,15 @@
  * about. A finding starts that cell's turn once the mesh settles and
  * owes its sender no answer, which fits a line the person typed: the
  * session it was typed to waits on nothing, and the cell that takes it
- * has to act. Whatever the send answers, sent or refused, is handed
+ * has to act. The message says it bears a typed line, so a node can
+ * judge whether it may leave its machine. Whatever the send answers, sent or refused, is handed
  * back as it was said, so the asker can tell its session where the
  * need went or why it went nowhere.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../../../lib/internal/record.ts";
-import { shortId } from "../../../lib/mesh/message.ts";
+import { BEARS_TYPED_LINE, shortId } from "../../../lib/mesh/message.ts";
 import {
 	announceNeedRoad,
 	type NeedWent,
@@ -62,6 +63,9 @@ export function openNeedRoad(
 					about: need.about,
 					text: need.text,
 					answersNothing: true,
+					// A node that reads it asks its judge of what leaves a
+					// machine before it carries the line over a link.
+					bears: BEARS_TYPED_LINE,
 				}),
 			);
 	});

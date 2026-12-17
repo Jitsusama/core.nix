@@ -147,6 +147,10 @@ function wantNamed(address, kind, since) {
 // daemon's wants/bid.rs).
 const BID_CHANGE_MOST = 300;
 
+// The mark of a showing, as the node keeps one: sixty-four lower-case hex
+// letters (the daemon's wants/bid.rs).
+const BID_SHOWING = /^[0-9a-f]{64}$/;
+
 // Where Unicode's control characters lie (its Cc): none past the first's
 // end, and all between the second's two ends.
 const CONTROLS_END = 0x1f;
@@ -162,9 +166,12 @@ function controls(letter) {
 // What picking a choice bids of a post in his name on a change, as the
 // agents daemon reads one (wants/bid.rs's served), which asks the node to
 // keep it before his answer goes: its change and whether the post goes or
-// doesn't. Null where the choice bids nothing, and false where it says a
-// bid that can't be read, whose pick the daemon refuses. `choice` is the
-// daemon's or a want's own, a session's writing either way.
+// doesn't, with the mark of the showing its row shows where it names one,
+// which his answer says back so his pick is held to the showing he read.
+// Null where the choice bids nothing, and false where it says a bid that
+// can't be read, a showing said in any shape but a mark's among them,
+// whose pick the daemon refuses. `choice` is the daemon's or a want's own,
+// a session's writing either way.
 function bidOf(choice) {
     const bid = choice?.bid;
     if (bid === undefined || bid === null) {
@@ -174,8 +181,12 @@ function bidOf(choice) {
     const letters = [...change];
     const whole = change === change.trim() && letters.length >= 1
         && letters.length <= BID_CHANGE_MOST && !letters.some(controls);
-    return whole && (bid.mode === "post" || bid.mode === "decline")
-        ? { change, mode: bid.mode } : false;
+    const shown = bid.showing === undefined
+        || (typeof bid.showing === "string" && BID_SHOWING.test(bid.showing));
+    return whole && shown && (bid.mode === "post" || bid.mode === "decline")
+        ? Object.assign({ change, mode: bid.mode },
+            bid.showing === undefined ? {} : { showing: bid.showing })
+        : false;
 }
 
 // A choice as its row says it. One that bids is said wholly in the

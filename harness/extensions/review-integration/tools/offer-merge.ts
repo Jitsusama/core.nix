@@ -16,25 +16,20 @@ import {
 } from "../../../lib/core/github-cli/index.ts";
 import type { BoundTarget, Change } from "../../../lib/core/review/index.ts";
 import { ownerRepoFromKey } from "../../../lib/core/review/index.ts";
-import {
-	type BranchEnding,
-	endMergedBranch,
-	type MergedChange,
-} from "../../../lib/core/work/merged-ending.ts";
 import { loadPackageConfig } from "../../../lib/internal/config/loader.ts";
 import { coAuthorTrailer } from "../../../lib/internal/guardian/commit-trailer.ts";
-import { stateDir } from "../../../lib/internal/paths.ts";
 import { areasOf } from "../../../lib/internal/session/changed-areas.ts";
 import { sayDid } from "../../../lib/internal/session/events.ts";
+import {
+	saysNothing,
+	statusOpening,
+} from "../../../lib/internal/session/landing-line.ts";
 import { undoOf } from "../../../lib/internal/session/landing-undo.ts";
 import { sayLanded } from "../../../lib/internal/session/landings.ts";
 import { sayMergeFaulted } from "../../../lib/internal/session/merge-faults.ts";
-import {
-	ownChangesBeside,
-	proposedOnThisMachine,
-} from "../../../lib/mesh/looks/own-changes.ts";
+import { repositoryOf } from "../../../lib/mesh/looks/own-landed.ts";
+import { runsYetSaid } from "../../../lib/mesh/looks/runs-yet.ts";
 import { changedPaths } from "../changed-paths.ts";
-import { branchEndExec } from "../commands.ts";
 import { REVIEW_SLUG } from "../config.ts";
 import { attachments } from "../engine.ts";
 import {
@@ -48,9 +43,13 @@ import {
 } from "../merge-gate.ts";
 import { forgetQueued, noteQueued } from "../queued.ts";
 import { GLYPH } from "../render.ts";
+import { type OriginsOwn, repoGate, unearnedStatus } from "../repo-gate.ts";
+import type { AwaitingAsk } from "../runs-yet.ts";
+import { endBranchOf } from "./offer-ends-branch.ts";
 import { cautioned, confirmWrite } from "./offer-gates.ts";
 import { handOver } from "./offer-handed.ts";
 import type { OfferParams } from "./offer-request.ts";
+import { type Standing, standingYes, yesNotTaken } from "./offer-yes-stands.ts";
 import {
 	type Answer,
 	declined,
@@ -164,21 +163,72 @@ async function sayMerged(
 }
 
 /**
+ * The line that passes, which each refusal of a merge's line ends on:
+ * what it opens with, what it leaves to the merge, and the one word
+ * for a change that alters nothing the person meets
+ * (lib/internal/session/landing-line.ts).
+ */
+export const LINE_THAT_PASSES =
+	"Call merge again with person as one sentence that opens with the act they do or the thing they see, as 'Type /harness to read which code a session runs' or 'The status bar keeps the branch at narrow widths'. Leave out that it merged and whether their machine runs it yet: the merge says both. Where the change alters nothing they meet, give person as the one word nothing, and no line is kept for them.";
+
+/**
  * What a merge that gives no line for the person is refused with. A
  * session merges what it can undo without asking (Joel, 8 December,
  * to one holding a merge for his word: "stop blocking on me"), so
  * whether he is told after can't rest on the session remembering to:
  * a merge he never hears of is the one that would make him take that
  * back. Every merge is held to it, his own asks included, so the rule
- * has no edge to argue, and a change that gives him nothing to see
- * says so in a sentence.
+ * has no edge to argue, and a change that alters nothing he meets
+ * says so in one word.
  */
-export const MERGE_NEEDS_PERSON =
-	"A merge says what changes for the person, kept with the landing so they are told after. Nothing was merged. Call merge again with person as one sentence of what they will meet, or that there is nothing for them to see or try.";
+export const MERGE_NEEDS_PERSON = `A merge says what changes for the person, kept with the landing so they are told after. Nothing was merged. ${LINE_THAT_PASSES}`;
 
-/** Whether a merge gives no line for the person. */
-function personUnsaid(params: OfferParams): boolean {
-	return !params.person?.trim();
+/**
+ * What a merge whose line opens with the status word `word` is
+ * refused with: the person reads the line in a list of what landed,
+ * so it tells them first what the list already has.
+ */
+export function lineOpensOnStatus(word: string): string {
+	return `A landing's line opens with what the person sees or does, and this one opens with '${word}', which its place among what landed already says. Nothing was merged. ${LINE_THAT_PASSES}`;
+}
+
+/**
+ * Why a merge's line for the person is refused, or nothing where it
+ * passes: none given, or one that opens with a status word.
+ */
+function lineRefusal(params: OfferParams): string | undefined {
+	const line = params.person?.trim();
+	if (!line) return MERGE_NEEDS_PERSON;
+	const word = statusOpening(line);
+	return word === undefined ? undefined : lineOpensOnStatus(word);
+}
+
+/**
+ * What the merge's answer says beside the line it kept: whether the
+ * person's machine runs the change yet, asked of `awaiting` once the
+ * change has merged, for the reply that ends the run to tell. For a
+ * merge that said the change alters nothing they meet, that no line
+ * is kept; and nothing where no ask is wired.
+ */
+async function lineSaid(
+	params: OfferParams,
+	change: NonNullable<ReturnType<typeof hostedChange>>,
+	read: Change | null,
+	awaiting: AwaitingAsk | undefined,
+): Promise<string> {
+	if (saysNothing(params.person)) {
+		return " No line is kept for the person, since the change alters nothing they meet.";
+	}
+	if (!awaiting) return "";
+	const repo = change.label.slice(0, change.label.lastIndexOf("#"));
+	const said = runsYetSaid(
+		repo,
+		await awaiting({
+			repository: read?.url ? repositoryOf(read.url) : "",
+			trunk: read?.base ?? "",
+		}),
+	);
+	return ` Whether their machine runs it yet, to tell them beside anything they could type or press: ${said}`;
 }
 
 /**
@@ -204,101 +254,6 @@ async function readAgain(bound: BoundTarget): Promise<Change | null> {
 		// A change that can't be read now still landed; it is named alone.
 		return null;
 	}
-}
-
-/**
- * End the branch the merged change proposed, on origin and in
- * `checkout` (lib/core/work/merged-ending.ts), or nothing where its
- * provider doesn't say a merged branch is the merge's to end, or the
- * change couldn't be read back to name it. It goes only for a change
- * this machine's record says a tool here proposed, with no open change
- * based on it or proposing it too, asked of the forge both ways; a
- * forge that can't be asked leaves it. The record is the one kept as a
- * change is proposed (lib/mesh/looks/own-changes.ts), so a session
- * with nothing keeping it ends no branch, and says so.
- */
-async function endBranchOf(
-	bound: BoundTarget,
-	change: NonNullable<ReturnType<typeof hostedChange>>,
-	read: Change | null,
-	checkout: string | undefined,
-): Promise<BranchEnding | undefined> {
-	if (bound.capabilities.authoring?.endsMergedBranch !== true) return undefined;
-	if (!read?.head) {
-		// Not silence, which is for a host that ends no branch: this one
-		// stays, and the line is what sends its reader back for it.
-		return {
-			remote: false,
-			local: false,
-			said: "Its branch stays, since the change couldn't be read again to name it.",
-		};
-	}
-	return await endMergedBranch(
-		branchEndExec,
-		checkout,
-		endedChange(bound, change, read),
-	);
-}
-
-/**
- * A change whose work has ended, merged or closed, as the act that
- * ended it knows it, read back as `read`: its branch, the head it
- * ended at, and what its forge is asked of what still stands on the
- * branch and of whether it is kept beyond this change.
- */
-export function endedChange(
-	bound: BoundTarget,
-	change: NonNullable<ReturnType<typeof hostedChange>>,
-	read: Change,
-): MergedChange {
-	const branch = read.head;
-	const changes = bound.provider.changes;
-	return {
-		branch,
-		head: read.headCommit,
-		base: read.base,
-		repo: change.repo.key.slice(change.repo.key.indexOf(":") + 1),
-		proposedHere:
-			!!read.url &&
-			proposedOnThisMachine(ownChangesBeside(stateDir("looks")), read.url),
-		holding: async () => {
-			if (!changes?.list) return undefined;
-			try {
-				const [based, proposing] = await Promise.all([
-					changes.list(change.repo, { state: "open", base: branch }),
-					changes.list(change.repo, { state: "open", head: branch }),
-				]);
-				return based.length + proposing.length;
-			} catch {
-				// Unread, so the branch stays: a change may stand on it.
-				return undefined;
-			}
-		},
-		kept: async () => {
-			if (!changes?.list) return undefined;
-			try {
-				// One based on it is enough; of two proposing it, one is this.
-				const [based, proposed] = await Promise.all([
-					changes.list(change.repo, {
-						state: "merged",
-						base: branch,
-						limit: 1,
-					}),
-					changes.list(change.repo, {
-						state: "merged",
-						head: branch,
-						limit: 2,
-					}),
-				]);
-				return (
-					based.length > 0 || proposed.some((other) => other.url !== read.url)
-				);
-			} catch {
-				// Unread, so the branch stays: it may be one that is kept.
-				return undefined;
-			}
-		},
-	};
 }
 
 /**
@@ -336,12 +291,20 @@ export interface MergeGating {
 	readonly unread?: string;
 	readonly cwd: string;
 	readonly run: RunGate;
+	/**
+	 * The sandbox this session's commands run in, where they do: a gate
+	 * the repository names is then neither read nor run (repo-gate.ts).
+	 */
+	readonly sandbox?: string;
 }
 
 /**
  * Why the repo's gate refuses this merge, or the head it let through;
- * or, when the repo names no gate (merge-gate.ts), that none is named,
- * so the merge can say no gate read it. The gate is handed
+ * or, when neither this machine's config (merge-gate.ts) nor the
+ * repository itself (repo-gate.ts) names a gate, that none is named
+ * and why the repository's couldn't be read, so the merge can say no
+ * gate read it. The machine's entry is read first, so a machine may
+ * name another gate than the repository's. The gate is handed
  * the head as the backend reports it, always the full sha, and a backend
  * that reports none can't be gated. Once it passes, the head and where
  * the base is on origin are read again, so a push or another merge
@@ -351,6 +314,10 @@ export interface MergeGating {
  * backend guards, is handed back to be read once more after it. A gate
  * whose base is queued has its head read again alone, as `queuedGate`
  * says, and hands back no base.
+ *
+ * A gate the repository names, whose yes already stands on the head at
+ * its host (offer-yes-stands.ts), is not run: what the answer says of that yes
+ * is handed back as `stood`, with the base as it was read then.
  */
 async function gated(
 	gating: MergeGating | undefined,
@@ -360,7 +327,13 @@ async function gated(
 	method: string | undefined,
 ): Promise<
 	| { refused: string }
-	| { passed?: string; base?: { name: string; at: string }; unnamed?: true }
+	| {
+			passed?: string;
+			base?: { name: string; at: string };
+			unnamed?: string;
+			ran?: Gate;
+			stood?: string;
+	  }
 > {
 	if (!gating) return {};
 	if (gating.unread !== undefined) {
@@ -368,25 +341,39 @@ async function gated(
 			refused: `${gating.unread.replace(/\.$/, "")}. So whether ${change.repo.key} names a merge gate can't be known, and nothing was merged; mend the file, then merge again.`,
 		};
 	}
-	const gate = gateFor(gating.review, change.repo.key);
-	if (gate.kind === "none") return { unnamed: true };
-	if (gate.kind === "malformed") {
+	const here = gateFor(gating.review, change.repo.key);
+	if (here.kind === "malformed") {
 		// A refusal with no file named leaves a session nobody watches
 		// with nothing to mend, and every merge on the machine stopped.
 		const where =
 			gating.path === undefined
 				? ""
 				: ` It is read from sections.${REVIEW_SLUG} in ${gating.path}: mend it there, then merge again.`;
-		return { refused: `${gate.problem}${where} Not merged.` };
+		return { refused: `${here.problem}${where} Not merged.` };
 	}
-	const unreadable = gateMethodRefusal(method, change.repo.key);
-	if (unreadable !== undefined) return { refused: unreadable };
 	// Read here whether or not an expectation was given: one the backend
 	// couldn't check is a typed prefix, and a head nothing can read again
 	// after the gate would refuse only once the gate had spent its time.
 	const read = await bound.proposal();
 	const head = read?.headCommit;
 	const base = read?.base ?? "";
+	// The repository's own gate is read only where the machine names
+	// none, and only its gate has a yes that is looked for on the host.
+	let gate: Gate;
+	let own: OriginsOwn | undefined;
+	if (here.kind === "gate") {
+		gate = here;
+	} else {
+		const theirs = await repoGate(change.repo.key, base, gating);
+		if (theirs.kind === "none") return { unnamed: theirs.why };
+		if (theirs.kind === "malformed") {
+			return { refused: `${theirs.problem} Not merged.` };
+		}
+		gate = theirs;
+		own = theirs.own;
+	}
+	const unreadable = gateMethodRefusal(method, change.repo.key);
+	if (unreadable !== undefined) return { refused: unreadable };
 	if (!head) {
 		return {
 			refused: `${change.repo.key} has a merge gate, \`${gate.command}\`, but ${bound.provider.id} doesn't report the head of ${change.label}, so no gate can be held to one. Not merged.`,
@@ -408,8 +395,37 @@ async function gated(
 			refused: `Where ${change.label}'s base is on origin couldn't be read in ${gating.cwd} (${before.unread}), so a merge landing while the gate ran couldn't be told. Not merged; ${before.fix}.`,
 		};
 	}
+	// Read before the gate runs, so a head that already holds its yes
+	// costs no second run of the gate at all.
+	const yes: Standing =
+		own !== undefined
+			? await standingYes({
+					own,
+					command: gate.command,
+					head,
+					base: { name: base, at: before.at },
+					host: bound.provider.id,
+					statuses: bound.provider.changes?.statuses?.bind(
+						bound.provider.changes,
+						change,
+					),
+					run: gating.run,
+				})
+			: { kind: "unnamed" };
+	if (yes.kind === "stands") {
+		return {
+			passed: head,
+			base: { name: base, at: before.at },
+			stood: yes.said,
+		};
+	}
 	const refused = await gateRefusal(gate, head, gating.cwd, gating.run, method);
-	if (refused !== undefined) return { refused };
+	if (refused !== undefined) {
+		return {
+			refused:
+				yes.kind === "not" ? `${yesNotTaken(yes.why)}\n${refused}` : refused,
+		};
+	}
 	const moved = await headMovedWhileGated(head, bound, change);
 	if (moved !== undefined) return { refused: moved };
 	const passed = `The merge gate passed ${head.slice(0, 12)}`;
@@ -424,7 +440,7 @@ async function gated(
 			refused: `${base} moved on origin from ${before.at.slice(0, 12)} to ${after.at.slice(0, 12)} while the merge gate read ${head.slice(0, 12)}, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`,
 		};
 	}
-	return { passed: head, base: { name: base, at: after.at } };
+	return { passed: head, base: { name: base, at: after.at }, ran: gate };
 }
 
 /**
@@ -442,7 +458,7 @@ async function queuedGate(
 	change: NonNullable<ReturnType<typeof hostedChange>>,
 	gating: MergeGating,
 	method: string | undefined,
-): Promise<{ refused: string } | { passed: string }> {
+): Promise<{ refused: string } | { passed: string; ran: Gate }> {
 	if (base === "") {
 		return {
 			refused: `${change.label} names no base, so the queue it would join can't be told. Not merged; a gated merge needs the base it lands on.`,
@@ -451,7 +467,7 @@ async function queuedGate(
 	const refused = await gateRefusal(gate, head, gating.cwd, gating.run, method);
 	if (refused !== undefined) return { refused };
 	const moved = await headMovedWhileGated(head, bound, change);
-	return moved === undefined ? { passed: head } : { refused: moved };
+	return moved === undefined ? { passed: head, ran: gate } : { refused: moved };
 }
 
 /**
@@ -540,6 +556,7 @@ export async function merge(
 	params: OfferParams,
 	bus?: EventBus,
 	gating?: MergeGating,
+	awaiting?: AwaitingAsk,
 ): Promise<Answer> {
 	// Checked here, before the gate, rather than left to the backend. Two
 	// reasons. The backend that has this guard answers "Head branch was
@@ -553,10 +570,15 @@ export async function merge(
 	// Before anything merges, so no landing is ever said without it:
 	// nothing merges unless the person can be told what changed for
 	// them, and so nothing reaches their important without it either.
-	if (personUnsaid(params)) return refuse(MERGE_NEEDS_PERSON);
+	// The line is held to how it opens here too, where it can still be
+	// said again.
+	const unkept = lineRefusal(params);
+	if (unkept !== undefined) return refuse(unkept);
 	// Another merges it: the line is left for them, and no gate of a
 	// merge is run for a merge this doesn't make.
-	if (params.handed) return handOver(ctx, bound, change, authoring, params);
+	if (params.handed) {
+		return handOver(ctx, bound, change, authoring, params, gating?.cwd);
+	}
 	// A blank method asks for none, the same to the gate, the person and
 	// the backend, rather than reading as asked to one and not the other.
 	const method = params.method?.trim() || undefined;
@@ -565,16 +587,24 @@ export async function merge(
 	const said = await gated(gating, bound, change, guard.head, method);
 	if ("refused" in said) return refuse(said.refused);
 	const expectedHead = guard.head ?? said.passed;
-	// A machine whose config names no gate for the repo merged it with a
-	// gated merge's own words, so one laid without the entry let every
-	// merge through unread and said nothing of it. It is said on top of
-	// what the person is asked, who can still stop it, and in the answer,
-	// which is all a session with nobody watching reads.
-	const noGate = said.unnamed
-		? `No merge gate is named for ${change.repo.key} on this machine, so none ran.`
-		: undefined;
-	const noGateSaid = noGate ? ` ${noGate}` : "";
-	const ungated = noGate ? { mergeGate: "none" } : {};
+	// A repo no gate is named for merged with a gated merge's own words,
+	// so a machine laid without the entry let every merge through unread
+	// and said nothing of it. It is said on top of what the person is
+	// asked, who can still stop it, and in the answer, which is all a
+	// session with nobody watching reads.
+	const noGate =
+		gating !== undefined && said.unnamed !== undefined
+			? `No merge gate is named for ${change.repo.key} in this machine's config, and none was read from the repository (${said.unnamed}), so none ran.`
+			: undefined;
+	// A gate whose yes was read from the host says so here, with the
+	// status's own words, since nothing ran that a reader could look for.
+	const stood = "stood" in said ? said.stood : undefined;
+	const noGateSaid = noGate ? ` ${noGate}` : stood ? ` ${stood}` : "";
+	const ungated = noGate
+		? { mergeGate: "none" }
+		: stood
+			? { mergeGate: "standing" }
+			: {};
 
 	const decision = await confirmWrite(
 		ctx,
@@ -606,7 +636,23 @@ export async function merge(
 			...(expectedHead === undefined ? {} : { expectedHead }),
 			trailer: coAuthorTrailer(ctx.model?.id ?? null),
 		})
-		.catch((error: unknown) => {
+		.catch(async (error: unknown) => {
+			// A host that wants a status no gate here earned says only its
+			// name: eight merges were refused so, each left to find the gate.
+			const unearned =
+				gating === undefined
+					? undefined
+					: await unearnedStatus(messageOf(error), {
+							label: change.label,
+							head: async () =>
+								expectedHead ?? (await readAgain(bound))?.headCommit,
+							cwd: gating.cwd,
+							ran: said.ran,
+							...(stood === undefined ? {} : { stood: true }),
+							why: said.unnamed,
+							run: gating.run,
+						});
+			if (unearned !== undefined) throw new Error(unearned);
 			throw faulted(error, bus, change, expectedHead, method);
 		});
 
@@ -620,7 +666,11 @@ export async function merge(
 		// written is said after that, never in place of it.
 		let unnoted = "";
 		try {
-			noteQueued(change, params);
+			// With the checkout, where its branch is ended once it lands.
+			noteQueued(change, {
+				...params,
+				...(gating === undefined ? {} : { checkout: gating.cwd }),
+			});
 		} catch (error) {
 			unnoted = ` It couldn't be noted as queued here (${messageOf(error)}), so nothing here says when it lands: read the change to see.`;
 		}
@@ -672,13 +722,16 @@ export async function merge(
 		? await sayMerged(bus, bound, change, params, outcome, readBack)
 		: undefined;
 	const undone = bus ? undoSaid(undo) : "";
+	const beside = bus
+		? await lineSaid(params, change, await readBack, awaiting)
+		: "";
 	// The tool that ends a branch's work takes the branch away as it
 	// does, rather than leave it for a sweep that reads no remote. After
 	// the landing is said, so a slow remote holds only this answer.
 	const ended = await endBranchOf(bound, change, await readBack, gating?.cwd);
 	const endedSaid = ended ? ` ${ended.said}` : "";
 	return say(
-		`${GLYPH.lands} ${change.label} merged${outcome.commit ? ` at ${outcome.commit.slice(0, 12)}` : ""}.${noGateSaid}${undone}${endedSaid}${letGo ? " Detached, since it is no longer what you are working on." : ""}${stillAttached}`,
+		`${GLYPH.lands} ${change.label} merged${outcome.commit ? ` at ${outcome.commit.slice(0, 12)}` : ""}.${noGateSaid}${undone}${beside}${endedSaid}${letGo ? " Detached, since it is no longer what you are working on." : ""}${stillAttached}`,
 		{
 			ok: true,
 			merged: true,

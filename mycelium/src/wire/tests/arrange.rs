@@ -1,11 +1,14 @@
 //! What a surface asks as the person arranges with an author, and the
 //! arrangement the node answers, as the socket reads each and writes
-//! it back.
+//! it back. The realm's bearing, which a link tells as it tells an
+//! arrangement, is in `arrange/bearing.rs`.
 
 use serde_json::{Value, json};
 
 use crate::record::arrangement::{Arrangement, Mode, State};
 use crate::wire::{Arrange, Request, Response};
+
+mod bearing;
 
 /// The ask a launcher makes as the person arranges to be shown each
 /// review of wren's requests under two folders of a repository.
@@ -107,4 +110,28 @@ fn the_arrangement_kept_is_answered_as_the_ask_with_its_person_and_its_instant()
     );
     let written = serde_json::to_value(&read).expect("the answer writes");
     assert_eq!(written, said, "the answer is written otherwise than read");
+}
+
+// What a link's end hands its node of an arrangement another machine
+// told: the machine's name and the arrangement as told, which the
+// socket reads whatever its shape, since reading it is the node's.
+#[test]
+fn an_arrangement_a_link_heard_is_read_as_its_end_hands_it_and_written_back_the_same() {
+    let told = json!({"person": "person", "host": "harbour.example", "author": "wren",
+        "repository": "harbour/tide", "paths": [], "mode": "post", "state": "ended",
+        "by": "press", "surface": "launcher", "at": "2026-12-14T15:00:00Z"});
+    let later = json!(["a later node's", {"shape": 2}]);
+    for arrangement in [told, later] {
+        let handed = json!({"Arranged": {"from": "tern", "arrangement": arrangement}});
+        let read = serde_json::from_value::<Request>(handed.clone());
+        let read = read.unwrap_or_else(|error| panic!("{handed} is no ask: {error}"));
+        let written = serde_json::to_value(&read).expect("the ask writes");
+        assert_eq!(written, handed, "the ask is written otherwise than read");
+    }
+    let nameless = json!({"Arranged": {"arrangement": {}}});
+    let more = json!({"Arranged": {"from": "tern", "arrangement": {}, "to": "skiff"}});
+    for said in [nameless, more] {
+        let read = serde_json::from_value::<Request>(said.clone());
+        assert!(read.is_err(), "{said} read as an ask: {read:?}");
+    }
 }

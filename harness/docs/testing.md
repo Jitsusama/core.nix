@@ -27,70 +27,16 @@ includes root files such as `vitest.config.ts`, which sat
 outside it and held a real error while the project called
 itself clean.
 
-## Sending a Check Elsewhere
+## Checking From a Person's Machine
 
-On the Linux desktop, `elsewhere` runs a check as you go on whichever
-machine mycelium places it, without a push:
-
-```sh
-elsewhere where harness-check                   # where mycelium would place it, and why
-elsewhere run harness-check -- pnpm typecheck   # or: pnpm exec vitest run <paths>
-```
-
-It travels only from a session on a quest, through that quest's
-handover; with no quest elsewhere would run it here. On the desktop,
-where its package config names it as the person's own machine
-(`ownMachine` in the `workplace` section), the
-`elsewhere-here` guard refuses, before it starts, a run that would
-stay there: one told `--here`, one from a session on no quest, one
-mycelium places there now or elsewhere says nothing of, and one whose
-command names or changes what elsewhere reads, so where it goes can't
-be told. A machine a person
-works at checks, builds and tests nothing (Joel, 4 December), and on
-5 December a harness check sent this way ran on the desktop for want of
-a machine to take it. The refusal names `bash scripts/lent-check.sh`,
-which has a cloud room judge a pushed commit, and `--there`, which
-elsewhere never makes here. Since core.nix#7934, a run
-placed on another machine that can't be sent there is refused rather
-than run here, saying "KIND couldn't be sent to MACHINE", why, and
-"try --here": exit 69 when mycelium didn't carry it, 75 when the far
-machine couldn't take its files, both worth one more try, and 77 or
-78, when its files can't be carried or no quest is named, which meet
-the same again. Run it from the checkout's top,
-since what travels is the folder it runs in: the files git tracks
-there, as they lie, so edits not yet committed go too. A new file goes
-only once `git add` tracks it. Otherwise it stays behind: code that
-needs it fails far as though the code were at fault, code that copes
-without it passes having checked less, and a file nothing reaches goes
-unchecked, a test file not run and a module not typechecked, so the
-far run passes without it unless every file named stayed behind. So
-look at `git status` before sending, and add the files you mean to
-send by name, not with `git add -A`, which would send scratch files
-too. Hidden files never travel, tracked or not: `.git`, `.pi/skills`
-and `.npmrc` stay here. The far side installs the packages from the
-lockfile with its own work toolchain's pnpm.
-
-So keep to a cloud room anything that reads what stays behind:
-`tests/package` asks git for its files and reads `.pi/skills`, and
-`--changed` asks git what changed, so `pnpm test`, `pnpm test:unit`,
-`pnpm test:changed` and `pnpm check` all run there, or through
-`bash scripts/lent-check.sh` on a pushed commit. Keep to a room for
-Linux too: on the work Mac, every test that runs only on Linux, such
-as the fence's, the shell sandbox's and the host's, skips, so a pass
-there says nothing of them. The same goes for a test that skips where
+A machine a person works at, the Linux desktop and the Macs, checks,
+builds and tests nothing (Joel, 4 December). A typecheck or tests on
+paths as you go are a cloud room's, run by a session there, and
+nothing sends one from a person's machine without a push. A pass on
+a Mac would say less in any case: every test that runs only on Linux,
+such as the fence's, the shell sandbox's and the host's, skips there,
+so it says nothing of them. The same goes for a test that skips where
 a tool it needs is missing, such as verify's npm runs.
-
-A run that fails far, its setup included, ends with that failure
-rather than running again here. Run it again on a cloud room: a
-failure there too is the code's. One only far is a file left behind,
-the far machine, or code that fails only there, as on macOS or in a
-flaky test, so read the far failure before deciding which.
-
-An agent's run goes only to a machine that declares a fence for
-agents at least as tight as the Linux desktop's, and mycelium places
-it only among those: with none to take it, elsewhere would run it on
-the desktop, which the guard refuses.
-The work Mac is the machine it is meant for, once it declares one.
 
 The whole gate, for a pushed commit, goes by `bash scripts/lent-check.sh`:
 on a cloud machine it runs the merge gate (`scripts/merge-gate.sh`,
@@ -430,8 +376,13 @@ only that origin's branches say its commit has moved: one that names
 another origin, or none, lies out its seven days unless main holds its
 commit. So `here/` holds the last three hours' runs and the heads
 still standing unmerged. The gate's store beside it holds origin's
-history once, as any clone does, and grows only as the repository
-does.
+history once, as any clone does, and the heads its gates named in the
+last fourteen days (`GATE_STORE_KEPT_DAYS`). `merge-gate.sh` takes a
+commit no gate has named since as its own work ends, never one its
+run named, and has git collect what such commits alone held, once in
+a day (`scripts/gate-store-kept.sh`). A commit that went is fetched
+again by the gate next asked for it, so the store grows only as the
+repository does.
 
 The runs take minutes, so a
 `review.merge.gates` entry names its time, on a room and on a machine
@@ -548,6 +499,16 @@ it from a folder apart from the pass's: the run empties its `out/`
 as it starts. The rules excuse nothing main already fails and run
 no failing test again, so a red there may be main's own.
 
+A path both moved is passed over where main's own
+`scripts/both-moved-by-rules.txt` names it: a `README.md`, a list
+under `tests/package`, a rule there that holds its rows itself,
+and a data file named singly that nothing but those rules reads. Each line of the list is a path under the
+package, and one that could name a path outside it leaves the whole
+list unread. Git must still join the two, and the result
+names each path passed so on a line opening `by-rules `. Any other
+path both moved ends the run 96, and the head is gated again at a
+join.
+
 A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
 at what git makes of that main and the head, the join, so a head
 main has moved past goes back to its writer only where git can't
@@ -603,7 +564,22 @@ pushes the ref forward to the last it reached, never back and
 over no main no run judged (the first naming alone reads back
 from the tip to the newest listed). A landing whose tree is the
 one its gate judged is so named with no net; one merged past its
-gate's tree waits for its net. A machine that follows the harness
+gate's tree waits for its net. Main gains landings faster than a
+net each can end, so a net told `SINCE_JUDGED=1` beside `NET=1`
+judges its main against the main the ref names as the run begins,
+which it reads itself (`read`, by the commit's own copy), in
+place of the main before it, and records the tree with that main
+after it (`record TREE SINCE`). At a main whose tree isn't listed,
+`move` steps to the newest main ahead whose tree was recorded
+since a main among main's first parents at or behind where the ref
+has reached, over the mains between, and walks on: the tree was
+judged whole against a judged main, so one net answers for every
+landing between, a red one a later landing mended among them. A
+main recorded since one ahead of the ref, or since a commit off
+main's landings, steps nothing, and the first naming reads no such
+line. Such a net ends 96 where the ref names nothing or no landing
+of main's, and 0 with nothing judged where it names the net's main
+or one past it. A machine that follows the harness
 is to read
 that ref (`read`) rather than main's tip. The list is the
 account's to write and the ref is anyone's who may push to
@@ -618,7 +594,9 @@ is told none) and ends 96 where main's gate reads another, and the
 script reads it from the gates' own word. A net of a landing
 that moved nothing under the folder installs and judges nothing:
 it ends 0 only where the ref then names a main that holds the
-same tree in the folder.
+same tree in the folder. A net told `SINCE_JUDGED=1` that finds
+the folder as the ref's main left it judges nothing either, and
+records the tree since that main, so the ref steps to its main.
 
 New library modules should ship with tests that assert
 **observable behaviour through the public API**, never

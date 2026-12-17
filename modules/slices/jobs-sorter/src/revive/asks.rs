@@ -11,7 +11,7 @@ use super::each::{Each, Groups, Of, Through};
 use super::floors;
 use super::mib;
 use super::rows::Row;
-use crate::leftovers;
+use crate::lists::{self, Lists};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -27,14 +27,17 @@ pub type Tell = Box<dyn FnMut(&Path, &str) -> io::Result<()> + Send>;
 pub(in crate::revive) type Clock = Box<dyn FnMut() -> Instant + Send>;
 
 /// The bytes of cache `stat`, a cgroup's `memory.stat`, counts that
-/// nothing maps and no write holds: its inactive cache less all that
-/// is mapped, dirty or being written back. Those may be the same
-/// pages or others, so this is a floor under its idle cache, never
-/// more than it, though which pages an ask that size takes is the
-/// kernel's to choose. Or why it can't be said.
-pub fn idle(stat: &str) -> Result<u64, String> {
-    let figure = |key| leftovers::stat_of(stat, key);
-    Ok(figure("inactive_file")?
+/// nothing maps and no write holds, on a kernel that ranks pages by
+/// `lists`: its inactive cache, and under the older lists its active
+/// cache with it (`src/lists.rs`), less all that is mapped, dirty or
+/// being written back. Those may be the same pages or others, so this
+/// is a floor under its idle cache, never more than it, though which
+/// pages an ask that size takes is the kernel's to choose. Or why it
+/// can't be said.
+pub fn idle(stat: &str, lists: Lists) -> Result<u64, String> {
+    let figure = |key| lists::stat_of(stat, key);
+    Ok(lists
+        .cache(stat)?
         .saturating_sub(figure("file_mapped")?)
         .saturating_sub(figure("file_dirty")?)
         .saturating_sub(figure("file_writeback")?))
@@ -243,6 +246,9 @@ pub(super) struct Slice {
     /// is of short answers alone: a floor in the jobs slice taken
     /// from keeps a row apart, among the groups'.
     left_alone: Option<Row>,
+    /// The lists the kernel ranks pages by, which say what a group
+    /// counts of idle cache: the generations until it is told other.
+    lists: Lists,
     pub(super) clock: Clock,
 }
 
@@ -257,7 +263,18 @@ impl Slice {
             tell,
             cache_alone: true,
             left_alone: None,
+            lists: Lists::Generations,
             clock: Box::new(Instant::now),
+        }
+    }
+
+    /// Counts idle cache as a kernel that ranks pages by `lists`
+    /// does, the jobs slice's own and each group's, whether it is
+    /// told so before or after it is told to ask the groups.
+    pub(super) fn counting(&mut self, lists: Lists) {
+        self.lists = lists;
+        if let Some(groups) = &mut self.groups {
+            groups.counting(lists);
         }
     }
 
@@ -277,9 +294,11 @@ impl Slice {
     pub(super) fn under(&mut self, service: Option<PathBuf>) -> &[String] {
         let jobs = self.cgroup.file_name();
         let jobs = jobs.map(|name| name.to_string_lossy().into_owned());
-        self.groups = service
-            .zip(jobs)
-            .map(|(over, jobs)| Groups::new(over, jobs, &self.never));
+        self.groups = service.zip(jobs).map(|(over, jobs)| {
+            let mut groups = Groups::new(over, jobs, &self.never);
+            groups.counting(self.lists);
+            groups
+        });
         self.unasked()
     }
 
@@ -503,7 +522,7 @@ impl Slice {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return First::none(None),
             Err(error) => return First::none(Some(unread(&error.to_string()))),
         };
-        let cache = match idle(&stat) {
+        let cache = match idle(&stat, self.lists) {
             Ok(idle) => left.map_or(idle, |left| idle.min(left)).min(bytes),
             Err(why) => return First::none(Some(unread(&why))),
         };
