@@ -79,9 +79,6 @@ pub(super) fn moved(
     since: &[String],
     files: &[String],
 ) -> Option<String> {
-    if !at.is_empty() {
-        return None;
-    }
     let own = since.iter().find_map(|file| Some((file, listed(file)?)));
     if let Some((file, what)) = own {
         return Some(format!("main has since moved {}, {what}", plainly(file)));
@@ -89,8 +86,8 @@ pub(super) fn moved(
     if since.is_empty() {
         return None;
     }
-    let met = match met::by_list(repo, (at, is), since) {
-        Ok(met) => met?,
+    let found = match met::by_list(repo, (at, is), since) {
+        Ok(found) => found?,
         Err(unread) => {
             return Some(format!(
                 "whether main has since moved a file the harness's gate judges by wasn't \
@@ -99,11 +96,11 @@ pub(super) fn moved(
             ));
         }
     };
-    match met {
-        met::Met::Judge(file) => Some(format!(
+    if let met::Met::Judge(file) = &found {
+        return Some(format!(
             "main has since moved {}, which the harness's gate judges by",
-            plainly(&file)
-        )),
-        other => harness::asked_of(files).map(|_| other.said()),
+            plainly(file)
+        ));
     }
+    harness::asked_of(files).map(|_| found.said())
 }
