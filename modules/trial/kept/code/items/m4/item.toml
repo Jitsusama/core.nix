@@ -1,0 +1,45 @@
+# Bound What a Link's End Hears of a Bidding Told: pull request 12150 of this repository, as a session is asked for it.
+from = "Pull request 12150 of Jitsusama/core.nix, merged as c36f2c744e; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `mycelium/` (Rust). From `mycelium/`, `cargo test --offline` works; the crate is large, so a first build takes three to six minutes, and `cargo test --offline --lib -- <module>::` or `--test <name>` runs a part.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Bound What a Link's End Hears of a Bidding Told
+
+## Problem
+
+Before any end tells a bidding, three things about hearing one stood open. A machine this end made was kept from bidding in the person's name only because such a link shows no carries, a fact of another rule that could change. A bidding told had no bound in bytes, so the 64 that may wait on a node could hold whatever a frame holds. And a node's refusal was said once while its words stayed the same, yet those words hold text of the bidding, so a machine telling a different one each time wrote a log line a bidding. The link's keeper and the pages' keeper asked for each before an end first tells one.
+
+## Solution
+
+When an end hears a bidding it now judges three more things before its node is asked.
+
+- A machine this end made is refused where this end's way in releases the other end (`Arrivals::Tells`), after an unproven key and ahead of every other reason, with a line of its own. That holds only where both hellos say they show carries; elsewhere such a link is still refused as not this machine's own.
+- A long one, past 4096 bytes written as JSON (`LONGEST`), is dropped, so 262,144 bytes wait at the most. A node's longest is under half of it.
+- Lines of the log for what the node keeps none of are counted by why (refused, answered otherwise, no answer, giving stopped) and said at each why's first, tenth and each ten times as many, rather than once for each differing reason, because the reason holds the teller's text. The why is cut to 200 letters on one line.
+
+A node's other answer is named by kind rather than written out whole. `RETRIES.md` gains the row of this giving. The standing case of refusals is renamed with what it now judges.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `mycelium/src/link/asks/biddings/tests.rs`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

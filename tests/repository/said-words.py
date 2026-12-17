@@ -7,10 +7,13 @@ other program's folder, so each keeps its own copy of the pairs, and a
 copy that drifts makes two programs say one record two ways.
 
 The first file named is the one the others are held to. Each other is
-named as `json:PATH`, a file equal to it as JSON, or as
+named as `json:PATH`, a file equal to it as JSON, as
 `python:PATH:NAME:GROUP`, a Python file whose dict `NAME`, written as a
-literal, equals the group `GROUP` of it. Each copy that differs is
-printed with the pairs it lacks, adds or says otherwise.
+literal, equals the group `GROUP` of it, or as `keyed:PATH:GROUPS`, a
+JSON file with one object whose keys are a group, a dash and the kept
+word (`priority-driving`), held to the groups named, with commas
+between. Each copy that differs is printed with the pairs it lacks, adds
+or says otherwise.
 """
 
 import ast
@@ -30,6 +33,29 @@ def literal(source: str, name: str) -> Pairs | None:
             held = ast.literal_eval(node.value)
             return held if isinstance(held, dict) else None
     return None
+
+
+def keyed(tree: object, groups: list[str]) -> Pairs | None:
+    """Read the one object whose keys are `GROUP-KEPT` as its groups, or nothing."""
+    found: list[Pairs] = []
+
+    def walk(under: object) -> None:
+        if isinstance(under, dict):
+            pairs: dict[str, dict[str, str]] = {}
+            for key, said in under.items():
+                group, dash, kept = str(key).partition("-")
+                if dash and group in groups and isinstance(said, str):
+                    pairs.setdefault(group, {})[kept] = said
+            if pairs:
+                found.append(dict(pairs))
+            for inner in under.values():
+                walk(inner)
+        elif isinstance(under, list):
+            for inner in under:
+                walk(inner)
+
+    walk(tree)
+    return found[0] if len(found) == 1 else None
 
 
 def differs(where: str, held: object, copy: object) -> list[str]:
@@ -58,7 +84,12 @@ def read(named: str, held: Pairs) -> tuple[str, object, object]:
     if form == "python":
         path, name, group = rest.split(":")
         return f"{path} {name}", held.get(group), literal(Path(path).read_text(), name)
-    why = f'"{named}" is no copy this reads: json:PATH or python:PATH:NAME:GROUP'
+    if form == "keyed":
+        path, _, listed = rest.partition(":")
+        groups = listed.split(",")
+        to = {group: held.get(group) for group in groups}
+        return path, to, keyed(json.loads(Path(path).read_text()), groups)
+    why = f'"{named}" is no copy this reads: json:PATH, python:PATH:NAME:GROUP or keyed:PATH:GROUPS'
     raise SystemExit(why)
 
 
@@ -105,6 +136,16 @@ def refuses() -> list[str]:
     source = 'SAID = {"driving": "apical", "bench": "sclerotial"}\n'
     if literal(source, "SAID") != HELD["priority"] or literal(source, "OTHER") is not None:
         found.append("the check misreads a Python file's dict.")
+    rows = {
+        "said": {
+            "open": "{open} open",
+            "priority-driving": "apical",
+            "priority-bench": "sclerotial",
+        }
+    }
+    twice = {"things": [rows, rows]}
+    if keyed({"things": [rows]}, ["priority"]) != HELD or keyed(twice, ["priority"]) is not None:
+        found.append("the check misreads a file's keyed words.")
     return found
 
 

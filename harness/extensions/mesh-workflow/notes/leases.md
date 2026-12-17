@@ -126,13 +126,21 @@ doing only when it is the easy thing:
   credential in them put out of sight, since every peer's lease
   board shows them) for two hours at most, so a mycelium node moving only idle sessions
   never moves one under it, unless every step only waits and
-  reads (`sleep`, `grep`, `tail`, a `systemctl status`), writing
-  nowhere but `/dev/null`
+  reads (`sleep`, `grep`, `tail`, a `systemctl status`, a
+  `gh pr view` or `gh pr checks`), writing nowhere but `/dev/null`
   ([`lib/internal/priority/only-waits.ts`](../../../lib/internal/priority/only-waits.ts)).
+  A step may also run a program the machine's own setting names as
+  only waiting, by its path and the sum of its text
+  ([`wait-programs.ts`](../../../lib/internal/priority/wait-programs.ts)),
+  as `bash /abs/wait.sh WORK [SECONDS]`, the work one plain word: a
+  wait on a run another machine made, with reads after it, then
+  claims nothing, handed off or taken up after a restart. Where the
+  machine names none, any script claims.
   A wait is read in a narrow alphabet rather than as bash reads
   it, so any form outside it still claims: a backslash, a `#`, a
-  `${`, a `[[` test, a function, a blank but space or tab, or a
-  counter loop's `n=$((n+1))`. One known only by a label cut
+  `${`, a `[[` test, a function, a blank but space or tab, a
+  counter loop's `n=$((n+1))`, or a value given to a name in
+  capitals of more than one letter. One known only by a label cut
   short claims too, unless its jobs' keeper took it up as work
   any machine runs again (`waits` on `jobs:taken-up:v1`), as a
   timer a carry left is: that only waits, whatever its label

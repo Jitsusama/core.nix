@@ -115,7 +115,7 @@ impl<Out: Write> Window<Out> {
         let Some(typed) = self.sought() else {
             return;
         };
-        let all = cells::sessions(&self.held);
+        let all = self.stood();
         let here = wrote::alone(&self.wrote, &all);
         let read = self.far.beside(here, &all, typed);
         let needs = |cell: &Cell| cell.standing == Standing::NeedsYou;

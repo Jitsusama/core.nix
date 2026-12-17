@@ -265,12 +265,23 @@ export interface WantAsk {
 	/** The look this ask answers, when it was raised for one. */
 	readonly look?: WantLook;
 	/**
+	 * Which lay of its look this ask is of, as the look's record names
+	 * it: an answer kept for one lay meets no later look in the same
+	 * words. Unsaid for a look laid before looks carried one.
+	 */
+	readonly lay?: string;
+	/**
 	 * Which raising of its want this ask is, a count its session keeps:
 	 * an answer naming it is taken only while that raising is the one
 	 * the want says. The wants say it; one given with an ask to raise is
 	 * not read.
 	 */
 	readonly raised?: number;
+}
+
+/** Whether `value` reads as a look's lay: twelve hex. */
+export function isLay(value: unknown): value is string {
+	return typeof value === "string" && /^[0-9a-f]{12}$/u.test(value);
 }
 
 /** The one answer a look asking nothing back offers: that it was seen. */
@@ -392,10 +403,8 @@ export type GivenAnswer =
 /** An ask's choices read from outside, or nothing when they are not. */
 export function askFrom(value: unknown): WantAsk | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
-	const { choices, recommended, allowOther, look, raised } = value as Record<
-		string,
-		unknown
-	>;
+	const { choices, recommended, allowOther, look, lay, raised } =
+		value as Record<string, unknown>;
 	if (!Array.isArray(choices)) return undefined;
 	const read: WantChoice[] = [];
 	for (const one of choices) {
@@ -424,6 +433,7 @@ export function askFrom(value: unknown): WantAsk | undefined {
 		...(typeof recommended === "string" ? { recommended } : {}),
 		...(typeof allowOther === "boolean" ? { allowOther } : {}),
 		...lookPart(lookFrom(shows ? look : unmarked(look))),
+		...(isLay(lay) ? { lay } : {}),
 		...(isRaising(raised) ? { raised } : {}),
 	};
 }
@@ -777,6 +787,7 @@ function choicesOf(ask: AskedWant, raised: number | undefined): WantAsk {
 		...(ask.recommended === undefined ? {} : { recommended: ask.recommended }),
 		...(ask.allowOther === undefined ? {} : { allowOther: ask.allowOther }),
 		...lookPart(unscrubbed(ask.look)),
+		...(ask.lay === undefined ? {} : { lay: ask.lay }),
 		...(raised === undefined ? {} : { raised }),
 	};
 }

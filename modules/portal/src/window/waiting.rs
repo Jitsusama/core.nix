@@ -19,13 +19,17 @@
 //! Where it opens from here, a page or a file copied over, it is the
 //! looks list's to open, and the line counts it as a look waiting,
 //! so the fact goes on being said in one place (docs/design.md, One
-//! Home for Each Fact).
+//! Home for Each Fact). The list stands such a cell as showing a
+//! look and places it among the cells that don't need him, so its
+//! first row is still the cell that key goes to.
 
 use std::io::Write;
 
+use daemon_serve::watch::Held;
+
 use super::Window;
-use crate::cells::{self, Waits, Wants};
-use crate::looks::Look;
+use crate::cells::{self, Cell, Waits, Wants};
+use crate::looks::{self, Look};
 use crate::reach::Asked;
 
 /// What a window holds of the waits it has asked the node for.
@@ -45,13 +49,15 @@ pub(super) struct Waiting {
 }
 
 impl Waiting {
-    /// What a window opens holding: waits read for `wants` before it
-    /// opened, where they were.
-    pub(super) fn opened(wants: Option<Wants>) -> Self {
+    /// What a window opens holding: the waits `read` for the cells
+    /// `held` that need him before it opened, where they were, with
+    /// the looks read with them that ask nothing of him.
+    pub(super) fn opened(held: &Held, read: Option<(Waits, Vec<Look>)>) -> Self {
+        let wants = read.as_ref().map(|_| cells::wants(held));
         Self {
             asked: wants.clone(),
             read: wants.unwrap_or_default(),
-            shows: Vec::new(),
+            shows: read.map(|(_, shows)| shows).unwrap_or_default(),
         }
     }
 }
@@ -113,6 +119,12 @@ impl<Out: Write> Window<Out> {
     pub(super) fn only_shows(&self, address: &str) -> bool {
         let its = |look: &Look| look.address.as_deref() == Some(address);
         self.waiting.shows.iter().any(its)
+    }
+
+    /// The cells held as a list stands them: one that wants him only
+    /// so as showing a look (looks/shows.rs).
+    pub(super) fn stood(&self) -> Vec<Cell> {
+        looks::shows::listed(&self.held, &self.waiting.shows)
     }
 
     /// The looks that are all a cell other than the one shown wants

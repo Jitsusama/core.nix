@@ -103,7 +103,7 @@
         "sending": "sending",
         "sent": "sent to {to}",
         "sentAway": "sent to whoever landed it",
-        "toNoOne": "no one to tell: the landing names no quest or session",
+        "toNoOne": "no one to tell: the landing names no hypha or session",
         "noMesh": "not sent: the mesh isn't running",
         "unsent": "not sent: {why}",
         "unwritten": "not sent, no agents daemon connected: Withdraw again once it answers",
@@ -638,8 +638,8 @@
         "dropped": "the link to this machine's node went, so it may still be carried",
         "unread": "its refusal couldn't be read",
         "unasked": "it named no carry to send",
-        "already": "its quest is already being carried",
-        "outside": "the launcher carries a quest only at your own Return \u00b7 from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
+        "already": "its hypha is already being carried",
+        "outside": "the launcher carries a hypha only at your own Return \u00b7 from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
       }
     },
     {
@@ -1013,8 +1013,8 @@
         "unread": "{count} proposed and not read from their host yet",
         "asOf": "the last seven days, as of {day}",
         "noMeasure": "no daily measure of today or yesterday was read",
-        "unnamed": "the daily measure says nothing of this quest",
-        "notOwn": "counted only for a cell on its own quest",
+        "unnamed": "the daily measure says nothing of this hypha",
+        "notOwn": "counted only for a cell on its own hypha",
         "notCounted": "not counted"
       }
     },
@@ -1251,10 +1251,10 @@
         "dropped": "the link to this machine's node went, so it may still be carried",
         "unread": "its refusal couldn't be read",
         "unasked": "its row named no carry to send",
-        "already": "its quest is already being carried home",
-        "outside": "the launcher carries a quest only at your own Return \u00b7 from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself",
+        "already": "its hypha is already being carried home",
+        "outside": "the launcher carries a hypha only at your own Return \u00b7 from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself",
         "unoffered": "the link named a session with no Carry Home to open",
-        "unofferedWhy": "one is listed only while it runs on another machine in reach, on a quest, and a session runs on this machine"
+        "unofferedWhy": "one is listed only while it runs on another machine in reach, on a hypha, and a session runs on this machine"
       }
     },
     {

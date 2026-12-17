@@ -46,7 +46,7 @@ The lines are:
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended",
    "watched", "entries_as", "away", "chemosense",
-   "steers_surface"}}`,
+   "steers_surface", "ended_here"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -228,6 +228,11 @@ The lines are:
    end older than it drops the word unread and delivers the steer
    with no mark, which its session reads as the person's own line,
    so no steer a page asked is sent to an end that doesn't say it.
+   `ended_here` says it takes how the holds its machine's relayed
+   starts began on the other end's machine ended (`EndedHere`,
+   frame 41) for its own node; an end older than it skips the
+   frame, as one it can't read, so none is sent to an end that
+   doesn't say it. Each end says `"ended_here": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -2734,7 +2739,7 @@ The lines are:
     is answered as a view as one never shared is, and a quest is
     kept from a view by keeping its documents home. An end asks a
     view only of one that said `views`, refusing the ask itself as
-    `<machine>'s mycelium is too old to answer a quest's view`, and
+    `<machine>'s mycelium is too old to answer a hypha's view`, and
     answers one only to an end that said `views`, refusing any other
     as `<machine>'s link is too old to read a hypha's view`.
     Where `document` is `cell` or `cells`, `quest` names no quest
@@ -3475,12 +3480,12 @@ The lines are:
     asks of but such a unit, which it is told once a receptor has
     read it for the ask. The five minutes pass as time awake does, so
     an end is to ask more often than that for what it asks of to go on
-    being held. Nothing of a worker machine rests. No
-    receptor is asked yet to read a unit only a worker machine senses;
-    and as yet the node answers at once, holding no ask, so an asking
-    end is to wait before it asks again; the five minutes run from
-    the ask's arrival, and a node that comes to hold an ask is to
-    run them from that ask's end. Nothing
+    being held. Nothing of a worker machine rests. A
+    receptor here is asked to read each unit a worker machine asks
+    of, as it is each a cell here senses; the five minutes run from
+    the ask's arrival, and the node asks an ask it holds again each
+    half of them, so what it waits on is read for as long as it is
+    held. Nothing
     of a source is sent a worker machine unasked, and nothing queues for
     one: while the machine that reads a source sleeps, or its link is
     down, a worker machine is told nothing of that source, and it is
@@ -3902,7 +3907,7 @@ The lines are:
     is too old to say a session's entries to the session that
     asks: no ask of a cell's lifts that, and that isn't the
     person's to do by hand: tell your orchestrator, as a finding,
-    naming OTHER; until then ask the quest of the session they are
+    naming OTHER; until then ask the hypha of the session they are
     of`. It
     hands its node each `Entered` as it comes, says `Taken` as it
     hands on each but the last, and says `Unentries` once its node
@@ -4313,6 +4318,75 @@ The lines are:
     says so. The node judges for itself who hands it the ask, and
     weighs it as a cell's whatever `by` says (The Socket).
 
+41. `{"EndedHere": {"ended": [{"held", "after_ms", "exit",
+    "signal"}]}}`: how holds ended on the sending end's machine,
+    those the other end's machine's relayed starts began there, told
+    so the other end's node, which counted the starts, says each
+    ended (`RelayedEnded` and `EndedFrom`, The Socket). Each of
+    `ended` is one hold as the sending machine's book of starts
+    says it: `held` its id on that machine, `after_ms` how long
+    after it was held it ended, and `exit` the code its program
+    left with or `signal` the signal that ended it, each left out
+    where none was read; 64 holds at the most. It is owed only an
+    end whose hello says `ended_here`; each end's does.
+
+    An end tells it, and takes it, only where the other end is
+    proved the machine it says or is its machine's worker, which a
+    start it relays is let in as whatever proved its link: how a
+    hold ended is said to the machine that relayed its start, and
+    is its machine's alone to say. So a start one worker relays to
+    a worker beside it is told back over their own link, through no
+    third machine.
+
+    The sending end asks its own node how the holds the other
+    machine relayed ended (`RelayedEnded`) as it says its presences
+    and at each keep, no oftener than each 45 seconds and one ask
+    at a time, so a link at rest asks once a minute. It sends the
+    answer's `ended` whole where that holds an end this link hasn't
+    sent, and once more at its next ask, since the node that counted
+    a start keeps an end only once the start has landed in its
+    book; then nothing until its node says another, so a link at
+    rest sends none. An answer says the holds of the 64 newest
+    starts at the most, so a hold that ends once 64 the same machine
+    relayed later have ended is sent to nobody, and the node that
+    counted its start says no end of it.
+
+    Where the other machine dialled the link, the end runs apart
+    from its node and asks at the node's socket, which answers only
+    an asker it proves the end of its link with that machine. On a
+    machine whose sessions run as the node's own account it proves
+    none, so such an end is refused. An end whose node can't read
+    the ask, or answers it with an error, asks no more while the
+    link stands; one whose node is away or slow asks again at the
+    pace. An end its node keeps in its own process reads the book
+    of starts its node handed its links, and asks nothing where it
+    handed none. Each way an ask found nothing is said once a link:
+    `HERE's node can't say how the holds OTHER relayed to it ended,
+    so OTHER is told none: WHY`, ending `; this link asks no more`
+    where it asks no more.
+
+    The end that hears one gives it to its own node: as `EndedFrom`
+    at the node's socket, saying the machine that told it as
+    `from`, where it runs apart from its node, and to the book its
+    node handed its links where the node keeps it. It gives the
+    last telling it took, one at a time: each is a whole answer, so
+    the last says all an earlier one did but those past its 64. One
+    from an end it wouldn't tell is dropped, `OTHER told how holds
+    ended on it over a link that neither proves its name nor reaches
+    a worker of this machine's, so they are dropped`; one past the
+    bounds a node holds a telling to is dropped whole, `OTHER told
+    how holds ended on it in a telling that is dropped whole: WHY`;
+    and so is one heard where the end reaches no node, `OTHER told
+    how holds ended on it, which this end has no node to give, so
+    they are dropped`; each said once a link. Where its node's book
+    keeps less than the whole of a telling, the log says `how holds
+    ended on OTHER, as it told, isn't kept whole by this machine's
+    book of starts: WHY`, once for each cause that differs from the
+    last said. Nobody waits on one: it is heard ahead of the shares
+    before it, it crosses no link with the machine that keeps
+    copies, and a body that can't be read is let go as an `Away`'s
+    is.
+
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
 an end older than it reads the frame without it, and an end newer
@@ -4325,9 +4399,9 @@ A frame of a kind it knows whose body it can't read still ends the
 link, as a hello it can't read does, a line that isn't JSON or holds
 no frame's shape, and a frame naming its kind twice: such a frame may
 be the answer an ask waits on, which only the link's drop then
-answers. An `Away`, a `Back`, a `Bidding` and an `Arrangement` are
-the four known kinds let go so, each said once a link at the most,
-since no ask waits on any.
+answers. An `Away`, a `Back`, a `Bidding`, an `Arrangement` and an
+`EndedHere` are the five known kinds let go so, each said once a
+link at the most, since no ask waits on any.
 A link that skipped a share may have missed a file it names,
 so it never takes the other end's `HandedOver` as holding all it said.
 A change that can't keep
@@ -4714,9 +4788,9 @@ Three seams shape a link:
   alone. A quest is said anew as its README changes, so what stayed
   home for the README's word is said once it may be. The log says
   the first such file a link: `FILE of QUEST stays home from NAME,
-  the machine that keeps copies of the quests this machine shares,
+  the machine that keeps copies of the hyphae this machine shares,
   as an open view would keep it: for what it holds, its length
-  among that, or for its quest's README keeping its documents home;
+  among that, or for its hypha's README keeping its documents home;
   so its copy there lacks it or holds it as it last crossed, as
   with any other such file, of which no more is said on this
   link`. A look says a file by what the ledger holds of it, so
@@ -5011,6 +5085,9 @@ Three seams shape a link:
   a key pinned to this machine's name, as `ssh --from NAME` pins it,
   where that machine is to keep this one as the machine that made it
   ([A Shared Quest](a-shared-quest.md#a-shared-quest)), and run as
+  `PROGRAM bulk --realm REALM PLACE`, it carries a bulk stream the
+  same way to `mycelium bulk` there, let in by the same key
+  ([The Bulk Road](the-bulk-road.md#the-ask)), and run as
   `PROGRAM run PLACE -- WORDS` from a terminal, it runs `WORDS` there,
   and run as `PROGRAM release PLACE` once that machine has handed over,
   a word it says only to an end so let in,
@@ -5142,12 +5219,16 @@ Three seams shape a link:
   doubling to 60, or to 600 where no link over it has come up, which
   is what links a machine just started; so is one given by `--via`
   whose way in then says gone, since nothing names it afresh. A way
-  dialled so with no link standing says it once in the log, at the
-  first dial to fail 300 seconds or more after its last link stood
-  or, where none has, after the node began dialling it: `the link
-  over WAY has stayed down N minutes since it last stood, and this
-  node goes on dialling it`, or `and hasn't stood since this node
-  started` in the place of `since it last stood`. One a
+  dialled so with no link standing over it says it once in the log,
+  at the first dial to fail 300 seconds or more after its last link
+  stood or, where none has, after the node began dialling it: `the
+  link over WAY has stayed down N minutes while another link of
+  this node's stood: it stood before, and this node goes on
+  dialling it`, or `it hasn't stood since this node started` in the
+  place of `it stood before`. Those seconds are counted only while
+  another link this node dialled stands: a dial that fails with
+  none standing starts the count again and says nothing of it, so a
+  machine with no network says the line of no way. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
   to lapse where the node was given `--refused-again-after`; and one
@@ -6079,19 +6160,30 @@ Three seams shape a link:
   folder of it under `siblings` for any machine, so no word of its
   maker's or a person's and no carry taken before. A quest it holds
   any of goes by its maker's word alone, as above. It keeps that it
-  took the quest so, an empty file
+  took the quest so, a file
   `siblings/<machine>/<quest>/on-its-word` beside the handover's
-  mark, made before that mark and holding this machine's gifts,
-  where what let the arrival is looked at again. While that file
+  mark that says when it was made, made before that mark and
+  holding this machine's gifts, where what let the arrival is
+  looked at again. While that file
   stands, that machine's next session of the quest is let by it and
   counted no more. A machine holds 32 quests on one machine's word
   and 64 on the words of all, and a quest past either is refused.
   Taking the quest back from that machine here (`mycelium unshare
   <quest> --from <machine>`) takes the file away with the
   handover's mark, and that machine's own word is taken for that
-  quest no more. Nothing else takes the file away, so a count once
-  full takes no new quest until a person takes one back. The file
-  is read as the maker's word by nothing: no run, no read by a
+  quest no more. Two things take the file away with no person's
+  word, so a count never waits on a command. The machine that made
+  this one takes it by saying that machine was given the quest, as
+  that word is kept: the quest goes by that word from then. And a
+  file made more than six hours ago, alone in its folder but for
+  the handover's mark, of a quest this machine holds no ledger,
+  stop, record or scratch of, is a word left behind: it counts no
+  more, it holds the quest to no machine's word, and the next file
+  made takes it and the handover's mark away, so that quest comes
+  again as any other does. Six hours are past the longest a carry
+  runs, so the file of an arrival whose handover is still crossing
+  is never read so, and neither is a file that says no time. The
+  file is read as the maker's word by nothing: no run, no read by a
   machine beside and no session's own that goes by the maker's
   word is let by it. An arrival weighed (`Weigh`) is answered as
   it would be let, and marks and counts nothing. So any session on

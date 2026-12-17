@@ -401,7 +401,11 @@ Pieces, so a change to one piece touches that piece's note.
 - **finding:** for whoever owns what it is about, saying what
   the sender checked it against; the owner checks it against
   the source, then notes it in their plan or journal. No reply.
-  It wakes nobody: the owner reads it with its next turn.
+  It wakes nobody: the owner reads it with its next turn. The
+  one finding that starts a turn is a line the person typed,
+  carried as a need by the harness to one cell's address: idle,
+  that cell acts on it once the mesh settles, and parked it is
+  woken for it (`lib/mesh/attention.ts`).
 - **fyi:** context only, read with the next turn and waking
   nobody. No reply and no action.
 

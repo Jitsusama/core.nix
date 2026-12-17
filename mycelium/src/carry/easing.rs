@@ -207,7 +207,7 @@ pub fn orchestrators(
 /// sessions as another account: its own record of orchestrations
 /// and what its lanes say, and no quest's record.
 pub const BY_CLAIMS: &str =
-    "this node's own claims and its lanes' words alone, as it serves no quests' record";
+    "this node's own claims and its lanes' words alone, as it serves no list of hyphae";
 
 /// Why a look that tells who orchestrates by [`BY_CLAIMS`] puts no
 /// session to sleep: a session only a quest's record names as
@@ -216,7 +216,7 @@ pub const BY_CLAIMS: &str =
 /// wakes one.
 pub const SLEEPS_NONE: &str = "as it tells who orchestrates by its node's own claims and its \
                                lanes' words alone, and can't tell a session that only a \
-                               quest's record names as leading others";
+                               hypha's record names as leading others";
 
 /// What a look reads of the node's own records, to tell who orchestrates,
 /// how many sessions it carried and which of its carries failed.
@@ -2770,8 +2770,8 @@ mod tests {
             "the node's record unread tells nothing, saying why"
         );
         assert_eq!(
-            orchestrators(Ok(&record), Err("no quests' record".to_owned())),
-            Err("no quests' record".to_owned()),
+            orchestrators(Ok(&record), Err("no list of hyphae".to_owned())),
+            Err("no list of hyphae".to_owned()),
             "no quests' record read tells nothing, saying why"
         );
     }

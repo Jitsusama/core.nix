@@ -44,7 +44,7 @@ enum Bears {
 
 /// Each kind of frame, in the order the link lists them, with what
 /// it bears.
-const KINDS: [(&str, Bears); 50] = [
+const KINDS: [(&str, Bears); 51] = [
     ("Hello", Bears::Nothing),
     ("Have", Bears::Nothing),
     // A message as its sender wrote it.
@@ -58,6 +58,9 @@ const KINDS: [(&str, Bears); 50] = [
     // The person's own words, by a surface the taking node proved.
     ("Bidding", Bears::Nothing),
     ("Arrangement", Bears::Nothing),
+    // How holds ended: each one's id, how long it ran, and the code
+    // or signal it left with, as a node's book of starts keeps them.
+    ("EndedHere", Bears::Nothing),
     // A quest's documents, never those of a quest kept home.
     ("Share", Bears::Judged("share/exchange.rs", "kept_home(")),
     ("Machine", Bears::Nothing),

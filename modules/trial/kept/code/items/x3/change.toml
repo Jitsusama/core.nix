@@ -1,0 +1,20 @@
+# What scripts/code_change.py reads of this change: where it starts and
+# ends, which of the merge's files are its tests, and how they are run.
+pr = 11927
+parent = "2de8381a53c54d4b19813604e216c62b8a672b23"
+merge = "08b9c1a0fa0837a28c148dac3f8cbb32cb470886"
+area = "mycelium"
+# Whether the merge's tests lie in the tree a session starts in, or are kept from it.
+tests_given = true
+hidden = [
+  "mycelium/src/node/asker/tests",
+  "mycelium/src/node/worker/tests/park.rs",
+  "mycelium/src/node/worker/tests/park",
+  ":(exclude)*.md",
+]
+
+[[scope]]
+kind = "cargo"
+cwd = "mycelium"
+name = "lib"
+args = ["--lib", "--", "node::asker::", "node::worker::tests::park"]

@@ -175,8 +175,8 @@ function plays(to, chase, wait) {
     };
     const spent = () => to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0)
         / chase.tick;
-    const trots = (out, gaps, turned) => Waits.strides(to, up, out,
-        { gaps, turned, hurries: { out: 0, back: 0, pace: chase.her.pace } });
+    const trots = (out, gaps, turned, rounds) => Waits.strides(to, up, out,
+        { gaps, turned, rounds, hurries: { out: 0, back: 0, pace: chase.her.pace } });
     const faced = (way, on) => {
         const turns = to.now.puppy.faces !== way;
         if (turns) {
@@ -210,11 +210,15 @@ function plays(to, chase, wait) {
         }
         let turned = false;
         if (leg.turns) {
-            // Out to the end, less the turn's own step, and about there.
+            // Out to the end, less the turn's own step, and about there,
+            // its trot whole into the turn where there's ground for it.
+            const [, , on] = Mail.TURNED.round;
+            const rounds = from < leg.runs - Mail.TURNS - on;
             if (from < leg.runs - Mail.TURNS) {
-                trots(leg.runs - Mail.TURNS, [], faced(1, Mail.TURNED.away));
+                trots(leg.runs - Mail.TURNS - (rounds ? on : 0), [],
+                    faced(1, Mail.TURNED.away), rounds);
             }
-            faced(-1);
+            faced(-1, rounds ? Mail.TURNED.round : Mail.TURNED.spot);
         } else if (leg.runs !== from) {
             turned = faced(leg.runs > from ? 1 : -1, Mail.TURNED.away);
         }

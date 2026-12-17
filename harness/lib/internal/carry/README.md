@@ -17,6 +17,9 @@ handover's shape (`handover.ts`), leaving (`carry-away.ts`, `rest.ts`,
 `quest-trees-along.ts` for the trees a hypha holds that go with
 its last session here and those it leaves, `stayed-said.ts` for
 how a carry that went says what it left,
+`branches-along.ts` for the other local branches of a checkout of
+its own, named and bundled beside the branch it is on,
+`within-share.ts` for a staged tree held to what the share carries,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its hypha's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
@@ -25,6 +28,10 @@ bounds goes in, as its done file names them (`scratch.parts`, each
 a name, its bytes and their SHA-256; they lie under
 `bulk/<the machine left>/` right in the scratch, which the node
 takes by a road of its own),
+`scratch-parts-packed.ts` for the packing of them, where its node
+says its road reaches the machine the session goes to and that
+machine says it lays them: one archive first, parts only where
+something stayed for its size,
 `scratch-tagged.ts` for a folder of it that a cache's tag marks,
 left as made again, and the bytes such a folder holds,
 `scratch-keep.ts` for the list a session writes of what it keeps
@@ -83,7 +90,8 @@ inside a fence is to whoever asks one, `fenced-run.ts` for a
 command the carry runs inside its session's fence, taking what it
 wrote off a pipe to a size, and `asked-to-read.ts`
 for the two forms of pi-carry that only read), arriving
-(`arrive.ts`, `arrive-tree.ts`,
+(`arrive.ts`, `arrive-tree.ts`, `arrive-branches.ts` for those other
+branches made where none of their name stands,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
 `earlier-kept.ts` for the trees put aside listed as kept work, which
@@ -122,6 +130,8 @@ told (`begins.ts`), settling (`settle.ts`,
 `settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled),
+an ended hypha's scratch taken away where its node couldn't empty it
+(`shed-ended.ts`),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`)

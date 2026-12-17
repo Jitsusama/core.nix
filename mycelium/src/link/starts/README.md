@@ -7,3 +7,6 @@ What `../starts.rs` keeps apart from itself for its length:
   before a session reads any of it.
 - `run_asked.rs`: the asking of a run of another machine, through
   the link reaching it.
+- `steer_asked.rs`: the asking of a steer of another machine,
+  through the link reaching it, and whether one left unanswered
+  went to that link first.

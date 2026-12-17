@@ -12,7 +12,7 @@ reader finds the file before reading any.
 - `wire.rs`, `wire/`: the requests and replies of the node's local
   socket.
 - `state.rs`, `state/`: what a node holds in memory for its clients.
-- `idle_bounds.rs`: seven numbers the page of ending an idle cell says
+- `idle_bounds.rs`: nine numbers the page of ending an idle cell says
   by hand, under one name for a test outside the crate.
 - `record.rs`, `record/`: messages and sessions as clients read them.
 - `client.rs`, `client/`: one ask of a node's socket, or a watch.
@@ -68,6 +68,9 @@ reader finds the file before reading any.
   each with the words that lay one of its commits in a folder.
 - `timings.rs`: how long each act on a session took, and each
   start and stop of a machine a node asked.
+- `moves.rs`, `moves/`: the moves of the last hours, read from the
+  carries' lines this machine keeps and those the machines it made
+  laid for it, as one line and a line a move.
 
 ## Sessions
 
