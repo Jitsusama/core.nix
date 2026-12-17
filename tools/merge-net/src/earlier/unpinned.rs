@@ -192,7 +192,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use super::{LONGEST, marked_by, marks, reaches, refused};
+    use super::{LONGEST, marked_by, marks, reaches, reaching, refused};
     use crate::gits::{asked_tree, plain};
     use crate::tests::{commit, git_in, scratch};
 
@@ -364,6 +364,7 @@ mod tests {
             let apart = trace.exists() || made != Some(0);
             let _ = fs::remove_file(&trace);
             let refusal = refused(&repo).err();
+            let unread = reaching(&repo).is_err();
             let merge = plain(&repo).err();
             let caller = asked_tree(&repo, (&base, &head), (&main, &main)).err();
             let started = trace.exists();
@@ -394,7 +395,34 @@ mod tests {
                 "{name}: a merge was refused where nothing reaches it, made where a \
                  program or a mark does, or refused without naming which: {refusal:?}"
             );
+            // Council 000079, F: the two kinds of refusal are told
+            // apart where they are decided, and a caller says each
+            // by what its head does next.
+            assert_eq!(
+                unread,
+                name == "unpinned-unread",
+                "{name}: what stands in a repository was told as what couldn't be read \
+                 of it, which names nothing to take out, or what couldn't be read as \
+                 what stands: {refusal:?}"
+            );
         }
+    }
+
+    // Council 000079, F: a list that is there and can't be read, here
+    // a folder where the file lies, is no list that marks a file, and
+    // is told as what couldn't be read, with where it lies.
+    #[test]
+    fn a_list_that_could_not_be_read_is_told_apart_from_one_that_marks_a_file() {
+        let repo = scratch("unpinned-folder");
+        fs::create_dir_all(repo.join(".git/info/attributes")).unwrap();
+        let said = reaching(&repo);
+        fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            matches!(&said, Err(why) if why.starts_with("reading ")
+                && why.contains("info/attributes: ")),
+            "a list of attributes that is a folder was read as marking nothing, or as \
+             a mark that stands, or was told without where it lies: {said:?}"
+        );
     }
 
     // Council 000071, D: a line is a mark where a word of it names how
@@ -403,7 +431,7 @@ mod tests {
     // form feed before the `#` leaves a line git reads as a file's.
     #[test]
     fn a_line_of_the_list_is_a_mark_only_where_it_can_reach_a_merge() {
-        let rows: [(&str, bool); 38] = [
+        let rows: [(&str, bool); 42] = [
             ("", false),
             (" \t\r", false),
             (" \t# w -merge", false),
@@ -438,6 +466,15 @@ mod tests {
             ("w binary", true),
             ("w -binary", true),
             ("w conflict-marker-size=32", true),
+            // Council 000079, B: the longest name with a sign before
+            // it, and a longer name that opens with it, stand at the
+            // edge of what is looked through for a mark: one byte
+            // less would miss the first two or read the last two as
+            // the mark.
+            ("w -conflict-marker-size=32", true),
+            ("\"w\"-conflict-marker-size=32", true),
+            ("w -conflict-marker-sizes", false),
+            ("w conflict-marker-sizes=1", false),
             ("[attr]mine diff", true),
             (" \t[attr]mine diff", true),
             ("\u{c}# w -merge", true),

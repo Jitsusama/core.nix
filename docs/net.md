@@ -144,18 +144,20 @@ the host makes the merge itself after any yes. The harness's join alone is
 made by its run's own words, which leave the repository's own config and
 its `info/attributes` read: so it is made only where a plain merge is,
 which is asked where those words are handed over and refused apart from
-any fault of the join's file, naming the one thing to take out, or saying
-that it couldn't be read and that nothing is taken out for that, and
+any fault of the join's file, naming the one thing to take out, or, where
+it couldn't be read, what kept it from being read, which is mended while
+the join's file stays, and
 with two pins more than the run has, the driver for a file nothing marks
 (`merge.default`) and no merge that makes each file anew by its filters
 (`merge.renormalize`), either of which would start a program of the
 repository's. Neither key is read, so no way of writing one gets by. A
 run's own clone sets neither, so what makes git here join the two
-otherwise than a run did is what neither pins: this repository's own
-config, as where it has git find no renamed file, or another git. Such a
-join is refused as naming a tree git doesn't make here, or one where git
-makes none, with that cause and the command that names what the
-repository sets (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
+otherwise than a run did is what neither pins: a config git reads here,
+as where it has git find no renamed file, or another git. Such a join is
+refused as naming a tree git doesn't make here, or one where git makes
+none, apart from a fault of its file: with that cause, the command that
+names each place that sets it, and the file taken out only where nothing
+does (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
 into a writer's tree has no merge of the host's after it, so a tree set to
 merge another way is left to its writer and told what sets it so: one of
 the settings the plain merge pins, set otherwise in the tree's git, said
