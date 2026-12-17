@@ -12,8 +12,11 @@
 # One marked `carry-refuses.QUEST` is taken and lands none either: its
 # session says in the list that it refused it, since a time of its own
 # at each asking, as a session in a turn does.
-# A share refused says why on stderr, after a line it printed, and one
-# marked `share-noted.QUEST`
+# A share refused says why on stderr, after a line it printed; one
+# marked `share-ended.QUEST` is refused as one of a quest that ended
+# is, its answer a line of JSON whose `reason` says so, and one
+# marked `share-stopped.QUEST` as one a person stopped sharing, in
+# words that hold «ended» too; and one marked `share-noted.QUEST`
 # says on stderr, after its answer, what of the scratch stays home. A
 # case may say what the list of sessions holds once it was first read
 # (`after-first-list`) or once a quest was carried
@@ -95,6 +98,16 @@ share)
 		echo "this machine made no machine of that name" >&2
 		exit 1
 	fi
+	for reason in ended stopped; do
+		if [[ -e "$WORK/share-$reason.$1" ]]; then
+			why="$1 $reason, and wren shares it no longer: the quest ended"
+			echo "waiting for it to hold the quest"
+			jq -nc --arg quest "$1" --arg to "$3" --arg reason "$reason" --arg why "$why" \
+				'{$quest, machine: $to, held: false, files: 0, holding: 0, $reason, $why}'
+			echo "mycelium: $why" >&2
+			exit 1
+		fi
+	done
 	if [[ -e "$WORK/share-unheld.$1" ]]; then
 		echo '{"held":false}'
 		exit 0
