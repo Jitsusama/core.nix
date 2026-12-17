@@ -98,10 +98,13 @@ opening 'mycelium:cell/DAHTNJ/carry/now?to=skiff' '[ipc][call][launcher][carryTo
 opening 'mycelium:network/repo.core-nix' '[ipc][call][launcher][network][repo.core-nix]'
 # The system page's Open in the Launcher, on a machine's row.
 opening 'mycelium:machine/osprey?from=system' '[ipc][call][launcher][machine][osprey]'
-# A place of Agents, as a cell's page and Health are, by the words the
-# launcher's place reads.
+# A place of Agents, as a cell's page, Health and the node's cost under
+# Footprint are, by the words the launcher's place reads; no other step
+# under a part is one.
 opening 'mycelium:cell/DAHTNJ/page' '[ipc][call][launcher][place][cell/DAHTNJ/page]'
 opening 'mycelium:health' '[ipc][call][launcher][place][health]'
+opening 'mycelium:footprint/node' '[ipc][call][launcher][place][footprint/node]'
+opening 'mycelium:footprint/disk' ''
 # The map's Start New Work from a cell: the words decoded once, the cell
 # kept only as an address, each after a fixed word so neither is a flag.
 opening 'mycelium:sprout?words=tidy%20the%20rows%20%26%20more&from=TERN02' \

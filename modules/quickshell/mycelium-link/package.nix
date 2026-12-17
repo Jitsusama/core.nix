@@ -16,6 +16,8 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.toml
       ./Cargo.lock
       ./src
+      # The places a look may name, which the tests hold the reading to.
+      ./places.txt
       # The address cases three copies of the rule are held to, and their
       # reader, which the tests take in (src/main.rs).
       ../../mycelium/site/tests/addresses.rs

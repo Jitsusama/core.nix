@@ -707,11 +707,13 @@ export function hereWants(
 			const standing = wanting.standing("question");
 			const asked = askIn(text);
 			// One their line was written to stands only for the reply to
-			// settle: another ask than it is said for the first time.
+			// settle: another ask than it is said for the first time. So
+			// is another ask said over one unwritten, which reaches them
+			// as a new ask does (kept-wants.ts).
+			const written = standing?.writtenTo !== undefined;
 			const other =
-				standing?.writtenTo !== undefined &&
 				asked !== undefined &&
-				!wanting.asksOn(asked);
+				(written ? !wanting.asksOn(asked) : wanting.another(asked));
 			const stands = standing !== undefined && standing.answered !== true;
 			return stands && !other ? undefined : asked;
 		},
