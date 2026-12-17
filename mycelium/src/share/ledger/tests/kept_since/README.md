@@ -9,8 +9,9 @@ Cases that share the helpers of `../kept_since.rs`:
   keeps the file of lines as it stood under the quest's one name
   for it, and tells the log once, one line as one; lines whose
   first doesn't read are kept so whole; a file passed over later
-  takes the place of the one kept; and an end takes it away with
-  the ledger.
+  takes the place of the one kept; lines put in the place of those
+  passed over are taken away, kept by none and said by none; and
+  an end takes the file kept away with the ledger.
 - `read_unopened.rs`: a ledger read where its whole stands as
   this process last read or kept it. A look, a read and a hold
   are each answered the copy kept and open no whole; a line
@@ -28,4 +29,7 @@ Cases that share the helpers of `../kept_since.rs`:
   what machines hold copies no column it keeps whole;
   forgetting a file copies only the columns that held it;
   letting a machine go copies no column of one kept; and a
-  walk of the disk that finds each file as held copies none.
+  walk of the disk that finds each file as held copies none,
+  nor does one that walks one shared folder of two, one that
+  reads a file again whose time is too new to stand and finds
+  it as held, or a look at a file never held that isn't there.

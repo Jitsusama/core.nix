@@ -22,6 +22,12 @@
 // open, where the launcher finds it. A critical one stays until it's dealt with. Only Joel's
 // own click acts on it.
 //
+// While a call is on on this machine (CallHeard.qml) a notice waits for its end: it stays
+// open and unshown, where Super+N reaches it, and takes the line once the call is over,
+// each in the daemon's order with its time in full. A critical one, his safe word and a
+// meeting of his with others that has begun show through the call (NoticeLine.js's
+// through), and a machine can have none wait (`jitsusama.quickshell.notices.waitOutCalls`).
+//
 // What's playing (Music.qml) shows here too, for a moment when a track changes or a media key
 // is pressed, as a notice's row: the cover beside the track and who plays it, and the player
 // and where in the track. It's no message, so it isn't kept; a click lets it go.
@@ -59,8 +65,22 @@ Scope {
     property var countOf: more => ""
     property var whenOf: notification => ""
 
+    // Whether a call is on that notices wait out, where the machine has them wait
+    // (`jitsusama.quickshell.notices.waitOutCalls`): the line then shows only what shows
+    // through one, and takes up the rest as the call ends.
+    readonly property bool calling: Options.notices.waitOutCalls === true && CallHeard.on
+    // Whether the notice of this id shows through a call (NoticeLine.js's through).
+    function through(id) {
+        return Line.through(Notices.made[id], Notices.live[id]?.hints);
+    }
+    // Whether one that came is left waiting for a call's end rather than shown.
+    function waitsOut(id) {
+        return calling && !through(id);
+    }
+
     // The notice it shows, by id, or -1, and whether it's up.
-    readonly property int chosen: Line.chosen(Notices.front, Quiet.on)
+    readonly property int chosen: Line.chosen(Notices.front, Quiet.on, calling,
+        id => root.through(id))
     readonly property var notice: chosen < 0 ? null : Notices.live[chosen] ?? null
     readonly property bool critical: Notices.made[chosen]?.urgency === "critical"
     readonly property string shows: Line.shows({
@@ -180,6 +200,10 @@ Scope {
         }
     }
     function heard(id) {
+        // One left waiting for a call's end isn't timed: it shows minutes on, by design, and
+        // its time would read as the line's own slowness.
+        if (waitsOut(id))
+            return;
         // Read once as it comes, in a function rather than a binding, so there's nothing for
         // a notify to update.
         const after = surface.FramePresentation.framesBegun; // qmllint disable stale-property-read

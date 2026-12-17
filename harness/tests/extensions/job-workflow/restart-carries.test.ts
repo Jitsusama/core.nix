@@ -19,8 +19,11 @@ import jobWorkflow from "../../../extensions/job-workflow/index.ts";
 import { CARRIED_ENTRY } from "../../../extensions/job-workflow/moved.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import {
+	answerStartsAhead,
+	lostAtStart,
 	restartCarried,
 	startsAgainOn,
+	startsAhead,
 } from "../../../lib/internal/session/restart-carries.ts";
 import { findJobHost, type Job } from "../../../lib/jobs/index.ts";
 import { takesUpCarried } from "../../../lib/jobs/take-up.ts";
@@ -224,6 +227,47 @@ describe("the park watch asking whether a start again carries", () => {
 		await pi.fire("session_shutdown", { reason: "quit" });
 
 		expect(restartCarried(pi.events, "s1"), "ended").toBe(false);
+	});
+});
+
+describe("the job workflow asking whether a start again takes a result's moment", () => {
+	it("is answered no where nobody follows a harness laid", () => {
+		expect(startsAhead(createEventBus(), "s1"), "nobody answers").toBe(false);
+	});
+
+	it("is answered for the session its follower holds, until it stops", () => {
+		const events = createEventBus();
+		const stop = answerStartsAhead(events, (asked) => asked === "s1");
+
+		expect(startsAhead(events, "s1"), "its own").toBe(true);
+		expect(startsAhead(events, "another"), "another's").toBe(false);
+		stop();
+		expect(startsAhead(events, "s1"), "stopped").toBe(false);
+	});
+
+	// The quit writes an end not yet said in the log, and the start says
+	// it: ahead of it, it is no loss, where at any other look it holds.
+	it("counts an end not yet said as no loss, ahead of it alone", async () => {
+		const pi = activate();
+		await pi.fire("session_start", { reason: "startup" });
+		const host = findJobHost(pi.events);
+		host?.start({ kind: "shell", label: "a build" }).finish({ summary: "ok" });
+
+		expect(lostAtStart(pi.events, "s1"), "at a look").toEqual({ jobs: 1 });
+		expect(lostAtStart(pi.events, "s1", true), "ahead").toEqual({ jobs: 0 });
+	});
+
+	it("still counts a command out, ahead of another's end", async () => {
+		const pi = activate();
+		await pi.fire("session_start", { reason: "startup" });
+		const host = findJobHost(pi.events);
+		host?.start({ kind: "shell", label: "a build" }).finish({ summary: "ok" });
+		host?.start({ kind: "shell", label: "a gate" });
+
+		expect(lostAtStart(pi.events, "s1", true)).toEqual({
+			jobs: 1,
+			heldBy: [{ id: "j2", kind: "shell", label: "a gate" }],
+		});
 	});
 });
 

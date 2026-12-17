@@ -2020,7 +2020,7 @@ fn the_tree_draws_each_shape_its_networks_nested_and_the_machines() {
     let expected = [
         "work · 3 sessions in 6 networks on 2 machines · 1 needs you",
         "",
-        "                                         need you  stuck  moving  quiet  dormant",
+        "                                         NEED YOU  STUCK  MOVING  QUIET  DORMANT",
         "orchestrations",
         "  Harbour Ships                                                1               1",
         "    kelp      Kelp: Tides                       1",
@@ -2655,12 +2655,12 @@ fn a_wide_team_short_keeps_what_follows_in_line() {
         Some(4 + cells("港湾見張り") + 2),
         "the wide short's own title left the column:\n{shown}"
     );
-    // Kelp's one count is under "need you", the first heading, and the
-    // blank columns after it are trimmed, so its row ends where "  stuck"
+    // Kelp's one count is under "NEED YOU", the first heading, and the
+    // blank columns after it are trimmed, so its row ends where "  STUCK"
     // starts.
     assert_eq!(
         Some(cells(line("    港湾見張り "))),
-        before("     ", "  stuck"),
+        before("     ", "  STUCK"),
         "the wide row's count left its heading:\n{shown}"
     );
     // In colour, the title is faint from the column's edge on, a cut in
@@ -2697,7 +2697,7 @@ fn drawn_whole_the_tree_is_as_wide_as_its_widest_row_and_its_counts_line_up() {
     assert_eq!(
         lines[2..15],
         [
-            "                              need you  stuck  moving  quiet  dormant",
+            "                              NEED YOU  STUCK  MOVING  QUIET  DORMANT",
             "orchestrations",
             "  Harbour Ships                                     1               1",
             "    kelp      Kelp: Tides            1",
@@ -2893,7 +2893,7 @@ fn drawn_whole_with_cells_every_session_s_doing_shares_one_column_through_the_tr
     assert_eq!(
         lines[2..25],
         [
-            "                              need you  stuck  moving  quiet  dormant",
+            "                              NEED YOU  STUCK  MOVING  QUIET  DORMANT",
             "orchestrations",
             "  Harbour Ships                                     1               1",
             "    moving     BUSY01  Harbour Ships      running the tests",

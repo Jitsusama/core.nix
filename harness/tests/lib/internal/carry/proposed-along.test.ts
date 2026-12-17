@@ -6,13 +6,7 @@
  * beside what it holds, marked as carried.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
@@ -20,7 +14,6 @@ import {
 	keepArrivedProposed,
 	proposedAlong,
 } from "../../../../lib/internal/carry/proposed-along.ts";
-import { carryRest } from "../../../../lib/internal/carry/rest.ts";
 import { carriedOf } from "../../../../lib/mesh/looks/carried.ts";
 import {
 	keepProposed,
@@ -33,8 +26,8 @@ import {
 	ownChanges,
 } from "../../../../lib/mesh/looks/own-landed.ts";
 import { arrivals, fakeClock, QUEST, SESSION } from "./support/arriving.ts";
-import { exec, folder, removeAll } from "./support/machines.ts";
-import { questHere, restingHome } from "./support/resting.ts";
+import { folder, removeAll } from "./support/machines.ts";
+import { restingDone, written } from "./support/resting.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -59,8 +52,6 @@ const STAYS =
 	"Each is still kept in the record of the machine it left, and a change it proposes again here is kept here then.";
 
 /** The file at `file`, as its bytes say it. */
-const written = (file: string): Record<string, unknown> =>
-	JSON.parse(readFileSync(file, "utf8"));
 
 /**
  * A machine's looks folder, named `name`, and the record of proposed
@@ -170,24 +161,8 @@ describe("what a session's carry names of what its quest put up", () => {
 
 describe("the changes a carried session's quest put up, in its done file", () => {
 	/** What the done file of a session at rest says once it is carried. */
-	async function restCarried(looksFrom: string) {
-		const { home, trees, into } = await restingHome(made, "app");
-		const file = join(folder(made, "sessions"), `2026-12-16_${SESSION}.jsonl`);
-		writeFileSync(file, `{"type":"session","id":"${SESSION}"}\n`);
-		const resting = [{ id: SESSION, cwd: trees.app ?? "", file }];
-		const whole = await carryRest({
-			here: questHere({ quest: QUEST, resting }),
-			looksFrom,
-			timed: () => undefined,
-			clock: { now: () => 0 },
-			say: () => undefined,
-			home,
-			into,
-			exec,
-		});
-		expect(whole, "the carry is whole").toBe(true);
-		return written(doneFileOf(into, SESSION));
-	}
+	const restCarried = (looksFrom: string) =>
+		restingDone(made, SESSION, { looksFrom }, QUEST);
 
 	it("are what its machine's record holds of them", async () => {
 		const { looks, record } = machine("left");

@@ -21,12 +21,43 @@ of every session is here.
   audit, the dead sessions and the repair plan.
 - `sprout-start.ts`: a sprout's start, which makes its quest from the
   seed the node handed it, waiting on its link's page.
+- `seeded-hypha-end.ts`: the hypha a sprout's start made goes as
+  abandoned when its session quits, where a cell asked the start,
+  nobody is behind it and nothing was written under it.
+- `cell-asked-at-birth.ts`: the cell the first hypha a started
+  session makes names as its asker, on its node's word, where a
+  cell asked the start and the node may not say the person did;
+  and, on a machine with no node to ask, on its sprout's seed.
+  Also whether the node may say the person asked the start, read
+  as a hypha that names nobody closes.
 - `split-at-birth.ts`: the cell the first quest a started session
-  makes says it split from, on its node's word, where a lane was
-  handed no seed.
+  makes says it split from and when its start was counted, on its
+  node's word, where a lane was handed no seed; and, where nobody's
+  word but that cell's is behind the start, when that cell was last
+  told its work had outgrown it, as its presence says here.
 - `shared-at-start.ts`: a session that starts on a quest on a cloud
   room asks the room's node to share it, until it has heard it shared.
 - `started-on.ts`: the quest a session's start named, kept once for
   the life of its pi, which a spawn from inside a sandbox is held to.
+- `living-hyphae.ts`: when each live hypha last had a living session
+  on this machine, by every realm's records, and so which of them
+  somebody still works on: the one reading the two rules below and
+  the taking of kept work go by, whole or saying why it isn't.
+- `sessionless-claims.ts`: the trees of the hyphae that have had no
+  living session for a week, by every realm's records, named for the
+  work sweep, whose idle rules a claim then keeps no clean snapshot
+  from; none where a hypha or a record went unread.
+- `hypha-state.ts`: what the tool sees wrong with the hyphae as it
+  lists or loads them, said into the machine's own count of pains: a
+  hypha open with nobody alive, looked for an hour apart at the least,
+  and one with a second live session; each once a day, and which were
+  said kept in a small file of the realm's.
 - `first-read.ts`: the necromass a session with no turns yet is told
   first, the newest a cell on its quest left as it ended.
+- `left-close.ts`: what a close the person left is told, and the
+  two roads their word in the session still has to it: a yes as
+  their next line, and a press of the row put back for a call
+  inside a run a line of theirs began.
+- `far-parks-asked.ts`: what a call that seals a hypha says to the
+  sessions parked on it that no wake file here reaches, and which
+  hyphae a call sealed.

@@ -4,6 +4,20 @@
  * finds it here. The older rules keep theirs beside their code
  * (`IDLE_HELD_MS`, `IDLE_WORKTREE_MS`, `LOST_HOLDS_FOR_MS`).
  */
+
+/**
+ * The row {@link SWEEP_NUMBERS.sessionlessHyphaDays}, named here so
+ * the rule that holds every clock to the table of clocks
+ * (`data/clocks.json`) can read {@link SESSIONLESS_HYPHA_MS} from it.
+ */
+const SESSIONLESS_HYPHA_DAYS = 7;
+
+/**
+ * The row {@link SWEEP_NUMBERS.keptWorkDays}, named here so the same
+ * rule can read {@link KEPT_WORK_HOLDS_MS} from it.
+ */
+const KEPT_WORK_DAYS = 30;
+
 export const SWEEP_NUMBERS = {
 	/**
 	 * How many days from its park a parked session's folder keeps the
@@ -101,8 +115,45 @@ export const SWEEP_NUMBERS = {
 	 * wrote is told no further than this.
 	 */
 	takenLinesMost: 24,
+	/**
+	 * How many days a hypha goes with no living session before its claim
+	 * keeps no clean snapshot from the idle rules: a week, as a parked
+	 * session's folder keeps its tree, so work picked up after a weekend
+	 * finds every snapshot it left, and a hypha benched for a month keeps
+	 * none it can cut again by asking.
+	 */
+	sessionlessHyphaDays: SESSIONLESS_HYPHA_DAYS,
+	/**
+	 * How many days work kept for a session that ended stands, counted
+	 * from its making, before a sweep that paces its removals takes it
+	 * for good (`kept-work/goes.ts`): a ref under `refs/pi-aside/`, or a
+	 * folder of what a tree set aside held that was no checkout's.
+	 * Thirty, as a bundle of an ended lane's commits is kept: long
+	 * enough that work picked up after a month away is still there, and
+	 * short enough that a machine holds a month of it and no more.
+	 */
+	keptWorkDays: KEPT_WORK_DAYS,
+	/**
+	 * How many pieces of kept work one sweep takes: what stood before
+	 * the rule did is all past its days at once, and each taking is a
+	 * line the journal must carry whole, so a backlog goes a few a run.
+	 */
+	keptWorkTakes: 5,
+	/**
+	 * How many minutes one sweep spends on kept work before it begins
+	 * no other taking: a tree's removal may run ten, and the run must
+	 * end, logged and stamped, inside its unit's two hours.
+	 */
+	keptWorkMinutes: 10,
 } as const;
 
 /** {@link SWEEP_NUMBERS.parkedFolderDays} in milliseconds. */
 export const PARKED_FOLDER_HOLDS_MS =
 	SWEEP_NUMBERS.parkedFolderDays * 24 * 60 * 60 * 1000;
+
+/** {@link SWEEP_NUMBERS.sessionlessHyphaDays} in milliseconds. */
+export const SESSIONLESS_HYPHA_MS =
+	SESSIONLESS_HYPHA_DAYS * 24 * 60 * 60 * 1000;
+
+/** {@link SWEEP_NUMBERS.keptWorkDays} in milliseconds. */
+export const KEPT_WORK_HOLDS_MS = KEPT_WORK_DAYS * 24 * 60 * 60 * 1000;

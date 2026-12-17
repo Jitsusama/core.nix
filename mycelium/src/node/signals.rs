@@ -11,6 +11,8 @@
 //! reads the store's folder itself, as a session does, isn't the node's
 //! to vouch for.
 
+mod program;
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use jiff::Timestamp;
@@ -181,8 +183,13 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// nothing, ends no hold, crosses no realm and invites nobody,
     /// which starts no turn and wakes no seat. One it refuses is
     /// remembered, so reading the store whole skips it, and one under
-    /// its own name is said in the log, the first few of a run.
+    /// its own name is said in the log, the first few of a run. One
+    /// that bears words the judge of what leaves a machine is asked
+    /// of is judged as it is read ([`Self::judge_line`]), taken or
+    /// not: every message the node reads comes by here or by
+    /// [`Self::takes_read`].
     pub(super) fn takes(&self, message: &Message) -> bool {
+        self.judge_line(message);
         self.judges(message, false)
     }
 
@@ -191,6 +198,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// name refused in the node's first such read is said with the
     /// rest of that read, by [`Self::held_said`].
     pub(super) fn takes_read(&self, message: &Message) -> bool {
+        self.judge_line(message);
         self.judges(message, true)
     }
 

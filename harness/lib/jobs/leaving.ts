@@ -23,8 +23,8 @@
  * job whose work any machine takes up (`JobCarry.anywhere`), as a wait
  * for word of what the session senses is, is left there as that work
  * and no end: the start runs it again under its id, from what it had
- * read. Only a carry ordered of the session asks (ordered-carry.ts):
- * the person's own Carry leaves nothing yet.
+ * read. A carry ordered of the session asks (ordered-carry.ts), and
+ * so does the person's own Carry (pausing.ts).
  *
  * The carry and the jobs' keeper live in extensions that may not
  * import each other, so the ask goes on the bus, answered before

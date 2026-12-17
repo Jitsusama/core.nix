@@ -25,10 +25,21 @@ Each lands behind a seam above, or as a seam of its own:
   `Discovery`; membership then checks the realm's enrolled keys. SSH
   and providers' programs stay the only dials until per-pair keys become
   the burden, or SSH itself makes a link miss 5 ms.
+- **The step of a carry that sends a scratch's parts:** a node asked
+  at its socket sends the parts of a carried session's scratch to
+  the machine the carry goes to, over a stream of their own by the
+  way it keeps to that machine, and says how each part fares
+  ([A Send Asked of a Node](the-bulk-road.md#a-send-asked-of-a-node));
+  next, a carry asks it, once the handover is held where the session
+  goes, and starts no session there until every part's sum holds.
+  Then a provider's program carries the stream too: until it does, no
+  part crosses between a machine and one it reaches only by such a
+  program, as a laptop reaches the workers a provider lent it.
 - **Ending an idle cell:** a node tells the cells that started and own
-  a session when it has sat idle half an hour, and ends none; next, a
-  rule that writes which cells it would end and why, and ends none,
-  read from what a cell's own machine keeps
+  a session when it has sat idle half an hour and held its process
+  five minutes more, and ends none; next, a rule that writes which
+  cells it would end and why, and ends none, read from what a cell's
+  own machine keeps
   ([Ending an Idle Cell](coming-next/ending-an-idle-cell.md#ending-an-idle-cell)).
 - **A session's agent:** an agent draws its own screen on a terminal
   a hold keeps, and whatever shows a session joins that terminal;

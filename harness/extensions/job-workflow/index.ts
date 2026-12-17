@@ -77,6 +77,7 @@ import {
 	type TakingUp,
 	takeUp,
 } from "./moved.ts";
+import { type HeldNotice, sayWithNodesWord } from "./nodes-word.ts";
 import { recordedCarry } from "./recorded.ts";
 import {
 	endedJobs,
@@ -186,12 +187,14 @@ function endedNoteOf(ctx: ExtensionContext): RunningNote | undefined {
 /**
  * Give a returning session a turn when the machine cut it off, or when
  * jobs its last pi noted running ended with it and nothing took them up.
+ * Answers the cut-off notice, held for its node's word (nodes-word.ts).
  */
 function resumeIfCutOff(
+	pi: ExtensionAPI,
 	session: JobSession,
 	ctx: ExtensionContext,
 	ended?: RunningNote,
-): void {
+): HeldNotice | undefined {
 	const branch = branchOf(ctx);
 	// Only a host carries a parked run on; plain pi takes nothing up.
 	const held = new Set(session.jobs.list().map((job) => job.id));
@@ -211,15 +214,21 @@ function resumeIfCutOff(
 				label: job.label,
 				text: endedWithHostText(job),
 			});
-		return;
+		return undefined;
 	}
 	// A log that stops mid-run names no jobs; the note says which died.
 	const told = cut.jobs.length === 0 ? { ...cut, jobs: lost } : cut;
-	session.outbox.post({
-		jobId: "cut-off",
-		label: "the machine ended this session",
-		text: resumeText(told, clockTime),
-	});
+	// Said off the bus or a timer, which must name the conversation again.
+	const key = sessionIdOf(ctx);
+	return sayWithNodesWord(pi.events, key, (nodesWord) =>
+		withSession(key, () =>
+			session.outbox.post({
+				jobId: "cut-off",
+				label: "the machine ended this session",
+				text: resumeText(told, clockTime, nodesWord),
+			}),
+		),
+	);
 }
 
 /**
@@ -524,6 +533,8 @@ export default function jobWorkflow(
 	const answer = answerFirst();
 	let answering: (() => void) | undefined;
 	let carriedWait: CarriedWait | undefined;
+	// The cut-off notice of this start, while it waits for its node's word.
+	let heldNotice: HeldNotice | undefined;
 	// Stops answering its park watch that a start again carries its calls.
 	let carryingStart: (() => void) | undefined;
 	/** Stop waiting on a carried run, answering the wait there was. */
@@ -536,6 +547,8 @@ export default function jobWorkflow(
 
 	pi.on("session_start", (event, ctx) => {
 		endCarriedWait();
+		heldNotice?.stop();
+		heldNotice = undefined;
 		answering?.();
 		answering = answerSteerWaiting(pi.events, () => line.waiting());
 		carryingStart?.();
@@ -574,7 +587,7 @@ export default function jobWorkflow(
 			event.reason === "reload" ? takeKeptWait(sessionIdOf(ctx)) : undefined;
 		if (RETURNS.has(event.reason)) {
 			takeUpIfCarried(pi, session, ctx);
-			resumeIfCutOff(session, ctx, ended);
+			heldNotice = resumeIfCutOff(pi, session, ctx, ended);
 		}
 		if (RETURNS.has(event.reason) || kept) {
 			carriedWait = awaitCarriedRun(
@@ -639,6 +652,11 @@ export default function jobWorkflow(
 			event.reason === "resume"
 				? carriedOnIn(event.targetSessionFile, sessionFileOf(ctx))
 				: undefined;
+		// A reload hands on what the outbox holds, so a notice still held
+		// goes there; any other end leaves it to the next start's reading.
+		if (event.reason === "reload") heldNotice?.sayNow();
+		else heldNotice?.stop();
+		heldNotice = undefined;
 		if (event.reason === "reload") session?.park();
 		else if (successor) session?.park(undefined, successor);
 		else {

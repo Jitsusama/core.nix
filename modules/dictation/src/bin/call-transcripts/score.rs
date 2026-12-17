@@ -509,7 +509,7 @@ pub fn samples(seconds: f64) -> usize {
 }
 
 /// A side's recording, its file named when it can't be read.
-fn sound(file: &Path) -> Result<Vec<f32>, String> {
+pub fn sound(file: &Path) -> Result<Vec<f32>, String> {
     let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
     wav::samples(&bytes).map_err(|e| format!("{}: {e}", file.display()))
 }

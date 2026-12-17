@@ -34,14 +34,24 @@ use serde::Deserialize;
 use super::{Act, TELLS, apart, named};
 
 /// The keys a row may hold, each one an [`Act`] reads.
-const KEYS: [&str; 3] = ["runs", "does", "apart_s"];
+const KEYS: [&str; 4] = ["runs", "does", "apart_s", "hyphae"];
 
 /// The one key of a machine's declaration this reads, beside all a
 /// [`crate::declared::Declared`] holds, which it leaves unread.
 #[derive(Deserialize)]
 struct Said {
     #[serde(default)]
-    acts: BTreeMap<String, serde_json::Value>,
+    acts: BTreeMap<String, Row>,
+}
+
+/// One row as the file says it, taken by the crate's one reader of a
+/// heard word: a row that can't be read at all is null, which is no
+/// act's row, and costs the rows beside it nothing.
+#[derive(Deserialize)]
+#[serde(transparent)]
+struct Row {
+    #[serde(deserialize_with = "crate::heard::word")]
+    said: serde_json::Value,
 }
 
 /// Why a row is left out, where that is a cause the node says.
@@ -77,8 +87,8 @@ impl Cause {
     fn why(&self) -> String {
         match self {
             Self::Key(key) => format!(
-                "its row holds the key {key}, and a row holds \"runs\", \"does\" and \
-                 \"apart_s\" and no other"
+                "its row holds the key {key}, and a row holds \"runs\", \"does\", \
+                 \"apart_s\" and \"hyphae\" and no other"
             ),
             Self::Apart(held) => format!(
                 "its \"apart_s\" holds {held}, and the seconds its runs are held apart are \
@@ -179,7 +189,7 @@ pub(super) fn rows(file: &Path, declarers: &[u32]) -> Result<Rows, String> {
         acts: BTreeMap::new(),
         unread: BTreeMap::new(),
     };
-    for (name, row) in said.into_iter().filter(|(name, _)| named(name)) {
+    for (name, Row { said: row }) in said.into_iter().filter(|(name, _)| named(name)) {
         if let Some(cause) = Cause::of(&row) {
             rows.unread.insert(name, cause);
             continue;

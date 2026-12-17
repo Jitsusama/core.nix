@@ -1,0 +1,26 @@
+{
+  "kind": {
+    "quest": "hypha",
+    "subquest": "ramus",
+    "sidequest": "anastomosis"
+  },
+  "priority": {
+    "driving": "apical",
+    "active": "vegetative",
+    "queued": "primordial",
+    "bench": "sclerotial",
+    "someday": "latent"
+  },
+  "status": {
+    "active": "growing",
+    "concluded": "autolysed",
+    "retired": "regressed"
+  },
+  "stage": {
+    "think": "foraging",
+    "draft": "colonising",
+    "build": "fruiting",
+    "concluded": "sporulated",
+    "retired": "aborted"
+  }
+}

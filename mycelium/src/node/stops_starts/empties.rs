@@ -143,18 +143,19 @@ pub(super) fn emptying(file: &Path) -> Emptying {
 pub(super) fn emptying_as(file: &Path, owner: u32) -> Emptying {
     match armed::text_of(file, owner) {
         Ok(None) => Emptying::Off,
-        Ok(Some(text)) => program_of(&text).map_or_else(Emptying::Untaken, Emptying::On),
+        Ok(Some(text)) => program_of(&text, EMPTIES).map_or_else(Emptying::Untaken, Emptying::On),
         Err(why) => Emptying::Untaken(why),
     }
 }
 
-/// The program `text` names, or why it isn't taken: [`EMPTIES`] on
-/// its first line, then the program on the next, a whole path from
-/// the root, and no line more, the last line ended or not.
-fn program_of(text: &str) -> Result<PathBuf, String> {
+/// The program `text` names, or why it isn't taken: `word` on its
+/// first line, [`EMPTIES`] for this file, then the program on the
+/// next, a whole path from the root, and no line more, the last
+/// line ended or not.
+pub(super) fn program_of(text: &str, word: &str) -> Result<PathBuf, String> {
     let mut lines = text.strip_suffix('\n').unwrap_or(text).split('\n');
-    if lines.next() != Some(EMPTIES) {
-        return Err(format!("its first line reads another word than {EMPTIES}"));
+    if lines.next() != Some(word) {
+        return Err(format!("its first line reads another word than {word}"));
     }
     let (Some(program), None) = (lines.next(), lines.next()) else {
         return Err("it says other than the word and then a program, a line each".to_owned());
@@ -341,7 +342,7 @@ impl Moved {
 }
 
 /// The last [`SAID_MOST`] bytes of `said`, from a character's start.
-fn last_words(said: &str) -> String {
+pub(super) fn last_words(said: &str) -> String {
     let said = said.trim_end();
     let mut from = said.len().saturating_sub(SAID_MOST);
     while !said.is_char_boundary(from) {
@@ -405,8 +406,8 @@ async fn kept(folder: PathBuf, at: String, line: serde_json::Value) {
         .and_then(|kept| kept.map_err(|error| error.to_string()));
     match kept {
         Ok(true) => {}
-        Ok(false) => said!("how an emptying ended isn't kept: its day's file is full"),
-        Err(error) => said!("how an emptying ended isn't kept: {error}"),
+        Ok(false) => said!("a line of an emptying isn't kept: its day's file is full"),
+        Err(error) => said!("a line of an emptying isn't kept: {error}"),
     }
 }
 
@@ -479,6 +480,7 @@ impl<S: Store> Shared<S> {
     /// What a node that is armed no more lets go of: each machine it
     /// emptied and has yet to stop takes work again.
     pub(super) fn acts_no_more(&self, hands: &Hands) {
+        self.stops_starts.arm(false);
         for machine in hands.emptied.lapsed(None, Instant::now()) {
             self.demand.uncordon(&machine);
             said!("keeps work off {machine} no longer: it emptied it and is armed no more");
@@ -500,6 +502,7 @@ impl<S: Store> Shared<S> {
         hands: &mut Hands,
         folder: &Path,
     ) {
+        self.stops_starts.arm(true);
         let now = Instant::now();
         for machine in hands.emptied.lapsed(Some(may), now) {
             self.demand.uncordon(&machine);
@@ -568,7 +571,9 @@ impl<S: Store> Shared<S> {
 
     /// Empties the machine `asked` names: judged this node's to
     /// stop, cordoned, and its sessions moved by the program, whose
-    /// state is kept under `folder`.
+    /// state is kept under `folder`. As the program is begun a line
+    /// of the day's file there says so, since it may run for hours
+    /// and its end is kept only as it ends.
     async fn empties(&self, asked: &Asked, folder: &Path) -> Moved {
         let machine = asked.machine.as_str();
         if let Err(why) = self.how_to_stop(machine, asked.outside.as_ref()).await {
@@ -578,6 +583,16 @@ impl<S: Store> Shared<S> {
             return Moved::NoLanding;
         };
         self.demand.cordon(machine, WHY);
+        let at = Timestamp::now().to_string();
+        let line = serde_json::json!({
+            "at": at,
+            "machine": self.machine,
+            "word": ARMED,
+            "empty": machine,
+            "to": to,
+            "began": true,
+        });
+        kept(folder.to_owned(), at, line).await;
         match run(&asked.with, &self.realm, (machine, to), folder).await {
             Ok(()) => Moved::Emptied,
             Err((code, said)) => Moved::Unemptied { code, said },

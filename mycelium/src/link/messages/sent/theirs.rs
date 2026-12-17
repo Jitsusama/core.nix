@@ -101,6 +101,16 @@ pub(crate) fn holder(reading: &Reading, name: &str) -> Option<Holder> {
     Some(if here { Holder::Here } else { Holder::Nobody })
 }
 
+/// The sessions of this machine that answer to `name`, as `reading`
+/// has them, each by its id: those a node asks its judge of what
+/// leaves of, for a line said under the name ([`Holder::Here`]).
+pub(crate) fn answering_here<'a>(reading: &'a Reading, name: &str) -> Vec<&'a str> {
+    (reading.presences.iter())
+        .filter(|presence| presence.elsewhere.is_none() && answers_to(presence, name))
+        .map(|presence| presence.session.as_str())
+        .collect()
+}
+
 /// Whether `presence` holds `name`, one it answers to, by its own
 /// word and what the store keeps of it: its id for as long as the
 /// store keeps it standing ([`kept_standing`]), another name while

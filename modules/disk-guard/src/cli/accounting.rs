@@ -195,55 +195,29 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     }
 }
 
-/// Why a Btrfs disk whose trees can't be reached isn't walked in their
-/// place.
-#[cfg(target_os = "linux")]
-const UNREACHED: &str = "its Btrfs trees can't be reached from here, and a walk in their \
-                         place would count what its subvolumes share in each class";
-
 /// A Btrfs disk counted by its trees, and a disk of another kind, which
-/// keeps none a count could read, by a walk of each class's roots.
-#[cfg(target_os = "linux")]
+/// keeps none a count could read, as a Mac's keeps none, by a walk of
+/// each class's roots: as the guard of a machine that asks for a walk
+/// counts either by night.
 fn counted(
     env: &Env,
     classes: &std::collections::BTreeMap<String, crate::config::Class>,
     path: &Path,
 ) -> std::io::Result<Option<crate::accounting::Counted>> {
-    // A machine that swaps to no file has none to place.
+    // A machine that swaps to no file, or keeps no list of them as a
+    // Mac keeps none, has none to place.
     let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
     let swaps: Vec<_> = crate::accounting::swap_files(&listed)
         .into_iter()
         .map(|swap| swap.path)
         .collect();
-    // As root named it, whatever links lie on the way: the count itself
-    // takes no path that passes through one, since by night whoever
-    // owns a folder on the way to a root could aim it anywhere.
+    // As root named it, whatever links lie on the way, and whole,
+    // since a walk's count keeps the path to be found again from
+    // anywhere: the count itself takes no path that passes through a
+    // link, since by night whoever owns a folder on the way to a root
+    // could aim it anywhere.
     let real = std::fs::canonicalize(path)?;
-    match crate::counting::disk(&real, classes, &swaps, &env.system_state, &|| false) {
-        Err(error) if crate::counting::said::is_another_kind(&error) => {
-            // A Btrfs disk whose trees can't be reached, as where its
-            // sysfs isn't mounted, is answered as another kind too.
-            if rustix::fs::statfs(&real).is_ok_and(|said| crate::linux::is_btrfs(&said)) {
-                return Err(std::io::Error::new(
-                    std::io::ErrorKind::Unsupported,
-                    UNREACHED,
-                ));
-            }
-            crate::walked::disk(&real, classes, "the machine's guard", &|| false)
-        }
-        counted => counted,
-    }
-}
-
-/// On a Mac no disk keeps trees a count could read, so each class's
-/// roots are walked.
-#[cfg(target_os = "macos")]
-fn counted(
-    _env: &Env,
-    classes: &std::collections::BTreeMap<String, crate::config::Class>,
-    path: &Path,
-) -> std::io::Result<Option<crate::accounting::Counted>> {
-    crate::walked::disk(path, classes, "the machine's guard", &|| false)
+    crate::counting::of_any_kind(&real, classes, &swaps, &env.system_state, &|| false)
 }
 
 /// A class's row: its name, what only it holds, what it shares and
@@ -290,7 +264,14 @@ fn counted_said(account: &Account) -> Vec<String> {
         let uncounted = "The machine's guard hasn't counted this disk's classes: it counts a \
                          Btrfs disk by night once its machine declares classes, and root can \
                          ask with --count.";
-        return account.pool.iter().map(|_| uncounted.to_owned()).collect();
+        // A count set aside is said in the place of one made.
+        let aside = account.notes.iter().map(|note| format!("{note}."));
+        return account
+            .pool
+            .iter()
+            .map(|_| uncounted.to_owned())
+            .chain(aside)
+            .collect();
     };
     // A wall clock's seconds fit; one that doesn't names no time.
     let at = i64::try_from(crate::units::whole(at)).unwrap_or(i64::MAX);

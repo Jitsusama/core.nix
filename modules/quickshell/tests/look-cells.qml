@@ -826,7 +826,7 @@ QtObject {
                 .map(([code, worded]) => LookCopies.fellTo(code, worded))
                 .concat([66, 77, 65, 1, 64, 124, 3, -1].map(code => LookCopies.whySaid(code))),
             ["whole", "whole", "start", "none", "start",
-                "it isn't in the quest's folder here yet",
+                "it isn't in the hypha's folder here yet",
                 "a part of its path is a link, or it is no plain file",
                 "it is past 5 MiB, or its bytes aren't the ones the look named",
                 "it isn't this account's to read, or its copy couldn't be made",

@@ -14,10 +14,10 @@ use std::marker::PhantomData;
 
 /// The kinds this end knows whose body, where it can't be read, is
 /// let go: word of the other end's node away or back, and a bidding
-/// it keeps. No ask waits on any, and a link ended for one is made
+/// or an arrangement it keeps. No ask waits on any, and a link ended for one is made
 /// again and ended again by the same word, where one that stands
 /// carries all else.
-const LET_GO_UNREAD: [&str; 3] = ["Away", "Back", "Bidding"];
+const LET_GO_UNREAD: [&str; 4] = ["Away", "Back", "Bidding", "Arrangement"];
 
 /// How many kinds of skipped frame a link says, each once: past them a
 /// link says only that there are more, so an end sending ever new kinds

@@ -2,7 +2,7 @@
 //! that sense it (the library says how).
 //!
 //! Usage: `sense-reader SOURCE --hosts FILE --mycelium PROGRAM --realm
-//! REALM [--every SECONDS]`, or `sense-reader SOURCE --off --mycelium
+//! REALM [--every SECONDS | --apart SECONDS]`, or `sense-reader SOURCE --off --mycelium
 //! PROGRAM --realm REALM --every SECONDS` to say that no round follows.
 //!
 //! Its unit starts it on a timer (../readers/default.nix), with the folder it
@@ -28,7 +28,7 @@ use sense_reader::unit::is_source;
 use terminal_kit::{Exit, Failure, Help, flags};
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 4] = ["--hosts", "--mycelium", "--realm", "--every"];
+const FLAGS: [&str; 5] = ["--hosts", "--mycelium", "--realm", "--every", "--apart"];
 
 fn help() -> Help {
     Help::new(
@@ -54,6 +54,11 @@ fn help() -> Help {
          and judges by whether a node that gave no answer may be starting",
     )
     .option(
+        "--apart SECONDS",
+        "how far apart its rounds come, for a reader that says nothing of itself: what \
+         a node or a host's daemon that may be starting is judged by",
+    )
+    .option(
         "--off",
         "make no round: say to each realm that the reader is off, as it is taken away",
     )
@@ -63,8 +68,8 @@ fn help() -> Help {
     )
     .exit(
         Exit::Failed,
-        "a host was read nothing of, a node didn't take what was found, or one didn't \
-         answer and isn't one that may be starting",
+        "a host was read nothing of and its daemon isn't one that may be starting, a node \
+         didn't take what was found, or one didn't answer and isn't one that may be starting",
     )
     .exit(
         Exit::Unavailable,
@@ -86,6 +91,9 @@ struct Asked {
     mycelium: PathBuf,
     realms: Vec<String>,
     every: Option<u64>,
+    /// How far apart its rounds come, told a reader that says nothing
+    /// of itself.
+    apart: Option<u64>,
     off: bool,
 }
 
@@ -96,7 +104,7 @@ fn wrongly(what: impl Into<String>) -> Failure {
 
 fn asked(args: &[String]) -> Result<Asked, Failure> {
     let (mut source, mut hosts, mut mycelium, mut realms) = (None, None, None, Vec::new());
-    let (mut every, mut off) = (None, false);
+    let (mut every, mut apart, mut off) = (None, None, false);
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         if !arg.starts_with('-') {
@@ -122,6 +130,10 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
                 let seconds = value.parse().ok().filter(|&seconds: &u64| seconds > 0);
                 every = Some(seconds.ok_or_else(|| wrongly("--every is a count of seconds"))?);
             }
+            "--apart" => {
+                let seconds = value.parse().ok().filter(|&seconds: &u64| seconds > 0);
+                apart = Some(seconds.ok_or_else(|| wrongly("--apart is a count of seconds"))?);
+            }
             _ => realms.push(value.clone()),
         }
     }
@@ -139,12 +151,18 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
     if off && every.is_none() {
         return Err(wrongly("--off needs --every, which a receptor is said by"));
     }
+    if every.is_some() && apart.is_some() {
+        return Err(wrongly(
+            "--apart is for a reader that says nothing of itself, and --every says it",
+        ));
+    }
     Ok(Asked {
         source,
         hosts,
         mycelium,
         realms,
         every,
+        apart,
         off,
     })
 }
@@ -167,6 +185,7 @@ fn leave(asked: &Asked, every: u64) {
         now: 0,
         patience: Patience::default(),
         kept: None,
+        apart: None,
         clock: Instant::now,
     }
     .leave(
@@ -220,6 +239,7 @@ fn round(asked: &Asked) -> Result<(), Failure> {
             every,
             keeper: std::os::unix::process::parent_id(),
         }),
+        apart: asked.apart,
         clock: Instant::now,
     }
     .make(&mut io::stderr().lock());

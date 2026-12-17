@@ -320,9 +320,9 @@ fn the_swarm_is_not_well_while_a_cell_is_stuck_or_out_of_reach() {
 }
 
 // A node that begins again holds every other machine's cells out of
-// reach until its links stand: on 16 December 2026 a count two seconds
-// after one began read 228 so and not well, and the next, 44 seconds
-// on, read none. What went this minute is said, and is not yet wrong.
+// reach until its links stand, so a count read in those seconds would
+// say the swarm is not well where nothing is wrong. What went this
+// minute is said, and is not yet wrong.
 #[test]
 fn a_cell_lately_out_of_reach_is_counted_so_and_leaves_the_swarm_well() {
     let (home, socket) = home();

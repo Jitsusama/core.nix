@@ -41,7 +41,13 @@ left Landed naming the change before.
   keeps how each change a quest proposed stands on its host
   (`lib/mesh/looks/own-landed.ts`), and the strip reads that record
   each half minute on a clock of its own, so the row moves in a
-  window whose session is doing nothing. A change closed unmerged is
+  window whose session is doing nothing. The changes the quest's
+  sessions proposed on other machines are among them, where those
+  machines wrote them beside the quest's record
+  (`lib/mesh/looks/changes-shared.ts`). A change a carry brought
+  with its session stands as those machines said until its host
+  answers here (`lib/mesh/looks/as-left.ts`), so a session arrives
+  to the count it left. A change closed unmerged is
   in neither figure, and one merged beneath another change counts
   as proposed until the change it went into, among the quest's own,
   reaches trunk. What the count doesn't know it says: "last seen
@@ -63,8 +69,9 @@ left Landed naming the change before.
   and that no landing is known to have reached him has what it needs
   not to. It says who the quest's record names as asker, how many
   things the quest holds open as the seal counts them (its plan's
-  unchecked items, the quests under it still live, its open changes
-  and what it has waiting on the person), how many of its own changes
+  unchecked items, the quests under it still live, its open changes,
+  its changes merged and not on a machine of the person's, and what
+  it has waiting on the person), how many of its own changes
   that record says are on trunk since its mission was stated, what
   the quest spent in seven days, the mission, and the questions put
   to the session and unanswered (`lib/mesh/own-record.ts` counts
@@ -76,8 +83,12 @@ left Landed naming the change before.
     turn, goes through no inbox and reaches no person: the strip and
     the call's row show none of it.
   - It is said again only where a count moved since the one before,
-    and not at all where the mesh names no address for the session,
-    where its record can't be counted, where its line couldn't be
+    or where fewer of its landings are not known than that one said,
+    since a landing known as not reached asks something else of a
+    cell than one not known and moves no other count (the line keeps
+    how many are not known as `not_known`; a rise moves nothing).
+    It is said not at all where the mesh names no address for the
+    session, where its record can't be counted, where its line couldn't be
     written, or where it isn't counted within two seconds: the call
     is answered all the same, and what is counted after that is
     neither said nor kept.
@@ -85,7 +96,9 @@ left Landed naming the change before.
     ledger, over pi's bus (`lib/internal/session/quest-spent.ts`),
     once a count has moved, and waited on for at most four tenths of
     those two seconds. It is the ledger as its last pass left it, so
-    it trails the newest turns. Where no ledger answers in time the
+    it trails the newest turns. Where no ledger answers in time, or
+    the ledger holds no turn of the quest here in those seven days,
+    as before the pass that reads the log a carry brought, the
     sentence is left out and the line keeps no amount: no spend is
     never said for spend not known. What was spent is no count the
     saying is compared by, since it moves with every turn.
@@ -107,20 +120,46 @@ left Landed naming the change before.
   nothing any of those sessions read said so. The block says, in fixed sentences only
   counts fill (`lib/mesh/outgrown.ts` holds the signs and the words):
   the compactions the session's log holds in the last day beside the
-  landings its quest's record holds in that day, the questions put to
-  it and unanswered, its plan's unchecked items and the live quests
-  under its own, the cells it started in that day, and then the start
-  rule whole and the tool that starts a cell.
-  - Three signs, each a named number with its reason: three or more
+  landings its quest's record holds in that day, the cells with a
+  question put to it and unanswered, its plan's unchecked items and
+  the live quests under its own, the cells it started in that day,
+  the questions and findings put to it by address in the last hour
+  with the cells that put them, and then the start rule whole and
+  the tool that starts a cell.
+  - Four signs, each a named number with its reason: three or more
     compactions in a day and more of them than landings; three or
-    more questions put to it unanswered in two hours; more than seven
-    live quests under its own. Nothing is told while none holds.
+    more cells with a question put to it unanswered in two hours;
+    more than seven live quests under its own; fifteen or more
+    questions and findings put to it by address in an hour by five
+    cells or more. The last is not the second counted over an hour:
+    a desk answers each ask as it comes, none waits behind it, and
+    it is a funnel all the same, which spends its turns on answers.
+    On 16 December eleven cells of one cloud machine were put that
+    many in an hour; what many cells ask of one is that cell's own
+    work to split.
+    Nothing is told while none holds, and landings, live quests or
+    asks that could not be read are said as not known and hold no
+    sign. A count is said to six figures at the most, which no day
+    reaches, so every sentence fits the block's fixed length; the
+    record keeps each whole. The second, third and fourth are
+    other cells' to move, by putting a question or filing a quest
+    under this one; cells are counted and not questions so that no
+    one cell brings the block about alone. A cell is the address a
+    question is signed with, so a peer that signs with two counts
+    as two.
   - It is told the first time a sign holds, again once the session
-    has compacted since, and again where a sign holds that did not
-    before; never because a count only grew. Like the reading it is
-    not told where the mesh names no address for the session, where
-    its record can't be counted, where its line couldn't be written
-    or where it isn't counted within two seconds.
+    has compacted three times since (the sign anew, counted from the
+    telling), and again where a sign holds that did not at the last
+    telling; never because a count only grew, nor for a sign that
+    went and came back. One compaction more was enough at first: on
+    16 December a session on his laptop that compacted twice in 132
+    seconds was told twice, and one on a cloud machine three times
+    in its first two hours. Like the
+    reading it is not told where the mesh names no address for the
+    session, where its record can't be counted, where its line
+    couldn't be written or where a wait on its count runs past two
+    seconds. Only a wait is bounded so: the walk of the quests is the
+    thread's own, at every `standing` call that is not a script's.
   - What the session does on reading it is the session's: nothing
     here starts a cell, and no cell stands anywhere to watch for the
     signs. It rides the tool's answer as a second part, through pi's
@@ -129,16 +168,50 @@ left Landed naming the change before.
   - Each telling is one line of this machine's record, a file a UTC
     day under the state folder's `outgrown/`, and one `outgrown-told`
     entry of the session's log. Each cell the session then starts
-    with `mesh_sprout` is a `split` line beside it naming the telling
-    it came after, and an `own-split` entry: a measure counts the
-    pairs, which are cells started on this sign with nobody's word.
-    The start's answer is read as it passes, so the tool that starts
-    a cell knows nothing of this.
-  - A rollover leaves every compaction but the last in the parent
-    log, so each is also kept as an `own-compaction` entry, which a
-    rollover carries, and the count is of both, each once. A session
-    that rolled over before it ran this counts only what its log
-    still holds.
+    is a `split` line beside it naming the telling it came after, and
+    an `own-split` entry where the record kept the line: a measure
+    counts the pairs, which are cells started on this sign with
+    nobody's word. A start is a `mesh_sprout` answered, or a spawn
+    that began a session, whichever hypha it loads, and neither
+    reached, adopted nor reopened one, nor only printed its command
+    (`lib/internal/quest/sessions/spawn-started.ts`), whose line says
+    `by: spawn`: on his laptop a piece of a hypha's own goes by a
+    spawn, and on 16 December a session there spawned twice after
+    its telling while the record said it had started nothing. The
+    start's answer is read as it passes, so the tool that starts a
+    cell knows nothing of this.
+  - What the record is worth to a measure: a telling's line was kept
+    to be said, a moment before it was; a `split` line is a start
+    asked and answered, and a start asked again under its name is
+    answered again, so starts are counted by distinct `held`; and the
+    file is one any session of the machine's account can write, as
+    the record of readings is. An absent day's file is a machine of
+    calm sessions or one whose record can't be written, and nothing
+    here says which.
+  - That record stays on the machine that told it, and home reads no
+    other machine's. So each telling is also said once on pi's bus
+    (`lib/internal/session/outgrown-told.ts`), its time and its signs
+    and no count, and the mesh keeps the last in the session's
+    presence as `outgrown`, which crosses every link. The harness of
+    a cell the session starts reads it where that cell runs, and the
+    hypha the cell makes says it as `split-told`
+    (`extensions/quest-workflow/sessions/split-at-birth.ts`), in a
+    folder home already keeps. A presence lost, as by a carry to
+    another machine, says no telling until the next one.
+  - A rollover, and the view a host keeps of a conversation, leave
+    every compaction but the last behind, so each is also kept as an
+    `own-compaction` entry, which both keep, and the count is of
+    both, each once. A rollover also carries on under a new id, so
+    the roll is asked to carry the ids the session has had and its
+    day's compactions: a rolled session's own tellings and starts
+    still count as its own. The session that carries on from a roll
+    says so once in the fresh log, as an `own-roll` entry, and only
+    that session takes the roll's ids for its own: a fork's log
+    holds another session's entries, a roll's record among them, and
+    is read as before. A session that rolled over before it ran this
+    counts only what its log still holds, and a line of the record
+    written before it says questions under `unanswered` and 0 for
+    landings it couldn't read.
 
 - A session at rest is told its flow (`flow.ts`), once it has been
   quiet for the stretch its mission sets with nothing holding it: a
@@ -153,8 +226,34 @@ left Landed naming the change before.
   (mesh-workflow) as how it ends itself, and orders nothing.
   - Flow is read from the session's own log: the time of its newest
     message, a person's line, a peer's word or a turn of its own,
-    never a note the harness keeps for itself. So a session that works is never told, and one
-    parked has no process and is never woken to be.
+    never a note the harness keeps for itself. So a session that
+    works is never told.
+  - A parked session has no process to look, and idle sessions park
+    within the half hour, so nearly every starving one is parked long
+    before its stretch runs out: a day after the telling merged no
+    cell on the person's desktop had been told. So a session keeps a
+    will as it parks (`will.ts`, `lib/mesh/own-wake.ts`): the time
+    its quiet will have run its stretch, as `wakes_at` in a file of
+    its own under `fallow/wakes/`. It names none where the look would
+    say nothing: held, paused, on no hypha, or on a mission that
+    stands. Once that time has come, the look of any session awake on
+    the machine asks the parked one's holder to wake it, the one
+    whose time came first, no sooner than an hour after it parked,
+    under the tellings' pace and at most 24 in a UTC day, since a
+    wake is most often a turn on a whole context. Whoever wakes it
+    carries out its own word, judges nothing and ends nothing; its
+    own look tells it, at its first look, and it is not parked again
+    before that. Each wake is a line (`kind: "wake"`, `why:
+    "its-time"`). A session lets its will go as it starts, so it is
+    woken once and never after something else woke it. A seat in a
+    room names no file to be woken by, and only its node wakes it:
+    so its will is kept as it is asked whether it may park, before
+    its node is asked to mark the hold, and that ask names the time
+    (`wakes_at` of `ParkOwn`, `lib/mesh/own-hold.ts`). Its node
+    wakes it once at that time, under bounds of its own. The holder
+    says nothing of why it starts a program, so a start there at or
+    after the will's time is read as that wake; one something else
+    made by then reads so too, and what it brought is flow.
   - The stretch is a day, or the whole hours its quest's README
     states as `fallow-after` (1 to 720), and none for a mission that
     stands by design, for a quest that can't be read, or for a
@@ -229,8 +328,8 @@ left Landed naming the change before.
     as a need. It tells no other cell and orders nothing.
   - It is given an hour on, then after twice the rest for each given
     in a row, three in a row at the most until something else is
-    written to the session, counted from its log and never from the
-    line's wording; six in a day for a cell by the record; none for a
+    written to the session (news said to a group at large is not),
+    counted from its log and never from the line's wording; six in a day for a cell by the record; none for a
     rest over a day old, which the flow reading tells.
   - A stop of the person's holds it, kept once, and the next look
     asks again; a paused session and one the mesh names no cell for
@@ -487,9 +586,26 @@ A landing is said as reached only against the machines the person
 works at, which are the ones whose node says what they are built
 from: once the build furthest behind holds the merge. Where no node
 answers within three tenths of the reading's two seconds, where no
-machine says its build, or where one of them has no kept point for
-the landing's trunk, it reads "not known as reached", never "not
-reached". The point a build holds is asked of the change's host
+machine says its build, or where the host has given no answer yet of
+one machine's build on the landing's trunk, it reads "not known as
+reached", never "not reached". A machine built from a commit the
+landing's repository doesn't hold can't be placed on that trunk: it
+is left out of the deciding, and the landings' line names it, as
+"Reach is read on kestrel; not known on tern.", so "reached" is
+never read as true of a machine that was left out. At most three
+machines are named a side, each held to a machine's shape and 32
+letters; the rest are counted. A change merged and not on a machine
+whose point could be read is also one of the open things, counted by
+the seal's own function from the points kept here, so the count can
+trail the seal, which asks the host, by one reading.
+
+The block holds to 800 letters, its header counted, cut from the
+bottom past that: the waits, then askers' addresses and machines'
+names to their counts. That bound is not raised again by adding: the
+next sentence wanted in the block takes the place of one that is
+there, or goes in a tool's answer of its own.
+
+The point a build holds is asked of the change's host
 after the reading, without the call waiting, and kept, so the first
 reading on a machine that keeps none says not known and the next one
 says what was found. A merge that a later merge undid still reads as

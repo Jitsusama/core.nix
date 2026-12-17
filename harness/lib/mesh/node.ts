@@ -30,6 +30,7 @@ import { isMachineName } from "../internal/machine/machine.ts";
 import { isRealmName } from "../internal/machine/realm.ts";
 import { formerRuntimeDir, runtimeDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
+import { socketName } from "../internal/socket-name.ts";
 import { firstLine } from "./first-line.ts";
 import { type Maker, makerOnTheWire } from "./maker.ts";
 import { askDaemon } from "./node-daemon.ts";
@@ -439,7 +440,7 @@ export function hearAt(
 	return new Promise((resolve) => {
 		let settled = false;
 		let sent = false;
-		const asking = connect(socket);
+		const asking = connect(socketName(socket));
 		const settle = (heard: Heard) => {
 			if (settled) return;
 			settled = true;
@@ -1109,7 +1110,7 @@ export function nodeServes(
 	patience: number = NODE_PATIENCE_MS,
 ): Promise<boolean> {
 	return new Promise((resolve) => {
-		const trying = connect(socket);
+		const trying = connect(socketName(socket));
 		const settle = (serves: boolean) => {
 			clearTimeout(waiting);
 			trying.destroy();

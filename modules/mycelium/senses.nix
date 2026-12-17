@@ -6,6 +6,9 @@
 {
   config,
   lib,
+  # The mycelium this machine's nodes are built from, read for whether
+  # it takes a table whose source says `stays`.
+  mycelium,
   pkgs,
 }:
 let
@@ -41,7 +44,8 @@ let
         this node then tells it a unit that any of the three lists
         names, unless its machine says the cell runs strictly fenced,
         or says nothing of its fence: then it is told only what the
-        table opens to a strictly fenced cell. From the lock at
+        table opens to a strictly fenced cell. It is told no unit
+        that `jitsusama.mycelium.stays` keeps here. From the lock at
         5e529f18 the node takes that word of a fence from two kinds
         of machine it did not make, each reached by a provider's
         program this node runs: one reached at a place that is the
@@ -91,6 +95,7 @@ let
       lib.elem level [
         "id"
         "stamp"
+        "name"
       ]
     else
       isWords level;
@@ -119,14 +124,91 @@ let
         && lib.all isKind (lib.attrValues source.fields)
       )
     ) "${name} says a field mycelium takes none of";
+  # Why the node would take no table that says the words `words` stay
+  # of the source `name`, or nothing where it would: each is a word a
+  # first part of some shape of that source may be, so one misspelt is
+  # refused here and not left to tell a made machine what should stay.
+  # A shape of no level has no first part, and is the source's own
+  # fault to name.
+  firsts =
+    name:
+    lib.concatMap (
+      shape: lib.concatMap (level: lib.optionals (builtins.isList level) level) (lib.take 1 shape)
+    ) (cfg.senses.sources.${name}.units or [ ]);
+  # Two modules may each say a word stays, and a list joins what
+  # each says, so the words are judged and written once each.
+  staying = lib.mapAttrs (_: lib.unique) cfg.stays;
+  strays =
+    name: words:
+    lib.optional (
+      !(cfg.senses.sources ? ${name})
+    ) "${name} is no source jitsusama.mycelium.senses.sources says"
+    ++ lib.optional (
+      cfg.senses.sources ? ${name} && !isWords words
+    ) "${name} holds no word, more than 16 or what is no word"
+    ++ lib.optional (
+      cfg.senses.sources ? ${name} && isWords words && !lib.all (word: lib.elem word (firsts name)) words
+    ) "${name} holds a word no unit of ${name} opens with after its source";
+  unkept = lib.concatLists (lib.mapAttrsToList strays staying);
+  # Whether the source the node is built from reads `stays` in a table:
+  # the field's own line in what a source is read into, matched whole
+  # and read as text, as node-readers/told.nix reads a flag's. One with
+  # no such file to read doesn't.
+  readsStays =
+    let
+      read = "${mycelium}/src/sense/sources/mod.rs";
+    in
+    mycelium ? outPath
+    && builtins.pathExists read
+    && lib.any (line: builtins.match "[[:space:]]*stays: Option<[A-Za-z]+>,.*" line != null) (
+      lib.splitString "\n" (builtins.readFile read)
+    );
   faulty = lib.concatLists (lib.mapAttrsToList faults cfg.senses.sources);
   # A table says `sources` only where the machine says one, so a machine
-  # that says none names its nodes the table every build of them reads.
+  # that says none names its nodes the table every build of them reads;
+  # and a source says `stays` only where a word of it does, so a table
+  # with none is one a node built before the word reads too.
   table =
     removeAttrs cfg.senses [ "sources" ]
-    // lib.optionalAttrs (cfg.senses.sources != { }) { inherit (cfg.senses) sources; };
+    // lib.optionalAttrs (cfg.senses.sources != { }) {
+      sources = lib.mapAttrs (
+        name: source: source // lib.optionalAttrs (staying ? ${name}) { stays = staying.${name}; }
+      ) cfg.senses.sources;
+    };
 in
 {
+  # Beside `senses` and not in it, so what a repository built on core
+  # reads of `senses` and of each source is as it was.
+  options.stays = lib.mkOption {
+    type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+    default = { };
+    example = {
+      typed = [ "kestrel" ];
+    };
+    description = ''
+      For a source `senses.sources` says, the words whose units stay
+      on this machine: a unit of that source whose first part is one
+      of them is told to this machine's own cells, as `senses` opens
+      it, and to no machine this one made, whatever fence that machine
+      says its cell runs in. Without it a made machine is told any
+      unit one of the three lists names, its own table being the only
+      judge of what it asks, and that table is the made machine's to
+      change. So a module that reads something of the person where
+      they sit, as that they typed a line or were on a call, says its
+      word here. Each word is one a first part of a shape of its
+      source may be, and a word two modules say is written once.
+
+      The table says `stays` only for a source named here, and a
+      mycelium built before it read the word takes no table that says
+      it and shuts every unit. So the machine is refused as it is
+      built where the mycelium its nodes start as
+      (`jitsusama.mycelium.nodeFrom`) reads no such word: move that
+      build with core, both to one that reads it. The node reads its
+      table as it starts, and no switch restarts a Linux node, so the
+      words stay from its next start and not before.
+    '';
+  };
+
   options.senses = {
     open = units "every cell, whatever its fence" [ "changes/git.example/someone" ];
     fenced = units "a cell that isn't strictly fenced" [ "changes/git.example/someone/tern" ];
@@ -142,7 +224,11 @@ in
               description = ''
                 Each shape a unit of the source takes, a level for each
                 part after the source: a list of words the part is one
-                of, or the kind `id` or `stamp`.
+                of, the kind `id` or `stamp`, or `name`, a part a cell
+                spells for itself, as a branch's name is, which the
+                node keeps and tells only for a sense of that very
+                unit. A mycelium built before it read `name` takes no
+                table that says it and shuts every unit.
               '';
             };
             fields = lib.mkOption {
@@ -211,7 +297,21 @@ in
       assertion = faulty == [ ] && builtins.length (lib.attrNames cfg.senses.sources) <= 16;
       message = "jitsusama.mycelium.senses.sources says what mycelium takes no table with, which would shut every unit: ${
         if faulty == [ ] then "more than 16 sources" else lib.concatStringsSep "; " faulty
-      }. A source and a field are named in 1 to 16 lowercase letters; a source has 1 to 8 shapes of unit, each of 1 to 8 levels, a level 'id', 'stamp' or 1 to 16 words; and 1 to 16 fields, each 'count', 'time', 'stamp', 'hex', 'id' or 1 to 16 words.";
+      }. A source and a field are named in 1 to 16 lowercase letters; a source has 1 to 8 shapes of unit, each of 1 to 8 levels, a level 'id', 'stamp', 'name' or 1 to 16 words; and 1 to 16 fields, each 'count', 'time', 'stamp', 'hex', 'id' or 1 to 16 words.";
+    }
+    # What stays is the same table's, so a word that would refuse it
+    # shuts every unit as well, and one the node would take that names
+    # no first part would keep nothing home.
+    {
+      assertion = unkept == [ ];
+      message = "jitsusama.mycelium.stays says what mycelium takes no table with, which would shut every unit: ${lib.concatStringsSep "; " unkept}. The words that stay are 1 to 16 of the words a unit of a source jitsusama.mycelium.senses.sources says may open with after its source.";
+    }
+    # A node built before `stays` takes no table that says it. Leaving
+    # the word out for such a node would build, and tell a made machine
+    # what should stay, so the switch is refused and says both ways on.
+    {
+      assertion = staying == { } || cfg.senses.sources == { } || readsStays;
+      message = "jitsusama.mycelium.stays keeps units of ${lib.concatStringsSep ", " (lib.attrNames staying)} on this machine, and the mycelium its nodes start as (jitsusama.mycelium.nodeFrom) reads no `stays` in a table of senses: such a node takes no table that says it and shuts every unit to every cell. Move nodeFrom, with core, to a build that reads it, or hold core back with it. `jitsusama.mycelium.stays = lib.mkForce { }` builds without the word, and then each unit of those sources that `senses` names is told to any machine this one made that asks.";
     }
   ];
 }

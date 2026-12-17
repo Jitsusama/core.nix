@@ -11,8 +11,9 @@
 //! is reopened: the screen, by what it is (the windows daemon's Screens
 //! rows, as Places.js's described says it) and by
 //! its connector, the workspace as niri numbers it there, then its column
-//! and its tile in that column, and whether it `leads`, orchestrating one
-//! of the others, so it begins first. One's kept after it ends, since a
+//! and its tile in that column, the cell its hypha branches from (`under`,
+//! branches.rs), and whether it `leads`, another's hypha branching from
+//! its own, so it begins first. One's kept after it ends, since a
 //! boot's end ends them one by one, and only this boot's and the one
 //! before it are kept. Every other tiled window's place is kept beside
 //! them, by its program and title (`others`), so Reopen Them All can put
@@ -29,11 +30,14 @@ use std::time::{Duration, Instant};
 use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
 
-use crate::address::capitals;
 use crate::file;
 use crate::served::PLACE;
 use crate::session::{Lives, Session};
 use crate::windows::UNTOLD;
+
+mod branches;
+
+use branches::Cells;
 
 /// The kind it's served as.
 pub const KIND: &str = "arrangement";
@@ -143,20 +147,18 @@ fn unplaced() -> Value {
 
 /// Where each running session here sits now, by pi's id for it: its window
 /// as `paired` names it by the session's address (the `agent-window`
-/// records), and whether it leads one of the sessions running or parked.
-/// One with a window that can't be placed is kept as [`unplaced`].
+/// records), the cell its hypha branches from as the node's `quests` say
+/// it, and whether it leads: whether the hypha of a session running or
+/// parked branches from its own. Who a presence says orchestrates it is
+/// never read. One with a window that can't be placed is kept as
+/// [`unplaced`].
 pub fn now<'a>(
     sessions: impl Iterator<Item = Session<'a>> + Clone,
+    quests: &Held,
     paired: &[Value],
     desk: &Desk<'_>,
 ) -> Map<String, Value> {
-    let leaders: HashSet<String> = sessions
-        .clone()
-        .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
-        .map(Session::led_by)
-        .filter(|address| !address.is_empty())
-        .map(capitals)
-        .collect();
+    let cells = Cells::of(sessions.clone(), quests);
     let windows: HashMap<&str, &str> = paired
         .iter()
         .filter_map(|one| Some((one["address"].as_str()?, one["window"].as_str()?)))
@@ -174,20 +176,10 @@ pub fn now<'a>(
                     .contains(one.address())
                     .then(|| (id.to_owned(), unplaced()));
             };
-            let leads = one
-                .addresses()
-                .any(|address| leaders.contains(&capitals(address)));
             let Some(mut place) = desk.at(window, Map::new()) else {
                 return Some((id.to_owned(), unplaced()));
             };
-            place.insert("leads".into(), json!(leads));
-            // The orchestrator it sits under, so Reopen Them All puts it
-            // back on that one's workspace whatever number the workspace
-            // has after a boot (Sessions.qml's opensOn, Places.js's homeOf).
-            let under = one.led_by();
-            if !under.is_empty() {
-                place.insert("under".into(), json!(capitals(under)));
-            }
+            cells.said_in(one, &mut place);
             Some((id.to_owned(), Value::Object(place)))
         })
         .collect()

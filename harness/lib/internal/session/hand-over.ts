@@ -134,16 +134,43 @@ export function restartAfterUnaskedQuit(
 	quit: UnaskedQuit,
 ): string | undefined {
 	if (writtenSince(files.again, quit.startedAtMs)) return undefined;
-	const log = quit.sessionFile ?? "";
+	return restartNamed(files, quit);
+}
+
+/**
+ * Names to the holder of a pi the command that brings its conversation
+ * back, over whatever stands, refusing what a park refuses: for a pi
+ * that names it while it runs (record-named.ts), so one killed before
+ * it could quit comes back to the same conversation too. Refused, a
+ * command standing is taken away. Answers why it couldn't name the
+ * restart, or nothing.
+ */
+export function restartNamed(
+	files: HolderFiles,
+	running: Omit<UnaskedQuit, "startedAtMs">,
+): string | undefined {
+	const log = running.sessionFile ?? "";
 	const refused =
 		logWritten(log) ??
-		restartRefused(files.again, quit.args, quit.session, log);
+		restartRefused(files.again, running.args, running.session, log);
 	if (refused !== undefined) {
 		forget(files.again);
 		return refused;
 	}
-	const told = nameRestart(files, holderCommand(log, quit.args, quit.env));
+	const told = nameRestart(
+		files,
+		holderCommand(log, running.args, running.env),
+	);
 	return told.told ? undefined : `its holder couldn't be told: ${told.why}`;
+}
+
+/**
+ * Takes away the command {@link restartNamed} named, for a pi that has
+ * gone on to a conversation with no log yet: its holder starts its own
+ * command rather than the conversation left.
+ */
+export function restartUnnamed(files: HolderFiles): void {
+	forget(files.again);
 }
 
 /** Whether the file at `path` was written at or after `sinceMs`. */

@@ -213,10 +213,14 @@
         fontconfig = ./modules/fontconfig/home.nix;
         fzf = ./modules/fzf/home.nix;
         gcloud-broker = ./modules/gcloud-broker/home.nix;
+        gcp-provider = moduleFrom ./modules/gcp-provider/home.nix {
+          inherit (self.homeModules) mycelium;
+        };
         gh = ./modules/gh/home.nix;
         ghostty = moduleFrom ./modules/ghostty/home.nix { inherit wallpapers; };
         gimp = moduleFrom ./modules/gimp/home.nix { inherit (self.homeModules) niri quickshell; };
         git = ./modules/git/home.nix;
+        git-upkeep = ./modules/git-upkeep/home.nix;
         github-broker = ./modules/github-broker/home.nix;
         gnupg = ./modules/gnupg/home.nix;
         google = moduleFrom ./modules/google/home.nix {
@@ -328,6 +332,7 @@
         tpm-signing = ./modules/tpm-signing/home.nix;
         tree = ./modules/tree/home.nix;
         tree-sitter = ./modules/tree-sitter/home.nix;
+        trial = ./modules/trial/home.nix;
         tuple = moduleFrom ./modules/tuple/home.nix {
           inherit (self.homeModules) niri people quickshell;
         };
@@ -418,6 +423,7 @@
         firmware-settings = ./modules/firmware-settings/nixos.nix;
         fonts = ./modules/fonts/nixos.nix;
         fwupd = ./modules/fwupd/nixos.nix;
+        gcp-node = ./modules/gcp-node/nixos.nix;
         gnome-keyring = ./modules/gnome-keyring/nixos.nix;
         gpu = ./modules/gpu/nixos.nix;
         greetd = ./modules/greetd/nixos.nix;
@@ -662,6 +668,47 @@
       # machine is, which that machine runs as root before sshd starts
       # (modules/node-keys/src/lib.rs says what it lets in).
       lib.nodeKeys = pkgs: pkgs.callPackage ./modules/node-keys/package.nix { };
+
+      # How a repository built on core puts the image its provider's
+      # machines boot in its cloud project: `core.lib.gcpImage pkgs {
+      # prefix, landedAs }` is gcp-image, told what every image's name
+      # starts with and the field its log names a landed commit by
+      # (modules/gcp-image/src/lib.rs says how it sends one).
+      lib.gcpImage = pkgs: settings: pkgs.callPackage ./modules/gcp-image/program.nix settings;
+
+      # How it names and publishes that image, given the NixOS `machine`
+      # the image is of and the same `prefix`: the image, its `hashes`,
+      # its `name` and `publish`, the three as gcp-image's run lines read
+      # them (modules/gcp-image/image.nix).
+      lib.gcpImagePublished = import ./modules/gcp-image/image.nix;
+
+      # How it starts the node on such a machine: `core.lib.nodeStarts pkgs
+      # { mycelium, guards, feeds }` is mycelium-node, which the machine's
+      # mycelium account runs, told the mycelium it becomes, the network
+      # its node guards by name, or none, and where each feed its lender
+      # sends is written (modules/gcp-node/node-starts.nix); and
+      # `nodeStartsWrittenIn` is the script it is built from, for a test
+      # outside core that runs its text against a mycelium of its own.
+      lib.nodeStarts =
+        pkgs: settings: import ./modules/gcp-node/node-starts.nix ({ inherit pkgs; } // settings);
+      lib.nodeStartsWrittenIn = ./modules/gcp-node/node-starts.sh;
+
+      # When the kit such a machine's node is given says it was made:
+      # `core.lib.kitMade [ input ... ]` is the newest date among the
+      # locked sources its programs are built from, in seconds, refused
+      # where none says a date (modules/gcp-node/kit-made.nix).
+      lib.kitMade = sources: import ./modules/gcp-node/kit-made.nix { inherit sources; };
+
+      # How a repository built on core reads what the provider of cloud
+      # machines is written to make, to hold it to a table of its own, as
+      # a price for each machine type and kind of disk: the files
+      # homeModules.gcp-provider's program is built from.
+      lib.gcpProviderWrittenIn = [
+        ./modules/gcp-provider/provider.sh
+        ./modules/gcp-provider/keep.sh
+        ./modules/gcp-provider/list.sh
+        ./modules/gcp-provider/package.nix
+      ];
 
       # How a repository built on core holds work of its own back while a
       # call is on, as core's units do: `lib.getExe (core.lib.aCallIsOn pkgs)`

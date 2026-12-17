@@ -25,7 +25,7 @@ fn apart_line(name: &str, held: &str) -> String {
 fn key_line(name: &str, key: &str) -> String {
     format!(
         "the act {name} isn't read, so it's left out: its row holds the key {key}, and a \
-         row holds \"runs\", \"does\" and \"apart_s\" and no other"
+         row holds \"runs\", \"does\", \"apart_s\" and \"hyphae\" and no other"
     )
 }
 
@@ -116,11 +116,11 @@ fn an_ask_for_an_act_whose_row_is_left_out_is_told_the_cause_and_whose_it_is_to_
         asked(&file, "mend-clock", &declarers(), "kestrel"),
         Err(format!(
             "kestrel declares an act named mend-clock that its node doesn't read, so it \
-             isn't run: its row holds the key \"apart\", and a row holds \"runs\", \"does\" \
-             and \"apart_s\" and no other. What mends it is kestrel's configuration \
-             declaring it by those keys alone, or a build of mycelium there that reads \
-             that one, which is for whoever keeps kestrel to bring about. No ask runs \
-             mend-clock there until then: {TELLS}"
+             isn't run: its row holds the key \"apart\", and a row holds \"runs\", \
+             \"does\", \"apart_s\" and \"hyphae\" and no other. What mends it is kestrel's \
+             configuration declaring it by those keys alone, or a build of mycelium \
+             there that reads that one, which is for whoever keeps kestrel to bring \
+             about. No ask runs mend-clock there until then: {TELLS}"
         )),
         "an act whose row holds a key no row does is told which, and that a newer node \
          may be what reads it"
@@ -243,5 +243,61 @@ fn a_row_holding_a_key_no_row_holds_is_no_act_and_one_holding_every_key_a_row_ma
         ],
         "each is said once by the first key as they sort that no row holds, before its \
          seconds apart, the key cut at 64 letters"
+    );
+}
+
+// A row is one word of the file, taken by the crate's one reader of a
+// heard word. One that can't be read at all, as a number past any
+// counted, is no act's row and has nothing said of it. It cost the
+// file every act it declared, and costs the rows beside it nothing.
+#[test]
+fn a_row_past_reading_is_no_act_and_costs_the_rows_beside_it_nothing() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let file = folder.path().join("declared.json");
+    let said = r#"{"acts": {"frees": {"runs": ["/bin/true"]}, "odd": 1e999}}"#;
+    std::fs::write(&file, said).expect("the declaration is written");
+    let mark = crate::lines::said().len();
+    let all = declared(&file, &declarers()).expect("a sealed file is read");
+    assert_eq!(
+        all.keys().collect::<Vec<_>>(),
+        ["frees"],
+        "a row that is a number past any counted is left out alone, and the act beside \
+         it stands"
+    );
+    assert_eq!(
+        crate::lines::said()[mark..].to_vec(),
+        Vec::<String>::new(),
+        "a row that is no row at all has no line said of it, as one whose `runs` are \
+         no list of words has none"
+    );
+}
+
+// The library's reader of a value takes a map keyed by a name it keeps
+// to itself as the text of a word, and fails where no text is under
+// it, which cost the file every act it declared. Taken by the crate's
+// own reader such a row is the object it looks like: a row holding a
+// key no row holds, said as one, beside an act that stands.
+#[test]
+fn a_row_keyed_by_the_librarys_own_name_is_left_out_for_its_key_alone() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let file = declaring(
+        folder.path(),
+        &json!({
+            "frees": {"runs": ["/bin/true"]},
+            "odd": {"$serde_json::private::RawValue": 5},
+        }),
+    );
+    let mark = crate::lines::said().len();
+    let all = declared(&file, &declarers()).expect("a sealed file is read");
+    assert_eq!(
+        all.keys().collect::<Vec<_>>(),
+        ["frees"],
+        "a row keyed by the name the library keeps to itself is left out alone, and \
+         the act beside it stands"
+    );
+    assert_eq!(
+        crate::lines::said()[mark..],
+        [key_line("odd", "\"$serde_json::private::RawValue\"")],
+        "it is said once as a row holding a key no row holds, the key as it was written"
     );
 }

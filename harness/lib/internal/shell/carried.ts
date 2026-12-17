@@ -28,7 +28,7 @@ import { readFileSync, statSync } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import type { CarriedWork } from "../../jobs/index.ts";
 import { isTimedWait } from "../priority/timed-wait.ts";
-import { waitProgramsHere } from "../priority/wait-programs.ts";
+import { waitProgramHere } from "../priority/wait-programs.ts";
 import { callShellNow } from "./darwin-ps.ts";
 import { endOf, outputOf, rollIfFull } from "./kept.ts";
 import { isMissing } from "./kept-removal.ts";
@@ -111,7 +111,7 @@ export function isCarriedShell(work: unknown): work is CarriedShell {
  */
 export function timerOfCarried(work: CarriedShell): TimerWork | undefined {
 	const timer: unknown = work.timer;
-	return isTimerWork(timer) && isTimedWait(timer.command, waitProgramsHere)
+	return isTimerWork(timer) && isTimedWait(timer.command, waitProgramHere)
 		? timer
 		: undefined;
 }

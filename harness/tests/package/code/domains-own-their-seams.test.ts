@@ -2,9 +2,9 @@
  * A seam belongs to a domain, never to an extension.
  *
  * The whole point of registering providers over the bus is that a
- * consumer needs the library and never another extension. A Meteorite
+ * consumer needs the library and never another extension. A Elsewhere
  * provider lives in a different package from the review tools and must
- * still be able to join; a World tree provider must join the working
+ * still be able to join; a Wharf tree provider must join the working
  * layer without importing the extension that hosts it. Both of those
  * hold only while two things stay true: the bus names are declared by
  * the library, and no extension reaches into a sibling.
@@ -99,6 +99,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"jobs:carried:v1",
 			"jobs:finished:v1",
 			"jobs:leave:v1",
+			"jobs:move-above:v1",
 			"jobs:steer-waiting:v1",
 			"jobs:steered:v1",
 			"jobs:take-up:v1",
@@ -107,6 +108,8 @@ describe("bus names are declared by a library, not an extension", () => {
 			"jobs:waits:v1",
 			"jobs:yield:v1",
 			"mesh:lease:v1",
+			"mesh:regrown-word:v1",
+			"mesh:steers-first-read:v1",
 			"priority:person-answered:v1",
 			"priority:person-talked:v1",
 			"quest:concluded:v1",
@@ -115,6 +118,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"review:ready:v1",
 			"review:request:v1",
 			"session:approval-withdraw:v1",
+			"session:begin-again-said:v1",
 			"session:change-authored-ask:v1",
 			"session:change-closed:v1",
 			"session:changes-proposed:v1",
@@ -123,9 +127,12 @@ describe("bus names are declared by a library, not an extension", () => {
 			"session:fault-road-taken:v1",
 			"session:footer-laid:v1",
 			"session:footer:v1",
+			"session:guard-report:v1",
 			"session:landed:v1",
 			"session:merge-faulted:v1",
+			"session:naming-taken-back:v1",
 			"session:no-model:v1",
+			"session:outgrown-told:v1",
 			"session:own-fallow-ask:v1",
 			"session:own-on-mesh-ask:v1",
 			"session:park-ask:v1",
@@ -138,7 +145,9 @@ describe("bus names are declared by a library, not an extension", () => {
 			"session:restart-ask:v1",
 			"session:restart-carries:v1",
 			"session:rollover-carry:v1",
+			"session:sealed-parks-ask:v1",
 			"session:signing-ask:v1",
+			"session:start-ahead:v1",
 			"session:still-moment:v1",
 			"session:still-returned:v1",
 			"session:strip:v1",

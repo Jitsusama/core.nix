@@ -11,6 +11,7 @@
 
 import { connect } from "node:net";
 import { isRecord } from "../internal/record.ts";
+import { socketName } from "../internal/socket-name.ts";
 
 /** The id of the hello a client opens with. */
 const HELLO_ID = 1;
@@ -31,7 +32,7 @@ export function askDaemon(
 	if (socket === undefined) return Promise.resolve(undefined);
 	return new Promise((resolve) => {
 		let settled = false;
-		const asking = connect(socket);
+		const asking = connect(socketName(socket));
 		const settle = (answer: string | undefined) => {
 			if (settled) return;
 			settled = true;

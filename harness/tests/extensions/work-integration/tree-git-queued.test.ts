@@ -4,7 +4,7 @@
  *
  * The queue runs a heavy git as a `bash -c` line, which the guard lets
  * by as no git of its own, so a guard behind the queue never read a
- * queued push. A sandboxed command could then point a World tree's
+ * queued push. A sandboxed command could then point a Wharf tree's
  * `.git` at a folder of its own and have the push run its settings and
  * hooks outside the sandbox.
  */
@@ -30,6 +30,7 @@ import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { queueFolder } from "../../../lib/internal/priority/folder.ts";
 import { whatOf } from "../../../lib/internal/priority/queue.ts";
 import { queueHeavyWork } from "../../../lib/internal/priority/turn.ts";
+import { PLACE_TOLD } from "../../lib/internal/priority/place-told.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 import {
 	answeredDuring,
@@ -44,14 +45,14 @@ let undo: (() => void) | undefined;
 let savedHome: string | undefined;
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "tree-git-queued-"));
-	// The queue reads World's trees from home, so home is here.
+	// The queue reads Wharf's trees from home, so home is here.
 	savedHome = process.env.HOME;
 	process.env.HOME = root;
 	jobs = join(root, "jobs");
 	mkdirSync(jobs);
 	writeFileSync(join(jobs, "queue.json"), "{}\n");
-	// Named as World's trees are, so the queue takes a push of it.
-	tree = join(root, "world", "trees", "w-main", "src");
+	// Named as Wharf's trees are, so the queue takes a push of it.
+	tree = join(root, "wharf", "trees", "w-main", "src");
 	mkdirSync(tree, { recursive: true });
 	undo = queueHeavyWork({
 		folder: queueFolder(jobs, {
@@ -59,6 +60,7 @@ beforeEach(() => {
 			cgroupOf: () => undefined,
 		}),
 		session: "session-a",
+		told: () => PLACE_TOLD,
 		room: () => ({
 			availableGib: 40,
 			memoryPressure: 0,

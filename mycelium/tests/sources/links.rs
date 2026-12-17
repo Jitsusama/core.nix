@@ -4,7 +4,7 @@
 //! read off the system's own stat, every kind of frame named, and each
 //! named by its own name where a link tallies it.
 
-use super::{before_its_tests, body_of, src, uncommented, walk};
+use super::{before_its_tests, body_of, frame_kinds, src, uncommented, walk};
 
 /// Each line of the crate's code, its tests apart, that says who
 /// keeps copies on a link otherwise than by naming nobody or by
@@ -152,23 +152,7 @@ fn names_the_kind(body: &str, kind: &str) -> bool {
 // leaves this green while what crosses holds.
 #[test]
 fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
-    let link = std::fs::read_to_string(src().join("link/frames/kinds.rs")).expect("the link");
-    let from = link
-        .find("\npub enum Frame {\n")
-        .expect("the link's frames");
-    let kinds: Vec<&str> = link[from..]
-        .lines()
-        .skip(2)
-        .take_while(|line| *line != "}")
-        .filter(|line| line.starts_with("    ") && !line.starts_with("     "))
-        .map(str::trim)
-        .filter(|line| line.starts_with(char::is_uppercase))
-        .map(|line| line.split(['(', ' ', ',', '{']).next().unwrap_or_default())
-        .collect();
-    assert!(
-        kinds.len() > 30 && kinds.contains(&"Hello") && kinds.contains(&"Carries"),
-        "the link's kinds are read: {kinds:?}"
-    );
+    let kinds = frame_kinds();
     let copies = std::fs::read_to_string(src().join("link/frames/copies.rs")).expect("the rule");
     let code = before_its_tests(&copies);
     let opening = "fn crosses(frame: &Frame, side: Side, way: Way) -> bool {";
@@ -186,7 +170,7 @@ fn every_kind_of_frame_is_named_where_a_link_of_copies_asks_what_crosses_it() {
         !body.is_empty(),
         "what crosses is asked by which end this is and which way a frame goes"
     );
-    let unnamed: Vec<&&str> = (kinds.iter())
+    let unnamed: Vec<&String> = (kinds.iter())
         .filter(|kind| !names_the_kind(body, kind))
         .collect();
     assert!(unnamed.is_empty(), "each kind is named there: {unnamed:?}");
@@ -377,13 +361,18 @@ fn unsaid_and_held() -> Vec<(String, [usize; 4])> {
 // known_to_be_a_worker` in src/link/declared_heard.rs). A held one
 // is written twice more for each end in src/link/mod.rs, where the
 // end marks that a machine left its hold, which one yet to declare
-// has none of. And a word that waits on what a machine is known for
-// is held back by the count that bounds such a wait, where the
-// catch-up holds it.
+// has none of, and once where a chemosense is answered
+// (src/link/asks/chemosense.rs), for the words a held machine says
+// to a worker beside it, as a quest's asks say them; one yet to
+// declare is taken there with it, by the one reading both share
+// (`stands_beside`). And a word that waits on what a machine is
+// known for is held back by the count that bounds such a wait,
+// where the catch-up holds it.
 #[test]
 fn a_held_machine_is_written_where_one_yet_to_declare_is_and_its_words_wait_by_the_count() {
-    const WRITTEN: [(&str, [usize; 4]); 7] = [
+    const WRITTEN: [(&str, [usize; 4]); 8] = [
         ("link/asks/carries.rs", [1, 1, 0, 0]),
+        ("link/asks/chemosense.rs", [0, 1, 0, 0]),
         ("link/asks/quests.rs", [1, 2, 0, 0]),
         ("link/beside.rs", [1, 1, 1, 1]),
         ("link/declared_heard.rs", [0, 1, 0, 1]),

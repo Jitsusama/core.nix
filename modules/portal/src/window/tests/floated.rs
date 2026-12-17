@@ -585,10 +585,10 @@ fn return_on_a_quest_goes_in_to_its_cells_and_minus_comes_out_onto_its_row() {
     // Out a level and in to the quests: a row for each quest a
     // cell works on, the one whose cell needs him first, each
     // ending in how many cells it has.
-    opened.type_in("-/que");
+    opened.type_in("-/hyp");
     let went = Instant::now();
     opened.returns(went);
-    let titled = opened.starting("Quests  ");
+    let titled = opened.starting("Hyphae  ");
     assert!(titled.ends_with("  2 of 2"), "two quests: {titled}");
     assert_eq!(opened.window.modes.mode, Mode::Find(String::new()));
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
@@ -624,13 +624,13 @@ fn return_on_a_quest_goes_in_to_its_cells_and_minus_comes_out_onto_its_row() {
         left.starts_with("Gate on a Room  ") && left.ends_with("  1"),
         "the choice isn't on the quest he came out of: {left}"
     );
-    let titled = opened.starting("Quests  ");
+    let titled = opened.starting("Hyphae  ");
     assert!(titled.ends_with("  1 of 2"), "one of two answers: {titled}");
     opened.type_in("-");
-    assert_eq!(opened.starting(">"), "> que", "his find of the list");
+    assert_eq!(opened.starting(">"), "> hyp", "his find of the list");
     let left = opened.rested_on();
     assert!(
-        left.starts_with("Quests  ") && left.ends_with("  2"),
+        left.starts_with("Hyphae  ") && left.ends_with("  2"),
         "the choice isn't on the list he came out of: {left}"
     );
     opened.type_in("-");
@@ -656,7 +656,7 @@ fn return_on_a_quest_goes_in_to_its_cells_and_minus_comes_out_onto_its_row() {
         left.starts_with("Gate Rebuilt  "),
         "the choice isn't on the quest he came out of: {left}"
     );
-    let titled = opened.starting("Quests  ");
+    let titled = opened.starting("Hyphae  ");
     assert!(titled.ends_with("  2 of 2"), "both quests: {titled}");
     // A quest's cells follow the node: one that takes up another
     // quest leaves the list, which says so in its own words, and
@@ -672,7 +672,7 @@ fn return_on_a_quest_goes_in_to_its_cells_and_minus_comes_out_onto_its_row() {
         .any(|row| row.trim() == "no cell works on it now");
     assert!(said, "a cell of another quest is listed: {rows:#?}");
     opened.type_in("-");
-    let titled = opened.starting("Quests  ");
+    let titled = opened.starting("Hyphae  ");
     assert!(titled.ends_with("  1 of 1"), "one quest is left: {titled}");
     let both = opened.rested_on();
     assert!(

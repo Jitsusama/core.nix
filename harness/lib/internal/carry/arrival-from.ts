@@ -48,19 +48,42 @@ export function arrivedFrom(
 	workspaces: string,
 	now: number = Date.now(),
 ): string | undefined {
+	return newestArrival(session, workspaces, now)?.from;
+}
+
+/** An arrival of a session here, as its record says it. */
+export interface Arrived {
+	/** The folder of `workspaces` its record lies under. */
+	readonly under: string;
+	readonly at: number;
+	/** The machine it came from. */
+	readonly from: string;
+	/** The record whole, as it was read. */
+	readonly record: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * `session`'s newest arrival here, by the same records and the same
+ * care as {@link arrivedFrom}.
+ */
+export function newestArrival(
+	session: string,
+	workspaces: string,
+	now: number = Date.now(),
+): Arrived | undefined {
 	if (!PLAIN.test(session)) return undefined;
-	let newest: { readonly at: number; readonly from: string } | undefined;
-	for (const quest of questsIn(workspaces)) {
-		const record = arrivalIn(join(workspaces, quest), session);
+	let newest: Arrived | undefined;
+	for (const under of questsIn(workspaces)) {
+		const arrival = arrivalIn(join(workspaces, under), session);
 		if (
-			record !== undefined &&
-			record.at <= now + AHEAD_MS &&
-			(newest === undefined || record.at > newest.at)
+			arrival !== undefined &&
+			arrival.at <= now + AHEAD_MS &&
+			(newest === undefined || arrival.at > newest.at)
 		) {
-			newest = record;
+			newest = { under, ...arrival };
 		}
 	}
-	return newest?.from;
+	return newest;
 }
 
 /** The folders of `workspaces`, by name; none where it can't be listed. */
@@ -77,7 +100,7 @@ function questsIn(workspaces: string): string[] {
 function arrivalIn(
 	scratch: string,
 	session: string,
-): { readonly at: number; readonly from: string } | undefined {
+): Omit<Arrived, "under"> | undefined {
 	let record: unknown;
 	try {
 		record = recordRead(scratch, session);
@@ -87,5 +110,5 @@ function arrivalIn(
 	}
 	if (!isRecord(record) || !isMachineName(record.from)) return undefined;
 	const at = typeof record.at === "string" ? Date.parse(record.at) : Number.NaN;
-	return Number.isNaN(at) ? undefined : { at, from: record.from };
+	return Number.isNaN(at) ? undefined : { at, from: record.from, record };
 }

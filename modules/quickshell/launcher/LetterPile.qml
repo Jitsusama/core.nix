@@ -63,6 +63,50 @@ QtObject {
     // After the turn that changed them, so the act that ended a letter is
     // through with the launcher before the next opens under it.
     onStandingChanged: Qt.callLater(pile.followed)
+    // The talks his kept answers named that their sessions have said they took, by
+    // the receipts the agents daemon serves beside a session's talks, as one line,
+    // which tells only as it changes: the receipts are said again as they were at
+    // every hearing. The kept answer itself says taken only where that came before
+    // the node's word, and never when (TalkReceipts.js's receipted). What the daemon
+    // holds is changed in place and tells nothing, so Agents' count of its talks'
+    // moves is read here for this to be read again as a receipt comes.
+    readonly property string takenNow: {
+        const agents = now.source("agents");
+        void agents?.talksMoves;
+        const kept = agents?.answeredTo ?? {};
+        const said = to => agents?.rowsKind?.held?.[`talks:agents:${to}`]?.receipts ?? [];
+        return Object.keys(kept).map(to => (kept[to] ?? []).map(one => one.talk)
+            .filter(talk => said(to).some(each => each?.id === talk
+                && each.stage === "taken")).join(" ")).filter(talks => talks !== "")
+            .join(" ");
+    }
+    // When each was first heard taken here, by its talk, which Letters.withSession
+    // holds its ask out from; laid anew as a hold ends, so what reads it reads again,
+    // without those whose answers are kept no more.
+    property var took: ({})
+    onTakenNowChanged: {
+        const fresh = takenNow.split(" ").filter(talk => talk !== ""
+            && took[talk] === undefined);
+        if (fresh.length === 0)
+            return;
+        const stamped = Object.assign({}, took);
+        for (const talk of fresh)
+            stamped[talk] = Date.now();
+        took = stamped;
+        holds.restart();
+    }
+    readonly property Timer holds: Timer {
+        interval: Letters.takenHolds()
+        onTriggered: {
+            const kept = pile.now.source("agents")?.answeredTo ?? {};
+            const named = talk => Object.keys(kept).some(to => (kept[to] ?? [])
+                .some(one => one.talk === talk));
+            const still = {};
+            for (const talk of Object.keys(pile.took).filter(named))
+                still[talk] = pile.took[talk];
+            pile.took = still;
+        }
+    }
 
     // What For You weighs as needing him now, each named as For You names
     // it, and the pieces that want him this minute: the machine's own, as
@@ -76,7 +120,7 @@ QtObject {
     // wait in (modules/google/Starting.qml), so no letter names, times or
     // joins another meeting than theirs. A session's ask he has answered
     // is none of it from the moment the node has put his answer, though
-    // its session asks it still until it takes that (answered).
+    // its session asks it still, nor one he has written to (left).
     function things() {
         const from = item => item.kind === "agent" ? "session"
             : item.toDo !== undefined ? "todo" : item.kind;
@@ -89,7 +133,7 @@ QtObject {
             does: item.kind === "do",
             since: item.thing?.since ?? null,
             item
-        })).map(thing => Object.assign(thing, { answered: answered(thing) }));
+        })).map(thing => Object.assign(thing, { answered: left(thing) }));
         const wanting = Facts.all.filter(fact => fact.entry.mark !== null
             && fact.entry.mark !== "forYou" && fact.piece?.present && fact.piece.active
             && fact.piece.wants);
@@ -105,17 +149,48 @@ QtObject {
         return Letters.pile(ours.concat(pieces));
     }
 
-    // Whether he has answered what a session asks (Letters.answeredBy), by
-    // the answers the shell keeps for that session. One the daemon keeps
-    // while its session is unheard is answered through the daemon, which
-    // says of it on its own row.
-    function answered(thing) {
+    // Whether the ask `thing` is waits on its session and on him no more (has). One
+    // the daemon keeps while its session is unheard is answered through the daemon,
+    // which says of it on its own row.
+    function left(thing) {
         if (thing.from !== "session" || (thing.item.unheard ?? null) !== null)
             return false;
+        return has(thing.item.cell().address, wantOf(thing).want);
+    }
+
+    // Whether what the session at `address` asks, `asked` as the agents daemon serves
+    // it, waits on that session: he has written to it, or the node has put his answer
+    // to it and its session is yet to take that or took it this moment
+    // (Letters.withSession), by the answers the shell keeps for the session.
+    function has(address, asked) {
+        const to = String(address).toUpperCase();
+        return Letters.withSession({ list: now.source("agents")?.answeredTo?.[to], took },
+            { want: asked?.answers?.want, says: TalkAnswers.asksOf(asked),
+                writtenTo: asked?.writtenTo }, Date.now());
+    }
+
+    // His answer to the ask `thing` is that its session took and asks again past
+    // (Letters.answeredBefore): what he answered, when, and whether in his `own`
+    // words, which it is unless it names an answer the ask lists or the row that
+    // agrees to its choice. Null with none kept, as for one whose session is unheard.
+    function answeredBefore(thing) {
+        if (thing.from !== "session" || (thing.item.unheard ?? null) !== null)
+            return null;
         const asked = wantOf(thing).want;
-        const address = String(thing.item.cell().address).toUpperCase();
-        return Letters.answeredBy(now.source("agents")?.answeredTo?.[address],
-            asked?.answers?.want, TalkAnswers.asksOf(asked));
+        const to = String(thing.item.cell().address).toUpperCase();
+        const one = Letters.answeredBefore({ list: now.source("agents")?.answeredTo?.[to],
+            took }, { want: asked?.answers?.want, says: TalkAnswers.asksOf(asked) });
+        const named = (asked?.answers?.choices ?? [])
+            .map(each => String(each.label ?? each.value))
+            .concat(Words.name("on:waiting:goWith"));
+        return one === null ? null : { words: one.words, at: Letters.when(one.at),
+            own: !named.includes(one.words) };
+    }
+
+    // The same of a session's first ask, which For You's row and count read
+    // (Now.qml's askAnswered), so the pile and they can't part.
+    function answered(address) {
+        return has(address, now.source("agents")?.wantOf(address) ?? null);
     }
 
     // The thing whose letter the place holds: the one opened while it
@@ -196,7 +271,9 @@ QtObject {
             const listed = agreed ? Object.assign({}, parts, { recommended: "" }) : parts;
             return { triggered: asked.title, is: asked.line,
                 holds: String(parts.holdsUp || asked.title),
-                led, labelled: Letters.labelled(served ? null : listed, tells),
+                led, labelled: Letters.labelled(served ? null : listed, tells)
+                    .concat(Letters.againSaid(answeredBefore(thing), tells,
+                        now.forYouSaid(Date.now()).clock)),
                 since: thing.since };
         }
         if (thing.from === "todo") {
@@ -498,7 +575,7 @@ QtObject {
         open();
         now.launcher.unchosen();
         const listed = now.forYouBands.all.some(item => item.kind === "agent"
-            && answered({ from: "session", item }));
+            && left({ from: "session", item }));
         if (on === "" && !listed)
             now.launcher.say([[said.none ?? "", ""]], true);
     }

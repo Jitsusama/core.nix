@@ -36,32 +36,46 @@ says what crosses between machines and how clients speak to a node.
   session is a session. «Room» stays only where it is how much more
   a machine can take, where it takes no plural, no article that names
   a machine, and «capacity» could stand in its place. The names that
-  still hold either word leave by their owners' heads, in steps that
-  lose no line a build or a kept file reads, and meanwhile they only
-  fall: `tests/sources/old.rs` counts, in each Rust file under `src`,
-  `tests` and `benches`, the words of its names, of its strings that
-  hold no space and of its path that hold either, and
-  `tests/old-words.txt` says how many each file may hold. A file with
-  more than its line is refused, and so is a file with no line; a
-  file with fewer passes, and the names' cell lowers its line. What
-  only falls is the lines' sum, which main's copy of `nix/counts.sh`
-  holds to main's: a head that moves such a name from one file to
-  another, as a split of a long file does with a word it may not yet
-  change, lowers the one line and raises or adds the other, and a
-  head that adds one passes only where the lines' sum doesn't rise:
-  into a file whose line stands above what the file holds, or beside
-  a lowering of such a line elsewhere by as much. Each such line is
-  the names' cell's to lower to its file, so that none is left to
-  spend. A word that stays is a line of
-  `tests/old-words-kept.txt`, a file, the word and why, and a new line
-  there waits on the lead's yes by sha: so does the line of a head
-  that must write the old word anew to hold that it is still read,
-  which goes when the reading does. Not counted: prose, which is each
-  file's owner's to mend, and what is no Rust.
+  still hold either word only fall: `tests/sources/old.rs` counts
+  them by file against `tests/old-words.txt`, as its opening note
+  says, and refuses a file past its line and a sum that rises. A word
+  that stays is a line of `tests/old-words-kept.txt`, a file, the
+  word and why. Prose is each file's owner's to mend.
 - The mesh's own folders are read and written as the mesh writes them,
   so pi sessions never notice the node.
 - A lint is silenced only with `#[expect]` and its reason.
 - A test waits on the change it needs, never on a fixed sleep.
+- A head merges when its checks pass and is read where it landed; a
+  finding is a row for its writer's next head and holds nothing.
+  Asked of the lead before a push: a new name on the wire that the
+  node reads or says, a refusal taken away, a new line of
+  `tests/old-words-kept.txt`, and a new sentence a model or the
+  person reads. A line that says a push, a merge, a run's end or a
+  green names the lead never, and by address only a cell whose work
+  it changes.
+- No row is put off to a day the person did not pass in. A known
+  wrong in a landing line says «mended now in HEAD», «waits on X»,
+  a need's id or «dropped».
+- A page of `protocol/` says what is so now: no date, no person, no
+  incident. An older node is «a node from before this», and a head
+  that changes what a page describes changes the page with it.
+- A page's prose wraps at 72; a link or a code line may run past.
+- A refusal is under 240 characters, names its machine first and
+  ends on a way that works.
+- A row in a table many heads add to goes where its subject stands,
+  never at the end. A `RETRIES.md` row is a file under `retries/`,
+  named as its section 1 says.
+- `RETRIES.md` holds what waits on, or asks again of, a machine, a
+  node or a person. A bound that only ages a figure is said with the
+  figure, one bounded ask is a sentence of its page, and a test that
+  runs itself again gets no row.
+- A page or list that main and a head both moved keeps the head's
+  gate where git joins them clean and the head's lines are unchanged.
+- A new command names its heading in `HEADINGS`
+  (`src/main/helped.rs`).
+- The crate is built on a machine lent for builds, never in a
+  session's scratch beside sessions. A run builds with
+  `CARGO_INCREMENTAL=0`; a session's own builds keep the cache.
 - The repository is public, so nothing names a real machine, employer,
   account or place: machines are kestrel, osprey, skiff and tern, and
   addresses come from the documentation ranges. The `names-stay-out`
@@ -301,8 +315,8 @@ How this repository keeps Joel's repository standard:
   no page, no line main changed lies ten lines or fewer from one the
   head changed; a page under this folder is set aside from that
   reading, and where both moved one a case reads (`PROTOCOL.md`,
-  `RETRIES.md`, a page under `protocol/` or `tests/calls.md`) its
-  writer runs the pages' programs ready names again on the merge's
+  `RETRIES.md`, one under `protocol/` or `retries/`, `tests/calls.md`)
+  its writer runs the pages' programs ready names again on the merge's
   tree, and nothing else for it; no name the head takes out of this
   folder's Rust, and no quoted string it takes out or rewords under
   this folder, is in a line main added under it since, a name being
@@ -320,9 +334,9 @@ How this repository keeps Joel's repository standard:
   their counts said with the landing, and a red there is the writer's
   revert inside ten minutes. Any one unmet, the run is asked again as
   above.
-  Where the only files of the head main moved are `PROTOCOL.md`, a
-  page under `protocol/` or `RETRIES.md`, that run is the three
-  programs that read the pages,
+  Where the only files of the head main moved are `PROTOCOL.md`,
+  `RETRIES.md`, a page under `protocol/` or `retries/`, that run is
+  the three programs that read the pages,
   `cargo test --test written --test mission_written --test idle_written`,
   the pages' own cases,
   `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .`

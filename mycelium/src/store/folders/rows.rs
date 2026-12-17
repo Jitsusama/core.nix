@@ -52,7 +52,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rustix::fs::Stat;
 
-use super::{SAID, plain_at};
+use super::plain_at;
 use crate::facts::Machine;
 
 /// How long after a file's last change, in nanoseconds, a reading of it
@@ -76,6 +76,9 @@ thread_local! {
     /// the epoch, where a test says so outright.
     static ASKED: std::cell::Cell<Option<i128>> =
         const { std::cell::Cell::new(None) };
+    /// How many machine rows this thread's asks were handed copies of
+    /// ([`super::marked`]).
+    pub(crate) static COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Now, in nanoseconds since the epoch, as a file's times are counted.
@@ -207,19 +210,6 @@ impl<T> Default for Rows<T> {
             #[cfg(test)]
             opened: AtomicU64::new(0),
         }
-    }
-}
-
-impl Rows {
-    /// Every machine a row of `claims` now says, in the order of the
-    /// rows' file names; none where the folder can't be listed.
-    pub(super) fn read(&self, claims: &Path) -> Vec<Machine> {
-        let mut machines = Vec::new();
-        let parse = |bytes: &[u8]| serde_json::from_slice(bytes).ok();
-        self.each((claims, SAID), parse, |_, machine: &Machine| {
-            machines.push(machine.clone());
-        });
-        machines
     }
 }
 

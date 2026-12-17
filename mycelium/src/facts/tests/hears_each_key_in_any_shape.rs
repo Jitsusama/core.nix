@@ -32,7 +32,7 @@ const TYPED: [&str; 7] = [
 /// `serde_json` makes a value of a map of that name by reading the
 /// text under it. It fails where the word costs any of them the
 /// record.
-fn kept_by_each(key: &str, word: &str) -> Vec<(&'static str, Value)> {
+pub(super) fn kept_by_each(key: &str, word: &str) -> Vec<(&'static str, Value)> {
     let record = said_alone(key, word);
     let mut kept = vec![("text", kept_alone(key, word))];
     for (reader, read) in held_first(&record) {
@@ -600,7 +600,7 @@ fn a_word_in_another_shape_under_a_typed_key_is_none_said_and_costs_no_record() 
 
 /// Each key a record reads through the one reader of a heard word,
 /// with a word of it that a record keeps.
-pub(super) const KEYS: [(&str, &str); 17] = [
+pub(super) const KEYS: [(&str, &str); 18] = [
     (
         "declared",
         "{\"reach\":[],\"outlives\":[],\"costs_money\":false,\"taints\":[]}",
@@ -611,6 +611,7 @@ pub(super) const KEYS: [(&str, &str); 17] = [
     ("talked", "{\"TERN01\":1}"),
     ("attended", "true"),
     ("keeps_unattended", "true"),
+    ("takes_hyph", "true"),
     ("state", "\"ready\""),
     ("held_for", "\"agents\""),
     ("updated", "{\"step\":\"switched\"}"),

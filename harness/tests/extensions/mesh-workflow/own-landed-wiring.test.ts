@@ -5,14 +5,7 @@
  * says a change found merged that nobody said landed.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,15 +29,20 @@ import {
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
+import {
+	folder,
+	removeAll,
+} from "../../lib/internal/carry/support/machines.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const PULL = "https://github.com/acme/widgets/pull/1";
 
+const made: string[] = [];
 let dir: string;
 let looks: string;
 let sessions: string;
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "own-landed-wiring-"));
+	dir = folder(made, "own-landed-wiring");
 	looks = join(dir, "looks");
 	sessions = join(dir, "sessions");
 	mkdirSync(looks);
@@ -54,7 +52,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	vi.useRealTimers();
-	rmSync(dir, { recursive: true, force: true });
+	removeAll(made);
 });
 
 /** The session whose mesh this is. */

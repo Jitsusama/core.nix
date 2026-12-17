@@ -17,7 +17,6 @@ import {
 	arrivalHomeOf,
 	sayArrivalHome,
 } from "../../../../lib/internal/carry/arrival-home.ts";
-import { arrivingHere } from "../../../../lib/internal/carry/arriving-here.ts";
 import {
 	carryAway,
 	carryQuestTrees,
@@ -32,12 +31,11 @@ import {
 	treesLeftBy,
 	treesLeftIn,
 } from "../../../../lib/internal/carry/trees-left.ts";
-import { sessionAddress } from "../../../../lib/mesh/address.ts";
-import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
 	arrivals,
 	fakeClock,
+	handedHere,
 	QUEST,
 	SESSION,
 	scratchOf,
@@ -103,24 +101,7 @@ function saying(treesLeft: unknown): Handover {
 }
 
 /** What the machine hands an arrival of the session, and what it heard. */
-function here(steers = folder(made, "steer")) {
-	const warned: string[] = [];
-	const handed = arrivingHere({
-		session: SESSION,
-		quest: folder(made, "quest"),
-		registry: folder(made, "registry"),
-		steers,
-		records: folder(made, "records"),
-		room: undefined,
-		say: () => {},
-		warn: (line) => warned.push(line),
-	});
-	const told = () =>
-		takeSteers(inboxOf(steers, sessionAddress(SESSION)), "1").steers.map(
-			({ text }) => text,
-		);
-	return { handed, warned, told };
-}
+const here = (steers?: string) => handedHere(made, steers);
 
 describe("the trees a carry leaves where they stood", () => {
 	it("names one on no branch in the done file, with why and the commit it stood at", async () => {

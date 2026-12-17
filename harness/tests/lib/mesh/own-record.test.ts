@@ -24,7 +24,6 @@ import {
 import { keepOfCommit } from "../../../lib/mesh/looks/trunk-held.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import {
-	heldByEvery,
 	type OwnRecordPlaces,
 	ownMission,
 	ownRecordCounted,
@@ -140,6 +139,11 @@ describe("a session's own record, counted", () => {
 		["nobody", {}, { by: "nobody" }],
 		["nobody, in an empty line", { asker: "" }, { by: "nobody" }],
 		["a cell", { asker: "FZ9MFJ" }, { by: "cell", address: "FZ9MFJ" }],
+		[
+			"the cell its work split from, where it names no asker",
+			{ "split-from": "tern02" },
+			{ by: "cell", address: "TERN02" },
+		],
 	])(
 		"reads who the quest's record names as its asker: %s",
 		(_who, extra, asker) => {
@@ -368,23 +372,40 @@ describe("how far a quest's landings came", () => {
 		return id;
 	}
 
-	it("counts a landing as reached where the build held against holds its merge, and as merged and not reached where it doesn't yet", () => {
+	/** The quest's reading against what is kept of `built`'s machines. */
+	const against = (id: string, ...built: ReturnType<typeof machine>[]) => {
+		const read = ownRecordCounted(places(), id, QUIET, {
+			trunkHeld: held(),
+			built,
+		});
+		return { landed: read.landed, machines: read.machines, open: read.open };
+	};
+	const BOTH = [machine("kestrel", KESTREL), machine("osprey", OSPREY)];
+
+	it("counts a landing as reached where the build held against holds its merge, as merged and not reached where it doesn't yet, and that one as open", () => {
 		const id = landedTwice();
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON - 2 * HOUR, NOON);
 
-		const read = ownRecordCounted(places(), id, QUIET, [
-			{ repository: WIDGETS, made: NOON - 2 * HOUR },
-		]);
-
-		expect(read.landed).toEqual({ reached: 1, mergedOnly: 1, unknown: 0 });
+		expect(against(id, machine("kestrel", KESTREL))).toEqual({
+			landed: { reached: 1, mergedOnly: 1, unknown: 0 },
+			machines: { read: ["kestrel"], unknown: [] },
+			open: 1,
+		});
 	});
 
-	it("counts every landing as not known where nothing is held against", () => {
+	it("counts every landing as not known, names no machine and counts none open, where nothing is held against or no machine says its build", () => {
 		const id = landedTwice();
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);
+		const unknown = { reached: 0, mergedOnly: 0, unknown: 2 };
 
-		expect(ownRecordCounted(places(), id, QUIET).landed).toEqual({
-			reached: 0,
-			mergedOnly: 0,
-			unknown: 2,
+		expect(ownRecordCounted(places(), id, QUIET)).toMatchObject({
+			landed: unknown,
+			open: 0,
+		});
+		expect(against(id)).toEqual({
+			landed: unknown,
+			machines: undefined,
+			open: 0,
 		});
 	});
 
@@ -393,62 +414,41 @@ describe("how far a quest's landings came", () => {
 		keepOfCommit(held(), KESTREL, WIDGETS, NOON - 2 * HOUR, NOON);
 		keepOfCommit(held(), OSPREY, WIDGETS, NOON - 5 * HOUR, NOON);
 
-		const every = heldByEvery(held(), [
-			machine("kestrel", KESTREL),
-			machine("osprey", OSPREY),
-		]);
-
-		expect(every.map((one) => one.made).sort()).toEqual([
-			NOON - 5 * HOUR,
-			NOON - 2 * HOUR,
-		]);
-		expect(ownRecordCounted(places(), id, QUIET, every).landed).toEqual({
-			reached: 0,
-			mergedOnly: 2,
-			unknown: 0,
+		expect(against(id, ...BOTH)).toEqual({
+			landed: { reached: 0, mergedOnly: 2, unknown: 0 },
+			machines: { read: ["kestrel", "osprey"], unknown: [] },
+			open: 2,
 		});
 	});
 
-	it.each([
-		["was never asked of it", () => {}],
-		[
-			"is built from a commit the repository doesn't hold",
-			() => keepOfCommit(held(), OSPREY, WIDGETS, "not-held", NOON),
-		],
-	])(
-		"holds no point of a trunk where one machine that says its build %s, so nothing of it is said as reached",
-		(_what, keep) => {
-			const id = landedTwice();
-			keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);
-			keep();
-
-			const every = heldByEvery(held(), [
-				machine("kestrel", KESTREL),
-				machine("osprey", OSPREY),
-			]);
-
-			expect(every).toEqual([]);
-			expect(ownRecordCounted(places(), id, QUIET, every).landed.unknown).toBe(
-				2,
-			);
-		},
-	);
-
-	it("holds one machine's point once where two machines are built from one commit", () => {
+	it("leaves out of the deciding a machine built from a commit the repository doesn't hold, and names it as not known", () => {
+		const id = landedTwice();
 		keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);
+		keepOfCommit(held(), OSPREY, WIDGETS, "not-held", NOON);
 
-		expect(
-			heldByEvery(held(), [
-				machine("kestrel", KESTREL),
-				machine("osprey", KESTREL),
-			]),
-		).toEqual([{ repository: WIDGETS, made: NOON }]);
+		expect(against(id, ...BOTH)).toEqual({
+			landed: { reached: 2, mergedOnly: 0, unknown: 0 },
+			machines: { read: ["kestrel"], unknown: ["osprey"] },
+			open: 0,
+		});
 	});
 
-	it("holds nothing where no machine says its build", () => {
+	it("holds a trunk against no machine while one that says its build gave no answer of it, and counts its landings open as the seal does", () => {
+		const id = landedTwice();
 		keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);
 
-		expect(heldByEvery(held(), [])).toEqual([]);
+		expect(against(id, ...BOTH)).toEqual({
+			landed: { reached: 0, mergedOnly: 0, unknown: 2 },
+			machines: { read: [], unknown: ["kestrel", "osprey"] },
+			open: 2,
+		});
+	});
+
+	it("names no machine for a quest that has landed nothing", () => {
+		const id = quest("QEST-20261215-ABC123", { asker: "person" });
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);
+
+		expect(against(id, machine("kestrel", KESTREL)).machines).toBeUndefined();
 	});
 
 	it("names the trunk of each repository the quest landed on once, and none for a change not on trunk or a record that isn't there", () => {

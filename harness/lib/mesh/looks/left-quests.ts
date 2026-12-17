@@ -55,7 +55,7 @@ import { landingFrom } from "../../internal/session/landings.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import { type KeptLanding, kept } from "../landing-history.ts";
 import { ownerFolder, proposedKey, questsKept } from "./own-changes.ts";
-import { dueToAsk, type OwnChange, ownChanges } from "./own-landed.ts";
+import { changesKeptHere, dueToAsk, type OwnChange } from "./own-landed.ts";
 import { awaitsJudging, type SaidLanding } from "./untold.ts";
 
 /** How often, at most, a machine takes a turn at its left quests. */
@@ -231,7 +231,9 @@ export function leftQuests(
 			const folder = ownerFolder(dir, quest);
 			if (now - writtenAt(folder) > LEFT_ASKED_FOR_MS) return [];
 			try {
-				const changes = ownChanges(dir, quest);
+				// This machine's own alone: a change only another machine
+				// said is that machine's to say landed.
+				const changes = changesKeptHere(dir, quest);
 				return changes.some((one) => stillAsked(one, now))
 					? [{ quest, askedAt: askedAt(folder), changes }]
 					: [];

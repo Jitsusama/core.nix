@@ -201,7 +201,7 @@ function roster(key: string, folder: string): string {
 
 /** How an answer opens where something stands in the tree. */
 const STANDS =
-	"this machine says something else stands within it, whoever's quest it is: ";
+	"this machine says something else stands within it, whoever's hypha it is: ";
 
 /** How an answer opens where the machine couldn't be read. */
 const UNSAID = "this machine couldn't say who else stands within it: ";

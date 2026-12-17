@@ -26,15 +26,17 @@ const ALSO_SHOWN = 3;
 const SENT_STANDS_MS = 30000;
 // What a session asks that Joel's words to it answer: its want's answers as the agents
 // daemon serves them (modules/agents/src/wants.rs), while it runs `asking` him. Null for a
-// want he can't answer here, one with no choices or no id, or a session not asking, parked
-// among them, whose words go as a talk. With them, what the want says as it's read
-// (`says`, asksOf's): whoever draws them keeps it, so his Return is held to the ask he was
-// shown, which the want's id doesn't tell from the session's next.
+// want he can't answer here, one with no id, or with no choices that takes no words of his
+// own either, or a session not asking, parked among them, whose words go as a talk. With
+// them, what the want says as it's read (`says`, asksOf's): whoever draws them keeps it, so
+// his Return is held to the ask he was shown, which the want's id doesn't tell from the
+// session's next.
 function asked(want, asking) {
     const answers = want?.answers ?? null;
     const answerable = answers !== null && typeof answers === "object"
         && typeof answers.want === "string" && answers.want !== ""
-        && Array.isArray(answers.choices) && answers.choices.length > 0;
+        && Array.isArray(answers.choices)
+        && (answers.choices.length > 0 || answers.own === true);
     return asking === true && answerable
         ? Object.assign({}, answers, { says: asksOf(want) }) : null;
 }
@@ -95,8 +97,12 @@ function filled(template, fills) {
 }
 
 // What `answers` takes, as one line: its choices' labels in its order, the one it recommends
-// first, and whether his own words go too (`words.choices`, else `words.only`).
+// first, and whether his own words go too (`words.choices`, else `words.only`); his own
+// words alone where it lists no choice (`words.ownOnly`).
 function takes(answers, words) {
+    if (answers.choices.length === 0) {
+        return String(words.ownOnly ?? "");
+    }
     const choices = answers.choices.map(one => String(one.label ?? one.value)).join(" \u00b7 ");
     return filled(answers.own === true ? words.choices : words.only, { choices });
 }

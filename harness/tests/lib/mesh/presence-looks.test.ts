@@ -170,6 +170,61 @@ describe("the looks a session says in its presence", () => {
 	});
 });
 
+// A list on another machine files a look by the kind its session said,
+// as the machine that keeps it does; a look that asks is filed by what
+// it is (PPXNM0's round on core#12928, 16 December).
+describe("the kind of notice a look says in a presence", () => {
+	it("is the one its session said of a look that asks nothing back", () => {
+		const said = looksToSay([look({ noticeKind: "important" })]);
+
+		expect(said?.[0]?.noticeKind, "the presence said no kind").toBe(
+			"important",
+		);
+		expect(
+			looksSaid(JSON.parse(JSON.stringify(said))).looks?.[0]?.noticeKind,
+			"the kind was lost reading the presence back",
+		).toBe("important");
+	});
+
+	it.each([
+		[
+			"offers a choice",
+			{ choices: [{ value: "keep", label: "Keep It" }], asks: true },
+		],
+		["takes the person's own words", { wants: { words: true }, asks: true }],
+	] as const)("is left out of a look that %s", (_, asks) => {
+		const said = looksToSay([look({ noticeKind: "none", ...asks })]);
+
+		expect(said?.[0], "no look was said").toBeDefined();
+		expect(said?.[0], "a look that asks said a kind").not.toHaveProperty(
+			"noticeKind",
+		);
+	});
+
+	it.each(["needs", "urgent", "", 7])(
+		"is left out where a presence read from disk says %j, and the look stands",
+		(word) => {
+			const good = looksToSay([look()])?.[0];
+
+			expect(
+				looksSaid([{ ...good, noticeKind: word }]),
+				"a kind no session may say was read, or the look was lost with it",
+			).toEqual({ looks: [good] });
+		},
+	);
+
+	it("is left out where a presence read from disk says one beside a choice", () => {
+		const asking = looksToSay([
+			look({ choices: [{ value: "keep", label: "Keep It" }], asks: true }),
+		])?.[0];
+
+		expect(
+			looksSaid([{ ...asking, noticeKind: "important" }]),
+			"an ask was read with a kind of notice",
+		).toEqual({ looks: [asking] });
+	});
+});
+
 describe("the looks a presence read from disk says", () => {
 	it("reads back what a session said, whole", () => {
 		const said = looksToSay([

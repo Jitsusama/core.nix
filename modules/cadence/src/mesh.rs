@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 mod named;
+mod person;
 mod roles;
 
 /// Where the harness keeps the mesh and its parked sessions.
@@ -79,10 +80,46 @@ pub struct Presence {
     /// What it waits to be answered on, when it asked; null otherwise.
     #[serde(default)]
     pub wanting: serde_json::Value,
+    /// The lines its strip pins above its input, as the standing tool
+    /// writes them: what it says it waits on is under `waitingOn`.
+    #[serde(default)]
+    pub strip: serde_json::Value,
     /// The machine it runs on, when the mesh mirrored it from another: its
     /// pid and boot are that machine's, so only its state says it's there.
     #[serde(default)]
     pub machine: Option<String>,
+    /// Whether a person wrote in its log, where it says so with a bool;
+    /// whatever else stands there is read as none (see
+    /// `Presence::driven`), and never as a presence that can't be read.
+    #[serde(default)]
+    pub driven: serde_json::Value,
+    /// When its person last wrote in it, read the same way (see
+    /// `Presence::spoke`).
+    #[serde(default)]
+    pub spoken_at: serde_json::Value,
+    /// The background work it has out, as its harness lists it: each
+    /// entry's `job` is the id the harness counts up for a job its pi
+    /// starts, the one its running note names it by.
+    #[serde(default)]
+    pub waits: serde_json::Value,
+    /// When its pi began, as its harness says.
+    #[serde(default)]
+    pub began: serde_json::Value,
+}
+
+/// When `strip`, a presence's, last named what its session waits on, in
+/// seconds: the moment of its `waitingOn` line, where that line holds
+/// words. A session writes the line with the standing tool and clears it
+/// once what it names has come, so one with no words, or with no moment
+/// that reads, names no wait.
+#[must_use]
+pub fn named_wait(strip: &serde_json::Value) -> Option<i64> {
+    let line = &strip["waitingOn"];
+    line["text"]
+        .as_str()
+        .filter(|text| !text.trim().is_empty())?;
+    let at: jiff::Timestamp = line["at"].as_str()?.parse().ok()?;
+    Some(at.as_second())
 }
 
 /// The pi hosts' rosters, by host: the sessions each holds, or none when
@@ -273,6 +310,13 @@ impl Presence {
             .as_str()
             .map(str::trim)
             .filter(|next| !next.is_empty())
+    }
+
+    /// When it last named what it waits on, where its strip names it
+    /// (see `named_wait`).
+    #[must_use]
+    pub fn named_wait(&self) -> Option<i64> {
+        named_wait(&self.strip)
     }
 
     /// Whether its process runs: a pi of its own, or the shared pi host
@@ -1298,7 +1342,12 @@ mod tests {
             hosted: None,
             doing: serde_json::Value::Null,
             wanting: serde_json::Value::Null,
+            strip: serde_json::Value::Null,
             machine: None,
+            driven: serde_json::Value::Null,
+            spoken_at: serde_json::Value::Null,
+            waits: serde_json::Value::Null,
+            began: serde_json::Value::Null,
         };
         assert!(alive(Some(&parked), |_| false));
         let gone = Presence {
@@ -1313,6 +1362,79 @@ mod tests {
         assert!(!alive(Some(&gone), |_| false));
         assert!(alive(Some(&gone), |pid| pid == 7));
         assert!(!alive(None, |_| true));
+    }
+
+    /// A strip's wait is the moment of its `waitingOn` line where that
+    /// line holds words: 100,000 s is 1970-01-02T03:46:40Z.
+    #[test]
+    fn a_strip_names_a_wait_only_in_words_with_a_moment_that_reads() {
+        let at = "1970-01-02T03:46:40Z";
+        let line = |line: serde_json::Value| serde_json::json!({ "waitingOn": line });
+        for (strip, named, why) in [
+            (
+                line(serde_json::json!({"text": "a laptop update", "at": at})),
+                Some(100_000),
+                "a wait in words with its moment",
+            ),
+            (
+                line(serde_json::json!({"text": "an update", "at": "1970-01-02T03:46:40.750Z"})),
+                Some(100_000),
+                "a moment with a part of a second",
+            ),
+            (
+                line(serde_json::json!({"text": " \n", "at": at})),
+                None,
+                "a line of blanks",
+            ),
+            (
+                line(serde_json::json!({"text": "", "at": at})),
+                None,
+                "a line cleared",
+            ),
+            (
+                line(serde_json::json!({"at": at})),
+                None,
+                "a line with no words at all",
+            ),
+            (
+                line(serde_json::json!({"text": "a laptop update"})),
+                None,
+                "words with no moment",
+            ),
+            (
+                line(serde_json::json!({"text": "a laptop update", "at": "soon"})),
+                None,
+                "a moment that doesn't read",
+            ),
+            (
+                line(serde_json::json!({"text": "a laptop update", "at": 100_000})),
+                None,
+                "a moment written as a number",
+            ),
+            (
+                line(serde_json::json!("a laptop update")),
+                None,
+                "a line of bare words",
+            ),
+            (
+                serde_json::json!({"now": {"text": "resting", "at": at}}),
+                None,
+                "another line of the strip",
+            ),
+            (serde_json::Value::Null, None, "a null strip"),
+        ] {
+            let presence: Presence =
+                serde_json::from_value(serde_json::json!({"session": "s", "strip": strip}))
+                    .expect("a presence");
+            assert_eq!(presence.named_wait(), named, "{why}");
+        }
+        let bare: Presence =
+            serde_json::from_value(serde_json::json!({"session": "s"})).expect("a presence");
+        assert_eq!(
+            bare.named_wait(),
+            None,
+            "a presence that writes no strip named a wait"
+        );
     }
 
     #[test]

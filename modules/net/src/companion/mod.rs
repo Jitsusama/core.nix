@@ -3,6 +3,8 @@
 //!
 //! - `opack`: Apple's binary encoding, which every message is written in.
 //! - `link`: the frames messages go in, and pairing through them.
+//! - `session`: the sealed frames past pair-verify, and asking over them.
+//! - `remote`: the apps, opening one and the remote's keys.
 //!
 //! Pairing is `HomeKit`'s own pair-setup (homekit/pairing.rs), framed for
 //! Companion Link: the Apple TV shows a four-digit code at the first step,
@@ -11,6 +13,10 @@
 
 pub mod link;
 pub mod opack;
+pub mod remote;
+pub mod session;
+
+use std::io;
 
 use ring::rand::SystemRandom;
 use terminal_kit::{Context, Exit, Failure};
@@ -51,13 +57,8 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
     }
     let mac = homekit::unshelved(device, Shelf::APPLE_TV)?;
     let address = homekit::address(device)?;
-    let port = discover::listening_for(address, Service::COMPANION).map_err(|error| {
-        Failure::new(
-            Exit::Unavailable,
-            format!("{} didn't say where it takes Companion Link", device.name),
-        )
-        .because(error.to_string())
-    })?;
+    let port = discover::listening_for(address, Service::COMPANION)
+        .map_err(|error| unlistening(device, &error))?;
     let random = SystemRandom::new();
     let controller = Controller::new(&random).map_err(|why| homekit::missed(&device.name, why))?;
     let mut stream = homekit::connected(&device.name, address, port, ANSWERED)?;
@@ -85,6 +86,16 @@ fn hex(text: &str) -> Vec<u8> {
         .step_by(2)
         .map(|at| u8::from_str_radix(&text[at..at + 2], 16).expect("hex"))
         .collect()
+}
+
+/// Why the Apple TV `device` wasn't asked: it didn't say over mDNS where
+/// it takes Companion Link, for the reason `error`.
+fn unlistening(device: &Device, error: &io::Error) -> Failure {
+    Failure::new(
+        Exit::Unavailable,
+        format!("{} didn't say where it takes Companion Link", device.name),
+    )
+    .because(error.to_string())
 }
 
 #[cfg(test)]

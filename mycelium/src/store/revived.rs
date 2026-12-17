@@ -2,7 +2,7 @@
 //! it, and what is said where its node then stays silent.
 
 use super::Store;
-use crate::facts::{ArrivalFence, Attended, Readiness};
+use crate::facts::{ArrivalFence, Attended, Readiness, TakesHyph};
 
 /// Puts `machine`'s record back as ready, where it reads out of reach, as
 /// a link is let in with it: the link carries it whether or not its node
@@ -16,10 +16,13 @@ use crate::facts::{ArrivalFence, Attended, Readiness};
 /// the link dropped may be another run's, and a link's end measuring
 /// alone says neither, so a carry there is judged as to a node that
 /// doesn't tell, and a session it would have taken stays where it
-/// runs. The rest it said is kept, though as old: what it declares,
-/// without which no carry lands there at all, and whether it fences
-/// held starts, which an end measuring alone says by its build
-/// whatever its node does.
+/// runs. Four more are its node's word alone and go with them: what
+/// it ran for the machines beside it, which machine made it, the
+/// machines its own links stood with, and whether its build reads a
+/// hypha's id, which is left at no. The rest it said is kept, though
+/// as old: what it declares, without which no carry lands there at
+/// all, and whether it fences held starts, which an end measuring
+/// alone says by its build whatever its node does.
 ///
 /// It answers whether a word was dropped so, for the link to log once
 /// it knows the node stays silent ([`unsaid_still`]): let in, a link
@@ -66,6 +69,10 @@ fn put_back(store: &impl Store, machine: &str, standing: bool) -> Revived {
     // before the drop: its link's end says them anew with its
     // machine, and until it does none is known to stand.
     said.stands.clear();
+    // And whether its build reads a hypha's id: a yes kept from
+    // before the drop would have a record renamed there to an id
+    // the node that runs now, on an older build, passes over.
+    said.takes_hyph = TakesHyph::Unread;
     match store.put_machine(&said) {
         Ok(()) if told => Revived::Unsaid,
         Ok(()) => Revived::Whole,
@@ -93,6 +100,9 @@ pub enum Revived {
 /// Logs that `machine`, put back as ready with a word of its node's
 /// dropped ([`reached`]), still says neither, where it does: the
 /// refusal a carry there then gets names only a node too old to say.
+/// Whether its build reads a hypha's id was left at no with them, so
+/// the line says that too: no record is renamed there meanwhile, and
+/// nothing else says why.
 /// Asked at its link's first keep, a minute on, by when a node that
 /// answered as the link opened has said its machine, or as the link
 /// ends where that comes first.
@@ -104,8 +114,9 @@ pub fn unsaid_still(store: &impl Store, machine: &str) {
     });
     if silent {
         said!(
-            "{machine} is back in reach: who works there, and whether it keeps the fence an \
-             arrival declares, go unsaid until its node says its machine again"
+            "{machine} is back in reach: who works there, whether it keeps the fence an \
+             arrival declares and whether its build reads a hypha's id go unsaid until its \
+             node says its machine again"
         );
     }
 }

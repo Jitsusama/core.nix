@@ -61,7 +61,8 @@
 # until a later run owes test:host. A head made again on main and run
 # whole meets both, and so does a kept run told MAIN_SHA, which runs
 # the whole gate at what git makes of the head and the main it
-# names, for that main. No merged run is weighed where both moved a path,
+# names, for that main. No merged run is weighed where both moved a path
+# that main's both-moved-by-rules.txt doesn't give to the rules alone,
 # and that head is made again on main, nor where main holds the
 # package as the head left it, where none is owed.
 
@@ -79,10 +80,13 @@
 # head's own copy lies. Main changing one of those changes no judge,
 # so a pass made before it stands. A program that a shell script comes
 # to run from its own folder is named here with it:
-# the-gate-lists-what-main-judges.test.ts fails until it is.
+# the-gate-lists-what-main-judges.test.ts fails until it is. The
+# merged run reads one list more off main's laid copy: the paths both
+# moved that the rules alone speak for.
 harness/scripts/*.sh
 harness/scripts/host-reach.ts
 harness/scripts/judged-by-main.txt
+harness/scripts/both-moved-by-rules.txt
 
 # The rules that count, their lists that only shrink, the rules that
 # hold the type check's settings and what the other checks run, and

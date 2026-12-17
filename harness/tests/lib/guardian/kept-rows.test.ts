@@ -1,24 +1,18 @@
 /**
  * The file a session's rows are kept in, so a start of the session
  * raises again what it held for its person's word: what it reads as
- * a row, what it reads as none, and when it goes.
+ * a row, what it reads as none, and when it goes. The sweep itself
+ * is tested where it lives (tests/lib/internal/files/swept-daily.test.ts).
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	rmSync,
-	statSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	dropKeptRowsOf,
 	type KeptRow,
+	keptRowOf,
 	readKeptRows,
 	sweepKeptRows,
 	takeKeptRows,
@@ -48,13 +42,13 @@ const MERGE: KeptRow = {
 let dir: string;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "kept-rows-"));
+	dir = fs.mkdtempSync(join(tmpdir(), "kept-rows-"));
 });
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 /** Write `text` as the file of the session `id` names. */
 const lies = (id: string, text: string) =>
-	writeFileSync(join(dir, `${id}.json`), text);
+	fs.writeFileSync(join(dir, `${id}.json`), text);
 
 describe("a session's kept rows", () => {
 	it("are read as they were written, each with every word it says", () => {
@@ -78,7 +72,7 @@ describe("a session's kept rows", () => {
 	it("are for their owner alone to read", () => {
 		writeKeptRows("s-1", [CLOSE], dir);
 
-		expect(statSync(join(dir, "s-1.json")).mode & 0o777).toBe(0o600);
+		expect(fs.statSync(join(dir, "s-1.json")).mode & 0o777).toBe(0o600);
 	});
 
 	it("leave no file once none stands", () => {
@@ -86,9 +80,9 @@ describe("a session's kept rows", () => {
 
 		writeKeptRows("s-1", [], dir);
 
-		expect(readdirSync(dir).filter((name) => name.endsWith(".json"))).toEqual(
-			[],
-		);
+		expect(
+			fs.readdirSync(dir).filter((name) => name.endsWith(".json")),
+		).toEqual([]);
 	});
 
 	it("lie in their folder whatever a session is called", () => {
@@ -96,14 +90,14 @@ describe("a session's kept rows", () => {
 
 		expect(readKeptRows("../../elsewhere", dir)).toEqual([CLOSE]);
 		expect(
-			existsSync(join(dir, "..", "..", "elsewhere.json")),
+			fs.existsSync(join(dir, "..", "..", "elsewhere.json")),
 			"a file was written outside the folder",
 		).toBe(false);
 	});
 
 	it("cost nothing where their folder takes no write", () => {
 		const file = join(dir, "a-file");
-		writeFileSync(file, "");
+		fs.writeFileSync(file, "");
 
 		expect(() => writeKeptRows("s-1", [CLOSE], file)).not.toThrow();
 		expect(readKeptRows("s-1", file)).toEqual([]);
@@ -195,7 +189,7 @@ describe("the rows a session takes from the one it carries on from", () => {
 
 		expect(readKeptRows("s-2", dir)).toEqual([CLOSE, MERGE]);
 		expect(
-			existsSync(join(dir, "s-1.json")),
+			fs.existsSync(join(dir, "s-1.json")),
 			"the session it was kept its file",
 		).toBe(false);
 	});
@@ -220,50 +214,60 @@ describe("the rows a session takes from the one it carries on from", () => {
 	});
 });
 
+describe("an act done by another road than its session", () => {
+	it("leaves every session's file without its row, and with the rows of other acts", () => {
+		const retire = { ...CLOSE, key: "seal:retire:H1" };
+		writeKeptRows("s-1", [CLOSE, MERGE], dir);
+		writeKeptRows("s-2", [CLOSE, retire], dir);
+		writeKeptRows("s-3", [MERGE], dir);
+		fs.writeFileSync(join(dir, "note.txt"), "no session's file");
+
+		dropKeptRowsOf([CLOSE.key, retire.key], dir);
+
+		expect(readKeptRows("s-1", dir)).toEqual([MERGE]);
+		expect(readKeptRows("s-2", dir)).toEqual([]);
+		expect(readKeptRows("s-3", dir)).toEqual([MERGE]);
+		expect(fs.readFileSync(join(dir, "note.txt"), "utf8")).toBe(
+			"no session's file",
+		);
+	});
+
+	it("is known as left where any session's file says so of it, as standing where one holds it, and as neither where none does", () => {
+		const none = keptRowOf(CLOSE.key, dir);
+		writeKeptRows("s-1", [CLOSE, { ...MERGE, left: true }], dir);
+		const stands = keptRowOf(CLOSE.key, dir);
+		writeKeptRows("s-2", [{ ...CLOSE, left: true }], dir);
+
+		expect(none).toBeUndefined();
+		expect(stands).toBe("stands");
+		expect(keptRowOf(CLOSE.key, dir)).toBe("left");
+		expect(keptRowOf(CLOSE.key, join(dir, "none"))).toBeUndefined();
+	});
+
+	it("does nothing where no session kept a row", () => {
+		expect(() => dropKeptRowsOf([CLOSE.key], join(dir, "none"))).not.toThrow();
+	});
+});
+
 describe("a sweep of kept rows", () => {
 	/** Say the file of `id` was last written at `at`. */
 	const writtenAt = (id: string, at: number) =>
-		utimesSync(join(dir, `${id}.json`), at / 1000, at / 1000);
+		fs.utimesSync(join(dir, `${id}.json`), at / 1000, at / 1000);
 
-	it("takes away each file nothing wrote to in the time given, and no other", () => {
-		writeKeptRows("old", [CLOSE], dir);
-		writeKeptRows("fresh", [CLOSE], dir);
+	it("takes the file of a session nothing wrote to in the time given, and leaves the sweeper's own", () => {
+		for (const id of ["old", "fresh", "s-1"]) writeKeptRows(id, [CLOSE], dir);
 		writtenAt("old", NOON - 12 * HOUR);
 		writtenAt("fresh", NOON - 12 * HOUR + 1);
+		writtenAt("s-1", NOON - 24 * HOUR);
 
 		sweepKeptRows(NOON, 12 * HOUR, "s-1", dir);
 
 		expect(readKeptRows("old", dir)).toEqual([]);
 		expect(readKeptRows("fresh", dir)).toEqual([CLOSE]);
-	});
-
-	it("leaves the file of the session that sweeps, however old", () => {
-		writeKeptRows("s-1", [CLOSE], dir);
-		writtenAt("s-1", NOON - 24 * HOUR);
-
-		sweepKeptRows(NOON, 12 * HOUR, "s-1", dir);
-
 		expect(readKeptRows("s-1", dir)).toEqual([CLOSE]);
 	});
 
-	it("leaves what is no kept file, and asks nothing of a folder not yet made", () => {
-		mkdirSync(join(dir, "notes"));
-		writeFileSync(join(dir, "README"), "kept rows");
-		utimesSync(join(dir, "README"), 0, 0);
-
-		sweepKeptRows(NOON, 12 * HOUR, "s-1", dir);
-		expect(() =>
-			sweepKeptRows(NOON, 12 * HOUR, "s-1", join(dir, "none")),
-		).not.toThrow();
-
-		expect(readdirSync(dir).sort()).toEqual([".swept", "README", "notes"]);
-	});
-
-	it("is made once a day for the machine, and takes what a writer that died left staged", () => {
-		const staged = join(dir, ".writing", "s-9.json.1.abcd");
-		mkdirSync(join(dir, ".writing"));
-		writeFileSync(staged, "{");
-		utimesSync(staged, (NOON - HOUR) / 1000, (NOON - HOUR) / 1000);
+	it("is made once a day for the machine", () => {
 		sweepKeptRows(NOON, 12 * HOUR, "s-1", dir);
 		writeKeptRows("old", [CLOSE], dir);
 		writtenAt("old", NOON - 24 * HOUR);
@@ -272,9 +276,6 @@ describe("a sweep of kept rows", () => {
 		const within = readKeptRows("old", dir);
 		sweepKeptRows(NOON + 24 * HOUR, 12 * HOUR, "s-1", dir);
 
-		expect(existsSync(staged), "what was staged an hour ago lay on").toBe(
-			false,
-		);
 		expect(within, "it swept twice in a day").toEqual([CLOSE]);
 		expect(readKeptRows("old", dir)).toEqual([]);
 	});

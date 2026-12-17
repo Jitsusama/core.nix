@@ -7,6 +7,11 @@
 use super::super::worker::tests::presence;
 use super::*;
 
+mod chosen;
+mod documents;
+mod lines;
+mod runs;
+
 /// The quests the sessions of [`harbour_dialling`]'s node are on,
 /// HARBOR's last.
 const QUESTS: [&str; 3] = [
@@ -88,6 +93,12 @@ pub(in crate::node::tests) fn stays(address: &str) -> String {
 /// leaves the machine answered: the road, the session and the
 /// answer of each line, in the order of its days and their lines.
 pub(in crate::node::tests) fn judged_in(leaves: &Path) -> Vec<Value> {
+    kept_in(leaves, &["road", "session", "answer"])
+}
+
+/// What each line the folder `leaves` keeps says under each of
+/// `keys`, in the order of its days and their lines.
+fn kept_in(leaves: &Path, keys: &[&str]) -> Vec<Value> {
     let days = fs::read_dir(leaves).into_iter().flatten().flatten();
     let mut days: Vec<PathBuf> = days.map(|day| day.path()).collect();
     days.sort();
@@ -95,7 +106,7 @@ pub(in crate::node::tests) fn judged_in(leaves: &Path) -> Vec<Value> {
     for day in days {
         for line in fs::read_to_string(&day).expect("a day's file").lines() {
             let line: Value = serde_json::from_str(line).expect("a line is JSON");
-            answers.push(json!([line["road"], line["session"], line["answer"]]));
+            answers.push(keys.iter().map(|key| line[*key].clone()).collect());
         }
     }
     answers

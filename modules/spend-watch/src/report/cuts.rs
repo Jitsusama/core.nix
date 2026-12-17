@@ -1,13 +1,12 @@
 //! A period's spend cut one way: the periods and cuts a report is asked
 //! by, its rows, and the cut that names and sums them.
 
-use super::row_of::{RowOf, machine_name, named, short_session};
+use super::row_of::{machine_name, short_session};
 use crate::money::{dollars, percent};
 use crate::picture::Picture;
 use crate::series::{self, Piece, Source};
 use crate::time::Zone;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
 use terminal_kit::Align;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -252,12 +251,12 @@ pub fn agent_name(piece: &Piece) -> String {
 
 /// The fields of a piece its name under a cut is made of, as [`key`]
 /// reads them: pieces alike in these have the same name.
-type Fields<'a> = ([&'a str; 4], i64);
+pub(super) type Fields<'a> = ([&'a str; 4], i64);
 
 /// The fields [`key`] reads of `piece` under `cut`, borrowed, with a
 /// number for what isn't text: whether it has a quest, or its hour for a
 /// day's name.
-fn fields(cut: Cut, piece: &Piece) -> Fields<'_> {
+pub(super) fn fields(cut: Cut, piece: &Piece) -> Fields<'_> {
     let quest = piece.quest.as_deref();
     let has_quest = i64::from(quest.is_some());
     match cut {
@@ -287,8 +286,8 @@ pub(super) fn key(picture: &Picture, cut: Cut, piece: &Piece) -> String {
     match cut {
         Cut::Quest => match &piece.quest {
             Some(quest) => title(picture.root(quest)),
-            None if piece.tool != "pi" => format!("{} (no quest)", piece.tool),
-            None => "no quest".into(),
+            None if piece.tool != "pi" => format!("{} (no hypha)", piece.tool),
+            None => "no hypha".into(),
         },
         Cut::Model => {
             if piece.model.is_empty() {
@@ -365,71 +364,7 @@ pub struct Tally {
 
 /// A period's spend, cut one way.
 pub fn cut(picture: &Picture, period: Period, cut: Cut, top: usize) -> Report {
-    tally(picture, period, cut).report(period, cut, top)
-}
-
-/// A period's spend, cut one way, summed by name.
-pub fn tally(picture: &Picture, period: Period, cut: Cut) -> Tally {
-    tally_of(picture, period, cut).0
-}
-
-/// A period's spend, cut one way, summed by name, and the one session,
-/// machine or repository each name is a row of, where it's one.
-pub fn tally_of(picture: &Picture, period: Period, cut: Cut) -> (Tally, BTreeMap<String, RowOf>) {
-    let (from, to) = period.days(&picture.zone, picture.now);
-    let pieces = picture.between(from, to);
-    // Each name's dollars, whether any are estimated, and its first hour,
-    // gathered first by the fields its name is made of, so a name is made
-    // once a group rather than once a piece: made for each of a month's
-    // pieces under every cut, names were most of what a pass spent on its
-    // reports on 16 November. Groups are kept in the order of their first
-    // piece, so a name's dollars are summed in the same order every pass.
-    let mut at: HashMap<Fields, usize> = HashMap::new();
-    let mut groups: Vec<(f64, bool, i64, &Piece)> = Vec::new();
-    for piece in pieces {
-        let group = *at.entry(fields(cut, piece)).or_insert_with(|| {
-            groups.push((0.0, false, piece.hour, piece));
-            groups.len() - 1
-        });
-        let entry = &mut groups[group];
-        entry.0 += piece.dollars;
-        entry.1 |= piece.source.estimated() && piece.dollars > 0.005;
-        entry.2 = entry.2.min(piece.hour);
-    }
-    // Summed in the order of each name's first group, so a name's dollars
-    // come out the same every pass.
-    let mut places: HashMap<String, usize> = HashMap::new();
-    let mut names: Vec<(String, f64, bool, i64)> = Vec::new();
-    let mut of: BTreeMap<String, Option<RowOf>> = BTreeMap::new();
-    let pieces_named: Vec<&Piece> = groups.iter().map(|group| group.3).collect();
-    let names_of = named(picture, cut, &pieces_named);
-    for ((spent, estimated, first, _), (name, one)) in groups.into_iter().zip(names_of) {
-        // A name two stand under, or one and spend that's of nothing, is
-        // a row of neither.
-        let held = of.entry(name.clone()).or_insert_with(|| one.clone());
-        if *held != one {
-            *held = None;
-        }
-        let at = *places.entry(name.clone()).or_insert_with(|| {
-            names.push((name, 0.0, false, first));
-            names.len() - 1
-        });
-        let entry = &mut names[at];
-        entry.1 += spent;
-        entry.2 |= estimated;
-        entry.3 = entry.3.min(first);
-    }
-    let tally = Tally {
-        at: picture.now,
-        from,
-        to,
-        total: series::total(pieces),
-        estimated: series::estimated(pieces),
-        source: source_line(pieces),
-        names,
-    };
-    let of = of.into_iter().filter_map(|(name, one)| Some((name, one?)));
-    (tally, of.collect())
+    super::grouped::tally(picture, period, cut).report(period, cut, top)
 }
 
 impl Tally {
@@ -500,6 +435,7 @@ impl Tally {
 
 #[cfg(test)]
 mod tests {
+    use super::super::grouped::tally;
     use super::*;
 
     const NOW: f64 = 1_791_988_200.0; // 2026-10-14T14:30:00Z
@@ -552,7 +488,7 @@ mod tests {
         };
         assert_eq!(
             rows(Cut::Quest),
-            [("QEST-A".to_owned(), 2.0), ("no quest".to_owned(), 1.0)],
+            [("QEST-A".to_owned(), 2.0), ("no hypha".to_owned(), 1.0)],
             "a quest's pieces weren't one row, or no quest's joined it"
         );
         assert_eq!(

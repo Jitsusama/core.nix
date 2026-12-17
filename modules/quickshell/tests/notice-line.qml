@@ -46,6 +46,92 @@ QtObject {
         for (const [what, served, held, want] of choosing)
             Expect.same(what, Line.chosen(served, held), want);
 
+        // In a call a notice waits for the call's end (Joel, 2026-12-15:
+        // "silence the bell in calls for sure"; a card drew over his call
+        // the day after): the line takes the first in the daemon's order
+        // that shows through one, whoever is in front, and with notices
+        // held as well the critical one alone, as it did.
+        const ordered = (id, critical, order) => ({ id, critical, waiting: order.length, order });
+        const among = ids => id => ids.includes(id);
+        // [what, the front, whether notices are held, those that show
+        // through a call, the one shown]
+        const inCall = [
+            ["in a call, a plain front waits", ordered(3, null, [3]), false, [], -1],
+            ["in a call, the first that shows through one shows, whoever is in front",
+                ordered(3, null, [3, 4, 5]), false, [5, 4], 4],
+            ["in a call, nothing waiting shows nothing", ordered(null, null, []), false, [], -1],
+            ["in a call, no front heard yet shows nothing", null, false, [9], -1],
+            ["in a call, a front that says no order shows nothing", front(3, null, 1), false,
+                [3], -1],
+            ["in a call with notices held, the critical one alone shows", ordered(3, 1, [3, 1]),
+                true, [3], 1]
+        ];
+        for (const [what, served, held, showing, want] of inCall)
+            Expect.same(what, Line.chosen(served, held, true, among(showing)), want);
+        Expect.same("out of a call, the front shows whatever would show through one",
+            Line.chosen(ordered(3, null, [3, 4]), false, false, among([4])), 3);
+
+        // What shows through a call: a critical one, his safe word, and
+        // the calendar's telling that a meeting he's in with others has
+        // begun, which held to the call's end would tell of a start
+        // already missed. The daemon says which chime (judged.rs); the
+        // meeting's own hint tells it from a message to him.
+        const begun = { "x-meeting-others": true, "x-meeting-begun": true };
+        // [what, the notice as the history has it, its sender's hints,
+        // whether it shows through a call]
+        const throughCalls = [
+            ["a message to him waits out a call", { urgency: "normal", chimes: true }, {}, false],
+            ["a plain notice waits out a call", { urgency: "normal" }, {}, false],
+            ["a low one waits out a call", { urgency: "low" }, {}, false],
+            ["a critical one shows through a call", { urgency: "critical" }, {}, true],
+            ["his safe word shows through a call", { urgency: "normal", alarms: true }, {}, true],
+            ["a meeting he's in with others that has begun shows through a call",
+                { urgency: "normal", chimes: true }, begun, true],
+            ["a meeting begun that he holds alone, which doesn't chime, waits",
+                { urgency: "normal", chimes: false },
+                { "x-meeting-others": false, "x-meeting-begun": true }, false],
+            ["a reminder before a meeting's start waits", { urgency: "normal", chimes: false },
+                { "x-meeting-others": true, "x-meeting-begun": false }, false],
+            ["a meeting's hint said as a word, not a yes, waits",
+                { urgency: "normal", chimes: true }, { "x-meeting-begun": "true" }, false],
+            ["one the history hasn't made waits", undefined, undefined, false],
+            ["one that chimes and says no hints waits", { urgency: "normal", chimes: true },
+                undefined, false]
+        ];
+        for (const [what, made, hints, want] of throughCalls)
+            Expect.same(what, Line.through(made, hints), want);
+
+        // Whether a call is on, by what the account's calls-heard file
+        // last said and whether it's gone stale: only a fresh "on" is a
+        // call, so a keeper that stopped shows his notices.
+        // [what, what the file said, whether it's stale, whether a call is on]
+        const heardCalls = [
+            ["the file saying on, written lately, is a call", "on\n", false, true],
+            ["the file saying off is no call", "off\n", false, false],
+            ["on gone stale is no call", "on\n", true, false],
+            ["a file never read is no call", "", false, false],
+            ["anything else it says is no call", "maybe\n", false, false]
+        ];
+        for (const [what, fileSaid, stale, want] of heardCalls)
+            Expect.same(what, Line.calling(fileSaid, stale), want);
+
+        // What the shell says as a call ends of those it left waiting
+        // through it: how many, and how many of each of the daemon's
+        // kinds in his own order, one of no kind or of a kind unknown
+        // here counted as unsaid.
+        // [what, the kind of each left waiting, what's said]
+        const heldThrough = [
+            ["a call that held none says so", [], "held through the call: 0"],
+            ["each kind is counted, in his order, whatever order they came in",
+                ["none", "needs", "interest", "needs", "important"],
+                "held through the call: 5 (needs 2, important 1, interest 1, none 1)"],
+            ["one of no kind, or of a kind unknown here, is counted as unsaid",
+                ["needs", undefined, "", "urgent"],
+                "held through the call: 4 (needs 1, unsaid 3)"]
+        ];
+        for (const [what, kinds, want] of heldThrough)
+            Expect.same(what, Line.heldSaid(kinds), want);
+
         // [what, the one chosen, gathered, talking, critical, up]
         const standing = [
             ["a notice chosen is up", 3, false, false, false, true],
@@ -226,6 +312,26 @@ QtObject {
         Expect.same("the safe word knocks whatever holds",
             ["rung", "hushed", "held", "locked", "stilled"].map(held => Knock.knock(true, held)),
             ["knocked", "knocked", "knocked", "knocked", "knocked"]);
+        // What a call held the knock of waits for the call's end: each
+        // notice once, in the order it came, and only those the shell
+        // still holds unread are knocked for then.
+        const waitedWith = Knock.waitedWith ?? (() => null);
+        const stillUnread = Knock.stillUnread ?? (() => null);
+        Expect.same("what came in a call waits for its end once each, those that chimed "
+            + "ahead of those of his kind needs that came with them, and as it ends only "
+            + "those the shell still holds unread are knocked for",
+            [waitedWith([7], [9, 7], [8, 9]), waitedWith([], [], []),
+                stillUnread([7, 8, 9, 10], { 7: { read: false }, 8: { read: true }, 9: {} })],
+            [[7, 9, 8], [], [7, 9]]);
+        // A call heard on this machine holds it, whatever else does: it
+        // asked the calls program as it played, so the shell never knew
+        // whether one sounded, said each as knocked, and made none for
+        // it once the call ended.
+        Expect.same("a call on holds a knock that would sound, and one held besides is "
+            + "said as held by the call; his safe word knocks in one",
+            [Knock.knock(false, "rung", true), Knock.knock(false, "locked", true),
+                Knock.knock(true, "rung", true), Knock.knock(false, "rung", false)],
+            ["called", "called", "knocked", "knocked"]);
         Expect.same("a knock is said for whom it was, by each notice's number, and one "
             + "held with why",
             [Knock.said("knocked", false, "", [7]), Knock.said("knocked", false, "", [7, 9]),

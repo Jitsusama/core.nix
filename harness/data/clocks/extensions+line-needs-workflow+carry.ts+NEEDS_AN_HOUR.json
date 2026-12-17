@@ -1,0 +1,7 @@
+{
+	"name": "NEEDS_AN_HOUR",
+	"where": "extensions/line-needs-workflow/carry.ts",
+	"number": 8,
+	"unit": "lines an hour",
+	"why": "The most lines one session sends as needs in an hour. A need may start a cell, so a judge gone wrong or a paste of many lines stops at this many; a line past it goes nowhere and the session is told to say so. Its comment in code says it is held to what one asker's needs may start in an hour, which is NEED_STARTS_AN_ASKER and 3 since 16 December 2026: the two differ, and nothing in code ties them."
+}

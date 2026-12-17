@@ -132,6 +132,49 @@ async fn the_log_names_once_the_hold_a_marked_park_lost_its_holder_in() {
     assert_eq!(read_as_ended(), 1, "a holder that died is said so, once");
 }
 
+/// Has `session` parked as its harness parks one, its marker naming
+/// the wake of the hold `id` in `folder`, and that hold left there
+/// by a holder that died: its record and its socket.
+fn parked_with_no_holder(shared: &Shared<Memory>, folder: &Path, session: &str, id: &str) {
+    let record = json!({
+        "id": id, "command": ["pi"], "folder": "/", "holder": DIED, "pid": 0,
+        "parked": true, "since": "2026-11-18T08:00:00Z",
+    });
+    fs::write(folder.join(format!("{id}.json")), record.to_string()).expect("its record");
+    fs::write(crate::hold::socket(folder, id), "").expect("its socket");
+    let wake = crate::hold::wake(folder, id);
+    let marker = json!({"session": session, "addresses": ["4NAPR1"], "wake": wake});
+    let file = shared.parked.join(format!("{session}.json"));
+    fs::write(file, marker.to_string()).expect("its marker");
+}
+
+// A node that starts among parks whose holders are long gone finds
+// them all at its first reading, and said a line for each: forty-four
+// on one machine, each time its node started. The parks one reading
+// finds ended are one line, counted, the first four by session named.
+#[tokio::test]
+async fn the_parks_one_reading_finds_ended_are_said_in_one_line() {
+    let (_dir, shared) = machine();
+    let folder = shared.held.with_file_name("work.held");
+    fs::create_dir(&folder).expect("a folder of holds beside the node's own");
+    for nth in 0..6 {
+        let (session, id) = (format!("{nth}n4p"), format!("{nth}a11b22c"));
+        parked_with_no_holder(&shared, &folder, &session, &id);
+    }
+
+    let parked = shared.parks_here();
+    assert!(parked.is_empty(), "none of them is parked: {parked:?}");
+    let said = crate::lines::said();
+    let ended = said.iter().filter(|line| line.contains("read as ended"));
+    let ended: Vec<&String> = ended.collect();
+    let whole = "6 parks are read as ended, each parked in a hold with no holder this node \
+                 finds running: 0n4p's in 0a11b22c, 1n4p's in 1a11b22c, 2n4p's in 2a11b22c, \
+                 3n4p's in 3a11b22c and 2 more";
+    assert_eq!(ended.len(), 1, "one line says them all: {ended:?}");
+    let line = ended[0];
+    assert!(line.ends_with(whole), "counted, four named: {line}");
+}
+
 // A marker may name a file no holder beside the node's own reads, as
 // a host's: whether anything wakes that park is not read here, so it
 // stands parked by its marker.

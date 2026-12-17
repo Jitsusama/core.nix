@@ -17,14 +17,18 @@ starts a cell of its own, with nobody's word
   here: such a cell may be live on another machine or back in a
   moment, and a second cell beside it would split the needs about
   its work. Each of these is refused as before, in the same words.
-- **Where:** only from a session on a worker machine. There the node
-  itself knows which cell asks and tells the session it begins that
-  a cell sprouted it, its words a peer's and never the person's. A
-  node asked at its own socket tells a session the person sprouted
-  it, which no need may be said as, and the node's program asks
-  that socket wherever one stands, so a session told a worker socket
-  beside a node's own starts nothing. Nor does a cell a need
-  started: one need starts one cell.
+- **Where:** from a session at either of a node's doors. A worker
+  machine's node itself knows which cell asks and tells the session
+  it begins that a cell sprouted it, its words a peer's and never
+  the person's. A node asked at its own socket, as on the person's
+  own machine, tells a session the person sprouted it unless the
+  sprout says which cell asks, so there the start names its asker
+  (`mycelium sprout --asker=ADDRESS`), and the node's program asks
+  that socket wherever one stands. A mycelium or a node from before
+  that word starts nothing and the asker is told so: the same start
+  without it would be said as the person's, which no need may be.
+  A session with neither door starts nothing. Nor does a cell a
+  need started: one need starts one cell.
 - **How:** through `mycelium sprout`, as `mesh_sprout` starts one, so
   the node's book of starts, its own limits and the person's stop of
   starts hold it. The cell begins in the asker's folder, the place

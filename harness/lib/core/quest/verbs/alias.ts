@@ -92,12 +92,12 @@ function aliasTarget(
 	if (params.id) {
 		const entry = index.quests.get(params.id);
 		if (!entry) {
-			return `No quest has the id ${params.id}. Name a quest's id in \`id\`, or leave it out for the loaded quest.`;
+			return `No hypha has the id ${params.id}. Name a hypha's id in \`id\`, or leave it out for the hypha this session extends.`;
 		}
 		return { id: params.id, dir: entry.dir };
 	}
 	if (!state.questId || !state.questDir) {
-		return "Load a quest first, or name one in `id`.";
+		return "Extend a hypha first, or name one in `id`.";
 	}
 	return { id: state.questId, dir: state.questDir };
 }
@@ -122,12 +122,12 @@ export function aliasAdd(
 		const lookup = lookupAliasDetail(aliasIdx, alias);
 		if (lookup.kind === "collision") {
 			return refuse(
-				`Alias ${alias.type}:${alias.value} is already on multiple quests (${lookup.questIds.join(", ")}). Resolve the duplicate before adding it again.`,
+				`Alias ${alias.type}:${alias.value} is already on multiple hyphae (${lookup.questIds.join(", ")}). Resolve the duplicate before adding it again.`,
 			);
 		}
 		if (lookup.kind === "hit" && lookup.questId !== target.id) {
 			return refuse(
-				`Alias ${alias.type}:${alias.value} is already on quest ${lookup.questId}. Name that quest in \`id\`, or remove it there first.`,
+				`Alias ${alias.type}:${alias.value} is already on hypha ${lookup.questId}. Name that hypha in \`id\`, or remove it there first.`,
 			);
 		}
 	}
@@ -178,7 +178,7 @@ export function aliasRemove(
 	// remove" is the same outcome as "already present", not a refusal.
 	if (removed.length === 0) {
 		return ok(
-			`Alias ${aliasLabels(absent)} was not on this quest, ${target.id}.`,
+			`Alias ${aliasLabels(absent)} was not on this hypha, ${target.id}.`,
 			{
 				aliases: absent,
 				removed: false,
@@ -187,7 +187,7 @@ export function aliasRemove(
 	}
 	let message = `Removed alias ${aliasLabels(removed)} from ${target.id}.`;
 	if (absent.length > 0) {
-		message += ` ${aliasLabels(absent)} was not on this quest.`;
+		message += ` ${aliasLabels(absent)} was not on this hypha.`;
 	}
 	return ok(message, { aliases: removed, removed: true });
 }

@@ -316,7 +316,7 @@ const bytes = (n: number) => formatSize({ bytes: n, complete: true });
 /** One quest's line. */
 function useLine(use: QuestUse): string {
 	const name =
-		use.host !== undefined ? `Host ${use.host}` : (use.quest ?? "No quest");
+		use.host !== undefined ? `Host ${use.host}` : (use.quest ?? "No hypha");
 	const own = formatCpu(use.cpuSelfMs).replace(/ CPU /, " ");
 	const ran = formatCpu(use.cpuChildrenMs).replace(/ CPU /, " ");
 	return (
@@ -352,8 +352,8 @@ export function formatUse(
 			`from disk and wrote ${bytes(total((u) => u.writeBytes))}.`,
 		"",
 		hasHosts
-			? "By quest and host, heaviest CPU first:"
-			: "By quest, heaviest CPU first:",
+			? "By hypha and host, heaviest CPU first:"
+			: "By hypha, heaviest CPU first:",
 		...uses.slice(0, limit).map(useLine),
 	];
 	if (uses.length > limit) {
@@ -363,7 +363,7 @@ export function formatUse(
 		"",
 		"Not counted: work a daemon does for pi (a nix build runs in " +
 			"nix-daemon), and a command still running, which counts when it " +
-			"ends. A quest is the one the ledger booked the session's turns to. " +
+			"ends. A hypha is the one the ledger booked the session's turns to. " +
 			`A session's figures are kept ${SAMPLES_KEPT_MS / DAY_MS} days past ` +
 			"its last turn.",
 	);

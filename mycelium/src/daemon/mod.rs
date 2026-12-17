@@ -69,6 +69,20 @@ pub trait Holds: Send + Sync + 'static {
     /// Every record of `kind` it holds now, by key, or none for a kind it
     /// doesn't hold.
     fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>>;
+    /// The same, asked as of `moment`: the moment the watch that asks
+    /// waited to, or none where no watch waited to one. The watches
+    /// woken wait to one moment ([`Built::due`]) and their kinds are
+    /// built one after another there, so what it read for one kind
+    /// asked as of a moment it may hand the next asked as of the
+    /// same, where it has told of no change to that since. It reads
+    /// all anew, unless it says.
+    fn records_at(
+        &self,
+        kind: &str,
+        _moment: Option<tokio::time::Instant>,
+    ) -> Option<BTreeMap<String, Record>> {
+        self.records(kind)
+    }
     /// What changes each time `kind`'s records may have, or none for a
     /// kind it doesn't hold.
     fn told(&self, kind: &str) -> Option<watch::Receiver<u64>>;

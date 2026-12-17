@@ -42,6 +42,13 @@ work trees          # what this session holds
 work release tree:…  # give one back
 ```
 
+A branch another checkout holds, as the main checkout holds
+`main`, can't be checked out twice. Ask at it anyway: the tree
+is cut on a new branch of your own made from it, named by the
+purpose, and the answer's first line says which. To choose the
+name, give `branch` the new name and `from` the branch to start
+at.
+
 Never call `git worktree` yourself. A tree cut by hand is one
 nothing will clean up, and in the large repository at work the
 command is blocked outright.
@@ -74,14 +81,17 @@ holds it rather than keeping a record of its own. The one thing
 it will not do there is `release`: the hypha gives its trees
 back with `hypha tree-release`.
 
-**Holding one tree means you can stop naming it.** Every action
-but `tree`, `snapshot` and `trees` works on a held tree, and
-when exactly one is held it is used without being asked for.
-Hold two and it becomes a question, naming both: these actions
-commit, push and replay, and there is no statement anywhere of
-which of the two you meant. An explicit `tree:` is never
-second-guessed, so a typo is reported rather than redirected to
-whatever else is open.
+**One worktree of your own means you can stop naming it.** Every
+action but `tree`, `snapshot` and `trees` works on a held tree,
+and when this session asked for exactly one worktree with
+`work tree` it is used without being named, whatever else the
+machine holds. Ask for two and it becomes a question, naming
+both: these actions commit, push and replay, and there is no
+statement anywhere of which of the two you meant. A snapshot, a
+carried tree, a hypha's tree and another session's are always
+named: none is acted on by saying nothing. An explicit `tree:`
+is never second-guessed, so a typo is reported rather than
+redirected to whatever else is open.
 
 **A repo it can only reach by remote is refused.** There has to
 be a checkout on disk, and if there is not, the refusal names the
@@ -253,6 +263,14 @@ It names the base it replays onto as it was given, such as
 moved. Starting a second replay over a halted one is refused
 by name rather than making the state worse.
 
+Git replays a commit at a time, so a branch whose later
+commits change the same file may halt at each of them. A halt
+counts the commits still to replay that change a file now in
+conflict, and names them, so the first halt says how many more
+to expect. Settle each in turn: the edit that settles one and
+the `resume` after it go in one batch, which runs in the order
+written, and the answer is the next halt.
+
 ## Keeping a Stack
 
 A stack is branches each sitting on the one below it. **Git
@@ -413,6 +431,11 @@ removing the tree ends it. A tree whose branch trunk does not
 contain gets both readings named, the same squash-or-lost-work
 call the branch path leaves you.
 
+The repository's main checkout is never offered and never taken,
+whichever tree you ask from. Asked from a worktree beside it,
+`tidy` lists it as kept, since the others hang off it, and the
+tree you asked from stays as well.
+
 One tree git will not give up does not strand the ones behind
 it. Each is reported on its own line, in git's words, and the
 sweep carries on.
@@ -458,8 +481,8 @@ is which backend you are on:
 - **Blocking.** The backend knows the change is queued. The
   push is refused and says what to do first.
 - **A caution.** The backend knows it ejects a queued change
-  and cannot tell whether this one is queued. Meteorite is
-  exactly this: the merge queue is a separate service and the pull
+  and cannot tell whether this one is queued. A backend whose
+  merge queue is a separate service is exactly this: its pull
   route carries no posture. The push goes ahead and the caution
   is printed beside the result.
 

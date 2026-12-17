@@ -16,7 +16,7 @@
 //! anything but the person's bare words, the steer is refused whole
 //! and nothing of it is written.
 
-use super::sprout_said::surface::{UNIT, skiff_proving};
+use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 
 /// The address the one session on skiff goes by.
@@ -227,6 +227,42 @@ async fn a_surface_an_agents_steer_says_is_dropped_and_the_steer_told_without_it
     );
 }
 
+// The word `command` is a sprout's alone: it says the person's own
+// command asked a start. A steer that says it is proved as any
+// surface's word is, so said from a terminal's unit it is dropped
+// and the steer told without it.
+#[tokio::test]
+async fn a_steer_that_says_the_command_asks_is_proved_as_any_surface_and_so_dropped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let found = "app.slice/app-kitty-2830.scope";
+    grouped(
+        &dir,
+        &format!("/user.slice/user-1000.slice/user@1000.service/{found}"),
+    );
+    let answer = answered_telling(&skiff, ADDRESS, Some("command"), persons_words()).await;
+    assert_eq!(
+        answer,
+        told_bare(),
+        "wanted the steer told and answered as one that named no surface"
+    );
+    assert_eq!(
+        line_told(&dir).get("asked"),
+        None,
+        "wanted no word of who asked on the line of a steer whose surface was dropped"
+    );
+    assert_eq!(
+        crate::lines::said_holding("surface"),
+        [format!(
+            "a steer says the surface command asks it, and the word is dropped: its asker \
+             runs in the unit {found}, not in {UNIT}, which this machine declares as proving \
+             its surfaces; {GOES_ON}"
+        )],
+        "wanted the one line of a word dropped for the unit found"
+    );
+}
+
 // A surface is named in one word of lowercase letters. Anything
 // else is dropped and never said back, since the log would hold
 // whatever an asker wrote, and the steer is told without it.
@@ -315,6 +351,47 @@ async fn a_steer_that_is_refused_has_the_line_of_its_surface_said_all_the_same()
         crate::lines::said_holding("surface"),
         [said_proved()],
         "wanted the one line of a surface proved, though the steer was refused"
+    );
+}
+
+// A session on a machine this one's link reaches has its steer
+// written there, by that link's far end, so this node lays no line.
+// It hands the steer to its link bearing who asked, under the key
+// no steer's own words lay, where it proved a surface: the link
+// says the word on, and the far node marks the steer by it. A
+// steer that names no surface is handed on bearing nothing.
+#[tokio::test]
+async fn a_steer_a_link_takes_to_another_machine_is_handed_on_with_the_surface_proved() {
+    const AFAR: &str = "AFAR01";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let afar = listening("s-afar", &[AFAR]);
+    (skiff.store)
+        .put_presence("s-afar", "tern", &afar)
+        .expect("it stands on tern");
+    skiff.read_sessions();
+    let handed = skiff.asks.steering_as("tern");
+    let on_tern = json!({"Ok": {"Steered": {"machine": "tern"}}});
+    for (surface, what) in [
+        (Some("launcher"), "a steer whose surface the node proved"),
+        (None, "a steer that named no surface"),
+    ] {
+        let answer = answered_telling(&skiff, AFAR, surface, persons_words()).await;
+        assert_eq!(answer, on_tern, "wanted {what} answered as tern's end did");
+        let steer = handed.lock().expect("the steers handed on").pop();
+        let steer = steer.unwrap_or_else(|| panic!("wanted {what} handed to tern's link"));
+        assert_eq!(
+            (steer.asked_as().0.as_deref(), steer.checked),
+            (surface, true),
+            "wanted {what} handed on as checked, bearing that surface and no other: {:?}",
+            steer.body
+        );
+    }
+    assert_eq!(
+        held_in(&dir.join("steer").join(AFAR)),
+        Vec::<Value>::new(),
+        "wanted no line laid here of a steer its link takes to tern"
     );
 }
 

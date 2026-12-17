@@ -37,7 +37,7 @@ export function reorder(
 ): QuestResult {
 	const questId = params.id ?? state.questId;
 	if (!questId) {
-		return refuse("Load a quest first or pass the quest id in `id`.");
+		return refuse("Extend a hypha first or pass the hypha id in `id`.");
 	}
 	let action: RankAction;
 	switch (params.action) {
@@ -60,7 +60,7 @@ export function reorder(
 		case "after":
 			if (!params.target) {
 				return refuse(
-					`\`${params.action}\` needs a \`target\` quest id to position against.`,
+					`\`${params.action}\` needs a \`target\` hypha id to position against.`,
 				);
 			}
 			action = { kind: params.action, target: params.target };
@@ -71,7 +71,7 @@ export function reorder(
 	const result = reorderSiblings(state, questId, action);
 	if (!result.ok) return refuse(result.guidance);
 	return ok(
-		`Reordered ${count(result.result.changes.length, "quest")} in the sibling set.`,
+		`Reordered ${count(result.result.changes.length, "hypha", "hyphae")} in the sibling set.`,
 		{ changes: result.result.changes },
 	);
 }

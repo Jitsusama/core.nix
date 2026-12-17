@@ -1,0 +1,346 @@
+//! What moved of the quests one machine shares, kept in the order it
+//! moved, so a link's look can tell that nothing it serves moved
+//! since its last whole look and ask nothing of the disk.
+//!
+//! A link looks once a second at every quest it serves, and a whole
+//! look asks each quest's gift, lock and ledger of the disk though
+//! nothing moved: a link a second for every quest. So what can move
+//! a link's quests is told here as it moves, and a look reads this
+//! before it reads anything else
+//! ([`super::exchange::Exchange::look`]).
+//!
+//! One watch a state folder tells: it hears each ledger and each
+//! mark as any process writes it, this one among them, since a
+//! share, a gift and a stop are made by the command itself, and the
+//! end of a link another machine dialled runs apart from its node.
+//! A ledger held back unwritten tells nothing until it is written,
+//! so a look asks of those apart
+//! ([`super::ledger::Ledgers::any_unwritten`]). A lock's file tells
+//! nothing, being taken by every look. What the watch hears outside
+//! the ledgers, the marks and the files a look reads beside them is
+//! passed over, a node keeping much else in its state, and a path
+//! it can't place counts as anything having moved.
+//!
+//! No more than [`MOST`] are kept: a look that last read this
+//! before the oldest kept is told nothing, and looks whole.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+
+use notify::{RecursiveMode, Watcher};
+
+use super::watch::alters;
+use crate::watching::{self, Answer};
+
+/// The most things moved that are kept at once.
+const MOST: usize = 4096;
+
+/// The folder of a state that holds its ledgers.
+const LEDGERS: &str = "shared";
+
+/// The folders of a state that hold the marks a look reads: who was
+/// given what, what a worker began, what two workers hold between
+/// them, what a session asked, and what its sessions were told.
+const MARKS: [&str; 5] = ["given", "begun", "siblings", "asking", "told-changed"];
+
+/// The files a look reads in a state beside those folders: which
+/// machine made this one and what it was told of that, the workers
+/// beside it that are kept no more, and who was given what as it
+/// is written anew.
+const FILES: [&str; 4] = ["made-by", "said-made-by", "siblings-unkept", "given.new"];
+
+/// One thing that moved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum What {
+    /// The ledger of the quest named, or a file kept beside it.
+    Ledger(String),
+    /// A mark, or something that can't be placed: any quest may
+    /// have moved.
+    Anything,
+}
+
+/// What moved under one state folder, the newest last.
+pub(super) struct Moved {
+    /// What is kept of it, which the watch's handler tells too.
+    told: Arc<Told>,
+    /// The watch of the state's folders, where one could be made.
+    watcher: Mutex<Option<Box<dyn Watcher + Send>>>,
+}
+
+/// What a table keeps, apart from its watch, which holds it too.
+struct Told {
+    /// The state folder, as this machine's places name it and as the
+    /// disk does, either of which a watch may name it by.
+    state: [PathBuf; 2],
+    /// What moved, and where it stands.
+    kept: Mutex<Kept>,
+}
+
+#[derive(Default)]
+struct Kept {
+    /// How many things moved in all, which only rises.
+    count: u64,
+    /// The last of them, the newest last.
+    moved: VecDeque<What>,
+    /// Whether the watch hears every folder it was asked to.
+    runs: bool,
+    /// Whether a folder the watch should hear was made or went, so
+    /// it is asked again before it is next trusted.
+    again: bool,
+    /// Whether the log was told the watch doesn't hear every folder,
+    /// since it last did.
+    deaf: bool,
+}
+
+/// The table of each state folder a link of this process looks at.
+static TABLES: Mutex<BTreeMap<PathBuf, Weak<Moved>>> = Mutex::new(BTreeMap::new());
+
+fn tables() -> MutexGuard<'static, BTreeMap<PathBuf, Weak<Moved>>> {
+    TABLES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether a table made for a link watches its state folder: none
+/// does in a test, whose looks are whole as they were before a look
+/// could rest, unless the test makes one that does
+/// ([`Moved::apart`]).
+const fn watches() -> bool {
+    !cfg!(test)
+}
+
+/// The quest a file among the ledgers is of: its name up to the
+/// first dot.
+fn quest_of(path: &Path) -> Option<String> {
+    let name = path.file_name()?.to_str()?;
+    let quest = name.split('.').next()?;
+    (!quest.is_empty()).then(|| quest.to_owned())
+}
+
+impl Moved {
+    /// The table of the state folder `state`, one for every link of
+    /// this process that looks at it, watching it from its first.
+    pub(super) fn of(state: &Path) -> Arc<Self> {
+        let mut tables = tables();
+        if let Some(table) = tables.get(state).and_then(Weak::upgrade) {
+            return table;
+        }
+        let table = Arc::new(Self::new(state, watches()));
+        tables.retain(|_, table| table.strong_count() > 0);
+        tables.insert(state.to_owned(), Arc::downgrade(&table));
+        table
+    }
+
+    /// A table of `state` of its own, which watches it.
+    #[cfg(test)]
+    pub(super) fn apart(state: &Path) -> Arc<Self> {
+        Arc::new(Self::new(state, true))
+    }
+
+    /// A table of `state` of its own that watches nothing, read as
+    /// one whose watch hears every folder: a test tells it by hand
+    /// ([`Self::hear`]).
+    #[cfg(test)]
+    pub(super) fn by_hand(state: &Path) -> Arc<Self> {
+        let table = Self::new(state, false);
+        table.told.kept().runs = true;
+        Arc::new(table)
+    }
+
+    /// A table of `state`, watching it where `watching` and a watcher
+    /// can be made.
+    fn new(state: &Path, watching: bool) -> Self {
+        let named = state.canonicalize().unwrap_or_else(|_| state.to_owned());
+        let told = Arc::new(Told {
+            state: [state.to_owned(), named],
+            kept: Mutex::new(Kept::default()),
+        });
+        let made = watching.then(|| watching::watcher(Hears(Arc::clone(&told))));
+        let watcher = made.and_then(|made| {
+            let unmade = |error: &notify::Error| {
+                told.kept().deaf = true;
+                unwatched(state, &error.to_string());
+            };
+            let watcher = made.inspect_err(unmade).ok()?;
+            let watcher: Box<dyn Watcher + Send> = Box::new(watcher);
+            Some(watcher)
+        });
+        let table = Self {
+            told,
+            watcher: Mutex::new(watcher),
+        };
+        table.watch();
+        table
+    }
+
+    /// Asks the watch for the state's folders that are there, and
+    /// keeps whether it hears the state itself, with its ledgers'
+    /// folder and every folder of marks that is there: a look rests
+    /// on nothing less. One not there yet is heard made by the
+    /// state's own watch, and the watch is asked again then.
+    fn watch(&self) {
+        let mut watcher = self.watcher.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(watcher) = watcher.as_mut() else {
+            return;
+        };
+        let [_, state] = &self.told.state;
+        let mut new = vec![(state.clone(), RecursiveMode::NonRecursive)];
+        let ledgers = state.join(LEDGERS);
+        if ledgers.is_dir() {
+            new.push((ledgers, RecursiveMode::NonRecursive));
+        }
+        let marks = MARKS.iter().map(|folder| state.join(folder));
+        new.extend(
+            marks
+                .filter(|folder| folder.is_dir())
+                .map(|folder| (folder, RecursiveMode::Recursive)),
+        );
+        let (answers, unstarted) = watching::answer_why(watcher.as_mut(), &[], &new);
+        let heard = answers.iter().all(|answer| *answer == Answer::Watched);
+        let runs = heard && unstarted.is_none();
+        let mut kept = self.told.kept();
+        kept.runs = runs;
+        kept.again = false;
+        let said = std::mem::replace(&mut kept.deaf, !runs);
+        drop(kept);
+        if !runs && !said {
+            let refused = || "its watch took not every folder".to_owned();
+            let why = unstarted.map_or_else(refused, |error| error.to_string());
+            unwatched(state, &why);
+        }
+    }
+
+    /// How many things moved in all, to be read before a look reads
+    /// anything else, so what moves while it looks is told after it.
+    pub(super) fn count(&self) -> u64 {
+        self.told.kept().count
+    }
+
+    /// What moved since the count read `at`, the oldest first, and
+    /// the count it then read, or none where that can't be told:
+    /// the watch doesn't hear every folder, or more moved since
+    /// than is kept.
+    pub(super) fn since(&self, at: u64) -> Option<(Vec<What>, u64)> {
+        if self.told.kept().again {
+            self.watch();
+        }
+        let kept = self.told.kept();
+        let since = usize::try_from(kept.count.checked_sub(at)?).ok()?;
+        if !kept.runs || since > kept.moved.len() {
+            return None;
+        }
+        let from = kept.moved.len() - since;
+        let moved = kept.moved.iter().skip(from).cloned().collect();
+        Some((moved, kept.count))
+    }
+
+    /// Tells the table that the file at `path` moved, as its watch
+    /// does, for a test that waits on no watcher.
+    #[cfg(test)]
+    pub(super) fn hear(&self, path: &Path) {
+        self.told.hear(path);
+    }
+
+    /// Waits up to `within` for more to have moved than the count
+    /// read `at`, for a test that must see a watch hear.
+    #[cfg(test)]
+    pub(super) fn waits_past(&self, at: u64, within: std::time::Duration) -> bool {
+        let until = std::time::Instant::now() + within;
+        while self.count() <= at {
+            if std::time::Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        true
+    }
+}
+
+impl Told {
+    fn kept(&self) -> MutexGuard<'_, Kept> {
+        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps that `what` moved, letting the oldest go past the most.
+    fn tell(&self, what: What) {
+        let mut kept = self.kept();
+        kept.count += 1;
+        if kept.moved.len() == MOST {
+            kept.moved.pop_front();
+        }
+        kept.moved.push_back(what);
+    }
+
+    /// Keeps what the file at `path` moving tells, if anything, and
+    /// that the watch is to be asked again where a folder it should
+    /// hear was made or went.
+    fn hear(&self, path: &Path) {
+        let Some((what, again)) = placed(&self.state, path) else {
+            return;
+        };
+        self.tell(what);
+        if again {
+            self.kept().again = true;
+        }
+    }
+}
+
+/// What the file at `path` moving tells of the state named by
+/// either of `state`, and whether it is a folder the watch should
+/// hear: none for a lock, which every look takes, and for what
+/// holds neither a ledger nor a mark nor a file a look reads.
+fn placed(state: &[PathBuf; 2], path: &Path) -> Option<(What, bool)> {
+    let under = state.iter().find_map(|state| path.strip_prefix(state).ok());
+    let Some(under) = under.and_then(Path::to_str) else {
+        return Some((What::Anything, false));
+    };
+    let names: Vec<&str> = under.split('/').filter(|name| !name.is_empty()).collect();
+    if names.last().is_some_and(|name| is_lock(name)) {
+        return None;
+    }
+    match names.as_slice() {
+        [LEDGERS, file] => {
+            let quest = quest_of(Path::new(file));
+            Some((quest.map_or(What::Anything, What::Ledger), false))
+        }
+        [] => Some((What::Anything, true)),
+        [folder] if *folder == LEDGERS || MARKS.contains(folder) => Some((What::Anything, true)),
+        [file] if FILES.contains(file) => Some((What::Anything, false)),
+        [folder, ..] if MARKS.contains(folder) => Some((What::Anything, false)),
+        _ => None,
+    }
+}
+
+/// Tells the log, of the state folder `state`, that its watch
+/// doesn't hear every folder a look rests on, as `why` says.
+fn unwatched(state: &Path, why: &str) {
+    said!(
+        "the folders of {} that hold what this machine shares are unwatched, so every \
+         look of every link is whole: {why}",
+        state.display()
+    );
+}
+
+/// Whether `name` is a lock's file.
+fn is_lock(name: &str) -> bool {
+    let kind = Path::new(name).extension();
+    kind.is_some_and(|kind| kind == "lock")
+}
+
+/// What a state's watch tells its table.
+struct Hears(Arc<Told>);
+
+impl notify::EventHandler for Hears {
+    fn handle_event(&mut self, event: notify::Result<notify::Event>) {
+        match event {
+            Ok(event) if event.need_rescan() => self.0.tell(What::Anything),
+            // A file opened or read holds nothing new.
+            Ok(event) if !alters(event.kind) => {}
+            Ok(event) => {
+                for path in &event.paths {
+                    self.0.hear(path);
+                }
+            }
+            Err(_) => self.0.tell(What::Anything),
+        }
+    }
+}

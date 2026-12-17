@@ -20,7 +20,9 @@
  * it: mycelium waits for a carried session's done file before it
  * carries the rest. So a peer that looks about it wakes a parked peer
  * whose inbox holds either, through the same holder. A pause or stop
- * does nothing to a peer that isn't running, so it waits. A resume
+ * does nothing to a peer that isn't running, so it waits; so does an
+ * ask to begin again, which the start that wakes it for anything else
+ * already is, and says so to whoever asked. A resume
  * wakes it, words or none: a paused session that parked is paused
  * still (its presence says `paused: true` beside `parked`), and only
  * a running one lifts that. While its person holds it, though,
@@ -323,9 +325,7 @@ export function passedOver(waiting: readonly Steer[], held: HeldBy): Steer[] {
 	const passed: Steer[] = [];
 	let by = held;
 	for (const steer of waiting) {
-		if (by === "person" && steerWakes(steer) && !steerWakes(steer, true)) {
-			passed.push(steer);
-		}
+		if (by === "person" && waitsOnHold(steer)) passed.push(steer);
 		by = heldAfter(steer, by);
 	}
 	return passed;
@@ -376,9 +376,24 @@ export function passedOverLine(steer: Pick<Steer, "act" | "from">): string {
 		: `words ${signed} wait in its inbox, since its person holds it: nothing starts for them before its next start`;
 }
 
-/** Whether who holds the peer changes which of `waiting` wake it. */
-function asksWhoHolds(waiting: readonly Steer[]): boolean {
-	return waiting.some((steer) => !steer.ordered && !isFromPerson(steer.from));
+/**
+ * Whether `steer` wakes a parked peer only while its person doesn't
+ * hold it: another's words or resume.
+ */
+function waitsOnHold(steer: Steer): boolean {
+	return steerWakes(steer) && !steerWakes(steer, true);
+}
+
+/**
+ * Whether who holds the peer changes which of `waiting` wake it: only
+ * where one of them waits on that hold and isn't `woken` for yet. One
+ * woken for is settled, whoever holds the peer since.
+ */
+function asksWhoHolds(
+	waiting: readonly Steer[],
+	woken: ReadonlySet<string>,
+): boolean {
+	return waiting.some((steer) => !woken.has(steer.file) && waitsOnHold(steer));
 }
 
 /**
@@ -576,7 +591,12 @@ export interface SteerWatch {
  * wait while its person holds it ({@link wakingSteers}). The person's
  * own steers never wait on it. Where it can't say, that is reported
  * and the steer wakes: a start for nothing costs less than words
- * nobody reads.
+ * nobody reads. It is asked once more at each later look while such
+ * a steer waits passed over, since its person may have let go, and
+ * never for one this has woken for: until 16 December every look
+ * that found another's words waiting asked, so a holder that
+ * couldn't be read was asked, and reported, twice as a watch of two
+ * addresses began and again as each steer landed.
  *
  * `passed` is told each steer passed over for its person's hold, once
  * for as long as this watches, with the address whose inbox it waits
@@ -585,6 +605,9 @@ export interface SteerWatch {
  * Every look reads all the addresses' inboxes as one, in the order
  * written, as the backstop pass and the peer's own start do: the
  * person's Stop in one inbox lifts their hold for words in another.
+ * One look runs at a time, and a landing during it brings one more
+ * after it, so no two looks judge a steer before either has woken
+ * for it.
  */
 export function watchWakingSteers(options: {
 	readonly root: string;
@@ -600,10 +623,12 @@ export function watchWakingSteers(options: {
 	const asked = new Set<string>();
 	const told = new Set<string>();
 	let closed = false;
+	let underWay = false;
+	let landedSince = false;
 	let rootWatch: FSWatcher | undefined;
 
-	// Read off the thread; what was asked for is checked once the read
-	// is back, so two looks that overlap still wake for a steer once.
+	// Read off the thread, and never beside another look (`looking`), so
+	// what one look woke for is known to the next as it judges.
 	async function look(): Promise<void> {
 		if (closed) return;
 		const where = new Map<string, string>();
@@ -616,7 +641,7 @@ export function watchWakingSteers(options: {
 		);
 		const waiting = inWrittenOrder(read.flat());
 		if (closed) return;
-		const held = asksWhoHolds(waiting) ? await heldNow() : undefined;
+		const held = asksWhoHolds(waiting, asked) ? await heldNow() : undefined;
 		if (closed) return;
 		for (const steer of passedOver(waiting, held)) {
 			if (told.has(steer.file)) continue;
@@ -669,8 +694,22 @@ export function watchWakingSteers(options: {
 		looking();
 	}
 
+	// A look asked for while one is under way waits for it and runs once
+	// after, however many asked: it reads what all of them landed.
 	function looking(): void {
-		look().catch(report);
+		if (underWay) {
+			landedSince = true;
+			return;
+		}
+		underWay = true;
+		look()
+			.catch(report)
+			.finally(() => {
+				underWay = false;
+				if (!landedSince) return;
+				landedSince = false;
+				looking();
+			});
 	}
 
 	try {

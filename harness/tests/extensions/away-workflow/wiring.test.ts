@@ -21,6 +21,7 @@ import { join } from "node:path";
 import {
 	createEventBus,
 	type ExtensionAPI,
+	type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QUIET_MS } from "../../../extensions/away-workflow/carry-on.ts";
@@ -30,6 +31,7 @@ import {
 } from "../../../extensions/away-workflow/held-back.ts";
 import awayWorkflow from "../../../extensions/away-workflow/index.ts";
 import { SETTLE_FIRST_ENTRY } from "../../../extensions/away-workflow/settle-first.ts";
+import { forgetWanted, noteWanted } from "../../../lib/guardian/wanted.ts";
 import { automatedText } from "../../../lib/internal/automated.ts";
 import {
 	AT_DESK_FOR_MS,
@@ -69,6 +71,8 @@ import {
 } from "../../../lib/internal/session/left.ts";
 import {
 	forgetNoPerson,
+	learnNoPerson,
+	NO_PERSON,
 	noPersonHere,
 } from "../../../lib/internal/session/no-person.ts";
 import {
@@ -1538,10 +1542,36 @@ describe("saying what it wants of the person", () => {
 		expect(went).toMatch(/finish the plan/);
 		expect(isAway(), "a withdraw of 0 is no take-back").toBe(true);
 		expect(beside).toMatch(
-			/^⊘ withdraw takes back one held call and does nothing else/,
+			/^⊘ withdraw takes back one thing held and does nothing else/,
 		);
 		expect(nothing).not.toMatch(/Took back|No held call/);
 		expect(snapshot().held, "nothing was taken back").toHaveLength(1);
+	});
+
+	// 16 December: six sessions held rows for a yes to acts they no
+	// longer wanted, and nothing they could call lowered one.
+	it("stops asking the person for an act held for their word that its session takes back by name, and starts no absence", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+		const live = {
+			sessionManager: { getSessionId: () => "live" },
+		} as unknown as ExtensionContext;
+		disposers.push(() => forgetWanted(live));
+		noteWanted(live, "merge:a#1", "merging a#1", Date.now(), {
+			yes: "Merge a#1",
+			typed: false,
+		});
+
+		const said = await pi.call({ withdraw: "merge:a#1" });
+
+		expect(said).toMatch(
+			/^Took back "merge:a#1" \(merging a#1\): its row is gone, .* It was not done and nothing was closed: it stays undone and unasked\./,
+		);
+		expect(saidOf(pi.wants)).toEqual([
+			["approval", "Held for your word: merging a#1"],
+			["approval", null],
+		]);
+		expect(isAway(), "a name was read as leaving").toBe(false);
 	});
 
 	it("tells a room's session that takes a call back nothing of its orchestrator", async () => {
@@ -1869,7 +1899,7 @@ describe("saying what it wants of the person", () => {
 		expect(pi.wants, "wants a closing question raised").toEqual([]);
 	});
 
-	it("says the ask a run marked Needs you:, with the person here, until they answer", async () => {
+	it("says the ask a run marked Needs you:, with the person here, until the reply to their line asks it no more", async () => {
 		const pi = activate();
 		await pi.fire("session_start");
 
@@ -1879,8 +1909,8 @@ describe("saying what it wants of the person", () => {
 		expect(askedOf(pi.wants)).toEqual([
 			"Two ways on.\n\nNeeds you: say which of the two.",
 		]);
-
 		await pi.fire("input", { text: "yes", source: "interactive" });
+		await pi.runEnds("The first it is.");
 		expect(saidOf(pi.wants).at(-1)).toEqual(["question", null]);
 	});
 
@@ -3038,6 +3068,105 @@ describe("a run that ends on an ask nothing says yet", () => {
 
 		expect(pi.jobs).toHaveLength(0);
 		expect(saidOf(pi.wants)).toEqual([["question", "say which of the two."]]);
+	});
+});
+
+// Such a session's want is said to nobody, so a reply that ended on
+// the mark rested on an ask no one would ever read.
+describe("a run that ends on an ask where its node says there is no person", () => {
+	const ASK = "Two ways on.\n\nNeeds you: say which of the two.";
+	const saidOf = (wants: WantEvent[]) => wants.map((w) => [w.kind, w.said]);
+	/** A session whose node has said, as it started, that nobody attends it. */
+	const startedWithNobody = async (options?: { hasUI?: boolean }) => {
+		await learnNoPerson(
+			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+			async () => true,
+		);
+		const pi = activate(options);
+		await pi.fire("session_start");
+		return pi;
+	};
+
+	it("is sent back once with its line and that no person is here", async () => {
+		const pi = await startedWithNobody();
+
+		await pi.runEnds(ASK);
+
+		expect(pi.jobs).toHaveLength(1);
+		expect(pi.jobs[0]?.summary).toContain('"say which of the two."');
+		expect(pi.jobs[0]?.summary).toContain(NO_PERSON);
+		expect(pi.jobs[0]?.summary).toContain("mesh_send to: need");
+		expect(saidOf(pi.wants), "nothing is said of it").toEqual([]);
+	});
+
+	// Those words promise the ask reaches its person once said again.
+	it("is told none of what a first ask is sent back with", async () => {
+		vi.stubEnv("PI_SETTLE_FIRST", undefined);
+		const pi = await startedWithNobody();
+
+		await pi.runEnds(ASK);
+
+		expect(pi.jobs).toHaveLength(1);
+		expect(pi.jobs[0]?.summary).toContain(NO_PERSON);
+		expect(pi.jobs[0]?.summary).not.toContain("reached them");
+		expect(pi.jobs[0]?.summary).not.toContain("reaches them");
+		expect(
+			pi.entries.filter(
+				(entry) => isRecord(entry) && entry.customType === SETTLE_FIRST_ENTRY,
+			),
+			"no ask was held back from a person",
+		).toEqual([]);
+	});
+
+	it("never sends back the run that answers, whatever it ends on", async () => {
+		const pi = await startedWithNobody();
+
+		await pi.runEnds(ASK);
+		await pi.runEnds(ASK);
+
+		expect(pi.jobs).toHaveLength(1);
+	});
+
+	it("leaves alone a run that says again the ask it kept to", async () => {
+		const pi = await startedWithNobody();
+		await pi.runEnds(ASK);
+		await pi.runEnds(ASK);
+
+		await pi.runEnds("A peer wrote.\n\nNeeds you: pick one of the two ways.");
+
+		expect(pi.jobs).toHaveLength(1);
+	});
+
+	it("sends back the next ask where the run that answered decided", async () => {
+		const pi = await startedWithNobody();
+		await pi.runEnds(ASK);
+		await pi.runEnds("I took the first; a revert undoes it.");
+
+		await pi.runEnds("Done that.\n\nNeeds you: may I merge it.");
+
+		expect(pi.jobs).toHaveLength(2);
+		expect(pi.jobs[1]?.summary).toContain('"may I merge it."');
+	});
+
+	// A subagent's last word goes to the session that ran it.
+	it("leaves alone a run with no screen, which stays for no send-back", async () => {
+		const pi = await startedWithNobody({ hasUI: false });
+
+		await pi.runEnds(ASK);
+
+		expect(pi.jobs).toHaveLength(0);
+	});
+
+	// An absence sends every unmarked run back with its own words.
+	it("is sent back as any run is while the person is away", async () => {
+		const pi = await startedWithNobody();
+		await pi.goAway("finish the plan");
+
+		await pi.runEnds(ASK);
+
+		expect(pi.jobs).toHaveLength(1);
+		expect(pi.jobs[0]?.summary).toContain("The user is away");
+		expect(pi.jobs[0]?.summary).not.toContain(NO_PERSON);
 	});
 });
 

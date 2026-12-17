@@ -156,6 +156,64 @@ fn a_gate_evaluates_each_check_whose_read_file_its_change_moved() {
     );
 }
 
+/// The root's `checks.nix` whose list names each of `folders`, giving
+/// itself the check `own`.
+fn root(own: &str, folders: &[&str]) -> String {
+    let listed = folders.join("/checks.nix\n    ./");
+    format!("{{\n  these = [ {own} ];\n  folders = [\n    ./{listed}/checks.nix\n  ];\n}}\n")
+}
+
+// Every check reads the root's `checks.nix`, whose list names each
+// folder's, so a folder registered there evaluated every check again in
+// each gate: fifteen times in the 48 hours to 17 December, each by one
+// line. Such a line reaches only a check that keeps every gathered file,
+// as `a` does here, where `b` keeps one and `gone` none; with anything
+// else moved in the file it reaches them all, as it did.
+#[test]
+fn a_gate_whose_change_moves_only_lines_of_the_roots_list_evaluates_the_checks_keeping_all() {
+    let all = "changed  a\nchanged  b\nchanged  gone\n";
+    for (test, own, moved) in [
+        ("alone-list", "own", "changed  a\n"),
+        ("alone-list-and-more", "another", all),
+    ] {
+        let stand_in = StandIn::new(test);
+        stand_in.checks("base", super::BASE);
+        fs::write(stand_in.path("trace"), TRACE).expect("written");
+        for (name, gathered) in [("a", &["x", "y"][..]), ("b", &["x"]), ("gone", &[])] {
+            let read = |file: &str| {
+                format!("openat(AT_FDCWD</tmp>, \"SOURCE/{file}\", O_RDONLY) = 7<SOURCE/{file}>\n")
+            };
+            let mut trace = ["flake.nix", "checks.nix"].map(read).concat();
+            trace.push_str(&read(&format!("{name}.nix")));
+            for folder in gathered {
+                trace.push_str(&read(&format!("{folder}/checks.nix")));
+            }
+            fs::write(stand_in.path(&format!("trace.{name}")), trace).expect("written");
+        }
+        let ran = stand_in.run(&KEEPING);
+        assert!(ran.status.success(), "{}", text(&ran.stderr));
+        stand_in.checks("working", MOVED);
+        let changed = "M\tchecks.nix\nA\tz/checks.nix\n";
+        fs::write(stand_in.path("diff"), changed).expect("written");
+        let before = root("own", &["x", "y"]);
+        fs::write(stand_in.path("root.0123456789abcdef0123"), before).expect("written");
+        fs::create_dir_all(stand_in.path("repo")).expect("made");
+        let after = root(own, &["x", "y", "z"]);
+        fs::write(stand_in.path("repo/checks.nix"), after).expect("written");
+
+        let ran = stand_in.run(&GATING);
+
+        assert!(ran.status.success(), "{}", text(&ran.stderr));
+        assert_eq!(
+            text(&ran.stdout),
+            format!("KIND     CHECK\n{moved}"),
+            "a root's file that gives itself {own:?} and gained a line of its list had other \
+             checks evaluated, of the three that read it: {}",
+            text(&ran.stderr)
+        );
+    }
+}
+
 #[test]
 fn a_gate_on_a_base_with_no_record_of_each_checks_reads_evaluates_them_all() {
     let stand_in = kept_alone("alone-unkept", MOVED, "M\tdocs/notes.md\n");

@@ -18,16 +18,24 @@
  * works at, which are the ones that say what they are built from
  * (built-from.ts): a landing is reached once the build furthest behind
  * holds its merge, and merged and no more until then (looks/reach.ts).
- * A merge held by one machine and not known of another has not been
- * shown to reach him, so a trunk is held against only where every such
- * machine has a kept point for it (looks/trunk-held.ts). Where no
- * machine says its build, one was never asked of the trunk, or one is
- * built from a commit the repository doesn't hold, the landing is not
- * known as reached: never reached, and never not reached. A merge
+ * Two kinds of machine have no point to hold against, and they are
+ * not read alike. One whose host gave no answer of the trunk yet may
+ * hold the merge or not, and a later look can tell: until it does the
+ * trunk is held against nobody, so one machine's answer never stands
+ * for the one that gave none. One whose build the repository doesn't
+ * hold is, for that trunk, a machine that says no build: it is left
+ * out of the deciding and named as not known, since a count that
+ * could never fall would tell a session nothing (the design's holder,
+ * 16 December). Where no machine's point can be read the landing is
+ * not known as reached: never reached, and never not reached. A merge
  * that a later merge undid still reads as reached.
  *
  * What is open is the seal's own count (open-on-quest.ts), so a
  * reading never says nothing is open of a quest the seal would hold.
+ * That takes in the changes it merged that are not on a machine of
+ * the person's (looks/undelivered.ts), counted by the seal's own
+ * function from the points this machine keeps: the seal asks the
+ * host and a reading does not, so a reading can trail it by one.
  * Where a record can't be read, the count leans the way the seal's
  * does (extensions/quest-workflow/verbs/seal-asked.ts): a quest that
  * can't be read names nobody, which is read as the person, and each
@@ -50,12 +58,13 @@ import {
 	ownChanges,
 	repositoryOf,
 } from "./looks/own-landed.ts";
+import { landingsReached, reachCounted } from "./looks/reach.ts";
+import { keptOfCommit, type Trunk, unansweredOf } from "./looks/trunk-held.ts";
 import {
-	landingsReached,
-	reachCounted,
-	type TrunkHeld,
-} from "./looks/reach.ts";
-import { keptOfCommit, type Trunk } from "./looks/trunk-held.ts";
+	type MachineHeld,
+	trunksOf,
+	undeliveredOf,
+} from "./looks/undelivered.ts";
 import type { Message } from "./message.ts";
 import {
 	type OpenOnQuest,
@@ -138,23 +147,61 @@ function changesOf(dir: string, quest: string): OwnChange[] {
 	}
 }
 
+/** What a reading holds a quest's landings against. */
+export interface ReachKept {
+	/** The folder of what each commit holds of each trunk (looks/trunk-held.ts). */
+	readonly trunkHeld: string;
+	/** The machines that say what they are built from (built-from.ts). */
+	readonly built: readonly BuiltFrom[];
+}
+
 /**
- * The points of trunks that every machine in `built` holds, as `dir`
- * keeps them (looks/trunk-held.ts): a repository's points are given
- * only where each commit the machines are built from has one kept, so
- * the furthest behind can decide. A repository one of them was never
- * asked of, or doesn't hold the commit of, is given no point at all,
- * and nothing is where no machine says its build.
+ * What each machine of `reach` is kept as holding of `trunks`, and
+ * which of them its host gave no answer of, with no host asked.
  */
-export function heldByEvery(
-	dir: string,
-	built: readonly BuiltFrom[],
-): TrunkHeld[] {
-	const commits = [...new Set(built.map((one) => one.commit))];
-	const kept = commits.map((commit) => keptOfCommit(dir, commit).held);
-	const byEvery = (repository: string) =>
-		kept.every((held) => held.some((one) => one.repository === repository));
-	return kept.flat().filter((point) => byEvery(point.repository));
+function machinesKept(
+	reach: ReachKept,
+	trunks: readonly Trunk[],
+): MachineHeld[] {
+	return reach.built.map(({ machine, commit }) => ({
+		machine,
+		held: keptOfCommit(reach.trunkHeld, commit).held,
+		unanswered: unansweredOf(reach.trunkHeld, commit, trunks),
+	}));
+}
+
+/**
+ * How far `changes` came against `machines`: the landings since
+ * `since` by kind, and, where there is a landing and a machine, the
+ * machines reach was read on and those it could not be. A trunk one
+ * machine gave no answer of is held against none of them.
+ */
+function reachOf(
+	changes: readonly OwnChange[],
+	machines: readonly MachineHeld[],
+	since: number | undefined,
+): Pick<OwnReading, "landed" | "machines"> {
+	const waiting = new Set(machines.flatMap((one) => one.unanswered));
+	const readOn = (one: MachineHeld) =>
+		one.held.filter((point) => !waiting.has(point.repository));
+	const landed = reachCounted(
+		landingsReached(changes, machines.flatMap(readOn)),
+		since,
+	);
+	const landedOn = new Set(
+		landingsOf(changes).map((landing) => repositoryOf(landing.change.url)),
+	);
+	if (landedOn.size === 0 || machines.length === 0) return { landed };
+	const [read, unknown] = [true, false].map((wanted) =>
+		machines
+			.filter(
+				(one) =>
+					readOn(one).some((point) => landedOn.has(point.repository)) ===
+					wanted,
+			)
+			.map((one) => one.machine),
+	);
+	return { landed, machines: { read: read ?? [], unknown: unknown ?? [] } };
 }
 
 /**
@@ -164,15 +211,7 @@ export function heldByEvery(
  * the record isn't there or can't be read.
  */
 export function trunksLanded(dir: string, quest: string): Trunk[] {
-	const trunks = new Map<string, string>();
-	for (const { change } of landingsOf(changesOf(dir, quest))) {
-		const trunk = change.stands?.onTrunk ? change.stands.base : undefined;
-		const repository = repositoryOf(change.url);
-		if (trunk !== undefined && !trunks.has(repository)) {
-			trunks.set(repository, trunk);
-		}
-	}
-	return [...trunks].map(([repository, trunk]) => ({ repository, trunk }));
+	return trunksOf(changesOf(dir, quest));
 }
 
 /** A mission as a reading says it, from what the README states. */
@@ -192,18 +231,19 @@ function missionOf(said: QuestFrontMatter): OwnReading["mission"] {
  * session on no quest has no record to count, so only the mesh's part
  * is above zero. Open is what the seal counts (open-on-quest.ts): the
  * quest's unchecked plan items, the quests under it still live, its
- * changes that may be open and what it has waiting on the person.
+ * changes that may be open and what it has waiting on the person;
+ * and, where `reach` is given, its changes merged and not on a
+ * machine of the person's, as the seal counts them.
  * Landings are its changes kept as on trunk since the mission was
  * stated, or all of them where none is, each by how far it came
- * against `held`, the points of trunks the person's machines hold
- * ({@link heldByEvery}); with nothing held, each is not known as
- * reached.
+ * against what `reach` keeps of the person's machines; with no
+ * `reach`, or no machine in it, each is not known as reached.
  */
 export function ownRecordCounted(
 	places: OwnRecordPlaces,
 	quest: string | undefined,
 	mesh: OwnOnMesh,
-	held: readonly TrunkHeld[] = [],
+	reach?: ReachKept,
 ): OwnReading {
 	const onMesh = { unanswered: [...mesh.unanswered], waits: mesh.waits };
 	const none = { reached: 0, mergedOnly: 0, unknown: 0 };
@@ -212,6 +252,8 @@ export function ownRecordCounted(
 	}
 	const { asker, held: kept, index } = questHeld(places.quests, quest);
 	const mission = kept ? missionOf(kept.said) : undefined;
+	const changes = changesOf(places.ownChanges, quest);
+	const machines = reach ? machinesKept(reach, trunksOf(changes)) : [];
 	const open = openOnQuest(
 		{
 			questDir: kept?.dir,
@@ -220,12 +262,12 @@ export function ownRecordCounted(
 			waiting: places.waiting,
 		},
 		quest,
+		reach ? undeliveredOf(changes, machines) : undefined,
 	);
-	const changes = changesOf(places.ownChanges, quest);
 	return {
 		asker,
 		open: openCount(open),
-		landed: reachCounted(landingsReached(changes, held), mission?.at),
+		...reachOf(changes, machines, mission?.at),
 		...(mission ? { mission } : {}),
 		...onMesh,
 	};

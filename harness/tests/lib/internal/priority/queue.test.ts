@@ -9,6 +9,7 @@ import {
 	whatOf,
 } from "../../../../lib/internal/priority/queue.ts";
 import { markedStepsOf } from "../../../../lib/internal/priority/step-variable.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 import { job } from "./queue-line.ts";
 
 describe("the kind of heavy work a command runs", () => {
@@ -192,7 +193,7 @@ describe("the kind of heavy work a command runs", () => {
 		// The package holds no project's name: a machine told none times
 		// none, and one told another's doesn't time this one.
 		expect(
-			kindOf("npm test", { home, cwd: `${home}/src/tideline` }),
+			kindOf("npm test", { ...PLACE_TOLD, home, cwd: `${home}/src/tideline` }),
 			"told none",
 		).toBeUndefined();
 		expect(
@@ -271,25 +272,37 @@ describe("the kind of heavy work a command runs", () => {
 		).toBeUndefined();
 	});
 
-	it("reads a search of a whole World checkout as a build, and one of a zone not", () => {
+	it("reads a search of a whole Wharf checkout as a build, and one of a zone not", () => {
 		const home = "/home/joel";
-		const root = `${home}/world/trees/root/src`;
-		expect(kindOf("rg -n 'foo bar'", { home, cwd: root })).toBe("build");
-		expect(kindOf("git grep -n needle", { home, cwd: root })).toBe("build");
-		expect(kindOf(`cd ${root} && rg -l -t ts needle .`, { home })).toBe(
+		const root = `${home}/wharf/trees/root/src`;
+		expect(kindOf("rg -n 'foo bar'", { ...PLACE_TOLD, home, cwd: root })).toBe(
 			"build",
 		);
-		expect(kindOf(`git -C ${root} grep needle`, { home })).toBe("build");
+		expect(
+			kindOf("git grep -n needle", { ...PLACE_TOLD, home, cwd: root }),
+		).toBe("build");
+		expect(
+			kindOf(`cd ${root} && rg -l -t ts needle .`, { ...PLACE_TOLD, home }),
+		).toBe("build");
+		expect(kindOf(`git -C ${root} grep needle`, { ...PLACE_TOLD, home })).toBe(
+			"build",
+		);
 		// A zone, a path named, another repository: a look, as before.
-		expect(kindOf("rg needle areas/core", { home, cwd: root })).toBeUndefined();
 		expect(
-			kindOf("rg needle", { home, cwd: `${root}/areas/core` }),
+			kindOf("rg needle areas/core", { ...PLACE_TOLD, home, cwd: root }),
 		).toBeUndefined();
 		expect(
-			kindOf("git grep needle -- areas", { home, cwd: root }),
+			kindOf("rg needle", { ...PLACE_TOLD, home, cwd: `${root}/areas/core` }),
 		).toBeUndefined();
 		expect(
-			kindOf("rg needle", { home, cwd: `${home}/src/core.nix` }),
+			kindOf("git grep needle -- areas", { ...PLACE_TOLD, home, cwd: root }),
+		).toBeUndefined();
+		expect(
+			kindOf("rg needle", {
+				...PLACE_TOLD,
+				home,
+				cwd: `${home}/src/core.nix`,
+			}),
 		).toBeUndefined();
 	});
 
@@ -342,6 +355,7 @@ describe("the kind of heavy work a command runs", () => {
 	});
 
 	it("reads the common forms of heavy work it missed", () => {
+		const told = { ...PLACE_TOLD, home: "/home/j" };
 		// 7SU7HB's audit replayed these through kindOf on 23 October and
 		// each ran with no turn, a VM's driver among them.
 		for (const build of [
@@ -364,77 +378,79 @@ describe("the kind of heavy work a command runs", () => {
 			"go test ./...",
 			"go build ./cmd/x",
 			// 3 December: six of these ran at once beside their evaluations.
-			"tec build //system/cistern/cluster:accessTestPlanted",
-			"~/.local/state/tec/toolchain/base_profile/bin/tec build //a:b",
-			"tec --ref main build //a:b",
-			"tec -v build //a:b",
-			"tec --ref=main build //a:b",
-			"tec install //a:cli",
-			"cd ~/world/trees/x && timeout 3000 tec build //a:b 2>&1 | tail",
+			"tex build //strait/cistern/cluster:accessTestPlanted",
+			"~/.local/state/tex/toolchain/base_profile/bin/tex build //a:b",
+			"tex --ref main build //a:b",
+			"tex -v build //a:b",
+			"tex --ref=main build //a:b",
+			"tex install //a:cli",
+			"cd ~/wharf/trees/x && timeout 3000 tex build //a:b 2>&1 | tail",
 			// Lean 000004 on #2698: what a step runs under, and help asked
 			// of another program after it.
-			"TEC_LOG=debug tec build //a:b",
-			"env TEC_LOG=debug tec install //a:cli",
-			"nice -n 10 tec build //a:b",
-			"nohup tec build //a:b",
-			"tec build //a:b | grep -h error",
-			"tec build //a:b && du -h out",
-			"for t in a b; do tec build //x:$t; done",
-			"if tec build //a:b; then echo built; fi",
+			"TEC_LOG=debug tex build //a:b",
+			"env TEC_LOG=debug tex install //a:cli",
+			"nice -n 10 tex build //a:b",
+			"nohup tex build //a:b",
+			"tex build //a:b | grep -h error",
+			"tex build //a:b && du -h out",
+			"for t in a b; do tex build //x:$t; done",
+			"if tex build //a:b; then echo built; fi",
 			// Lean 000027 on #2702: the two kinds of prefix in either order.
-			"for t in a b; do timeout 3000 tec build //x:$t; done",
-			"while true; do TEC_LOG=x tec build //a:b; done",
-			"nice timeout 600 tec build //a:b",
-			"time timeout 600 tec build //a:b",
-			"timeout 60 env FOO=1 nice tec build //a:b",
-			"sudo tec install //a:cli",
-			"sudo -u x tec build //a:b",
-			"sudo -E tec build //a:b",
-			"sudo --preserve-env=PATH -u x nice tec build //a:b",
-			"command tec build //a:b",
+			"for t in a b; do timeout 3000 tex build //x:$t; done",
+			"while true; do TEC_LOG=x tex build //a:b; done",
+			"nice timeout 600 tex build //a:b",
+			"time timeout 600 tex build //a:b",
+			"timeout 60 env FOO=1 nice tex build //a:b",
+			"sudo tex install //a:cli",
+			"sudo -u x tex build //a:b",
+			"sudo -E tex build //a:b",
+			"sudo --preserve-env=PATH -u x nice tex build //a:b",
+			"command tex build //a:b",
 			// 1OGSE7 on #2702: what runs a command as its own, find's and a
 			// substitution's, a case's arms and sudo's options apart.
-			"sudo --user x tec build //a:b",
-			"ls | xargs -0 -I {} tec build {}",
-			"ls | xargs -n1 -P4 tec build",
-			"find . -name BUILD -exec tec build {} \\;",
-			"find . -execdir tec build {} +",
-			"case $t in a) tec build //a:b;; esac",
-			"case $t in\n  a|b) tec build //a:b ;;\nesac",
-			"cp $(tec build //a:b) out/",
-			"x=`tec build //a:b`",
-			"systemd-run --user --scope -- tec build //a:b",
-			"systemd-run --unit tb -p MemoryMax=8G tec build //a:b",
-			"setsid tec build //a:b",
-			"stdbuf -oL tec build //a:b",
-			"ionice -c3 tec build //a:b",
-			"taskset -c 0-3 tec build //a:b",
-			"flock /tmp/l tec build //a:b",
-			"nix shell nixpkgs#git -c tec build //a:b",
-			"nix develop .#x --command tec build //a:b",
+			"sudo --user x tex build //a:b",
+			"ls | xargs -0 -I {} tex build {}",
+			"ls | xargs -n1 -P4 tex build",
+			"find . -name BUILD -exec tex build {} \\;",
+			"find . -execdir tex build {} +",
+			"case $t in a) tex build //a:b;; esac",
+			"case $t in\n  a|b) tex build //a:b ;;\nesac",
+			"cp $(tex build //a:b) out/",
+			"x=`tex build //a:b`",
+			"systemd-run --user --scope -- tex build //a:b",
+			"systemd-run --unit tb -p MemoryMax=8G tex build //a:b",
+			"setsid tex build //a:b",
+			"stdbuf -oL tex build //a:b",
+			"ionice -c3 tex build //a:b",
+			"taskset -c 0-3 tex build //a:b",
+			"flock /tmp/l tex build //a:b",
+			"nix shell nixpkgs#git -c tex build //a:b",
+			"nix develop .#x --command tex build //a:b",
 			// Lean 000026 on #2707: options that take no word, or take one
 			// apart, and a wrapper no case held.
-			"flock -n /tmp/l tec build //a:b",
-			"flock -w 5 /tmp/l tec build //a:b",
-			"flock --nonblock /tmp/l tec build //a:b",
-			"systemd-run -u tb --scope tec build //a:b",
-			"systemd-run --user --on-active 5 tec build //a:b",
-			"taskset --cpu-list 0-3 tec build //a:b",
-			"ionice --class 3 tec build //a:b",
-			"chrt -i 0 tec build //a:b",
-			"chrt --idle 0 tec build //a:b",
-			"setsid --wait tec build //a:b",
-			"sudo find . -exec tec build {} +",
+			"flock -n /tmp/l tex build //a:b",
+			"flock -w 5 /tmp/l tex build //a:b",
+			"flock --nonblock /tmp/l tex build //a:b",
+			"systemd-run -u tb --scope tex build //a:b",
+			"systemd-run --user --on-active 5 tex build //a:b",
+			"taskset --cpu-list 0-3 tex build //a:b",
+			"ionice --class 3 tex build //a:b",
+			"chrt -i 0 tex build //a:b",
+			"chrt --idle 0 tex build //a:b",
+			"setsid --wait tex build //a:b",
+			"sudo find . -exec tex build {} +",
 			// Lean 000039 on #2709: a find in a substitution, and a long
 			// option whose name another's starts.
-			"cp $(find . -exec tec build {} +) out/",
-			"find $(pwd) -exec tec build {} +",
-			"ionice --classdata 7 tec build //a:b",
-			"ionice --class=3 tec build //a:b",
-			"flock --wait 5 /tmp/l tec build //a:b",
-			"flock --timeout=5 /tmp/l tec build //a:b",
+			"cp $(find . -exec tex build {} +) out/",
+			"find $(pwd) -exec tex build {} +",
+			"ionice --classdata 7 tex build //a:b",
+			"ionice --class=3 tex build //a:b",
+			"flock --wait 5 /tmp/l tex build //a:b",
+			"flock --timeout=5 /tmp/l tex build //a:b",
 		]) {
-			expect(kindOf(build), build).toBe("build");
+			expect(kindOf(build, { ...PLACE_TOLD, home: "/home/j" }), build).toBe(
+				"build",
+			);
 		}
 		expect(kindOf("cargo +nightly bench")).toBe("benchmark");
 		expect(
@@ -457,57 +473,62 @@ describe("the kind of heavy work a command runs", () => {
 			"go fmt ./...",
 			"home-manager news",
 			"cat run-subtests.py",
-			"tec run //a:dev-server",
-			"tec help build",
-			"tec uninstall //a",
-			"tec gps .",
-			"tec build-cache-gc",
-			"git log --grep tec build",
-			// Council 000018 on #2696: a folder or a file named tec, a
+			"tex run //a:dev-server",
+			"tex help build",
+			"tex uninstall //a",
+			"tex gps .",
+			"tex build-cache-gc",
+			"git log --grep tex build",
+			// Council 000018 on #2696: a folder or a file named tex, a
 			// step ending in it before one that installs, and asking help.
-			"du -sh ~/.local/state/tec build",
-			"touch foo.tec build",
-			"mkdir -p ~/.local/state/tec && install -m 0755 x ~/bin/x",
-			"mkdir -p tec && install -m 0755 x ~/bin/x",
-			"tec --help build",
-			"tec build --help",
-			"tec build -h",
-			// Lean 000004 on #2698: tec as a step's argument, not its program.
-			"mv tec build",
-			"mkdir -p tec build",
-			"rm -rf tec build/",
-			"cp ~/bin/tec install/",
-			"nice timeout 60 tec build --help",
-			"do mv tec build",
-			// Another machine builds it, and these run tec as an argument.
-			"nix-offload there --run -- tec build //a:b",
-			"find . -exec mv tec build {} \\;",
-			"cp $(which tec) build/",
-			"xargs mv tec build",
-			"case $t in a) mv tec build;; esac",
-			"nix shell nixpkgs#tec -c tec build --help",
+			"du -sh ~/.local/state/tex build",
+			"touch foo.tex build",
+			"mkdir -p ~/.local/state/tex && install -m 0755 x ~/bin/x",
+			"mkdir -p tex && install -m 0755 x ~/bin/x",
+			"tex --help build",
+			"tex build --help",
+			"tex build -h",
+			// Lean 000004 on #2698: tex as a step's argument, not its program.
+			"mv tex build",
+			"mkdir -p tex build",
+			"rm -rf tex build/",
+			"cp ~/bin/tex install/",
+			"nice timeout 60 tex build --help",
+			"do mv tex build",
+			// Another machine builds it, and these run tex as an argument.
+			"nix-offload there --run -- tex build //a:b",
+			"find . -exec mv tex build {} \\;",
+			"cp $(which tex) build/",
+			"xargs mv tex build",
+			"case $t in a) mv tex build;; esac",
+			"nix shell nixpkgs#tex -c tex build --help",
 			// Lean 000026 on #2707, B: only find's -exec runs a command here.
-			"nix-offload there --run -- find . -exec tec build {} +",
-			"nix-offload there --run -- find $(pwd) -exec tec build {} +",
+			"nix-offload there --run -- find . -exec tex build {} +",
+			"nix-offload there --run -- find $(pwd) -exec tex build {} +",
 		]) {
-			expect(kindOf(light), light).toBeUndefined();
+			// Read by the builder these name, or each passes unread.
+			expect(kindOf(light, told), light).toBeUndefined();
 		}
-		// Lean 000004 on #2698, B: a step of words opening with tec is read
+		// Lean 000004 on #2698, B: a step of words opening with tex is read
 		// once, not again from each.
 		const words = Array.from({ length: 20_000 }, () => "tech").join(" ");
 		const started = performance.now();
-		expect(kindOf(`mkdir ${words}`)).toBeUndefined();
+		expect(kindOf(`mkdir ${words}`, told)).toBeUndefined();
 		const dos = Array.from({ length: 20_000 }, () => "do").join(" ");
-		expect(kindOf(`${dos} tec build //a:b`)).toBeUndefined();
+		expect(kindOf(`${dos} tex build //a:b`, told)).toBeUndefined();
 		const many = (word: string) =>
 			Array.from({ length: 20_000 }, () => word).join(" ");
-		expect(kindOf(`cp ${many("$(x")} tec build //a:b`)).toBeUndefined();
-		expect(kindOf(`${many("a)")} tec build //a:b`)).toBeUndefined();
-		expect(kindOf(`nix shell ${many("x")} tec build //a:b`)).toBeUndefined();
+		expect(kindOf(`cp ${many("$(x")} tex build //a:b`, told)).toBeUndefined();
+		expect(kindOf(`${many("a)")} tex build //a:b`, told)).toBeUndefined();
+		expect(
+			kindOf(`nix shell ${many("x")} tex build //a:b`, told),
+		).toBeUndefined();
 		// Each command within is read to the step's end, so only so many are.
-		expect(kindOf(`cp ${many("$(nix shell")} tec build //a:b`)).toBeUndefined();
+		expect(
+			kindOf(`cp ${many("$(nix shell")} tex build //a:b`, told),
+		).toBeUndefined();
 		for (const wrapper of ["taskset", "chrt", "flock", "systemd-run"]) {
-			expect(kindOf(`${wrapper} ${many("--x")}`)).toBeUndefined();
+			expect(kindOf(`${wrapper} ${many("--x")}`, told)).toBeUndefined();
 		}
 		// About 0.6 s alone; 1.1 s beside 47 other files on a lent builder on
 		// 3 December. A reading that backtracks takes far longer.
@@ -517,10 +538,14 @@ describe("the kind of heavy work a command runs", () => {
 		// Lean 000026 on #2707, E: 32 commands within are read, and no more.
 		const within = (count: number) =>
 			Array.from({ length: count }, () => "$(ls x)").join(" ");
-		expect(kindOf(`cp ${within(31)} $(tec build //a:b) out/`)).toBe("build");
-		expect(kindOf(`cp ${within(32)} $(tec build //a:b) out/`)).toBeUndefined();
+		expect(kindOf(`cp ${within(31)} $(tex build //a:b) out/`, told)).toBe(
+			"build",
+		);
+		expect(
+			kindOf(`cp ${within(32)} $(tex build //a:b) out/`, told),
+		).toBeUndefined();
 		const options = Array.from({ length: 40 }, (_, at) => `--o${at}`);
-		expect(kindOf(`tec ${options.join(" ")} gps .`)).toBeUndefined();
+		expect(kindOf(`tex ${options.join(" ")} gps .`, told)).toBeUndefined();
 	});
 
 	it("reads a quoted word as the argument it is", () => {
@@ -720,7 +745,7 @@ describe("the kind of heavy work a command runs", () => {
 
 describe("the step of a command that runs its heavy work", () => {
 	const home = "/home/j";
-	const where = { home, cwd: `${home}/src/core.nix` };
+	const where = { ...PLACE_TOLD, home, cwd: `${home}/src/core.nix` };
 	/** Where `command`'s heavy step is among its steps, as the queue reads them. */
 	const heavyAt = (command: string, at: Where = where) =>
 		heavyStepAt(markedStepsOf(command), command, at);
@@ -732,7 +757,7 @@ describe("the step of a command that runs its heavy work", () => {
 		expect(heavyAt("pgrep qemu-system-x86_64; ./result/bin/run-x-vm")).toBe(0);
 		expect(heavyAt("cd x; vitest run a.test.ts; vitest run")).toBe(2);
 		expect(
-			heavyAt(`cd ${home}/world/trees/w/src && git fetch origin main`),
+			heavyAt(`cd ${home}/wharf/trees/w/src && git fetch origin main`),
 		).toBe(1);
 		const tideline = {
 			home,

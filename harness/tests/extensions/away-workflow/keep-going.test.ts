@@ -3,6 +3,8 @@ import {
 	type Absence,
 	afterRun,
 	combine,
+	earlierAskOf,
+	earlierBlockedOf,
 	freshMemory,
 	MAX_IDLE_RUNS,
 	MAX_NUDGES,
@@ -263,5 +265,166 @@ describe("reading a run from pi's messages", () => {
 				{ lastText: "b", toolCalls: 1, aborted: false },
 			),
 		).toEqual({ lastText: "b", toolCalls: 3, aborted: false });
+	});
+});
+
+// A message that waited while a reply was written starts the next
+// before the session settles, and only the last text was judged.
+describe("an ask a reply ended on, with a reply after it in the same settling", () => {
+	const ASK = "Two ways on.\n\nNeeds you: say which of the two.";
+	const said = (text: string, more: Record<string, unknown> = {}) => ({
+		role: "assistant",
+		stopReason: "stop",
+		content: [{ type: "text", text }],
+		...more,
+	});
+
+	it("is kept beside the last text, with when its reply ended", () => {
+		const run = summarize(
+			[
+				said(ASK, { timestamp: 1_000, durationMs: 500 }),
+				{ role: "user", content: [{ type: "text", text: "a peer wrote" }] },
+				said("Told the peer.", { timestamp: 2_000, durationMs: 300 }),
+			],
+			9_000,
+		);
+
+		expect(run).toEqual({
+			lastText: "Told the peer.",
+			toolCalls: 0,
+			aborted: false,
+			repliedAt: 2_300,
+			earlierAsk: { lastText: ASK, endedAt: 1_500 },
+			askCleared: true,
+		});
+		expect(earlierAskOf(run)).toEqual({ lastText: ASK, endedAt: 1_500 });
+	});
+
+	it("is kept across runs that ended before the session settled", () => {
+		const first = summarize([said(ASK)], 1_000);
+		const both = summarize([said("Told the peer.")], 4_600, first);
+
+		expect(both.earlierAsk).toEqual({ lastText: ASK, endedAt: 1_000 });
+		expect(both.lastText).toBe("Told the peer.");
+		expect(summarize([], 5_000, both)).toMatchObject({
+			lastText: "",
+			earlierAsk: { lastText: ASK, endedAt: 1_000 },
+		});
+	});
+
+	it("is kept through the tools the reply after it called", () => {
+		const run = summarize(
+			[
+				said(ASK, { timestamp: 1_000, durationMs: 500 }),
+				{ role: "user", content: [{ type: "text", text: "a peer wrote" }] },
+				{
+					role: "assistant",
+					stopReason: "toolUse",
+					content: [{ type: "text", text: "Looking." }, { type: "toolCall" }],
+				},
+				{ role: "toolResult", content: [] },
+				said("Told the peer."),
+			],
+			9_000,
+		);
+
+		expect(run.toolCalls).toBe(1);
+		expect(earlierAskOf(run)).toEqual({ lastText: ASK, endedAt: 1_500 });
+	});
+
+	it("is not brought back by runs added up after a reply took it back", () => {
+		const asked = summarize([said(ASK), said("Waiting on j27.")], 1_000);
+		const answer = summarize(
+			[said("j27 is at the tests.\n\nNeeds you: nothing"), said("Told.")],
+			2_000,
+		);
+
+		expect(asked.earlierAsk).toBeDefined();
+		expect(combine(asked, answer).earlierAsk).toBeUndefined();
+		expect(
+			combine(asked, summarize([said("Told.")], 2_000)).earlierAsk,
+		).toEqual({ lastText: ASK, endedAt: 1_000 });
+	});
+
+	it("gives way to a newer ask, and to a reply that says nothing is left", () => {
+		const newer = "Needs you: may I merge it.";
+		const asks = (...texts: string[]) =>
+			summarize(
+				texts.map((text, at) => said(text, { timestamp: at })),
+				9_000,
+			).earlierAsk;
+
+		expect(asks(ASK, newer, "Told.")).toEqual({ lastText: newer, endedAt: 1 });
+		expect(asks(ASK, "Needs you: nothing", "Told.")).toBeUndefined();
+		expect(asks(ASK, "Done: it is merged.", "Told.")).toBeUndefined();
+		expect(asks(ASK, "Waiting: the merge.", "Told.")).toBeUndefined();
+		expect(asks(ASK, "Blocked: their go.", "Told.")).toMatchObject({
+			lastText: ASK,
+		});
+	});
+
+	it("is not still to be judged where the last reply governs", () => {
+		const judged = (last: string) =>
+			earlierAskOf(summarize([said(ASK), said(last)], 1_000));
+
+		expect(judged("Told the peer.")).toBeDefined();
+		expect(judged("")).toBeDefined();
+		expect(judged("Needs you: may I merge it.")).toBeUndefined();
+		expect(judged("Needs you: nothing")).toBeUndefined();
+		expect(judged("Done: it is merged.")).toBeUndefined();
+		expect(judged("Waiting: the merge.")).toBeUndefined();
+		expect(judged("Blocked: their go.")).toBeUndefined();
+	});
+
+	it("is read in no words said before a tool call, nor in a reply cut short", () => {
+		const cut = (stopReason: string) =>
+			summarize([said(ASK, { stopReason }), said("Told the peer.")], 1_000);
+
+		expect(cut("toolUse").earlierAsk).toBeUndefined();
+		expect(cut("error").earlierAsk).toBeUndefined();
+		expect(cut("aborted").earlierAsk).toBeUndefined();
+	});
+
+	const BLOCKED = "Blocked: the deploy key to turn.";
+
+	it("has a `Blocked:` beside it, kept until a reply ends Done:, Waiting: or on another", () => {
+		const kept = (...after: string[]) =>
+			earlierBlockedOf(
+				summarize(
+					[
+						said(BLOCKED, { timestamp: 1_000, durationMs: 500 }),
+						...after.map((one) => said(one)),
+					],
+					9_000,
+				),
+			);
+		const block = { lastText: BLOCKED, endedAt: 1_500 };
+
+		expect(kept("Told the peer.")).toEqual(block);
+		expect(kept(ASK)).toEqual(block);
+		expect(kept(ASK, "Told the peer.")).toEqual(block);
+		expect(kept("Needs you: nothing")).toEqual(block);
+		expect(kept("Done: a peer turned it.")).toBeUndefined();
+		expect(kept("Done: a peer turned it.", "Told.")).toBeUndefined();
+		expect(kept("Waiting: the merge.", "Told.")).toBeUndefined();
+		expect(kept("Blocked: their word.")).toBeUndefined();
+		expect(kept("Blocked: their word.", "Told.")).toEqual({
+			lastText: "Blocked: their word.",
+			endedAt: 9_000,
+		});
+	});
+
+	it("brings no `Blocked:` back in runs added up after a reply ended it", () => {
+		const blocked = summarize([said(BLOCKED), said("Waiting on j27.")], 1_000);
+		const answer = summarize(
+			[said("Done: j27 turned it."), said("Told.")],
+			2_000,
+		);
+
+		expect(blocked.earlierBlocked).toBeDefined();
+		expect(combine(blocked, answer).earlierBlocked).toBeUndefined();
+		expect(
+			combine(blocked, summarize([said("Told.")], 2_000)).earlierBlocked,
+		).toEqual({ lastText: BLOCKED, endedAt: 1_000 });
 	});
 });

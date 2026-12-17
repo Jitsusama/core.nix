@@ -409,13 +409,16 @@ function planThreadWork(
 			// capability saying so was declared by every provider and read by none,
 			// so this was planned as landing and rejected at submit: the worst
 			// moment to find out, and the exact case the capability exists for.
+			// The way named goes on any change: a comment under one the person
+			// did not write is refused where it would be sent.
 			if (item.thread.anchor === undefined && !conversation.topLevelThreading) {
 				refused.push({
 					itemId: item.id,
 					subject: "reply",
 					reason:
 						"this provider cannot thread a reply onto a top-level message; " +
-						"say it as a comment on the change instead",
+						"answer it in the review's summary instead, or as a comment on " +
+						"the change where it is the person's own",
 				});
 			} else {
 				ops.push({

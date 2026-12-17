@@ -1211,7 +1211,7 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
     };
     running.type_in("-jj");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
-    running.until("a row for each quest", titled("Quests  ", "  2 of 2"));
+    running.until("a row for each quest", titled("Hyphae  ", "  2 of 2"));
     running.type_in("/gat");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     let rows = running.until("the quest's cell", titled("Gate on a Room  ", "  1 of 1"));
@@ -1223,7 +1223,7 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
     // them and then to the list that names them.
     running.press(KeyCode::Esc, KeyModifiers::NONE);
     running.type_in("-");
-    running.until("the quests he narrowed", titled("Quests  ", "  1 of 2"));
+    running.until("the quests he narrowed", titled("Hyphae  ", "  1 of 2"));
     running.type_in("-");
     running.until("the list a level out again", lists("Ostiole  "));
     running.type_in("kk");

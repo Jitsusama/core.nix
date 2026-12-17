@@ -5,7 +5,7 @@
 use super::*;
 use crate::survey::fixture::Read;
 
-/// A node's record: at rest unless `busy`, with the bar it's held to.
+/// A node's record, `busy` sessions busy, with the bar it's held to.
 fn node(processor: f64, written: u64, busy: u64) -> Value {
     json!({
         "since": 1_797_240_000_u64, "seconds": 600, "processor": processor,
@@ -134,12 +134,16 @@ fn the_part_sums_the_nodes_read_whole_and_steps_to_their_list() {
 }
 
 #[test]
-fn a_node_at_rest_over_its_bar_leads_with_what_is_furthest_over() {
+fn a_node_over_its_bar_leads_with_what_is_furthest_over() {
     let read = Read::new();
+    // The bar a node with two sessions busy says once it raises its own
+    // (the node's keeper, 16 December); one of before says the bar at rest.
+    let mut busy = node(0.9, 40_000_000, 2);
+    busy["bar"] = json!({"processor": 0.07, "read": 10_000_000, "written": 1_500_000});
     let nodes = [
         ("harbour", node(0.012, 10_700_000, 0)),
         ("heron", node(0.12, 40_000, 0)),
-        ("osprey", node(0.9, 40_000_000, 2)),
+        ("osprey", busy),
         ("tern", node(0.004, 40_000, 0)),
         ("skiff", node(0.9, 40_000, 0)),
     ];
@@ -150,11 +154,11 @@ fn a_node_at_rest_over_its_bar_leads_with_what_is_furthest_over() {
     assert_eq!(
         (&part["side"][0], saids(part)[5]),
         (
-            &json!({"said": "2 over at rest", "hue": "warning", "keep": 5}),
+            &json!({"said": "3 over the bar", "hue": "warning", "keep": 5}),
             "4 of 5 machines read"
         ),
-        "two are over at rest; the busy one is held to no bar, lighthouse says none, and \
-         skiff, out of reach, is no part of what is taken now"
+        "three are over, the busy one among them; lighthouse says none, and skiff, out \
+         of reach, is no part of what is taken now"
     );
     let under: Vec<(&str, &str)> = made
         .rows
@@ -169,10 +173,14 @@ fn a_node_at_rest_over_its_bar_leads_with_what_is_furthest_over() {
         under,
         [
             (
-                "harbour",
-                "10.7 MB written a minute, over its 1.00 MB at rest"
+                "osprey",
+                "40.0 MB written a minute, over its bar of 1.50 MB"
             ),
-            ("heron", "12.0% of a core, over its 5.00% at rest"),
+            (
+                "harbour",
+                "10.7 MB written a minute, over its bar of 1.00 MB"
+            ),
+            ("heron", "12.0% of a core, over its bar of 5.00%"),
         ],
         "the part names those over, the furthest first, by what is over"
     );
@@ -184,14 +192,14 @@ fn a_node_at_rest_over_its_bar_leads_with_what_is_furthest_over() {
         .collect();
     assert_eq!(
         names,
-        ["harbour", "heron", "tern", "osprey"],
-        "the list: furthest over first, then those under, then the one held to no bar"
+        ["osprey", "harbour", "heron", "tern"],
+        "the list: the furthest over its own bar first, then the one under"
     );
     assert_eq!(
-        (saids(&list.rows[0]), &list.rows[0]["side"][0]["hue"]),
+        (saids(&list.rows[1]), &list.rows[1]["side"][0]["hue"]),
         (
             vec![
-                "10.7 MB written a minute, over its 1.00 MB at rest",
+                "10.7 MB written a minute, over its bar of 1.00 MB",
                 "1.20% of a core",
                 "56.8 MB memory",
                 "3.20+ MB sent in the last hour",
@@ -202,9 +210,9 @@ fn a_node_at_rest_over_its_bar_leads_with_what_is_furthest_over() {
         "a row over on its writing leads with that, then its four figures"
     );
     assert_eq!(
-        saids(&list.rows[1]),
+        saids(&list.rows[2]),
         [
-            "12.0% of a core, over its 5.00% at rest",
+            "12.0% of a core, over its bar of 5.00%",
             "56.8 MB memory",
             "3.20+ MB sent in the last hour",
             "16.4 MB on disk"
@@ -212,9 +220,19 @@ fn a_node_at_rest_over_its_bar_leads_with_what_is_furthest_over() {
         "one over on its processor says that once"
     );
     assert_eq!(
-        (saids(&list.rows[3])[0], &list.rows[3]["side"][0]["hue"]),
-        ("90.0% of a core", &Value::Null),
-        "a node with sessions busy says what it takes and is held to no bar"
+        (
+            saids(&list.rows[0])[..2].to_vec(),
+            &list.rows[0]["side"][0]["hue"]
+        ),
+        (
+            vec![
+                "40.0 MB written a minute, over its bar of 1.50 MB",
+                "90.0% of a core"
+            ],
+            &json!("warning")
+        ),
+        "a node with sessions busy is held to the bar its record says, as its node \
+         raised it"
     );
 }
 
@@ -269,7 +287,7 @@ fn a_key_the_record_leaves_out_says_unread_and_never_nought() {
             fact("Read Calls"),
             fact("Received"),
             fact("Busy Sessions"),
-            fact("Bar at Rest"),
+            fact("Bar"),
             fact("Measured Over"),
         ],
         [
@@ -312,7 +330,7 @@ fn a_nodes_drawer_and_a_machines_page_say_every_figure_of_it() {
             {"name": "Disk", "said": "16.4 MB"},
             {"name": "Busy Sessions", "said": "0"},
             {"name": "Measured Over", "said": "the last 600 seconds"},
-            {"name": "Bar at Rest", "said": "5.00% of a core \u{b7} 10.0 MB read a minute \
+            {"name": "Bar", "said": "5.00% of a core \u{b7} 10.0 MB read a minute \
                 \u{b7} 1.00 MB written a minute"},
         ]}),
         "the drawer says what the row hasn't room for, what was received as not yet \
@@ -352,7 +370,7 @@ fn a_nodes_drawer_and_a_machines_page_say_every_figure_of_it() {
 }
 
 #[test]
-fn a_node_is_held_to_its_bar_only_at_rest_and_is_over_only_past_it() {
+fn a_node_is_held_to_its_bar_whatever_runs_and_is_over_only_past_it() {
     let read = Read::new();
     let mut unsaid = node(0.9, 40_000, 0);
     unsaid
@@ -362,7 +380,7 @@ fn a_node_is_held_to_its_bar_only_at_rest_and_is_over_only_past_it() {
     let mut fractional = node(0.004, 40_000, 0);
     fractional["written"] = json!(1_500_000.5);
     let nodes = [
-        ("harbour", node(0.12, 10_700_000, 0)),
+        ("harbour", node(0.12, 10_700_000, 3)),
         ("heron", node(0.05, 1_000_000, 0)),
         ("osprey", unsaid),
         ("tern", node(-0.5, 40_000, 0)),
@@ -373,35 +391,36 @@ fn a_node_is_held_to_its_bar_only_at_rest_and_is_over_only_past_it() {
     let made = footprint::place(&survey);
     assert_eq!(
         row(&made, "row:footprint:node")["side"][0]["said"],
-        "1 over at rest",
-        "one at its bar isn't over it, nor one that doesn't say it is at rest, nor one \
-         whose figure can't be said"
+        "2 over the bar",
+        "one at its bar isn't over it, nor one whose figure can't be said; one with \
+         three sessions busy and one that doesn't say how many are held to their bars"
     );
     let list = place(&survey);
     let names = list.rows.iter().filter_map(|row| row["name"].as_str());
     assert_eq!(
         names.collect::<Vec<_>>(),
-        ["harbour", "heron", "lighthouse", "tern", "osprey"],
-        "those held to a bar by how near it they are, then the one held to none"
+        ["osprey", "harbour", "heron", "lighthouse", "tern"],
+        "each by how near its bar it is, the furthest over first"
     );
     assert_eq!(
-        saids(&list.rows[0])[..2],
+        saids(&list.rows[1])[..2],
         [
-            "10.7 MB written a minute, over its 1.00 MB at rest",
+            "10.7 MB written a minute, over its bar of 1.00 MB",
             "12.0% of a core"
         ],
         "over on two figures, it leads with the one furthest over and says the other plain"
     );
     let first = |at: usize| &list.rows[at]["side"][0];
     assert_eq!(
-        [first(1), first(3), first(4)],
+        [first(2), first(4), first(0)],
         [
             &json!({"said": "5.00% of a core", "keep": 4}),
             &json!({"said": "\u{2026}", "keep": 4}),
-            &json!({"said": "90.0% of a core", "keep": 4}),
+            &json!({"said": "90.0% of a core, over its bar of 5.00%", "hue": "warning",
+                "keep": 5}),
         ],
         "at its bar is said plain; a share below nought isn't said; a node that doesn't \
-         say how many sessions are busy is held to no bar"
+         say how many sessions are busy leads with what is over"
     );
 }
 
@@ -425,7 +444,7 @@ fn footprint_names_three_over_at_most_and_sums_what_each_node_says() {
     assert_eq!(
         (&row(&made, "row:footprint:node")["side"][0]["said"], under),
         (
-            &json!("5 over at rest"),
+            &json!("5 over the bar"),
             vec!["lighthouse", "tern", "osprey"]
         ),
         "all five over are counted, and the three furthest over are named"
@@ -481,5 +500,63 @@ fn the_list_holds_fifty_rows_at_most_however_many_machines_say_a_node() {
         (&list.rows[0]["name"], &list.rows[49]["kind"]),
         (&json!("m119"), &json!("heading")),
         "the furthest over its bar leads, and the last row says how many more there are"
+    );
+}
+
+// The first two records real nodes said, as their keeper read them at
+// home on 16 December: a laptop's node with four sessions busy, and a
+// cloud machine's at rest.
+#[test]
+fn the_first_records_real_nodes_said_read_as_their_figures() {
+    let read = Read::new();
+    let laptop = json!({"since": 1_797_414_474_u64, "seconds": 600, "processor": 0.227,
+        "read": 45_875, "written": 9_203_712, "read_calls": 583_720,
+        "read_calls_bytes": 164_222_454, "memory": 1_554_665_472_u64, "sent": 60_880_224,
+        "disk": 2_117_906_432_u64, "busy_sessions": 4,
+        "bar": {"processor": 0.05, "read": 10_000_000, "written": 1_000_000}});
+    let cloud = json!({"since": 1_797_415_355_u64, "seconds": 601, "processor": 0.076,
+        "read": 0, "written": 845_234, "read_calls": 32_767, "read_calls_bytes": 6_909_957,
+        "memory": 74_022_912, "sent": 2_585_066, "disk": 25_219_072, "busy_sessions": 0,
+        "bar": {"processor": 0.05, "read": 10_000_000, "written": 1_000_000}});
+    let machines = machines(&read, &[("harbour", laptop), ("heron", cloud)]);
+    let survey = surveyed(&read, &machines);
+    let list = place(&survey);
+    assert_eq!(
+        [saids(&list.rows[0]), saids(&list.rows[1])],
+        [
+            vec![
+                "9.20 MB written a minute, over its bar of 1.00 MB",
+                "22.7% of a core",
+                "1.55 GB memory",
+                "60.9+ MB sent in the last hour",
+                "2.12 GB on disk"
+            ],
+            vec![
+                "7.60% of a core, over its bar of 5.00%",
+                "74.0 MB memory",
+                "2.59+ MB sent in the last hour",
+                "25.2 MB on disk"
+            ],
+        ],
+        "the laptop's node leads with its writing, nine times its bar, though four \
+         sessions are busy; the cloud machine's, at rest, with its processor"
+    );
+    assert_eq!(
+        list.rows[0]["drawer"]["facts"][6],
+        json!({"name": "Received", "said": "\u{2026}"}),
+        "neither says what its links took in yet, which is unread and never nought"
+    );
+    let made = footprint::place(&survey);
+    assert_eq!(
+        saids(row(&made, "row:footprint:node")),
+        [
+            "2 over the bar",
+            "0.303+ cores",
+            "1.63+ GB memory",
+            "63.5+ MB sent in the last hour",
+            "2.14+ GB on disk",
+            "2 of 5 machines read"
+        ],
+        "Footprint sums the two as floors of the five machines reached"
     );
 }

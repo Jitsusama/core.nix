@@ -35,8 +35,9 @@
 //! a line that names no file main holds: a judge mistyped or since
 //! renamed would else go unread.
 //!
-//! A pass read beside a merged run (`merged.rs`) is over an older
-//! main too, and is held to the same list ([`judged_alike`]).
+//! A merged run (`merged.rs`) is made with an older main too, and is
+//! held to the same list since that main ([`judged_alike`]); the pass
+//! read beside it is then held to no more than a base main holds.
 
 use std::path::Path;
 
@@ -157,7 +158,7 @@ fn judges_moved(repo: &Path, base: &str, main: &str, paths: &[&str]) -> Result<(
     }
 }
 
-/// Whether a pass over `base`, read beside a merged run, was judged
+/// Whether a merged run made with `base`, an older main, was judged
 /// as origin's `main` judges in the repository at `repo`: why not
 /// where main keeps no list, or has moved what it names since.
 pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), String> {
@@ -171,6 +172,25 @@ pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), St
     let judged =
         list_of(repo, main).and_then(|text| judges_moved(repo, base, main, &listed(&text)));
     judged.map_err(|why| why.unwrap_or_else(unlisted))
+}
+
+/// The first path origin's main moved, from `at` to `is` in the
+/// repository at `repo`, that the list `is` keeps names: none where
+/// it keeps no list or its list names no path, since the list's own
+/// move is one of the harness's folder, asked beside this (`met.rs`).
+pub(super) fn moved_a_judge(repo: &Path, at: &str, is: &str) -> Result<Option<String>, String> {
+    let Some(list) = merged::kept_at(repo, is, LIST)? else {
+        return Ok(None);
+    };
+    let text = crate::said_at(repo, &["cat-file", "blob", &list])?;
+    let globs: Vec<String> = listed(&text).into_iter().map(as_glob).collect();
+    // Asked of no path, git would name every file main moved.
+    if globs.is_empty() {
+        return Ok(None);
+    }
+    Ok(differing(repo, (at, is), globs.into_iter())?
+        .into_iter()
+        .next())
 }
 
 /// How a pass over `based`, a base whose `harness` main no longer has,
@@ -244,7 +264,7 @@ fn within(repo: &Path, old: &str, new: &str) -> Result<bool, String> {
 
 /// Whether `base` is a commit origin's `main` was at past `fork` in
 /// the repository at `repo`: one of main's own line, by first parents.
-fn on_line(repo: &Path, base: &str, (fork, main): (&str, &str)) -> Result<bool, String> {
+pub(super) fn on_line(repo: &Path, base: &str, (fork, main): (&str, &str)) -> Result<bool, String> {
     let whole = crate::git_at(
         repo,
         &["rev-parse", "--verify", &format!("{base}^{{commit}}")],

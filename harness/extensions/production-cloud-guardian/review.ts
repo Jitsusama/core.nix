@@ -27,9 +27,11 @@ import {
 	type Within,
 } from "../../lib/core/internal/guardian/cloud-read-budget.ts";
 import {
+	feedsOn,
 	type GraveWritten,
 	graveWrittenAt,
 	ofProgramScript,
+	readsByPlace,
 } from "../../lib/core/internal/guardian/cloud-script-programs.ts";
 import { MOST_UNREAD } from "../../lib/core/internal/guardian/cloud-script-runs.ts";
 import { runsScripts } from "../../lib/core/internal/guardian/cloud-script-steps.ts";
@@ -145,8 +147,13 @@ function trippedIn(
 	if (more.length > 0 || !ofProgramScript(change, path)) return undefined;
 	const text = read(path);
 	if (text === undefined) return undefined;
-	const at = readWithin(MOST_OWN_READING, (budget) =>
-		graveWrittenAt(text, budget),
+	// Read as the command feeds its prints on, then as a file that runs
+	// this one may: which of the two found it is not kept.
+	const at = readWithin(
+		MOST_OWN_READING,
+		(budget) =>
+			graveWrittenAt(path, text, budget, feedsOn(findings.command)) ??
+			graveWrittenAt(path, text, budget, true),
 	);
 	return "found" in at && at.found !== undefined
 		? { path, ...at.found }
@@ -245,7 +252,9 @@ function heldGrave(command: string, now: CloudJudgement): ScriptedFindings {
  * command's isn't read for sure, the line ends by saying which. Given
  * what `tripped` it in a program's script, the line ends with how many
  * places there read as a grave call, the line and the words of the
- * first, and why words such a file only writes out are held too. It
+ * first, and why words such a file only keeps are held too: all
+ * but a comment's, a docstring's and a plain print's where its text
+ * was read so, and every word it writes out where not. It
  * names no way to have the file read otherwise, and says nothing of
  * what the person is shown, since on some roads nobody is: which it
  * is, is the person's to tell.
@@ -272,7 +281,10 @@ export function refusalLine(
 function trippedSaid(tripped: Tripped): string {
 	const places =
 		tripped.places === 1 ? "1 place reads" : `${tripped.places} places read`;
-	return `In ${plain(tripped.path)}, ${places} as such a call, the first on line ${tripped.line}, as \`${tripped.words}\`. A program's file is read by its text, so words it only writes out are held as a call it runs is; which of the two this is, is the person's to tell.`;
+	const held = tripped.byPlace
+		? "words it only keeps or builds are held as a call it runs is, though not a comment's, a docstring's or a plain print's"
+		: "words it only writes out are held as a call it runs is";
+	return `In ${plain(tripped.path)}, ${places} as such a call, the first on line ${tripped.line}, as \`${tripped.words}\`. A program's file is read by its text, so ${held}; which of the two this is, is the person's to tell.`;
 }
 
 /**
@@ -417,6 +429,30 @@ function typedLacking(typed: TypedYes): string {
 }
 
 /**
+ * What the gate finds in `command` and the files it runs, a string a
+ * program only prints counted wherever it may be run all the same:
+ * where the command's own words feed what is printed on, and where
+ * the command reaches any file that is no program's read by its
+ * places, a shell's script among them, which may feed it on unseen.
+ */
+function judgedFed(
+	command: string,
+	now: CloudJudgement,
+	read: ReadScript,
+): ProductionFindings | null {
+	const judged = (fed: boolean, reading: ReadScript) =>
+		judgeWithScripts(command, { ...now, fed }, reading);
+	if (feedsOn(command)) return judged(true, read);
+	let through = false;
+	const found = judged(false, (path) => {
+		const text = read(path);
+		if (text !== undefined && !readsByPlace(path, text)) through = true;
+		return text;
+	});
+	return through ? judged(true, read) : found;
+}
+
+/**
  * A guardian judging against what `judgement` says at each command: the
  * person's production projects and where gcloud and kubectl point. A
  * change that goes ahead unasked is kept through `record`.
@@ -441,7 +477,7 @@ export function createProductionCloudGuardian(
 			const now = judgement();
 			if ("unread" in ownWords(command, now)) return heldGrave(command, now);
 			const read = ctx?.cwd ? scriptReader(ctx.cwd) : () => undefined;
-			return judgeWithScripts(command, now, read);
+			return judgedFed(command, now, read);
 		},
 
 		async review(

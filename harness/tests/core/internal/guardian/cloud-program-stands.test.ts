@@ -28,6 +28,13 @@ describe("a cloud program named in quotes where a command's program stands", () 
 		[`sudo -u deploy env TZ=UTC "gcloud" ${DELETE}`, "past two wrappers"],
 		[`timeout 30 "gcloud" ${DELETE}`, "past a wrapper's number"],
 		[`if true; then ./tools/gcloud ${DELETE}; fi`, "by a path, unquoted"],
+		[`coproc "gcloud" ${DELETE}`, "past coproc"],
+		[`coproc gen { "gcloud" ${DELETE}; }`, "in a named coproc's group"],
+		[`time { "gcloud" ${DELETE}; }`, "past a keyword after time"],
+		[`xargs "gcloud" ${DELETE}`, "past xargs"],
+		[`strace -f "gcloud" ${DELETE}`, "past strace and its flag"],
+		[`flock /tmp/l "gcloud" ${DELETE}`, "past flock and its file"],
+		[`find . -exec "gcloud" ${DELETE} \\;`, "past find's -exec"],
 	])("is read as the call it is: `%s`, %s", (command) => {
 		expect(judge(command)?.grave).toHaveLength(1);
 	});
@@ -46,11 +53,8 @@ describe("a cloud program named in quotes where a command's program stands", () 
 	// delete the shell runs and this guard does not show; one that
 	// starts being shown is a row to move up, not a failure to hush.
 	it.each([
-		[`xargs "gcloud" ${DELETE}`, "past a program that is no wrapper"],
-		[`strace "gcloud" ${DELETE}`, "past another such program"],
-		[`find . -exec "gcloud" ${DELETE} \\;`, "past find's -exec"],
-		[`coproc "gcloud" ${DELETE}`, "past coproc"],
-		[`time { "gcloud" ${DELETE}; }`, "past a keyword after a wrapper"],
+		[`ltrace "gcloud" ${DELETE}`, "past a program that is no wrapper"],
+		[`find . -exec true \\; -exec "gcloud" ${DELETE} \\;`, "find's second"],
 		[`sudo --chdir /tmp "gcloud" ${DELETE}`, "past a flag not listed"],
 		[`$UNSET "gcloud" ${DELETE}`, "past a word that may be nothing"],
 	])("is not yet read, a known gap: `%s`, %s", (command) => {

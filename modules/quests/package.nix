@@ -40,7 +40,7 @@ rustPlatform.buildRustPackage rec {
   '';
   cargoLock.lockFile = ./Cargo.lock;
   meta = {
-    description = "Makes Quests' rows ready for the launcher";
+    description = "Makes Hyphae's rows ready for the launcher";
     license = lib.licenses.mit;
     mainProgram = "quests";
     platforms = lib.platforms.linux;

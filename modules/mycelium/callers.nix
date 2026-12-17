@@ -86,6 +86,30 @@ in
       "group"
     ]
   ))
+  # The hourly ask of the providers, and the finding it tells.
+  (holds ./tells/unlisted.sh [ ''balance "''${asks[@]}" -o json)'' ] "balance" (
+    realm
+    ++ [
+      "balance"
+      "--provider"
+      "/run/somewhere"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./tells/unlisted.sh [ ''send --from "$from" --intent finding --text -'' ] "send" (
+    realm
+    ++ [
+      "send"
+      "--from"
+      "someone"
+      "--intent"
+      "finding"
+      "--text"
+      "-"
+      "group"
+    ]
+  ))
   (holds ./home.nix [ "\"balance\"\n    \"--follow\"" ] "balance" (
     realm
     ++ [
@@ -587,9 +611,9 @@ in
       "/home/someone"
     ]
   ))
-  (holds ../quickshell/Sessions.qml [ "SessionStarts.elsewhere(among || realm," ] "start" (
-    realm ++ [ "start" ]
-  ))
+  (holds ../quickshell/Sessions.qml [
+    "SessionStarts.elsewhere({ realm: among || realm, on },"
+  ] "start" (realm ++ [ "start" ]))
   # A Reopen's read of the holds here, its start through the node and the
   # window that joins what the node began, which Sessions.qml's begunAgain
   # and joinedHere run. What follows the start's `--` isn't asked.

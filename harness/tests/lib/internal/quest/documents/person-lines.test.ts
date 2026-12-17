@@ -4,16 +4,9 @@
  */
 
 import { createHash } from "node:crypto";
-import {
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
 	cameSaidOf,
 	countLines,
@@ -26,16 +19,14 @@ import {
 	setLineState,
 	stateSaid,
 } from "../../../../../lib/internal/quest/documents/person-lines.ts";
+import { scratchFolder } from "../../../../support/firings-scratch.ts";
 
+const folder = scratchFolder("person-lines-");
 let questDir: string;
 
 beforeEach(() => {
-	questDir = mkdtempSync(join(tmpdir(), "person-lines-"));
+	questDir = folder();
 	writeFileSync(join(questDir, "README.md"), "# Mend the Skiff's Rudder\n");
-});
-
-afterEach(() => {
-	rmSync(questDir, { recursive: true, force: true });
 });
 
 const sum = (words: string) =>

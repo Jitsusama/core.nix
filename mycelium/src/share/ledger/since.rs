@@ -137,6 +137,8 @@ struct Moved {
     landed: Keys<Landed>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     weighed: Keys<u64>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    by_workers: Keys<u64>,
 }
 
 /// What moved from the map `was` to the map `is`.
@@ -230,13 +232,15 @@ fn rest_stands(was: &Ledger, is: &Ledger) -> bool {
         aside,
         waits_for,
         ended_by,
+        ends_for,
         landed: _,
         weighed: _,
+        by_workers: _,
     } = is;
     let folders = (&was.scratch, &was.readme_alone) == (scratch, readme_alone);
     let marks = (was.above, was.aside, &was.apart) == (*above, *aside, apart);
     let named = (&was.journey, &was.waits_for, &was.ended_by) == (journey, waits_for, ended_by);
-    folders && marks && named
+    folders && marks && named && was.ends_for == *ends_for
 }
 
 /// Whether `moved` names a machine that the ledger `was` names
@@ -278,6 +282,7 @@ impl Moved {
             written: moved_deep(&was.written, &is.written),
             landed: moved(&was.landed, &is.landed),
             weighed: moved(&was.weighed, &is.weighed),
+            by_workers: moved(&was.by_workers, &is.by_workers),
         })
     }
 
@@ -295,6 +300,7 @@ impl Moved {
         lay_deep(&mut ledger.written, self.written);
         lay_part(&mut ledger.landed, self.landed);
         lay_part(&mut ledger.weighed, self.weighed);
+        lay_part(&mut ledger.by_workers, self.by_workers);
     }
 }
 

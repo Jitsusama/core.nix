@@ -13,6 +13,7 @@ mod left_behind;
 mod measuring;
 mod nix_garbage;
 mod outage;
+mod pained;
 mod passes;
 mod put_off;
 mod quest_trees;
@@ -34,7 +35,6 @@ mod watching;
 mod who_writes;
 mod wont_run;
 
-#[cfg(target_os = "linux")]
 pub use counting::{Counter, Hears, Lost, Moving, Placing};
 
 use crate::band::{Band, Space};
@@ -490,11 +490,13 @@ pub struct Guard {
     /// The thread measuring them, while it does, and what stops it.
     measuring: Option<measuring::Measuring>,
     /// The counts of the disks for their account, and the one under way.
-    #[cfg(target_os = "linux")]
     counts: counting::Counts,
     /// When the measures the last guard left began, until this one's
     /// first steps act on them.
     left: measuring::Left,
+    /// What a disk past its bound is said by, and which have been,
+    /// for a guard told to say its pain.
+    pained: Option<pained::Pained>,
 }
 
 /// What holds the disks, as a thread of its own measured it.

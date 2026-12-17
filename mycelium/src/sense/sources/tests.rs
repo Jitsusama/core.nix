@@ -5,6 +5,9 @@ use serde_json::json;
 
 use super::*;
 
+mod names;
+mod stays;
+
 /// A source of threads kept in channels, as a table might say one.
 const THREADS: &str = r#"{"threads": {
     "units": [[["harbour"], ["channels"], "id"],

@@ -8,6 +8,7 @@
  * would get it nowhere, so the host says the child doesn't answer.
  */
 import { createConnection, type Socket } from "node:net";
+import { socketName } from "../../lib/internal/socket-name.ts";
 import type { ControlReply } from "./dispatch.ts";
 import { parseReply } from "./protocol.ts";
 import { OPEN_UNSETTLED, unsettledMessage } from "./unsettled-open.ts";
@@ -18,7 +19,7 @@ export const MAX_ANSWER_BYTES = 1024 * 1024;
 /** Connect to a child's socket, or fail as the kernel says it can't be reached. */
 export function reach(path: string): Promise<Socket> {
 	return new Promise((resolve, reject) => {
-		const child = createConnection(path);
+		const child = createConnection(socketName(path));
 		child.once("connect", () => {
 			child.off("error", reject);
 			resolve(child);
@@ -160,7 +161,7 @@ export function tooLateLine(
 ): string {
 	const plain = (word: string) => word.replace(/\p{Cc}/gu, " ");
 	const quest =
-		request.quest !== undefined ? ` for quest ${plain(request.quest)}` : "";
+		request.quest !== undefined ? ` for hypha ${plain(request.quest)}` : "";
 	return `Request ${plain(request.id)}${quest}: ${tooLateWords(spentMs, withinMs, cause)}`;
 }
 

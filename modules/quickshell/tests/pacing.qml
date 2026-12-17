@@ -849,9 +849,12 @@ QtObject {
                 + " Felt.heard(feltWatch, KeyTimes.lastInputHeard(), otherwise); }"
                 + " Connections { target: KeyTimes enabled: feltTicking.running"
                 + " function onInputArriving() { root.feltHeard(-1); } }",
-            "const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;"
+            "const longest = feltTicks.stall;"
+                + " const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;"
                 + " feltWatch = Felt.ticked(feltWatch, now, feltPace,"
                 + " Object.assign(feltClocks(), { acted })); feltTicks = Felt.told(feltWatch);"
+                + " feltStood = Collector.stoodTicked(feltStood, feltTicks.stall > longest,"
+                + " Heap.standing());"
                 + " if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)"
                 + " feltSaid(false, now); }",
             "if (feltTicking.running) feltSaid(true, KeyTimes.now());"
@@ -868,7 +871,8 @@ QtObject {
                 + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);"
                 + " const heldBy = heldRan === \"\" ? \"\""
                 + " : heldRan + turned(held.stallAt, held.stallAt + held.stall);",
-            "+ Thread.said(feltTicks.stall, feltTicks.stallThread, \"the stall\")"
+            "+ Collector.beganSaid(feltTicks.stallCollected, feltStood.stall, feltTicks.asked)"
+                + " + Thread.said(feltTicks.stall, feltTicks.stallThread, \"the stall\")"
                 + " + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : \"\");",
             "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
                 + " chord: feltFromChord, now, up: cardUp,"
@@ -969,6 +973,40 @@ QtObject {
             + Collector.limitSaid(null), "");
         check(failures, "a tick without a count keeps the last",
             Pacing.feltTicked(Pacing.feltBegun(0, { collected: 5 }), 16, pace).collected, 5);
+        stallBegan(failures, stoodAtAsk);
+    }
+
+    // Where the heap stood as the longest stall began, read at the tick before it: an
+    // opening of Joel's stalled 196 ms a quarter second in, the collector 106 ms of it
+    // in one turn, with 32 MB of room in the chunks and outside them at its ask, and
+    // nothing said which limit that turn met, or whether a collection was already
+    // under way between its slices (2026-12-16). Each tick is whether it made the
+    // longest stall longer and the heap as read at it.
+    function stallBegan(failures, stoodAtAsk) {
+        const kept = ticks => typeof Collector.stoodTicked === "function"
+            ? ticks.reduce((was, [longer, stood]) => Collector.stoodTicked(was, longer, stood),
+                Collector.stoodBegun(stoodAtAsk))
+            : { stall: undefined };
+        const said = (inStall, stood) => typeof Collector.beganSaid === "function"
+            ? Collector.beganSaid(inStall, stood, stoodAtAsk) : "nothing says it";
+        const near = Object.assign({}, stoodAtAsk, { chunks: 306.3, outside: 55.8 });
+        const after = Object.assign({}, stoodAtAsk, { chunks: 309, outside: 30.1 });
+        const later = Object.assign({}, after, { outside: 41.6, collecting: true });
+        const one = kept([[false, near], [true, after], [false, later]]);
+        check(failures, "a stall the collector ran in says where the heap stood at the tick"
+            + " before it", said(30, one.stall),
+            "; as the stall began, chunks 306 of 322 MB and outside 56 of 59 MB");
+        const two = kept([[true, near], [false, after], [false, later], [true, near]]);
+        check(failures, "a longer stall later takes the reading before it, and says a"
+            + " collection was under way then", said(30, two.stall),
+            "; as the stall began, chunks 309 of 322 MB and outside 42 of 59 MB,"
+            + " a collection under way");
+        check(failures, "a stall begun at the ask says nothing over what the ask's reading says",
+            said(30, kept([[true, near], [false, after]]).stall), "");
+        check(failures, "nor does a stall the collector didn't run in",
+            said(0.4, one.stall), "");
+        check(failures, "nor an opening that never stalled, or one with no reading",
+            said(30, kept([[false, near]]).stall) + said(30, undefined) + said(30, {}), "");
     }
 
     // An open launcher collects once nobody's pressed, clicked or scrolled
@@ -2424,6 +2462,35 @@ QtObject {
         check(failures, "and says when it came in its key's own frame",
             Presented.drawerSaid(Object.assign({ came: Pacing.drawerCame(true) }, drawer))
                 .endsWith("frame's start, in the key's frame"), true);
+        // 18 of his 38 drawers past the bar on 16 Dec 2026 spent most of their
+        // time before they were followed, and no line said what the shell's loop
+        // ran then: nothing listens before a key is heard. One followed 16 ms or
+        // more after its key says it, from what is kept of late whether or not
+        // anything listens (Hearing.latelyRan) and the loop's own turns.
+        const telling = "hearing a line from mycelium/work for sessions";
+        const lately = () => [{ name: telling, from: 1004, to: 1040 }];
+        const unasked = () => {
+            throw new Error("worked out for a drawer followed at once");
+        };
+        check(failures, "a drawer followed late says what its loop ran before it was, by"
+            + " name and by its turns; unnamed, its turns alone; with no turn, that; one"
+            + " followed within 16 ms nothing, with nothing asked",
+            [DrawerSaid.before(1000, 1050,
+                () => ({ turns: [[1003, 1041], [1044, 1049]], since: 0 }), lately),
+                DrawerSaid.before(1000, 1050, () => ({ turns: [[1003, 1041]], since: 0 }),
+                    () => []),
+                DrawerSaid.before(1000, 1050, () => ({ turns: [], since: 0 }), () => []),
+                DrawerSaid.before(1000, 1050, () => ({ turns: [], since: 1060 }), () => []),
+                DrawerSaid.before(1000, 1015.9, unasked, unasked)].join(" | "),
+            `; the 50 ms before it followed ran into ${telling} 36, 14 unnamed; its loop `
+            + `held it in 2 turns of 38, 5 ms, the longest running ${telling} 36, 2 unnamed`
+            + " | ; before it followed its loop held it in 1 turn of 38 ms"
+            + " | ; before it followed no turn held its loop"
+            + " | ; its loop's turns no longer kept | ");
+        check(failures, "and its line says so after how it came",
+            Presented.drawerSaid(Object.assign({ before: "; before it followed no turn held"
+                + " its loop" }, drawer)).endsWith("frame's start, the frame after; before"
+                + " it followed no turn held its loop"), true);
         // A slow drawer's own line, which reports off or on names its row
         // by a key a title may be in, so it stays one line, its key quoted
         // as the lab's ' took ' reads it.
@@ -2515,7 +2582,11 @@ QtObject {
             "function drawerSlow(at, ran, clocks) { const thread = Thread.spent(clocks,"
                 + " threadNow());"
                 + " return DrawerSaid.slow(at, ran, frameSplit(at, at.now, at.carried),"
-                + " thread); }"];
+                + " thread); }",
+            "came, before: DrawerSaid.before(from, began, () => root.loopHeld(from, began),"
+                + " Hearing.latelyRan) } : null;",
+            "const ended = KeyTimes.now(); Hearing.ranLately(() =>"
+                + " `${source.settings.name} changing`, started, ended);"];
         check(failures, "the launcher's source takes a drawer's wait as these read",
             wired.filter(line => !source.includes(line)).join(" | "), "");
         const drawers = Presented.drawersSaid([drawer,

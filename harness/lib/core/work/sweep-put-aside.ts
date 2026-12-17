@@ -51,10 +51,12 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import type { Exec, ExecResult } from "../exec/index.ts";
+import { NO_FSMONITOR } from "./history.ts";
 import { readPlainAll } from "./plain-file.ts";
 import { plainWords } from "./stranded.ts";
 import { madeAgain } from "./sweep-idle.ts";
 import { unanswered } from "./sweep-idle-kept.ts";
+import { SWEEP_NUMBERS } from "./sweep-numbers.ts";
 
 /**
  * The most bytes of untracked and ignored files one tree's work may
@@ -169,7 +171,10 @@ async function asideOf(
 	exec: Exec,
 	ask: AsideAsk,
 ): Promise<PutAside | NotAside> {
-	const git = (...args: string[]) => exec("git", ["-C", ask.tree, ...args]);
+	// The monitor off at each, as every read of the sweep's is: the add
+	// and both statuses here read the tree's whole index.
+	const git = (...args: string[]) =>
+		exec("git", ["-C", ask.tree, ...NO_FSMONITOR, ...args]);
 	const early = whyNotBeforeGit(ask);
 	if (early !== undefined) return early;
 	const head = await git("rev-parse", "--verify", "-q", "HEAD^{commit}");
@@ -610,7 +615,7 @@ function claimSaid(claim: NonNullable<AsideAsk["claim"]>): string {
 		.map((quest) => plainWords(quest));
 	const more = claim.quests.length - named.length;
 	const quests = [...named, ...(more > 0 ? [`${more} more`] : [])].join(", ");
-	return `A quest claimed it${quests === "" ? "" : ` (${quests})`}, and its work went aside because ${claim.by}.`;
+	return `A hypha claimed it${quests === "" ? "" : ` (${quests})`}, and its work went aside because ${claim.by}.`;
 }
 
 /** The record a put-aside commit carries as its message. */
@@ -644,6 +649,17 @@ function recordOf(
 					"in place of switch, which makes the branch again where it stood.",
 				]),
 		"Then delete the ref: git update-ref -d REF",
+		"",
+		...(ask.claim === undefined
+			? [
+					`pi's sweep deletes it itself ${SWEEP_NUMBERS.keptWorkDays} days after it was made.`,
+				]
+			: [
+					`pi's sweep deletes it itself ${SWEEP_NUMBERS.keptWorkDays} days after it was made, once no hypha`,
+					"named above has a session living on that machine. Where the line",
+					"names none, or more than it lists, the ref stays until someone",
+					"deletes it.",
+				]),
 	].join("\n");
 }
 

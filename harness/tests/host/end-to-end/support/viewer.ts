@@ -8,6 +8,7 @@
 
 import { connect, type Socket } from "node:net";
 import type xterm from "@xterm/headless";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { drawn } from "./drawn.ts";
 
 /**
@@ -82,7 +83,7 @@ export async function attach(
 ): Promise<Viewer> {
 	const drawing = drawn(rows, columns);
 	const { terminal } = drawing;
-	const socket = connect(path);
+	const socket = connect(socketName(path));
 	let detach: (reason: string) => void = () => undefined;
 	const detached = new Promise<string>((done) => {
 		detach = done;

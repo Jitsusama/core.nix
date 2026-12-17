@@ -537,6 +537,69 @@ fn a_round_asked_only_whether_one_is_near_leaves_the_marks_as_they_were() {
     );
 }
 
+// A cell holding off for a meeting is on another machine and reads
+// the last word said: with Google long unheard, a meeting made since
+// isn't held, and `no` would be said of a calendar nobody has read.
+#[test]
+fn with_google_long_unheard_whether_one_is_near_is_unknown() {
+    let on = [by_minutes("a", -20, 5)];
+    let heard = |ago: i64| {
+        let units = [NEAR.to_owned()];
+        let mut marks = Marks::default();
+        fields(&lines(&on, &units, "work", NOON, NOON - ago, &mut marks))
+    };
+    assert_eq!(
+        heard(15 * 60_000),
+        json!({"near": "yes", "since": said_at(-30)}),
+        "heard fifteen minutes ago, the meetings held still tell it"
+    );
+    assert_eq!(
+        heard(15 * 60_000 + 1),
+        json!({"near": "unknown"}),
+        "past that it is unknown, and no time is said"
+    );
+    let units = ["calendar/work/events".to_owned()];
+    let whole = lines(
+        &on,
+        &units,
+        "work",
+        NOON,
+        NOON - HOUR,
+        &mut Marks::default(),
+    );
+    assert_eq!(
+        fields(&whole)["underway"],
+        1,
+        "the calendar itself is said as last heard, as before"
+    );
+}
+
+#[test]
+fn a_round_that_cant_read_says_unknown_only_where_nothing_else_is_asked() {
+    let near = NEAR.to_owned();
+    assert_eq!(
+        untold(&[near.clone(), "slack/work/mentions/U1".to_owned()], "work"),
+        Some(vec![json!({"unit": NEAR, "fields": {"near": "unknown"}})]),
+        "asked only whether one is near, of what is read here"
+    );
+    assert_eq!(
+        untold(&[near.clone(), "calendar/work/events".to_owned()], "work"),
+        None,
+        "asked the calendar too, the round fails whole"
+    );
+    assert_eq!(
+        untold(&[near, "calendar/work/events/ABC".to_owned()], "work"),
+        None,
+        "and asked a meeting too"
+    );
+    assert_eq!(untold(&[], "work"), None, "asked nothing, it says nothing");
+    assert_eq!(
+        untold(&["calendar/home-near".to_owned()], "work"),
+        None,
+        "nor of another word's"
+    );
+}
+
 #[test]
 fn a_unit_nothing_here_reads_is_left_unsaid() {
     let mut marks = Marks::default();

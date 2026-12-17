@@ -1,3 +1,5 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import {
@@ -5,7 +7,9 @@ import {
 	unitsOf,
 } from "../../../../lib/compaction/selection/units.ts";
 import {
+	askedBy,
 	entryTexts,
+	markOf,
 	PAGE_CHARS,
 	PAGE_HITS,
 	RECALL_TOOL,
@@ -16,6 +20,7 @@ import {
 	REPLY_NOTE_TYPE,
 	replyNote,
 } from "../../../../lib/prose/reply-note.ts";
+import { REREAD_TYPE, rereadNote } from "../../../../lib/prose/reread.ts";
 
 const base = { parentId: null, timestamp: "2026-09-30T12:00:00.000Z" };
 
@@ -105,7 +110,7 @@ describe("reading a session's log as text", () => {
 		expect(texts.map((t) => t.id)).toEqual(["u1"]);
 	});
 
-	it("leaves out the reply note, which says the same at every run", () => {
+	it("leaves out the reply note and the ask to read a reply again, which say the same at every run", () => {
 		const note = (id: string) =>
 			({
 				...base,
@@ -119,6 +124,14 @@ describe("reading a session's log as text", () => {
 			note("n1"),
 			said("a1", "the two proposals in the review"),
 			note("n2"),
+			{
+				...base,
+				type: "custom_message",
+				id: "n3",
+				customType: REREAD_TYPE,
+				content: rereadNote("Ada"),
+				display: false,
+			} as unknown as SessionEntry,
 			{
 				...base,
 				type: "custom_message",
@@ -158,7 +171,26 @@ describe("searching the log", () => {
 		const long = `${"a".repeat(5000)} needle ${"b".repeat(5000)}`;
 		const [hit] = search(entryTexts([said("a1", long)]), "needle");
 		expect(hit?.snippet).toContain("needle");
-		expect(hit?.snippet.length).toBeLessThan(1000);
+		expect(hit?.snippet?.length).toBeLessThan(1000);
+	});
+
+	it("lets a long entry's text go once its window is cut", () => {
+		// A window cut as a slice kept the whole entry alive behind it: a
+		// search of a log of tool output held every matching entry whole.
+		setFlagsFromString("--expose-gc");
+		const gc = runInNewContext("gc") as () => void;
+		const asked = askedBy({ query: "needle" });
+		const mib = 1024 * 1024;
+		gc();
+		const before = process.memoryUsage().heapUsed;
+		const marks = Array.from({ length: 16 }, (_, i) =>
+			markOf(`e${i}`, `needle ${i} ${"x".repeat(4 * mib)}`, asked),
+		);
+		gc();
+		expect(process.memoryUsage().heapUsed - before).toBeLessThan(8 * mib);
+		expect(marks.map((mark) => mark.snippet?.slice(0, 6))).toEqual(
+			marks.map(() => "needle"),
+		);
 	});
 });
 

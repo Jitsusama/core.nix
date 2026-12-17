@@ -2,9 +2,10 @@
   the notices daemon judges each notice arriving by its sender's level and Quiet, keeps a thousand
   with none waiting dropped, tells a watch each as one record, says an act on the bus with the
   token first, never takes the name from another server, and keeps its history and ids over a
-  restart; each notice's rows list its card's acts in its order, in three places each worded for
-  its list, signed as the desktop knows its sender; and a notice read where it came from closes,
-  saying where it was read, while one read here stays open; and one from a conversation with one
+  restart, a history set aside giving none of its ids again; each notice's rows list its card's
+  acts in its order, in three places each worded for its list, signed as the desktop knows its
+  sender; and a notice read where it came from closes, saying where it was read, while one read
+  here stays open; and one from a conversation with one
   open takes its place, folding it, read, and saying how many came in all; and a chat
   program's notice chimes only where it's to Joel, a direct message, a mention or a shape not
   known, a reply in a thread he follows being kept and counted the same with no sound; and one
@@ -28,5 +29,14 @@
   and the journal told what was read by its counts alone, again as the bots known grow,
   and each direct message from a bot by its notice's id; and a post the program's daemon says
   names him is to him in a channel he hears every message of too, as is a thread's reply it
-  says names him, which lay with no sound until then
+  says names him, which lay with no sound until then; and a conversation knocks once while
+  its notice lies unread, marked only by the shell's word that a knock sounded for it, the
+  next to him within half an hour making no sound and lying for him from its own coming
+  until he reads it or puts its card away, the first past the half hour knocking again, one
+  after notices were held knocking where none of the run had, a thread that only lay knocking
+  at the first to him, a critical one knocking whatever lies unread, his safe word's stop, a
+  meeting's start and one of a shape not known marked by nothing, an answer that would knock
+  held to the same one knock and raising nothing that knocks or was kept quiet already, and
+  each kept quiet or let knock past the half hour left for the journal by its id with how
+  long since the knock
 ''

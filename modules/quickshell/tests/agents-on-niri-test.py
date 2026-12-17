@@ -310,8 +310,8 @@ def closed_side(address: str) -> str:
     return f"closed {ended:%H:%M}" if today else f"closed {ended:%a %H:%M}"
 
 
-def held_by_node() -> list[str]:
-    """Give the sessions the node holds alive, by their keys, asked over its daemon interface."""
+def said_by_node() -> list[Json]:
+    """Give every session's record as the node says it, asked over its daemon interface."""
     with socket.socket(socket.AF_UNIX) as node:
         node.connect(str(NODE))
         node.sendall(b'{"id": 1, "ask": "hello"}\n{"id": 2, "ask": "list", "kind": "session"}\n')
@@ -319,11 +319,12 @@ def held_by_node() -> list[str]:
         while True:
             answer = json.loads(said.readline())
             if answer.get("id") == 2:  # noqa: PLR2004
-                return sorted(
-                    record["key"]
-                    for record in answer.get("records", [])
-                    if record.get("state") != "ended"
-                )
+                return cast("list[Json]", answer.get("records", []))
+
+
+def held_by_node() -> list[str]:
+    """Give the sessions the node holds alive, by their keys."""
+    return sorted(record["key"] for record in said_by_node() if record.get("state") != "ended")
 
 
 @pytest.fixture(scope="module")
@@ -396,7 +397,9 @@ def shell() -> Iterator[Shell]:
     with (logs / "agents.log").open("w") as log:
         # The agents daemon makes Agents' rows from the node, the store's own as the check
         # names it, as the account's unit runs it, and the sessions to reopen from what
-        # the harness kept; this sandbox has no to-do daemon, nor any windows daemon.
+        # the harness kept; this sandbox has no to-do daemon, nor any windows daemon. One
+        # flag the unit never gives: the shell here runs outside the unit the daemon proves
+        # the launcher by, so a read of a landing is taken from any program (read.rs).
         rows = subprocess.Popen(
             [os.environ["AGENTS"], "--vocabulary", os.environ["WORDS"], "--node", str(NODE),
              "--to-do", str(ROWS.parent / "to-do.sock"),
@@ -406,7 +409,7 @@ def shell() -> Iterator[Shell]:
              "--kept", str(STATE / "agents/reopen.json"),
              "--landed", str(STATE / "agents/landed.json"), "--steer", str(STEER),
              "--shells", str(STATE / "quickshell/by-shell"), "--map", MAP,
-             "--socket", str(ROWS)],
+             "--reads-from-any", "--socket", str(ROWS)],
             stdout=log, stderr=log,
         )  # fmt: skip
     while not ROWS.exists():
@@ -1525,7 +1528,7 @@ def two_found(shell: Shell) -> tuple[str, str]:
     """
 
     def cells(shown: Json) -> list[str]:
-        return [name for name in cast("list[str]", shown["rows"]) if name != "Quests"]
+        return [name for name in cast("list[str]", shown["rows"]) if name != "Hyphae"]
 
     opened(shell)
     shell.type_in("quest")
@@ -2432,7 +2435,7 @@ def test_an_identifier_in_a_fold_is_never_broken_its_name_standing_above_it(shel
     """
     found(shell, "orchestrating quest", ORCHESTRATING)
     shell.launcher_until(
-        lambda shown: shown["drawer"]["shown"] and "Quest" in shown["drawer"]["nerd"]
+        lambda shown: shown["drawer"]["shown"] and "Hypha" in shown["drawer"]["nerd"]
     )
     shell.normal()
     shell.send_chars("za")
@@ -2442,7 +2445,7 @@ def test_an_identifier_in_a_fold_is_never_broken_its_name_standing_above_it(shel
     shell.launcher_until(lambda shown: shown["drawer"]["folded"] is True)
     shell.on_find()
     bits = dict(zip(drawer["nerd"], drawer["nerdDrawn"], strict=True))
-    assert bits["Quest"] == {"lines": 1, "under": True}, f"its quest's id breaks: {bits}"
+    assert bits["Hypha"] == {"lines": 1, "under": True}, f"its quest's id breaks: {bits}"
 
 
 def into_ended(shell: Shell) -> None:
@@ -5987,14 +5990,14 @@ def test_super_s_line_says_the_answer_and_takes_it_back_inside_itself(
     sent = steered(lambda text: "\n\nAttached:\n- window: " in text and said_over in text)
     # The answer takes sent's place, where it went first, its undo offered in the foot.
     undo = a_fixed_minute("04:58")
-    replied(sent, f"\u2192 Delta \u00b7 undo {undo}\nFiled under the cut title's fix.")
+    replied(sent, f"\u2192 Ridge \u00b7 undo {undo}\nFiled under the cut title's fix.")
     shell.launcher_until(
         lambda shown: (
             shown["line"]["talk"] == "answered"
             and [":take", "take it back"] in shown["line"]["footKeys"]
         )
     )
-    assert shell.showing()["line"]["standing"].startswith("\u2192 Delta\n"), shell.showing()
+    assert shell.showing()["line"]["standing"].startswith("\u2192 Ridge\n"), shell.showing()
     shoot("answered")
     # :take in normal tells the void to undo it, and its undone reads taken back, in the line.
     shell.send_key("esc")
@@ -6247,8 +6250,8 @@ def test_super_s_line_shows_every_line_still_open_after_a_restart_an_earlier_day
     day = datetime.now().astimezone().strftime("%Y-%m-%d")
     before = yesterday.astimezone().strftime("%Y-%m-%d")
     events = [
-        {"line": f"{before} 09:05", "msg": "y1", "who": "Delta", "event": "routed"},
-        {"line": f"{before} 09:05", "msg": "y2", "who": "Delta", "event": "answered",
+        {"line": f"{before} 09:05", "msg": "y1", "who": "Ridge", "event": "routed"},
+        {"line": f"{before} 09:05", "msg": "y2", "who": "Ridge", "event": "answered",
          "at": "09:20", "text": "Fixed, and merged."},
         {"line": f"{day} 07:50", "msg": "w1", "who": "your orchestrator", "event": "routed"},
     ]  # fmt: skip
@@ -6265,7 +6268,7 @@ def test_super_s_line_shows_every_line_still_open_after_a_restart_an_earlier_day
     )
     talks = shell.showing()["line"]["talks"]
     assert talks[0]["waiting"] == "waiting on your orchestrator", talks
-    assert (talks[1]["answers"], talks[1]["by"]) == (["Fixed, and merged."], "Delta"), talks
+    assert (talks[1]["answers"], talks[1]["by"]) == (["Fixed, and merged."], "Ridge"), talks
     assert re.fullmatch(r"\S+ \d\d:\d\d", talks[1]["side"]), talks
     assert talks[2]["answers"] == ["The cat's clips, and the void."], talks
     shoot("restarted")
@@ -6333,7 +6336,7 @@ def test_super_s_line_fits_the_screen_and_scrolls_a_line_at_a_time(
         key = f"{at.strftime('%Y-%m-%d')} {clock}"
         events += [
             {"line": key, "msg": f"r{back}", "who": "your orchestrator", "event": "routed"},
-            {"line": key, "msg": f"a{back}", "who": "Delta", "event": "answered",
+            {"line": key, "msg": f"a{back}", "who": "Ridge", "event": "answered",
              "at": clock, "text": "Done, merged, and live after the next switch. " * 4},
         ]  # fmt: skip
     with (STATE / "void" / "answers.jsonl").open("a") as file:
@@ -7824,12 +7827,47 @@ def test_a_wake_left_asleep_for_its_fence_is_taken_back_at_once_by_its_name(
         left_the_node("s-unsaid")
 
 
+# How long the node is given to let go a session whose presence was taken away: its watch
+# names the file, and it hands a change of presence on within half a second.
+LEAVING = timedelta(seconds=10)
+# How long a session still held then is watched on, only to say what became of it: past the
+# minute at which the node lists its presence folder whole, which reads what no watch named.
+LISTED_WHOLE = timedelta(seconds=65)
+
+
 def left_the_node(session: str) -> None:
     """Wait until the node no longer holds a session laid for one case, as the next begins."""
-    deadline = time.monotonic() + 10
+    began = time.monotonic()
     while f"session:{session}" in held_by_node():
-        assert time.monotonic() < deadline, f"the node still holds {session}"
+        if time.monotonic() - began >= LEAVING.total_seconds():
+            pytest.fail(still_held(session, began))
         time.sleep(0.1)
+
+
+def still_held(session: str, began: float) -> str:
+    """Say what the node holds of a session it never let go, and whether it did a minute on.
+
+    The wait ran out once in a gate that ran its cases no slower than any other, and said
+    only that the node held the session (#13597's second step, 17 December): not whether
+    its presence file was gone, what the node had read of it, or whether the node's own
+    listing of the folder, made each minute, let go what its watch had not. Each is a
+    cause of its own, the case's, the node's judgement or its watch, and a longer wait
+    hides the last two. So it says all three, at the cost of a minute in a run that failed.
+    """
+    key = f"session:{session}"
+    file = PRESENCE / f"{session.removeprefix('s-')}.json"
+    stands = "still stands" if file.exists() else "is gone"
+    record = next((one for one in said_by_node() if one.get("key") == key), {})
+    says = {name: record.get(name) for name in ("state", "standing", "here", "at")}
+    until = began + (LEAVING + LISTED_WHOLE).total_seconds()
+    while (held := key in held_by_node()) and time.monotonic() < until:
+        time.sleep(0.5)
+    waited = f"{time.monotonic() - began:.1f} s after its wait began"
+    became = f"was held still {waited}" if held else f"was let go {waited}"
+    return (
+        f"the node still holds {session} {LEAVING.total_seconds():.0f} s on: its presence "
+        f"file {file.name} {stands}, its record says {says}, and it {became}"
+    )
 
 
 def test_a_drawer_reads_an_answer_only_once_it_leads_with_it(shell: Shell) -> None:

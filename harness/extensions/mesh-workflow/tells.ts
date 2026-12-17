@@ -52,7 +52,7 @@ export function tellOrchestrator(
 		transport,
 		everyone,
 		"fyi",
-		`${event.ids.join(", ") || "its quest"} ${event.how}. ${quoted(event.said)}`,
+		`${event.ids.join(", ") || "its hypha"} ${event.how}. ${quoted(event.said)}`,
 	);
 }
 
@@ -142,6 +142,31 @@ export function tellOrderer(
 		everyone,
 		"fyi",
 		`${own}, whose carry to ${oneLine(ordered.to)} you ordered, is told this as its carry begins:\n${said}`,
+	);
+}
+
+/**
+ * Tell the cell that asked this session from outside to begin again
+ * where its ask stands, in the words `said`
+ * (lib/internal/reload/begin-again.ts): a finding where the session
+ * `refused`, since that is the asker's to mend, and else an fyi;
+ * nothing, as `tellOrchestrator`.
+ */
+export function tellAgainAsker(
+	peer: Peer | undefined,
+	transport: Transport,
+	asker: string,
+	said: string,
+	refused: boolean,
+	everyone: readonly Presence[],
+): Message | undefined {
+	return told(
+		peer,
+		asker,
+		transport,
+		everyone,
+		refused ? "finding" : "fyi",
+		said,
 	);
 }
 

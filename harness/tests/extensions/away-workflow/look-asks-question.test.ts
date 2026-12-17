@@ -226,7 +226,7 @@ interface Session {
 	 */
 	wakes(at: number, dated?: number, early?: boolean): void;
 	/** He picks `label` on the look that stands. */
-	picks(label: string): boolean | undefined;
+	picks(label: string): boolean | "line" | undefined;
 	/** Whether the session is told a question of its own still stands. */
 	asksStill(): boolean;
 	/** What the session's file keeps. */
@@ -249,6 +249,17 @@ describe("a run that raises a look he can answer and ends asking him", () => {
 			ends(`The look says the rest.\n\n${PICK}`, second(67));
 
 			expect(rang()).toEqual([LOOK]);
+		});
+	});
+
+	// A reply that asked, judged as of when it ended once a later
+	// reply of the same settling has raised a look (earlier-ask.test.ts).
+	it("takes no look raised after the reply that asked had ended", () => {
+		session("later-look", ({ lays, ends, rang }) => {
+			lays(second(67));
+			ends(`Two ways on.\n\n${OTHER}`, second(38));
+
+			expect(rang()).toEqual([LOOK, ask(OTHER)]);
 		});
 	});
 

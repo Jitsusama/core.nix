@@ -5,8 +5,8 @@ serves, asked by a session and handed back as that daemon said it. A
 daemon may serve its records on a socket only its own account reads,
 so no session on another machine, and none that runs as another
 account, can read what the person is shown there; a glimpse is the
-one way a session reads it, and it reads only. It is written from 15
-December 2026 and no node says or answers it yet.
+one way a session reads it, and it reads only. No node says or
+answers it yet.
 
 A session asks its own node on the worker socket
 ([The Worker Socket](the-worker-socket.md#the-worker-socket)), on a
@@ -109,7 +109,7 @@ machine reads its own daemon as above. That node answers one asked
 over a link only where a key proved the machine at the link's other
 end, and refuses any other in one line, `MACHINE answers a glimpse
 only over a link its key proved, which this one isn't: ask of a
-machine linked so`. From 15 December 2026 it weighs nothing else of
+machine linked so`. It weighs nothing else of
 the machine that asks, a worker or not: a session on any machine of
 the realm may read the kinds a machine's configuration named to its
 node, of the daemons it named, and no other, so what a daemon serves

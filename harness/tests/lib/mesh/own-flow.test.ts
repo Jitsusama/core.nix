@@ -54,12 +54,12 @@ const STARVED: OwnFlow = {
 };
 
 describe("the stretch a mission sets", () => {
-	it("is a day where the quest states none", () => {
+	it("is a day where the hypha states none", () => {
 		expect(stretchOf(undefined, false)).toBe(24 * HOUR);
 		expect(stretchOf({}, false)).toBe(24 * HOUR);
 	});
 
-	it("is the whole hours the quest states", () => {
+	it("is the whole hours the hypha states", () => {
 		expect(stretchOf({ [STRETCH_FIELD]: 2 }, false)).toBe(2 * HOUR);
 	});
 
@@ -132,7 +132,7 @@ describe("the cells live on a session's mission", () => {
 		joined: [] as string[],
 	});
 
-	it("takes no cell that only joined its quest's group to hear as kin", () => {
+	it("takes no cell that only joined its hypha's group to hear as kin", () => {
 		const listener = {
 			...peer("LISTEN", "#quest/tern/harbor/skiff", "#quest/osprey"),
 			joined: ["#quest/tern/harbor/skiff"],
@@ -177,7 +177,7 @@ describe("the cells live on a session's mission", () => {
 		]);
 	});
 
-	it("names those on its quest, then above it nearest first, then under it, then its asker", () => {
+	it("names those on its hypha, then above it nearest first, then under it, then its asker", () => {
 		expect(
 			webOf({ questGroup: "#quest/tern/harbor/skiff", asker: "KESTREL" }, [
 				peer("KESTREL", "#quest/kestrel"),
@@ -190,7 +190,7 @@ describe("the cells live on a session's mission", () => {
 		).toEqual(["TWIN01", "HARBOR", "TERN01", "UNDER1", "KESTREL"]);
 	});
 
-	it("takes no quest that only opens with the same letters as kin", () => {
+	it("takes no hypha that only opens with the same letters as kin", () => {
 		expect(
 			webOf({ questGroup: "#quest/harbor" }, [
 				peer("HARBO2", "#quest/harborside"),
@@ -198,7 +198,7 @@ describe("the cells live on a session's mission", () => {
 		).toEqual([]);
 	});
 
-	it("names only its asker for a session on no quest", () => {
+	it("names only its asker for a session on no hypha", () => {
 		expect(
 			webOf({ questGroup: undefined, asker: "KESTREL" }, [
 				peer("KESTREL", "#quest/kestrel"),
@@ -232,7 +232,7 @@ describe("a flow reading as it is said", () => {
 		);
 		expect(lines[2]).toMatch(/^It names no wait, has nothing waiting/u);
 		expect(lines[3]).toBe("Cells live on its mission: FZ9MFJ.");
-		expect(lines[4]).toBe("Things its quest's record holds open: 3.");
+		expect(lines[4]).toBe("Things its hypha's record holds open: 3.");
 	});
 
 	it("names the one road a cell ends itself by, and orders nothing", () => {
@@ -385,6 +385,58 @@ describe("what a session's log says of its flow", () => {
 				},
 			]),
 		).toEqual({ lastAt: Date.parse("2026-12-15T01:09:00.000Z"), told: 0 });
+	});
+
+	/** One message of the mesh's as a log keeps its delivery. */
+	const heard = (timestamp: string, from: string, to: string[]) => ({
+		type: "custom_message",
+		customType: "mesh",
+		timestamp,
+		details: { messages: [{ from, to, intent: "fyi", text: "landed" }] },
+	});
+	const REST = "2026-12-15T01:05:00.000Z";
+	const LATER = "2026-12-15T01:09:00.000Z";
+
+	it.each<[string, string, string[]]>([
+		[
+			"a group at large, as a landing said to a repository's",
+			"KESTR1",
+			["#repo/harness"],
+		],
+		[
+			"other cells by address beside such a group",
+			"KESTR1",
+			["#repo/harness", "@TERN01"],
+		],
+		[
+			"it by its machine's node, which speaks for no cell",
+			"mycelium@skiff",
+			["@OSPREY"],
+		],
+	])("takes no time from a word put to %s", (_what, from, to) => {
+		const log = [flow("2026-12-15T00:01:00.000Z"), assistant(REST)];
+
+		expect(
+			flowInLog([...log, heard(LATER, from, to)], ["OSPREY", "AB12CD34"]),
+		).toEqual({ lastAt: Date.parse(REST), told: 1 });
+	});
+
+	it.each<[string, string[]]>([
+		["its address beside a group at large", ["#repo/harness", "@OSPREY"]],
+		["the address of its session", ["@AB12CD34"]],
+		["a hypha's group it hears", ["#quest/tern01/osprey"]],
+	])("takes the time of a word put to %s", (_what, to) => {
+		const log = [flow("2026-12-15T00:01:00.000Z"), assistant(REST)];
+
+		expect(
+			flowInLog([...log, heard(LATER, "KESTR1", to)], ["OSPREY", "AB12CD34"]),
+		).toEqual({ lastAt: Date.parse(LATER), told: 0 });
+	});
+
+	it("takes the time of any word of the mesh's where it is not told who it goes by", () => {
+		expect(
+			flowInLog([assistant(REST), heard(LATER, "KESTR1", ["#repo/harness"])]),
+		).toEqual({ lastAt: Date.parse(LATER), told: 0 });
 	});
 
 	it("counts the flow readings since anything came from outside", () => {
@@ -549,7 +601,7 @@ describe("the signs a session's web gives of its end", () => {
 			"The hypha above its own, 5GV2AH, is sealed: the work it branched from has ended.",
 			"The cell its record names as asker, KESTRL, has ended.",
 			"Another cell is live on its own hypha: OSPREY.",
-			"Things its quest's record holds open: 3.",
+			"Things its hypha's record holds open: 3.",
 		]);
 	});
 

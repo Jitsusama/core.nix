@@ -21,10 +21,11 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 /// This machine's folders.
 struct Here;
 
-/// One held open, and the filesystem it is on.
+/// One held open, the filesystem it is on and its number there.
 pub(super) struct Folder {
     pub(super) fd: OwnedFd,
     pub(super) device: u64,
+    id: u64,
 }
 
 /// A folder is opened to be listed, and never through a link: whoever
@@ -35,8 +36,12 @@ const LISTED: OFlags = OFlags::RDONLY
     .union(OFlags::CLOEXEC);
 
 fn held(fd: OwnedFd) -> io::Result<Folder> {
-    let device = reader::device(&rustix::fs::fstat(&fd)?);
-    Ok(Folder { fd, device })
+    let said = rustix::fs::fstat(&fd)?;
+    Ok(Folder {
+        fd,
+        device: reader::device(&said),
+        id: said.st_ino,
+    })
 }
 
 /// What opening `name` in `within` as a folder failed with: for a link
@@ -77,12 +82,21 @@ impl Folders for Here {
         folder.device
     }
 
+    fn id(&self, folder: &Folder) -> u64 {
+        folder.id
+    }
+
     fn disk(&self, folder: &Folder) -> io::Result<u64> {
         crate::pool::pool_held(&folder.fd)
     }
 
-    fn list(&self, folder: &Folder) -> io::Result<Vec<Entry>> {
-        reader::list(folder)
+    fn list(&self, folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
+        reader::list(folder, room)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn mounted(&self, parent: &Folder, name: &OsStr) -> io::Result<Option<u64>> {
+        reader::mounted(parent, name)
     }
 
     fn says(&self) -> &'static str {
@@ -90,26 +104,38 @@ impl Folders for Here {
     }
 }
 
-/// Counts the disk `path` is on by walking each of `declared`'s roots
-/// that lie on it, as `who`: none where `stop` said to stop before the
-/// walk's end. A class with no root on this disk is another disk's,
-/// and a disk no class has a root on isn't counted: a walk of nothing
-/// learns nothing, and kept it would read as a count made.
+/// Counts the disk the open folder `on` is on, which `path` named, by
+/// walking each of `declared`'s roots that lie on it, as `who`, laying
+/// the swap files the kernel lists (`swaps`) to none: none where `stop`
+/// said to stop before the walk's end. The disk is held for the walk
+/// beneath the `state` folder, as a count of a disk's trees holds its
+/// own, so two counts of one disk never walk it together and the
+/// second is answered that one is under way. The disk is the handle's, so
+/// whoever asked what kind of disk that is asked of the one walked,
+/// whatever `path` has come to name since. A class with no root on
+/// this disk is another disk's, and a disk no class has a root on isn't
+/// counted: a walk of nothing learns nothing, and kept it would read as
+/// a count made.
 pub fn disk(
+    on: &OwnedFd,
     path: &Path,
     declared: &BTreeMap<String, Class>,
+    swaps: &[std::path::PathBuf],
+    state: &Path,
     who: &str,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Counted>> {
     let began = Instant::now();
-    let disk = crate::pool::pool(path)?;
+    let disk = crate::pool::pool_held(on)?;
+    // Held until this returns.
+    let _held = crate::counting::alone(&state.join("account"), disk)?;
     let Some(Walked {
         classes,
         notes,
         files,
         roots,
         read,
-    }) = super::count(&Here, declared, disk, who, stop)
+    }) = super::count(&Here, declared, swaps, disk, who, stop)
     else {
         return Ok(None);
     };
@@ -135,5 +161,77 @@ pub fn disk(
         disk_read: None,
         kept_bytes: 0,
         notes,
+        walked_of: Some(path.to_path_buf()),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Folders, Here};
+
+    #[test]
+    fn this_machine_s_folders_are_listed_only_in_the_room_given() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = std::fs::canonicalize(dir.path()).unwrap();
+        for name in ["a", "b", "c"] {
+            std::fs::write(path.join(name), b"").unwrap();
+        }
+        let listed = |room| {
+            let folder = Here.root(&path).unwrap();
+            let listed = Here.list(&folder, room);
+            listed
+                .map(|entries| entries.len())
+                .map_err(|wide| wide.to_string())
+        };
+        let wide = "it holds more entries than the 2 a walk had room left to list at once";
+        assert_eq!(
+            (listed(2), listed(3)),
+            (Err(wide.to_owned()), Ok(3)),
+            "a folder of three wasn't refused a listing in room for two with the room \
+             said, or wasn't listed whole in room for three"
+        );
+    }
+
+    // Only a Mac's kernel says which folder its listing calls mounted
+    // on, so the reading is held on mounts every Mac has: its devices'
+    // filesystem on `/dev`, a disk of its own, and its data volume, on
+    // the root's disk. The data volume's folder is named in another
+    // case than the disk's where the filesystem tells none apart,
+    // since a mount is looked for by the kernel's spelling of it.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn this_mac_s_listing_says_which_folder_is_mounted_on() {
+        use crate::walked::Kind;
+        use std::path::Path;
+        let root = Here.root(Path::new("/")).unwrap();
+        let listed = Here.list(&root, 4096).unwrap();
+        let kind = |name: &str| {
+            let named = listed.iter().find(|entry| entry.name == name);
+            named.map(|entry| entry.kind)
+        };
+        let volumes = Here.root(Path::new("/SYSTEM/VOLUMES"));
+        let volumes = volumes.or_else(|_| Here.root(Path::new("/System/Volumes")));
+        let dir = tempfile::tempdir().unwrap();
+        let path = std::fs::canonicalize(dir.path()).unwrap();
+        std::fs::create_dir(path.join("plain")).unwrap();
+        let unmounted = Here.root(&path).unwrap();
+        assert_eq!(
+            (
+                (kind("dev"), kind("usr")),
+                Here.mounted(&root, "dev".as_ref()).ok(),
+                Here.mounted(&volumes.unwrap(), "Data".as_ref()).ok(),
+                Here.mounted(&unmounted, "plain".as_ref()).is_err(),
+            ),
+            (
+                (Some(Kind::Mounted), Some(Kind::Folder)),
+                Some(None),
+                Some(Some(Here.disk(&root).unwrap())),
+                true,
+            ),
+            "the root's listing didn't say its devices' folder mounted on, or said it of \
+             a plain folder; or the kernel's mounts weren't read as naming a disk of \
+             its own there, or the root's own disk at the data volume; or a mount was \
+             named on a folder nothing is mounted on"
+        );
+    }
 }

@@ -13,7 +13,7 @@ pub fn help() -> Help {
         "the home network: every device, what it does, and how they link",
     )
     .example(
-        "net",
+        "net status",
         "whether each source answers, what the devices do, and what's worth a look",
     )
     .example(
@@ -30,6 +30,7 @@ pub fn help() -> Help {
         "who filled this machine's uplink over the last 5 s",
     );
     [
+        status(),
         devices(),
         crate::home::help(),
         uplink(),
@@ -44,6 +45,19 @@ pub fn help() -> Help {
         "there's no record of the home network yet",
     )
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+/// The network at a glance, which `net` typed bare answers too.
+fn status() -> Help {
+    Help::new(
+        "status",
+        "whether each source answers, and what's worth a look",
+    )
+    .example(
+        "net status",
+        "each source, the devices counted, what's worth a look and the line's day",
+    )
+    .example("net status --json", "the whole record, as net.network/1")
 }
 
 /// Every device, and one by its name: a collection answering to its
@@ -181,6 +195,15 @@ mod tests {
             crate::run,
         );
         (ending.exit, ending.stderr)
+    }
+
+    /// `net status` is the leaf for what `net` typed bare still answers, so
+    /// the kit takes the word and both end the same way.
+    #[test]
+    fn status_ends_as_net_typed_bare_does() {
+        let (exit, said) = ended(&["status"]);
+        assert_ne!(exit, terminal_kit::Exit::Usage, "status is refused: {said}");
+        assert_eq!((exit, said), ended(&[]), "status and bare net part ways");
     }
 
     /// A line typed to `net devices NAME` before its act moved is handed

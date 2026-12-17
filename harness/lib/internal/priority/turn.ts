@@ -28,7 +28,7 @@ import { hosted, sessionCell } from "../../core/session/index.ts";
 import { offeredShellEnvironment } from "../shell/environment.ts";
 import { coresSaidOf } from "./cores-said.ts";
 import { DUE_TO_START_VARIABLE, dueToStartOf } from "./due-to-start.ts";
-import { FETCHED_FOLDER, readsMain, worldGit } from "./fetched.ts";
+import { FETCHED_FOLDER, readsMain } from "./fetched.ts";
 import { type QueueFolder, readQueue, UNKEPT_MS } from "./folder.ts";
 import { planFor, planLines } from "./plan.ts";
 import { PUSH_CLASS_VARIABLE, pushClassOf } from "./push-class.ts";
@@ -41,8 +41,9 @@ import {
 	NEEDS_GIB,
 	needsGibOfCommand,
 	PUSH_GIB,
-	pushesRoomWorld,
-	pushesWorld,
+	pushesApart,
+	pushesHeavy,
+	type Told,
 	type Where,
 	walkOf,
 	whatOf,
@@ -50,6 +51,7 @@ import {
 import type { Reading } from "./room.ts";
 import { SENT_VARIABLE } from "./sent-to.ts";
 import { inSharedSlice, SYSTEM_ENVIRONMENT } from "./shared-slice.ts";
+import { sharedGit } from "./told.ts";
 import {
 	asksToBeTurnedAway,
 	fullFor,
@@ -57,6 +59,7 @@ import {
 	turnedAwayCommand,
 	turnedAwayLine,
 } from "./turned-away.ts";
+import { WALK } from "./walk-kind.ts";
 
 /** What a session's queue is kept with, set while the session runs. */
 export interface Queueing {
@@ -77,23 +80,18 @@ export interface Queueing {
 	 */
 	readonly load1?: () => number;
 	/**
-	 * Whether a command run from a folder, for the quest its session has
-	 * loaded, sends its whole run to another machine (send.ts's
-	 * `sendsWholeRun`).
+	 * Whether a command run from a folder sends its whole run to
+	 * another machine (send.ts's `sendsWholeRun`).
 	 */
-	readonly sendsWholeRun?: (
-		command: string,
-		cwd: string,
-		quest: string | undefined,
-	) => boolean;
+	readonly sendsWholeRun?: (command: string, cwd: string) => boolean;
 	/**
-	 * The words that name a timed project's folder, as this machine's
-	 * config last told them to the session (`told-workplace.ts`): a
-	 * timed run and a deploy's stamp are known by them. Asked at each
-	 * command, so a config read since counts. Left out, no folder is
-	 * one.
+	 * What this machine's config last told the session of its place
+	 * (`told-workplace.ts`): the words that name a timed project's
+	 * folder, by which a timed run and a deploy's stamp are known, and
+	 * the heavy builders and checkouts. Asked at each command, so a
+	 * config read since counts. Left out, no folder or program is one.
 	 */
-	readonly timedProjects?: () => readonly string[];
+	readonly told?: () => Told;
 }
 
 /**
@@ -183,10 +181,19 @@ export function queueHeavyWork(queueing: Queueing): () => void {
 }
 
 /**
+ * What the machine's config last told the session's queue of its
+ * place: nothing where the session keeps none.
+ */
+function toldNow(): Told {
+	return sessionCell<Queueing>(QUEUEING).get()?.told?.() ?? {};
+}
+
+/**
  * A command the queue takes no job for, given the queue's push hooks
- * where it pushes World from a cloud room's own layout of it, and as it
- * was otherwise. The queue reads World as the home's `world`, which a
- * room's is not, so its pushes kept an LFS scan that sat 5 to 11
+ * where it pushes from a heavy checkout a machine keeps apart from the
+ * home, as a cloud room does, and as it was otherwise. The queue reads
+ * a heavy checkout as a folder of the home, which a room's is not, so
+ * its pushes kept an LFS scan that sat 5 to 11
  * minutes fetching blobs a push holding no LFS file never needed
  * (three seats on one room, 5 December). It waits for no turn: a push
  * spared its scan walks no packs, and the queue's hold on walks was
@@ -203,7 +210,7 @@ export function queueHeavyWork(queueing: Queueing): () => void {
  */
 function behindRoomHooks(dir: string, command: string, where: Where): string {
 	const hooks =
-		pushesRoomWorld(command, where) && placePushHooks(dir)
+		pushesApart(command, where) && placePushHooks(dir)
 			? pushesLine(dir)
 			: undefined;
 	return hooks === undefined ? command : `${hooks}\n${command}`;
@@ -212,8 +219,8 @@ function behindRoomHooks(dir: string, command: string, where: Where): string {
 /**
  * `command`, run in `cwd`, waiting first for its turn when it is heavy
  * work and a queue is kept here. As it was when it is not, or the queue
- * can't take the job. Without `cwd`, a walk of World's objects is read
- * only from the folders the command names.
+ * can't take the job. Without `cwd`, a walk of a heavy checkout's
+ * objects is read only from the folders the command names.
  *
  * `wrap` changes how the command itself runs, as a sandbox does, once its
  * turn has come. The queue reads the command as it was given, so wrapped
@@ -228,11 +235,13 @@ export function queuedCommand(
 	const queueing = sessionCell<Queueing>(QUEUEING).get();
 	// Handed on, never read from where the kind is read: this runs in
 	// the host's own process for a session's command, and a reading that
-	// found no list there would time none with nothing said.
-	const where = {
+	// found no list there would time none, and give no heavy builder or
+	// checkout its turn, with nothing said.
+	const told = toldNow();
+	const where: Where = {
+		...told,
 		...(cwd ? { cwd } : {}),
 		home: homedir(),
-		timedProjects: queueing?.timedProjects?.() ?? [],
 	};
 	const read = queueing ? kindOf(command, where) : undefined;
 	if (!queueing) return wrap(command);
@@ -244,10 +253,10 @@ export function queuedCommand(
 	const wait = waitsForTurn(queueing.folder.dir);
 	if (!wait) return wrap(own);
 	const now = queueing.now?.() ?? Date.now();
-	const what = whatOf(command, where.timedProjects);
+	const what = whatOf(command, told);
 	const kind = queueing.folder.kindFor(read, what);
 	// What it held the last time it ran, when it has run: a guess for its
-	// kind only for work never seen. A walk of World's objects is held to
+	// kind only for work never seen. A walk of a heavy checkout's objects is held to
 	// its kind's at least: its scope is charged only the pack pages it
 	// read in first, and another walk's evicted pages are what it maps.
 	// A run that sends itself to a builder, as a committed changed-checks
@@ -259,27 +268,27 @@ export function queuedCommand(
 	const offered = offeredShellEnvironment();
 	const quest = offered[QUEST_VARIABLE];
 	const sent =
-		kind !== "world-walk" &&
+		kind !== WALK &&
 		cwd !== undefined &&
-		(queueing.sendsWholeRun?.(command, cwd, quest) ?? false);
-	const walk = kind === "world-walk" ? walkOf(command, where) : undefined;
-	// The class World's push gate will rank it by, so it waits among the
+		(queueing.sendsWholeRun?.(command, cwd) ?? false);
+	const walk = kind === WALK ? walkOf(command, where) : undefined;
+	// The class the checkout's push gate will rank it by, so it waits among the
 	// walks by the same: from the command, else the environment its shell
 	// starts with, pi's own with what extensions offer laid over it.
 	const pushClass =
-		kind === "world-walk"
+		kind === WALK
 			? pushClassOf(
 					command,
 					where,
 					offered[PUSH_CLASS_VARIABLE] ?? process.env[PUSH_CLASS_VARIABLE],
 				)
 			: undefined;
-	// A push of World leaves out its LFS scan when it holds no LFS file
+	// A push from a heavy checkout leaves out its LFS scan when it holds no LFS file
 	// (pushes.ts), chained after a rebase or not; without the hooks placed
 	// it runs them as it would.
 	const hooks =
 		walk !== undefined &&
-		pushesWorld(command, where) &&
+		pushesHeavy(command, where) &&
 		placePushHooks(queueing.folder.dir)
 			? pushesLine(queueing.folder.dir)
 			: undefined;
@@ -291,15 +300,15 @@ export function queuedCommand(
 	const walkGib = lightPush
 		? Math.max(PUSH_GIB, seen ?? 0)
 		: Math.max(NEEDS_GIB[kind], seen ?? 0);
-	// A step that runs a zone's evaluation tests holds the command to
-	// theirs at least, since earlier runs may have stopped short of them.
+	// A step that runs evaluation tests holds the command to theirs at
+	// least, since earlier runs may have stopped short of them.
 	const needsGib = Math.max(
-		leastGibOfCommand(command),
-		kind === "world-walk"
+		leastGibOfCommand(command, told),
+		kind === WALK
 			? walkGib
 			: sent
 				? Math.min(seen ?? CHANGED_CHECKS_SENT_GIB, CHANGED_CHECKS_SENT_GIB)
-				: (seen ?? needsGibOfCommand(kind, command)),
+				: (seen ?? needsGibOfCommand(kind, command, told)),
 	);
 	// A step past the one named that needs more, as changed-checks after a
 	// check's build does, is no seconds-long job, whatever the first is.
@@ -314,7 +323,7 @@ export function queuedCommand(
 	// its text can't say whether a VM runs (plan.ts); quick work is cached.
 	const plan =
 		!quick && (kind === "build" || kind === "vm-check")
-			? planFor(command, where.timedProjects)
+			? planFor(command, told)
 			: undefined;
 	const asked: Job = {
 		id: `${now.toString(36)}-${randomBytes(4).toString("hex")}`,
@@ -354,19 +363,19 @@ export function queuedCommand(
 		// A queue that can't be written to holds nobody's work back.
 		return wrap(own);
 	}
-	const fetches = walk === "main-fetch" ? worldGit() : undefined;
+	const fetches = walk === "main-fetch" ? sharedGit(where) : undefined;
 	const waits = wait(job.id, plan ? planLines(plan) : [], fetches);
 	const before = hooks ? `${waits}\n${hooks}\n` : `${waits}\n`;
 	// Every walk the queue takes runs where the agents' disk target holds
 	// (shared-slice.ts), measured with the lines that go before it, since
 	// others wait on each: one holding a walk's place holds every other
 	// walk, and a quick push, which holds none (job.ts's `isQuick`), holds
-	// World's push gate, which takes pushes one at a time. A walk runs as
+	// the checkout's push gate, which takes pushes one at a time. A walk runs as
 	// it was only where the slice can't take it, as `inSharedSlice` says
 	// (no slice named, no systemd to reach, or a form too long), or where
 	// the queue couldn't take it, above.
 	const run =
-		kind === "world-walk"
+		kind === WALK
 			? inSharedSlice(wrap(own), SYSTEM_ENVIRONMENT, Buffer.byteLength(before))
 			: wrap(own);
 	return `${before}${run}`;
@@ -427,8 +436,8 @@ function turnedAway(
  * The lines a shell runs to wait for job `id`'s turn in the queue kept
  * at `dir`, or nothing for a folder that can't be quoted plainly. They
  * leave `$?` at 0 and no variable behind but the one they export, the
- * file its sender says a machine in (sent-to.ts). Given World's
- * repository, the
+ * file its sender says a machine in (sent-to.ts). Given the one
+ * repository a heavy checkout's trees share, the
  * job fetches its main (fetched.ts): answered, the shell puts the
  * queue's `git` first on its PATH; otherwise it reads `origin/main` as
  * its run begins and as it ends, to say whether the fetch moved it.
@@ -438,18 +447,18 @@ export function waitsForTurn(
 	saidAfterS: number = SAID_AFTER_S,
 	roomSaidAfterS: number = ROOM_SAID_AFTER_S,
 ):
-	| ((id: string, plan?: readonly string[], world?: string) => string)
+	| ((id: string, plan?: readonly string[], shared?: string) => string)
 	| undefined {
 	if (dir.includes("'")) return undefined;
 	return (id, plan = [], given) => {
-		const world = given?.includes("'") ? undefined : given;
-		const fetching = world
+		const shared = given?.includes("'") ? undefined : given;
+		const fetching = shared
 			? [
-					`if [ -e "$__queue/$__job.fetched" ]; then PATH="$__queue/${FETCHED_FOLDER}:$PATH"; else ${readsMain(world, `'${dir}/${id}.main-before'`)}; fi`,
+					`if [ -e "$__queue/$__job.fetched" ]; then PATH="$__queue/${FETCHED_FOLDER}:$PATH"; else ${readsMain(shared, `'${dir}/${id}.main-before'`)}; fi`,
 				]
 			: [];
-		const ended = world
-			? `${readsMain(world, `'${dir}/${id}.main-after'`)}; `
+		const ended = shared
+			? `${readsMain(shared, `'${dir}/${id}.main-after'`)}; `
 			: "";
 		return [
 			`__queue='${dir}' __job='${id}' __since=$SECONDS`,

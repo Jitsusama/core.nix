@@ -258,7 +258,7 @@ fn at_eighty_columns_the_table_keeps_whole_columns_and_names_the_rest() {
     assert_eq!(
         lines[2..5],
         [
-            "                      load  memory  processors  stall  busy  idle  per core",
+            "                      LOAD  MEMORY  PROCESSORS  STALL  BUSY  IDLE  PER CORE",
             "  kestrel  no room     90%     50%         90%    10%    28     3      1.75",
             "  osprey   no room     40%     50%         40%    10%    13     3      1.08",
         ],
@@ -277,7 +277,7 @@ fn a_column_is_kept_while_it_reaches_the_edge_and_no_further() {
         at(82)
             .lines()
             .nth(2)
-            .is_some_and(|line| line.ends_with("per core  facts"))
+            .is_some_and(|line| line.ends_with("PER CORE  FACTS"))
             && !at(82).contains("left out"),
         "at 82 the facts reach the edge, so they stay:\n{}",
         at(82)
@@ -421,7 +421,7 @@ fn drawn_whole_every_column_is_there_and_none_is_said_left_out() {
         shown
             .lines()
             .nth(2)
-            .is_some_and(|line| line.ends_with("per core  facts"))
+            .is_some_and(|line| line.ends_with("PER CORE  FACTS"))
             && shown
                 .lines()
                 .nth(3)
@@ -509,7 +509,7 @@ fn a_wide_name_keeps_the_columns_in_line_and_within_the_edge() {
     assert!(
         shown
             .lines()
-            .any(|line| line.trim_end().ends_with(" stall  busy"))
+            .any(|line| line.trim_end().ends_with(" STALL  BUSY"))
             && shown
                 .lines()
                 .any(|line| line == "  left out to fit: idle, per core, facts"),
@@ -601,9 +601,9 @@ fn a_figure_wider_than_its_header_widens_its_column() {
         false,
     );
     let lines: Vec<&str> = shown.lines().collect();
-    let busy = |line: &str| line.find("busy").map(|at| at + "busy".len());
+    let busy = |line: &str| line.find("BUSY").map(|at| at + "BUSY".len());
     assert!(
-        lines[2].contains(" busy  idle")
+        lines[2].contains(" BUSY  IDLE")
             && lines[3].contains("12345     7")
             && lines[4].contains("   13     3")
             && busy(lines[2]) == lines[3].find("12345").map(|at| at + 5),
@@ -1694,6 +1694,7 @@ fn three_packing() -> Pack {
             sessions: 2,
             cores: 96,
             cores_taken: 4.0,
+            in_hand: Some(0),
         }),
         verdict: Some(Verdict::OneFewer),
         ..Pack::default()
@@ -1725,7 +1726,7 @@ const THOSE: &str = "the 3 machines that cost money and take work";
 // reading a line of JSON.
 #[test]
 fn the_machines_that_cost_money_say_whether_they_pack() {
-    use super::super::{Emptiest, Pack, Verdict};
+    use super::super::{Pack, Verdict};
     let three = three_packing();
     let shown = packing(three.clone());
     let fewer = format!(
@@ -1752,12 +1753,8 @@ fn the_machines_that_cost_money_say_whether_they_pack() {
     // One session is one, and a name that couldn't be a machine's is
     // said in quotes, with nothing a terminal would act on.
     let mut one_held = three.clone();
-    one_held.emptiest = Some(Emptiest {
-        machine: "te\x1b[31mrn".to_owned(),
-        sessions: 1,
-        cores: 96,
-        cores_taken: 4.2,
-    });
+    let tern = one_held.emptiest.as_mut().expect("an emptiest");
+    (tern.machine, tern.sessions, tern.cores_taken) = ("te\x1b[31mrn".to_owned(), 1, 4.2);
     let shown = packing(one_held);
     assert!(
         shown.contains(r#", "te\u{1b}[31mrn" going first with its 1 session;"#)

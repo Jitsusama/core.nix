@@ -618,6 +618,15 @@ describe("what the link keeps and says", () => {
 		expect(refusalText({ what: "presence", why: "no" })).toContain(
 			"peers elsewhere can't find it",
 		);
+		expect(
+			refusalText({
+				what: "presence",
+				why: "7M6JKG is a session living or parked here or elsewhere, so a worker can't be it",
+			}),
+			"an address given up is no session nobody can find",
+		).toBe(
+			"7M6JKG is another session's, here or elsewhere, so this session no longer answers to it; it is found by its other addresses and offers 7M6JKG again in a minute.",
+		);
 		expect(refusalText({ what: "watch", why: "no" })).toContain(
 			"messages from elsewhere don't reach it",
 		);

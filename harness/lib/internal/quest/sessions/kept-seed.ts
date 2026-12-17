@@ -19,12 +19,20 @@
  * log in its place is nobody's ask; and no quest is made, joined or
  * named from a kept seed, nor are its words said.
  *
+ * One thing more is read from it: the models the person named to the
+ * session's starter ({@link namedToStarter}), which a fleet's or a
+ * review round's model is held to at every start, the first and each
+ * made again. A seed written into a log in its place names what its
+ * writer chose, so they are taken only where the session's node says
+ * a person is behind its start (../../session/person-behind.ts).
+ *
  * {@link begunIn} says whether a conversation has begun, which is how
  * a start tells a session made again from a fresh one: only a fresh
  * one does a sprout's quest work, whatever seed it is handed.
  */
 
 import { isRecord } from "../../record.ts";
+import type { NamedModel } from "../../session/asked-models.ts";
 import { sproutSeedFrom } from "./sprout-seed.ts";
 
 /** The log entry that keeps a sprouted session's seed. */
@@ -58,6 +66,19 @@ export function keptSeedIn(
 	return typeof seed === "string" && seed !== "" && seed.length <= SEED_MOST
 		? seed
 		: undefined;
+}
+
+/**
+ * The models the person named to the session that asked `session`'s
+ * start, each with when they typed it, as the seed its log `entries`
+ * keep as its own says them; none where it keeps no seed that reads,
+ * or one that names none.
+ */
+export function namedToStarter(
+	entries: readonly unknown[],
+	session: string,
+): readonly NamedModel[] {
+	return sproutSeedFrom(keptSeedIn(entries, session))?.named ?? [];
 }
 
 /**

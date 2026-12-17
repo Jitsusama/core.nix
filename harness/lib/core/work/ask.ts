@@ -13,6 +13,7 @@
  * rather than discovered one live call at a time.
  */
 
+import { safeBranchName } from "./author.ts";
 import type { TreeRequest } from "./tree.ts";
 
 /**
@@ -35,6 +36,8 @@ export interface TreeAsk {
 	repo: AskedRepo;
 	purpose: string;
 	branch?: string;
+	/** For a worktree: what a branch nobody has yet starts from. */
+	from?: string;
 	commit?: string;
 	paths?: readonly string[];
 }
@@ -87,12 +90,22 @@ export function treeRequestFrom(ask: TreeAsk): TreeRequestOutcome {
 				refusal: `A worktree needs a branch to check out.${instead}`,
 			};
 		}
+		const given = ask.from?.trim() ?? "";
+		// The start reaches git as a word of its own, so one git would
+		// read as an option is refused here, as a branch's name is.
+		const from = given === "" ? undefined : safeBranchName(given);
+		if (given !== "" && from === undefined) {
+			return {
+				refusal: `${JSON.stringify(given)} is no branch a new one can start from: name a branch, or a remote's, such as origin/main.`,
+			};
+		}
 		return {
 			request: {
 				intent: "worktree",
 				repo: ask.repo,
 				purpose,
 				branch: ask.branch,
+				...(from === undefined ? {} : { baseBranch: from }),
 			},
 		};
 	}

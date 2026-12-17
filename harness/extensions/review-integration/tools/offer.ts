@@ -42,7 +42,9 @@ import type { Act } from "../../../lib/core/review/posting/asked-acts.ts";
 import { PR_SHAPE } from "../../../lib/core/sections/sanctioned.ts";
 import { usesDepth } from "../../../lib/core/sections/shape.ts";
 import { sessionCwd, sessionKeyOf } from "../../../lib/core/session/index.ts";
+import { askedSandbox } from "../../../lib/internal/fence/fence-stage.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
+import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import { sayClosed } from "../../../lib/internal/session/landings.ts";
 import { everyTouchedPath } from "../changed-paths.ts";
 import { REVIEW_COMMANDS, reviewExec } from "../commands.ts";
@@ -51,8 +53,14 @@ import { isOwnRepository, withOwnListUnread } from "../own.ts";
 import { actingFor } from "../posting.ts";
 import { GLYPH } from "../render.ts";
 import { councilFirst, OWN_REVIEW_FIRST } from "../reviewed-first.ts";
+import { awaitingAsk } from "../runs-yet.ts";
 import { toldOfLine } from "../typed.ts";
-import { hostedSize, type ReadySize, readySize } from "./change-size.ts";
+import {
+	hostedSize,
+	type ReadySize,
+	readySize,
+	whyKeptOn,
+} from "./change-size.ts";
 import {
 	proposalSize,
 	proposingElsewhere,
@@ -581,12 +589,24 @@ export async function runOffer(
 			}
 			case "retarget-stack":
 				return retargetStack(ctx, bound, change, authoring);
-			case "merge":
-				return merge(ctx, bound, change, authoring, params, pi.events, {
-					...(await reviewSection()),
-					cwd: checkoutOf(ctx, change, params),
-					run: gateRunner(),
-				});
+			case "merge": {
+				const sandbox = askedSandbox(process.env, SANDBOX_NAMES).name;
+				return merge(
+					ctx,
+					bound,
+					change,
+					authoring,
+					params,
+					pi.events,
+					{
+						...(await reviewSection()),
+						cwd: checkoutOf(ctx, change, params),
+						run: gateRunner(),
+						...(sandbox === undefined ? {} : { sandbox }),
+					},
+					awaitingAsk(pi),
+				);
+			}
 			case "reviewers": {
 				const waits = await heldForCouncil(
 					bound,
@@ -631,16 +651,7 @@ function sizedForReady(
 	bound: BoundTarget,
 	change: NonNullable<ReturnType<typeof hostedChange>>,
 ): Promise<ReadySize> {
-	const remarks = bound.provider.conversation;
-	return readySize(
-		() => bound.diffModel(),
-		remarks && {
-			head: async () =>
-				(await bound.provider.changes?.fetch(change))?.headCommit,
-			remarks: async () =>
-				(await remarks.messages(change)).map((said) => said.body),
-		},
-	);
+	return readySize(() => bound.diffModel(), whyKeptOn(bound, change));
 }
 
 /**

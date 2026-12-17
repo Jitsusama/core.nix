@@ -581,6 +581,32 @@ describe("a look laid again where one of its session's stands", () => {
 		expect(raisingOf(heard), "a new raising rings them again").toBe(first);
 	});
 
+	// The kind says where their list files a look, not what it shows:
+	// raised anew for a kind alone, the look they have would leave and
+	// come again (PPXNM0's round on the first cut, 16 December).
+	it("keeps its raising where only its kind of notice is new, and says the new kind", () => {
+		const { heard, wants, tell } = bound();
+		raiseLook(
+			lookAt("https://example.test/w7", { noticeKind: "interest" }),
+			tell,
+			wants,
+		);
+		const first = raisingOf(heard);
+
+		raiseLook(
+			lookAt("https://example.test/w7", { noticeKind: "important" }),
+			tell,
+			wants,
+		);
+
+		expect(
+			wantFrom(heard.at(-1))?.ask?.look?.noticeKind,
+			"the want went on saying the kind it was first laid with",
+		).toBe("important");
+		expect(first).toEqual(expect.any(Number));
+		expect(raisingOf(heard), "a kind alone raised the look anew").toBe(first);
+	});
+
 	// What it opens is what they read: «Go Ahead» on one is no word on
 	// the next (our round on the first cut).
 	it("is a new raising on the same thread where it opens something else", () => {

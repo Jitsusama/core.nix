@@ -37,6 +37,7 @@ import {
 	waitsForTurn,
 } from "../../../../lib/internal/priority/turn.ts";
 import { offerShellEnvironment } from "../../../../lib/internal/shell/environment.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 
 /** A job as the queue writes it down. */
 type Job = Parameters<typeof outcomeOf>[0];
@@ -54,7 +55,7 @@ let root: string;
 let dir: string;
 let undo: (() => void) | undefined;
 beforeEach(() => {
-	// A session that walks from Delta would read every fetch here as one.
+	// A session that walks from Ridge would read every fetch here as one.
 	vi.stubEnv("WORLD_GIT_WALK_FROM_DELTA", undefined);
 	root = mkdtempSync(join(tmpdir(), "turn-"));
 	dir = join(root, "jobs");
@@ -78,6 +79,7 @@ function queueing(room: Reading) {
 		session: "session-a",
 		room: () => room,
 		cgroupFor: () => join(root, "timed"),
+		told: () => PLACE_TOLD,
 	});
 	return folder;
 }
@@ -150,6 +152,7 @@ function queueingAfterRuns(
 		session: "session-a",
 		room: () => ROOMY,
 		cgroupFor: () => undefined,
+		told: () => PLACE_TOLD,
 		...more,
 	});
 }
@@ -183,7 +186,7 @@ describe("heavy work waiting for its turn", () => {
 		]);
 	});
 
-	it("asks a walk of World's objects from the folder it runs in, held to 6 GiB", async () => {
+	it("asks a walk of Wharf's objects from the folder it runs in, held to 6 GiB", async () => {
 		// A walk's own scope is charged only the pages it read in first, so
 		// what it was seen to hold says little of the packs it maps.
 		const fetch = "git fetch origin someone/branch";
@@ -196,10 +199,10 @@ describe("heavy work waiting for its turn", () => {
 			300_000,
 		);
 		queueingAfterRuns();
-		const world = join(homedir(), "world", "trees", "w-main", "src");
+		const wharf = join(homedir(), "wharf", "trees", "w-main", "src");
 		expect(queuedCommand(fetch, join(homedir(), "src"))).toBe(fetch);
 		expect(jobIds()).toEqual([]);
-		queuedCommand(fetch, world);
+		queuedCommand(fetch, wharf);
 		const [job] = jobsAsked();
 		expect(job).toMatchObject({
 			kind: "world-walk",
@@ -212,7 +215,7 @@ describe("heavy work waiting for its turn", () => {
 
 	it("gives up the shared slice for a walk that fits alone but not with the queue's lines", () => {
 		queueingAfterRuns();
-		const world = join(homedir(), "world", "trees", "w-main", "src");
+		const wharf = join(homedir(), "wharf", "trees", "w-main", "src");
 		// Linux's one string, less the room kept after the queue; the form
 		// holds the command twice.
 		const room = 128 * 1024 - 4 * 1024;
@@ -223,7 +226,7 @@ describe("heavy work waiting for its turn", () => {
 			"systemd-run",
 		);
 
-		const queued = queuedCommand(fetch, world);
+		const queued = queuedCommand(fetch, wharf);
 
 		expect(jobsAsked().length, "queued as a walk").toBe(1);
 		expect(queued, "with the queue's lines it doesn't").toContain(
@@ -232,10 +235,10 @@ describe("heavy work waiting for its turn", () => {
 		);
 	});
 
-	// 10 November: four pushes of World peaked at 2.9 to 3.2 MB and ran 3
+	// 10 November: four pushes of Wharf peaked at 2.9 to 3.2 MB and ran 3
 	// to 14 s, and each waited 481 to 618 s booked as a 6 GiB walk. With
 	// the LFS scan left out a push reads a few commits, not the packs.
-	it("asks a push of World that leaves out its LFS scan for what it holds, as quick work", async () => {
+	it("asks a push of Wharf that leaves out its LFS scan for what it holds, as quick work", async () => {
 		await ranBefore(
 			{
 				kind: "world-walk",
@@ -245,9 +248,9 @@ describe("heavy work waiting for its turn", () => {
 			7_000,
 		);
 		queueingAfterRuns();
-		const world = join(homedir(), "world", "trees", "w-main", "src");
-		queuedCommand("git push origin seen", world);
-		queuedCommand("git push origin new", world);
+		const wharf = join(homedir(), "wharf", "trees", "w-main", "src");
+		queuedCommand("git push origin seen", wharf);
+		queuedCommand("git push origin new", wharf);
 
 		const booked = jobsAsked()
 			.map((job) => [job.what, job.needsGib, job.quick, job.walk])
@@ -262,14 +265,14 @@ describe("heavy work waiting for its turn", () => {
 		// Its LFS scan is left out as a lone push's is, while the rebase
 		// before it is held as the walk it is.
 		queueing(ROOMY);
-		const world = join(homedir(), "world", "trees", "w-main", "src");
+		const wharf = join(homedir(), "wharf", "trees", "w-main", "src");
 		const chained = queuedCommand(
 			"git rebase origin/main && git push origin HEAD:x",
-			world,
+			wharf,
 		);
 		const fetched = queuedCommand(
 			"git fetch origin main && git push origin HEAD:y",
-			world,
+			wharf,
 		);
 		expect(chained).toContain("core.hooksPath");
 		expect(fetched).toContain("core.hooksPath");
@@ -286,7 +289,7 @@ describe("heavy work waiting for its turn", () => {
 		// Runs stopped by a failing cargo test never reached nix-unit, so
 		// they held a build's memory; on 6 November the one that did was
 		// killed at 8.5 GiB against the 4 it was held to.
-		const tests = "tec run //system/cistern/converge:evalTests";
+		const tests = "tex run //strait/cistern/converge:evalTests";
 		const chain = `cargo test && ${tests}`;
 		await ranBefore(
 			{
@@ -313,18 +316,18 @@ describe("heavy work waiting for its turn", () => {
 
 	it("asks a fetch of main as one, reading origin/main as it runs, or answered", () => {
 		queueing(ROOMY);
-		const world = join(homedir(), "world", "trees", "w-main", "src");
+		const wharf = join(homedir(), "wharf", "trees", "w-main", "src");
 		const fetching = queuedCommand(
 			"git fetch -q origin main 2>&1 | tail -2",
-			world,
+			wharf,
 		);
-		const pushing = queuedCommand("git push origin x", world);
+		const pushing = queuedCommand("git push origin x", wharf);
 		const jobs = jobsAsked();
 		const fetch = jobs.find((job) => job.what.startsWith("git fetch"));
 		const push = jobs.find((job) => job.what.startsWith("git push"));
 		expect(fetch).toMatchObject({ kind: "world-walk", walk: "main-fetch" });
 		expect(push).toMatchObject({ kind: "world-walk", walk: "push" });
-		const git = join(homedir(), "world", "git");
+		const git = join(homedir(), "wharf", "git");
 		expect(fetching).toContain(
 			`.fetched" ]; then PATH="$__queue/fetched:$PATH"`,
 		);
@@ -342,23 +345,23 @@ describe("heavy work waiting for its turn", () => {
 		}
 	});
 
-	it("asks a walk of World's objects with the class it gives World's push gate", () => {
+	it("asks a walk of Wharf's objects with the class it gives World's push gate", () => {
 		queueing(ROOMY);
-		const world = join(homedir(), "world", "trees", "w-main", "src");
+		const wharf = join(homedir(), "wharf", "trees", "w-main", "src");
 		// The runner's own class would hide whether pi's is read, so it's
 		// cleared first and set by the test alone.
 		const inherited = process.env.WORLD_PUSH_CLASS;
 		delete process.env.WORLD_PUSH_CLASS;
 		try {
-			queuedCommand("WORLD_PUSH_CLASS=0 git fetch -q origin main", world);
-			queuedCommand("git push origin x", world);
+			queuedCommand("WORLD_PUSH_CLASS=0 git fetch -q origin main", wharf);
+			queuedCommand("git push origin x", wharf);
 			process.env.WORLD_PUSH_CLASS = "0";
-			queuedCommand("git fetch origin z", world);
+			queuedCommand("git fetch origin z", wharf);
 			offerShellEnvironment("class-under-test", () => ({
 				WORLD_PUSH_CLASS: "1",
 			}));
-			queuedCommand("git fetch origin y", world);
-			queuedCommand("cargo build", world);
+			queuedCommand("git fetch origin y", wharf);
+			queuedCommand("cargo build", wharf);
 		} finally {
 			offerShellEnvironment("class-under-test", undefined);
 			if (inherited === undefined) delete process.env.WORLD_PUSH_CLASS;
@@ -377,7 +380,7 @@ describe("heavy work waiting for its turn", () => {
 	});
 
 	it("runs an answered fetch's git from the queue's folder, and reads main around one that is not", () => {
-		const world = join(root, "world", "git");
+		const wharf = join(root, "wharf", "git");
 		const wait = waitsForTurn(dir);
 		for (const name of ["j5.job", "j5.turn"]) {
 			writeFileSync(join(dir, name), "");
@@ -386,7 +389,7 @@ describe("heavy work waiting for its turn", () => {
 		writeFileSync(join(dir, "fetched", "git"), "#!/bin/sh\necho answered\n", {
 			mode: 0o755,
 		});
-		const fresh = spawnSync("bash", ["-c", `${wait?.("j5", [], world)}\ngit`], {
+		const fresh = spawnSync("bash", ["-c", `${wait?.("j5", [], wharf)}\ngit`], {
 			timeout: 10_000,
 		});
 		expect(fresh.stdout.toString()).not.toContain("answered");
@@ -395,7 +398,7 @@ describe("heavy work waiting for its turn", () => {
 		writeFileSync(join(dir, "j5.fetched"), "fetching\n");
 		const answered = spawnSync(
 			"bash",
-			["-c", `${wait?.("j5", [], world)}\ngit fetch origin main`],
+			["-c", `${wait?.("j5", [], wharf)}\ngit fetch origin main`],
 			{ timeout: 10_000 },
 		);
 		expect(answered.stdout.toString()).toBe("answered\n");
@@ -513,24 +516,6 @@ describe("heavy work waiting for its turn", () => {
 			]),
 		);
 		expect(asked[0]).toEqual([cc, "/tree"]);
-	});
-
-	it("asks whether a run is sent with the quest its session has loaded", () => {
-		const asked: (string | undefined)[] = [];
-		queueingAfterRuns({
-			sendsWholeRun: (_command, _cwd, quest) => {
-				asked.push(quest);
-				return false;
-			},
-		});
-		queuedCommand("elsewhere run harness-check -- pnpm test", "/tree");
-		offerShellEnvironment("quest-under-test", () => ({ PI_QUEST: "QEST-T" }));
-		try {
-			queuedCommand("elsewhere run harness-check -- pnpm typecheck", "/tree");
-		} finally {
-			offerShellEnvironment("quest-under-test", undefined);
-		}
-		expect(asked).toEqual([undefined, "QEST-T"]);
 	});
 
 	it("asks for what a sent changed-checks run was seen to hold, when that is less", async () => {

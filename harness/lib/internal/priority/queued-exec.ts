@@ -3,9 +3,9 @@
  *
  * The bash tool's commands wait their turn in the queue (turn.ts), but a
  * tool that runs git itself, as the work tool's push and fetch do, went
- * straight to it. A push of World then held no walk's slot, ran outside
- * the shared slice and kept its LFS scan: of the 16 pushes of World the
- * work tool made from 5 November to the morning of the 6th, 9 were
+ * straight to it. A push from a heavy checkout then held no walk's
+ * slot, ran outside the shared slice and kept its LFS scan: of the 16
+ * such pushes the work tool made from 5 November to the morning of the 6th, 9 were
  * stopped by its ten-minute clock, while the queue's pushes that
  * morning took a median of 29 s.
  *
@@ -15,14 +15,13 @@
  */
 
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import type { Exec, Turn } from "../../core/exec/index.ts";
 import { behindThrough } from "../../core/work/fetch-rules.ts";
 import type { Held } from "../sandbox/tree-git.ts";
 import { queuedJobOf } from "./clock.ts";
+import { isUnder } from "./told.ts";
 import { queuedCommand } from "./turn.ts";
-import { WORLD_FOLDER } from "./world-git-walks.ts";
 
 /**
  * How long a command the queue took may run, its wait included.
@@ -34,16 +33,16 @@ import { WORLD_FOLDER } from "./world-git-walks.ts";
 export const QUEUED_LIMIT_MS = 5 * 60 * 60 * 1000;
 
 /**
- * How World's push gate, a pre-push hook taking pushes of World one at a
- * time, says a push waits for another and that its turn came or it goes
- * on without one, as its git passes on. The gate gives up waiting after
+ * How a heavy checkout's push gate, a pre-push hook taking its pushes
+ * one at a time, says a push waits for another and that its turn came
+ * or it goes on without one, as its git passes on. The gate gives up waiting after
  * 30 minutes; the longest the waits hold the clock leaves it 5 more.
  *
  * The work tool's push runs on a clock of ten minutes, the queue's on
  * five hours, and on 20 November five pushes waited at the gate behind
  * one that hung for 25, so they timed out before their turn came
  * (IKQ63G [d73f883a]). Here rather than beside the work tool, because
- * this module already says how long a push of World may take.
+ * this module already says how long such a push may take.
  *
  * The words are the gate's own, read from its program (its `main.rs`
  * in the home zone's `world-push-gate` module): each line it says starts
@@ -58,7 +57,8 @@ export const QUEUED_LIMIT_MS = 5 * 60 * 60 * 1000;
  * The marks that start the clock again may be looser, since hearing one
  * early only counts more of the wait.
  *
- * Only a git run in a World tree is given the turn (`runsInWorld`): an
+ * Only a git run in a heavy checkout's tree is given the turn
+ * (`runsInCheckout`): an
  * ssh server's banner reaches git's stderr with no `remote: ` before
  * it, so any remote could otherwise stretch a hung push's clock.
  */
@@ -71,21 +71,19 @@ export const WORLD_PUSH_TURN: Turn = {
 };
 
 /**
- * Whether a git's arguments run it in a World tree: a `-C` folder at or
- * under World's folder in `home`, where World's push gate is the only hook that says
- * its wait. A git with no `-C` runs where this process does, which the
- * tree provider never leaves it to.
+ * Whether a git's arguments run it in a heavy checkout's tree: a `-C`
+ * folder at or under one of `checkouts`, the heavy checkouts' folders
+ * (told.ts's `checkoutFolders`), where the checkout's push gate is the
+ * only hook that says its wait. A git with no `-C` runs where this
+ * process does, which the tree provider never leaves it to.
  */
-export function runsInWorld(
+export function runsInCheckout(
 	args: readonly string[],
-	home: string = homedir(),
+	checkouts: readonly string[],
 ): boolean {
-	const world = resolve(home, WORLD_FOLDER);
 	return args.some(
 		(arg, at) =>
-			at > 0 &&
-			args[at - 1] === "-C" &&
-			(resolve(arg) === world || resolve(arg).startsWith(`${world}${sep}`)),
+			at > 0 && args[at - 1] === "-C" && isUnder(checkouts, resolve(arg)),
 	);
 }
 
@@ -165,7 +163,7 @@ function shellWord(word: string): string {
  * longer line a guard makes of it.
  *
  * `through` is shell text each command runs behind, given the command
- * and its words as `"$@"`, as a fetch of World runs behind its turn
+ * and its words as `"$@"`, as a fetch in a heavy checkout runs behind its turn
  * (`fetch-rules.ts`): after the guard, so the guard reads git and not
  * the shell, and inside the queue's shell, so the queue weighs what
  * was asked.

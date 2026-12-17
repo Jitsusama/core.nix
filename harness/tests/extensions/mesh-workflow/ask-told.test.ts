@@ -506,7 +506,7 @@ describe("a file's look laid on a room that can ask its node", () => {
 			const answer = await pointedAt(room);
 
 			expect(answer).toContain(
-				'Asked now, this room\'s node says that quest is shared with the machine that made the room: "it is shared here already".',
+				'Asked now, this room\'s node says that hypha is shared with the machine that made the room: "it is shared here already".',
 			);
 			expect(readFileSync(asked, "utf8")).toContain(
 				"share QEST-20261021-7M6JKG",
@@ -693,9 +693,9 @@ describe("what tells nobody", () => {
 
 	/** What a to-do's answer says of whom it reached, on a worker machine. */
 	const NOBODY =
-		"so it has reached nobody: lay it with show_person and its choices, in one look with all else that is open";
+		"The person's steward was told nothing of it as it now stands, and nothing confirms it is at the person's side: lay it with show_person (load it with tool_search) and its choices, in one look with all else that is open";
 	const RELAYED =
-		"it reaches the person only through their steward, who was told of it";
+		"The person's steward was told of it, and nothing confirms it is at the person's side.";
 	const onWorker = () => ({
 		...noNode(),
 		MYCELIUM_WORKER_SOCKET: join(dir, "worker.sock"),
@@ -705,7 +705,8 @@ describe("what tells nobody", () => {
 
 	// On 13 December a session heading its own quest on a worker machine
 	// laid two to-dos that reached nobody for six hours, each answered
-	// "The launcher shows it in Needs You now".
+	// "The launcher shows it in Needs You now", and on 17 December one
+	// was answered «Kept» of a row nothing confirmed at the person's side.
 	it.each([
 		["with no steward set", () => onQuest(), NOBODY],
 		[
@@ -732,7 +733,8 @@ describe("what tells nobody", () => {
 
 			const waited = await raise(TO_DO);
 
-			expect(waited).toContain("Kept eero-login");
+			expect(waited).toContain("Wrote eero-login on this machine");
+			expect(waited, "nothing confirms it").not.toMatch(/\bkept\b/iu);
 			expect(waited, "no launcher reads it").not.toContain("The launcher");
 			expect(waited).toContain(reached);
 		},
@@ -751,9 +753,8 @@ describe("what tells nobody", () => {
 
 		expect(again, "its words stand at the steward").toContain(RELAYED);
 		expect(changed, "its new words went nowhere").toContain(NOBODY);
-		expect(later).toContain(
-			"nobody: once it is ready, lay it with show_person",
-		);
+		expect(later).toContain("side: once it is ready, lay it with show_person");
+		expect(changed).toContain("Wrote eero-login anew on this machine");
 	});
 
 	// A steward fallen to is whoever the live name, which can change.

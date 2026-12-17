@@ -10,7 +10,7 @@ use super::holding::Told;
 use super::{carry, hyphae, lend, own, receptor_said, run, sensed, share, sprout, unlike};
 use crate::group::Pattern;
 use crate::node::typed_said;
-use crate::wire::Started;
+use crate::wire::{Started, marked};
 
 /// What a worker's session asks, a line each.
 #[derive(Debug, Deserialize)]
@@ -65,17 +65,20 @@ pub(super) enum Asked {
     /// ([`own::named`]), naming none, as `EndOwn` names none.
     UnnameOwn {},
     /// The asker's own hold marked parked by the node ([`own::park`]).
-    ParkOwn {},
+    ParkOwn {
+        /// When its node wakes the parked hold, where nothing woke
+        /// it before (`own/timed.rs`): an RFC 3339 time, acted on
+        /// no sooner than an hour after the park. Left out, no time
+        /// wakes it. One that can't be read is passed over and said
+        /// in the node's log, and the park goes on.
+        #[serde(default, deserialize_with = "crate::heard::word")]
+        wakes_at: Value,
+    },
     /// That hold marked as begun with no tree ([`own::stood`]).
     StoodOwn {},
-    /// Who its book says started the asker's hold ([`own::started`]);
-    /// or, where it names a `conversation` its asker holds as a pi
-    /// host, how the joins of that one stand ([`own::joined`]).
-    StartedOwn {
-        /// The conversation asked of, where the ask names one.
-        #[serde(rename = "conversation")]
-        named: Option<String>,
-    },
+    /// Who its book says started the asker's hold ([`own::started`]),
+    /// naming nothing that is read: what it names is passed over.
+    StartedOwn {},
     /// The lanes its book says the asker's cell sprouted from the hold
     /// it runs in ([`sprout::tell_own`]), naming nothing: what it
     /// names is kept, so one that names anything is refused.
@@ -91,6 +94,11 @@ pub(super) enum Asked {
     /// The entries of a session the asker's session started, on a
     /// connection of its own ([`super::entries`]).
     Entries(crate::wire::Entries),
+    /// That the asking process tends a session a pi host here holds,
+    /// from the hold the kernel names for it, as the node's own
+    /// socket takes the word ([`crate::wire::Tends`]): the first and
+    /// only ask of a connection it keeps for as long as it tends.
+    Tends(crate::wire::Tends),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
     /// A run on a room beside this one ([`run::Running`]).
@@ -153,6 +161,12 @@ pub(super) enum Asked {
     /// How each session named stands here, as the node's own socket
     /// answers it ([`crate::wire::Request::Stands`]), to any asker.
     Stands(Vec<String>),
+    /// A session of this machine begun again on its own conversation
+    /// under a new hold, as the node's own socket takes it
+    /// ([`crate::wire::Request::Regrow`]), as the first and only ask
+    /// of a connection of its own, from a hold here that isn't
+    /// strictly fenced ([`super::regrow`]).
+    Regrow(crate::wire::Regrow),
     /// A short reading of what a daemon this node was given serves,
     /// as the first and only ask of a connection of its own
     /// ([`crate::node::glimpse`]).
@@ -161,6 +175,14 @@ pub(super) enum Asked {
     /// worker's, by its kind's name, on the connection that holds its
     /// presence ([`unlike::Saying`]).
     Unlike(unlike::Saying),
+    /// A line the person typed in the session this connection holds,
+    /// on the connection that holds its presence ([`own::marks`]).
+    Typed(marked::Said<marked::TypedLine>),
+    /// Whether a line of a sum was said typed, to any asker.
+    WasTyped(marked::Said<marked::WasTyped>),
+    /// Whether the node saw the person ask a steer sent to an address
+    /// the session this connection holds goes by, answered once.
+    WasSteered(marked::Said<marked::WasSteered>),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     ///
@@ -260,16 +282,13 @@ pub(super) enum Said {
     /// The hold it runs in is marked as begun with no tree.
     Stood,
     /// Who started the hold it runs in, as this node's book says.
-    StartedOwn(own::Started),
-    /// How the joins of a conversation its asker holds as a pi host
-    /// stand, as this node counts them, under the name of its ask.
-    #[serde(rename = "StartedOwn")]
-    JoinedOwn(own::JoinsTold),
+    StartedOwn(Box<own::Started>),
     /// The lanes its cell sprouted from the hold it runs in, as this
     /// node's book says, those that ended left out.
     SproutedOwn { lanes: Vec<sprout::Sprouted> },
-    /// The record of the hold it runs in, as its holder keeps it.
-    HeldOwn(crate::hold::Held),
+    /// The record of the hold it runs in, as its holder keeps it, and
+    /// the session this node holds as that hold's own.
+    HeldOwn(own::ItsHold),
     /// The lane it sprouted started: where it is held, and the address
     /// a session of it is present as where the node waited for one.
     Sprouted(sprout::Lane),
@@ -310,6 +329,8 @@ pub(super) enum Said {
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
     Stands(BTreeMap<String, crate::wire::Stands>),
+    /// The session asked for, regrown, and present.
+    Regrew(Box<crate::wire::Regrew>),
     /// What a glimpse read of a daemon, as it wrote it.
     Glimpsed(crate::node::glimpse::Glimpsed),
     /// The refusal its harness said is counted, under its kind's name.
@@ -320,6 +341,13 @@ pub(super) enum Said {
     /// The receptor's record is written as its reader said it stands.
     #[serde(rename = "ReceptorSaid")]
     Receptor,
+    /// The line said typed is marked.
+    Typed,
+    /// The mark of the line asked of, or none where none is held.
+    WasTyped(Option<marked::TypedMark>),
+    /// The mark of the steer asked of, dropped as it is answered, or
+    /// none where none is held.
+    WasSteered(Option<marked::SteerMark>),
 }
 
 /// A worker socket, as a line of the node's log names it.

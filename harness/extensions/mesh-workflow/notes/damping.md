@@ -102,6 +102,22 @@ and under `beside` the ids of those that bear on nothing the
 cell holds; an entry `mesh-shed` names the ids cut to a glance
 for want of room.
 
+A count that only moved lays no presence. The hour under way
+is said when it tells a reader something it acts on: a cell's
+first word of a load, an hour that turned, its room run out or
+back, a bar passed or come back within. A run's end says it as
+it stands, in the record that end lays anyway. Between those,
+`now` is as last told, and a record laid for any other reason,
+a step or a footer, carries it unmoved: on 17 December `load`
+differed in 15 of 29 writes of one busy session that followed
+each other, so every copy of its record read as changed at each.
+A day read from presences can so trail a cell gone quiet by what
+it heard at rest since its last run. On 16 December a cell
+at rest laid its whole record again for each message it heard,
+and every session on its machine parsed it again: 87 of 225
+records at rest on one machine moved that way in 65 seconds.
+The log holds every mark, so a day read from the logs is whole.
+
 ### What Is Shed
 
 Once the hour has no room left, an fyi that bears on nothing
@@ -114,6 +130,11 @@ on what was put to it by address, answers it or bears on its
 work is not helped by reading less of its own work: it has
 outgrown one cell, and its presence says so for whatever
 splits it.
+
+News that names only a repository the cell works in bears on
+nothing it holds, since every cell working there owns that
+name alike: a landing's note to the repository's group is shed
+this way (`attention.md`).
 
 ### What a Sender Is Told
 

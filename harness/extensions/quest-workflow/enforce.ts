@@ -43,6 +43,7 @@ import {
 	classifyWrite,
 	type WriteClassification,
 } from "../../lib/core/internal/quest/write-classifier.ts";
+import { saidStage } from "../../lib/core/quest/said.ts";
 import { GUARDS } from "../../lib/internal/guardian/guards.ts";
 import {
 	documentRead,
@@ -63,6 +64,7 @@ import {
 } from "../../lib/internal/quest/workspace/git-signals.ts";
 import { treesHere } from "../../lib/internal/quest/workspace/tree-place.ts";
 import { listTreesOnQuest } from "../../lib/internal/quest/workspace/trees.ts";
+import { questTempsRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { readOutsideWrites } from "./outside-writes.ts";
 import type { QuestState } from "./state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "./workspace.ts";
@@ -147,12 +149,16 @@ async function systemTempFunnel(
 		.filter((each) => each.category === "system-temp")
 		.map((each) => each.target);
 	if (inTemp.length === 0) return;
-	const dir = ensureQuestWorkspaceTmp(root, state.questId ?? "");
+	const dir = ensureQuestWorkspaceTmp(
+		root,
+		state.questId ?? "",
+		tempsRootOf(options),
+	);
 	return {
 		guard: GUARDS.questTemp.name,
 		block: true,
 		outside: inTemp,
-		reason: `Quest workflow: this names a path in system temp, which nothing reaps. Use $TMPDIR instead (mktemp already does), which points at the tmp/ in this quest's scratch folder, cleared when the quest concludes: ${dir}`,
+		reason: `Hypha workflow: this names a path in system temp, which nothing reaps. Use $TMPDIR instead (mktemp already does), which points at this hypha's temporary folder, cleared when the hypha is autolysed: ${dir}`,
 	};
 }
 
@@ -190,6 +196,11 @@ export interface EnforceOptions {
 	tempRoots?: string[];
 	/** Where quests' workspaces live. */
 	workspaceRoot?: string;
+	/**
+	 * Where quests' temporary folders lie apart from their workspaces;
+	 * the machine's own unless a test names one.
+	 */
+	tempsRoot?: string;
 	/** The home directory a bare `cd` or `~` means. */
 	home?: string;
 	/**
@@ -198,6 +209,11 @@ export interface EnforceOptions {
 	 * script returns reaches the context.
 	 */
 	byScript?: boolean;
+}
+
+/** Where temporary folders lie apart, as the options or the machine say. */
+function tempsRootOf(options: EnforceOptions): string | undefined {
+	return options.tempsRoot ?? questTempsRoot();
 }
 
 /**
@@ -216,12 +232,16 @@ function classifyTarget(
 	// homeless in build: a workspace holds no record and no code home.
 	// Not only the loaded quest's, since sessions leave notes in each
 	// other's to coordinate, and 70 such writes were refused in a week.
-	// A legacy scratch folder of the loaded quest's counts as well.
+	// A legacy scratch folder of the loaded quest's counts as well, and
+	// so does every quest's temporary folder where those lie apart.
 	const workspaces = options.workspaceRoot ?? defaultWorkspaceRoot();
 	const legacy = state.scratchDir ? canonical(state.scratchDir) : null;
+	const temps = tempsRootOf(options);
+	const apart = temps ? canonical(temps) : null;
 	const target = canonical(absTarget);
 	const scratch =
-		legacy && isWithin(target, legacy) ? legacy : canonical(workspaces);
+		[legacy, apart].find((folder) => folder && isWithin(target, folder)) ??
+		canonical(workspaces);
 	return classifyWrite(target, {
 		questDir: state.questDir ? canonical(state.questDir) : null,
 		scratchDir: scratch,
@@ -273,7 +293,7 @@ async function enforcePhase(
 			return {
 				guard: GUARDS.questPlanStage.name,
 				block: true,
-				reason: `Quest workflow (plan ${state.documentStage}): this edits already-tracked code. Move to build to implement, or keep planning notes in the plan, the quest's attachments/ or its scratch folder.`,
+				reason: `Hypha workflow (plan ${saidStage(state.documentStage)}): this edits already-tracked code. \`fruit\` to implement, or keep planning notes in the plan, the hypha's attachments/ or its scratch folder.`,
 			};
 		}
 		return;
@@ -289,7 +309,7 @@ async function enforcePhase(
 			return {
 				guard: GUARDS.questPlanStage.name,
 				block: true,
-				reason: `Quest workflow (plan ${state.documentStage}): git-mutating command blocked. Move to build first.`,
+				reason: `Hypha workflow (plan ${saidStage(state.documentStage)}): git-mutating command blocked. \`fruit\` first.`,
 			};
 		}
 		if (kind === "bash-write") {
@@ -309,7 +329,7 @@ async function enforcePhase(
 				return {
 					guard: GUARDS.questPlanStage.name,
 					block: true,
-					reason: `Quest workflow (plan ${state.documentStage}): this bash write targets already-tracked code. Move to build first, or redirect to a scratch path. Use the write/edit tools for normal edits.`,
+					reason: `Hypha workflow (plan ${saidStage(state.documentStage)}): this bash write targets already-tracked code. \`fruit\` first, or redirect to a scratch path. Use the write/edit tools for normal edits.`,
 				};
 			}
 		}
@@ -366,13 +386,13 @@ async function enforceHome(
 		block: true,
 		outside,
 		reason:
-			"Quest workflow: this quest is in build, but this write lands outside every git tree. Run `tree-add` to cut one (pass cwd to choose the repo, no need to change your session's directory), or write inside a git tree this quest works in. A write that belongs outside every tree (live machine config, a shared file) is noted for the quest when it goes ahead, and conclude names it. Do not unload the quest to bypass this.",
+			"Hypha workflow: this hypha's plan is fruiting, but this write lands outside every git tree. Run `tree-add` to cut one (pass cwd to choose the repo, no need to change your session's directory), or write inside a git tree this hypha works in. A write that belongs outside every tree (live machine config, a shared file) is noted for the hypha when it goes ahead, and autolyse names it. Do not retract the hypha to bypass this.",
 	});
 	const adoptBlock = (root: string): QuestVerdict => ({
 		guard: GUARDS.questUntrackedTree.name,
 		adopt: root,
 		block: true,
-		reason: `Quest workflow: this write lands in ${root}, a git tree this quest does not track yet. Register it so the quest accounts for it: run the quest tree-adopt action with cwd set to a path inside ${root}. You do not need to change your session's directory; the cwd parameter is the adoption target. Adopted trees are tracked and never auto-pruned. Do not unload the quest to bypass this.`,
+		reason: `Hypha workflow: this write lands in ${root}, a git tree this hypha does not track yet. Register it so the hypha accounts for it: run the hypha tool's tree-adopt with cwd set to a path inside ${root}. You do not need to change your session's directory; the cwd parameter is the adoption target. Adopted trees are tracked and never auto-pruned. Do not retract the hypha to bypass this.`,
 	});
 	// A write inside a tracked tree flows; one inside an untracked git
 	// tree gets adoption guidance; a homeless one gets tree-add, and
@@ -475,7 +495,7 @@ function enforceRecord(
 			return {
 				guard: GUARDS.questRecord.name,
 				block: true,
-				reason: `Quest workflow: ${refusal.reason}`,
+				reason: `Hypha workflow: ${refusal.reason}`,
 			};
 		}
 	}
@@ -579,7 +599,7 @@ function enforceOwnedFields(
 	return {
 		guard: GUARDS.questOwnedFields.name,
 		block: true,
-		reason: `Quest workflow: ${named}. Leave the front matter as it is and use the quest tool for that; the rest of the file is yours to edit.`,
+		reason: `Hypha workflow: ${named}. Leave the front matter as it is and use the hypha tool for that; the rest of the file is yours to edit.`,
 	};
 }
 

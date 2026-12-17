@@ -181,14 +181,20 @@ fn cut(text: &str, begins: usize, ends: usize) -> String {
         Some(at) if more_follows => last + at,
         _ => chars.len(),
     };
-    let shown = |each: &char| {
-        if each.is_whitespace() || crate::declared::escaped(*each) {
+    on_one_line(chars[start..end].iter().copied())
+}
+
+/// `text` on one line of single blanks, with no letter that doesn't
+/// show.
+pub(super) fn on_one_line(text: impl Iterator<Item = char>) -> String {
+    let shown = |each: char| {
+        if each.is_whitespace() || crate::declared::escaped(each) {
             ' '
         } else {
-            *each
+            each
         }
     };
-    let line: String = chars[start..end].iter().map(shown).collect();
+    let line: String = text.map(shown).collect();
     line.split(' ')
         .filter(|word| !word.is_empty())
         .collect::<Vec<_>>()

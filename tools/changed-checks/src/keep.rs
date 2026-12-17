@@ -68,6 +68,35 @@
 //! says so: its keep would go to a builder. The Mac's checks aren't kept
 //! beside it: a machine with no Mac near it compares none, and sent as
 //! the head's are they would be a second whole evaluation in a turn.
+//!
+//! A set of machines that take gates and lend each other nothing keeps a
+//! head on one of them and shares it (`shared.rs`): the keep there, a
+//! keeper's with `--here` or a `--keep-base --here` run sent it, is told a
+//! folder by `CHANGED_CHECKS_SHARE_TO`, and lays in it a mark as it begins
+//! and each record as it stands, for whatever reaches those machines to
+//! carry to each one's record folder. A gate on any of them reads a record
+//! carried in as one kept there, waits for one whose mark says it is being
+//! kept, and with neither evaluates its base as before, saying which. On
+//! 16 December nineteen such machines took gates, no builder was lent, so
+//! this keeper sent nothing, and 37 of 48 gates evaluated their base.
+//!
+//! The keeper's clone stands under the account's state, where a fence
+//! holds a clone's config and hooks and can't hold a name not yet there.
+//! A file named `commondir` in a git folder sends git to another folder
+//! for its config, hooks, refs and objects, as a linked worktree's does
+//! by design, so one a session's command planted in the clone would have
+//! the keeper's next fetch read that folder's config and run its hooks as
+//! the account, outside any fence. The keeper therefore names the clone's
+//! own git folder in `GIT_COMMON_DIR` as it starts, which outranks the
+//! file, for itself and all it starts: each of those runs git in the
+//! clone or in none, the keep sent from it and the Mac's beside it
+//! among them, and nix fetches each input of core's as an archive, with
+//! no git. Of the keep it sends, nix-offload heeds the name in the gits
+//! that find the base and main's quarantine list, and takes it off those
+//! that read the clone to send it. Only the git that makes the clone
+//! isn't told it, since told of a folder not yet there it makes none
+//! ([`asking`]). A clone whose git folder can't be named from the root
+//! is kept from nothing: the keeper says so and ends ([`own`]).
 
 use std::env;
 use std::io;
@@ -201,6 +230,17 @@ pub fn main(follow: Option<&Path>, here: bool) {
     let url =
         env::var("CHANGED_CHECKS_REPOSITORY").unwrap_or_else(|_| crate::REPOSITORY.to_owned());
     let clone = crate::state().join("changed-checks/main");
+    let own = match own(&clone) {
+        Ok(own) => own,
+        Err(why) => {
+            eprintln!("changed-checks: {why}");
+            return;
+        }
+    };
+    // SAFETY: the keeper is this program's whole run and this is its
+    // first act, before it starts a thread or a program, so nothing
+    // reads the environment while it changes.
+    unsafe { env::set_var(COMMON, own) };
     let mut keeper = Keeper::default();
     let mut aside = None;
     eprintln!(
@@ -420,14 +460,51 @@ pub fn check_out(url: &str, clone: &Path, head: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Run git, in `folder` when one is named, and give what it printed.
-fn git(folder: Option<&Path>, arguments: &[&str]) -> Result<String, String> {
+/// What names the folder a repository's config, hooks, refs and objects
+/// are in, over a `commondir` file in its git folder.
+pub const COMMON: &str = "GIT_COMMON_DIR";
+
+/// The git folder of the keeper's `clone`, named from the root, or why it
+/// can't be: git reads a name that isn't as one from the folder it runs
+/// in, which the keeper changes to the clone, where it would name a
+/// folder inside the tree, which a commit can make.
+pub fn own(clone: &Path) -> Result<PathBuf, String> {
+    named(clone, |own| std::path::absolute(own))
+}
+
+/// [`own`], its name made whole by `absolute`.
+fn named(
+    clone: &Path,
+    absolute: impl FnOnce(&Path) -> io::Result<PathBuf>,
+) -> Result<PathBuf, String> {
+    let own = clone.join(".git");
+    absolute(&own).map_err(|error| {
+        format!(
+            "{} can't be named from the root, so no head is kept from it: {error}",
+            own.display()
+        )
+    })
+}
+
+/// Git asked `arguments`, in `folder` when one is named. Asked to make
+/// the clone, it isn't told where the clone's own git folder is, as the
+/// keeper's environment tells every other ([`COMMON`]): told so of a
+/// folder not yet there, git makes no clone.
+fn asking(folder: Option<&Path>, arguments: &[&str]) -> Command {
     let mut command = Command::new("git");
     if let Some(folder) = folder {
         command.current_dir(folder);
     }
-    let ran = command
-        .args(arguments)
+    if arguments.first() == Some(&"clone") {
+        command.env_remove(COMMON);
+    }
+    command.args(arguments);
+    command
+}
+
+/// Run git, in `folder` when one is named, and give what it printed.
+fn git(folder: Option<&Path>, arguments: &[&str]) -> Result<String, String> {
+    let ran = asking(folder, arguments)
         .output()
         .map_err(|error| format!("running git: {error}"))?;
     if !ran.status.success() {
@@ -540,6 +617,24 @@ pub fn keep_base(
     system: &str,
     noted: &mut crate::runs::Run,
 ) -> Result<(), String> {
+    // Before anything is waited for or evaluated, so a gate elsewhere
+    // learns of the keep as early as it can (`shared.rs`), and unsaid by
+    // a keep that fails, which no gate should wait for.
+    crate::shared::coming(base, system);
+    let kept = keep_marked(root, base, system, noted);
+    if kept.is_err() {
+        crate::shared::gone(base, system);
+    }
+    kept
+}
+
+/// [`keep_base`], its mark laid.
+fn keep_marked(
+    root: &str,
+    base: &str,
+    system: &str,
+    noted: &mut crate::runs::Run,
+) -> Result<(), String> {
     let short = base.get(..12).unwrap_or(base);
     // From here this run gives way to the gates on its machine.
     crate::gating::keeping();
@@ -553,10 +648,22 @@ pub fn keep_base(
     let kept = crate::carry::keep(root, base, system, noted, |noted| {
         crate::reads::keep_base(root, base, system, noted)
     })?;
+    // The derivations are shared as they stand, minutes before the reads
+    // are recorded: they are what a gate elsewhere waits for.
+    crate::shared::kept(base, system);
     if kept.evaluated {
         crate::by_tree::index(root, base, system);
     }
+    if crate::carry::short_keep() {
+        // A gate reads no more of a base than this (`carry.rs`).
+        eprintln!(
+            "kept {system}'s derivations at {short} and none of what each check read alone, \
+             as a short keep does"
+        );
+        return Ok(());
+    }
     crate::alone::keep(root, base, system, kept.carried, noted);
+    crate::shared::kept(base, system);
     eprintln!("kept {system}'s checks at {short}");
     Ok(())
 }

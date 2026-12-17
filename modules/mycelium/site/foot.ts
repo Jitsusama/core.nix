@@ -38,6 +38,9 @@ interface Foot {
   readonly network: string;
   /** How many cells need him, or none. */
   readonly needs: number;
+  /** How many looks wait on him under a cell on the map, and the first cell that holds one. */
+  readonly looks: number;
+  readonly look: string;
   /** When it was read, or how it stands where it isn't live; a phone leaves it out. */
   readonly read: string;
   readonly troubles: readonly Trouble[];
@@ -149,7 +152,15 @@ function footOf(told: Told): Foot {
   const trouble = told.unread.length > 0 ? ` Couldn't read: ${told.unread.join("; ")}.` : "";
   const state = standing?.state ?? "connecting";
   const network = networkOf(told);
-  const quiet = { pairs: "", network: "", needs: 0, troubles: [], unbalanced: false };
+  const quiet = {
+    pairs: "",
+    network: "",
+    needs: 0,
+    looks: 0,
+    look: "",
+    troubles: [],
+    unbalanced: false,
+  };
   if (web === undefined && told.tieless) {
     // The web is laid out by who talks with whom, so a node that will never say draws none:
     // said once, as a thing that has stopped, and no longer as reaching.
@@ -178,6 +189,8 @@ function footOf(told: Told): Foot {
     pairs: `${told.note}${network}` === "" ? pairs : "",
     network,
     needs: counts.needs,
+    looks: [...web.looks.values()].reduce((sum, each) => sum + each.length, 0),
+    look: web.looks.keys().next().value ?? "",
     read: `${stopped ? said(standing) : `read ${clockTime(Date.parse(web.at))}`}${trouble}`,
     troubles: troublesOf(now),
     unbalanced: heldFlags(now.balance).length > 0,
@@ -190,6 +203,11 @@ function needsWords(needs: number): string {
   return `${NUMBER.format(needs)} ${needs === 1 ? "needs" : "need"} you`;
 }
 
+/** How many looks wait on him, as the foot's link says it. */
+function looksWords(looks: number): string {
+  return `${NUMBER.format(looks)} ${looks === 1 ? "look waits" : "looks wait"}`;
+}
+
 /**
  * The foot's words in one line, as a screen reader hears them and as the
  * page knows whether they moved.
@@ -199,6 +217,7 @@ function footWords(foot: Foot): string {
     foot.lead,
     foot.pairs,
     foot.needs > 0 ? needsWords(foot.needs) : "",
+    foot.looks > 0 ? looksWords(foot.looks) : "",
     foot.read,
     ...troubleWords(foot.troubles).map((each) => each.words),
     foot.unbalanced ? "unbalanced" : "",
@@ -210,4 +229,4 @@ function footWords(foot: Foot): string {
 }
 
 export type { Foot, Told, Trouble };
-export { footOf, footWords, needsWords, troublesOf, troubleWords };
+export { footOf, footWords, looksWords, needsWords, troublesOf, troubleWords };

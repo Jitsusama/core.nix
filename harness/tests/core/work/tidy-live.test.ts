@@ -20,6 +20,7 @@ import {
 	tidyPlan,
 } from "../../../lib/core/work/index.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
+import { turnsTheDaemonOff } from "./support/monitor-off.ts";
 
 /** An exec over real processes, shaped the way the library expects. */
 const exec = (command: string, args: readonly string[]) =>
@@ -170,33 +171,6 @@ async function stopDaemons(trees: readonly string[]): Promise<void> {
 				`a daemon still watches ${tree} once stopped: ${said}\n`,
 			);
 	}
-}
-
-/**
- * Whether `args` turn the daemon off with a `-c` given before `status`:
- * the last `core.fsmonitor` set there, since git takes the last, its
- * name in any case, as git reads names; a bare `-c core.fsmonitor`, which
- * git reads as true; and any `--config-env` of it, whose value no args
- * say, as on. Only a plain false is off, so a value git also reads as
- * false fails as on, never the other way. GIT_CONFIG_PARAMETERS and the
- * repository's own config are out of an args check's reach.
- */
-function turnsTheDaemonOff(args: readonly string[]): boolean {
-	const before = args.slice(0, args.indexOf("status"));
-	const values: string[] = [];
-	for (const [at, arg] of before.entries()) {
-		const flag = before[at - 1];
-		const inline = /^--config-env=(.*)$/.exec(arg)?.[1];
-		const setting =
-			flag === "-c" ? arg : flag === "--config-env" ? arg : inline;
-		if (setting === undefined) continue;
-		const equals = setting.indexOf("=");
-		const name = equals === -1 ? setting : setting.slice(0, equals);
-		if (name.toLowerCase() !== "core.fsmonitor") continue;
-		const fromArgs = flag === "-c" && equals !== -1;
-		values.push(fromArgs ? setting.slice(equals + 1).toLowerCase() : "on");
-	}
-	return values.at(-1) === "false";
 }
 
 /** Commit one file on a new branch off main, and publish it. */
@@ -748,7 +722,7 @@ describe("reading a repository with many branches and trees", () => {
 		);
 	});
 
-	// One World tree took 733 s to answer its status, and the survey of
+	// One Wharf tree took 733 s to answer its status, and the survey of
 	// every other tree waited on it. Its clock stops it, as the caller's
 	// exec is told to, and that one tree is kept rather than guessed at.
 	it("keeps a tree whose status ran out of time, and reads the rest", async () => {

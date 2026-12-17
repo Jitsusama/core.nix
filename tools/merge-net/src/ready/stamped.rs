@@ -60,7 +60,9 @@ const WITHIN: u32 = 20;
 
 /// What `gh` is asked, to write `answer`, a yes or a no, on the
 /// commit `full` of the repository `slug`: `read` is where main
-/// stood when it was said, where the ask read one.
+/// stood when it was said, where the ask read one. A yes that stands
+/// on a pass another head earned says so after it, in what room
+/// GitHub's description leaves (`writers/lent.rs`).
 fn mark(slug: &str, full: &str, answer: bool, read: Option<&str>) -> Vec<String> {
     let main = read.map_or_else(String::new, |main| {
         format!(", with main at {}", short(main))
@@ -69,6 +71,13 @@ fn mark(slug: &str, full: &str, answer: bool, read: Option<&str>) -> Vec<String>
         ("success", "ready said yes to")
     } else {
         ("failure", "ready has since said no to")
+    };
+    let described = format!("{said} {}{main}", short(full));
+    let lent = if answer {
+        let room = super::writers::lent::DESCRIBED.saturating_sub(described.chars().count());
+        super::writers::lent::stamped(room)
+    } else {
+        String::new()
     };
     [
         "api",
@@ -80,7 +89,7 @@ fn mark(slug: &str, full: &str, answer: bool, read: Option<&str>) -> Vec<String>
         "-f",
         &format!("context={CONTEXT}"),
         "-f",
-        &format!("description={said} {}{main}", short(full)),
+        &format!("description={described}{lent}"),
     ]
     .map(str::to_owned)
     .to_vec()
@@ -171,7 +180,7 @@ fn said(head: &str, wrote: Result<(), String>) -> String {
 /// Why no status is written from a checkout whose origin is `slug`
 /// by a merge-net that watches `watched`, or nothing where one is: a
 /// status is GitHub's, and the yes is of the watched repository.
-fn elsewhere(slug: &str, watched: &str) -> Option<String> {
+pub(super) fn elsewhere(slug: &str, watched: &str) -> Option<String> {
     if !watched.contains("github.com") {
         return Some(format!(
             "the repository merge-net watches ({watched}) isn't at GitHub, which alone \

@@ -23,10 +23,12 @@ A page sees only the kinds and fields its feed declares in
 `jitsusama.local-sites.feeds`, and acts only where the server served it
 under its acting name, `http://live.localhost:8484/`, on which it serves
 the live sites and never a document, and only by an act its feed names
-there. The node's feed names three, for the map: a session paused,
-resumed and woken (`AGENTS.md` says how, and what that doesn't stop);
-one stopped, closed or parked waits until a command in a fence can't
-ask it. The server keeps a line in its journal of each act asked, taken
+there. The node's feed names six, for the map: a session paused,
+resumed, parked, woken, stopped and closed (`AGENTS.md` says how, and
+what that doesn't stop). Each is asked of the node of the machine the
+page is served from, which steers the session wherever it runs; a node
+from before an act refuses it in words, which the map says whole. The
+server keeps a line in its journal of each act asked, taken
 or not: the act, the session, the origin that asked and what came of
 it. A page's `hello` is answered with the acts it
 may ask now, as `acts`, none where it is barred; and a page barred only

@@ -289,6 +289,23 @@ struct Kept {
     named: BTreeMap<String, Option<String>>,
     /// The groups he's in.
     groups: Groups,
+    /// What he set, as last read: none until then.
+    every: Option<settings::Every>,
+    /// What the journal last said of how each channel is set, by its
+    /// id, and of them all by none.
+    said: BTreeMap<String, String>,
+}
+
+impl Kept {
+    /// `line` where the journal didn't last say it of `what`, so each
+    /// is said once, and again only as what he set changes.
+    fn news(&mut self, what: &str, line: String) -> Option<String> {
+        let news = self.said.get(what) != Some(&line);
+        news.then(|| {
+            self.said.insert(what.to_owned(), line.clone());
+            line
+        })
+    }
 }
 
 /// The groups Joel is in, by which a post that mentions one is told.
@@ -553,6 +570,15 @@ impl Asking {
             return Err(Refused::Unreachable(nobody.into()));
         }
         let every = settings::every(&slack.ask(account, "users.prefs.get", &[])?)?;
+        // Kept and said as soon as it's read, whatever of the rest
+        // fails, so a channel is never said by settings gone stale.
+        {
+            let mut kept = self.kept(account);
+            if let Some(line) = kept.news("", every.summed()) {
+                eprintln!("<5>{line}");
+            }
+            kept.every = Some(every.clone());
+        }
         let me = [("user", account.user.as_str())];
         let names = settings::names(&slack.ask(account, "users.info", &me)?)?;
         let told = self.named(slack, account, every.channels(true))?;
@@ -634,7 +660,14 @@ impl Asking {
                 let words = text("words");
                 let posts: Vec<_> = posted::posts(&history, words, at).collect();
                 if !posts.is_empty() {
-                    return json!({"post": true, "named": self.names(&account, &posts)});
+                    let named = self.names(&account, &posts);
+                    // One that mentions a group may name him by one
+                    // that couldn't be read, so isn't said to name nobody.
+                    let grouped = posts.iter().any(|post| posted::mentions_a_group(post));
+                    if !named && !grouped {
+                        self.say_set(&account, &id);
+                    }
+                    return json!({"post": true, "named": named});
                 }
                 let origin = self.origin.as_str();
                 let replies = &self.replies;
@@ -648,6 +681,19 @@ impl Asking {
                 eprintln!("<4>couldn't read the history of the channel {id}: {why:?}");
                 error(&Value::Null, "refused", "Slack couldn't be reached")
             }
+        }
+    }
+
+    /// Says in the journal how Slack has the channel `id` set, where it
+    /// told him of a post there that names nobody, as it does of a
+    /// channel that tells him every message: what `addressed` read as
+    /// no such channel is then seen against what Slack holds for it.
+    /// Nothing is said until what he set was read once.
+    fn say_set(&self, account: &Account, id: &str) {
+        let mut kept = self.kept(account);
+        let told = kept.every.as_ref().map(|every| every.told(id));
+        if let Some(line) = told.and_then(|told| kept.news(id, told)) {
+            eprintln!("<5>{line}");
         }
     }
 

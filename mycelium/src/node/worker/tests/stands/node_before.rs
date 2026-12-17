@@ -76,7 +76,7 @@ fn connected_before(shared: &Shared<Memory>) {
 /// before it judged the close. The node before runs on a thread
 /// that has no clock of this test's, so the look it would time for
 /// its own judgement is armed nowhere and judges nothing here.
-fn closed_before(shared: &Shared<Memory>, lead: Option<&str>) {
+pub(super) fn closed_before(shared: &Shared<Memory>, lead: Option<&str>) {
     std::thread::scope(|scope| {
         let before = scope.spawn(|| hangs_up(shared, &Holdings::default(), lead));
         before.join().expect("the node before saw the close");

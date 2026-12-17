@@ -1,5 +1,5 @@
 /**
- * Delta's token for the fence comes from mint at most once a quarter
+ * Ridge's token for the fence comes from mint at most once a quarter
  * hour, is minted fresh when it has under two hours left, and is never
  * handed on spent, malformed or missing. It is asked for the change
  * host the machine's config names, and of nobody where it names none.
@@ -60,7 +60,7 @@ function mint(...answers: Array<string | Error>) {
 	return { ask, asked, hosts };
 }
 
-describe("Delta's tokens from mint", () => {
+describe("Ridge's tokens from mint", () => {
 	it("are mint's cached answer, asked for once a quarter hour", () => {
 		const token = expiring(24 * HOUR);
 		const { ask, asked } = mint(`${token}\n`);
@@ -271,7 +271,7 @@ describe("a token's expiry", () => {
 	});
 });
 
-describe("what a fenced command is handed for Delta", () => {
+describe("what a fenced command is handed for Ridge", () => {
 	it("is the token and the host it was minted for, or nothing", () => {
 		expect(deltaVariables({ token: "t.o.k", host: HOST })).toEqual({
 			WGH_TOKEN: "t.o.k",

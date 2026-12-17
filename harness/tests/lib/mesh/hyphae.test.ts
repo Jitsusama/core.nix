@@ -8,6 +8,7 @@ import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	askHypha,
 	hyphaFrom,
@@ -269,7 +270,9 @@ describe("asking a room's node for a quest", () => {
 			});
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 		return socket;
 	}
 
@@ -326,7 +329,9 @@ describe("asking a room's node for a quest", () => {
 			client.on("data", () => client.destroy());
 		});
 		servers.push(server);
-		await new Promise<void>((listening) => server.listen(socket, listening));
+		await new Promise<void>((listening) =>
+			server.listen(socketName(socket), listening),
+		);
 
 		const read = await askHypha(socket, QUEST);
 

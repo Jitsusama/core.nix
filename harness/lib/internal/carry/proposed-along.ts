@@ -40,18 +40,21 @@
  *   already, and marked before it is kept, so none is kept that
  *   couldn't be marked. The net says nothing of a marked change unless its host
  *   says it merged after it arrived, and then by its name alone, never
- *   by the title its host gives: what merged before the move was the
- *   machine it left's to say, and no done file puts words on the
- *   person's list.
+ *   by the title its host gives, unless the account signed in to that
+ *   host wrote it in a repository of its own: what merged before the
+ *   move was the machine it left's to say, and no done file puts
+ *   another's words on the person's list.
  *
  * How a change stands on its host is not carried: it is the host's to
  * say. Each is asked again here, fifty of a quest's in a turn and a
- * turn each five minutes, and counts as maybe still open until it is,
- * so a count of many climbs over some minutes rather than arriving
- * whole. One thing is carried of it, for a host that gives no merge
- * time: when the machine left reckoned a change merged, kept in its
- * mark where it is no later than the arrival, so a landing weeks old
- * is not counted as today's.
+ * turn each five minutes. Until it is, it stands as the quest's other
+ * machines said beside the quest's record, the machine left among
+ * them (../../mesh/looks/as-left.ts), so a count arrives as it left;
+ * one no machine said of counts as maybe still open, and a count of
+ * many such climbs over some minutes. One thing is carried of it,
+ * for a host that gives no merge time: when the machine left
+ * reckoned a change merged, kept in its mark where it is no later
+ * than the arrival, so a landing weeks old is not counted as today's.
  *
  * What a done file can still do, none of it settled here: name a pull
  * request no session of the quest put up, which is then refused as a

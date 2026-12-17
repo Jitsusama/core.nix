@@ -142,7 +142,7 @@ impl Once {
 /// words his launcher tells a session.
 fn why(code: i32) -> String {
     let why = match code {
-        NOT_HERE => "it isn't in the quest's folder here yet",
+        NOT_HERE => "it isn't in the hypha's folder here yet",
         UNPLAIN => "a part of its path is a link, or it is no plain file",
         SUMMED_OTHER => "it is past 5 MiB, or its bytes aren't the ones the look named",
         1 => "it isn't this account's to read, or its copy couldn't be made",

@@ -5,7 +5,7 @@
  * its end is kept as.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,6 +15,7 @@ import type { OwnReading } from "../../../lib/mesh/own-reading.ts";
 import {
 	carriedOnLine,
 	dropRemains,
+	dropRowLaid,
 	endedLately,
 	endLine,
 	hisSayFirst,
@@ -30,6 +31,7 @@ import {
 	remainsSaid,
 	remainsStand,
 	rowLaid,
+	rowLaidOn,
 	saidAt,
 	takenBy,
 	unansweredSaid,
@@ -68,13 +70,13 @@ afterEach(() => {
 });
 
 describe("a cell's remains as they are said", () => {
-	it("opens as remains, names the cell and its quest, and counts what its record holds open", () => {
+	it("opens as remains, names the cell and its hypha, and counts what its record holds open", () => {
 		const said = remainsSaid(REMAINS);
 		expect(isRemainsSaid(said), "it opens as remains do").toBe(true);
 		expect(said).toContain("SKIFF1");
 		expect(said).toContain("QEST-20261215-SKIFF1");
 		expect(said).toContain(
-			"3 unchecked plan items, 0 live quests under it, 1 open change and 0 rows waiting on the person",
+			"3 unchecked plan items, 0 live hyphae under it, 1 open change and 0 rows waiting on the person",
 		);
 	});
 
@@ -90,10 +92,32 @@ describe("a cell's remains as they are said", () => {
 		);
 	});
 
-	it("says of a cell on no quest that no record holds anything of it", () => {
+	it("says of a cell on no hypha that no record holds anything of it", () => {
 		const said = remainsSaid({ cell: "SKIFF1", learnt: [], undone: [] });
-		expect(said).toContain("on no quest");
+		expect(said).toContain("on no hypha");
 		expect(said).toContain("It left no words of its own.");
+	});
+
+	it("names what it asks the person, gone from their list as it ends", () => {
+		const said = remainsSaid({
+			...REMAINS,
+			asks: [
+				{
+					kind: "approval",
+					said: "Held for your word: conclude the tide table",
+					since: "2026-12-16T16:36:30.000Z",
+				},
+			],
+		});
+		expect(said).toContain(
+			"It asks the person 1 thing that only it could take an answer to, gone from their list as it ends: «Held for your word: conclude the tide table» (asked 2026-12-16T16:36Z).",
+		);
+		expect(said, "before what an answer means").toMatch(
+			/asks again what still needs their word\. ONE ANSWER:/u,
+		);
+		expect(remainsSaid(REMAINS), "nothing where it asks nothing").not.toContain(
+			"It asks the person",
+		);
 	});
 
 	it("says a count it could not read as not known, never as none", () => {
@@ -106,7 +130,7 @@ describe("a cell's remains as they are said", () => {
 				waiting: 0,
 			},
 		});
-		expect(said).toContain("unchecked plan items not known, 0 live quests");
+		expect(said).toContain("unchecked plan items not known, 0 live hyphae");
 		expect(said).toContain("left open, not sealed");
 	});
 });
@@ -139,11 +163,11 @@ describe("whether the person has their say first", () => {
 		expect(hisSayFirst(unnamed, 2), "two cells live may take it").toBe(false);
 	});
 
-	it("is never so for a cell's ask, or a session on no quest", () => {
+	it("is never so for a cell's ask, or a session on no hypha", () => {
 		expect(hisSayFirst(READING, 0), "a cell's ask is not his").toBe(false);
 		expect(
 			hisSayFirst({ ...READING, asker: { by: "no-quest" } }, 0),
-			"a session on no quest holds no ask of his",
+			"a session on no hypha holds no ask of his",
 		).toBe(false);
 	});
 });
@@ -176,12 +200,47 @@ describe("what a cell keeps of having put its remains", () => {
 
 		expect(rowLaid(dir, "the-session")).toBeUndefined();
 		expect(
-			keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z"),
+			keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z", "nobody"),
 			"the row's laying is kept",
 		).toBe(true);
 		expect(rowLaid(dir, "the-session")).toBe("2026-12-16T05:00:00.000Z");
 		dropRemains(dir, "the-session");
 		expect(rowLaid(dir, "the-session")).toBeUndefined();
+	});
+
+	it("keeps who the record named as the row was laid, and names nobody for a mark that says none", () => {
+		const dir = mkdtempSync(join(tmpdir(), "remains-"));
+		made.push(dir);
+		const at = "2026-12-16T05:00:00.000Z";
+
+		expect(rowLaidOn(dir, "the-session")).toBeUndefined();
+		keepRowLaid(dir, "the-session", at, "nobody");
+		expect(rowLaidOn(dir, "the-session")).toBe("nobody");
+		keepRowLaid(dir, "the-session", at, "person");
+		expect(rowLaidOn(dir, "the-session")).toBe("person");
+		expect(rowLaid(dir, "the-session")).toBe(at);
+
+		// A mark from before this was kept holds a time alone.
+		const mark = join(dir, "remains", "the-session.json.row");
+		writeFileSync(mark, `${at}\n`);
+		expect(rowLaid(dir, "the-session")).toBe(at);
+		expect(rowLaidOn(dir, "the-session")).toBeUndefined();
+		writeFileSync(mark, `${at}\nJoel\n`);
+		expect(rowLaidOn(dir, "the-session")).toBeUndefined();
+	});
+
+	it("forgets a row it took back, and nothing else it keeps", () => {
+		const dir = mkdtempSync(join(tmpdir(), "remains-"));
+		made.push(dir);
+		keepRemains(dir, "the-session", KEPT_AT_FIVE);
+		keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z", "nobody");
+		keepRowLaid(dir, "another-session", "2026-12-16T05:00:00.000Z", "nobody");
+
+		dropRowLaid(dir, "the-session");
+
+		expect(rowLaid(dir, "the-session")).toBeUndefined();
+		expect(remainsKept(dir, "the-session")).toEqual(KEPT_AT_FIVE);
+		expect(rowLaid(dir, "another-session")).toBeDefined();
 	});
 
 	it("reads a torn or foreign file as nothing kept", () => {

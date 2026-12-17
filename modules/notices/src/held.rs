@@ -280,6 +280,17 @@ impl Holding {
         )
     }
 
+    /// Marks one's conversation as having knocked `at`, as the shell
+    /// said a knock sounded for it: only one still open and unread is.
+    /// Answers whether it changed.
+    pub fn knocked(&mut self, id: u32, at: i64) -> bool {
+        self.change(
+            id,
+            |notice| notice.live && !notice.read,
+            |notice| notice.knocked_at = Some(at),
+        )
+    }
+
     /// Has one be no lighter a kind than `kind`, that of one whose place
     /// it took or of what it turned out to be, while it's unread, open
     /// or not: what it is doesn't wait on its card. Answers whether it
@@ -311,6 +322,9 @@ impl Holding {
                 notice.read = true;
                 notice.missed = false;
                 notice.read_at = Some(now);
+                // Its conversation's knock is answered: marked unread
+                // again, it holds the next message silent no more.
+                notice.knocked_at = None;
                 notice.withdrawn = how == Some("withdrawn");
                 notice.read_how = how.filter(|how| *how != "withdrawn").map(str::to_owned);
             } else {

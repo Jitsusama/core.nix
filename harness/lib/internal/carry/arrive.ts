@@ -8,7 +8,7 @@
  * may land after the start, so the done file, and every file it names,
  * is waited for, saying so every half minute: ten minutes for the done
  * file, and for what it names as long as the bytes it says are still to
- * come may take. Each tree is then put in
+ * come may take (its scratch's archive alone, less). Each tree is put in
  * place as [`arrive-tree.ts`](arrive-tree.ts) says, cloned or fetched,
  * and refused, never written over, where something of its own stands.
  * Each one made is written down in the work broker's records as held
@@ -62,12 +62,13 @@ import {
 	severalAtOnce,
 } from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
+import { machinesTurns, TREES_AT_ONCE, type TreeTurn } from "./tree-turns.ts";
 import type { TreesLeft } from "./trees-left.ts";
 import { keepArrivedStanding } from "./waiting-along.ts";
 
 /**
  * How long a done file is waited for: the share may land late. The
- * files it names are waited for no less.
+ * files it names are waited for no less, its scratch's archive apart.
  */
 export const ARRIVAL_WAIT_MS = 10 * 60_000;
 
@@ -76,15 +77,6 @@ export const WAITING_SAID_MS = 30_000;
 
 /** How often the handover folder is looked at while waiting. */
 const LOOK_MS = 1000;
-
-/**
- * How many of a session's trees are made together in a worker
- * machine's shared trees. Each is one git checkout, which keeps about
- * one core busy: twelve made together on a machine of 48 cores each
- * took the 19 seconds one takes alone, and eight leave the machine's
- * other sessions theirs.
- */
-const TREES_AT_ONCE = 8;
 
 /** A tree the done file names, and the line arriving says of it. */
 interface Brought {
@@ -215,6 +207,8 @@ export interface Arriving extends Placing {
 	readonly wantsLeft?: (why: string) => void;
 	/** Where the work tool cuts trees; its own folder unless a test names one. */
 	readonly trees?: string;
+	/** Makes each tree in this machine's turn (tree-turns.ts); a test gives one. */
+	readonly turns?: TreeTurn;
 	/** The work broker's records; its own folder unless a test names one. */
 	readonly records?: string;
 	/**
@@ -333,6 +327,8 @@ async function arriveTimed(
 	// One record is written at a time, however many trees are made
 	// together: each writing opens the records the one before it wrote.
 	const written = oneAfterAnother();
+	// Every arrival on the machine makes its trees among the same few.
+	const turn = arriving.turns ?? machinesTurns(arriving.clock, arriving.signal);
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
 		// Timed since the step before it ended, as every step is: for
 		// trees made together that is the tree before, not its own start.
@@ -376,7 +372,7 @@ async function arriveTimed(
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
 			together: ownInRoom(tree, here),
-			work: bring(tree),
+			work: () => turn(bring(tree)),
 		})),
 		TREES_AT_ONCE,
 		({ tree, line }) => {
@@ -608,7 +604,7 @@ async function notesTaken(
 	} catch (error) {
 		arriving.say({
 			kind: "failed",
-			why: `The quest's ${handover.notes.length} notes weren't taken up: ${messageOf(error)}`,
+			why: `The hypha's ${handover.notes.length} notes weren't taken up: ${messageOf(error)}`,
 		});
 		return false;
 	}
@@ -664,11 +660,12 @@ function liesWithin(path: string, folder: string): boolean {
 /**
  * The done file, once it and every file it names are here, or nothing
  * once the wait for them has passed; where the archive of its quest's
- * scratch is all it lacks by then, the done file still. The done file
- * is given {@link ARRIVAL_WAIT_MS}. The files it names are given that
- * at the least, and otherwise as long as {@link waitsUntil} gives the
- * bytes the done file says are still to come, counted from when the
- * done file was first read or one of them last came.
+ * scratch is all it lacks, the done file still, a minute on or as
+ * long as the pace the other files came at gives it. The done file
+ * is given {@link ARRIVAL_WAIT_MS}. The other files it names are given
+ * that at the least, and otherwise as long as {@link waitsUntil} gives
+ * the bytes the done file says are still to come, counted from when
+ * the done file was first read, read again, or one of them last came.
  */
 async function waitForHandover(
 	arriving: Arriving,
@@ -679,6 +676,8 @@ async function waitForHandover(
 	let saidAt: number | undefined;
 	// When the done file was first read, or a file it names last came.
 	let came = start;
+	// When the done file was last read anew: what it owes is known from then.
+	let known = start;
 	// The most bytes it lacked at any look.
 	let most = 0;
 	let lacked: readonly string[] | undefined;
@@ -716,9 +715,11 @@ async function waitForHandover(
 			names !== undefined &&
 			(lacked === undefined || lacked.some((one) => !names.includes(one)))
 		) {
+			if (lacked === undefined) known = now;
 			came = now;
 		}
-		lacked = names;
+		// One that reads again may be a second carry's: its files' time starts over.
+		lacked = read === undefined ? undefined : names;
 		const owed =
 			handover === undefined || names === undefined
 				? undefined
@@ -728,15 +729,14 @@ async function waitForHandover(
 			...(names ?? []).map((name) => join(from, name)),
 		];
 		most = Math.max(most, owed ?? 0);
-		const least = ARRIVAL_WAIT_MS;
+		const alone = read !== undefined && lacksScratchAlone(read, names ?? []);
+		const waited = { start, known, came, least: ARRIVAL_WAIT_MS, most, alone };
 		const wait =
 			names === undefined
-				? { until: start + least, longest: false }
-				: waitsUntil({ start, came, least, owed: owed ?? 0, most });
+				? { until: start + ARRIVAL_WAIT_MS, longest: false }
+				: waitsUntil({ ...waited, owed: owed ?? 0 });
 		if (now >= wait.until) {
-			if (read !== undefined && lacksScratchAlone(read, names ?? [])) {
-				return read;
-			}
+			if (read !== undefined && alone) return read;
 			const gaveUp =
 				owed === undefined
 					? `Nothing whole came to ${file} in ${minutes(now - start)} minutes`

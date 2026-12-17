@@ -34,7 +34,11 @@ pragma ComponentBehavior: Bound
 // an id the shell mints, each saying which act it was for; words told
 // to a program of its own still open a window. It exits 0 once that
 // holds, and otherwise 1, saying what didn't. The check reads what the
-// shell wrote for the lines of each end.
+// shell wrote for the lines of each end. A start and his words leave
+// their pi the word that he chose its realm where one realm is linked,
+// and none where two are or where it is begun in a resume's place. Long
+// because its cases are steps of one run over the one stood-in node and
+// desk, each standing on what the step before left.
 import qs
 import Quickshell
 import Quickshell.Io
@@ -542,19 +546,13 @@ ShellRoot {
         // not a new window (Joel, 2026-12-14): a start, his words to a
         // new session and a resume are begun and shown as a Reopen is.
         { path: "a session started on a quest", address: "STARTED",
-            press: () => Sessions.start("QEST-KEEL", root.folder, false, "Keel"),
+            press: () => Sessions.start("QEST-KEEL", root.folder, "Keel"),
             meant: id => root.raisedFor(root.unsaved(id), "STARTED", "his start of a session"),
             also: id => Expect.same("a start loads its quest under the id minted",
                 root.begunWith(),
                 [`env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]) },
-        { path: "one started to orchestrate its quest", address: "LEADS",
-            press: () => Sessions.start("QEST-LEAD", root.folder, true, "Lead"),
-            meant: id => root.raisedFor(root.unsaved(id), "LEADS", "his start of a session"),
-            also: id => Expect.same("one that orchestrates is begun told so", root.begunWith(),
-                ["env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-LEAD QUEST_WORKFLOW_ORCHESTRATE=1 "
-                    + `pi --session-id ${id}`]) },
         { path: "one started on no quest, no folder named", address: "BARE",
-            press: () => Sessions.start("", "", false, ""),
+            press: () => Sessions.start("", "", ""),
             meant: id => root.raisedFor(root.unsaved(id), "BARE", "his start of a session"),
             also: id => Expect.same("one with no folder named is begun in his home, on no quest",
                 root.begunFrom("--folder"),
@@ -565,6 +563,50 @@ ShellRoot {
                 "his words to a new session"),
             also: id => Expect.same("the words go as the new session's first", root.begunWith(),
                 [`pi --session-id ${id} -- carry this on`]) },
+        // Where one realm is linked, a press of his could have meant no
+        // other, so the pi it begins is left the word that he chose its
+        // realm (2Y6FKC, 2026-12-17 [aed2007a]); the steps above, where
+        // the shell is told no count, leave none.
+        { path: "a session started where one realm is linked", address: "CHOSEN",
+            sets: () => {
+                Sessions.realmsLinked = 1;
+            },
+            press: () => Sessions.start("QEST-KEEL", root.folder, "Keel"),
+            meant: id => root.raisedFor(root.unsaved(id), "CHOSEN", "his start of a session"),
+            also: id => Expect.same("a start of his says he chose its realm where one is linked",
+                root.begunWith(), ["env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL "
+                    + `PI_REALM_CHOSEN_BY=launcher pi --session-id ${id}`]) },
+        { path: "his words carried to a new session where one realm is linked",
+            address: "CHOSENTOLD",
+            press: () => Sessions.tell("carry this on", root.folder),
+            meant: id => root.raisedFor(root.unsaved(id), "CHOSENTOLD",
+                "his words to a new session"),
+            also: id => Expect.same("his words to a new session say he chose its realm too",
+                root.begunWith(),
+                [`env PI_REALM_CHOSEN_BY=launcher pi --session-id ${id} -- carry this on`]) },
+        // One begun afresh in a resume's place came by no start of his.
+        { path: "one resumed whose session file is gone, where one realm is linked",
+            address: "UNCHOSEN",
+            press: () => Sessions.resume("s-astray", "QEST-KEEL", root.folder,
+                folder => root.gone = root.gone.concat([folder])),
+            meant: id => root.raisedFor(root.unsaved(id), "UNCHOSEN", "his start of a session"),
+            also: id => Expect.same("one begun in a resume's place says nothing of its realm",
+                root.begunWith(),
+                [`env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]) },
+        // With two linked, a row that draws no realm's name is no choice
+        // of one.
+        { path: "a session started where two realms are linked", address: "EITHER",
+            sets: () => {
+                Sessions.realmsLinked = 2;
+            },
+            press: () => Sessions.start("QEST-KEEL", root.folder, "Keel"),
+            meant: id => root.raisedFor(root.unsaved(id), "EITHER", "his start of a session"),
+            also: id => Expect.same("a start says nothing of its realm where two are linked",
+                root.begunWith(),
+                [`env QUEST_WORKFLOW_AUTOLOAD_ID=QEST-KEEL pi --session-id ${id}`]),
+            clears: () => {
+                Sessions.realmsLinked = 0;
+            } },
         // Only the machine's pi can be begun under an id minted here.
         { path: "words told to a program of its own", address: "",
             press: () => Sessions.tell("/sign-in", root.folder, "another"),

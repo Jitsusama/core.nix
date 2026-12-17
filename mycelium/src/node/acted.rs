@@ -31,8 +31,9 @@
 
 use tokio::sync::mpsc;
 
-use super::{GoingBeside, Shared, demand, refused};
+use super::{Shared, refused};
 use crate::placement::Need;
+use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{Act, Acting, By, Ran, Request, Run};
 use crate::{acts, run};
@@ -81,27 +82,30 @@ fn who(asker: Option<&str>, by: By) -> String {
 /// What `said`, an act asked of `machine` over a link, says, as its
 /// asker hears it: all of it as it comes, but for the one refusal a
 /// node from before named acts makes of it ([`NAMES_NO_COMMAND`]),
-/// said as what it is ([`older`]). Dropping what this answers lets
-/// the act go there. It holds `handed`, the act's count as a run
-/// handed on to that machine, and with it its count among the runs
-/// of a worker this node dialled where one asked it, until the act
-/// says how it ended, says no more, or its asker lets go.
-fn heard_from(
+/// said as what it is, `older` ([`older`]). Dropping what this
+/// answers lets the act go there. It holds `handed`, the act's count
+/// as a run handed on to that machine, and with it its count among
+/// the runs of a worker this node dialled where one asked it, until
+/// the act says how it ended, says no more, or its asker lets go. A
+/// run at a commit is heard so too, which a node from before its
+/// word refuses alike ([`super::run_at_commit::heard_from`]).
+pub(super) fn heard_from<H: Send + 'static>(
     mut said: mpsc::Receiver<Ran>,
-    machine: String,
-    handed: (demand::Running, Option<GoingBeside>),
+    machine: &str,
+    older: String,
+    handed: H,
 ) -> mpsc::Receiver<Ran> {
     let (ran, heard) = mpsc::channel(run::BACKLOG);
+    let unread = format!("{machine} refused the run: {NAMES_NO_COMMAND}");
     tokio::spawn(async move {
         let _handed = handed;
-        let unread = format!("{machine} refused the run: {NAMES_NO_COMMAND}");
         loop {
             let next = tokio::select! {
                 next = said.recv() => next,
                 () = ran.closed() => return,
             };
             let next = match next {
-                Some(Ran::Failed(why)) if why == unread => Ran::Failed(older(&machine)),
+                Some(Ran::Failed(why)) if why == unread => Ran::Failed(older.clone()),
                 Some(next) => next,
                 None => return,
             };
@@ -133,7 +137,9 @@ impl<S: Store> Shared<S> {
     /// pinned it, but for one a worker this node dialled asks of one
     /// other machine, which is handed on to it
     /// ([`Self::act_runs_on`]). It is kept in the record of runs on
-    /// each machine, by its name, with who asked it and from where.
+    /// each machine, by its name, with who asked it and from where,
+    /// and one handed on says which worker it is handed on for
+    /// ([`super::run_dialled::where_asked`]).
     pub(super) async fn act(
         &self,
         mut asked: Run,
@@ -141,6 +147,14 @@ impl<S: Store> Shared<S> {
         let Some(Acting { name, asker: cell }) = asked.act.as_deref().cloned() else {
             return Err("this run is no act: it says none".to_owned());
         };
+        // An act runs its machine's own words, so it is no stranger's
+        // code: which was meant isn't this node's to choose.
+        if asked.stranger.is_strangers() {
+            let named = run::stranger::named(&asked.work.needs).unwrap_or(&self.machine);
+            let why = run::stranger::no_act(named);
+            refused(&why);
+            return Err(why);
+        }
         if !asked.command.is_empty() {
             refused(acts::NAMES_A_COMMAND);
             return Err(acts::NAMES_A_COMMAND.to_owned());
@@ -193,9 +207,14 @@ impl<S: Store> Shared<S> {
             "act": name,
             "asker": who(cell.as_deref(), by),
         });
+        // Where the machine it came from says it was asked is kept
+        // beside that machine, and a worker's handed on names it.
+        super::run_dialled::where_asked(&mut asked, dialled, &mut started);
         let said = if on == self.machine {
             let declarers = &self.runs.declarers;
             let declared = acts::asked(&self.declared, &name, declarers, &self.machine)
+                .inspect_err(|why| refused(why))?;
+            (self.lets_its_hypha(&declared, &name, (cell.as_deref(), by), &started))
                 .inspect_err(|why| refused(why))?;
             let (words, apart) = (declared.runs, declared.apart_s);
             let held = (self.acts)
@@ -211,13 +230,15 @@ impl<S: Store> Shared<S> {
         } else {
             // What crosses the link is made of the name and the machine
             // alone, so nothing a run said beside its act, as a quest,
-            // steers the link either.
+            // steers the link either, but for the worker it is handed
+            // on for, which this node says.
             let mut sent = Act {
                 name: name.clone(),
                 on: on.clone(),
             }
             .run();
             sent.by = Some(by);
+            sent.asked_on = asked.asked_on.take();
             sent.act = Some(Box::new(Acting {
                 name: name.clone(),
                 asker: cell.clone(),
@@ -225,7 +246,7 @@ impl<S: Store> Shared<S> {
             // Counted as handed on before its machine answers, as a
             // run is, so a room it is on its way to isn't let go.
             let handed = (self.demand.running_on(&on), lent);
-            heard_from(self.asks.run(&on, sent).await?, on.clone(), handed)
+            heard_from(self.asks.run(&on, sent).await?, &on, older(&on), handed)
         };
         if dialled {
             // Taken, as a worker's run is once its place was counted
@@ -255,6 +276,44 @@ impl<S: Store> Shared<S> {
         }?;
         let listed = self.lock().state.sessions();
         Some(self.address_of(&listed, &session).to_owned())
+    }
+
+    /// Lets the act `name`, which this machine `declared`, run for
+    /// who asks it, the session at `cell` asking as `by`, where its
+    /// row names the hyphae it runs for ([`acts::hyphae`]): a
+    /// session whose hypha is one of them, read of the presence this
+    /// node holds of it, by its address and by the machine its
+    /// record `started` says it asked from or on, together, so a
+    /// session elsewhere of the same address lets nothing. The
+    /// person, who is no session, is held to no hypha, and an agent
+    /// no session was proved for is of none. A row that names no
+    /// hyphae lets anyone.
+    ///
+    /// # Errors
+    ///
+    /// Where that session is of another hypha, or this node holds
+    /// none of it, in the words that name both ([`acts::hyphae::lets`]).
+    fn lets_its_hypha(
+        &self,
+        declared: &acts::Act,
+        name: &str,
+        (cell, by): (Option<&str>, By),
+        started: &serde_json::Value,
+    ) -> Result<(), String> {
+        let Some(named) = declared.hyphae.as_deref() else {
+            return Ok(());
+        };
+        if cell.is_none() && by == By::Person {
+            return Ok(());
+        }
+        let on = [&started["from"], &started["asked_on"]].map(serde_json::Value::as_str);
+        let theirs = cell.and_then(|address| {
+            let node = self.lock();
+            let mut held = node.state.each_session();
+            let asks = |one: &&Session| one.address == address && on.contains(&Some(&*one.machine));
+            held.find(asks).and_then(|one| one.quest.clone())
+        });
+        acts::hyphae::lets(&self.machine, name, named, theirs.as_deref())
     }
 
     /// The machine the act `asked` is, by its `name`, runs on: this

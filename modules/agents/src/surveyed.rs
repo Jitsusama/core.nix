@@ -2277,8 +2277,8 @@ mod tests {
         assert_eq!(
             names.collect::<Vec<_>>(),
             ["harbour", "heron", "osprey", "tern"],
-            "the one over its bar, the one under it, then the two held to none: one with \
-             sessions busy and one in its first minute"
+            "a row for each reached machine that says a node, as their keys order them; \
+             the one that says none and the two out of reach have no row"
         );
     }
 

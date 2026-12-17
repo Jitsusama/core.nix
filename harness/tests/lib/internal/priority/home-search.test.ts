@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { kindOf } from "../../../../lib/internal/priority/queue.ts";
 import {
 	homeSearchWords,
 	searchesHomeWhole,
-} from "../../../../lib/internal/priority/world-walk.ts";
+} from "../../../../lib/internal/priority/heavy-walks.ts";
+import { kindOf } from "../../../../lib/internal/priority/queue.ts";
+import { PLACE_TOLD } from "./place-told.ts";
 
 /** What a guard set to block refuses the search with. */
 const homeSearchRefusal = (
@@ -12,8 +13,8 @@ const homeSearchRefusal = (
 ) => homeSearchWords(command, where)?.refusal;
 
 const home = "/home/joel";
-const inSrc = { home, cwd: `${home}/src/core.nix` };
-const atHome = { home, cwd: home };
+const inSrc = { ...PLACE_TOLD, home, cwd: `${home}/src/core.nix` };
+const atHome = { ...PLACE_TOLD, home, cwd: home };
 
 /** The shell's `$HOME` in braces, built so it reads as no placeholder here. */
 const BRACED_HOME = ["$", "{HOME}"].join("");
@@ -140,7 +141,9 @@ describe("a search of the whole home folder", () => {
 			tool: "grep",
 			root: home,
 		});
-		expect(searchesHomeWhole("fd x", { home, cwd: "/" })).toEqual({
+		expect(
+			searchesHomeWhole("fd x", { ...PLACE_TOLD, home, cwd: "/" }),
+		).toEqual({
 			tool: "fd",
 			root: "/",
 		});
@@ -198,7 +201,7 @@ describe("a search of the whole home folder", () => {
 		expect(searchesHomeWhole(command, atHome)).toBeUndefined();
 	});
 
-	it("is queued as a build, as a search of a whole World checkout is", () => {
+	it("is queued as a build, as a search of a whole Wharf checkout is", () => {
 		expect(kindOf("find ~ -maxdepth 6 -path '*cadence*'", inSrc)).toBe("build");
 		expect(kindOf("find ~/src/x -name y", inSrc)).toBeUndefined();
 		expect(kindOf("ps aux | rg node", atHome)).toBeUndefined();

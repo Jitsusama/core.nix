@@ -48,7 +48,7 @@ fn sharing(files: &[(&str, &str)]) -> (tempfile::TempDir, impl Sized + use<>, Pa
 /// What the node at `socket` answers `line`, a client's line written
 /// as its text, so a node from before the ask refuses it here as it
 /// would anywhere.
-async fn answers(socket: &Path, line: Value) -> Value {
+pub(super) async fn answers(socket: &Path, line: Value) -> Value {
     use std::io::{BufRead, Write};
     let socket = socket.to_owned();
     let asking = move || {
@@ -85,9 +85,8 @@ async fn said(socket: &Path, words: &[&str], most: u64) -> Value {
     machines[0]["said"].clone()
 }
 
-// Joel, 7 December 2026: «a clean mechanism to grab these without
-// having direct file access and instead some sort of distributed
-// querying mechanism». A node is asked which of its quests say a
+// A cell that lacks context has no file of the quest that holds it,
+// so it can't search for it. A node is asked which of its quests say a
 // need's words, and names the quest and the document with the
 // passage that says them, and how many quests it read and how many
 // say each word, for whoever ranks the rows.
@@ -147,8 +146,8 @@ async fn a_quest_that_keeps_its_documents_home_is_matched_for_nobody_and_only_co
 }
 
 // A word of joined parts is said where its parts stand one after
-// another, joined or a blank apart, and without case (AE7Q89, 16
-// December 2026: «pr-42» by «PR 42»); a part alone says none of it.
+// another, joined or a blank apart, and without case, so «pr-42» is
+// said by «PR 42»; a part alone says none of it.
 #[tokio::test]
 async fn a_word_of_joined_parts_is_said_joined_or_a_blank_apart_without_case() {
     let (_dir, _node, socket) = sharing(&[
@@ -182,9 +181,9 @@ async fn a_word_of_joined_parts_is_said_joined_or_a_blank_apart_without_case() {
     );
 }
 
-// KP0L6A, 16 December 2026 (a0656c76): a journey's days are read,
-// on a document's terms, and what a hypha names no document of is
-// not: no scratch, no memory, no other attachment.
+// A journey's days are read, on a document's terms, and what a hypha
+// names no document of is not: no scratch, no memory, no other
+// attachment.
 #[tokio::test]
 async fn a_journeys_day_is_read_and_what_is_no_document_never() {
     let day = "attachments/journey/2026-12-16-from-skiff.md";
@@ -297,9 +296,9 @@ async fn rows_are_one_a_quest_and_the_quests_past_them_are_counted() {
     assert_eq!(said["more"], 1, "and the third quest is counted: {said}");
 }
 
-// Q6MSGA and KP0L6A, 16 December 2026: one past a bound is refused
-// whole, never cut, in words that name the bound and end on a way,
-// under 240 characters.
+// An ask cut to its bounds would be answered of words its asker
+// never chose, so one past a bound is refused whole, never cut, in
+// words that name the bound and end on a way, under 240 characters.
 #[tokio::test]
 async fn an_ask_past_a_bound_is_refused_whole_naming_the_bound() {
     let (_dir, _node, socket) = sharing(&[(&format!("{KESTRL}/README.md"), STOPPED)]);

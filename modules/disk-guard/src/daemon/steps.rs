@@ -42,14 +42,14 @@ pub(super) const HEARTBEAT_TIMEOUT: std::time::Duration = std::time::Duration::f
 
 impl Guard {
     pub fn new(config: Config, places: &Places) -> io::Result<Guard> {
-        let state = &places.state;
-        let memory_path = state.join(crate::state::MEMORY);
+        let (state, memory_path) = (&places.state, places.state.join(crate::state::MEMORY));
         let kept = kept(&memory_path, state, &config)?;
         let (listing, listing_path) = listing_kept(state);
         let ((uses, uses_kept), (answers, answers_path)) = (uses_read(state), answers_read(state));
         Ok(Guard {
             // Read before the config moves in.
             home: user_home(&config),
+            pained: super::pained::Pained::by(&config, state),
             status_path: places.status.clone().filter(|_| config.status_file),
             boot: places.boot.clone(),
             predicates: predicates(&config),
@@ -140,7 +140,6 @@ impl Guard {
             left: kept.left,
             measured: Arc::new(Mutex::new(kept.measured)),
             measuring: None,
-            #[cfg(target_os = "linux")]
             counts: super::counting::Counts::default(),
         })
     }
@@ -300,7 +299,7 @@ impl Guard {
         let store = self.store().map(|(_, store)| store);
         let (measured, pressing) = self.measured(tick);
         let spare = self.upkeep_goes(moment, pressing, tick.wall);
-        for (device, space, thresholds) in measured {
+        for &(device, space, thresholds) in &measured {
             let Some(watched) = self.watched.get_mut(&device) else {
                 continue;
             };
@@ -352,6 +351,7 @@ impl Guard {
         due.sort_by_key(|&(device, ..)| {
             Reverse(self.watched.get(&device).map(|watched| watched.band))
         });
+        self.says_pain(&measured, tick.wall);
         // On the bands just read, and before any survey or pass of this
         // step: a writer frozen for a disk that has room again waits on
         // none of them, which took 1252 seconds in one pass on 13

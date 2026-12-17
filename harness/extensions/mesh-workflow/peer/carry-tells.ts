@@ -18,7 +18,11 @@ import type { MeshState } from "./mesh.ts";
 /** What a note a carry writes into its conversation is typed as. */
 export const CARRY_NOTE = "mesh-carry-note";
 
-/** Writes a carry's note where `pi` talks: idle, pi logs it at once. */
+/**
+ * Writes a carry's note where `pi` talks: idle, pi logs it at once; in
+ * a run it is written only once that run's turn ends, so nothing that
+ * must be kept whatever the run does goes by it.
+ */
 export const carryNoteBy =
 	(pi: Pick<ExtensionAPI, "sendMessage">) =>
 	(text: string): void =>

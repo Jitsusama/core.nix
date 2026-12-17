@@ -16,6 +16,9 @@ a machine asleep only means its records arrive when it wakes.
 A message to the mesh's machine-wide group (`#machine`, or its older names
 `#all` and `#global`) stays on its machine, and so does an answer to one:
 a hold before skiff reboots means nothing to the Mac's sessions.
+A message that says it `bears` a line the person typed stays on the
+machine its session runs on until that machine's node has judged that
+it may leave, and for as long as it judges that it may not (The Socket).
 
 A machine has one mesh, so it belongs to one realm, recorded in
 `~/.local/state/mycelium/realm` the first time a node or one of the

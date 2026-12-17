@@ -9,7 +9,7 @@ both, in the person's login or a unit of theirs, and asks the first
 | File            | What it holds                                            |
 | --------------- | -------------------------------------------------------- |
 | `a-machine.sh`  | the program: what it is asked, the order it asks in and  |
-|                 | where it stops; it reads the five parts below from its   |
+|                 | where it stops; it reads the six parts below from its    |
 |                 | own folder, and ends 69 naming one it can't read         |
 | `judges.sh`     | its part that says which machine is fit and which        |
 |                 | session is asked, from the node's lists                  |
@@ -23,6 +23,8 @@ both, in the person's login or a unit of theirs, and asks the first
 | `a-quest.sh`    | its part that takes the sessions of one quest as the one |
 |                 | carry the node makes of them: those gathered, what is    |
 |                 | said and kept of each, and a carry made in part          |
+| `laid-late.sh`  | its part that, as a run starts, ends the rows kept of a  |
+|                 | scratch its session's own pi laid since                  |
 | `checks.nix`    | the check that runs the program's cases                  |
 | `package.nix`   | the program built as a command, with what it runs        |
 
@@ -36,9 +38,10 @@ says of letting the machine go,
 `../tests/empties-a-machine-again.sh` to how it goes round its sessions
 again, `../tests/empties-a-machine-at-once.sh` to how many carries it
 has out at once, `../tests/empties-a-machine-together.sh` to how it
-moves the sessions of one quest together and
+moves the sessions of one quest together,
 `../tests/empties-a-machine-refused.sh` to what it says of a carry that
-failed at a step, each on
+failed at a step and `../tests/empties-a-machine-laid-late.sh` to what
+it makes of a scratch laid late, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
 `../tests/a-node-an-emptying-asks.sh`, and all run in turn by
 `../tests/empties-a-machine-cases.sh`, and
@@ -61,7 +64,10 @@ and the session stands there only once its arrival ended. So a session
 whose file says it is under way is waited for an hour from its asking where
 `--within` is shorter, said once; one whose file then says it didn't come
 whole is waited for no longer; and one still under way at the hour stops
-the run at 1, said as still arriving and not as a carry that failed. What
+the run at 1, said as still arriving and not as a carry that failed. When
+the file says the arrival ended (`at`) is said under the move, by the
+landing machine's clock, beside the move's own line, which this machine's
+clock stamps as the list has the session there alone. What
 the file says of the quest's scratch (`scratch`) is said under the move:
 the files and bytes that came, and each path that stayed on the machine
 left with its why, as one that may be needed or one that stays by design,
@@ -131,14 +137,41 @@ between. A release is decided from that file, runs later.
   of the same machine, address and path whose why begins `laid:` and says
   by what road, or `not needed:` and says who said so. A machine is free of
   the file once each of its rows has such a row after it. This program
-  appends rows that say a path stayed and no others.
+  appends rows that say a path stayed, and the one kind below that ends
+  one.
+- **A scratch its session's pi laid since is ended as a run starts.** A
+  session that came on without its scratch's archive has its own pi lay
+  it once it lands, and its arrival's file then says `scratch.laid: true`
+  and, beside `scratch`, `scratchLate`, the time of that laying. As each
+  run starts, whichever machine it empties, every row that stands whose
+  path is `all of it` or a session's archive (`SESSION.scratch.tar`), of
+  any machine, has its session looked for in the node's list by the
+  row's address and quest, and that session's arrival read from the
+  machine it stands on. Where the file says it came whole, that the
+  scratch is laid, and a time it was laid late, the run appends a row of
+  the same machine, address and path whose why is `laid: by the session's
+  pi at` and that time, and says `ends the row of ADDRESS's scratch that
+  stayed on MACHINE (PATH): its arrival on MACHINE says the session's pi
+  laid it at TIME`. It ends nothing where the list holds no session of
+  that address and quest or holds two, where the laying is over a minute
+  older than the row or yet to come, where the session arrived over a
+  minute after the row was kept, which is a later carry's arrival, where
+  an archive isn't that session's, and where a name it would read a file
+  by is no plain name. A whole scratch whose late laying left a path that
+  may be needed stays kept and is said, `leaves the row of`, since no row
+  here would keep that path; the row of a file an arrival names is never
+  ended here. A dry run says `would end the row of` and appends none, and
+  a file that holds 4,096 rows takes none, said once. It trusts the
+  arrival's word: it reads no archive back on the machine the session
+  stands on, so a word written there by anything else ends the row too.
 - **The run's end says which it is.** `MACHINE is not to be released: N
   paths that may be needed and all of M sessions' scratch stayed there, of`
   and the sessions, four named at the most, where this run kept a row, a
   count of none left out; under it, `MACHINE goes once a later row of
   stayed-needed.tsv says each was laid elsewhere or isn't needed`. Where it
   moved a session and kept no row: `nothing that may be needed stayed on
-  MACHINE of the sessions this run moved`. It reads no earlier run's rows.
+  MACHINE of the sessions this run moved`. It counts no earlier run's
+  rows there.
 - **A file with no place for a session's rows asks no session more.** The
   file holds 4,096 rows at the most and a session may add 65, so before
   each asking a file with no place for 65 rows of that session and 65 of
