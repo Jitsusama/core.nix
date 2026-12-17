@@ -21,6 +21,14 @@ a session rests that had no turn for half an hour. It holds nothing, and what it
 is not nobody's either, so its hypha's lines are counted and listed apart from both, as work
 whose cell is dormant; so are those of a hypha kept as carried by cells every one of which
 is live or dormant, one of them dormant.
+
+A cell that carries a hypha beside its own says so in that hypha's record, by attaching its
+session there (`session-attach`), and the list passes on each session a record calls active.
+So a hypha no cell is on is held, as one kept as carried, while a session its own record
+seats is a cell up to take a turn, whatever hypha that cell is on; where every such cell is
+dormant it is listed with those whose cell is dormant. A seat is the record's word alone,
+which a session that died leaves standing: one whose session no node lists, or lists as
+parked, holds nothing. This needs no file a session lays, so it holds when no cell keeps one.
 One `unreachable` is a cell this node can't see now, which says nothing of how it stands
 where it runs: it holds its quest for half an hour from when it went out of reach, so a
 machine a minute off the network names nothing unheld, and holds nothing after that. One
@@ -111,6 +119,7 @@ from record_list import (
     marked,
     open_lines,
     plain,
+    seated,
     words,
 )
 from record_text import MOST_RECORD, MOVING, Record, short_of, tally, text
@@ -156,6 +165,13 @@ def carried(word: Json, answers: set[str]) -> bool:
     return all(isinstance(one, str) and one.upper() in answers for one in cells)
 
 
+def kept(quest: Json, word: Json, among: list[Cell]) -> bool:
+    """Say whether cells among these carry a hypha, by a word kept of it or a seat in its record."""
+    names = {one.name for one in among if one.name}
+    sessions = {one.session for one in among if one.session}
+    return carried(word, names) or not sessions.isdisjoint(seated(quest))
+
+
 def reached(cells: list[Cell]) -> set[str]:
     """Give the addresses a message reaches: those of cells that are live or dormant."""
     return {one.name for one in cells if (one.up or one.dormant) and one.name}
@@ -170,24 +186,24 @@ def judged(
         on.setdefault(one.quest, []).append(one)
     live = {quest: [one for one in there if one.up] for quest, there in on.items()}
     asleep = {quest for quest, there in on.items() if any(one.dormant for one in there)}
-    answers = {one.name for one in cells if one.up and one.name}
-    wakes = reached(cells)
+    answers = [one for one in cells if one.up]
+    wakes = [one for one in cells if one.up or one.dormant]
     children = under(quests)
     for quest in quests:
         word = said.get(quest["id"], {})
         if not open_lines(quest):
             # One with nothing left that a live cell is kept as carrying is that cell's.
             if not live_below(quest["id"], children, live):
-                (found.worded if carried(word, answers) else found.quiet).append(quest)
+                (found.worded if kept(quest, word, answers) else found.quiet).append(quest)
         elif live.get(quest["id"]):
             found.held.append(quest)
-        elif carried(word, answers):
+        elif kept(quest, word, answers):
             found.worded.append(quest)
         elif quest.get("home"):
             found.home.append(quest)
         elif word.get("as") == "rests":
             found.rests.append(quest)
-        elif quest["id"] in asleep or carried(word, wakes):
+        elif quest["id"] in asleep or kept(quest, word, wakes):
             found.dormant.append(quest)
         else:
             found.unheld.append(quest)

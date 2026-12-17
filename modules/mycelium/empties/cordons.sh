@@ -143,11 +143,15 @@ cordoned() {
 
 # Takes back the order a carry of a quest to a machine left standing
 # (`mycelium carry --withdrawn`), and says what the node answered:
-# the sessions it told, or why it took none back.
+# the sessions it told, or why it took none back. A mycelium from
+# before that word ends on its own usage (64, naming it), said so.
 withdraws() {
 	local answer ended=0 last told
 	answer=$("${asks[@]}" carry "$1" --to "$2" --withdrawn 2>&1 </dev/null) || ended=$?
 	last=$(tail -n 1 <<<"$answer" | jq -Rr 'gsub("\\p{Cc}"; " ") | .[0:400]')
+	if ((ended == 64)) && [[ "$answer" == *--withdrawn* ]]; then
+		last="this machine's mycelium takes no --withdrawn"
+	fi
 	if ((ended != 0)); then
 		say "the order of $1 to $2 isn't taken back, and lapses at its time: $last"
 		return 0
