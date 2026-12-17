@@ -38,6 +38,7 @@ import {
 	answerRestartCarries,
 	quitsToStartAgain,
 } from "../../lib/internal/session/restart-carries.ts";
+import { sendsBehind } from "../../lib/internal/session/said-behind.ts";
 import { jobIdsIn } from "../../lib/jobs/report.ts";
 import { answerSteerWaiting, saySteered } from "../../lib/jobs/steer.ts";
 import { offerCarried } from "../../lib/jobs/take-up.ts";
@@ -760,10 +761,7 @@ export default function jobWorkflow(
 	});
 
 	// What each request sends: a typed line, then the word to answer it first.
-	pi.on("context", (event) => {
-		const messages = answer.beside(event.messages);
-		return messages ? { messages } : undefined;
-	});
+	sendsBehind(pi, answer);
 
 	pi.on("message_end", (event, ctx) => {
 		lineHeld(line, ctx);
