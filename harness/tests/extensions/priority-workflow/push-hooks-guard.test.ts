@@ -16,13 +16,13 @@ import {
 	setSessionMode,
 } from "../../../lib/guardian/policy.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
-import { BEFORE_TOLD } from "../../../lib/internal/priority/told-before.ts";
 import type { Place } from "../../../lib/internal/priority/told-workplace.ts";
+import { PLACE_TOLD } from "../../lib/internal/priority/place-told.ts";
 
 type Verdict = { block?: boolean; reason?: string } | undefined;
 type Handler = (event: unknown, ctx: { cwd: string }) => Promise<Verdict>;
 
-function guard(place: Place = BEFORE_TOLD): Handler {
+function guard(place: Place = PLACE_TOLD): Handler {
 	let handler: Handler | undefined;
 	const pi = {
 		on: (_name: string, fn: Handler) => {
@@ -41,15 +41,15 @@ const bash = (command: string) => ({
 	input: { command },
 });
 
-const WORLD_TREE = { cwd: join(homedir(), "world", "trees", "a", "src") };
+const WHARF_TREE = { cwd: join(homedir(), "wharf", "trees", "a", "src") };
 
 beforeEach(() => restoreSessionModes({}));
 
-describe("a push of World past its pre-push hooks", () => {
+describe("a push of Wharf past its pre-push hooks", () => {
 	it("is refused, saying to push without the flag", async () => {
 		const verdict = await guard()(
 			bash("git push --no-verify origin HEAD:refs/heads/x 2>&1"),
-			WORLD_TREE,
+			WHARF_TREE,
 		);
 		expect(verdict).toMatchObject({ block: true });
 		expect(verdict?.reason).toContain("without --no-verify");
@@ -57,7 +57,7 @@ describe("a push of World past its pre-push hooks", () => {
 
 	it("says to rebase an old branch first, and how a stacked one leaves out the stale-cutoff check alone", async () => {
 		const reason =
-			(await guard()(bash("git push --no-verify origin x"), WORLD_TREE))
+			(await guard()(bash("git push --no-verify origin x"), WHARF_TREE))
 				?.reason ?? "";
 
 		expect(reason).toContain("rebase it onto main first");
@@ -71,14 +71,14 @@ describe("a push of World past its pre-push hooks", () => {
 		expect(
 			await guard()(
 				bash("PI_PUSH_SKIPS_STALE_CUTOFF=1 git push origin x"),
-				WORLD_TREE,
+				WHARF_TREE,
 			),
 		).toBeUndefined();
 	});
 
-	it("goes ahead as a plain push, or anywhere but World", async () => {
+	it("goes ahead as a plain push, or anywhere but Wharf", async () => {
 		expect(
-			await guard()(bash("git push origin HEAD:refs/heads/x"), WORLD_TREE),
+			await guard()(bash("git push origin HEAD:refs/heads/x"), WHARF_TREE),
 		).toBeUndefined();
 		expect(
 			await guard()(bash("git push --no-verify origin x"), {
@@ -90,7 +90,7 @@ describe("a push of World past its pre-push hooks", () => {
 	it("goes ahead when the person turns the guard off", async () => {
 		setSessionMode(GUARDS.worldPushHooks.name, "off");
 		expect(
-			await guard()(bash("git push --no-verify origin x"), WORLD_TREE),
+			await guard()(bash("git push --no-verify origin x"), WHARF_TREE),
 		).toBeUndefined();
 	});
 });

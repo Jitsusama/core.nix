@@ -228,7 +228,7 @@ fn opens_on(script: &str, came: Came) -> Opens {
         shut: Vec::new(),
         tells: true,
         // The mirror, which needs him from the start, says no time.
-        waits: Some(Waits::new()),
+        waits: Some((Waits::new(), Vec::new())),
         last: Last::default(),
         shows: Shows::default(),
         seen: Seen::default(),

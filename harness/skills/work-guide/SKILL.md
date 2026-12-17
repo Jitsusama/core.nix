@@ -251,7 +251,9 @@ work abandon tree:…   # put the tree back where it started
 
 Resolving a text file is editing it until no conflict marker
 is left: `resume` stages each such file itself, so there is no
-`git add` to run. A binary file, or one deleted on one side,
+`git add` to run. It also stages each tracked file changed
+since the halt and names it; a new file the commit needs is
+yours to `git add` first. A binary file, or one deleted on one side,
 has no marker to read that from, so settle it with `git add`
 or `git rm`, in a call of its own before the resume. `resume`
 refuses while anything is still unmerged.
@@ -481,8 +483,8 @@ is which backend you are on:
 - **Blocking.** The backend knows the change is queued. The
   push is refused and says what to do first.
 - **A caution.** The backend knows it ejects a queued change
-  and cannot tell whether this one is queued. Meteorite is
-  exactly this: the merge queue is a separate service and the pull
+  and cannot tell whether this one is queued. A backend whose
+  merge queue is a separate service is exactly this: its pull
   route carries no posture. The push goes ahead and the caution
   is printed beside the result.
 

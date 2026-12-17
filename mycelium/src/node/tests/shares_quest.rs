@@ -203,7 +203,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
     assert_eq!(
         said_of(&fault),
         Err(
-            "this node couldn't share that quest now, as its log says why, so nothing is \
+            "this node couldn't share that hypha now, as its log says why, so nothing is \
              known shared"
         ),
         "a fault of the node's own files is answered in one sentence"
@@ -225,7 +225,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
     assert_eq!(
         said_of(&unread),
         Err(
-            "this node couldn't share that quest now, as its log says why, so nothing is \
+            "this node couldn't share that hypha now, as its log says why, so nothing is \
              known shared"
         ),
         "a maker that can't be read is no word that none made it"
@@ -241,10 +241,10 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
     fs::remove_dir(&made_by).expect("skiff keeps no maker");
     let unmade = asks(&node, share_of(other)).await;
     let told = "skiff keeps no machine as having made it, so its node takes it for no room, \
-        and no ask through its worker socket shares a quest here: its node's own account \
+        and no ask through its worker socket shares a hypha here: its node's own account \
         shares one by name. That isn't the person's to do by hand: tell your orchestrator, as \
         a finding, that skiff keeps no machine as having made it, so its node takes no seat's \
-        share of a quest";
+        share of a hypha";
     assert_eq!(said_of(&unmade), Err(told), "nothing made the machine");
     assert!(
         !ledger_of(dir.path(), other).exists(),

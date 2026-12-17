@@ -20,7 +20,12 @@
  *   it is whoever started pi's: a start writes what it was handed to
  *   the log ({@link START_HANDED}), so a pi started again by that log
  *   alone leaves the same words out. A roll says whether the person
- *   spoke in the log it left ({@link SPOKE_CARRY});
+ *   spoke in the log it left ({@link SPOKE_CARRY}). A line a page
+ *   said is none either (lib/mesh/steer-whose.ts): a page proves no
+ *   key of theirs, only the program that takes a page's words, so it
+ *   starts the session's turn as their words and nothing is done in
+ *   their name on it alone. What their writing holds back for their
+ *   word still reads it ({@link personWroteIn});
  * - its node says the person asked its start (lib/mesh/started-own.ts):
  *   at their own machine, or of a session that said they were
  *   behind it as it asked. That last is a session's word about
@@ -78,6 +83,7 @@ import {
 	STARTED_GOING_MS,
 } from "../../mesh/started-own.ts";
 import { RESUMED_TEXT } from "../../mesh/steer.ts";
+import { isPageLine } from "../../mesh/steer-whose.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { namedToStarter } from "../quest/sessions/kept-seed.ts";
 import { isRecord } from "../record.ts";
@@ -93,6 +99,12 @@ export const START_HANDED = "session-start-handed";
 
 /** What a roll carries of whether the person spoke in the log it left. */
 export const SPOKE_CARRY = "person-spoke";
+
+/**
+ * What a roll carries where the log it left held a line of the
+ * person's that only {@link personWroteIn} counts: one a page said.
+ */
+export const WROTE_CARRY = "person-wrote";
 
 /** Who is behind a session, by what says so. */
 export type Behind =
@@ -311,9 +323,10 @@ interface OwnLine {
 /**
  * The person's own lines in the log `branch`, oldest first. A line
  * `args`, pi's command line, handed it is whoever started pi's and is
- * none of theirs, nor is one an earlier start wrote down as handed.
- * With `doubted`, said where a node can be asked of the start, a log
- * that keeps no start has its first line left out.
+ * none of theirs, nor is one an earlier start wrote down as handed,
+ * nor one a page said unless `pages` asks for those too. With
+ * `doubted`, said where a node can be asked of the start, a log that
+ * keeps no start has its first line left out.
  *
  * The sentence the harness writes for a resume with no words is none
  * of theirs either, as the lines they said leave it out
@@ -325,6 +338,7 @@ function ownLines(
 	branch: readonly unknown[],
 	args: readonly string[],
 	doubted: boolean,
+	pages = false,
 ): OwnLine[] {
 	const kept = handedIn(branch);
 	const starts = [startWords(args), ...kept];
@@ -336,6 +350,7 @@ function ownLines(
 		const first = unread;
 		unread = false;
 		return first ||
+			(!pages && isPageLine(text)) ||
 			starts.some((start) =>
 				takeStartWords({ ...start, later: [...start.later] }, text),
 			)
@@ -349,8 +364,9 @@ function personsLines(
 	branch: readonly unknown[],
 	args: readonly string[],
 	doubted: boolean,
+	pages = false,
 ): string[] {
-	return ownLines(branch, args, doubted).map((line) => line.text);
+	return ownLines(branch, args, doubted, pages).map((line) => line.text);
 }
 
 /**
@@ -440,6 +456,41 @@ export function personSpokeIn(
 	const rolled = rolledFrom(branch)?.carried[SPOKE_CARRY];
 	if (typeof rolled === "boolean") return rolled;
 	return !doubted && drivenBeforeRoll(branch);
+}
+
+/**
+ * Whether the person wrote in the log `branch`, a line a page said
+ * among theirs: {@link personSpokeIn}, or such a line there or in the
+ * log it rolled from. Read only where their writing holds something
+ * back for their word, as a hypha's seal is held, and never where it
+ * lets something go in their name: a page's line may be theirs, and
+ * unsure is theirs to decide.
+ */
+export function personWroteIn(
+	branch: readonly unknown[],
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): boolean {
+	return (
+		personSpokeIn(branch, args, doubted) ||
+		personsLines(branch, args, doubted, true).length > 0 ||
+		rolledFrom(branch)?.carried[WROTE_CARRY] === true
+	);
+}
+
+/**
+ * What a roll or a held log carries of `branch` under
+ * {@link SPOKE_CARRY} and, only where a page's line is all it holds
+ * of the person's, under {@link WROTE_CARRY}.
+ */
+export function spokeCarry(
+	branch: readonly unknown[],
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): Record<string, boolean> {
+	const spoke = personSpokeIn(branch, args, doubted);
+	const wrote = !spoke && personWroteIn(branch, args, doubted);
+	return { [SPOKE_CARRY]: spoke, ...(wrote ? { [WROTE_CARRY]: true } : {}) };
 }
 
 /** What {@link personBehind} reads a session by. */

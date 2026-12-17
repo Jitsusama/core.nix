@@ -25,16 +25,16 @@ carry_said() {
 		'[.Ok.Sessions[]? | select(.id == $id) | (try .presence.carry catch null)][0]'
 }
 
-# Where a session stands by the list: its machines, joined by a comma,
-# and none where the list can't be read this once, which the next read
-# may mend; then a tab and what it says of its own carry (`carry_said`).
+# Where a session stands by a list of the node's, read once for every
+# carry out (`looks`): its machines, joined by a comma, and none where
+# that list is empty, as one that couldn't be read is; then a tab and
+# what it says of its own carry (`carry_said`).
 stands_on() {
-	local list on its
-	list=$("${asks[@]}" sessions -o json </dev/null) || list=""
+	local on its
 	on=$(jq -r --arg id "$1" \
 		'[.Ok.Sessions[]? | select(.id == $id) | .machine] | unique | join(",")' \
-		<<<"${list:-null}")
-	its=$(carry_said "$1" <<<"${list:-null}")
+		<<<"${2:-null}")
+	its=$(carry_said "$1" <<<"${2:-null}")
 	printf '%s\t%s\n' "$on" "$its"
 }
 
@@ -79,6 +79,14 @@ came_whole() {
 		elif .arriving == true then "still says it is under way since " + .at[0:40]
 		else "says it didn'"'"'t come whole" end' "$file" 2>/dev/null ||
 		echo "holds no record that reads"
+}
+
+# When a session's arrival ended, by its file here, one `came_whole`
+# read as whole: the time the landing machine wrote in it, by that
+# machine's clock, or nothing where it says none in words.
+ended_at() {
+	local file="$arrivals/$1/outbox.from-$to/$2.arrival.json"
+	jq -r '.at | strings | gsub("\\p{Cc}"; " ") | .[0:40]' "$file" 2>/dev/null || true
 }
 
 # What a session's arrival says of its quest's scratch, by its file

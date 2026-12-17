@@ -59,7 +59,7 @@ import type {
 	HostEngine,
 } from "./contract.ts";
 import { conversationBuilds, type Live } from "./conversation-build.ts";
-import { leaveToStart, restGivenUp } from "./given-up.ts";
+import { leaveToStart, restGivenUp, restsOn } from "./given-up.ts";
 import type { StandingOpen } from "./gone-folder.ts";
 import { type HarnessRequest, launchSettings } from "./harness-settings.ts";
 import { heldLogs } from "./held-logs.ts";
@@ -740,8 +740,7 @@ export async function createEngine(
 		restsParked(entry) {
 			const { sessionId } = entry;
 			if (host.holds(sessionId) !== undefined) return false;
-			if (readParked(sessionId)?.wake !== parked.wakeFile(sessionId))
-				return false;
+			if (!restsOn(sessionId, parked.wakeFile(sessionId))) return false;
 			takeOnResting(entry);
 			return true;
 		},

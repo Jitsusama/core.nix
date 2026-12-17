@@ -25,15 +25,19 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 const NOW = Date.parse("2026-11-24T14:30:00Z");
 
-const listing = [
-	JSON.stringify({
-		name: "A1B2C3",
-		title: "Disk sweep",
-		asks: "May I delete the old logs?",
-		since: "2026-11-24T14:00:00Z",
-		machine: "kestrel",
-	}),
-].join("\n");
+/** A cell whose session began four days before it asked. */
+const asking = {
+	name: "A1B2C3",
+	title: "Disk sweep",
+	asks: "May I delete the old logs?",
+	since: "2026-11-20T11:00:00Z",
+	machine: "kestrel",
+};
+
+const listing = JSON.stringify({
+	...asking,
+	want: "question@2026-11-24T14:00:00.000Z",
+});
 
 /** What he said lately, as `mycelium said` lists it, oldest first. */
 const saidListing = [
@@ -99,6 +103,8 @@ async function run(
 					? undefined
 					: options.find((option) => option.includes(pick));
 			},
+			// No listing here gives a want whole, so nothing is asked.
+			confirm: async () => false,
 			notify: (message: string) => {
 				told.push(message);
 			},
@@ -149,6 +155,18 @@ describe("/needs", () => {
 			"1. A1B2C3 on kestrel, waiting 30 min: May I delete the old logs? (Disk sweep)",
 			"2. Look: The plan from 85PKB2 (page): Worth a read.",
 		]);
+	});
+
+	it("says no wait of a cell whose line holds no time its ask began", async () => {
+		const unread = { ...asking, want: "question@soon" };
+
+		for (const cell of [asking, unread]) {
+			const { asked } = await run([], JSON.stringify(cell));
+
+			expect(asked[0], JSON.stringify(cell)).toEqual([
+				"1. A1B2C3 on kestrel: May I delete the old logs? (Disk sweep)",
+			]);
+		}
 	});
 
 	it("goes to the picked cell on its own machine, where he answers it", async () => {
@@ -322,7 +340,14 @@ describe("what the model reads of it", () => {
 							name: "A1B2C3",
 							title: "",
 							asks: "a yes",
-							since: "2026-11-24T14:00:00Z",
+							since: "2026-11-20T11:00:00Z",
+							askedSince: "2026-11-24T14:00:00Z",
+						},
+						{
+							name: "G7H8I9",
+							title: "",
+							asks: "a login",
+							since: "2026-11-20T12:00:00Z",
 						},
 					],
 				},
@@ -343,6 +368,8 @@ describe("what the model reads of it", () => {
 		);
 
 		expect(text).toContain("- A1B2C3, waiting 30 min: a yes");
+		expect(text).toContain("- G7H8I9: a login");
+		expect(text).toContain("Cells needing the person, oldest session first");
 		expect(text).toContain("- to D4E5F6, 5 min ago: Ship it (answered)");
 		expect(text).toMatch(
 			/- \[[^\]]+\] The plan from 85PKB2 \(page\): Worth a read\./,
@@ -394,6 +421,34 @@ describe("what the model reads of it", () => {
 				isRecord(one) ? one.type : undefined,
 			),
 		).toEqual(["look", "said"]);
+	});
+
+	it("names a need's session time as the session's in the record it cites", () => {
+		const [record] = waitingRecords({
+			needs: {
+				ok: true,
+				needs: [
+					{
+						name: "A1B2C3",
+						title: "",
+						asks: "a yes",
+						since: "2026-11-20T11:00:00Z",
+						askedSince: "2026-11-24T14:00:00Z",
+					},
+				],
+			},
+			looks: { ok: true, looks: [] },
+			said: { ok: true, said: [] },
+		});
+
+		expect(record).toEqual({
+			type: "need",
+			name: "A1B2C3",
+			title: "",
+			asks: "a yes",
+			sessionSince: "2026-11-20T11:00:00Z",
+			askedSince: "2026-11-24T14:00:00Z",
+		});
 	});
 });
 

@@ -138,10 +138,7 @@ describe("the mesh on screen", () => {
 	// a hub from use was told to ask that cell who owns a question
 	// nobody was found for, and the cell above heard them all.
 	it("tells the session that a question about work goes to its owner or to need, and never to ask a cell above it", () => {
-		for (const above of [
-			{ address: "WCJQSG", by: "mark" },
-			{ address: "5GV2AH", by: "use" },
-		] as const) {
+		for (const above of [{ address: "WCJQSG", by: "mark" }] as const) {
 			const content = advisory(above);
 			// It follows who tells the person, with no sentence between.
 			expect(content).toContain(
@@ -174,7 +171,6 @@ describe("the mesh on screen", () => {
 			[{ address: "5GV2AH", by: "mark" } as const, { steward: "WCJQSG" }],
 			[undefined, { steward: "WCJQSG" }],
 			[{ address: "5GV2AH", by: "mark" } as const, undefined],
-			[{ address: "5GV2AH", by: "use" } as const, undefined],
 		] as const) {
 			const content = advisory(above, person);
 			expect(content).toContain(`${TOLD_HERE}, saying what happened`);
@@ -195,7 +191,6 @@ describe("the mesh on screen", () => {
 			[mark, { steward: "WCJQSG" }],
 			[undefined, { steward: "WCJQSG" }],
 			[mark, undefined],
-			[{ address: "5GV2AH", by: "use" } as const, undefined],
 		] as const) {
 			const content = advisory(above, person, true);
 			expect(content).toContain(`${TOLD_FROM_A_ROOM}, saying what happened`);
@@ -271,16 +266,17 @@ describe("the mesh on screen", () => {
 		expect(own).not.toContain("passed on by");
 	});
 
-	// A hub from use is chosen by how much it talks, which any cell above
-	// can grow, so only the mark's orchestrator passes on the person's yes,
-	// and never some other peer telling it.
+	// Until 16 December a quest with no mark had a hub from use, the
+	// cell above it that it talked with most, which the note read and
+	// never named. No cell is found above by talk now, so the note is
+	// handed a mark's orchestrator or nobody.
 	it("takes the person's yes as passed on by the mark's orchestrator alone", () => {
 		expect(advisory({ address: "WCJQSG", by: "mark" })).toContain(
 			grants("the person, said to you or passed on by WCJQSG"),
 		);
-		const used = advisory({ address: "5GV2AH", by: "use" });
-		expect(used).toContain(grants("the person, said to you"));
-		expect(used).not.toContain("passed on by");
+		const alone = advisory();
+		expect(alone).toContain(grants("the person, said to you"));
+		expect(alone).not.toContain("passed on by");
 	});
 
 	it("leaves a session with nobody above free to ask the person about its own work, and to ask them who owns a question nobody found an owner for", () => {
@@ -296,7 +292,6 @@ describe("the mesh on screen", () => {
 	it("asks that what a session tells the person of its own work says what happened, why it matters and the one thing to do", () => {
 		for (const [above, path] of [
 			[{ address: "WCJQSG", by: "mark" } as const, TOLD_HERE],
-			[{ address: "5GV2AH", by: "use" } as const, TOLD_HERE],
 			[
 				undefined,
 				"otherwise in your next reply, since no orchestrator is above your hypha",
@@ -318,11 +313,9 @@ describe("the mesh on screen", () => {
 	// that cell's ask for it.
 	it("has no session say to the person what is the sender's to tell them, whoever is above it and the steward's own too", () => {
 		const mark = { address: "5GV2AH", by: "mark" } as const;
-		const use = { address: "5GV2AH", by: "use" } as const;
 		for (const [above, person, onARoom] of [
 			[undefined, undefined, false],
 			[mark, undefined, false],
-			[use, undefined, false],
 			[undefined, { steward: "WCJQSG" }, false],
 			[mark, { steward: "WCJQSG" }, true],
 			[undefined, { stewards: "WCJQSG" }, false],
@@ -349,14 +342,6 @@ describe("the mesh on screen", () => {
 				"Only where the sender can't (a receptor, the node, a session that has ended, or one whose ask was refused it, as an ask to end a machine's sessions is) tell them yourself, saying who it came from.",
 			);
 		}
-	});
-
-	// A hub from use grants nothing and is asked nothing by the note, so
-	// the note names it neither by role nor by address.
-	it("names no hub from use, by role or by its address", () => {
-		const used = advisory({ address: "5GV2AH", by: "use" });
-		expect(used).not.toContain("5GV2AH");
-		expect(used).not.toContain("hub");
 	});
 
 	it("sends what a pivoted session is stuck on to its owner or to need, and has it say itself what waits on the person", () => {

@@ -191,7 +191,7 @@ describe("a repo's merge gate", () => {
 				repo,
 				repo === WORLD,
 			);
-		expect(queued(WORLD, "queued"), "Delta's queue lands it").toEqual({
+		expect(queued(WORLD, "queued"), "Ridge's queue lands it").toEqual({
 			kind: "gate",
 			command: "x",
 			minutes: DEFAULT_GATE_MINUTES,

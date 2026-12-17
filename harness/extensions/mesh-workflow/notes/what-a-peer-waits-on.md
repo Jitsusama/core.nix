@@ -60,7 +60,12 @@ ends the want at their line instead and never says it.
 
 `ask`, where the want has one, is what it offers for an answer:
 its `choices`, the one it would choose, and whether it takes the
-person's own words (`allowOther`). A reply marked `Needs you:`
+person's own words (`allowOther`). A look's ask also says which
+lay of the look it is (`lay`, twelve hex made where the look is
+laid anew and kept where it is laid again in place), so an
+answer kept for one look meets no later look in the same words;
+a look laid before looks carried one says none, for as long as
+it stands. A reply marked `Needs you:`
 and a run ended blocked say an `ask` of no choices that takes
 words (`lib/internal/session/line-ask.ts`), so a launcher can
 offer the person a place to write where they are; the mesh hands

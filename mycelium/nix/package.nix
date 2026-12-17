@@ -85,6 +85,17 @@ rustPlatform.buildRustPackage {
     # the hash a build with `lib.fakeHash` here prints.
     outputHashes."terminal-kit-0.1.0" = "sha256-e0LMlySaaQU2Nu02qBQj4M1mV7LQvy5aXs4JqbHQ4H0=";
   };
+  # nixpkgs tells every Rust build that its jemalloc is a library of the
+  # system's, at a path that isn't there, so a crate that would build
+  # its own fails (`cargoUseSystemLibs`, as the configure phase starts).
+  # The command built for x86_64 Linux with glibc builds its own, as cargo does
+  # outside nix, so that the thread that gives freed memory back runs
+  # from its start (Cargo.toml): nixpkgs' library starts none, and
+  # tests/freed.rs fails on a node that runs none. So that word is taken
+  # back before anything is compiled.
+  postConfigure = ''
+    unset JEMALLOC_OVERRIDE
+  '';
   # The tests make a git clone, as a machine does of one another holds,
   # sign commits with keys `ssh-keygen` makes, as a builder signs the
   # records it publishes, and on Linux lay a folder another owns under

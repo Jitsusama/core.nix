@@ -1,0 +1,3 @@
+| Loop | Owner | Dials | Waits before this page | Jitter | Budget | A try costs the far end |
+|---|---|---|---|---|---|---|
+| A session asking its own node to share a quest made on its worker machine (`src/node/worker/share.rs`) | G2E0EI | nothing: one ask of the node's own worker socket, answered once | no retry: none by the node, none by the command; a session that asks again is answered that the quest is shared already and nothing changes | none | one share a quest, and no more once the worker machine shares 1,024 quests | nothing of itself: the machine that made it hears of the quest in the link's next look, as of any quest shared there, and takes it up among the first 1,024 a worker machine began and the first 1,024 a link names |

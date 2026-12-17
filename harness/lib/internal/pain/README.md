@@ -25,6 +25,9 @@ file's format.
 - **`said.ts`**: a program's own pain said from inside the package,
   by a tool that finds a pain no finished call shows: the name's
   check, the six words, the count and the move where it goes sore.
+  The command's door (`scripts/own-pain.ts met`) keeps its own copy
+  of the name's shape and the words' marks until it is folded onto
+  this one.
 - **`strained.ts`**: a sore pain's moves as lines of the mesh's
   record of strains, so one count of a day reads both.
 - **`day.ts`**: one UTC day counted from the file and the marks: what

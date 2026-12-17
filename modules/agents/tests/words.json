@@ -466,7 +466,7 @@
         "sessionEnded": "its session ended: dismiss the review on the change, which Return opens",
         "sent": "sent to {to}",
         "sentAway": "sent to whoever landed it",
-        "toNoOne": "no one to tell: the landing names no quest or session",
+        "toNoOne": "no one to tell: the landing names no hypha or session",
         "today": "{count} today",
         "unanswered": "no answer came: its row says how it stands once its session answers",
         "unsent": "not sent: {why}",
@@ -688,8 +688,8 @@
         "dropped": "the link to this machine's node went, so it may still be carried",
         "unread": "its refusal couldn't be read",
         "unasked": "its row named no carry to send",
-        "already": "its quest is already being carried home",
-        "outside": "the launcher carries a quest only at your own Return · from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
+        "already": "its hypha is already being carried home",
+        "outside": "the launcher carries a hypha only at your own Return · from outside, `mycelium carry QUEST --to MACHINE --why REASON` carries it for its orchestrator's session, and with `--itself` a session carries itself"
       }
     },
     {
@@ -935,6 +935,7 @@
         "busyOf": "{busy} of {cores} cores",
         "busyToday": "{time} today",
         "cores": "{count} cores",
+        "countedWithOthers": "counted with others",
         "disk": "disk {share}%",
         "held": "{size} held",
         "lastHour": "{size} in the last hour",
@@ -951,6 +952,7 @@
         "nodesOver": "{count} over the bar",
         "nodesRead": "{read} of {all} machines read",
         "noneShort": "none short",
+        "notCounted": "not counted",
         "of": "{used} of {all}",
         "readWritten": "{read} read · {written} written",
         "share": "{share}%",
@@ -958,6 +960,16 @@
         "short": "{count} short",
         "slice": "{cores} cores · {memory}",
         "two": "{first} · {second}",
+        "usesFar": "it runs on another machine, whose node isn't asked from here yet",
+        "usesHosted": "it runs in one process with others, which is counted as one",
+        "usesHostedWith": "it runs in one process with {count} more, which is counted as one",
+        "usesAnew": "a count of it began again, and its rate takes a reading more",
+        "usesMisread": "its machine's node says it in a shape that isn't read here",
+        "usesOlder": "its machine's node says no cell's, as one from before it counted them does",
+        "usesOnce": "a rate takes two readings, and this is the first",
+        "usesUnanswered": "its machine's node hasn't said what it uses yet",
+        "usesUnheld": "it runs under nothing that counts it",
+        "usesUnscoped": "what holds it runs in no group of its own to count",
         "written": "{size} written"
       },
       "term": "Agents/footprint",
@@ -1000,6 +1012,11 @@
       "id": "agents:footprint:processes",
       "in": "agents:footprint",
       "name": "Processes"
+    },
+    {
+      "id": "agents:footprint:since",
+      "in": "agents:footprint",
+      "name": "Counted Since"
     },
     {
       "id": "agents:footprint:trees",
@@ -1123,10 +1140,10 @@
         "noMeasure": "no daily measure of today or yesterday was read",
         "noneLive": "none live",
         "notCounted": "not counted",
-        "notOwn": "counted only for a cell on its own quest",
+        "notOwn": "counted only for a cell on its own hypha",
         "open": "{count} open",
         "unknown": "{count} merged where no machine's build could be read",
-        "unnamed": "the daily measure says nothing of this quest",
+        "unnamed": "the daily measure says nothing of this hypha",
         "unread": "{count} proposed and not read from their host yet"
       }
     },

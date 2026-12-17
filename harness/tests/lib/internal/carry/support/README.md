@@ -5,6 +5,8 @@ outside both, and clones of it with commits no remote has, changes never
 committed and files never added, all through real git.
 
 - `machines.ts`: the homes, the origin, its clones and commits.
+- `parked-here.ts`: a session's park on this machine, for the tests
+  of what is read of one where a log's use is asked.
 - `arriving.ts`: a session carried into a handover and arrived on the
   other machine, for the tests of arriving, and what a machine hands
   an arrival with the steers that wait on its session.
@@ -18,6 +20,12 @@ committed and files never added, all through real git.
   its store of the origin and its folder for arriving trees; origin is
   moved away while an arrival there runs, so anything asked of it
   fails.
+- `settling.ts`: one session's carry away and the settle of it, and a
+  room holding a tree a hypha cut, for the tests of what a settle
+  lets go beyond a worktree.
+- `ended.ts`: a machine holding an ended hypha's scratch and one ask
+  to shed it, for the tests of what `pi-carry shed` takes of a scratch
+  and of a temporary folder apart from it.
 - `room-carry.ts`: a tree seated on such a room, its origin's
   branches moved elsewhere, and its carry away, for the tests of what
   a carry from a room brings and names.

@@ -18,6 +18,7 @@ replaces it and says so.
 | [0010][10] | Checks serve the loop                        |
 | [0011][11] | Build the ErgoDox's firmware here            |
 | [0012][12] | No CI                                        |
+| [0013][13] | The module lists are files `flake.nix` reads |
 
 A new record copies the shape of the others: Status, Context, Decision,
 Alternatives and Consequences, numbered after the last.
@@ -34,3 +35,4 @@ Alternatives and Consequences, numbered after the last.
 [10]: 0010-checks-serve-the-loop.md
 [11]: 0011-build-the-ergodox-firmware-here.md
 [12]: 0012-no-ci.md
+[13]: 0013-module-lists-beside-the-flake.md

@@ -1,11 +1,14 @@
 //! How long each act on a session took, step by step: every carry,
 //! resume and fork a node or its commands finish keeps one JSON line in
 //! a day's file of the node's `timings` folder, so the slowest step is
-//! read from what happened rather than guessed. `mycelium timings` reads
+//! read from what happened rather than guessed. An armed node keeps a
+//! line the same way for each machine it starts or stops, from its
+//! asking on. `mycelium timings` reads
 //! them back as how many there were, and how long each act and each of
 //! its steps took at the middle, the ninetieth and the worst.
 //!
-//! A line names its subject by id alone, a quest's or a session's, never
+//! A line names its subject by id alone, a quest's or a session's, or by
+//! a machine's name, never
 //! a brief or a folder's words, since the log is read by whoever reads
 //! the node's state. Lines are appended one whole write each, from a
 //! blocking task or a command, never the node's own thread, and the days
@@ -41,7 +44,8 @@ pub fn millis(took: Duration) -> u64 {
     u64::try_from(took.as_millis()).unwrap_or(u64::MAX)
 }
 
-/// The acts on a session that are timed.
+/// The acts that are timed: those on a session, and a node's start
+/// and stop of a machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Act {
@@ -57,6 +61,11 @@ pub enum Act {
     /// A carried session's work taken out of the handover where it
     /// arrives, as `pi-carry arrive` lays it down.
     Arrive,
+    /// A stopped machine started by an armed node, from its asking
+    /// to the machine's first work.
+    Start,
+    /// A machine stopped by an armed node.
+    Stop,
 }
 
 /// How long one step of an act took.
@@ -76,7 +85,7 @@ pub struct Record {
     /// What was done.
     pub act: Act,
     /// What it was done to, by id alone: a carry's quest, a resume's or
-    /// a fork's session.
+    /// a fork's session, a start's or a stop's machine by its name.
     pub subject: String,
     /// The machine it was done from.
     pub from: String,
@@ -90,6 +99,62 @@ pub struct Record {
     pub ms: u64,
     /// How long each step took, in the order they finished.
     pub steps: Vec<Took>,
+}
+
+/// How long an act of `pi-carry`'s took, as the file it wrote says
+/// beside what it carried: the handover in a session's done file, the
+/// arrival in the file it sends home.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Timed {
+    /// How long it took, all told, in milliseconds.
+    pub ms: u64,
+    /// How long each step took, in the order they finished.
+    pub steps: Vec<Took>,
+    /// The step it failed at, where it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed: Option<String>,
+}
+
+/// What a carry's line says of one session it carried, each part only
+/// where a file on the machine that keeps the line says it: one left
+/// out was said nowhere this machine reads, and took no time of none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Moved {
+    /// The session's id.
+    pub session: String,
+    /// When its carry was asked, as an RFC 3339 time: before it was
+    /// told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<String>,
+    /// How long after that its handover's packing began, in
+    /// milliseconds: the session hearing it was told, and winding
+    /// down what it ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told: Option<u64>,
+    /// Its handover, as its done file says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handover: Option<Timed>,
+    /// Its arrival, as the file it sent home says it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrive: Option<Timed>,
+}
+
+/// A carry as the node that carried it on keeps it: its record, who
+/// ordered it and what it says of each session it carried. A reader
+/// of records alone reads its line as one.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Carry {
+    /// The carry's record.
+    #[serde(flatten)]
+    pub record: Record,
+    /// Who ordered it, by address: a session, or the node under its
+    /// own name, `node@<machine>`, where a program asked the carry of
+    /// it or it eased its machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    /// Each session it carried.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sessions: Vec<Moved>,
 }
 
 /// What an act said of its steps, heard one line at a time, as a carry
@@ -163,7 +228,7 @@ impl Log {
     /// # Errors
     ///
     /// When the folder can't be made or the file written.
-    pub fn keep(&self, record: &Record, day: jiff::civil::Date) -> io::Result<()> {
+    pub fn keep(&self, record: &impl Serialize, day: jiff::civil::Date) -> io::Result<()> {
         fs::create_dir_all(&self.folder)?;
         let file = self.folder.join(format!("{day}.jsonl"));
         if !file.exists() {
@@ -184,8 +249,20 @@ impl Log {
     /// where it couldn't, since a timing lost costs a number, never the
     /// act it timed.
     pub fn keep_today(&self, record: &Record) {
+        self.keep_as_today(record, record);
+    }
+
+    /// Keeps `carry` as a line of today's file, as [`Self::keep_today`]
+    /// keeps its record alone.
+    pub fn keep_carry_today(&self, carry: &Carry) {
+        self.keep_as_today(carry, &carry.record);
+    }
+
+    /// Keeps `line`, which is `record` and may say more, as a line of
+    /// today's file.
+    fn keep_as_today(&self, line: &impl Serialize, record: &Record) {
         let day = jiff::Zoned::now().date();
-        if let Err(error) = self.keep(record, day) {
+        if let Err(error) = self.keep(line, day) {
             said!(
                 "{} {} wasn't kept in {}: {error}",
                 act_name(record.act),
@@ -204,6 +281,8 @@ fn act_name(act: Act) -> &'static str {
         Act::Fork => "fork",
         Act::Handover => "handover",
         Act::Arrive => "arrive",
+        Act::Start => "start",
+        Act::Stop => "stop",
     }
 }
 
@@ -331,12 +410,13 @@ pub fn summary(records: &[Record]) -> Vec<ActSpread> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use serde_json::json;
 
     use super::*;
 
-    fn took(step: &str, ms: u64) -> Took {
+    /// `step` as a line holds it, having taken `ms`.
+    pub(crate) fn took(step: &str, ms: u64) -> Took {
         Took {
             step: step.to_owned(),
             ms,

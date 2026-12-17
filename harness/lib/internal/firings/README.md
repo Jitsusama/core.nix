@@ -29,3 +29,7 @@ says why, which mechanisms are counted and the file's format.
   and whether one that asks beyond its session went as a need, and
   the channel `line-needs-workflow` says each on
   for `firings-workflow` to keep.
+- **`line-ref.ts`**: the name a typed line goes by in those counts
+  and in a session's log, its sum keyed under a secret the machine
+  keeps in a file of its own, so a copy of either tells nothing of
+  what was typed; and the making of that key, once.

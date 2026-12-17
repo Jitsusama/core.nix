@@ -62,6 +62,25 @@ impl Starts {
         }
         lanes
     }
+
+    /// The session this node itself brought back in the hold `held`
+    /// on `here`, as the newest start the book keeps landed so says:
+    /// one it let go ahead that is its own return of a session
+    /// ([`Kept::returns_by_the_node`]), a mark the node sets of the
+    /// start it asks itself, after a boot or as a regrow asks, and
+    /// never on an asker's word, with the session that start resumed.
+    /// None for a hold any other start began, whatever session its
+    /// words name.
+    ///
+    /// What it gives: which session stands in a hold is said by the
+    /// node's own book, where a presence would say it of itself.
+    #[must_use]
+    pub fn returned_in(&self, held: &str, here: &str) -> Option<String> {
+        let book = self.lock();
+        let own = |one: &&Kept| one.refused.is_none() && one.returns_by_the_node();
+        let start = book.newest_on(here, held).filter(own)?;
+        start.resumes.clone()
+    }
 }
 
 /// Each hold on `machine` that `book` keeps as sprouted below another,
@@ -297,18 +316,55 @@ impl Kept {
         self.arrives || self.carried.is_some() || self.left_started_by.is_some()
     }
 
-    /// What its line keeps of who asked that a session is told and
-    /// a record is drawn by: all it keeps, but of a relay taken as
-    /// an agent's. That line says which session asked on the
-    /// relaying node's word, and nothing reads it: it is kept for
-    /// a build that answers which session began a lane beside.
+    /// What its line keeps of who asked that a record is drawn by
+    /// and a session is told whole: all it keeps, but of a relay
+    /// taken as an agent's. That line says which session asked on
+    /// the relaying node's word, and of it the session the start
+    /// began is told the cell alone ([`Self::asked_told_its_session`]).
     pub(in crate::node) fn asked_to_tell(&self) -> Option<&crate::wire::Asked> {
         let an_agents_relay = self.relayed_from.is_some() && self.by != By::Person;
         self.asked.as_ref().filter(|_| !an_agents_relay)
     }
+
+    /// What its line keeps of who asked that the session its start
+    /// began is told: what a record is drawn by
+    /// ([`Self::asked_to_tell`]), and of a relay taken as an agent's
+    /// what the line keeps where a link's key proved the relay as
+    /// its own end's ([`Kept::relay_proven`]) and it names a cell
+    /// and the session that asked. A node writes such a line only of
+    /// a session it listed on the relaying machine, answering to
+    /// that cell, as it counted the start; so the cell is the word
+    /// of that machine's node, a worker beside, and never the
+    /// person.
+    pub(in crate::node) fn asked_told_its_session(&self) -> Option<&crate::wire::Asked> {
+        let a_cells = |asked: &&crate::wire::Asked| {
+            let named = matches!(asked.by, crate::wire::Maker::Cell(_));
+            self.relay_proven && named && asked.asking_session.is_some()
+        };
+        self.asked_to_tell()
+            .or_else(|| self.asked.as_ref().filter(a_cells))
+    }
 }
 
 impl Starts {
+    /// The machine other than `here` that the newest start the book
+    /// keeps of the session `named` landed on, where it keeps one:
+    /// `named` is the id of a session that named the start's hold,
+    /// or the address the first of them went by. Each is that
+    /// session's own word of itself, so it says where to ask after
+    /// it and proves nothing of who is there.
+    #[must_use]
+    pub fn session_elsewhere(&self, named: &str, here: &str) -> Option<String> {
+        let its = |one: &&Kept| {
+            let first = one.first_session.as_ref();
+            one.session.iter().any(|id| id == named)
+                || first.is_some_and(|first| first.address.eq_ignore_ascii_case(named))
+        };
+        let book = self.lock();
+        let newest = book.lines().filter(its).max_by_key(|one| one.at)?;
+        newest.machine.clone().filter(|machine| machine != here)
+    }
+
     /// The strictest fence of the starts the book holds that began as
     /// `held` on `machine`, and of those that began anywhere and say
     /// they brought `session` in or back, or keep it as one that

@@ -193,7 +193,8 @@ async fn a_reopening_weighed_ahead_is_taken_where_the_work_disk_takes_no_new_wor
 // as the node asking does.
 #[tokio::test]
 async fn a_reopening_is_asked_of_its_machine_though_the_work_disk_takes_no_new_work() {
-    let (answered, tolerated) = asked_of_osprey(with_a_work_disk("osprey", 70), &CLOSED).await;
+    let (answered, tolerated) =
+        Box::pin(asked_of_osprey(with_a_work_disk("osprey", 70), &CLOSED)).await;
     let Ok(Response::Started(started)) = &answered else {
         panic!("a reopening on osprey, whose work disk is 70% used, is refused: {answered:?}");
     };
@@ -245,7 +246,8 @@ async fn new_work_is_refused_where_the_work_disk_takes_no_new_work() {
 // is asked of it as it was, tolerating nothing.
 #[tokio::test]
 async fn a_reopening_under_seven_tenths_of_the_work_disk_tolerates_nothing() {
-    let (answered, tolerated) = asked_of_osprey(with_a_work_disk("osprey", 69), &CLOSED).await;
+    let (answered, tolerated) =
+        Box::pin(asked_of_osprey(with_a_work_disk("osprey", 69), &CLOSED)).await;
     assert!(
         matches!(&answered, Ok(Response::Started(started)) if started.machine == "osprey"),
         "a reopening on osprey, whose work disk is 69% used, isn't begun there: {answered:?}"

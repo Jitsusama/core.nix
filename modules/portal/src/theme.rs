@@ -28,13 +28,14 @@ pub struct Theme {
 }
 
 /// The marks the portal draws, each by what it means in the theme.
-const MARKS: [&str; 10] = [
+const MARKS: [&str; 11] = [
     "cursor",
     "separator",
     "more",
     "caution",
     "waitsOnJoel",
     "on",
+    "look",
     "running",
     "pending",
     "stopped",
@@ -176,6 +177,14 @@ mod tests {
         let theme = written();
         let read = Theme::read(Some(&theme), &Pen::plain());
         assert_eq!(read.ink("alert"), Color::Reset);
+    }
+
+    #[test]
+    fn a_looks_mark_is_the_one_the_theme_gives_it() {
+        let mut theme = written();
+        theme["marks"] = json!({"look": {"glyph": "<look>", "console": "L"}});
+        let read = Theme::read(Some(&theme), &Pen::new(Ink::sixteen(), Some(&theme)));
+        assert_eq!(read.mark(&["look"]), "<look>", "the looks' mark");
     }
 
     #[test]

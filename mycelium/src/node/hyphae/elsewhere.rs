@@ -10,11 +10,21 @@
 //! and no record longer than [`LONGEST`], which is not remembered at
 //! all. The machine is the name this node's link knows it by, never a
 //! word the record carries.
+//!
+//! Beside them it remembers the quests no machine beside it held
+//! ([`Unheld`]): one whose round of those machines ended with none
+//! answering it and none saying to ask again is asked of none of
+//! them for [`UNHELD_FOR`], so a reader that asks over and over
+//! for an id nobody holds costs them one round in that time and
+//! not one each ask. It is kept in memory alone too, and bounded
+//! as the quests read are.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use serde_json::{Value, json};
+use tokio::time::Instant;
 
 /// The most quests remembered as read from another machine.
 pub(in crate::node) const MOST: usize = 64;
@@ -83,6 +93,47 @@ impl Elsewhere {
 
     /// What is remembered, whatever a thread that held it came to.
     fn kept(&self) -> MutexGuard<'_, (u64, BTreeMap<String, Read>)> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// How long a quest no machine beside this one held is asked of
+/// none of them again.
+pub(in crate::node) const UNHELD_FOR: Duration = Duration::from_secs(60);
+
+/// The quests no machine beside this one held, by id, and when the
+/// round that found each so ended.
+#[derive(Default)]
+pub(in crate::node) struct Unheld(Mutex<BTreeMap<String, Instant>>);
+
+impl Unheld {
+    /// Remembers that a round of the machines beside this one, ended
+    /// now, found none to hold `quest`. What was remembered longer
+    /// ago than [`UNHELD_FOR`] is forgotten, and past [`MOST`] the
+    /// one remembered longest goes first.
+    pub(in crate::node) fn found_none(&self, quest: &str) {
+        let now = Instant::now();
+        let mut kept = self.kept();
+        kept.retain(|_, ended| now.duration_since(*ended) < UNHELD_FOR);
+        kept.insert(quest.to_owned(), now);
+        while kept.len() > MOST {
+            let oldest = kept.iter().min_by_key(|(_, ended)| **ended);
+            let Some(oldest) = oldest.map(|(quest, _)| quest.clone()) else {
+                break;
+            };
+            kept.remove(&oldest);
+        }
+    }
+
+    /// Whether a round that found none to hold `quest` ended within
+    /// the last [`UNHELD_FOR`].
+    pub(in crate::node) fn lately(&self, quest: &str) -> bool {
+        let ended = self.kept().get(quest).copied();
+        ended.is_some_and(|ended| ended.elapsed() < UNHELD_FOR)
+    }
+
+    /// What is remembered, whatever a thread that held it came to.
+    fn kept(&self) -> MutexGuard<'_, BTreeMap<String, Instant>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }

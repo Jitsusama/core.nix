@@ -7,7 +7,8 @@
 # two machines is asked again once a carry of the run came in, and no
 # more are out at once from there than were; a turn the node keeps
 # for a session's own quest stops no other's asking; and the file of
-# what stayed has a place for each carry out. How a session is moved
+# what stayed has a place for each carry out; and the node is asked
+# its list once a look however many are out. How a session is moved
 # is held in empties-a-machine.sh.
 #
 # Usage: tests/empties-a-machine-at-once.sh EMPTIES [NODE [KIT]]
@@ -303,5 +304,33 @@ ordered "share Q-A carry Q-A" "$case"
 says "STOPS: auk isn't read on osprey alone after" "$case"
 never_says "passes over bittern" "$case"
 never_says "left: bittern" "$case"
+
+# How many times the node was asked its list of sessions after the
+# last carry was asked: the looks at the carries out, and no more.
+lists_once_asked() {
+	awk '/^carry / { lists = 0; next } /^sessions / { lists++ } END { print lists + 0 }' \
+		"$WORK/calls"
+}
+
+# The node is asked its list once a look, however many carries are
+# out: three out together cost it as many lists as one alone does.
+case="one list a look"
+fresh
+listing "$auk"
+lands 4 Q-A
+run --all --at-once 3
+ends 0 "$case, one out"
+alone=$(lists_once_asked)
+fresh
+listing "$auk" "$bittern" "$crane"
+lands 4 Q-A Q-B Q-C
+run --all --at-once 3
+ends 0 "$case"
+together=$(lists_once_asked)
+((alone > 0)) || fail "$case: the node was asked no list once one carry was out"
+((together == alone)) ||
+	fail "$case: three carries out cost the node $together lists, not the $alone one costs"
+closes "moved 3, 3 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
+	"$case"
 
 echo "empties-a-machine-at-once: every case held"

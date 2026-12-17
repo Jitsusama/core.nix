@@ -9,7 +9,7 @@ both, in the person's login or a unit of theirs, and asks the first
 | File            | What it holds                                            |
 | --------------- | -------------------------------------------------------- |
 | `a-machine.sh`  | the program: what it is asked, the order it asks in and  |
-|                 | where it stops; it reads the six parts below from its    |
+|                 | where it stops; it reads the seven parts below from its  |
 |                 | own folder, and ends 69 naming one it can't read         |
 | `judges.sh`     | its part that says which machine is fit and which        |
 |                 | session is asked, from the node's lists                  |
@@ -25,6 +25,8 @@ both, in the person's login or a unit of theirs, and asks the first
 |                 | said and kept of each, and a carry made in part          |
 | `laid-late.sh`  | its part that, as a run starts, ends the rows kept of a  |
 |                 | scratch its session's own pi laid since                  |
+| `cordons.sh`    | its part that cordons the machine left before anything   |
+|                 | is asked of it, and lifts that where a run is called off |
 | `checks.nix`    | the check that runs the program's cases                  |
 | `package.nix`   | the program built as a command, with what it runs        |
 
@@ -40,8 +42,10 @@ again, `../tests/empties-a-machine-at-once.sh` to how many carries it
 has out at once, `../tests/empties-a-machine-together.sh` to how it
 moves the sessions of one quest together,
 `../tests/empties-a-machine-refused.sh` to what it says of a carry that
-failed at a step and `../tests/empties-a-machine-laid-late.sh` to what
-it makes of a scratch laid late, each on
+failed at a step, `../tests/empties-a-machine-laid-late.sh` to what
+it makes of a scratch laid late and
+`../tests/empties-a-machine-cordons.sh` to how it cordons the machine
+left, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
 `../tests/a-node-an-emptying-asks.sh`, and all run in turn by
 `../tests/empties-a-machine-cases.sh`, and
@@ -55,7 +59,7 @@ For each session: `mycelium share QUEST --to MACHINE
 --for-a-session --wait` gives the quest to the landing machine, `mycelium
 carry QUEST --to MACHINE --why WORDS` asks the carry, which costs the
 session no turn, and `mycelium sessions -o json` is read each second for
-two minutes, then each five seconds,
+two minutes, then each five seconds, once a look for every carry out,
 until the session stands on the landing machine and on no other. Where a
 folder of arrivals is named, the arrival's file must say it came whole, in a
 file written since the carry was asked. The landing machine writes that file
@@ -64,7 +68,10 @@ and the session stands there only once its arrival ended. So a session
 whose file says it is under way is waited for an hour from its asking where
 `--within` is shorter, said once; one whose file then says it didn't come
 whole is waited for no longer; and one still under way at the hour stops
-the run at 1, said as still arriving and not as a carry that failed. What
+the run at 1, said as still arriving and not as a carry that failed. When
+the file says the arrival ended (`at`) is said under the move, by the
+landing machine's clock, beside the move's own line, which this machine's
+clock stamps as the list has the session there alone. What
 the file says of the quest's scratch (`scratch`) is said under the move:
 the files and bytes that came, and each path that stayed on the machine
 left with its why, as one that may be needed or one that stays by design,
@@ -177,9 +184,11 @@ between. A release is decided from that file, runs later.
 
 ## What It Never Does
 
-- **It forces nothing.** A session in a turn, one that has a command out
-  its harness doesn't say it lays again where the session arrives (an entry
-  of `presence.waits` with no `laidAgain: true`), one a terminal is joined
+- **It forces nothing.** A session in a turn, or with a command out, is
+  asked as any other, at once: its harness lets the turn it is on end
+  before it carries, eight minutes at the most, and refuses a carry that
+  would lose a command of its own, so the program looks for neither. One
+  a terminal is joined
   to, one whose presence the list doesn't hold, one with no quest, one
   that ended and waits for no start and one whose quest has a session
   on a second machine is passed over with a line saying why. A session
@@ -193,7 +202,7 @@ between. A release is decided from that file, runs later.
   and that step's own words after it.
 - **It moves a quest whole or not at all, and nobody it wasn't asked
   to.** The sessions of one quest on the machine left are judged as
-  one: where one isn't at rest they all wait, where one is passed over
+  one: where one is passed over
   they all are, each with a line naming which of them and why, and
   where one of them isn't named to a run asked for some, none goes and
   the line says to name it too.
@@ -211,8 +220,8 @@ between. A release is decided from that file, runs later.
   passed over there as one that can't be read.
 - **It judges each session three times.** From the list the run first
   reads, from a list read just before the session's own asking, since a
-  carry takes minutes and a session may take up work, or the person sit down
-  at it, while the ones before it move, and from a list read once its quest
+  carry takes minutes and the person may sit down at a session while the
+  ones before it move, and from a list read once its quest
   was given, which may take two minutes. A session passed over at the third
   leaves its quest given to the landing machine.
 - **It asks last those the person spoke to, and passes over none for
@@ -220,7 +229,8 @@ between. A release is decided from that file, runs later.
   spoke to inside a day, one whose word of when can't be read and, asked
   for every session, one they wrote in that says no time, since only a
   newer build says when, are asked after the others each time round, said
-  once with which it is.
+  once with which it is. One so asked waits for no carry of the others to
+  come in: it is asked as soon as one more carry may be out.
 - **Named a file of whom the person typed to, it reads that alone.**
   `--typed-to FILE` names a file whose first line is the second it was
   read from the person's keys, a time in UTC, and whose every line after
@@ -233,9 +243,10 @@ between. A release is decided from that file, runs later.
   at 64 with nothing asked, dry or not, so a broken file never reads as
   their typing to nobody. The run's second line says the file, its time
   and whom it names.
-- **It goes round its sessions again, a minute apart.** A session in a
-  turn or with a command out is not cut: it is passed over, or refuses the
-  carry itself, and a minute may free it. So where a time round leaves
+- **It goes round its sessions again, a minute apart.** A session that
+  holds work a carry would lose refuses the carry itself, and a landing
+  machine at work takes none for now; a minute may free either. So where
+  a time round leaves
   such a session, or one the node refused for the turn it keeps or as one
   it hadn't heard was given, the run reads the list again a minute after
   that time round began and judges every session anew, for `--again`
@@ -310,7 +321,26 @@ between. A release is decided from that file, runs later.
   doesn't say so is refused for every session; and the list is the word of
   the machine it runs on, so a machine that has just said it is refused
   until that machine has heard it.
-- **It stops, ends and unmarks no machine, and looks at no tree.** A tree
+- **It cordons the machine left first, where it is given the placing
+  node's file of taints** (`--cordons`). A cordon is the taint an emptying
+  lays, the key `cordoned` whose effect is `never`: to placement a machine
+  being emptied reads as the emptiest, and one that fills as it empties
+  never ends. Each node places its own starts, so it is laid twice. The
+  machine's own declaration, which only root writes, by its act `cordon`,
+  unless the list of machines says it holds the taint already; then the
+  line `MACHINE cordoned being emptied onto MACHINE` in the file, written
+  whole to a file `mktemp` makes new beside it and renamed under the lock
+  every writer of the file takes (the file's name and `.lock`, opened to
+  add, so one laid as a link empties nothing), waited for thirty seconds.
+  Either
+  failing, the run ends 69 having asked no share and no carry, and says
+  which and the way on. A line another laid for the machine is left as it
+  is. A dry run, a run with no file named and one whose landing machine
+  isn't fit cordon nothing. The cordon stays when the run ends, whatever
+  it moved: only `--calls-off`, with `--from` and `--cordons` alone, lifts
+  it, by the machine's act `uncordon` and by taking this program's own line
+  away, no other's.
+- **It stops and ends no machine, and looks at no tree.** A tree
   of no living session may hold work that was never pushed, so a machine it
   emptied of sessions is not thereby safe to delete.
 

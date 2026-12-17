@@ -111,28 +111,28 @@ function spills(places, gap) {
 // themselves have a paw on them (Joel, 2026-12-16: "natural flow of what
 // it does"). Sweeping the pile in, as it lies in each of `piles`, a
 // frame each, it reaches and draws back, twice for a long way, and they
-// go from the first. With no `piles` it flicks them out: its paw drawn
-// back, then reached, and they come from under the lip as it reaches
-// (Posts.slips).
-function sweeps(to, piles) {
+// go from the first. Sweeping them `out` (Posts.slips) it's the same
+// backwards: its paw drawn back as they start under the bag's lip, then
+// reached, and they go before it to where they lie, its paw on them to
+// the last frame. They used to be flicked out and slide on by themselves
+// as it turned to go and sit, or spill out while it sat and wagged.
+function sweeps(to, piles, out) {
     const [reaches, draws] = Mail.DRAWN.sweeps;
     const lead = Mail.HELD.sweeps;
-    const twice = piles && piles.length > SWEEP;
-    const left = piles ? Math.max(2, piles.length - lead - (twice ? lead : 0)) : lead + 2;
+    const twice = piles.length > SWEEP + (out ? lead : 0);
+    const left = Math.max(2, piles.length - lead - (twice ? lead : 0));
     const first = twice ? Math.ceil(left / 2) : left;
     const from = to.steps.length;
     [lead, first].concat(twice ? [lead, left - first] : []).forEach((frames, at) => {
-        const pose = (at % 2 === 0) === !piles ? draws : reaches;
+        const pose = (at % 2 === 0) === Boolean(out) ? draws : reaches;
         Mail.show(to, frames, "sweeps", { puppy: Mail.posed(pose, to.now.puppy.x) });
     });
-    if (piles) {
-        amid(to, from, piles);
-    }
+    amid(to, from, piles);
 }
 
 // Stood at the bag, it rakes the whole pile in under the lip (sweeps()).
 function rakes(to) {
-    sweeps(to, spills(to.now.lie).slice(0, -1).reverse().concat([[]]));
+    sweeps(to, spills(to.now.lie).slice(0, -1).reverse().concat([[]]), false);
 }
 
 // Whether it can go after her by the air: there's room over her top
@@ -358,19 +358,30 @@ function trails(way, wait, her) {
 function runs(to, chase) {
     const begun = to.steps.length;
     const bears = to.now.held !== null;
-    if (to.now.puppy.faces > 0) {
-        Rounds.about(to);
-    }
-    const from = to.now.puppy.x;
+    const stood = Mail.copied(to.now);
     const tick = Trots.TICK * to.slow;
-    const turned = to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
-    const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
-        sits: Math.max(0, (chase.left - turned) / tick) };
-    const paced = Object.assign(Rounds.gaited(bears, to),
-        { starts: true, stops: true, slowdown: to.slow });
-    const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
-        Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
-    const { wait, way } = paces(from, her, hurried);
+    // Its wait and its way, turned to her first as said: `on` the spot, or
+    // through a step, its run then whole from its first stride (Mail.TURNED).
+    const sets = on => {
+        to.steps.length = begun;
+        Object.assign(to.now, Mail.copied(stood));
+        if (stood.puppy.faces > 0) {
+            Rounds.about(to, on);
+        }
+        const from = to.now.puppy.x;
+        const turned = to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
+        const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
+            sits: Math.max(0, (chase.left - turned) / tick) };
+        const paced = Object.assign(Rounds.gaited(bears, to), { starts: true, stops: true,
+            slowdown: to.slow, turned: to.steps.length > begun && on !== Mail.TURNED.spot });
+        const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
+            Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
+        return paces(from, her, hurried);
+    };
+    // Through a step where it sets off at once (Joel, 2026-12-16: "natural
+    // flow of what it does"); with her to watch first, about where it stands.
+    const swung = sets(Mail.TURNED.away);
+    const { wait, way } = Math.round(swung.wait) > 0 ? sets(Mail.TURNED.spot) : swung;
     watches(to, Math.round(wait));
     for (const step of to.steps.slice(begun)) {
         step.stands.puppy.past = 1;

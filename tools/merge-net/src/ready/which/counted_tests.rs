@@ -195,7 +195,7 @@ fn a_counted_file_both_moved_asks_the_lists_program_before_what_the_code_asks() 
     let lowered = lowered();
     let head = [(LIST, &*lowered), (COUNTED, &*nine("nine", "the head"))];
     // Main's line far from the head's, whose id holds, and one inside
-    // the three around it, which leaves the file to its owners' read.
+    // the three around it, which the file's own lines hold.
     let [far, beside] = roads(
         "which-counted-both",
         &head,
@@ -212,13 +212,13 @@ fn a_counted_file_both_moved_asks_the_lists_program_before_what_the_code_asks() 
          it too, wasn't asked the list's program before the library's tests: {far}"
     );
     assert!(
-        beside.contains(&format!(
-            "on a machine lent for builds: {asked}; and, by the others, the library's tests \
-             whole and every test program the head adds or changes;"
-        )),
-        "a head whose counted file is left to its owners' read, its line of the list \
-         lowered by the head, wasn't asked the list's program before the library's tests: \
-         {beside}"
+        beside.contains("stand and no owner's read is asked")
+            && beside.contains(&format!(
+                "on a machine lent for builds: {asked}{UNLESS} and every test program the \
+                 head adds or changes,"
+            )),
+        "a head whose counted file main laid a line beside, its line of the list lowered \
+         by the head, wasn't asked the list's program before the library's tests: {beside}"
     );
 }
 

@@ -128,12 +128,14 @@ function still(to, frames) {
 // (Follows.jumps), and as it `hurries`, or at its own gaits with none.
 // Where it `lands` running, as in over the screen's edge, it sets off
 // from no stand: at its gallop from the first, down to her pace, which
-// that says, for the last of its way.
+// that says, for the last of its way. Out of a turn it has just
+// `turned` through a step it's at its trot from the first, and where it
+// `rounds` into one at its way's end, to the last (Mail.TURNED).
 function strides(to, up, out, how) {
     const bears = to.now.held !== null;
     const paced = Object.assign(Rounds.gaited(bears, to), { stops: true, slowdown: to.slow },
         how.lands ? { trails: { from: Trots.HURRIES, pace: how.lands } }
-            : { starts: true, hurries: how.hurries });
+            : { starts: true, hurries: how.hurries, turned: how.turned, rounds: how.rounds });
     const shim = { slow: to.slow, now: to.now,
         screen: Object.assign({}, to.screen, { top: to.screen.top - up }) };
     const steps = Follows.jumps(shim, Trots.way(to.now.puppy.x, out, paced), how.gaps, bears)
@@ -201,22 +203,27 @@ function waits(to, chase) {
         const tick = Trots.TICK * to.slow;
         const spent = () => to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
         const end = ended(chase.legs[0], to.now.puppy.x, chase.faces);
-        const faced = way => {
+        const faced = (way, on) => {
             if (to.now.puppy.faces !== way) {
                 rouses(to);
-                Rounds.about(to);
+                Rounds.about(to, on);
             }
         };
         const pace = chase.pace ?? Trots.STEP;
         const her = () => ({ out: chase.her + (chase.faces * pace * spent()) / tick, pace,
             most: Math.max(0, (chase.left - spent()) / tick) });
         const goes = (where, how) => {
-            if ((where - to.now.puppy.x) * end.way > 0) {
+            const ahead = (where - to.now.puppy.x) * end.way > 0;
+            if (ahead) {
                 rouses(to);
-                faced(end.way);
+                // Setting off at once, it turns through a step into its trot.
+                const turned = to.now.puppy.faces !== end.way && how.lets() === 0;
+                faced(end.way, turned ? Mail.TURNED.away : Mail.TURNED.spot);
                 still(to, how.lets());
-                strides(to, up, where, { gaps: [], hurries: how.hurries });
+                strides(to, up, where,
+                    { gaps: [], hurries: how.hurries, turned, rounds: how.rounds });
             }
+            return ahead;
         };
         // At a column's end it stops its turn short, since turned to
         // face the window it's that much further on (Rounds.about).
@@ -235,8 +242,13 @@ function waits(to, chase) {
                 : { lets: after, hurries: trails });
             faced(end.way);
         } else {
-            goes(rim, { lets: () => 0 });
-            faced(-1);
+            // To a column's end it trots into its turn to the window.
+            const rounds = end.way > 0 && goes(rim - Mail.TURNED.round[2],
+                { lets: () => 0, rounds: true });
+            if (!rounds) {
+                goes(rim, { lets: () => 0 });
+            }
+            faced(-1, rounds ? Mail.TURNED.round : Mail.TURNED.spot);
         }
         if (sat(to.now.puppy)) {
             return;
@@ -308,15 +320,17 @@ function hails(to) {
 }
 
 // Sat with its bag on, it's up through the drawing it sat down by and
-// stood a moment.
-function rouses(to) {
+// stood a moment, or where it `turns` at once straight into that.
+function rouses(to, turns) {
     if (!sat(to.now.puppy)) {
         return;
     }
     const { x, faces } = to.now.puppy;
     Mail.show(to, Mail.HELD.eases, "follows", seated(to, "downs", faces));
     Rounds.stood(to, x, faces);
-    Mail.show(to, Mail.HELD.stands, "follows", {});
+    if (!turns) {
+        Mail.show(to, Mail.HELD.stands, "follows", {});
+    }
 }
 
 // Sat with its bag on on whichever top, it's up and stood (rouses()).

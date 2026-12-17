@@ -580,3 +580,73 @@ describe("the checkout a session was started in, where a fenced command can writ
 		).toBe("never added\n");
 	});
 });
+
+describe("the files never added that a read inside a fence says stay for their age", () => {
+	/** A read that says `older` of a `kind` checkout, by runs told the session began at `began`. */
+	function read(kind: string, older: unknown, began?: number | "unknown") {
+		const { runs, asked } = saying(
+			JSON.stringify({ kind, added: 1, why: "Nothing.", older, names: ["x"] }),
+		);
+		return { asked, runs: began === undefined ? runs : { ...runs, began } };
+	}
+
+	it("tells the run when the session began, after the top, and takes a count and no name", async () => {
+		const top = await checkout();
+		const { runs, asked } = read("brought", 3, 1_800_000_000_000);
+
+		expect(await fencedRead(runs, top)).toMatchObject({
+			kind: "brought",
+			added: 1,
+			older: { count: 3, names: [], since: 1_800_000_000_000 },
+		});
+		expect(asked[0]?.command).toMatch(/ 'reads' '[^']*' '1800000000000'$/);
+	});
+
+	it("says a start nothing knows as the word for it", async () => {
+		const top = await checkout();
+		const { runs, asked } = read("brought", 2, "unknown");
+		const into = folder(made, "stage");
+
+		expect(await fencedRead(runs, top)).toMatchObject({
+			older: { count: 2, names: [], since: "unknown" },
+		});
+		await packedAway(runs, top, into, "app", folder(made, "home"));
+		expect(asked.map(({ command }) => command.split(" ").at(-1))).toEqual([
+			"'unknown'",
+			"'unknown'",
+		]);
+	});
+
+	it("takes none from runs told no start, nor a count that is no count", async () => {
+		const top = await checkout();
+
+		for (const [older, began] of [
+			[3, undefined],
+			[-1, 5],
+			["many", 5],
+			[0, 5],
+		] as const) {
+			const { runs, asked } = read("brought", older, began);
+			expect(
+				await fencedRead(runs, top),
+				`${older} of ${began}`,
+			).not.toHaveProperty("older");
+			expect(asked[0]?.command.endsWith("'5'"), `told ${began}`).toBe(
+				began === 5,
+			);
+		}
+	});
+
+	it("names the checkout whose only files never added stay, for its session to be told", async () => {
+		const top = await checkout();
+
+		expect(await fencedRead(read("clean", 4, 5).runs, top)).toMatchObject({
+			kind: "clean",
+			left: { folder: top, count: 4, names: [], since: 5 },
+		});
+		expect(
+			await fencedRead(read("refused", 4, 5).runs, top),
+			"and of no other kind",
+		).not.toHaveProperty("left");
+	});
+});

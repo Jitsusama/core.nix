@@ -38,7 +38,7 @@ mod apart;
 mod lies;
 pub mod part;
 mod read;
-mod since;
+pub(super) mod since;
 mod stamp;
 mod stopped;
 mod workers;
@@ -228,6 +228,10 @@ pub struct Ledger {
     /// kept here, so no version is said of two texts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weighed: Part<BTreeMap<String, u64>>,
+    /// The count of this machine's that each file of the record only
+    /// workers ever changed stood at as one last wrote it ([`workers`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub by_workers: Part<BTreeMap<String, u64>>,
 }
 
 /// A shared file's key in a ledger and on a link: its place and its path.
@@ -460,7 +464,7 @@ impl Ledger {
             } else if quest.may_be_removed(&shared) {
                 let said = self.weighed.get(key).copied().unwrap_or_default();
                 let entry = self.files.get_mut(key);
-                if entry.is_some_and(|entry| gone(entry, machine, said)) {
+                if entry.is_some_and(|entry| super::forget::gone(entry, machine, said)) {
                     scan.changed.push(key.clone());
                     scan.is_new = true;
                 }
@@ -488,7 +492,7 @@ impl Ledger {
                 && quest.may_be_removed(shared) =>
             {
                 let entry = self.files.get_mut(&key);
-                let went = entry.is_some_and(|entry| gone(entry, machine, said));
+                let went = entry.is_some_and(|entry| super::forget::gone(entry, machine, said));
                 Ok(if went { Sight::Changed } else { Sight::Same })
             }
             None => Ok(Sight::Same),
@@ -871,6 +875,7 @@ impl Ledger {
             self.sent.retain(|_, sent| !sent.is_empty());
         }
         dropped |= self.weighed.keep_only(|key, _| files.contains_key(key));
+        dropped |= self.by_workers.keep_only(|key, _| live(key));
         dropped
     }
 
@@ -882,20 +887,6 @@ impl Ledger {
             .map(|(key, entry)| (key.clone(), entry.state()))
             .collect()
     }
-}
-
-/// Enters a file as gone from this machine's disk, unless it was already,
-/// answering whether it was there before: a change of `machine`'s, which
-/// counts from above `said`, the count it said of the file as it was
-/// weighed ([`Ledger::weighed`]).
-fn gone(entry: &mut Entry, machine: &str, said: u64) -> bool {
-    if entry.hash.is_none() {
-        return false;
-    }
-    entry.hash = None;
-    entry.seen = None;
-    entry.version = entry.version.changed_past(machine, said);
-    true
 }
 
 /// What letting go of machines did across the ledgers.

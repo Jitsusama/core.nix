@@ -6,6 +6,7 @@
 
 use super::*;
 
+mod fenced;
 pub(super) mod surface;
 
 /// Keeps what `skiff` logs from here on in memory, and answers what

@@ -45,7 +45,10 @@
 //! gives no count sooner than it did. That holds only where no
 //! unit beneath the sense moved since the record rested and the
 //! record waited no longer than ten minutes ([`again`]); any other is
-//! newly taken and told afresh how things stand. A sense lowered
+//! newly taken and told afresh how things stand, each field of a unit
+//! that moved after the count the record rested at marked as moved,
+//! since what rested names the fields it was told and not what they
+//! held. A sense lowered
 //! while its node still judges its cell to want it, as while a look
 //! leaves the cell out, keeps its record too, set aside and read by
 //! nobody, and stands again as one that rested does ([`aside`]); where
@@ -110,8 +113,9 @@ struct Kept {
     fields: Fields,
     /// Whether it is over, merged or closed.
     ended: bool,
-    /// When a receptor last said it, in milliseconds since the epoch.
-    said: i64,
+    /// When a receptor last said it, and how long it took between
+    /// that saying and the one before ([`unsensed::Said`]).
+    said: unsensed::Said,
     /// The node's count as it last moved, which no other unit held
     /// moved at.
     moved: u64,
@@ -134,15 +138,20 @@ struct Kept {
 /// Lets go of each of `units` no receptor said within a [`SAID_WITHIN`]
 /// before `now`, first holding one said after `now` as said at it:
 /// only a planted file or a clock since set back says so, and neither
-/// keeps it longer than a saying now would. Whether any moved.
+/// keeps it longer than a saying now would. Each its receptor has
+/// stopped saying, short of its ending, is marked as lying unsensed
+/// ([`unsensed::Said`]).
+/// Whether any moved.
 fn let_go(units: &mut BTreeMap<Unit, Kept>, now: i64) -> bool {
     let mut moved = false;
-    for kept in units.values_mut().filter(|kept| kept.said > now) {
-        kept.said = now;
-        moved = true;
+    for kept in units.values_mut() {
+        if kept.said.last > now {
+            (kept.said, moved) = (unsensed::Said::once(now), true);
+        }
+        kept.unsensed |= !kept.ended && kept.said.overdue(now);
     }
     let known = units.len();
-    units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
+    units.retain(|_, kept| now.saturating_sub(kept.said.last) < SAID_WITHIN);
     moved || units.len() != known
 }
 
@@ -360,19 +369,18 @@ impl Tray {
             let from = (cell.rolled_from.as_deref()).filter(|from| !cells.contains_key(*from));
             for wanted in &cell.taken {
                 let key = (session.clone(), wanted.id.clone());
-                let stands = records.get(&key).is_some_and(|record| {
-                    record.cell == cell.address
-                        && record.stands == Stands::Taken(wanted.sense.clone())
-                });
                 let (cell, sense) = (&cell.address, &wanted.sense);
+                let stands = (records.get(&key)).is_some_and(|it| aside::stands(it, cell, sense));
                 if !stands {
                     // What nothing sensed until this sense came is
                     // behind its source for all the tray knows.
                     unsensed::lay(units, records, (&*machines, &*asking), sense.unit(), &named);
                 }
-                let mut back = (!stands).then(|| aside.taken(&key, cell, sense, units));
+                // A unit that holds a name moves beneath no sense above it.
+                let beneath = whole::Beneath::of(units, &named);
+                let mut back = (!stands).then(|| aside.taken(&key, cell, sense, beneath));
                 if let (Some(None), Some(from)) = (&back, from) {
-                    back = Some(gone.taken((from, &wanted.id), session, cell, sense, units));
+                    back = Some(gone.taken((from, &wanted.id), session, cell, sense, beneath));
                 }
                 let (stood, before) = aside::Back::split(back.flatten());
                 if let Some(stood) = stood {
@@ -388,17 +396,17 @@ impl Tray {
                 {
                     records.insert(key.clone(), moved);
                 } else if !stands {
+                    let mut reached = None;
                     let stood = again.taken(&key, |rested| {
-                        let stood = || Record::taken_again(cell, sense, units, rested, *seq);
+                        reached = Record::reached_as_rested(cell, sense, rested, *seq);
+                        let stood = || Record::taken_again(cell, sense, beneath, rested, *seq);
                         judged(sense).then(stood).flatten()
                     });
                     *seq += 1;
                     let newly = || {
                         let record = Record::taken(cell, sense, units, *seq, &at, &named);
-                        match &before {
-                            Some(was) => record.marked_since(was),
-                            None => record,
-                        }
+                        let since = record.marked_since(before.as_ref());
+                        since.marked_past(units, reached)
                     };
                     let record = stood.map_or_else(newly, |stood| stood.standing_again(*seq));
                     records.insert(key.clone(), record);
@@ -692,6 +700,7 @@ mod tests;
 mod tied;
 mod unsensed;
 mod wait;
+mod whole;
 pub(super) use self::{
     asked::{Reads, Through},
     moved::Moved,

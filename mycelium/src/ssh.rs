@@ -24,15 +24,18 @@ use crate::share::exchange::Say;
 pub const ASKS: [&str; 5] = ["link", "attach", "attach-hosted", "attach-on", "bulk"];
 
 /// Each kind of act a pinned key reaches on this machine, a line each:
-/// each ask it may make as `ask NAME`, and each kind of frame its link may
+/// each ask it may make as `ask NAME`, each kind of line it may say on
+/// a bulk stream as `bulk NAME`, and each kind of frame its link may
 /// carry as `frame NAME` and each kind of word of a quest shared over it
 /// as `share NAME`, as the wire names them. What a frame or word carries
-/// (a steer's act, a run's flags) isn't listed. The kinds of frame and
-/// word are read from their own types, so one added there is listed here
-/// unasked.
+/// (a steer's act, a run's flags) isn't listed. The kinds of line, frame
+/// and word are read from their own types, so one added there is listed
+/// here unasked.
 #[must_use]
 pub fn acts() -> Vec<String> {
     let asks = ASKS.iter().map(|name| format!("ask {name}"));
+    let lines = variants::<crate::bulk::lines::Sent>();
+    let asks = asks.chain(lines.iter().map(|name| format!("bulk {name}")));
     let frames = variants::<Frame>()
         .iter()
         .map(|name| format!("frame {name}"));

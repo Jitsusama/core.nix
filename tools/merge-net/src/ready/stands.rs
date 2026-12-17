@@ -335,7 +335,7 @@ pub fn left_to_merge(head: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     #[test]
@@ -494,7 +494,7 @@ mod tests {
     /// mains a yes was said at, the lines said and how often main was
     /// read.
     #[derive(Debug, PartialEq)]
-    struct Came {
+    pub(in crate::ready) struct Came {
         answer: Result<ExitCode, String>,
         weighed: Vec<String>,
         yeses: Vec<String>,
@@ -510,7 +510,7 @@ mod tests {
     /// What an ask comes to where main reads as each of `mains` in turn,
     /// the last from then on, and the head would be answered yes at the
     /// mains `passes` says.
-    fn ask(mains: &[&str], passes: &dyn Fn(&str) -> bool) -> Came {
+    pub(in crate::ready) fn ask(mains: &[&str], passes: &dyn Fn(&str) -> bool) -> Came {
         ask_past(mains, passes, &|_, _| None)
     }
 
@@ -772,7 +772,7 @@ mod tests {
         let seen = RefCell::new(Vec::new());
         let weigh = |main: &str| {
             seen.borrow_mut().push(leaning());
-            leant();
+            leant("a gate");
             let moved = (main == "aaaa").then(|| "bbbb".to_owned());
             WEIGHED.with_borrow_mut(|at| at.as_mut().expect("an ask in hand").1 = moved);
             Ok(ExitCode::SUCCESS)

@@ -11,12 +11,12 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { PERSON_TALKED, talkedAt } from "../../lib/internal/priority/typed.ts";
 import { askHeldIn } from "../../lib/internal/reload/laid.ts";
-import { isPersonsOwnText } from "../../lib/internal/session/driven.ts";
 import {
 	clearAwake,
 	takeBackRestartPark,
 } from "../../lib/internal/session/park.ts";
 import { hideResumeHint } from "../../lib/internal/session/parked-exit.ts";
+import { personSpeaksNow } from "../../lib/internal/session/person-behind.ts";
 import { learnRestartProgram } from "../../lib/internal/session/restart-program.ts";
 import { agentsAt, nodeSocket } from "../../lib/mesh/node.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
@@ -67,8 +67,9 @@ export default function parkWorkflow(pi: ExtensionAPI) {
 			if (!begun) early = Math.max(early ?? at, at);
 			return;
 		}
-		// Only where a line is weighed: a host shows its extensions the log
-		// plain pi does, but for what being a background host changes.
+		// Only in a background host: a host shows its extensions the log
+		// plain pi does, but for what being a background host changes, and
+		// the line itself, in the log, is what a start reads elsewhere.
 		if (!watching.spoke(at)) return;
 		if (loggedAt !== undefined && at - loggedAt < SPOKE_LOGGED_EVERY_MS) return;
 		loggedAt = at;
@@ -137,10 +138,12 @@ export default function parkWorkflow(pi: ExtensionAPI) {
 	// Words given as a user's that no extension sent: typed in its
 	// window, or handed to its host as the launcher opens it. The
 	// harness's own carry a header and a peer's steer its frame, which
-	// are not the person's.
+	// are not the person's, and neither are words pi's command line
+	// handed its start, which whoever started pi wrote: the log read at
+	// the next start leaves the same words out (spoke.ts).
 	pi.on("input", async (event) => {
 		stirred();
-		if (event.source !== "extension" && isPersonsOwnText(event.text)) {
+		if (event.source !== "extension" && personSpeaksNow(event.text)) {
 			spoke(Date.now());
 		}
 		return undefined;
