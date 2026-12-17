@@ -921,8 +921,26 @@ On a cell's page as the daemon makes it today:
   began, when it went out of reach, else when it last went from a turn
   to none or back. It is "not said" where its record holds no such
   time, and "…" where it writes one that can't be read.
-- A Turn says "…": the spend watch says what a turn costs of no single
-  cell yet, which its drawer says.
+- A Turn says what the cell's last answer cost as its own harness
+  counts it (`presence.usage`'s `pi.cost.usd.last`), "about $0.16",
+  with a drawer that says it is at list price and counts no side
+  call; nothing on a shared screen. It says "…" where the usage has
+  no such figure, its harness being older than it, and where the cell
+  says no usage, since the spend watch says what a turn costs of no
+  single cell yet; its drawer says which.
+- A span the watch says no figure of the cell over says what the
+  cell's own harness counts (`own_cost.rs`): its own calls at list
+  price by its machine's clock, no run or side call among them, so a
+  floor, "about $194+", while the span still runs, and none once it
+  has ended with nothing said since. Its usage says today as a number
+  that its `until` ends, and the hour, week and month each as
+  `{since, until, cost}`; a harness from before `until` says today
+  only while its `day` is now's date in UTC. The figure's drawer says
+  what it is, and the part's does where its Today is so said. A span
+  the usage has no word of says "…", its drawer saying the watch's
+  cause and that its harness is older than the figure. Where the
+  watch says a figure of the cell it alone speaks. A cell's row in a
+  list and its drawer's Spent Today say the watch's figure alone.
 - Delivered, the last figure under AI Spend (`spend:delivered`), says
   what the cell's own quest delivered as the harness's daily measure
   last wrote it: "2 live · 1 merged, not live · 1 open", the merged
@@ -1027,14 +1045,22 @@ says it still runs, its book doesn't say it names the month's
 spenders, it says no read of every log yet, that read isn't of the
 last 15 minutes; then, where such a cell is unread on another machine,
 that it vouches only for cells on its own. A cell it names with no
-figure over the span is counted and has no cause to say. A sum over a
+figure over the span is counted and has no cause to say. A cell the
+watch says no figure of adds what its own harness says its own calls
+cost over the span (`own_cost.rs`), nothing where the span has ended:
+the sum stays short of it, so a floor, about, and its fact says how
+many of the rest say so ("2 of the rest say what their own calls cost
+at list price, counted here as a floor"). A page's own AI Spend says
+the same fact where its today is a floor or "…". A sum over a
 cell whose span is a floor on its own page, an earlier id having held
 its address, is a floor too, and its fact ends by saying that what a
 cell spent before its session began isn't counted; where every cell is
 read that is all it says. With no
 collection read, or one that read no day, each sum says "…" whatever
 figures the file holds, and the fact says the spend watch has no
-reading now; a page of no cells says none over every span all the same.
+reading now; where a cell says what its own calls cost the sum is
+that floor, the fact saying both. A page of no cells says none over
+every span all the same.
 
 A cell the watch leaves out is so trusted only where the watch's log of it was surely
 read: the collection says `"sessionsOverNames": "month"` (the value,

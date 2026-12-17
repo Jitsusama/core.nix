@@ -38,10 +38,17 @@ pub struct Cell<'a> {
     /// The trees it works in, as its presence lists them, each naming
     /// its repository by the harness's key; no list where it says none.
     pub trees: &'a Value,
+    /// What its own harness says it used, as its presence carries it,
+    /// which a sum reads what its own calls cost from (`own_cost.rs`);
+    /// nothing where it says none.
+    pub usage: &'a Value,
 }
 
 /// The trees of a cell that says none.
 pub const NO_TREES: &Value = &Value::Null;
+
+/// The usage of a cell that says none.
+pub const NO_USAGE: &Value = &Value::Null;
 
 impl Cell<'_> {
     /// Whether it still stands anywhere: an ended cell is held by no
@@ -585,6 +592,7 @@ pub(crate) mod fixture {
             machine,
             standing,
             trees: super::NO_TREES,
+            usage: super::NO_USAGE,
         }
     }
 

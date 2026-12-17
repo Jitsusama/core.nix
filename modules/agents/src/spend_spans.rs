@@ -35,6 +35,12 @@
 //! its session's id whose address an earlier id held, over each span
 //! its id began inside: the book by session says a figure of the id
 //! and none of the address (`cell_spend.rs`'s `resumed`).
+//!
+//! A cell the watch says no figure of may say what its own calls cost
+//! itself (`own_cost.rs`): that is added to the sum as a floor, which
+//! stays short of the cell, and the sum's drawer says how many such
+//! there are. So a page of cells the watch reads none of says what
+//! they are known to have spent, and never that as the whole.
 
 use std::collections::HashSet;
 
@@ -42,6 +48,7 @@ use ready_rows::money::{dollars, maybe_about};
 use serde_json::{Value, json};
 
 use crate::cell_spend::{self, Untrusted};
+use crate::own_cost;
 use crate::page::{self, Row};
 use crate::ready;
 pub use crate::spend_book::Book;
@@ -69,6 +76,12 @@ pub struct Sum {
     /// Whether a cell's id began inside the span after an earlier one
     /// held its address, whose spend the book says under that id alone.
     earlier: bool,
+    /// How many cells the book says no figure of say what their own
+    /// calls cost, which is in `spent` as a floor.
+    own: usize,
+    /// Whether no book is held, or none that read a day: each cell is
+    /// then unread, whatever its own harness says.
+    unheld: bool,
 }
 
 impl Sum {
@@ -116,13 +129,19 @@ impl Sum {
             return None;
         }
         let (read, count) = (self.read.to_string(), self.of.to_string());
-        let short = (self.read != self.of)
-            .then(|| spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)]));
-        let cause = self.cause.map(|cause| spoken.word(cause));
         let said = |held: bool, word: &str| held.then(|| spoken.word(word));
+        let short = if self.unheld {
+            said(true, "agents:spend/noReading")
+        } else {
+            (self.read != self.of)
+                .then(|| spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)]))
+        };
+        let cause = self.cause.map(|cause| spoken.word(cause));
         let elsewhere = said(self.elsewhere, "agents:spend/elsewhere");
+        let own = self.own.to_string();
+        let own = (self.own > 0).then(|| spoken.say("agents:spend/ownCounted", &[("count", &own)]));
         let earlier = said(self.earlier, cell_spend::EARLIER);
-        let causes = [short, cause, elsewhere, earlier].map(Option::unwrap_or_default);
+        let causes = [short, cause, elsewhere, own, earlier].map(Option::unwrap_or_default);
         Some(Spoken::dotted(&causes))
     }
 }
@@ -131,25 +150,74 @@ impl Sum {
 /// row and its name in the vocabulary end with.
 pub const SPANS: [&str; 3] = ["hour", "week", "month"];
 
-/// What `cells` spent together over `span`, one of the book's names
-/// for a span, `today` among them; none where no book of spans is
-/// held. A cell is read where the book says a figure of it over the
-/// span, or names it in neither book and is trusted to have left it
-/// out, which is what its own page reads as none (`cell_spend.rs`).
+impl Sum {
+    /// A sum over `of` cells none of which is read yet.
+    fn none_of(of: usize) -> Self {
+        Self {
+            spent: 0.0,
+            about: false,
+            read: 0,
+            of,
+            cause: None,
+            elsewhere: false,
+            earlier: false,
+            own: 0,
+            unheld: false,
+        }
+    }
+
+    /// Adds what `cell`, which the book says no figure of, says its
+    /// own calls cost over `span`, where it says so: a floor at list
+    /// price, so the sum is about.
+    fn adds_own(&mut self, cell: &Cell, span: &str, now: i64) {
+        if let Some(cost) = own_cost::floor(cell.usage, span, now) {
+            self.spent += cost;
+            self.about |= cost >= 0.005;
+            self.own += 1;
+        }
+    }
+}
+
+/// What `cells` are known to have spent over `span` where no book of
+/// spans speaks, one that read no day among them: what each says its
+/// own calls cost, a floor, and none where no cell says any.
 #[must_use]
-pub fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<Sum> {
+pub fn owned(cells: &[&Cell], span: &str, now: i64) -> Option<Sum> {
+    let mut sum = Sum::none_of(cells.len());
+    sum.unheld = true;
+    for cell in cells {
+        sum.adds_own(cell, span, now);
+    }
+    (sum.own > 0).then_some(sum)
+}
+
+/// What the page of `cells` says they spent over `span` as `seen`
+/// stands: the book's sum where it read a day, what the cells say
+/// themselves where it didn't, and none while the screen is shared or
+/// where neither speaks.
+#[must_use]
+pub fn told(survey: &Survey, cells: &[&Cell], span: &str, seen: SpendSeen) -> Option<Sum> {
+    let own = || owned(cells, span, survey.now);
+    match seen {
+        SpendSeen::Hidden => None,
+        SpendSeen::Unread => own(),
+        SpendSeen::Read => summed(&survey.spans, cells, span, survey.now).or_else(own),
+    }
+}
+
+/// What `cells` spent together over `span`, one of the book's names
+/// for a span, `today` among them, at `now`; none where no book of
+/// spans is held. A cell is read where the book says a figure of it
+/// over the span, or names it in neither book and is trusted to have
+/// left it out, which is what its own page reads as none
+/// (`cell_spend.rs`). One it says no figure of adds what its own
+/// harness says its calls cost, and stays unread.
+#[must_use]
+pub fn summed(book: &Book, cells: &[&Cell], span: &str, now: i64) -> Option<Sum> {
     let watch = book
         .spend
         .filter(|watch| watch.get("sessionsOver").is_some())?;
-    let mut sum = Sum {
-        spent: 0.0,
-        about: false,
-        read: 0,
-        of: cells.len(),
-        cause: None,
-        elsewhere: false,
-        earlier: false,
-    };
+    let mut sum = Sum::none_of(cells.len());
     let mut counted = HashSet::new();
     for cell in cells {
         // A quest's figure is every session's on it: counted once.
@@ -167,12 +235,15 @@ pub fn summed(book: &Book, cells: &[&Cell], span: &str) -> Option<Sum> {
             sum.read += 1;
         } else if book.nothing(watch, cell.session) {
             sum.read += 1;
-        } else if cell_spend::unnamed(watch, book.who(cell.session)) {
-            match book.here {
-                Some(here) if here == cell.machine => sum.cause = sum.cause.or(book.untrusted),
-                Some(_) => sum.elsewhere = true,
-                None => {}
+        } else {
+            if cell_spend::unnamed(watch, book.who(cell.session)) {
+                match book.here {
+                    Some(here) if here == cell.machine => sum.cause = sum.cause.or(book.untrusted),
+                    Some(_) => sum.elsewhere = true,
+                    None => {}
+                }
             }
+            sum.adds_own(cell, span, now);
         }
     }
     Some(sum)
@@ -189,13 +260,13 @@ pub fn rows(survey: &Survey, place: &str, cells: &[&Cell], seen: SpendSeen) -> V
         let id = format!("spend:{span}");
         let name = spoken.name(&format!("agents:{id}"));
         let unread = || (spoken.unread(), Some(spoken.word("agents:spend/noReading")));
-        let said = match (seen, summed(&survey.spans, cells, span)) {
+        let said = match (seen, told(survey, cells, span, seen)) {
             (SpendSeen::Hidden, _) => None,
+            (_, Some(sum)) => Some((sum.said(spoken), sum.why(spoken))),
             // A page of no cells spent none, whatever was read, as its
             // own AI Spend says.
             (SpendSeen::Read, None) if cells.is_empty() => Some((spoken.word("agents/none"), None)),
-            (SpendSeen::Unread, _) | (SpendSeen::Read, None) => Some(unread()),
-            (SpendSeen::Read, Some(sum)) => Some((sum.said(spoken), sum.why(spoken))),
+            (SpendSeen::Unread | SpendSeen::Read, None) => Some(unread()),
         };
         let Some((said, why)) = said else {
             let bare = Row::new(place, &id, "figure", &name);

@@ -24,7 +24,7 @@ use crate::ready::Made;
 use crate::realm::Realm;
 use crate::rent::{self, Rent};
 use crate::session::Session;
-use crate::survey::{Cell, Hold, NO_TREES, SpendSeen, Survey};
+use crate::survey::{Cell, Hold, NO_TREES, NO_USAGE, SpendSeen, Survey};
 use crate::{
     causes, cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place,
     node_cost, signs, spend_spans,
@@ -163,6 +163,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
             machine: cell.session.machine(),
             standing: cell.stands,
             trees: (cell.session.presence()).map_or(NO_TREES, |presence| &presence["trees"]),
+            usage: (cell.session.presence()).map_or(NO_USAGE, |presence| &presence["usage"]),
         })
         .collect();
     let held = realm.cells().iter();
