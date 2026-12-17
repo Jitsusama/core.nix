@@ -29,4 +29,4 @@ module of it that shares its helpers:
   question said to a cell that couldn't be woken isn't said again.
 - `words.rs`: the words each case wants a cell fed, a claiming
   cell's and a desk's, under the line saying the ground each is fed
-  on.
+  on, and the lines of a case that wants none said.
