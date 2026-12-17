@@ -418,3 +418,39 @@ async fn a_line_sworn_for_a_machine_the_book_keeps_no_make_of_gives_nothing() {
         "a line of a machine skiff never made gives osprey nothing of it"
     );
 }
+
+// The key a worker is said is of the way its link's own dial went
+// over, and the key its line is judged under is of the way the
+// book's make of it is dialled over. For one make the two must be
+// one string, or no line a worker swears would ever give: so this
+// case takes the way from a dial of the very make the book keeps,
+// as the link that says the key does, and not from words of its
+// own.
+#[tokio::test]
+async fn a_line_sworn_under_the_key_of_the_way_its_makes_own_dial_went_over_gives() {
+    const GULLS: &str = "QEST-20261115-MOORED";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _store, shares) = skiff_whose_tern_is_gone(dir.path());
+    // A provider's program that stands as a link does: it takes what
+    // it is written and says nothing.
+    let provider = dir.path().join("lends-gulls");
+    crate::stand_in::program(&provider, "#!/bin/sh\nexec cat > /dev/null\n");
+    let made = Made {
+        provider: provider.display().to_string(),
+        ..made_at("gull", "gull-place")
+    };
+    skiff.book.made(&made).expect("its make is kept");
+    (skiff.book.released(&made, "its work was done")).expect("its release is kept");
+    shares_a_quest(&shares, GULLS);
+    shares.give_to_write("gull", GULLS).expect("given to gull");
+    let dial = dialled(&made).dial("work").await;
+    let way = dial.expect("its program runs").way.clone();
+    let way = way.expect("a dial of a make names its way past its node");
+    let key = key_said(SECRET, "gull", &way);
+    tells_sworn(
+        &shares,
+        "osprey",
+        &[sworn_by(&key, "gull", "osprey", GULLS)],
+    );
+    a_minute_until(&skiff, || shares.given_a_session("osprey", GULLS)).await;
+}
