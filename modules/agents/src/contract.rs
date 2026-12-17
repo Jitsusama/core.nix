@@ -212,6 +212,7 @@ pub fn uses(realm: &Value) -> uses::Told {
             machine: String::new(),
             heard: Instant::now(),
             said: Some(said.collect()),
+            refused: None,
         });
     }
     told

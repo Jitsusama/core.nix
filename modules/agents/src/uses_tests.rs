@@ -302,7 +302,6 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
 #[test]
 fn a_cell_its_node_lists_with_no_reading_says_what_the_node_said_of_it() {
     let now = Instant::now();
-    let lapsed = now + WANTED_FOR + PACE + Duration::from_secs(1);
     let of = |told: &Told, record: &Value, mac: bool| told.of(Session(record), || 3, || mac, now);
     let listing = |records: &[&Value]| listed_at(records, now);
     let (here, far) = (held(true), held(false));
@@ -349,19 +348,70 @@ fn a_cell_its_node_lists_with_no_reading_says_what_the_node_said_of_it() {
         matches!(of(&says, &own, false), Uses::Said(_)),
         "a reading in hand is said, though its record names a host and no hold"
     );
-    let mut brought = Told::default();
-    let mut answer = listing(&[&far]);
-    answer.machine = "heron".to_owned();
-    brought.hear(answer);
-    assert_eq!(
-        of(&brought, &far, false),
-        Uses::Unread(Unread::Older),
-        "an answer brought from its machine's node is read as this machine's is"
+}
+
+#[test]
+fn a_cell_elsewhere_says_what_its_own_machines_node_answered_of_it() {
+    let now = Instant::now();
+    let lapsed = now + WANTED_FOR + PACE + Duration::from_secs(1);
+    let far = held(false);
+    let of = |told: &Told| told.of(Session(&far), || 3, || false, now);
+    let asked = ["s-3".to_owned()];
+    let brought = |reply: &Value| crate::uses_far::answer("heron", &asked, Some(reply), now);
+    let counted = json!({"Ok": {"Uses": {"s-3": uses(0, [1, 2, 3])}}});
+    let mut told = Told::default();
+    told.hear(brought(&counted));
+    assert!(
+        matches!(of(&told), Uses::Said(_)),
+        "a reading brought from its machine's node is said as this machine's is"
+    );
+    told.hear(listed_at(&[&far], now));
+    assert!(
+        matches!(of(&told), Uses::Said(_)),
+        "and this machine's node, which lists it with none, takes nothing from that"
     );
     assert_eq!(
-        brought.of(Session(&far), || 3, || false, lapsed),
+        told.of(Session(&far), || 3, || false, lapsed),
         Uses::Unread(Unread::Far),
-        "until it is no answer of now"
+        "until nothing shows it, when its node is asked no more"
+    );
+    let mut bare = Told::default();
+    bare.hear(brought(&json!({"Ok": {"Uses": {}}})));
+    assert_eq!(
+        of(&bare),
+        Uses::Absent(Absent::Unscoped),
+        "one its own machine's node leaves out has no figure there, whatever else it says"
+    );
+    let why = "heron is reached by no link here now";
+    let mut refused = Told::default();
+    refused.hear(brought(&json!({"Err": why})));
+    assert_eq!(
+        of(&refused),
+        Uses::Refused(why.to_owned()),
+        "a refusal is said in the node's own words"
+    );
+    assert_eq!(
+        refused.of(Session(&far), || 3, || false, lapsed),
+        Uses::Unread(Unread::Far),
+        "for as long as it is one of now"
+    );
+    refused.hear(brought(&counted));
+    assert!(
+        matches!(of(&refused), Uses::Said(_)),
+        "and an answer ends it"
+    );
+    refused.hear(brought(&json!({"Err": why})));
+    assert!(
+        matches!(of(&refused), Uses::Said(_)),
+        "while a reading of now stands through a refusal after it"
+    );
+    let silent = crate::uses_far::answer("heron", &asked, None, now);
+    let mut unanswered = Told::default();
+    unanswered.hear(silent);
+    assert_eq!(
+        of(&unanswered),
+        Uses::Unread(Unread::Unanswered),
+        "an ask nothing answered says its node hasn't said yet"
     );
 }
 

@@ -370,7 +370,16 @@ pub fn shared(
         .and_then(Path::file_stem)
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let in_view = node.map_or_else(InView::untold, |node| InView::told(node.to_owned()));
+    // What another machine's node says its sessions use is heard as
+    // this machine's is, by the loop.
+    let hears = to.clone();
+    let tell = move |answer| {
+        let told = crate::measured::Told::Uses(answer);
+        hears.send(Heard::Measured(told)).is_ok()
+    };
+    let in_view = node.map_or_else(InView::untold, |node| {
+        InView::told(node.to_owned()).asking(node.to_owned(), tell)
+    });
     let wake = move || {
         let _ = to.send(Heard::Asked);
     };

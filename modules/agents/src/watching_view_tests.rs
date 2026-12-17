@@ -1,8 +1,9 @@
 //! What the node is said of the launcher's view (`in_view.rs`) from a
 //! daemon's own socket, a node standing in: the shell's line believed
 //! only while a watch holds what it names, the rows of the place shown
-//! named as a making moves them, and a drawer's cell named beside its
-//! place or by a watch of its key.
+//! named as a making moves them, a drawer's cell named beside its
+//! place or by a watch of its key, and another machine's node asked
+//! what a cell uses only while its page is shown.
 //! The loop's turns are taken by the case's own hand.
 
 use serde_json::Value;
@@ -166,4 +167,65 @@ fn a_drawer_said_with_no_place_is_believed_only_by_a_watch_of_its_key() {
          that: no place stands beside it to believe it by"
     );
     let _ = std::fs::remove_dir_all(&wired.folder);
+}
+
+#[test]
+fn another_machines_node_is_asked_what_a_cell_uses_only_while_its_page_is_shown() {
+    let node = Node::at("far");
+    let Wired {
+        shared,
+        mut places,
+        heard,
+        folder,
+    } = wired_to("far", Some(&node.socket()));
+    let mut dialled = node.dialled();
+    let _said = (dialled.said(), dialled.said());
+    let inputs = places.holding(crate::contract::inputs());
+    let mut ask = asker(&folder);
+
+    let page = json!({"id": "rows", "ask": "watch", "kind": ["row", "head"],
+        "place": "cell/DORY01"});
+    let before = ask(page).to_string();
+    assert!(
+        !before.contains("2.00 GB"),
+        "DORY01 runs on dory, and nothing says what it uses there yet: {before}"
+    );
+    // Long enough for an asker that didn't wait to have dialled; one
+    // slow to start can only pass this, never fail it.
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(
+        node.undialled(),
+        "a page only watched asks nothing of another machine"
+    );
+
+    let _taken = ask(json!({"id": "at", "ask": "shown", "place": "cell/DORY01"}));
+    let mut asked = node.dialled();
+    assert_eq!(
+        asked.said(),
+        json!({"UsesOn": {"machine": "dory", "sessions": ["s-dory01"]}}),
+        "once the shell says it shows that page, this machine's node is asked of its cell, \
+         by the machine it runs on"
+    );
+    asked.answers(&json!({"Ok": {"Uses": {"s-dory01": {
+        "at": "2026-12-14T12:00:00Z", "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 1, "memory_bytes": 2_000_000_000_u64,
+        "memory_peak_bytes": 3_500_000_000_u64, "read_bytes": 2,
+        "written_bytes": 3, "processes": 19,
+    }}}}));
+    let told = std::iter::from_fn(|| heard.recv_timeout(Duration::from_secs(10)).ok())
+        .find_map(|heard| match heard {
+            Heard::Measured(told) => Some(told),
+            _ => None,
+        })
+        .expect("the loop hears what dory's node answered");
+    written(&inputs).measured.hear(told, Instant::now());
+    places.serve(&shared, &read(&inputs));
+    let after = asker(&folder)(json!({"id": "now", "ask": "list", "kind": "row",
+        "place": "cell/DORY01"}))
+    .to_string();
+    assert!(
+        after.contains("2.00 GB"),
+        "and its page says the reading dory's node passed on: {after}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
 }

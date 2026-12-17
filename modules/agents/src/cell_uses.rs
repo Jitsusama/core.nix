@@ -5,7 +5,9 @@
 //!
 //! One rule holds each figure. One that exists and can't be said yet
 //! says the unread mark: a rate of one reading, a cell on another
-//! machine, a node that hasn't answered or is from before it counted.
+//! machine while nothing shows it, a node that hasn't answered, that
+//! is from before it counted or that refused the ask, whose own words
+//! are then the cause.
 //! One that doesn't exist says so in words, never nought: a cell a pi
 //! host runs, one no hold keeps, a count the kernel says none of. Why
 //! is said in a drawer, where there is room for it.
@@ -67,6 +69,12 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
                 Unread::Older => "usesOlder",
                 Unread::Misread => "usesMisread",
             })),
+            ..Worded::default()
+        },
+        // The node's own words, which open with the machine's name.
+        Uses::Refused(why) => Worded {
+            side: vec![words.places.unread()],
+            cause: Some(why),
             ..Worded::default()
         },
         Uses::Absent(Absent::Hosted(shares)) => {
@@ -205,6 +213,8 @@ impl Worded {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use serde_json::{Value, json};
 
     use crate::contract;
@@ -385,7 +395,7 @@ mod tests {
     #[test]
     fn a_figure_that_cant_be_read_yet_is_unread_and_its_drawer_says_why() {
         let unread = vec![json!("\u{2026}")];
-        let far = "it runs on another machine, whose node isn't asked from here yet";
+        let far = "its machine's node is asked only while its page is open";
         let unanswered = "its machine's node hasn't said what it uses yet";
         let older = "its machine's node says no cell's, as one from before it counted them does";
         let misread = "its machine's node says it in a shape that isn't read here";
@@ -400,8 +410,18 @@ mod tests {
             let listed = answer.as_object_mut().into_iter().flatten();
             listed.for_each(|(_, said)| *said = Value::Null);
         };
+        // Held elsewhere, on a machine whose node refused the ask.
+        let machine = contract::realm()["session"]["s-tide01"]["machine"].clone();
+        let machine = machine.as_str().expect("TIDE01's machine").to_owned();
+        let refusal = format!("{machine} is reached by no link here now");
+        let mut refused = but(&json!({"held": "h-tide01"}), 0);
+        let reply = json!({"Err": refusal});
+        let asked = ["s-tide01".to_owned()];
+        let answer = crate::uses_far::answer(&machine, &asked, Some(&reply), Instant::now());
+        refused.measured.uses.hear(answer);
         let cases = vec![
             (but(&json!({"held": "h-tide01"}), 0), far),
+            (refused, refusal.as_str()),
             (silent, unanswered),
             (
                 but(&json!({"held": "h-tide01", "here": true}), 0),

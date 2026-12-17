@@ -1162,8 +1162,9 @@ first said it. One rule holds every figure:
 
 - One that exists and can't be said yet is "…", never nought: a rate of
   one reading (its counts are said from the first), and one whose count
-  fell and began again; a cell on another machine, whose node nothing
-  here asks yet; a cell its node hasn't answered of, or hasn't listed
+  fell and began again; a cell on another machine, whose node is asked
+  only while the launcher shows it, and one whose node refused that
+  ask; a cell its node hasn't answered of, or hasn't listed
   yet, as one begun since its last answer; one whose `uses` is in a
   shape that isn't read here; and one its node lists with no `uses`
   while it says no session's, as a node from before it counted them
@@ -1183,8 +1184,23 @@ first said it. One rule holds every figure:
 `realm.json` says the readings as `uses`: the node's answers in turn,
 the earlier first, each by session id, with null by one the node listed
 and said nothing of. It says them of cells on other
-machines too, as an answer brought from there will, though no ask
-reaches another machine's node yet; DORY01 has none, and says "…".
+machines too, as an answer brought from there does; DORY01 has none,
+and says "…".
+
+What a cell on another machine uses is asked of that machine's node
+through this machine's (`UsesOn`, in mycelium's daemon interface), and
+only while the launcher shows it: the cell of a `cell/…` page, and the
+cells `lens/heaviest` or its fold lists, as the shell's `shown` says the
+place and while a watch still holds it. A place only watched, a drawer
+out on a row elsewhere and a launcher shut ask nothing, since each ask
+crosses a link and has that machine read its holds. It is asked every
+five seconds, at once as another machine comes to be shown, of the
+sessions there in a hold of their own, and one ask is out to a machine
+at a time. Its answer is heard as this machine's is. A session it
+leaves out has no figure there and says "not counted". A refusal is
+said in the drawers in the node's own words, which open with the
+machine's name, and the part and the row say "…"; a reading of now
+stands through it.
 
 **Numbers.** A measure keeps three significant digits with its zeros
 and a decimal unit: "71.0 GB of 384 GB", "1.40 TB held", "14.0 cores".

@@ -49,6 +49,11 @@ impl Node {
         self.folder.join("tide.sock")
     }
 
+    /// Whether nothing has dialled it that it hasn't taken yet.
+    pub(crate) fn undialled(&self) -> bool {
+        self.listener.accept().is_err()
+    }
+
     /// The next connection to it, waited for as long as a case waits.
     pub(crate) fn dialled(&self) -> Dialled {
         let until = Instant::now() + PATIENCE;
@@ -95,7 +100,7 @@ impl Dialled {
     }
 
     /// Says `answer` on it, as the node answers an ask.
-    fn answers(&mut self, answer: &Value) {
+    pub(crate) fn answers(&mut self, answer: &Value) {
         writeln!(self.stream, "{answer}").expect("the node answers");
     }
 
@@ -182,6 +187,78 @@ fn shown(place: Option<&str>, drawer: Option<&str>) -> Said {
         place: place.map(str::to_owned),
         drawer: drawer.map(str::to_owned),
     }
+}
+
+/// A session's record held on `machine`, another machine than this.
+fn elsewhere(id: &str, address: &str, machine: &str) -> Value {
+    let mut record = session(id, address, false);
+    record["machine"] = json!(machine);
+    record["held"] = json!(format!("h-{id}"));
+    record
+}
+
+#[test]
+fn the_cells_shown_on_other_machines_are_asked_of_by_machine() {
+    let mut ended = elsewhere("s-old", "DORY01", "dory");
+    ended["standing"] = json!("closed");
+    let mut hosted = elsewhere("s-host", "HOST01", "heron");
+    hosted["host"] = json!("7f");
+    let mut unheld = elsewhere("s-bare", "BARE01", "heron");
+    unheld["held"] = Value::Null;
+    let mut here = session("s-lamp", "LAMP01", true);
+    here["held"] = json!("h-lamp");
+    let long = "s".repeat(uses_far::ID_MOST + 1);
+    let sessions = [
+        elsewhere("s-dory", "DORY01", "dory"),
+        elsewhere("s-kelp", "KELP01", "heron"),
+        elsewhere("s-reef", "REEF02", "heron"),
+        elsewhere(&long, "LONG01", "heron"),
+        ended,
+        hosted,
+        unheld,
+        here,
+    ];
+    let asked = |page: Option<&str>, listed: &[(i64, &str)]| {
+        let listed: Vec<(i64, String)> = listed
+            .iter()
+            .map(|(order, session)| (*order, (*session).to_owned()))
+            .collect();
+        far(page, &listed, sessions.iter())
+    };
+    let of = |machine: &str, ids: &[&str]| {
+        let ids = ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+        (machine.to_owned(), ids)
+    };
+    assert_eq!(
+        asked(Some("DORY01"), &[]),
+        Shown::from([of("dory", &["s-dory"])]),
+        "a page's own cell, of its machine, and never an ended session of its address"
+    );
+    assert_eq!(
+        asked(Some("LAMP01"), &[]),
+        Shown::new(),
+        "a cell here is read from this machine's node, and asks nothing"
+    );
+    let every = [
+        (6, "s-reef"),
+        (5, "s-kelp"),
+        (4, "s-dory"),
+        (3, "s-host"),
+        (2, "s-bare"),
+        (1, "s-lamp"),
+        (0, long.as_str()),
+    ];
+    assert_eq!(
+        asked(None, &every),
+        Shown::from([of("dory", &["s-dory"]), of("heron", &["s-kelp", "s-reef"])]),
+        "each row's session by its machine, in the rows' order: none a pi host runs or no \
+         hold keeps, which no node has a figure of, and none by an id a node won't take"
+    );
+    assert_eq!(
+        asked(Some("HOST01"), &[]),
+        Shown::new(),
+        "so a page whose cell has no figure anywhere asks nothing either"
+    );
 }
 
 #[test]

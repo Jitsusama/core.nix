@@ -16,6 +16,12 @@
 //! holds no watch, since what was said stands while it does and ends
 //! with it, so a daemon that dies shows nothing by saying nothing.
 //!
+//! What is shown also says which other machines' nodes are asked what
+//! their sessions use (`uses_far.rs`): the machine of the cell whose
+//! page is shown, and those of the cells the lens ordered by what each
+//! uses lists, and no other. That ask crosses a link, so a place only
+//! watched, or a drawer out elsewhere, asks nothing.
+//!
 //! All of it is worked out on a thread of its own, from the rows as
 //! they were last told and the sessions the loop holds, read beside
 //! it. The shell's line never turns the loop. What the shell says is
@@ -26,13 +32,13 @@
 //! a watch something, the last two only while a place or a drawer is
 //! said shown.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -44,7 +50,9 @@ use crate::address::capitals;
 use crate::inputs::Inputs;
 use crate::ready::{self, Ready};
 use crate::session::{Lives, Session};
-use crate::{cell_page, watching};
+use crate::uses::{self, Answer};
+use crate::uses_far::{self, Shown};
+use crate::{cell_page, lens, watching};
 
 /// The shell's ask: the place the launcher shows and the drawer out.
 pub const ASK: &str = "shown";
@@ -107,13 +115,57 @@ impl Said {
     /// by: the cell whose page the place is, and the one whose drawer
     /// is out. Their rows are in no list the place holds.
     fn cells(&self) -> Vec<String> {
-        let page = self.place.as_deref().map(ready::parts);
-        let page = page.filter(|parts| parts.len() == 2 && parts[0] == cell_page::PLACE);
-        let page = page.map(|parts| capitals(&parts[1]));
         let drawer = self.drawer.as_deref();
         let drawer = drawer.and_then(|key| key.strip_prefix(cell_page::DRAWER));
-        page.into_iter().chain(drawer.map(capitals)).collect()
+        self.page()
+            .into_iter()
+            .chain(drawer.map(capitals))
+            .collect()
     }
+
+    /// The cell whose page the place is, by its address in capitals.
+    fn page(&self) -> Option<String> {
+        let page = self.place.as_deref().map(ready::parts);
+        let page = page.filter(|parts| parts.len() == 2 && parts[0] == cell_page::PLACE);
+        page.map(|parts| capitals(&parts[1]))
+    }
+}
+
+/// The sessions whose own machine's node is asked what they use, by
+/// that machine: each of `sessions` on another machine, in a hold of
+/// its own there ([`uses::asked_of`]), that goes by `page` as its own
+/// address and hasn't ended, or that `listed` names by pi's id for it.
+/// Fewer than a node takes in one ask of a machine, the first listed
+/// kept, and none by an id longer than it takes.
+fn far<'a>(
+    page: Option<&str>,
+    listed: &[(i64, String)],
+    sessions: impl Iterator<Item = &'a Value>,
+) -> Shown {
+    let orders: HashMap<&str, i64> = listed
+        .iter()
+        .map(|(order, session)| (session.as_str(), *order))
+        .collect();
+    let mut shown: BTreeMap<&str, Vec<(i64, &str)>> = BTreeMap::new();
+    for session in sessions.map(Session) {
+        let address = session.address();
+        let own = !address.is_empty()
+            && session.lives() != Lives::Closed
+            && page == Some(capitals(address).as_str());
+        let order = orders.get(session.id()).copied();
+        let named = own.then_some(i64::MIN).or(order);
+        let id = Some(session.id()).filter(|id| !id.is_empty() && id.len() <= uses_far::ID_MOST);
+        if let (Some(order), Some(id), Some(machine)) = (named, id, uses::asked_of(session)) {
+            shown.entry(machine).or_default().push((order, id));
+        }
+    }
+    let kept = |(machine, mut named): (&str, Vec<(i64, &str)>)| {
+        named.sort_unstable();
+        named.truncate(uses_far::MOST);
+        let ids = named.into_iter().map(|(_, id)| id.to_owned());
+        (machine.to_owned(), ids.collect())
+    };
+    shown.into_iter().map(kept).collect()
 }
 
 /// The node's keys of the sessions shown, sorted, and how many are
@@ -180,8 +232,54 @@ impl Reads {
     /// rows or headline, and of its drawer only beside such a place or
     /// while a watch names its key.
     fn keys(&self, said: &Said) -> (Vec<String>, usize) {
-        let Some(shared) = self.told.upgrade() else {
+        let held = self.held(said);
+        if held.is_none() {
             return (Vec::new(), 0);
+        }
+        let listed = self.listed(held.place.as_deref());
+        let inputs = watching::read(&self.inputs);
+        keys(&held.cells(), &listed, inputs.sessions.records())
+    }
+
+    /// The sessions `said` shows whose machine's node is asked what
+    /// they use ([`far`]): the cell of the page it shows, and the cells
+    /// the lens ordered by what each uses lists, while a watch holds
+    /// that place. A drawer shows none: its cell's page says the same,
+    /// and is one step away.
+    fn far(&self, said: &Said) -> Shown {
+        let held = self.held(said);
+        let Some(place) = held.place.as_deref() else {
+            return Shown::new();
+        };
+        let listed = if lens::shows_uses(place) {
+            self.listed(Some(place))
+        } else {
+            Vec::new()
+        };
+        let page = held.page();
+        if page.is_none() && listed.is_empty() {
+            return Shown::new();
+        }
+        let inputs = watching::read(&self.inputs);
+        let sessions = inputs.sessions.records().map(|(_, record)| record);
+        far(page.as_deref(), &listed, sessions)
+    }
+
+    /// The session each row of `place` names, as it was last told.
+    fn listed(&self, place: Option<&str>) -> Vec<(i64, String)> {
+        place.map_or_else(Vec::new, |place| {
+            let ready = self.ready.lock().unwrap_or_else(PoisonError::into_inner);
+            ready.sessions(place)
+        })
+    }
+
+    /// What of `said` is believed: its place only while a watch holds
+    /// that place's rows or headline, and its drawer only beside such a
+    /// place or while a watch names its key. Nothing once the daemon's
+    /// watches have gone.
+    fn held(&self, said: &Said) -> Said {
+        let Some(shared) = self.told.upgrade() else {
+            return Said::default();
         };
         // The watches are asked with nothing here held, since
         // daemon-serve tells of a watch ending under the lock it
@@ -195,20 +293,10 @@ impl Reads {
         // the shell holds none while the drawer's card is shut.
         let place = said.place.clone().filter(watched);
         let keyed = |key: &String| place.is_some() || shared.keys_watched().contains(key);
-        let held = Said {
+        Said {
             drawer: said.drawer.clone().filter(keyed),
             place,
-        };
-        drop(shared);
-        if held.is_none() {
-            return (Vec::new(), 0);
         }
-        let listed = held.place.as_deref().map_or_else(Vec::new, |place| {
-            let ready = self.ready.lock().unwrap_or_else(PoisonError::into_inner);
-            ready.sessions(place)
-        });
-        let inputs = watching::read(&self.inputs);
-        keys(&held.cells(), &listed, inputs.sessions.records())
     }
 }
 
@@ -234,6 +322,15 @@ impl Held {
         let reads = self.reads.get();
         reads.map_or_else(|| (Vec::new(), 0), |reads| reads.keys(&said))
     }
+
+    /// The sessions shown whose machine's node is asked what they use,
+    /// none until there is something to read them from.
+    fn far(&self) -> Shown {
+        let said = (self.said.lock().unwrap_or_else(PoisonError::into_inner)).clone();
+        self.reads
+            .get()
+            .map_or_else(Shown::new, |reads| reads.far(&said))
+    }
 }
 
 /// What the thread that speaks to the node is told.
@@ -253,6 +350,9 @@ pub struct InView {
     held: Arc<Held>,
     /// The thread that says it to the node; none where no node is.
     to: Option<Sender<Event>>,
+    /// The thread that asks other machines' nodes what the sessions
+    /// shown use; none where no node is to ask them through.
+    far: Option<SyncSender<()>>,
 }
 
 impl InView {
@@ -261,6 +361,7 @@ impl InView {
         Self {
             held: Arc::default(),
             to: None,
+            far: None,
         }
     }
 
@@ -270,7 +371,31 @@ impl InView {
         let read = Arc::clone(&held);
         let journal = Box::new(|line: &str| eprintln!("{line}"));
         let to = telling(node, move || read.keys(), AGAIN, journal);
-        Self { held, to: Some(to) }
+        Self {
+            held,
+            to: Some(to),
+            far: None,
+        }
+    }
+
+    /// The same view, with the node at `node` asked from now on what
+    /// the sessions it shows use on each other machine, each answer
+    /// handed to `tell` until that says its hearer has gone
+    /// (`uses_far.rs`).
+    #[must_use]
+    pub fn asking(
+        mut self,
+        node: PathBuf,
+        tell: impl Fn(Answer) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        // One waking kept is enough: it says only to look again.
+        let (far, woken) = mpsc::sync_channel(1);
+        let read = Arc::clone(&self.held);
+        thread::spawn(move || {
+            uses_far::ask_while_shown(&node, &woken, || read.far(), tell);
+        });
+        self.far = Some(far);
+        self
     }
 
     /// Takes the shell's line `said` of what the launcher shows, whole,
@@ -317,6 +442,10 @@ impl InView {
     fn wake(&self) {
         if let Some(to) = &self.to {
             let _ = to.send(Event::Moved);
+        }
+        if let Some(far) = &self.far {
+            // Full means it is woken already, and gone that it ended.
+            let _ = far.try_send(());
         }
     }
 }
