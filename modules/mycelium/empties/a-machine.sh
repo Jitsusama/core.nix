@@ -14,8 +14,13 @@
 # It asks `mycelium`, the first of that name on its path, and runs on
 # the machine that made both machines, in the person's login or a unit
 # of theirs, since only there may a quest be given to a machine.
-# Asked of a worker's node, which is told some sessions without what
-# they hold for the person, it judges nothing: it says which machine
+# It judges the sessions of the machine left by that machine's own
+# node's word of them, asked through the node (`mycelium sessions
+# --on`), since a node is told another machine's sessions cut short.
+# Where that machine refuses or is out of reach it judges nothing and
+# ends 78. Where its node is from before that ask, the node of a
+# machine nobody made judges by its own list, which is told each
+# whole, and a worker's node judges nothing: it says which machine
 # made the node's own and to run there, and ends 78 (judges.sh).
 #
 # For each session it asks, in turn: the quest is given to the landing
@@ -153,7 +158,8 @@
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
 # ends 77, where a list of the node's can't be read, or is answered
 # with no list in it, 69, stopped short for a turn the node
-# keeps, 75, and asked of a worker's node, 78. It reads eight
+# keeps, 75, and where the machine left's sessions can be judged by
+# nobody's word, 78. It reads eight
 # parts of itself from its own folder (judges.sh, reads-back.sh,
 # ends.sh, carries.sh, a-quest.sh, gives.sh, laid-late.sh and
 # cordons.sh),
@@ -251,9 +257,11 @@ EXIT
         when to ask again
   77    a machine isn't fit: not ready, older than this
         carry, or with no place for an arrival
-  78    the node asked is a worker's, which is told some
-        sessions without what they hold for the person:
-        nothing is judged, and the line says where to run
+  78    the machine left's own node can't be asked of its
+        sessions, and the line says why; or it is from
+        before that ask and the node asked is a worker's,
+        which is told some sessions cut short, and the
+        line says where to run: nothing is judged
 EOF
 }
 
@@ -467,16 +475,13 @@ if [[ -z "$machines" ]]; then
 	unlisted=1
 	closes
 fi
-taken=$(judged_elsewhere <<<"$machines")
-if [[ -n "$taken" ]]; then
-	say "$taken"
-	exit 78
-fi
 taken=$(unready <<<"$machines")
 if [[ -n "$taken" ]]; then
 	say "nothing is moved, and $from is left as it is: $taken"
 	exit 77
 fi
+# Whose word that machine's sessions are judged by, or the run's end.
+asked_there "$machines"
 lands_now
 if [[ "$taken" == unlisted ]]; then
 	unlisted=1

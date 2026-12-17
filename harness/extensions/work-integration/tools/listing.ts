@@ -57,6 +57,7 @@ import { treeDir } from "../broker.ts";
 import { GLYPH, treeLine } from "../render.ts";
 import { sweepLockPath } from "../sweep.ts";
 import { useSigns } from "../use-signs.ts";
+import { BEGUN_IN_PROVIDER, begunInStays } from "./begun-in.ts";
 import { CLAIMED_PROVIDER, carriedThere } from "./held.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 
@@ -226,6 +227,12 @@ export async function releaseTree(
 		return refuse(
 			`${GLYPH.refused} ${found.path} is held by a hypha, not by this tool. Give it back with hypha tree-release, passing it as cwd.`,
 		);
+	}
+
+	// The checkout a session was begun in is its starter's, who cut
+	// it or chose it, and no record here says how it would come back.
+	if (found.providerId === BEGUN_IN_PROVIDER) {
+		return refuse(`${GLYPH.refused} ${begunInStays(found)}`);
 	}
 
 	// A carried tree's record is what its session's return finds the

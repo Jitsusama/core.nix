@@ -18,13 +18,35 @@ shopt -s inherit_errexit
 # session has standing to the person, as `unfit` last read it.
 : "${to_wants?}"
 
+# Whose word the sessions of the machine left are judged by, as
+# `asked_there` sets it: `there`, that machine's own node's, asked
+# anew at each read, or `here`, the list of the node asked alone.
+whole=""
+
 # A list of the node's, or, where it can't be read, nothing, and a
 # line saying so. One the node answers well with no list in it is not
 # read either: every reader here would take it as a list of none.
+#
+# The list of sessions is that of the node asked with the sessions
+# of the machine left said as that machine's own node says them
+# (`mycelium sessions --on`), where it is the one judged by: a node
+# is told another machine's sessions cut to what routing reads, and
+# only its own node says each whole. That machine is asked first,
+# and each of its records is laid in place of what the node asked
+# says of that machine, keeping beside it (`told`) what the node
+# asked says of that session's carry, which alone says why one was
+# refused. Where that machine no longer answers, nothing is read.
 listed() {
-	local list key=Sessions
+	local list key=Sessions there=""
 	if [[ "$1" == machines ]]; then
 		key=Machines
+	elif [[ "$whole" == there ]]; then
+		if ! there=$("${asks[@]}" sessions --on "$from" -o json </dev/null) ||
+			! jq -e '.Ok.SessionsOn | type == "array"' >/dev/null 2>&1 <<<"$there"; then
+			say "$from's own node no longer answers of its sessions," \
+				"so nothing more is asked" >&2
+			return
+		fi
 	fi
 	if ! list=$("${asks[@]}" "$1" -o json </dev/null) ||
 		! jq -e --arg key "$key" '.Ok[$key] | type == "array"' \
@@ -32,10 +54,57 @@ listed() {
 		say "the node's list of $1 can't be read, so nothing more is asked" >&2
 		return
 	fi
+	if [[ -n "$there" ]]; then
+		list=$(jq -cn --arg from "$from" '
+			input as $told | input.Ok.SessionsOn as $there
+			| ($told.Ok.Sessions | map(select(.machine? == $from))) as $cut
+			| $told | .Ok.Sessions = (.Ok.Sessions - $cut) + [$there[] | objects | . as $one
+				| .told = {carry: ([$cut[] | select(.id == $one.id)
+					| (try .presence.carry catch null)][0] // null)}]' \
+			<<<"$list"$'\n'"$there")
+	fi
 	printf '%s\n' "$list"
 }
 
-# Why nothing is judged by the node asked, or nothing, read from its
+# Reads whose word the sessions of the machine left are judged by
+# (`whole`), asking that machine's own node of them once through the
+# node asked, whose list of machines is handed in, and ends the run
+# 78 where they can be judged by nobody's. The ask's end says which
+# (`mycelium sessions --on`), and none of its words is read for it.
+# Answered, that machine's own word is the one judged by, on any
+# node. Ended 69, a build on the way to that machine is from before
+# the ask and it was asked nothing: a node that is no worker's is
+# told each session whole and judges by its own list, saying that
+# it does, and a worker's, which is told some cut short, judges
+# nothing (`judged_elsewhere`). Ended otherwise, that machine
+# refused or is out of reach, and its sessions stay where they are:
+# the run says the last line the ask said (`last_of`).
+asked_there() {
+	local why taken ended=0
+	why=$("${asks[@]}" sessions --on "$from" -o json 2>&1 >/dev/null </dev/null) || ended=$?
+	case "$ended" in
+	0) whole=there ;;
+	69)
+		taken=$(judged_elsewhere <<<"$1")
+		if [[ -n "$taken" ]]; then
+			say "$taken"
+			exit 78
+		fi
+		whole=here
+		say "judges $from's sessions by the list of this node, which is told each whole:" \
+			"$from's node is from before it answers of its own sessions"
+		;;
+	*)
+		why=$(last_of "$why")
+		say "nothing is judged, and $from is left as it is:" \
+			"${why:-its own node said nothing of why it answers none of its sessions}"
+		exit 78
+		;;
+	esac
+}
+
+# Why nothing is judged by the node asked, where the machine left was
+# asked nothing of its own sessions, or nothing, read from the node's
 # list of machines, which is handed in: the line the run says and
 # ends on. The node's own machine is the first that list names, and
 # its line says which machine made it (`made_by`) where its node
@@ -51,14 +120,14 @@ listed() {
 # on. A worker whose node reads no maker for itself says none, and is
 # judged.
 judged_elsewhere() {
-	jq -r '
+	jq -r --arg from "$from" '
 		(.Ok.Machines[0] | if type == "object" then . else {} end) as $own
 		| if $own.made_by == null then empty else
 			($own.made_by | if type == "string" and test("^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$")
 				then . else null end) as $maker
-			| "\($own.name) was made by \($maker // "another machine"), "
-				+ "so nothing is judged here: a worker is told some sessions "
-				+ "without what they hold for the person; "
+			| "\($from)'"'"'s node is from before it answers of its own sessions and "
+				+ "\($own.name), a worker, is told them cut short, "
+				+ "so nothing is judged here; "
 				+ "run this on \($maker // "the machine that made it")"
 			end'
 }

@@ -20,6 +20,10 @@ message, say) is never mistaken for a command.
     delete and a forced clean run by default, each behind a
     step that keeps what it throws away. See
     [A Copy Kept First](#a-copy-kept-first).
+  - Git's upkeep (`git gc`, `prune`, `repack` and their kin)
+    is refused where it would act on a store several trees
+    share, and runs as written anywhere else. See
+    [Upkeep of a Shared Store](#upkeep-of-a-shared-store).
 
 Set to block with `/guards history-destructive block`, the
 guard refuses all of them but the force push, as it did before.
@@ -156,3 +160,53 @@ submodule's own uncommitted work. Nothing removes a kept ref;
 Nothing removes a folder under `kept-aside/` either, so what
 a clean of build output moved stays on the disk until that
 folder is removed.
+
+## Upkeep of a Shared Store
+
+A repository's linked trees all read one store of objects,
+and a clone made to lean on that store reads from it objects
+no ref of the store's own names. The machine's upkeep of such
+a store never drops one. Upkeep a session types acts on the
+store itself, from whichever tree it is typed in, and can drop
+what another tree or such a clone still reads. Nothing brings
+those back and no step can keep a copy first.
+
+So these are refused, the whole line with them, in a
+repository whose git folder holds a record under `worktrees/`
+and in each of its linked trees (`upkeep.ts`):
+
+- `git gc`, `git prune`, `git prune-packed` and `git repack`
+- `git maintenance run`, `start` and `register`
+- `git reflog expire`
+- `git multi-pack-index expire` and `repack`
+
+Each is read past git's own options (`git -C PATH`,
+`git -c KEY=VALUE`), in every segment of a chained line, and
+never in quoted data. The refusal comes with no panel and
+waits on nobody's yes: sent again it is refused again, in
+redirect as in block. It says the machine does this upkeep
+itself, and that what the machine's does not meet goes to the
+network as a need about git upkeep. With the guard off the
+line runs and the person is shown it, as for every refusal.
+
+In a clone that keeps no linked trees the same words run as
+written. Which it is turns on the folder the command would
+run in, read from the line and the files with no git started:
+the session's folder, then wherever a `cd` joined by `&&`
+moves to, then what `git -C` names. Where the line leaves
+that unsaid the command is refused in any repository, and the
+refusal says so and names the form that is read,
+`git -C PATH gc` as a step of its own. That is so of a folder
+named by a variable or a substitution, a `cd` that may not
+have run (after `;`, or once its run of `&&` has ended), a
+`pushd`, a group, a loop or a substitution around the command,
+git behind another program (`sudo`, `time`, `xargs`), a
+variable of git's set before it, and a git folder named by
+`--git-dir` or `GIT_DIR`.
+
+Not held: the gc or maintenance git starts by itself after a
+fetch or a commit, where its settings don't shut it; the words
+in a script's file, in quoted data (`bash -c 'git gc'`) or
+behind an alias of git's; a store other clones lean on that
+keeps no linked tree; and a line the person types, or any
+program that is not a session's bash.
