@@ -16,11 +16,9 @@ import {
 	EARLIER_ENTRY,
 	UNNAMED_ENTRY,
 } from "../../../extensions/mesh-workflow/steer.ts";
-import { withSession } from "../../../lib/core/session/index.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
 	type GivenAnswer,
-	sessionWants,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import { isOthersSteerText } from "../../../lib/mesh/steer-whose.ts";
@@ -30,8 +28,8 @@ import {
 	answered,
 	closingAsk,
 	hearing,
+	panelAsk,
 	remembering,
-	SESSION,
 	SINCE,
 	said,
 	session,
@@ -59,15 +57,13 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 	function gates(allowOther = false): GivenAnswer[] {
 		const took: GivenAnswer[] = [];
 		for (const said of ["Push to main?", "Delete the branch?"]) {
-			withSession(SESSION, () =>
-				sessionWants().raise("approval", said, SINCE, {
-					choices: [{ value: "yes", label: "Yes" }],
-					allowOther,
-					take: (given) => {
-						took.push(given);
-					},
-				}),
-			);
+			panelAsk("approval", said, {
+				choices: [{ value: "yes", label: "Yes" }],
+				allowOther,
+				take: (given) => {
+					took.push(given);
+				},
+			});
 		}
 		return took;
 	}
@@ -190,9 +186,7 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		remembering(one);
 		const want = closingAsk();
 		closingAsk("question", OTHER);
-		withSession(SESSION, () =>
-			sessionWants().raise("question", "Three questions, in its window", SINCE),
-		);
+		panelAsk("question", "Three questions, in its window");
 
 		const receipt = answered(one, want, { value: "yes" });
 		answered(one, want, { other: WORDS });

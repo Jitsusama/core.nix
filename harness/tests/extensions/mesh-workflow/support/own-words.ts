@@ -22,6 +22,7 @@ import { withSession } from "../../../../lib/core/session/index.ts";
 import { PERSON_TALKED } from "../../../../lib/internal/priority/typed.ts";
 import { LINE_ASK } from "../../../../lib/internal/session/line-ask.ts";
 import {
+	type AskedWant,
 	createOwnWants,
 	forgetWants,
 	type GivenAnswer,
@@ -82,6 +83,11 @@ export function closingAsk(kind: WantKind = "question", line = ASK): string {
 		),
 	);
 	return wantId(kind, SINCE.toISOString());
+}
+
+/** The session asks through a panel of its own, by what the panel offers and takes. */
+export function panelAsk(kind: WantKind, said: string, ask?: AskedWant): void {
+	withSession(SESSION, () => sessionWants().raise(kind, said, SINCE, ask));
 }
 
 /** The session, idle or in a run, and what reached it; `log` writes its log, where that fails. */
