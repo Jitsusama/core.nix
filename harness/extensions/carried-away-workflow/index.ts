@@ -68,9 +68,14 @@ import { doubtSaid } from "../../lib/internal/carry/carry-failed.ts";
 import { followedFor } from "../../lib/internal/carry/crossing.ts";
 import { messageOf } from "../../lib/internal/carry/message.ts";
 import {
+	lateParents,
+	oneAtATime,
+} from "../../lib/internal/carry/parent-late.ts";
+import {
 	LAID_LATE_TOLD,
 	LAYING_TOLD,
 	lateArchives,
+	laysByName,
 	toldLateIn,
 } from "../../lib/internal/carry/scratch-late.ts";
 import {
@@ -129,8 +134,10 @@ export interface CarriedLooking {
 	 * beginning on a late scratch's laying, in milliseconds.
 	 */
 	readonly lookMs?: number;
-	/** What lays a scratch's archive that landed late; pi-carry unless said. */
+	/** What lays a scratch's archive, or a log's parent, that landed late; pi-carry unless said. */
 	readonly lays?: (session: string) => Promise<void>;
+	/** pi's session store, where a log's parent is laid; the machine's unless said. */
+	readonly sessions?: string;
 	/** This machine, as its carries name their handover. */
 	readonly here?: string;
 	/** Every session the node holds, or nothing where it didn't answer. */
@@ -158,6 +165,23 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 				now: (looking.now ?? Date.now)(),
 			};
 		};
+		// A session that came on a rolled log has the whole log that
+		// follows it laid once that has landed: looked for as its pi
+		// starts it here, since between machines no pace holds apart it
+		// lands a moment after the arrival placed the rolled log and a
+		// session may take no run for hours, and again as each run
+		// begins, for one that lands later. Behind any laying of its
+		// scratch: each writes the arrival's record anew, so one is asked
+		// at a time. Nothing is held for it or told of it.
+		const looks = {
+			workspaces: () => looking.workspaces ?? questWorkspacesRoot(),
+			now: looking.now ?? Date.now,
+			lays: oneAtATime(looking.lays ?? laysByName),
+		};
+		const parents = lateParents({
+			...looks,
+			...(looking.sessions === undefined ? {} : { sessions: looking.sessions }),
+		});
 		pi.on("session_start", async (event, ctx) => {
 			// A reload is of a session this pi already opened, or one it
 			// turned away, which the process still holds as such.
@@ -178,6 +202,7 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 				if ("stood" in settled) {
 					letIn(session);
 					unnoted(session, env);
+					parents(session);
 					for (const left of settled.stood) {
 						const stood = stoodOf(session, left);
 						// A screen draws over standard error; a host's is its journal.
@@ -310,17 +335,17 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 		// away, whose copy runs elsewhere, nor told where the session was
 		// turned away, or the pi took another, while the run was held.
 		const late = lateArchives({
-			workspaces: () => looking.workspaces ?? questWorkspacesRoot(),
-			now: looking.now ?? Date.now,
-			...(looking.lays === undefined ? {} : { lays: looking.lays }),
+			...looks,
 			...(looking.lookMs === undefined ? {} : { heldMs: looking.lookMs }),
 		});
 		pi.on("before_agent_start", async (_event, ctx) => {
 			const session = ctx.sessionManager.getSessionId();
 			if (turnedAway(session) !== undefined) return undefined;
-			const told = await late(session, (at) =>
+			const telling = late(session, (at) =>
 				toldLateIn(ctx.sessionManager.getEntries()).has(at),
 			);
+			parents(session);
+			const told = await telling;
 			if (told === undefined || turnedAway(session) !== undefined) {
 				return undefined;
 			}

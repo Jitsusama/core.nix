@@ -105,13 +105,7 @@ import {
 	recordRead,
 	scratchSaid,
 } from "./arrival-record.ts";
-import {
-	doneFileOf,
-	type Handover,
-	handoverOf,
-	readHandover,
-	sizeIn,
-} from "./handover.ts";
+import { doneOf, type Handover, sizeIn } from "./handover.ts";
 import { ASKED_WRONGLY } from "./help.ts";
 import { messageOf } from "./message.ts";
 import { PI_CARRY } from "./ordered.ts";
@@ -239,11 +233,9 @@ function awaitedBy(
 	) {
 		return undefined;
 	}
-	const dir = handoverOf(workspaces, under, from);
-	const handover = readHandover(doneFileOf(dir, session));
-	if (handover?.session !== session || handover.quest !== under) {
-		return undefined;
-	}
+	const done = doneOf(workspaces, under, from, session);
+	if (done === undefined) return undefined;
+	const { dir, handover } = done;
 	const scratch = join(workspaces, under);
 	if (inParts) {
 		const parts = partsNamedIn(handover);
@@ -466,12 +458,16 @@ const SESSION_ID = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
  * where the record or the word home couldn't be written, each said
  * on stderr; and what an asking that is wrong gets, with its line.
  * An archive the scratch was laid whole from is then taken away, or
- * kept, with a line of its own (scratch-taken.ts).
+ * kept, with a line of its own (scratch-taken.ts). `before` is what
+ * a laying ahead of this one, of the session's parent
+ * (parent-late.ts), couldn't write or say home: said on stderr with
+ * the rest, and counted as they are.
  */
 export function laysAsked(
 	positionals: readonly string[],
 	values: Readonly<Record<string, string | undefined>>,
 	at: { readonly workspaces: string; readonly room: boolean },
+	before: readonly string[] = [],
 ): never {
 	const { session, ...others } = values;
 	const more = Object.values(others).some((word) => word !== undefined);
@@ -505,6 +501,7 @@ export function laysAsked(
 				: { kind: "archive", session, taken: false, why: took.why },
 	].filter((line) => line !== undefined);
 	const unsaid = [
+		...before,
 		...(did === undefined
 			? []
 			: did.did === "home"

@@ -28,7 +28,9 @@
 # behind still after a minute of the true clock. One marked
 # `share-dies.QUEST` is behind at a second's wait, and asked with a
 # longer one answers nothing: it ends the process that asked it, as
-# one killed from outside is ended, and ends so itself. A
+# one killed from outside is ended, and ends so itself. Where
+# `share-kept` lies, each share writes on it where what it prints
+# goes: a file by its path, or a pipe. A
 # case may say what the list of sessions holds once it was first read
 # (`after-first-list`) or once a quest was carried
 # (`after-carry.QUEST`), each a jq filter over the list. Either list
@@ -185,6 +187,9 @@ share)
 	# Reads what it is given to read, as a program that asked a
 	# question would: the sessions still to come must not be there.
 	cat >>"$WORK/read"
+	if [[ -e "$WORK/share-kept" ]]; then
+		readlink "/proc/$$/fd/1" >>"$WORK/share-kept"
+	fi
 	if [[ -e "$WORK/share-refused.$1" ]]; then
 		echo "waiting for it to hold the quest"
 		echo "this machine made no machine of that name" >&2
