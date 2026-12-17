@@ -51,8 +51,18 @@ const HOLDS: u64 = 1 << 16;
 const MOST: usize = 256;
 
 /// Where root's list for `realm`'s node lies.
+#[cfg(not(test))]
 pub(super) fn file_of(realm: &str) -> PathBuf {
     PathBuf::from(format!("/etc/mycelium/arranged-{realm}.json"))
+}
+
+/// Where the list lies for a node one of this crate's own unit tests
+/// starts: nowhere. A build with no sandbox, as a Mac's is, would
+/// else have each such node keep the list of the machine that runs
+/// the tests, and say so in a log a case holds to its own lines.
+#[cfg(test)]
+pub(super) fn file_of(realm: &str) -> PathBuf {
+    PathBuf::from(format!("/nowhere/arranged-{realm}.json"))
 }
 
 /// One entry of the list: what an ask to arrange says, less what the
