@@ -360,6 +360,27 @@ describe("a close they left by Keep It Open whose row came back, where what it a
 		expect(journey()).toContain(ANEW);
 	});
 
+	it("says no more that it changed once they kept that open too and it asks the same, under the count it had", async () => {
+		const { concludes, types, opensAnother, row, picks } = await hypha();
+		await concludes();
+		picks("Keep It Open");
+		opensAnother();
+		types("carry on with the rest");
+		await concludes();
+		const changed = row();
+		expect(picks("Keep It Open"), "the second pick was taken").toBe(true);
+
+		types("and what of the tree?");
+		await concludes();
+
+		// A row's words are cut to a length, so the opening is what is held.
+		const opening = wordsOf(changed).slice(CHANGED.length, CHANGED.length + 60);
+		expect(wordsOf(row()).startsWith(opening), wordsOf(row())).toBe(true);
+		expect(countOf(row()), "it rings under another count").toBe(
+			countOf(changed),
+		);
+	});
+
 	it("takes no answer made to the row as they answered it", async () => {
 		const { concludes, types, opensAnother, row, picks } = await hypha();
 		await concludes();

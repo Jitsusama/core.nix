@@ -26,8 +26,11 @@ import { saidSeal } from "../../../lib/core/quest/said.ts";
 import {
 	awaitTheirYes,
 	backForTheirPress,
+	type HeldRow,
 	leftByTheirLine,
+	saysItChanged,
 	typedYes,
+	yesToOtherWords,
 } from "../../../lib/guardian/wanted.ts";
 import { appendJourneyEntry } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
@@ -35,6 +38,10 @@ import { type QuestResult, refuse } from "../verbs/shared.ts";
 
 /** What the answer that keeps a quest open is called on its row. */
 export const KEEP_IT_OPEN = "Keep It Open";
+
+/** How a Journey opens its line for a returned row asked anew, which is counted. */
+const ASKED_ANEW =
+	"Asked anew on its returned row, changed since he kept it open";
 
 /** A line of theirs as one line of a Journey, whole. */
 const whole = (line: string) => line.replace(/\s+/gu, " ").trim();
@@ -53,7 +60,9 @@ export function closeOnTypedYes(state: QuestState, line: string): void {
  * Put the row of the close `key` back for their press, where they
  * left it, by a line or on its row, and the session tries it inside
  * a run a line of theirs began: answers what the session is told then, or nothing
- * where no row came back. `yes` is what the row's yes is called.
+ * where no row came back. `yes` is what the row's yes is called,
+ * and `asked` what the close asks now: a row they left on its row
+ * comes back saying that, and that it changed, where it did.
  */
 export function backRefused(
 	state: QuestState,
@@ -62,15 +71,55 @@ export function backRefused(
 	action: "conclude" | "retire",
 	named: string,
 	yes: string,
+	asked: { readonly what: string; readonly row: HeldRow },
 ): QuestResult | undefined {
-	const line = backForTheirPress(session, key);
+	const line = backForTheirPress(session, key, asked);
 	if (line === undefined) return undefined;
 	appendJourneyEntry(
 		state,
 		`Back for his press after his line: ${whole(line)}`,
 	);
+	const changed = saysItChanged(session, key);
+	if (changed) askedAnew(state, session, key, asked.row.asks ?? asked.what);
+	const how = changed
+		? `saying what the ${saidSeal(action)} asks now and that it changed since they answered`
+		: "as it was";
 	return refuse(
-		`The person wrote in this session, so the row that held this is back in their launcher as it was, with no bell, for their press. Tell them in one plain line that the entry is back and what each press does: "${yes}" ${saidSeal(action)}${action === "retire" ? "es" : "s"} ${named} and "${KEEP_IT_OPEN}" leaves it open. Don't ask them to type anything, and don't ${saidSeal(action)} it again: you are told their answer at once.`,
+		`The person wrote in this session, so the row that held this is back in their launcher ${how}, with no bell, for their press. Tell them in one plain line that the entry is back and what each press does: "${yes}" ${saidSeal(action)}${action === "retire" ? "es" : "s"} ${named} and "${KEEP_IT_OPEN}" leaves it open. Don't ask them to type anything, and don't ${saidSeal(action)} it again: you are told their answer at once.`,
+	);
+}
+
+/**
+ * Write in the Journey of the hypha `state` has loaded that the row
+ * of its close `key`, back after they left it, was asked anew for
+ * asking another thing, `asks`, where its row says so.
+ */
+export function askedAnew(
+	state: QuestState,
+	session: ExtensionContext,
+	key: string,
+	asks: string,
+): void {
+	if (!saysItChanged(session, key)) return;
+	appendJourneyEntry(state, `${ASKED_ANEW}: ${whole(asks)}`);
+}
+
+/**
+ * Let go their yes to the close `key` where they gave it on a row
+ * that came back and showed another thing than `asks`, what the
+ * close asks now, and write so in the Journey of the hypha `state`
+ * has loaded: the close is then as they left it.
+ */
+export function yesForWhatItShowed(
+	state: QuestState,
+	session: ExtensionContext,
+	key: string,
+	asks: string,
+): void {
+	if (!yesToOtherWords(session, key, asks)) return;
+	appendJourneyEntry(
+		state,
+		"His yes on its returned row was to other words than the close asks now: not taken",
 	);
 }
 
