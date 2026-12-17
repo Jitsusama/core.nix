@@ -32,6 +32,7 @@ use crate::facts::Readiness;
 use crate::guarded::Guarded;
 use crate::wire::{Reply, Request, Response};
 
+mod attached;
 mod named;
 
 use named::withheld;
@@ -123,6 +124,9 @@ pub struct Reached {
     /// The files the machine, a worker, holds cut to nothing.
     #[serde(flatten)]
     pub cut: named::Cut,
+    /// The attachments past a reader's size that were counted.
+    #[serde(flatten)]
+    pub heavy: attached::Heavy,
 }
 
 impl Reached {
@@ -144,6 +148,7 @@ impl Reached {
             withheld_in_all: None,
             larger_than: None,
             cut: named::Cut::default(),
+            heavy: attached::Heavy::default(),
         }
     }
 }
@@ -326,7 +331,7 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// named as withheld and not waited for. One given the quest only to
 /// read is waited for neither its scratch nor an attachment past
 /// [`READER_LARGEST`](super::exchange::READER_LARGEST), unless it was
-/// given the quest's attachments whole, which are then waited for.
+/// sent the quest's attachments whole, which are then waited for.
 pub fn reach(
     places: &Places,
     quest: &str,
@@ -381,6 +386,7 @@ pub fn reach(
             withheld_in_all,
             larger_than,
             cut: cut.clone(),
+            heavy: counted.heavy.among(here),
         };
         if theirs.is_some() && lacks.is_empty() {
             return Ok(reached(None, None));
@@ -602,6 +608,8 @@ struct Counted {
     large: Vec<String>,
     /// The size each of `large` is past that keeps it from a worker.
     past: BTreeMap<String, u64>,
+    /// How long each attachment of the quest past a reader's size is.
+    heavy: attached::Sizes,
 }
 
 impl Counted {
@@ -627,6 +635,7 @@ impl Counted {
         Ok(Self {
             whole_sent: small(&whole),
             own_sent: small(&own),
+            heavy: attached::Sizes::of(places, quest, &own)?,
             whole,
             own,
             large,
@@ -655,7 +664,7 @@ impl Counted {
 /// The keys of `own`, quest `quest`'s files here, that `to`, were it a
 /// worker, has no use for, having been given the quest only to read
 /// ([`home_from_a_reader`]): none where it was given it to write, and
-/// no attachment where it was given those whole.
+/// no attachment where it is sent those whole, as a session is.
 fn home_from(
     places: &Places,
     quest: &str,
@@ -667,7 +676,7 @@ fn home_from(
     }
     let ledger = places.ledgers().hold(quest)?.ledger;
     let shared = places.quest(quest, &ledger);
-    let attached = places.given_attachments(to, quest);
+    let attached = places.sent_attachments(to, quest);
     let home = |key: &&String| {
         home_from_a_reader(&shared, &ledger, key) && !(attached && is_attachment(key))
     };
@@ -790,6 +799,7 @@ mod tests {
 
     use super::*;
 
+    mod attached;
     mod cut_there;
     mod kept_no_longer;
 
@@ -2257,51 +2267,6 @@ mod tests {
                 .is_some_and(|why| why.contains("kestrel stopped sharing")),
             "it says this machine stopped sharing it: {reached:?}"
         );
-    }
-
-    // A wait counts what the link sends (KP0L6A's ruling 3a85153c), and
-    // the link sends a reader marked `attachments` in `given` the
-    // quest's attachments whole: counted as for any reader, the wait
-    // said the quest held while the link still sent the large ones.
-    #[test]
-    fn a_wait_for_a_reader_given_the_attachments_counts_the_large_ones() {
-        const GALLERY: &str = "record/attachments/gallery.png";
-        const CARRY: &str = "scratch/handover/kestrel/one.done.json";
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let places = kestrel(dir.path());
-        let attachments = places.record(QUEST).join("attachments");
-        fs::create_dir_all(&attachments).expect("made");
-        let gallery = fs::File::create(attachments.join("gallery.png")).expect("made");
-        gallery.set_len((256 << 10) + 1).expect("sized");
-        places.give("skiff", QUEST).expect("given to read");
-        let mark = places.state.join("given").join("skiff").join(QUEST);
-        fs::write(mark, "attachments\n").expect("marked");
-        let mut here = holds_here(&places, QUEST, "kestrel").expect("read");
-        let large = here.remove(GALLERY).expect("kestrel holds the gallery");
-        assert!(here.remove(CARRY).is_some(), "and a carry");
-        let skiff_holds = |files: BTreeMap<String, State>| {
-            let mut held = places.ledgers().hold(QUEST).expect("held");
-            held.ledger.read.insert("skiff".to_owned(), files);
-            held.keep().expect("kept");
-        };
-        skiff_holds(here.clone());
-        let wait = || {
-            let mut watching = clock(true);
-            watching.worker = true;
-            let within = Duration::from_secs(10);
-            reach(&places, QUEST, ("kestrel", "skiff"), within, &mut watching).expect("waited")
-        };
-
-        let reached = wait();
-        assert_eq!(
-            (reached.reason, reached.lacking),
-            (Some(Reason::Behind), vec![GALLERY.to_owned()]),
-            "a large attachment is waited for, and nothing of the handover"
-        );
-        here.insert(GALLERY.to_owned(), large);
-        skiff_holds(here);
-        let reached = wait();
-        assert!(reached.held, "held with it and no carry: {reached:?}");
     }
 
     // A wait counts what the link sends, and the link sends a worker

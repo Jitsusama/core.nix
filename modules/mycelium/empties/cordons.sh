@@ -60,9 +60,12 @@ acts() {
 # laid where no cordon of the machine stands in it (`lay`). It keeps
 # how that ended (`wrote`): 75 where the lock wasn't had, another
 # number where the file couldn't be written, and then why
-# (`unwritten`).
+# (`unwritten`). It is written whole to a file mktemp makes beside
+# it, new and at a name nobody could lay ahead as a link, then
+# renamed over it, and the lock is opened to add, so one laid as a
+# link empties nothing.
 rewrites() {
-	local next="$cordons.new.$$"
+	local next
 	wrote=0 unwritten=""
 	(
 		flock -w 30 9 || exit 75
@@ -72,14 +75,19 @@ rewrites() {
 				END { exit !found }' "$cordons"; then
 			exit 0
 		fi
-		{
+		next=$(mktemp "$cordons.XXXXXXXX") || exit 1
+		if {
 			awk -v m="$from" -v lift="$1" '!(lift == "lift" && $1 == m &&
 				index($0, m " cordoned being emptied onto ") == 1)' "$cordons"
 			if [[ "$1" == lay ]]; then
 				printf '%s cordoned being emptied onto %s\n' "$from" "$to"
 			fi
-		} >"$next" && mv "$next" "$cordons"
-	) 9>"$cordons.lock" || wrote=$?
+		} >"$next" && mv "$next" "$cordons"; then
+			exit 0
+		fi
+		rm -f "$next"
+		exit 1
+	) 9>>"$cordons.lock" || wrote=$?
 	if ((wrote == 75)); then
 		unwritten="$cordons stayed locked 30 seconds; run it again"
 	elif ((wrote != 0)); then

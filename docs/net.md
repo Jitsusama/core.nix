@@ -911,20 +911,41 @@ in that line of its log in the folder `WRITERS_GATE_OUT` names. One that
 moves both names two, and the lesser room holds. Any other was joined
 on the newest of origin's main's first parents held by the commit its
 changed-checks pass was made at, itself or the earlier commit of the
-same change that speaks for it. A base a log names is held to being one
-of origin's main's first parents
+same change that speaks for it
 (`tools/merge-net/src/ready/merged/held/joined.rs`).
+
+A base a log names is held to git: it is the newest of origin's main's
+first parents the head holds, which is the merge base either gate
+writes. The log picks the room and nothing signs its folder, so a log
+written by a gate whose checkout held an older main, or laid by hand,
+names no roomier main than the one the head's tree stands on.
 
 That main's count is read as origin's main's is, from the log of the
 check's build there, and the check is built there for the first time
-where the machine never built it. A log names no line for a count that
-stands at its figure, which is read as the figure where the tree there
+where the machine never built it. That build runs that main's own
+code-health, built first where the store lacks it, so it is said as it
+begins and has the fifteen minutes one check has at the merge: stopped
+sooner it keeps nothing, and the next ask would stop at the same place.
+Where it fails, what it said is believed only if nix names a builder
+that ended as code-health does for a count over its figure. A log names
+no line for a count that stands at its figure, which is read as the figure where the tree there
 holds the count at one (`tests/rules/held-counts.nix`). A figure that
 differs at the merge, at origin's main or at the gate's main, a main or
-a count that can't be read, a pass lent by another head, and another
-check failing beside the count's each leave the head refused as before.
+a count that can't be read, a writers' gate lent by another head, which
+leaves no log of this one, and another check failing beside the count's
+each leave the head refused as before.
 A head whose rise fits neither room is told the larger of the two and
 how many lines to fold.
+
+A head whose rise couldn't be weighed against its gate's main is told
+why, in a line before its refusal: the folder that names no main, the
+build that failed or was stopped, the main nix said nothing of. The
+refusal still ends with origin's main's room and how many lines to
+fold, and without that line it read as a rise that fitted no room, so
+a writer folded and gated again for a main nix couldn't read in time.
+Where a build of the weighing was stopped, killed or never begun, or nix
+said nothing of the gate's main, nothing was learnt of the head: its no
+is written over no yes, as any no is that learnt nothing.
 
 So main may stand over a figure by the rises of the heads in flight:
 each fitted the room at its own gate's main, and two joined on one main
@@ -936,6 +957,21 @@ over a figure: its keeper
 sets it to main's count and 100 whenever main counts more than 100 under
 it, and a head joined before such a set is judged as before, against
 the room origin's main has.
+
+Known, and left as it is: the main a gate was joined on never ages. It
+is whichever main the head's pass holds, however old, so a head cut
+from a main that had room, after main went over, merges by that room as
+a head in flight that night did. Nothing caps how far over a figure
+main may stand by such heads; the figure's keeper, told of each merge
+that lands main over, is what answers it.
+
+What other heads pay while main stands over a figure: a run of
+`changed-checks` at a tree that holds that main fails on the count's
+check, as below, and each ask of `ready` behind it builds main too and
+then each failing check alone there, to name main's own red
+(`tools/merge-net/src/ready/merged/red.rs`). The fold is no merger's
+debt: the net names the merge the count crossed at, and the figure's
+keeper asks for a fold or moves the figure.
 
 The net tells the merge that crossed and holds nothing for it (What
 Holds Nothing). A yes that took main over a figure is kept there, in

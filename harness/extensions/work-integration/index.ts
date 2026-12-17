@@ -37,6 +37,7 @@ import {
 	treesHeldBySession,
 } from "./broker.ts";
 import { registerTreeSweeps } from "./sweep.ts";
+import { ownWorktrees } from "./tools/held.ts";
 import { registerWorkTool } from "./tools.ts";
 import { tellTakenTrees } from "./tree-taken.ts";
 import { registerTreeTrust } from "./tree-trust.ts";
@@ -71,6 +72,10 @@ export default function workIntegration(pi: ExtensionAPI) {
 		},
 		broker() {
 			return treeBroker();
+		},
+		ownWorktrees(session) {
+			const broker = treeBroker();
+			return ownWorktrees(broker, broker.held(), session);
 		},
 	};
 

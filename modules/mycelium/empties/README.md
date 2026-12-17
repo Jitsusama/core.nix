@@ -325,8 +325,10 @@ between. A release is decided from that file, runs later.
   machine's own declaration, which only root writes, by its act `cordon`,
   unless the list of machines says it holds the taint already; then the
   line `MACHINE cordoned being emptied onto MACHINE` in the file, written
-  whole beside it and renamed under the lock every writer of the file
-  takes (the file's name and `.lock`), waited for thirty seconds. Either
+  whole to a file `mktemp` makes new beside it and renamed under the lock
+  every writer of the file takes (the file's name and `.lock`, opened to
+  add, so one laid as a link empties nothing), waited for thirty seconds.
+  Either
   failing, the run ends 69 having asked no share and no carry, and says
   which and the way on. A line another laid for the machine is left as it
   is. A dry run, a run with no file named and one whose landing machine

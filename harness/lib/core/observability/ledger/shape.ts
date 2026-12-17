@@ -20,6 +20,18 @@ import type { TurnRecord } from "./types.ts";
 const SCHEMA = sqlFile(new URL("./schema.sql", import.meta.url));
 
 /**
+ * What keeps a shed row from being written again, made once the
+ * column the turns' guard reads is there.
+ */
+const SHED_GUARDS = sqlFile(new URL("./shed-guards.sql", import.meta.url));
+
+/**
+ * How many turns a row stands for, where a shedding rolled a day's
+ * into it (roll-turns.sql); null on a turn that is itself.
+ */
+const ROLLED_COLUMNS = [{ column: "rolled", type: "INTEGER" }] as const;
+
+/**
  * Columns added to `turns` after its first shape, each with the record
  * field it holds. Declared once, because the migration that adds them,
  * the insert that writes them and the fill that back-dates them onto a
@@ -199,6 +211,7 @@ const VIEWS = sqlFile(new URL("./views.sql", import.meta.url), {
 export async function shapeLedger(db: Db): Promise<void> {
 	await db.exec(SCHEMA);
 	await migrate(db);
+	await db.exec(SHED_GUARDS);
 	// Dropped and made again as one step: two openers doing so across
 	// each other had the second told a view already exists, and a
 	// reader between a drop and its making told there is no such view.
@@ -214,6 +227,7 @@ export async function shapeLedger(db: Db): Promise<void> {
  */
 async function migrate(db: Db): Promise<void> {
 	await addColumns(db, "turns", FACT_COLUMNS);
+	await addColumns(db, "turns", ROLLED_COLUMNS);
 	await addColumns(db, "days_said_elsewhere", ELSEWHERE_COLUMNS);
 }
 

@@ -1,8 +1,9 @@
 /**
  * The listing of every folder where the broker cuts its trees, read
  * from what this machine holds: the broker's records, the processes
- * that hold them, the last sweep's file of the trees it kept and
- * whatever claims its caller reads. `pi-sweep.ts --folders` runs it,
+ * that hold them, the last sweep's file of the trees it kept, its
+ * memories of the trees its rules kept and whatever claims its caller
+ * reads. `pi-sweep.ts --folders` runs it,
  * outside every host, and it changes nothing it reads.
  */
 
@@ -14,7 +15,7 @@ import {
 import { createTreeMemory, recallOff } from "../../lib/core/work/memory.ts";
 import { cutTreeDir, treeRecordDir } from "../../lib/internal/work-records.ts";
 import { sweepLockPath } from "./sweep.ts";
-import { readKept } from "./sweep-kept.ts";
+import { readKept, readRemembered } from "./sweep-kept.ts";
 
 /** The argument that asks the sweeper for the listing in place of a sweep. */
 const FOLDERS_FLAG = "--folders";
@@ -56,7 +57,9 @@ function whyNot(error: unknown): string {
  * List every folder under the trees as this machine stands, its sizes
  * walked for `withinMs`. The records are read with none dropped, as
  * the broker's own recall drops one whose tree is gone, and the
- * holders seen running are asked of that reading. `claimedBy` gives
+ * holders seen running are asked of that reading. A record's tree
+ * was last used at the later of the time its record keeps and its
+ * file's last write, which every ask of the tree makes. `claimedBy` gives
  * the quests that list each claimed tree, and throws why where it
  * can't. A size is an upper bound on a Mac, whose disk clones files.
  */
@@ -66,13 +69,22 @@ export async function listFolders(asked: {
 	platform?: NodeJS.Platform;
 }): Promise<FoldersListed> {
 	const dir = treeRecordDir();
+	const memory = createTreeMemory(dir);
 	const records = await recallOff(dir).catch(whyNot);
 	const held =
 		typeof records === "string"
 			? records
-			: await createTreeMemory(dir)
-					.heldNow(undefined, undefined, records)
-					.catch(whyNot);
+			: await memory.heldNow(undefined, undefined, records).catch(whyNot);
+	const usedAt = new Map<string, number>();
+	for (const tree of typeof records === "string" ? [] : records) {
+		const used = Math.max(
+			tree.usedAt ?? 0,
+			memory.askedAt(tree.path, tree.identity.key) ?? 0,
+			usedAt.get(tree.path) ?? 0,
+		);
+		if (used > 0) usedAt.set(tree.path, used);
+	}
+	const beside = dirname(sweepLockPath());
 	const paths = (trees: typeof held) =>
 		typeof trees === "string" ? trees : trees.map((tree) => tree.path);
 	return foldersListed({
@@ -80,7 +92,9 @@ export async function listFolders(asked: {
 		recorded: paths(records),
 		held: paths(held),
 		claimedBy: await asked.claimedBy().catch(whyNot),
-		said: readKept(dirname(sweepLockPath())),
+		said: readKept(beside),
+		remembered: readRemembered(beside),
+		usedAt,
 		cloned: (asked.platform ?? process.platform) === "darwin",
 		withinMs: asked.withinMs,
 	});

@@ -136,7 +136,7 @@ fn store_of(store: &Path, ids: &[&str]) {
 fn stood() -> Vec<String> {
     crate::lines::said()
         .into_iter()
-        .filter(|line| line.starts_with("mycelium: the quest store "))
+        .filter(|line| line.starts_with("mycelium: the store of hyphae "))
         .collect()
 }
 
@@ -144,7 +144,7 @@ fn stood() -> Vec<String> {
 /// with its fault.
 fn left_out(count: usize, named: &str) -> String {
     format!(
-        "mycelium: the quest store holds {count} folders a look left out for a fault of the \
+        "mycelium: the store of hyphae holds {count} folders a look left out for a fault of the \
          disk under each, so none is in a list until a look reads it: {named}"
     )
 }
@@ -263,9 +263,9 @@ fn a_ninth_folder_a_fault_would_leave_out_stops_the_look_and_the_index_stands() 
     assert_eq!(
         stood(),
         [format!(
-            "mycelium: the quest store can't be read, so its index stands as it was: at QEST-I, \
-             past the 8 folders a look leaves out for a fault of the disk under them (QEST-A, \
-             QEST-B, QEST-C, QEST-D, QEST-E, QEST-F, QEST-G, QEST-H): {io}"
+            "mycelium: the store of hyphae can't be read, so its index stands as it was: at \
+             QEST-I, past the 8 folders a look leaves out for a fault of the disk under them \
+             (QEST-A, QEST-B, QEST-C, QEST-D, QEST-E, QEST-F, QEST-G, QEST-H): {io}"
         )],
         "the log names the ninth, the most and the eight before it"
     );
@@ -319,7 +319,7 @@ fn a_look_that_left_a_folder_out_and_read_no_quest_stops_and_the_index_stands() 
     assert_eq!(
         stood().last(),
         Some(&format!(
-            "mycelium: the quest store can't be read, so its index stands as it was: no quest \
+            "mycelium: the store of hyphae can't be read, so its index stands as it was: no hypha \
              was read, each folder left out for a fault of the disk under it: QEST-A ({stale}), \
              QEST-B ({stale}), QEST-C ({stale})"
         )),
@@ -396,7 +396,7 @@ fn a_quest_left_out_goes_from_the_index_and_comes_back_at_the_look_that_reads_it
     assert_eq!(
         unsaid,
         [
-            "mycelium: a quest's README says a word shaped like a token, which its record leaves \
+            "mycelium: a hypha's README says a word shaped like a token, which its record leaves \
           unsaid: QEST-B's title (what a request's header carries)"
         ],
         "and its word left unsaid is said once, at the look that read it"

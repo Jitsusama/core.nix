@@ -1,13 +1,12 @@
-//! `mycelium sprout --fence strict`, which asks a worker's node for a
-//! lane declared strict whatever fence its asker's session runs in:
-//! said to a worker socket as its asker said it and only then;
-//! refused by the command at the node's own socket, which takes no
-//! fence for a sprout; refused for any fence but the strict one,
-//! since the word only tightens; and of a node from before the word,
-//! asked once and nothing in its stead, since the same ask without
-//! the word could start a lane looser than the one asked for. Only a
-//! cell's session says it, so the help asked at length lists it and
-//! the short one leaves it out.
+//! `mycelium sprout --fence strict`, which asks a node for a lane
+//! declared strict whatever fence its asker's session runs in: said
+//! to a worker socket and to the node's own as its asker said it and
+//! only then; refused for any fence but the strict one, since the
+//! word only tightens; and of a node from before the word, at either
+//! socket, asked once and nothing in its stead, since the same ask
+//! without the word could start a lane looser than the one asked
+//! for. Only a cell's session says it, so the help asked at length
+//! lists it and the short one leaves it out.
 //!
 //! A harness never writes a socket, it runs this command, so a
 //! session that wants a lane stricter than itself reaches its node
@@ -26,9 +25,9 @@ use sprout_before::{
 };
 
 a_sprout_read_before!(
-    /// At a node's own socket, which reads no word of a sprout's
-    /// fence: one asked it would refuse it as an ask it can't read.
-    OwnWithNoFence {
+    /// At a node's own socket, before a sprout said the fence it
+    /// asks for.
+    OwnBeforeFence {
         words, folder, from, asker, on, cwd, needs, tolerates, model, typed, behind, quest,
         unattended, once, surface, screen
     }
@@ -70,31 +69,82 @@ fn a_sprout_says_the_strict_fence_it_asks_for_to_a_worker_socket_and_only_where_
     }
 }
 
-// The node's own socket takes no fence for a sprout, and the same
-// ask without the word could start a lane looser than the one asked
-// for, so the command refuses before it asks and says what to do.
+/// What the command says where the node whose own socket it asked
+/// is from before a sprout said its fence there, whole: why nothing
+/// began, and where the word is taken until a build there reads it.
+const BEFORE_FENCE: &str = "the node here is from before --fence at its own socket, so nothing \
+                            was started, since without the word a looser lane could start; \
+                            ask from a worker's session, whose socket takes it, until a \
+                            build of mycelium here reads it";
+
+// A session fenced on the machine its person works at asks the
+// node's own socket, so the word goes there too, on the ask of one
+// that said it; one that said nothing sends no such key, and so
+// starts on a node from before the word, as it did.
 #[test]
-fn a_fence_asked_of_a_nodes_own_socket_is_refused_by_the_command_and_nothing_is_asked() {
+fn a_sprout_says_the_strict_fence_it_asks_for_to_a_nodes_own_socket_and_only_where_it_was_said() {
     let (home, rows) = checkout_on_tern();
-    let socket = home.path().join("own.sock");
-    let reads_none = as_a_node_reading::<OwnWithNoFence>(NOT_A_REQUEST, started_in(&rows));
-    let asked = node_answering(&socket, vec![reads_none]);
+    for (word, kept) in [
+        (&["--fence=strict"][..], Some(json!("strict"))),
+        (&[], None),
+    ] {
+        let socket = home.path().join(format!("own-{}.sock", word.len()));
+        let asked = node_answering(&socket, vec![always(started_in(&rows))]);
+        let own = socket.to_str().expect("a socket said in words");
+        let named = [&["--socket", own], word].concat();
 
-    let own = socket.to_str().expect("a socket said in words");
-    let named = ["--socket", own, "--fence=strict"];
-    let (ran, said) = worker_sprouts(home.path(), &rows, None, &named);
+        let (ran, said) = worker_sprouts(home.path(), &rows, None, &named);
 
-    assert!(!ran, "it is refused, not started: {said}");
-    assert!(
-        said.contains("this build's node takes --fence only from a worker's session, so nothing"),
-        "saying whose session it takes the word from: {said}"
-    );
-    assert!(
-        said.contains("ask again without it, or from a worker's session"),
-        "and ending on what its asker can do: {said}"
-    );
-    let asked = asked.lock().expect("the asks kept");
-    assert!(asked.is_empty(), "the node is asked nothing: {asked:?}");
+        assert!(
+            ran,
+            "the node's own socket is asked and it starts, saying {word:?}: {said}"
+        );
+        let ask = the_one_ask(&asked);
+        let sent = ask["Sprout"].get("fence");
+        assert_eq!(sent, kept.as_ref(), "its asker saying {word:?}: {ask}");
+    }
+}
+
+// A node from before the word refuses the whole ask at its own
+// socket as a request it can't read: naming the key, or naming the
+// sprout itself where it is from before a sprout was its own to
+// judge. Either way nothing began, and the same ask without the
+// word could start a lane looser than the one asked for, so the
+// command asks nothing more, not the start it judged here either,
+// and ends on where the word is taken.
+#[test]
+fn a_node_from_before_a_sprouts_fence_at_its_own_socket_is_asked_once_and_nothing_more() {
+    let (home, rows) = checkout_on_tern();
+    let reads_no_fence = || as_a_node_reading::<OwnBeforeFence>(NOT_A_REQUEST, started_in(&rows));
+    let judges_no_sprout = || {
+        let refusal = "not a request: unknown variant `Sprout`, expected `Start` or `Run`";
+        always(json!({"Err": refusal}))
+    };
+    let nodes = [
+        [reads_no_fence(), reads_no_fence()],
+        [judges_no_sprout(), always(started_in(&rows))],
+    ];
+    for (n, answers) in nodes.into_iter().enumerate() {
+        let socket = home.path().join(format!("own-before-{n}.sock"));
+        let asked = node_answering(&socket, answers.into());
+        let own = socket.to_str().expect("a socket said in words");
+        let named = ["--socket", own, "--fence=strict"];
+
+        let (ran, said) = worker_sprouts(home.path(), &rows, None, &named);
+
+        assert!(!ran, "node {n} started nothing: {said}");
+        assert!(
+            said.trim_end().ends_with(BEFORE_FENCE),
+            "of node {n} it ends on where the word is taken until then: {said}"
+        );
+        let ask = the_one_ask(&asked);
+        let sent = &ask["Sprout"]["fence"];
+        assert_eq!(
+            *sent,
+            json!("strict"),
+            "node {n}'s one ask said the word: {ask}"
+        );
+    }
 }
 
 // The word only tightens: a fence other than the strict one could

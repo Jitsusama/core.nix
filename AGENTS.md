@@ -140,7 +140,10 @@ main, the same checks are built once more there first, under that limit anew
 (`tools/merge-net/src/ready/merged/again.rs`). Where a builder fails at main too, each
 check is built alone there, fifteen minutes at most over all of them, and a head
 that fails only what main fails, and the same way, merges with main's red named:
-main's own red holds no head. On a Mac it builds none of them, says so,
+main's own red holds no head. Where the merge fails for a held count alone, it builds
+there twice more under that limit, and the count's check once at the main the head's gate
+was joined on where this machine never built it, fifteen minutes at most
+(`tools/merge-net/src/ready/merged/held/fits.rs`). On a Mac it builds none of them, says so,
 and the head passes unweighed. On any machine, a `merge-net` older than the one
 origin's main builds, asked of a head main doesn't hold yet, first builds main's and hands
 it the ask

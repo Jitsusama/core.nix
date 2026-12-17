@@ -10,6 +10,7 @@ import {
 	lstatSync,
 	mkdirSync,
 	realpathSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -253,4 +254,96 @@ it("lists and takes nothing: every entry stands as it did", () => {
 
 	expect(listed.lines, "a line for each folder").toHaveLength(2);
 	expect(namesUnder(dir), "what the trees' folder holds after").toEqual(before);
+});
+
+it("says which rule kept a folder a sweep's memories hold, when it judged it, and why where one was kept", () => {
+	const idle = tree("worktree-idle");
+	const ended = tree("worktree-ended");
+	const both = tree("worktree-both");
+
+	const { lines } = foldersListed(
+		ask({
+			said: {
+				at: "2026-12-16T16:42:30.806Z",
+				end: "ran",
+				kept: [{ path: both, why: "something still holds it" }],
+			},
+			remembered: [
+				{
+					path: idle,
+					by: "the idle rule",
+					at: Date.parse("2026-12-15T03:00:00.000Z"),
+				},
+				{
+					path: ended,
+					by: "the ended rule",
+					at: Date.parse("2026-12-14T09:30:00.000Z"),
+					why: "no branch or tag holds the commit it sits at",
+				},
+				// The last run's own word of a tree goes before a memory's.
+				{
+					path: both,
+					by: "the idle rule",
+					at: Date.parse("2026-12-15T03:00:00.000Z"),
+				},
+			],
+		}),
+	);
+
+	expect(
+		["worktree-idle", "worktree-ended", "worktree-both"].map(
+			(name) => fieldsOf(lines, name)[1],
+		),
+		"each folder's word from a sweep",
+	).toEqual([
+		"stays by the idle rule, judged 2026-12-15T03:00:00.000Z, which kept no why",
+		"stays by the ended rule, judged 2026-12-14T09:30:00.000Z: no branch or tag holds the commit it sits at",
+		"stays: something still holds it",
+	]);
+});
+
+it("says when each folder was made and its record last used, or that no record names it", () => {
+	const recorded = tree("worktree-recorded");
+	tree("laid-by-hand");
+	// As the disk says it, where it keeps the time a folder was made.
+	const made = (name: string): string => {
+		const at = lstatSync(join(dir, name)).birthtimeMs;
+		return at > 0
+			? `made ${new Date(at).toISOString()}`
+			: "made at a time its disk doesn't keep";
+	};
+
+	const { lines } = foldersListed(
+		ask({
+			recorded: [recorded],
+			usedAt: new Map([[recorded, Date.parse("2026-12-16T10:00:00.000Z")]]),
+		}),
+	);
+
+	expect(
+		["worktree-recorded", "laid-by-hand"].map(
+			(name) => fieldsOf(lines, name)[3],
+		),
+		"each folder's times",
+	).toEqual([
+		`${made("worktree-recorded")}; record last used 2026-12-16T10:00:00.000Z`,
+		`${made("laid-by-hand")}; no record`,
+	]);
+});
+
+it("says the newest write under a folder it sized whole, and that it reached none where it didn't", () => {
+	const path = tree("worktree-a");
+	const late = new Date("2030-01-02T03:04:05.000Z");
+	utimesSync(join(path, "0.txt"), late, late);
+
+	const whole = foldersListed(ask());
+	let looks = 0;
+	const short = foldersListed(ask({ withinMs: 0, clock: () => looks++ }));
+
+	expect(fieldsOf(whole.lines, "worktree-a")[4], "sized whole").toBe(
+		"newest write 2030-01-02T03:04:05.000Z",
+	);
+	expect(fieldsOf(short.lines, "worktree-a")[4], "not reached").toBe(
+		"newest write not reached",
+	);
 });

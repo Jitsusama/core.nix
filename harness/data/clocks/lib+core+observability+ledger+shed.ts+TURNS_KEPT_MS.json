@@ -1,0 +1,7 @@
+{
+	"name": "TURNS_KEPT_MS",
+	"where": "lib/core/observability/ledger/shed.ts",
+	"number": 60,
+	"unit": "d",
+	"why": "How long the ledger keeps a turn as itself before a shedding rolls it into one row for its day, session, model and kind with the cost summed: no reader asks for a single turn past sixty days."
+}

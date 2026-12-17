@@ -304,7 +304,7 @@ fn a_session_running_on_two_quests_works_each() {
             (&[], &[])
         ),
         [],
-        "whichever of its quests it works, HARBOR's work goes on"
+        "whichever of its hyphae it works, HARBOR's work goes on"
     );
 }
 
