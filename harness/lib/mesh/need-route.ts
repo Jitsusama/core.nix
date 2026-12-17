@@ -246,8 +246,7 @@ export const MOST_HOPS = 3;
 
 /**
  * How long after the last message along any of its ties an ended cell
- * may still own a need: six hours, the age a tie may reach and still
- * make a hub (hub-from-use.ts). It is an age, not a faded strength, so
+ * may still own a need: six hours. It is an age, not a faded strength, so
  * a crashed cell's busy tie to its orchestrator holds it no longer than
  * a quiet one. Ties never fade to nothing, so without it a cell that
  * crashed a week ago would own its words for as long as the node kept
