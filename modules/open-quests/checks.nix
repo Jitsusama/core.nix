@@ -17,7 +17,7 @@ let
   # evaluates a whole system, so the checks here share this one.
   named = account (bareNixos [
     self.nixosModules.workstation
-    { home-manager.users.someone.jitsusama.open-quests.into = "/kept/ledger"; }
+    { home-manager.users.someone.jitsusama.open-work.into = "/kept/ledger"; }
   ]);
   # One that serves local sites too, so the record that comes back is
   # laid as their page and kept.
@@ -26,7 +26,7 @@ let
     {
       home-manager.users.someone = {
         imports = [ self.homeModules.local-sites ];
-        jitsusama.open-quests.into = "/kept/ledger";
+        jitsusama.open-work.into = "/kept/ledger";
       };
     }
   ]);
@@ -43,7 +43,7 @@ let
     self.nixosModules.workstation
     {
       home-manager.users.someone.jitsusama = {
-        open-quests.into = "/kept/ledger";
+        open-work.into = "/kept/ledger";
         mycelium = {
           realm = "harbour";
           alsoJoins.strand = { };
@@ -174,8 +174,8 @@ onLinux {
   # and says a folder that is a link, can't be listed or holds more
   # names than a pass goes through as that, counted
   # (tests/own-lines-test.py), as the command itself, built.
-  open-quests-lists-what-the-person-said =
-    pkgs.runCommandLocal "open-quests-lists-what-the-person-said"
+  the-open-work-list-says-what-the-person-said =
+    pkgs.runCommandLocal "the-open-work-list-says-what-the-person-said"
       { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         python3 ${./tests/own-lines-test.py} ${pkgs.callPackage ./package.nix { }}/bin/open-quests
