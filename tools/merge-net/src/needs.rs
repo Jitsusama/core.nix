@@ -142,10 +142,19 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
 /// the merge, or says that none does. They are said to have moved from
 /// `base` only where `found` says that was read.
 fn whole_said(found: &rules::Needs, base: &str) -> String {
-    if found.tests.is_empty() {
-        return format!("no VM test it runs moved from {base}, so none runs whole first");
+    match (found.tests.is_empty(), found.moved) {
+        (true, true) => format!("no VM test it runs moved from {base}, so none runs whole first"),
+        (true, false) => {
+            "no area it touches names a VM test to run whole, so none runs whole first".to_owned()
+        }
+        (false, true) => {
+            format!("run these VM tests whole before merging, since they moved from {base}:")
+        }
+        (false, false) => format!(
+            "run these VM tests whole before merging; which of them moved from {base} wasn't \
+             read, so each one an area names runs:"
+        ),
     }
-    format!("run these VM tests whole before merging, since they moved from {base}:")
 }
 
 /// What a run that passed already named as moved from `merge_base` for
@@ -186,8 +195,8 @@ fn asked_said(asked: gated::Asked, head: &str, lent_by: Option<&str>) -> Option<
         (gated::Asked::Earlier, Some(lender)) => Some(format!(
             "(a run that passed at {}, an earlier head of this change that lends it its \
              second step, named what moved; of the change's files origin's main has since \
-             moved only pages and notes that step is lent across, so nothing was \
-             evaluated)",
+             moved only mycelium's pages, notes that step is lent across and files main and \
+             the change changed apart, so nothing was evaluated)",
             short(lender)
         )),
         (gated::Asked::Earlier, None) => Some(

@@ -2,20 +2,27 @@
 //! which of the files main has moved since the step is lent across.
 
 use super::{LENT, Lent};
+use crate::ready::which;
 
 /// Each of `shared` that the second step this ask lent its head,
 /// `lender`'s, is not lent across, or nothing where it lent none of
 /// `lender`'s: a gate's lend says nothing of it. The step is lent
-/// across a page the two are apart in and a note left out of both.
-/// Where none of `shared` is left, what `lender`'s run named as
-/// moved is the head's to be read (`earlier/mod.rs`).
+/// across each page of mycelium's, one the two are apart in and one
+/// git merged with no conflict alike, since the head holds the
+/// second as that merge, byte for byte; and across a note that is
+/// apart or left out of both. A note git merged is not one: Rust
+/// that takes it in makes it code, which is read only for a note
+/// apart. Where none of `shared` is left, what `lender`'s run named
+/// as moved is the head's to be read (`earlier/mod.rs`).
 pub fn beyond(lender: &str, shared: &[String]) -> Option<Vec<String>> {
     LENT.with_borrow(|kept| {
         let steps = kept
             .iter()
             .filter(|lent| lent.log.is_none() && lent.lender == lender);
         let rest = |lent: &Lent| -> Vec<String> {
-            let lends = |file: &String| lent.pages.contains(file) || lent.notes.contains(file);
+            let lends = |file: &String| {
+                lent.pages.contains(file) || lent.notes.contains(file) || which::page(file)
+            };
             shared.iter().filter(|file| !lends(file)).cloned().collect()
         };
         steps.map(rest).min_by_key(Vec::len)

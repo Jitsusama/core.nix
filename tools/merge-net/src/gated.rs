@@ -23,7 +23,8 @@
 //! its earlier pass had named, so that run is read for it too. So is
 //! the run of an earlier head whose second step `ready` lends the head
 //! across pages and notes main has moved since, and `needs` then says
-//! which head lent it (`ready/writers/lent.rs`).
+//! which head lent it and keeps it as `lender` in its line, which a
+//! line no head lent holds no such name in (`ready/writers/lent.rs`).
 //!
 //! Each `needs` keeps a line in `needs.jsonl` under the net's state folder,
 //! `{at, head, seconds, asked, list}`: when, the head, how long it took,
@@ -188,7 +189,7 @@ pub struct Said<'a> {
 /// The line kept for a `needs` on `head` at `at` that took `seconds`,
 /// with what it `said`.
 pub fn line(at: u64, head: &str, seconds: u64, asked: Asked, said: Said) -> String {
-    let said = serde_json::json!({
+    let mut kept = serde_json::json!({
         "at": at,
         "head": head,
         "seconds": seconds,
@@ -200,7 +201,10 @@ pub fn line(at: u64, head: &str, seconds: u64, asked: Asked, said: Said) -> Stri
         "there": said.there,
         "ready": said.ready,
     });
-    format!("{said}\n")
+    if let (Some(lender), Some(names)) = (said.lender, kept.as_object_mut()) {
+        names.insert("lender".to_owned(), lender.into());
+    }
+    format!("{kept}\n")
 }
 
 /// Keep a `needs` that began at `began`, `named` these tests and asked
