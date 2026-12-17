@@ -533,6 +533,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         say-back = script "say-back" ../../modules/quickshell/say-back.sh { };
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
         se-keys = script "se-keys" ../../modules/secure-enclave-signing/se-keys.sh { };
+        second-copy = script "second-copy" ../../modules/second-copy/second-copy.sh { };
         secure-boot-signed-check =
           script "secure-boot-signed-check" ../../modules/lanzaboote/signed-check.sh
             { };
