@@ -237,7 +237,7 @@ describe("lent-check-gate.sh on a cloud room", () => {
 
 	it.each([
 		"v2s-gcp-provide-pur3w9-1796380160",
-		"xskiff-cloud-room-pur3w9-1796380160",
+		"xv2s-gcp-provider-pur3w9-1796380160",
 		"V2S-GCP-PROVIDER-pur3w9-1796380160",
 		"v2s-gcp-provider",
 	])("takes %s for no room, however near a room's name", async (host) => {

@@ -23,6 +23,9 @@ machine's name has are a place's, told in its machines' config.
   config tells none or can't be read, so such a machine is still known
   as a cloud one. It goes whole once every machine's config tells the
   key.
+- **`said.ts`**: the layout on one line, for what reports a machine's
+  config, with what a told layout or a root that is a link leaves
+  unkept on this machine and what to tell instead.
 - **`place.ts`**: where a room's sessions cut the work tool's trees
   (a lane's own folder in the room's work folder, or home), the work
   folder every fence on a room keeps read-only, and the folders every
