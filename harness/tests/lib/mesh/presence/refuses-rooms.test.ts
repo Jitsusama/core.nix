@@ -265,6 +265,14 @@ describe("what a peer's presence says of rooms", () => {
 		peer.dispose();
 	});
 
+	it("is nothing of a tree in a checkout's hidden folder under its hypha's own name, though no record of its adding names it", async () => {
+		onQuest([treeAt("src", "app", ".worktrees", QUEST.toLowerCase())]);
+		const { presences, peer } = await peerHavingRead();
+
+		expect(presences.of(session)?.refusesRooms).toBeUndefined();
+		peer.dispose();
+	});
+
 	it("names a tree in a checkout's hidden folder that no record of its adding names, which its carry leaves", async () => {
 		onQuest([treeAt("src", "app", ".worktrees", "older")]);
 		const { presences, peer } = await peerHavingRead();

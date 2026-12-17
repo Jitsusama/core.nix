@@ -238,20 +238,40 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 		const { from, hidden } = home();
 		holdAddedTree(hidden, "s-adder", from.added);
 
-		expect(carryPlaces([hidden], from, [])).toEqual([hidden]);
+		expect(carryPlaces([hidden], from, [], QUEST)).toEqual([hidden]);
 	});
 
 	it("leaves out one no record of adding names, which a carry leaves where it stands", () => {
 		const { from, hidden } = home();
 
-		expect(carryPlaces([hidden], from, [])).toEqual([]);
+		expect(carryPlaces([hidden], from, [], QUEST)).toEqual([]);
+	});
+
+	it("takes in one no record of adding names that stands in a checkout's hidden folder under its hypha's own name", () => {
+		const { from } = home();
+		const older = join(
+			from.home,
+			"src",
+			"app",
+			".worktrees",
+			QUEST.toLowerCase(),
+		);
+		mkdirSync(join(older, ".git"), { recursive: true });
+
+		expect(carryPlaces([older], from, [], QUEST)).toEqual([older]);
+		expect(
+			carryPlaces([older], from, [], "QEST-20261210-OTHERP"),
+			"as another hypha's",
+		).toEqual([]);
 	});
 
 	it("leaves out one a record of the work tool's names too, which a carry names where it stands", () => {
 		const { from, hidden } = home();
 		holdAddedTree(hidden, "s-adder", from.added);
 
-		expect(carryPlaces([hidden], from, [realpathSync(hidden)])).toEqual([]);
+		expect(carryPlaces([hidden], from, [realpathSync(hidden)], QUEST)).toEqual(
+			[],
+		);
 	});
 
 	it("leaves out one in the trees a room's sessions share, which a room takes by its name", () => {
@@ -260,6 +280,6 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 		mkdirSync(join(shared, ".git"), { recursive: true });
 		holdAddedTree(shared, "s-adder", from.added);
 
-		expect(carryPlaces([shared], from, [])).toEqual([]);
+		expect(carryPlaces([shared], from, [], QUEST)).toEqual([]);
 	});
 });

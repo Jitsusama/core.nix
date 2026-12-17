@@ -203,6 +203,75 @@ describe("a tree its hypha added", () => {
 		});
 	});
 
+	// `tree-add` wrote no record before it wrote this one, and every
+	// tree it had cut by then stands under its hypha's own name.
+	it("goes placed with no record of its adding, from a checkout's hidden folder under its hypha's own name", async () => {
+		const at = machine();
+		const older = hidden(at, QUEST.toLowerCase());
+		lists(at, QUEST, [older]);
+		recorded(at, "s-last", QUEST);
+
+		expect(
+			await questTreesAlong(QUEST, "s-last", [], {
+				...at,
+				trees: treesOf(at),
+			}),
+		).toEqual({
+			go: [older],
+			left: [],
+			placed: [{ folder: older, place: placeOf(at, older), along: true }],
+		});
+	});
+
+	it("stays with no record of its adding under another hypha's name, which only a README says is this hypha's", async () => {
+		const at = machine();
+		const theirs = hidden(at, OTHER.toLowerCase());
+		lists(at, QUEST, [theirs]);
+		recorded(at, "s-last", QUEST);
+
+		expect(
+			await questTreesAlong(QUEST, "s-last", [], {
+				...at,
+				trees: treesOf(at),
+			}),
+		).toEqual({ go: [], left: [{ path: theirs, why: NO_RECORD }] });
+	});
+
+	it("stays with no record of its adding under its hypha's name outside a checkout's hidden folder", async () => {
+		const at = machine();
+		const loose = join(at.home, "src", QUEST.toLowerCase());
+		mkdirSync(join(loose, ".git"), { recursive: true });
+		lists(at, QUEST, [loose]);
+		recorded(at, "s-last", QUEST);
+
+		expect(
+			await questTreesAlong(QUEST, "s-last", [], {
+				...at,
+				trees: treesOf(at),
+			}),
+		).toEqual({ go: [], left: [{ path: loose, why: NO_RECORD }] });
+	});
+
+	// The name is read of the folder the disk has, so a link by the
+	// hypha's name sends nothing it leads to.
+	it("stays with no record of its adding where a link under its hypha's name leads to another folder", async () => {
+		const at = machine();
+		const apart = join(at.home, "src", "apart");
+		mkdirSync(join(apart, ".git"), { recursive: true });
+		const link = join(at.home, "src", "app", ".worktrees", QUEST.toLowerCase());
+		mkdirSync(join(link, ".."), { recursive: true });
+		symlinkSync(apart, link);
+		lists(at, QUEST, [link]);
+		recorded(at, "s-last", QUEST);
+
+		expect(
+			await questTreesAlong(QUEST, "s-last", [], {
+				...at,
+				trees: treesOf(at),
+			}),
+		).toEqual({ go: [], left: [{ path: link, why: NO_RECORD }] });
+	});
+
 	it("goes from wherever it lies once a record of the work tool's names it too", async () => {
 		const at = machine();
 		const added = hidden(at, "added");
