@@ -344,17 +344,6 @@ export async function settleAnew<T extends Ran, R>(
 		return drivesTook;
 	};
 
-	const keptBefore = await keptBytes(dir);
-	const needed = 3 * (kind.grows ?? 1) * keptBefore + SHRINK_SPARE_BYTES;
-	// A new file a killed run left is removed before this one writes
-	// its own, so its bytes are room.
-	const had = (deps.room ?? freeBeside)(dir) + leftBytes(ledger + kind.suffix);
-	if (had < needed) {
-		return refused(
-			`A ${kind.noun} needs ${needed} bytes free beside the ledger, and ${had} are.`,
-		);
-	}
-
 	let lost = false;
 	let changed = false;
 	let putBegun = false;
@@ -407,6 +396,21 @@ export async function settleAnew<T extends Ran, R>(
 				);
 			}
 			foldedFirst = { wal, folds: folded.folds };
+		}
+		// The first open of the ledger, and so after the fold above: an
+		// open commits the views, and with no reader in the way that
+		// commit's own checkpoint would fold a log left behind, under
+		// no cap and before the lease.
+		const keptBefore = await keptBytes(dir);
+		const needed = 3 * (kind.grows ?? 1) * keptBefore + SHRINK_SPARE_BYTES;
+		// A new file a killed run left is removed before this one writes
+		// its own, so its bytes are room.
+		const had =
+			(deps.room ?? freeBeside)(dir) + leftBytes(ledger + kind.suffix);
+		if (had < needed) {
+			return refused(
+				`A ${kind.noun} needs ${needed} bytes free beside the ledger, and ${had} are.`,
+			);
 		}
 		await deps.held?.("before");
 		const ran = await kind.run(ledger, now, {

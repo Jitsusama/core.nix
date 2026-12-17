@@ -242,8 +242,15 @@ describe("folding the new file's log into the ledger", () => {
 		await numbered();
 		await reader.exec("COMMIT");
 		const left = logBytes();
+		// Under a cap the fold would pass, nothing so much as opens the
+		// ledger: an open commits, and a commit can fold the log itself.
+		const capped = await numbered({ logBytes: 0, capBytes: 1 });
+		const after = logBytes();
 
 		await numbered({ logBytes: 0 });
+
+		expect(capped.kind).toBe("refused");
+		expect(after).toBe(left);
 
 		expect(left).toBeGreaterThan(0);
 		expect(record()).toMatchObject({
