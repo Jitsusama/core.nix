@@ -378,7 +378,8 @@ export function ownMission(
  * Who asked each question among `messages` that is put to the session
  * going by `own` addresses and that it has not answered, oldest first:
  * the open questions the mesh counts (unanswered.ts), so none older
- * than two hours, none a node signed and none from another realm.
+ * than two hours, none the machine's node vouched for as its own and
+ * none from another realm.
  * `aliases` gives every address a peer goes by, from any one of them.
  */
 export function putHereUnanswered(

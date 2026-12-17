@@ -258,6 +258,7 @@ fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
             sessions: set(&held),
             quests: set(&quests_held),
             untold: vec![ahead, large, listed, lost, odd, torn],
+            short: false,
         },
         "the markers of this boot and week weren't read as they say"
     );
@@ -306,6 +307,7 @@ fn a_marker_is_read_only_as_a_small_object_named_in_words() {
             sessions: set(&["s-most", "s-over", "s-list", "s-null", "s-seven"]),
             quests: set(&["QEST-20200101-LARGEA"]),
             untold,
+            short: false,
         },
         "markers of the largest size read, a byte more, no object and no name in words \
          weren't read as they say"
@@ -379,6 +381,7 @@ fn a_folder_of_markers_that_cannot_be_read_is_counted_and_one_not_there_is_not()
     fs::set_permissions(&parked, fs::Permissions::from_mode(0o755)).unwrap();
     let untold = Parks {
         untold: vec![parked.clone()],
+        short: true,
         ..Parks::default()
     };
     assert_eq!(
@@ -448,7 +451,7 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     let resting = Parks {
         sessions: set(&["s-parked", "s-named"]),
         quests: set(&["QEST-20261115-AAA111"]),
-        untold: Vec::new(),
+        ..Parks::default()
     };
     let ended = |_: u32, _: f64| false;
     assert_eq!(

@@ -1,8 +1,11 @@
 /**
  * mesh_sense's own words: what it says of itself before and after it
- * is loaded, and the line a refused want ends on. Kept apart
- * from the tool so the words a person asks in are read in one place.
+ * is loaded, the line a refused want ends on, and what it says of a
+ * wait that names its time. Kept apart from the tool so the words a
+ * person asks in are read in one place.
  */
+
+import { WAIT_MOST_SECONDS } from "../../../lib/mesh/sensed.ts";
 
 /**
  * What a refusal ends on where the session has a steward: the way to
@@ -53,6 +56,54 @@ export const refusedSaysRead = (
 	records.some((one) => one.state === "refused")
 		? "\n\nA refused want may be watched all the same: action read says how."
 		: "";
+
+/** The longest a wait that names its time lasts, in seconds: 55 minutes. */
+export const NAMED_WAIT_MOST_SECONDS = 3300;
+
+/**
+ * How long a wait asked for `asked` seconds lasts, with what its
+ * answer says after that where it is less than asked, and whether it
+ * names no time and so stands (`still`); or, for less than a second
+ * or more than its node allows, the words that refuse it.
+ *
+ * A wait's end starts a turn, and a turn reads the session's whole
+ * context: from the model's cache while that is kept, an hour from
+ * the session's last call, and written again at full price once it
+ * has gone. A wait could be asked for an hour, the longest its node
+ * allows, so its end came a moment after the cache went. One cell
+ * asked 31 such waits from 11 to 13 December 2026 and each woke it
+ * 60.1 minutes after its last turn; across the week of 10 to 16
+ * December, 97 wakes came 60 to 65 minutes after a cell's last turn
+ * and each wrote 170,000 to 250,000 tokens again.
+ *
+ * So a wait that names more than {@link NAMED_WAIT_MOST_SECONDS} ends
+ * then, and its answer says so. It is cut and not refused, since a
+ * refusal costs the cell a call to ask again for what it is given
+ * here. A wait that names no time is not this: it asks its node an
+ * hour at a time and an hour passing starts no turn. The tool's own
+ * description below still says the hour: it leads every request, so
+ * new words there would cost each running session its cache at the
+ * lay that brought them, more than they would save.
+ */
+export function namedWait(
+	asked: number | undefined,
+):
+	| { readonly still: boolean; readonly seconds: number; readonly cut: string }
+	| string {
+	const still = asked === undefined;
+	const whole = Math.floor(asked ?? WAIT_MOST_SECONDS);
+	if (!(whole >= 1 && whole <= WAIT_MOST_SECONDS)) {
+		return `A wait that names its time is asked for 1 to ${WAIT_MOST_SECONDS} seconds, and one past ${NAMED_WAIT_MOST_SECONDS} ends at ${NAMED_WAIT_MOST_SECONDS}; leave seconds out and it stands until word comes.`;
+	}
+	if (still || whole <= NAMED_WAIT_MOST_SECONDS) {
+		return { still, seconds: whole, cut: "" };
+	}
+	return {
+		still,
+		seconds: NAMED_WAIT_MOST_SECONDS,
+		cut: `, not the ${whole} asked: a wait that ends later wakes this session after the model's cache of it has gone, and it pays to write its whole context again`,
+	};
+}
 
 /**
  * What the tool says of itself. The line and the description's opening

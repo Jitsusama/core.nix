@@ -97,7 +97,13 @@
  * words, and first that it changed, under the count it had, which
  * their daemon reads as another ask and the bell as one it knows.
  * In a run no line of theirs began it is lowered instead, as they
- * left it, and their yes on it is for what it showed alone.
+ * left it, and their yes on it is for what it showed alone. All of
+ * this holds for a row a line of theirs left as for one they
+ * pressed, which opens with words of its own, and a yes they type
+ * is held to what they were shown or told as one they press is.
+ * Once a row is lowered so, or a yes let go, what the act asks now
+ * they were not shown: no typed yes is awaited for it
+ * ({@link leftNotShown}).
  *
  * Long because it is one record kept private to this file: what
  * raises a row, what answers it, what stands it again and what
@@ -129,6 +135,7 @@ import {
 	readKeptRows,
 	sweepKeptRows,
 	takeKeptRows,
+	touchKeptRows,
 	writeKeptRows,
 } from "./kept-rows.ts";
 
@@ -161,6 +168,9 @@ const ROW_LINE = "their yes on its row, ";
 const changedSince = (leave: string) =>
 	`Changed since you answered "${leave}". `;
 
+/** How such a row opens where a line they typed left it, and no press. */
+const CHANGED_TYPED = "Changed since you answered by typing. ";
+
 /** What the answer that leaves an act undone is called. */
 const LEAVE_IT = "Leave It";
 
@@ -181,15 +191,24 @@ interface Held {
 	readonly left?: true;
 	/**
 	 * Set with `left` where a line they typed left it, and no answer
-	 * on its row: the line was no yes that takes it.
+	 * on its row: the line was no yes that takes it. Set with `back`
+	 * where the row such a line left stands again.
 	 */
 	readonly line?: true;
 	/**
-	 * Set where its row stands again after they left it on its row
+	 * Set where its row stands again after they left it
 	 * ({@link backForTheirPress}): lowered by its session, it is as
 	 * they left it, and it is never asked anew for another thing.
 	 */
 	readonly back?: true;
+	/**
+	 * Set with `left` once its returned row was lowered for asking
+	 * another thing, or their yes to it was let go: what it asks now
+	 * they were not shown, so no line of theirs is awaited for it.
+	 */
+	readonly unshown?: true;
+	/** What it asked as its session was refused and told them so. */
+	readonly told?: string;
 	/** The line that left it, as they typed it, while this process lives. */
 	readonly said?: string;
 	/**
@@ -236,6 +255,21 @@ function leftAs(held: Held, line: boolean, said?: string): Held {
 		...(name === undefined ? {} : { name }),
 		...(held.row === undefined ? {} : { row: held.row }),
 	};
+}
+
+/** `held`, whose row stands again, as they had left it: by a line or on its row. */
+const leftAgain = (held: Held): Held =>
+	leftAs(held, held.line === true, held.said);
+
+/**
+ * What a yes to `held` is a yes to, where its row stands again
+ * after they left it: what the row shows it asks, and the act as
+ * they had left it. Ask before the row is lowered.
+ */
+function shownBy(held: Held): Pick<Yes, "asks" | "left"> {
+	return held.back && held.row?.asks !== undefined
+		? { asks: held.row.asks, left: leftAgain(held) }
+		: {};
 }
 
 /**
@@ -317,7 +351,11 @@ function rowsOf(state: Wanted): KeptRow[] {
 interface Yes {
 	readonly line: string;
 	readonly at: number;
-	/** What the row they pressed asked, where it stood again after they left it. */
+	/**
+	 * What they were shown or told the act asks: by its row, where
+	 * it stood again after they left it, or by its session, where
+	 * the yes is their next line after it told them.
+	 */
 	readonly asks?: string;
 	/** That row as they had left it, which it is again where the yes is let go. */
 	readonly left?: Held;
@@ -368,6 +406,8 @@ export interface HeldRow {
 	 * row: its words open by saying that it changed since their answer.
 	 */
 	readonly changed?: true;
+	/** Set where a line they typed left it, which those words then say. */
+	readonly line?: true;
 }
 
 /**
@@ -399,6 +439,11 @@ export function tellHeldThrough(
  * stood under that one's start, and keeps it once that one is gone.
  * Where `kept` says the count they answered it under (`past`), it
  * is said a start's count past that one.
+ * One raised again `through` a start has its want begin when `kept`
+ * says though another approval of this process began it first, as a
+ * look laid on disk does where its extension starts before this
+ * one: the park named the row by that start, and so does the answer
+ * that woke the session.
  * Answers what reads its name beside what lowers it.
  */
 function raiseRow(
@@ -408,6 +453,7 @@ function raiseRow(
 	at: number,
 	row: HeldRow,
 	kept: Pick<KeptRow, "raised" | "began"> & { readonly past?: number } = {},
+	through = false,
 ): Pick<Held, "lower" | "named"> {
 	const now = row.now ?? Date.now;
 	const wants = row.wants ?? sessionWants();
@@ -415,7 +461,11 @@ function raiseRow(
 	const id = idOf(session);
 	const teller = sessionCell<(text: string) => void>(TELLER, session);
 	const leave = oneLine(row.leave ?? LEAVE_IT);
-	const changed = row.changed ? changedSince(leave) : "";
+	const changed = !row.changed
+		? ""
+		: row.line
+			? CHANGED_TYPED
+			: changedSince(leave);
 	const said = `${changed}${HELD_SAID}${what}`;
 	const named = oneLine(row.yes);
 	const mark = createHash("sha256")
@@ -464,14 +514,10 @@ function raiseRow(
 				if (yes) {
 					// A row that stood again is answered for what it showed:
 					// said before it is lowered, while its name is known.
-					const shown =
-						held.back && held.row?.asks !== undefined
-							? { asks: held.row.asks, left: leftAs(held, false) }
-							: {};
 					state.yeses.set(key, {
 						line: `${ROW_LINE}"${named}"`,
 						at: now(),
-						...shown,
+						...shownBy(held),
 					});
 					state.held.delete(key);
 				} else {
@@ -486,15 +532,25 @@ function raiseRow(
 		`${changed}A session holds this for your word, since ${row.since ?? "no line you typed asks for it"}: ${what}. "${named}" is your word for it, good for half an hour, and the session does it at once.${row.more === undefined ? "" : ` ${row.more}`} "${leave}" leaves it undone and tells the session so.`,
 		false,
 		false,
-		moreOf(kept),
+		moreOf(kept, through),
 	);
 	return { lower, named: () => wants.namedAs?.(lower) };
 }
 
-/** The count a row is said under again, or past, as `kept` says one. */
-function moreOf(kept: { readonly raised?: number; readonly past?: number }) {
+/**
+ * The count a row is said under again, or past, as `kept` says one,
+ * and that it is raised `through` a start where `kept` says the
+ * start its want was kept under.
+ */
+function moreOf(
+	kept: Pick<KeptRow, "raised" | "began"> & { readonly past?: number },
+	through: boolean,
+) {
 	if (kept.past !== undefined) return { past: kept.past };
-	return kept.raised === undefined ? undefined : { raised: kept.raised };
+	if (kept.raised === undefined) return undefined;
+	return through && kept.began !== undefined
+		? { raised: kept.raised, through: true as const }
+		: { raised: kept.raised };
 }
 
 /**
@@ -556,14 +612,14 @@ function askedAnewBack(
 	row: HeldRow,
 ): boolean {
 	const state = wanted(session);
-	const left = leftAs(held, false);
+	const left = leftAgain(held);
 	held.lower?.();
 	if (state.theirLine === undefined || left.name === undefined) {
-		state.held.set(key, left);
+		state.held.set(key, { ...left, unshown: true });
 		keepRows(idOf(session), state);
 		return false;
 	}
-	standChanged(session, key, left.name, what, at, row);
+	standChanged(session, key, left.name, what, at, row, left);
 	return true;
 }
 
@@ -577,6 +633,15 @@ function askedAnewBack(
  * Its answers are marked by `at`, so none made to the row as it
  * was is read.
  */
+/** That a line of theirs left `held`, and the line, for its row standing again. */
+function lineOf(held: Held): Pick<Held, "line" | "said"> {
+	if (held.line !== true) return {};
+	return {
+		line: true,
+		...(held.said === undefined ? {} : { said: held.said }),
+	};
+}
+
 function standChanged(
 	session: ExtensionContext,
 	key: string,
@@ -584,15 +649,17 @@ function standChanged(
 	what: string,
 	at: number,
 	row: HeldRow,
+	was: Held,
 ): void {
 	const state = wanted(session);
 	const words = wordsOf(row, true);
+	const byLine = lineOf(was);
 	const raised = raiseRow(
 		session,
 		key,
 		what,
 		at,
-		{ ...row, changed: true },
+		{ ...row, changed: true, ...(was.line ? { line: true as const } : {}) },
 		{ raised: name.raised, began: name.since },
 	);
 	state.held.set(key, {
@@ -602,6 +669,7 @@ function standChanged(
 		...raised,
 		row: words,
 		back: true,
+		...byLine,
 	});
 	keepRows(idOf(session), state);
 }
@@ -624,7 +692,10 @@ function standChanged(
  * onto a fresh one, takes that one's rows first, named by `before`.
  * The file is written only where what stands differs from what it
  * said, so one that couldn't be read is left as it lies, and so is
- * one a row of which couldn't be said: the next start says it. A
+ * one a row of which couldn't be said: the next start says it. One
+ * left unwritten is dated from this start all the same, since a
+ * file goes by how long nothing wrote to it and a session that
+ * still starts is not gone. A
  * row this process held before keeps the time it has stood from, so
  * a park taken back holds the next park no longer. `row` gives
  * the wants and the clock, where they are not the session's own. The
@@ -671,14 +742,16 @@ function raiseKept(
 			state.held.set(key, leftAs(left, kept.line === true));
 			continue;
 		}
+		const byLine = kept.back && kept.line ? { line: true as const } : {};
 		try {
 			const raised = raiseRow(
 				session,
 				key,
 				what,
 				at,
-				{ ...words, typed, ...row },
+				{ ...words, typed, ...row, ...byLine },
 				kept,
+				true,
 			);
 			state.held.set(key, {
 				what,
@@ -692,6 +765,7 @@ function raiseKept(
 						? {}
 						: { stood: has.stood }),
 				...(kept.back ? { back: true as const } : {}),
+				...byLine,
 			});
 		} catch {
 			// A row that can't be said is left to be asked anew when its
@@ -701,6 +775,8 @@ function raiseKept(
 	}
 	const stands = rowsOf(state);
 	if (!unsaid && !isDeepStrictEqual(stands, read)) writeKeptRows(id, stands);
+	// Nothing written: the file is still of a session that started now.
+	else touchKeptRows(id, now);
 	sweepKeptRows(now, GONE_FOR_MS, id);
 }
 
@@ -739,11 +815,16 @@ export function answerWanted(
 			if (held.awaits !== true) continue;
 			state.held.set(key, { ...held, awaits: false });
 			if (!yes || !inside) continue;
-			state.yeses.set(key, { line: line.text, at: line.at });
+			state.yeses.set(key, {
+				line: line.text,
+				at: line.at,
+				...(held.told === undefined ? {} : { asks: held.told }),
+			});
 			took.push(held.what);
 			continue;
 		}
 		const left = oneAsk ? leftAs(held, true, line.text) : undefined;
+		const shown = shownBy(held);
 		held.lower?.();
 		answered = true;
 		const takes = yes && !held.left && inside;
@@ -753,7 +834,7 @@ export function answerWanted(
 		}
 		state.held.delete(key);
 		if (!takes) continue;
-		state.yeses.set(key, { line: line.text, at: line.at });
+		state.yeses.set(key, { line: line.text, at: line.at, ...shown });
 		took.push(held.what);
 	}
 	if (answered) keepRows(idOf(session), state);
@@ -776,26 +857,29 @@ export function yesTo(
 }
 
 /**
- * Whether their yes to the act `key` was given on a row that stood
- * again after they left it and showed another thing than `asks`,
- * what the act asks now. Such a yes is let go, since a yes of
+ * The line that said their yes to the act `key`, where they were
+ * shown or told another thing than `asks`, what the act asks now:
+ * by a row that stood again after they left it, or by its session
+ * before their next line. Such a yes is let go, since a yes of
  * theirs is never spent on more than they read, and the act is as
- * they left it on its row.
+ * they left it, with no typed yes awaited. Nothing where their yes
+ * stands, or none was given.
  */
 export function yesToOtherWords(
 	session: ExtensionContext,
 	key: string,
 	asks: string,
-): boolean {
+): string | undefined {
 	const state = wanted(session);
 	const yes = state.yeses.get(key);
-	if (yes?.asks === undefined || yes.asks === asks) return false;
+	if (yes?.asks === undefined || yes.asks === asks) return undefined;
 	state.yeses.delete(key);
-	if (yes.left !== undefined && !state.held.has(key)) {
-		state.held.set(key, yes.left);
+	const left = state.held.get(key) ?? yes.left;
+	if (left?.left === true) {
+		state.held.set(key, { ...left, unshown: true });
 		keepRows(idOf(session), state);
 	}
-	return true;
+	return yes.line;
 }
 
 /**
@@ -824,18 +908,26 @@ export function theirRunEnded(session: ExtensionContext, told: boolean): void {
  * Have their next line, where a yes, take the act `key` though they
  * left it: once for each leaving, from the end of the run that
  * refuses it and tells them ({@link theirRunEnded}), and never
- * where no window stands. Answers the line that left it as `said`,
- * where heard, or nothing where it awaits no line from now.
+ * where no window stands, nor where what it asks now they were not
+ * shown. `asks` is what it asks at this call, which is what its
+ * session tells them and so what that yes is a yes to. Answers the
+ * line that left it as `said`, where heard, or nothing where it
+ * awaits no line from now.
  */
 export function awaitTheirYes(
 	session: ExtensionContext,
 	key: string,
+	asks?: string,
 ): { readonly said?: string } | undefined {
 	const state = wanted(session);
 	const held = state.held.get(key);
 	if (held?.left !== true || held.typed === false) return undefined;
-	if (held.awaits !== undefined) return undefined;
-	state.held.set(key, { ...held, awaits: "soon" });
+	if (held.awaits !== undefined || held.unshown) return undefined;
+	state.held.set(key, {
+		...held,
+		awaits: "soon",
+		...(asks === undefined ? {} : { told: asks }),
+	});
 	return held.said === undefined ? {} : { said: held.said };
 }
 
@@ -848,12 +940,13 @@ export function awaitTheirYes(
  * that start a start's count past the one they answered, so the
  * press they gave is no answer to it and the bell reads it as the
  * ask said again; where nothing kept what it was known by, as a
- * row left before that was kept, it stays answered. Where that one
+ * row left before that was kept, it stays answered. Where either
  * asks another thing now, as `asked` says it, it stands with those
- * words and says first that it changed ({@link standChanged}); and
- * one that said so when they left it, asking the same since, says
- * it no more, under the count it had. Answers that line of theirs,
- * or nothing where no row was stood.
+ * words and says first that it changed ({@link standChanged}), or
+ * stays left where nothing kept its name, since other words under
+ * a new count would ring; and one that said so when they left it,
+ * asking the same since, says it no more, under the count it had.
+ * Answers that line of theirs, or nothing where no row was stood.
  */
 export function backForTheirPress(
 	session: ExtensionContext,
@@ -871,17 +964,16 @@ export function backForTheirPress(
 	if (pressed && name === undefined) return undefined;
 	const typed = held.typed !== false;
 	if (
-		pressed &&
-		name !== undefined &&
 		asked?.row.asks !== undefined &&
 		!asksTheSame(held, asked.what, asked.row.asks)
 	) {
-		standChanged(session, key, name, asked.what, now, asked.row);
+		if (name === undefined) return undefined;
+		standChanged(session, key, name, asked.what, now, asked.row, held);
 		return line;
 	}
 	// Words that say no more that it changed are other words: said
 	// under the count it had, as one that changed is, and marked anew.
-	const reworded = pressed && held.row.changed === true;
+	const reworded = held.row.changed === true;
 	const words = wordsOf(held.row, false);
 	const known =
 		name === undefined
@@ -905,7 +997,8 @@ export function backForTheirPress(
 		...raised,
 		row: words,
 		stood: now,
-		...(pressed ? { back: true as const } : {}),
+		back: true,
+		...lineOf(held),
 	});
 	keepRows(idOf(session), state);
 	return line;
@@ -940,7 +1033,7 @@ export function dropWanted(
 	const held = state.held.get(key);
 	if (what !== undefined && (held?.what !== what || held.left)) return;
 	if (held?.back) {
-		state.held.set(key, leftAs(held, false));
+		state.held.set(key, leftAgain(held));
 		held.lower?.();
 		keepRows(idOf(session), state);
 		return;
@@ -967,11 +1060,33 @@ export function leftOnItsRow(session: ExtensionContext, key: string): boolean {
 
 /**
  * Whether the row of the act `key` stands saying that what it asks
- * changed since they left it ({@link standChanged}).
+ * changed since they left it ({@link standChanged}): `typed` where
+ * a line they typed left it, `pressed` where they left it on its
+ * row, and nothing where it says no such thing.
  */
-export function saysItChanged(session: ExtensionContext, key: string): boolean {
+export function saysItChanged(
+	session: ExtensionContext,
+	key: string,
+): "typed" | "pressed" | undefined {
 	const held = wanted(session).held.get(key);
-	return held?.left !== true && held?.row?.changed === true;
+	if (held?.left === true || held?.row?.changed !== true) return undefined;
+	return held.line ? "typed" : "pressed";
+}
+
+/** Whether the row of the act `key` stands again after they left it. */
+export function standsAgain(session: ExtensionContext, key: string): boolean {
+	const held = wanted(session).held.get(key);
+	return held?.back === true && held.left !== true;
+}
+
+/**
+ * Whether they left the act `key` and what it asks now they were
+ * not shown: its returned row was lowered for asking another thing
+ * in a run no line of theirs began, or their yes to it was let go.
+ */
+export function leftNotShown(session: ExtensionContext, key: string): boolean {
+	const held = wanted(session).held.get(key);
+	return held?.left === true && held.unshown === true;
 }
 
 /**

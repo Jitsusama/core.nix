@@ -58,7 +58,7 @@
 import { Type } from "@sinclair/typebox";
 import { needNamed } from "../../../lib/mesh/group.ts";
 import { MOST_NOT_MINE, type NeedPut } from "../../../lib/mesh/need-onward.ts";
-import { atRest } from "../../../lib/mesh/need-passes-by.ts";
+import { atRest, restedCells } from "../../../lib/mesh/need-passes-by.ts";
 import {
 	LONGEST_WORD,
 	MOST_WORDS,
@@ -69,6 +69,7 @@ import {
 	saysWord,
 	wordsOf,
 } from "../../../lib/mesh/need-route.ts";
+import type { RestedCell } from "../../../lib/mesh/need-start.ts";
 import { stoppedBy } from "../../../lib/mesh/stop.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
 import { type StartSaid, startSaid } from "./need-start.ts";
@@ -141,6 +142,8 @@ export type NeedRead =
 			readonly note?: string;
 			/** The need its message carries to the cell found for it. */
 			readonly need?: NeedPut;
+			/** The cells at rest it passed by on its way to that cell. */
+			readonly atRest?: readonly RestedCell[];
 	  }
 	| { readonly refused: Answer };
 
@@ -215,7 +218,10 @@ export async function needRead(
 	// A cell for it, where this peer may start one: asked only of a need
 	// said with what it is about, since a text's words may be anything,
 	// and only where no listed cell works on any word of it.
-	const cellFor = async (said: string): Promise<StartSaid | undefined> => {
+	const cellFor = async (
+		said: string,
+		past: readonly RestedCell[] = [],
+	): Promise<StartSaid | undefined> => {
 		if (at.startForNeed === undefined || fromText) return undefined;
 		if (!STARTS_A_CELL.has(params.intent)) return undefined;
 		const came = await at.startForNeed({
@@ -226,6 +232,9 @@ export async function needRead(
 			text: params.text,
 			intent: params.intent,
 			at: now,
+			// The cells at rest it passed by, so the cell started reads their
+			// record first: told by the node's list, never the asker's words.
+			...(past.length > 0 ? { atRest: past } : {}),
 		});
 		return startSaid(came, asker, now);
 	};
@@ -294,6 +303,9 @@ export async function needRead(
 		);
 	}
 	const about = saidAs(found.words, written).join(" ");
+	// A cell named as ended that a presence lists was passed by at rest.
+	const passed = (found.ended ?? []).filter((one) => live.has(one));
+	const past = restedCells(passed, standing.present);
 	// Turned away by every cell that works on it, or by as many as it is
 	// sent on past: the network was asked and it is nobody's, so it
 	// starts a cell where this peer may, and is sent to no cell more.
@@ -308,7 +320,7 @@ export async function needRead(
 		const why = `${said}, ${spent ? "as many as a need is sent on past" : "and no other cell works on a word of it"}.`;
 		const holder = await heldAlready(why);
 		if (holder !== undefined) return holder;
-		const cell = await cellFor(saidAs(words, written).join(" "));
+		const cell = await cellFor(saidAs(words, written).join(" "), past);
 		if (cell?.holds) return held(why, cell);
 		return refused(
 			`${why} It is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Name the peers it is for by address. ${FIND_WHO_OWNS_IT}`,
@@ -334,11 +346,7 @@ export async function needRead(
 			true,
 		);
 	}
-	// A cell named as ended that a presence lists was passed by at rest.
-	const rested = atRestClauses(
-		(found.ended ?? []).filter((one) => live.has(one)),
-		rest.sealed,
-	);
+	const rested = atRestClauses(passed, rest.sealed);
 	const gone = (found.ended ?? []).filter((one) => !live.has(one));
 	const ended = `${rested.map((clause) => ` ${clause}.`).join("")}${endedText(gone)}`;
 	// On 24 November a need about "dates delivery" went by delivery alone,
@@ -390,7 +398,7 @@ export async function needRead(
 			const why = `${rested.join("; ")}, and no cell there to take it works on ${about}.`;
 			const holder = await heldAlready(why);
 			if (holder !== undefined) return holder;
-			const cell = await cellFor(saidAs(words, written).join(" "));
+			const cell = await cellFor(saidAs(words, written).join(" "), past);
 			if (cell?.holds) return held(why, cell);
 			unstarted = cell?.said ?? "";
 		}
@@ -435,6 +443,7 @@ export async function needRead(
 			by: found.by ?? [],
 			passed: turned,
 		},
+		...(past.length > 0 ? { atRest: past } : {}),
 	};
 }
 

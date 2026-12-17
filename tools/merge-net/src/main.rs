@@ -132,6 +132,7 @@ fn main() -> ExitCode {
         Asked::Ready { commit } => ready::stands::asked(&commit, &ready),
         Asked::Status => Ok(status::say()),
         Asked::RunAgain { commit } => rerun::again(&commit),
+        Asked::Read { commit, id } => ready::pull::his_side::write(&commit, &id),
     };
     done.unwrap_or_else(|why| {
         // Written: printed to a full log it panicked, ending 101, not failed.
@@ -307,6 +308,10 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
         eprintln!("merge-net: {held}");
         return Ok(ExitCode::FAILURE);
     }
+    if let Some(unread) = ready::pull::his_side::told(Path::new("."), commit, main)? {
+        eprintln!("merge-net: {unread}");
+        return Ok(ExitCode::FAILURE);
+    }
     let on_main = |base: &str| holds(base, main);
     if !holds(main, commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
@@ -388,8 +393,7 @@ fn may_merge_with(
     if let Err(said) = round_beside(commit, main, files).and_then(|()| {
         // Last, as the one step that builds: a head refused above is
         // refused without it. A pass lent across pages has them read.
-        let of = ready::merged::held::Head::by(commit, main, passes);
-        ready::merged::weighed(&of, &ready::writers::lent::with(passes, also))
+        ready::merged::weighed(commit, main, &ready::writers::lent::with(passes, also))
     }) {
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;

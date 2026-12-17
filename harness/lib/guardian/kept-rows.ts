@@ -28,7 +28,7 @@
  * written by a pi and by no command a session ran.
  */
 
-import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 import { sweepUnwritten } from "../internal/files/swept-daily.ts";
 import { stateDir } from "../internal/paths.ts";
@@ -60,9 +60,12 @@ export interface KeptRow {
 	readonly typed: boolean;
 	/** Set once they left it on its row: it is kept, and no row stands. */
 	readonly left?: true;
-	/** Set with `left` where a line they typed left it, and no answer on its row. */
+	/**
+	 * Set with `left` where a line they typed left it, and no answer on
+	 * its row, and with `back` where the row such a line left stands again.
+	 */
 	readonly line?: true;
-	/** Set where it stands again after they left it on its row, for their press. */
+	/** Set where it stands again after they left it, for their press. */
 	readonly back?: true;
 	/** What it asks, apart from why, where it is one ask however often tried. */
 	readonly asks?: string;
@@ -122,7 +125,7 @@ function rowFrom(data: unknown): KeptRow | undefined {
 		// One that doesn't say is taken by a typed yes, as a row is.
 		typed: data.typed !== false,
 		...(data.left === true ? { left: true as const } : {}),
-		...(data.left === true && data.line === true
+		...((data.left === true || data.back === true) && data.line === true
 			? { line: true as const }
 			: {}),
 		...(data.left !== true && data.back === true
@@ -183,6 +186,25 @@ export function writeKeptRows(
 		else writeWhole(file, `${JSON.stringify({ rows })}\n`, { mode: 0o600 });
 	} catch {
 		// A disk that takes no write: the row lives with its process.
+	}
+}
+
+/**
+ * Say that `session` started at `now` and found its rows as they
+ * are kept, so nothing was written: its file is dated from then, as
+ * a write would date it, since a sweep takes a file by when it was
+ * last written ({@link sweepKeptRows}) and a session that parks and
+ * wakes for a month writes none. Nothing where it keeps no file.
+ */
+export function touchKeptRows(
+	session: string,
+	now: number,
+	dir = keptRowsDir(),
+): void {
+	try {
+		utimesSync(fileOf(dir, session), now / 1000, now / 1000);
+	} catch {
+		// No file, or one that takes no date: it is swept by its last write.
 	}
 }
 
@@ -266,9 +288,10 @@ export function keptRowOf(
 /**
  * Take away each file nothing wrote to in `forMs`, but the one of
  * the session `but` names, and what a writer that died left staged:
- * a session whose rows nothing touched for that long is taken for
- * one that is gone, whose rows no start will raise. Once a day for
- * the machine, since each start of a session asks.
+ * a session whose rows nothing wrote for that long, and which has
+ * not started in it ({@link touchKeptRows}), is taken for one that
+ * is gone, whose rows no start will raise. Once a day for the
+ * machine, since each start of a session asks.
  */
 export function sweepKeptRows(
 	now: number,

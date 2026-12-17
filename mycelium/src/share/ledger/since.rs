@@ -163,6 +163,7 @@ fn rest_stands(was: &Ledger, is: &Ledger) -> bool {
         landed: _,
         weighed: _,
         by_workers: _,
+        bound: _,
     } = is;
     let folders = (&was.scratch, &was.readme_alone) == (scratch, readme_alone);
     let marks = (was.above, was.aside, &was.apart) == (*above, *aside, apart);

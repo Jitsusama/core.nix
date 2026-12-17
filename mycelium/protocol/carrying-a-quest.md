@@ -148,7 +148,16 @@ in order and says each step:
    with the paths that stayed behind named, and as `timed` how long
    its packing took, as How Long Each Act Took says), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
-   session held. A cell is read only with the done file it sits beside,
+   session held.
+   A done file may say as `sessionParent` the log its session's file
+   was rolled from: that key's `file` names it beside the done file,
+   and the key's `bytes` say how large it is. A harness says so where
+   the session's file it lays is a rolled one, which holds only what
+   the session needs to go on: little crosses before the session
+   starts, and the whole log follows. The node reads the key for one
+   thing, to send that log to a worker the carry goes to (A Shared
+   Quest); a done file without the key says its session's file is the
+   whole log. A cell is read only with the done file it sits beside,
    as that session starts there. A carry taken again here takes away
    the cells of sessions an earlier attempt started, so the node there
    should read a cell as soon as it has the done file beside it.
@@ -3518,10 +3527,17 @@ whose pressure can't be felt eases itself by this no more than by
 pressure.
 
 A machine with more work than cores waits no ten minutes. Where the
-last minute's load is at the machine's cores its node judges its
-processors saturated and the machine over them, whatever its
-pressure: a task asleep on memory it is kept from waits on no
-processor, and is in the load. At the second such look on end it
+last minute's load is at the machine's cores, and its kernel says
+that through half that minute some work waited on a processor or all
+its work waited at once on memory, its node judges its processors
+saturated and the machine over them, whatever its pressure of the
+last ten seconds. A task asleep on memory it is kept from waits on
+no processor, and is in the load. A task asleep on a disk, as a
+large build's writes hold many, is in the load too and wants no
+core, so a load of those beside idle cores says no machine over. A
+machine whose kernel says no minute of either stall is judged by its
+load alone, and its line says `with more work than cores by its load
+alone`. At the second such look on end it
 carries one session, chosen, paced and placed as one carried for busy
 cores, and its line says `NAME over at load N since TIME with more
 work than cores while OTHER has room`. At the first its line says,
