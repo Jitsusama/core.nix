@@ -569,6 +569,13 @@
 # figure's reviewer VM tests' lines are held 217 higher, at 51631, the
 # one file of that test and no more, so the room main had stays what
 # it was.
+# What that carry is for comes after it, once their maker is started
+# again: it hears of the carry, gives the quest where the session
+# landed and takes what the session writes there. Those steps start
+# from the state that test ends in, which a test of their own would
+# boot three machines and carry a session to reach again, so they are
+# that file's last three: VM tests' lines are held 61 higher, at 51692,
+# what the steps add and no more.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -585,7 +592,7 @@
   held = {
     duplicated-lines = 37900;
     suppressions = 715;
-    vm-test-lines = 51631;
+    vm-test-lines = 51692;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

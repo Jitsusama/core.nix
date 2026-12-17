@@ -1477,10 +1477,7 @@ async fn run_paced<S: Store>(
         stood: stood::Turns::default(),
         unread: beside::Unread::default(),
         asks: HashMap::new(),
-        carrying_back: CarryingBack {
-            booked: name_booked,
-            ..CarryingBack::default()
-        },
+        carrying_back: CarryingBack::over(name_booked, way.as_deref()),
         runs,
         runless,
         next_ask: 0,
@@ -6024,11 +6021,10 @@ impl<S: Store> End<S> {
         if std::mem::take(&mut self.unsaid) == store::Revived::Unsaid {
             store::unsaid_still(&self.store, &self.other);
         }
-        // A message is sent as the store's watch tells of it, and a watch
-        // can miss one and say nothing: a Mac's messages stopped crossing
-        // for 38 minutes on 22 November while its link stood. The mark
-        // below is where the next link begins its offer, so what was
-        // missed is offered first, or it would never cross.
+        // A message is sent as the store's watch tells of it, and a
+        // watch can miss one and say nothing, so a keep reads what was
+        // sent near it, and the week where none read it lately.
+        self.has.keeps();
         self.held_back.look_again();
         // This machine may have said since that it is a worker.
         self.send_its_own_held(true, writing).await?;
@@ -7983,7 +7979,7 @@ mod tests {
     use crate::steer;
     use crate::store::memory::Memory;
     use crate::wire::{By, Ran, Run, Start, Started};
-    use makers::{dialled_starting, made_by_tern};
+    use makers::{dialled_starting, made_by_tern, skiffs_end};
 
     #[test]
     fn a_runs_quest_crosses_the_link_as_its_node_said_it() {
@@ -50958,23 +50954,12 @@ mod tests {
     ) -> SkiffsLink {
         // Each link's last opening word names a session of its own.
         static LINKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let (near, pipe) = tokio::io::duplex(1 << 16);
-        let shaped = move |connection| Connection {
-            worker: far.reached_as_a_worker,
-            ..connection
-        };
-        let shares = (places_in(kept), shaped);
-        let end = if far.proved {
-            let by = Proven {
-                by: member("skiff"),
-                far: far.machine.to_owned(),
-            };
-            end_admitting((skiff, by), near, (kept, costs), shares)
-        } else {
-            end_shaped((skiff, "skiff"), near, (kept, costs), shares)
-        };
-        let (reading, mut writing) = tokio::io::split(pipe);
-        let lines = BufReader::new(reading).lines();
+        let (end, lines, mut writing) = skiffs_end(
+            skiff,
+            (kept, costs),
+            far,
+            (1 << 16, |connection| connection),
+        );
         let mark = format!("link-{}", LINKS.fetch_add(1, Ordering::Relaxed));
         says(&mut writing, &far.opening(&["lane-9"], &mark)).await;
         until(skiff, |store| {

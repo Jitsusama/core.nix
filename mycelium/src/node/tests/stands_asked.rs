@@ -12,6 +12,9 @@ use super::every_end::{
 use super::told_lost::{ended_here, started};
 use super::*;
 
+// Of one carried from a worker machine and brought back there.
+mod carried_back;
+
 /// A quest a session here works on.
 const QUEST: &str = "QEST-20261115-HARBOR";
 
@@ -273,6 +276,7 @@ fn the_line_of_an_end_says_its_rules_or_that_none_were_said() {
             since,
             by,
             how,
+            code: None,
             asked_by,
         };
         ended.to_string()

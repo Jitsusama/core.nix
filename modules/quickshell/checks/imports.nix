@@ -116,6 +116,7 @@
     "SessionReturns.js"
     "SessionStarts.js"
     "SessionWindows.js"
+    "StartRealm.js"
     "Viewers.js"
     "Waiting.js"
     "WantMoves.js"

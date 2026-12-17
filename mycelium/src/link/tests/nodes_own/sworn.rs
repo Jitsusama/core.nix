@@ -21,7 +21,15 @@ use super::*;
 const SECRET: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 /// What a key is derived under, of a machine's secret.
-const CONTEXT: &str = "mycelium 2026-12-17 the key a made worker swears its carries by";
+const CONTEXT: &str =
+    "mycelium 2026-12-17 the key a made worker swears its carries by, of its name and its way";
+
+/// The way a connection [`booked_by_a_make`] is dialled over.
+const WAY: &str = "a provider's";
+
+/// The way to another place, as a later make of a name is dialled
+/// over.
+const ANOTHER_WAY: &str = "a provider's other";
 
 /// When each carry here was made.
 const AT: &str = "2026-11-16T08:05:00Z";
@@ -52,13 +60,43 @@ const HERON: Far = Far {
     ..SIBLING
 };
 
-/// The key a machine whose secret is `secret` says `worker`, as it
-/// is written.
-fn key_of(secret: &str, worker: &str) -> String {
+/// The key a machine whose secret is `secret` says `worker`, one a
+/// make of its booked over `way`, as it is written: the worker's
+/// name and the way, each after its length in eight bytes, least
+/// first, hashed under what the secret derives.
+fn key_over(secret: &str, worker: &str, way: &str) -> String {
     let secret = blake3::Hash::from_hex(secret).expect("a secret is 64 hex digits");
     let under = blake3::derive_key(CONTEXT, secret.as_bytes());
-    let key = blake3::keyed_hash(&under, worker.as_bytes());
-    key.to_hex().to_string()
+    let mut hasher = blake3::Hasher::new_keyed(&under);
+    for word in [worker, way] {
+        hasher.update(&(word.len() as u64).to_le_bytes());
+        hasher.update(word.as_bytes());
+    }
+    hasher.finalize().to_hex().to_string()
+}
+
+/// The key a machine whose secret is `secret` says `worker`, one
+/// it dialled over [`WAY`].
+fn key_of(secret: &str, worker: &str) -> String {
+    key_over(secret, worker, WAY)
+}
+
+/// A connection as [`booked_by_a_make`] makes one, over the way to
+/// another place.
+fn booked_at_another_place(connection: Connection) -> Connection {
+    Connection {
+        way: Some(ANOTHER_WAY.to_owned()),
+        ..booked_by_a_make(connection)
+    }
+}
+
+/// A connection as [`booked_by_a_make`] makes one, whose dial names
+/// no way past its node.
+fn booked_over_no_way(connection: Connection) -> Connection {
+    Connection {
+        way: None,
+        ..booked_by_a_make(connection)
+    }
 }
 
 /// The line `from` swears, under the key the holder of [`SECRET`]
@@ -118,23 +156,7 @@ async fn skiff_linking_as(
     (shaped, swears): (Shaped, bool),
 ) -> SkiffsLink {
     static LINKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let (near, pipe) = tokio::io::duplex(1 << 18);
-    let as_reached = move |connection| Connection {
-        worker: far.reached_as_a_worker,
-        ..shaped(connection)
-    };
-    let shares = (places_in(kept), as_reached);
-    let end = if far.proved {
-        let by = Proven {
-            by: member("skiff"),
-            far: far.machine.to_owned(),
-        };
-        end_admitting((skiff, by), near, (kept, costs), shares)
-    } else {
-        end_shaped((skiff, "skiff"), near, (kept, costs), shares)
-    };
-    let (reading, mut writing) = tokio::io::split(pipe);
-    let lines = BufReader::new(reading).lines();
+    let (end, lines, mut writing) = skiffs_end(skiff, (kept, costs), far, (1 << 18, shaped));
     let mark = format!("sworn-{}", LINKS.fetch_add(1, Ordering::Relaxed));
     let opening = far.opening(&["lane-9"], &mark);
     let mut hello = serde_json::to_value(&opening[0]).expect("a hello is written");
@@ -189,7 +211,8 @@ fn lines_kept(entries: Option<Value>) -> Vec<Value> {
 // The machine that made a worker is the one end that can judge a
 // word the worker swore once the worker is gone, so it says each
 // worker it made a key only the two hold: its one secret hashed
-// with the worker's name, which keeps it nothing of any worker.
+// with the worker's name and the way its make booked it over,
+// which keeps it nothing of any worker.
 #[tokio::test(start_paused = true)]
 async fn a_worker_a_make_booked_is_said_the_key_it_swears_its_carries_by() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -207,7 +230,7 @@ async fn a_worker_a_make_booked_is_said_the_key_it_swears_its_carries_by() {
     assert_eq!(
         key,
         key_of(kept.trim(), "sand-box-1"),
-        "the key is skiff's secret hashed with the worker's name"
+        "the key is skiff's secret hashed with the worker's name and its way"
     );
     let mode = std::fs::metadata(&secret)
         .expect("its secret")
@@ -238,6 +261,64 @@ async fn a_worker_a_make_booked_is_said_the_key_it_swears_its_carries_by() {
         again.expect("a key was said")["key"],
         json!(key),
         "the worker linked again is said the key it was"
+    );
+}
+
+// A machine made again under a name is another machine, and a key
+// of the name alone would be the one the machine before it holds:
+// so each is said a key of its name and the way its make booked it
+// over, which a make at another place doesn't share.
+#[tokio::test(start_paused = true)]
+async fn a_worker_made_again_under_a_name_is_said_another_key() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut said = Vec::new();
+    for shaped in [booked_by_a_make as Shaped, booked_at_another_place] {
+        let skiff = Memory::default();
+        let (end, mut lines, writing) =
+            skiff_linking_as(&skiff, (dir.path(), false), MADE, (shaped, true)).await;
+        let says_a_key = |frame: &Frame| of_kind(frame, "SwearBy").is_some();
+        let heard = heard_until(&mut lines, says_a_key).await;
+        let key = heard.last().and_then(|said| of_kind(said, "SwearBy"));
+        let key = key.expect("a key was said")["key"].take();
+        said.push(key.as_str().expect("a key is text").to_owned());
+        drop((lines, writing));
+        hung_up(end).await;
+    }
+    let secret = places_in(dir.path()).state.join("sworn-secret");
+    let secret = std::fs::read_to_string(secret).expect("skiff keeps a secret");
+    assert_eq!(
+        said,
+        [
+            key_over(secret.trim(), "sand-box-1", WAY),
+            key_over(secret.trim(), "sand-box-1", ANOTHER_WAY),
+        ],
+        "each make of the name is said a key of the name and its own way"
+    );
+}
+
+// A key is of the way a make booked its worker over, so a dial
+// that booked a name and names no way has nothing to make one of:
+// a key of the name alone is the one every make of that name
+// would hold. Its worker is said none, and the log says so once.
+#[tokio::test(start_paused = true)]
+async fn a_worker_whose_dial_names_no_way_is_said_no_key_which_the_log_says_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let wayless = (booked_over_no_way as Shaped, true);
+    let (_end, mut lines, _writing) =
+        skiff_linking_as(&skiff, (dir.path(), false), MADE, wayless).await;
+    let heard = through_keeps(&mut lines, 3).await;
+    assert!(
+        !said_of_sworn(&heard),
+        "a worker whose dial names no way is said no key: {heard:?}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("is said no key to swear its carries by"),
+        [
+            "sand-box-1 is said no key to swear its carries by, since skiff's dial of it \
+          names no way its make booked it over; said once while this link stands"
+        ],
+        "the log says why once, however many minutes the link stands"
     );
 }
 

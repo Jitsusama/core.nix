@@ -127,6 +127,17 @@ long for the document itself. Each must be a regular file
 no databases, archives, packs, `.jsonl`, logs, traces or
 dumps. SVG counts as text.
 
+The harness keeps a few files of its own under
+`attachments/` too, one for each machine the hypha's
+sessions ran on: `notes-from-<machine>.json`,
+`runs-from-<machine>.json`, `changes-from-<machine>.json`,
+`sessions-from-<machine>.json`,
+`overlaps-from-<machine>.jsonl` and a look's copies under
+`looks/`. They are the record's own: no document need cite
+one, the name of one is never raw data whatever its type,
+and none is moved or removed by hand, since every machine
+the hypha is shared with reads them where they lie.
+
 Everything else belongs in the hypha's scratch folder, at
 `$XDG_CACHE_HOME/pi/agentic-harness.pi/quest-workspace/<ID>/`
 (`~/.cache/…` by default): clones, raw data, labs, runs,

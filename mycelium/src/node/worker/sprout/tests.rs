@@ -596,6 +596,7 @@ mod no_repository;
 mod nobody_attends;
 mod own_runtime;
 mod placed;
+mod realm_below;
 #[cfg(target_os = "linux")]
 mod realm_said;
 #[cfg(target_os = "linux")]
