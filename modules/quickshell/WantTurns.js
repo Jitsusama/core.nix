@@ -12,6 +12,17 @@
 // rung. What is kept of each such ask is its row, in a file of the
 // shell's own (Sessions.qml's turnRows), so a shell started again
 // rings for none a second time.
+//
+// The agents daemon lets an answer go too, one it kept for a session
+// that could not take it then: his yes grew old, the node refused it,
+// or its session, handed it at last, turned it back. The ask is then
+// served again as it was, saying when he answered and why the answer
+// could not be given, at the very raising that went by the bell: as
+// silent, and held on him the same. It rings once as an answer
+// turned back does, once for its row whichever of the two came
+// first, and is told by the daemon's own word for the why's kind,
+// never by its sentence (VV0WMB's ruling and DM2UB0's terms,
+// 2026-12-17).
 .pragma library
 .import "SessionLines.js" as SessionLines
 .import "Viewers.js" as Viewers
@@ -116,6 +127,101 @@ function visited(raisings, address) {
     return next;
 }
 
+// The kinds of why the daemon says an answer was let go for whose ask
+// is the one he answered, standing again (its wants/kept/let_by.rs).
+const LET_GO = ["aged", "node", "turned"];
+// And those whose ask is another asking, or no session's: what it
+// asks changed, it was raised anew, or its session ended. Each comes
+// to the bell as any ask does, or to none.
+const ASKED_ANEW = ["reworded", "raised", "ended"];
+
+// The answer of his the daemon let go that `thing` stands again for,
+// or null: when he gave it (`at`, as the daemon says the moment), why
+// it could not be given, on one line, and the why's kind (`by`), ""
+// where the daemon says none or a word that is none of these: a why
+// it has no word for yet is his to hear of all the same. The daemon
+// says these of the first thing a session asks alone.
+function letGo(thing) {
+    const at = thing?.answeredAt;
+    const why = thing?.answerRefused;
+    const timed = Number.isFinite(at) || (typeof at === "string" && at.trim() !== "");
+    if (thing?.beside === true || !timed || typeof why !== "string") {
+        return null;
+    }
+    const by = typeof thing.answerRefusedBy === "string" ? thing.answerRefusedBy.trim() : "";
+    if (ASKED_ANEW.includes(by)) {
+        return null;
+    }
+    return { at: String(at).trim(), why: why.replace(/\s+/g, " ").trim(),
+        by: LET_GO.includes(by) ? by : "" };
+}
+
+// The name the file keeps one let go under, so each is weighed once
+// through the shell's starts: its row and when he gave that answer.
+// "" for a thing that stands for none, or names no want.
+function letRow(address, thing) {
+    const gone = letGo(thing);
+    const row = rowOf(address, thing);
+    return gone === null || row === "" ? "" : `${row} ${gone.at}`;
+}
+
+// The rows with each of `names` (letRow's) kept as weighed.
+function weighedAt(rows, names) {
+    const next = Object.assign({}, rows);
+    for (const name of names.filter(one => one !== "")) {
+        next[name] = 1;
+    }
+    return next;
+}
+
+// The name the file keeps beside its rows once a shell that weighs
+// answers let go has heard the daemon: no row's, each of which opens
+// with an address in capitals. The first shell to weigh them finds
+// none, and whatever stands let go then rings for nothing: he met it,
+// or it would ring a row for each at the update that brought this. A
+// shell that finds the name rings once for one the file does not
+// hold, which was let go while no shell stood (DM2UB0's term,
+// 2026-12-17).
+const BEGUN = "answers let go are weighed";
+
+// Whether a shell before this one weighed them, as the file says.
+function begun(rows) {
+    return rows?.[BEGUN] === 1;
+}
+
+// The rows with each of `stood` (letRow's) kept as weighed and the
+// file saying that a shell weighs them from here.
+function begunWith(rows, stood) {
+    return Object.assign(weighedAt(rows, stood), { [BEGUN]: 1 });
+}
+
+// The rows kept of what stands no more, as the bell's gone names are
+// (WantRaisings.js's wantsKept), with what `standing` names and with
+// the file's word that a shell weighs answers let go.
+function rowsKept(rows, standing) {
+    return WantRaisings.wantsKept(rows, standing.concat([BEGUN]));
+}
+
+// One turning back may be told twice: by its session's own word, which
+// the launcher hears, and by the daemon, which lets the answer it kept
+// go as `turned`. `pairs` holds, by row, how many tellings wait for
+// their other: above nothing the session's words, below it the
+// daemon's. With one more of `by` (1 a word, -1 the daemon's): whether
+// it met the other that waited (`met`), and what waits after. Held in
+// memory, so a shell started between the two counts that one twice.
+function paired(pairs, row, by) {
+    const waits = pairs?.[row] ?? 0;
+    const met = row !== "" && (by > 0 ? waits < 0 : waits > 0);
+    const next = {};
+    for (const one of Object.keys(pairs ?? {}).filter(each => each !== row)) {
+        next[one] = pairs[one];
+    }
+    if (row !== "" && waits + by !== 0) {
+        next[row] = waits + by;
+    }
+    return { met, pairs: next };
+}
+
 // What becomes of an answer turned back (`turn`) as its ask stands:
 // "twice" where its row met one before (`times`, the file's count),
 // "rang" where the bell was asked for this raising already (`rang`),
@@ -162,9 +268,13 @@ function again(rows, row, by) {
         : Object.assign({}, rows, { [row]: (rows?.[row] ?? 0) + by });
 }
 
-// The journal's four counts of them since the shell began, none yet.
+// The journal's counts of them since the shell began, none yet: the
+// answers turned back heard, the bells rung and held for either kind,
+// those turned back past a row's first, and of those the daemon let
+// go, how many were weighed, how many said no kind, how many were
+// past their row's first and how many stood so as the shell began.
 function none() {
-    return { all: 0, rang: 0, held: 0, twice: 0 };
+    return { all: 0, rang: 0, held: 0, twice: 0, gone: 0, kindless: 0, again: 0, stood: 0 };
 }
 
 // The counts with one more answer turned back heard.
@@ -190,10 +300,29 @@ function belled(counts, bell) {
         : Object.assign({}, counts, { held: counts.held + 1 });
 }
 
-// The journal's line of the four, which is counted from it.
+// The counts once an answer the daemon let go for a why of kind `by`
+// came to `what`: one a word of its session told already ("paired")
+// is that turning back, counted then.
+function letTallied(counts, what, by) {
+    if (what === "paired") {
+        return counts;
+    }
+    return Object.assign({}, counts, { gone: counts.gone + 1,
+        kindless: counts.kindless + (by === "" ? 1 : 0),
+        again: counts.again + (what === "twice" ? 1 : 0) });
+}
+
+// The counts with `many` more that stood let go as the shell began.
+function stoodSo(counts, many) {
+    return many > 0 ? Object.assign({}, counts, { stood: counts.stood + many }) : counts;
+}
+
+// The journal's line of them, which is counted from it.
 function countsSaid(counts) {
     return `sessions: answers turned back: ${counts.all}; rang: ${counts.rang}; `
-        + `held and spent: ${counts.held}; turned back twice: ${counts.twice}`;
+        + `held and spent: ${counts.held}; turned back twice: ${counts.twice}; `
+        + `let go: ${counts.gone}; no kind: ${counts.kindless}; `
+        + `let go again: ${counts.again}; let go before the shell began: ${counts.stood}`;
 }
 
 // What the journal says came of one, by what it was weighed as.
@@ -203,6 +332,15 @@ const WEIGHED = {
     rang: "its ask, raised anew, came to the want bell by itself, so no second is asked",
     foot: "the launcher, open then, said so at its foot, so no want bell is asked",
     shown: "the window with his keys shows it, so no want bell is asked",
+    paired: "the agents daemon, letting it go, said so before, so nothing more is asked",
+};
+
+// And of one the daemon let go.
+const LET_WEIGHED = {
+    bell: WEIGHED.bell,
+    twice: "not the first answer to that ask to come back, so no want bell is asked",
+    shown: WEIGHED.shown,
+    paired: "its session's own word of it came before, so nothing more is asked",
 };
 
 // The journal's line of one answer turned back as its ask stands,
@@ -213,6 +351,26 @@ function weighedSaid(address, thing, shown, what) {
     return `sessions: an answer of his to ${Viewers.idSaid(address, shown)} `
         + `(${SessionLines.wantSaid(kind, shown)}) was turned back by its session: `
         + (WEIGHED[what] ?? WEIGHED.bell);
+}
+
+// The journal's line of one answer the daemon let go as its ask
+// stands, `thing` of the session at `address`, with the why's kind
+// as the daemon words it.
+function letSaid(address, thing, shown, what) {
+    const kind = (thing?.wants ?? "") === "" ? null : thing.wants;
+    const by = letGo(thing)?.by ?? "";
+    return `sessions: an answer of his to ${Viewers.idSaid(address, shown)} `
+        + `(${SessionLines.wantSaid(kind, shown)}) was let go by the agents daemon `
+        + `(${by === "" ? "no kind" : by}): ${LET_WEIGHED[what] ?? LET_WEIGHED.bell}`;
+}
+
+// What the notice of an ask whose answer the daemon let go says
+// beneath its summary, in the shell's words (`said`): that it is back
+// and why his answer could not be given, as the daemon says it.
+function letCardSaid(said, why) {
+    const gave = String(why ?? "").trim();
+    return gave === "" ? String(said?.askLetGo ?? "")
+        : String(said?.askLetGoBecause ?? "").replace("{why}", () => gave);
 }
 
 // What the notice of such an ask says beneath its summary, in the
