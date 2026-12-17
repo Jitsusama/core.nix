@@ -7727,7 +7727,11 @@ the field, and begins nothing. The command asks that node nothing
 in its stead and ends `Until then ask again without --screen, for a
 session pi draws`: an asker that can show a session pi draws asks
 once more without the word and says that it did, and one that
-can't starts nothing.
+can't starts nothing. A command that sets
+`PI_REALM_CHOSEN_BY=sprout` last before `pi`, after `PI_SCREEN=none`
+where it has that, is a sprout's own still, once, there, with that
+value, by which its session's presence says a sprout chose its
+realm; a node takes that word and has no sprout's command say it.
 `quest_as` is the id its session's quest is made under, where its
 asker names one: an id the asker minted for a quest no session has
 made, so it can say the new cell's address, the id's last part,
