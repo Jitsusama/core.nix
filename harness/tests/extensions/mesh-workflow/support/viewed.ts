@@ -82,7 +82,7 @@ export async function viewedAndSeated(quest: string) {
 				key === "notify" ? (text: string) => told.push(text) : () => undefined,
 		},
 	);
-	const { fire, entries } = await startSession(
+	const { fire, emit, entries } = await startSession(
 		{},
 		{
 			hasUI: true,
@@ -115,5 +115,5 @@ export async function viewedAndSeated(quest: string) {
 		writeFileSync(`${name}.tmp`, JSON.stringify({ to: "skiff", ...said }));
 		renameSync(`${name}.tmp`, name);
 	};
-	return { told, steered, window, fire, entries };
+	return { told, steered, window, fire, emit, entries };
 }

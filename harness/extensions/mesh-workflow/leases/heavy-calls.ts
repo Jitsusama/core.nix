@@ -144,6 +144,19 @@ export interface HeavyCalls {
 	held(): readonly HeavyCall[];
 }
 
+/**
+ * Whether `command` only waits as this machine reads one, so it
+ * claims no heavy work in the background. A sleep until a clock time
+ * works a sum on names, which the wider reader refuses, and it waits
+ * as surely as any other. Either reader takes a program the machine's
+ * setting names.
+ */
+export function waitsHere(command: string): boolean {
+	return (
+		onlyWaits(command, waitProgramHere) || isTimedWait(command, waitProgramHere)
+	);
+}
+
 /** A call still running, and the heavy work it claimed. */
 export type HeavyCall = readonly [toolCallId: string, subject: string];
 
@@ -222,14 +235,7 @@ export function createHeavyCalls(
 			const jobId = handedOffAs(content);
 			if (jobId === undefined) ended(toolCallId);
 			else if (!calls.has(toolCallId) && command !== undefined) {
-				// A sleep until a clock time works a sum on names, which the
-				// wider reader refuses, and it waits as surely as any other.
-				// Either reader takes a program the machine's setting names.
-				if (
-					onlyWaits(command, waitProgramHere) ||
-					isTimedWait(command, waitProgramHere)
-				)
-					waiting.set(toolCallId, bareJob(jobId));
+				if (waitsHere(command)) waiting.set(toolCallId, bareJob(jobId));
 				else background(toolCallId, jobId, command);
 			}
 		},

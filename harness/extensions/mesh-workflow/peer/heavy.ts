@@ -28,6 +28,7 @@ import {
 } from "../leases.ts";
 import { waitsInPresence } from "./carry-tells.ts";
 import { delivered, type MeshState } from "./mesh.ts";
+import { barredByOrder, lookOnceFree } from "./order-bars.ts";
 
 /** Claim what this peer's tool calls change and run, over pi's events. */
 export function watchHeavyWork(m: MeshState) {
@@ -58,7 +59,11 @@ export function watchHeavyWork(m: MeshState) {
 			})
 			// The lease only tells other peers; a board that can't be written
 			// must not fail the heavy call it announces.
-			.catch(() => {});
+			.catch(() => {})
+			// Given up on the board, where a look at an order reads it.
+			.then(() => {
+				if ("release" in event) freed();
+			});
 
 	// The calls a reload carried over from the runtime before this one.
 	for (const [call, job] of takeWaitingCalls()) m.waitingCalls.set(call, job);
@@ -81,6 +86,8 @@ export function watchHeavyWork(m: MeshState) {
 		() => heavyTold,
 	);
 	const callNotes = createCallNotes();
+	// An ordered carry that stands goes as the last heavy call ends.
+	const freed = lookOnceFree(() => m.ordering, heavyCalls);
 
 	// A change claims its file, and a peer reaching for a file another is
 	// changing goes ahead beside them, told who on its result. A git
@@ -92,6 +99,14 @@ export function watchHeavyWork(m: MeshState) {
 		async (event, called): Promise<ToolCallEventResult | undefined> => {
 			try {
 				if (isToolCallEventType("bash", event)) {
+					// A new background command would hold a session whose
+					// ordered carry stands: it runs nothing and is told why.
+					const barred = barredByOrder(
+						m.ordering?.stands(),
+						m.peer?.session,
+						event.input,
+					);
+					if (barred !== undefined) return { block: true, reason: barred };
 					const cwd = sessionCwd(called);
 					// The command as it will run: a VM check bound for the
 					// builder is no VM work here to lease (send.ts).
