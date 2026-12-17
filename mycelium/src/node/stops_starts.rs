@@ -51,8 +51,9 @@
 //! file of root's names ([`fills`]).
 //! Each look's line of such a node says, for every machine the
 //! file names, the one thing that kept the look from stopping it
-//! ([`whys`]), and of one that reads stopped the one thing that
-//! holds its start ([`unstarted`]).
+//! ([`whys`]), and of one that reads stopped, or that the node
+//! keeps as having left its records, the one thing that holds its
+//! start ([`unstarted`], [`left_unstarted`]).
 //!
 //! A node that looks asks for its own machine to be stopped where
 //! root armed it for that by another file, its look would stop its
@@ -85,6 +86,7 @@ mod cordons;
 mod empties;
 mod fills;
 mod left;
+mod left_unstarted;
 mod needs;
 mod passes;
 mod starts;
@@ -706,6 +708,9 @@ impl<S: Store> Shared<S> {
                 let leaving = &mut hands.starting.leaving;
                 self.keeps_left(&may, leaving, &folder).await;
                 self.unstarted(&line, &may, &held, &folder, &mut machines)
+                    .await;
+                let left = (&held, &hands.starting.leaving, Instant::now());
+                self.left_unstarted(&line, &may, left, &folder, &mut machines)
                     .await;
                 self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
                 let held = (&hands.stopping, &mut hands.starting);
