@@ -1,8 +1,8 @@
 /**
  * A panel is its call's, whichever gate showed it.
  *
- * A gate that shows its own panel passes no guard: a Tool Gateway
- * write's does, and on 17 December one stood for 149 seconds after
+ * A gate that shows its own panel passes no guard: a write that
+ * asks its own leave does, and on 17 December one stood for 149 seconds after
  * the script that asked was stopped, where nothing read the call's
  * signal and the away tool's withdraw saw no panel. Every panel
  * passes `promptSingle` or `promptTabbed`, so the following is
@@ -31,7 +31,7 @@ import { type PiScreen, pinStdout, piScreen } from "../pi-screen.ts";
 const COLUMNS = 120;
 const ROWS = 30;
 
-/** A gate's own panel, as a Tool Gateway write's is: no closer. */
+/** A gate's own panel, as such a write's is: no closer. */
 const gate = (name: string): SinglePromptConfig => ({
 	title: name,
 	content: () => [`${name} body`],
