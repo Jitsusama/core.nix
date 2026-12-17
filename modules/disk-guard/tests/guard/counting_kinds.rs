@@ -751,12 +751,12 @@ fn a_root_on_a_mount_served_from_elsewhere_is_no_disk_s_and_is_looked_at_no_furt
     // none begun again: said as a night that counted nothing, every
     // night of a machine whose roots are a share's named a mend that
     // nobody can make.
-    let lone = Home::new();
-    let mut config = lone.config("100%", "100%");
+    let solitary = Home::new();
+    let mut config = solitary.config("100%", "100%");
     (config.scope, config.account.hours) = (Scope::System, None);
-    let share = lone.root.join("share");
+    let share = solitary.root.join("share");
     also(&mut config, "shared", &share);
-    let (mut guard, heard, asked) = answering(&lone, config, |_| Ok(None));
+    let (mut guard, heard, asked) = answering(&solitary, config, |_| Ok(None));
     let refused: Placing = Arc::new(move |_| Err(disk_guard::pool::away(&share)));
     guard.count_placed_with(refused);
     until(&mut guard, NIGHT, &|| !heard.lock().unwrap().is_empty());
