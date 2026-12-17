@@ -2,12 +2,12 @@
  * What a ledger sheds: tool calls, inner calls and dropped calls' marks
  * past thirty days, leaving how many of each tool a day held, and turns
  * past sixty days, rolled to a row a day, session, model and kind with
- * their cost summed. It is cut in pieces, a writer between them loses
- * nothing, a log read again gives no shed row back, and neither a
+ * their cost summed. It is shed whole or not at all, into a new
+ * file put in the ledger's place; a log read again gives no shed row back, and neither a
  * session, a rolled row nor a day's counts is ever shed.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -77,8 +77,6 @@ describe("a ledger's shedding of calls", () => {
 		]);
 		expect(shed.tables.find((t) => t.table === "tool_calls")).toMatchObject({
 			shed: 3,
-			pieces: 1,
-			whole: true,
 		});
 		expect(shed.before.calls).toBe(daysAgo(30));
 	});
@@ -152,7 +150,6 @@ describe("a ledger's rolling of turns", () => {
 		]);
 		expect(shed.tables.find((t) => t.table === "turns")).toMatchObject({
 			shed: 4,
-			whole: true,
 		});
 		expect(shed.before.turns).toBe(daysAgo(60));
 	});
@@ -291,114 +288,37 @@ describe("what a shedding never takes", () => {
 	});
 });
 
-describe("a shedding's pieces", () => {
-	it("cuts by rows no more than asked, and a session writing between them loses nothing", async () => {
-		await store.recordCalls(
-			[1, 2, 3, 4, 5, 6].map((n) => callAged(`old-${n}`, 40)),
-		);
-		const writer = await openTurnStore(path);
-		const seen: number[] = [];
-		let wrote = 0;
+describe("a shedding into a new file", () => {
+	it("reads the same to a session that held the ledger open all along, its kept rows on their rowids", async () => {
+		await store.recordCalls([
+			callAged("old-1", 40),
+			callAged("young-1", 3),
+			callAged("old-2", 41),
+			callAged("young-2", 2),
+		]);
+		const rowids = () =>
+			readRows<{ digest: string; rowid: number }>(
+				path,
+				"SELECT digest, rowid FROM tool_calls ORDER BY rowid",
+			);
+		const before = await rowids();
 
-		const shed = await shedLedger(path, {
-			now: NOON,
-			pieceRows: 2,
-			capture: async (_table, rows) => {
-				seen.push(rows.length);
-				wrote += 1;
-				await writer.recordCalls([callAged(`new-${wrote}`, 0)]);
-				await writer.recordTurns([turnAged(`turn-${wrote}`, 0)]);
-			},
-		});
-		await writer.close();
+		await shedLedger(path, { now: NOON });
 
-		expect(seen).toEqual([2, 2, 2]);
-		expect(shed.tables.find((t) => t.table === "tool_calls")).toMatchObject({
-			shed: 6,
-			pieces: 3,
-		});
 		expect((await store.queryCalls()).map((c) => c.digest)).toEqual([
-			"new-1",
-			"new-2",
-			"new-3",
+			"young-1",
+			"young-2",
 		]);
-		expect((await store.total()).turns).toBe(3);
+		expect(await rowids()).toEqual(
+			before.filter((row) => row.digest.startsWith("young")),
+		);
+		expect(
+			existsSync(`${path}.shed`),
+			"no new file is left beside the ledger",
+		).toBe(false);
 	});
 
-	it("hands each piece's rows over before it takes them", async () => {
-		await store.recordCalls([callAged("old", 40)]);
-		const held: unknown[] = [];
-
-		await shedLedger(path, {
-			now: NOON,
-			capture: async (table, rows) => {
-				held.push(table, rows[0]?.digest, (await store.queryCalls()).length);
-			},
-		});
-
-		expect(held).toEqual(["tool_calls", "old", 1]);
-	});
-
-	it("keeps the rows of a piece it could not hand over", async () => {
-		await store.recordCalls([callAged("old", 40)]);
-
-		await expect(
-			shedLedger(path, {
-				now: NOON,
-				capture: () => {
-					throw new Error("The disk is full.");
-				},
-			}),
-		).rejects.toThrow("The disk is full.");
-
-		expect((await store.queryCalls()).map((c) => c.digest)).toEqual(["old"]);
-		expect(await counts()).toEqual([]);
-	});
-
-	it("pauses at a piece's end when told, and the next run takes the rest", async () => {
-		await store.recordCalls([1, 2, 3, 4].map((n) => callAged(`old-${n}`, 40)));
-		await store.recordTurns([turnAged("a", 70)]);
-
-		const paused = await shedLedger(path, {
-			now: NOON,
-			pieceRows: 2,
-			pause: () => "The apps' memory stalled.",
-		});
-
-		expect(paused.paused).toBe("The apps' memory stalled.");
-		expect(paused.tables).toEqual([
-			expect.objectContaining({
-				table: "tool_calls",
-				shed: 2,
-				pieces: 1,
-				whole: false,
-			}),
-		]);
-		expect((await store.queryCalls()).length).toBe(2);
-
-		const rest = await shedLedger(path, { now: NOON, pieceRows: 2 });
-
-		expect(rest.paused).toBeUndefined();
-		expect(await store.queryCalls()).toEqual([]);
-		expect((await turnRows()).map((r) => r.rolled)).toEqual([1]);
-	});
-
-	it("says how long its longest piece held the ledger", async () => {
-		await store.recordCalls([callAged("old", 40)]);
-		const ticks = [100, 130, 200, 200, 200, 200, 200, 200];
-
-		const shed = await shedLedger(path, {
-			now: NOON,
-			clock: () => ticks.shift() ?? 300,
-		});
-
-		expect(shed.tables.find((t) => t.table === "tool_calls")).toMatchObject({
-			longestMs: 30,
-			lockMs: 30,
-		});
-	});
-
-	it("walks past rows out of time's order and stops at rows young enough to keep", async () => {
+	it("takes an old row wherever it stands, behind younger ones too", async () => {
 		await store.recordCalls([
 			callAged("old-1", 40),
 			callAged("young-1", 3),
@@ -411,19 +331,117 @@ describe("a shedding's pieces", () => {
 
 		const shed = await shedLedger(path, { now: NOON, pieceRows: 2 });
 
-		// The piece that held only young rows ended the walk, so the old
-		// row behind it waits until the rows before it are old too.
 		expect((await store.queryCalls()).map((c) => c.digest)).toEqual([
-			"behind",
 			"young-1",
 			"young-2",
 			"young-3",
 			"young-4",
 		]);
-		expect(shed.tables.find((t) => t.table === "tool_calls")).toMatchObject({
-			shed: 2,
-			whole: true,
+		expect(shed.tables.find((t) => t.table === "tool_calls")).toEqual({
+			table: "tool_calls",
+			shed: 3,
 		});
+	});
+
+	it("takes nothing where it is told to pause, and the next run takes all", async () => {
+		await store.recordCalls([1, 2, 3, 4].map((n) => callAged(`old-${n}`, 40)));
+		await store.recordTurns([turnAged("a", 70)]);
+		let asked = 0;
+
+		const paused = await shedLedger(path, {
+			now: NOON,
+			pieceRows: 2,
+			pause: () => {
+				asked += 1;
+				return asked === 2 ? "The apps' memory stalled." : undefined;
+			},
+		});
+
+		expect(paused).toMatchObject({
+			paused: "The apps' memory stalled.",
+			tables: [],
+		});
+		expect((await store.queryCalls()).length).toBe(4);
+		expect(await counts()).toEqual([]);
+		expect(await store.shedMarks()).toEqual({});
+		expect(
+			existsSync(`${path}.shed`),
+			"the new file it had begun is gone",
+		).toBe(false);
+
+		const rest = await shedLedger(path, { now: NOON, pieceRows: 2 });
+
+		expect(rest.paused).toBeUndefined();
+		expect(await store.queryCalls()).toEqual([]);
+		expect((await turnRows()).map((r) => r.rolled)).toEqual([1]);
+	});
+
+	it("leaves the ledger as it was, a writer's row in it, where a row was written under the shedding", async () => {
+		await store.recordCalls([1, 2, 3, 4].map((n) => callAged(`old-${n}`, 40)));
+		const writer = await openTurnStore(path);
+		let asked = 0;
+
+		const shed = await shedLedger(path, {
+			now: NOON,
+			pause: async () => {
+				asked += 1;
+				if (asked === 1) await writer.recordCalls([callAged("new", 0)]);
+				return undefined;
+			},
+		});
+		await writer.close();
+
+		expect(shed).toMatchObject({
+			paused:
+				"The ledger was written while its shedding read it, so it is left as it was.",
+			tables: [],
+		});
+		expect((await store.queryCalls()).map((c) => c.digest).sort()).toEqual([
+			"new",
+			"old-1",
+			"old-2",
+			"old-3",
+			"old-4",
+		]);
+	});
+
+	it("asks before the ledger changes what is still to be written, and ends there on a reason", async () => {
+		await store.recordCalls([callAged("old", 40)]);
+		const asked: number[] = [];
+
+		const shed = await shedLedger(path, {
+			now: NOON,
+			ahead: (bytes) => {
+				asked.push(bytes);
+				return "Past the cap.";
+			},
+		});
+
+		expect(shed).toMatchObject({ paused: "Past the cap.", tables: [] });
+		expect(asked.length).toBe(1);
+		expect(asked[0], "twice a file of some pages").toBeGreaterThan(8192);
+		expect((await store.queryCalls()).map((c) => c.digest)).toEqual(["old"]);
+	});
+
+	it("undoes the steps it put into the ledger where it is told to end among them", async () => {
+		await store.recordCalls([callAged("old", 40), callAged("young", 1)]);
+		let putting = false;
+
+		const shed = await shedLedger(path, {
+			now: NOON,
+			ahead: () => {
+				putting = true;
+				return undefined;
+			},
+			pause: () => (putting ? "The lease was lost." : undefined),
+		});
+
+		expect(shed).toMatchObject({ paused: "The lease was lost.", tables: [] });
+		expect((await store.queryCalls()).map((c) => c.digest).sort()).toEqual([
+			"old",
+			"young",
+		]);
+		expect(await counts()).toEqual([]);
 	});
 });
 
@@ -440,11 +458,11 @@ describe("what a shedding leaves right at its edges", () => {
 
 		const shed = await shedLedger(path, { now: NOON });
 
-		expect(shed.tables.map((t) => [t.table, t.shed, t.whole])).toEqual([
-			["tool_calls", 1, true],
-			["inner_calls", 0, true],
-			["dropped_calls", 0, true],
-			["turns", 1, true],
+		expect(shed.tables.map((t) => [t.table, t.shed])).toEqual([
+			["tool_calls", 1],
+			["inner_calls", 0],
+			["dropped_calls", 0],
+			["turns", 1],
 		]);
 		expect((await store.queryCalls()).map((c) => c.digest)).toEqual([
 			"undated",
@@ -467,21 +485,6 @@ describe("what a shedding leaves right at its edges", () => {
 		expect(
 			await store.recordTurns([turnAged("never-seen", 61, 9)]),
 		).toMatchObject({ inserted: 1 });
-	});
-
-	it("moves no mark where a piece could not be handed over", async () => {
-		await store.recordTurns([turnAged("old", 70)]);
-
-		await expect(
-			shedLedger(path, {
-				now: NOON,
-				capture: () => {
-					throw new Error("The disk is full.");
-				},
-			}),
-		).rejects.toThrow("The disk is full.");
-
-		expect(await store.shedMarks()).toEqual({});
 	});
 
 	it("keeps how many turns had no cost", async () => {
