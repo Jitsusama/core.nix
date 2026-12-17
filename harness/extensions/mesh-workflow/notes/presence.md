@@ -264,9 +264,19 @@ its kind, and the key left out where a text then says nothing.
 A presence read from disk is held the same way.
 
 Its `trees` are the trees its session holds, as the work
-broker's records say. Its `refusesRooms` is why a carry to any
+broker's records say. Its `refusesCarry` is why a carry to any
 room would be refused for one of them, on one line, in the
-words the carry refuses with
+words the carry refuses with, and its `refusesRooms` says the
+same line under the older key: a node reads the first and,
+where it is absent or null, the second, and a node from before
+the first reads the second alone, so both are said until
+nothing a session can stand on reads the older alone, neither
+a node nor a harness from before the newer key, which writes
+a presence back at a park with the older alone. A presence
+read from disk is read newer key first, and the older where
+the newer is no line; a node keeps a session whose newer key
+is in a shape that is no line and reads no older, and the
+older's line is held here so the park's rewrite keeps it so
 (`lib/mesh/presence-rooms.ts`, `lib/internal/carry/room-takes.ts`):
 `it holds ~/src/app, which no room takes`, the first such tree
 by its path and how many more. A carry passes a tree for a room
@@ -280,7 +290,7 @@ harness from before its arrival made trees there still refuses
 such a tree on arrival, as does one whose store doesn't hold the
 tree's repository or a commit it needs yet, which a session can't
 see from here. It is written again as the
-trees change and stands through a park. The key is absent,
+trees change and stands through a park. Each key is absent,
 never `null`, where no room would refuse it, where the records
 folder is out of reach, which reads as holding nothing, and
 from a harness that doesn't say, so absent says nothing either

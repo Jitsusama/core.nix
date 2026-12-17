@@ -429,7 +429,7 @@ function tellConcluded(
 		// The answer names titles, and this goes to whoever is above the
 		// quest, on any machine: a quest kept home says its ids alone.
 		said: kept
-			? `${how === "concluded" ? "Concluded" : "Retired"} ${ids.join(", ")}.`
+			? `${how === "concluded" ? "Autolysed" : "Regressed"} ${ids.join(", ")}.`
 			: result.message,
 	});
 }

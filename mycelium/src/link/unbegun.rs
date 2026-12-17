@@ -13,13 +13,16 @@
 //! ([`super::Frame::Unbegun`]), and this end hands the ask to its own
 //! node, which answers from what it holds.
 
-use super::{End, Frame, starts};
+use std::path::PathBuf;
+
+use super::{End, Frame};
+use crate::client::Client;
 use crate::store::Store;
-use crate::wire::Unbegun;
+use crate::wire::{Reply, Request, Unbegun};
 
 /// Why an end refuses the other end's ask after an arrival, each a
 /// bit of those it has said in its log while its link stands
-/// (`End::unbegun_refused`): nothing proved the other end.
+/// (`End::refused_once`): nothing proved the other end.
 const UNPROVED: u8 = 1;
 
 /// This end runs beside no node to hand the ask to.
@@ -85,8 +88,8 @@ impl<S: Store> End<S> {
         let node = match node {
             Ok(node) => node,
             Err((reason, why)) => {
-                if self.unbegun_refused & reason == 0 {
-                    self.unbegun_refused |= reason;
+                if self.refused_once & reason == 0 {
+                    self.refused_once |= reason;
                     said!(
                         "{} asked whether an arrival began no session here, refused: {why}; \
                          said once a reason while this link stands",
@@ -101,9 +104,37 @@ impl<S: Store> End<S> {
         let answering = self.answering.clone();
         let from = self.other.clone();
         tokio::spawn(async move {
-            let reply = starts::unbegun(node, from, session, held).await;
+            let reply = hand(node, from, session, held).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
+    }
+}
+
+/// Hands the ask of the machine `from`, whether the arrival of
+/// `session` held here as `held` began no session here, to this
+/// machine's node at `node`, which judges for itself who hands it and
+/// answers from its own holds and sessions. A node that couldn't be
+/// reached, or went before it answered, is said so: neither is a yes,
+/// and it may be asked again.
+async fn hand(node: PathBuf, from: String, session: String, held: Option<String>) -> Reply {
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node)?;
+        client.ask(&Request::Unbegun(Unbegun {
+            session,
+            held,
+            from: Some(from),
+        }))
+    })
+    .await;
+    match asked {
+        Ok(Ok(reply)) => reply,
+        Ok(Err(error)) => Err(format!(
+            "its node couldn't be asked, or went before it answered, so nothing is known of \
+             the arrival: {error}"
+        )),
+        Err(error) => Err(format!(
+            "the ask of its node stopped, so nothing is known of the arrival: {error}"
+        )),
     }
 }

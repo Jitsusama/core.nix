@@ -472,6 +472,7 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Stops { .. }
         | Frame::StartsOf { .. }
         | Frame::Unbegun { .. }
+        | Frame::Regrow { .. }
         | Frame::Weigh { .. }
         | Frame::Stands { .. }
         | Frame::Secret { .. }

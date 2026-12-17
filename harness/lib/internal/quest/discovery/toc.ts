@@ -116,7 +116,7 @@ export function renderToc(index: QuestIndex, taken?: TakenUp): string {
 	}
 
 	if (concluded.length > 0) {
-		sections.push("## 🗄️ Concluded and Retired", "");
+		sections.push("## 🗄️ Autolysed and Regressed", "");
 		for (const entry of sortEntries(concluded)) sections.push(questLine(entry));
 		sections.push("");
 	}
