@@ -6,6 +6,9 @@
  * claimed one wasn't seen fenced in the last day, when there is no
  * session at all, or when the machine's processes can't be read
  * (fence/fence-census.ts judges them). What it saw is kept between runs.
+ * Whether sudo's road out of the fence stands is the test's own too, laid
+ * by a case or not (fixtures/sudo-road.mts), so no case reads the image
+ * of the machine it runs on.
  *
  * And pi-fence as core runs it: straight from the harness's source, with
  * the store's node and no node_modules. Its run path loads there, and the
@@ -26,15 +29,17 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { GRACE_MS } from "../../lib/internal/fence/fence-child.ts";
 import { FENCE_RUN_HELP } from "../../lib/internal/fence/fence-run.ts";
+import { SUDO_ALLOWED } from "../../lib/internal/fence/fence-sudo.ts";
 import { KEEPING_STUB } from "../../lib/internal/shell/kept.ts";
 
 const HARNESS = join(import.meta.dirname, "..", "..");
 const SCRIPT = join(HARNESS, "scripts", "pi-fence.ts");
 const STAND_IN = join(import.meta.dirname, "fixtures", "fence-child.mts");
+const SUDO_ROAD = join(import.meta.dirname, "fixtures", "sudo-road.mts");
 const BOOT = "b0075eed-0000-4000-8000-000000000000";
 const SESSION = "11111111-1111-4111-8111-111111111111";
 const MACHINE = "mnt:[4026531841]";
@@ -127,7 +132,20 @@ function fencedCall(): void {
 	lay(103, 102, "sleep", { fenced: true });
 }
 
-/** The census, run as pi-fence over the test's machine, asked `more`. */
+/** Where the test's machine keeps its image's word that lets sudo out of the fence. */
+const sudoAllowed = (): string => join(root, SUDO_ALLOWED);
+
+/** Lay that word, so sudo's road stands on the test's machine. */
+function laySudosRoad(): void {
+	mkdirSync(dirname(sudoAllowed()), { recursive: true });
+	writeFileSync(sudoAllowed(), "");
+}
+
+/**
+ * The census, run as pi-fence over the test's machine, asked `more`.
+ * Sudo's road stands there only once a case has laid it, whatever the
+ * image of the machine the test runs on says.
+ */
 function census(
 	proc: string,
 	...more: readonly string[]
@@ -137,6 +155,8 @@ function census(
 			process.execPath,
 			[
 				"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+				"--import",
+				SUDO_ROAD,
 				SCRIPT,
 				"census",
 				...more,
@@ -148,6 +168,7 @@ function census(
 					PATH: process.env.PATH,
 					HOME: root,
 					XDG_STATE_HOME: join(root, "state"),
+					SUDO_ROAD: sudoAllowed(),
 				},
 			},
 			(error, stdout, stderr) => {
@@ -182,6 +203,17 @@ describe("pi-fence census", () => {
 		const idle = await census(join(root, "proc"));
 		expect(idle.out).toContain("seen fenced within the hour");
 		expect(idle.code).toBe(0);
+	});
+
+	it("counts the sessions on sudo's road where the machine's image lets sudo out", async () => {
+		laySudosRoad();
+		fencedCall();
+		const ran = await census(join(root, "proc"));
+		expect(ran.out).toBe(
+			"1 live session: 1 proven fenced, 0 claimed, 0 unfenced, " +
+				"0 on sudo's road out of the fence\n",
+		);
+		expect(ran.code).toBe(0);
 	});
 
 	it("exits 1, naming the session, when one runs a command unfenced", async () => {
