@@ -30,17 +30,18 @@ pub struct Notice {
     pub body: String,
     pub urgency: Urgency,
     /// What it is about, a pass's figures left out: its summary, and
-    /// what a pass left short asks of its person. A notice the person
-    /// put away is shown again only once this or its urgency changes.
-    /// It is the desktop's to go by and no part of the status file.
+    /// what a pass left short asks of its person or which writer was
+    /// frozen. A notice the person put away is shown again only once
+    /// this or its urgency changes. It is the desktop's to go by and
+    /// no part of the status file.
     #[serde(skip)]
     pub matter: String,
 }
 
 impl Notice {
-    /// This notice as one about what it `asks` beside its summary.
-    fn asking(mut self, asks: &str) -> Notice {
-        self.matter = format!("{}: {asks}", self.matter);
+    /// This notice as one about `more` beside its summary.
+    fn about(mut self, more: &str) -> Notice {
+        self.matter = format!("{}: {more}", self.matter);
         self
     }
 }
@@ -240,6 +241,9 @@ fn froze(frozen: &Frozen, status: &Status) -> Notice {
         ),
         Urgency::Critical,
     )
+    // Each freeze is told, whatever was put away: a writer of the
+    // same name frozen later is another, stopped with no other word.
+    .about(&frozen.unit)
 }
 
 /// A notice of `summary` and `body` as plain text on one line each,
@@ -572,22 +576,19 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
         _ if last.end == "exhausted" => "filling, with nothing left to clear",
         _ => "still filling",
     };
-    said(&format!("{disk} is {still}"), &body, urgency).asking(asked(last, band))
+    said(&format!("{disk} is {still}"), &body, urgency).about(asks(&body))
 }
 
-/// What `last`, a pass left short on a disk told in `band`, asks of
-/// its person, as `passed` words it: to delete something, to read the
-/// journal, or nothing yet. A notice is about that beside its summary,
-/// so one put away comes back as the guard starts asking, and not for
-/// a pass's figures.
-fn asked(last: &LastPass, band: Band) -> &'static str {
-    let end = last.end.as_str();
-    // The two whose words turn to asking once the disk is critically
-    // full.
-    let turns = end == crate::pass::RELISTING || (end == "stopped" && last.gave_way.is_some());
-    if end == "exhausted" || (turns && band == Band::CriticallyFull) {
+/// What the words of a pass left short ask of its person: to delete
+/// something, nothing yet, or to read the journal. Read off the words
+/// themselves, so what a notice is about turns exactly where what it
+/// says to do does, whichever end or band worded it: one put away
+/// comes back as the guard starts asking, and not for a pass's
+/// figures.
+fn asks(words: &str) -> &'static str {
+    if words.contains("Delete something you don't need") {
         "delete"
-    } else if turns || matches!(end, "stalled" | "waiting" | "unfinished") {
+    } else if words.contains("is needed from you yet") {
         "nothing"
     } else {
         "journal"

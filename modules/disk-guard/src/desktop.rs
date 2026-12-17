@@ -5,13 +5,15 @@ use crate::dial::Dialler;
 use crate::notices::{Change, Urgency};
 use std::collections::HashMap;
 use std::pin::Pin;
-use std::task::{Context, Poll, Waker};
+use std::sync::Arc;
+use std::task::{Context, Poll, Wake, Waker};
 use std::time::{Duration, Instant};
-use zbus::MessageStream;
 use zbus::blocking::connection::Builder;
 use zbus::blocking::{Connection, MessageIterator};
 use zbus::export::futures_core::Stream as _;
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::message::Sequence;
+use zbus::zvariant::{DynamicType, OwnedValue, Value};
+use zbus::{Message, MessageStream};
 
 /// How long any call waits for its answer. D-Bus calls otherwise wait for
 /// ever, and a wedged desktop service would stop the daemon's loop, the
@@ -173,15 +175,42 @@ impl crate::serve::Desk for Buses {
 
 const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
 
-/// The server's word that a notice closed, whoever's it was.
-const CLOSED: &str =
-    "type='signal',interface='org.freedesktop.Notifications',member='NotificationClosed'";
+/// The server's word that a notice closed, whoever's it was. A bus
+/// hands on only what the name's owner says, so no other program's
+/// word that the guard's notice was put away is heard there.
+const CLOSED: &str = "type='signal',sender='org.freedesktop.Notifications',\
+                      interface='org.freedesktop.Notifications',member='NotificationClosed'";
 
 /// Why a server says a notice closed that its person put away.
 const PUT_AWAY: u32 = 2;
 
 /// What a notice told, a pass's figures aside.
 type Told = (String, Urgency);
+
+/// A notice the server said closed: its id, why, and where among all
+/// the connection read.
+type Closed = (u32, u32, Sequence);
+
+/// The notice showing.
+struct Shown {
+    /// The id the server gave it.
+    id: u32,
+    told: Told,
+    /// Where the server's answer to its showing came among all the
+    /// connection read. A server answers a notice replaced with the
+    /// id it had, so a close read before that answer is of the one
+    /// replaced, and no word on this.
+    since: Sequence,
+}
+
+/// Wakes the thread that waits on the server's answer.
+struct Waiting(std::thread::Thread);
+
+impl Wake for Waiting {
+    fn wake(self: Arc<Self>) {
+        self.0.unpark();
+    }
+}
 
 /// Shows, replaces and withdraws one notice, so the person is never left
 /// a pile of stale ones, and shows none again that they put away until
@@ -190,15 +219,32 @@ type Told = (String, Urgency);
 /// away, with nothing changed but a pass's figures.
 pub struct Notifier {
     connection: Connection,
-    /// The notice showing, by the id the server gave it, and what it
-    /// told.
-    shown: Option<(u32, Told)>,
+    shown: Option<Shown>,
     /// The server's word of notices closed, listened for from the
-    /// first telling.
+    /// first telling it can be.
     closes: Option<MessageStream>,
-    /// What the person put away, until something else is told or it
-    /// is withdrawn.
-    put_away: Option<Told>,
+    /// What the person put away since the last withdrawal: none of
+    /// it is shown again, so a disk that goes between two states
+    /// brings back neither notice once each was put away.
+    put_away: Vec<Told>,
+}
+
+/// How many of the server's words of notices closed wait unread
+/// before the connection reads nothing more.
+const UNREAD: usize = 64;
+
+/// What `heard` holds read of notices closed, added to `said`,
+/// waiting for none: `context` is woken once it holds more.
+fn taken(heard: Option<&mut MessageStream>, context: &mut Context<'_>, said: &mut Vec<Closed>) {
+    let Some(heard) = heard else {
+        return;
+    };
+    // A connection that failed says nothing more worth taking.
+    while let Poll::Ready(Some(Ok(word))) = Pin::new(&mut *heard).poll_next(context) {
+        if let Ok((id, why)) = word.body().deserialize::<(u32, u32)>() {
+            said.push((id, why, word.recv_position()));
+        }
+    }
 }
 
 impl Notifier {
@@ -207,49 +253,81 @@ impl Notifier {
             connection,
             shown: None,
             closes: None,
-            put_away: None,
+            put_away: Vec::new(),
         }
     }
 
     /// Takes in what the server said of notices closed, waiting for
-    /// none: one of the guard's that closed shows no longer, and one
-    /// its person put away is kept as that. It is asked at each step
-    /// and not only at a telling, since every notice closed on the
-    /// desktop is said here, any program's, and the connection reads
-    /// nothing more, an answer to the guard included, once more of
-    /// them wait unread than it queues.
+    /// none. It is asked at each step and not only at a telling, so
+    /// what every program's notices closing say doesn't wait unread
+    /// on the bus between two tellings days apart.
     pub fn heed(&mut self) {
-        let Some(closes) = self.closes.as_mut() else {
-            return;
-        };
+        let mut said = Vec::new();
         let mut context = Context::from_waker(Waker::noop());
-        while let Poll::Ready(Some(closed)) = Pin::new(&mut *closes).poll_next(&mut context) {
-            // A connection that failed says nothing more worth taking.
-            let Ok(closed) = closed else {
-                break;
-            };
-            let Ok((id, why)) = closed.body().deserialize::<(u32, u32)>() else {
+        taken(self.closes.as_mut(), &mut context, &mut said);
+        self.take(said);
+    }
+
+    /// Goes by what the server `said` closed: the guard's own notice,
+    /// closed since it was shown, shows no longer, and one its person
+    /// put away is kept as that.
+    fn take(&mut self, said: Vec<Closed>) {
+        for (id, why, at) in said {
+            let ours = |shown: &Shown| shown.id == id && shown.since < at;
+            if !self.shown.as_ref().is_some_and(ours) {
                 continue;
-            };
-            if self.shown.as_ref().is_some_and(|(shown, _)| *shown == id) {
-                let told = self.shown.take().map(|(_, told)| told);
-                if why == PUT_AWAY {
-                    self.put_away = told;
-                }
             }
+            let told = self.shown.take().map(|shown| shown.told);
+            let news = |told: &Told| why == PUT_AWAY && !self.put_away.contains(told);
+            if let Some(told) = told.filter(news) {
+                self.put_away.push(told);
+            }
+        }
+    }
+
+    /// The server's answer to `method` asked with `body`, and what it
+    /// said of notices closed while the answer was waited for. They
+    /// are taken in all the while: every notice closed on the desktop
+    /// is said to the guard, any program's, and the connection reads
+    /// nothing more, this answer included, once more of them wait
+    /// unread than it queues, so a burst of them failed the telling.
+    fn asked<B>(&mut self, method: &str, body: &B) -> zbus::Result<(Message, Vec<Closed>)>
+    where
+        B: serde::Serialize + DynamicType,
+    {
+        let waker = Waker::from(Arc::new(Waiting(std::thread::current())));
+        let mut context = Context::from_waker(&waker);
+        let call = self.connection.inner().call_method(
+            Some(NOTIFICATIONS),
+            "/org/freedesktop/Notifications",
+            Some(NOTIFICATIONS),
+            method,
+            body,
+        );
+        let mut call = std::pin::pin!(call);
+        let mut said = Vec::new();
+        loop {
+            taken(self.closes.as_mut(), &mut context, &mut said);
+            if let Poll::Ready(answer) = call.as_mut().poll(&mut context) {
+                return answer.map(|answer| (answer, said));
+            }
+            std::thread::park();
         }
     }
 
     pub fn tell(&mut self, change: &Change) -> zbus::Result<()> {
         if self.closes.is_none() {
-            let closes = MessageIterator::for_match_rule(CLOSED, &self.connection, None)?;
-            self.closes = Some(closes.into_inner());
+            // Telling is the duty and hearing a courtesy: a bus that
+            // won't have the guard listen still shows its notice, as
+            // before, and is asked again at the next telling.
+            let closes = MessageIterator::for_match_rule(CLOSED, &self.connection, Some(UNREAD));
+            self.closes = closes.ok().map(MessageIterator::into_inner);
         }
         self.heed();
         match change {
             Change::Show(notice) => {
                 let told = (notice.matter.clone(), notice.urgency);
-                if self.put_away.as_ref() == Some(&told) {
+                if self.put_away.contains(&told) {
                     return Ok(());
                 }
                 let urgency: u8 = match notice.urgency {
@@ -257,35 +335,28 @@ impl Notifier {
                     Urgency::Critical => 2,
                 };
                 let hints = HashMap::from([("urgency", Value::U8(urgency))]);
-                let reply = self.connection.call_method(
-                    Some(NOTIFICATIONS),
-                    "/org/freedesktop/Notifications",
-                    Some(NOTIFICATIONS),
-                    "Notify",
-                    &(
-                        "Disk guard",
-                        self.shown.as_ref().map_or(0, |(id, _)| *id),
-                        "drive-harddisk",
-                        notice.summary.as_str(),
-                        notice.body.as_str(),
-                        Vec::<&str>::new(),
-                        hints,
-                        -1i32,
-                    ),
-                )?;
-                self.shown = Some((reply.body().deserialize()?, told));
-                self.put_away = None;
+                let body = (
+                    "Disk guard",
+                    self.shown.as_ref().map_or(0, |shown| shown.id),
+                    "drive-harddisk",
+                    notice.summary.as_str(),
+                    notice.body.as_str(),
+                    Vec::<&str>::new(),
+                    hints,
+                    -1i32,
+                );
+                let (answer, said) = self.asked("Notify", &body)?;
+                self.shown = Some(Shown {
+                    id: answer.body().deserialize()?,
+                    told,
+                    since: answer.recv_position(),
+                });
+                self.take(said);
             }
             Change::Withdraw => {
-                self.put_away = None;
-                if let Some((id, _)) = self.shown.take() {
-                    self.connection.call_method(
-                        Some(NOTIFICATIONS),
-                        "/org/freedesktop/Notifications",
-                        Some(NOTIFICATIONS),
-                        "CloseNotification",
-                        &id,
-                    )?;
+                self.put_away.clear();
+                if let Some(shown) = self.shown.take() {
+                    self.asked("CloseNotification", &shown.id)?;
                 }
             }
         }

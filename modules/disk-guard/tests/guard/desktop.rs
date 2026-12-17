@@ -262,6 +262,9 @@ enum Heard {
 #[derive(Clone, Default)]
 struct Notifications {
     heard: Arc<Mutex<Vec<Heard>>>,
+    /// Why to say a notice replaced closed, before answering for the
+    /// one that replaces it; nothing is said while it is zero.
+    replaced: Arc<AtomicU32>,
 }
 
 #[zbus::interface(name = "org.freedesktop.Notifications")]
@@ -270,8 +273,9 @@ impl Notifications {
         clippy::too_many_arguments,
         reason = "the specification's Notify takes eight arguments"
     )]
-    fn notify(
+    async fn notify(
         &self,
+        #[zbus(connection)] connection: &zbus::Connection,
         app_name: &str,
         replaces_id: u32,
         app_icon: &str,
@@ -283,8 +287,7 @@ impl Notifications {
     ) -> u32 {
         // What the guard's notices never vary in is heard and let go.
         let _ = (app_name, app_icon, actions, expire_timeout);
-        let mut heard = self.heard.lock().unwrap();
-        heard.push(Heard::Notify {
+        let heard = Heard::Notify {
             replaces: replaces_id,
             summary: summary.to_owned(),
             body: body.to_owned(),
@@ -292,9 +295,17 @@ impl Notifications {
                 .into_iter()
                 .find(|(name, _)| name == "urgency")
                 .and_then(|(_, value)| u8::try_from(&value).ok()),
-        });
+        };
+        let why = self.replaced.load(Ordering::SeqCst);
+        if why != 0 {
+            let closed = (replaces_id, why);
+            let said = connection.emit_signal(None::<&str>, AT, NOTIFICATIONS, CLOSED, &closed);
+            said.await.unwrap();
+        }
+        let mut all = self.heard.lock().unwrap();
+        all.push(heard);
         if replaces_id == 0 {
-            40 + u32::try_from(heard.len()).unwrap()
+            40 + u32::try_from(all.len()).unwrap()
         } else {
             replaces_id
         }
@@ -313,6 +324,7 @@ impl Notifications {
 
 const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
 const AT: &str = "/org/freedesktop/Notifications";
+const CLOSED: &str = "NotificationClosed";
 
 /// A connection to a notification server, with what it heard.
 fn notifications() -> (Connection, Arc<Mutex<Vec<Heard>>>) {
@@ -342,17 +354,7 @@ const PUT_AWAY: u32 = 2;
 /// clock. Its end reads no further than it queues, so a question past
 /// that goes unanswered.
 fn closed(server: &Connection, client: &Connection, ids: impl IntoIterator<Item = u32>, why: u32) {
-    for id in ids {
-        server
-            .emit_signal(
-                None::<&str>,
-                AT,
-                NOTIFICATIONS,
-                "NotificationClosed",
-                &(id, why),
-            )
-            .unwrap();
-    }
+    said_closed(server, ids, why);
     client
         .call_method(
             Some(NOTIFICATIONS),
@@ -364,14 +366,29 @@ fn closed(server: &Connection, client: &Connection, ids: impl IntoIterator<Item 
         .expect("the server's answer not read behind the closes it said");
 }
 
+/// Has `server` say each of the notices `ids` closed for `why`.
+fn said_closed(server: &Connection, ids: impl IntoIterator<Item = u32>, why: u32) {
+    for id in ids {
+        let closed = (id, why);
+        let said = server.emit_signal(None::<&str>, AT, NOTIFICATIONS, CLOSED, &closed);
+        said.unwrap();
+    }
+}
+
 fn show(summary: &str, urgency: Urgency) -> Change {
     about(summary, "body", urgency)
 }
 
 /// A notice about `matter`, said with a pass's `figures`.
 fn about(matter: &str, figures: &str, urgency: Urgency) -> Change {
+    asking(matter, matter, figures, urgency)
+}
+
+/// A notice about `matter` under `summary`, said with a pass's
+/// `figures`.
+fn asking(summary: &str, matter: &str, figures: &str, urgency: Urgency) -> Change {
     Change::Show(Notice {
-        summary: matter.to_owned(),
+        summary: summary.to_owned(),
         body: figures.to_owned(),
         urgency,
         matter: matter.to_owned(),
@@ -419,7 +436,11 @@ fn one_notice_is_replaced_in_place_and_withdrawn() {
 // pass, a minute after its person put it away, with nothing changed but
 // the pass's figures: the guard sent the next under the id of the one
 // put away, which a server shows anew. What is put away stays away
-// until the guard has something else to tell, or more urgently.
+// until the guard has something else to tell, or more urgently, and
+// through other notices shown since: a disk that goes between two
+// states brought each back at every turn. It goes by what a notice is
+// about and not by its summary, which a pass that starts asking for
+// help shares with one that rested.
 #[test]
 fn a_notice_put_away_is_shown_again_only_once_it_tells_something_else() {
     let (connection, heard, server) = closing();
@@ -434,23 +455,61 @@ fn a_notice_put_away_is_shown_again_only_once_it_tells_something_else() {
     tell(failing, "none cleared", Urgency::Normal);
     tell(full, "3 GiB free", Urgency::Critical);
     closed(&server, &connection, [42], PUT_AWAY);
-    tell(failing, "none again", Urgency::Normal);
-    closed(&server, &connection, [44], PUT_AWAY);
     tell(failing, "still none", Urgency::Normal);
     tell(failing, "critical now", Urgency::Critical);
     tell(failing, "and again", Urgency::Critical);
+    let asks = asking(
+        full,
+        "still critically full: delete",
+        "delete something",
+        Urgency::Critical,
+    );
+    notifier.tell(&asks).unwrap();
     assert_eq!(
         *heard.lock().unwrap(),
         [
             notified(0, full, "1 GiB free", 2),
             notified(0, failing, "none cleared", 1),
-            notified(42, full, "3 GiB free", 2),
-            notified(0, failing, "none again", 1),
             notified(0, failing, "critical now", 2),
-            notified(45, failing, "and again", 2),
+            notified(43, failing, "and again", 2),
+            notified(43, full, "delete something", 2),
         ],
-        "a notice put away came back for a pass's figures, or one about something \
-         else, more urgent or never put away was kept back or shown in a closed one's place"
+        "a notice put away came back for a pass's figures or after another was shown, or \
+         one about something else, more urgent or never put away was kept back or shown \
+         in a closed one's place"
+    );
+}
+
+// A server answers a notice replaced with the id it had. So a close it
+// said before that answer is of the one replaced, which its person put
+// away as the guard replaced it, and no word on the one showing now:
+// taken for it, what shows was held as put away, kept from every pass
+// after and left on the desktop at a withdrawal.
+#[test]
+fn a_close_said_before_a_replacing_s_answer_is_no_word_on_what_replaced_it() {
+    let serving = Notifications::default();
+    let (heard, replaced) = (serving.heard.clone(), serving.replaced.clone());
+    let (connection, _server) = served(move |builder| builder.serve_at(AT, serving).unwrap());
+    let mut notifier = Notifier::new(connection);
+    let mut tell = |figures: &str| {
+        let told = about("nearly full", figures, Urgency::Normal);
+        notifier.tell(&told).unwrap();
+    };
+    tell("3 GiB free");
+    replaced.store(PUT_AWAY, Ordering::SeqCst);
+    tell("2 GiB free");
+    replaced.store(0, Ordering::SeqCst);
+    tell("1 GiB free");
+    notifier.tell(&Change::Withdraw).unwrap();
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            notified(0, "nearly full", "3 GiB free", 1),
+            notified(41, "nearly full", "2 GiB free", 1),
+            notified(41, "nearly full", "1 GiB free", 1),
+            Heard::Close(41),
+        ],
+        "a close said before the answer to a replacing was taken for what replaced it"
     );
 }
 
@@ -505,11 +564,34 @@ fn a_notice_put_away_is_asked_closed_by_no_withdrawal_and_shown_at_the_next_caus
 
 // Every notice closed on the desktop is said to the guard, any
 // program's, and its connection reads nothing more once more of them
-// wait unread than it queues, an answer to the guard included: left
-// unread between two tellings days apart, they failed the next. Each
-// step takes them in.
+// wait unread than it queues, an answer to the guard included. So a
+// telling takes them in while it waits for its answer: a burst of them
+// between two looks failed the telling, and the guard dialled afresh
+// and showed a second notice beside one it could no longer replace.
 #[test]
-fn closes_past_what_a_connection_queues_hold_no_telling_up_where_each_step_heeds() {
+fn a_burst_of_closes_past_what_a_connection_queues_fails_no_telling() {
+    let (connection, heard, server) = closing();
+    let mut notifier = Notifier::new(connection);
+    notifier.tell(&show("first", Urgency::Normal)).unwrap();
+    said_closed(&server, 1000..1400, PUT_AWAY);
+    notifier.tell(&show("second", Urgency::Normal)).unwrap();
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            notified(0, "first", "body", 1),
+            notified(41, "second", "body", 1)
+        ],
+        "the guard's notice wasn't replaced in place after other programs' closed"
+    );
+}
+
+// Between two tellings, which may be days apart, each step takes in
+// what was said closed, so none of it waits unread on the bus: four
+// batches under what the connection queues, `UNREAD` in desktop.rs,
+// pass it together, and a question behind them is answered only where
+// each was taken in.
+#[test]
+fn closes_said_between_two_tellings_are_taken_in_where_each_step_heeds() {
     let (connection, heard, server) = closing();
     let (session, _) = answering(vec![Ok(connection.clone())]);
     let (system, _) = answering(Vec::new());
