@@ -10,18 +10,18 @@ use super::{CHUNK, PART_PAST, SERVED_MOST, WHOLE_PAST};
 pub const MOST: usize = 240;
 
 /// The most of a machine's name a refusal says.
-const MACHINE: usize = 36;
+pub(super) const MACHINE: usize = 36;
 
 /// The most of a part's file name a refusal says: a session's id of
 /// 36 letters, as pi gives them, with `.scratch.`, three digits and
 /// `.tar`.
-const FILE: usize = 52;
+pub(super) const FILE: usize = 52;
 
 /// The most of a quest's id a refusal says.
 const QUEST: usize = 24;
 
 /// The most of an error's own words a refusal says.
-const WHY: usize = 60;
+pub(super) const WHY: usize = 60;
 
 /// `name`, or its two ends about `..` where it is longer than `most`
 /// characters, `most` characters in all.
@@ -111,7 +111,7 @@ pub fn not_owned(here: &str, quest: &str) -> String {
     let (here, quest) = (short(here, MACHINE), short(quest, QUEST));
     format!(
         "{here} lays no part of {quest}: its bulk folder there is no folder of the account \
-         and group it expects; mend it on {here} and send again"
+         and group it expects; see its owner, group and mode on {here} and send again"
     )
 }
 
@@ -160,8 +160,8 @@ pub fn another_sum(here: &str, file: &str) -> String {
 pub fn unwritten(here: &str, file: &str, why: &str) -> String {
     let (here, file, why) = (short(here, MACHINE), short(file, FILE), short(why, WHY));
     format!(
-        "{here} couldn't write {file} ({why}); mend its disk and send again, which goes on \
-         from what is staged"
+        "{here} couldn't write {file} ({why}); see its bulk folder and send again, which \
+         goes on from what is staged"
     )
 }
 
