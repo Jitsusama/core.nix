@@ -44,6 +44,7 @@ import type { KeptRefusal } from "../../lib/guardian/apply.ts";
 import { errnoOf } from "../../lib/internal/files/errno.ts";
 import { movedTo } from "../../lib/mesh/rewrite.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
+import { joinedBy } from "./aside.ts";
 
 /** Upkeep on a line that would act on a store several trees share. */
 export interface StoreUpkeep {
@@ -157,9 +158,7 @@ function placed(command: string, cwd: string | undefined): Placed[] {
 	const been = new Set(run);
 	let before = 0;
 	for (const one of line.commands) {
-		const joins = line.connectors.filter(
-			({ span }) => span.start >= before && span.end <= one.span.start,
-		);
+		const joins = joinedBy(line, before, one.span.start);
 		before = one.span.end;
 		if (joins.some(({ op }) => !RUNS_ON.has(op))) run = [...been];
 		const [first, ...rest] = one.argv;

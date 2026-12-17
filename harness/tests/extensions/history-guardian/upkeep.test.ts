@@ -7,26 +7,14 @@
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import {
-	afterAll,
-	afterEach,
-	beforeAll,
-	beforeEach,
-	describe,
-	expect,
-	it,
-} from "vitest";
-import historyGuardianExtension from "../../../extensions/history-guardian/index.ts";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
 	restoreSessionModes,
 	setSessionMode,
 } from "../../../lib/guardian/policy.ts";
-import {
-	type GuardReport,
-	setGuardReportSink,
-} from "../../../lib/guardian/report.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
+import { reportsFromHere, shippedGuards } from "./guarded.ts";
 
 /** The repository whose git folder keeps a linked tree. */
 let store: string;
@@ -52,17 +40,13 @@ afterAll(async () => {
 	await disposeRepo(lone);
 });
 
-let reports: GuardReport[] = [];
+/** What the guards reported in the case that is running. */
+let reports = reportsFromHere();
 beforeEach(() => {
-	reports = [];
-	setGuardReportSink((report) => reports.push(report));
+	// A mode one case switched holds for no other.
+	restoreSessionModes({});
+	reports = reportsFromHere();
 });
-afterEach(() => restoreSessionModes({}));
-
-type Heard = (
-	event: unknown,
-	ctx: unknown,
-) => Promise<{ block?: boolean; reason?: string } | undefined>;
 
 /** A screen that fails the test where anything is put on it. */
 const noPanel = new Proxy(
@@ -75,31 +59,31 @@ const noPanel = new Proxy(
 );
 
 /**
- * What a session's bash is refused `command` with in `cwd`, by the
- * history guards as they ship with the person at the screen, or
- * nothing where it is let by.
+ * How a session's bash call of `command` in `cwd` fares with the
+ * history guards as they ship, the person at the screen: what it is
+ * refused with, if it is, and the line as it would then run.
  */
+async function sent(command: string, cwd: string) {
+	const input = { command };
+	const event = { type: "tool_call", toolName: "bash", input };
+	for (const guard of shippedGuards()) {
+		const answer = await guard(
+			{ ...event, toolCallId: "upkeep" },
+			{ hasUI: true, cwd, ui: noPanel },
+		);
+		if (answer?.block) return { refusal: answer.reason ?? "", ran: "" };
+	}
+	return { ran: input.command };
+}
+
+/** What `command` is refused with in `cwd`, or nothing where it runs as written. */
 async function refused(
 	command: string,
 	cwd: string,
 ): Promise<string | undefined> {
-	const heard: Heard[] = [];
-	historyGuardianExtension({
-		on: (name: string, handler: Heard) => {
-			if (name === "tool_call") heard.push(handler);
-		},
-	} as never);
-	const event = {
-		type: "tool_call",
-		toolCallId: "upkeep",
-		toolName: "bash",
-		input: { command },
-	};
-	for (const guard of heard) {
-		const answer = await guard(event, { hasUI: true, cwd, ui: noPanel });
-		if (answer?.block) return answer.reason ?? "";
-	}
-	expect(event.input.command, "the line is left as written").toBe(command);
+	const { refusal, ran } = await sent(command, cwd);
+	if (refusal !== undefined) return refusal;
+	expect(ran, "the line is left as written").toBe(command);
 	return undefined;
 }
 
@@ -306,26 +290,10 @@ describe("git upkeep among other commands", () => {
 	});
 
 	it("still keeps a copy before a hard reset chained after one in a lone clone", async () => {
-		const heard: Heard[] = [];
-		historyGuardianExtension({
-			on: (name: string, handler: Heard) => {
-				if (name === "tool_call") heard.push(handler);
-			},
-		} as never);
-		const event = {
-			type: "tool_call",
-			toolCallId: "both",
-			toolName: "bash",
-			input: { command: "git gc && git reset --hard" },
-		};
+		const { refusal, ran } = await sent("git gc && git reset --hard", lone);
 
-		for (const guard of heard) {
-			expect(
-				await guard(event, { hasUI: true, cwd: lone, ui: noPanel }),
-			).toBeUndefined();
-		}
-
-		expect(event.input.command).toMatch(
+		expect(refusal).toBeUndefined();
+		expect(ran).toMatch(
 			/^git gc && bash '.*aside\.sh' git reset --hard && git reset --hard$/,
 		);
 	});

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import historyGuardianExtension from "../../../extensions/history-guardian/index.ts";
 import {
 	destructiveHistoryGuardian,
 	findHistoryMatches,
@@ -27,6 +26,7 @@ import {
 import { fakeExec } from "../../support/fake-exec.ts";
 import { bindNoScreen } from "../../support/heard-wants.ts";
 import { commandsIn, refusal } from "../../support/index-found.ts";
+import { shippedGuards } from "./guarded.ts";
 
 type Ctx = Parameters<typeof riskyHistoryGuardian.review>[1];
 const ctx = { hasUI: false } as unknown as Ctx;
@@ -277,16 +277,7 @@ describe("an irrecoverable command", () => {
 
 describe("a wait's check, as the guards ship", () => {
 	it("refuses a forced push written as one, which a command would have had mended", async () => {
-		type Heard = (
-			event: unknown,
-			ctx: unknown,
-		) => Promise<{ reason?: string } | undefined>;
-		const heard: Heard[] = [];
-		historyGuardianExtension({
-			on: (name: string, handler: Heard) => {
-				if (name === "tool_call") heard.push(handler);
-			},
-		} as never);
+		const heard = shippedGuards();
 		const said = {
 			type: "tool_call",
 			toolCallId: "w",
