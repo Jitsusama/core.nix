@@ -5,18 +5,12 @@
  * there later knows the tree as that hypha's and lets it go.
  */
 
-import {
-	cpSync,
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { QUEST } from "./support/arriving.ts";
 import { bareOrigin, folder, removeAll } from "./support/machines.ts";
+import { ANOTHERS, linkMark, markIn, plantMark } from "./support/marks.ts";
 import {
 	arriveOn,
 	carriedFrom,
@@ -35,9 +29,6 @@ const folderOn = (room: TestRoom) => join(room.trees, "app");
 /** The mark in that folder. */
 const markOn = (room: TestRoom) => join(folderOn(room), ".quest");
 
-/** The mark another hypha's cut left. */
-const ANOTHERS = "qest-20261107-other1";
-
 /** How a refusal opens for the place a done file names on `room`. */
 const placedOn = (room: TestRoom) =>
 	`Its done file places it at ${join(room.home, ...PLACE)}`;
@@ -50,6 +41,24 @@ async function carriedToRoom() {
 	return { room, from };
 }
 
+/**
+ * That an arrival on `room` was refused for another hypha's mark,
+ * which stays as it was, and put no tree under it.
+ */
+function refusedForAnothers(
+	room: TestRoom,
+	{ whole, why }: { readonly whole: boolean; readonly why?: string },
+): void {
+	expect(whole, "the arrival isn't whole").toBe(false);
+	expect(why).toBe(
+		`${placedOn(room)}, in a folder marked as ${ANOTHERS}'s, not the hypha this carry is of, so it isn't put there.`,
+	);
+	expect(existsSync(join(folderOn(room), "src")), "no tree is put there").toBe(
+		false,
+	);
+	expect(markIn(folderOn(room))).toBe(`${ANOTHERS}\n`);
+}
+
 describe("a tree an arrival makes as a folder's src on a room", () => {
 	it("leaves its folder marked with the hypha it arrived for", async () => {
 		const { room, from } = await carriedToRoom();
@@ -59,23 +68,21 @@ describe("a tree an arrival makes as a folder's src on a room", () => {
 		expect(whole, "the arrival is whole").toBe(true);
 		expect(tree).toMatchObject({ did: "cloned" });
 		expect(tree, "nothing is said unmarked").not.toHaveProperty("unmarked");
-		expect(
-			readFileSync(markOn(room), "utf8"),
-			"its id in small letters, on a line",
-		).toBe(`${QUEST.toLowerCase()}\n`);
+		expect(markIn(folderOn(room)), "its id in small letters, on a line").toBe(
+			`${QUEST.toLowerCase()}\n`,
+		);
 	});
 
 	it("is put in a folder that bears its hypha's mark, which stays as it stood", async () => {
 		const { room, from } = await carriedToRoom();
-		mkdirSync(folderOn(room));
-		writeFileSync(markOn(room), `${QUEST}\n`);
+		plantMark(folderOn(room), `${QUEST}\n`);
 
 		const { whole, tree } = await arriveOn(made, room, from);
 
 		expect(whole, "the arrival is whole").toBe(true);
 		expect(tree).toMatchObject({ did: "cloned" });
 		expect(tree, "nothing is said unmarked").not.toHaveProperty("unmarked");
-		expect(readFileSync(markOn(room), "utf8")).toBe(`${QUEST}\n`);
+		expect(markIn(folderOn(room))).toBe(`${QUEST}\n`);
 	});
 
 	it("comes back to the folder its first arrival marked", async () => {
@@ -86,32 +93,20 @@ describe("a tree an arrival makes as a folder's src on a room", () => {
 		expect(whole, "the arrival is whole").toBe(true);
 		expect(tree).toMatchObject({ did: "cloned" });
 		expect(tree, "its earlier tree is kept aside").toHaveProperty("earlier");
-		expect(readFileSync(markOn(room), "utf8")).toBe(`${QUEST.toLowerCase()}\n`);
+		expect(markIn(folderOn(room))).toBe(`${QUEST.toLowerCase()}\n`);
 	});
 
 	it("is refused a folder whose mark names another hypha, which stays as it was", async () => {
 		const { room, from } = await carriedToRoom();
-		mkdirSync(folderOn(room));
-		writeFileSync(markOn(room), `${ANOTHERS}\n`);
+		plantMark(folderOn(room), `${ANOTHERS}\n`);
 
-		const { whole, why } = await arriveOn(made, room, from);
-
-		expect(whole, "the arrival isn't whole").toBe(false);
-		expect(why).toBe(
-			`${placedOn(room)}, in a folder marked as ${ANOTHERS}'s, not the hypha this carry is of, so it isn't put there.`,
-		);
-		expect(
-			existsSync(join(folderOn(room), "src")),
-			"no tree is put there",
-		).toBe(false);
-		expect(readFileSync(markOn(room), "utf8")).toBe(`${ANOTHERS}\n`);
+		refusedForAnothers(room, await arriveOn(made, room, from));
 	});
 
 	it("is refused a folder whose mark is a link, and writes nowhere it leads", async () => {
 		const { room, from } = await carriedToRoom();
 		const elsewhere = join(folder(made, "elsewhere"), "led-to");
-		mkdirSync(folderOn(room));
-		symlinkSync(elsewhere, markOn(room));
+		linkMark(folderOn(room), elsewhere);
 
 		const { whole, why } = await arriveOn(made, room, from);
 
@@ -127,24 +122,15 @@ describe("a tree an arrival makes as a folder's src on a room", () => {
 	it("is not put under another's mark that came while it was made", async () => {
 		const { room, from } = await carriedToRoom();
 
-		const { whole, why } = await arriveOn(made, room, from, {
+		const arrived = await arriveOn(made, room, from, {
 			// As the carried bundle is taken, which is after its place was judged.
 			before: (args) => {
 				if (!args.some((arg) => arg.startsWith(from))) return;
-				mkdirSync(folderOn(room), { recursive: true });
-				writeFileSync(markOn(room), `${ANOTHERS}\n`);
+				plantMark(folderOn(room), `${ANOTHERS}\n`);
 			},
 		});
 
-		expect(whole, "the arrival isn't whole").toBe(false);
-		expect(why).toBe(
-			`${placedOn(room)}, in a folder marked as ${ANOTHERS}'s, not the hypha this carry is of, so it isn't put there.`,
-		);
-		expect(
-			existsSync(join(folderOn(room), "src")),
-			"no tree is put there",
-		).toBe(false);
-		expect(readFileSync(markOn(room), "utf8")).toBe(`${ANOTHERS}\n`);
+		refusedForAnothers(room, arrived);
 	});
 
 	it("leaves no mark where its handover lies in no hypha's scratch", async () => {

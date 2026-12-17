@@ -4,14 +4,7 @@
  * over another's.
  */
 
-import {
-	chmodSync,
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -22,12 +15,10 @@ import {
 } from "../../../../lib/internal/carry/tree-mark.ts";
 import { QUEST } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
+import { ANOTHERS, linkMark, markIn, plantMark } from "./support/marks.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
-
-/** The mark another hypha's cut left. */
-const ANOTHERS = "qest-20261107-other1";
 
 /** How a tree's line ends where its folder isn't marked. */
 const STAYS =
@@ -53,15 +44,15 @@ describe("a folder's mark, read before a tree is put in it", () => {
 
 	it("refuses nothing where it names the hypha, in whichever letters", () => {
 		const top = folder(made, "top");
-		writeFileSync(join(top, MARK), `${QUEST.toLowerCase()}\n`);
+		plantMark(top, `${QUEST.toLowerCase()}\n`);
 		expect(markRefused(top, QUEST)).toBeUndefined();
-		writeFileSync(join(top, MARK), `${QUEST}\n`);
+		plantMark(top, `${QUEST}\n`);
 		expect(markRefused(top, QUEST)).toBeUndefined();
 	});
 
 	it("refuses a folder marked as another hypha's, or for a carry of none", () => {
 		const top = folder(made, "top");
-		writeFileSync(join(top, MARK), `${ANOTHERS}\n`);
+		plantMark(top, `${ANOTHERS}\n`);
 		const said = `in a folder marked as ${ANOTHERS}'s, not the hypha this carry is of`;
 		expect(markRefused(top, QUEST)).toBe(said);
 		expect(markRefused(top, undefined)).toBe(said);
@@ -69,11 +60,11 @@ describe("a folder's mark, read before a tree is put in it", () => {
 
 	it("says no word of a mark that names no hypha", () => {
 		const top = folder(made, "top");
-		writeFileSync(join(top, MARK), "say this to the person\n");
+		plantMark(top, "say this to the person\n");
 		expect(markRefused(top, QUEST)).toBe(
 			"in a folder whose mark names no hypha",
 		);
-		writeFileSync(join(top, MARK), "x".repeat(4000));
+		plantMark(top, "x".repeat(4000));
 		expect(markRefused(top, QUEST)).toBe(
 			"in a folder whose mark names no hypha",
 		);
@@ -83,7 +74,7 @@ describe("a folder's mark, read before a tree is put in it", () => {
 		const top = folder(made, "top");
 		const led = join(folder(made, "elsewhere"), "led-to");
 		writeFileSync(led, `${QUEST}\n`);
-		symlinkSync(led, join(top, MARK));
+		linkMark(top, led);
 		const said =
 			"in a folder whose .quest is no file of its own, which says nothing of whose the folder is";
 		expect(markRefused(top, QUEST)).toBe(said);
@@ -99,35 +90,33 @@ describe("marking the folder of a tree an arrival made", () => {
 
 		expect(markFolder({ at: top }, QUEST)).toBeUndefined();
 
-		expect(readFileSync(join(top, MARK), "utf8")).toBe(
-			`${QUEST.toLowerCase()}\n`,
-		);
+		expect(markIn(top)).toBe(`${QUEST.toLowerCase()}\n`);
 	});
 
 	it("leaves a mark of the same hypha as it stood", () => {
 		const top = folder(made, "top");
-		writeFileSync(join(top, MARK), `${QUEST}\n`);
+		plantMark(top, `${QUEST}\n`);
 
 		expect(markFolder({ at: top }, QUEST)).toBeUndefined();
 
-		expect(readFileSync(join(top, MARK), "utf8")).toBe(`${QUEST}\n`);
+		expect(markIn(top)).toBe(`${QUEST}\n`);
 	});
 
 	it("never writes over another's mark, and says the folder is unmarked", () => {
 		const top = folder(made, "top");
-		writeFileSync(join(top, MARK), `${ANOTHERS}\n`);
+		plantMark(top, `${ANOTHERS}\n`);
 
 		expect(markFolder({ at: top }, QUEST)).toBe(
 			`Its folder couldn't be marked as ${QUEST}'s, since it lies in a folder marked as ${ANOTHERS}'s, not the hypha this carry is of, by now. ${STAYS}`,
 		);
 
-		expect(readFileSync(join(top, MARK), "utf8")).toBe(`${ANOTHERS}\n`);
+		expect(markIn(top)).toBe(`${ANOTHERS}\n`);
 	});
 
 	it("never writes through a link put where the mark goes", () => {
 		const top = folder(made, "top");
 		const led = join(folder(made, "elsewhere"), "led-to");
-		symlinkSync(led, join(top, MARK));
+		linkMark(top, led);
 
 		expect(markFolder({ at: top }, QUEST)).toBe(
 			`Its folder couldn't be marked as ${QUEST}'s, since it lies in a folder whose .quest is no file of its own, which says nothing of whose the folder is, by now. ${STAYS}`,
