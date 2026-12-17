@@ -942,7 +942,7 @@ mod tests {
         );
         let by_node = |why: &str, session: &str, address: &str| {
             let mut said = cell(session, address);
-            said["stuck"] = json!({"why": why, "since": NOON - MINUTE, "by": "node",
+            said["stuck"] = json!({"why": why, "since": NOON - HOUR / 2, "by": "node",
                 "of": "tern never answered"});
             said
         };
