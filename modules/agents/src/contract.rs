@@ -18,7 +18,7 @@ use crate::ready::{Ready, Watched};
 use crate::realm::Realm;
 use crate::row::Words;
 use crate::starts_stopped::Stood;
-use crate::uses::{self, Answer, Used};
+use crate::uses::{self, Answer, Listed};
 
 /// The rows of every place, as the shell draws them.
 const PLACES: &str = include_str!("../contract/places.json");
@@ -205,10 +205,9 @@ pub fn uses(realm: &Value) -> uses::Told {
     let mut told = uses::Told::default();
     for answer in realm["uses"].as_array().into_iter().flatten() {
         let said = answer.as_object().into_iter().flatten();
-        let said = said.map(|(id, said)| {
-            let used = Used::said(&json!({ "uses": said })).expect("the realm's uses read");
-            (id.clone(), used)
-        });
+        // A session an answer names with null is one the node listed
+        // and said nothing of.
+        let said = said.map(|(id, said)| (id.clone(), Listed::of(&json!({ "uses": said }))));
         told.hear(Answer {
             machine: String::new(),
             heard: Instant::now(),

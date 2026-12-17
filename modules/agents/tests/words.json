@@ -963,9 +963,11 @@
         "usesFar": "it runs on another machine, whose node isn't asked from here yet",
         "usesHosted": "it runs in one process with others, which is counted as one",
         "usesHostedWith": "it runs in one process with {count} more, which is counted as one",
+        "usesAnew": "a count of it began again, and its rate takes a reading more",
+        "usesMisread": "its machine's node says it in a shape that isn't read here",
         "usesOlder": "its machine's node says no cell's, as one from before it counted them does",
         "usesOnce": "a rate takes two readings, and this is the first",
-        "usesUnanswered": "its machine's node hasn't answered yet",
+        "usesUnanswered": "its machine's node hasn't said what it uses yet",
         "usesUnheld": "it runs under nothing that counts it",
         "usesUnscoped": "what holds it runs in no group of its own to count",
         "written": "{size} written"

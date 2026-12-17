@@ -1103,26 +1103,37 @@ places say it, through one function, so none says other than another:
   line or why it says no figure, and Processes where they're counted.
 
 A rate is made of two readings and the time between them by the node's
-own clock, where both are of one hold (`since`) and no more than a
-minute apart. One rule holds every figure:
+own clock, where both are of one hold (`since`), the later read no more
+than a minute after the earlier, and the earlier still a reading of now
+when the later was heard. A reading the node says again is no newer for
+it, and one read at an earlier time than the one held takes its place
+and makes no rate, so a clock set back never holds old figures as
+current. A reading is one of now for seventeen seconds after the node
+first said it. One rule holds every figure:
 
 - One that exists and can't be said yet is "…", never nought: a rate of
-  one reading (its counts are said from the first); a cell on another
-  machine, whose node nothing here asks yet; a node that hasn't
-  answered; and a node that answers and says no session's, as one from
-  before it counted them does. The part and the row say "…" alone, and
-  the drawers say which.
+  one reading (its counts are said from the first), and one whose count
+  fell and began again; a cell on another machine, whose node nothing
+  here asks yet; a cell its node hasn't answered of, or hasn't listed
+  yet, as one begun since its last answer; one whose `uses` is in a
+  shape that isn't read here; and one its node lists with no `uses`
+  while it says no session's, as a node from before it counted them
+  does. The part and the row say "…" alone, and the drawers say which.
+  Why the node gave no list is said in the journal, once each time it
+  changes.
 - One that doesn't exist says so in words: "counted with others" of a
   cell a pi host runs, whose process holds every session of that host
   (the drawer says with how many more, where the realm says), and "not
-  counted" of a cell no hold keeps, of one whose hold runs in no group
-  of its own (every hold on a Mac) and of a count the kernel says none
-  of. An ended cell says "none".
+  counted" of a cell no hold keeps, of one its node lists with no `uses` while it
+  says another's, whose hold runs in no group of its own (every hold on
+  a Mac), and of a count the kernel says none of. An ended cell says
+  "none".
 - A network's Footprint sums its cells from the same readings, and is
   "…" while one of them says no processor and memory, as it was.
 
 `realm.json` says the readings as `uses`: the node's answers in turn,
-the earlier first, each by session id. It says them of cells on other
+the earlier first, each by session id, with null by one the node listed
+and said nothing of. It says them of cells on other
 machines too, as an answer brought from there will, though no ask
 reaches another machine's node yet; DORY01 has none, and says "…".
 

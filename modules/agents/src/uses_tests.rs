@@ -75,9 +75,19 @@ fn a_reading_is_read_as_its_node_says_it_and_a_null_is_no_count() {
         json!({"uses": {"at": NOON, "since": SINCE, "cpu_usec": 1.5}}),
         json!({"uses": {"at": NOON, "since": SINCE, "processes": "19"}}),
     ];
-    for record in unknown {
-        assert_eq!(Used::said(&record), None, "{record} bears no reading");
+    for record in &unknown {
+        assert_eq!(Used::said(record), None, "{record} bears no reading");
     }
+    let listed = unknown.map(|record| Listed::of(&record));
+    assert_eq!(
+        listed[..2],
+        [Listed::Bare, Listed::Bare],
+        "a record with no uses is one its node says nothing of"
+    );
+    assert!(
+        listed[2..].iter().all(|one| *one == Listed::Misread),
+        "and one with uses in another shape is misread, not unsaid"
+    );
 }
 
 #[test]
@@ -170,6 +180,49 @@ fn what_was_heard_before_the_reader_rested_is_no_reading_of_now() {
     let rested = now + WANTED_FOR + PACE + Duration::from_secs(1);
     assert_eq!(told.used("s-1", rested), None);
     assert_eq!(told.used("s-2", now), None, "nor is one never said");
+    told.hear(answer(&uses(5, [11_000_000, 0, 0]), rested));
+    let anew = told.used("s-1", rested).expect("a reading of now");
+    assert_eq!(
+        anew.cores,
+        Figure::Pending,
+        "nor does it make a rate with the first read since"
+    );
+}
+
+#[test]
+fn a_reading_is_as_old_as_when_its_node_first_said_it() {
+    let (mut told, now) = (Told::default(), Instant::now());
+    let later = now + Duration::from_secs(10);
+    let lapsed = now + WANTED_FOR + PACE + Duration::from_secs(1);
+    told.hear(answer(&uses(5, [1, 0, 0]), now));
+    told.hear(answer(&uses(5, [1, 0, 0]), later));
+    assert!(
+        told.used("s-1", later).is_some(),
+        "said again inside its time, it stands"
+    );
+    assert_eq!(
+        told.used("s-1", lapsed),
+        None,
+        "a reading the node never reads anew grows old, however often it is said"
+    );
+    let mut back = uses(0, [9, 0, 0]);
+    back["memory_bytes"] = json!(7);
+    told.hear(answer(&back, later));
+    let stepped = told.used("s-1", lapsed).expect("the one read last");
+    assert_eq!(
+        (stepped.memory, stepped.cores, stepped.span),
+        (Figure::Said(7), Figure::Pending, None),
+        "one read at an earlier time takes its place, and makes no rate with it"
+    );
+    told.hear(Answer::of(
+        Some(&json!({"Ok": {"Sessions": [record("s-1", &Value::Null)]}})),
+        later,
+    ));
+    assert_eq!(
+        told.used("s-1", later),
+        None,
+        "and one its node lists with none any more is said no longer"
+    );
 }
 
 #[test]
@@ -195,6 +248,7 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
             "{record} runs in a pi host, wherever it is and whatever holds it"
         );
     }
+    let listing = |records: &[&Value]| Answer::of(Some(&json!({"Ok": {"Sessions": records}})), now);
     let mut silent = Told::default();
     silent.hear(Answer::of(None, now));
     assert_eq!(
@@ -202,7 +256,13 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
         Uses::Unread(Unread::Unanswered),
         "a node that didn't answer has said nothing yet"
     );
-    silent.hear(Answer::of(Some(&json!({"Ok": {"Sessions": [here]}})), now));
+    silent.hear(listing(&[]));
+    assert_eq!(
+        of(&silent, &here, false),
+        Uses::Unread(Unread::Unanswered),
+        "nor has one that hasn't listed it, as a session begun since"
+    );
+    silent.hear(listing(&[&here]));
     assert_eq!(
         of(&silent, &here, false),
         Uses::Unread(Unread::Older),
@@ -218,25 +278,57 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
         Uses::Unread(Unread::Far),
         "and this machine's node says nothing of a cell elsewhere"
     );
+    let lapsed = now + WANTED_FOR + PACE + Duration::from_secs(1);
+    assert_eq!(
+        silent.of(Session(&here), || 3, || false, lapsed),
+        Uses::Unread(Unread::Unanswered),
+        "an answer from before the reader rested says nothing of now"
+    );
+    let counted = record("s-1", &uses(0, [1, 0, 0]));
     let mut says = Told::default();
-    says.hear(answer(&uses(0, [1, 0, 0]), now));
+    says.hear(listing(&[&counted]));
+    assert_eq!(
+        of(&says, &here, false),
+        Uses::Unread(Unread::Unanswered),
+        "a node that counts others hasn't said this one has none until it lists it"
+    );
+    says.hear(listing(&[&counted, &here, &far]));
     assert_eq!(
         of(&says, &here, false),
         Uses::Absent(Absent::Unscoped),
-        "a node that counts others and not this one has no scope of its to count"
+        "listed with none by a node that counts others, it has no scope to count"
     );
-    let own = record("s-1", &Value::Null);
     assert_eq!(
-        of(&says, &own, false).hold(),
+        of(&says, &far, false),
+        Uses::Unread(Unread::Far),
+        "which this machine's node says of no cell elsewhere, though it lists them"
+    );
+    let mut odd = here.clone();
+    odd["uses"] = json!({"at": NOON, "since": SINCE, "processes": "19"});
+    says.hear(listing(&[&counted, &odd]));
+    assert_eq!(
+        of(&says, &here, false),
+        Uses::Unread(Unread::Misread),
+        "one said in a shape unknown here has a figure that isn't read, not none"
+    );
+    says.hear(Answer::of(None, now));
+    assert_eq!(
+        of(&says, &here, false),
+        Uses::Unread(Unread::Misread),
+        "and what the node last said of it stands while the node is silent"
+    );
+    assert_eq!(
+        of(&says, &counted, false).hold(),
         None,
         "one reading is said, and holds no rate to sum"
     );
+    let own = json!({"here": false, "host": "7f", "presence": {"session": "s-1"}});
     assert!(
         matches!(of(&says, &own, false), Uses::Said(_)),
-        "a reading in hand is said whatever else its record says"
+        "a reading in hand is said, though its record names a host and no hold"
     );
     let mut brought = Told::default();
-    let mut answer = Answer::of(Some(&json!({"Ok": {"Sessions": []}})), now);
+    let mut answer = listing(&[&far]);
     answer.machine = "heron".to_owned();
     brought.hear(answer);
     assert_eq!(
@@ -244,6 +336,24 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
         Uses::Unread(Unread::Older),
         "an answer brought from its machine's node is read as this machine's is"
     );
+    assert_eq!(
+        brought.of(Session(&far), || 3, || false, lapsed),
+        Uses::Unread(Unread::Far),
+        "until it is no answer of now"
+    );
+}
+
+#[test]
+fn why_the_node_listed_no_sessions_is_said_for_the_journal() {
+    let listed = Ok(json!({"Ok": {"Sessions": []}}));
+    assert_eq!(unlisted(&listed), None, "a list, though empty, is one");
+    let refused = unlisted(&Ok(json!({"Err": "no such ask"})));
+    assert_eq!(
+        refused.as_deref(),
+        Some("the node answered {\"Err\":\"no such ask\"}")
+    );
+    let silent = unlisted(&Err(sprout::Unanswered::Silent));
+    assert_eq!(silent.as_deref(), Some("the node didn't answer in time"));
 }
 
 #[test]
@@ -319,7 +429,11 @@ fn the_node_is_asked_for_its_sessions_once_a_place_shows_what_one_uses() {
         .expect("it asks once a maker shows one");
     assert_eq!(asked.join().expect("the node was asked"), "\"Sessions\"\n");
     let said = answer.said.expect("the node answered");
-    assert_eq!(said["s-1"].cpu_usec, Some(1), "each session's, by pi's id");
+    let read = match &said["s-1"] {
+        Listed::Used(used) => used.cpu_usec,
+        Listed::Bare | Listed::Misread => None,
+    };
+    assert_eq!(read, Some(1), "each session's, by pi's id");
     assert_eq!(answer.machine, "", "said by this machine's own node");
     reader
         .join()

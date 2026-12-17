@@ -65,6 +65,7 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
                 Unread::Far => "usesFar",
                 Unread::Unanswered => "usesUnanswered",
                 Unread::Older => "usesOlder",
+                Unread::Misread => "usesMisread",
             })),
             ..Worded::default()
         },
@@ -123,16 +124,26 @@ fn read(words: &Words, used: &Use) -> Worded {
         Some(parts) => parts.first().cloned().unwrap_or_default(),
         None => spoken.unread(),
     };
-    let once = matches!(used.cores, Figure::Pending) || waits;
-    let span = used.span.filter(|_| !once).map(|span| {
+    // A rate waits on a reading more: with no two that make one, this
+    // is the first; with two, a count of it fell and began again.
+    let cause = (matches!(used.cores, Figure::Pending) || waits).then(|| {
+        let why = used.span.map_or("usesOnce", |_| "usesAnew");
+        footprint.word(why).to_owned()
+    });
+    // What its rates are measured over, where it says one.
+    let rated = used.cores.said().is_some() || !moved.is_empty();
+    let span = used.span.filter(|_| rated).map(|span| {
         let seconds = (span.as_millis() + 500) / 1000;
         let count = grouped(spoken, u64::try_from(seconds).unwrap_or(u64::MAX));
         footprint.fill("nodeSpan", &[("count", &count)])
     });
+    // Two that say the same words say them once.
+    let mut side = vec![first(&processor), first(&memory)];
+    side.dedup();
     Worded {
-        side: vec![first(&processor), first(&memory)],
+        side,
         figures: [processor, memory, disk, processes],
-        cause: once.then(|| footprint.word("usesOnce").to_owned()),
+        cause,
         processes: counted,
         span,
         since: used.since,
@@ -264,6 +275,17 @@ mod tests {
         })
     }
 
+    /// The contract's realm with TIDE01 held on this machine, and each
+    /// of the node's answers changed by `answered`.
+    fn here_but(answered: impl Fn(&mut Value)) -> Inputs {
+        contract::inputs_but(|realm| {
+            realm["session"]["s-tide01"]["held"] = json!("h-tide01");
+            realm["session"]["s-tide01"]["here"] = json!(true);
+            let answers = realm["uses"].as_array_mut().into_iter().flatten();
+            answers.for_each(&answered);
+        })
+    }
+
     #[test]
     fn every_place_says_the_one_reading_of_what_a_cell_uses() {
         let [part, figures, facts, row, fold] = said(&contract::inputs());
@@ -314,19 +336,82 @@ mod tests {
     }
 
     #[test]
+    fn a_count_that_fell_or_that_the_kernel_says_none_of_is_never_nought() {
+        // Its processor time began again between the two readings.
+        let fell = contract::inputs_but(|realm| {
+            realm["uses"][1]["s-tide01"]["cpu_usec"] = json!(5);
+        });
+        let [part, figures, facts, ..] = said(&fell);
+        assert_eq!(part, [json!("\u{2026}"), json!("2.00 GB")]);
+        assert_eq!(
+            (&figures[0], &figures[2]),
+            (
+                &json!(["\u{2026}"]),
+                &json!(["12.0 MB read a minute", "3.00 MB written a minute"])
+            ),
+            "the count that fell says no rate, and the others say theirs"
+        );
+        assert_eq!(
+            facts,
+            [
+                json!("a count of it began again, and its rate takes a reading more"),
+                json!("the last 5 seconds")
+            ],
+            "and its drawer says why, and what the others are measured over"
+        );
+        let uncounted = contract::inputs_but(|realm| {
+            for answer in realm["uses"].as_array_mut().into_iter().flatten() {
+                let counts = ["cpu_usec", "memory_bytes", "read_bytes", "written_bytes"];
+                for count in counts.into_iter().chain(["processes"]) {
+                    answer["s-tide01"][count] = Value::Null;
+                }
+            }
+        });
+        let [part, figures, facts, row, fold] = said(&uncounted);
+        assert_eq!(part, [json!("not counted")], "said once, not of each");
+        assert_eq!(row, part);
+        assert_eq!(
+            figures,
+            vec![json!(["not counted"]); 4],
+            "what the kernel says none of is said so in words"
+        );
+        assert!(
+            facts.is_empty(),
+            "with no rate to wait for or to span: {facts:?}"
+        );
+        assert_eq!(fold, [json!("not counted")]);
+    }
+
+    #[test]
     fn a_figure_that_cant_be_read_yet_is_unread_and_its_drawer_says_why() {
         let unread = vec![json!("\u{2026}")];
         let far = "it runs on another machine, whose node isn't asked from here yet";
-        let unanswered = "its machine's node hasn't answered yet";
+        let unanswered = "its machine's node hasn't said what it uses yet";
+        let older = "its machine's node says no cell's, as one from before it counted them does";
+        let misread = "its machine's node says it in a shape that isn't read here";
         // Held here, with a node that has said nothing at all yet.
         let silent = contract::inputs_but(|realm| {
             realm["session"]["s-tide01"]["held"] = json!("h-tide01");
             realm["session"]["s-tide01"]["here"] = json!(true);
             realm["uses"] = json!([]);
         });
+        // Held here, by a node that lists every session with no figure.
+        let bare = |answer: &mut Value| {
+            let listed = answer.as_object_mut().into_iter().flatten();
+            listed.for_each(|(_, said)| *said = Value::Null);
+        };
         let cases = [
             (but(&json!({"held": "h-tide01"}), 0), far),
             (silent, unanswered),
+            (
+                but(&json!({"held": "h-tide01", "here": true}), 0),
+                unanswered,
+            ),
+            (here_but(bare), older),
+            (
+                here_but(|answer| answer["s-tide01"] = json!({"at": 5})),
+                misread,
+            ),
         ];
         for (inputs, why) in cases {
             let [part, figures, facts, row, fold] = said(&inputs);
@@ -339,15 +424,43 @@ mod tests {
                 "its drawer says why in the mark's place"
             );
         }
-        let unscoped = said(&but(&json!({"held": "h-tide01", "here": true}), 0));
+        // Listed with no figure: by a node that counts others, and by
+        // one that counts none on a Mac, where no hold runs in a group.
+        let mac = contract::inputs_but(|realm| {
+            realm["session"]["s-tide01"]["held"] = json!("h-tide01");
+            realm["session"]["s-tide01"]["here"] = json!(true);
+            realm["machine"]["harbour"]["system"] = json!("macos");
+            realm["uses"]
+                .as_array_mut()
+                .into_iter()
+                .flatten()
+                .for_each(bare);
+        });
+        let groupless = [here_but(|answer| answer["s-tide01"] = Value::Null), mac];
+        for inputs in groupless {
+            let unscoped = said(&inputs);
+            assert_eq!(
+                (&unscoped[0], &unscoped[2]),
+                (
+                    &vec![json!("not counted")],
+                    &vec![json!("what holds it runs in no group of its own to count")]
+                ),
+                "its hold has no group of its own to count"
+            );
+        }
+    }
+
+    #[test]
+    fn an_ended_cell_with_no_reading_says_none() {
+        let ended = but(&json!({"standing": "closed"}), 0);
+        let page = contract::made_of(&ended, PAGE, &[]);
+        let side = &page["row:cell/TIDE01:footprint"]["row"]["side"];
         assert_eq!(
-            (&unscoped[0], &unscoped[2]),
-            (
-                &vec![json!("not counted")],
-                &vec![json!("what holds it runs in no group of its own to count")]
-            ),
-            "a node that counts others here and not it has no group of its to count"
+            side.as_array().map(Vec::len),
+            Some(1),
+            "one word, not a figure each: {side}"
         );
+        assert_eq!(side[0]["said"], "none", "it runs nothing to count");
     }
 
     #[test]
