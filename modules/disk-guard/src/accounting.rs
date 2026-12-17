@@ -272,10 +272,12 @@ pub struct Counted {
     /// as none for a reason its machine can mend.
     #[serde(default)]
     pub notes: Vec<String>,
-    /// The path a count made by walking was asked of, by which an
-    /// account tells the disk it walked from another its number has
-    /// come to. None in a count of a disk's trees, whose number is its
-    /// filesystem's own, and in a walked count kept before this was.
+    /// A path of the disk a count made by walking walked, by which an
+    /// account tells that disk from another its number has come to:
+    /// the topmost folder above the path the count was asked of that
+    /// is on the same disk, which any account reaches. None in a count
+    /// of a disk's trees, whose number is its filesystem's own, and in
+    /// a walked count kept before this was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walked_of: Option<PathBuf>,
 }

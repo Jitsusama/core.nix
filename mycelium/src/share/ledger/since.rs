@@ -86,7 +86,9 @@ mod turn;
 
 pub(in crate::share) use heard::{Heard, is_journal};
 use journal::Laid;
-use keys::{Deep, Keys, lay_deep, lay_part, moved, moved_deep};
+#[cfg(test)]
+pub(super) use keys::compared_here;
+use keys::{Deep, Keys, lay_deep, lay_part, moved_deep, moved_part};
 pub(super) use number::number_of;
 use number::{Numbered, number_anew};
 
@@ -161,6 +163,7 @@ fn rest_stands(was: &Ledger, is: &Ledger) -> bool {
         landed: _,
         weighed: _,
         by_workers: _,
+        bound: _,
     } = is;
     let folders = (&was.scratch, &was.readme_alone) == (scratch, readme_alone);
     let marks = (was.above, was.aside, &was.apart) == (*above, *aside, apart);
@@ -195,19 +198,19 @@ impl Moved {
     /// hold it ([`rest_stands`]).
     fn between(was: &Ledger, is: &Ledger) -> Option<Self> {
         rest_stands(was, is).then(|| Self {
-            files: moved(&was.files, &is.files),
-            clones: moved(&was.clones, &is.clones),
+            files: moved_part(&was.files, &is.files),
+            clones: moved_part(&was.clones, &is.clones),
             theirs: moved_deep(&was.theirs, &is.theirs),
-            forgotten: moved(&was.forgotten, &is.forgotten),
-            away: moved(&was.away, &is.away),
+            forgotten: moved_part(&was.forgotten, &is.forgotten),
+            away: moved_part(&was.away, &is.away),
             read: moved_deep(&was.read, &is.read),
             held_by: moved_deep(&was.held_by, &is.held_by),
             cut_by: moved_deep(&was.cut_by, &is.cut_by),
             sent: moved_deep(&was.sent, &is.sent),
             written: moved_deep(&was.written, &is.written),
-            landed: moved(&was.landed, &is.landed),
-            weighed: moved(&was.weighed, &is.weighed),
-            by_workers: moved(&was.by_workers, &is.by_workers),
+            landed: moved_part(&was.landed, &is.landed),
+            weighed: moved_part(&was.weighed, &is.weighed),
+            by_workers: moved_part(&was.by_workers, &is.by_workers),
         })
     }
 

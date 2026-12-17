@@ -47,12 +47,14 @@ let
       dataGib
       dataType
       roomBar
+      metadataFiles
       feeders
       sessionsAtMost
       offered
       machineType
       tunnelGcloud
       iapTunnel
+      apiToken
       gcloudPath
       ;
     # Where the realm's necromass gatherer is linked below, run before
@@ -277,6 +279,19 @@ in
         whole path as words.
       '';
     };
+    metadataFiles = mkOption {
+      type = types.attrsOf (types.either types.path types.str);
+      default = { };
+      example = lib.literalExpression "{ room-door = ./room-door.sh; }";
+      description = ''
+        Files every machine made here is given as keys of its metadata,
+        by the key each is given as, passed at its make beside the
+        startup script: for what its image reads at its first boot. Each
+        a path, or a file's whole path as words, with no comma, `=` or
+        space in it or its key; a key the provider writes itself, the
+        startup script's among them while `roomBar` is set, is refused.
+      '';
+    };
     feeders = mkOption {
       type = types.listOf types.str;
       default = [ ];
@@ -326,6 +341,17 @@ in
       description = ''
         A lighter program that holds the tunnel, taking gcloud's own
         words, for a place whose `tunnel` file names it.
+      '';
+    };
+    apiToken = mkOption {
+      type = types.nullOr types.package;
+      default = null;
+      description = ''
+        The program that says the token of `actsAs` for Compute
+        Engine's API, asked as `auth print-access-token
+        --impersonate-service-account=NAME`: a start and a stop then
+        ask the cloud over HTTPS, and start no gcloud. None leaves
+        every call to gcloud.
       '';
     };
     gcloudPath = mkOption {

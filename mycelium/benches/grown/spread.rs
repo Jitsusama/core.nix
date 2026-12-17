@@ -483,7 +483,7 @@ impl Spread {
             went.truncate(WORKERS_KEPT);
         }
         if self.apart() {
-            let mut most: Vec<(Reverse<(usize, usize)>, usize)> = (self.numbered())
+            let mut most: Vec<(Reverse<crossed::Gone>, usize)> = (self.numbered())
                 .map(|(worker, home)| (Reverse(crossed::gone_in(&home.log())), worker))
                 .collect();
             most.sort();

@@ -11,12 +11,15 @@ shopt -s inherit_errexit
 
 # What it was asked, which a-machine.sh sets before it reads this.
 : "${from:?a-machine.sh reads this once it knows the machine left}"
+: "${to:?a-machine.sh reads this once it knows the landing machine}"
 
 # What a run counts as it goes: the sessions moved, those of them read
 # back by an arrival's file, those passed over and each left with its
 # why, whether a carry stopped the run, whether a list of the node's
 # couldn't be read, and when to ask again where the node keeps a turn.
 moved=0 by_file=0 passed=0 stopped=0 unlisted=0 short="" left=()
+# Each session moved: its id, a tab and its address.
+landed=()
 # How often it went round its sessions, how many carries it asked in
 # all, and how many addresses named no session has.
 rounds=0 askings=0 absent=0
@@ -33,10 +36,35 @@ came=0 unsaid=0 behind=0
 # the file that keeps them had no place for a session's rows.
 needed=0 wholes=0 barred=() full=0
 
+# Said of the sessions this run moved that a list of the node's, read
+# as the run closes, holds on no machine: four addresses at the most.
+# Each was read on the landing machine as it landed, so the run says
+# no more of why than that, and where it is said.
+gone_since() {
+	local all gone
+	all=$(printf '%s\n' "${landed[@]+"${landed[@]}"}")
+	gone=$(jq -r --arg moved "$all" '
+		[.Ok.Sessions[]?.id] as $listed
+		| [$moved | split("\n")[] | select(length > 0) | split("\t")
+			| select(.[0] as $id | $listed | index($id) | not) | .[1]] | sort
+		| length as $many
+		| if $many == 0 then empty else
+			(if $many > 4 then .[0:4] + ["\($many - 4) more"] else . end)
+			| (if length == 1 then .[0] else (.[0:-1] | join(", ")) + " and " + .[-1] end)
+				+ " on no machine: " + (if $many == 1 then "it was" else "each was" end)
+		end' <<<"$1") || gone=""
+	[[ -z "$gone" ]] ||
+		say "of those moved, the list now holds $gone read on $to as it landed, so it ended" \
+			"since or the list dropped it; $to's own record of the session says which"
+}
+
 # The run's last lines, and its end: what moved, what still stands on
-# the machine left where that is read, and each session left.
+# the machine left where that is read, and each session left. An
+# order that still stands is taken back first (carries.sh), so no
+# session leaves for a run that ended.
 closes() {
 	local remain one all total tried=0 refused=0 denied=0
+	takes_back
 	say "moved $moved, $by_file read back whole by an arrival's file and" \
 		"$((moved - by_file)) by the list alone; passed over $passed"
 	# A refusal stops no run, so a look at the end reads here how far
@@ -97,6 +125,7 @@ closes() {
 	fi
 	remain=$(listed sessions 2>/dev/null)
 	if [[ -n "$remain" ]]; then
+		gone_since "$remain"
 		remain=$(jq -r --arg from "$from" \
 			'[.Ok.Sessions[] | select(.machine == $from) | .address] | join(" ")' \
 			<<<"$remain")

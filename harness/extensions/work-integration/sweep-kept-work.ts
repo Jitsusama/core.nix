@@ -64,7 +64,8 @@ import {
 	SWEEP_NUMBERS,
 } from "../../lib/core/work/sweep-numbers.ts";
 import { earlierTreesKept } from "../../lib/internal/carry/earlier-kept.ts";
-import { roomShared, stateDir } from "../../lib/internal/paths.ts";
+import { stateDir } from "../../lib/internal/paths.ts";
+import { roomShared } from "../../lib/internal/room/place.ts";
 import { unattendedExec } from "../../lib/internal/sandbox/unattended-exec.ts";
 import { cutTreeDir } from "../../lib/internal/work-records.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";

@@ -1,9 +1,13 @@
 /**
- * What pauses a shedding at a piece's end on the machine it runs on,
- * so that its deletes never cost the person's own programs: the
- * kernel's reclaim having given up on a node, the apps' memory
- * stalling more than a tenth of a second in a minute, or the apps
- * waiting on the disk past twice what they did before the run.
+ * What ends a shedding on the machine it runs on, so that its writes
+ * never cost the person's own programs: the kernel's reclaim having
+ * given up on a node, or the apps' memory stalling more than a tenth
+ * of a second in a minute. And what it rests for before it goes on:
+ * the apps waiting on the disk past twice what they did before the
+ * run. A shedding's own writes make the apps wait, so that one is
+ * waited out, not ended on, and it is
+ * weighed over the run's own last ten seconds: what the kernel still
+ * averages of the time before the run is none of its doing.
  *
  * The three are read from the kernel as they stand: `/proc/zoneinfo`
  * says a node whose reclaim thread gave up as `node_unreclaimable`,
@@ -31,6 +35,9 @@ const DISK_WAIT_TIMES = 2;
 /** The least a disk's wait before the run is taken as, in percent. */
 const DISK_WAIT_LEAST = 1;
 
+/** The span of the run the apps' disk wait is weighed over. */
+const DISK_WAIT_SPAN_MS = 10_000;
+
 /** The three texts the stops are read from, each absent where the machine keeps none. */
 export interface StopReads {
 	/** `/proc/zoneinfo`. */
@@ -46,15 +53,17 @@ export interface StopsRead {
 	readonly reclaimGaveUp?: boolean;
 	/** How long the apps' memory stalled over the minute before, in microseconds. */
 	readonly appsStallUs?: number;
-	/** The apps' disk wait in percent: before the run, and over the last ten seconds. */
+	/** The apps' disk wait in percent: before the run, and over the run's last ten seconds. */
 	readonly appsDiskWait?: readonly [number, number];
 }
 
 /** What a shedding asks of its machine. */
 export interface HomeStops {
-	/** Why the run should pause now, where it should. */
+	/** Why the run should end now, where it should. */
 	pause(): string | undefined;
-	/** The three stops as `pause` last read them. */
+	/** Why the run should rest before it goes on, where it should. */
+	waits(): string | undefined;
+	/** The three stops as `pause` and `waits` last read them. */
 	reads(): StopsRead;
 	/** How long the apps' memory has stalled since these stops were made. */
 	stallUs(): number | undefined;
@@ -99,29 +108,59 @@ export function homeStops(
 	from: StopReads = homeReads(),
 	clock: () => number = Date.now,
 ): HomeStops {
-	const stalls: { at: number; total: number }[] = [];
-	const sampled = (): number | undefined => {
-		const total = some(from.appsMemory(), "total");
-		if (total !== undefined) stalls.push({ at: clock(), total });
+	type Sample = { at: number; total: number };
+	const stalls: Sample[] = [];
+	const waited: Sample[] = [];
+	/** Take a sample of a pressure file's total, where the machine keeps one. */
+	const sampled = (kept: Sample[], pressure: string | undefined) => {
+		const total = some(pressure, "total");
+		if (total === undefined) return undefined;
+		// A total that fell is a slice made anew: what was counted
+		// before says nothing of it, so the weighing starts again.
+		if (total < (kept.at(-1)?.total ?? total)) kept.length = 0;
+		kept.push({ at: clock(), total });
 		return total;
 	};
-	const began = sampled();
+	/**
+	 * What the total rose by over the `span` before the newest sample,
+	 * and how long that was: against the newest sample at least `span`
+	 * old, else the first, so a run younger than the span is weighed
+	 * whole.
+	 */
+	const over = (kept: Sample[], span: number) => {
+		const newest = kept.at(-1);
+		let against = kept[0];
+		if (newest === undefined || against === undefined) return undefined;
+		for (const sample of kept) {
+			if (sample.at <= newest.at - span) against = sample;
+		}
+		// Nothing older is asked for again, and a long run keeps no more.
+		kept.splice(0, kept.indexOf(against));
+		return { rose: newest.total - against.total, ms: newest.at - against.at };
+	};
+	const began = sampled(stalls, from.appsMemory());
 	const waitedBefore = some(from.appsIo(), "avg300");
+	sampled(waited, from.appsIo());
 	let last: StopsRead = {};
 
 	/** The stall over the minute before the newest sample. */
-	const stalled = (): number | undefined => {
-		const total = sampled();
-		const newest = stalls.at(-1);
-		if (total === undefined || newest === undefined) return undefined;
-		const since = newest.at - STALL_SPAN_MS;
-		// The newest sample at least a minute old, else the first: a run
-		// younger than a minute is weighed whole.
-		let against = stalls[0];
-		for (const sample of stalls) {
-			if (sample.at <= since) against = sample;
-		}
-		return total - (against?.total ?? total);
+	const stalled = (): number | undefined =>
+		sampled(stalls, from.appsMemory()) === undefined
+			? undefined
+			: over(stalls, STALL_SPAN_MS)?.rose;
+
+	/** The apps' disk wait over the run's last ten seconds, in percent. */
+	const waiting = (): number | undefined => {
+		if (sampled(waited, from.appsIo()) === undefined) return undefined;
+		const span = over(waited, DISK_WAIT_SPAN_MS);
+		if (span === undefined) return undefined;
+		// A run with less than a tenth of the span behind it is not
+		// weighed yet: over a few milliseconds one program's wait reads
+		// as a disk held whole.
+		if (span.ms < DISK_WAIT_SPAN_MS / 10) return 0;
+		// Microseconds waited of milliseconds gone, as a percentage to
+		// two places.
+		return Math.round((span.rose / span.ms) * 10) / 100;
 	};
 
 	return {
@@ -132,25 +171,26 @@ export function homeStops(
 					? undefined
 					: /^\s*node_unreclaimable:\s*[1-9]/m.test(zones);
 			const stall = stalled();
-			const waits = some(from.appsIo(), "avg10");
+			const { appsDiskWait } = last;
 			last = {
 				...(gaveUp === undefined ? {} : { reclaimGaveUp: gaveUp }),
 				...(stall === undefined ? {} : { appsStallUs: stall }),
-				...(waits === undefined || waitedBefore === undefined
-					? {}
-					: { appsDiskWait: [waitedBefore, waits] as const }),
+				...(appsDiskWait === undefined ? {} : { appsDiskWait }),
 			};
 			if (gaveUp) return "The kernel's reclaim gave up on a node.";
 			if (stall !== undefined && stall > STALL_US_A_MINUTE) {
 				return `The apps' memory stalled ${stall} us in a minute.`;
 			}
-			if (waits !== undefined && waitedBefore !== undefined) {
-				const least = Math.max(waitedBefore, DISK_WAIT_LEAST);
-				if (waits > DISK_WAIT_TIMES * least) {
-					return `The apps' disk wait reads ${waits}%, past twice the ${least}% before the run.`;
-				}
-			}
 			return undefined;
+		},
+		waits() {
+			const waits = waiting();
+			if (waits === undefined || waitedBefore === undefined) return undefined;
+			last = { ...last, appsDiskWait: [waitedBefore, waits] };
+			const least = Math.max(waitedBefore, DISK_WAIT_LEAST);
+			return waits > DISK_WAIT_TIMES * least
+				? `The apps' disk wait reads ${waits}%, past twice the ${least}% before the run.`
+				: undefined;
 		},
 		reads: () => last,
 		stallUs() {

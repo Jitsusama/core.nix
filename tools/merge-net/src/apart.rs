@@ -117,13 +117,45 @@ fn check(line: &str) -> Option<&str> {
     .then_some(name)
 }
 
-/// The lists a new module adds a line to: the flake's, the checks', the
-/// example laptop's and the shell's checks'. On 12 November, by 07:00,
-/// merge-net had held gates back 23 times on them, 8 on flake.nix alone,
-/// and asked for 5 runs again over the shell's, most for two changes each
-/// adding a line of its own.
-pub const LISTS: [&str; 4] = [
+/// The lists of modules flake.nix reads from files beside it, one a
+/// module system. Until 17 December they were lines of flake.nix
+/// itself, so what the gate held of flake.nix for them it holds of
+/// these (`BESIDE_THE_FLAKE`).
+const MODULE_LISTS: [&str; 3] = [
+    "darwin-modules.nix",
+    "home-modules.nix",
+    "nixos-modules.nix",
+];
+
+/// The file flake.nix reads its `lib` outputs from, beside it: what a
+/// repository built on core calls, a few lines an output. They were
+/// lines of flake.nix until 17 December too, and 8 of the 15 merges
+/// that moved flake.nix in the day before added one.
+pub(crate) const LIB_OUTPUTS: &str = "lib-outputs.nix";
+
+/// What flake.nix reads from files beside it, the lists of modules and
+/// the `lib` outputs, held as flake.nix is, whose lines they were:
+/// each is read line by line as it is (`LISTS`), a pass isn't left
+/// standing over a move of one (`ready/once.rs`, `ready/weighed.rs`),
+/// and a Mac's checks read them (`macs.rs`).
+pub const BESIDE_THE_FLAKE: [&str; 4] = {
+    let [darwin, home, nixos] = MODULE_LISTS;
+    [darwin, home, LIB_OUTPUTS, nixos]
+};
+
+/// The lists a new module adds a line to, and the one a new `lib`
+/// output adds its lines to: the flake's and each of
+/// `BESIDE_THE_FLAKE` it reads, the checks', the example laptop's and
+/// the shell's checks'. On 12 November, by 07:00, merge-net had held gates
+/// back 23 times on them, 8 on flake.nix alone, and asked for 5 runs
+/// again over the shell's, most for two changes each adding a line of
+/// its own.
+pub const LISTS: [&str; 8] = [
     "flake.nix",
+    "darwin-modules.nix",
+    "home-modules.nix",
+    "lib-outputs.nix",
+    "nixos-modules.nix",
     "checks.nix",
     "examples/laptop.nix",
     "modules/quickshell/checks/imports.nix",
@@ -341,7 +373,8 @@ mod tests {
         );
     }
 
-    /// Lists of modules, as flake.nix keeps them.
+    /// Lists a line is added to, one path to a line: the shape the
+    /// judging reads, whichever of `LISTS` holds it.
     const LISTED: &str = "{\n  home = [\n    ./modules/a/home\n    ./modules/c/home\n  ];\n  \
         system = [\n    ./modules/a\n  ];\n}\n";
 

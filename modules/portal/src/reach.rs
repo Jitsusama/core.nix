@@ -130,19 +130,20 @@ impl Reach {
     }
 }
 
-/// Since when each cell held that needs Joel has, read from the node
-/// now, before a window is open to ask it on a thread: for the cell a
-/// bare portal opens on and the cells Tab offers. None where the node
-/// didn't say, which leaves them placed by the turns they took.
-/// Nothing is asked where no cell needs him.
-pub fn waits(node: &Node, held: &Held) -> Option<Waits> {
+/// Since when each cell held that needs Joel has, and the looks
+/// among their wants that ask nothing of him (looks/shows.rs), read
+/// from the node now, before a window is open to ask it on a thread:
+/// for the cell a bare portal opens on and the cells Tab offers. None
+/// where the node didn't say, which leaves them placed by the turns
+/// they took. Nothing is asked where no cell needs him.
+pub fn waits(node: &Node, held: &Held) -> Option<(Waits, Vec<Look>)> {
     let wants = cells::wants(held);
     if wants.is_empty() {
-        return Some(Waits::new());
+        return Some((Waits::new(), Vec::new()));
     }
-    node::waits(node)
-        .ok()
-        .map(|sessions| cells::waits(&wants, &sessions))
+    let sessions = node::waits(node).ok()?;
+    let shows = looks::shows::only(&wants, &sessions);
+    Some((cells::waits(&wants, &sessions), shows))
 }
 
 /// What the node said of a session, with a node that didn't answer told

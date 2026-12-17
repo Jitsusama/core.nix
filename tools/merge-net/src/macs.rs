@@ -76,7 +76,8 @@ pub fn skipped_at(root: &Path, head: &str) -> bool {
 /// Whether a Mac's checks read the file at `path`, from the top of the
 /// repository, going by its name alone: what a module gives a Mac or
 /// both systems, the checks themselves, what builds a package, a
-/// module's own `default.nix`, and the flake and its lock. It is the
+/// module's own `default.nix`, and the flake, the lists of modules and
+/// the `lib` outputs it reads from beside it and its lock. It is the
 /// half by name of nix-offload's rule for which changes a gate
 /// compares on a Mac (`reads` in
 /// `modules/nix-offload/offload/src/changed/mac.rs`), kept in step
@@ -89,6 +90,7 @@ pub fn reads(path: &str) -> bool {
     let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
     match name {
         "flake.nix" | "flake.lock" => folder.is_empty(),
+        beside if crate::apart::BESIDE_THE_FLAKE.contains(&beside) => folder.is_empty(),
         "darwin.nix" | "system.nix" | "checks.nix" | "home.nix" | "package.nix" => true,
         "default.nix" => folder
             .strip_prefix("modules/")
@@ -293,6 +295,10 @@ mod tests {
         let read = [
             "flake.nix",
             "flake.lock",
+            "darwin-modules.nix",
+            "home-modules.nix",
+            "lib-outputs.nix",
+            "nixos-modules.nix",
             "modules/zsh/home.nix",
             "modules/zsh/darwin.nix",
             "hosts/a/system.nix",
@@ -307,6 +313,8 @@ mod tests {
             "tools/merge-net/default.nix",
             "docs/flake.nix",
             "templates/flake.lock",
+            "docs/home-modules.nix",
+            "tests/lib-outputs.nix",
             "modules/zsh/home.nix.md",
             "README.md",
         ];

@@ -478,8 +478,9 @@ function reasonSaid(reason: string): string {
 
 /**
  * The line for the quest's scratch folder, where it holds what stays
- * or couldn't be listed: the paths its archive leaves out, then how
- * many entries its `tmp` holds. A quest's name and a folder's are written as
+ * or couldn't be listed: the paths its archive leaves out, those it
+ * leaves out only for their size, which a carry in parts takes, then
+ * how many entries its `tmp` holds. A quest's name and a folder's are written as
  * a tree's is, so neither starts a line of its own.
  */
 function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
@@ -497,6 +498,7 @@ function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 					`${counted(entries, "entry", "entries")} a carry takes none of: ${named}${rest}`,
 				]
 			: []),
+		...sizedSaid(scratch.sized),
 		...(scratch.tmp > 0
 			? [
 					`${counted(scratch.tmp, "entry", "entries")} in its tmp/, the TMPDIR of its commands`,
@@ -505,6 +507,23 @@ function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 		...apartSaid(scratch.apart),
 	];
 	return [`- ${whose}, outside its handover: ${parts.join("; and ")}`];
+}
+
+/**
+ * The paths of a scratch that stay only for their size: said as
+ * going or staying by how the carry sends the scratch, which isn't
+ * known as the note is written, and which its arrival says.
+ */
+function sizedSaid(sized: ScratchThere["sized"]): string[] {
+	if (sized === undefined) return [];
+	const entries = sized.names.length + sized.more;
+	if (entries === 0) return [];
+	const one = entries === 1;
+	const named = sized.names.map(nameSaid).join(", ");
+	const rest = sized.more > 0 ? ` and ${sized.more} more` : "";
+	return [
+		`${counted(entries, "entry", "entries")} past what one archive takes, which ${one ? "goes" : "go"} where the carry sends the scratch in parts and ${one ? "stays" : "stay"} where it doesn't, as the session is told where it arrives: ${named}${rest}`,
+	];
 }
 
 /**

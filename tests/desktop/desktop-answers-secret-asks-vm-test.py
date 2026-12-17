@@ -420,7 +420,7 @@ def test_a_yes_walked_through_the_ipc_releases_nothing(desktop: Desktop) -> None
     desktop.machine.wait_until_succeeds(
         desktop.in_session(
             f"journalctl --user -u quickshell --no-pager -o cat --after-cursor={shlex.quote(since)}"
-            " | grep -q 'verb:release withheld'"
+            " | grep -qF '\"verb:release\" withheld: '"
         ),
         timeout=dt.timedelta(seconds=30),
     )

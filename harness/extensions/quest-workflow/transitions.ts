@@ -41,6 +41,7 @@ import {
 import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
+import { withAddedHeld } from "../../lib/internal/quest/workspace/added-tree.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
 import {
@@ -73,7 +74,7 @@ import {
 	section,
 	tick,
 } from "./verbs/document.ts";
-import { asksNode, loadFar, showFar } from "./verbs/far.ts";
+import { asksNode, loadFar, locateFar, readFar, showFar } from "./verbs/far.ts";
 import {
 	create,
 	focus,
@@ -482,7 +483,9 @@ function idsNamed(id: string | undefined): string[] {
 /**
  * What `here` came to, or, where it was refused for an id this
  * machine's files hold nothing by and the machine has a node to ask,
- * what the node's answer comes to (verbs/far.ts).
+ * what the node's answer comes to (verbs/far.ts), for the verbs that
+ * only read. `locate` answers that no hypha owns an id rather than
+ * refusing it, so it is asked for then.
  */
 async function orOfNode(
 	state: QuestState,
@@ -490,6 +493,11 @@ async function orOfNode(
 	here: QuestResult,
 	signal?: AbortSignal,
 ): Promise<QuestResult> {
+	if (params.action === "locate") {
+		return asksNode(state, params.id ?? params.query)
+			? locateFar(state, params, here, undefined, signal)
+			: here;
+	}
 	if (here.ok || !asksNode(state, params.id)) return here;
 	switch (params.action) {
 		case "load":
@@ -497,6 +505,10 @@ async function orOfNode(
 		case "show":
 		case "status":
 			return showFar(state, params, here, undefined, signal);
+		case "sessions":
+		case "expand":
+		case "ancestors":
+			return readFar(state, params, here, undefined, signal);
 		default:
 			return here;
 	}
@@ -690,11 +702,14 @@ async function dispatch(
 			return reclassify(state, params);
 		case "tree":
 			return tree(state, params);
-		case "tree-add":
-			return withRepoRules(
-				await treeAdd(state, { ...params, cwd: params.cwd ?? ctx.cwd }, signal),
-				ctx,
-			);
+		case "tree-add": {
+			const cwd = params.cwd ?? ctx.cwd;
+			const added = await treeAdd(state, { ...params, cwd }, signal);
+			// Written down as this session's adding, so the hypha's last
+			// session to leave this machine takes the tree.
+			const session = currentSessionId(ctx, undefined);
+			return withRepoRules(withAddedHeld(added, session), ctx);
+		}
 		case "tree-adopt": {
 			const cwd = params.cwd ?? ctx.cwd;
 			const asks = state.questDir !== undefined && params.force !== true;

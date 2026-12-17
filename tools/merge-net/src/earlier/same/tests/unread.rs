@@ -183,17 +183,20 @@ fn an_unread_head_hiding_a_pin_from_diff_waits() {
 fn an_unread_head_changing_the_gate_waits() {
     let repo = pinned_then_put_back("taken-the-gate");
     let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    // Each named from the crate's sources, where the list names it whole.
+    let named = [
+        "earlier/critical.rs",
+        "earlier/patch.rs",
+        "earlier/pins.rs",
+        "earlier/same.rs",
+        "earlier/seen.rs",
+        "earlier/under.rs",
+        "earlier/unpinned.rs",
+        "gits.rs",
+    ];
     assert_eq!(
-        THE_GATE,
-        [
-            "tools/merge-net/src/earlier/critical.rs",
-            "tools/merge-net/src/earlier/patch.rs",
-            "tools/merge-net/src/earlier/pins.rs",
-            "tools/merge-net/src/earlier/same.rs",
-            "tools/merge-net/src/earlier/seen.rs",
-            "tools/merge-net/src/earlier/under.rs",
-            "tools/merge-net/src/gits.rs",
-        ],
+        THE_GATE.map(|gate| gate.strip_prefix("tools/merge-net/src/")),
+        named.map(Some),
         "a file that judges whether a head needs a round left those a head can't \
          change unread, or one joined them unsaid here"
     );

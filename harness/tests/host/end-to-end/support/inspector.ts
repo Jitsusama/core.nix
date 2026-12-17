@@ -160,9 +160,16 @@ export async function inspect(said: () => string): Promise<Inspector> {
 						returnByValue: true,
 					}),
 				);
-			} finally {
-				await send("Runtime.releaseObjectGroup", { objectGroup });
+			} catch (why) {
+				// What failed is what to say. The group is still let go, but not
+				// waited on: a host that answered nothing above would have that
+				// wait run out as well, and its failure said in this one's place.
+				send("Runtime.releaseObjectGroup", { objectGroup }).catch(() => {
+					// Said already, by what is thrown below.
+				});
+				throw why;
 			}
+			await send("Runtime.releaseObjectGroup", { objectGroup });
 			if (typeof count !== "number") {
 				throw new Error(`the inspector counted no timers calling ${name}`);
 			}

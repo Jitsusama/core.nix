@@ -49,12 +49,15 @@ const UPS = [4, 3, 3];
 // held there, its head never cut off by the screen's edge. tests/
 // margin-cat-leaps.qml holds the rows to the drawings.
 const JUMPS = {
-    bag: { rises: "puppyPostingLeaping", tucks: "puppyPostingTucked",
-        reaches: "puppyPostingReaching", jaws: {} },
-    both: { rises: "puppyBearingLeaping", tucks: "puppyBearingTucked",
-        reaches: "puppyBearingReaching", jaws: { rises: 0, tucks: 0, reaches: 1 } }
+    bag: { soars: "puppyPostingRising", rises: "puppyPostingLeaping",
+        tucks: "puppyPostingTucked", reaches: "puppyPostingReaching",
+        stoops: "puppyPostingFalling", jaws: {} },
+    both: { soars: "puppyBearingLeaping", rises: "puppyBearingLeaping",
+        tucks: "puppyBearingTucked", reaches: "puppyBearingReaching",
+        stoops: "puppyBearingReaching",
+        jaws: { soars: 0, rises: 0, tucks: 0, reaches: 1, stoops: 1 } }
 };
-const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6, clear: 11 };
+const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6, clear: 11, low: 120 };
 // How much further off her than the bag's place it keeps as it runs
 // after her, by what it's told of her way, so it's never seen bearing
 // down on her; and the frames it stands watching her go between the wags
@@ -111,28 +114,28 @@ function spills(places, gap) {
 // themselves have a paw on them (Joel, 2026-12-16: "natural flow of what
 // it does"). Sweeping the pile in, as it lies in each of `piles`, a
 // frame each, it reaches and draws back, twice for a long way, and they
-// go from the first. With no `piles` it flicks them out: its paw drawn
-// back, then reached, and they come from under the lip as it reaches
-// (Posts.slips).
-function sweeps(to, piles) {
+// go from the first. Sweeping them `out` (Posts.slips) it's the same
+// backwards: its paw drawn back as they start under the bag's lip, then
+// reached, and they go before it to where they lie, its paw on them to
+// the last frame. They used to be flicked out and slide on by themselves
+// as it turned to go and sit, or spill out while it sat and wagged.
+function sweeps(to, piles, out) {
     const [reaches, draws] = Mail.DRAWN.sweeps;
     const lead = Mail.HELD.sweeps;
-    const twice = piles && piles.length > SWEEP;
-    const left = piles ? Math.max(2, piles.length - lead - (twice ? lead : 0)) : lead + 2;
+    const twice = piles.length > SWEEP + (out ? lead : 0);
+    const left = Math.max(2, piles.length - lead - (twice ? lead : 0));
     const first = twice ? Math.ceil(left / 2) : left;
     const from = to.steps.length;
     [lead, first].concat(twice ? [lead, left - first] : []).forEach((frames, at) => {
-        const pose = (at % 2 === 0) === !piles ? draws : reaches;
+        const pose = (at % 2 === 0) === Boolean(out) ? draws : reaches;
         Mail.show(to, frames, "sweeps", { puppy: Mail.posed(pose, to.now.puppy.x) });
     });
-    if (piles) {
-        amid(to, from, piles);
-    }
+    amid(to, from, piles);
 }
 
 // Stood at the bag, it rakes the whole pile in under the lip (sweeps()).
 function rakes(to) {
-    sweeps(to, spills(to.now.lie).slice(0, -1).reverse().concat([[]]));
+    sweeps(to, spills(to.now.lie).slice(0, -1).reverse().concat([[]]), false);
 }
 
 // Whether it can go after her by the air: there's room over her top
@@ -228,6 +231,12 @@ function heads(lies, at, puppy, tops) {
         puppy: { x, faces: puppy.faces * lies.side * side, past: 1 } };
 }
 
+// The fastest pace of a `run` of steps, in its pixels a frame of `tick`.
+function fastest(run, tick) {
+    return Math.max.apply(null, run.slice(1).map((step, nth) =>
+        Math.abs(step.x - run[nth].x) / (step.ms / tick)));
+}
+
 // Its way's `steps` (Trots.way) with a jump over each of the `gaps` on
 // it, as hers is: off the ground as its drawing comes over the further
 // top's end, down as it's whole on the nearer, an arc as a thing thrown
@@ -252,22 +261,38 @@ function jumps(to, steps, gaps, bears) {
         }
         const from = off > 0 ? run[off - 1].x : to.now.puppy.x;
         const before = off > 1 ? run[off - 2].x : to.now.puppy.x;
-        const pace = off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick) : 0;
+        // A bound over more than a gap between tops, as between her top
+        // and the screen's edge (Comes.bounds), is as long in the air as
+        // the fastest pace of its way takes, in as out: off her top's end
+        // it's at its run yet, and at that it hung a second and a half
+        // over the gap. It rises as far as there's room, and with too
+        // little for its arc, as under the screen's top, it comes from
+        // LEAPS.low under her ground at the most, or `falls` away so far
+        // (Trots.arcs): flat, it was a thing fired along a wire. It lands
+        // into its gallop's gather, no drawing held, so it never stops.
+        const long = gap.to - gap.from > Rounds.LEAPS + 0.5;
+        const pace = long && run.length > 1 ? fastest(run, tick)
+            : off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick) : 0;
         const ground = from - land;
         const most = Math.round(2 * Math.sqrt((2 * LEAPS.rises) / LEAPS.gravity) * 60);
         const frames = Math.max(LEAPS.frames,
-            Math.min(most, Math.ceil(ground / Math.max(pace, Rounds.BOUNDS))));
+            Math.min(long ? ground : most, Math.ceil(ground / Math.max(pace, Rounds.BOUNDS))));
         const fallen = (LEAPS.gravity * (frames / 60) * (frames / 60)) / 8;
         const room = Math.max(0, (to.screen?.top ?? Infinity) - Letters.SQUARE);
-        const high = Math.min(LEAPS.rises, Math.max(LEAPS.least, fallen));
+        const high = long ? Math.max(LEAPS.rises, Math.min(fallen, room + LEAPS.clear))
+            : Math.min(LEAPS.rises, Math.max(LEAPS.least, fallen));
         const facing = run[off].facing;
+        const arc = long ? Trots.arcs(frames, high,
+            { gravity: LEAPS.gravity, low: LEAPS.low, falls: Boolean(gap.falls) }) : null;
+        const peak = arc?.peak ?? 0.5;
         const air = Array.from({ length: frames }, (_, frame) => {
             const share = (frame + 0.5) / frames;
-            const part = share < 0.4 ? "rises" : share < 0.6 ? "tucks" : "reaches";
+            const part = Trots.aired(share, peak, frames);
             return Rounds.held(to, 1, { pose: drawn[part], facing,
                 jaws: bears ? drawn.jaws[part] : undefined,
                 x: from - Math.round((ground * (frame + 1)) / frames),
-                y: Math.min(Math.round(4 * high * share * (1 - share)), room + LEAPS.clear) });
+                y: arc ? arc.ys[frame]
+                    : Math.min(Math.round(4 * high * share * (1 - share)), room + LEAPS.clear) });
         });
         const down = Rounds.held(to, Rests.spread(to, Rounds.AIRS.lands, 1),
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
@@ -281,7 +306,7 @@ function jumps(to, steps, gaps, bears) {
             nth += 1) {
             rest[nth] = Object.assign({}, rest[nth], { pose: gathers });
         }
-        run = up.concat(air, [down], rest);
+        run = up.concat(air, long ? [] : [down], rest);
     }
     return run;
 }

@@ -84,7 +84,7 @@ function lastFrom(thread: Thread, who: Actor): number {
  * What this deliberately does **not** do is read `stale: false` as "the code did
  * not move". Those are different claims, and the backends prove it: GitHub's
  * flag is whether the diff hunk is still present, so false does correlate with
- * unchanged code, while Meteorite reports false always, because its server keeps
+ * unchanged code, while another reports false always, because its server keeps
  * the witness commit reachable and an anchor there can never strand. Inferring
  * "nothing changed" from that would accuse an author who fixed the code of
  * closing a thread and ignoring it, on the backend where most of this work

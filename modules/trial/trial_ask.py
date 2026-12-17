@@ -54,6 +54,14 @@ class Call:
     cache: bool = False
     # Settings laid over what the call sends by itself, as the arm gave them.
     request: dict[str, object] = field(default_factory=dict)
+    # The turns that went before its line, each what was put and what was answered: none
+    # for a call that opens what it is part of.
+    earlier: tuple[tuple[str, str], ...] = ()
+
+    def turns(self, answered: str) -> list[tuple[str, str]]:
+        """Give every turn the call sends, in order: who speaks, by this name, and what."""
+        said = [turn for put, got in self.earlier for turn in (("user", put), (answered, got))]
+        return [*said, ("user", self.user)]
 
 
 @dataclass
@@ -160,7 +168,7 @@ def _anthropic(call: Call, answer: Answer, began: float) -> None:
         "stream": True,
         # A call that holds nothing before its line sends no system text, which is refused empty.
         **({"system": [block]} if call.system else {}),
-        "messages": [{"role": "user", "content": call.user}],
+        "messages": [{"role": who, "content": said} for who, said in call.turns("assistant")],
         "thinking": {"type": "adaptive"},
         "output_config": {"effort": call.effort},
     }
@@ -194,7 +202,7 @@ def _openai(call: Call, answer: Answer, began: float) -> None:
         "stream": True,
         "input": [
             *([{"role": "developer", "content": call.system}] if call.system else []),
-            {"role": "user", "content": call.user},
+            *({"role": who, "content": said} for who, said in call.turns("assistant")),
         ],
         "reasoning": {"effort": call.effort},
         "max_output_tokens": call.max_tokens,
@@ -230,7 +238,7 @@ def _google(call: Call, answer: Answer, began: float) -> None:
     """Ask by Google's generate-content API, whose thinking is counted as output."""
     body: dict[str, object] = {
         **({"systemInstruction": {"parts": [{"text": call.system}]}} if call.system else {}),
-        "contents": [{"role": "user", "parts": [{"text": call.user}]}],
+        "contents": [{"role": who, "parts": [{"text": said}]} for who, said in call.turns("model")],
         "generationConfig": {
             "maxOutputTokens": call.max_tokens,
             "thinkingConfig": {"thinkingLevel": call.effort},

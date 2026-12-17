@@ -66,7 +66,7 @@ forward, when every commit on it is in that start. Staged and unstaged
 changes come along, and one the start would overwrite stops the move
 with nothing changed. A start that isn't a remote's branch moves
 nothing. On 19
-November a World tree's branch, made at a stale main, could never
+November a heavy tree's branch, made at a stale main, could never
 reach the fresh one, since git refused a branch that already existed.
 A branch with commits of its own is left where it is, and the answer
 says to rebase.
@@ -83,10 +83,21 @@ files. A base
 the branch already holds answers that there is nothing to replay.
 A base git doesn't know is named before anything else is asked.
 When git can't say which commits are trunk's, the rebase is
-refused and nothing is replayed. With no remote trunk to judge
-by, every commit the base lacks is replayed, and the answer says
-so. `restack` still replays each branch as git does; it isn't
-judged by trunk.
+refused and nothing is replayed.
+
+Trunk is origin's, or else the trunk of the one other remote the
+tree has one of, where the branch shares its history, and `trunk`
+names it in their place, judged by as it stands in the tree. A tree cut
+with two remotes and only the other one's trunk had none of
+origin's to judge by: a branch there with one commit of its own,
+asked onto a sibling cut from an older trunk, was replayed with
+all 1,610 commits the sibling lacked, and halted on files it
+never touched. With no remote trunk to judge by, or more than
+one, and none named, the commits the base lacks are counted
+before any moves: up to 50 are replayed, and the answer says so,
+and past 50 the rebase is refused, saying to name trunk.
+`restack` still replays each branch as git does; it isn't judged
+by trunk.
 
 A replay that halts counts the commits still to replay that
 change a file now in conflict, and names them, since git replays
@@ -187,7 +198,7 @@ its parents, so a session started in home, or in one repo, that
 cuts a tree in another works without that repo's rules. On
 2026-11-03 seventeen sessions started in home, builders among
 them, and none read core.nix's test pyramid. So `tree` and
-`snapshot` (and `quest tree-add` and `tree-adopt`) say the tree's
+`snapshot` (and `hypha tree-add` and `tree-adopt`) say the tree's
 rules after the tree, when pi loaded none from that repo at the
 session's start, once a repo a session. A repo is known by its git
 common directory, so every worktree of a checkout is one repo;
@@ -202,8 +213,8 @@ model was sent and edits none of it.
 
 The plain-git provider cuts a `git worktree` and is right for
 almost every repo. It is not right for a repository whose own
-tooling knows how to cut a tree from it, and World is that case:
-`dev tree` understands sparse zones that a plain worktree of the
+tooling knows how to cut a tree from it, as a heavy checkout's does:
+it understands sparse zones that a plain worktree of the
 whole thing would not.
 
 So providers register over the event bus rather than by importing
@@ -489,10 +500,15 @@ one.
 
 A session's own are the worktrees it cut or took up by asking, and
 those whose records name it, as a session a pi host resumed after a
-restart holds its own. A plain pi's record names its process, so one
-resumed in a new process names its tree, as a listing marks it an
-earlier session's, and a tree the process ran for an earlier
-conversation is that one's until this one asks for it or lists it.
+restart holds its own. A plain pi's row names its process and the
+conversation it ran, and nothing writes that row anew when the
+session starts again, as a cloud room's does onto a newly laid
+harness; so a row naming the conversation says the tree is its own
+whatever process asks, though a listing still marks it an earlier
+session's. Before that, on 17 December, a session that had asked
+for one worktree and started again was told none was its own. A tree the
+process ran for an earlier conversation is that one's until this one
+asks for it or lists it.
 Several are still a question, naming only those, and none is said
 with how a tree is named. A snapshot, a tree a carry
 made, another session's tree and a hypha's tree are acted on only by
@@ -509,24 +525,24 @@ checkout without asking force.
 
 ## Trees It Did Not Cut
 
-A quest cuts its own trees and records them in its own front
+A hypha cuts its own trees and records them in its own front
 matter, and this broker never sees them. Naming one, by its path
 or a path inside it, used to answer that no such tree was held,
-so work in quest trees fell back to raw git. The tool now asks
+so work in hypha trees fell back to raw git. The tool now asks
 `work:tree-claims:v1` who holds the path, the same question `tidy`
 and `reclaim` ask, and acts on the deepest claimed tree that
 contains it. It keeps no record of such a tree, and `release`
-refuses it with `quest tree-release` as the way back: one owner,
+refuses it with `hypha tree-release` as the way back: one owner,
 one removal path.
 
 A claim may name a folder that holds its checkout rather than the
-checkout: a World tree is cut as a folder with its checkout in
-`src/`, the quest lists the folder, and git lists the checkout. So
+checkout: a heavy tree is cut as a folder with its checkout in
+`src/`, the hypha lists the folder, and git lists the checkout. So
 `tidy` and `reclaim` keep the worktrees inside a claimed or recorded
 folder that git lists as no tree of the repository, down to the first:
 a tree cut under one of those, or under a claimed checkout, is a tree
 of its own. On 4 December they compared path for path, and a reclaim
-took three live quests' World trees, clean and pushed, leaving their
+took three live hyphae's World trees, clean and pushed, leaving their
 sessions in empty folders. Git's list says which held paths are
 trees, never a `.git` on the disk, so a `git init` run in a held
 folder switches nothing off. A folder whose record names no owner
@@ -725,7 +741,7 @@ A tree a session's folder lies in is kept while that session may work
 there again: one on the mesh, one nobody closed, one a host keeps
 for its resume, and one parked, which a wake takes up where it left.
 A parked session's folder counts for seven days from its park, and
-not at all once its quest is concluded or retired. It had no clock:
+not at all once its hypha is concluded or retired. It had no clock:
 on 16 December a Mac's records still named three sessions parked 17,
 21 and 28 November, and its mesh showed 47 parked more than seven
 days. No boot starts the seven days again, as one does the day a
@@ -740,11 +756,11 @@ says when it booted since 16 December 2026
 good, and 43 of the 48 one Mac held that day were of earlier boots,
 each keeping every tree its session had cut. One a
 host's roster keeps counts its folder through that with no clock. A
-quest's sealing reads the records itself and keeps its own day for a
+hypha's sealing reads the records itself and keeps its own day for a
 parked one. A tree freed this way goes by the rules above, so work
 is put aside, never removed. The log line's `parkedFolders` says the
 days, how many parked sessions' folders counted for nothing by being
-past them (`aged`) or on a finished quest (`sealed`), and the first
+past them (`aged`) or on a finished hypha (`sealed`), and the first
 five of those `sessions` by id; then, where the mesh still showed
 any of them parked, how many (`shownParked`) and the first five
 (`shownSessions`). Its `booted` says when the machine says it
@@ -776,10 +792,10 @@ one began before the start was reached; no more of a file is told
 than a sweep writes, 24 lines each short of 240 characters. Its
 name is struck from the file, which goes with the last name.
 
-A finished quest's park gets no folder. Sealing a quest wakes each
+A finished hypha's park gets no folder. Sealing a hypha wakes each
 session parked with it, which ends itself while its tree stands
 (`../quest-workflow/ends-with-quest.ts`), so one still shown parked
-has no wake left to start it there, and reopening its quest starts
+has no wake left to start it there, and reopening its hypha starts
 a session afresh. Nor does a park left out by its record alone,
 whose marker a boot cleared.
 
@@ -807,7 +823,7 @@ the session then wakes in the tree cut there, and where its work
 was put aside under a ref only the sweep's log names that ref. A
 park not yet woken below a tree's top loses its folder to such a
 cut, and the next run makes it again only if the tree has gone
-again. A finished quest's park whose wake at the sealing failed
+again. A finished hypha's park whose wake at the sealing failed
 starts where its tree was and fails. A revert of this change leaves
 the folders and `tree-taken.json` where they are: the rows name
 each one, and the code before it refuses a cut over one until its
@@ -824,7 +840,7 @@ by the same rules and reads, five tries a run at those two kinds with
 two seconds between, one sweep at a time under the sweep's lock; each
 tree past the five is kept saying so and judged first by the next
 run, and the line counts them as `pacedLeft`. It tries none in a run
-whose quests' claims couldn't all be read, as the sweeper outside
+whose hyphae's claims couldn't all be read, as the sweeper outside
 refuses to run for (`pacedUnread` says why), or once another sweep
 has taken its lock over. With no `/proc` it learns that no process
 works in a tree from what `lsof` lists of the account's processes,
@@ -868,7 +884,7 @@ is its own. The node is asked once a run, before any record's lock
 is taken, by its own reader over the folder of tree records: at the
 worker socket the machine lays for each realm's node, and where it
 lays none, at the node's own. A session the node says nothing of
-keeps a tree only where this machine's side of a quest's handover
+keeps a tree only where this machine's side of a hypha's handover
 holds a done file of its carry that reads as one and it hasn't come
 back whole since; a file that is only a name marks nothing, nor does
 another machine's side. A tree kept this way is left whole for that
@@ -934,8 +950,8 @@ used, it says why in `unfreed`. `tidy` and `reclaim` read the same
 signs and say no such line; a release and the look at trees git
 can't read ask of a tree about to go only, and so never ask the
 node.
-A tree a live quest claims until spent stayed for as long as the
-quest lived where its branch was on no remote, though every session
+A tree a live hypha claims until spent stayed for as long as the
+hypha lived where its branch was on no remote, though every session
 it was cut for had ended. The node's reader says a record `free`
 once each session it names ended there a day ago, and such a tree
 now loses one keep among the ended trees and no other: the one that
@@ -1030,27 +1046,27 @@ node's rules; a named record's own names are never followed. A line
 whose names or whose word of more can't be read keeps its own tree
 and no other. Then no session of any of them may show a sign of
 having left this machine alive, read in the handovers this machine
-holds (`lib/internal/carry/left-unseen.ts`): every quest that lists
-the tree must hold a handover here that reads, no quest's handover
+holds (`lib/internal/carry/left-unseen.ts`): every hypha that lists
+the tree must hold a handover here that reads, no hypha's handover
 here may hold a file named for the session, none may be reached
 through a link, and no carry may be staged or left half staged
-here. The quests that list a tree are named only by a walk that
-read every quest; one that left a quest out names none, and the
+here. The hyphae that list a tree are named only by a walk that
+read every hypha; one that left a hypha out names none, and the
 tree stays. This machine's name is read strictly, the hostname
 standing in only where its node recorded none. The first pass reads
 the handovers once for every tree, and each is read afresh as its
 tree goes, since a carry may begin after the sweep's first look. It
-is needed and is no proof. A quest that never carried holds no
+is needed and is no proof. A hypha that never carried holds no
 handover here, which can't be told from one cleared away, so its
 lesser trees stay, as does one whose node names more records than
 are read or, from an older reader, none. A handover's files are the
-quest's own to write, so a command of its own may remove one, or
+hypha's own to write, so a command of its own may remove one, or
 leave an empty folder that reads as a handover; a session that came
-back keeps its tree by the file it left; a quest sealed here loses
+back keeps its tree by the file it left; a hypha sealed here loses
 its scratch folder, its handover with it; and a carry between its
 staging and its first file shows nothing, as for a tree said free.
-What kept a tree names no quest and no path, since the log counts
-trees by it. A record of a leaving that a quest's command can't
+What kept a tree names no hypha and no path, since the log counts
+trees by it. A record of a leaving that a hypha's command can't
 write is the cure for those, and is not built yet. Last, the
 machine's owner must
 have switched the word on to free, as `"nodeWordFrees": true` in the
@@ -1076,7 +1092,7 @@ where turning the switch off in the file pi names does nothing and
 a `true` in the home folder's own still switches it on. Only this
 switch is read so: the `work` section's other settings, its push
 checks among them, are still read by the config home.
-`tidy` and `reclaim` read a quest's claim as before.
+`tidy` and `reclaim` read a hypha's claim as before.
 A tree claimed
 over `work:tree-claims:v1` for good, one whose record names nobody,
 and one the broker never cut are left alone by the ended rules (the
@@ -1127,14 +1143,14 @@ Beside the log, a sweep that had its turn replaces `sweep-kept.json`
 (`sweep-kept.ts`), which names every tree in its line's `kept`
 count: its folder, why in the run's words, each of the sweep's
 memories holding a reading of it with when that was made, the
-sessions its records name and the live quests listing it. On
+sessions its records name and the live hyphae listing it. On
 13 December one machine's count of kept trees stood at 291 or 292
 through nine runs, and its backlog could be ruled only from counts.
 It holds what the run already had in hand: no git is asked, so
 unsaved work is said by the why alone. What it does not say: an
 idle tree the idle rules judged and kept is in no row, only in
 `idle-kept.json`; a reading is listed whether or not it still
-stands; and a row with no quests may be one whose quests went
+stands; and a row with no hyphae may be one whose hyphae went
 unread, which `read` shows as no claims. A run that stood down
 leaves the last file, whose `at` says its age, and a file that
 can't be written is said in the run's journal.
@@ -1157,12 +1173,12 @@ journal has both said there too, and `unkept` where the takes
 couldn't be kept.
 Holders so hear of a take late, from a sweep in another
 conversation, and twice where two pis tell at one moment, which
-costs a quest nothing: it forgets a tree it no longer lists, keeps
+costs a hypha nothing: it forgets a tree it no longer lists, keeps
 one cut again at that path and journals a ref once. Told is a tell
 that returned, as before. What this leaves: a pi that quits while
 its sweep runs, or a run that fails after it took trees, knows no
 takes to keep; a pi with no holder loaded says them to nobody; and
-a holder that fails after it heard, or can't write a quest, says so
+a holder that fails after it heard, or can't write a hypha, says so
 in its journal and is not told again. The machine rests 90 minutes
 after a sweep, so the takes may wait on a sweep that rests, which
 says them all the same. The claims go through the same handle: a
@@ -1219,7 +1235,7 @@ the next session on the machine is told to put it to the network
 (`own-pain-workflow`). «A sweep failed before its end» is a run that
 threw, whose line holds `failed`, and the outside runner's that
 would not sweep at all: git that won't run, processes it can't all
-see, quests it can't find or read. «A sweep left trees unjudged» is
+see, hyphae it can't find or read. «A sweep left trees unjudged» is
 a run that ended partly, its line holding `idleUnjudged` or
 `othersUnjudged`, and one that stopped judging with ended trees
 left, its line holding `endedLeft` or `othersLeft`, worktrees or
@@ -1547,10 +1563,10 @@ keeps what was staged apart from what was not, and each commit only
 the tree's reflog held is made a parent. The tree's entry in `taken`
 names the ref as `aside` and the checkout whose repository holds it
 as `asideIn`. The sweep tells whoever listed the tree both, and a
-quest that listed it journals them, a finished quest too, since its
-listing goes with the tree and no quest reads the sweep's log. A tree
+hypha that listed it journals them, a finished hypha too, since its
+listing goes with the tree and no hypha reads the sweep's log. A tree
 whose leftovers then wouldn't go is refused, and its entry names both
-the same way, so its quest is told as well. The ref's commit says the
+the same way, so its hypha is told as well. The ref's commit says the
 git commands
 that bring the tree back as it stood, each word quoted for a shell:
 cut it at the commit it stood at, write its files, stage what was
@@ -1560,7 +1576,7 @@ What is held is every file, so a secret git ignored is now an object
 in the repository's store, shared by every worktree of it, and a
 push that mirrors every ref carries `refs/pi-aside/` with it.
 Never a tree nothing recorded the cutting of, and only once its HEAD
-has stood still a day. A tree a quest claims goes this way only once
+has stood still a day. A tree a hypha claims goes this way only once
 its claim is spent: claimed until spent, with every record of it
 read `free` by the nodes' whole word, by the rules above for a claim
 counted spent, and with nothing weighed, so a tree a node says
@@ -1573,7 +1589,7 @@ holds, since a stash lives in no tree and the ref would hold none
 of it. The tree's records are read again under their lock against
 what the nodes said, and one whose records name another session by
 then is kept, saying its claim no longer reads as spent. The ref's
-commit names the quests that claimed it and the word their claim
+commit names the hyphae that claimed it and the word their claim
 was counted spent by, its entry in `taken` names them as
 `claimedBy` where the claims name any, and the log line's
 `node.asideClaimSpent` counts such trees apart from `node.spent`.
@@ -1583,7 +1599,7 @@ that frees; a run that paces no removals judges none and says
 neither. A tree kept for such
 work that a run does not put aside says every reason after its
 keep, a keep a spent claim alone made among them: the run paces no
-removals, as one inside a session's host doesn't; a quest claimed it
+removals, as one inside a session's host doesn't; a hypha claimed it
 and its claim is not spent; a stash was made on it; nothing
 recorded its cutting; git didn't read a snapshot's reflog; or its
 HEAD is not known to have stood still a day. A run remembers the
@@ -1621,7 +1637,7 @@ folder of logs or the park markers not read whole keep it, as a
 link among them does. A tree whose sessions ended so stays where
 whatever weighs a carry says a session may have left alive, in
 that look's own words, where a process works in it, or where its
-quests let idle rules take other trees and not it. Where the claims
+hyphae let idle rules take other trees and not it. Where the claims
 let idle rules take no tree at all every such tree stays for that,
 with no sign read, and one the run took is said as gone. The rest
 are counted by the keep the run made: `would be put aside` where the
@@ -1919,7 +1935,7 @@ HEAD is still that commit and names no branch; `reclaim`, whose
 remove by force lifts git's refusal of a tree holding submodules
 too, also leaves one that holds any to git. Never a tree on a
 branch, where deletions are work begun; never a snapshot with any
-other line; and never one a quest claims, whose session comes back
+other line; and never one a hypha claims, whose session comes back
 to it. The sweep's memory of statuses never serves such an answer,
 so no take begins on one a day old, and a take by this rule says so
 in its `why`, since git itself would have refused. On 16 December
@@ -2011,18 +2027,18 @@ other ignored folder, as `.worktrees/`, may hold work), no file marked
 skip-worktree or assume-unchanged, no stash on its branch, no commit
 only its HEAD's reflog holds, not locked and no submodules. One a
 holder claims stays, unless it claims it only until spent and some
-holder names it in `idleMayTake`, one list for them all: a live quest
+holder names it in `idleMayTake`, one list for them all: a live hypha
 names there each tree it lists on this machine in a known repository
 but that repository's last whose folder stands, and never one any
-live quest keeps, so the tree its session reopens in stays. The
+live hypha keeps, so the tree its session reopens in stays. The
 holders are asked again as the idle phase begins, since a tree they
 kept may have gone since they chose, and the rules take only what
 both answers name; an ask that fails lets them take none. A list of
 claims, which can't be asked again, lets none go once the run took or
 refused a tree it kept. Once any tree the holders kept goes during
 the idle phase, the rest of the run takes none they let go. A taken tree leaves its
-quest's list, but its branch's alias stays while the branch does, so
-a change on that branch still finds the quest, and goes once a sweep
+hypha's list, but its branch's alias stays while the branch does, so
+a change on that branch still finds the hypha, and goes once a sweep
 deletes the branch. One whose record names no
 session stays, as nothing could tell or keep its
 branch for it. Worktrees go first, with half the share, so a backlog
@@ -2055,9 +2071,9 @@ the dev shells' roots; across a
 suspend, it isn't even that. A session that asks for one again gets
 it cut afresh, with a line in `sweep.log` saying why.
 
-A tree cut from a clone in a quest's scratch folder outlives the
-clone, which goes when the quest concludes or retires, and git can
-no longer read it. Once that quest has finished and the tree's
+A tree cut from a clone in a hypha's scratch folder outlives the
+clone, which goes when the hypha concludes or retires, and git can
+no longer read it. Once that hypha has finished and the tree's
 sessions have ended, its folder goes too. A tree whose repository
 went any other way was kept for good, said as «its repository is
 gone» run after run: on 16 December one cloud machine kept 141 of
@@ -2075,19 +2091,34 @@ where the machine can't say who works where. Its line says them in
 room: it goes by the rule for every tree set aside whole, once its
 quiet days have passed.
 
-A tree another provider cut, such as a World dev tree, goes through
+An ended tree pi won't run git in goes the same road
+(`sweep-refused-aside.ts`): a worktree of a repository the fence
+doesn't keep read-only, as a snapshot cut from a clone in a quest's
+scratch folder, which nothing could judge and which was kept for
+good once its sessions had ended. It is set aside whole by the same
+guards, where its `.git` is a file of its own, and the two kinds
+share the 20 moves of a run, those whose repository is gone first.
+The line says these in `gitWouldntRunAside`, apart from `goneAside`,
+and `keptForGit` still counts each one kept. Its repository stands,
+so the rule that later takes it back asks that repository's objects
+which files are its checkout's: a read that runs no git and writes
+nothing, though a fenced command could have written what it reads.
+A snapshot of a session still open that pi's git refuses is no tree
+of these, and stays kept by the idle rules.
+
+A tree another provider cut, such as a heavy checkout's, goes through
 that provider's own release, and only once the provider says nothing
 would be lost. While it is removed, its record names the sweeping
-session, so no other session is handed it. One a live quest lists
-stays for as long as the quest is live, unless every record of it
+session, so no other session is handed it. One a live hypha lists
+stays for as long as the hypha is live, unless every record of it
 says it is a snapshot pinned to a commit: a snapshot is cut again for
-the asking, and a quest lists every one a review round of its cut,
+the asking, and a hypha lists every one a review round of its cut,
 which alone kept 131 of one machine's 140 World snapshots on 6
 December. Such a one goes only once who works in it has been read
-again, and its quest then lists it no more. A tree whose provider
+again, and its hypha then lists it no more. A tree whose provider
 can't judge it is kept, and so is a shareable one asked for within a
 day. So is one that moved within a day, its HEAD or, with no git, its
-folder, and its provider isn't asked: on 13 November a World tree, clean on its branch, was taken
+folder, and its provider isn't asked: on 13 November a heavy tree, clean on its branch, was taken
 while the session working on it stood in another folder.
 
 The hourly run ends with the stores it doesn't sweep as trees
@@ -2142,17 +2173,17 @@ nothing and no line says so. Where the file's name can't be looked
 at, the line says that and the fault in place of «held by», and
 none is taken either.
 
-Last the run counts quests' scratch folders and takes none
-(`lib/internal/quest/workspace/scratch-count.ts`). A quest's
+Last the run counts hyphae's scratch folders and takes none
+(`lib/internal/quest/workspace/scratch-count.ts`). A hypha's
 scratch goes only at its conclude or retire, so one made again
-after, or left by a quest that ended before that was so, stands
-until someone asks. The line reads «quests' scratch folders under
-ROOT, counted and not weighed: N of M; of a quest concluded or
+after, or left by a hypha that ended before that was so, stands
+until someone asks. The line reads «hyphae's scratch folders under
+ROOT, counted and not weighed: N of M; of a hypha concluded or
 retired N (W top a week quiet, C a checkout within three
-folders)», then the same three counts «of a quest under way», «of
-no quest read» and «quests not read whole», and ends «not a
-quest's folder K; would not list K; not reached in time K». M is
-every quest's folder that stands, N those it looked at, so an
+folders)», then the same three counts «of a hypha under way», «of
+no hypha read» and «hyphae not read whole», and ends «not a
+hypha's folder K; would not list K; not reached in time K». M is
+every hypha's folder that stands, N those it looked at, so an
 hour its half minute cut short never reads as scratch gone. ROOT
 is the folder it looked in, so a sweeper reading another than the
 sessions write shows; where that folder is not there or won't
@@ -2166,10 +2197,10 @@ whose work may be on no remote; one deeper is not seen. A folder
 whose look stopped short, at two thousand folders listed, at the
 half minute or at a folder that won't list, is counted «not
 looked through», never as holding none. The statuses come from
-the quests the sweep read for its claims
-(`questStatusesAt` in the quest extension), and where those
-can't all be read every folder stands under «quests not read
-whole», since a quest left out would read as nobody's. An entry
+the hyphae the sweep read for its claims
+(`questStatusesAt` in the hypha extension), and where those
+can't all be read every folder stands under «hyphae not read
+whole», since a hypha left out would read as nobody's. An entry
 named with a dot is the machine's own, as where carries stage,
 and is counted nowhere. No folder is weighed: the spend tool's
 disk report does that on asking.
@@ -2314,14 +2345,14 @@ names no branch, a change it can't read or two trunks, is said in
 a line and trusted for nothing, and the rest of the answer stands.
 A branch's name is said as origin holds it.
 
-## Carrying a Quest to Another Machine
+## Carrying a Hypha to Another Machine
 
 Joel, 2026-11-07: "how do i take over work from one personal
 laptop to another?" `mycelium carry <quest> --to <machine>` does
 it, and the harness does the half only it knows how to: what each
 session holds, and putting it back on the other side.
 
-Each of the quest's sessions with a pi running or parked is steered
+Each of the hypha's sessions with a pi running or parked is steered
 to `carry` ([A Steer's Acts](../mesh-workflow/notes/steer-acts.md) says how
 it takes that). The
 rest goes by `pi-carry`, which mycelium runs once those have
@@ -2333,29 +2364,29 @@ node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/pi-carry.ts arrive <
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/pi-carry.ts settle <quest> --session <id>
 ```
 
-The first carries the quest's sessions nobody closed that no pi
+The first carries the hypha's sessions nobody closed that no pi
 runs, each with the trees the broker's records say it holds,
 leaving out any a later session continued (another log names its
 log as the parent) or whose pi died before a turn of its own. It
-then carries every tree of the quest no done file names yet (those its
+then carries every tree of the hypha no done file names yet (those its
 README lists here, and those the broker cut for any of its
-sessions) under a done file named for the quest. A session a
+sessions) under a done file named for the hypha. A session a
 host's roster on this machine keeps that no pi runs stays, and the
 trees the broker's records say it holds with it: nothing can tell
 it to carry itself, and its host takes it up here again, so a
 carried copy would be a second writer on its log. A resting
 session that holds a tree with one that stays, stays too. While a
 roster can't be read, a host may keep any session: each one that
-would be carried stays, and each tree a session of the quest
+would be carried stays, and each tree a session of the hypha
 holds, unless that session's done file is written. A tree such a
 session only works in, which no record says it holds, still goes
-with the quest. It prints a JSON line a tree, then
+with the hypha. It prints a JSON line a tree, then
 `{"kind": "done", "files": [...]}`, and, where a session or a tree
 stayed, a last `{"kind": "failed", "why": "..."}` that names each
 session that stayed, its host or the roster, and what ends the
 stay; it then exits 1.
 
-Everything goes in the quest's scratch, under
+Everything goes in the hypha's scratch, under
 `handover/<this machine>/`, the machine named by its hostname's
 short form as mycelium names it (the `carry` action writes there
 too). Each session writes `<session id>.done.json` last, whole,
@@ -2505,7 +2536,7 @@ A tree every record of its folder names a snapshot pinned at a
 commit, whose `.git` names its entry in a checkout that is gone
 and that git therefore reads no tree in, is passed over with
 why: nothing of it could go, and one such snapshot kept every
-other tree of its quest from going on 8 December. That the
+other tree of its hypha from going on 8 December. That the
 checkout is gone is read from the disk, since git gives up the
 same way for a config it can't parse or a folder it doesn't
 trust; and a git that was stopped or never started still
@@ -2523,7 +2554,7 @@ that may be the last copy of the snapshot's work on the machine.
 For the same reason no carry places anything while its owner's
 earlier done file names work of a pinned snapshot git reads no
 tree in, whichever carry tried the tree or none: a session's own
-carry is then refused whole, and the quest's holds its trees
+carry is then refused whole, and the hypha's holds its trees
 back, each before anything is staged where no tree it carries is
 the snapshot; one that carries the snapshot stages first. Git is
 what says so, asked of each such snapshot whether the carry
@@ -2583,7 +2614,7 @@ told, and always in a host, whose screen may have nobody at it,
 what stayed is said on standard error: a line a tree, each
 naming the carry and its session.
 `fence` is how the session's commands were fenced (its
-`PI_SANDBOX`), and `notes` are its quest's remembered facts,
+`PI_SANDBOX`), and `notes` are its hypha's remembered facts,
 which live in each machine's own memory store; older harnesses
 leave both out. `at` is when the file was written, by its
 writer's clock, for the node that ordered a carry to tell this
@@ -2599,10 +2630,10 @@ the newer isn't read. The session is told both in its
 conversation before that is carried, and a host's journal is
 told on one line; both are written before the carry goes, so
 they say a carry is made by it, not that it went. Nothing in
-the harness reads the field. The quest's own done file holds
+the harness reads the field. The hypha's own done file holds
 trees and `at` only.
 
-`pi-carry arrive` runs on the machine the quest went to, before
+`pi-carry arrive` runs on the machine the hypha went to, before
 `pi --session <id>`. It waits up to ten minutes for the done file,
 since the share may land late, saying `{"kind": "waiting", ...}`
 each half minute. The files the done file names are given ten
@@ -2820,9 +2851,9 @@ is steered by each such arrival, as the machine's `pi-carry`, with
 up to five such trees in quotes and why, to push what it commits
 there before it is carried on; the rest are in the arrival's
 record. No later arrival writes that record, so a carry onward
-leaves such a tree behind. Trees carried under the quest's own id
+leaves such a tree behind. Trees carried under the hypha's own id
 get none. Each
-note the memory store here lacks for the quest, judged by its text,
+note the memory store here lacks for the hypha, judged by its text,
 is added, so arriving twice adds nothing. The session's file is
 placed where pi finds it from its folder here, by that folder's real
 path, as pi reads it however the node's shell entered it, over any
@@ -2840,7 +2871,7 @@ into it; its origin is then set to the carried one, and what it
 needs comes from there one branch at a time. Only with no twin is
 the origin cloned whole. A tree cloned here takes the sparse
 checkout it left in. Each arrival writes every line it said, and
-whether it came whole, to `arrivals/<session>.json` in the quest's
+whether it came whole, to `arrivals/<session>.json` in the hypha's
 scratch, since a held start's output ends with its hold. One that
 isn't whole also leaves `<session>.arrival.json` beside the done
 file (`{"session", "at", "whole": false, "why", "lacking",
@@ -2850,7 +2881,7 @@ the machine it arrived on and as one who sees the folders its
 sessions see), for the machine the session left; one that came
 whole takes it away. It starts no pi, so until those words are
 typed the session stands nowhere. `again` is left out where the
-quest, the machine or the session isn't a plain name, since it is
+hypha, the machine or the session isn't a plain name, since it is
 typed into a shell. Neither is done through a handover that is a
 link.
 
@@ -2871,7 +2902,7 @@ files outside the patterns), and a file only assumed unchanged
 keeps no tree, its edit having gone with the carry. One holding
 anything since keeps every tree,
 named with why, as does one a live session holds by the broker's
-record or any process works inside, since a quest's sessions share
+record or any process works inside, since a hypha's sessions share
 its trees, and a pi running the session here again. A tree let go
 leaves the broker's records too. A
 checkout of its own stays, being the person's. One line a tree,

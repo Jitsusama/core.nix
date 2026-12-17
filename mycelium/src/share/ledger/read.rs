@@ -6,8 +6,9 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
 use super::{Ledger, Stamp, apart, numbered, read_as, read_before, since};
 
@@ -90,22 +91,35 @@ fn kept_at(path: &Path, stamp: &Stamp) -> io::Result<Option<Arc<Ledger>>> {
 }
 
 impl super::Ledgers {
-    /// Whether a ledger kept here that `minded` says of its quest's
-    /// id is held back unwritten by this process
-    /// ([`super::Held::keep_soon`]): the disk then says less of
-    /// that quest than a look would find. One whose file names no
-    /// quest counts. Each is asked after once the table of them is
-    /// let go, since the asking may read the disk.
-    pub(in crate::share) fn any_unwritten(&self, minded: impl Fn(&str) -> bool) -> bool {
-        let held: Vec<PathBuf> = {
-            let unwritten = super::unwritten();
-            let here = unwritten.keys();
-            let here = here.filter(|path| path.starts_with(&self.folder));
-            here.cloned().collect()
-        };
-        held.iter().any(|path| {
-            let quest = path.file_stem().and_then(OsStr::to_str);
-            quest.is_none_or(&minded)
-        })
+    /// The quests whose ledgers kept here are held back unwritten
+    /// by this process ([`super::Held::keep_soon`]): the disk then
+    /// says less of each than a look would find. One whose file
+    /// names no quest is left out. The table of them is let go
+    /// before any is asked after, since the asking may read the
+    /// disk.
+    pub(in crate::share) fn unwritten_here(&self) -> Vec<String> {
+        let unwritten = super::unwritten();
+        let mut quests = Vec::new();
+        for path in unwritten.keys() {
+            let named = path.file_stem().and_then(OsStr::to_str);
+            let here = path.starts_with(&self.folder);
+            quests.extend(named.filter(|_| here).map(str::to_owned));
+        }
+        quests
+    }
+
+    /// When the first of the ledgers kept here that this process
+    /// first held back unwritten no sooner than `began` is due to be
+    /// written ([`Self::write_due`]): none where none was held back
+    /// since. One held back before then is another act's to wait
+    /// for.
+    pub(in crate::share) fn due_since(&self, began: Instant) -> Option<Instant> {
+        let wait = super::unwritten_for();
+        let unwritten = super::unwritten();
+        let here = unwritten.iter();
+        let here = here.filter(|(path, _)| path.starts_with(&self.folder));
+        let since = here.map(|(_, (since, _, _))| *since);
+        let first = since.filter(|since| *since >= began).min();
+        first.map(|since| since + wait)
     }
 }

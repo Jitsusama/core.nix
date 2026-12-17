@@ -7,11 +7,12 @@
 #[cfg(target_os = "linux")]
 use crate::daemon::{CALM, Home, held_tree, owned_trees, tick, tick_at, touch};
 use crate::discover::{dir, file};
+use crate::parked_boot::read;
 use crate::survey::{DAY, config, now, offers, real, written_ago};
 use disk_guard::clock::{Awake, Tick};
 #[cfg(target_os = "linux")]
 use disk_guard::config::Config;
-use disk_guard::parks::{Parks, read};
+use disk_guard::parks::Parks;
 use disk_guard::workspaces::{Quests, held_trees, idle_trees, unheld_trees};
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -20,7 +21,8 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 /// The marker session `name` leaves in `parked` as it parks with `quest`
-/// loaded, as the harness writes one.
+/// loaded, as the harness writes one where it reads no token for its
+/// boot.
 pub(crate) fn marker(parked: &Path, name: &str, quest: &str) -> PathBuf {
     let path = parked.join(format!("{name}.json"));
     let said = format!(
@@ -244,6 +246,7 @@ fn a_marker_holds_for_its_boot_and_a_week_and_is_counted_where_it_tells_less() {
             sessions: set(&held),
             quests: set(&quests_held),
             untold: vec![ahead, large, listed, lost, odd, torn],
+            short: false,
         },
         "the markers of this boot and week weren't read as they say"
     );
@@ -292,6 +295,7 @@ fn a_marker_is_read_only_as_a_small_object_named_in_words() {
             sessions: set(&["s-most", "s-over", "s-list", "s-null", "s-seven"]),
             quests: set(&["QEST-20200101-LARGEA"]),
             untold,
+            short: false,
         },
         "markers of the largest size read, a byte more, no object and no name in words \
          weren't read as they say"
@@ -365,6 +369,7 @@ fn a_folder_of_markers_that_cannot_be_read_is_counted_and_one_not_there_is_not()
     fs::set_permissions(&parked, fs::Permissions::from_mode(0o755)).unwrap();
     let untold = Parks {
         untold: vec![parked.clone()],
+        short: true,
         ..Parks::default()
     };
     assert_eq!(
@@ -434,7 +439,7 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     let resting = Parks {
         sessions: set(&["s-parked", "s-named"]),
         quests: set(&["QEST-20261115-AAA111"]),
-        untold: Vec::new(),
+        ..Parks::default()
     };
     let ended = |_: u32, _: f64| false;
     assert_eq!(
@@ -685,41 +690,6 @@ fn a_guard_holds_a_parked_sessions_tree_for_a_week_awake_and_no_longer() {
             kept,
             "eight days on, asleep {asleep} of them, its marker written again ({rewritten}), \
              a parked session's tree kept or lost its build wrongly"
-        );
-    }
-}
-
-// What would wake a parked session goes with the machine, so a marker
-// from before this boot holds no tree, and one written a minute into it
-// does. The guard's clock is an hour past the boot, so both are within
-// their week however long the machine has been up, and only the boot
-// tells them apart.
-#[cfg(target_os = "linux")]
-#[test]
-fn a_marker_from_before_this_boot_holds_no_tree() {
-    let boot = disk_guard::sys::boot(Path::new("/proc/stat")).unwrap();
-    let hour_in = |monotonic: f64| Tick {
-        wall: boot.wall + 3600.0 + (monotonic - 3600.0),
-        ..tick_at(monotonic)
-    };
-    for (written, held) in [(60, true), (-60, false)] {
-        let home = Home::new();
-        let built = held_tree(&home, 400);
-        let mut guard = home.guard(parking(&home));
-        guard.step(&hour_in(3600.0), &CALM).unwrap();
-        cut_for(&home, "s-parked");
-        let parked = marker(
-            &home.root.join("parked"),
-            "s-parked",
-            "QEST-20200101-ABSENT",
-        );
-        touch(&parked, crate::whole_seconds(boot.wall) + written);
-        fs::remove_dir_all(home.root.join("proc/400")).unwrap();
-        guard.step(&hour_in(3661.0), &CALM).unwrap();
-        assert_eq!(
-            built.exists(),
-            held,
-            "a marker written {written} seconds after this boot held its session's tree wrongly"
         );
     }
 }

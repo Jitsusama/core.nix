@@ -23,14 +23,14 @@ const UNHELD: SessionOwn<'static> = SessionOwn::UNSAID;
 
 /// The mark skiff keeps that it holds a quest on `machine`'s own
 /// word, by its name on disk.
-fn word_of(skiff: &Places, machine: &str, quest: &str) -> PathBuf {
+pub(super) fn word_of(skiff: &Places, machine: &str, quest: &str) -> PathBuf {
     let pair = skiff.state.join("siblings").join(machine).join(quest);
     pair.join("on-its-word")
 }
 
 /// Has skiff hold `many` quests on `machine`'s own word already,
 /// none of them [`CARRIED`].
-fn holds_on_word(skiff: &Places, machine: &str, many: usize) {
+pub(super) fn holds_on_word(skiff: &Places, machine: &str, many: usize) {
     for nth in 0..many {
         let mark = word_of(skiff, machine, &format!("QEST-20261124-HELD{nth:02}"));
         std::fs::create_dir_all(mark.parent().expect("the pair's folder")).expect("made");
@@ -56,7 +56,7 @@ fn started(ask: u64, session: &str) -> Value {
 /// opens. Each frame is asked once the one before it is answered.
 /// Answers what skiff's node was handed too, and where skiff keeps
 /// what it shares, with the folder that holds it.
-async fn asked_by_tern(
+pub(super) async fn asked_by_tern(
     own: SessionOwn<'_>,
     laid: impl FnOnce(&Places),
     frames: Vec<Value>,
@@ -184,10 +184,10 @@ async fn a_quest_held_on_a_machines_word_lets_its_next_session_arrive_and_is_cou
 async fn a_machine_holds_32_quests_on_one_machines_word_and_64_on_all_and_takes_no_more() {
     let one = "skiff keeps no word of the machine that made it that tern was given \
                QEST-20261124-SKIFF1, and tern's own word lets it no more: this machine holds \
-               32 quests on tern's own word, as many as it holds on one machine's";
+               32 hyphae on tern's own word, as many as it holds on one machine's";
     let all = "skiff keeps no word of the machine that made it that tern was given \
                QEST-20261124-SKIFF1, and tern's own word lets it no more: this machine holds \
-               64 quests on the words of machines beside it, as many as it holds so";
+               64 hyphae on the words of machines beside it, as many as it holds so";
     for (tern, wren, heron, full) in [
         (31, 0, 0, None),
         (32, 0, 0, Some(one)),

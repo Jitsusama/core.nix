@@ -252,7 +252,7 @@ fn two_reasons_files_were_left_are_said_in_one_line_each_with_its_count() {
     ];
     let rest = ", and 3 that lack it are left as they were: 2 with a second name; 1 this \
                 account could not open, the first because: no read; each is tried again \
-                the next time a link first says the quest";
+                the next time a link first says the hypha";
     assert_eq!(
         said_of(found),
         Some(line(1, rest)),
@@ -271,7 +271,7 @@ fn of_two_files_that_couldnt_be_opened_only_the_firsts_error_is_said() {
     ];
     let rest = ", and 2 that lack it are left as they were: 2 this account could not \
                 open, the first because: the first refusal; each is tried again the next \
-                time a link first says the quest";
+                time a link first says the hypha";
     assert_eq!(
         said_of(found),
         Some(line(0, rest)),
@@ -290,7 +290,7 @@ fn a_mode_that_couldnt_be_changed_is_said_apart_from_a_file_unopened() {
     let rest = ", and 2 that lack it are left as they were: 1 this account could not \
                 open, the first because: no read; 1 this account could not change, the \
                 first because: no change; each is tried again the next time a link \
-                first says the quest";
+                first says the hypha";
     assert_eq!(
         said_of(found),
         Some(line(0, rest)),
@@ -325,7 +325,7 @@ fn a_walk_that_ended_early_says_first_what_it_gave_and_left() {
     walked.count(Gave::Given);
     walked.count(Gave::NamedTwice);
     let rest = ", and 1 that lack it are left as they were: 1 with a second name; each is \
-                tried again the next time a link first says the quest; the walk of its \
+                tried again the next time a link first says the hypha; the walk of its \
                 files ended early, so more may lack it: no folder read";
     assert_eq!(
         walked.said(QUEST),

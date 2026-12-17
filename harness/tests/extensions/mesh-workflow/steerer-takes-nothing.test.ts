@@ -11,6 +11,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createOrderedCarrying } from "../../../extensions/mesh-workflow/ordered-carry.ts";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
+import {
+	ANSWER_CARRIED,
+	ANSWER_NOT_TAKEN,
+	createTalks,
+} from "../../../extensions/mesh-workflow/talks.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
 	letIn,
@@ -35,6 +40,7 @@ afterEach(() => {
 interface Carries {
 	readonly order: (ordered: { to: string; why: string; by: string }) => unknown;
 	readonly carry: (to: string) => unknown;
+	readonly withdrawn?: (off: { by: string; refused?: string }) => unknown;
 }
 
 /** An idle session's state with what the steerer reaches, and what reached it. */
@@ -54,7 +60,10 @@ function sessionTaking(carries?: Carries) {
 			paused: false,
 			carry: (to: string) => carries?.carry(to),
 		},
-		ordering: { order: carries?.order ?? (() => undefined) },
+		ordering: {
+			order: carries?.order ?? (() => undefined),
+			withdrawn: carries?.withdrawn ?? (() => undefined),
+		},
 		moving: { cancel: () => undefined },
 		talks: {
 			opened: () => undefined,
@@ -97,6 +106,43 @@ async function talkedTo(one: ReturnType<typeof sessionTaking>) {
 	one.m.steering?.stop();
 	return root;
 }
+
+describe("an answer a worker's node didn't vouch for", () => {
+	// A link whose node says it laid none, and one asked again in vain.
+	it.each(["nothing", "unanswered"] as const)(
+		"read %s, is said under its talk to have failed and to wait still, and told to the session as not taken",
+		async (kind) => {
+			const one = sessionTaking();
+			Object.assign(one.m, {
+				env: {},
+				workerLink: { steered: async () => ({ kind }) },
+				talks: createTalks({ session: () => SESSION }),
+			});
+			Object.assign(one.m.pi, { appendEntry: () => undefined });
+			const root = mkdtempSync(join(tmpdir(), "steerer-back-"));
+			roots.push(root);
+			const inbox = inboxOf(root, ADDRESS);
+			mkdirSync(inbox, { recursive: true });
+			const pick = { act: "answer", from: "joel", want: "blocked:1" };
+			writeFileSync(
+				join(inbox, "1-a.json"),
+				JSON.stringify({ ...pick, value: "Posted", id: "a1" }),
+			);
+
+			createSteerer(one.m).steer(root);
+			one.start();
+			await one.m.steering?.look();
+			one.m.steering?.stop();
+
+			const said = talkEvents(inbox, "a1");
+			expect(said.map(({ stage }) => stage)).toEqual(["failed"]);
+			expect(said[0]?.why).toMatch(/still waits, so answer it again/);
+			expect(one.sent.join("\n")).toMatch(
+				/An answer to what this session asked of its person lay.*not taken\./,
+			);
+		},
+	);
+});
 
 describe("a talk sent to a session that takes nothing here", () => {
 	it("is said to have failed, with what the session says of itself, and handed on as nothing", async () => {
@@ -213,6 +259,33 @@ function orderedHere() {
 	});
 	return { ordering, did, told };
 }
+
+// The ordering lets go only an order of the same node's for the same
+// machine, so the steerer judges none: one it held back while this
+// machine's record couldn't be read left its own node's order standing.
+describe("a withdrawal of an ordered carry steered in", () => {
+	it("is handed to the ordering though it was turned down as it was taken", async () => {
+		const off: { by: string; refused?: string }[] = [];
+		const one = sessionTaking({
+			order: () => undefined,
+			carry: () => undefined,
+			withdrawn: (one) => off.push(one),
+		});
+		const other = "node@no-machine-of-these-tests";
+
+		await steeredWith(one, {
+			act: "ordered-carry-withdrawn",
+			to: "skiff",
+			by: other,
+			from: other,
+		});
+
+		expect(off.map((one) => one.by)).toEqual([other]);
+		expect(off[0]?.refused, "turned down, as no node here wrote it").toEqual(
+			expect.any(String),
+		);
+	});
+});
 
 // A carry is judged by what the last one latched: an ordered one leaves
 // every order after it, and a person's is left to the one under way.
@@ -350,5 +423,35 @@ describe("an answer given from away to a session that takes nothing here", () =>
 			talkEvents(inboxOf(root, ADDRESS), "a1").map(({ stage }) => stage),
 			"what the person's list reads of the answer",
 		).toEqual(["failed"]);
+	});
+
+	// The person's list read "nothing here waits for it any more" of an
+	// ask that went with its session and waits where it lands.
+	it("says under each such answer's talk that the session is moving, so they can be counted", () => {
+		const one = sessionTaking();
+		const root = mkdtempSync(join(tmpdir(), "steerer-away-"));
+		roots.push(root);
+		const inbox = inboxOf(root, ADDRESS);
+		turnAway(SESSION, LINE, "open");
+		const answers = ["a1", "a2"];
+
+		for (const id of answers) {
+			const given = { value: "Posted" };
+			const answer = { text: "", act: "answer", from: "joel", given, id };
+			createSteerer(one.m).answerFromAway(
+				{ ...answer, act: "answer", want: "blocked:1", file: "f" },
+				inbox,
+			);
+		}
+
+		const whys = answers.map((id) => talkEvents(inbox, id).at(-1)?.why);
+		expect(whys, "answers of theirs turned back at a carry: 2").toEqual([
+			ANSWER_CARRIED,
+			ANSWER_CARRIED,
+		]);
+		expect(ANSWER_CARRIED).not.toBe(ANSWER_NOT_TAKEN);
+		expect(ANSWER_CARRIED, "what still waits, and a way to take").toMatch(
+			/another machine.*still waits.*answer it again/u,
+		);
 	});
 });

@@ -14,6 +14,7 @@ import {
 	LAID_LATE_TOLD,
 	laysLate,
 } from "../../../lib/internal/carry/scratch-late.ts";
+import { takesLaid } from "../../../lib/internal/carry/scratch-taken.ts";
 import { turnAway } from "../../../lib/internal/session/turned-away.ts";
 import { cameWithout } from "../../lib/internal/carry/support/came-without.ts";
 import {
@@ -41,8 +42,9 @@ const cameOnWithout = () =>
 
 /**
  * What stands in for `pi-carry lays` in a pi under test: the same
- * laying, in this process, off no room, with how often it was asked;
- * it ends once `ends` does where one is given.
+ * laying and then the same taking away, in this process, off no
+ * room, with how often it was asked; it ends once `ends` does where
+ * one is given.
  */
 function laying(workspaces: string, ends?: Promise<void>) {
 	const asked: string[] = [];
@@ -50,6 +52,7 @@ function laying(workspaces: string, ends?: Promise<void>) {
 		asked.push(session);
 		await ends;
 		laysLate({ workspaces, session, now: NOW, room: false });
+		takesLaid({ workspaces, session, now: NOW });
 	};
 	return { asked, lays };
 }
@@ -60,7 +63,7 @@ interface Given {
 		customType: string;
 		content: string;
 		display: boolean;
-		details: { late: string };
+		details: { late?: string };
 	};
 }
 
@@ -93,7 +96,7 @@ describe("a session that came on without its scratch's archive", () => {
 			late: new Date(NOW).toISOString(),
 		});
 		expect(given?.message.content).toContain(
-			`landed after the session started here and was laid at ${new Date(NOW).toISOString()}: 1 file, 4 bytes.`,
+			`wasn't laid as the session started here and was laid at ${new Date(NOW).toISOString()}: 1 file, 4 bytes, those that stood there the same among them.`,
 		);
 		expect(readFileSync(join(one.scratch, "labs/out.txt"), "utf8")).toBe(
 			"ran\n",
@@ -105,7 +108,7 @@ describe("a session that came on without its scratch's archive", () => {
 		expect(asked, "it is asked for once").toEqual([SESSION]);
 	});
 
-	it("holds a run's beginning no longer than it is given, and tells the run after the laying ended", async () => {
+	it("holds a run's beginning no longer than it is given, tells that run its scratch is being laid, and the run after the laying ended what was", async () => {
 		const one = await cameOnWithout();
 		let ends: () => void = () => undefined;
 		const ended = new Promise<void>((done) => {
@@ -116,20 +119,24 @@ describe("a session that came on without its scratch's archive", () => {
 		const { ctx } = context("tui");
 		one.lands();
 
+		const during = await begins(handlers, ctx);
+
+		expect(during?.message.customType).toBe("carry-scratch-laying");
+		expect(during?.message.display, "it is shown").toBe(true);
+		expect(during?.message.details, "it names no late reading").toEqual({});
+		expect(during?.message.content).toContain(
+			"The archive of this session's scratch has landed and is being laid into it now, which this run wasn't held for: ",
+		);
 		expect(
 			await begins(handlers, ctx),
-			"a run that begins while it is laid is given nothing",
-		).toBeUndefined();
-		expect(
-			await begins(handlers, ctx),
-			"nor is the next, with the laying still under way",
+			"the next is given nothing more, with the laying still under way",
 		).toBeUndefined();
 
 		ends();
 		await ended;
 		const given = await begins(handlers, ctx);
 
-		expect(given?.message.content).toContain("1 file, 4 bytes.");
+		expect(given?.message.content).toContain("1 file, 4 bytes, ");
 		expect(asked, "it is asked for once, however many runs began").toEqual([
 			SESSION,
 		]);
@@ -167,7 +174,11 @@ describe("a session that came on without its scratch's archive", () => {
 			told,
 			"a session whose log holds it is told no more",
 		).toBeUndefined();
-		expect(asked, "nothing is asked for an archive laid already").toEqual([]);
+		expect(
+			asked,
+			"the first pi asks for the archive laid already, to be taken away, and the second finds none",
+		).toEqual([SESSION]);
+		expect(existsSync(one.archive), "the archive").toBe(false);
 	});
 
 	it("asks nothing in a pi that turned the session away, whose copy runs elsewhere", async () => {

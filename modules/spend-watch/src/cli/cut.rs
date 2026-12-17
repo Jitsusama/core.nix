@@ -275,7 +275,7 @@ pub(super) fn cut_off(
     let asked = format!(
         "spend-watch report {} by {} --wait",
         period.words()[0],
-        cut.id()
+        cut.said()
     );
     let failure = Failure::new(Exit::TryAgain, why).try_this(asked);
     match given_when_cut_off(context.format(), config, id) {

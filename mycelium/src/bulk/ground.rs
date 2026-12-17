@@ -50,6 +50,30 @@ pub trait Ground {
     }
 }
 
+/// A machine lent to what stands on it for a while: a fetch keeps
+/// its ground for as long as it fetches.
+impl<G: Ground + ?Sized> Ground for &G {
+    fn here(&self) -> &str {
+        (**self).here()
+    }
+
+    fn scratch(&self) -> &Path {
+        (**self).scratch()
+    }
+
+    fn state(&self) -> &Path {
+        (**self).state()
+    }
+
+    fn disk(&self) -> io::Result<Disk> {
+        (**self).disk()
+    }
+
+    fn account(&self) -> u32 {
+        (**self).account()
+    }
+}
+
 /// A machine as its own disk says it.
 #[derive(Debug, Clone)]
 pub struct Machine {

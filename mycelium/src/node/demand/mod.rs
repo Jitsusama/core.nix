@@ -35,7 +35,7 @@ use marked::Shown;
 pub use marked::marked;
 pub use name::{MOST_NAME_BYTES, names_a_machine};
 use taints::Taints;
-pub use taints::{Tainted, taint, taints_said};
+pub use taints::{Tainted, UNREAD, taint, taints_said};
 
 /// How long a room made for agents stands with no work in it or on its
 /// way ([`Seen::how_used`]) before it is let go: long enough that a cell

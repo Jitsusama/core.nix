@@ -85,6 +85,9 @@ use starting::{Starting, start};
 #[path = "main/taken.rs"]
 mod taken;
 use taken::{asks_worker, read_where_held};
+#[path = "main/timed.rs"]
+mod timed;
+use timed::{TimingsAsked, timings};
 #[path = "main/vita.rs"]
 mod vita;
 use vita::{VitaAsked, unanswered, vita};
@@ -137,12 +140,14 @@ use hyphae_asked::{HyphaeAsked, hyphae};
 mod bearing;
 #[path = "main/made_said.rs"]
 mod made_said;
+#[path = "main/program_carries.rs"]
+mod program_carries;
 #[path = "main/worker_reads.rs"]
 mod worker_reads;
 use worker_reads::worker_socket_for_reads;
 #[path = "main/stands_asked.rs"]
 mod stands_asked;
-use stands_asked::StandsAsked;
+use stands_asked::{SessionsAsked, StandsAsked};
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
@@ -259,7 +264,7 @@ enum Action {
     /// never taken as the one that made this, since the key is
     /// pinned by the word of whichever machine passed the way on.
     ///
-    /// A line for a machine that keeps copies of the quests shared
+    /// A line for a machine that keeps copies of the hyphae shared
     /// with it says so with `--keeps-copies`, which is read of no
     /// line that says a way.
     #[command(after_help = "Example:\n  mycelium ssh --acts")]
@@ -274,12 +279,12 @@ enum Action {
         )]
         from: Option<String>,
         /// Says the machine whose key this is keeps copies of the
-        /// quests shared with it.
+        /// hyphae shared with it.
         #[arg(long, requires = "from")]
         keeps_copies: bool,
         /// Lists each kind of act a key so pinned reaches here, a line
         /// each: the asks it may make, the kinds of frame its link may
-        /// carry and the kinds of word of a quest shared over it, but not
+        /// carry and the kinds of word of a hypha shared over it, but not
         /// what each carries.
         #[arg(long)]
         acts: bool,
@@ -290,12 +295,12 @@ enum Action {
         #[arg(long, conflicts_with = "acts")]
         runs: bool,
     },
-    /// Shares a quest with every machine this one links with.
+    /// Shares a hypha with every machine this one links with.
     ///
     /// Its record is kept the same on each and written on any, with the
     /// folders of its scratch named, and its handover whenever it is
     /// there. A machine that held its own copy of either moves it aside
-    /// first. A worker given the quest only to read, as `--to` gives
+    /// first. A worker given the hypha only to read, as `--to` gives
     /// it unless it was given to write, is sent none of its scratch
     /// unasked and no attachment over 256 KiB, unless `--attachments`
     /// gave it those. With `--to` and `--wait`, it returns once that
@@ -305,7 +310,7 @@ enum Action {
                             --to skiff --wait"
     )]
     Share(Sharing),
-    /// Stops sharing a quest at once, with no node restart.
+    /// Stops sharing a hypha at once, with no node restart.
     ///
     /// With `--from`, that machine is given it no more; alone, it is
     /// shared with no machine. Each file a machine asks is judged as it
@@ -314,30 +319,30 @@ enum Action {
     /// Prints a JSON line, `{"quest", "stopped", "from"}`.
     #[command(after_help = "Example:\n  mycelium unshare QEST-20261112-HARBOR --from skiff")]
     Unshare(Unsharing),
-    /// Carries a quest and its sessions to another machine.
+    /// Carries a hypha and its sessions to another machine.
     ///
-    /// Each of its sessions here carries its work into the quest's
-    /// handover and ends, `pi-carry` takes the rest, the quest is shared
+    /// Each of its sessions here carries its work into the hypha's
+    /// handover and ends, `pi-carry` takes the rest, the hypha is shared
     /// with its handover, and each session starts again there, held, once
     /// `pi-carry arrive` has its trees. Prints a JSON line for each step,
     /// `{"step", "state", "said"}`, and last where each session went.
     /// Typed on the machine `--to` names, with no `--why`, it runs no
-    /// step here: it asks this machine's node to have the quest carried
+    /// step here: it asks this machine's node to have the hypha carried
     /// back from the one machine its sessions run on, as a launcher's
     /// carry does, which only the person's own login may ask.
-    /// With `--why`, the quest's orchestrator orders it, and each session
+    /// With `--why`, the hypha's orchestrator orders it, and each session
     /// arrives as carried by it for that reason; one that refuses stops
-    /// the carry with its own. Run so by no session, or of a quest on
+    /// the carry with its own. Run so by no session, or of a hypha on
     /// another machine, it asks this machine's node, which judges who
     /// asks. With `--itself` too, the session asking carries only
-    /// itself, as carried by itself, and the quest's others stay.
+    /// itself, as carried by itself, and the hypha's others stay.
     #[command(
         after_help = "Example:\n  mycelium carry QEST-20261112-HARBOR --to tern --itself --why memory"
     )]
     Carry {
         #[command(flatten)]
         here: Here,
-        /// The quest's id, such as `QEST-20261112-HARBOR`.
+        /// The hypha's id, such as `QEST-20261112-HARBOR`.
         quest: String,
         /// The machine it goes to, by name.
         #[arg(long)]
@@ -349,7 +354,7 @@ enum Action {
         why: Option<String>,
         /// Carries only the session asking, as its own pi names it in
         /// `PI_SESSION_ID`, which the node proves by its process; the
-        /// quest's other sessions stay, and it arrives as carried by
+        /// hypha's other sessions stay, and it arrives as carried by
         /// itself for `--why`.
         #[arg(long, requires = "why")]
         itself: bool,
@@ -357,12 +362,14 @@ enum Action {
         /// realm's work, which only the person's own login may say.
         #[arg(long, conflicts_with = "why")]
         though_unshown: bool,
+        #[command(flatten)]
+        order: program_carries::Order,
     },
     /// Prints every session the node knows of.
     ///
     /// At a terminal, a table; anywhere else, one line of JSON.
     #[command(alias = "session", after_help = "Example:\n  mycelium sessions")]
-    Sessions(Lines),
+    Sessions(SessionsAsked),
     /// Prints the sessions machines told of on machines beside them.
     ///
     /// One JSON line, as the node answers it: each session a machine
@@ -380,7 +387,7 @@ enum Action {
     /// there: how many `sessions` it holds on it, how many `parked`
     /// ones that stand though they ended, and `lasting` where it is
     /// no worker of this node's. A machine with none of these is not
-    /// yet one with nothing: a shared quest, a lend, a start or a
+    /// yet one with nothing: a shared hypha, a lend, a start or a
     /// carry on its way, a waiting line and what it tells of machines
     /// beside it are not weighed. Read it once the node has been up
     /// some minutes: a link says its machine before its sessions.
@@ -493,24 +500,24 @@ enum Action {
     Cells(CellsAsked),
     /// Says what each cell is for: its forage.
     ///
-    /// Each cell working on a quest, by its address, with its purpose, the
-    /// first sentence of its quest's Summary, and each of its documents:
+    /// Each cell working on a hypha, by its address, with its purpose, the
+    /// first sentence of its hypha's Summary, and each of its documents:
     /// kind, stage, how many steps are ticked, and title. Those that wait
     /// on you come first. In a terminal each purpose takes two lines at
     /// most, closed documents are counted, and each row is cut to fit.
-    /// Named by its address or its quest's id, one cell's forage, with
+    /// Named by its address or its hypha's id, one cell's forage, with
     /// its purpose as far as its node read it and every document. Into a
     /// pipe, as `watch` and `less` read it, nothing more is cut.
     #[command(after_help = "Example:\n  mycelium forage HARBOR")]
     Forage(ForageAsked),
-    /// Reads the quests this machine's node holds: its hyphae.
+    /// Reads the hyphae this machine's node holds: its hyphae.
     ///
-    /// `list` says each quest the node holds, a row each: its id, status,
+    /// `list` says each hypha the node holds, a row each: its id, status,
     /// priority and title, on a worker machine a page at a time, with how
-    /// many more there are and how to ask on. `show` says one quest's
+    /// many more there are and how to ask on. `show` says one hypha's
     /// record and each document it names with its size, and, named a
     /// document as the record names it, prints that document whole. A
-    /// document its node keeps isn't read, and why is said: its quest
+    /// document its node keeps isn't read, and why is said: its hypha
     /// is marked to keep its documents home, it holds something shaped
     /// like a token, or it is longer than an answer may be. Each reads
     /// what the node answers, never a store, and on a worker machine
@@ -531,7 +538,7 @@ enum Action {
     /// written, by id alone, in a second file the node reads and never
     /// serves. When the node started with a stimuli table naming that
     /// source, it tells each name, while the receptor isn't off, to the
-    /// live sessions on this machine whose quest, of the node's realm,
+    /// live sessions on this machine whose hypha, of the node's realm,
     /// claims it and lists them. A name refused refuses the whole say.
     /// `mycelium cells` lists each receptor beside the sessions.
     #[command(alias = "receptor", after_help = "Example:\n  mycelium receptors list")]
@@ -648,11 +655,12 @@ enum Action {
     /// here, and says for each act how many there were, how many failed,
     /// how long they took at the middle, the ninetieth and the worst, the
     /// same for each of their steps, and the slowest, as a JSON line.
+    /// With `--moves` it says the moves of those hours instead.
     #[command(after_help = "Example:\n  mycelium timings --hours 24")]
     Timings(TimingsAsked),
-    /// Speaks in a quest's web of murmurs and ties.
+    /// Speaks in a hypha's web of murmurs and ties.
     ///
-    /// A web is what a quest's sessions on every machine share: this says
+    /// A web is what a hypha's sessions on every machine share: this says
     /// into it, or folds it into what it says now.
     #[command(after_help = "Example:\n  mycelium web QEST-20261112-HARBOR say look at the tide")]
     Web(WebAsked),
@@ -771,7 +779,7 @@ enum Action {
     /// is said `lesser`, neither kept nor free, once the grace
     /// is past and nothing else keeps it: the node tells an end
     /// only while no other machine says anything of its session,
-    /// and what removes the tree first reads, in its quest's
+    /// and what removes the tree first reads, in its hypha's
     /// handover on this machine, that no carry started that
     /// session elsewhere, keeping the tree where that handover
     /// is gone or can't be read, and where git shows work that
@@ -1049,7 +1057,7 @@ enum Action {
     /// here, in the zone the link points into; else this folder where
     /// it is in one; else with no repository, in a folder of its own,
     /// as `--in none` asks; never a home folder. The session is told to make the
-    /// work a quest at the top of the tree and to own all of it. It runs
+    /// work a hypha at the top of the tree and to own all of it. It runs
     /// held, in no window, and this says what opens it in the portal;
     /// the words that join its hold are said only where nothing opens
     /// it, and by `-o json` always, as `attach`. With --join this
@@ -1058,8 +1066,8 @@ enum Action {
     /// dash. A session running as a worker's account, which can't reach
     /// the node's own socket, sprouts through the worker socket instead:
     /// a lane on its own machine below its own hold, in its tree or a
-    /// folder within it, or with --on a lane on a machine beside its own,
-    /// in a tree that machine cuts for the zone --in names; strict, or at
+    /// folder within it, or with --on a lane on that machine or one beside
+    /// it, in a tree the machine cuts for the zone --in names; strict, or at
     /// the fence level where it begins on a worker machine. A model, a need, a
     /// cell it comes from and a name for its start go with it, counted
     /// toward its own cell whatever cell it names; --join starts it
@@ -1069,7 +1077,7 @@ enum Action {
     /// Forks a session of this machine into a new one.
     ///
     /// The new session begins with the session's log up to its last
-    /// finished turn, in the folder it ran in and loading its quest, in a
+    /// finished turn, in the folder it ran in and loading its hypha, in a
     /// fence no looser than its own, and runs held, in no window. Only
     /// the person, or an agent that could reopen the session, forks it.
     /// Words after -- are the new session's first prompt. It answers once
@@ -1234,16 +1242,16 @@ enum Action {
         /// The session's address.
         address: String,
     },
-    /// Records which quests a session orchestrates.
+    /// Records which hyphae a session orchestrates.
     ///
     /// Run by an orchestrator's session, from its own process, as it loads
-    /// the orchestrating quest HEADS and whenever the quests below it
+    /// the orchestrating hypha HEADS and whenever the hyphae below it
     /// change; the node proves which session runs it and records the
-    /// claim, refusing a quest another session holds. Bare, it prints
+    /// claim, refusing a hypha another session holds. Bare, it prints
     /// what the session claims, changing nothing; `--forget` forgets it,
     /// as the session unloads or concludes.
     ///
-    /// `--free QUEST`, from the person's own login, frees a quest from
+    /// `--free QUEST`, from the person's own login, frees a hypha from
     /// the session holding it, such as one another session took while its
     /// orchestrator was away.
     #[command(
@@ -1251,16 +1259,16 @@ enum Action {
                       QEST-20261108-OSPHT4 QEST-20261115-HARBOR"
     )]
     Orchestrates {
-        /// The orchestrating quest the session has loaded.
+        /// The orchestrating hypha the session has loaded.
         #[arg(long, conflicts_with_all = ["free", "forget"])]
         heads: Option<String>,
-        /// The quests it orchestrates.
+        /// The hyphae it orchestrates.
         #[arg(conflicts_with_all = ["free", "forget"])]
         quests: Vec<String>,
         /// Forgets what the session claimed.
         #[arg(long, conflicts_with = "free")]
         forget: bool,
-        /// A quest to free from whichever session holds it, as the person.
+        /// A hypha to free from whichever session holds it, as the person.
         #[arg(long)]
         free: Option<String>,
     },
@@ -1550,7 +1558,7 @@ struct Node {
     /// An SSH option for every link, as `-o` takes it.
     #[arg(long = "ssh-option")]
     options: Vec<String>,
-    /// The machine that keeps copies of the quests this node shares:
+    /// The machine that keeps copies of the hyphae this node shares:
     /// the name it says in its hello, the one `--ssh` destination it
     /// is reached at, and the one file the key it answers SSH with
     /// is read from, as `NAME=DEST=KNOWN_HOSTS`. A far end of that
@@ -1564,7 +1572,7 @@ struct Node {
     /// PROTOCOL.md says what a node does with it.
     #[arg(long = "ssh-keeps-copies", value_name = "NAME=DEST=KNOWN_HOSTS", value_parser = keeper_said)]
     keeps_copies: Option<Keeper>,
-    /// The machine that keeps copies of the quests shared with this
+    /// The machine that keeps copies of the hyphae shared with this
     /// machine, where that machine dials this node: the name it says
     /// in its hello, and no more. It is let in under that name by a
     /// line of this node's file of keys that says it keeps copies
@@ -1919,7 +1927,7 @@ struct Node {
     lends_for: Option<PathBuf>,
     /// The command run once for each secret a session on another machine
     /// asks for, as a JSON list of its words, the program first: the ask
-    /// goes on its input, `--from ROOM --session ADDRESS` and the quest
+    /// goes on its input, `--from ROOM --session ADDRESS` and the hypha
     /// follow its words, and the first line it prints answers the ask.
     #[arg(long, value_name = "JSON", value_parser = words_of)]
     secret_asks_with: Option<Words>,
@@ -1954,7 +1962,7 @@ struct Node {
     #[arg(long, value_name = "FILE")]
     here_mark: Option<PathBuf>,
     /// A JSON file saying how fast the links this node keeps together send
-    /// quests' files, while the person is at the machine and away, such as
+    /// hyphae's files, while the person is at the machine and away, such as
     /// `{"bytesPerMinute": 6000000, "awayBytesPerMinute": 40000000,
     /// "afterSeconds": 600, "mark": PATH, "seen": PATH, "call": [WORDS]}`,
     /// as `mycelium::link::share_pace` says; read as the node starts,
@@ -2396,7 +2404,7 @@ struct CellsAsked {
 /// What is asked of the forages, by the words after `forage`.
 #[derive(clap::Args)]
 struct ForageAsked {
-    /// The cell, by its address such as `HARBOR`, or its quest's id
+    /// The cell, by its address such as `HARBOR`, or its hypha's id
     cell: Option<String>,
     #[command(flatten)]
     output: Output,
@@ -3285,15 +3293,6 @@ fn receptor_wants(socket: &Path, worker: Option<&Path>, source: &str) -> io::Res
 }
 
 #[derive(clap::Args)]
-struct TimingsAsked {
-    /// How many hours back to read.
-    #[arg(long, default_value_t = 24)]
-    hours: u16,
-    #[command(flatten)]
-    here: Here,
-}
-
-#[derive(clap::Args)]
 struct PlacementsAsked {
     /// How many hours back to judge; the log holds about 72.
     #[arg(long, default_value_t = 1)]
@@ -3307,9 +3306,9 @@ struct PlacementsAsked {
 
 #[derive(clap::Args)]
 struct WebAsked {
-    /// The quest whose web it is, such as `QEST-20261112-HARBOR`.
+    /// The hypha whose web it is, such as `QEST-20261112-HARBOR`.
     quest: String,
-    /// The quests' scratch folders, if not where the harness keeps them.
+    /// The hyphae's scratch folders, if not where the harness keeps them.
     #[arg(long)]
     scratch: Option<PathBuf>,
     /// This machine's name, which writes its own file, if not the system's.
@@ -3405,7 +3404,7 @@ enum WebAct {
     },
     /// Ties one thing to another.
     ///
-    /// Either may be a murmur's id, a quest's or a change's. This prints
+    /// Either may be a murmur's id, a hypha's or a change's. This prints
     /// the event.
     #[command(after_help = "Example:\n  mycelium web QEST-20261112-HARBOR tie skiff-12 skiff-9")]
     Tie {
@@ -3457,7 +3456,7 @@ struct Here {
     /// The sessions' steer inboxes, if not where the harness keeps them.
     #[arg(long)]
     steer: Option<PathBuf>,
-    /// The quests' waiting files, if not where the launcher keeps them.
+    /// The hyphae's waiting files, if not where the launcher keeps them.
     #[arg(long)]
     waiting: Option<PathBuf>,
     /// This machine's name, if not the system's.
@@ -3933,7 +3932,12 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             why,
             itself,
             though_unshown,
+            order,
         } => {
+            if order.withdrawn {
+                let taken = program_carries::Order::take_back(&socket, (&quest, &to));
+                return taken.map(|()| ExitCode::SUCCESS);
+            }
             // A session on a worker machine has no node socket and may open
             // none of its node's state, so the carry it asks of
             // itself goes to the worker socket its node named to it.
@@ -3950,17 +3954,19 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             // leaves no step to run here, and where no session runs
             // this: the node judges who asks, as no step here can.
             let session = std::env::var("PI_SESSION_ID").ok();
+            let here = (quest.as_str(), membership.machine.as_str());
             if let (Some(why), false) = (why.as_deref(), itself)
-                && nodes_to_carry(&socket, (&quest, &membership.machine), session.is_some())
+                && (order.is_its_nodes() || nodes_to_carry(&socket, here, session.is_some()))
             {
-                return carry_for_a_reason(&socket, (&quest, &to), why).map(|()| ExitCode::SUCCESS);
+                let carried = order.carry(&socket, (&quest, &to), why);
+                return carried.map(|()| ExitCode::SUCCESS);
             }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let said = (why.as_deref(), itself, though_unshown);
             let asked = carry::Asked::said(said, session.as_deref())?;
             carry(&socket, (shares, &timings), carrying, asked)
         }
-        Action::Sessions(Lines) => tabled::read(reads, &Request::Sessions),
+        Action::Sessions(asked) => return stands_asked::sessions(reads, &asked),
         // The node's own socket: a worker socket answers its named
         // reads alone, and this is none of them.
         Action::Shown(Lines) => print_read(&socket, &Request::Shown),
@@ -3981,7 +3987,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         }
         Action::Balance(asked) => balance(reads, &realm, asked),
         Action::Placements(asked) => placements(reads, asked),
-        Action::Timings(asked) => timings(&asked),
+        Action::Timings(asked) => timings(&realm, &asked),
         Action::Swarm {
             words,
             output,
@@ -4127,10 +4133,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             limit,
             lines: Lines,
         } => tabled::read(reads, &Request::Messages { groups, limit }),
-        Action::Send(sending) => {
-            let (said, text) = sending.said();
-            send(&socket, said, text)
-        }
+        Action::Send(sending) => sending.sent(&socket, via_worker),
         Action::Flows(Lines) => print_reply(&socket, &Request::Flows),
         Action::Attach(asked) => return attach_asked(&realm, &socket, asked),
         Action::Holder {
@@ -6532,8 +6535,8 @@ fn open(here: Here, realm: String) -> io::Result<(Folders, Realm, Places)> {
 fn open_node(here: Here, realm: String, copies: &Copies) -> io::Result<(Folders, Realm, Places)> {
     let opened = open_as(here, realm, place::settle_realm)?;
     let dials_in = copies_dialling_in(&opened.0, &opened.1.machine, copies.dials_in.as_deref());
-    let store = (opened.0.told_copies(copies.named.as_deref())).told_copies_dial_in(dials_in);
-    Ok((store, opened.1, opened.2))
+    let store = (opened.0.writing_together()).told_copies(copies.named.as_deref());
+    Ok((store.told_copies_dial_in(dials_in), opened.1, opened.2))
 }
 
 /// The name `told` by `--copies-link-in` as this node takes it, on
@@ -6799,31 +6802,6 @@ fn placements(reads: &Path, asked: PlacementsAsked) -> io::Result<()> {
         }
         None => print_line(&mycelium::hindsight::judge(&records, &readings)),
     }
-}
-
-/// Prints how long the acts kept in this machine's timings over the last
-/// `hours` took, each act and each of its steps.
-fn timings(asked: &TimingsAsked) -> io::Result<()> {
-    let now = jiff::Zoned::now();
-    let since = now
-        .timestamp()
-        .checked_sub(jiff::SignedDuration::from_hours(i64::from(asked.hours)))
-        .map_err(io::Error::other)?;
-    let since_day = since.to_zoned(now.time_zone().clone()).date();
-    let folder = timings_folder(&asked.here);
-    let records: Vec<mycelium::timings::Record> = kept_lines(&folder, since_day)?
-        .into_iter()
-        .filter(|record: &mycelium::timings::Record| {
-            record
-                .at
-                .parse()
-                .is_ok_and(|at: jiff::Timestamp| at >= since)
-        })
-        .collect();
-    print_line(&serde_json::json!({
-        "hours": asked.hours,
-        "acts": mycelium::timings::summary(&records),
-    }))
 }
 
 /// Every line of the day files in `folder` from `since` on that reads as
@@ -7563,7 +7541,7 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         "--write sends a worker the scratch as well"
     } else {
         "--write sends a worker the scratch, and takes home what it writes of the \
-         quest's record"
+         hypha's record"
     };
     match worker {
         Some((true, _)) => tell!(
@@ -7574,7 +7552,7 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         Some((false, true)) => {}
         _ => tell!(
             "mycelium: {to} is given {how}, and whether it is a worker \
-             isn't known here: a worker given a quest so is sent nothing of its scratch \
+             isn't known here: a worker given a hypha so is sent nothing of its scratch \
              unasked, so what the answer lists as shared would stay on this machine: \
              {folders}. {writes}"
         ),
@@ -7657,7 +7635,7 @@ fn shared_within(
                 format!(
                     "{quest} is shared with {to}, but the wait for {to} to hold it hadn't \
                  ended {} seconds past the {secs} it was given: it still waited on this \
-                 machine's node to answer a look, or on the quest's ledger",
+                 machine's node to answer a look, or on the hypha's ledger",
                     SHARE_SAYS_PAST.as_secs()
                 )
             } else {
@@ -7665,7 +7643,7 @@ fn shared_within(
                     "{quest} wasn't yet shared whole with {to} {} seconds past the {secs} \
                  it was given: it still waited on this machine, as it does while \
                  another here holds its ledger, which the node's link does while it \
-                 reads the quest's files. What was done of it stands",
+                 reads the hypha's files. What was done of it stands",
                     SHARE_SAYS_PAST.as_secs()
                 )
             };
@@ -7830,30 +7808,6 @@ fn nodes_to_carry(socket: &Path, (quest, here): (&str, &str), session: bool) -> 
         return false;
     };
     carry::runs_on(&sessions, quest).is_ok_and(|from| from != here || !session)
-}
-
-/// Asks this machine's node at `socket` to have `quest`'s sessions
-/// carried to the machine `to` from the one they run on, for the
-/// reason `why` ([`mycelium::carry::through::asked_for_a_reason`]),
-/// and the node judges who asks. A JSON line on standard output
-/// says first that the carry is a node's, which ending this command
-/// doesn't stop; the last is its answer, or a `find` line that failed.
-fn carry_for_a_reason(socket: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<()> {
-    print_line(&serde_json::json!({
-        "step": "find",
-        "state": "doing",
-        "said": format!(
-            "asking this machine's node to have {quest} carried to {to} from the machine \
-             its sessions run on; a node carries it, so ending this command doesn't stop it"
-        ),
-    }))?;
-    match carry::through::asked_for_a_reason(socket, (quest, to), why) {
-        Ok(carried) => print_line(&carried),
-        Err(why) => {
-            print_line(&serde_json::json!({"step": "find", "state": "failed", "said": why}))?;
-            Err(io::Error::other(why))
-        }
-    }
 }
 
 /// Carries `quest` from `machine`, as its node names it, to the machine
@@ -8132,7 +8086,7 @@ fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()>
 /// starts.
 const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was started: \
                             `mycelium sprout -- WORDS`, with no --quest, starts a lane that \
-                            makes a quest of its own";
+                            makes a hypha of its own";
 
 /// Whether `answer` is how a node from before a sprout named its
 /// quest refuses, at its own socket, the sprout that names one: as a
@@ -10493,9 +10447,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
-/// What `--typed`, `--behind` and `--quest-as` say goes with it, and where
-/// the node is from before it took one and refuses the ask for it, the ask
-/// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
+/// What `--typed`, `--behind`, `--quest-as` and `--persons-model` say goes with it, and
+/// where the node is from before it took one and refuses the ask for it, the ask goes
+/// once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
@@ -10608,7 +10562,7 @@ fn answered_below(
 
 /// What the node at `socket` answers the sprout `asked`. Where it
 /// says what was typed, that the person is behind its asker, which
-/// surface asks, its name or the id its hypha is made under, and that
+/// surface asks and that it was typed there, its name or its hypha's id, and that
 /// node is from before a sprout said so, it refuses the ask as one it
 /// can't read, naming that key, so nothing began: it is asked once
 /// more without the key, and that is said ([`sprouting::before_word`]).
@@ -10863,7 +10817,7 @@ fn carry_own(worker: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<
 fn share_own(worker: &Path, sharing: &Sharing) -> io::Result<()> {
     if !sharing.scratch.is_empty() {
         return Err(io::Error::other(
-            "a seat's share of a quest made on its room names no folder of its scratch: \
+            "a seat's share of a hypha made on its room names no folder of its scratch: \
              its node shares the handover alone",
         ));
     }

@@ -120,7 +120,7 @@ export function moveFile(
  * Throws where a link, a pipe or anything but a folder stands there,
  * since a fenced command can swap the folder for one.
  */
-function syncFolder(path: string): void {
+export function syncFolder(path: string): void {
 	const folder = openSync(path, FOLDER);
 	try {
 		fsyncSync(folder);

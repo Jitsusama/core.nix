@@ -2,6 +2,7 @@
 //! a catch-up judges, which may cross this link, where each one's
 //! readers live, and the sending itself.
 
+use crate::link::messages::sent::got::say_got;
 use crate::link::messages::sent::held_back::HELD_FOR;
 use crate::link::messages::sent::leaves::Leaves;
 use crate::link::messages::sent::theirs::LeftToTheirs;
@@ -39,21 +40,30 @@ impl<S: Store> End<S> {
     /// however old it is, and what the other end said in the last
     /// ten minutes. The first catch-up of the first link to a
     /// worker this end reached judges, of the two hours before it,
-    /// what names peers alone ([`Self::owed_from_before`]).
+    /// what names peers alone ([`Self::owed_from_before`]). A
+    /// minute's keep within ten minutes of a catch-up that read the
+    /// week reads from an hour before that one, with those held
+    /// back, and forgets nothing ([`FarHas::reads_near`]).
     ///
     /// [`REACH`]: crate::link::messages::sent::have::REACH
     /// [`FarHas::forget`]: crate::link::messages::sent::far_has::FarHas::forget
     /// [`FarHas::reads_from`]: crate::link::messages::sent::far_has::FarHas::reads_from
+    /// [`FarHas::reads_near`]: crate::link::messages::sent::far_has::FarHas::reads_near
     pub(in crate::link) async fn send_reached_or_held(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let week = self.has.reads_from();
+        let near = self.has.reads_near(now());
         let first = self.held_back.take_first_from();
         let mut ids = first.map_or_else(Vec::new, |from| self.owed_from_before(from.max(week)));
-        ids.extend(self.store.message_ids(self.reach.max(week)));
+        let from = near.map_or(week, |near| near.max(week));
+        ids.extend(self.store.message_ids(self.reach.max(from)));
         let within: HashSet<&String> = ids.iter().collect();
-        let kept: Vec<String> = (self.held_back.ids())
+        // And what waited a minute for the other end's word that
+        // it got it, which may be stamped before the reach.
+        let due = self.held_back.awaited.due();
+        let kept: Vec<String> = (self.held_back.ids().chain(&due))
             .filter(|id| !within.contains(id))
             .cloned()
             .collect();
@@ -64,8 +74,10 @@ impl<S: Store> End<S> {
         if !self.opens_unheard() {
             self.held_back.caught_up();
         }
-        let aged = &self.held_back.aged;
-        self.has.forget(week, |id| aged.contains(id));
+        if near.is_none() {
+            let aged = &self.held_back.aged;
+            self.has.forget(week, |id| aged.contains(id));
+        }
         Ok(())
     }
 
@@ -165,6 +177,8 @@ impl<S: Store> End<S> {
         let mut linked = None;
         let mut untold_alone = None;
         let mut left = LeftToTheirs::default();
+        let says_got = self.says_got();
+        let mut got = Vec::new();
         // What is held moves the record as it moves, so a send that fails
         // after it still leaves it to be kept as the link ends.
         for id in self.lines_that_cross(ids) {
@@ -214,32 +228,11 @@ impl<S: Store> End<S> {
                 Passing::EachOn => {}
                 _ if !(heard || theirs) => {}
                 Passing::NoneOn => {
-                    // Never this end's to send, so it is held back no
-                    // more and judged no more. It is the far end's by
-                    // another way, its home's link, its maker's or
-                    // the sibling's that said it, so it is noted as
-                    // one held there: the node, which can't see that
-                    // link, tells its sender nothing. Not so one kept
-                    // as the word of a machine this node reached as a
-                    // worker, and heard from no other: it is taken to
-                    // stop here, so it is noted at none and its sender
-                    // is told, but where that machine says it links
-                    // the far end itself, which sends it there: the
-                    // node reads that word and tells nobody
-                    // ([`crate::node`]'s `past_its_worker`). One too
-                    // old to say what it links is told all the same.
-                    // Judged no more while its id is noted, that is:
-                    // one whose id the link forgot is judged anew as
-                    // its file changes (`FarHas::forget`).
-                    let stops = body.get(HEARD_FROM).is_none()
-                        && said_on(&body).is_some_and(|machine| self.store.is_worker(machine));
-                    if !stops {
-                        self.store.note_far_has(&self.other, &id, false);
-                    }
-                    self.fared(&id, if stops { Fare::Held } else { Fare::There });
-                    self.held_back.let_go(&id);
-                    if theirs {
-                        left.leave(&id, &body);
+                    self.leave_to_another_way(&id, &body, theirs.then_some(&mut left));
+                    // Its maker is told this machine holds it, and
+                    // sends no copy of its own ([`got`]).
+                    if says_got && heard {
+                        got.push(id.clone());
                     }
                     self.has.insert(id);
                     continue;
@@ -289,6 +282,11 @@ impl<S: Store> End<S> {
                 }
                 continue;
             }
+            // A copy of a line the worker that said it sends there
+            // itself waits a minute for the far end's word of it.
+            if heard && self.awaits_its_got(&id) {
+                continue;
+            }
             self.held_back.release(&id);
             self.has.insert(id.clone());
             if own {
@@ -310,7 +308,35 @@ impl<S: Store> End<S> {
             send(writing, &Frame::Message { id, body, path }).await?;
         }
         self.says_left(&left);
-        Ok(())
+        say_got(&got, writing).await
+    }
+
+    /// Notes `id`, a line never this end's to send, as held back no
+    /// more and judged no more, and counts it in `left` where it is
+    /// another machine's session's. It is the far end's by another
+    /// way, its home's link, its maker's or the sibling's that said
+    /// it, so it is noted as one held there: the node, which can't
+    /// see that link, tells its sender nothing. Not so one kept as
+    /// the word of a machine this node reached as a worker, and
+    /// heard from no other: it is taken to stop here, so it is noted
+    /// at none and its sender is told, but where that machine says it
+    /// links the far end itself, which sends it there: the node reads
+    /// that word and tells nobody ([`crate::node`]'s
+    /// `past_its_worker`). One too old to say what it links is told
+    /// all the same. Judged no more while its id is noted, that is:
+    /// one whose id the link forgot is judged anew as its file
+    /// changes (`FarHas::forget`).
+    fn leave_to_another_way(&mut self, id: &str, body: &Value, left: Option<&mut LeftToTheirs>) {
+        let stops = body.get(HEARD_FROM).is_none()
+            && said_on(body).is_some_and(|machine| self.store.is_worker(machine));
+        if !stops {
+            self.store.note_far_has(&self.other, id, false);
+        }
+        self.fared(id, if stops { Fare::Held } else { Fare::There });
+        self.held_back.let_go(id);
+        if let Some(left) = left {
+            left.leave(id, body);
+        }
     }
 
     /// Whether `body`, kept here with no word of a link, is left to

@@ -46,8 +46,10 @@ import "SessionLines.js" as SessionLines
 import "SessionReturns.js" as SessionReturns
 import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
+import "StartRealm.js" as StartRealm
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
+import "WantMoves.js" as WantMoves
 import "WantRaisings.js" as WantRaisings
 import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
@@ -298,9 +300,13 @@ Singleton {
     // has once its pi says it runs, as a row's Reopen is (begunHeld): he
     // asked that the launcher "bring things up in ostiole instead of a
     // new pi window" (Joel, 2026-12-14). With no folder named it begins
-    // in his home, where kitty opened one given none.
-    function start(quest, folder, title) {
-        root.begin(quest, folder, title, root.chose);
+    // in his home, where kitty opened one given none. `press` is what the
+    // row his Return took showed, as the launcher hands a row it runs
+    // (launcher/OnceGone.js's press), by which the start says he chose
+    // its realm where two or more are linked (chose); a start no row was
+    // pressed for is given none.
+    function start(quest, folder, title, press) {
+        root.begin(quest, folder, title, root.chose(press));
     }
     // The same for one begun in a resume's place, whose file is gone,
     // which says nothing of its realm: `chose` is what the pi it begins
@@ -556,10 +562,12 @@ Singleton {
     // them is read as the shell's own. One that runs the machine's pi is
     // begun with no window and shown in an ostiole where a start is
     // (showsHeld); a program of its own can't be begun under an id
-    // minted here, so it opens its window as before.
-    function tell(words, folder, program) {
+    // minted here, so it opens its window as before. `press` is what the
+    // row pressed for it showed, as a start's is (start).
+    function tell(words, folder, program, press) {
         // Only the machine's pi reads the word that he chose its realm.
-        const chosen = program || root.chose.length === 0 ? [] : ["env"].concat(root.chose);
+        const chose = program ? [] : root.chose(press);
+        const chosen = chose.length === 0 ? [] : ["env"].concat(chose);
         const windowed = () => root.inSessions("pi-session", ["--directory", folder].concat(chosen,
             ["zsh", "-lic", held(`${program || piWord} -- "$0"`), words]));
         if (program || !root.showsHeld()) {
@@ -570,7 +578,7 @@ Singleton {
         // no name but them.
         const said = { address: "", machine: "",
             name: Viewers.asText(words).split("\n")[0].slice(0, root.wordsSaid) };
-        root.begunHeld({ cwd: folder, chosen: root.chose.length > 0 },
+        root.begunHeld({ cwd: folder, chosen: chose.length > 0 },
             root.pressSaid("his words to a new session",
             `told ${words} in ${folder}`, said), words, windowed);
     }
@@ -719,14 +727,29 @@ Singleton {
     // presence-realm.ts), and by it the realm's node shows that a
     // session on no hypha, or on one that names no realm, is the realm's
     // work, whose sends it refused till then (mycelium's chosen.rs). Only
-    // where one realm is linked, since there his press could have meant
-    // no other: with two, a row that draws no realm's name is no choice
-    // of one (2Y6FKC, 2026-12-17 [aed2007a]). And only a start afresh
-    // that a press of his began says it: one reopened, woken, resumed or
-    // handed over came to its realm by another start, and on a machine
-    // in no realm the launcher names none.
-    readonly property var chose: holds && realmsLinked === 1 ? ["PI_REALM_CHOSEN_BY=launcher"]
-        : []
+    // where his press was a choice of that realm: with one linked it
+    // could have meant no other, and with two or more a row that draws no
+    // realm's name is no choice of one (2Y6FKC, 2026-12-17 [aed2007a]), so
+    // there a start's row draws the realm it starts in, first in its note
+    // (realmDrawn), and the word is left only where `press`, what the row
+    // he pressed showed, says that realm was drawn: `among`, the realm
+    // whose node is asked, or this machine's where none is named. And
+    // only a start afresh that a press of his began says it: one
+    // reopened, woken, resumed or handed over came to its realm by
+    // another start, and on a machine in no realm the launcher names none.
+    function chose(press, among) {
+        return StartRealm.chose(holds ? realmsLinked : 0, String(press?.noted ?? ""),
+            among || realm);
+    }
+    // The realm a start's row draws, first in its note, as Machines' rows
+    // say theirs: the one the start will be in, `among` or this machine's,
+    // and only while two or more are linked, since with one its name tells
+    // no start from another. First, since a note gives way by whole items
+    // from its end, and a realm given way is one no row drew (Y2YBTS,
+    // 2026-12-17 [0b50cc34]).
+    function realmDrawn(among) {
+        return StartRealm.drawn(holds ? realmsLinked : 0, among || realm);
+    }
     // What a hosted session's viewer runs: the node's words, kept by the
     // realm's holder as a start is, so the node knows the window it's in
     // and its host can let the conversation go into plain pi in the same
@@ -1525,8 +1548,8 @@ Singleton {
         const stayed = typeof one.stayed === "string"
             ? [`QUEST_WORKFLOW_SPAWN_STAYED=${one.stayed}`] : [];
         // Only one a press of his began afresh says he chose its realm
-        // (begin, tell).
-        const chose = fresh && one.chosen === true ? root.chose : [];
+        // (begin, tell), as that press was judged when it came (chose).
+        const chose = fresh && one.chosen === true ? StartRealm.choseWord() : [];
         const assigned = quest.concat(chose, root.startedWith(one), stayed);
         const named = root.modelSaid(one);
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
@@ -7807,22 +7830,30 @@ Singleton {
     // holds none of his folders (RealmMachines.js's startsIn). One the node
     // places names the folder, and is placed only where it is. With `quest`
     // empty it starts on none, as Machines' Start a Session Here does;
-    // `among` names the realm whose node is asked, this machine's when
-    // left out.
+    // `to.among` names the realm whose node is asked, this machine's when
+    // left out, and `to.press` is what the row pressed for it showed, as
+    // a start's is (start).
     // One the node starts runs `pi` by its name, through the login shell
     // of the machine it lands on: the pi this machine's account names is
     // this machine's, and the node may place one asked of no machine here.
-    function startOn(on, quest, folder, among) {
+    function startOn(on, quest, folder, to) {
         if (on === machine) {
-            start(quest, folder);
+            start(quest, folder, "", to?.press);
             return;
         }
         if (!holds || starting.running)
             return;
         starting.asked = { on: on, quest: quest };
-        starting.command = SessionStarts.elsewhere({ realm: among || realm, on },
-            quest, folder, root.chose);
+        starting.command = root.startsElsewhere(on, quest, folder, to);
         starting.running = true;
+    }
+    // The words startOn asks the node with for a start on another machine,
+    // or wherever the node places it: its pi left the word that he chose
+    // its realm only by what `to.press` says the row showed (chose).
+    function startsElsewhere(on, quest, folder, to) {
+        const among = to?.among;
+        return SessionStarts.elsewhere({ realm: among || realm, on },
+            quest, folder, root.chose(to?.press, among));
     }
     Process {
         id: starting
@@ -7988,10 +8019,15 @@ Singleton {
     // no line (a council, 2026-12-12).
     property var raisings: ({})
     // The newest want the bell rang for, while it stands and Joel hasn't
-    // gone to its window: by its raising, which it keeps whatever the
+    // gone to its window or been at its session from the launcher
+    // (visit): by its raising, which it keeps whatever the
     // daemon names it next, and by the daemon's name where it counts
     // none (WantRaisings.js's wantKeptBy).
     property string rung: ""
+    // Whether that want stood as the shell last weighed what rings
+    // (onStoppedChanged): its notice was up then, so one that stands
+    // on is told from one coming up again (WantRaisings.js's wantBack).
+    property bool rungStood: false
     // The wants that ring, as the daemon serves them, by their session's
     // address, each session's oldest first: none while it doesn't answer,
     // so the shell judges none.
@@ -8038,13 +8074,36 @@ Singleton {
     // behind one, moved, ended or on a machine that stopped, so For You
     // makes its row of the record alone (Now.qml's unheardRow); before,
     // what a session asked left his list for as long as its move took
-    // (his desktop, 2026-12-15, seven minutes).
+    // (his desktop, 2026-12-15, seven minutes). With them, marked
+    // `beyondReach`, what a session asks from a machine out of reach
+    // past its ride (beyondAsking), whatever its record says of its
+    // session: nothing can be handed that one either, and its ask left
+    // his list at the ride's end for as long as its machine stayed out.
     readonly property var unheardAsks: {
         void reopenKind.revision;
+        const beyond = beyondAsking === "" ? [] : beyondAsking.split(" ");
+        const far = one => beyond.includes(String(one.address).toUpperCase());
         return Object.values(reopenKind.held).filter(one => one.kind === "want"
-            && one.unheard === true && one.putOff !== true
-            && !WantsLeft.isLeft(wantsLeft, one.address, one, one));
+            && (one.unheard === true || far(one)) && one.putOff !== true
+            && !WantsLeft.isLeft(wantsLeft, one.address, one, one))
+            .map(one => far(one) ? Object.assign({}, one, { beyondReach: true }) : one);
     }
+    // Those that ask him from a machine out of reach past its ride, by address, whose ask
+    // stands on his list as a row made of its record: one he could act on while its machine
+    // was in reach (Rides.js's hisInReach), or one the daemon says unheard, which judges
+    // the same by the node's mark. Never one that only shows him something, listed out of
+    // reach by its session (shownBeyondReach). Words, so the lists that read it are made
+    // again when one comes or goes and not at a session's every move.
+    readonly property string beyondAsking: running.concat(parked)
+        .filter(session => asks(session) && session.reachable === false
+            && !Shows.only(session.presence?.wants) && notReached(session) === 0)
+        .filter(session => {
+            const address = String(session.address ?? "");
+            const served = wants[address.toUpperCase()];
+            return served?.unheard === true
+                || Rides.hisInReach(session, served?.answers ?? null, earlierOf(address));
+        })
+        .map(session => String(session.address).toUpperCase()).sort().join(" ")
     // His answer to one of them, `fields` naming its want with the value
     // he chose or his own words: the daemon keeps it and hands it on once
     // that session says the ask again, so it is asked, never steered at
@@ -8210,9 +8269,13 @@ Singleton {
     }
     // Those that ask but that Joel can't act on from here, by address, so the journal says
     // which wants were left off what waits on him and the bell: without it a far want gone
-    // from For You reads the same as one never asked.
+    // from For You reads the same as one never asked. Not one whose ask stands there as a
+    // row of its record, its machine out of reach (unheardAsks), which is left off nothing
+    // but the bell; one of those he put off is no such row, and is named here as before.
     readonly property string unreached: running.concat(parked)
-        .filter(session => asks(session) && !reachable(session) && notReached(session) === 0)
+        .filter(session => asks(session) && !reachable(session) && notReached(session) === 0
+            && !unheardAsks.some(one => one.beyondReach === true && String(one.address)
+                .toUpperCase() === String(session.address).toUpperCase()))
         .map(session => String(session.address)).sort().join(" ")
     // Said as each is left off and as each is no longer, back in reach or no longer asking, by
     // address, so a machine that flaps says only what moved rather than the whole list again.
@@ -8238,6 +8301,7 @@ Singleton {
         // What the window with the keys shows, read once a pass and only
         // for a want that is new: a file's read, so never in a binding.
         let cell = null;
+        const stood = rungStood;
         for (const session of stopped) {
             for (const thing of things(session)) {
                 const known = String(thing.known ?? "");
@@ -8252,11 +8316,31 @@ Singleton {
                 const went = WantRaisings.wantWent(raisings, session.address, thing);
                 // Or as an ask its session's harness, started again, says
                 // under a new count (WantRaisings.js's wantAgain), which
-                // the one it last rang for is then kept by.
+                // the one it last rang for is then kept by: by its want
+                // and that count, so a bell held for his absence, the
+                // lock, held notices or a call is spent as one rung is,
+                // and sounds at no later start.
                 const again = WantRaisings.wantAgain(raisings, session.address, thing);
-                rung = WantRaisings.wantCarried(raisings, session.address, thing, rung);
+                const carried = WantRaisings.wantCarried(raisings, session.address, thing, rung);
+                // A notice is for what rang where he wasn't. One coming
+                // up again, its ask back after its record left or said
+                // again by a later start, for a session the window with
+                // his keys shows, its own or a portal on its cell, is
+                // let go, as a bell rings for nothing there: an ask he
+                // answered in that window, said again by its session,
+                // named the raising that rang and put its notice up a
+                // second time. Not in a handler of `ringing`, which the
+                // binding it would change cannot hear.
+                const back = WantRaisings.wantBack(rung, carried, stood,
+                    WantRaisings.wantKeptBy(session.address, thing));
+                if (back)
+                    cell = cell ?? focusCell();
+                rung = back && focusShows(session, cell) ? "" : carried;
                 // Gone by the bell, whatever comes of it below: what
-                // comes up from beneath this one is asked of that.
+                // comes up from beneath this one is asked of that. What
+                // the journal is told of this one is asked of what was
+                // kept before it went by.
+                const before = raisings;
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
                 const was = told[known] || (raising !== "" && told[raising]) || went;
                 told[known] = true;
@@ -8264,6 +8348,14 @@ Singleton {
                     told[raising] = true;
                 if (was)
                     continue;
+                // Its want never went by the bell and its sum did, under
+                // another want of its session and kind: said with both
+                // wants, whatever comes of its bell, since a start that
+                // says an ask again under another start comes so, and is
+                // judged as a new ask is (WantMoves.js's wantElsewhere).
+                const under = WantMoves.wantElsewhere(before, session.address, thing);
+                if (under !== "")
+                    console.info(WantMoves.wantMoved(session.address, thing, wordsShown, under));
                 // One that stood before the shell began rings for nothing,
                 // but not one raised over a want that did: it bears that
                 // want's stamp and came since (WantRaisings.js's wantOver).
@@ -8272,6 +8364,14 @@ Singleton {
                 if (beneath || again) {
                     console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
                         wordsShown, again ? "again" : "beneath"));
+                    // One a start said again under another sum than the
+                    // one that went by says both, so how often a start
+                    // moves a sum is counted (WantMoves.js's sumWent).
+                    const summed = again
+                        ? WantMoves.sumWent(before, session.address, thing) : "";
+                    if (summed !== "")
+                        console.info(WantMoves.sumMoved(session.address, thing, wordsShown,
+                            summed));
                     continue;
                 }
                 // He's looking at it: in its own window, or in a portal that
@@ -8290,6 +8390,7 @@ Singleton {
                 root.sounds(session, thing);
             }
         }
+        rungStood = rung !== "" && stopped.some(session => key(session) === rung);
     }
     // The sound of one thing a session asks him, new and not before him, and its line.
     // Never while notices are held, and Arrivals holds its card; nor while his desktop marks
@@ -9174,12 +9275,14 @@ Singleton {
     // or answered something to it. What he took out of For You for it is
     // held to the ask that stood then, and no longer to any it raises
     // (Now.qml's cellVisited), and so is an ask of its he put off
-    // (wantSeen).
+    // (wantSeen). And he has been brought to what rang there, so its
+    // notice is let go (WantRaisings.js's wantVisited).
     signal visited(string address)
     function visit(address) {
         const upper = PiSource.capitals(address);
         if (upper === "")
             return;
+        rung = WantRaisings.wantVisited(rung, upper);
         wantSeen(upper);
         visited(upper);
     }

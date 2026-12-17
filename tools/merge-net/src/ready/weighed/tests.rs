@@ -5,7 +5,7 @@ use crate::ready::merged::tests::add;
 use crate::tests::git_in;
 
 /// A folder of this case's own, not there yet.
-fn scratch(name: &str) -> PathBuf {
+pub(super) fn scratch(name: &str) -> PathBuf {
     let folder =
         std::env::temp_dir().join(format!("merge-net-weighed-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
@@ -18,7 +18,7 @@ fn files(names: &[&str]) -> Vec<String> {
 
 /// Commits `words` as `file` in `repo`, its folders made, and gives
 /// the commit.
-pub(super) fn put(repo: &Path, file: &str, words: &str) -> String {
+pub(in crate::ready) fn put(repo: &Path, file: &str, words: &str) -> String {
     fs::create_dir_all(repo.join(file).parent().unwrap()).unwrap();
     add(repo, file, words)
 }
@@ -190,7 +190,7 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the
     // What main moves after the weighing's, and what of it reaches
     // the change.
     let moves: [(&[&str], &[&str]); 21] = [
-        (&["c/src/lib.rs"], &[]),
+        (&["c/src/lib.rs", "c/home-modules.nix"], &[]),
         // A far crate's own lock, and two with no package's manifest
         // beside them: any crate under either may be built from it.
         (&["c/Cargo.lock"], &[]),
@@ -219,8 +219,8 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the
         (&["flake.lock"], &["flake.lock"]),
         (&["flake.nix"], &["flake.nix"]),
         (
-            &["b/src/lib.rs", "c/src/lib.rs", "flake.lock"],
-            &["b/src/lib.rs", "flake.lock"],
+            &["b/src/lib.rs", "c/src/lib.rs", "nixos-modules.nix"],
+            &["b/src/lib.rs", "nixos-modules.nix"],
         ),
     ];
     let mut came = Vec::new();
@@ -735,45 +735,6 @@ fn a_weighing_heard_through_a_landing_builds_what_it_lacked_and_is_kept_as_it_wa
         Some(("a1".to_owned(), files(both), 1000)),
         "a weighing heard through a landing was kept anew, as if made at the later main \
          or at the time it was heard"
-    );
-}
-
-#[test]
-fn a_line_that_couldnt_be_kept_is_named_as_the_kind_it_was() {
-    assert_eq!(
-        ["weighing", "pass", "yes", "yes-harness", "met-join"].map(kept_as),
-        [
-            "a weighing heard through what main moved",
-            "a weighing heard through what main moved",
-            "a yes that stood past a move of main",
-            "a yes that stood past a move of main",
-            "a move of main that met the harness's gate",
-        ],
-        "a yes that stood, or a move that met the harness's gate, is named as a \
-         weighing heard through where its line couldn't be kept"
-    );
-}
-
-#[test]
-fn each_weighing_heard_through_a_landing_is_a_line_that_can_be_counted() {
-    let root = scratch("through");
-    heard_through(&root, ("0123", "b2"), ("a1", "weighing"), "m, n", 1000);
-    heard_through(&root, ("4567", "c3"), ("b2", "pass"), "p", 1060);
-    let kept = fs::read_to_string(root.join("through.jsonl")).unwrap();
-    fs::remove_dir_all(&root).unwrap();
-    let lines: Vec<Value> = kept
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
-    assert_eq!(
-        lines,
-        [
-            json!({"at": 1000, "head": "0123", "main": "b2", "weighed_at": "a1",
-                "moved": "m, n", "on": "weighing"}),
-            json!({"at": 1060, "head": "4567", "main": "c3", "weighed_at": "b2",
-                "moved": "p", "on": "pass"}),
-        ],
-        "each weighing heard through a landing isn't kept as a line of its own, whole"
     );
 }
 

@@ -6,26 +6,40 @@
  * quest with their tokens and cost summed. A session, a rolled row and
  * a day's counts are never shed.
  *
- * It walks each table from its lowest rowid, which is the order rows
- * came in, a piece of so many rows at a time. Each piece is read,
- * handed to `capture`, and only then taken in one transaction of its
- * own with what it leaves behind, so the write lock is held for one
- * piece and a writer waiting its five seconds gets in between two. A
- * walk ends at the first piece that holds only rows young enough to
- * keep: a row out of time's order behind it waits until the rows
- * before it are old too.
+ * It takes no row out of the ledger. A shedding writes what the ledger
+ * keeps into a new file beside it, once and in order (rebuild.ts says
+ * why, and how the file is put in the ledger's place): the ledger's
+ * own tables as it made them, of the four it sheds the rows young
+ * enough to keep, by rowid and with their rowids, then what the old
+ * rows leave behind, then the indexes, and last every small table
+ * whole.
  *
- * Before a table's first piece its mark is moved to the time rows are
- * shed before, and from then a row older than the mark is not written
- * again (shed-guards.sql), whichever log gives it.
+ * Before the ledger changes, the new file must sum to the same cost
+ * over the same turns and pass its own check. With the ledger held
+ * against writers, its tables must still be made as they were and hold
+ * no row more in the four it sheds. A run ended anywhere before the
+ * new file is put in leaves the ledger as it was.
  *
- * On a connection of its own, as a shrink is, so the session's own
- * reads go on beside it.
+ * A table's mark is moved to the time rows were shed before where it
+ * held such rows, and from then a row older than the mark is not
+ * written again (shed-guards.sql), whichever log gives it.
  */
 
 import { type Db, openDb } from "../../internal/sqlite/db.ts";
 import { sqlFile } from "../../internal/sqlite/sql-file.ts";
-import { LOG_BYTES, WAITS_MS } from "./shrink.ts";
+import {
+	agree,
+	copiedColumns,
+	copyWhole,
+	endsOf,
+	type Made,
+	madeIn,
+	PIECE_ROWS,
+	type RebuildAsks,
+	rebuildLedger,
+	tablesOf,
+	topOf,
+} from "./rebuild.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -35,8 +49,12 @@ export const CALLS_KEPT_MS = 30 * DAY_MS;
 /** How long a turn is kept as itself, before it is rolled into its day. */
 export const TURNS_KEPT_MS = 60 * DAY_MS;
 
-/** How many rows one piece reads and takes, in one transaction. */
-export const PIECE_ROWS = 2000;
+/** What the new file is named after the ledger, until it is put in its place. */
+const NEXT_SUFFIX = ".shed";
+
+/** Why a run ends where the ledger changed under it. */
+const WRITTEN =
+	"The ledger was written while its shedding read it, so it is left as it was.";
 
 /** A table a shedding takes rows from. */
 export type ShedTableName =
@@ -54,26 +72,12 @@ export interface ShedMarks {
 }
 
 /** How a shedding is run. */
-export interface ShedOptions {
+export interface ShedOptions extends RebuildAsks {
 	/** The time rows are aged against, in milliseconds. */
 	readonly now: number;
 	readonly callsKeptMs?: number;
 	readonly turnsKeptMs?: number;
 	readonly pieceRows?: number;
-	/**
-	 * Given each piece's rows before they are taken. What it throws ends
-	 * the run with those rows kept.
-	 */
-	readonly capture?: (
-		table: ShedTableName,
-		rows: readonly Readonly<Record<string, unknown>>[],
-	) => void | Promise<void>;
-	/** Asked at each piece's end: a reason pauses the run there. */
-	readonly pause?: () => string | undefined;
-	/** The clock a piece's hold of the ledger is timed by. */
-	readonly clock?: () => number;
-	/** How long a piece waits for the write lock; five seconds unless set. */
-	readonly waitsMs?: number;
 }
 
 /** What a shedding took from one table. */
@@ -81,34 +85,30 @@ export interface ShedTable {
 	readonly table: ShedTableName;
 	/** Rows taken. */
 	readonly shed: number;
-	readonly pieces: number;
-	/** How long the pieces held the write lock, in all and at the longest. */
-	readonly lockMs: number;
-	readonly longestMs: number;
-	/** Whether the walk reached rows young enough to keep, or the table's end. */
-	readonly whole: boolean;
 }
 
 /** What a shedding did. */
 export interface Shed {
 	/** The times rows were shed before. */
 	readonly before: Required<ShedMarks>;
-	/** The tables walked, in order; those after a pause are not among them. */
+	/** The tables shed, in order; none where it paused, since nothing was. */
 	readonly tables: readonly ShedTable[];
-	/** Why it paused, where it did. */
+	/** Why it ended with the ledger as it was, where it did. */
 	readonly paused?: string;
+	/** How long the ledger was held against writers while the new file went in, in milliseconds. */
+	readonly heldMs?: number;
 }
 
-/** How one table is walked. */
+/** How one table is shed. */
 interface Walk {
 	readonly table: ShedTableName;
 	/** The column a row's age is read from. */
 	readonly stamp: string;
 	/** The mark its rows are held to. */
 	readonly mark: keyof ShedMarks;
-	/** What a piece leaves behind, given its rowids and the time. */
+	/** What a chunk's old rows leave behind, given its rowids and the time. */
 	readonly leaves?: string;
-	/** Whether the table holds rolled rows, which a walk never takes. */
+	/** Whether the table holds rolled rows, which are never old. */
 	readonly rolls?: true;
 }
 
@@ -138,6 +138,9 @@ const WALKS: readonly Walk[] = [
 	},
 ];
 
+/** The tables a walk writes as it goes, so copied before any walk. */
+const WRITTEN_BY_WALKS: readonly string[] = ["calls_shed", "shed_marks"];
+
 /** The times rows of the ledger on `db` were shed before. */
 export async function shedMarks(db: Db): Promise<ShedMarks> {
 	const rows = await db.all<{ what: string; before: string }>(
@@ -151,87 +154,161 @@ export async function shedMarks(db: Db): Promise<ShedMarks> {
 }
 
 /**
- * A time that reads as a day and an hour, as a log's own stamps do. A
- * row whose time does not (a log entry with none is kept with an empty
- * one) is never old enough to shed: no day could count or roll it, and
- * a guard that turned such rows away would lose every later one.
+ * A time that reads as a day and an hour, as a log's own stamps do,
+ * as the ledger's statements test it. A row whose time does not (a log
+ * entry with none is kept with an empty one) is never old enough to
+ * shed: no day could count or roll it, and a guard that turned such
+ * rows away would lose every later one.
  */
-const DATED = /^[12]\d{3}-[01]\d-[0-3]\dT/;
-/** {@link DATED} as the ledger's own statements test it. */
 const DATED_SQL = "GLOB '[12][0-9][0-9][0-9]-[01][0-9]-[0-3][0-9]T*'";
 
-/** A row as a piece read it. */
-type Row = Readonly<Record<string, unknown>> & { readonly shed_rowid: number };
+/** Whether a row of `plan`'s table is old enough to shed, its time bound third. */
+function taken(plan: Walk, bound = "?3"): string {
+	return `${plan.stamp} < ${bound} AND ${plan.stamp} ${DATED_SQL}${
+		plan.rolls ? " AND rolled IS NULL" : ""
+	}`;
+}
 
-/** Walk one table, taking its rows older than `before`. */
-async function walk(
+/**
+ * Write the rows of one shed table that are kept, then what its old
+ * rows leave behind, as one transaction of the new file's. Answers
+ * with how many rows were old, or with why the run was told to end.
+ */
+async function copyKept(
 	db: Db,
 	plan: Walk,
+	columns: string,
 	before: string,
 	options: ShedOptions,
-): Promise<ShedTable & { paused?: string }> {
-	const clock = options.clock ?? Date.now;
+	pause: () => Promise<string | undefined>,
+): Promise<number | string> {
 	const size = options.pieceRows ?? PIECE_ROWS;
-	const taken = `rowid >= ? AND rowid <= ? AND ${plan.stamp} < ?
-		AND ${plan.stamp} ${DATED_SQL}${plan.rolls ? " AND rolled IS NULL" : ""}`;
-	const told = { shed: 0, pieces: 0, lockMs: 0, longestMs: 0 };
-	for (let from = 0; ; ) {
-		const rows = await db.all<Row>(
-			`SELECT rowid AS shed_rowid, * FROM ${plan.table}
-				WHERE rowid >= ? ORDER BY rowid LIMIT ?`,
-			[from, size],
+	const ends = await endsOf(db, plan.table);
+	if (ends === undefined) return 0;
+	const [lo, top] = ends;
+	const within = "rowid >= ?1 AND rowid <= ?2";
+	const old: (readonly [number, number])[] = [];
+	let shed = 0;
+	await db.exec("BEGIN");
+	for (let from = lo; from <= top; from += size) {
+		const range = [from, from + size - 1, before];
+		const [counted] = await db.all<{ n: number }>(
+			`SELECT COUNT(*) AS n FROM old.${plan.table}
+				WHERE ${within} AND ${taken(plan)}`,
+			range,
 		);
-		const last = rows.at(-1);
-		if (last === undefined) break;
-		const first = rows[0]?.shed_rowid ?? from;
-		from = last.shed_rowid + 1;
-		const real = plan.rolls ? rows.filter((row) => row.rolled === null) : rows;
-		const old = real.filter((row) => {
-			const stamp = String(row[plan.stamp]);
-			return stamp < before && DATED.test(stamp);
-		});
-		if (old.length === 0) {
-			// Only rows to keep: the walk's end. A piece of rolled rows
-			// alone is walked past, since turns written since stand after.
-			if (real.length > 0) break;
-			continue;
+		// A time that reads as nothing makes the test null, not false,
+		// and such a row is kept.
+		await db.run(
+			`INSERT INTO main.${plan.table} (${columns})
+				SELECT ${columns} FROM old.${plan.table}
+				WHERE ${within} AND NOT COALESCE(${taken(plan)}, 0)`,
+			range,
+		);
+		if (counted !== undefined && counted.n > 0) {
+			shed += counted.n;
+			old.push([from, from + size - 1]);
 		}
-		await options.capture?.(plan.table, old);
-		await db.exec("BEGIN IMMEDIATE");
-		// From here, not from before the wait for it: what is told is how
-		// long a writer was kept out, not how long this one was.
-		const began = clock();
-		try {
-			const range = [first, last.shed_rowid, before];
-			// The mark moves with the first rows it speaks for and never
-			// before them: a run that takes nothing turns no row away.
-			await db.run(
-				`INSERT INTO shed_marks (what, before) VALUES (?, ?)
-					ON CONFLICT (what) DO UPDATE SET before = excluded.before
-					WHERE excluded.before > shed_marks.before`,
-				[plan.mark, before],
-			);
-			if (plan.leaves !== undefined) await db.run(plan.leaves, range);
-			const { changes } = await db.run(
-				`DELETE FROM ${plan.table} WHERE ${taken}`,
-				range,
-			);
-			await db.exec("COMMIT");
-			told.shed += changes;
-		} catch (error) {
-			await db.exec("ROLLBACK").catch(() => undefined);
-			throw error;
-		}
-		const held = clock() - began;
-		told.pieces += 1;
-		told.lockMs += held;
-		told.longestMs = Math.max(told.longestMs, held);
-		const paused = options.pause?.();
-		if (paused !== undefined) {
-			return { table: plan.table, ...told, whole: false, paused };
+		const paused = await pause();
+		if (paused !== undefined) return paused;
+	}
+	if (shed > 0) {
+		// The mark moves only where rows went: a run that takes nothing
+		// turns no row away.
+		await db.run(
+			`INSERT INTO shed_marks (what, before) VALUES (?, ?)
+				ON CONFLICT (what) DO UPDATE SET before = excluded.before
+				WHERE excluded.before > shed_marks.before`,
+			[plan.mark, before],
+		);
+		// After every kept row, a rolled row among them: a day's row
+		// then takes the sums in, and a new one stands after them all.
+		if (plan.leaves !== undefined) {
+			for (const [first, last] of old) {
+				await db.run(plan.leaves, [first, last, before]);
+				const paused = await pause();
+				if (paused !== undefined) return paused;
+			}
 		}
 	}
-	return { table: plan.table, ...told, whole: true };
+	await db.exec("COMMIT");
+	return shed;
+}
+
+/** What a new file was built with. */
+interface Built {
+	readonly tables: ShedTable[];
+	/** Each shed table's highest rowid in the old ledger as it was read. */
+	readonly tops: Map<ShedTableName, number | null>;
+}
+
+/**
+ * Write the new file on `db`, the old ledger attached to it as `old`.
+ * Answers with what it shed, or with why the run was told to end.
+ */
+async function build(
+	db: Db,
+	made: readonly Made[],
+	before: Required<ShedMarks>,
+	options: ShedOptions,
+	pause: () => Promise<string | undefined>,
+): Promise<Built | string> {
+	const tables = made.filter((thing) => thing.type === "table");
+	const shedding = (name: string): boolean =>
+		WALKS.some((plan) => plan.table === name);
+	for (const table of tables) await db.exec(table.sql);
+	for (const table of tables) {
+		if (WRITTEN_BY_WALKS.includes(table.name)) await copyWhole(db, table);
+	}
+	const built: Built = { tables: [], tops: new Map() };
+	for (const plan of WALKS) {
+		const table = tables.find((thing) => thing.name === plan.table);
+		if (table === undefined) continue;
+		built.tops.set(plan.table, await topOf(db, plan.table));
+		const shed = await copyKept(
+			db,
+			plan,
+			await copiedColumns(db, table),
+			before[plan.mark],
+			options,
+			pause,
+		);
+		if (typeof shed === "string") return shed;
+		built.tables.push({ table: plan.table, shed });
+	}
+	for (const thing of made) {
+		if (thing.type !== "index") continue;
+		await db.exec(thing.sql);
+		const paused = await pause();
+		if (paused !== undefined) return paused;
+	}
+	await agree(db, "turns", "turns");
+	// Last, so that what a session wrote there meanwhile, as its own
+	// row is, comes too. The guards after them: a kept row is no
+	// insert to turn away.
+	for (const table of tables) {
+		if (WRITTEN_BY_WALKS.includes(table.name) || shedding(table.name)) continue;
+		await copyWhole(db, table);
+	}
+	for (const thing of made) {
+		if (thing.type !== "table" && thing.type !== "index") {
+			await db.exec(thing.sql);
+		}
+	}
+	return built;
+}
+
+/** Whether the old ledger reads otherwise than the new file was built from. */
+async function writtenSince(
+	db: Db,
+	made: readonly Made[],
+	built: Built,
+): Promise<boolean> {
+	if (tablesOf(await madeIn(db)) !== tablesOf(made)) return true;
+	for (const [table, top] of built.tops) {
+		if ((await topOf(db, table)) !== top) return true;
+	}
+	return false;
 }
 
 /** The moments a shedding at `options.now` keeps calls and turns from. */
@@ -263,10 +340,7 @@ export async function oldRows(
 	try {
 		for (const plan of WALKS) {
 			const [row] = await db.all<{ n: number }>(
-				`SELECT COUNT(*) AS n FROM ${plan.table}
-					WHERE ${plan.stamp} < ? AND ${plan.stamp} ${DATED_SQL}${
-						plan.rolls ? " AND rolled IS NULL" : ""
-					}`,
+				`SELECT COUNT(*) AS n FROM ${plan.table} WHERE ${taken(plan, "?")}`,
 				[before[plan.mark]],
 			);
 			old[plan.table] = row?.n ?? 0;
@@ -281,31 +355,29 @@ export async function oldRows(
  * Shed the ledger at `dbPath` of what is older than it keeps. The file
  * must have been opened by `openTurnStore` at this version, which is
  * what gives it the tables a shedding leaves its counts and marks in.
- * A pause leaves the rest for the next run, which begins where rows
- * still stand.
+ * A run that pauses has shed nothing, and the next begins anew.
  */
 export async function shedLedger(
 	dbPath: string,
 	options: ShedOptions,
 ): Promise<Shed> {
 	const before = keptFrom(options);
-	const db = await openDb(dbPath);
-	try {
-		await db.exec(`PRAGMA busy_timeout = ${options.waitsMs ?? WAITS_MS}`);
-		await db.exec(`PRAGMA journal_size_limit = ${LOG_BYTES}`);
-		const tables: ShedTable[] = [];
-		for (const plan of WALKS) {
-			const { paused, ...table } = await walk(
-				db,
-				plan,
-				before[plan.mark],
-				options,
-			);
-			tables.push(table);
-			if (paused !== undefined) return { before, tables, paused };
-		}
-		return { before, tables };
-	} finally {
-		await db.close().catch(() => undefined);
-	}
+	const rebuilt = await rebuildLedger(
+		dbPath,
+		NEXT_SUFFIX,
+		options,
+		async (db, pause) => {
+			const made = await madeIn(db);
+			const built = await build(db, made, before, options, pause);
+			if (typeof built === "string") return built;
+			return {
+				built,
+				writtenSince: async () =>
+					(await writtenSince(db, made, built)) ? WRITTEN : undefined,
+			};
+		},
+	);
+	return "paused" in rebuilt
+		? { before, tables: [], paused: rebuilt.paused }
+		: { before, tables: rebuilt.built.tables, heldMs: rebuilt.heldMs };
 }

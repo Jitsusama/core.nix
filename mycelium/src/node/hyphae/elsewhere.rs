@@ -18,6 +18,13 @@
 //! for an id nobody holds costs them one round in that time and
 //! not one each ask. It is kept in memory alone too, and bounded
 //! as the quests read are.
+//!
+//! A quest may be asked for by its tag, the letters its id ends in
+//! ([`tagged`]). One read so is remembered under the id its record
+//! says, so the list names it once however it was asked for; and a
+//! round that found none is remembered under the tag, which a tag
+//! and each id that ends in it come to, so the two buy one round
+//! in that time between them and not one each.
 
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -25,6 +32,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tokio::time::Instant;
+
+use crate::link::hyphae::tagged;
 
 /// The most quests remembered as read from another machine.
 pub(in crate::node) const MOST: usize = 64;
@@ -56,7 +65,10 @@ impl Elsewhere {
     /// in place of what was remembered of that quest. A record past
     /// [`LONGEST`] is not remembered, and what was remembered of its
     /// quest is forgotten, since it is no longer what was last read.
+    /// A quest asked for by its tag is remembered under the id the
+    /// record says, where that id ends in the tag.
     pub(in crate::node) fn read(&self, quest: &str, from: &str, record: &Value) {
+        let quest = tagged::id_answered(quest, record).unwrap_or(quest);
         let mut kept = self.kept();
         if record.to_string().len() > LONGEST {
             kept.1.remove(quest);
@@ -101,8 +113,9 @@ impl Elsewhere {
 /// none of them again.
 pub(in crate::node) const UNHELD_FOR: Duration = Duration::from_secs(60);
 
-/// The quests no machine beside this one held, by id, and when the
-/// round that found each so ended.
+/// The quests no machine beside this one held, by the tag each id
+/// ends in ([`tagged::tag_of`]), and when the round that found each
+/// so ended.
 #[derive(Default)]
 pub(in crate::node) struct Unheld(Mutex<BTreeMap<String, Instant>>);
 
@@ -112,6 +125,7 @@ impl Unheld {
     /// ago than [`UNHELD_FOR`] is forgotten, and past [`MOST`] the
     /// one remembered longest goes first.
     pub(in crate::node) fn found_none(&self, quest: &str) {
+        let quest = tagged::tag_of(quest);
         let now = Instant::now();
         let mut kept = self.kept();
         kept.retain(|_, ended| now.duration_since(*ended) < UNHELD_FOR);
@@ -128,7 +142,7 @@ impl Unheld {
     /// Whether a round that found none to hold `quest` ended within
     /// the last [`UNHELD_FOR`].
     pub(in crate::node) fn lately(&self, quest: &str) -> bool {
-        let ended = self.kept().get(quest).copied();
+        let ended = self.kept().get(tagged::tag_of(quest)).copied();
         ended.is_some_and(|ended| ended.elapsed() < UNHELD_FOR)
     }
 

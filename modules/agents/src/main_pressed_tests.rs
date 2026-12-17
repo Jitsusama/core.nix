@@ -21,6 +21,11 @@ mod page;
 #[path = "main_read_tests.rs"]
 mod read;
 
+/// Cases of an answer the node refuses to hand its session, in a file
+/// of their own for the same reason.
+#[path = "main_unreached_tests.rs"]
+mod unreached;
+
 /// An answer and an act pressed on the launcher each say the node that
 /// surface, the answer through wants.rs and the act through acts.rs, and
 /// each says back the surface the node laid.

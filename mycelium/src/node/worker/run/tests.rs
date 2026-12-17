@@ -352,7 +352,7 @@ async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
         refused(&machine, on("tern")).await,
         "\"tern\" is no room beside skiff that a run here may name, since its node says a \
          person works there, and what the machine that made this one said of those beside \
-         it names it under no quest this machine is served or reaches, and its node says \
+         it names it under no hypha this machine is served or reaches, and its node says \
          \"heron\" made it, where \"kestrel\" made this one, so 5e551011 runs nothing \
          there: no such room is in reach",
     );
@@ -361,7 +361,7 @@ async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
         refused(&machine, on("tern")).await,
         "\"tern\" is no room beside skiff that a run here may name, since its node says a \
          person works there, and what the machine that made this one said of those beside \
-         it names it under no quest this machine is served or reaches, nor does its node \
+         it names it under no hypha this machine is served or reaches, nor does its node \
          say which machine made it, so 5e551011 runs nothing there: no such room is in \
          reach",
     );
@@ -415,8 +415,8 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
     machine.read_sessions();
     assert_eq!(
         refused(&machine, on("tern")).await,
-        "4UHC5Q in 5e551011 says no quest it works on, and a run asked of a room beside \
-         skiff names the quest its session works on, so it asks no run"
+        "4UHC5Q in 5e551011 says no hypha it works on, and a run asked of a room beside \
+         skiff names the hypha its session works on, so it asks no run"
     );
     let mut unfit = owned("01a1", "4UHC5Q");
     unfit["quest"] = json!("../QEST-20261106-KP0L6A");
@@ -424,7 +424,7 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
     machine.read_sessions();
     assert_eq!(
         refused(&machine, on("tern")).await,
-        "4UHC5Q in 5e551011 says it works on what is no quest's id, so it asks no run"
+        "4UHC5Q in 5e551011 says it works on what is no hypha's id, so it asks no run"
     );
     machine
         .store

@@ -289,7 +289,6 @@ const SHORT: &str = "DISK_GUARD_TEST_PROCS_SHORT_OF_DESCRIPTORS";
 // have.
 #[test]
 fn a_listing_that_took_the_last_descriptor_leaves_each_stat_its_own() {
-    use std::os::fd::AsRawFd;
     if std::env::var_os(SHORT).is_none() {
         let case = "procs::a_listing_that_took_the_last_descriptor_leaves_each_stat_its_own";
         crate::quests_unread::said_in(case, SHORT, "1");
@@ -297,36 +296,7 @@ fn a_listing_that_took_the_last_descriptor_leaves_each_stat_its_own() {
     }
     let root = FakeProc::new();
     text(root.path(), "301/stat", "301 (gone) Z 0 0\n");
-    let lowest = fs::File::open("/dev/null").unwrap().as_raw_fd();
-    let mut kept = libc::rlimit {
-        rlim_cur: 0,
-        rlim_max: 0,
-    };
-    // SAFETY: each call reads or sets this process's own limit through
-    // a struct that lives across it.
-    let all = unsafe {
-        assert_eq!(
-            libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut kept),
-            0,
-            "the limit"
-        );
-        let short = libc::rlimit {
-            rlim_cur: u64::try_from(lowest).unwrap() + 1,
-            ..kept
-        };
-        assert_eq!(
-            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const short),
-            0,
-            "lowered"
-        );
-        let all = processes(root.path());
-        assert_eq!(
-            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const kept),
-            0,
-            "raised"
-        );
-        all.unwrap()
-    };
+    let all = crate::left_one_descriptor(|| processes(root.path())).unwrap();
     let mut read: Vec<(u32, bool, bool)> = all
         .iter()
         .map(|process| (process.pid, process.readable, process.start_unread))

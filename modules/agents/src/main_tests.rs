@@ -6,6 +6,7 @@ use std::thread;
 use agents::floor::{Lift, Whose};
 use agents::places;
 use agents::said::Said;
+use agents::session::Session;
 use agents::sprout;
 
 use super::*;
@@ -105,11 +106,14 @@ fn no_presses() -> Presses {
     Presses::by_the_shell(Arc::new(|_, _| None))
 }
 
-/// How many times `said` holds his ask, where it holds nothing else.
+/// How many times `said` holds his ask, where it holds nothing else
+/// but which want the node took an answer of his to (unreached.rs),
+/// which is told beside the ask and is his too.
 fn his_asks(said: &[Heard]) -> Option<usize> {
+    let asks = said.iter().filter(|one| matches!(one, Heard::Asked));
     said.iter()
-        .all(|one| matches!(one, Heard::Asked) && one.whose() == Whose::His)
-        .then_some(said.len())
+        .all(|one| matches!(one, Heard::Asked | Heard::WantTaken(..)) && one.whose() == Whose::His)
+        .then_some(asks.count())
 }
 
 /// A node standing in at `node` for one steer to each of `answers`: once

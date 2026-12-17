@@ -24,6 +24,10 @@ pub struct Marking {
     /// from, the machine that made this one having said nothing of
     /// that machine and quest.
     on_its_word: bool,
+    /// Whether the quest's handover is marked as taken from that
+    /// machine too, as an arrival's is: not for a start that brings
+    /// none.
+    handover: bool,
     /// How long the thread that judged waits for the gifts.
     #[cfg(test)]
     wait: Duration,
@@ -45,6 +49,7 @@ impl Marking {
             judged,
             own,
             on_its_word: false,
+            handover: true,
             #[cfg(test)]
             wait: super::gifts_wait(),
         }
@@ -57,6 +62,18 @@ impl Marking {
     #[must_use]
     pub const fn on_its_word(mut self) -> Self {
         self.on_its_word = true;
+        self
+    }
+
+    /// This mark, for a start let on the own word of the machine it
+    /// comes from that brings no handover, as a lane that machine
+    /// sprouts here: as it is made, this machine keeps that it holds
+    /// the quest on that word ([`Self::on_its_word`]) and marks no
+    /// handover as taken, so no file of one crosses by it.
+    #[must_use]
+    pub const fn on_its_word_alone(mut self) -> Self {
+        self.on_its_word = true;
+        self.handover = false;
         self
     }
 
@@ -76,7 +93,9 @@ impl Marking {
     /// that may block. One let on the own word of the machine it
     /// comes from keeps that first, by a hold of the gifts of its
     /// own, so a taking back between the two takes that record
-    /// away, makes no mark and holds against the next ask.
+    /// away, makes no mark and holds against the next ask. One that
+    /// brings no handover keeps that and nothing more
+    /// ([`Self::on_its_word_alone`]).
     ///
     /// # Errors
     ///
@@ -88,6 +107,9 @@ impl Marking {
         let (from, id) = &self.pair;
         if self.on_its_word {
             self.places.hold_on_its_word(from, id)?;
+        }
+        if !self.handover {
+            return Ok(());
         }
         (self.places).take_as_judged(from, id, self.judged, self.own)
     }

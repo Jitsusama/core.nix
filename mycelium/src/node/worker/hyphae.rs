@@ -46,9 +46,11 @@
 //! record of what it gave the room, and never this node's. A node
 //! that hangs from no machine answers as before, that its index holds
 //! no such quest, unless a link reaches it, as below.
-//! Only an id shaped as a quest's, and a document named
-//! as an index could list one, is asked of it, and the log names a
-//! quest only once that machine has answered for it.
+//! Only an id shaped as a quest's or the tag one ends in, and a
+//! document named as an index could list one, is asked of it, and
+//! the log names a quest only once that machine has answered for it.
+//! A tag is answered by the index of the machine that holds its
+//! quest, and the record read says the whole id ([`tagged`]).
 //!
 //! Where that machine can't be asked or can't answer now, says it
 //! has no document of the quest to give, or says nothing for a
@@ -106,6 +108,7 @@ use super::super::{Shared, document, write};
 use super::reads::{self, Asker};
 use super::{Reply, Said};
 use crate::forage;
+use crate::link::hyphae::tagged;
 use crate::link::starts::{AskedFor, QUEST_ANSWERED_WITHIN, Reader};
 use crate::share::ledger;
 use crate::store::Store;
@@ -113,6 +116,7 @@ use crate::wire::{Document, Hypha, OPEN, View};
 
 pub(super) mod chemosense;
 pub(super) mod machines;
+pub(super) mod own_socket;
 
 use machines::{
     NOR_BESIDE, NOR_COPY, NOR_PROVEN, far, hung_then_beside, rounded, unnamed, view_or_copy, views,
@@ -301,7 +305,8 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
             Some(Hung::FromNone) => {
                 // Where none of them was asked, this node answers as
                 // it always did.
-                if let Some(reply) = beside_alone(shared, &held, quest, document).await {
+                let by = session_in(&held);
+                if let Some(reply) = beside_alone(shared, (&held, &by), quest, document).await {
                     return reply;
                 }
             }
@@ -319,7 +324,7 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
             // store's own words for it would say the store holds
             // the quest, or doesn't, or send it by an old record.
             looked(&shared.hyphae).await?;
-            if matches!(shared.hyphae.holding(&quest), Holding::LeftOut) {
+            if matches!(shared.hyphae.named(&quest), Holding::LeftOut) {
                 return Err(CANT_READ.to_owned());
             }
             let got = shared.document(session_in(&held), quest, name).await?;
@@ -347,12 +352,12 @@ async fn viewed<S: Store>(shared: &Shared<S>, by: &str, quest: &str) -> Reply {
     if let Some(lender) = shared
         .lends_from
         .clone()
-        .filter(|_| ledger::is_quest(quest))
+        .filter(|_| ledger::is_quest(quest) || tagged::is_tag(quest))
     {
         return elsewhere(shared, (&lender, by.into()), quest, Some(OPEN)).await;
     }
     looked(&shared.hyphae).await?;
-    if matches!(shared.hyphae.holding(quest), Holding::LeftOut) {
+    if matches!(shared.hyphae.named(quest), Holding::LeftOut) {
         return Err(CANT_READ.to_owned());
     }
     let got = shared
@@ -388,10 +393,10 @@ enum Hung {
 /// folder out for a fault of the disk under it: nothing then says
 /// whether this node holds the quest, so no machine is asked for it.
 async fn hung_for<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<Hung>, String> {
-    // A word shaped as no quest's id is one no machine reaches
-    // anything by, so none hears it: this node refuses it as it
-    // always did.
-    if !ledger::is_quest(quest) {
+    // A word shaped as no quest's id, and as no tag one ends in,
+    // is one no machine reaches anything by, so none hears it:
+    // this node refuses it as it always did.
+    if !ledger::is_quest(quest) && !tagged::is_tag(quest) {
         return Ok(None);
     }
     let hung = match shared.lends_from.clone() {
@@ -401,10 +406,11 @@ async fn hung_for<S: Store>(shared: &Shared<S>, quest: &str) -> Result<Option<Hu
         None => Hung::FromNone,
     };
     looked(&shared.hyphae).await?;
-    match shared.hyphae.holding(quest) {
+    match shared.hyphae.named(quest) {
         Holding::Held(_) => Ok(None),
         Holding::Unheld => Ok(Some(hung)),
         Holding::LeftOut => Err(CANT_READ.to_owned()),
+        Holding::Many(_, named) => Err(named),
     }
 }
 
@@ -547,8 +553,9 @@ async fn elsewhere<S: Store>(
 
 /// What the machines beside this one answer for the quest `quest`,
 /// and its `document` where one is named, for the session in the
-/// hold `held` on a machine that hangs from none, a worker or a
-/// lasting one ([`unnamed`]): those its record names for the quest
+/// hold `held`, which the log names `by`, on a machine that hangs
+/// from none, a worker or a lasting one ([`unnamed`]): those its
+/// record names for the quest
 /// and no other, where it names any a link here reaches, as the
 /// maker's word bounds what any machine asks. A round that found
 /// none to hold the quest is remembered a while, and none of them
@@ -558,17 +565,16 @@ async fn elsewhere<S: Store>(
 /// can't be looked at: the node then answers as it always did.
 async fn beside_alone<S: Store>(
     shared: &Shared<S>,
-    held: &str,
+    (held, by): (&str, &str),
     quest: &str,
     document: Option<&str>,
 ) -> Option<Reply> {
     if document.is_some_and(|name| !names_a_document(name)) {
         return None;
     }
-    let by = session_in(held);
     // A record that can't be looked at names none, and nothing then
     // says none was meant. It hangs from none, so none is left out.
-    let (named, unlooked) = beside(shared, "", quest, &by).await;
+    let (named, unlooked) = beside(shared, "", quest, by).await;
     if unlooked {
         return None;
     }
@@ -586,19 +592,19 @@ async fn beside_alone<S: Store>(
     let began = tokio::time::Instant::now();
     let reader = reader_in(shared, held);
     let asked_for = AskedFor {
-        by: &by,
+        by,
         reader: Some(&reader),
     };
     let asked = (quest, document, asked_for);
     match unnamed(&shared.asks, (None, &named), asked, began).await {
-        Ok(read) => Some(Ok(read_from(shared, &by, (quest, document, None), read))),
+        Ok(read) => Some(Ok(read_from(shared, by, (quest, document, None), read))),
         Err(none) => {
-            none.told(&shared.hyphae, &by);
+            none.told(&shared.hyphae, by);
             if none.asked == 0 {
                 return None;
             }
             let refused = "asked the machines beside it for a hypha and none answered it";
-            shared.hyphae.told_of(&by, refused);
+            shared.hyphae.told_of(by, refused);
             let why = format!("{alone}{}", none.said());
             Some(Err(rounded(&shared.hyphae, quest, false, why)))
         }
@@ -764,10 +770,11 @@ async fn one<S: Store>(shared: &Shared<S>, held: &str, quest: &str) -> Reply {
         return Err(NO_QUEST.to_owned());
     }
     looked(&shared.hyphae).await?;
-    let record = match shared.hyphae.holding(quest) {
+    let record = match shared.hyphae.named(quest) {
         Holding::Held(record) => record.value(),
         Holding::Unheld => return Err(NO_QUEST.to_owned()),
         Holding::LeftOut => return Err(CANT_READ.to_owned()),
+        Holding::Many(_, named) => return Err(named),
     };
     let read = format!("read the record of {quest}");
     shared.hyphae.told_of(&session_in(held), &read);

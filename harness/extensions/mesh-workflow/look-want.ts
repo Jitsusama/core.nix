@@ -36,18 +36,24 @@ import {
 	sessionFileRefusal,
 } from "../../lib/internal/sandbox/session-file-fence.ts";
 import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
+import { TAKEN } from "../../lib/internal/session/took.ts";
+import {
+	choiceOfLook,
+	type WantChoice,
+} from "../../lib/internal/session/want-choice.ts";
 import {
 	type GivenAnswer,
+	isLay,
 	LOOK_PART_CHARS,
 	lookFrom,
 	SEEN,
 	sessionWants,
-	type WantChoice,
 	type WantLook,
 	type Wants,
 } from "../../lib/internal/session/wants.ts";
 import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
 import { type Look, looksIn } from "../../lib/mesh/looks/looks.ts";
+import { LOOK_PICKED, pickedSaid } from "../../lib/mesh/looks/picked.ts";
 import {
 	askingBeside,
 	countsLooksBeside,
@@ -135,9 +141,6 @@ export function crossingRefusal(
 	return `A look from this machine reaches the person only with its title, target and thread in plain characters, with no control or format marks (an emoji joined from several among them), each at most ${LOOK_PART_CHARS} characters. ${CALL_AGAIN} title, target and thread so written.`;
 }
 
-/** The customType of the message telling a session the person's pick. */
-export const LOOK_PICKED = "mesh-look-picked";
-
 /** What a look's want says opens with, before the look's title. */
 export const LOOK_SAID = "Look: ";
 
@@ -216,11 +219,7 @@ function lowerWhere(
 /** The choices a look offers as a want's, or the one saying it was seen. */
 function choicesOf(look: Look): WantChoice[] {
 	if (look.choices && look.choices.length > 0) {
-		return look.choices.map((one) => ({
-			value: one.label,
-			label: one.label,
-			...(one.follows ? { description: one.follows } : {}),
-		}));
+		return look.choices.map((one) => choiceOfLook(one));
 	}
 	return [{ value: SEEN, label: look.act?.trim() || "Seen" }];
 }
@@ -242,15 +241,18 @@ function askedOf(look: Look): string {
 	return [...said, `Open: ${look.target}`].join("\n");
 }
 
-/** What the session is told of the person's pick. */
+/**
+ * What the session is told of the person's pick. It names no surface:
+ * an answer reaches a want as the choice or the words alone.
+ */
 export function pickedText(look: Look, given: GivenAnswer): string {
 	if ("other" in given) {
 		return `The person answered the look "${look.title}" (${look.target}) in their own words: ${given.other}`;
 	}
 	const picked = given.value;
 	return picked === SEEN
-		? `The person saw the look "${look.title}" (${look.target}) from the launcher.`
-		: `The person picked "${picked}" on the look "${look.title}" (${look.target}).`;
+		? `The person saw the look "${look.title}" (${look.target}).`
+		: pickedSaid(picked, look.title, look.target);
 }
 
 /**
@@ -562,10 +564,21 @@ function saidInPlace(
 }
 
 /**
+ * When `look` was laid, which dates its want at the run that raises it
+ * as at every start that raises it again, so both say one since to the
+ * millisecond and what is kept by it meets the same ask; the clock
+ * only where the record's time does not read.
+ */
+function laidAt(look: Look): Date {
+	const laid = new Date(look.at);
+	return Number.isNaN(laid.getTime()) ? new Date() : laid;
+}
+
+/**
  * Raise `look` with what it carries of its file, answering whether it
  * is said now and which looks raised before it wait beneath it. Its
- * want dates from `since`: now, where a run raises it; a start that
- * raises it again for a look laid earlier gives when that was. A look
+ * want dates from when the look was laid ({@link laidAt}), which a
+ * start that raises it again gives as `since`. A look
  * laid again over the one raising it replaces, offering the same, is
  * said there in place ({@link saidInPlace}).
  */
@@ -588,7 +601,7 @@ function raised(
 		saidInPlace(look, wants, was, carried);
 	const lower = again
 		? was.lower
-		: raisedAnew(look, tell, wants, carried, since ?? new Date());
+		: raisedAnew(look, tell, wants, carried, since ?? laidAt(look));
 	if (!again) {
 		// Kept before the old is lowered, so what hears that one leave
 		// finds this one asking; and raised anew before it, so the want
@@ -611,8 +624,7 @@ function raised(
 
 /**
  * Raise `look` as a new ask of the session's approval, and answer
- * what lowers it. Its answer is told of the look kept for the raising
- * as it comes, which is the newest said on it.
+ * what lowers it. Its answer is told of the newest look said on it.
  */
 function raisedAnew(
 	look: Look,
@@ -632,10 +644,12 @@ function raisedAnew(
 			choices: choicesOf(look),
 			...(look.wants?.words === true ? { allowOther: true } : {}),
 			look: lookSaid(look, carried),
+			// Said as the look's record names it, and never made here: a look
+			// laid before looks carried one says the ask it always said.
+			...(isLay(look.lay) ? { lay: look.lay } : {}),
 			take(given) {
 				const now = asked();
-				// Told before it is lowered, so a pick that can't be told leaves
-				// the want standing to be answered again.
+				// Told before it is lowered: a pick that can't be told stays asked.
 				const live = sessionCell<(text: string) => void>(TELLER).get() ?? tell;
 				live(pickedText(now, given));
 				// Word that he only saw it answers nothing a look asked.
@@ -650,6 +664,7 @@ function raisedAnew(
 					// The pick is told and the want lowered: the look's record
 					// stands until the clock or he ends it.
 				}
+				return TAKEN;
 			},
 		},
 		askedOf(look),
@@ -705,11 +720,9 @@ export function raiseStanding(
 		)
 		.sort((one, other) => one.at.localeCompare(other.at));
 	for (const look of lost) {
-		const laid = new Date(look.at);
-		const since = Number.isNaN(laid.getTime()) ? new Date() : laid;
 		const kept = look.copy === undefined ? undefined : { copy: look.copy };
 		try {
-			raised(look, tell, wants, kept && { kept }, since);
+			raised(look, tell, wants, kept && { kept }, laidAt(look));
 		} catch {
 			// A record no pi can raise: the rest are raised all the same.
 		}

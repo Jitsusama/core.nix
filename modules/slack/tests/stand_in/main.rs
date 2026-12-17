@@ -478,8 +478,11 @@ fn asked(run: &std::path::Path, ask: &serde_json::Value) -> serde_json::Value {
 /// gives up on an answer after ten seconds. A socket's name is there a
 /// moment before anything listens on it, since a name is given and then
 /// listened on, so a case that asks as soon as it sees the name is
-/// refused now and then on a busy builder. A refusal is tried again, for
-/// as long as `until` waits; anything else wrong fails at once.
+/// refused now and then on a busy builder; and a name a daemon that
+/// stopped left behind is taken away a moment before the next one's is
+/// given, so it isn't there at all between the two. A refusal, and a
+/// name not there, are tried again, for as long as `until` waits;
+/// anything else wrong fails at once.
 fn reached(run: &std::path::Path) -> std::os::unix::net::UnixStream {
     let waited = test_pace::Timed::start();
     loop {
@@ -490,12 +493,17 @@ fn reached(run: &std::path::Path) -> std::os::unix::net::UnixStream {
                     .unwrap();
                 return stream;
             }
-            Err(why) => assert!(
-                why.kind() == std::io::ErrorKind::ConnectionRefused
-                    && waited.within(Duration::from_secs(10)),
-                "nothing took a connection to the socket: {why} ({})",
-                waited.said(Duration::from_secs(10))
-            ),
+            Err(why) => {
+                let passing = matches!(
+                    why.kind(),
+                    std::io::ErrorKind::ConnectionRefused | std::io::ErrorKind::NotFound
+                );
+                assert!(
+                    passing && waited.within(Duration::from_secs(10)),
+                    "nothing took a connection to the socket: {why} ({})",
+                    waited.said(Duration::from_secs(10))
+                );
+            }
         }
         thread::sleep(Duration::from_millis(20));
     }
@@ -523,6 +531,10 @@ fn a_socket_named_before_anything_listens_on_it_is_reached_once_something_does()
             // refuses, several times over at its twenty milliseconds.
             thread::sleep(Duration::from_millis(100));
             std::fs::remove_file(&name).unwrap();
+            // As long again with the name taken away, as it is between
+            // one daemon's socket and the next one's, so the case asks
+            // while it isn't there too.
+            thread::sleep(Duration::from_millis(100));
             let listener = std::os::unix::net::UnixListener::bind(&name).unwrap();
             let (mut taken, _) = listener.accept().unwrap();
             writeln!(taken, "here").unwrap();

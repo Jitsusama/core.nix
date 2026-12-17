@@ -175,22 +175,25 @@ impl Build {
     }
 
     /// What changed from `sent` to this build's records, those `keys`
-    /// names or all, asked `deep`, as [`changes`] says it. A record `sent`
-    /// holds as the build before held it takes the change worked out once
-    /// for every watch; only one sent from an older build, as a watch
-    /// holding back what `when` doesn't name has, is parsed for this watch
-    /// alone.
+    /// names or all, asked `deep`, as [`changes`] says it, but for each
+    /// record `passes` says the watch passes over, by its key, which is
+    /// left out unread. A record `sent` holds as the build before held
+    /// it takes the change worked out once for every watch; only one
+    /// sent from an older build, as a watch holding back what `when`
+    /// doesn't name has, is parsed for this watch alone.
     #[must_use]
     pub fn changes(
         &self,
         sent: &Shared,
         keys: Option<&[String]>,
         deep: &[String],
+        mut passes: impl FnMut(&str, &Arc<Record>) -> bool,
     ) -> (Vec<Arc<Change>>, Vec<String>) {
         let after = self
             .records
             .iter()
-            .filter(|(key, _)| keys.is_none_or(|keys| keys.contains(*key)));
+            .filter(|(key, _)| keys.is_none_or(|keys| keys.contains(*key)))
+            .filter(|(key, now)| !passes(key, now));
         let Some(before) = &self.before else {
             return found(sent, after, &self.records, |key, was, now| {
                 Arc::new(differs(key, was, now, deep))
@@ -685,14 +688,15 @@ mod tests {
                     serde_json::to_string(&(changed, gone)).expect("changes serialize")
                 };
                 assert_eq!(
-                    bytes(build.changes(sent, None, asked)),
+                    bytes(build.changes(sent, None, asked, |_, _| false)),
                     bytes(changes(sent, &after, asked)),
                     "a watch is sent what it would have worked out alone, asked deep {asked:?}"
                 );
             }
         }
+        let keys = ["session:tern".to_owned()];
         assert_eq!(
-            said(build.changes(&before, Some(&["session:tern".to_owned()]), &deep)),
+            said(build.changes(&before, Some(&keys), &deep, |_, _| false)),
             (
                 vec![json!({"key": "session:tern", "step": "read"})],
                 Vec::new()

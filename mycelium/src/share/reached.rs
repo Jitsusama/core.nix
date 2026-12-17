@@ -24,7 +24,7 @@ use super::exchange::{
     Carries, Places, beside_carries, home_from_a_reader, is_attachment, spent_for_worker,
     too_large_for_worker,
 };
-use super::ledger::shared_of;
+use super::ledger::{part::Column, shared_of, stretches::ByKey};
 use super::settle::State;
 use super::version::Standing;
 use crate::client::Client;
@@ -251,8 +251,8 @@ pub fn awaited(
 
 /// The quests above `quest` whose READMEs a wait for `to` may count:
 /// those last kept for `to`, given the quest to write or as a session,
-/// that its link serves it now ([`Places::above_served`]) and this
-/// machine shares still, since a worker's link serves no other, and
+/// that the line read alone serves it now ([`Places::above_served`]) and
+/// this machine shares still, whatever a look of its link can list, and
 /// where none is kept those the READMEs here name ([`Places::above`]).
 /// [`reach`] counts either once, as its wait begins, and asks at each look.
 fn above_for(places: &Places, quest: &str, to: &str) -> Vec<String> {
@@ -277,11 +277,11 @@ fn held_there(
     to: &str,
     above: bool,
 ) -> io::Result<Option<BTreeMap<String, State>>> {
-    let theirs = |id: &str| -> io::Result<Option<BTreeMap<String, State>>> {
+    let theirs = |id: &str| -> io::Result<Option<Column<State>>> {
         let mut ledger = places.ledgers().hold(id)?.ledger;
         Ok(ledger.theirs.remove(to).or_else(|| ledger.read.remove(to)))
     };
-    let Some(mut files) = theirs(quest)? else {
+    let Some(mut files) = theirs(quest)?.map(BTreeMap::from) else {
         return Ok(None);
     };
     if !above {
@@ -297,10 +297,10 @@ fn held_there(
 
 /// The keys of `here` that `there` doesn't hold at that version or newer.
 #[must_use]
-pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) -> Vec<String> {
+pub fn lacking(here: &BTreeMap<String, State>, there: &impl ByKey<State>) -> Vec<String> {
     here.iter()
         .filter(|(key, ours)| {
-            !there.get(*key).is_some_and(|theirs| {
+            !there.under(key).is_some_and(|theirs| {
                 matches!(
                     theirs.version.against(&ours.version),
                     Standing::Same | Standing::Newer
@@ -320,12 +320,12 @@ pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) 
 /// over: a node silent for [`HOLDS_SAID_WITHIN`] is said as that, never
 /// as no link. A quest this machine shares no longer is said at once,
 /// as ended where it did, as stopped where it didn't. The READMEs of
-/// the quests above it are waited for where the link serves them to
-/// `to` as the wait begins, one served no longer since being lacked
-/// until the bound: a worker given the quest to write or as a session
-/// is served those last kept for it ([`Places::above_served`]) and
-/// waited for them where this machine's node holds it as a worker by
-/// its way in ([`Watching::worker`]), and any other worker,
+/// the quests above it are waited for as `above_for` counts them when the
+/// wait begins, one served no longer since being lacked until the bound:
+/// for an end the link withholds none above from, and for a worker given
+/// the quest to write or as a session, by the line kept for it read alone
+/// ([`Places::above_served`]), where this machine's node holds it as a
+/// worker by its way in ([`Watching::worker`]), and any other worker,
 /// served the quest alone, holds it once it holds the quest's own files,
 /// but for the scratch files it is never sent for their size, which are
 /// named as withheld and not waited for. One given the quest only to
@@ -2214,7 +2214,7 @@ mod tests {
         let mut unanswered = Node::new(dir.path().join("none.sock"));
         assert!(
             !unanswered.withholds_above("skiff"),
-            "with no node to ask, the quests above still count"
+            "with no node to ask, the hyphae above still count"
         );
     }
 

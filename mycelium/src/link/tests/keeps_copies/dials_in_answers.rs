@@ -202,7 +202,7 @@ async fn a_record_of_another_quest_or_with_no_view_is_refused_by_its_asker() {
             other => panic!("the asker refuses it: {other:?}"),
         };
         assert_eq!(
-            refused, "tern answered another quest or document than was asked",
+            refused, "tern answered another hypha or document than was asked",
             "{id} with {view:?} is no answer to the view asked"
         );
     }

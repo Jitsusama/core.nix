@@ -35,20 +35,42 @@ listed() {
 	printf '%s\n' "$list"
 }
 
+# Why nothing is judged by the node asked, or nothing, read from its
+# list of machines, which is handed in: the line the run says and
+# ends on. The node's own machine is the first that list names, and
+# its line says which machine made it (`made_by`) where its node
+# reads one for itself, so one that says a maker is a worker's. A
+# worker's node is told some sessions of other machines cut short:
+# without `wanting` or when the person spoke, and one on a quest kept
+# from it without `wants` too. A session judged from that would read
+# as holding nothing for the person and be carried onto a machine
+# that lays none of it again. The machines named are no part of it:
+# the one left may be the node's own, and a machine's line may say no
+# maker for a while after its link came back. A maker said in a word
+# that is no machine's name is a maker all the same, and is not said
+# on. A worker whose node reads no maker for itself says none, and is
+# judged.
+judged_elsewhere() {
+	jq -r '
+		(.Ok.Machines[0] | if type == "object" then . else {} end) as $own
+		| if $own.made_by == null then empty else
+			($own.made_by | if type == "string" and test("^[A-Za-z0-9][A-Za-z0-9.-]{0,254}$")
+				then . else null end) as $maker
+			| "\($own.name) was made by \($maker // "another machine"), "
+				+ "so nothing is judged here: a worker is told some sessions "
+				+ "without what they hold for the person; "
+				+ "run this on \($maker // "the machine that made it")"
+			end'
+}
+
 # Why the machine left is one whose sessions this program can't carry
-# and read back, or nothing. One whose system declares neither
+# and read back, or nothing, read from the node's list of machines,
+# which is handed in. One whose system declares neither
 # `arrives_fenced` nor the unit its sessions leave by (`leaves_by`)
 # runs a build older than the carry asked here: a worker machine says
 # the first, and a machine a person works at, whose own node carries a
 # session off it at that unit's asking, the second.
-# `unlisted` where the list of machines can't be read.
 unready() {
-	local list
-	list=$(listed machines)
-	if [[ -z "$list" ]]; then
-		echo unlisted
-		return
-	fi
 	jq -r --arg from "$from" '
 		[.Ok.Machines[] | select(.name == $from)] as $found
 		| ($found[0].declared.leaves_by
@@ -61,7 +83,7 @@ unready() {
 			elif ($found[0].declared.arrives_fenced // false) != true and ($leaves | not)
 			then "its system doesn'"'"'t declare `arrives_fenced`; "
 				+ "switch it to a system that does first"
-			else "" end' <<<"$list"
+			else "" end'
 }
 
 # Three lines of the landing machine, or `unlisted` alone where the
@@ -143,6 +165,9 @@ unfit() {
 # is its presence's own word, which only a newer build says. One
 # with something standing to the person is asked only where the
 # landing machine says a carry onto it lays that again (`to_wants`).
+# One that holds a to-do only the person can say is done is asked
+# onto no machine: it stays where the to-do was raised, so that
+# machine goes on telling the person of it.
 # What a presence says under `leases`
 # is what its harness leases, never a lease held, so it is no reason
 # here: a lease a session holds is in no list, and its carry is
@@ -156,16 +181,30 @@ judged() {
 		--argjson day "$day" --argjson typed "$typed" \
 		--arg to "$to" --argjson wants "$to_wants" '
 		# What a session has standing to the person, as its harness lays
-		# it in its presence (`wanting`): a question, an approval or a
-		# block of theirs to answer. `unread` where that is no list or
-		# holds what is no object, since it may be one of those.
-		def stands: (try .presence.wanting catch null)
+		# it in its presence: in a list (`wanting`), or as the one thing
+		# it wants (`wants`), which its record says too: a question, an
+		# approval or a block of theirs to answer, and something where
+		# the one it wants is of another kind. `unread` where the list
+		# is none or holds what is no object, or the one it wants is no
+		# object, since it may be one of those.
+		def kinds: {question: "a question", approval: "an approval", blocked: "a block"};
+		def stands: ((try .presence.wanting catch null)
 			| if . == null then null
 				elif type != "array" or any(.[]; type != "object") then "unread"
-				else [.[] | select(.forPerson == true) | .kind
-					| {question: "a question", approval: "an approval",
-						blocked: "a block"}[tostring] // empty][0]
-				end;
+				else [.[] | select(.forPerson == true) | .kind | kinds[tostring] // empty][0]
+				end) as $listed
+			| ((try .presence.wants catch null) // .wants) as $one
+			| if $listed != null or $one == null then $listed
+				elif ($one | type) != "object" then "unread"
+				else kinds[$one.kind | tostring] // "something" end;
+		# Whether a session holds a to-do only the person can say is done, as
+		# its presence lists them (`toDos`, each with how it will be
+		# known done): `unread` where that is no list or holds what is
+		# no object, since one of those may be theirs to say.
+		def holds: (try .presence.toDos catch null)
+			| if . == null then false
+				elif type != "array" or any(.[]; type != "object") then "unread"
+				else any(.[]; .done == "person") end;
 		# Whether a session is still there to carry: any but one that
 		# ended, and one that ended only where it waits parked for its
 		# holder to start it again. One ended for good is left where it
@@ -208,6 +247,9 @@ judged() {
 			elif .presence == null
 			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
 			elif .window != null then "a terminal is joined to it"
+			elif holds == "unread"
+			then "the to-dos it holds for the person can'"'"'t be read"
+			elif holds then "it holds a to-do only the person can say is done"
 			elif $wants == 0 and stands == "unread"
 			then "what it has standing to the person can'"'"'t be read"
 			elif $wants == 0 and stands != null

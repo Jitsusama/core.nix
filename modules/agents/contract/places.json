@@ -1946,7 +1946,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 2048,
@@ -2407,7 +2407,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 1024,
@@ -2915,7 +2915,15 @@
     "key": "row:cell/TIDE01:since",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "copy": {
+            "as": "moment",
+            "at": 1797249240000
+          },
+          "key": "verb:copy"
+        }
+      ],
       "depth": 1,
       "key": "row:cell/TIDE01:since",
       "kind": "figure",
@@ -2925,7 +2933,8 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "as": "moment",
+          "at": 1797249240000
         }
       ]
     }
@@ -3394,7 +3403,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 25600,
@@ -4765,7 +4774,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 29696,
@@ -8968,7 +8977,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 2048,
@@ -10663,7 +10672,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 2048,

@@ -8,6 +8,7 @@ import {
 	freshMemory,
 	MAX_IDLE_RUNS,
 	MAX_NUDGES,
+	NOTHING_RUN,
 	type RunSummary,
 	restsQuiet,
 	summarize,
@@ -241,7 +242,7 @@ describe("after a run, while the person is away", () => {
 });
 
 describe("reading a run from pi's messages", () => {
-	it("takes the last assistant text, every tool call, and whether it was stopped", () => {
+	it("takes the last assistant text, every tool call, those that may change something, and whether it was stopped", () => {
 		const run = summarize([
 			{ role: "assistant", content: [{ type: "toolCall", name: "read" }] },
 			{ role: "toolResult", content: [] },
@@ -256,7 +257,49 @@ describe("reading a run from pi's messages", () => {
 			},
 		]);
 
-		expect(run).toEqual({ lastText: "last", toolCalls: 2, aborted: true });
+		expect(run).toEqual({
+			lastText: "last",
+			toolCalls: 2,
+			changes: 1,
+			aborted: true,
+		});
+	});
+
+	it.each([
+		["read", 0],
+		["review_see", 0],
+		["mesh_read", 0],
+		["standing", 0],
+		["bash", 1],
+		["edit", 1],
+		["mesh_send", 1],
+		["a_tool_nobody_listed", 1],
+	])("counts a call to %s as %i that may change something", (name, changes) => {
+		const content = [{ type: "toolCall", name }];
+
+		expect(summarize([{ role: "assistant", content }]).changes).toBe(changes);
+	});
+
+	it("counts a call with no name as one that may change something", () => {
+		const content = [{ type: "toolCall" }];
+
+		expect(summarize([{ role: "assistant", content }]).changes).toBe(1);
+	});
+
+	it("reads a run that made no call as having changed nothing, and one nobody counted as unknown", () => {
+		expect(summarize([]).changes, "no call made").toBe(0);
+		expect(NOTHING_RUN.changes, "nothing run").toBe(0);
+		const uncounted = { lastText: "b", toolCalls: 1, aborted: false };
+
+		expect(
+			combine(NOTHING_RUN, uncounted).changes,
+			"a part nobody counted",
+		).toBeUndefined();
+		expect(
+			combine({ ...uncounted, changes: 2 }, { ...uncounted, changes: 1 })
+				.changes,
+			"two parts counted",
+		).toBe(3);
 	});
 
 	it("adds up a run that ended more than once before it settled", () => {
@@ -293,6 +336,7 @@ describe("an ask a reply ended on, with a reply after it in the same settling", 
 		expect(run).toEqual({
 			lastText: "Told the peer.",
 			toolCalls: 0,
+			changes: 0,
 			aborted: false,
 			repliedAt: 2_300,
 			earlierAsk: { lastText: ASK, endedAt: 1_500 },

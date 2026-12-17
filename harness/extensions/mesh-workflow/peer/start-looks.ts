@@ -44,7 +44,12 @@ import { looksTriedAgain } from "./looks-again.ts";
 import { tellUnread } from "./looks-unread.ts";
 import type { MeshState } from "./mesh.ts";
 import { askAboutThisQuests, sayUntoldOfThisQuests } from "./own-landed.ts";
-import { carriedFromHere, sweepWaits } from "./waits-swept.ts";
+import {
+	carriedFromHere,
+	setAsideInto,
+	sweepWaits,
+	wentFromHere,
+} from "./waits-swept.ts";
 
 /** The looks from before a rollover, as a start hands them to its clock. */
 interface LooksHanding {
@@ -165,6 +170,10 @@ export function keepLooksClock(
 						// Unreadable now: read again on the next tick.
 					});
 			}
+			// An ordered carry kept through its refusal goes once nothing
+			// holds it (order-stands.ts); it throws nothing. A mesh made
+			// in part, as a test's is, keeps none.
+			void m.ordering?.look();
 			// How the quest's own changes stand, for the count on its strip.
 			askAboutThisQuests(m, asking);
 			// A change of the quest's found on trunk that nobody said landed.
@@ -191,6 +200,8 @@ export function keepLooksClock(
 					locked: (quest, change) =>
 						locked ? locked(quest, change) : change(),
 					carried: (session) => carriedFromHere(session, Date.now()),
+					named: (session) => wentFromHere(session, Date.now()),
+					asideInto: setAsideInto(),
 				}).catch(() => {
 					// Unreadable or unwritable now: swept again at a later turn.
 				});

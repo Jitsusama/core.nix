@@ -37,6 +37,10 @@ import { BODY_REFUSED, ended, eTold, session } from "./support/a-session.ts";
 const SLEEP_REFUSED =
 	"A sleep of 120 s holds this session and hears nothing meanwhile.";
 
+/** The mesh's answer to a need whose pain `sign` a hypha holds already. */
+const heldBy = (sign: string) =>
+	`Not sent: no word of its about is one any cell works on. No cell was started for it: hypha 0AB12C «Say Every Fault of a Description at Once» (active) holds ${sign} already, and 0CD34E is on it now. Ask 0CD34E by address how it stands.`;
+
 const root = scratchFolder("own-pain-reading-");
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ["Date"] });
@@ -78,7 +82,7 @@ describe("the seeded case", () => {
 				"  12:00Z  d  ⊘ This pull request body is",
 				"  12:00Z  e  ⊘ This pull request body is",
 				"",
-				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own hypha's work. You are told of this pain once.`,
+				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN}\` in it, by which this count knows the pain was put. If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in \`about\`. Mend it yourself only where it is your own hypha's work. You are told of this pain once.`,
 			].join("\n"),
 		);
 	});
@@ -250,6 +254,132 @@ describe("what a told session does next", () => {
 		});
 	});
 
+	it("keeps a need the mesh answered with the hypha that holds the pain as held, and no pain of the send's", async () => {
+		const told = await eTold();
+		const before = painsIn(painsFolder()).length;
+
+		await told.unsent({ text: `A need. ${BODY_SIGN}` }, heldBy(BODY_SIGN));
+		await told.says("agent_end", { type: "agent_end" });
+
+		const mark = await markKept(painsFolder(), BODY_SIGN);
+		expect(mark?.put, "what the mark says put the pain").toMatchObject({
+			session: "e",
+			to: [],
+			held: "0AB12C",
+			cell: "0CD34E",
+		});
+		expect(mark?.told, "who the mark says was told").toEqual([
+			{ at: "2026-12-16T12:00:00.000Z", session: "e" },
+		]);
+		expect(painsIn(painsFolder()), "the pains kept").toHaveLength(before);
+	});
+
+	it("keeps as held a pain the need named only in what it is about", async () => {
+		const told = await eTold();
+
+		await told.unsent(
+			{ text: "A need.", about: `the body gate ${BODY_SIGN}` },
+			heldBy(BODY_SIGN),
+		);
+
+		expect((await markKept(painsFolder(), BODY_SIGN))?.put?.held).toBe(
+			"0AB12C",
+		);
+	});
+
+	it("keeps only the pain the mesh answered of, of two a need names, and none it didn't name", async () => {
+		const told = await eTold();
+		for (const hoursAgo of [4, 3, 2, 1, 0]) {
+			await countProgramPain(painsFolder(), copyFailed(hoursAgo));
+		}
+		await told.says("tool_execution_end", ended("bash", "ok"));
+		expect(
+			(await markKept(painsFolder(), COPY_SIGN))?.told,
+			"who was told of the program's pain",
+		).toMatchObject([{ session: "e" }]);
+
+		// The mesh reads a need's first key; here it answers of one the
+		// need never named, which no need of this session's is held by.
+		await told.unsent({ text: `A need. ${BODY_SIGN}` }, heldBy(COPY_SIGN));
+
+		expect(
+			(await markKept(painsFolder(), COPY_SIGN))?.put,
+			"the pain the need didn't name",
+		).toBeUndefined();
+		expect(
+			(await markKept(painsFolder(), BODY_SIGN))?.put,
+			"the pain the answer didn't name",
+		).toBeUndefined();
+
+		await told.unsent(
+			{ text: `Two pains. ${BODY_SIGN} ${COPY_SIGN}` },
+			heldBy(BODY_SIGN),
+		);
+
+		expect(
+			(await markKept(painsFolder(), BODY_SIGN))?.put?.held,
+			"the pain the mesh answered of",
+		).toBe("0AB12C");
+		expect(
+			(await markKept(painsFolder(), COPY_SIGN))?.put,
+			"the other pain the need named",
+		).toBeUndefined();
+	});
+
+	it("takes a need the mesh started a cell for as put, and no pain of the send's", async () => {
+		const told = await eTold();
+		const before = painsIn(painsFolder()).length;
+		vi.setSystemTime(new Date("2026-12-16T12:02:00.000Z"));
+
+		await told.unsent(
+			{ text: `A need. ${BODY_SIGN}`, about: "the body gate" },
+			"Not sent to a live cell: no word of its about is one any cell works on. So a cell was started for it, with nobody's word: a lane of its own on tern, held there as lane-1.",
+		);
+
+		expect(
+			(await markKept(painsFolder(), BODY_SIGN))?.put,
+			"what the mark says put the pain",
+		).toEqual({ at: "2026-12-16T12:02:00.000Z", session: "e", to: [] });
+		expect(painsIn(painsFolder()), "the pains kept").toHaveLength(before);
+	});
+
+	it("takes a need a cell only may have started for as no put and no pain: its answer says when to ask again", async () => {
+		const told = await eTold();
+		const before = painsIn(painsFolder()).length;
+
+		await told.unsent(
+			{ text: `A need. ${BODY_SIGN}`, about: "the body gate" },
+			"Not sent to a live cell: no word of its about is one any cell works on. A cell is being asked for these words now, for a need of 0CD34E's put 2 min ago, so no second was asked for. Ask again in a few minutes: this need then reaches that cell, or starts one if none began.",
+		);
+
+		expect(
+			(await markKept(painsFolder(), BODY_SIGN))?.put,
+			"what the mark says put the pain",
+		).toBeUndefined();
+		expect(painsIn(painsFolder()), "the pains kept").toHaveLength(before);
+	});
+
+	it("takes a send by address that names the pain only in what it is about as no put, since the mesh carries that for a need alone", async () => {
+		const told = await eTold();
+
+		await told.says("tool_result", {
+			type: "tool_result",
+			toolCallId: "call-2",
+			toolName: "mesh_send",
+			input: {
+				intent: "question",
+				to: "0CD34E",
+				text: "How does it stand?",
+				about: BODY_SIGN,
+			},
+			content: [{ type: "text", text: "Sent as 0AB12C: 12:02 [428c19fc]" }],
+			details: { sent: true, reached: ["0CD34E"] },
+			isError: false,
+		});
+
+		expect((await markKept(painsFolder(), BODY_SIGN))?.put).toBeUndefined();
+	});
+
 	it("takes a cell that was refused its start as no put", async () => {
 		const told = await eTold();
 
@@ -349,7 +479,7 @@ describe("a pain a program said of itself", () => {
 				"  11:00Z  The first copy failed: a path",
 				"  12:00Z  The first copy failed: a path",
 				"",
-				`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and how often, as above; ask whether the cell takes it; and keep the line \`${COPY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
+				`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and how often, as above; ask whether the cell takes it; and keep the line \`${COPY_SIGN}\` in it, by which this count knows the pain was put. If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
 			].join("\n"),
 		]);
 		expect((await markKept(painsFolder(), COPY_SIGN))?.told).toEqual([
@@ -370,7 +500,7 @@ describe("a pain a program said of itself", () => {
 				"Its line, by when and how it opened:",
 				"  12:00Z  The first copy failed: a path",
 				"",
-				`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and that the program counted it to a bar of its own before saying it, so its own record holds how often; ask whether the cell takes it; and keep the line \`${COPY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
+				`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and that the program counted it to a bar of its own before saying it, so its own record holds how often; ask whether the cell takes it; and keep the line \`${COPY_SIGN}\` in it, by which this count knows the pain was put. If it comes back saying «So a cell was started for it», or that a hypha holds this pain already, that is its answer, which this count keeps: put it to the network no more. If it comes back «Not sent» any other way, ask again when its answer says to, or else once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
 			].join("\n"),
 		]);
 	});
@@ -487,6 +617,23 @@ describe("what the record of strains keeps of a sore pain", () => {
 				strain,
 				moved: "unneeded",
 				why: "the session told of it ended its run with nothing put",
+			},
+		]);
+	});
+
+	it("that a hypha holds it already, as a need held back and not one tried", async () => {
+		const told = await eTold();
+
+		await told.unsent({ text: `A need. ${BODY_SIGN}` }, heldBy(BODY_SIGN));
+		await told.says("agent_end", { type: "agent_end" });
+
+		expect(await moves()).toEqual([
+			stands,
+			{
+				strain,
+				moved: "unneeded",
+				held: true,
+				why: "hypha 0AB12C holds it already",
 			},
 		]);
 	});

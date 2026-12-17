@@ -11,6 +11,7 @@ import {
 	forgetLookEnder,
 	forgetLookTeller,
 	lowerLook,
+	pickedText,
 	raiseLook,
 	tellLooksThrough,
 } from "../../../extensions/mesh-workflow/look-want.ts";
@@ -126,8 +127,21 @@ describe("a look said as a want", () => {
 			"the seen choice was taken",
 		).toBe(true);
 		expect(told).toEqual([
-			'The person saw the look "The room\'s page" (https://example.test/c) from the launcher.',
+			'The person saw the look "The room\'s page" (https://example.test/c).',
 		]);
+	});
+
+	// A look opened from a terminal's look list was told as seen from the
+	// launcher: the word that it was seen says nothing of where.
+	it("names no surface where it tells that the person saw a look", () => {
+		const look = lookAt("https://example.test/s");
+
+		const said = pickedText(look, { value: SEEN });
+
+		expect(said).not.toContain("launcher");
+		expect(said).toBe(
+			'The person saw the look "The room\'s page" (https://example.test/s).',
+		);
 	});
 
 	// A launcher lists a look that asks nothing back among his looks and
@@ -154,8 +168,10 @@ describe("a look said as a want", () => {
 		expect(heard.at(-1)).toMatchObject({
 			ask: { choices: [{ value: SEEN }] },
 		});
+		const shown = heard.at(-1);
+		const raised = shown && "since" in shown ? shown.ask?.raised : undefined;
 		expect(
-			wants.answer?.(standingId(heard), { value: SEEN }),
+			wants.answer?.(standingId(heard), { value: SEEN }, raised),
 			"the look, once the gate is lowered",
 		).toBe(true);
 		expect(told).toHaveLength(1);
@@ -265,7 +281,7 @@ describe("a look said as a want", () => {
 			"the one standing want took the answer",
 		).toBe(true);
 		expect(told).toEqual([
-			'The person saw the look "Newer" (https://example.test/e) from the launcher.',
+			'The person saw the look "Newer" (https://example.test/e).',
 		]);
 		expect(heard.at(-1)).toEqual({ kind: "approval", said: null });
 	});

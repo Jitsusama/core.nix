@@ -47,6 +47,7 @@ const ROW_MARKS: Readonly<Record<Exclude<Row["kind"], "cell">, string>> = {
 const ASIDE_MARKS: Readonly<Record<Aside["kind"], string>> = {
   made: sketch('<path class="m" d="M2 13c1-7 5-10 12-10"/>'),
   talk: sketch('<path class="v" d="M2 8h12"/>'),
+  wait: sketch('<path class="v" d="M2 8h6"/><circle class="w" cx="11.5" cy="8" r="2.5"/>'),
   heard: sketch('<path class="v" d="M2 8h12" stroke-dasharray="1.5 2"/>'),
   place: sketch('<path d="M3 13C3 7 7 3 13 3c0 6-4 10-10 10zM3 13 9 7"/>'),
 };

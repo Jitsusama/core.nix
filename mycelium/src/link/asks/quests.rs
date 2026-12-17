@@ -209,7 +209,7 @@ impl<S: Store> End<S> {
             ""
         };
         let waits = waits.map(|waits| {
-            format!("{here} answers {other}, a machine beside it, no quest: {waits}{again}")
+            format!("{here} answers {other}, a machine beside it, no hypha: {waits}{again}")
         });
         let held = matches!(self.homed.here, Here::Held);
         let hands = if let Some(why) = waits.or_else(|| no_quest_beside(stands, held, here, other))

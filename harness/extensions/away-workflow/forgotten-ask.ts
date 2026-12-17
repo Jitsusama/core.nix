@@ -14,7 +14,7 @@
  * person is away the session rests on it as it starts, so it is
  * listed, as of when its reply ended, and the session is told. Where
  * they are back it is one their absence ended on, judged as at a
- * return (here.ts): the session is sent back once to weigh it, and
+ * return (earlier-ask.ts): the session is sent back once to weigh it, and
  * it reaches them only as the run that answers still asks. It waits
  * on no next run, which a session at rest may never have. Sent as a
  * message, since the job host may not be up as a session starts
@@ -28,14 +28,14 @@ import { isRecord } from "../../lib/internal/record.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import { askIn } from "./asking.ts";
 import { TAKEN_BACK_ENTRY } from "./carry-on.ts";
-import { moveWaits } from "./held-back.ts";
 import {
 	type AbsentJudge,
 	absenceEnded,
-	type HereWants,
 	judgeAbsent,
 	judgeEarlier,
-} from "./here.ts";
+} from "./earlier-ask.ts";
+import { moveWaits } from "./held-back.ts";
+import type { HereWants } from "./here.ts";
 import {
 	type EarlierAsk,
 	earlierAskOf,
@@ -187,7 +187,7 @@ export function takeUpAtStart(
 	memory: SettleFirstMemory,
 	ask: EarlierAsk | undefined,
 ): RunSummary {
-	here.restore();
+	here.restore(ctx);
 	if (ask === undefined) return run;
 	if (!isAway()) {
 		const weigh = (at: ExtensionContext, kept: RunSummary) =>

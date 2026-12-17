@@ -10,6 +10,7 @@ import type { Chemosensed } from "../../../lib/mesh/chemosense.ts";
 import type { CrossAnswer, Crossing } from "../../../lib/mesh/flow.ts";
 import type { GoneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
+import type { MachineStands } from "../../../lib/mesh/known-cell.ts";
 import type { Board } from "../../../lib/mesh/lease.ts";
 import {
 	type Census,
@@ -17,8 +18,10 @@ import {
 	type HeldAsk,
 } from "../../../lib/mesh/liveness.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import type { AtRest } from "../../../lib/mesh/need-passes-by.ts";
 import type { NeedAsked, NeedRecord } from "../../../lib/mesh/need-route.ts";
 import type { Tie } from "../../../lib/mesh/node.ts";
+import type { NodeWord } from "../../../lib/mesh/node-word.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { Presence, Presences } from "../../../lib/mesh/presence.ts";
 import type { Served } from "../../../lib/mesh/receptor.ts";
@@ -44,30 +47,19 @@ export interface Local {
 	/** This peer's ties, strongest first, as the node keeps them (lib/mesh/node.ts). */
 	readonly ties?: () => Promise<readonly Tie[] | undefined>;
 	/**
-	 * The hub from use this peer keeps, if it still holds as the peer
-	 * stands now (see `keepHub` in above.ts), for a send whose own find
-	 * the node left unfinished, with that find's census judging who is
-	 * live.
-	 */
-	readonly keptHub?: (gone: readonly string[]) => string | undefined;
-	/**
-	 * Tell the hub this peer keeps that a send's own find heard the node
-	 * answer, so a keeping backed off from a node that was down finds its
-	 * hub now rather than at its next wait.
-	 */
-	readonly nodeAnswered?: () => void;
-	/**
 	 * Find the live cell that works on a need, over the node's hubs and
 	 * ties, and keep where it went (lib/mesh/need-route.ts); nothing when
 	 * no node answers. `live` names every present cell, those that stopped
 	 * this peer among them, since a need goes to its fit alone and may be
 	 * found through one. `stopped` is always said, as it alone keeps such a
-	 * cell from being taken or named as ended.
+	 * cell from being taken or named as ended. `rest` names the present
+	 * cells a need may pass by (lib/mesh/need-passes-by.ts).
 	 */
 	readonly need?: (
 		asked: NeedAsked,
 		live: (address: string) => boolean,
 		stopped: (address: string) => boolean,
+		rest: AtRest,
 	) => Promise<NeedRecord | undefined>;
 	/**
 	 * Keep a need's line where it went by no routing: straight to the
@@ -86,6 +78,17 @@ export interface Local {
 	 * receptor's name (lib/mesh/receptor.ts). Without it, none is vouched.
 	 */
 	readonly served?: Served;
+	/**
+	 * What the machine's node said at a socket under its own name, which
+	 * alone makes a line its word (lib/mesh/node-word.ts). Without it, a
+	 * line under a node's name is a peer's.
+	 */
+	readonly nodeWord?: NodeWord;
+	/**
+	 * What serves the node's own word to this session, which on a worker
+	 * is nothing (peer/vouched.ts). Without it, the node is asked for none.
+	 */
+	readonly nodeWordServed?: Served;
 	/**
 	 * One message as it lies, a receptor's name and all, for a reader that
 	 * vouches for what it shows, read off the thread. Without it,
@@ -155,6 +158,15 @@ export interface Local {
 	 * none is known to have gone.
 	 */
 	readonly goneElsewhere?: (address: string) => GoneElsewhere | undefined;
+	/**
+	 * How the machine named stands, as this machine's node says it inside
+	 * `withinMs` (lib/mesh/known-cell.ts); nothing where no node says, and
+	 * without it no machine is said to be out of reach or stopped.
+	 */
+	readonly machineStands?: (
+		machine: string,
+		withinMs: number,
+	) => Promise<MachineStands | undefined>;
 	/**
 	 * Wait out a presence's blink, before a send reads the folder again
 	 * for an address no presence names. Given only where a node keeps

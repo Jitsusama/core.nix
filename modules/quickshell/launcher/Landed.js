@@ -225,8 +225,10 @@ function unheard(answer) {
 // and its node gave no answer, in the daemon's words, with the way on ([unheard]);
 // that nothing is known, where its answer says neither that it was sent nor why not
 // ([unsentOf] null); and none of one sent or refused, which the row or the foot says.
+// The name and the daemon's words are quoted as JSON, so a backslash [quoted] left in
+// either can't carry the string past its closing quote.
 function journalled(name, wrote, answer, said) {
-    const opening = `launcher: a Withdraw on "${name}" `;
+    const opening = `launcher: a Withdraw on ${JSON.stringify(name)} `;
     const row = "its row in Landed says how it stands once its session answers";
     if (wrote !== true) {
         return `${opening}wasn't sent, the agents daemon not being connected: Withdraw on `
@@ -235,8 +237,8 @@ function journalled(name, wrote, answer, said) {
     const words = unheard(answer);
     if (words !== null) {
         return `${opening}was sent to its node, which gave the agents daemon no answer `
-            + `("${words}"), so whether the review was taken back isn't known: ${row}, `
-            + "and Withdraw there, while its row offers it, sends it again";
+            + `(${JSON.stringify(words)}), so whether the review was taken back isn't known: `
+            + `${row}, and Withdraw there, while its row offers it, sends it again`;
     }
     if (unsentOf(answer, said) !== null) {
         return "";
@@ -252,6 +254,28 @@ function journalled(name, wrote, answer, said) {
 // the landing as though he'd left it and took its row from To Try while he
 // stood in its step, so the step, its fold then holding nothing, went from
 // under him.
+// What For You holds of the landings, of `held`, the daemon's records by key: each `try`
+// it serves (landed.rs), in the order `ordered` puts them, as the landing it names and when
+// he read it, null while it waits in To Try. One naming a landing that isn't held is left
+// out. A landing's own record decides nothing here, so one the daemon serves no `try` for,
+// as one its sender took back before he read it, is in For You nowhere.
+function tries(held, ordered) {
+    const served = Object.values(held).filter(one => one?.kind === "try" && one.try);
+    return ordered(served)
+        .map(one => ({ one: held[one.try.landing]?.landed ?? null, read: one.try.read }))
+        .filter(tried => tried.one !== null);
+}
+
+// Those of `all`, what `tries` gave, that wait in To Try, `waiting`, each its landing, and
+// those he has read, `read`, for For You's History, each with when; one that says neither
+// is in neither.
+function sifted(all) {
+    return {
+        waiting: all.filter(tried => tried.read === null).map(tried => tried.one),
+        read: all.filter(tried => typeof tried.read === "number")
+    };
+}
+
 function on(drawn, steps) {
     const stood = steps.length > 0 ? steps[steps.length - 1].row : null;
     return String(drawn?.readsLanding ?? "") || String(stood?.readsLanding ?? "");

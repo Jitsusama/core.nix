@@ -112,6 +112,7 @@ export function runsCounted(
 							kind: "machines",
 							counted: there.counted,
 							uncounted: there.uncounted,
+							...(there.left > 0 ? { left: there.left } : {}),
 						},
 					]),
 		],

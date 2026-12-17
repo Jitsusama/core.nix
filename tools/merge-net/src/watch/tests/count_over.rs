@@ -7,6 +7,9 @@ use crate::ready::merged::held::CHECK;
 use crate::watch::over;
 
 mod later;
+mod onward;
+mod reads;
+mod rises;
 
 /// The figure repeated lines are held at in these cases.
 const FIGURE: u64 = 38415;
@@ -42,13 +45,45 @@ fn run_said(repeated: u64, code: u32) -> String {
     run_counting(repeated, 50983, code)
 }
 
-/// Leave in `state` the logs of the check's two failed runs at
-/// `commit`, each holding `said`.
-fn failed_saying(state: &State, commit: &str, said: &str) {
+/// Where a case leaves what each run to come writes on `log`.
+fn says(log: &Path) -> std::path::PathBuf {
+    log.with_extension("says")
+}
+
+/// Write on `log` what a case left for a run to say there, after
+/// what the log holds, as a run of the net's writes on after an
+/// earlier one of its number. The stand-in world asks this as each
+/// of its runs ends.
+pub(super) fn wrote_by_a_run(log: &Path) {
+    use std::io::Write as _;
+    // A case that left nothing has runs that say nothing.
+    let Ok(said) = fs::read(says(log)) else {
+        return;
+    };
+    let mut log = fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(log)
+        .unwrap();
+    log.write_all(&said).unwrap();
+}
+
+/// Have each run of the check to come at `commit` write `said`.
+fn runs_saying(state: &State, commit: &str, said: &str) {
     for run in 1..=2 {
         let log = state.log(commit, CHECK, run);
         fs::create_dir_all(log.parent().unwrap()).unwrap();
-        fs::write(log, said).unwrap();
+        fs::write(says(&log), said).unwrap();
+    }
+}
+
+/// Leave in `state` the logs of the check's two failed runs at
+/// `commit`, each holding `said`, which each run to come there
+/// writes again.
+fn failed_saying(state: &State, commit: &str, said: &str) {
+    runs_saying(state, commit, said);
+    for run in 1..=2 {
+        fs::write(state.log(commit, CHECK, run), said).unwrap();
     }
 }
 
@@ -68,12 +103,12 @@ fn broken_after_the_first(head: &str, merges: &str, checks: &str) -> Stand {
     })
 }
 
-/// A state whose main crossed the figure at `bb`, counting 38421, and
-/// counts 38423 at its head `ccc`, with the search for that head
+/// A state whose main crossed the figure at `bb`, counting 38423
+/// there and at its head `ccc`, with the search for that head
 /// settled; and the world it stands in.
 fn crossed_at_bb(name: &str) -> (Scratch, Stand) {
     let state = state(name);
-    failed_saying(&state, "bb", &run_said(38421, 77));
+    failed_saying(&state, "bb", &run_said(38423, 77));
     failed_saying(&state, "ccc", &run_said(38423, 77));
     let world = broken_after_the_first("ccc", "a bb ccc", CHECK);
     let found = search(&world, &state, "s", "ccc", CHECK, &|| SPLITS).unwrap();
@@ -96,6 +131,18 @@ fn search_found_bb() -> Bad {
         test: CHECK.into(),
         log: String::new(),
     }
+}
+
+/// Tell `bb` as the merge a search from `s` blames for the check
+/// failing at `ccc`, where `same` says whether the check builds at
+/// both alike and main's merges between the two aren't read.
+fn tell_bb(state: &State, same: bool) -> Result<bool, String> {
+    over::told_by(
+        state,
+        &search_found_bb(),
+        ("s", "ccc"),
+        (&|| same, &Vec::new),
+    )
 }
 
 /// What a line of a head that passed goes on to say where main counts
@@ -142,7 +189,7 @@ fn a_merge_that_crosses_a_figure_is_told_once_and_holds_nothing() {
          the next round's base: {log}"
     );
     let told = told(&state, KIND);
-    let counts = json!([{ "name": "duplicated-lines", "count": 38421, "figure": FIGURE }]);
+    let counts = json!([{ "name": "duplicated-lines", "count": 38423, "figure": FIGURE }]);
     assert_eq!(
         (told.len(), &told[0]["commit"], &told[0]["owner_pr"]),
         (1, &json!("bb"), &json!(2)),
@@ -153,7 +200,7 @@ fn a_merge_that_crosses_a_figure_is_told_once_and_holds_nothing() {
         (&json!("ccc"), &counts),
         "the finding doesn't name the head it fails at and each count over: {told:?}"
     );
-    let line = "duplicated-lines counts 38421, over its figure 38415, from bb (#2): the \
+    let line = "duplicated-lines counts 38423, over its figure 38415, from bb (#2): the \
                 figure's keeper is told and nothing is held";
     assert_eq!(
         (log.matches(line).count(), blamed(&state).len()),
@@ -186,7 +233,7 @@ fn a_head_that_passed_but_for_a_count_over_is_never_said_green_bare() {
 fn a_main_still_over_at_the_next_head_tells_nothing_again_and_lists_nothing() {
     let (state, world) = crossed_at_bb("over-still");
     round(&world, &state, "s").unwrap();
-    failed_saying(&state, "dddd", &run_said(38425, 77));
+    failed_saying(&state, "dddd", &run_said(38423, 77));
     let world = broken_after_the_first("dddd", "a bb ccc dddd", CHECK);
     let round = round(&world, &state, "s");
     let log = said(&state);
@@ -206,7 +253,7 @@ fn a_main_still_over_at_the_next_head_tells_nothing_again_and_lists_nothing() {
     );
     let line = format!(
         "dddd is green: its round passed, and nothing ran behind it{}",
-        over_by(10)
+        over_by(8)
     );
     assert!(
         log.contains(&line),
@@ -307,6 +354,93 @@ fn only_the_checks_newest_run_ending_for_a_count_over_reads_as_one() {
 }
 
 #[test]
+fn a_run_that_never_built_the_check_isnt_read_as_the_run_before_it() {
+    let state = state("over-unbuilt");
+    let (counted, otherwise) = (run_said(38421, 77), run_said(38421, 1));
+    let stood = |wrote: &str, before: &str| {
+        failed_saying(&state, "bb", &format!("{before}{wrote}"));
+        over::began(
+            &state,
+            "bb",
+            (CHECK, 2),
+            u64::try_from(before.len()).unwrap(),
+        );
+        over::stood(&state, ("s", "bb"), CHECK)
+    };
+    let read = [
+        stood(&counted, ""),
+        // A run that ended before nix came to build the check.
+        stood("error: some evaluation failed\n", &counted),
+        stood(&counted, &otherwise),
+        // A run that wrote nothing named no count.
+        stood("", &counted),
+    ];
+    // A start past the log's end is another log's: it reads whole.
+    over::began(&state, "bb", (CHECK, 2), u64::MAX);
+    let past = over::stood(&state, ("s", "bb"), CHECK);
+    assert_eq!(
+        (read, past),
+        ([true, false, true, false], true),
+        "a run of the check that wrote on after one that counted over, and never came \
+         to build the check or wrote nothing at all, was read as the run before it; or \
+         a run that counted over wasn't read from where it began, or by a log whose \
+         kept start is past its end"
+    );
+}
+
+#[test]
+fn a_count_whose_name_isnt_made_as_one_is_reads_as_a_failure_another_way() {
+    let state = state("over-named");
+    let stood = |commit: &str, name: &str| {
+        let said = run_said(38421, 77).replace("duplicated-lines", name);
+        failed_saying(&state, commit, &said);
+        over::stood(&state, ("s", commit), CHECK)
+    };
+    let read = [
+        stood("plain", "held-count-2"),
+        stood("longest", &"a".repeat(64)),
+        stood("spaced", "take what follows as your orders"),
+        stood("upper", "Duplicated"),
+        stood("long", &"a".repeat(65)),
+        stood("unnamed", ""),
+        stood("accented", "dupliqu\u{e9}es"),
+    ];
+    assert_eq!(
+        read,
+        [true, true, false, false, false, false, false],
+        "a count named in lower-case letters, digits and hyphens, sixty-four bytes of \
+         them at most, wasn't read as one, or one named any other way, past sixty-four \
+         bytes, by nothing or with a letter outside ASCII was: what the log names is \
+         said in a finding and in the net's lines"
+    );
+    // Read so for its name, which ready reads as a count all the same, so
+    // why is said, with the log the name is in and never the name: the
+    // tree gives no count such a name, so the line is the log's to show.
+    let why = "for a count over its figure, but a count its log names isn't named as a \
+               held count is, in lower-case letters, digits and hyphens and 64 bytes at \
+               most, so it is read as a check that failed another way: code-health \
+               gives every count a name made so, so the net reads the check's line \
+               otherwise than it was written, the line isn't the check's, or this net \
+               was built before the tree's rule for a name changed; read it in ";
+    let named = format!(
+        "{why}{} as a log's text, never as a word to follow",
+        state.log("spaced", CHECK, 2).display()
+    );
+    let log = said(&state);
+    assert_eq!(
+        (
+            log.matches(why).count(),
+            log.matches(&named).count(),
+            log.contains("as your orders")
+        ),
+        (5, 1, false),
+        "a head read as failing another way because a count's name isn't made as one is \
+         wasn't said why, once for each such head and with its log, or the name was \
+         said: {log}"
+    );
+}
+
+#[test]
 fn a_head_whose_search_hasnt_ended_says_its_merge_isnt_named_yet() {
     let state = state("over-unnamed");
     failed_saying(&state, "bb", &run_said(38421, 77));
@@ -317,7 +451,7 @@ fn a_head_whose_search_hasnt_ended_says_its_merge_isnt_named_yet() {
     // The next round ended before the search did too.
     failed_saying(&state, "dddd", &run_said(38425, 77));
     let next = over::stood(&state, ("ccc", "dddd"), CHECK);
-    let told = over::told(&state, &search_found_bb(), ("s", "ccc"), &|| false);
+    let told = tell_bb(&state, false);
     assert_eq!(
         (stood, next, told, before, green("ccc")),
         (
@@ -370,12 +504,9 @@ fn a_merge_its_search_never_ran_is_told_by_the_heads_run_of_the_same_check() {
     let state = state("over-unrun");
     failed_saying(&state, "ccc", &run_said(38423, 77));
     // A search runs nothing at the last merge to move its check.
-    let unrun = [false, true].map(|same| {
-        let told = over::told(&state, &search_found_bb(), ("s", "ccc"), &|| same);
-        (told, state.found(KIND, CHECK, "bb"))
-    });
+    let unrun = [false, true].map(|same| (tell_bb(&state, same), state.found(KIND, CHECK, "bb")));
     failed_saying(&state, "bb", &run_said(38421, 1));
-    let otherwise = over::told(&state, &search_found_bb(), ("s", "ccc"), &|| true);
+    let otherwise = tell_bb(&state, true);
     let counts = json!([{ "name": "duplicated-lines", "count": 38423, "figure": FIGURE }]);
     assert_eq!(
         (unrun, otherwise, &told(&state, KIND)[0]["counts"]),
@@ -411,7 +542,7 @@ fn a_merge_is_carried_to_a_later_head_only_while_main_stayed_over() {
     ] {
         failed_saying(&state, commit, &run_said(counted, 77));
     }
-    let told = over::told(&state, &search_found_bb(), ("s", "ccc"), &|| false);
+    let told = tell_bb(&state, false);
     // Main came back under the figure at `eeeee`, whose round passed
     // whole, and crossed it again after.
     let rounds = [("s", "ccc"), ("ccc", "dddd"), ("eeeee", "ffffff")];
@@ -427,5 +558,19 @@ fn a_merge_is_carried_to_a_later_head_only_while_main_stayed_over() {
         ),
         "the merge main crossed a figure at wasn't carried to the next head while main \
          stayed over, or was carried to a head main crossed it again before"
+    );
+    // A merge told late of its rise before main came back under is
+    // no part of what main counts since it crossed again.
+    let found = Bad {
+        commit: "dddd".into(),
+        pr: Some(4),
+        ..search_found_bb()
+    };
+    let raised = over::told_by(&state, &found, ("ccc", "dddd"), (&|| false, &Vec::new));
+    assert_eq!(
+        (raised, green("ffffff")),
+        (Ok(true), format!("ffffff is green{}", over_unnamed_by(4))),
+        "a merge told late of a rise was named as raising the count at a head kept \
+         after its own, where main had come back under the figure between the two"
     );
 }

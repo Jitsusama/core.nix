@@ -662,13 +662,9 @@ reaching it, a question or hold to its own address, a question to a
 named group it is in, an answer to a question it asked, whatever the
 answer is sent as, or a question answering any message it sent, never
 one it sent itself. Any other answer to a message it sent waits for
-its next start, as on its sender's machine. A session that leads
-others is woken besides for news or a finding one of them puts to its
-own address, as its harness wakes it: it has no next turn coming to
-read that at. Who leads a session is that session's own presence's
-word, `orchestratedBy`, read from the presence held here that
-answers to the sender's address; news sent more than an hour before
-wakes nothing, and a finding keeps. The parked sessions are
+its next start, as on its sender's machine. News or a finding wakes
+none but as such an answer: a link reads no presence's word of who
+leads its session. The parked sessions are
 those whose markers in
 `~/.local/state/pi/agentic-harness.pi/park-workflow/parked/` were
 made this boot, beside the steer inboxes. A marker that names its
@@ -685,12 +681,10 @@ of this one's to be written over.
 
 A worker machine's sessions run as an account of their own, so a
 message a worker's link carries in wakes less: only a question or hold
-to a session's own address, such an answer to a message it sent, or
-such word from a session it leads, never a question to a group nor a
+to a session's own address or such an answer to a message it sent,
+never a question to a group nor a
 pivot but as such an answer, so one session there can't start a
-turn in every session of a group here. A session there that says a
-session here leads it buys by that word what a question put to the
-same address does, a wake counted with the rest. A worker's link
+turn in every session of a group here. A worker's link
 wakes at most 6
 sessions a minute; the rest read theirs at their next start, and the
 node's journal says how many were left and from which machine.
@@ -707,66 +701,17 @@ run as an account of their own, and nowhere else, it judges each line
 that lands in its store, by a link or by its own worker socket,
 against the sessions of its machine as a session's sender judges one
 at home: a pivot reaching it, a question or hold to its own address,
-such an answer to a line it sent, or such word from a session it
-leads, on this worker machine or another. A question to a named group wakes a
-parked session on a worker machine only from a session that leads it, by the
-parked session's own presence: its `orchestratedBy` says the line's sender, in
-any case, or another name, the id or an address, of one session held
-here that goes by both: one that runs or parked on a machine in
-reach or, where none such goes by the name the parked session says, one out
-of reach. Out of reach is a session whose machine is, and one whose
-park this machine wrote in an earlier boot, where the machine and
-the park both name a boot: its hold went with that boot, and its
-node may begin it again. A session out of reach, by either, lends no
-name a session in reach goes by, nor one it left: a name a session
-that ended went by, in any case, where that one's presence says a
-later `at` than its own, each read as a time. A name it left it
-holds for no session that says it, and what it says of who leads it is
-not read where the one that ended lists the name letter for letter,
-as news finds its sender: what is read there is then the word of
-whoever else lists those letters, ranked as below: one in reach,
-then another out of reach that has not left them, then those that
-ended, an older one's that names a leader over a later one's that
-names none.
-Only a session out of reach has left a name, since only it
-may have ended unseen: one in reach holds each name it lists whatever
-an ended one says, since its `at` may stand still while it waits, so
-an older one tells of nothing left. Where
-either `at` reads as no time nothing is left, so a session may be woken
-for a name its leader left and sleeps by no time that can't be read.
-A session that ended goes by no name here, also one
-whose presence says it ended on a machine since out of reach, so its
-other names are none of a later session that takes its address up,
-and an empty word, one of more than 64 bytes or one with white space
-in it names no leader. A session that says its leader anew, or
-whose leader this node comes to hold, is judged again for a question
-the node still holds to judge: each in its first five minutes after a
-start, each while readings of the presences come up short, and
-otherwise each until a judgement of its sessions that began after the
-question landed has ended. Word the other way, news from a session that a
-session of this machine leads, is matched as at home: its sender is found by an address
-its presence lists, letter for letter, and the leader it names is
-that session only by an address of that session's, in any case. Where sessions
-list one address, what the one in nearest reach says of who leads it
-is read, also where it says none does: one that runs or parked on a
-machine in reach, then one out of reach, by its machine or by such
-a park, then one that ended, also one whose presence says so on a
-machine since out of reach. Of
-two in one reach, the word of one that names a leader is read over
-that of one that names none. Of two that ended, alike in that, the
-word is that of the one whose presence says the later `at`, where
-each says one that reads, and one that says none is read under one
-that says one; of any other two alike, that of
-the session whose id sorts last.
-What a session has left is read from each presence's `at` alone, and
-that has the bounds that follow, each a known wrong. A session's `at` is its
+such an answer to a line it sent, on this worker machine or another.
+A question to a named group wakes a parked session on a worker
+machine only as such an answer or where it names the session's own
+address beside the group, and news or a finding wakes none but as
+such an answer: a node reads no presence's word of who leads its
+session. A session's `at` is its
 harness's word, written anew at each start of its process and each
 change of what it says, which one at work makes about each half
 minute and one that waits only where another's act changes what it
 says. A far one reaches a worker up to about ten minutes late (see
-`Presence`, below), and that is not made up once its machine is out
-of reach: a session that wrote anew in the minutes before its link
-dropped may read as having left a name it holds. A node's own store
+`Presence`, below). A node's own store
 may keep a far `at` five minutes out of its file, and a node that
 ended holding one so starts again reading that much further behind;
 a mark of out of reach made while it ran wrote it. That is so only
@@ -776,8 +721,7 @@ either, each far word is written whole and none is behind its file.
 A session held
 only as the stub a home node relays of another machine's session,
 which says `relayedFrom`, says no `at` as a link keeps it, and
-with none it is read as no session at all: it goes by no name
-here, lends none and has left none. One kept with an `at` that
+with none it is read as no session at all. One kept with an `at` that
 is a string, as a store from before links took it away may hold,
 is read, where the rest of its body reads, as a session of the
 machine that relayed it, under the first name it lists that is
@@ -785,29 +729,7 @@ an address or, where none is, its id, and as none where that id
 reads as a source's name, whether or not the `at` reads as a
 time; one kept with an `at` that is no string, or with another
 word of a kind its reader takes none of, as a title that is a
-number, is no session either. A session that
-took a name up and ended on a machine in reach leaves no presence
-here, its link having said its end, so the name it took is lent
-again. A session out of reach that waited while one beside it
-listed its address and ended reads as having left that address,
-until its machine is in reach. And a session says its own `at`, by
-its own machine's clock: by a late one, or a clock that runs ahead,
-a session that ended takes from one out of reach the names it listed
-itself. A session of this machine that says one of them is then lent none of that
-session's names, and news of one the ended one listed letter for
-letter is read by the word of whoever else lists those letters,
-ranked as above, in place of that session's; news of one under
-letters no later end lists is read by that session's word still,
-so the case a sender's address is written in picks which of the
-two words is read. The other way, an ended one
-whose `at` runs behind, or one out of reach whose `at` runs ahead,
-leaves the name lent, and nothing holds an `at` to this node's clock.
-The words of two that ended are ordered by the same `at`s, above, and
-where one's end was said from a machine since out of reach its `at`
-is a far one, read as the link last carried it: the `at` its
-presence said as it said the end, which a link sends within its ten
-seconds' pace, so the ten minutes reach this order only where a
-session writes its `at` anew after it says it ended. A session a
+number, is no session either. A session a
 machine tells of itself cut to a stub's fields, to those and what
 more a worker machine beside is told, or to fewer (`Presence`,
 below), is no relayed stub: the cut leaves out any `relayedFrom`
@@ -1054,6 +976,72 @@ node's first `Have` left out for 60 seconds, two turns of those 30,
 before it carries its end out. A node from before this holds one 20
 seconds. How long a session whose end
 its node said before it went is held is said in A Link, below.
+
+What a link keeps of its machine each minute in the claims folder is
+five records: its mark, `MACHINE.linked`; its tally, `MACHINE.sent`;
+the machine's record, `MACHINE.machine`; and what it holds back,
+`MACHINE.held` with `MACHINE.heldlong` beside it. Every store but a
+node's own writes each whole at each keep. A node's own store holds
+what each now says in memory and writes all that moved out together,
+in one file of the claims folder, `moved.together`: at its next call
+once the oldest word it holds unwritten is 30 seconds old, and as
+each link's claim is let go. Where nothing moved it writes nothing,
+and where no record has moved since its whole the file is not there.
+The file names each record by its file's name and says the record it
+follows, by the hash of that record's bytes, how many of those bytes
+stand, and the text read after them; of what is held back it says
+which messages came to be named and which are named no more. The node
+reads its own memory and is never behind. Any other process reads
+each record with what the file says of it laid over, where the file
+follows that record, and so reads these five late by up to 30 seconds
+and the wait for the node's next call of its store.
+
+What is said of a machine's records is said only while the node holds
+that machine's claim: of any other machine it writes each record
+whole at each keep, as every other store does. As the claim is taken
+and as it is let go the node writes each of the machine's five
+records whole as it now says, what is older than a record's hour
+first, and says nothing of them after; a claim let go that nothing
+was said under writes nothing. So a link in a process apart that
+claims the machine next
+reads records that say everything, and so does a build that knows no
+such file, started after a node that stopped in order, since a node
+that stops ends every link. A node killed leaves the five as the file
+last said them: a message let go in the time lost is held back again
+and judged again by its link, one that came to be held back in that
+time reads as not held where the record spoke of it before, and a
+machine is measured again at its link's next minute. A build that
+knows no such file, started after a node that was killed, reads the
+records alone, each as old as its last whole, which may be as old as
+its link. A node that starts holds what the file says as its own word
+and writes nothing until a machine's claim is taken, so one started
+beside a node that stands, and refused, leaves that node's records
+and file as they lie. It holds the file to naming the five records of
+machines alone, and reads a file that can't be read, or is longer
+than 64 MiB, as saying nothing, which it says in its log.
+
+The node's own store writes a machine's record whole where something
+moved in it that hadn't when it was last written whole, with the keys
+that moved written last, and a mark or a tally whole only where none
+stands that it can read. It writes what is held back whole where it
+wrote no whole of it, where the record changes between naming what is
+held and what isn't, and where what moved since passes 16 KiB: what
+is older first, and with the hour's record whenever that is written
+whole and it moved, so a node killed between the two leaves a message
+named in both and never one named in neither.
+
+The file is written whole each time, so it costs what it holds. The
+node holds it to 192 KiB: once what it would say passes that, the
+node writes whole the records the file says most of, most first,
+until the file is within it, and says nothing of them after. What is
+held back is written so with what is older beside it. A machine's
+record is written so with only the keys that moved in one of its
+last five keeps written last, and is left as it lies where each key
+written last moved in one of them. A record the file says less than
+2 KiB of is left said, and so are a mark and a tally, which a whole
+makes no smaller, and the records of a machine whose claim the node
+doesn't hold. Known wrong: a file those take past 192 KiB stays past
+it.
 
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A

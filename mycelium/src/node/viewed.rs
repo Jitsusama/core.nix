@@ -276,11 +276,11 @@ mod tests {
         let home = place.path().canonicalize().expect("real").join("home");
         let rows = home.join("src/rows");
         checkout(&rows);
-        fs::create_dir_all(rows.join("system/reef")).expect("a zone");
+        fs::create_dir_all(rows.join("shoals/reef")).expect("a zone");
         fs::create_dir_all(rows.join(".meta")).expect("its manifest's folder");
         fs::write(
             rows.join(crate::places::MANIFEST),
-            r#"{"//system/reef": {}, "//areas/wren": {}}"#,
+            r#"{"//shoals/reef": {}, "//banks/wren": {}}"#,
         )
         .expect("a manifest");
         let procs = place.path().join("proc");
@@ -301,8 +301,8 @@ mod tests {
             named,
             [
                 ("~/src/rows", false),
-                ("//areas/wren", true),
-                ("//system/reef", false)
+                ("//banks/wren", true),
+                ("//shoals/reef", false)
             ]
         );
         assert_eq!(

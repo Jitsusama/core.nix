@@ -51,6 +51,10 @@
 //! holds, and what a view says of a quest that keeps its documents
 //! home is the node's to bound. Every other ask keeps the reach above.
 //!
+//! A quest asked for by its tag, the six letters or digits its id
+//! ends in, is judged by the id this machine's node holds it under,
+//! which the end asks that node for first ([`tagged`]).
+//!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
 //! refuses an ask past them rather than keep it waiting, and writes no
@@ -67,12 +71,11 @@ use tokio::time::Instant;
 
 pub(super) use self::reach::Reach;
 use self::reader::Reader;
-use crate::client::Client;
 use crate::forage;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
 use crate::share::ledger::{Ledgers, is_quest};
-use crate::wire::{AskedBy, Reply, Request, Response, View};
+use crate::wire::{AskedBy, Reply, Response, View};
 use crosses::crossing;
 pub(super) use judged::reaches_by_marks;
 #[cfg(test)]
@@ -306,18 +309,9 @@ impl Answering {
             });
             // A view is the node's own bounded words of a quest, said
             // to any end that may ask here at all.
+            let named = (quest, document, asked_by);
             let mut read = tokio::task::spawn_blocking(move || {
-                if !viewed && let Err(unreached) = judged.judge(&node, &places, &ends, &quest)? {
-                    return Ok(Err(unreached));
-                }
-                let ask = Request::Hypha {
-                    quest,
-                    document,
-                    asked_by,
-                };
-                Client::connect_within(&node, NODE_WITHIN)?
-                    .ask(&ask)
-                    .map(Ok)
+                tagged::read(&judged, (&node, &places, &ends), named, viewed)
             });
             let (answer, went) =
                 if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
@@ -469,11 +463,11 @@ enum Went {
 }
 
 /// The log's line for `asked`, which went as `went`. A quest is named
-/// only by an id shaped as one, a document never, and who asked there
-/// only as a quote cut short.
+/// only by an id or a tag shaped as one, a document never, and who
+/// asked there only as a quote cut short.
 fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     let Between { here, other } = between;
-    let quest = if is_quest(&asked.quest) {
+    let quest = if is_quest(&asked.quest) || tagged::is_tag(&asked.quest) {
         asked.quest.as_str()
     } else {
         "a hypha named as none is"
@@ -796,5 +790,6 @@ mod marks;
 mod reach;
 pub(super) mod reader;
 mod reads;
+pub mod tagged;
 #[cfg(test)]
 mod tests;

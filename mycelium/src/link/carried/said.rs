@@ -44,6 +44,8 @@ pub enum Newer {
     Weighs,
     /// An ask how sessions stand on the machine it reaches.
     Stands,
+    /// An ask what sessions use on the machine it reaches.
+    Uses,
     /// An ask that a stop's record be kept or dropped.
     Stops,
     /// An ask that a room's starts be stopped, resumed or listed.
@@ -58,13 +60,19 @@ pub enum Newer {
     Chemosense,
     /// An ask to regrow a session of the machine the link reaches.
     Regrows,
+    /// No kind of ask: that the link reads the line its node writes
+    /// it as what its machine says of itself moves
+    /// ([`super::moved`]).
+    MachineMoved,
+    /// An ask of the own sessions of the machine the link reaches.
+    Sessions,
 }
 
 /// What a link from before [`Newer::EntriesAs`] is said not to
 /// carry, what renews it, and the way its asker has meanwhile.
 const ENTRIES_AS_A_SESSION: &str = "entries asked as a session; it carries them once this \
      machine's way in starts a newer build and that machine dials again; until then ask the \
-     quest of the session they are of";
+     hypha of the session they are of";
 
 /// What a link said it carries as it connected. A link runs apart from
 /// its node and may be older than it, so one that doesn't say it
@@ -105,6 +113,7 @@ impl Carries {
             unbegun,
             weighs,
             stands,
+            uses,
             stops,
             starts_of,
             entries,
@@ -112,6 +121,8 @@ impl Carries {
             entries_as,
             chemosense,
             regrows,
+            machine_moved,
+            sessions,
         } = request
         else {
             return None;
@@ -131,6 +142,7 @@ impl Carries {
             (Newer::Unbegun, *unbegun),
             (Newer::Weighs, *weighs),
             (Newer::Stands, *stands),
+            (Newer::Uses, *uses),
             (Newer::Stops, *stops),
             (Newer::StartsOf, *starts_of),
             (Newer::Entries, *entries),
@@ -138,6 +150,8 @@ impl Carries {
             (Newer::EntriesAs, *entries_as),
             (Newer::Chemosense, *chemosense),
             (Newer::Regrows, *regrows),
+            (Newer::MachineMoved, *machine_moved),
+            (Newer::Sessions, *sessions),
         ]);
         Some((machine, said))
     }
@@ -146,6 +160,12 @@ impl Carries {
     /// its machine keeps copies of the quests shared with it.
     pub(super) fn keeps_copies(&self) -> bool {
         self.0.contains(&Newer::Copies)
+    }
+
+    /// Whether the link said it reads the line that says its
+    /// machine moved.
+    pub(super) fn reads_moves(&self) -> bool {
+        self.0.contains(&Newer::MachineMoved)
     }
 
     /// `carried` where the link can read it, or what its asker is told
@@ -196,6 +216,11 @@ impl Carries {
             Carried::Stands { .. } => {
                 (Newer::Stands, crate::link::stands::AN_OLDER_LINK_CARRIES_NO)
             }
+            Carried::Uses { .. } => (Newer::Uses, crate::wire::uses::AN_OLDER_LINK_CARRIES_NO),
+            Carried::Sessions => (
+                Newer::Sessions,
+                crate::link::stands::sessions_here::AN_OLDER_LINK_CARRIES_NO,
+            ),
             Carried::Stops(_) => (Newer::Stops, crate::stop_kept::AN_OLDER_LINK_CARRIES_NO),
             Carried::StartsOf(_) => (Newer::StartsOf, crate::starts_of::AN_OLDER_LINK_CARRIES_NO),
             // Each named, so a kind added later says here whether a

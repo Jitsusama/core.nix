@@ -5,8 +5,7 @@ use std::{fs, os::unix::fs::PermissionsExt as _, path::Path};
 
 use serde_json::json;
 
-use super::found::Found;
-use super::*;
+use super::{found::Found, *};
 use crate::link::membership::{Membership as _, Realm};
 use crate::sense::{Refused, Sense, Wanted, changes};
 use crate::store::memory::Memory;
@@ -32,9 +31,11 @@ mod links;
 mod machines;
 mod named;
 mod older;
+mod overdue;
 mod passed;
 mod refusals;
 mod rest;
+mod rest_moves;
 mod rest_paced;
 mod rolled;
 mod sources;
@@ -368,20 +369,14 @@ fn what_a_change_holds_outlasts_its_senses_and_goes_a_day_after_it_was_last_said
             ("bbbbbb", cell("BBBBBB", &[TERN])),
         ])
     };
-    let told = |tray: &Tray| tray.of("bbbbbb", "BBBBBB", 0, Proof::Alone)[0]["told"].clone();
     let day = 24 * 60 * 60;
-    tray.stand(&both(), (day + 3) * 1000);
-    assert_eq!(
-        told(&tray).as_array().map(Vec::len),
-        Some(1),
-        "within a day of its last saying it stands"
-    );
     tray.stand(&one(&[TERN]), (day + 4) * 1000);
     tray.stand(&both(), (day + 5) * 1000);
+    let after = found(&tray, &[said()], day + 6);
     assert_eq!(
-        told(&tray),
-        json!([]),
-        "a day after, a gathering lets it go though no receptor says a word"
+        (after.same, after.moved),
+        (0, 1),
+        "a day after, a gathering let it go though no receptor said a word, so its next line is new"
     );
 }
 
@@ -730,6 +725,11 @@ fn what_changes_hold_rests_for_the_nodes_account_alone_and_is_taken_up_again() {
 /// A node on skiff that keeps its receptors under `dir`, told who its
 /// clients are by a stand-in for /proc there.
 fn node(dir: &Path) -> Shared<Memory> {
+    node_over(dir, Memory::default())
+}
+
+/// As [`node`], over `store`.
+fn node_over<S: Store>(dir: &Path, store: S) -> Shared<S> {
     let mut given = crate::node::tests::bare(dir.join("steer"), None);
     given.processes = crate::node::Processes::Folder(dir.join("proc"));
     given.receptors = Some(dir.join("receptors"));
@@ -739,7 +739,7 @@ fn node(dir: &Path) -> Shared<Memory> {
     };
     let (to_dial, _) = tokio::sync::mpsc::unbounded_channel();
     let node = (membership.hello(), dir.join("node"));
-    Shared::of(Memory::default(), node, given, to_dial).0
+    Shared::of(store, node, given, to_dial).0
 }
 
 /// Tells the stand-in for /proc under `dir` that this process is one

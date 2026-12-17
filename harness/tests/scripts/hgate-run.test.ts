@@ -117,6 +117,35 @@ describe("hgate-run.sh at a head", SLOW, () => {
 		);
 	});
 
+	it("keeps what each first asking failed with, whole, cut from the log test:host left", async () => {
+		const whole = [
+			"pnpm test:host kept what 1 first asking(s) failed with, whole:",
+			"  reload.test.ts: reloads onto three:",
+			"    Error: Timed out after 90000ms waiting for the reload onto three.",
+			"    ",
+			"    The host wrote: its open took 61.0 s",
+		].join("\n");
+		const on = await kept({
+			"scripts/lent-check.sh": CHECK,
+			host: "ran\n",
+			hostsays: [
+				" a case's own line",
+				whole,
+				"pnpm test:host asked 1 case(s) twice, each passing the second time:",
+				"  reload.test.ts: reloads onto three",
+				"",
+			].join("\n"),
+		});
+		const sha = await pushed(on);
+
+		const { code } = await ran(on, sha);
+
+		expect(code).toBe(0);
+		expect(read(join(on.run, "out", "test-host-asked-twice.txt"))).toBe(
+			`${whole}\n`,
+		);
+	});
+
 	it("ends 90 where the check passed and the gate neither ran test:host nor said none was owed", async () => {
 		const on = await kept({ "scripts/lent-check.sh": CHECK });
 		const sha = await pushed(on);

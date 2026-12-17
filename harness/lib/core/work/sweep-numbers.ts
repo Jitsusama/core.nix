@@ -65,8 +65,9 @@ export const SWEEP_NUMBERS = {
 	 */
 	hashedFileMb: 100,
 	/**
-	 * How many ended trees whose repository is gone one sweep sets
-	 * aside whole: each is a move under its record's lock, and a machine
+	 * How many ended trees git can't read, whose repository is gone or
+	 * that pi won't run git in, one sweep sets aside whole, the two kinds
+	 * together: each is a move under its record's lock, and a machine
 	 * that kept 141 of them is through them in a working day of hourly
 	 * runs, on a thread a host's sessions share.
 	 */

@@ -17,7 +17,7 @@ let
   # evaluates a whole system, so the checks here share this one.
   named = account (bareNixos [
     self.nixosModules.workstation
-    { home-manager.users.someone.jitsusama.open-quests.into = "/kept/ledger"; }
+    { home-manager.users.someone.jitsusama.open-work.into = "/kept/ledger"; }
   ]);
   # One that serves local sites too, so the record that comes back is
   # laid as their page and kept.
@@ -26,7 +26,7 @@ let
     {
       home-manager.users.someone = {
         imports = [ self.homeModules.local-sites ];
-        jitsusama.open-quests.into = "/kept/ledger";
+        jitsusama.open-work.into = "/kept/ledger";
       };
     }
   ]);
@@ -43,7 +43,7 @@ let
     self.nixosModules.workstation
     {
       home-manager.users.someone.jitsusama = {
-        open-quests.into = "/kept/ledger";
+        open-work.into = "/kept/ledger";
         mycelium = {
           realm = "harbour";
           alsoJoins.strand = { };
@@ -132,8 +132,8 @@ onLinux {
   # can't read and counting a document; and fails where there are no
   # quests to read (tests/open-quests-test.py), as the command itself,
   # built.
-  open-quests-lists-what-each-quest-leaves-open =
-    pkgs.runCommandLocal "open-quests-lists-what-each-quest-leaves-open"
+  the-open-work-list-says-what-each-hypha-leaves-open =
+    pkgs.runCommandLocal "the-open-work-list-says-what-each-hypha-leaves-open"
       { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         python3 ${./tests/open-quests-test.py} \
@@ -174,8 +174,8 @@ onLinux {
   # and says a folder that is a link, can't be listed or holds more
   # names than a pass goes through as that, counted
   # (tests/own-lines-test.py), as the command itself, built.
-  open-quests-lists-what-the-person-said =
-    pkgs.runCommandLocal "open-quests-lists-what-the-person-said"
+  the-open-work-list-says-what-the-person-said =
+    pkgs.runCommandLocal "the-open-work-list-says-what-the-person-said"
       { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         python3 ${./tests/own-lines-test.py} ${pkgs.callPackage ./package.nix { }}/bin/open-quests
@@ -189,13 +189,13 @@ onLinux {
   # no network, only where the account keeps quests, catching up on an
   # hour slept through, by a timer that starts with the account's others;
   # one that names none lays neither the unit nor the timer.
-  open-quests-are-listed-each-hour =
+  the-open-work-list-is-written-each-hour =
     let
       unnamed = (account workstation).systemd.user;
       inherit (named.systemd.user) services timers;
       line = toString services.open-quests.Service.ExecStart;
     in
-    holds "open-quests-are-listed-each-hour"
+    holds "the-open-work-list-is-written-each-hour"
       "A workstation's account that names a folder for the list of open quests doesn't write it there each hour from the account's quests and what was said to its sessions, fails each hour where the account keeps none, writes it outside background.slice or with no bound on its memory or its time, can write more of the account's than that folder and its own state, reaches a network, misses an hour slept through, or has a timer nothing starts; or one that names none lays the unit or the timer all the same."
       (
         services.open-quests.Service.Slice == "background.slice"
@@ -231,7 +231,10 @@ onLinux {
   # taker what an ended quest left; holds a
   # quest a live cell is on, or is kept as carrying while that cell
   # lives, or several are kept as carrying between them while every one
-  # lives, and names one held by such a word alone; holds for half an
+  # lives, and names one held by such a word alone; holds the same way
+  # one whose own record seats a session that is a live cell, lists with
+  # the dormant one whose seated cells are all dormant, and holds nothing
+  # by a seat whose session is gone or parked; holds for half an
   # hour the quest of a cell that went out of reach; lists apart one its
   # owner put down and counts by its id one whose documents stay home;
   # lists what a quest that ended left, ten lines of it, until a word

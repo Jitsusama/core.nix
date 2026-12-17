@@ -7,18 +7,10 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { keepOf, laidOut } from "../layout.ts";
 import type { Frame } from "../layout.ts";
-import {
-  askedOf,
-  cursorAsked,
-  described,
-  linesOf,
-  type Scene,
-  saidOf,
-  shownOf,
-  walkedOf,
-} from "../scene.ts";
+import { askedOf, cursorAsked, linesOf, type Scene, saidOf, shownOf, walkedOf } from "../scene.ts";
 import { clearings, hangOf, roomOf, viewOf, WHOLE } from "../view.ts";
 import { bodiesOf, nearOf, radiusOf, springsOf, webOf, widthOf } from "../web.ts";
+import { described } from "../words.ts";
 import { fleet } from "./fleet-read.ts";
 import { realm } from "./realm.ts";
 

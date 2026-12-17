@@ -46,6 +46,12 @@ pub enum Stands {
         /// `unstarted`. None where the record says none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         how: Option<String>,
+        /// The code its program exited with, of one that `exited`,
+        /// as that node's record of the end says it. None of any
+        /// other end, and of one a node from before this noted or
+        /// answers of.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<i32>,
         /// Who asked that end, of one `asked` whose asker the node
         /// kept: a cell's address, `person` or `itself`. It is that
         /// node's word, and no node judges anything by it.

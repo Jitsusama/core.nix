@@ -38,7 +38,7 @@
   # and ended, as the quests daemon makes their rows from a stand-in for
   # the realm's node, and open pi on one or go to its session
   # (modules/quickshell/tests/quests.qml), with niri and pi's sessions stood in.
-  the-launcher-finds-the-quests =
+  the-launcher-finds-the-hyphae =
     let
       quests = lib.getExe (pkgs.callPackage ../../quests/package.nix { });
       niri = singleton "Niri.qml" ''
@@ -56,8 +56,14 @@
         function isOf(session) { return `window:''${session.window.id}`; }
         function goTo(session) { Niri.act({ FocusWindow: { id: session.window.id } }); }
         property var started: null
-        function start(quest, folder) {
+        // The press a start was last handed, and the realm a start's row
+        // is given to draw, none until a case says two are linked.
+        property var pressed: null
+        property string drawn: ""
+        function realmDrawn() { return drawn; }
+        function start(quest, folder, title, press) {
           started = [quest, folder];
+          pressed = press ?? null;
         }
         readonly property string machine: "alpha"
         property var places: []
@@ -66,10 +72,13 @@
         property int lookedAround: 0
         function lookAround() { lookedAround += 1; }
         property var startedOn: null
-        function startOn(on, quest, folder) { startedOn = [on, quest, folder]; }
+        function startOn(on, quest, folder, to) {
+          startedOn = [on, quest, folder];
+          pressed = to?.press ?? null;
+        }
       '';
     in
-    pkgs.runCommandLocal "the-launcher-finds-the-quests" { } ''
+    pkgs.runCommandLocal "the-launcher-finds-the-hyphae" { } ''
       mkdir launcher
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       ${copied [

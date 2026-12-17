@@ -219,13 +219,27 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// The other machines the node lists, as heard: those of `named`,
-    /// or every one where none is named.
+    /// asked for by name so that no other is read, or every one where
+    /// none is named.
     fn others_heard(&self, named: Option<&BTreeSet<String>>) -> Vec<facts::Machine> {
-        let mut others = self.others();
-        if let Some(named) = named {
-            others.retain(|one| named.contains(&one.name));
-        }
+        let others = named.map_or_else(|| self.others(), |named| self.others_named(named));
         self.as_heard(others)
+    }
+
+    /// The sessions a saying as `moved` did counts or says: every one,
+    /// but at a move of machines already read those on the machines
+    /// named alone, whose lines are all it says. Many machines make
+    /// many such moves a minute, and a copy of every session at each
+    /// costs the whole of each.
+    fn sessions_said(&self, moved: &Moved, read: bool) -> Vec<Session> {
+        let node = self.lock();
+        match moved {
+            Moved::Machines(named) if read => {
+                let on = |session: &&Session| named.contains(&session.machine);
+                node.state.each_session().filter(on).cloned().collect()
+            }
+            Moved::Machines(_) | Moved::Sessions | Moved::Anything => node.state.sessions(),
+        }
     }
 
     /// Says what the node reads of itself to its tray as the sessions
@@ -282,7 +296,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// machine stood when last read.
     async fn say_kept_moved(&self, moved: Moved, reach: &mut Option<Reach>) {
         let _turn = self.sensing.tray.kept_said.lock().await;
-        let sessions = self.lock().state.sessions();
+        let sessions = self.sessions_said(&moved, reach.is_some());
         let read = |named: Option<&BTreeSet<String>>| -> Reach {
             let others = self.others_heard(named).into_iter();
             others.map(|one| (one.name, one.state)).collect()
