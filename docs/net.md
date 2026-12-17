@@ -112,8 +112,9 @@ refuses the head, at a main that doesn't hold it, it writes a failure over
 that yes, so a head `ready` has since refused doesn't keep its yes; a head
 with no yes written gains no mark. A no that learnt nothing of the head
 leaves the yes: a build stopped at its limit, a main that couldn't be read
-again, a machine that keeps no run of the head, an ask handed to main's
-merge-net, which tells its own. The yes stays written after main moves, and
+again, a machine that keeps no run of the head, a seat where no folder names
+the pass of a head's writers' gate, an ask handed to main's merge-net, which
+tells its own. The yes stays written after main moves, and
 where the no couldn't be written, which is said after the refusal. An asker
 inside the harness's fence writes both through its GitHub door, which
 carries that one status (`tools/merge-net/src/ready/stamped.rs`,

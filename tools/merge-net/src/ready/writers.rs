@@ -301,10 +301,15 @@ pub fn judged(
         return Ok(None);
     }
     let Some(folder) = named else {
-        return Err(refusal(
+        // No pass was read, so this no learns nothing of the head and
+        // is written over no yes GitHub holds on it (`stands.rs`). On
+        // 17 December a seat about to merge asked again with no
+        // folder named, and its refusal took the yes from heads the
+        // gate had passed, minutes after each was said.
+        return Err(super::stands::unjudged(refusal(
             commit,
             &format!("{FOLDER} names no folder here to read that pass from"),
-        ));
+        )));
     };
     let shown = super::plainly(&folder.display().to_string());
     let left = left_in(folder, commit);
@@ -529,3 +534,6 @@ fn at(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod unread;
