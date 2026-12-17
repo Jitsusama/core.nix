@@ -59,10 +59,13 @@ the area and the files that named them, since none owns a file of the
 change and which subtests walk it is the writer's to pick. Those four
 crates are read by other programs too, so a change to one may be walked
 by no subtest of either test; `ready` holds it all the same until each
-has passed by a subtest or whole, so its writer runs one of each, which
-`needs` says. The list `merge-net needs --touched` gives before any
-evaluation names each such area and its files too, and `ready`'s refusal
-sends its reader to `merge-net needs` for them.
+has passed by a subtest or whole, but for one main quarantines whole, so
+its writer runs one subtest of each, which `needs` says. Each test is
+given one way to run: one an area runs whole, or that owns a file of the
+change and runs whole, is told whole alone. The list `merge-net needs
+--touched` gives before any evaluation names each such area and its
+files too, and `ready`'s refusal sends its reader to `merge-net needs`
+for why each test is named.
 
 Of the VM tests an area names, it names only the ones whose derivation moved from main, since the
 rest would give main's result.
@@ -432,8 +435,8 @@ line's end as a space, each pin a sentence of one paragraph;
 `mycelium/` defines, and no quoted string a line it takes out of any
 file there holds, is in a line main added under `mycelium/` since, and where one
 is, the name or the string, the file it left and main's first line with
-it; (4) `cargo check --all-targets
---locked` in `mycelium/` of the merge's tree, which `ready` runs itself
+it; (4) clippy over every target in `mycelium/` of the merge's tree,
+as main's check asks it, which `ready` runs itself
 where a run is named, main moved a file of the head's since and the
 three before it passed.
 Each of the three is plain reading of one line: a name is what stands after `fn`,
@@ -454,6 +457,18 @@ its first three terms refuse nothing
 The fourth term is run in the merge's own shell: the flake's `mycelium`
 shell at the commit the merge lands as, the one `ready` weighs, so a
 head that moves the toolchain is checked by the compiler it lands with.
+What it runs there is `lints-as-mycelium-passes-clippy --locked`, the
+program main's check `mycelium-passes-clippy` runs clippy by
+(`mycelium/nix/checks.nix`), which that shell has on its path: `ready`
+holds no flag of clippy's, so the lint of a merge's tree is the check's
+at that commit, whatever it comes to ask. Clippy stands where
+`cargo check --all-targets --locked` did until 17 December 2026, when
+main's check stood red for forty minutes on a future that passed
+clippy's bound at its head and not joined with main; a tree clippy
+passes compiles, so nothing is run beside it. It is run only for a head
+that names a run, so a join of two heads that share no file, or of one
+that names none, is still linted first on main. The seconds below are
+the compile's, clippy's own being said by its first runs.
 The merge's `mycelium/` is laid afresh each ask under the net's state,
 as `fourth/tree` (43 MiB), and cargo builds into `fourth/target` beside
 it, one folder kept from ask to ask (3.5 GiB after three checks, most of
@@ -465,13 +480,13 @@ them lets one ask at a time in. The shell, the fetch of the crates and
 the check have 900 seconds between them. A check that passed is said with its
 seconds, and a run that stands then lands on it. It isn't run again on a
 tree whose `mycelium/`, `flake.nix` and `flake.lock` are those of a tree it
-passed on, kept a line each in `fourth/passed`, and is then said as passed
+passed on, kept a line each in `fourth/linted`, and is then said as passed
 on that tree; what that leans on is that nothing else reaches the crate's
 shell or its build. A kept pass that is doubted is forgotten by taking its
 line, or the file, away: the tree is then checked again. One that ran and
-failed, cargo ending 101 as a target that doesn't compile or a manifest
-cargo can't read does, withholds the yes: a merge that doesn't compile
-is a red at main the minute it lands. Cargo ends 101 for a machine's
+failed, cargo ending 101 as a line clippy refuses, a target that doesn't
+compile or a manifest cargo can't read does, withholds the yes: a merge
+clippy refuses is a red at main the minute it lands. Cargo ends 101 for a machine's
 faults as well, so a failure is that end where cargo names a line of the
 tree an error lies at, or a lock the manifest has left behind, and says
 nothing of a compiler killed, a disk with no room or a compiler's own
@@ -480,7 +495,8 @@ it ends as the head is remade on main and gated again. A writer who
 doubts a failure removes `fourth/target` under the net's state, and the
 next ask judges from nothing. One that couldn't run withholds nothing
 and stays the writer's, said with its why: no nix or no timeout program,
-a shell nix couldn't make, crates that couldn't be fetched, an end of
+a shell nix couldn't make, a shell with no such program on its path,
+crates that couldn't be fetched, an end of
 101 that names no line of the tree, the 900 seconds passed, a folder
 another ask holds, or a gate before it that refused the head, which is
 asked again once that is mended. The check runs as its asker, outside

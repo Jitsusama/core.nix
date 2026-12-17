@@ -260,6 +260,12 @@ Field semantics:
   any hypha at all, which is told nothing of it. Set with
   the tool's `config` (`ref` `works-to=QEST-…`, cleared
   with `works-to=`), never by hand.
+- `ties`: optional list, the hyphae this one is tied to,
+  each entry a `cause` (`fuses`, `nourishes` or `draws`),
+  the hypha's id in `to` and the time in `since`. Written
+  and taken off with the tool's `tie` and `untie`, never
+  by hand. The hypha named keeps no entry of its own for
+  it; `tie` reads it from both ends.
 - `realm`: optional, the realm the hypha was made in, such
   as `work`. `germinate` writes it from the session's
   `MYCELIUM_REALM`, or a ramus from its leading hypha's.

@@ -671,7 +671,12 @@ answers to the sender's address; news sent more than an hour before
 wakes nothing, and a finding keeps. The parked sessions are
 those whose markers in
 `~/.local/state/pi/agentic-harness.pi/park-workflow/parked/` were
-written this boot, beside the steer inboxes; each is woken by writing
+made this boot, beside the steer inboxes. A marker that names its
+boot, as `boot`, was made this boot where that is this boot's id,
+whatever its file's time, so a clock that steps ends no park; one
+that names none, or any while this boot's id can't be read, where
+its file was written since the machine started. Each is woken by
+writing
 `{"session", "messageId", "at"}` whole as the file its marker names as
 `wake`, as the harness does. Only a marker this account wrote, in a
 folder no other account may write, is read, and a wake is written only

@@ -1000,9 +1000,11 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
     desktop.down_to(title)
     # Its glance holds six facts at most, in VKCF3Z's order (2b03e43c), its step first; here,
     # with no sessions of its own, it stops at four, what its quest is about the prose under
-    # them (a2101591). The rest is folded under z a.
+    # them (a2101591). The rest is folded under z a, what it uses of its machine last: its
+    # hold here is kept by the account's own manager, in no group named for it, so the node
+    # says no figure of it, the fold says why in Footprint's place and names no Processes.
     glance = ["Doing", "Last Turn", "Spent Today", "Context"]
-    folded = ["Model", "Session", "Context Rebuilt", "Hypha", "Machine"]
+    folded = ["Model", "Session", "Context Rebuilt", "Hypha", "Machine", "Footprint"]
     desktop.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]

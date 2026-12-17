@@ -42,10 +42,11 @@
 //!
 //! What a start came to is kept on its line with the boot it was
 //! asked in ([`Again`]). One that began, or was refused for its
-//! line or the folder it names ([`lasts`]), is asked no more until
-//! the machine next boots, and the log says why once. One refused
-//! for anything else, as where no machine takes it now or this node
-//! couldn't start what holds it, is asked again while the boot
+//! line or a folder this machine hasn't ([`enters::lasts`]), is
+//! asked no more until the machine next boots, and the log says why
+//! once. One refused for anything else, as where no machine takes it
+//! now, this node couldn't start what holds it or its folder is
+//! only closed to the node's account, is asked again while the boot
 //! lasts: at the first look that finds what this machine declares
 //! or lacks changed, and else after a wait that doubles from a
 //! minute to [`WAITS_MOST`] ([`Shared::due`]), paced from this
@@ -56,7 +57,6 @@
 //! nothing to a session it begins.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -64,12 +64,12 @@ use super::comes_back::{Again, Kept, Line};
 use super::line_kept::keepers_of;
 use super::tree_again::{self, TreeKept};
 use super::{
-    BroughtBack, Shared, Vouched, answered, begun_memory, ended, shown_since, stands, starts,
+    BroughtBack, Shared, Vouched, answered, begun_memory, ended, enters, shown_since, stands,
+    starts,
 };
 use crate::carry::{easing, kept};
 use crate::declared::{Effect, Kind};
 use crate::facts;
-use crate::hold;
 use crate::placement;
 use crate::record::{Session, State};
 use crate::store::Store;
@@ -183,16 +183,6 @@ pub(super) fn state_of(here: &facts::Machine) -> String {
         (word ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
     });
     format!("{word:016x}")
-}
-
-/// Whether `why`, what a start asked of this node was refused with,
-/// lasts as long as this boot: `machine`, this one, has no `folder`,
-/// the one its line names, which no later ask mends. Any other
-/// refusal may pass while the boot lasts: no machine takes it now,
-/// the hour's limits on agents' starts hold it, a start of it is
-/// still going, or this node couldn't start what holds it.
-fn lasts(why: &str, machine: &str, folder: &Path) -> bool {
-    hold::start::lacks_folder(why, machine, folder)
 }
 
 /// `why` as a line keeps it and the log says it: whole where it is
@@ -680,10 +670,9 @@ impl<S: Store> Shared<S> {
             Answer::Err(why) => why,
             Answer::Refused(refused) => refused.why,
         };
-        if lasts(&why, &self.machine, &folder) {
-            Came::Ended(why)
-        } else {
-            Came::Waits(why)
+        match enters::lasts(why, &self.machine, &folder) {
+            Ok(why) => Came::Ended(why),
+            Err(why) => Came::Waits(why),
         }
     }
 
