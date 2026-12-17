@@ -185,6 +185,20 @@ describe("reading a node's answer to a chemosense", () => {
 		).toEqual(["tern", "osprey"]);
 	});
 
+	it("takes no row of a machine that says both its rows and why it was silent", () => {
+		const read = chemosenseFrom(
+			answered(
+				{ machine: "tern", said: said() },
+				{ machine: "kestrel", said: said(), silent: "its link is down" },
+				{ machine: "osprey" },
+			),
+		);
+
+		expect(
+			"machines" in read ? read.machines.map((one) => one.machine) : [],
+		).toEqual(["tern"]);
+	});
+
 	it("reads nothing where the asking node's own machine can't be taken", () => {
 		expect(
 			chemosenseFrom(

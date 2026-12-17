@@ -1,35 +1,57 @@
 /**
- * The comments and reviews a bash command would post on a pull
- * request with `gh`, past the review tools.
+ * The words a bash command would put on a pull request with `gh`,
+ * and the edits it would make of one, past the review tools.
  *
  * Nothing is posted in the person's name on a change they did not
  * write but as a review they are behind, which the review tools hold
  * (extensions/review-integration/posting.ts). Until 17 December a
  * session's shell was a road round them: `gh pr comment` and `gh pr
  * review` went up on any author's change, held by nothing. This reads
- * a command for the two, and whoever knows the hosts says whose each
- * change is (extensions/review-integration/shell-posts.ts).
+ * a command for the two, and for the other `gh` commands that act
+ * on a change in the person's name: `gh issue comment`, which goes
+ * on a pull request by its number as on an issue; `gh pr close` and
+ * `gh pr reopen` with a comment; and any `gh pr edit`, since a
+ * title, a label or a reviewer set on a change another put up is as
+ * much an act on it as a new description. Whoever knows the hosts
+ * says whose each change is
+ * (extensions/review-integration/shell-posts.ts).
  *
  * Read as a merge typed in the shell is read (index.ts): the `gh`
  * commands a line is made of, on github.com, which is every
- * repository the review tools reach through `gh`. One that names
- * another host for itself is none of these. A comment that is the
- * merge's command alone is none either: it says nothing under the
- * change, and stands as it did. A `gh` inside another command's
- * words, as a shell's `-c` line or what `xargs` runs, is not among
- * a line's commands and is not read here, so {@link ShellPosts.read}
- * says how many were: a caller that reads deeper refuses the rest. A
- * raw `gh api` call is not read here at all.
+ * repository the review tools reach through `gh`. Each is read as
+ * the shell would run it: its words unquoted, and its verb found
+ * past a flag that stands before it. One that names another host for
+ * itself is none of these. A comment that is the merge's command
+ * alone is none either: it says nothing under the change, and stands
+ * as it did. A `gh` inside another command's words, as a shell's `-c`
+ * line, is not among a line's commands and is not read here, so
+ * {@link ShellPosts.read} says how many were: a caller that reads
+ * deeper refuses those it finds past them. What `xargs` runs, and a
+ * verb that comes from a variable or an alias, no reader here finds,
+ * so those run. A raw `gh api` call is not read here at all, nor a
+ * `gh issue close` or `gh issue edit`, which nobody has walked on a
+ * pull request's number.
  */
 
 import { tokenize } from "../../command/tokenize.ts";
-import type { SimpleCommand } from "../../command/types.ts";
 import { unquote } from "../../shell/parse.ts";
 import { reachesAnotherHost } from "./index.ts";
 
-/** A comment or a review one `gh` command would post. */
+/** The `gh` verbs that can put words on a change, or edit one. */
+type Verb = "comment" | "review" | "close" | "reopen" | "edit";
+
+/** Words one `gh` command would put on a change. */
 export interface ShellPost {
-	readonly kind: "comment" | "review";
+	/**
+	 * What carries them: a comment, a review, a close's or a
+	 * reopening's comment, or an edit.
+	 */
+	readonly kind: Verb;
+	/**
+	 * Set where the comment was said as an issue's, so its number may
+	 * be an issue's and no change at all.
+	 */
+	readonly issue?: true;
 	/**
 	 * The change as the command names it: its page, its number or its
 	 * branch. None where it names none, which is the pull request of
@@ -52,71 +74,138 @@ export interface ShellPosts {
 	readonly read: number;
 }
 
-/** A long flag of the two that takes a value, with it where it is attached. */
-const LONG_VALUED = /^--(body|body-file|repo)(?:=([\s\S]*))?$/;
+/** The flags that carry a comment with a close or a reopening. */
+const A_COMMENT = ["comment", "c"];
 
-/** The short flags of the two that take a value, as a cluster holds one. */
-const SHORT_VALUED = /[bFR]/;
-
-/** What each valued flag is kept as. */
-const KEPT: Record<string, "body" | "repo" | undefined> = {
-	body: "body",
-	b: "body",
-	repo: "repo",
-	R: "repo",
+/**
+ * Each verb's flags that take a value, long and short, and, where
+ * the verb puts nothing in the person's name without one of them,
+ * those it needs. A flag missing from the valued would have its
+ * value read as the change the command names.
+ */
+const FLAGS: Record<
+	Verb,
+	{ readonly valued: readonly string[]; readonly needs?: readonly string[] }
+> = {
+	comment: { valued: ["body", "b", "body-file", "F", "repo", "R"] },
+	review: { valued: ["body", "b", "body-file", "F", "repo", "R"] },
+	close: { valued: [...A_COMMENT, "repo", "R"], needs: A_COMMENT },
+	reopen: { valued: [...A_COMMENT, "repo", "R"], needs: A_COMMENT },
+	edit: {
+		valued: [
+			"add-assignee",
+			"add-label",
+			"add-project",
+			"add-reviewer",
+			"base",
+			"B",
+			"body",
+			"b",
+			"body-file",
+			"F",
+			"milestone",
+			"m",
+			"remove-assignee",
+			"remove-label",
+			"remove-project",
+			"remove-reviewer",
+			"title",
+			"t",
+			"repo",
+			"R",
+		],
+	},
 };
+
+/** The flags whose value is the words themselves, where they can be read. */
+const SAYS_THE_WORDS = ["body", "b", ...A_COMMENT];
+
+/** A long flag, with its value where one is attached. */
+const LONG = /^--([a-z-]+)(?:=([\s\S]*))?$/;
 
 /** The command that queues a merge, with nothing after it but its options. */
 const MERGE_ALONE = /^\s*\/merge(?:[ \t]+-\S+)*\s*$/i;
 
-/** `gh pr comment` or `gh pr review`, wherever a line says one. */
-const SAYS_A_POST = /(?<![\w-])gh\s+pr\s+(?:comment|review)(?![\w-])/;
+/** What a shell takes out of a word before it runs it. */
+const SHELL_MARKS = /\\\n|['"\\]/g;
+
+/** `gh`, as a word of its own. */
+const SAYS_GH = /(?<![\w-])gh(?![\w-])/;
+
+/** A verb that can put words on a change or edit one, as a word of its own. */
+const SAYS_A_VERB = /(?<![\w-])(?:comment|review|close|reopen|edit)(?![\w-])/;
 
 /**
- * Whether `command` says `gh pr comment` or `gh pr review` anywhere,
- * among its own commands or inside another's words: the cheap
- * question asked of every line before any is read for more.
+ * Whether `command` could put words on a change with `gh`, or edit
+ * one: it says
+ * `gh` and one of the verbs that do, anywhere, among its own commands
+ * or inside another's words, however either is quoted, escaped or
+ * folded over a line's end. The cheap question asked of every line
+ * before any is read for more; it says yes to far more than post.
  */
 export function mayPostByGh(command: string): boolean {
-	return SAYS_A_POST.test(command);
+	const plain = command.replace(SHELL_MARKS, (mark) =>
+		mark === "\\\n" ? " " : "",
+	);
+	return SAYS_GH.test(plain) && SAYS_A_VERB.test(plain);
 }
 
-/** What a `gh pr comment` or `gh pr review` names, word by word. */
-function named(gh: SimpleCommand): {
-	change?: string;
-	repo?: string;
-	body?: string;
-} {
-	const words = gh.argv.slice(3).map((word) => unquote(word.text));
+/** Whether `word` is a verb that can put words on a change, or edit one. */
+function isVerb(word: string | undefined): word is Verb {
+	return word !== undefined && Object.hasOwn(FLAGS, word);
+}
+
+/** Where the verb stands among `words`, past any flag between the noun and it. */
+function verbAt(words: readonly string[]): number {
+	let at = 2;
+	while (words[at]?.startsWith("-")) {
+		// `--repo` and `-R` alone take the next word as their value.
+		at += words[at] === "--repo" || words[at] === "-R" ? 2 : 1;
+	}
+	return at;
+}
+
+/** What a command of `verb` names, flag by flag. */
+function named(
+	flags: readonly string[],
+	verb: Verb,
+): { change?: string; repo?: string; body?: string; acts: boolean } {
+	const { valued, needs } = FLAGS[verb];
 	const kept: { change?: string; repo?: string; body?: string } = {};
+	let acts = needs === undefined;
 	const keep = (flag: string, value: string | undefined) => {
-		const as = KEPT[flag];
-		if (as !== undefined && value !== undefined) kept[as] = value;
+		if (value === undefined) return;
+		if (flag === "repo" || flag === "R") kept.repo = value;
+		if (needs?.includes(flag)) acts = true;
+		if (SAYS_THE_WORDS.includes(flag)) kept.body = value;
 	};
-	for (let at = 0; at < words.length; at++) {
-		const word = words[at] ?? "";
-		const long = LONG_VALUED.exec(word);
+	for (let at = 0; at < flags.length; at++) {
+		const word = flags[at] ?? "";
+		const long = LONG.exec(word);
 		if (long) {
-			keep(long[1] ?? "", long[2] ?? words[++at]);
+			const flag = long[1] ?? "";
+			if (valued.includes(flag)) keep(flag, long[2] ?? flags[++at]);
 		} else if (/^-[^-]/.test(word)) {
 			// A cluster's first valued flag takes what follows it there, or
 			// else the next word: `-Ro/r`, `-ab words`.
-			const valued = SHORT_VALUED.exec(word.slice(1));
-			if (valued) {
-				const rest = word.slice(valued.index + 2);
-				keep(valued[0], rest === "" ? words[++at] : rest);
+			const cluster = [...word.slice(1)];
+			const first = cluster.findIndex((flag) => valued.includes(flag));
+			if (first >= 0) {
+				const rest = cluster.slice(first + 1).join("");
+				keep(cluster[first] ?? "", rest === "" ? flags[++at] : rest);
 			}
 		} else if (!word.startsWith("-")) {
 			kept.change ??= word;
 		}
 	}
-	return kept;
+	return { ...kept, acts };
 }
 
 /**
- * The comments and reviews `command` would post with `gh` on
- * github.com, in order, less a comment that is the merge's command
- * alone. `env` is where `GH_HOST` is read when the command sets none.
+ * The words `command` would put on a change with `gh` on github.com,
+ * and the edits it would make of one, in order, less a comment that
+ * is the merge's command alone. `env`
+ * is where `GH_HOST` is read when the command sets none.
  */
 export function postsByGh(
 	command: string,
@@ -127,16 +216,31 @@ export function postsByGh(
 	const posts: ShellPost[] = [];
 	let read = 0;
 	for (const one of tokenize(command).commands) {
-		const [gh, pr, verb] = one.argv.map((word) => unquote(word.text));
-		if (gh !== "gh" || pr !== "pr") continue;
-		if (verb !== "comment" && verb !== "review") continue;
-		read++;
+		const words = one.argv.map((word) => unquote(word.text));
+		const [gh, noun] = words;
+		if (gh !== "gh" || (noun !== "pr" && noun !== "issue")) continue;
+		const at = verbAt(words);
+		const verb = words[at];
+		if (!isVerb(verb)) continue;
+		// Of an issue's verbs only its comment reaches a pull request.
+		if (noun === "issue" && verb !== "comment") continue;
+		if (noun === "pr" && (verb === "comment" || verb === "review")) read++;
 		if (reachesAnotherHost(one, env)) continue;
-		const { body, ...where } = named(one);
+		const { body, acts, ...where } = named(
+			[...words.slice(2, at), ...words.slice(at + 1)],
+			verb,
+		);
+		// A close or a reopening with no comment says nothing.
+		if (!acts) continue;
 		if (verb === "comment" && body !== undefined && MERGE_ALONE.test(body)) {
 			continue;
 		}
-		posts.push({ kind: verb, ...where, at: one.span.start });
+		posts.push({
+			kind: verb,
+			...(noun === "issue" ? { issue: true as const } : {}),
+			...where,
+			at: one.span.start,
+		});
 	}
 	return { posts, read };
 }

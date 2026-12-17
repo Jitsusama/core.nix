@@ -86,7 +86,7 @@ export async function seatOf(
 	const name = (again = "") =>
 		callsName(session.sessionManager.getSessionId(), `${call}${again}`);
 	if (sandboxName() === STRICT) return { worker, name, strict: true };
-	const behind = await personBehind(session, {
+	const { behind } = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
 	return { worker, name, ...(handsOn(behind) ? { behind: true } : {}) };

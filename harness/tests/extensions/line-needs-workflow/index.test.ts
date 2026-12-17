@@ -437,6 +437,26 @@ describe("a quest's record of the lines that are its own", () => {
 		expect(asked, "a carried line judged again").toEqual([]);
 	});
 
+	it("holds a line said into the void, as typed to no session", async () => {
+		const { reads } = session();
+		const said = lineNeedText({
+			at: "2026-12-16T04:00:00.000Z",
+			machine: "osprey",
+			how: "void",
+			words: WORDS,
+		});
+
+		await reads(
+			`Mesh message [5ebf6e0d] (finding) from T3RN01 to K3STRL:\n${said}`,
+			"custom",
+		);
+
+		expect(held()).toMatchObject([
+			{ words: WORDS, how: "void", came: { need: "5ebf6e0d" } },
+		]);
+		expect(held()[0]?.typedTo, "a session it was typed to").toBeUndefined();
+	});
+
 	it("keeps beside a carried line who the mesh says sent it", async () => {
 		const { reads } = session();
 

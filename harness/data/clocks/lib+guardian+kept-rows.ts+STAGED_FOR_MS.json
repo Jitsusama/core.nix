@@ -1,0 +1,7 @@
+{
+	"name": "STAGED_FOR_MS",
+	"where": "lib/guardian/kept-rows.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How long a file staged for a session's kept rows lies before a sweep takes it. A write stages and renames within moments, so one older than this was left by a writer that died."
+}

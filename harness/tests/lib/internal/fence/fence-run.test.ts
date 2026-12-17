@@ -366,13 +366,17 @@ describe("refusing to run where the fence can't hold", () => {
 	// keeps read-only deeper in the home's state it keeps too, by a
 	// path's rule where Linux has a mount: the path itself from writes,
 	// and each folder above it from being moved with it.
-	it("keeps what programs outside every fence act on in the home's state from writes on a Mac too, and the folders above from being moved", () => {
+	it("keeps what programs outside every fence act on in the home's state and data from writes on a Mac too, and the folders above from being moved", () => {
 		const state = join(home, ".local/state");
+		// The quest backup's hourly run asks git of a repository in the
+		// home's data, on a Mac as on Linux.
+		const share = join(home, ".local/share");
 		const kept = [
 			"pain-points",
 			"sense-reader",
 			"cadence/core.git",
 			"to-do",
+			"../share/quest-backup",
 		].map((entry) => join(state, entry));
 		for (const path of kept) mkdirSync(path, { recursive: true });
 		const made = fenceRunText(asking(join(base, "plain")), {
@@ -390,7 +394,7 @@ describe("refusing to run where the fence can't hold", () => {
 				`(deny file-write* (subpath "${path}"))`,
 			);
 		}
-		for (const above of [state, join(state, "cadence")]) {
+		for (const above of [state, join(state, "cadence"), share]) {
 			expect(lines, `${above} can't be moved away`).toContain(
 				`(deny file-write-unlink (literal "${above}"))`,
 			);
@@ -479,6 +483,11 @@ describe("refusing to run where the fence can't hold", () => {
 			["linux", "darwin"],
 		],
 		["the to-do daemon's folder", ".local/state/to-do", ["linux", "darwin"]],
+		[
+			"the folder of the quest backup's repository",
+			".local/share/quest-backup",
+			["linux", "darwin"],
+		],
 	] as const) {
 		for (const platform of platforms) {
 			it(`refuses a folder inside ${what}, on ${platform}`, () => {

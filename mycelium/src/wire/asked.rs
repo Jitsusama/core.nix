@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::typed::SaidTyped;
 use super::typed::is_a_hash;
+use super::words::Word;
 use super::{Keys, Maker, OrNone, Typed, once, text};
 
 /// Who asked a [`super::Start`], as the node that counted it at its
@@ -221,7 +222,7 @@ impl Keys for AskedSaid {
         key: &str,
         said: &mut A,
     ) -> Result<(), A::Error> {
-        let value = |said: &mut A| said.next_value::<serde_json::Value>();
+        let value = |said: &mut A| said.next_value().map(|Word(word)| word);
         match key {
             "by" => self.by.push(said.next_value::<SaidBy>()?.0),
             "at" => self.at.push(value(said)?.as_i64()),

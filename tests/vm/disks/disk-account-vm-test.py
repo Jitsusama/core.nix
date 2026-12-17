@@ -453,12 +453,16 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     assert (status, "Btrfs trees can't be reached" in why) == (FAILED, True), why
     # /home's count stands beside the walked one, which keeps no folder of runs: beside the
     # guard's own note of its last count, and the folder that is written through, the one
-    # folder is /home's.
+    # folder that holds more than a lock is /home's.
     assert len(json.loads(laid_out.succeed(f"cat {KEPT}"))) == 1 + 1, laid_out.succeed(
         f"cat {KEPT}"
     )
+    # A disk asked of this way is held by a lock in a folder of its own, all that folder
+    # holds.
     folders = "find /var/lib/disk-guard/account -mindepth 1 -maxdepth 1 -type d -name '[!.]*'"
-    assert len(laid_out.succeed(folders).split()) == 1, laid_out.succeed(f"{folders} -ls")
+    more = f"""{folders} -exec sh -c 'ls -A "$1" | grep -qvx lock' _ {{}} \\; -print"""
+    assert len(laid_out.succeed(more).split()) == 1, laid_out.succeed(f"{folders} -ls")
+    assert len(laid_out.succeed(folders).split()) > 1, laid_out.succeed(f"{folders} -ls")
 
 
 def moves_stamp(machine: BaseMachine, *, committed: bool = True) -> str:
