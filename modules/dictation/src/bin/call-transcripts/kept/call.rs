@@ -321,7 +321,8 @@ mod tests {
         ];
         for in_meet in cant {
             let mut lines = lines(&[0]);
-            name(&mut lines, &call, &seen, Some(&[in_meet.clone()]), &from);
+            let says = std::slice::from_ref(&in_meet);
+            name(&mut lines, &call, &seen, Some(says), &from);
             assert_eq!(
                 names(&lines),
                 [None],
@@ -334,7 +335,8 @@ mod tests {
         ];
         for in_meet in can {
             let mut lines = lines(&[0]);
-            name(&mut lines, &call, &seen, Some(&[in_meet.clone()]), &from);
+            let says = std::slice::from_ref(&in_meet);
+            name(&mut lines, &call, &seen, Some(says), &from);
             assert_eq!(
                 names(&lines),
                 [Some("Bo")],
