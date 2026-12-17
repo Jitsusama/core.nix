@@ -1130,6 +1130,14 @@ who names a command the merge runs, so it is read narrowly
   it; where origin's branch holds none there, none is run, and the
   merge says so. Where origin can't be asked or fetched, nothing
   merges: a gate skipped whenever it can't be read guards nothing.
+  The fetch has two minutes, since one stopped part way keeps
+  nothing.
+- With each object held to its name. Git hashes no object again
+  as it reads one, so a pack, a loose file or a replacement written
+  into the clone could answer the commit origin named with other
+  bytes. Each object on the way from the commit to the file is read
+  once and hashed by the merge itself, replacements not followed,
+  and one whose bytes aren't its name's refuses the merge.
 - With nothing asked of origin where the clone's copy shows no
   file: the branch is not fetched, and the sentence that says none
   ran names the commit last fetched, so a checkout behind the

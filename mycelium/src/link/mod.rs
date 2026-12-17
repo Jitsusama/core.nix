@@ -44132,8 +44132,8 @@ mod tests {
         assert_eq!(
             answered_over("peer", |connection| connection).await,
             Some(Err(
-                "skiff answers tern a hypha only over a link it proves, for a hold the ask \
-                 names: ask from a session its node holds"
+                "skiff answers tern a hypha only over a link it proves, for a session the \
+                 ask names: ask from a session its node holds"
                     .to_owned()
             )),
             "a peer is answered none, though the quest was given to a worker of its name"
@@ -44500,7 +44500,7 @@ mod tests {
     async fn only_a_machine_asked_by_a_machine_that_came_in_by_its_own_key_answers_as_one_beside() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const NEITHER: &str = "skiff answers tern a hypha only over a link it proves, for a \
-                               hold the ask names: ask from a session its node holds";
+                               session the ask names: ask from a session its node holds";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let machine = tern_opening(Some(declares(true)));
         let mut maker = machine.clone();
@@ -44597,7 +44597,7 @@ mod tests {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const ALONE: &str = "QEST-20261124-ALONE1";
         const NEITHER: &str = "skiff answers tern a hypha only over a link it proves, for a \
-                               hold the ask names: ask from a session its node holds";
+                               session the ask names: ask from a session its node holds";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let machine = tern_opening(Some(declares(true)));
         let lasting = tern_opening(Some(declares(false)));

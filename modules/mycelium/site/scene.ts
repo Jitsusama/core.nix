@@ -7,11 +7,12 @@
 import { apart, type Part, saidIn } from "./alike.ts";
 import { type Box, type Frame, keepOf, type Place } from "./layout.ts";
 import { quadAt, type Run, straight, stretchIn } from "./lines.ts";
-import { backOf, endsOf, litPair, MAKING, makingLine, makingWidth, waitRings } from "./lit.ts";
+import { backOf, endsOf, litPair, MAKING, makingLine, makingWidth } from "./lit.ts";
+import { strainBarbs, waitRings } from "./lit.ts";
 import { brief, SAID, telling } from "./names.ts";
 import { saysBriefly } from "./opened.ts";
 import { ownOf } from "./own.ts";
-import type { Stroke } from "./paint.ts";
+import type { Barb, Stroke } from "./paint.ts";
 import { busiest, chosen, type Named, neighbours, placedAgain, placedCuts } from "./said.ts";
 import type { Naming } from "./spots.ts";
 import { onScreen, seen, type View } from "./view.ts";
@@ -144,6 +145,8 @@ interface Lines {
   readonly unlit: number;
   /** A ring for each question waiting between two marks shown, at the end that owes it. */
   readonly rings: readonly Ring[];
+  /** Two chevrons on each tie into an overloaded cell, pointing at it. */
+  readonly barbs: readonly Barb[];
   /**
    * The lines plain to see and the makings, which a name at rest keeps off,
    * the same wherever the keys are, so no name that stands moves as they
@@ -228,15 +231,9 @@ function linesOf(scene: Scene, shown: ReadonlyMap<string, Shown>): Lines {
       weighed([...from, ...to], width * MAKING * (own && open !== null ? 1 : receded), false);
     }
   }
-  const rings = waitRings(scene, shown);
-  return {
-    strokes: [...under, ...over],
-    unlit: under.length,
-    rings,
-    heavy,
-    heaviest,
-    lit: mine,
-  };
+  const [rings, barbs] = [waitRings(scene, shown), strainBarbs(scene, shown)];
+  const strokes = [...under, ...over];
+  return { strokes, unlit: under.length, rings, barbs, heavy, heaviest, lit: mine };
 }
 
 /** A name asked for: whose, its words, its note, and how it is drawn. */

@@ -51,6 +51,11 @@ turned back to be given at that window. Words you write to such an
 approval pick nothing: the session reads them as a line of yours and
 the approval still waits.
 
+Where pi draws the panel, its answer is counted and not said again,
+since the panel's own record stands in the transcript: one entry in
+the session's file says which gate asked, how long its panel stood
+and how it was answered, and `/guards` counts it.
+
 ## Defaults
 
 The rule behind the defaults is that a guard blocks only where a

@@ -295,7 +295,8 @@ in
   # is held that failed telling nothing, SessionLines.js to journal lines
   # that keep outside words in them, SessionReturns.js to who brings
   # back each session a boot ended, WantRaisings.js to which raising of
-  # its want an ask is, and WantMoves.js to what a start moved of one.
+  # its want an ask is, WantMoves.js to what a start moved of one, and
+  # WantTurns.js to the one bell of an ask whose answer was turned back.
   reopening-finds-each-screen =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -314,6 +315,7 @@ in
         "Viewers.js"
         "WantMoves.js"
         "WantRaisings.js"
+        "WantTurns.js"
       ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

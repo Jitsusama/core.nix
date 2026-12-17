@@ -239,8 +239,8 @@ pub fn same_tree(
 /// and says what is lost either way: the head stands on its own.
 fn unsaid(candidate: &str, head: &str, why: &str) -> String {
     format!(
-        "merge-net couldn't tell whether {} holds the change at {}, so nothing that stood \
-         at {} is carried to it, and what {} lacks is run or asked at it again: {}",
+        "whether {} holds the change at {} couldn't be told, so nothing that stood at {} \
+         is carried to it, and what {} lacks is run or asked at it again: {}",
         short(head),
         short(candidate),
         short(candidate),
@@ -790,8 +790,8 @@ mod tests {
     fn a_git_that_cant_say_is_said_with_what_is_lost_and_its_words_on_one_line() {
         assert_eq!(
             unsaid(&"a".repeat(40), &"b".repeat(40), "fatal: bad\nobject"),
-            "merge-net couldn't tell whether bbbbbbbbbbbb holds the change at aaaaaaaaaaaa, \
-             so nothing that stood at aaaaaaaaaaaa is carried to it, and what bbbbbbbbbbbb \
+            "whether bbbbbbbbbbbb holds the change at aaaaaaaaaaaa couldn't be told, so \
+             nothing that stood at aaaaaaaaaaaa is carried to it, and what bbbbbbbbbbbb \
              lacks is run or asked at it again: fatal: bad object",
             "a git that couldn't say whether a head holds an earlier change wasn't said \
              with both commits, what is lost and git's words made one line"

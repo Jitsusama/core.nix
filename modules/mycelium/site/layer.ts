@@ -8,8 +8,16 @@
 
 import { type Dot, type DotInks, paintDot, reachOf } from "./dots.ts";
 import type { Place } from "./layout.ts";
-import { litOf, waitRings } from "./lit.ts";
-import { type Inks, type Ring, ringsOn, type Stroke, strokeOn } from "./paint.ts";
+import { litOf, strainBarbs, waitRings } from "./lit.ts";
+import {
+  type Barb,
+  barbsOn,
+  type Inks,
+  type Ring,
+  ringsOn,
+  type Stroke,
+  strokeOn,
+} from "./paint.ts";
 import { linesOf, type Scene, type Shown } from "./scene.ts";
 import type { View } from "./view.ts";
 import type { Web } from "./web.ts";
@@ -98,8 +106,9 @@ interface Paints {
   readonly scene: Scene;
   readonly shown: ReadonlyMap<string, Shown>;
   readonly strokes: readonly Stroke[];
-  /** The rings painted over its lines once those are whole. */
+  /** The rings, and the chevrons into an overloaded cell, painted over its whole lines. */
   readonly rings: readonly Ring[];
+  readonly barbs: readonly Barb[];
   readonly dots: readonly Dot[];
   readonly inks: Inks;
   readonly dotInks: DotInks;
@@ -205,11 +214,12 @@ class Layer {
     }
   }
 
-  /** Paints its rings over its lines, once. */
+  /** Paints its rings and chevrons over its lines, once. */
   #ring(lines: CanvasRenderingContext2D): void {
     if (!this.#ringed) {
       this.#ringed = true;
       ringsOn(lines, this.#paints.rings, this.#paints.inks.wait);
+      barbsOn(lines, this.#paints.barbs, this.#paints.inks.wait);
     }
   }
 
@@ -292,7 +302,7 @@ class Layer {
 }
 
 /**
- * Paints the lit lines of `scene` and its rings, over the lines of a layer
+ * Paints the lit lines of `scene`, its rings and its chevrons, over the lines of a layer
  * of no opened cell. That holds each lit line as it is unlit, and it is
  * left under the lit one, which is as wide and hides three quarters of it
  * or more: cleared from under it, every line a lit one crosses went too,
@@ -309,6 +319,7 @@ function lightOn(
     strokeOn(pen, stroke, inks);
   }
   ringsOn(pen, waitRings(scene, shown), inks.wait);
+  barbsOn(pen, strainBarbs(scene, shown), inks.wait);
 }
 
 /**

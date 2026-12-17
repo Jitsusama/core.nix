@@ -549,6 +549,38 @@ fn moved_past(name: &str) -> (PathBuf, String, String) {
     (repo, head, main)
 }
 
+// Council 000077, B: where no plain merge is made in the repository
+// the join's word is at no fault and no run mends it, so the head is
+// told that apart: the one thing named to take out is what keeps the
+// merge from being made, never the word, and no run is told.
+#[test]
+fn a_join_no_plain_merge_is_made_for_is_told_apart_from_a_fault_of_its_word() {
+    let (repo, head, main) = moved_past("harness-unmade");
+    let files = change(&["harness/heads.ts"]);
+    let made = git_in(&repo, &["merge-tree", "--write-tree", &main, &head]);
+    let folder = folder("unmade-join", &Left { log: None });
+    let word = format!("main {main}\nhead {head}\ntree {made}\n");
+    fs::write(folder.join(join::FILE), word).unwrap();
+    git_in(&repo, &["config", "merge.text.name", "x"]);
+    let said = here(&repo, &head, &main, &files, &|word| {
+        (word == FOLDER).then(|| folder.clone().into_os_string())
+    });
+    fs::remove_dir_all(&folder).unwrap();
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        said.as_ref().is_err_and(|why| {
+            why.contains(
+                "holds a join.txt, and no join is made in this repository: this tree's \
+                 git sets merge.text.name,",
+            ) && why.ends_with("names the file to take it out of")
+                && !why.contains("that file")
+        }),
+        "a head whose join isn't made, for a key its repository's git sets, was told \
+         to take the join's word out or to run the gate again, or wasn't told the \
+         key: {said:?}"
+    );
+}
+
 #[test]
 fn a_pass_at_a_join_is_read_in_the_place_of_a_head_main_moved_past() {
     let (repo, head, main) = moved_past("harness-joined");
