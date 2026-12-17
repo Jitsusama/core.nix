@@ -151,6 +151,18 @@ let
     acts = lib.optionalAttrs ((osConfig.jitsusama.mycelium.account or null) == config.home.username) (
       osConfig.jitsusama.mycelium.actsDeclared or { }
     );
+    # What the nodes start as, and what the link keys run: the build the
+    # system names for them (`linkEndFrom`) where one holds this home and
+    # names one, else core's own, which the account's path names first.
+    builds = [
+      nodeFrom
+      (
+        let
+          named = osConfig.jitsusama.mycelium.linkEndFrom or null;
+        in
+        if named == null then mycelium else named
+      )
+    ];
   } cfg;
   # The node reads the declaration from the store, where only root writes,
   # never from the account's config folder: anything running as the account
@@ -667,6 +679,7 @@ in
   # A machine still naming the pack loop's option, which went with the
   # loop, is told why nothing reads it now.
   imports = [
+    ../mycelium-repositories/home.nix
     ../signing/home.nix
     ./state-subvolume.nix
     (lib.mkRemovedOptionModule

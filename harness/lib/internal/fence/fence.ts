@@ -331,7 +331,7 @@ export const NEVER_THROUGH = [
 	"secret-asks",
 	// Joel's refusals of another machine's asks, kept beside the asks: a
 	// fenced command that could write there could lift his no, or hold a
-	// machine to one he never gave (../secrets/room-ask-bounds.ts).
+	// machine to one he never gave (../secrets/machine-ask-bounds.ts).
 	"secret-asks-from",
 	// The agents daemon's socket, which serves every session's row to the
 	// launcher, and whose sprouts the node takes as asked at the surface
@@ -1274,6 +1274,32 @@ function inHomeCloneCode(path: string, place: FencePlace, disk: Disk): boolean {
 }
 
 /**
+ * Whether `path` is, or lies in, what `gitArgs` keeps read-only in a
+ * repository of a home the fence leaves writable, as an entry of the
+ * home folder is: what runs code (`GIT_CODE`) and its `worktrees`, but
+ * for the git folder of a tree the session writes, whose links and
+ * settings stay kept (`ownWorktreeKept`). Asked after the kept homes
+ * and the repositories kept beneath the working folder, so a git
+ * folder found here is one of neither. The repositories are looked for
+ * only for a path that names one of these, so a write elsewhere walks
+ * nothing.
+ */
+function inHomeGitCode(path: string, place: FencePlace, disk: Disk): boolean {
+	const names: readonly string[] = [...GIT_CODE, WORKTREES];
+	if (!path.split(sep).some((part) => names.includes(part))) return false;
+	const git = gitFolders(place.home, disk).find((folder) =>
+		path.startsWith(`${folder}/`),
+	);
+	if (git === undefined) return false;
+	const part = relative(git, path).split(sep)[0] ?? "";
+	if (part !== WORKTREES) return names.includes(part);
+	const inside = (folder: string) =>
+		path === folder || path.startsWith(`${folder}/`);
+	if (ownWorktreeKept(place).some(inside)) return true;
+	return !writtenWorktrees(place).some(({ gitFolder }) => inside(gitFolder));
+}
+
+/**
  * bubblewrap's arguments for git, since git runs outside the fence in
  * each repository (the person, pi's work tool). `src`, `world` and each
  * repository home the person's settings name are read-only, so no
@@ -1582,7 +1608,9 @@ export function nixDoor(
  * browsed entry of the home folder but the one the session works in, or
  * the home folder itself, where only an entry already there and bound
  * back writable may be written; the settings and hooks of a clone in
- * the home folder's state or data (`homeCloneCode`); and the steer inboxes, and pi's
+ * the home folder's state or data (`homeCloneCode`), and of a
+ * repository that is an entry of the home folder, with its `worktrees`
+ * (`inHomeGitCode`); and the steer inboxes, and pi's
  * folder, git's and nix's in a config home elsewhere, which the fence
  * keeps read-only to commands too, wherever they lie. A path through the session's own quest's
  * `TMPDIR` link in the runtime folder is judged where it leads.
@@ -1635,6 +1663,7 @@ export function fenceRefusesWrite(
 		return !gitWrites(beneath, place).some(inside) || own.some(inside);
 	}
 	if (inHomeCloneCode(path, place, disk)) return true;
+	if (inHomeGitCode(path, place, disk)) return true;
 	if (inTrees !== undefined) return inTrees;
 	if (path === place.home) return true;
 	const first = relative(place.home, path).split(sep)[0] ?? "";

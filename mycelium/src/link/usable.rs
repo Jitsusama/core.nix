@@ -591,11 +591,14 @@ impl Lives {
     /// road a message sent to a session takes to the worker it moved
     /// to: the presences such a far end sent are its own sessions',
     /// it takes what this end sends unjudged, and this end passes it
-    /// each word it can use. Over any other link the far end's
+    /// each word it can use. And where both ends are workers and
+    /// the link proved the far one: a worker tells of no session but
+    /// its own, and that end takes an answer of a session this one
+    /// carried to it. Over any other link the far end's
     /// presences may be another machine's that it only told of, where
     /// an answer sent after them went back the way it came, and a
-    /// worker beside a worker refuses a word signed with a name a
-    /// session elsewhere answers to.
+    /// worker beside a worker refuses each other word signed with a
+    /// name a session elsewhere answers to.
     #[must_use]
     pub const fn following(mut self, follows: bool) -> Self {
         self.follows = follows;
@@ -617,6 +620,14 @@ impl Lives {
         };
         let held = |from: &String| self.known.held_elsewhere(from, &self.there);
         self.follows && sender.is_some_and(|from| (named(from) || said(from)) && !held(from))
+    }
+
+    /// Whether `body` is an answer whose own sender lives at the far
+    /// end, as an answer that follows its sender is judged
+    /// ([`Self::following`]), whoever else it is for.
+    #[must_use]
+    pub fn follows_its_sender(&self, body: &Value) -> bool {
+        self.followed(Aim::whole(body).sender.as_ref())
     }
 
     /// Whether the far end can use `body` for nothing but that its

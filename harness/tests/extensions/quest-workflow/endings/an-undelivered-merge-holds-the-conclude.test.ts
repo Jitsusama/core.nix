@@ -65,9 +65,9 @@ const kestrelHolds = (made: number, beside?: string) =>
 /**
  * A quest the person asked for, made and loaded in a session whose
  * rows are `shown` to them or not, with `changes` of its merged onto
- * main at `mergedAt`, numbered from 51. Its log holds one line of
- * theirs unless `wrote` says not: a record that names nobody is
- * theirs all the same.
+ * main at `mergedAt`, numbered from 51. Its log holds a line of
+ * theirs, after the words its start handed it, which a node doubts,
+ * unless `wrote` says not.
  */
 const quest = async (
 	mergedAt: number,
@@ -77,7 +77,7 @@ const quest = async (
 ) => {
 	const { state, ctx, act, row, picks, startsAgain } = theirSession(
 		place.root(),
-		wrote ? ["make it so"] : [],
+		wrote ? ["You are started for calm water.", "make it so"] : [],
 		shown,
 	);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
@@ -195,7 +195,7 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 		expect(state.questStatus).toBe("concluded");
 		expect(sealed.message).not.toContain("merged");
 		expect(sealed.message).toContain("Reach is read on kestrel.");
-		expect(row(), "a row was raised for a quest delivered").toBeUndefined();
+		expect(row(), "a row was raised for a hypha delivered").toBeUndefined();
 	});
 
 	it("concludes naming the machine its merge could not be held against, where another's build holds it", async () => {

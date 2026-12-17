@@ -326,7 +326,7 @@ describe("a mission whose sessions ran on other machines", () => {
 	/** The folder kestrel holds `quest` in. */
 	const held = (quest: string) => questHeld(join(dir, "quests"), quest);
 
-	it("names what they merged there, from the file that machine wrote beside the quest", async () => {
+	it("names what they merged there, from the file that machine wrote beside the hypha", async () => {
 		fileFrom(
 			held(AWAY),
 			AWAY,
@@ -416,7 +416,7 @@ describe("a mission whose sessions ran on other machines", () => {
 		]);
 	});
 
-	it("says what this machine keeps beside each quest that spent here, for the others", async () => {
+	it("says what this machine keeps beside each hypha that spent here, for the others", async () => {
 		standing(SHIPS, pull(1), merged(NOW - DAY));
 		const ships = held(SHIPS);
 		const talks = held(TALKS);
@@ -474,7 +474,7 @@ describe("the missions report", () => {
 				"  Reach is read on kestrel.",
 				"  3 missions spent $2,401: $1,201 in this machine's logs, $1,200 as sessions on other machines said it",
 				"  nothing live: 2 missions, $1,501",
-				"  rows this machine's record is the whole of: 2 of 3, with what each quest's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says",
+				"  rows this machine's record is the whole of: 2 of 3, with what each hypha's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says",
 				"  spend whose session named no mission: $7.00",
 				"  on 15 Dec (UTC): 2 missions spent $151; this machine's record is the whole of 1 of them; nothing live in seven days: 1 of them, $50.50",
 				"",

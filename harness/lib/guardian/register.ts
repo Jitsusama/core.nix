@@ -179,6 +179,20 @@ export function registerGuardian<T>(
 		return { block: true, reason };
 	};
 
+	/**
+	 * The refusal of a command in a shape the gate can't read, naming
+	 * this guard and what it says it holds there, or nothing for a shape
+	 * the gate reads.
+	 */
+	const unreadRefusal = (detectable: string, command: string) =>
+		blockIfUnsupported(command, () => {
+			const holds = guardian.unreadHolds?.(detectable, command);
+			return {
+				...(trackedName ? { guard: trackedName } : {}),
+				...(holds === undefined ? {} : { holds }),
+			};
+		});
+
 	/** One command through the pipeline: its refusal, or nothing. */
 	const reviewed = async (
 		held: Held,
@@ -216,7 +230,7 @@ export function registerGuardian<T>(
 		// what it saw, so it says it could not and lets it run.
 		const unsupported = options?.readsShell
 			? undefined
-			: blockIfUnsupported(command);
+			: unreadRefusal(detectable, command);
 		// Unless the guardian reads enough of it to say it holds nothing
 		// of its own, which counts as a line it never detected.
 		if (unsupported && guardian.unreadGoes?.(detectable, command)) {
@@ -224,17 +238,23 @@ export function registerGuardian<T>(
 				record(trackedName, { kind: "skipped", why: "detect-miss" });
 			return;
 		}
-		if (unsupported && "check" in held) {
+		// Or reads all of its own on it, which goes on to parse and review
+		// as a command in a simple form does.
+		const unread =
+			unsupported && !guardian.unreadIsRead?.(detectable, command)
+				? unsupported
+				: undefined;
+		if (unread && "check" in held) {
 			return checkRefused(held.check, "unread");
 		}
-		if (unsupported) {
+		if (unread) {
 			if (mode === "block") {
 				if (trackedName)
 					record(trackedName, {
 						kind: "blocked",
-						reason: unsupported.reason,
+						reason: unread.reason,
 					});
-				return unsupported;
+				return unread;
 			}
 			if (trackedName) {
 				reportGuard({

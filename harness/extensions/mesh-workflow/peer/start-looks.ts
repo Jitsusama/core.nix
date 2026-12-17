@@ -23,12 +23,13 @@ import { questEnded } from "../../../lib/mesh/presence.ts";
 import { seatsSaying } from "../../../lib/mesh/presence-person.ts";
 import { sumsAgain } from "../look-copy.ts";
 import {
+	countBeside,
 	endLooksThrough,
+	heldToList,
 	lookCopiedAgain,
-	looksCross,
 	lowerLook,
 	pickTeller,
-	raiseStanding,
+	standAgain,
 } from "../look-want.ts";
 import {
 	endPickedLook,
@@ -102,6 +103,8 @@ export function keepLooksClock(
 		// start's peer, and a look a tick finds ended lowers its want.
 		const lower = (kind: string, target: string, showing?: number) =>
 			withSession(asking, () => lowerLook(kind, target, undefined, showing));
+		// Counted as a question of the session's is said beside them.
+		withSession(asking, () => countBeside(looksDir, holding));
 		withSession(asking, () =>
 			endLooksThrough((look, given) =>
 				endPickedLook(peer, looksDir, holding(), look, given),
@@ -119,7 +122,11 @@ export function keepLooksClock(
 				withSession(asking, () => lookCopiedAgain(look, copy)),
 			);
 			const now = moved ? looksIn(looksDir) : held;
-			sayListedLooks(peer, looksDir, owner, now, before, lower);
+			const said = sayListedLooks(peer, looksDir, owner, now, before, lower);
+			// What is kept of a list a launcher reads follows that list, so a
+			// look gone by a road that lowers nothing hides no question.
+			const own = said.filter((look) => look.session === asking);
+			withSession(asking, () => heldToList(own));
 		};
 		// What the start's handing on leaves behind, tried again.
 		const left = handing ? looksTriedAgain(m.pi, handing.again) : undefined;
@@ -219,11 +226,12 @@ export function keepLooksClock(
 				// on its session: its own looks' wants are raised where none
 				// stands, or his row for one leads to a session not waiting.
 				// By the reading that was said, which a call's taking back is in.
-				if (!looksCross()) return;
+				// Where a launcher reads the list they are kept as asking with
+				// no want, so a question one of them asks is not a second row.
 				const own = said.filter(
 					(look) => look.session === asking && live(look),
 				);
-				withSession(asking, () => raiseStanding(own, pickTeller(m.pi)));
+				withSession(asking, () => standAgain(own, pickTeller(m.pi)));
 			});
 		};
 		said = first().catch(() => {

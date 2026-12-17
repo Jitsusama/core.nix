@@ -177,4 +177,21 @@ describe("why a person's Park would lose a session", () => {
 			"it runs in another folder than both",
 		).toBe(`${WAKES_UNTOLD}. ${PARK_AGAIN}`);
 	});
+
+	it("is read from the file its machine's launcher lays, whatever it began with", () => {
+		const apart = { folder: made, record, reads, heldIn: root };
+		const says = join(root, "launcher-says");
+
+		writeFileSync(says, "begins-where-held\n");
+		expect(
+			parkAstray(apart, {}, says),
+			"the file says the word its beginning left unsaid",
+		).toBeUndefined();
+
+		writeFileSync(says, "");
+		expect(
+			parkAstray(apart, { PI_ROOM_BEGINS_WHERE_HELD: "1" }, says),
+			"the file takes back the word it began with",
+		).toContain(`it would wake in ${root}, not the folder`);
+	});
 });

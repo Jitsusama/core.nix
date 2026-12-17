@@ -12,11 +12,14 @@
  * says the word in its presence, so a judge can tell a realm named
  * from one defaulted to.
  *
- * The word is of one start. A session takes it out of its environment
- * as it reads it, so no shell or command begun inside a chosen session
- * starts a pi that reads as chosen; it says the word through a reload,
- * which is no start, and each new run says what its own start chose,
- * never what an older one did. A starter that only hands on its own
+ * The word is of one session. A session takes it out of its
+ * environment as it reads it, so no shell or command begun inside a
+ * chosen session starts a pi that reads as chosen. It says the word
+ * through a reload, which is no start, and through every way back
+ * into itself on its machine, a park and a wake, a restart in place, a
+ * reopen or a newer harness taken, since each finds the environment
+ * empty and the realm as it was chosen; a later start that leaves a
+ * word of its own says that one. A starter that only hands on its own
  * session's realm hands the choice on with it, under its own word, and
  * hands on none where its own session's realm was never chosen.
  */
@@ -33,11 +36,11 @@ const WORD = /^[a-z][a-z0-9-]{0,31}$/;
 /** What a presence says of how its session came to its realm. */
 export interface RealmChoice {
 	/**
-	 * The kind of starter that chose the session's realm for the run it
-	 * is said in, as one word: the same through a reload, and read anew
-	 * by each start. Missing where the session only took the realm its
-	 * environment held, and from a peer whose harness says none; never
-	 * empty, and never a realm's name.
+	 * The kind of starter that chose the session's realm, as one word:
+	 * the same through a reload and each way back into the session on
+	 * its machine, until a later start leaves its own. Missing where the
+	 * session only took the realm its environment held, and from a peer
+	 * whose harness says none; never empty, and never a realm's name.
 	 */
 	readonly realmChosenBy?: string;
 }
@@ -77,33 +80,53 @@ export function takeRealmChosen(
 	return word;
 }
 
-/** What of the presence a start finds says how its run came to its realm. */
+/** What of the presence a start finds says how its session came to its realm. */
 interface Before extends RealmChoice {
+	readonly session?: string;
+	readonly machine?: string;
 	readonly state?: string;
 	readonly ended?: string;
 	readonly owner?: Pick<Owner, "pid" | "startedAt">;
 }
 
-/** The process making a peer, and the word its start took, if any. */
+/** The session a peer is made for, its process, and the word its start took. */
 interface Starting extends RealmChoice {
+	readonly session: string;
 	readonly owner?: Pick<Owner, "pid" | "startedAt">;
 }
 
 /**
- * The word a peer made for `at` says: what `before`, the presence it
- * starts from, said, where that was said in this run and of no session
- * that ended, since a reload finds the word gone from its environment;
- * and otherwise what this start took, the run beginning with this
- * peer. Where the machine names no process nothing tells a reload from
- * a start, so each says only what it took.
+ * The word a peer made for `at` says: what this start took, where it
+ * took one, and otherwise what `before`, the presence it starts from,
+ * said, where that presence is this session's own.
+ *
+ * A session comes back into itself with nothing in its environment:
+ * a reload, a wake from a park, a restart in place, a reopen by hand
+ * and a newer harness taken in a new process all find the word taken
+ * out by its first start. Kept through a reload alone, the word of a
+ * session the launcher started was lost at its first park, within the
+ * hour, and the session read as defaulted from then on.
+ *
+ * A stale presence hands the word to no other session. Presences are
+ * kept by session id, and `before` is the one found under this
+ * session's own, which pi gives one conversation and no other: a
+ * spawn, a sprout, a fork and a launcher's window each start a
+ * session under a fresh id and find none. They are kept apart for
+ * each realm on each machine, so it is this machine's word of this
+ * realm. One its node wrote of the session on another machine names
+ * that machine and is not its own: a carry's arrival says only what
+ * the carry left it. The session a log rolled over from has another
+ * id, and hands on only in the process that rolled it, as before.
  */
 export function realmChosenKept(
 	before: Before | undefined,
 	at: Starting,
 ): string | undefined {
-	const carriesOn = before?.ended === undefined && sameRun(before, at.owner);
+	const own = before?.session === at.session && before.machine === undefined;
+	const rolled = before?.ended === undefined && sameRun(before, at.owner);
 	return (
-		(carriesOn ? wordOf(before?.realmChosenBy) : undefined) ?? at.realmChosenBy
+		at.realmChosenBy ??
+		(own || rolled ? wordOf(before?.realmChosenBy) : undefined)
 	);
 }
 

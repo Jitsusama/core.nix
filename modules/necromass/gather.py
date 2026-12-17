@@ -134,6 +134,13 @@ words, which it refuses and then holds open, silent. So silence is never taken f
 a node that answers the watch nothing within two of the waits before a dial, or in words
 that aren't a watch's, is said not to be watched, with what it said, and dialled again.
 
+Three things the watch also says into the machine's own count of pains, where it is told
+how (`--says-pain`): a node that doesn't hear the watch, a pass of every machine that
+reached none, and its ending itself. The count has a session on this machine told of one
+that recurs, so none of the three waits on someone reading the watch's journal. Each is
+fixed words, said as often as the journal says it, and whatever becomes of saying it
+changes nothing here: a count that isn't there, fails or takes too long is left.
+
 The watch is held to what it may cost, and ends itself, 70, where that is passed, saying
 which: one machine's part of a pass whose asks took over sixty seconds or answered over a
 mebibyte, a run a machine's node or this one's refused, and a node that refuses the watch.
@@ -224,6 +231,9 @@ OPTIONS
   --by <who>                 --leaving: who lets them go,
                              which it must say
   --node <socket>            watch: the node's interface
+  --says-pain <node> <script>
+                             watch: the machine's count of
+                             its own pains, and what runs it
   --mycelium <program>       the node's command
   --format text|json         the form; --json is json
   -h, --help                 this
@@ -251,6 +261,15 @@ FAILED = 1
 USAGE = 64
 # How the watch ends where it ended itself, which its unit starts it no more after.
 OVER = 70
+# The watch's name in the machine's count of its own pains, and the three it says there:
+# fixed words, since the count tells one pain from another by its first six.
+PAINED = "necromass-gather"
+UNHEARD = "The gatherer's watch isn't heard by the node"
+REACHED_NONE = "A gatherer's pass of every machine reached none"
+ENDED_ITSELF = "The gatherer ended itself at what it is held to"
+# How long saying one may take before it is left unsaid, in seconds: what runs the count
+# starts in under one.
+PAIN_WITHIN = 20.0
 OWED = 75
 
 # A log as pi names one, beneath its sessions folder or one folder down: when it began, then
@@ -495,6 +514,21 @@ def fail(code: int, what: str, why: str, attempt: str | None = None) -> NoReturn
     raise FailedError(code, what, why, attempt)
 
 
+def pains(ask: Ask, said: str) -> None:
+    """Say a pain of the watch's own into the machine's count of them, where told how.
+
+    By the harness's command for one, which keeps it where this account's sessions are told
+    of a pain that recurs. What becomes of saying it is nothing to the watch.
+    """
+    if not ask.pain or not Path(ask.pain[-1]).is_file():
+        return
+    runs, count = ask.pain
+    quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"
+    asked = [runs, quiet, count, "met", "failed", PAINED, said]
+    with contextlib.suppress(FailedError):
+        outcome(asked, PAIN_WITHIN, "the count of pains")
+
+
 def within(value: object, *keys: str) -> object:
     """Follow keys into nested objects, giving nothing where one isn't there."""
     for key in keys:
@@ -667,6 +701,8 @@ class Ask:
     as_it_goes: bool = False
     # What is told the machines of a pass once the node has named them, before any is asked.
     named: Callable[[list[str]], None] | None = None
+    # What runs the machine's count of its own pains, and the count: none where none is said.
+    pain: tuple[str, ...] = ()
 
     def spent(self, machine: str) -> float:
         """Give the seconds this pass's asks of a machine have taken so far."""
@@ -1981,6 +2017,7 @@ class Watch:
         """
         dark = len(machines) > 1 and not any(one.reached or one.why == BARE for one in machines)
         if dark and not self.dark:
+            pains(self.ask, REACHED_NONE)
             none = f"x none of the {len(machines)} machines this one made was reached"
             print(
                 f"{none}\n  {machines[0].machine}: {machines[0].why}", file=sys.stderr, flush=True
@@ -2060,6 +2097,9 @@ class Watch:
         except OSError as why:
             if str(why) != self.unwatched:
                 self.unwatched = str(why)
+                # A node gone is dialled again and is no pain: every update restarts one.
+                if isinstance(why, UnansweredError | OtherWordsError):
+                    pains(self.ask, UNHEARD)
                 print(f"the node isn't watched: {why}", file=sys.stderr, flush=True)
             if self.node is not None:
                 self.node.close()
@@ -2074,8 +2114,12 @@ def watch(ask: Ask) -> NoReturn:
     if ask.node is None:
         fail(USAGE, "necromass-gather was asked wrongly", "watch takes --node, the node's socket")
     watching = Watch(ask, ask.node, time.monotonic())
-    while True:
-        watching.step()
+    try:
+        while True:
+            watching.step()
+    except StopsError:
+        pains(ask, ENDED_ITSELF)
+        raise
 
 
 class Asked(argparse.ArgumentParser):
@@ -2137,6 +2181,7 @@ def asked(arguments: list[str]) -> Ask:
     ask.add_argument("--by", type=a_who)
     ask.add_argument("--node", type=Path)
     ask.add_argument("--mycelium", default="mycelium")
+    ask.add_argument("--says-pain", nargs=2, default=())
     ask.add_argument("--format", choices=["text", "json"], default="text")
     ask.add_argument("--json", dest="format", action="store_const", const="json")
     ask.add_argument("--version", action="version", version=f"necromass-gather {VERSION}")
@@ -2179,6 +2224,7 @@ def asked(arguments: list[str]) -> Ask:
         within=read.gives_a_machine if read.command == "watch" else MACHINE_WITHIN,
         leaving=read.leaving,
         by=read.by,
+        pain=tuple(read.says_pain) if read.command == "watch" else (),
     )
 
 

@@ -70,6 +70,9 @@ function networkOf(ref: string): string | undefined {
 /** How a note says a merge its sender made, between who and what. */
 const LANDED = "landed";
 
+/** How a note says a merge its sender found, which nobody had said. */
+const FOUND = "found";
+
 /** What every note closes on, signed by the peer that said it. */
 function closing(signature: string): string {
 	return `Said by the mesh; feedback to ${signature}.`;
@@ -117,6 +120,27 @@ export function landingNoted(message: Message): NotedLanding | undefined {
 }
 
 /**
+ * Whether `message` is a note the mesh wrote by itself of a merge
+ * ({@link tellRepository}), said as landed or as found: an fyi to one
+ * place, as a repository's network is, that opens on its sender and one of those two words and
+ * closes on the mesh's mark under the same signature.
+ *
+ * Looser than {@link landingNoted}, which a record is written on: this
+ * one only says whose news a message is, so a line a cell wrote in
+ * the note's frame makes that line a glance and nothing else.
+ */
+export function saidByMesh(
+	message: Pick<Message, "from" | "to" | "intent" | "text">,
+): boolean {
+	if (message.intent !== "fyi" || message.to.length !== 1) return false;
+	const text = message.text.replace(CARRIED_IN, "");
+	return (
+		[LANDED, FOUND].some((how) => text.startsWith(`${message.from} ${how} `)) &&
+		text.endsWith(` ${closing(message.from)}`)
+	);
+}
+
+/**
  * Tell the network of the repository `landing` merged into that it
  * landed, as an fyi signed by `peer`; nothing for a landing that names
  * no change, or one this peer already said landed, as a merge said
@@ -140,7 +164,7 @@ export function tellRepository(
 		: landing.person && quoted(landing.person);
 	const said = [
 		landing.untold
-			? `${peer.signature} found ${named}, merged, and nobody had said it landed.`
+			? `${peer.signature} ${FOUND} ${named}, merged, and nobody had said it landed.`
 			: `${peer.signature} ${LANDED} ${named}.`,
 		...(forPerson && !landing.untold && !peer.keepsHome
 			? [`For the person: ${forPerson}.`]

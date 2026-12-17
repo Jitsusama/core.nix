@@ -365,7 +365,7 @@ impl<S: Store> End<S> {
                     let told = format!("{here} runs nothing over this link");
                     ("its link reaches no node here", told)
                 });
-                said!("run: refused a run {machine}, a worker this machine dialled, asked: {why}");
+                self.refused_its_worker(&machine, why, &run);
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Ran(ask, Ran::Failed(told)));
                 return;
@@ -373,7 +373,7 @@ impl<S: Store> End<S> {
         };
         let (does, what) = match run.act.as_deref() {
             Some(act) => ("ask an act", begins(std::slice::from_ref(&act.name))),
-            None => ("run", begins(&run.command)),
+            None => ("run", begins(crate::run::at_commit::command(&run))),
         };
         said!(
             "run: let {machine}, a worker this machine dialled, {does} as a strictly fenced \

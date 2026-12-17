@@ -9,6 +9,13 @@ What `../tests.rs` keeps apart from itself:
   in the record of runs by its name. One that names a command too,
   or no act's name, its own machine, or is asked from a strict hold
   asks nothing.
+- `at_commit.rs`: a run at a commit a session asks. It is asked of
+  a worker machine beside this one, of the machine that made this
+  one, or through it, as the run the node's own socket takes: its
+  command beside its commit, as a strictly fenced agent's, kept in
+  the record of runs with its commit. An act beside a commit, a
+  commit in no shape a machine lays one by, and one that names no
+  command ask nothing of any machine.
 - `maker.rs`: a run asked of the machine that made this one. It is
   asked of that machine as a strictly fenced agent's, for the quest
   its session's presence says, needing that machine and nothing

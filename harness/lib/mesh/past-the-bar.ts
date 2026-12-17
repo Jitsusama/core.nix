@@ -122,7 +122,7 @@ const dollars = (amount: number) => `$${amount.toFixed(2)}`;
  * none or that it merged nothing, with what it has open.
  */
 export function barSaid(row: BarRow): string {
-	const { quest, spent, undelivered, open } = row;
+	const { quest: hypha, spent, undelivered, open } = row;
 	const all = dollars(spent.here + spent.said);
 	const from =
 		spent.said > 0
@@ -136,7 +136,7 @@ export function barSaid(row: BarRow): string {
 		open !== undefined && open > 0
 			? ` ${count(open, "change")} it proposed may be open.`
 			: "";
-	return `${quest} has spent ${all} in seven days${from}, and by this machine's record ${merged}.${left}`;
+	return `${hypha} has spent ${all} in seven days${from}, and by this machine's record ${merged}.${left}`;
 }
 
 /**

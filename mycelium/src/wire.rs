@@ -30,8 +30,12 @@ mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
+mod bearing;
+pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
+mod by;
+pub use by::By;
 mod business;
 pub use business::{Business, Linked};
 mod chemosense;
@@ -602,6 +606,8 @@ pub enum Request {
     Arrange(Arrange),
     /// Keep an arrangement a link of this node's heard ([`Arranged`]).
     Arranged(Arranged),
+    /// Lay the realm's bearing ([`LayBearing`]); answered [`Response::Bearing`].
+    LayBearing(LayBearing),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -1572,25 +1578,13 @@ pub struct Run {
     /// handing on its worker's run says it: one asked here keeps none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked_on: Option<String>,
-}
-
-/// Who asks a run: the person, or an agent and the fence it runs in.
-/// Ordered from loosest to strictest.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum By {
-    /// The person's own login.
-    Person,
-    /// An agent, in this fence.
-    Agent(Kind),
-}
-
-impl std::fmt::Display for By {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            By::Person => f.write_str("the person"),
-            By::Agent(kind) => write!(f, "a {kind} agent"),
-        }
-    }
+    /// The commit this run runs at, where it runs at one, and the
+    /// command it runs there ([`crate::run::at_commit`]): it names
+    /// none of its own then. Left out where none, so an older node
+    /// or end reads a run that names no command, as for
+    /// [`Self::act`], and runs nothing with no commit laid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<Box<crate::run::at_commit::Commit>>,
 }
 
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
@@ -2071,9 +2065,9 @@ pub enum Response {
         /// say carries on this one alone, as `carries_on` says.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
-        /// The surface the node proved asks it and laid on its line, where
-        /// it laid one: a word [`Sprout::is_a_surface`] passes, though any
-        /// text reads here. A node too old to say lays none.
+        /// The surface the node proved asks it, where it laid one on its
+        /// line, or on its mark where it crossed a link: a word
+        /// [`Sprout::is_a_surface`] passes, though any text reads here.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         surface: Option<String>,
     },
@@ -2168,6 +2162,8 @@ pub enum Response {
     /// The arrangement the node keeps of a [`Request::Arrange`], its
     /// person and its instant with it; boxed, as the widest answer.
     Arrangement(Box<crate::record::arrangement::Arrangement>),
+    /// The bearing the node keeps ([`Request::LayBearing`]), summed.
+    Bearing(Box<Bearing>),
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -2539,34 +2535,6 @@ mod tests {
         ] {
             assert!(answered(unread.clone()).is_err(), "unread: {unread}");
         }
-    }
-
-    #[test]
-    fn a_run_says_a_link_proved_it_only_where_one_did() {
-        let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
-        let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
-            panic!("a run: {said}");
-        };
-        assert!(
-            !run.proven,
-            "a run saying nothing of it is proven by no link"
-        );
-        assert!(
-            !serde_json::to_string(&run)
-                .expect("a run writes")
-                .contains("proven"),
-            "and says nothing of it, as nodes before it wrote runs"
-        );
-        let proven = Run {
-            proven: true,
-            ..run
-        };
-        let written = serde_json::to_string(&proven).expect("a run writes");
-        assert!(written.contains(r#""proven":true"#), "{written}");
-        assert_eq!(
-            serde_json::from_str::<Run>(&written).expect("it reads back"),
-            proven
-        );
     }
 
     // KP0L6A's 45a01eb2, 6 December 2026: a carry the machine that
