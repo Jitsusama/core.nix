@@ -8,7 +8,8 @@ use crate::disk::Band;
 use crate::facts::WorkDisk;
 
 /// The hundredths of its work disk used from which a machine would
-/// rather not take work, so it goes after those that read under: the
+/// rather not take work, so it goes after those that read under
+/// ([`free_past_its_line`]): the
 /// figure of the cell that keeps the machines' disks (LS2S9R), which
 /// clears a work disk from here, well short of [`WORK_DISK_FULL_AT`].
 pub const WORK_DISK_FILLS_AT: u64 = 63;
@@ -30,9 +31,10 @@ pub const WORK_DISK_FULL_AT: u64 = 70;
 /// one ([`Machine::work_disk`]), lays the same keys in words of its
 /// own, each only where the guard doesn't lay it, so no key is laid
 /// twice: [`DISK_FILLING`] from [`WORK_DISK_FILLS_AT`] hundredths
-/// used or under [`WORK_DISK_KEEPS_FREE`] GiB free, which ranks it
-/// and refuses nothing, since a keeper clears such a disk and a
-/// refusal would have a machine made for want of it; and
+/// used or under [`WORK_DISK_KEEPS_FREE`] GiB free, which orders it
+/// after ([`free_past_its_line`]) and refuses nothing, since a keeper
+/// clears such a disk and a refusal would have a machine made for
+/// want of it; and
 /// [`DISK_FULL`] from [`WORK_DISK_FULL_AT`] hundredths used. A
 /// machine that says no work disk, as one does whose home and work
 /// are one disk and one built before the key, is held by its guard's
@@ -75,6 +77,17 @@ pub(super) fn laid(machine: &Machine) -> Vec<Taint> {
         )));
     }
     taints
+}
+
+/// The bytes free of `machine`'s work disk where it is past its
+/// first line, [`WORK_DISK_FILLS_AT`] hundredths used or under
+/// [`WORK_DISK_KEEPS_FREE`] GiB free: what orders a machine heard
+/// with room after every one whose work disk reads under, and the
+/// fullest of them last. None where it says no work disk or one that
+/// reads under both.
+pub(super) fn free_past_its_line(machine: &Machine) -> Option<u64> {
+    let disk = machine.work_disk?;
+    Read::of(disk).filter(Read::fills).map(|_| disk.free)
 }
 
 /// What `taint`, which would rather not have the work, costs

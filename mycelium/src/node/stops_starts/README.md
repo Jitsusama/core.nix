@@ -66,6 +66,12 @@ What `../stops_starts.rs` keeps in files of their own:
   need, its file of the machines it stopped and the records it
   keeps of the others, and said in the look's line beside why
   the machine isn't stopped.
+- `left_unstarted.rs`: why an armed node starts no machine it
+  keeps as one another stopped at a look: that the machine left
+  the node's records, and the one thing that holds its start
+  then, by the list a start asks by with those that left after
+  the rest, said in the look's line as a machine that reads
+  stopped says it.
 - `passes.rs`: which machines an armed node's look reads the
   balance past, so that one it may never stop holds back no
   stop of another: its own and each root's file doesn't name;

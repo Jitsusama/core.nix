@@ -7,6 +7,9 @@
  *
  * - the conversation ends, or is let go: the tender is told `ended`
  *   and ends, and its hold with it;
+ * - the conversation left for plain pi, as the note its move left
+ *   says: the tender is told `released` with its log and folder, and
+ *   becomes the pi that draws it, so the hold sees no exit;
  * - the conversation becomes another (pi's /new, /fork, /resume): the
  *   tender is told `became` and tends that one;
  * - the tender's connection closes while the host runs on, as when its
@@ -19,6 +22,7 @@
  * run by a child is tended as one the host runs itself; a tender asks
  * the host, never a child.
  */
+import { readMoveNote } from "../../lib/internal/session/move.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { hostRefusal } from "./dispatch.ts";
 import type { HostRoster } from "./roster.ts";
@@ -36,6 +40,7 @@ export const TENDED_NOW = "a tender in its hold tends it from now";
 /** What a tender is told after its answer, a line each. */
 export type TendLine =
 	| { readonly type: "ended" }
+	| { readonly type: "released"; readonly file: string; readonly cwd: string }
 	| { readonly type: "became"; readonly sessionId: string }
 	| { readonly type: "replaced" };
 
@@ -67,6 +72,23 @@ export interface Tenders {
 	readonly bridge: TendBridge;
 }
 
+/** The log and folder of a conversation that left its host for plain pi. */
+export interface LeftForPlain {
+	readonly sessionFile: string;
+	readonly cwd: string;
+}
+
+/**
+ * What the conversation `sessionId` left for plain pi with, by the
+ * note its move left (lib/internal/session/move.ts): written before it
+ * asks its host to let it go, and taken away by the pi that starts it
+ * again. None where it left no note, or one for a host.
+ */
+export function leftForPlain(sessionId: string): LeftForPlain | undefined {
+	const note = readMoveNote(sessionId);
+	return note?.to === "pi" ? note : undefined;
+}
+
 /** Keep the tender of each conversation a tender asked to tend. */
 export function tenders(options: {
 	/**
@@ -76,6 +98,12 @@ export function tenders(options: {
 	close(sessionId: string): Promise<unknown>;
 	/** Whether the host is stopping, when a connection's close ends nothing. */
 	stopping(): boolean;
+	/**
+	 * What the conversation `sessionId`, dropped from the roster, left
+	 * for plain pi with ({@link leftForPlain}), if it did. One given
+	 * none only ends.
+	 */
+	leftForPlain?(sessionId: string): LeftForPlain | undefined;
 	report(error: unknown): void;
 	/** Writes a line to the host's journal. */
 	say?: (line: string) => void;
@@ -89,7 +117,22 @@ export function tenders(options: {
 		const tender = tending.get(sessionId);
 		if (!tender) return;
 		tending.delete(sessionId);
-		tender.send({ type: "ended" });
+		let plain: LeftForPlain | undefined;
+		try {
+			plain = options.leftForPlain?.(sessionId);
+		} catch (error) {
+			// A note that can't be read says nothing: its tender only ends.
+			options.report(error);
+		}
+		if (plain)
+			options.say?.(
+				`${who(sessionId)}: left for plain pi, so its tender is told to become it`,
+			);
+		tender.send(
+			plain
+				? { type: "released", file: plain.sessionFile, cwd: plain.cwd }
+				: { type: "ended" },
+		);
 		tender.end();
 	}
 

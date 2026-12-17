@@ -137,7 +137,7 @@ The harness mesh's messages and presence, carried between machines:
   while the other idles, loads spread too far, or facts too old to
   place by. Of each machine over it says too, as `would move`, the
   idle session that would leave it and the machine it would go to:
-  its session idle longest that leads no other, to the next in turn
+  its session idle longest, to the next in turn
   of the machines with room that refuse no work and whose facts are
   fresh, the lightest first, and one new work is kept off only where
   no other has room; where it names no machine, it says which with
@@ -546,15 +546,19 @@ The harness mesh's messages and presence, carried between machines:
   other machine under `of`; `own` for the node's own machine;
   `stopped` for one its way in says is stopped; `kept` for one
   kept by its own word; `refuses` for one that refuses work;
-  `unweighed` for one the reading weighs no row of; `another`
-  where the watch counts one fewer of another machine, named under
-  `of`; `at-work` for the machine that would go first with work in
+  `left` for one the reading weighs no row of and the node keeps
+  to start as having left its records, which is no proof that it
+  stopped; `unweighed` for any other the reading weighs no row of;
+  `another` where the watch counts one fewer of another machine,
+  named under `of`; `at-work` for the machine that would go first
+  with work in
   hand; `no-fewer` where the watch counts one fewer of none;
   `quiet` where it counts one fewer of this machine and hasn't for
   twenty minutes, with the seconds it has under `quiet`; and `due`
   where its watch would stop or empty the machine at this look,
   which the lines of the asking or the emptying carry on from. An
-  entry whose `why` is `stopped` says too, under `start`, where
+  entry whose `why` is `stopped` or `left` says too, under `start`,
+  where
   the machine's start stands at that look, the first of these
   that is so: `asking` where an asking of it by the node is
   under way, a look's or a start at need; `started` where a start of
@@ -562,7 +566,10 @@ The harness mesh's messages and presence, carried between machines:
   it; `just-asked` where an asking of it ended inside twenty
   minutes, however it ended; `stop-unproved` where the node didn't
   stop it by a look and its provider's word of the stop is under
-  twenty minutes old or says it runs still; `no-need` where the
+  twenty minutes old or says it runs still, and of one that left
+  where the node found it gone under twenty minutes ago, the
+  node's taints file sets it aside, or a record says that file
+  was never read; `no-need` where the
   look's watch would start none and no two readings together
   between two looks say one more, as a start at need asks of
   them; `settling` where one more is
@@ -970,7 +977,8 @@ The harness mesh's messages and presence, carried between machines:
   headroom; how many cores each busy session used on each machine, in
   the middle and at the high; and flags for regrets past a tenth and for
   herds. Another machine could have taken a start only where it met
-  the work's preferences as well as the one chosen, earliest most. A
+  the work's preferences as well as the one chosen, earliest most,
+  and its work disk, filling, hadn't ordered it after. A
   start onto a rented machine being filled tightest first passed
   the roomier ones on purpose, so it
   is neither: those are counted apart,

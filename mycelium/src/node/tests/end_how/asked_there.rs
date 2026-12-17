@@ -15,6 +15,9 @@ use super::super::*;
 // What sessions use there, asked the same way.
 mod uses;
 
+// A machine's own sessions, read of its own node.
+mod own_sessions;
+
 /// What came first of a line said at a node's socket.
 #[derive(Debug)]
 enum Came {
@@ -42,6 +45,16 @@ fn standing(stands: &Value) -> Value {
 /// The words `answer` refuses in, or none where it refuses nothing.
 fn refused(answer: &Value) -> &str {
     answer["Err"].as_str().unwrap_or_default()
+}
+
+/// Puts `machine` at rest among those `skiff` links: its rest is
+/// asked and then taken.
+fn rests(skiff: &Shared<Memory>, machine: &str) {
+    assert!(
+        skiff.at_rest.ask(machine, "nothing is on it"),
+        "{machine}'s rest is asked"
+    );
+    skiff.at_rest.taken(machine, 7).expect("and taken");
 }
 
 /// A connection to `skiff`'s own socket, as any client's.
@@ -141,11 +154,7 @@ async fn a_machine_no_link_reaches_is_refused_by_name_and_one_at_rest_is_left_re
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (skiff, mut link) = skiff_linked(dir.path(), &store, &terns_end()).await;
-    assert!(
-        skiff.at_rest.ask("heron", "nothing is on it"),
-        "heron's rest is asked"
-    );
-    skiff.at_rest.taken("heron", 7).expect("and taken");
+    rests(&skiff, "heron");
 
     for machine in ["wren", "heron"] {
         let ask = on(machine, &["0f20"]);

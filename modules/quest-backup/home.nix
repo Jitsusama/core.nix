@@ -406,6 +406,18 @@ in
         # shares a group with it, which his apps don't.
         CPUQuota = "100%";
         CPUWeight = 50;
+        # A run reads the records and its repository through this unit as
+        # file pages, which came out of everyone's free memory: at 13:28Z on
+        # 17 December one grew background.slice's file pages by 895 MiB in a
+        # minute, of a peak of 1.3 GiB, free memory fell to 501 MiB, kswapd
+        # took 490,482 pages, and Joel's apps waited 5.9 ms on memory in
+        # that minute with nothing else to name it. Past this mark the
+        # kernel takes those pages back from the run instead, as it does
+        # from cadence's hour. What the run holds of its own that hour is
+        # not on record: one that needs more is slowed and swaps, and shows
+        # as a run twice as long or one ended at its two hours. No hard
+        # limit: a kill gives git no chance to take its lock files away.
+        MemoryHigh = "512M";
       };
     };
 

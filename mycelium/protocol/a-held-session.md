@@ -500,7 +500,7 @@ held session for good, on whichever machine holds it: here, or over the
 link reaching that machine (`End` above), never by SSH. The person's
 own login ends any. A session ends one only on the machine where both
 run, once that node's record of orchestrations proves it orchestrates
-the held session's quest, as an ordered carry is proved; a presence
+the held session's quest (Carrying a Quest); a presence
 naming its orchestrator proves nothing. The held session is the one
 whose presence names the hold's process or its wake file: where
 more than one of this machine's does, the asker must be proved of
@@ -721,8 +721,8 @@ by it, the one the record of ended quests names. Where more than one
 open quest goes by it, or none does and more than one ended quest
 does, nobody but the person ends it. A hold two living sessions
 claim has no one starter, as every reader of the book holds it. Either way the
-asker must be that orchestrator by every record, as an ordered carry's
-is proved: this node's record says its session goes by that address
+asker must be that orchestrator by every record:
+this node's record says its session goes by that address
 and heads that orchestrator's open quest, whose record holds the
 session, and the mesh puts it in that orchestrator's group. The
 asker's word is never taken for who it orchestrates. It must say how

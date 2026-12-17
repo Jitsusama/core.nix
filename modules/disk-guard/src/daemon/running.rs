@@ -5,9 +5,14 @@ use super::status::{Asking, Beaten, held_as_out};
 use super::{Guard, Watched};
 use crate::pool::Lookup;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::{fs, io};
+
+/// The filesystems a walk of a process's open files found one on,
+/// and why it may have more open than those, where a fault of the
+/// moment kept the walk from a file.
+pub(super) type Walked = (BTreeSet<u64>, Option<String>);
 
 /// Who runs, as a step reads them: where their processes are
 /// listed, and how the disk a file of theirs lies on is looked up
@@ -27,7 +32,13 @@ impl Running {
     /// that wouldn't answer, held a thaw off. With no disk watched
     /// there is none to find, and no file is looked up.
     pub(super) fn open_on(&self, pid: u32, watched: &BTreeMap<u64, Watched>) -> BTreeSet<u64> {
-        self.open_until(pid, |open| watched.keys().all(|disk| open.contains(disk)))
+        self.walked_on(pid, watched).0
+    }
+
+    /// As [`Self::open_on`], with why the process may have a file
+    /// open on another of them, where it may (`Self::walk`).
+    pub(super) fn walked_on(&self, pid: u32, watched: &BTreeMap<u64, Watched>) -> Walked {
+        self.walk(pid, |open| watched.keys().all(|disk| open.contains(disk)))
     }
 
     /// The filesystems process `pid` has a file open on, its files
@@ -43,17 +54,39 @@ impl Running {
         pid: u32,
         enough: impl Fn(&BTreeSet<u64>) -> bool,
     ) -> BTreeSet<u64> {
-        let mut open = BTreeSet::new();
-        let Ok(files) = fs::read_dir(self.processes.join(pid.to_string()).join("fd")) else {
-            return open;
+        self.walk(pid, enough).0
+    }
+
+    /// The walk [`Self::open_until`] makes, and why the process may
+    /// have a file open on a filesystem it didn't find: a fault of
+    /// the moment, as `parks::passing` tells one, kept it from the
+    /// folder of the process's files, from an entry of it or from
+    /// the disk a file lies on. A guard out of open files reads no
+    /// folder at all, and a writer read so had nothing open
+    /// anywhere. Why names the folder and not the file, which is
+    /// another at each try.
+    fn walk(&self, pid: u32, enough: impl Fn(&BTreeSet<u64>) -> bool) -> Walked {
+        let folder = self.processes.join(pid.to_string()).join("fd");
+        let passing = |error: &io::Error| {
+            let why = || format!("{}: {error}", crate::quoted(&folder));
+            crate::parks::passing(error).then(why)
         };
-        for file in files.filter_map(Result::ok) {
-            if enough(&open) {
-                break;
+        let (mut open, mut unread) = (BTreeSet::new(), None);
+        match fs::read_dir(&folder) {
+            Ok(files) => {
+                for file in files {
+                    if enough(&open) {
+                        break;
+                    }
+                    match file.and_then(|file| self.lies(&file.path())) {
+                        Ok(disk) => _ = open.insert(disk),
+                        Err(error) => unread = unread.or_else(|| passing(&error)),
+                    }
+                }
             }
-            open.extend(self.lies(&file.path()));
+            Err(error) => unread = passing(&error),
         }
-        open
+        (open, unread)
     }
 
     /// The disk the file a process has open at `link` lies on, held
@@ -74,15 +107,14 @@ impl Running {
     /// on no disk that can hold the step, and is looked up held by
     /// nothing. One whose name won't read may lie on any, and is
     /// held as the link itself.
-    fn lies(&self, link: &Path) -> Option<u64> {
+    fn lies(&self, link: &Path) -> io::Result<u64> {
         let look = || (self.lookup)(link);
         let held = |named: &Path| held_as_out(&self.beaten, (named, Asking::Open), look);
-        let found = match fs::read_link(link) {
+        match fs::read_link(link) {
             Ok(named) if named.is_absolute() => held(&named),
             Ok(_) => look(),
             Err(_) => held(link),
-        };
-        found.ok()
+        }
     }
 }
 
