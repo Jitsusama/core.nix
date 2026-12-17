@@ -183,10 +183,11 @@ pub fn judged_among(
     let same = |candidate: &str| {
         ready::when_same(candidate, change.as_deref()?, base_of, id_of, |base| {
             // The id only finds it: its pass speaks for the head where
-            // it makes the head's own tree.
-            same_tree(repo, (&base, candidate), (&branched, commit))
-                .then(|| shared_since(candidate, base))
-                .flatten()
+            // it makes the head's own tree, or one that differs from it
+            // in mycelium's pages alone (`ready/writers/lent.rs`).
+            let carried = same_tree(repo, (&base, candidate), (&branched, commit))
+                || ready::writers::lent::recut(repo, main, candidate, commit);
+            carried.then(|| shared_since(candidate, base)).flatten()
         })
     };
     let candidates = ready::speakers(

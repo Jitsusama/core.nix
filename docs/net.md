@@ -148,6 +148,30 @@ told as owing no such line, so a run from before the part stands for a head
 cut before it, and no date ends that. Nothing signs the folder
 (`tools/merge-net/src/ready/writers.rs`).
 
+A head made again on main keeps an earlier head's gate and second step
+where only pages are apart. On 16 December 2026 #13380 was gated three
+times because main rewrote the row above its own in `mycelium/RETRIES.md`:
+git merged the two only with a conflict in that table, and the head made
+again, its row laid by hand, owed the gate and its second step anew. So
+where the folder `WRITERS_GATE_OUT` names holds no log of the head's own,
+`ready` reads each other head's log there that is a pass of that head's,
+and lends it where git's merge of that head with the new head's base on
+main conflicts in pages alone and differs from the new head's tree in
+pages alone: the pages the road names below, and a folder's note while no
+Rust takes one in for the compiler. The earlier head's changed-checks run
+speaks for the new head by the same test, as an earlier commit of a change
+does, and what main moved since its base is weighed as before. Where a page
+differs, `mycelium-says-its-pages`, `mycelium-protocol-reads-as-one` and
+`mycelium-markdown-is-clean` are built at what the head lands as, and
+`mycelium-tree-keeps-its-rules` where a note does, so a machine that builds
+none of them lends nothing. A yes that stands on a lent pass says so: the
+head that lent it, the log and each page apart, in the line of the yes and
+in the status at GitHub. A head refused for want of its gate is told of
+each pass in the folder that lends it nothing, with the file that is no
+page. A head whose own log is in the folder is judged by it alone, and one
+whose own lines in a page differ from the earlier head's finds no second
+step (`tools/merge-net/src/ready/writers/lent.rs`).
+
 changed-checks leaves to that gate the checks
 `tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which
 build the crate again to run the tests the gate runs (`docs/testing.md`). So
@@ -187,8 +211,8 @@ Such a head is also told which of three roads it is on where main moved
 under it since their base, as `mycelium/AGENTS.md` sets them. Main moved
 none of the files it moves under `mycelium/`: a gate and a second step
 that passed stand and nothing is run again. Main moved pages alone,
-`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md`: the three
-programs that read the pages, the pages' own cases
+`PROTOCOL.md`, a page under `protocol/` or `RETRIES.md` or a row's file
+under `retries/`: the three programs that read the pages, the pages' own cases
 (`mycelium/scripts/protocol-pages-test.sh`) and rumdl are still to run on
 the merge's tree, and the library's tests with them where the head touches the
 crate's code and no earlier merge's tree was run. Main moved any other of
@@ -268,7 +292,7 @@ both moved since, no line main changed lies ten lines or fewer from one
 the head changed, in the merged file, and where one does, the file and
 both lines, the old-words list aside, which the first term holds, and,
 in the folder's pages (`PROTOCOL.md`, `RETRIES.md` and each under
-`protocol/`), two that are each rows of a table or that a blank line
+`protocol/` or `retries/`), two that are each rows of a table or that a blank line
 neither of them laid parts, which are passed over, counted and the
 nearest of each page named, since a row reads the same whatever lies
 near it, and the programs that pin a page's sentences read it with each

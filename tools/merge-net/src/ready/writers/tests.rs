@@ -11,7 +11,7 @@ const HEAD: &str = "19d3faf735635eaed94dbe97c44b0450d4a92668";
 
 /// The log's line of a run at `head` with `tip` laid over it, as the
 /// gate writes it.
-fn line(head: &str, tip: &str) -> String {
+pub(super) fn line(head: &str, tip: &str) -> String {
     format!(
         "head {head} base 414af48a954e7b837326d3226147aac810f8873b tip {tip} targets under /b\n"
     )
@@ -19,7 +19,7 @@ fn line(head: &str, tip: &str) -> String {
 
 /// What a run that ended `rc` left, its log holding `log` and closed
 /// by that end, as the gate closes it.
-fn left(rc: &str, log: &str) -> Left {
+pub(super) fn left(rc: &str, log: &str) -> Left {
     Left {
         log: Some(format!(
             "2026-12-12T13:00:00Z\n{log}the tests passed\nseconds=612\n{rc}\n"
@@ -28,12 +28,12 @@ fn left(rc: &str, log: &str) -> Left {
 }
 
 /// A change to each of `files`.
-fn change(files: &[&str]) -> Vec<String> {
+pub(super) fn change(files: &[&str]) -> Vec<String> {
     files.iter().map(|&file| file.to_owned()).collect()
 }
 
 /// A folder of this case's own, named for `case`, emptied.
-fn folder(case: &str) -> PathBuf {
+pub(super) fn folder(case: &str) -> PathBuf {
     let folder =
         std::env::temp_dir().join(format!("merge-net-writers-{case}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
