@@ -2393,6 +2393,14 @@ The lines are:
     word from what its node says to it and frames the carry with
     neither `asked` nor `checked`, which the other end refuses the
     same way.
+    `asked` may say two words more, each handed to the other end's
+    node as said: `stands`, the whole seconds from 1 to 3600 that
+    the order stands through a refusal, and `withdrawn`, true where
+    the program takes that order back, said with an empty `why`
+    (The Socket, `"CarryAsked"`). An end from before this drops
+    both. Its node then tells an order a refusal spends, and
+    refuses a taking back as a carry that says no reason, with no
+    session told.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
