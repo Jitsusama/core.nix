@@ -11,6 +11,9 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	askTold,
+	END_ASK,
+	endsOnAsk,
 	holdTold,
 	lineTyped,
 	runEnded,
@@ -142,6 +145,36 @@ describe("a line that tells a session to act", () => {
 	);
 });
 
+describe("a reply that ends on the ask to end", () => {
+	it.each([
+		["the ask alone", END_ASK],
+		["the ask after other words", `The peer is answered.\n\n${END_ASK}`],
+		["the ask on its mark", `Done so far.\n\nNeeds you: ${END_ASK}`],
+		["the ask in its quotes", `Needs you: \u00ab${END_ASK}\u00bb\n`],
+		[
+			"the ask on its mark with what makes it whole under it",
+			`Needs you: ${END_ASK}\nLed to it: the work is not mine.\nHolds up: nothing.`,
+		],
+	])("reads %s as ending on it", (_, reply) => {
+		expect(endsOnAsk(reply), reply).toBe(true);
+	});
+
+	it.each([
+		["no words", ""],
+		["other words", "A row waits on you."],
+		["the ask named before another ask", `\u00ab${END_ASK}\u00bb\n\nNeeds you: a login`],
+		["the ask reworded", "Needs you: type yes to end this session."],
+		["words after the ask on its line", `Needs you: ${END_ASK} Or say carry on.`],
+		[
+			"the ask off its mark with labelled lines under it",
+			`I once wrote: ${END_ASK}\nOptions: carry on, or rest.`,
+		],
+		["a line of its own under the ask", `Needs you: ${END_ASK}\nOr say carry on.`],
+	])("reads %s as not ending on it", (_, reply) => {
+		expect(endsOnAsk(reply), reply).toBe(false);
+	});
+});
+
 describe("a session told again that its hold stands", () => {
 	it("awaits no yes after a run a line of theirs began, where it called its end no more", () => {
 		const state = toldAndReplied();
@@ -159,6 +192,24 @@ describe("a session told again that its hold stands", () => {
 		runEnded(state, true);
 
 		expect(lineTyped(state, begins("ok"), SINCE)).toBe("takes");
+	});
+
+	it("awaits their yes anew after a reply that ended on the ask, though it called its end no more", () => {
+		const state = toldAndReplied();
+		lineTyped(state, begins("what is left undone?"), SINCE);
+		runEnded(state, true);
+
+		askTold(state, SINCE);
+
+		expect(lineTyped(state, begins("ok"), SINCE)).toBe("takes");
+	});
+
+	it("awaits it for their first line alone after such a reply", () => {
+		const state: TypedSay = {};
+		askTold(state, SINCE);
+		lineTyped(state, begins("hm"), SINCE);
+
+		expect(lineTyped(state, begins("ok"), SINCE)).toBe("not-awaited");
 	});
 
 	it("awaits their yes anew from the end of a run no line of theirs is in", () => {

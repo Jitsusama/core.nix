@@ -165,6 +165,10 @@ const logged = (
 	type: string,
 ) => entries.filter((one) => one.type === type).map((one) => one.data);
 
+/** The ask's own words, as a session is given them and a person reads them. */
+const ASK =
+	"Type yes to end this session; any other line keeps it and is taken as work.";
+
 describe.each([
 	["at home", true],
 	["on a worker machine", false],
@@ -377,6 +381,46 @@ describe("a session on a worker machine whose ask for their say stands", () => {
 			line: "go ahead",
 			read: "no-yes",
 		});
+	});
+
+	it("awaits their yes after a reply that ends on the ask again, whichever run wrote it", async () => {
+		const { runEnds, types } = await held(false);
+		await runEnds();
+		types("what is left undone?");
+
+		// A run a peer's word began ends on the ask, word for word.
+		await runEnds("stop", `The peer is answered.\n\nNeeds you: ${ASK}`);
+		types("yes");
+
+		expect(rowNow(), "their yes to that ask takes the row").toBeUndefined();
+	});
+
+	it("awaits none after a reply that names the ask's words and ends on another", async () => {
+		const { runEnds, types, entries } = await held(false);
+		const row = rowNow();
+		await runEnds();
+		types("what is left undone?");
+
+		await runEnds("stop", `I wrote «${ASK}» before.\n\nNeeds you: a login`);
+		types("yes");
+
+		expect(rowNow(), "a yes to another ask takes no row").toEqual(row);
+		expect(logged(entries, TYPED_UNREAD).at(-1)).toMatchObject({
+			line: "yes",
+			read: "not-awaited",
+		});
+	});
+
+	it("awaits none after a run that wrote the ask and was stopped", async () => {
+		const { runEnds, types } = await held(false);
+		const row = rowNow();
+		await runEnds();
+		types("what is left undone?");
+
+		await runEnds("aborted", `Needs you: ${ASK}`);
+		types("yes");
+
+		expect(rowNow(), "a run they stopped told them nothing").toEqual(row);
 	});
 
 	it("points at no row to press where none stands at their side, and awaits their yes anew", async () => {
