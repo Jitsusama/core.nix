@@ -326,6 +326,29 @@ function reworded(asked, settled) {
         says: Word.steady(said(one)), item: one }));
 }
 
+// His word on each of the folder's to-dos he has one on, by identity:
+// when he gave it (`at`, the later of his done and his put-off) and
+// whether it `stands` on that to-do as it is `asked` now. It is what
+// tells one back under his word that leaves For You as answered, as
+// under his word again, or as gone with no word of his (WaitingWord.js's
+// tended).
+function wordNow(asked, settled) {
+    const done = settled?.done ?? {};
+    const notNow = settled?.notNow ?? {};
+    const words = {};
+    for (const id of Object.keys(done).concat(Object.keys(notNow))) {
+        words[id] = { at: Math.max(done[id] ?? 0, notNow[id]?.at ?? 0), stands: false };
+    }
+    for (const one of asked) {
+        const id = identity(one);
+        if (words[id] !== undefined) {
+            const word = Word.wordOn(one, done[id], notNow[id]);
+            words[id].stands = word.gone || word.putOff;
+        }
+    }
+    return words;
+}
+
 // Joel's word on an item, added to what he's said: done, or not now, with
 // what the item says, whole, and how it is known done where it says.
 function settle(settled, item, how, at) {
@@ -457,8 +480,3 @@ function sessionOf(item, known) {
     return parked ? { session: parked, wake: true } : null;
 }
 
-
-// Stood in until the commit after this one makes it.
-function wordNow() {
-    return {};
-}

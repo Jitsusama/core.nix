@@ -46,7 +46,9 @@ pragma ComponentBehavior: Bound
 // His word on a to-do holds to what it asks of him (WaitingWord.js), so
 // one he answered waits again only when its owner raised it anew or its
 // ask reads otherwise. Each such return is told to the journal once,
-// with which of three it is, and remembered in waiting-back.json, since
+// with which of three it is, and once more as it leaves, with how long
+// it stood and whether he answered it, so a bell can be counted
+// against what came of it; and it is remembered in waiting-back.json, since
 // only some ring: one raised anew, and one put off whose time moved to
 // one that has come, once each; one whose ask changed under his put-off
 // is drawn and counted and rings nothing. None rings that is found the
@@ -494,8 +496,9 @@ Singleton {
     }
 
     // Weighs what waits against what was remembered as back under his
-    // word: the journal is told each return once, and how long one that
-    // came back silent then stood. Nothing is weighed before his words
+    // word: the journal is told each return once, and once more as it
+    // leaves, how long it stood and whether he answered it, by his
+    // words as they stand now. Nothing is weighed before his words
     // are read, since every to-do he answered would read as never
     // answered, and so as gone and come back; and the first time ever
     // waits until every source is heard whole, since what stands then
@@ -516,7 +519,9 @@ Singleton {
                 item })),
             held: held.map(one => ({ id: one.id, name: named(one.item), far: far(one.item),
                 how: one.how, says: one.says })),
-            whole
+            whole,
+            words: { home: Waiting.wordNow(asked, settled),
+                afar: Afar.wordNow(afar, afarWords) }
         }, Date.now());
         for (const line of tended.lines)
             console.info(`waiting: ${line}`);

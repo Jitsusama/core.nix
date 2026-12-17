@@ -181,6 +181,50 @@ function backLine(name, item, told) {
         + ` given on: ${asks} (${told.which}), ${bell}`;
 }
 
+// The word a return is back under, read out of what tells it apart
+// (`token`): which word, and when he gave it; null where that can't be
+// read.
+function under(kept) {
+    try {
+        const [how, at] = JSON.parse(kept.token);
+        return { how, at };
+    } catch (_unread) {
+        return null;
+    }
+}
+
+// How a return that leaves what is remembered ended, for the journal.
+// `word` is his word on that to-do now, { at, stands }, undefined where
+// he has none: given at another moment than the one it was back under,
+// he answered it; standing, it asks again as that word was given on.
+// Else, where it is `drawn` still, it waits on and is back no longer,
+// his word on it lost or held by the daemon alone; and where it isn't,
+// it left For You with no word of his, taken back by its owner or gone
+// with it.
+function ended(before, word, drawn) {
+    const was = under(before);
+    if (word !== undefined && word.at !== was?.at) {
+        return "until the person answered it";
+    }
+    if (word?.stands === true) {
+        return `until it asked again as the person's ${wordSaid(was?.how)} was given on,`
+            + " which stands";
+    }
+    return drawn ? "and waits on, no longer back under the person's word"
+        : "and left For You with no word of the person's on it";
+}
+
+// What the journal is told as a return leaves what is remembered, at
+// `now`: which of the three it was, how long it stood, and `how` it
+// ended. Before 2026-12-17 only one back silent was told as it left, in
+// one line whether he answered it or not, so a bell rung for a row its
+// session then took back could not be counted (MJ1XJC).
+function leftLine(before, how, now) {
+    const stood = ((now - before.at) / 1000).toFixed(1);
+    return `${before.name}, back${before.letter === "b" ? " silent" : ""}`
+        + ` (${before.letter}), stood ${stood} s ${how}`;
+}
+
 // Whether two memories by id hold the same, in whatever order.
 function alike(one, other) {
     const ids = Object.keys(one);
@@ -197,12 +241,17 @@ function alike(one, other) {
 // his word holds on says now, { says, far }, where that is other words
 // than his word was given on. `heard` is what waits: `rows`, each to-do
 // drawn, { id, name, far, item }; `held`, each of those his word holds
-// on, { id, name, far, how, says }; and `whole`, whether the folder's
+// on, { id, name, far, how, says }; `whole`, whether the folder's
 // (`home`) and those said on other machines (`afar`) were each heard
-// whole, so one not among them is gone rather than unread. `memory` is
-// given back itself where nothing moved.
+// whole, so one not among them is gone rather than unread; and `words`,
+// his word on each to-do he has one on, by its id, { at, stands }, the
+// folder's (`home`) apart from the far ones' (`afar`) since a key may be
+// both (Waiting.js's and WaitingAfar.js's wordNow), which tells how a
+// return that leaves ended. `memory` is given back itself where nothing
+// moved.
 function tended(memory, heard, now) {
     const { rows, held, whole } = heard;
+    const wordOf = (id, far) => (far ? heard.words?.afar : heard.words?.home)?.[id];
     const first = typeof memory?.since !== "number";
     const was = { back: memory?.back ?? {}, same: memory?.same ?? {} };
     const next = { since: first ? now : memory.since, back: {}, same: {} };
@@ -220,7 +269,13 @@ function tended(memory, heard, now) {
             continue;
         }
         const which = letter(row.item, now);
-        const still = before !== undefined;
+        // Back under another word of his than before, he answered the
+        // return remembered, and this is one more.
+        const answered = before !== undefined && under(before)?.at !== row.item.back.at;
+        if (answered) {
+            lines.push(leftLine(before, "until the person answered it", now));
+        }
+        const still = before !== undefined && !answered;
         next.back[row.id] = { token: token(row.item), letter: which,
             at: still && before.letter === "b" && which === "b" ? before.at : now,
             name: row.name, far: row.far, owed: !first && which !== "b" };
@@ -230,10 +285,9 @@ function tended(memory, heard, now) {
         const before = was.back[id];
         if (unread(before) && drawn[id] !== true) {
             next.back[id] = before;
-        } else if (before.letter === "b") {
-            const stood = ((now - before.at) / 1000).toFixed(1);
-            lines.push(`${before.name}, back silent (b), stood ${stood} s until it was answered`
-                + " or left");
+        } else {
+            lines.push(leftLine(before,
+                ended(before, wordOf(id, before.far), drawn[id] === true), now));
         }
     }
     for (const one of held) {

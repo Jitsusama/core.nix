@@ -306,6 +306,22 @@ function reworded(afar, words) {
             says: saying(item).steady, item }));
 }
 
+// His word on each far to-do he has one on, by its key, as Waiting.js's
+// wordNow gives the folder's: when he gave it and whether it stands on
+// that to-do as the daemon tells it now (`afar`).
+function wordNow(afar, words) {
+    const now = {};
+    for (const key of Object.keys(words)) {
+        now[key] = { at: words[key].at, stands: false };
+    }
+    for (const item of afar) {
+        if (stands(words[item.far.key], item)) {
+            now[item.far.key].stands = true;
+        }
+    }
+    return now;
+}
+
 // How many are served and how many of them For You draws, now and later,
 // as one line's worth: the rest are done, the folder's, or under his word.
 function counted(afar, lists) {
@@ -396,9 +412,4 @@ function sayer(item) {
     const shaped = address.length > 0 && address.length <= ADDRESS_MOST
         && ADDRESS.test(address);
     return shaped ? `the session ${address}` : "a session";
-}
-
-// Stood in until the commit after this one makes it.
-function wordNow() {
-    return {};
 }
