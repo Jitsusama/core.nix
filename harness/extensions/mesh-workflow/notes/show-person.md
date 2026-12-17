@@ -10,12 +10,12 @@ him, the act on his button, and what follows each choice, which
 the launcher shows and marks opened or cleared. The record keeps
 version 1's why and ask too, made from those, for readers that
 read only them. A look is refused that names a message's or
-quest's id, a session's address, a path or code, or runs past its
+hypha's id, a session's address, a path or code, or runs past its
 limits, since he reads it hours later without the agents' context.
-A look of any kind at a change the session or its quest proposed
+A look of any kind at a change the session or its hypha proposed
 is refused too, since he reviews no change his sessions put up
 (24 November). What was proposed is read from the session's log and
-from a record kept per quest beside the looks, written as
+from a record kept per hypha beside the looks, written as
 review_offer says each proposal on the bus, so a rollover, a /tree
 or a codemode proposal is still caught; URLs are compared by case,
 scheme, `www.` and `.diff` or `.patch` alike
@@ -38,14 +38,14 @@ change ends on the calls that review it; where this pi keeps no
 look list, or a taking back finds no look, the answer says who to
 tell or what to send. The refusals of a look said in its first
 form, which no session says through the tool, end on their rule.
-Each refusal leaves a line in its quest's `harness.log`,
+Each refusal leaves a line in its hypha's `harness.log`,
 `show_person refused:` and the refusal's first clause, which holds
 the rule and no word of the look, so which are met most can be
 counted (`tools/look-refused.ts`). The line is written when a run
 ends, never before the answer, and a refusal met again before
-then adds to its line's count; a quest whose log can't be
+then adds to its line's count; a hypha whose log can't be
 written is tried once a run, so a held lock costs the run's end
-one wait, and a session on no quest leaves none. A look whose
+one wait, and a session on no hypha leaves none. A look whose
 every choice says only when or whether to begin (Tonight, Not
 Yet, Go Ahead) asks his go, and work he asked for needs none
 (Joel, 13 December 2026: "you don't need my go for shit on the
@@ -73,12 +73,12 @@ interest. One that says none is read as interest. A look with
 choices needs the person, which is read from what it is and never
 said, so a kind said with choices is left off and the answer says
 so. Each names its `cell`, its session's own
-address, which no other session on its quest shares, for the
+address, which no other session on its hypha shares, for the
 launcher to read the cell it leads to rather than search every
 session, which it doesn't yet; the cell stays once that session
 ends, and the launcher's agents daemon is to lead an ended cell to
-its quest's own session. Pointing again at the same
-thing, from the session or another on its quest, replaces the look
+its hypha's own session. Pointing again at the same
+thing, from the session or another on its hypha, replaces the look
 in its place, naming the cell of the session that pointed last,
 the older one's id and time kept: a pull request's tabs, a diff of
 it and a fragment fold to the pull request, a page's fragment to
@@ -87,13 +87,13 @@ open; titles never fold, and any other look folded resolves as
 "replaced". A look standing, waiting or opened, at a change
 resolves itself, with `how` and `resolvedAt`, when a session
 merges or closes that change through `review_offer`; its session,
-or a later one on its quest, takes it back with `withdraw` once it
-no longer applies ("taken back"); and it goes when its quest
+or a later one on its hypha, takes it back with `withdraw` once it
+no longer applies ("taken back"); and it goes when its hypha
 concludes or retires ("its hypha ended"), as that session ends it
 or, from any session, within a minute. A look that asks nothing
 back resolves as "seen" within a minute of the person opening it,
 and carries an `expiresAt` a day after it was pointed at: past it,
-a session of its own or of its quest marks it `expired` and tells
+a session of its own or of its hypha marks it `expired` and tells
 its agent which went ([`looks-clock.ts`](../looks-clock.ts)). A look that asks for a word back names its `choices`, at
 most four short labels, kept as `choices: [{value, label}]`; the
 launcher answers it with the steer act `answer` (see [A Steer's Acts](steer-acts.md)), and the
@@ -101,13 +101,23 @@ session resolves it ("answered: <label>", with `answer` and
 `answeredAt`) and tells its agent what he picked. A look pointed
 at again keeps its id and its place, so its record counts which
 showing it is (`raised`), and an answer naming the showing it
-read is taken by no later one. A session carried to another
+read is taken by no later one. One look is laid by no session's
+call: the row a review held for the person's say is shown on
+([`held-review.ts`](../tools/held-review.ts)), which the
+review integration asks for over the bus
+(`lib/internal/session/held-review.ts`) and the mesh words itself.
+Each of its two choices carries a `bid`, the change and `post` or
+`decline`, in the look's file and on the want a machine with no
+launcher raises; the person's surface asks their node to keep that
+as their bidding before it tells the session of the pick
+(`lib/mesh/biddings.ts`). `show_person` takes no bid, so a
+session's own words never dress a choice that posts. A session carried to another
 machine takes its own standing looks with it: its done file names
 the newest sixteen, and arriving writes each into the looks folder
 there before its log is placed, as a record of a look's own parts:
 held to what a presence would say of it across machines, to words
 drawn whole, to an id of a look's shape, and to the carried
-session's own quest and cell (`lib/internal/carry/looks-along.ts`).
+session's own hypha and cell (`lib/internal/carry/looks-along.ts`).
 A session whose log rolled over into a fresh one holds the looks
 it pointed at before as its own: its start on the fresh log
 writes each one still standing over to name its new id wherever
@@ -166,9 +176,9 @@ waits for a turn that can read them.
 What that costs: a look of a session carried to a machine this
 one never hears, or whose failed carry nobody opens again, stays
 until he clears it, as every look that would go on an ending
-does while the folder of every quest's scratch is there and
-can't be read, or any name in it, a quest's or not, or the
-handover in one can't be searched, whichever quest the session
+does while the folder of every hypha's scratch is there and
+can't be read, or any name in it, a hypha's or not, or the
+handover in one can't be searched, whichever hypha the session
 was on; a look whose session's own carry left a record that is
 there and can't be read stays as long. The clock says which
 folder or file it is and the kernel's code: for a look refused
@@ -235,7 +245,12 @@ window is refused before anything is kept
 ([`look-only-window.ts`](../tools/look-only-window.ts)). Joel met
 four such rows in an hour on 16 December 2026 ("my look list sent
 me here, what is up?"), each leading to a session with nothing
-addressed to him. Two lays made them. A look of kind `terminal`
+addressed to him. Choices that give him nothing to choose, one
+alone or several whose follows all say one thing, ask nothing
+back either: such a look is laid without them, as the read it is,
+or refused where a read would be, and its session is told how a
+press that grants something is asked, with the no beside it. Two
+lays made the rows. A look of kind `terminal`
 with no choices is refused on every machine. And on a machine
 whose looks cross as wants, a look with no choices is refused
 where his launcher opens nothing of it where he reads it, by the
@@ -244,7 +259,7 @@ launcher's own test said again in
 diff, by a path or an address; a page or a change named by
 anything but `https` or a page of the reader's own sites; and a
 file none of whose words go with it, unless it is a picture whose
-whole file is kept in the session's own quest. The file is read
+whole file is kept in the session's own hypha. The file is read
 to judge it and nothing is written, but for a picture's copy,
 which is kept only where the look then stands. The refusal says
 why and what to do instead: lay the thing the session reports (a
@@ -296,19 +311,19 @@ can say what it can't open rather than open nothing.
 
 Words that are cut are not the file, so the look also says where
 the whole of it lies ([`look-copy.ts`](../look-copy.ts),
-[`copy.ts`](../../../lib/mesh/looks/copy.ts)): as `copy`, a quest's
-id, a path within that quest's folder and the file's SHA-256. A
-quest's record reaches the person's machine by the quest's share,
-from a machine that holds the quest to write; one that holds it
+[`copy.ts`](../../../lib/mesh/looks/copy.ts)): as `copy`, a hypha's
+id, a path within that hypha's folder and the file's SHA-256. A
+hypha's record reaches the person's machine by the hypha's share,
+from a machine that holds the hypha to write; one that holds it
 only to read sends nothing back, and no session sees the share
 happen, so the session is told the copy is written here and not
 that the person has it. The reader joins the id and the path onto
-its own quests folder and opens what it finds only where the hash
+its own hyphae folder and opens what it finds only where the hash
 is the one said; the look never names a path on the reader's
-machine. A file that already lies in a quest's record (its README,
+machine. A file that already lies in a hypha's record (its README,
 a document, a day of its Journey, an attachment within the limits)
 is said where it lies, text or not. Any other is copied whole into
-the session's own quest, at `attachments/looks/` under the head of
+the session's own hypha, at `attachments/looks/` under the head of
 its hash and one plain name, once however often it is pointed at.
 
 The look's own record keeps the same `copy`, and its session's
@@ -347,31 +362,31 @@ hash moves, never the place, and a record whose `copy` is not of a
 copy's shape is not read for. A copy kept under its own hash's
 name is never read again.
 
-On a cloud room the session then asks its node to share the quest
+On a cloud room the session then asks its node to share the hypha
 that keeps the file ([`shared-look.ts`](../tools/shared-look.ts)),
 by `mycelium share`, after the look is raised so a slow node holds
 no look back, and stopped with the call. The tool's answer says
 what the node said: that the machine that made the room takes the
-quest up, or the node's own words where they don't say so, with
+hypha up, or the node's own words where they don't say so, with
 what asks again and who to ask where that answers the same. A node
 new enough says how the share stands in a word, and the answer
-acts on one word alone: a quest shared only as one above another
+acts on one word alone: a hypha shared only as one above another
 is its README alone, so the answer says the file will not open on
 the person's machine, that asking again changes nothing, and to
-say so to the session's orchestrator as a finding. The word says
+send that as a finding to `need`, about the share. The word says
 when a share was made, never with whom, so under any other word
 the sentence still decides, and a word not known here gets no
 verdict. An ask
 that was refused, went unanswered or could not be run says the
-share is not known, never that the quest is unshared, since an
+share is not known, never that the hypha is unshared, since an
 earlier ask may have shared it. Off a room nothing is asked.
 
-A file said where it lies must be one its quest's carrier can
-read. The node that carries a record reads it as the quest
+A file said where it lies must be one its hypha's carrier can
+read. The node that carries a record reads it as the hypha
 folder's group, and a file written for its owner alone, as a
 screenshot is, stayed behind unsaid. So where that folder lets
 its group in and the group can't read the file, the file is
-copied as one outside a quest is, by every guard below, and is
+copied as one outside a hypha is, by every guard below, and is
 itself left as it was: pi changes no file's mode. A folder that
 lets no group in is carried as its owner, and its files are said
 where they lie.
@@ -386,7 +401,7 @@ never of text where the scrub would change a character;
 never of one a fence would hide, whatever sandbox the session
 asked; only where the session's own write tool may write; through
 no link at `attachments`, at `looks` or at the name; looked for
-and written under the quest's one lock; and never over a file of
+and written under the hypha's one lock; and never over a file of
 other bytes. What is not kept is said to the
 session with why.
 
@@ -399,11 +414,11 @@ page, a change or a diff named by an address not `https` is said
 to open nowhere else. A session reads those last two only of a
 look with choices: one that asks nothing back is refused first.
 
-Known gaps. A room that holds a quest only to read sends
+Known gaps. A room that holds a hypha only to read sends
 nothing home, so its copies are opened nowhere yet, and a room
 whose node is from before a session could ask shares nothing; the
 answer says so. Nothing
-takes a copy away while its quest stands, and since a short
+takes a copy away while its hypha stands, and since a short
 file is copied too, there are more of them. A file written
 again after it is pointed at has another hash until it has stood
 a minute and the clock has come round, and for good where the

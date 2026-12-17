@@ -6,6 +6,11 @@ What `../ledger.rs` keeps in files of their own:
   where it names a file beside it that they stand in: how such a
   ledger is read, what a build that writes one is held to, and the
   files taken away once the ledger is gone.
+- `bound.rs`: what a ledger holds of other machines and of
+  workers, bound to the files this machine holds.
+- `heard.rs`: what another machine says it holds of a quest's
+  files, entered without a copy of that machine's column where
+  the word changes nothing.
 - `lies.rs`: where a quest's files lie in the folder of this
   machine's ledgers.
 - `part.rs`: the parts of a ledger its copies share, each copied
@@ -17,14 +22,21 @@ What `../ledger.rs` keeps in files of their own:
   process keeps as read where the file is the one it read, and
   opened only where it isn't.
 - `since.rs`: what moved of a ledger since it was last written
-  whole, kept as lines in a file beside it: what a keep writes,
-  how a read takes the whole and its lines, and where the ledger
-  is written whole again. `since/` holds what is said and kept of
-  lines a read passes over, what moved under a map's keys, a
-  whole's number, and the journal a node may keep of every
-  ledger's lines, which this build reads.
+  whole, kept as lines in the journal its node keeps of every
+  ledger's: what a keep writes, how a read takes the whole and
+  its lines, those of a file a node from before the journal left
+  beside it too, and where the ledger is written whole again.
+  `since/` holds the journal, its turn and what a watch hears of
+  it, what is said and kept of lines a read passes over, what
+  moved under a map's keys, and a whole's number.
 - `stamp.rs`: what tells one written ledger's file from another
   without reading it.
+- `stretches.rs`: a map by file held in stretches of its keys,
+  each shared by the copies of a ledger until one changes a key
+  of it, so a change of one file among thousands copies one
+  stretch and a compare of two copies passes by what both hold.
+- `tried.rs`: when a ledger held back because its write failed
+  is tried again.
 - `workers.rs`: what a worker given a quest says it holds of this
   machine's copies: which copy its next write is built on, and
   which file it holds cut to nothing; and which files of the record

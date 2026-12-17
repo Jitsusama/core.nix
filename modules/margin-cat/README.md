@@ -169,13 +169,15 @@ away its body is none, one and two pixels on over the turn's three
 drawings and its trot is whole from the first stride; coming round it
 is one, two and two on, and down, where it used to pivot, creep, trot,
 creep and pivot. With a letter in its jaws it turns the same, and with
-its bag on as it turns from her to go and as it turns to run after her
-or along its top, wherever it sets off at once (`Rounds.about`); with
-her to watch first it turns where it stands. It
+its bag on wherever a trot begins or ends in a turn (`Rounds.about`):
+as it turns from her to go, to run after her or along its top, and as
+it comes round to her after a way in by her other side, at a column's
+end, and where her seat moved along its top. Only with her to watch
+first, and up from its sit as it waits, does it turn where it stands.
+Turned from her to go by the air with no room for a trot to where it
+would spring from, it springs from where the turn leaves it: it crept
+those two pixels. It
 sits side on, turned to her and the pile, wags, and looks up at her.
-Known wrong: its turn to her after a way in and its turn at the end of
-a trot to a column's end are on the spot yet, and its way out by the
-air after a turn sets off at a creep.
 
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
 a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
@@ -221,14 +223,24 @@ doesn't go after her; sat with its bag on it blinks as it waits
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,
 and sits up holding the letter out inside two and a half seconds of
-getting there; a forepaw flicks the others out of the bag, drawn back
-and then reached, and they slide out all together inside a third of a
-second as it goes to sit (`MarginCatFollows.js`'s `sweeps`). Those that
-come later, as it sits holding one out, still slide out by themselves
-as it wags, and a pile that waited to close up, its top letters dealt
-with while its jaws were full, closes up as they come, two pixels a
-frame with them, so they lie where the pile's next letters do however
-often letters go and come. Come by her other side, it turns to her
+getting there; a forepaw sweeps the others out of the bag, drawn back
+as they start under its lip and reached as they go, on them until the
+last lies still, and only then does it turn to go and sit
+(`MarginCatFollows.js`'s `sweeps`, the rake it packs with played the
+other way). Those that come later, as it sits holding one out, it
+fetches (Joel, 2026-12-14: "I want them to be brought in"): up with
+the letter in its jaws, to its bag at a hurry, the same sweep, and back
+to its seat at its own pace to hold the letter out again, three
+seconds in all, the new one lying still after 1.1 (`Posts.slips`).
+They slid out by themselves while it wagged at its seat, 25 pixels
+off. What else comes on its way to the bag goes out under the one
+sweep; and from its seat it fetches no more than once in ten seconds
+(`Posts.fetches`), so a burst of letters is one trip and never a puppy
+shuttling: the ones that wait are in its bag, unseen, for those
+seconds. A pile that waited to close up, its top letters dealt
+with while its jaws were full, closes up under the same sweep, two
+pixels a frame with them, so they lie where the pile's next letters do
+however often letters go and come. Come by her other side, it turns to her
 where the bag goes with both, the letter laid over it for the one
 drawing square on. Where it has no way in, her top ending short of the bag's place, or
 its bag is on beside her with no letter held, that letter is the first
@@ -284,7 +296,7 @@ first and of trotting till she sits, it takes the way that's there
 sooner. Her plan is only
 a plan, so the view holds it in the drawing it's in, never in the air,
 wherever its next would be nearer her than the bag's place
-(`MarginCatLedge.qml`'s `crowds()`). The pile lies on the side it comes
+(`MarginCatWaits.js`'s `crowds()`). The pile lies on the side it comes
 from, since it never passes her. Packed as she's 200 pixels ahead, it
 halts about a second and a half after she sits, and the pile is laid a
 second and a half after that. Where she changes her mind as it runs,
@@ -292,8 +304,48 @@ bound for another seat or for none it can run to, its run is cut short
 where it is, on her ground and never in the air: stood, through its
 gather where it galloped, and its hail, a third of a second, and it's
 set after her anew from there (`strays()`, `Follows.stops`), so it never
-runs on past her to a seat she left for another. Known wrong: while
-niri scrolls her window under her it's drawn where the tops will rest.
+runs on past her to a seat she left for another.
+
+Where niri scrolls the strip under its run, the keys gone on to a
+column off the glass, its run stands (Joel, 2026-12-16 19:24Z: "the
+puppy is not racing across the screen, he jumps up and down from the
+top"). The window her seat is counted from is the witness, said by her
+screen with its id (`sat`): moved across in its column, at its top and
+its size, it's a scroll (`Waits.scrolled`), and all the ledge keeps of
+the screen goes over by that one vector in the turn it's heard
+(`Waits.shifted`), so what it's about stands against the tops, nothing
+cut and nothing planned anew, an arc over a gap landing where it would
+have. The whole ledge is drawn a lag short of there, closing on niri's
+spring (`aside`), by her screen where she rides. Nothing is settled
+until her screen has said her way anew, a report or two and a tenth of
+a second at most (`stale()`), and it's held in its drawing meanwhile.
+A run isn't cut while any of it is off the glass: it plays on, so the
+puppy runs into sight by its own run, and is cut once it's whole in
+sight. Only where its run ends with it wholly off the glass is it taken
+as gone, to come in along the tops from that edge. Sat by her row as
+her window rides, she carries it herself (`Letters.reads`), and all
+else the ledge keeps goes with it; wholly off the glass too, two steps
+of the keys at a tap, where the row is gone only once it's out of
+sight, to come as a first time along the tops.
+
+Off for a seat that's said, the seat she left may be nowhere, its
+window scrolled off the glass, and the ground the ledge is drawn on
+stands all the same (a real niri, 2026-12-17: six of six such changes
+lost the puppy, to come anew by the air). Caught by a scroll as she
+walked off, she rides it, the row hers no longer: nothing is settled
+while she rides, so what the puppy was about plays on beside the
+strip, off the glass with it where that goes, and it's set after her
+from there as she walks on. Her way is said anew by then from the top
+she's over, or as a walk in from the glass's edge, so the top it packed
+on is none of hers: that top is ground to run from all the same, before
+hers where it's a leap from them, with the tiles between where none
+are said (`Waits.grounds`), and it runs into sight by its own run.
+Known wrong: a top only cut by the glass
+is no ground to a way that climbs or to a first coming, which her
+screen tells only of tiles whole on the glass, so there it goes by the
+air; and a column opened, closed or resized beside hers as it runs
+moves the tops by more than one vector, which it takes as her mind
+changed.
 
 Where her way climbs or drops, as to a stack's lower window, the next
 column's or a floating one, it can't climb as she does, and it goes
@@ -419,7 +471,7 @@ a second after she sits; its landing is its hail, which she glances at.
 The bag comes off at once, the pile comes out in one tug, two for a
 fan, and one shove of its nose takes it home: laid about 1.8 seconds
 after she sat, and then it goes to its seat as ever. With a letter
-waited on it lands with that in its jaws, flicks the rest out and
+waited on it lands with that in its jaws, sweeps the rest out and
 hurries to its seat with it: held out inside two seconds of her
 sitting. On a long walk of hers the pile is away for her walk and two
 seconds more, the puppy out of sight; onto a stack's lower window it

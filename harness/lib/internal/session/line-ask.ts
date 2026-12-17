@@ -19,10 +19,10 @@
  * they are not (`extensions/mesh-workflow/steer.ts`).
  */
 
+import { LINE } from "./took.ts";
 import type { AskedWant } from "./wants.ts";
 
-/** What an ask's `take` answers of words it leaves to be handed on as a line. */
-export const LINE = "line";
+export { LINE };
 
 /** The ask of no choices that takes words, and leaves them to be handed on. */
 export const LINE_ASK: AskedWant = {

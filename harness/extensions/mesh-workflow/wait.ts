@@ -46,7 +46,9 @@ import {
 	waitingOff,
 	withVerdicts,
 } from "../../lib/mesh/waiting.ts";
+import { isLaid } from "../../lib/mesh/waiting-laid.ts";
 import { judgingOwn, type OwnJudging } from "./peer/own-checks.ts";
+import { firstRaising, type SaidAgain } from "./tools/wait-first-raised.ts";
 
 /** Where what waits on the person is kept, and whose it is here. */
 export interface Waiting {
@@ -189,7 +191,7 @@ export function settleFromVerdicts(waiting: Waiting, now = new Date()): void {
 }
 
 /** What mesh_wait is given. */
-export interface WaitParams {
+export interface WaitParams extends SaidAgain {
 	readonly id: string;
 	readonly title?: string;
 	readonly why?: string;
@@ -268,6 +270,24 @@ function unreachedSaid(ready: boolean): string {
  */
 const RELAYED =
 	"The person's steward was told of it, and nothing confirms it is at the person's side. Settle it with done: true once it no longer waits.";
+
+/**
+ * What an item's answer says first on a worker machine where it is
+ * said again and its last saying was marked laid at the person's side
+ * (lib/mesh/waiting-laid.ts): the mark was that saying's, so this one
+ * is unconfirmed until their machine's daemon says the word for it.
+ */
+const LAID_BEFORE =
+	"As it was last said it stood laid at the person's side, by the word of their machine's to-do daemon; said anew, this saying is not confirmed there until that daemon says so again.";
+
+/**
+ * What such an item's answer says where its steward was told nothing
+ * of it as it now stands. It names no look to lay: the daemon that
+ * laid it reads this saying by the same road, and a look beside it
+ * would be a second row for one thing.
+ */
+const LAID_BEFORE_UNREACHED =
+	"The person's steward was told nothing of it as it now stands. Settle it with done: true once it no longer waits.";
 
 /** The number `was` was last said under: none where its file has none. */
 function sayings(was: WaitingItem | undefined): number {
@@ -552,6 +572,8 @@ export function waitOnPerson(
 			`Nothing was kept: ${badTime} is a time, such as 2026-10-31T09:00:00-04:00, not ${params[badTime]}.`,
 		);
 	}
+	const first = firstRaising(params, id, quest, waiting.folder, now);
+	if (first !== undefined && "refused" in first) return refused(first.refused);
 	const steps = (params.steps ?? []).map((step) => step.trim());
 	if (steps.some((step) => step === "")) {
 		return refused("Nothing was kept: a step is a few words, never empty.");
@@ -569,9 +591,10 @@ export function waitOnPerson(
 	const machine = params.machine?.trim();
 	const owner = waiting.owner?.();
 	const fenceNow = waiting.fence?.() ?? "";
-	const { before, items, item } = locked(() => {
+	const { before, items, item, wasLaid } = locked(() => {
 		const before = waitingOf(waiting.folder, quest);
 		const was = before.find((one) => one.id === id);
+		const wasLaid = was !== undefined && isLaid(was);
 		const item: WaitingItem = {
 			id,
 			title: (params.title ?? "").trim(),
@@ -597,28 +620,47 @@ export function waitOnPerson(
 			...(owner
 				? { owner, wrote: { session: owner.session, fence: fenceNow } }
 				: {}),
-			raisedAt: was?.raisedAt ?? now.toISOString(),
+			// Its ask's first raising, where it says again another's item
+			// and is new: the person's word on one that stands holds only
+			// while its time does, so that one keeps the time it bore.
+			raisedAt: was?.raisedAt ?? first?.at ?? now.toISOString(),
+			...((first?.of ?? was?.saysAgain)
+				? { saysAgain: first?.of ?? was?.saysAgain }
+				: {}),
 			// Its time, so a settle and a raise again give no number twice.
 			said: Math.max(sayings(was) + 1, now.getTime()),
 			checkedAt: now.toISOString(),
 		};
-		return { before, item, items: addWaiting(waiting.folder, item, now) };
+		const items = addWaiting(waiting.folder, item, now);
+		return { before, item, items, wasLaid };
 	});
 	waiting.heard?.(items);
 	const replaced = before.some((one) => one.id === id);
 	const unjudged = existsSync(verdictsFile(waiting.folder))
 		? ""
 		: unjudgedOf(item.ready ? undefined : readyWhen, doneWhen);
-	const what = `as waiting on the person: ${item.title} (${item.minutes} min).`;
+	// The time kept, which is the item's own where it stood already.
+	const since =
+		first === undefined
+			? ""
+			: item.raisedAt === first.at
+				? ` ${first.said}`
+				: ` It waits since ${item.raisedAt} as before: an item that stands keeps its time, since the person's word on it holds only while that time does. That it says again ${first.of}, first raised at ${first.at}, was kept beside it. Say that time in its why where the person should read it.`;
+	const what = `as waiting on the person: ${item.title} (${item.minutes} min).${since}`;
 	const head = `${replaced ? "Replaced" : "Kept"} ${id} ${what}`;
 	// Written is all that is known of it where no launcher reads the file.
 	const wrote = `Wrote ${id}${replaced ? " anew" : ""} on this machine ${what}`;
 	return {
 		text: `${head} The launcher shows it${item.ready ? " in Needs You now, since it is ready" : " under Later until it is ready"}, and it clears itself once ${saidOf(doneWhen)}. Settle it sooner with done: true.${unjudged}`,
-		far: {
-			relayed: `${wrote} ${RELAYED}${unjudged}`,
-			unreached: `${wrote} ${unreachedSaid(item.ready)}`,
-		},
+		far: wasLaid
+			? {
+					relayed: `${wrote} ${LAID_BEFORE} ${RELAYED}${unjudged}`,
+					unreached: `${wrote} ${LAID_BEFORE} ${LAID_BEFORE_UNREACHED}`,
+				}
+			: {
+					relayed: `${wrote} ${RELAYED}${unjudged}`,
+					unreached: `${wrote} ${unreachedSaid(item.ready)}`,
+				},
 		items,
 		written: true,
 		kept: { item, again: replaced },

@@ -1,5 +1,4 @@
 # shellcheck shell=bash # package.nix reads it into provider.sh, before its dispatch.
-# shellcheck disable=SC2154 # provider.sh, which holds it, sets project, prefix, shapes and gib.
 # gcp-provider's list, which says every machine rented here, whoever
 # asked for it and whichever machine made it:
 #
@@ -60,6 +59,11 @@
 # why: a list cut short would read as machines gone. A project renting
 # nothing says no line and ends 0, so only how it ended tells that from
 # a read that failed.
+
+# What provider.sh, which holds this, sets above it, each asked for
+# here, so shellcheck takes any other name left unset for a mistake.
+: "${project:?provider.sh sets it}" "${prefix:?provider.sh sets it}" \
+  "${shapes[0]:?provider.sh sets it}" "${gib:?provider.sh sets it}"
 
 list_machines() {
   local said answer ended=0 why="" line as=() table lines

@@ -1617,8 +1617,11 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
         shell.launcher_until(all_found)
         shell.made_settled("agents")
         listed = made_by_agents(shell) - before
+        # The last of them named, so a run that makes more says which: a count of 26 for a
+        # dozen cells told nothing of the two past each cell's row and its Return.
         assert listed <= ROW_AND_RETURN * len(cells), (
-            f"a letter more in Agents made {listed} rows for {len(cells)} cells found"
+            f"a letter more in Agents made {listed} rows for {len(cells)} cells found, "
+            f"the last of them: {made_lately(shell)}"
         )
         before = made_by_agents(shell)
         lay("DRFT01", cells["DRFT01"], {**quiet, "usage": {**FULL, "day": today}})
@@ -3321,22 +3324,23 @@ def test_place_opens_the_place_of_agents_a_link_names_and_nothing_for_none(
 ) -> None:
     """Place and what a link says after its scheme opens that place of Agents, stepped into.
 
-    A page points at where a thing is read whole: Agents itself, Health or Footprint, and a
-    cell's page, which Talk's link to the cell never opened (the seam's What the Shell Does;
-    mycelium-link's own cases hold what a link may say). A place nothing here has is said as
-    one the launcher hasn't, and opens nothing.
+    A page points at where a thing is read whole: Agents itself, Health or Footprint, the
+    node's own cost under Footprint, and a cell's page, which Talk's link to the cell never
+    opened (the seam's What the Shell Does; mycelium-link's own cases hold what a link may
+    say). A place nothing here has is said as one the launcher hasn't, and opens nothing.
     """
     for said, held in (
         ("/", ["agents"]),
         ("health", ["agents", "Health"]),
         ("footprint", ["agents", "Footprint"]),
+        ("footprint/node", ["agents", "Footprint", "The Node Itself"]),
         ("cell/LISTEN/page", ["agents", "Cells", "Listening Quest"]),
     ):
         did = followed(shell, "place", said)
         assert did["done"], did
         shell.launcher_until(at_place(held))
         shell.close_launcher()
-    for said in ("cell/GONE01/page", "spend", "cell/LISTEN"):
+    for said in ("cell/GONE01/page", "spend", "cell/LISTEN", "footprint/disk"):
         did = followed(shell, "place", said, quiet=False)
         assert did == {"error": f"the launcher has nothing called {said}"}, did
         assert not shell.showing()["open"], shell.showing()
@@ -3511,7 +3515,7 @@ def test_a_landing_holds_its_cell_second_a_step_to_its_page_that_keeps_his_place
 # What the foot says of a carry step naming a session whose row offers no Carry Home.
 NO_CARRY_HOME = (
     "the link named a session with no Carry Home to open: one is listed only while it"
-    " runs on another machine in reach, on a quest, and a session runs on this machine"
+    " runs on another machine in reach, on a hypha, and a session runs on this machine"
 )
 NOT_HERE = "its session isn't here: it has ended, or runs where this launcher can't see it"
 NOT_HEARD = (

@@ -306,7 +306,7 @@ fn a_window_of_one_row_is_all_the_cell_s() {
         came: Came::Named,
         shut: Vec::new(),
         tells: true,
-        waits: Some(Waits::new()),
+        waits: Some((Waits::new(), Vec::new())),
         last: Last::default(),
         shows: Shows::default(),
         seen: Seen::default(),

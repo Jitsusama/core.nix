@@ -123,7 +123,7 @@ function owners(index, named) {
     }
     const keys = Object.keys(index);
     for (const quest of named) {
-        const short = !quest.startsWith("QEST-");
+        const short = !quest.startsWith("QEST-") && !quest.startsWith("HYPH-");
         const key = short
             ? keys.find(one => one === QUEST_KEY + quest
                 || (one.startsWith(QUEST_KEY) && one.endsWith(`-${quest}`)))

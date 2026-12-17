@@ -34,7 +34,6 @@
 use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -53,20 +52,17 @@ use crate::steer::Steer;
 use crate::wire::{Entered, Ran, Reply, Response, Run, Start};
 
 mod again;
+mod crossed;
 mod feeds;
 mod readers;
 mod said;
 mod says;
 mod unread;
 
+use crossed::Crossed;
 use readers::Readers;
 pub use said::{Carries, Newer};
 use says::carries;
-
-/// How long a link waits for its node to answer that it carries the
-/// link's asks, before it hangs up and asks again: a node that took the
-/// call and never answers would otherwise hold the asks for good.
-const ANSWERED_WITHIN: Duration = Duration::from_secs(5);
 
 /// What a link's asking of its node last knew of whether a node is
 /// there, which a start held for it goes by
@@ -118,32 +114,6 @@ enum Pieces {
     Entered(mpsc::Receiver<Entered>),
 }
 
-/// A piece of what a run or a session's entries say, as the node
-/// hands it on from a link the other machine dialled.
-trait Crossed: super::Piece {
-    /// What its asker hears where the ask made of `machine` is let
-    /// go before it ended.
-    fn let_go(machine: &str) -> Self;
-}
-
-impl Crossed for Ran {
-    fn let_go(machine: &str) -> Self {
-        Self::Failed(format!(
-            "the run asked of {machine} was let go before it ended: its link here dropped, or \
-             said more of it than was taken"
-        ))
-    }
-}
-
-impl Crossed for Entered {
-    fn let_go(machine: &str) -> Self {
-        Self::Failed(format!(
-            "the entries asked of {machine} were let go before they ended: its link here \
-             dropped, or said more of them than was taken"
-        ))
-    }
-}
-
 /// Something the node asks of the other machine, as it crosses the socket.
 #[derive(Debug, Serialize, Deserialize)]
 enum Carried {
@@ -166,10 +136,19 @@ enum Carried {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
     },
+    Regrow {
+        session: String,
+        by: crate::wire::By,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asker: Option<String>,
+    },
     Weigh {
         start: Box<Start>,
     },
     Stands {
+        sessions: Vec<String>,
+    },
+    Uses {
         sessions: Vec<String>,
     },
     Stops(crate::stop_kept::Act),
@@ -234,8 +213,10 @@ impl Carried {
             Asked::Stood => Self::Stood,
             Asked::Stays { lift } => Self::Stays { lift },
             Asked::Unbegun { session, held } => Self::Unbegun { session, held },
+            Asked::Regrow { session, by, asker } => Self::Regrow { session, by, asker },
             Asked::Weigh { start } => Self::Weigh { start },
             Asked::Stands { sessions } => Self::Stands { sessions },
+            Asked::Uses { sessions } => Self::Uses { sessions },
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -305,8 +286,10 @@ impl Carried {
             Self::Stood => Asked::Stood,
             Self::Stays { lift } => Asked::Stays { lift },
             Self::Unbegun { session, held } => Asked::Unbegun { session, held },
+            Self::Regrow { session, by, asker } => Asked::Regrow { session, by, asker },
             Self::Weigh { start } => Asked::Weigh { start },
             Self::Stands { sessions } => Asked::Stands { sessions },
+            Self::Uses { sessions } => Asked::Uses { sessions },
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {
@@ -1066,7 +1049,7 @@ async fn carry(
     let (reading, mut writing) = UnixStream::connect(node).await?.into_split();
     let mut lines = BufReader::new(reading).lines();
     write(&mut writing, &carries(machine, copies)).await?;
-    let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
+    let first = tokio::time::timeout(again::ANSWERED_WITHIN, lines.next_line())
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "the node didn't answer"))??
         .ok_or_else(|| io::Error::other("the node hung up"))?;
@@ -1186,10 +1169,12 @@ mod tests {
     mod fed;
     mod out_of_shape;
     mod quests;
+    mod regrows;
 
     use std::pin::Pin;
     use std::sync::{Arc, OnceLock};
     use std::task::{Context, Poll};
+    use std::time::Duration;
 
     use serde_json::json;
     use tokio::io::{DuplexStream, ReadHalf, WriteHalf};

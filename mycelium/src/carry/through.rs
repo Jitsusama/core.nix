@@ -31,11 +31,15 @@ use crate::share::tree::content;
 use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Tell};
 
 mod bulk_asked;
+mod for_a_program;
 mod looks;
 mod mark_named;
-mod may_be_given;
+pub(crate) mod may_be_given;
 mod named_in;
 mod pi_carry_said;
+mod stands;
+pub use for_a_program::{asked_for_a_reason, asked_withdrawn};
+pub use stands::Stands;
 
 /// How long between looks at what a carry waits for, once a wait
 /// has run a while ([`looks::Looks`]).
@@ -141,6 +145,9 @@ pub struct Through {
     /// When the carry began, before any session was told: a refusal
     /// saying a time before this is an earlier carry's.
     began: jiff::Timestamp,
+    /// The order its sessions were told, where it stands through a
+    /// refusal ([`Self::standing`]).
+    standing: Option<Arc<Stands>>,
     /// The hash of each done file as [`Hands::done`] last read it, by
     /// session: what a start's mark says the start was of, whatever
     /// stands at the done file's name once the start has answered.
@@ -226,6 +233,7 @@ impl Through {
             gave: Gave::Nothing,
             proven: false,
             began: jiff::Timestamp::now(),
+            standing: None,
             read: BTreeMap::new(),
             strays: BTreeSet::new(),
             unread: Vec::new(),
@@ -257,6 +265,14 @@ impl Through {
     #[must_use]
     pub fn since(mut self, began: jiff::Timestamp) -> Self {
         self.began = began;
+        self
+    }
+
+    /// These hands, for sessions told an order that stands as
+    /// `standing` says: a refusal of it is waited out.
+    #[must_use]
+    pub fn standing(mut self, standing: Option<Arc<Stands>>) -> Self {
+        self.standing = standing;
         self
     }
 
@@ -506,7 +522,7 @@ pub fn session_for_asked(
     if shares.given_a_session(to, quest) || shares.given_to_write(to, quest) {
         return Ok(false);
     }
-    let (read, whole) = (shares.given(to, quest), shares.given_attachments(to, quest));
+    let read = shares.given(to, quest);
     let begun = match shares.begun_read(quest) {
         Ok(false) => false,
         _ if read => false,
@@ -538,11 +554,6 @@ pub fn session_for_asked(
              carry again once it can be: {error}"
         )
     })?;
-    let less = if whole {
-        ", and is sent its attachments whole no more"
-    } else {
-        ""
-    };
     let ungated = if begun {
         ", as one that began it too, a worker having begun it, so no gate it asks of it \
          is answered"
@@ -551,7 +562,7 @@ pub fn session_for_asked(
     };
     said!(
         "mycelium: {to} is given a seat on {quest}{ungated}, for the carry there asked of \
-         {}{less}; it stays so{}, until the quest ends or \
+         {}; it stays so{}, until the hypha ends or \
          `mycelium unshare {quest} --from {to}`",
         crate::declared::controls_escaped(from),
         if read {
@@ -675,7 +686,7 @@ pub fn asked_as_stopped(shares: &Places) {
             said!(
                 "mycelium: {to} stays marked as one that began {quest} too, by a carry \
                  asked of {from} which this node has no answer to: no gate it asks of \
-                 the quest is answered, and taking its seat back by hand leaves that \
+                 the hypha is answered, and taking its seat back by hand leaves that \
                  mark"
             );
         }
@@ -737,8 +748,8 @@ pub fn takes_home(
             Ok(Some(secret)) => {
                 return Err(format!(
                     "{quest} isn't asked back from {asked}: {} names a secret, and taking \
-                     what {asked} hands over shares the quest's handover here, of which a \
-                     worker given the quest to write may then be sent any file. {runs_on}; \
+                     what {asked} hands over shares the hypha's handover here, of which a \
+                     worker given the hypha to write may then be sent any file. {runs_on}; \
                      take the secret out and ask again",
                     secret.display()
                 ));
@@ -773,7 +784,7 @@ pub fn takes_home(
     said!(
         "mycelium: {quest}'s handover isn't marked as taken from {from} for the carry back \
          asked of it: {error}; where {from} is served as no worker here, it crosses as the \
-         rest of the quest does"
+         rest of the hypha does"
     );
     Ok(())
 }
@@ -1057,7 +1068,8 @@ impl Hands for Through {
     fn refused(&mut self) -> Result<Vec<Refused>, String> {
         let (refused, unread) = looked(&self.handover, self.began)?;
         self.refusals_unread = unread;
-        Ok(refused)
+        let standing = self.standing.clone();
+        stands::waited_out(standing.as_deref(), refused, self)
     }
 
     fn refusals_unread(&mut self) -> Vec<(String, String)> {
@@ -1225,7 +1237,7 @@ impl Hands for Through {
     }
 
     fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
-        debug_assert_eq!(quest, self.quest, "a carry shares its own quest");
+        debug_assert_eq!(quest, self.quest, "a carry shares its own hypha");
         self.gave = Gave::Nothing;
         self.looks.anew();
         let scratch = ["handover".to_owned()];
@@ -1314,14 +1326,14 @@ impl Hands for Through {
                 if given.is_ok() {
                     self.gave = if own { Gave::Own } else { Gave::Stood };
                     let unless = if own {
-                        "this carry takes it back if it can't share the quest there, and \
+                        "this carry takes it back if it can't share the hypha there, and \
                          otherwise it"
                     } else {
                         "it"
                     };
                     said!(
                         "mycelium: {quest} given to {to}, {what}, to write, for a carry; \
-                         {unless} stays so until the quest ends or `mycelium unshare {quest} \
+                         {unless} stays so until the hypha ends or `mycelium unshare {quest} \
                          --from {to}`"
                     );
                     // A person's word took it back and none gave it
@@ -1584,43 +1596,21 @@ struct Refusal {
 /// carry may still be under way ([`asked_and_lost`]); or when it
 /// refuses, in the node's own words.
 pub fn asked_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
-    asked_of_its_node(socket, (quest, to), None)
+    asked_of_its_node(socket, (quest, to), serde_json::json!({"ask": "carry"}))
 }
 
-/// Asks the node at `socket` to have `quest`'s sessions carried to
-/// the machine `to` from the one they run on, for the reason `why`,
-/// over the daemon interface ([`crate::daemon`]): [`asked_back`]'s
-/// ask said with `why`, as a program asks it. The node judges who
-/// asks: it carries them itself where they stand on its machine, and
-/// else asks their machine once and answers what its node answered.
-/// Ending this wait stops no carry a node began.
-///
-/// # Errors
-///
-/// As [`asked_back`] says.
-pub fn asked_for_a_reason(
-    socket: &Path,
-    (quest, to): (&str, &str),
-    why: &str,
-) -> Result<Value, String> {
-    asked_of_its_node(socket, (quest, to), Some(why))
-}
-
-/// What the node at `socket` answers a carry of `quest` to `to`
-/// asked over the daemon interface, with `why` where one is given.
+/// What the node at `socket` answers `carry`, an ask of the daemon
+/// interface, said of `quest` and the machine `to`.
 fn asked_of_its_node(
     socket: &Path,
     (quest, to): (&str, &str),
-    why: Option<&str>,
+    mut carry: Value,
 ) -> Result<Value, String> {
     use std::io::{BufRead, BufReader, Write};
     let at = socket.display();
     let mut node = std::os::unix::net::UnixStream::connect(socket)
         .map_err(|error| format!("no node answers at {at}: {error}"))?;
-    let mut carry = serde_json::json!({"id": 1, "ask": "carry", "quest": quest, "to": to});
-    if let Some(why) = why {
-        carry["why"] = why.into();
-    }
+    (carry["id"], carry["quest"], carry["to"]) = (1.into(), quest.into(), to.into());
     for ask in [serde_json::json!({"id": 0, "ask": "hello"}), carry] {
         writeln!(node, "{ask}")
             .map_err(|error| format!("the node at {at} wasn't asked the carry: {error}"))?;
@@ -1656,7 +1646,7 @@ fn asked_of_its_node(
 fn asked_and_lost(quest: &str, to: &str, how: &str) -> String {
     format!(
         "the node was asked to carry {quest} to {to}, and {how}; the carry may still be \
-         under way in the node: `mycelium sessions` says where the quest's sessions run"
+         under way in the node: `mycelium sessions` says where the hypha's sessions run"
     )
 }
 
@@ -5318,7 +5308,7 @@ mod tests {
         session_for_asked(&places, asked, &made("osprey"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("osprey", quest),
-            "a room is served only what it was given, so it is given a seat on the quest \
+            "a room is served only what it was given, so it is given a seat on the hypha \
              a carry asked of another node brings it, and what its session writes comes back"
         );
 
@@ -5346,7 +5336,7 @@ mod tests {
         session_for_asked(&places, asked, &made("heron"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("heron", quest),
-            "a room given the quest only to read is given the seat too"
+            "a room given the hypha only to read is given the seat too"
         );
 
         places
@@ -6074,7 +6064,7 @@ mod tests {
         };
         assert!(
             says([anchor, "a person stopped sharing it here"])
-                && says([beacon, "only for the quests under it"])
+                && says([beacon, "only for the hyphae under it"])
                 && says([
                     harbour,
                     "id_ed25519 in its handover here names a secret, which a machine given a \
@@ -8147,7 +8137,7 @@ mod tests {
             Err(format!(
                 "the node was asked to carry {QUEST} to skiff, and hung up before it \
                  answered; the carry may still be under way in the node: `mycelium \
-                 sessions` says where the quest's sessions run"
+                 sessions` says where the hypha's sessions run"
             )),
             "and a node that hangs up is said to have, with the carry maybe still going"
         );
@@ -8766,8 +8756,8 @@ mod tests {
                 .cloned()
                 .collect()
         };
-        let takes = "this carry takes it back if it can't share the quest there, and otherwise \
-                     it stays so until the quest ends or";
+        let takes = "this carry takes it back if it can't share the hypha there, and otherwise \
+                     it stays so until the hypha ends or";
         let before = crate::lines::said().len();
         hands.share(quest, "tern").expect("given");
         let said = lines(before);
@@ -8782,7 +8772,7 @@ mod tests {
         assert!(
             said.len() == 1
                 && !said[0].contains("takes it back if")
-                && said[0].contains("; it stays so until the quest ends or"),
+                && said[0].contains("; it stays so until the hypha ends or"),
             "of one a person made, only that it stays: {said:?}"
         );
     }

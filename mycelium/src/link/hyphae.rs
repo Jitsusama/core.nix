@@ -15,10 +15,10 @@
 //! is, so a worker that once wrote one could name any quest above it.
 //! A quest that keeps its documents home is reached only where it was
 //! itself given, since its record names them, and nothing is reached
-//! through it. A session this machine's own book of starts started,
-//! and not strict, reaches more: any quest held here that doesn't
-//! keep its documents home, as the same session would here
-//! ([`reach`]). Where
+//! through it. A session whose hold the asking end's node says, and
+//! this machine's own book of starts began as no strict one, reaches
+//! more: any quest held here that doesn't keep its documents home,
+//! as the same session would here ([`reach`]). Where
 //! this machine can't read a quest's ledger, a README on the way up,
 //! or whether a worker began a quest on it, the quest is reached by
 //! nothing, the end is told what it is told of any quest it doesn't
@@ -29,14 +29,14 @@
 //!
 //! A machine beside this one, neither its worker nor made by it, is
 //! given nothing by this machine, so no mark of this machine's own
-//! says what it may read. It is answered by the word of the machine
-//! that made this one ([`reaches_beside`]): for a quest this machine
+//! says what it may read. Where its ask names a hold it is read as
+//! a worker's session is, by the book ([`reach`]). First, and where
+//! it names none, it is answered by the word of the machine that
+//! made this one ([`reaches_beside`]): for a quest this machine
 //! shares still which that maker said the asker was given, or
 //! reaches without being given it, kept on this machine's disk as
 //! the maker last said it, and never by the asker's word of itself.
-//! So one room reads from another a quest both hold, or one under a
-//! quest it was given, while the machine that made them can't be
-//! reached, and the record is as fresh as the maker's last word.
+//! So one reads from another while their maker can't be reached.
 //! Unlike the marks above, this one says why it couldn't be looked
 //! at, and one this machine last kept with a fault, or whose maker's
 //! name it can't read, is no yes either.
@@ -50,6 +50,10 @@
 //! machine for a quest at all is answered a view of any quest its node
 //! holds, and what a view says of a quest that keeps its documents
 //! home is the node's to bound. Every other ask keeps the reach above.
+//!
+//! A quest asked for by its tag, the six letters or digits its id
+//! ends in, is judged by the id this machine's node holds it under,
+//! which the end asks that node for first ([`tagged`]).
 //!
 //! An answer is one line, sent straight: it waits behind no share and
 //! no pace holds it, so a link answers [`AT_ONCE`] at a time and
@@ -65,14 +69,13 @@ use std::time::Duration;
 use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
-use self::reach::Reach;
+pub(super) use self::reach::Reach;
 use self::reader::Reader;
-use crate::client::Client;
 use crate::forage;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
 use crate::share::ledger::{Ledgers, is_quest};
-use crate::wire::{AskedBy, Reply, Request, Response, View};
+use crate::wire::{AskedBy, Reply, Response, View};
 use crosses::crossing;
 pub(super) use judged::reaches_by_marks;
 #[cfg(test)]
@@ -252,7 +255,7 @@ impl Answering {
     }
 
     /// Answers `asked` for a quest the other end reaches by `reach`.
-    fn answer_by(
+    pub(super) fn answer_by(
         &self,
         reach: Reach,
         hands: Result<(PathBuf, Places), String>,
@@ -271,7 +274,7 @@ impl Answering {
             // and the machines it made, which hang from it: never to
             // a machine beside it, which would learn of every cell
             // here what only the machine above both is to say.
-            if matches!(view, Some(View::Cell | View::Cells)) && matches!(reach, Reach::Beside) {
+            if matches!(view, Some(View::Cell | View::Cells)) && reach.beside() {
                 let Between { here, other } = &between;
                 return Err(format!(
                     "{here} says how cells stand to its own workers and the machines it made, \
@@ -306,18 +309,9 @@ impl Answering {
             });
             // A view is the node's own bounded words of a quest, said
             // to any end that may ask here at all.
+            let named = (quest, document, asked_by);
             let mut read = tokio::task::spawn_blocking(move || {
-                if !viewed && let Err(unreached) = judged.judge(&node, &places, &ends, &quest)? {
-                    return Ok(Err(unreached));
-                }
-                let ask = Request::Hypha {
-                    quest,
-                    document,
-                    asked_by,
-                };
-                Client::connect_within(&node, NODE_WITHIN)?
-                    .ask(&ask)
-                    .map(Ok)
+                tagged::read(&judged, (&node, &places, &ends), named, viewed)
             });
             let (answer, went) =
                 if let Ok(read) = tokio::time::timeout(telling.within, &mut read).await {
@@ -469,11 +463,11 @@ enum Went {
 }
 
 /// The log's line for `asked`, which went as `went`. A quest is named
-/// only by an id shaped as one, a document never, and who asked there
-/// only as a quote cut short.
+/// only by an id or a tag shaped as one, a document never, and who
+/// asked there only as a quote cut short.
 fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     let Between { here, other } = between;
-    let quest = if is_quest(&asked.quest) {
+    let quest = if is_quest(&asked.quest) || tagged::is_tag(&asked.quest) {
         asked.quest.as_str()
     } else {
         "a hypha named as none is"
@@ -796,5 +790,6 @@ mod marks;
 mod reach;
 pub(super) mod reader;
 mod reads;
+pub mod tagged;
 #[cfg(test)]
 mod tests;

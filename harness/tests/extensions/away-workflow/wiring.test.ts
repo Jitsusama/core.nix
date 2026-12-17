@@ -66,6 +66,10 @@ import {
 	readKept,
 } from "../../../lib/internal/session/kept-wants.ts";
 import {
+	isLandingWithdrawAsk,
+	LANDING_WITHDRAW_ASK,
+} from "../../../lib/internal/session/landing-withdrawn.ts";
+import {
 	leaveSession,
 	stayInSession,
 } from "../../../lib/internal/session/left.ts";
@@ -1574,6 +1578,28 @@ describe("saying what it wants of the person", () => {
 		expect(isAway(), "a name was read as leaving").toBe(false);
 	});
 
+	// 16 December: a landing left the person's list only by the "read"
+	// their launcher sends, which a shell sent for three they never opened.
+	it("asks its own peer's keeper, on the bus, to take back a landing it names, and says no want and starts no absence", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+		const asked: unknown[] = [];
+		pi.events.on(LANDING_WITHDRAW_ASK, (data: unknown) => {
+			asked.push(structuredClone(data));
+			if (isLandingWithdrawAsk(data)) data.took = { how: "none" };
+		});
+		const before = pi.wants.length;
+
+		const said = await pi.call({ withdraw: "landing:widgets#12" });
+
+		expect(asked).toEqual([{ session: "live", ref: "widgets#12" }]);
+		expect(said).toMatch(
+			/^⊘ No landing this session said goes by "widgets#12", and nothing was changed\./,
+		);
+		expect(pi.wants.length, "a want was said or lowered").toBe(before);
+		expect(isAway(), "a landing's name was read as leaving").toBe(false);
+	});
+
 	it("tells a room's session that takes a call back nothing of its orchestrator", async () => {
 		vi.stubEnv("MYCELIUM_WORKER_SOCKET", NO_NODE);
 		const room = activate();
@@ -1613,7 +1639,7 @@ describe("saying what it wants of the person", () => {
 		expect(since[0]).toBe(since[1]);
 	});
 
-	it("says what a Blocked run needs until the person types", async () => {
+	it("says what a Blocked run needs through the line the person types", async () => {
 		const pi = activate();
 		pi.wakeable("a Needs You item, npm-otp, not yet settled");
 		await pi.fire("session_start");
@@ -1628,7 +1654,7 @@ describe("saying what it wants of the person", () => {
 		]);
 
 		await pi.fire("input", { text: "123456", source: "interactive" });
-		expect(saidOf(pi.wants).at(-1)).toEqual(["blocked", null]);
+		expect(pi.wants.at(-1), "marked, and standing").toHaveProperty("writtenTo");
 	});
 
 	// 9 December: with him away, a seat's runs each ended on one
@@ -1792,7 +1818,7 @@ describe("saying what it wants of the person", () => {
 			at: new Date(Date.now() + 1_000).toISOString(),
 		});
 		await vi.waitFor(() => expect(desktop.filter(Boolean)).toEqual([]));
-		expect(saidOf(pi.wants).at(-1)).toEqual(["blocked", null]);
+		expect(pi.wants.at(-1), "marked, and standing").toHaveProperty("writtenTo");
 	});
 
 	// Back at the machine, they have still not given it what it needs.
@@ -3012,13 +3038,13 @@ describe("a run that ends on an ask nothing says yet", () => {
 		]);
 	});
 
-	it("leaves alone a run that says again an ask that stands, in any words", async () => {
+	it("leaves alone a run that says again an ask that stands, in near words", async () => {
 		const pi = activate();
 		await pi.fire("session_start");
 		await pi.runEnds(ASK);
 		await pi.runEnds(ASK);
 
-		await pi.runEnds("A peer wrote.\n\nNeeds you: pick one of the two ways.");
+		await pi.runEnds("A peer wrote.\n\nNeeds you: say which of the two now.");
 
 		expect(pi.jobs).toHaveLength(1);
 	});
@@ -3132,7 +3158,7 @@ describe("a run that ends on an ask where its node says there is no person", () 
 		await pi.runEnds(ASK);
 		await pi.runEnds(ASK);
 
-		await pi.runEnds("A peer wrote.\n\nNeeds you: pick one of the two ways.");
+		await pi.runEnds("A peer wrote.\n\nNeeds you: say which of the two now.");
 
 		expect(pi.jobs).toHaveLength(1);
 	});

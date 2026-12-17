@@ -2545,7 +2545,8 @@ Scope {
             const stillOn = heldWhyOf(walked.path, null);
             if (stillOn === null)
                 return { error: `the launcher has nothing called ${id}` };
-            console.info(`launcher: refused from outside, held still: ${stillOn}`);
+            console.info("launcher: refused from outside, held still: "
+                + Presented.quoted(stillOn));
             return { done: false, said: walked.path.map(row => row.name).join(" \u203a ")
                 + `: ${stillOn}` };
         }
@@ -2563,7 +2564,8 @@ Scope {
         const refused = why => ({ done: false, said: why === "" ? said : `${said}: ${why}` });
         const stillHere = heldWhyOf(path, returnOf(target));
         if (stillHere !== null) {
-            console.info(`launcher: refused from outside, held still: ${stillHere}`);
+            console.info("launcher: refused from outside, held still: "
+                + Presented.quoted(stillHere));
             return refused(stillHere);
         }
         if (Catalogue.kindOf(target) === "place") {
@@ -2974,7 +2976,8 @@ Scope {
             const stillOn = heldWhyOf(walked.trail ?? [], null);
             if (stillOn === null)
                 return { missing: walked.missing, near: walked.near, in: walked.in };
-            console.info(`launcher: refused from a terminal, held still: ${stillOn}`);
+            console.info("launcher: refused from a terminal, held still: "
+                + Presented.quoted(stillOn));
             return { refused: stillOn, in: walked.in };
         }
         const trail = walked.trail;
@@ -2992,7 +2995,8 @@ Scope {
         const refused = why => ({ refused: why, in: names });
         const stillHere = heldWhyOf(trail, returnOf(target));
         if (stillHere !== null) {
-            console.info(`launcher: refused from a terminal, held still: ${stillHere}`);
+            console.info("launcher: refused from a terminal, held still: "
+                + Presented.quoted(stillHere));
             return refused(stillHere);
         }
         if (Catalogue.kindOf(target) === "place") {
@@ -10490,7 +10494,7 @@ Scope {
         if (stillWhy !== null) {
             // Journalled, so a Return that did nothing can be told from
             // one lost: the reason only, which names nothing hidden.
-            console.info(`launcher: Return held still: ${stillWhy}`);
+            console.info(`launcher: Return held still: ${Presented.quoted(stillWhy)}`);
             heldSaying = [["\u21b5", stillWhy]];
             say(heldSaying);
             return;
@@ -14018,7 +14022,8 @@ Scope {
         if (!handed.apps.includes(window.app_id))
             return;
         handing = null;
-        console.info(`launcher: closed for ${window.app_id}'s window, which Joel asked for`);
+        console.info(`launcher: closed for ${Presented.quoted(String(window.app_id))}'s window, `
+            + "which Joel asked for");
         Report.say(`handed to ${window.app_id}`);
         open = false;
         Niri.act({ FocusWindow: { id: window.id } });
@@ -15093,7 +15098,7 @@ Scope {
             } catch (thrown) {
                 warmedOvers = [];
                 console.warn("launcher: nothing was kept over a window as the shell"
-                    + ` started: ${thrown}`);
+                    + ` started: ${Presented.quoted(String(thrown))}`);
             }
         }
         const over = led - ledPlaces.length;
@@ -15411,8 +15416,8 @@ Scope {
                 keepPlace(one.name, one.under);
             });
         } catch (thrown) {
-            console.warn(`launcher: ${one.name} wasn't kept over ${one.under} as the shell`
-                + ` started: ${thrown}`);
+            console.warn(`launcher: ${one.name} wasn't kept over ${JSON.stringify(one.under)} as `
+                + `the shell started: ${Presented.quoted(String(thrown))}`);
         } finally {
             keeping = false;
         }
@@ -16104,8 +16109,8 @@ Scope {
             // One line, where the journal's other warnings are one each.
             const at = (error.stack ?? "").split("\n")[0];
             const said = String(error.message).split("\n")[0];
-            console.warn(`launcher: finding ${fillFoundWhat} after the fill threw: ${said}`
-                + (at === "" ? "" : ` at ${at}`));
+            console.warn(`launcher: finding ${fillFoundWhat} after the fill threw: `
+                + Presented.quoted(said) + (at === "" ? "" : ` at ${at}`));
         } finally {
             // Timed with the fill's record it makes, as that's this slice's
             // work too.
@@ -18545,8 +18550,8 @@ Scope {
                                 // here does, so Ctrl+Y would quietly do
                                 // nothing; said, so it's seen. Each of
                                 // KeyActs.completions has its case above.
-                                console.warn(`launcher: Ctrl+Y's completion said "${does}", `
-                                    + "which the field doesn't do");
+                                console.warn("launcher: Ctrl+Y's completion said "
+                                    + `${JSON.stringify(does)}, which the field doesn't do`);
                                 return;
                             }
                             root.searchNow();

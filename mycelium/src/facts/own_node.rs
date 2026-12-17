@@ -14,6 +14,7 @@
 //! the clock that reads them; counts made before a clock was set back
 //! are passed over, since no span can be made across the setting.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -164,6 +165,29 @@ pub struct Counted {
     /// Its counts, the oldest first, a minute apart.
     #[serde(default)]
     pub counts: Vec<Count>,
+    /// What building each kind's records for its watches took in the
+    /// minute before its newest count, by kind
+    /// ([`crate::daemon::building`]); a kind nothing asked for in it
+    /// is left out. It is the node's own to read beside its socket,
+    /// and no measure says it.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub builds: BTreeMap<String, Builds>,
+    /// The same of the builds made for one watch alone, which are
+    /// counted apart: they are the worker's socket's, where every ask
+    /// is a build, so each kind's asks here are its builds.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub builds_unshared: BTreeMap<String, Builds>,
+}
+
+/// What building one kind's records took in a minute.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Builds {
+    /// How often its records were asked for.
+    pub asks: u64,
+    /// How often they were built anew for an ask.
+    pub made: u64,
+    /// How long those builds took in all, in milliseconds.
+    pub milliseconds: u64,
 }
 
 /// What a node had taken in all, at one moment, since it started: each

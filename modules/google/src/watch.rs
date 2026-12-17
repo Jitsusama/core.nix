@@ -172,6 +172,16 @@ impl Watch {
                 match self.asking(now, |google, token| in_call(google, token, &code)) {
                     Ok(call) => {
                         self.calls_failed = 0;
+                        // Said as the count rises, never every half
+                        // minute, and with nothing of the call: whether
+                        // Meet ever lists someone so isn't known.
+                        if call.unnamed > was.as_ref().map_or(0, |was| was.unnamed) {
+                            eprintln!(
+                                "<5>Meet lists {} in a call with no name or no time they \
+                                 joined at, counted and not named",
+                                call.unnamed
+                            );
+                        }
                         call
                     }
                     Err(Looked::Refused(Refused::Unreachable(why))) => {
@@ -691,7 +701,7 @@ fn in_call(google: &Google, token: &str, code: &str) -> Result<Call, Refused> {
     if let Some((record, started)) = meet::under_way(&google.conferences(token, code)?) {
         call.known = true;
         call.started = started;
-        call.people = meet::people(&google.participants(token, &record)?);
+        call.holds(&google.participants(token, &record)?);
     }
     Ok(call)
 }

@@ -2,7 +2,11 @@
 
 `tests.rs` holds the tests of `../kinds.rs`, its `tests` module, kept
 beside it so the file that names every kind of frame stays short:
-`stuck`, `Away`, `Back`, `Bidding` and `Arrangement` each read from
-the line that crosses and written back, and how `tally.rs`,
-`turns.rs`, `copies.rs` and `unread.rs` name, order, cross and let go
-the four frames.
+`stuck`, `Away`, `Back`, `Bidding`, `Arrangement` and `EndedHere`
+each read from the line that crosses and written back, and how
+`tally.rs`, `turns.rs`, `copies.rs` and `unread.rs` name, order,
+cross and let go the five frames.
+
+`built.rs` holds the frames a link's cases build by name, a
+presence that says its body alone and a steer, kept beside it for
+the same length.

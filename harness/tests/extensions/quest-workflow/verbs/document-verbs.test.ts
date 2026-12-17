@@ -410,6 +410,18 @@ describe("show with words a hypha's README is asked for", () => {
 		expect(result.message).toContain("Merged change 1065.");
 	});
 
+	it("finds words its front matter holds, numbered as the file counts them", async () => {
+		const { run } = await questWithPlan();
+
+		const result = succeeded(
+			await run({ action: "show", id: "readme", query: "status:" }),
+		);
+
+		expect(result.message).toMatch(
+			/^- \d+, under its front matter: status: \w+$/m,
+		);
+	});
+
 	it("refuses words neither holds, saying it read both", async () => {
 		const { run } = await questWithPlan();
 		const result = refused(
@@ -583,7 +595,7 @@ describe("documents of a quest this session has not loaded", () => {
 
 		expect(result.message).toContain(`It belongs to ${other.id}`);
 		expect(readFileSync(other.planPath, "utf8")).toMatch(/stage: concluded/);
-		expect(journeyOf(other.dir)).toContain(`Concluded plan ${other.planId}.`);
+		expect(journeyOf(other.dir)).toContain(`Sporulated plan ${other.planId}.`);
 		expect(readFileSync(join(state.questDir ?? "", "README.md"), "utf8")).toBe(
 			ownReadme,
 		);
@@ -656,9 +668,52 @@ describe("retitle", () => {
 		expect({ id: state.questId, title: state.questTitle }).toEqual(here);
 	});
 
-	it("refuses without an id, so a rename always says what it renames", async () => {
-		const { run } = await questWithPlan();
+	// A cell sprouted onto a hypha of its own renamed it with a title and
+	// no id, as every other act on a document takes none, and was refused:
+	// 5 times in 5 sessions on one machine in the day to 17 December 2026,
+	// each with nothing focused and each meaning its own hypha.
+	it("renames the hypha this session extends when no id names another", async () => {
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const run = (params: Parameters<typeof handle>[3]) =>
+			handle(state, fakePi(), fakeCtx(), params);
+		succeeded(await run({ action: "create", title: "A Need's Words" }));
+
+		const result = succeeded(
+			await run({ action: "retitle", title: "What the Work Is" }),
+		);
+
+		const readme = join(state.questDir ?? "", "README.md");
+		expect(result.message).toContain(`${state.questId}/README.md`);
+		expect(readFileSync(readme, "utf8")).toMatch(/^# What the Work Is$/m);
+		expect(journeyOf(state.questDir ?? "")).toContain(
+			'Retitled from "A Need\'s Words" to "What the Work Is".',
+		);
+		expect(state.questTitle).toBe("What the Work Is");
+	});
+
+	it("refuses without an id while a document is focused, naming both it could mean", async () => {
+		const { state, run, planPath } = await questWithPlan();
+		const readme = join(state.questDir ?? "", "README.md");
+
 		const result = refused(await run({ action: "retitle", title: "Anything" }));
+
+		expect(result.guidance).toContain(`\`id\` ${state.questId}`);
+		expect(result.guidance).toContain(`\`id\` ${state.documentId}`);
+		expect(readFileSync(readme, "utf8")).toMatch(/^# Verb Quest$/m);
+		expect(readFileSync(planPath, "utf8")).toMatch(/^# Verb Plan$/m);
+	});
+
+	it("refuses without an id from a session that extends no hypha", async () => {
+		const bare = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+
+		const result = refused(
+			await handle(bare, fakePi(), fakeCtx(), {
+				action: "retitle",
+				title: "Anything",
+			}),
+		);
+
+		expect(result.guidance).toContain("extends no hypha");
 		expect(result.guidance).toContain("`id`");
 	});
 
@@ -695,7 +750,7 @@ describe("hand edits of owned front matter", () => {
 			tmpRoot,
 		);
 		const owned = verdicts.find((v) => v.guard === "quest-owned-fields");
-		expect(owned?.reason).toContain("`conclude`");
+		expect(owned?.reason).toContain("`sporulate`");
 	});
 
 	it("let everything else in the file through", async () => {

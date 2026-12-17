@@ -14,11 +14,16 @@
 //! never a deletion, and never a copy written apart from this
 //! machine's own, which waits for the maker to settle as it does
 //! today.
+//!
+//! Where the maker said nothing of the two and one carried a session
+//! of the quest to the other on its own word, the record crosses by
+//! what each keeps of that carry ([`super::own_word_record`]), as it
+//! does here, and the README with it as a first copy.
 
 use std::collections::BTreeMap;
 
-use super::{Beside, Exchange, Ledger, README, Say, Shared, State, Stray, WORKER_LARGEST};
-use super::{shared_of, too_long, worker_writes};
+use super::{Beside, Column, Exchange, Ledger, Made, README, Say, Shared, State, Stray};
+use super::{WORKER_LARGEST, shared_of, too_long, worker_writes};
 
 /// Whether `key` names a file of a quest's record that crosses
 /// between two workers: one a worker given the quest to write may
@@ -77,18 +82,22 @@ impl Exchange {
     /// Whether this end says and sends quest `id`'s record to the
     /// worker beside it: the machine that made this one said that
     /// worker was given the quest, as last read
-    /// ([`Self::read_beside`]).
+    /// ([`Self::read_beside`]); or, that machine having said nothing
+    /// of the two, this one carried a session of the quest there on
+    /// its own word ([`Self::says_record_on_its_word`]).
     pub(super) fn says_record_beside(&self, id: &str) -> bool {
         let given = |beside: &Beside| beside.direct.contains_key(id);
-        self.beside.as_deref().is_some_and(given)
+        self.beside.as_deref().is_some_and(given) || self.says_record_on_its_word(id)
     }
 
     /// Whether this end takes what the worker beside it says of
     /// quest `id`'s record: the machine that made this one said that
-    /// worker writes the quest, as last read ([`Self::read_beside`]).
+    /// worker writes the quest, as last read ([`Self::read_beside`]);
+    /// or this machine holds the quest on that worker's own word
+    /// ([`Self::takes_record_on_its_word`]).
     pub(super) fn takes_record_beside(&self, id: &str) -> bool {
         let writes = |beside: &Beside| beside.direct.get(id) == Some(&true);
-        self.beside.as_deref().is_some_and(writes)
+        self.beside.as_deref().is_some_and(writes) || self.takes_record_on_its_word(id)
     }
 
     /// The quests whose record this end says to the worker beside it
@@ -99,26 +108,34 @@ impl Exchange {
     }
 
     /// Whether file `key` of quest `id` is one this end sends the
-    /// worker beside it of the quest's record.
+    /// worker beside it of the quest's record, its README among them
+    /// where it goes on this machine's own word
+    /// ([`Self::says_readme_on_its_word`]).
     pub(super) fn sends_beside(&self, id: &str, key: &str) -> bool {
-        self.says_record_beside(id) && record_beside(key)
+        self.says_record_beside(id) && record_beside(key) || self.says_readme_on_its_word(id, key)
     }
 
     /// Whether file `key` of quest `id` is one this end asks of, and
-    /// takes from, the worker beside it of the quest's record.
+    /// takes from, the worker beside it of the quest's record, its
+    /// README among them as a first copy on that worker's own word
+    /// ([`Self::asks_readme_on_its_word`]).
     pub(super) fn asks_beside(&self, id: &str, key: &str) -> bool {
-        self.takes_record_beside(id) && record_beside(key)
+        self.takes_record_beside(id) && record_beside(key) || self.asks_readme_on_its_word(id, key)
     }
 
     /// Takes out of `files`, what the worker beside this one says it
     /// holds of quest `id`, the files of the quest's record, and
     /// answers those this end hears as changes to take: each that
     /// crosses ([`record_beside`]) and stands, where that worker
-    /// writes the quest. Where it doesn't, what it holds is kept
-    /// apart as a worker's word is, so this end knows what it read,
-    /// and a file it changed itself is turned away, which the log
-    /// says once a link for the quest. Of a quest whose record
-    /// doesn't cross on this link, nothing of the record is heard.
+    /// writes the quest, with what was kept of the quest under them
+    /// ([`Exchange::record_taken`]). Where it doesn't and this end
+    /// says the quest's record to it, what it holds is kept apart as
+    /// a worker's word is, so this end knows what it read, and a
+    /// file it changed itself is turned away, which the log says
+    /// once a link for the quest. Of a quest whose record doesn't
+    /// cross on this link either way, nothing of the record is
+    /// heard, and what it said is kept for a mark made after
+    /// ([`Exchange::keep_record`]).
     pub(super) fn record_heard(
         &mut self,
         id: &str,
@@ -129,12 +146,17 @@ impl Exchange {
             .into_iter()
             .partition(|(key, _)| record(key));
         *files = rest;
+        if self.takes_record_beside(id) {
+            return self.record_taken(id, said);
+        }
+        if !self.says_record_beside(id) {
+            self.keep_record(id, said);
+            return BTreeMap::new();
+        }
+        // Its README is asked only of a quest this end takes from it.
         let stands = |(key, state): &(String, State)| state.hash.is_some() && record_beside(key);
         let said: BTreeMap<String, State> = said.into_iter().filter(stands).collect();
-        if self.takes_record_beside(id) {
-            return said;
-        }
-        if !self.says_record_beside(id) || said.is_empty() {
+        if said.is_empty() {
             return BTreeMap::new();
         }
         let other = self.other.clone();
@@ -180,9 +202,12 @@ impl Exchange {
     /// Whether a file of quest `id`'s record that the worker beside
     /// this one sent, `key` holding `body`, may be written here: one
     /// this end takes of it ([`Self::asks_beside`]) that is no
-    /// deletion. A file of a handover is judged where it is heard.
+    /// deletion, and no README that says nothing a look reads
+    /// ([`Self::readme_lands`]). A file of a handover is judged where
+    /// it is heard.
     pub(super) fn beside_writes(&self, id: &str, key: &str, body: Option<&[u8]>) -> bool {
-        !key.starts_with("record/") || (body.is_some() && self.asks_beside(id, key))
+        let lands = |body: &[u8]| self.asks_beside(id, key) && self.readme_lands(id, key, body);
+        !key.starts_with("record/") || body.is_some_and(lands)
     }
 
     /// Whether file `key` of quest `id`, as this machine's ledger
@@ -195,16 +220,46 @@ impl Exchange {
     /// worker beside said it holds, under another hash than the
     /// maker last said, with no change of this machine's own past
     /// what the maker knows of it. The maker's word of the same text
-    /// joins the versions, and it is said then.
+    /// lets it go, and it is said at the next look
+    /// ([`Self::let_go`]).
     pub(super) fn relayed(&self, ledger: &Ledger, key: &str) -> bool {
         let ours = ledger.state_of(key);
         let said = ledger.theirs.get(&self.other);
         let maker = said.and_then(|said| said.get(key));
         let own = |state: &State| state.version.count_of(&self.machine);
-        let beside = |read: &BTreeMap<String, State>| read.get(key) == Some(&ours);
+        let beside = |read: &Column<State>| read.get(key) == Some(&ours);
         ours.hash.is_some()
             && maker.is_none_or(|maker| maker.hash != ours.hash)
             && own(&ours) <= maker.map_or(0, own)
             && ledger.read.values().any(beside)
+    }
+
+    /// The files of `said`, what the other end says it holds of a
+    /// quest, that this end holds back from it as `ledger` stands
+    /// ([`Self::relayed`]): none unless that end made this machine,
+    /// since a file is held back from that machine alone.
+    pub(super) fn holds_back(
+        &self,
+        ledger: &Ledger,
+        said: &BTreeMap<String, State>,
+    ) -> Vec<String> {
+        let made = self.made == Made::ByTheOther && !ledger.read.is_empty();
+        let back = |key: &&String| made && self.relayed(ledger, key);
+        said.keys().filter(back).cloned().collect()
+    }
+
+    /// Those of `back`, the files this end held back from the
+    /// machine that made it ([`Self::holds_back`]), that it holds
+    /// back no longer now `ledger` holds that machine's word of
+    /// them: it named the text this end took from the worker beside
+    /// it. Where that worker said on the version that machine made
+    /// of the text before its own word came, the word changes no
+    /// file here and raises no version, so no look finds the file to
+    /// say, and the machine that made this one reads it as lacking
+    /// the file for as long as their link stands, unless each is
+    /// kept for the next look to say.
+    pub(super) fn let_go(&self, ledger: &Ledger, back: Vec<String>) -> Vec<String> {
+        let free = |key: &String| !self.relayed(ledger, key);
+        back.into_iter().filter(free).collect()
     }
 }

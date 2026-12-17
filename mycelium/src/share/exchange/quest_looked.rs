@@ -38,7 +38,7 @@ impl Exchange {
         look: &mut Gathered,
     ) -> io::Result<()> {
         let ended = self.ended_as_looked(&id);
-        if ended && self.has_ended_there(&id) {
+        if ended && self.has_ended_at_other(&id) {
             if self.ends_for_another(ledgers, &id) {
                 look.passed_over.insert(id);
                 return Ok(());
@@ -48,7 +48,7 @@ impl Exchange {
             }
         }
         if decide && self.spent_here(ledgers, &id)? {
-            let why = "was shared for the quests under it, and none is shared now";
+            let why = "was shared for the hyphae under it, and none is shared now";
             self.stop(ledgers, &id, why)?;
             return Ok(());
         }
@@ -101,7 +101,7 @@ impl Exchange {
         // is read here, the ledger unheld ([`scans_for`]).
         let found = quest.clones()?;
         let scans = record || walk.iter().any(|folder| scans_for(&looked, &found, folder));
-        let writes = scans || clones_from(&looked, &walk, &found) != *looked.clones;
+        let writes = scans || *looked.clones != clones_from(&looked, &walk, &found);
         let held = if writes {
             let shape = |ledger: &Ledger| {
                 let quest = self.quest(&id, ledger).walking(&walk);

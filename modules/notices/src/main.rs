@@ -4,12 +4,14 @@
 //! told only those that changed.
 //!
 //! Its unit alone starts it, in the terminal kit's shape, as
-//! `notices --help` says (`help()`): `--state` keeps the history and the
-//! pictures sent as pixels, `--levels` is each sender's level as home.nix
+//! `notices --help` says (`help()`): `--state` keeps the history, the
+//! pictures sent as pixels and what each chat program's daemon last said
+//! Joel set in it, `--levels` is each sender's level as home.nix
 //! writes it, `--senders` is senders.json, `--quiet` is Quiet.qml's file,
 //! `--vocabulary` the launcher's words.json, `--marks` each program's
-//! mark as home.nix writes them, `--addressed` what's to Joel from each
-//! chat program the machine names, and `--shells` Quickshell's `by-shell`
+//! mark as home.nix writes them, `--addressed` each chat program whose
+//! notices are judged by who Joel is in it, with the daemon to ask that
+//! of, and `--shells` Quickshell's `by-shell`
 //! state folder, whose history is taken the first time it starts.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -20,7 +22,7 @@ use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
-use notices::addressed::Asked;
+use notices::addressed::{Asked, Set};
 use notices::bus::{self, Server, now_ms};
 use notices::daemon::{Ruled, State};
 use notices::front;
@@ -94,7 +96,7 @@ fn help() -> Help {
         )
         .option(
             "--state FOLDER",
-            "where the history and its pictures are kept",
+            "where the history, its pictures and who he is are kept",
         )
         .option(
             "--levels FILE",
@@ -113,7 +115,10 @@ fn help() -> Help {
             "--marks FILE",
             "each program's mark, as home.nix writes them",
         )
-        .option("--addressed FILE", "what's to Joel from each chat program")
+        .option(
+            "--addressed FILE",
+            "the chat programs judged by who Joel is in them",
+        )
         .option(
             "--shells FOLDER",
             "the shell's history, taken the first time",
@@ -180,13 +185,37 @@ fn judge(args: &Args) -> Result<Judge, String> {
     if judge.most.is_none() && levels.contains("\"*\"") {
         eprintln!("notices: the level under `*` is none it knows, so it holds no notice back");
     }
-    match &args.addressed {
-        Some(file) => judge
-            .addressing(&read(file)?)
-            .map_err(|why| format!("{}: {why}", file.display())),
-        None => Ok(judge),
+    let Some(file) = &args.addressed else {
+        return Ok(judge);
+    };
+    let mut judge = judge
+        .addressing(&read(file)?)
+        .map_err(|why| format!("{}: {why}", file.display()))?;
+    // What each program's daemon last said stands from the start, so a
+    // start, or one while the daemon can't say, isn't one that knows
+    // nothing of him. One that can't be read is said, since each notice
+    // of a known shape then knocks until the daemon says again.
+    let kept = args.state.join(SAID);
+    match store::said(&kept) {
+        Ok(said) => {
+            for (sender, set) in said {
+                if let Some(addressed) = judge.addressed.get_mut(&sender) {
+                    addressed.set = set;
+                }
+            }
+        }
+        Err(why) => eprintln!(
+            "notices: {} can't be read, so nothing a chat program's daemon said of Joel \
+             before is held to: {why}",
+            kept.display()
+        ),
     }
+    Ok(judge)
 }
+
+/// The file in the state folder that keeps what each chat program's
+/// daemon last said Joel set in it (store.rs).
+const SAID: &str = "said.json";
 
 /// What a notice's rows are said and signed in: the desktop's own
 /// senders, each program's mark and the launcher's words. One that can't
@@ -457,7 +486,7 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     if let Some(most) = most {
         eprintln!("notices: every notice reaches {most} at the most, as the machine's levels say");
     }
-    keep_set(&state);
+    keep_set(&state, &args.state.join(SAID));
     // Everything changed meanwhile is taken at once, so a burst is told
     // and written once; each burst is written as it's told, so a notice
     // that's arrived is never lost to a stop. It's written first, so a
@@ -493,7 +522,9 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
 /// made of each whose conversation had knocked and lies unread
 /// (`ruled`, with how long since that knock, in milliseconds), so a
 /// day's shows how long letters lay unread while messages came in
-/// silence, and how many knocks the rule's lapse let through: by its
+/// silence, and how many knocks the rule's lapse let through; and each
+/// saying the machine is about to stop that a turn's one knock kept
+/// silent, so a week shows how many made no sound and why: by its
 /// notice's id, as the journal holds no word of a sender's.
 fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
     for id in from_bots {
@@ -513,6 +544,15 @@ fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
                  knocked {} minutes before",
                 since / MINUTE
             ),
+            Ruled::Turn => eprintln!(
+                "notices: notice {id} made no sound, since its sender said the machine is about \
+                 to stop before and hasn't said otherwise since"
+            ),
+            Ruled::Wavered(since) => eprintln!(
+                "notices: notice {id} made no sound, since its sender knocked that the machine \
+                 is about to stop {} minutes before",
+                since / MINUTE
+            ),
         }
     }
 }
@@ -529,34 +569,61 @@ fn daemon(posted: &str) -> PathBuf {
 /// as this runs, what Joel set in the program, and judges its notices by
 /// that from then on: at once, then each time what it said has stood a
 /// while, and sooner after it couldn't say, when what it last said
-/// stands. The journal says what was read, by its counts, and each time
-/// a daemon stops saying or says again.
-fn keep_set(state: &Arc<Mutex<State>>) {
-    let asked: Vec<(String, String)> = {
+/// stands, or while it's still learning his bots. Each reading that
+/// differs from the last is kept in `kept`, so it stands through a
+/// restart too. The journal says what was read, by its counts, and each
+/// time a daemon stops saying or says again.
+fn keep_set(state: &Arc<Mutex<State>>, kept: &Path) {
+    let asked: Vec<(String, String, Set)> = {
         let state = state.lock().unwrap_or_else(PoisonError::into_inner);
         let senders = state.judge.addressed.iter();
         senders
-            .filter_map(|(sender, addressed)| Some((sender.clone(), addressed.posted.clone()?)))
+            .filter_map(|(sender, addressed)| {
+                Some((
+                    sender.clone(),
+                    addressed.posted.clone()?,
+                    addressed.set.clone(),
+                ))
+            })
             .collect()
     };
-    for (sender, posted) in asked {
-        let state = Arc::clone(state);
+    for (sender, posted, mut last) in asked {
+        let (state, kept) = (Arc::clone(state), kept.to_path_buf());
         std::thread::spawn(move || {
             let socket = daemon(&posted);
-            let mut reads = posted::Reads::default();
+            let mut reads = posted::Reads::after(last != Set::default());
             loop {
                 let set = posted::set(&socket, posted::SETTING);
                 if let Some(line) = reads.line(&socket, set.as_ref()) {
                     eprintln!("notices: {line}");
                 }
-                let rest = {
+                let news = set.clone().filter(|set| *set != last);
+                let (rest, said) = {
                     let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
-                    state.set(&sender, set)
+                    (state.set(&sender, set), said(&state))
                 };
-                std::thread::sleep(rest);
+                // One that can't be written is tried again at the next
+                // reading, so a full disk doesn't cost the next start.
+                if let Some(set) = news {
+                    match store::keep(&kept, &said) {
+                        Ok(()) => last = set,
+                        Err(why) => eprintln!("notices: can't write {}: {why}", kept.display()),
+                    }
+                }
+                std::thread::sleep(reads.again(rest));
             }
         });
     }
+}
+
+/// What each chat program's daemon last said Joel set in it, by its
+/// sender, for those that said anything.
+fn said(state: &State) -> BTreeMap<String, Set> {
+    let senders = state.judge.addressed.iter();
+    senders
+        .filter(|(_, addressed)| addressed.set != Set::default())
+        .map(|(sender, addressed)| (sender.clone(), addressed.set.clone()))
+        .collect()
 }
 
 /// The senders' daemons that last went unheard (posted.rs's `Silences`).

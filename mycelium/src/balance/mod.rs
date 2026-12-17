@@ -47,7 +47,7 @@ use crate::room::Limit;
 
 mod hours;
 pub(crate) mod moves;
-mod pack;
+pub(crate) mod pack;
 mod paid;
 mod part;
 mod shown;
@@ -55,10 +55,10 @@ mod would;
 
 pub use hours::{Busiest, Mean, Needed, Stretch, Waited, Weighed, over, stretch_said, within};
 pub use moves::WouldMove;
-pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
+pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld, kept, read_past};
 pub use paid::Paid;
 pub use shown::said;
-pub use would::{Act, Would};
+pub use would::{Act, Would, at_work};
 
 /// The name of these measures' definitions, said in every reading.
 pub const MEASURES: &str = "balance/2";
@@ -416,7 +416,7 @@ pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) ->
     if imbalance.is_some_and(|spread| spread > IMBALANCE) {
         flags.push(Flag::Imbalanced);
     }
-    let pack = pack::read(machines, sessions, &loads, now).map(Box::new);
+    let pack = pack::read(machines, sessions, &loads, now, &[]).map(Box::new);
     Reading {
         measures: MEASURES.to_owned(),
         at: now.to_string(),
@@ -955,15 +955,15 @@ mod tests {
         let row = |own: Machine| {
             serde_json::to_value(of(&read(&[own], &[], now()), "tern")).expect("a row")
         };
-        let said = row(lacking(&["delta"]));
+        let said = row(lacking(&["atoll"]));
         assert_eq!(
             (&said["refuses"], &said["refuses_by"], &said["takes_runs"]),
             (
                 &json!(
-                    "its own record says a session there would lack delta (key lacks-delta); \
+                    "its own record says a session there would lack atoll (key lacks-atoll); \
                      no run is kept off"
                 ),
-                &json!("lacks-delta"),
+                &json!("lacks-atoll"),
                 &json!(true)
             ),
             "the why is kept whole, and the row says runs still go there"
@@ -983,7 +983,7 @@ mod tests {
             effect: Effect::Never,
             why: "its keeper keeps work off it".to_owned(),
         };
-        let mut held = lacking(&["delta"]);
+        let mut held = lacking(&["atoll"]);
         held.declared.get_or_insert_with(Default::default).taints = vec![taint("key-held")];
         let said = row(held);
         assert_eq!(
@@ -997,11 +997,11 @@ mod tests {
         declares
             .declared
             .get_or_insert_with(Default::default)
-            .taints = vec![taint("lacks-delta")];
+            .taints = vec![taint("lacks-atoll")];
         let said = row(declares);
         assert_eq!(
             (&said["refuses_by"], said.get("takes_runs")),
-            (&json!("lacks-delta"), None),
+            (&json!("lacks-atoll"), None),
             "a taint declared under a room's key keeps runs off as any does"
         );
         assert!(
@@ -1018,7 +1018,7 @@ mod tests {
     #[test]
     fn a_row_read_back_says_of_runs_what_it_said() {
         let mut own = machine("tern", 16, 64, 40, 4.6, 20);
-        own.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        own.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let reading = read(&[own, machine("gull", 16, 64, 40, 4.6, 20)], &[], now());
         let kept = serde_json::to_string(&reading).expect("a reading kept");
         let back: Reading = serde_json::from_str(&kept).expect("a reading read back");

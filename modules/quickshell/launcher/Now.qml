@@ -2467,9 +2467,13 @@ Provider {
             bidShown(choice));
         const chose = Object.assign({ label: choice.label, typed: choice.label, answers: drawn },
             look?.besides === true ? { beside: String(look.title ?? "") } : {});
-        agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
+        agents.answerKept(told.address, fields, chose, (put, why, unheard, refused, held) => {
             if (refused === true)
                 heard(put === true, null, true, String(why ?? ""));
+            else if (held === true)
+                // Kept by the daemon for a session the node couldn't tell just then, and
+                // owed it: heard as one that went.
+                heard(true, null, true);
             else
                 heard(put, put || unheard ? null : { error: { message: String(why ?? "") } },
                     true);
@@ -3884,9 +3888,13 @@ Provider {
             const agents = provider.source("agents");
             // One nothing said of may have arrived, so the foot says so rather than nothing;
             // one refused (a second, as answerKept refuses) says why, as it never went.
-            const answered = (put, why, unheard, refused) => {
+            // One the daemon kept, the node refusing to hand it on just then (Agents.qml's
+            // answerKept's held), says it's kept: it's owed its session, not yet heard by it.
+            const answered = (put, why, unheard, refused, held) => {
                 if (refused === true)
                     provider.launcher?.say([[why, ""]], true);
+                else if (held === true)
+                    provider.launcher?.say([[filledIn(said.answerKept ?? "", { label }), ""]]);
                 else if (put)
                     provider.launcher?.say([[filledIn(said.answered ?? "", { label }), ""]]);
                 else if (unheard === true)
@@ -4093,6 +4101,11 @@ Provider {
     // on him alone (DM2UB0's shape, VV0WMB's ruling, 2026-12-16). Where
     // the wake can't happen the record says no `parked`, and the row is
     // as any unheard one.
+    //
+    // One whose session's machine is out of reach (`beyondReach`, which
+    // Sessions.qml's unheardAsks marks) says that, in the words a look
+    // out of reach is said by, whatever its record reads of its session:
+    // no wake is coming, and nothing reaches it until its machine does.
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
         const before = forYouSaid(Date.now()).clock(record.answeredAt);
@@ -4109,8 +4122,9 @@ Provider {
         const answers = record.answers ?? null;
         const whole = TalkAnswers.whole(record);
         const lost = words => before === "" ? "" : filledIn(words ?? "", { clock: before });
-        const wakes = record.parked === true || record.parked === false;
-        const stands = (record.parked === true ? said.sessionParked
+        const beyond = record.beyondReach === true;
+        const wakes = !beyond && (record.parked === true || record.parked === false);
+        const stands = (beyond ? said.outOfReach : record.parked === true ? said.sessionParked
             : wakes ? said.sessionWaking : said.sessionUnheard) ?? "";
         // The foot says what the daemon did with his answer: kept, its own
         // refusal, or that it wasn't there to hear, which keeps nothing.

@@ -13,6 +13,9 @@
 
 use super::*;
 
+// What sessions use here, asked and handed on the same way.
+mod uses;
+
 /// What skiff, a room kestrel made, answers each ask of `asks` that
 /// `carrier` makes by the lines `asked`, as JSON, and what its node
 /// was asked for them.
@@ -77,15 +80,8 @@ async fn an_ask_how_sessions_stand_is_handed_to_its_node_for_an_end_something_pr
     let (answers, asked) = stands_asked_of_skiff(Carrier::Unkeyed, &twice, &[1, 2]).await;
     let why = "skiff says how sessions stand here only over a link something proved the \
                other end of, which this one isn't";
-    let refused = json!({"Err": why});
-    assert_eq!(
-        answers,
-        [refused.clone(), refused],
-        "an end no key proved is refused"
-    );
-    assert_eq!(asked, [Value::Null; 0], "and its node is asked nothing");
-    let said = crate::lines::said().into_iter().skip(before);
-    let said: Vec<_> = said.filter(|line| line.contains(why)).collect();
+    // An end no key proved is refused.
+    let said = makers::refused_alike(&answers, &asked, before, why);
     let line = format!(
         "kestrel asked how sessions stand here, refused: {why}; said once a reason while \
          this link stands"
@@ -111,19 +107,7 @@ async fn an_ask_how_sessions_stand_that_names_more_than_its_bound_is_refused_at_
     let (answers, node_asked) = stands_asked_of_skiff(Carrier::Maker, &asked, &[1, 2]).await;
     let why = "skiff takes no ask how sessions stand that names more than 256 of them or \
                one past 128 bytes";
-    let refused = json!({"Err": why});
-    assert_eq!(
-        answers,
-        [refused.clone(), refused],
-        "each is refused in the one line"
-    );
-    assert_eq!(
-        node_asked,
-        [Value::Null; 0],
-        "and its node is asked nothing"
-    );
-    let said = crate::lines::said().into_iter().skip(before);
-    let said: Vec<_> = said.filter(|line| line.contains(why)).collect();
+    let said = makers::refused_alike(&answers, &node_asked, before, why);
     assert_eq!(said.len(), 1, "said once for the two: {said:?}");
     // At the bound each is handed on as it was.
     let (many, long) = (&many[..256], ["s".repeat(128)]);

@@ -10,6 +10,7 @@ no framework, and nothing found by scanning the file tree.
 | Path                | Holds                                                     |
 | ------------------- | --------------------------------------------------------- |
 | `flake.nix`         | the index: every module, role and input, by module system |
+| `home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix`, `lib-outputs.nix` | what `flake.nix` reads: a module system's modules, roles and hardware, and `lib` |
 | `modules/<tool>/`   | one tool: a module per system, its config files, checks   |
 | `roles/<role>/`     | what a machine is for: imports only, one file per system  |
 | `hardware/<model>/` | one machine model's needs, and the kernel it runs         |
@@ -25,7 +26,8 @@ no framework, and nothing found by scanning the file tree.
 
 A file's name says its module system: `home.nix` (home-manager), `darwin.nix`
 (nix-darwin), `nixos.nix` (NixOS) or `system.nix` (both NixOS and
-nix-darwin). To learn how any file fits, search `flake.nix` for its path. The
+nix-darwin). To learn how any file fits, search `flake.nix` and the three
+lists it reads for its path. The
 words machine, role, module, hardware, identity and account have one
 meaning each; [docs/glossary.md][15] defines them, and every other thing's
 name. A name for something new comes from it, or is added to it.
@@ -53,7 +55,9 @@ before adding a test.
 ## Rules
 
 - Every connection must be followable by opening files. Name each new module,
-  role or hardware in `flake.nix`, in alphabetical order within its group.
+  role or hardware in the list of its module system (`home-modules.nix`,
+  `darwin-modules.nix` or `nixos-modules.nix`), which `flake.nix` reads, in
+  alphabetical order within its group.
   Never discover files, look modules up by string, or use `specialArgs`. The
   exceptions are a rule's waiting folder, read whole by
   `tests/rules/waiting.nix`, `check-descriptions/`, read whole by
@@ -63,7 +67,7 @@ before adding a test.
   for the reason `docs/architecture.md` gives.
 - A file that needs a flake input, or core's own modules, takes them by name
   as an outer function, `{ wallpapers }: { pkgs, ... }: { ... }`, and
-  `flake.nix` gives them through `moduleFrom`, so the result can be imported
+  its line in that list gives them through `moduleFrom`, so the result can be imported
   twice and named in `disabledModules`.
 - A module configures one tool. A role only imports, and a system role adds
   its home-manager half with `home-manager.sharedModules`.
@@ -126,8 +130,8 @@ reading the tree's text, no more of the flake than its checks' names, or
 the text of a locked input, which is fetched once after its lock moves,
 in seconds where the store holds code-health and minutes where it
 doesn't. For a head under `mycelium/` whose merged run is named and whose
-files main has moved since, it compiles the merged tree here as well, with
-cargo in that tree's own shell, for fifteen minutes at most (`docs/net.md`).
+files main has moved since, it lints the merged tree here as well, with clippy as
+main's check asks it, in that tree's own shell, for fifteen minutes at most (`docs/net.md`).
 The checks' build is stopped at fifteen minutes, or at thirty seconds for each
 check it builds where that is longer, up to an hour, however many nix build it at
 once, and a head whose
@@ -146,7 +150,9 @@ it the ask
 (`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
 holds it and minutes where it doesn't, stopped at fifteen, again where main moves
 merge-net under the ask, four times at the most, and only in a checkout
-whose origin is the repository merge-net watches. Where no `needs` line kept names what
+whose origin is the repository merge-net watches. One built before 7 December 2026 can't
+hand over: it refuses with the `nix build` to run (`docs/net.md`). Where no `needs` line
+kept names what
 a head runs, it asks `merge-net needs` of the head itself, stopped at a minute
 (`tools/merge-net/src/ready/own/asks.rs`). Asked of a head whose run of changed-checks
 it started itself, from the tree that run goes in, it builds nothing and waits for the
@@ -157,7 +163,8 @@ yes and starts none. A head whose pass main's moves left stale merges on
 that pass where git merges it onto main with no conflict, with only the
 checks that judge the whole tree built at the merge, and the net judges
 the two changes together after it (`tools/merge-net/src/ready/once.rs`).
-Where the two share `flake.nix`, `flake.lock` or a list beside another file, the change took a
+Where the two share `flake.nix`, one of the module lists it reads, `flake.lock` or a list
+beside another file, the change took a
 path away that what main moved still names once merged
 (`tools/merge-net/src/ready/hangs.rs`), or a run of its own at the head failed or still goes,
 on a machine that builds its own checks it builds more for such a head: each check that
@@ -170,7 +177,7 @@ behind main when `ready` first weighed it, no more than ninety minutes ago
 them it evaluates the checks' names at the pass and at the merge, to build each
 check main has added (`tools/merge-net/src/ready/added.rs`). Once that build passes it isn't
 made again while main moves nothing that reaches the change, as any pass is judged, and no
-lock or `flake.nix`, a far crate's own lock apart;
+lock, `flake.nix` or one of the module lists it reads, a far crate's own lock apart;
 until ten minutes after it passes it stands through what does reach the
 change too, where that is only files both moved that no build compiles
 (`tools/merge-net/src/ready/weighed.rs`). For such a head behind main whose

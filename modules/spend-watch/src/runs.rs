@@ -28,18 +28,31 @@ pub struct Run {
 }
 
 /// Every run the harness recorded, or none when it has no database yet.
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "token counts are far below 2^52, so f64 holds them exactly"
-)]
 pub fn read(path: &Path) -> Result<Vec<Run>, String> {
+    match open(path)? {
+        Some(db) => recorded(&db),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// The harness's database, read only, or none when it has none yet.
+fn open(path: &Path) -> Result<Option<Connection>, String> {
     if !path.exists() {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
         .map_err(|error| format!("opening {}: {error}", path.display()))?;
     db.busy_timeout(std::time::Duration::from_secs(5))
         .map_err(|e| e.to_string())?;
+    Ok(Some(db))
+}
+
+/// Every run the harness's database holds.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "token counts are far below 2^52, so f64 holds them exactly"
+)]
+fn recorded(db: &Connection) -> Result<Vec<Run>, String> {
     let columns: Vec<String> = db
         .prepare("SELECT name FROM pragma_table_info('runs')")
         .and_then(|mut statement| {
@@ -190,12 +203,123 @@ pub fn store(history: &crate::history::History, runs: &[Run]) -> Result<(), Stri
     Ok(())
 }
 
+/// What a database counts for one connection, which differs between two
+/// asks only where another connection committed to it between them.
+fn version(db: &Connection) -> Result<i64, String> {
+    db.query_row("PRAGMA data_version", [], |row| row.get(0))
+        .map_err(|error| error.to_string())
+}
+
+/// The file `path` names, by its device and its number there, or none
+/// where it names none: a database made again under the same name is
+/// another file, which a connection to the first never hears of.
+fn identity(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    let file = std::fs::metadata(path).ok()?;
+    Some((file.dev(), file.ino()))
+}
+
+/// The harness's runs as the daemon last brought the history to them,
+/// kept between its reads so that one which finds nothing moved reads
+/// nothing.
+///
+/// The harness is read every five minutes. On 17 December its database
+/// had not been written for six days, and each read still took its 57,986
+/// runs whole, then the history's own whole to hold against them, and
+/// wrote none. So the connection to the harness's database is kept open
+/// and asked what it counts, which is exact where a file's size and time
+/// are not. The history's runs are written by `store` alone, so they can
+/// have left what the harness holds only where another connection
+/// committed to the history, which its own count says.
+#[derive(Default)]
+pub struct Kept {
+    brought: Option<Brought>,
+    /// How many times the harness's runs were read, which the cases count.
+    #[cfg(test)]
+    read: usize,
+}
+
+/// What stood when the history was last brought to the harness's runs.
+struct Brought {
+    /// The file the harness's database was, none where it had none.
+    identity: Option<(u64, u64)>,
+    /// The connection it was read through, and what that counted before
+    /// the read.
+    harness: Option<(Connection, i64)>,
+    /// What the history's own connection counted.
+    history: i64,
+}
+
+impl Brought {
+    /// Whether nothing moved since: the harness's database is the same
+    /// file with nothing committed to it, and nothing but this connection
+    /// committed to the history.
+    fn stands(&self, identity: Option<(u64, u64)>, history: i64) -> bool {
+        let counted = |(db, at): &(Connection, i64)| version(db).is_ok_and(|now| now == *at);
+        self.identity == identity
+            && self.history == history
+            && self.harness.as_ref().is_none_or(counted)
+    }
+}
+
+impl Kept {
+    /// Brings the history's runs to what the harness at `path` holds, in
+    /// one transaction, so a report never sees them half changed; nothing
+    /// is read where nothing moved since the last time this worked. The
+    /// error says whether the reading or the keeping failed.
+    ///
+    /// The harness's count is asked before its runs are read, so a run
+    /// committed between the two is read again next time rather than
+    /// missed, and what stood is marked only once the store has worked,
+    /// so a read or a store that fails is made again whole.
+    pub fn bring(&mut self, history: &crate::history::History, path: &Path) -> Result<(), String> {
+        let reading = |error: String| format!("reading runs: {error}");
+        let keeping = |error: String| format!("keeping runs: {error}");
+        let identity = identity(path);
+        let ours = version(&history.db).map_err(keeping)?;
+        if (self.brought.as_ref()).is_some_and(|brought| brought.stands(identity, ours)) {
+            return Ok(());
+        }
+        #[cfg(test)]
+        {
+            self.read += 1;
+        }
+        let harness = match open(path).map_err(reading)? {
+            Some(db) => {
+                let at = version(&db).map_err(reading)?;
+                Some((db, at))
+            }
+            None => None,
+        };
+        let runs = match &harness {
+            Some((db, _)) => recorded(db).map_err(reading)?,
+            None => Vec::new(),
+        };
+        history.within(|| store(history, &runs)).map_err(keeping)?;
+        // The pages the read took are handed back: the connection is
+        // kept for the daemon's life and most of its reads take none.
+        if let Some((db, _)) = &harness {
+            let _ = db.execute_batch("PRAGMA shrink_memory");
+        }
+        self.brought = Some(Brought {
+            identity,
+            harness,
+            history: ours,
+        });
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "runs_kept_tests.rs"]
+mod kept_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::history::History;
 
-    fn run(id: &str, cost: f64) -> Run {
+    pub(super) fn run(id: &str, cost: f64) -> Run {
         Run {
             run: id.into(),
             agent: "a1".into(),

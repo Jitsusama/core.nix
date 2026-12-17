@@ -29,8 +29,8 @@ import {
 	type FolderMirror,
 	folderMirrors,
 	folderRead,
-	type MirroredFiles,
 } from "../../../../lib/internal/files/folder-mirror.ts";
+import type { MirroredFiles } from "../../../../lib/internal/files/mirrored-files.ts";
 
 // What the next listing waits on once it has read the folder's names,
 // once a test sets it.

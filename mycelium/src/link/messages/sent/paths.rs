@@ -2,7 +2,9 @@
 //! said: the machines it goes on to, how many may be named, and
 //! whom a message is sent to.
 
+use crate::link::usable::group_written;
 use crate::link::{End, Here, answers_to, linked_sessions};
+use crate::mesh;
 use crate::store;
 use crate::store::Store;
 use serde_json::Value;
@@ -13,25 +15,40 @@ use std::collections::BTreeSet;
 /// ([`End::note_path`]).
 pub(in crate::link) const PATH_MOST: usize = 16;
 
+/// The longest name of a machine taken in a line's path, in bytes.
+pub(in crate::link) const PATH_NAME_MOST: usize = 64;
+
 /// The most a line may be sent to for its path to be named: the
 /// most a node reads of one whose sender it tells where it reaches
 /// nobody.
 const PATH_AIMS_MOST: usize = 16;
 
-/// The addresses the message `body` is sent to, each a peer's by
-/// its `@` or by its own group (`#peer`, in either case, then a `/`
-/// or a `.`, then the address), as a node reads a line whose sender
-/// it tells where it reaches nobody; none where it is sent to more
-/// than [`PATH_AIMS_MOST`].
-fn aimed_at(body: &Value) -> Vec<&str> {
+/// What the message `body` is sent to: the addresses, each a
+/// peer's by its `@` or by its own group (`#peer`, in either case,
+/// then a `/` or a `.`, then the address), as a node reads a line
+/// whose sender it tells where it reaches nobody, and every other
+/// group, each as it is matched ([`group_written`]); none of
+/// either where it is sent to more than [`PATH_AIMS_MOST`].
+fn aimed_at(body: &Value) -> (Vec<&str>, Vec<String>) {
     let to = body.get("to").and_then(Value::as_array);
     let to = to.map_or(&[][..], Vec::as_slice);
     if to.len() > PATH_AIMS_MOST {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
-    (to.iter().filter_map(Value::as_str))
-        .filter_map(peer_aimed_at)
-        .collect()
+    let to = to.iter().filter_map(Value::as_str);
+    let groups = (to.clone())
+        .filter(|to| to.len() > 1 && to.starts_with('#') && peer_aimed_at(to).is_none())
+        .map(group_written)
+        .collect();
+    (to.filter_map(peer_aimed_at).collect(), groups)
+}
+
+/// Whether `presence`'s session lists a group that hears what is
+/// sent to `group`, written as it is matched.
+fn hears(presence: &store::Presence, group: &str) -> bool {
+    let listed = presence.body.get("groups").and_then(Value::as_array);
+    (listed.into_iter().flatten().filter_map(Value::as_str))
+        .any(|member| mesh::within(&group_written(member), group))
 }
 
 /// The address `to` names: a peer's by its `@`, or by its own group.
@@ -50,10 +67,12 @@ impl<S: Store> End<S> {
     /// ([`Self::sends_to_a_worker`]), whole or judged: those this
     /// machine links itself, read once into `linked`
     /// ([`linked_sessions`]), that a session answering an address
-    /// the word is sent to lives on, as the store knows now. That
-    /// end's node keeps the word and can't see those links: of a
-    /// session it never saw it told the sender the line reached
-    /// nobody, though the rooms' own link had carried it. The word
+    /// the word is sent to, or listing a group it is sent to, lives
+    /// on, as the store knows now. That end's node keeps the word
+    /// and can't see those links: of a session it never saw it told
+    /// the sender the line reached nobody, though the workers' own
+    /// link had carried it, and its own link to each sent a copy
+    /// the machine already held ([`Self::awaits_its_got`]). The word
     /// is of where the line is sent, never that it was read there.
     /// What this machine heard over a link is its sender's to name a
     /// path for, and a worker reads no path.
@@ -64,14 +83,21 @@ impl<S: Store> End<S> {
         linked: &mut Option<Vec<store::Presence>>,
     ) -> Vec<String> {
         let names = own && matches!(self.homed.here, Here::Worker) && !self.sends_to_a_worker();
-        let aims = if names { aimed_at(body) } else { Vec::new() };
-        if aims.is_empty() {
+        if !names {
+            return Vec::new();
+        }
+        let (peers, groups) = aimed_at(body);
+        if peers.is_empty() && groups.is_empty() {
             return Vec::new();
         }
         let linked =
             linked.get_or_insert_with(|| linked_sessions(self.store.presences(), &self.other));
+        let aimed = |one: &store::Presence| {
+            peers.iter().any(|peer| answers_to(one, peer))
+                || groups.iter().any(|group| hears(one, group))
+        };
         let on: BTreeSet<&str> = (linked.iter())
-            .filter(|one| aims.iter().any(|aim| answers_to(one, aim)))
+            .filter(|one| aimed(one))
             .filter_map(|one| one.elsewhere.as_deref())
             .collect();
         on.into_iter().take(PATH_MOST).map(str::to_owned).collect()

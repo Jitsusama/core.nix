@@ -7,13 +7,17 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HeldTree } from "../../lib/core/work/broker.ts";
-import type { SweepSaid } from "../../lib/core/work/folders-listed.ts";
+import type {
+	RuleKept,
+	SweepSaid,
+} from "../../lib/core/work/folders-listed.ts";
 import { resolvedPath } from "../../lib/core/work/in-use.ts";
 import type { SweepOutcome } from "../../lib/core/work/sweep.ts";
 import {
 	ENDED_KEPT,
 	IDLE_KEPT,
 	verdictDates,
+	verdictsIn,
 } from "../../lib/core/work/sweep-idle-kept.ts";
 import { PROVIDED_KEPT } from "../../lib/core/work/sweep-idle-provided.ts";
 import { OTHERS_KEPT } from "../../lib/core/work/sweep-slow-keeps.ts";
@@ -40,8 +44,19 @@ const LOCK_BUSY = /^.+ changed hands \d+ times in the (\d+)s since .*$/s;
 /** The file beside the sweep's log that names every tree a run kept. */
 const KEPT_FILE = "sweep-kept.json";
 
-/** The sweep's memories of trees it kept, each a file beside its lock. */
-const MEMORIES = [IDLE_KEPT, PROVIDED_KEPT, OTHERS_KEPT, ENDED_KEPT];
+/**
+ * The sweep's memories of trees it kept, each a file beside its lock,
+ * with the rule that writes it as a listing names it.
+ */
+const RULES = [
+	[IDLE_KEPT, "the idle rule"],
+	[PROVIDED_KEPT, "its provider's idle rule"],
+	[OTHERS_KEPT, "its provider's ended rule"],
+	[ENDED_KEPT, "the ended rule"],
+] as const;
+
+/** Those memories' files. */
+const MEMORIES = RULES.map(([name]) => name);
 
 /** A time as the file says it, or none where no clock wrote it. */
 function dated(ms: number | undefined): string | undefined {
@@ -157,6 +172,24 @@ export function readKept(dir: string): SweepSaid | string {
 		// No sweep has run here yet, or its file is torn.
 		return error instanceof Error ? error.message : String(error);
 	}
+}
+
+/**
+ * Every tree the sweep's memories beside its lock in `dir` hold as
+ * judged and kept: its folder, the rule whose memory holds it, when
+ * that rule judged it and why where the memory keeps one. A memory
+ * that can't be read holds none, as the sweep reads it. Nothing says
+ * here whether a verdict still stands: that takes git in the tree.
+ */
+export function readRemembered(dir: string): RuleKept[] {
+	return RULES.flatMap(([name, by]) =>
+		[...verdictsIn(join(dir, name))].map(([path, { at, why }]) => ({
+			path,
+			by,
+			at,
+			...(why === undefined ? {} : { why }),
+		})),
+	);
 }
 
 /** The first trees a lock kept, with its words, or nothing when none. */

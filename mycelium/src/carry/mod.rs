@@ -64,7 +64,7 @@ use serde_json::{Value, json};
 pub use self::answer::Arriving;
 pub(crate) use self::answer::HOLD_RUNS;
 pub(crate) use self::arrival::arriving;
-pub use self::asked::Asked;
+pub use self::asked::{Asked, Standing};
 pub use self::ground::Lent;
 use self::late::{dated_before, not_in_time};
 pub use self::telling::{Moved, ended_said, orchestrator_said, starter_said};
@@ -1151,7 +1151,7 @@ fn pushed_said(quest: &str, done: &[Done]) -> String {
     let rest = if its_own == 0 {
         ""
     } else {
-        ", and the quest's own work,"
+        ", and the hypha's own work,"
     };
     format!("{count}{rest} carried into the handover")
 }
@@ -1380,7 +1380,7 @@ fn shared_there<F: FnMut(&Value)>(
         let unsaid = format!(
             "{quest} is shared with {to}, but {why}, so no session was started on {to}; \
              each waits in {here}'s handover{gift}. Carry again, which gives {to} the \
-             quest to write again and goes on from what it holds by then"
+             hypha to write again and goes on from what it holds by then"
         );
         said.or_failed(Step::Share, Err::<(), _>(unsaid))?;
     }
@@ -1549,7 +1549,7 @@ fn of_id<'a>(sessions: &'a [Session], id: &str) -> Option<&'a Session> {
 fn named(ids: &[String], quest: &str, sessions: &[Session]) -> String {
     let name = |id: &String| {
         if id == quest {
-            "the quest's own work".to_owned()
+            "the hypha's own work".to_owned()
         } else {
             of_id(sessions, id).map_or_else(|| id.clone(), |one| one.address.clone())
         }
@@ -1951,7 +1951,7 @@ fn find(
         Asked::Ordered(_) if !sessions.is_empty() => {
             let quests = hands.quests().map_err(|why| {
                 format!(
-                    "which quest's record holds each of {quest}'s sessions can't be told: {why}"
+                    "which hypha's record holds each of {quest}'s sessions can't be told: {why}"
                 )
             })?;
             sessions.into_iter().partition(|session| {
@@ -2200,7 +2200,7 @@ fn none_lost(
     Err(format!(
         "{}: the carry stops rather than be said whole without them, and what else \
          was carried waits in the handover; a person's carry taken again goes on \
-         without a session that has ended on {here}, and stops so again while the quest's \
+         without a session that has ended on {here}, and stops so again while the hypha's \
          own done file starts nothing",
         lost.join("; ")
     ))
@@ -2495,7 +2495,7 @@ pub(crate) fn sibling_arrival<'a>(
         sized && !word.starts_with('-') && word.chars().all(lettered)
     };
     if !an_id(arrives.quest) || !an_id(arrives.session) {
-        return Err("its quest or its session isn't an id's letters, 64 at most".to_owned());
+        return Err("its hypha or its session isn't an id's letters, 64 at most".to_owned());
     }
     if arrives.from != from {
         return Err(format!(
@@ -4071,7 +4071,7 @@ mod tests {
             "one an orchestrator ordered says who and why"
         );
         let reworded = "its command isn't word for word a carried session's arrival";
-        let unlettered = "its quest or its session isn't an id's letters, 64 at most";
+        let unlettered = "its hypha or its session isn't an id's letters, 64 at most";
         let mut longest = siblings("s1", None);
         longest.command[6] = "s".repeat(64);
         assert_eq!(asked_of_skiff(&longest), Ok(("s".repeat(64), None)));
@@ -6024,7 +6024,7 @@ mod tests {
             (false, "1 session carried into the handover"),
             (
                 true,
-                "1 session, and the quest's own work, carried into the handover",
+                "1 session, and the hypha's own work, carried into the handover",
             ),
         ] {
             let mut realm = realm();
@@ -6930,7 +6930,7 @@ mod tests {
     fn a_carry_by_the_person_never_asks_which_quest_holds_a_session() {
         let mut person = Realm {
             unheld: ["s-naps02"].map(str::to_owned).into(),
-            unsaid_quests: Some("the node serves no quests' record".to_owned()),
+            unsaid_quests: Some("the node serves no list of hyphae".to_owned()),
             ..realm()
         };
         let (done, lines) = carried(&mut person, "tern");
@@ -6941,7 +6941,7 @@ mod tests {
 
         let mut unsaid = Realm {
             by: Some("WCJQSG".to_owned()),
-            unsaid_quests: Some("the node serves no quests' record".to_owned()),
+            unsaid_quests: Some("the node serves no list of hyphae".to_owned()),
             ..realm()
         };
         let (done, lines) = ordered(&mut unsaid);
@@ -6949,8 +6949,8 @@ mod tests {
             (done, last_said(&lines).as_str()),
             (
                 Err(Failed { step: Step::Find }),
-                "which quest's record holds each of QEST-20261107-HARBOR's sessions can't be \
-                 told: the node serves no quests' record"
+                "which hypha's record holds each of QEST-20261107-HARBOR's sessions can't be \
+                 told: the node serves no list of hyphae"
             ),
             "an ordered carry that can't tell is refused before telling any"
         );
@@ -7126,7 +7126,7 @@ mod tests {
     const STOPS: &str = "the carry stops rather than be said whole without them, and what \
                          else was carried waits in the handover; a person's carry taken \
                          again goes on without a session that has ended on skiff, and stops \
-                         so again while the quest's own done file starts nothing";
+                         so again while the hypha's own done file starts nothing";
 
     /// How many done files a carry of HARBOR from skiff to tern gathers
     /// in `realm`, having told the sessions at `addresses`, or why it
@@ -7543,7 +7543,7 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains(&format!(
-                "tern hasn't said it holds the done file of the quest's own work, NAPS02 \
+                "tern hasn't said it holds the done file of the hypha's own work, NAPS02 \
                  as it stands on skiff, so its arrival on tern may have nothing whole to begin \
                  from; {back}"
             )),
@@ -7555,7 +7555,7 @@ mod tests {
         let (done, lines) = carried(&mut untold, "tern");
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         let unheld = format!(
-            "whether tern holds the done file of NAPS02, the quest's own work can't be \
+            "whether tern holds the done file of NAPS02, the hypha's own work can't be \
              told (its ledger can't be read: denied), so its arrival on tern may have \
              nothing whole to begin from; {back}"
         );

@@ -234,7 +234,7 @@ fn a_machine_that_cant_be_asked_what_it_holds_says_where_each_session_waits_by_n
     assert_eq!(
         failed_at(&mut untold, Step::Share),
         format!(
-            "whether tern holds the done file of BUSY01, NAPS02, s-gone, the quest's own work \
+            "whether tern holds the done file of BUSY01, NAPS02, s-gone, the hypha's own work \
              can't be told (its ledger can't be read: denied), so no session was started on \
              tern; each waits in osprey's handover. Carry again, which goes on from what \
              tern holds by then, or take up again where it ended a session that has ended \
@@ -273,7 +273,7 @@ fn a_gift_that_cant_be_said_to_stand_says_where_each_session_waits_by_name() {
             "{QUEST} is shared with tern, but tern is no longer given it to write, so no \
              session was started on tern; each waits in osprey's handover, and {QUEST} is \
              taken back from tern, which this carry gave it to write. Carry again, which \
-             gives tern the quest to write again and goes on from what it holds by then"
+             gives tern the hypha to write again and goes on from what it holds by then"
         ),
         "whose handover each waits in is the machine carried from's"
     );
@@ -395,7 +395,7 @@ fn a_done_file_that_starts_nothing_says_where_its_session_ended_by_name() {
              is no file: the carry stops rather than be said whole without them, and what \
              else was carried waits in the handover; a person's carry taken again goes on \
              without a session that has ended on osprey, and stops so again while the \
-             quest's own done file starts nothing"
+             hypha's own done file starts nothing"
                 .to_owned()
         ),
         "where the session ended that a carry taken again goes on without is the machine \

@@ -41,6 +41,7 @@ import { giveSteer } from "../../mesh/steer.ts";
 import { PI_CARRY } from "./ordered.ts";
 import { type StayedNamed, WHY } from "./scratch-goes.ts";
 import { ARCHIVE_ABSENT, type ScratchLaid } from "./scratch-laid.ts";
+import { PARTS_AWAITED } from "./scratch-late-parts.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
 
 /** How many that stayed a steer names; its record names the rest. */
@@ -83,7 +84,8 @@ function quoted(text: string): string {
  * it came from, which holds what wasn't laid while it stands, and
  * `record` where the arrival's record lies, where one was written.
  * An archive that wasn't there yet is said to be laid once it lands,
- * and by what, only where a `record` was written: the session's pi
+ * as parts still on their way are once all have, and by what, only
+ * where a `record` was written: the session's pi
  * finds what to lay by that record alone (scratch-late.ts).
  */
 export function scratchLacksSaid(
@@ -110,10 +112,17 @@ export function scratchLacksSaid(
 	const awaited = lacked.some(
 		({ path, why }) => path === archive && why.startsWith(ARCHIVE_ABSENT),
 	);
+	const follow = lacked.some(({ why }) => why.startsWith(PARTS_AWAITED));
+	const lays = `\`pi-carry lays --session ${session}\` lays`;
+	const asked = `which a pi of this harness asks as a run of this session next begins on this machine, while this arrival's record still names`;
+	const after =
+		"and the session is told then; nothing else of it is laid later by itself";
 	const later =
-		awaited && record !== undefined
-			? `Where the archive lands later, \`pi-carry lays --session ${session}\` lays it, which a pi of this harness asks as a run of this session next begins on this machine, while this arrival's record still names it, and the session is told then; nothing else of it is laid later by itself`
-			: "Nothing lays any of it later by itself";
+		record === undefined || !(awaited || follow)
+			? "Nothing lays any of it later by itself"
+			: awaited
+				? `Where the archive lands later, ${lays} it, ${asked} it, ${after}`
+				: `Once every part has landed, ${lays} them, ${asked} them, ${after}`;
 	const unchecked =
 		"in the arrival's words, where a name is the archive's own and nothing checked it";
 	const parts = [

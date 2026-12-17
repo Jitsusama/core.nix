@@ -9,7 +9,7 @@ use super::*;
 
 const OPENS: &str = "agents: a to-do said on another machine";
 const NONE: &str =
-    "so it counts for no session, as what was read of its sayer keeps no quest it names";
+    "so it counts for no session, as what was read of its sayer keeps no hypha it names";
 
 /// A to-do said elsewhere now by `of`, naming `quest`.
 fn far_now(of: &str, quest: &str) -> Value {

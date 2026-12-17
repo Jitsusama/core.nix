@@ -5,6 +5,12 @@ outside both, and clones of it with commits no remote has, changes never
 committed and files never added, all through real git.
 
 - `machines.ts`: the homes, the origin, its clones and commits.
+- `branches.ts`: a checkout of its own with other local branches,
+  pushed and not, and the handover folder its carry writes into, for
+  the tests of what a carry takes of them.
+- `bundled.ts`: a checkout with commits past origin's main, the tree
+  they arrive in, the bundle a carry writes of them and one whose pack
+  leaves something out, for the tests of taking a tree's bundle.
 - `parked-here.ts`: a session's park on this machine, for the tests
   of what is read of one where a log's use is asked.
 - `arriving.ts`: a session carried into a handover and arrived on the
@@ -13,13 +19,22 @@ committed and files never added, all through real git.
 - `came-without.ts`: a session recorded as come on without its
   scratch's archive, the archive packed and held back until a test
   lands it, for the tests of what lays one late.
-- `resting.ts`: a quest resting on a machine and its carry, for the
+- `laid-from.ts`: such a session with its scratch laid from the
+  archive, which stands beside its done file, for the tests of what
+  takes that archive away.
+- `resting.ts`: a hypha resting on a machine and its carry, for the
   tests of what `pi-carry` carries once its sessions have carried
   their own.
 - `room.ts`: a room to arrive on, with the trees its sessions share,
   its store of the origin and its folder for arriving trees; origin is
   moved away while an arrival there runs, so anything asked of it
   fails.
+- `settling.ts`: one session's carry away and the settle of it, and a
+  room holding a tree a hypha cut, for the tests of what a settle
+  lets go beyond a worktree.
+- `ended.ts`: a machine holding an ended hypha's scratch and one ask
+  to shed it, for the tests of what `pi-carry shed` takes of a scratch
+  and of a temporary folder apart from it.
 - `room-carry.ts`: a tree seated on such a room, its origin's
   branches moved elsewhere, and its carry away, for the tests of what
   a carry from a room brings and names.

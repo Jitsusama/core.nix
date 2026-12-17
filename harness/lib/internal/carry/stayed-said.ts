@@ -5,15 +5,34 @@
  * outlasts the session. A tree left behind is said somewhere that
  * stays, or its work is found only by reading the machine by hand.
  * A path is written with its breaks as codes and a why on one line,
- * since either may hold a file's name: each tree is one line.
+ * since either may hold a file's name: each tree is one line. A tree
+ * that went without some of its other local branches is said the
+ * same way, with which stayed (branches-along.ts), since they stay
+ * here as a tree left behind does.
  */
 
 import { codesShown, oneLine } from "../../mesh/one-line.ts";
+import type { TreeCarried } from "./carry-away.ts";
 
 /** A tree a carry left here, and why. */
 export interface Stayed {
 	readonly path: string;
 	readonly why: string;
+}
+
+/**
+ * What of `trees` a carry left here: each it refused or skipped, with
+ * why, and each that went without some of its other local branches,
+ * with which.
+ */
+export function stayedOf(trees: readonly TreeCarried[]): Stayed[] {
+	return trees.flatMap((one) => {
+		if (one.kind !== "carried") return [{ path: one.path, why: one.why }];
+		const stayed = one.tree.others?.stayed;
+		return stayed === undefined
+			? []
+			: [{ path: one.path, why: `It went, but ${stayed}` }];
+	});
 }
 
 /** A session's screen, as much of it as saying what stayed needs. */

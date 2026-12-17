@@ -35,6 +35,10 @@ words whole beside its choices, for the window that reads the
 session from its machine's node to draw, and what you pick or
 type there is taken the same way. Several questions at once are
 not said yet, and the agent is told to ask them one at a time.
+A gate is not said yet either: one that waits on your yes there is
+refused in words that say the session could not ask, and the agent
+is told to say in its reply what waits on you, which you read in
+that window.
 
 A question never holds its session for long. Left unanswered
 five minutes, or asked while your screen is locked or you are

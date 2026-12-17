@@ -51,6 +51,7 @@ pub(super) const fn is_an_ends(handed: &Request) -> bool {
             | Request::StartsOf(_)
             | Request::RelayedEnded(_)
             | Request::EndedFrom(_)
+            | Request::RegrowFor(_)
     )
 }
 
@@ -62,7 +63,8 @@ impl<S: Store> Shared<S> {
     /// list ([`Self::starts_of`]), the last two asked by the person
     /// of this node too, of another machine; or how the holds of
     /// relayed starts ended, asked ([`Self::relayed_ended`]) or told
-    /// ([`Self::ended_from`]).
+    /// ([`Self::ended_from`]); or a regrow that machine's node asks
+    /// of a session here ([`Self::regrow_for`]).
     pub(super) async fn of_an_end(&self, handed: Request) -> Reply {
         match handed {
             Request::Unbegun(asked) => self.unbegun(asked).await,
@@ -71,6 +73,7 @@ impl<S: Store> Shared<S> {
             Request::StartsOf(asked) => self.starts_of(asked).await,
             Request::RelayedEnded(asked) => self.relayed_ended(asked).await,
             Request::EndedFrom(told) => self.ended_from(told).await,
+            Request::RegrowFor(asked) => self.regrow_for(asked).await,
             _ => Err(
                 "only what the end of a link hands a node for its machine is answered so"
                     .to_owned(),

@@ -12,8 +12,7 @@ says what crosses between machines and how clients speak to a node.
 - `src/link/`: two machines' stores kept as one, with its seams for
   dialling, discovery and membership
 - `protocol/`: the protocol, a page for each subject, in the order
-  PROTOCOL.md's list gives; a change to what it says is a change to
-  the page of its subject
+  PROTOCOL.md's list gives
 - `benches/`: how fast the node is, each bench a program printing what
   it measured
 - `tests/`: the `mycelium` command tested as its own process
@@ -41,6 +40,11 @@ says what crosses between machines and how clients speak to a node.
   says, and refuses a file past its line and a sum that rises. A word
   that stays is a line of `tests/old-words-kept.txt`, a file, the
   word and why. Prose is each file's owner's to mend.
+- A sentence a person or a session reads says hypha, never quest; a
+  key, a flag, a field and a subject named quest stay.
+  `tests/sources/quest_said.rs` counts the sentences that still say
+  quest by file against `tests/quest-said.txt`, which only falls: a
+  line is raised or added only with the lead's yes.
 - The mesh's own folders are read and written as the mesh writes them,
   so pi sessions never notice the node.
 - A lint is silenced only with `#[expect]` and its reason.
@@ -48,11 +52,11 @@ says what crosses between machines and how clients speak to a node.
 - A head merges when its checks pass and is read where it landed; a
   finding is a row for its writer's next head and holds nothing.
   Asked of the lead before a push: a new name on the wire that the
-  node reads or says, a refusal taken away, a new line of
-  `tests/old-words-kept.txt`, and a new sentence a model or the
-  person reads. A line that says a push, a merge, a run's end or a
-  green names the lead never, and by address only a cell whose work
-  it changes.
+  node reads or says, a refusal taken away and a new line of
+  `tests/old-words-kept.txt`. Asked of the words desk before a push:
+  a new sentence a model or the person reads. A line that says a
+  push, a merge, a run's end or a green names the lead never, and by
+  address only a cell whose work it changes.
 - No row is put off to a day the person did not pass in. A known
   wrong in a landing line says «mended now in HEAD», «waits on X»,
   a need's id or «dropped».
@@ -108,7 +112,7 @@ How this repository keeps Joel's repository standard:
 - **Gate:** `nix flake check`, run locally, and the Mac's build and
   tests, `checks.aarch64-darwin.mycelium`, built on a Mac through
   core.nix's `nix-offload there`, since what compiles on Linux can fail
-  on macOS (its `mode_t` is 16 bits, not 32); there is no hosted CI.
+  on macOS; there is no hosted CI.
   Where `nix-offload` can't reach a Mac, the same check is built with
   plain `nix build` on one whose Nix sets `sandbox = relaxed`, which
   lets this check alone out of the sandbox it asks to leave; a Mac with
@@ -118,9 +122,8 @@ How this repository keeps Joel's repository standard:
   so in its change, and that holds only the Macs. A Mac takes a main
   once the aarch64-darwin build is made on that Mac and its tests pass
   there.
-  `scripts/merge-gate.sh` stands before no merge here: the road a head
-  lands by is told below, where this binding says each writer merges
-  its own change. The script names the checks of this folder a merge
+  `scripts/merge-gate.sh` stands before no merge here. The script
+  names the checks of this folder a merge
   waits for (`--asks`), every Linux check but the four left for main,
   which are the release builds and their tests (`mycelium`,
   `mycelium-as-shipped`, `mycelium-needs-no-libraries`) and the tests
@@ -177,9 +180,9 @@ How this repository keeps Joel's repository standard:
   Those four are built on main right after it lands, and no lock in
   core.nix and no node takes a main until `scripts/merge-gate.sh --after
   SHA` says they passed there. Its yes is for SHA, on main's own line,
-  and all it held. A debug build shows the tests that race under load
-  more than a release one does, and at main it builds beside the
-  release builds. So a check red on one test alone, at a head or at
+  and all it held. A debug build shows the tests that race under load,
+  the more so at main beside the release builds. So a check red on
+  one test alone, at a head or at
   main, where that test then passes run alone many times there, is
   built once more before the red is laid to any change, and whoever
   says the red names the test in the words that say it. A second red
@@ -192,10 +195,9 @@ How this repository keeps Joel's repository standard:
   origin, which is no branch, is the newest main `--after` said yes
   at, moved by whoever builds the checks left for main, who builds
   them at each main whose merge changed a path under `mycelium/`.
-  Each writer merges its own change the moment its checks pass. No
-  train waits to fill, nobody's go is asked, and no review round runs
-  before a merge: one runs after, and what it finds is the next
-  change. Only a change to a word on the wire, or to who may do what,
+  Each writer merges its own change the moment its checks pass, and
+  nobody's go is asked. Only a change to a word on the wire, or to
+  who may do what,
   waits before it merges, for a reading of those words alone. A
   change to what the gate judges by is such a move where it could let
   more through: a looser `nix/counts.sh` or counts check, a check
@@ -255,9 +257,9 @@ How this repository keeps Joel's repository standard:
   landers builds that check on its own merge; read as none's, the
   set is laid once more, and a second red then is a row for whoever
   keeps the failed test's file. Third,
-  `merge-net needs`, asked of a merge-net built from main, since an
-  older one answers from an older list, and each VM test it names,
-  run whole. Fourth, `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
+  `merge-net needs`, asked of a merge-net built from main, and each
+  VM test it names, run whole. Fourth,
+  `WRITERS_GATE_OUT=FOLDER merge-net ready HEAD`,
   FOLDER the one the writers' gate left its log in, HEAD the head's
   full sha: ready refuses a head under `mycelium/` unless that folder
   holds the log of that very head, `gate-HEAD8.log`, run with no tip
@@ -299,7 +301,8 @@ How this repository keeps Joel's repository standard:
   as a known wrong that red-first and the rest of the gate did not
   run on that tree: the checks left for main judge it there, and a
   red is the lander's to mend or take back ahead of its other work.
-  A file's id that moves, a conflict, or a red on that tree, and
+  A file's id that moves, but as below by lines beside its change
+  alone, a conflict, or a red on that tree, and
   the head is remade on main and gated again. Where main moves once
   more before the merge, the ids are remade once more, and the run
   is asked again only where main moved a file the head touches, or
@@ -311,7 +314,8 @@ How this repository keeps Joel's repository standard:
   whole, green, its build's log holding `Compiling mycelium v`, on
   a merge of the head as it stands; git merges the head with the
   newer main with no conflict and each file's id over that merge is
-  its id at the head; in each file both moved since the run that is
+  its id at the head, or its second id as below; in each file both
+  moved since the run that is
   no page, no line main changed lies ten lines or fewer from one the
   head changed; a page under this folder is set aside from that
   reading, and where both moved one a case reads (`PROTOCOL.md`,
@@ -322,8 +326,9 @@ How this repository keeps Joel's repository standard:
   this folder, is in a line main added under it since, a name being
   looked for in no page and counted as taken out only where no Rust
   here defines it still; and
-  `cargo check --all-targets` from this folder ends 0 on the newer
-  merge's tree.
+  `lints-as-mycelium-passes-clippy --locked`, clippy as main's
+  check asks it, ends 0 in this folder's shell on the newer merge's
+  tree.
   `MERGED_RUN_MAIN=SHA merge-net ready HEAD`, SHA the whole id of the
   main the run was made with, a commit of main's own line, reads the
   three between the first and the last and says each passed or
@@ -353,9 +358,7 @@ How this repository keeps Joel's repository standard:
   merge by `merge-net ready` itself. Where main moved such a note and
   another file of the head, the other file says the runs as above and
   those two go with them. Where such a note's id moves, `ready` reads
-  it once more with no lines around its change (`--unified=0`), which
-  it does only where main took no line out of the note: the same both
-  ways then, the head keeps its road, and otherwise it is remade. The
+  it once more by its own lines, as below. The
   landing line says the trees' ids, the mains and what `ready` said
   of the note.
   Where main moved `tests/old-words.txt` and the head moves it too,
@@ -379,18 +382,19 @@ How this repository keeps Joel's repository standard:
   one made since main last moved the list or one of those files, and
   nothing more where main moved no file of the head's. The landing line
   says that tree's id, its main and the program's counts.
-  Where a code file's id moves over the merge with no conflict and
-  its id made with `--unified=0` is the same both ways, lines around
-  the change moved and none of the change's own. The gate and step
-  two then stand where each owner of that file has read the merge's
-  hunk and says yes again by the merge's tree, the writer's own read
-  where the file is its own, and the run on that tree is as above
-  for a code file main moved. It is a remake where a moved line is
-  one the change's own lines read or are read by, as a condition, a
-  signature, a `match` head or a type the added lines name, and a
-  doubt is a remake. `merge-net ready` reads no hunk and hears no
-  yes: those are people's. The landing line says both ids both ways
-  and quotes the lines that moved.
+  Where a file's id moves over the merge with no conflict, `ready`
+  makes it once more with `--unified=0`, of the change's own lines
+  alone, for Rust under `src/` or `tests/`, the old-words list and
+  prose: a page, a folder's note no Rust takes in, this file and
+  other Markdown outside `scripts/`, `nix/`, `src/` and `tests/`.
+  The same both ways, lines beside the change moved and none of
+  its own: the gate and step two stand, no owner's read is asked,
+  and the run on that tree is as above for a file main moved, with
+  the pages' script where this file is one. No run reads prose for
+  its sense, so `ready` names each such file and the landing line
+  names it for mycelium's lead. Any other file's moved id, or a
+  second id that moves, is a remake. The landing line says both
+  ids both ways, and `docs/net.md` says why.
   Each commit of a head bears the one address main's commits do,
   author's and committer's alike. The writers' gate holds a head to
   that before its first step, and the landing line says what
@@ -427,34 +431,16 @@ How this repository keeps Joel's repository standard:
   grepped at and "no test held the changed words", which means the
   source's own lines alone were found, or which test it moved, so a
   reader can run the same again. No grep is run again before the
-  landing, which would hold a head on a main that keeps moving; but
-  where the main it landed on is not the main it grepped at, however
-  that came about, it greps once after, with SHA the main it landed
-  as:
-
-  ```sh
-  git grep -F -e "WORDS" -e "MORE WORDS" SHA -- \
-    :/mycelium/src :/mycelium/tests :/mycelium/scripts \
-    :/mycelium/nix
-  ```
-
+  landing; but where the main it landed on is not the main it
+  grepped at, however that came about, it greps once after, the same
+  `git grep` with the sha of the main it landed as in the place of
+  `"${main}"`.
   There the source holds the new words, so nothing found is the
   pass, and the landing line says that sha and what it found. A find
   there is a test that still holds the old words: it mends it
   forward at once, ahead of its next change, and names the test to
   whoever builds the checks left for main, so a red there is known
   when it comes.
-  Of the tests, in `src/` or of the command as its own process, a
-  merge waits for those in `src/main.rs` and under `src/main/`,
-  `tests/sources/`,
-  `tests/written.rs`, `tests/mission_written.rs` and
-  `tests/idle_written.rs` alone, which
-  clippy's check and the pages' check run, and on 7
-  December 2026 eight
-  mains stood red on two that held a refusal's old words. Main is
-  grepped since a test it gained after the head was cut is the join
-  no head's own run shows; short runs since a test may fill in its
-  `{id}`.
 - **Linters:** clippy with pedantic and rustc's own lints, as
   `Cargo.toml` sets them; rustfmt; nixfmt, deadnix and statix; taplo;
   rumdl, as `.rumdl.toml` sets it; shellcheck with every optional check.
@@ -464,10 +450,10 @@ How this repository keeps Joel's repository standard:
   `src/store/memory.rs`; tests of the command as its own process go in
   `tests/`. A test that reads the source alone lives in
   `tests/sources/`, and one that reads the protocol's pages against
-  the crate in `tests/written.rs`, or, the first being full, in
-  `tests/mission_written.rs` where it is of a mission and in
-  `tests/idle_written.rs` where it is of the page of ending an idle
-  cell: every merge's checks run all four.
+  the crate in `tests/written.rs`, or, that being full, in
+  `tests/mission_written.rs` where it is of the socket's pages and
+  in `tests/idle_written.rs` where it is of the page of ending an
+  idle cell: every merge's checks run all four.
   A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or
@@ -491,9 +477,7 @@ How this repository keeps Joel's repository standard:
   line that opens `Nothing judged`, and it ends so for a pin that
   fails. Its writer owes the suite at the head, rc 0, before it
   merges, and its landing line quotes the `Nothing judged` line and
-  names that suite run's rc and the minute it ended at the head, so
-  the one check such a pin has before the merge is seen by whoever
-  reads the line.
+  names that suite run's rc and the minute it ended at the head.
   A head that only takes main back, each of its commits git's own
   `git revert -m 1` of one merge on main's own line that brought no
   taking back itself, and nothing else in it, adds no test and is
@@ -517,15 +501,12 @@ How this repository keeps Joel's repository standard:
   is not ended and stays on the machine. Run a test it names alone, at
   the head and at main: one that hangs at main too is main's fault,
   said with that file to whoever keeps main's merge rules. It runs
-  no lint and no build in nix: the format check, clippy, the
-  type-check for a Mac, the counts, the tree's rules and the
-  markdown are checks of the repository's flake
-  (`mycelium-rust-is-formatted`, `mycelium-passes-clippy`,
+  no lint and no build in nix: those are checks of the repository's
+  flake (`mycelium-rust-is-formatted`, `mycelium-passes-clippy`,
   `mycelium-type-checks-for-a-mac`, `mycelium-counts-only-fall`,
   `mycelium-tree-keeps-its-rules`, `mycelium-markdown-is-clean`),
   which the repository's gate builds where the head moved them. So
   a lint's fault is said at the second step, after the suite has
   run: run the format check and
   `cargo clippy --all-targets -- -D warnings` in the crate's shell
-  before the head is pushed, since a lint said only after the suite
-  costs a change a round of each step.
+  before the head is pushed.

@@ -7,6 +7,7 @@ use crate::lend::Lent;
 use crate::link::asks::arrangements;
 use crate::link::asks::biddings::{self, FromEnd};
 use crate::link::asks::older;
+use crate::link::asks::regrows;
 use crate::link::asks::running::knows_no_run;
 use crate::link::asks::senses::Senses;
 use crate::link::runs::RunSaid;
@@ -320,8 +321,10 @@ impl<S: Store> End<S> {
             Asked::Stops(act) => Frame::Stops { ask: id, act },
             Asked::StartsOf(act) => Frame::StartsOf { ask: id, act },
             Asked::Unbegun { session, held } => unbegun::asks(id, session, held),
+            Asked::Regrow { session, by, asker } => regrows::asks(id, session, by, asker),
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },
             Asked::Stands { sessions } => stands::asks(id, sessions),
+            Asked::Uses { sessions } => crate::link::asks::uses::asks(id, sessions),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {

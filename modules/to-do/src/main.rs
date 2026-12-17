@@ -134,6 +134,10 @@ use verdicts::{For, State, Verdict};
 /// How often the devices are read while a to-do waits on one, in seconds.
 const DEVICES_EVERY: i64 = 10;
 
+/// How often, in seconds, the journal is told how many of his dones on
+/// far to-dos rest (acts/passed.rs).
+const COUNT_EVERY: i64 = 60 * 60;
+
 /// What wakes the daemon: a change to judge again, which runs only a new
 /// to-do's check, as a to-do file or a file waited on does; a signal, a
 /// sign-in or a switch, which may change what every check finds, so each
@@ -267,6 +271,9 @@ struct Daemon {
     shared: Option<(Arc<Shared>, Arc<Acts>)>,
     /// The words each to-do is said in for For You, where it's given them.
     words: Option<words::Words>,
+    /// When the journal was last told how many of his dones rest
+    /// (acts/passed.rs), in seconds of the epoch.
+    counted: Option<i64>,
 }
 
 fn now() -> i64 {
@@ -783,6 +790,7 @@ impl Daemon {
             .chain(devices)
             .chain(self.fetch_again)
             .chain(self.history.due())
+            .chain(self.counted.map(|counted| counted + COUNT_EVERY))
             .min()
     }
 
@@ -830,7 +838,8 @@ impl Daemon {
 
     /// Tells the shell every record as it stands, where a socket is
     /// served; only those that changed reach a watch. History's rows are
-    /// told only where the launcher's words are, which say them.
+    /// told only where the launcher's words are, which say them, and the
+    /// journal of each look that left what waits either way (left.rs).
     fn tell_shell(&mut self) {
         let Some((shared, acts)) = &self.shared else {
             return;
@@ -853,7 +862,10 @@ impl Daemon {
         // A done resting for a session that has ended goes to the one
         // that says that saying as its own, before his word is read;
         // and each done that stands is kept beside its to-do.
+        // One that still rests is owed the session that has its
+        // to-do's hypha loaded and says no such to-do (acts/passed.rs).
         acts.inherit(&afar);
+        acts.pass_on(&afar, self.far.holds());
         self.far.answered(&acts.answered());
         let settled = acts.word(&self.beside.settled, &afar);
         let mut records = stream::records(
@@ -863,12 +875,27 @@ impl Daemon {
             &settled,
             self.words.as_ref(),
         );
-        if let Some(words) = &self.words {
-            records.extend(self.history.records(&self.beside.looks, words, now_ms()));
+        let (looks, words) = (&self.beside.looks, self.words.as_ref());
+        records.extend(self.history.records(looks, words, now_ms()));
+        for line in self.history.left() {
+            eprintln!("{line}");
         }
         records.extend(self.caught.records(jiff::Timestamp::now()));
         acts.tell(&mut records, &afar);
         shared.change(records, sources);
+        // Once the to-dos are told, so what rests is as that telling
+        // left it.
+        let at = now();
+        if self
+            .counted
+            .is_none_or(|counted| at >= counted + COUNT_EVERY)
+        {
+            self.counted = Some(at);
+            let now = u64::try_from(now_ms()).unwrap_or_default();
+            for line in acts.resting(&afar, now) {
+                eprintln!("{line}");
+            }
+        }
     }
 
     /// A signal may change what a check finds, so each runs again.
@@ -1211,6 +1238,7 @@ fn run(
         caught: heard,
         shared,
         words: vocabulary,
+        counted: None,
     };
     daemon.read_beside();
     daemon.read_caught();

@@ -10,6 +10,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use super::Ledger;
+use super::stretches::Stretches;
 
 /// A part of a ledger: one of its maps, or one machine's column of
 /// a map by machine. A copy of a ledger holds each part the ledger
@@ -31,7 +32,6 @@ impl<T> Clone for Part<T> {
 impl<T> Part<T> {
     /// Whether this part and `other` are one in memory, held by two
     /// ledgers, and not two that hold the same.
-    #[cfg(test)]
     pub(crate) fn same(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
@@ -55,7 +55,13 @@ impl<T: Clone> Part<T> {
     }
 }
 
-impl<V: Clone> Part<BTreeMap<String, V>> {
+impl<V> From<BTreeMap<String, V>> for Part<Stretches<V>> {
+    fn from(held: BTreeMap<String, V>) -> Self {
+        Self(Arc::new(held.into()))
+    }
+}
+
+impl<V: Clone> Part<Stretches<V>> {
     /// Keeps what `keep` answers for, and answers whether any went:
     /// a part that keeps all it holds is copied by nothing.
     pub fn keep_only(&mut self, mut keep: impl FnMut(&String, &V) -> bool) -> bool {
@@ -120,8 +126,9 @@ where
     }
 }
 
-/// One machine's column of a map by machine: what it holds, by key.
-pub type Column<V> = BTreeMap<String, V>;
+/// One machine's column of a map by machine: what it holds, by key,
+/// in stretches, so a word of one file copies one stretch of it.
+pub type Column<V> = Stretches<V>;
 
 /// A map of a ledger by machine, each machine's column a part of
 /// its own: it reads and changes as a map of maps does, and is
@@ -187,9 +194,14 @@ impl<V> Columns<V> {
         self.0.len()
     }
 
+    /// Whether this map and `other` are one in memory, held by two
+    /// ledgers, and not two that hold the same.
+    pub(crate) fn same(&self, other: &Self) -> bool {
+        self.0.same(&other.0)
+    }
+
     /// Whether `machine`'s column here and in `other` are one in
     /// memory.
-    #[cfg(test)]
     pub(crate) fn same_column(&self, other: &Self, machine: &str) -> bool {
         let (ours, theirs) = (self.0.get(machine), other.0.get(machine));
         ours.zip(theirs)
@@ -205,8 +217,9 @@ impl<V: Clone> Columns<V> {
 
     /// Gives `machine` the column `column`, and answers the one it
     /// had.
-    pub fn insert(&mut self, machine: String, column: Column<V>) -> Option<Column<V>> {
-        self.0.insert(machine, column.into()).map(Part::whole)
+    pub fn insert(&mut self, machine: String, column: impl Into<Column<V>>) -> Option<Column<V>> {
+        let column = Part(Arc::new(column.into()));
+        self.0.insert(machine, column).map(Part::whole)
     }
 
     /// Takes `machine`'s column away, and answers it.
@@ -287,10 +300,10 @@ impl<'a, V> IntoIterator for &'a Columns<V> {
     }
 }
 
-impl<V> From<BTreeMap<String, Column<V>>> for Columns<V> {
-    fn from(by_machine: BTreeMap<String, Column<V>>) -> Self {
+impl<V, C: Into<Column<V>>> From<BTreeMap<String, C>> for Columns<V> {
+    fn from(by_machine: BTreeMap<String, C>) -> Self {
         let parts = by_machine.into_iter();
-        let parts = parts.map(|(machine, column)| (machine, Part::from(column)));
+        let parts = parts.map(|(machine, column)| (machine, Part(Arc::new(column.into()))));
         Self(Part(Arc::new(parts.collect())))
     }
 }

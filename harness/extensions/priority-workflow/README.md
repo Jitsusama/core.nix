@@ -144,7 +144,7 @@ the config at each command. A machine told none
 times none of its runs, and so does one whose list can't be read,
 which warns its person once, saying that none is timed and why; its
 guards still refuse by the machine's name where that is in shape
-(below). `quest config` says the words the config tells, or why none
+(below). `hypha config` says the words the config tells, or why none
 is read.
 
 A heavy builder is a build tool of one place's own, and a heavy
@@ -171,7 +171,7 @@ read as the queue knew it before a config could tell it
 (`lib/internal/priority/told-before.ts`), so a machine whose config
 is older than its harness orders its work as it did; one that can't
 be read is said to the person once, with why. That file leaves once
-every machine's config tells both keys. `quest config` says what the
+every machine's config tells both keys. `hypha config` says what the
 config tells of each.
 
 A world-walk is git walking a heavy checkout's objects: the folder it
@@ -253,7 +253,7 @@ version's own `push-hooks.mjs`, so sessions on different versions never
 rewrite each other's hooks. It runs
 the repository's own hooks as git would have found them, with the
 setting taken off. The differences are in pre-push. World's LFS hook
-asks `git lfs ls-files OLD NEW`, which walks a whole World tree; on
+asks `git lfs ls-files OLD NEW`, which walks a whole heavy tree; on
 5 November that held a push of 4 commits touching 5 paths for over 90
 minutes. So a push that updates one existing branch, and whose new
 commits add no LFS pointer, touch no path LFS filters and change no
@@ -285,7 +285,7 @@ A `find`, `rg`, recursive `grep` or `fd` started from the whole home
 folder, the disk or a folder holding the home (`~`, `$HOME`, `/`, or
 the folder it runs in when it names none) is spoken to by the
 `home-search` guard, on every platform. Such a search walks every
-World checkout and every cache: at 18:56 on 23 November one agent's
+heavy checkout and every cache: at 18:56 on 23 November one agent's
 `find ~ -maxdepth 6 -path '*cadence*'` held its call 60 s and ran on
 past its timeout. pi's installed packages
 (`~/.local/share/pi-packages`) and session logs (`~/.pi/agent/sessions`),
@@ -324,7 +324,7 @@ fault took the timed projects too, each key with its own why where
 the two failed differently, on the screen or, with none, on
 standard error: once
 while it stays broken the same way, and again where it breaks another
-way or was read since and broke anew. `quest config` names the file,
+way or was read since and broke anew. `hypha config` names the file,
 and says the name the config tells beside the one
 this machine goes by. The machine is the person's, and saying so didn't hold: on 3
 December three such builds there took the load to 38 and the CPU
@@ -467,12 +467,12 @@ is a build, never a VM check.
   it shows is cut at 120 characters.
   Timed work goes first, then quick work (below), then within each
   class the work of a session another is parked on (the mesh says
-  whose, from its wait leases), then the work of a quest put first
-  (`quest queue-first`, listed in `first.json` beside `queue.json`,
-  each job knowing its quest from the `PI_QUEST` its commands
+  whose, from its wait leases), then the work of a hypha put first
+  (`hypha queue-first`, listed in `first.json` beside `queue.json`,
+  each job knowing its hypha from the `PI_QUEST` its commands
   carry), then the oldest; a job memory holds back holds everyone
   behind it but quick work. `queue.json` gives each job's `quest`,
-  and marks it `first` when that quest is put first.
+  and marks it `first` when that hypha is put first.
 - **Quick work** is a build that takes seconds: its last run of the
   same work took under a minute, or, never run, it builds checks named
   in full (`.#checks.<system>.<name>`), none a VM test's. The same work
@@ -571,7 +571,7 @@ is a build, never a VM check.
   lowering, for at most 16 minutes from the run's start, whatever its
   wrapper does. It doesn't happen while update-to-main builds or
   switches (a nix or switch process in its service), or while a job of
-  a quest marked `queue: first` runs on this machine; a stamp still
+  a hypha marked `queue: first` runs on this machine; a stamp still
   yields through both.
 - **Giving way:** a shell runs its command anyway when its job is given
   up or nobody has kept the queue for two minutes. Nobody keeps it

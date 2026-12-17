@@ -82,7 +82,11 @@ What it does not do:
   heard.
 - A done that rests for a session that has ended is handed to a session
   that says that saying of the to-do as its own, the same count and the
-  same words. One that only loads the to-do's hypha is not handed it.
+  same words, or else to the session that has the to-do's hypha loaded
+  and says no such to-do, where its presence names the to-dos it holds
+  (`toDosHeld`): a harness that names them takes such a done, and one
+  from before may mark it lost. That one's harness tells its session
+  of it in words, with the to-do's id and none of its words.
 - At most 256 are kept that no session says, his answered ones among
   them. One more lets go the one unsaid longest, and the journal is
   told how many went.
@@ -183,6 +187,42 @@ these that holds:
 `{"ask": "settle-look", "look", "state", "how"}` keeps his word on a
 look in the look's own file, answered the same way.
 
+## Looks That Leave
+
+A look the daemon served as waiting and serves so no more is said to
+the journal once, as information: `to-do: look "ID" left: WHY`
+([`src/history/left.rs`][left]). A look waits as History reads it:
+whole, its file saying `waiting`, not past its `expiresAt` and not three
+days old. ID is its session's word, quoted as handed text; WHY is the
+daemon's own, for how the look's file stands as it leaves, or the clock:
+
+| WHY                        | The look's file, or the clock               |
+| -------------------------- | ------------------------------------------- |
+| `read by the person`       | `opened`, or resolved as `seen`             |
+| `answered by the person`   | resolved as `answered: …`                   |
+| `cleared by the person`    | `cleared`                                   |
+| `its session took it back` | `taken back`, or `its session carried on`   |
+| `it was replaced`          | resolved as `replaced`                      |
+| `its session ended`        | resolved as `its session ended`             |
+| `its hypha ended`          | `its hypha ended`, once `its quest ended`   |
+| `its change merged`        | resolved as `merged`                        |
+| `its change closed`        | resolved as `closed`                        |
+| `its change was reviewed`  | resolved as `reviewed by …`, who unsaid     |
+| `it expired`               | `expired`, or waiting at its `expiresAt`    |
+| `it went quiet`            | waiting three days after it came            |
+| `cause not known`          | gone, no longer whole, or saying else       |
+
+A look pointed at again waits again, and is said again as it leaves.
+It is a line alone: no row, bell or wording moves by it.
+
+What it does not do:
+
+- A look that left while the daemon wasn't running is never said:
+  which looks waited is kept in memory alone, and one already done
+  with as the daemon starts was never served by it as waiting.
+- A look that leaves and waits again between two readings of the
+  folder is not said to have left.
+
 ## Rows Drawn
 
 `{"ask": "drawn", "item", "of", "said"}` is the launcher's word that it
@@ -247,7 +287,16 @@ session says is his word no longer, and the journal is told: where its
 session says that to-do again, its row waits on him. While its session
 has ended a done rests: it is sent nowhere and stays his word. Once that
 session runs again under the saying he answered, or another session
-says that saying as its own, it is sent as before,
+says that saying as its own or has the to-do's hypha loaded (a running
+session before a parked one, by the address it goes by, and only one
+whose presence says `toDosHeld`), it is sent
+anew, its waits counted from then, and where it is sent
+follows the hypha to the session that has it loaded next. Once an hour,
+and as the daemon starts, the journal is told how many rest, each by
+its to-do's key, the session it was given for and how long ago he gave
+it, the first six named, and how many rest for a session that has not
+ended, which is a warning where it is not 0. One whose own session runs
+again is sent as before,
 its waits and its 60 s counted from when he gave it, so a session that
 ends and runs over and over is sent to no oftener than one the node
 says again. The journal is also told of the first send of a done that
@@ -265,8 +314,18 @@ What it does not do:
 - A put-off given while its done is being sent doesn't call that send
   back.
 - A done on a to-do whose session has ended is sent nowhere until that
-  session runs again, and never where it then says the to-do anew or
-  words it otherwise, which ends it as it ends any.
+  session runs again or another has its hypha loaded, never to one
+  whose presence says no `toDosHeld`, and never where
+  its own then says the to-do anew or words it otherwise, which ends
+  it as it ends any.
+- A session that says another's hypha as the one it has loaded is sent
+  his done on that hypha's to-do: its harness tells it of a to-do it
+  doesn't hold, and nothing is settled there.
+- A done passed to a session whose machine is out of reach is owed it
+  on, with no end and nothing said to Joel: the to-do's session has
+  ended, so its row never comes back saying `owed`. It reads as owed
+  and not resting in far.json, by the line above, and is in neither
+  hourly count.
 - A node that is up and takes no asker is waited on with no end: the
   35 s run from when it is reached.
 - The session's harness takes the answer only for a to-do it owns at
@@ -286,3 +345,4 @@ What it does not do:
 [sends]: src/sends.rs
 [owed]: src/owed.rs
 [laid]: src/laid.rs
+[left]: src/history/left.rs

@@ -47,13 +47,19 @@ import { socketName } from "../internal/socket-name.ts";
 import type { Message } from "./message.ts";
 import { oneLine } from "./one-line.ts";
 import type { Presence } from "./presence.ts";
+import { type AsksOnLink, vouchingFrom } from "./steer-vouch.ts";
 import {
 	folderTransport,
 	senderOf,
 	stampedAt,
 	writeAtomically,
 } from "./transport.ts";
-import { type TypedSayer, typedAnswered } from "./typed-mark.ts";
+import {
+	type StartedAsker,
+	type TypedSayer,
+	typedAnswered,
+	wasStartedAnswered,
+} from "./typed-mark.ts";
 import { givenUpText } from "./worker-given-up.ts";
 import { createLeaseSayer, type LeaseSayerOptions } from "./worker-leases.ts";
 import { lines } from "./worker-lines.ts";
@@ -199,6 +205,10 @@ export interface WorkerLink {
 	leasesTaken(): boolean;
 	/** Say a line of the held session's typed, on the presence's connection. */
 	readonly typed: TypedSayer;
+	/** Ask of the held session's start's first words, on the presence's connection. */
+	readonly started: StartedAsker;
+	/** Ask of a steer sent to an address the held session goes by, on the presence's connection. */
+	readonly steered: AsksOnLink;
 	/**
 	 * What the session was last told of groups the node doesn't count,
 	 * as its log says, so a reload tells it nothing it has been told:
@@ -344,17 +354,44 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	};
 	unlikeSaidBy(sayUnlike);
 
-	/** A line said typed: after the presence, and of its session alone. */
-	const sayTyped: TypedSayer = (said) =>
-		new Promise((answered) => {
-			const heard = (line?: string) => answered(typedAnswered(line));
-			if (closed || !holding || held === undefined) return heard();
-			if (said.session !== presence?.session) {
-				return heard('{"Err":"this link holds another session\'s presence"}');
-			}
+	/** Whether the node holds a presence on a connection to ask it on. */
+	const asks = () => !closed && holding && held !== undefined;
+
+	/** One ask on the presence's connection, answered its reply's line or none. */
+	const askHeld = (request: unknown): Promise<string | undefined> =>
+		new Promise((heard) => {
+			if (!asks() || held === undefined) return heard(undefined);
 			awaited.push({ kind: "typed", heard });
-			write(held, { Typed: said });
+			write(held, request);
 		});
+
+	/**
+	 * One ask of a mark, answered its reply's line or none: after the
+	 * presence, and of its session alone.
+	 */
+	const askOfOwn = async (
+		session: string,
+		request: unknown,
+	): Promise<string | undefined> => {
+		if (!asks()) return undefined;
+		if (session !== presence?.session) {
+			return '{"Err":"this link holds another session\'s presence"}';
+		}
+		return askHeld(request);
+	};
+	// Whose address a steer was sent to is the node's to judge, by the
+	// presence it holds here; an ask it never got dropped no mark.
+	const askSteered: AsksOnLink = async (asked) => {
+		if (!asks()) return undefined;
+		const line = await askHeld({ WasSteered: asked });
+		return line === undefined ? { kind: "unreached" } : vouchingFrom(line);
+	};
+	const sayTyped: TypedSayer = async (said) =>
+		typedAnswered(await askOfOwn(said.session, { Typed: said }));
+	const askStarted: StartedAsker = async ({ session, sha }) =>
+		wasStartedAnswered(
+			await askOfOwn(session, { WasStarted: { session, sha } }),
+		);
 
 	const sendOn = (socket: Socket, message: Message) => {
 		awaited.push({ kind: "send", message });
@@ -626,6 +663,8 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		leasesChanged: leases.changed,
 		leasesTaken: leases.takes,
 		typed: sayTyped,
+		started: askStarted,
+		steered: askSteered,
 		relay(message) {
 			if (closed) {
 				refuse({

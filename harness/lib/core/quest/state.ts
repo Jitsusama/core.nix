@@ -36,6 +36,15 @@ export interface StoodIn {
 	 * quest it is: the tree isn't taken from under one.
 	 */
 	readonly live: boolean;
+	/**
+	 * Set where every session's record, roster and presence was read
+	 * whole and names nobody there, and the one thing unread is this
+	 * machine's processes, which can't be read at all from a pid
+	 * namespace of its own. A provider is still withheld the word that
+	 * a tree's work has ended; a seal that gives back only a tree with
+	 * nothing uncommitted or unpushed passes it.
+	 */
+	readonly unseen?: true;
 }
 
 /** Where a session's commands start: its id and the folder it was started in. */
@@ -227,6 +236,13 @@ export interface QuestState {
 	 * there, which a document's id alone doesn't say.
 	 */
 	shownElsewhere?: Map<string, { quest: string; name: string }>;
+
+	/**
+	 * The long ids of the quests this session was shown through its
+	 * machine's node, and of the one each sits under, by the tag each
+	 * ends in, which alone names no quest to a node.
+	 */
+	taggedElsewhere?: Map<string, string>;
 }
 
 /**

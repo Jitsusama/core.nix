@@ -128,7 +128,10 @@ fn minted(quest: &str) -> bool {
         let figures = date.bytes().take(8).all(|figure| figure.is_ascii_digit());
         (figures && date.ends_with('-')).then_some(short)
     }
-    let short = match quest.strip_prefix("QEST-") {
+    let long = quest
+        .strip_prefix("QEST-")
+        .or_else(|| quest.strip_prefix("HYPH-"));
+    let short = match long {
         Some(rest) => dated(rest),
         None => Some(quest),
     };

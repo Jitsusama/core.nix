@@ -41,7 +41,7 @@ It isn't a mesh message, since peers read those as
 another agent's context. The session takes each file by
 renaming it, so it's delivered once, and sets one with no text
 aside as `.bad`. It settles which folders it watches at every
-look, since a quest's address comes and goes with the quest
+look, since a hypha's address comes and goes with the hypha
 ([`lib/mesh/steer.ts`](../../../lib/mesh/steer.ts)).
 
 One word of the machine's doesn't wait for a run's end: what
@@ -80,9 +80,9 @@ since what follows is the run's own work; one that starts its
 run is replied by its first text too, then again by the last
 text that run writes when that differs, and a reader takes the
 last. A reply so far
-is said again only once it changes. A quest or document that ends
+is said again only once it changes. A hypha or document that ends
 afterwards, before the next talk opens, adds `came`, such as
-`{"stage": "came", "what": "plan concluded", "ref": "PLAN-..."}`.
+`{"stage": "came", "what": "plan sporulated", "ref": "PLAN-..."}`.
 A replied talk gets `over`, with `why`, once the session moves
 on from it: a newer talk to its address is replied (`a newer
 talk was answered`), even after a reload or a rollover, or it
@@ -107,13 +107,54 @@ under way or as a turn of its own, and said on the bus as their
 talk, so what the session asked of them ends. The ask takes no
 words itself, and only the person's own are handed on: a peer's,
 the machine's or a program's under their name reach nothing, as
-do a pick, blank words, and words for a want the session no
-longer says or a raising it has since replaced. The window then
-says the answer came for a question no longer asked, and its
-talk, where it has one, is said failed. A launcher names no
-raising for such an ask, since a session that parked with it
-standing numbers its raisings anew as it starts. A panel's own
-ask of no choices takes its words as before.
+do a pick and blank words. The window then says the answer came
+for a question no longer asked, and its talk, where it has one,
+is said failed. A launcher names no raising for such an ask,
+since a session that parked with it standing numbers its
+raisings anew as it starts. A panel's own ask of no choices
+takes its words as before.
+
+The person's own words for a question or a block the session no
+longer says, or for a raising it has since replaced, are handed
+on the same way and never lost: the session asked again, or
+asked something else, before their answer arrived. The
+machine's daemon sends an answer with the raising it knows
+standing where the launcher named none, so this is the stretch
+in which its record trails the session. The peer keeps what
+each asking of the session's said, its newest thirty-two, for
+as long as the extension stays loaded
+([`lib/internal/session/askings.ts`](../../../lib/internal/session/askings.ts)),
+and reads what became of the asking they wrote to: `again`, the
+same ask said again; `other`, another ask, or one that can't be
+shown the same; or `none`, nothing of its kind. `again` is said
+only where the line they were shown and the line that stands
+are each whole and one ask: a line cut to a launcher's width,
+an asking from before a reload or a start, and an ask that
+takes more than their words are all `other`.
+
+The frame over the words says which, in the one message the
+words come in. For `again` it adds that they were written to an
+earlier asking of the ask made now. For `other` and `none` it
+asks no answer to what stands: it names the line they wrote to
+and the line asked now, where the peer holds them, says their
+line is their answer to the earlier ask alone and leave for
+nothing asked now, or leave for nothing where no line of the
+earlier ask is held, and has the session tell them so in one
+sentence. The session is to act on that answer only where
+nothing it has learned since they were shown the ask changes
+what the ask rested on, and otherwise to act on nothing, say so
+and ask anew: they said yes to what they were shown, not to
+what it became. A bracket in a quoted line is said as a parenthesis,
+so the frame closes once. The talk said on the bus carries the
+same (`earlier`), by which away mode marks and ends nothing for
+`other` and `none`. Only `again` lifts a pause of theirs: to a
+session they hold paused, words for another ask or for none are
+handed over with no turn, to read once resumed, and said as no
+talk on the bus. Each is written to the session's log as a
+`mesh-words-to-earlier-asking` entry with the want and the
+raising named, so the three can be counted; a log that can't be
+written costs the count and never the words. The talk is said
+taken in all three.
 
 A steer may instead carry an act ([A Steer's Acts](steer-acts.md)),
 and one act comes from elsewhere ([An Ordered Carry](ordered-carry.md)).
@@ -172,8 +213,47 @@ nothing and are taken from anything of his account: a line or a
 window undoes a stop and a park, and a cell may hold and wake a
 session anyway.
 
-A worker's node is asked nothing yet, so there a steer is read by
-its name too. A steer he typed at the machine that made the worker
-crosses a link whose end writes the inbox itself, and the worker's
-node holds no mark for it until that end lays one; a nothing there
-would say «not marked», not «not his».
+A session on a worker asks its node too, on the link that holds its
+presence ([`lib/mesh/worker-link.ts`](../../../lib/mesh/worker-link.ts)):
+a worker socket answers a steer's mark only on the connection that
+holds a presence going by the steer's address, since a pi and the
+commands it runs are one account there. The four answers read as they
+do at home, and a refusal that the connection holds no such presence
+is nothing. A link that holds no presence yet, as while it opens at a
+start or after a drop, never said the ask, so the session says it
+once more a second later; a link that still holds none reads as no
+node answering.
+
+The mark a worker's node answers is laid by the end of its link with
+the machine that made the worker, for a steer that machine's node
+proved his, before that end writes the inbox. Known and kept: on a
+worker whose node knows the word, a steer of his that reaches the
+inbox with no mark reads as a writer's nobody vouches for. That is
+one that crossed a link with another machine than the worker's maker,
+one the far node didn't prove his, and one whose mark the worker's
+node gave its link's end no answer for in two seconds.
+
+## A Line a Page Said
+
+A page is the one surface that proves no key of the person's: the
+node is told only that the program that takes a page's words asked.
+So a steer whose surface is `page` is still his words to the
+session. It starts the turn, ends what the session asked of him and
+comes under his frame, which says a page said it; so does a page's
+answer to a look. It is no line of his for who is behind the session
+([`lib/internal/session/person-behind.ts`](../../../lib/internal/session/person-behind.ts)):
+nothing is posted, approved or merged in his name on it alone. A
+line he types in the session's window, or at a terminal program of
+his, counts as it did, beside a page's line or without one.
+
+Where his writing holds something back for his word, a page's line
+still counts, since it may be his: a hypha's seal is held as his,
+a hypha made in the session names him as its asker, and a hypha a
+start made is kept at a quit (`personWroteIn`).
+
+A steer is a page's where its node vouches that surface. Where no
+node vouches and the steer is read by its name, the `asked` its own
+file bears is believed for this one word, since saying it only takes
+away. Known and kept: a steer read by its name whose file names no
+surface reads as his own line, a page's among them where the words
+reached the inbox unmarked.

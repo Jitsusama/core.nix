@@ -661,8 +661,10 @@ where the answer is of another hold; why that machine refused is
 said to it after this node's words, plain and bounded, why no
 answer came is said as this node's own, and an answer that is no
 end is named by none of what it said, each as the worker socket
-says it (`EndStarted`, The Worker Socket). So is an orphan's end
-sent to another machine. The person is answered as that machine
+says it (`EndStarted`, The Worker Socket). An orphan's end is
+sent to no other machine: this machine's link refuses it, in the
+words `End` of [A Link](a-link.md#a-link) gives. The person is
+answered as that machine
 answered, a refusal as it came and the link's word as it is; an
 answer that is no end reaches the person as
 `<machine> answered the end of <held> with no end`. A machine where the
@@ -674,9 +676,9 @@ dialled; but between two worker machines it goes over the link either
 dialled, where something proved the sibling (see what a worker is asked,
 above). A worker machine's session reaches no node's own socket, so
 there `mycelium holds <id> end` asks the worker socket
-`{"EndStarted": {"held"}}` (The Worker Socket), which ends only the
-lane that session's cell sprouted on a worker machine beside its own,
-from the hold it sprouted it from.
+`{"EndStarted": {"held"}}` (The Worker Socket), which ends only a
+lane that session's cell sprouted, asked from the hold it sprouted
+it from or from the one its node began its session again in since.
 
 A hold lasts no longer than its program, and a lane may: the node
 that holds it begins its session again in another hold where a
@@ -776,9 +778,11 @@ plain text: `no_word:` where the tree's standing goes unsaid, `busy:`
 since the node judged its sessions before reading its jobs),
 `unreachable:` (for a starter out of reach, a hold no presence
 shows, or sessions not judged again past the jobs' read),
-`waits_on_person:` and `unread_steers:`. Over a link, the end crosses
-as `{"Orphaned": ...}` (`End` above), and the link hands it to its
-node as `EndOrphan`.
+`waits_on_person:` and `unread_steers:`. No link carries the end:
+one asked of a hold on another machine is refused by this machine's
+link, and one a node from before this sends as `{"Orphaned": ...}`
+is refused by the link it reaches, which asks its node nothing
+(`End` of [A Link](a-link.md#a-link)).
 Anyone else is refused, saying why. An id held here is ended here;
 one held on more than one other machine is refused. Another
 machine's hold is known by the presence of the session running in
@@ -1523,7 +1527,18 @@ hold ran is not run again, so a session a shell's script ran is begun
 as the agent itself and never through that script. It begins in the
 folder the session said it ran in where that is the folder its
 hold's program started in or lies within it, and otherwise in that
-folder. A line that says no fence is begun as the person's own; one
+folder. On a machine whose sessions run as an account of their own,
+a launcher may begin a session's program elsewhere than its hold's
+folder: a carry's arrival is begun in a tree its harness cut, while
+its hold stands in that account's home. There a line that no other
+account could have written, that keeps no tree and no mark of having
+begun with none, is begun in the folder its session said, wherever
+that lies, where that is a whole path with no `..` in it. Begun in
+its hold's folder instead, pi would find the session's log under
+another folder and ask whether to fork it. Where the folder is closed
+to the node's account the line waits as a closed folder does, below,
+and is begun nowhere in its place.
+A line that says no fence is begun as the person's own; one
 that says a fence is begun as an agent's start in that fence, never
 a looser one, and strictly where it says nothing of a fence; a line
 saying looser than strict is believed only where no other account
@@ -1819,8 +1834,12 @@ again until the machine next boots. One refused for anything else
 is asked again while the boot lasts, the fewest times refused
 first: no machine takes it now, as on a machine that holds as many
 sessions as it may; the hour's limits on agents' starts hold it; a
-start of it is still going; or the node couldn't start what holds
-it. It is asked at the first look that
+start of it is still going; the node couldn't start what holds
+it; or a folder on the way to the one it names is closed to the
+node's own account, which the node can't tell from a folder that is
+gone, so it is refused as closed, in the words a regrow so refused
+is (The Socket), naming the folder that stops it, and is begun at
+the look after that folder is opened. It is asked at the first look that
 finds what the machine declares or its own record says it lacks changed
 since the refusal (`"state"` is one word made of both), and else after a
 wait of a minute that doubles with each refusal (`"waits"` counts them)
@@ -1867,6 +1886,16 @@ run as may. Where it can't make it, or what stands there is another's or
 open to others, it keeps no line and says why, once, and keeps none in
 its state either: lines in two places would have a later boot begin
 sessions from both.
+
+Where the move stops. A node first told a folder while holds stand lays
+their lines there anew as it starts, and reads nothing of the folder it
+kept them in before, so the tree each such session ran in, kept beside its
+line as `<id>.tree`, stays behind. A line with no tree is begun in the
+folder its session last said it stood in, where that lies within its
+hold's folder or its machine's sessions run as an account of their
+own, and else in its hold's folder, and in no tree. Each such
+file is its keeper's to copy beside the line, as the node's account
+and closed to every other, before the session is next begun.
 
 A node started with `--boot-begins-none`, or with
 `MYCELIUM_BOOT_BEGINS_NONE` in its unit's environment set to any

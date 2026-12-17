@@ -247,6 +247,9 @@ pub struct Guard {
     /// Where the answers are kept for the next guard.
     answers_path: PathBuf,
     watched: BTreeMap<u64, Watched>,
+    /// The folders whose lookup fails with no disk held for them,
+    /// which no watched disk says.
+    unheld: watching::Unheld,
     /// What measures a filesystem's space, for every band the guard
     /// reads, each pass's own measure and what a pass asks of the
     /// other disks. A cargo source's budget reads the machine's own

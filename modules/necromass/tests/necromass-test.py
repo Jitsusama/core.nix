@@ -347,7 +347,7 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
             "2026-11-29T19:53:00.000Z",
             0.5,
             call("c3", "review_offer", action="merge"),
-            call("c5", "review_offer", action="merge", change="shop/world#9"),
+            call("c5", "review_offer", action="merge", change="quay/wharf#9"),
             call("c6", "review_offer", action="merge", change=f"{HOSTED}/pull/7621"),
         ),
         # A merge that went through, as the tool says one: what it merged is in its words.
@@ -364,7 +364,7 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
         result(
             "2026-11-29T19:53:02.000Z",
             "c5",
-            "▷ shop/world#9 enqueued: it lands when the queue reaches it.",
+            "▷ quay/wharf#9 enqueued: it lands when the queue reaches it.",
             ok=True,
             merged=False,
             enqueued=True,
@@ -736,7 +736,7 @@ def every_tree_a_cell_worked_in_or_held_is_named(machine: Machine) -> None:
 
 
 def a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is(machine: Machine) -> None:
-    keyed, world = "/trees/keyed", "/world/trees/quest"
+    keyed, world = "/trees/keyed", "/wharf/trees/quest"
     machine.log(
         "pathed",
         # Cut by a call that names its repository and branch, and answered by its key, with
@@ -809,7 +809,7 @@ def a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is(machine: Machine
 
 
 def a_trees_path_is_said_only_where_the_answer_says_it(machine: Machine) -> None:
-    twice, unsaid = "/home/x/world/trees/world/src", "/trees/unsaid/inner"
+    twice, unsaid = "/home/x/wharf/trees/wharf/src", "/trees/unsaid/inner"
     machine.log(
         "guessed",
         # Answered by a key that is a part of the path asked by twice: the first is a
@@ -822,7 +822,7 @@ def a_trees_path_is_said_only_where_the_answer_says_it(machine: Machine) -> None
         result(
             "2026-11-29T20:00:01.000Z",
             "w1",
-            "■ world is on of-a, at 1111111 from origin/main.",
+            "■ wharf is on of-a, at 1111111 from origin/main.",
         ),
         # Answered by a key that is no part of the path asked by, which may be a folder
         # inside the tree as well as its root.
@@ -885,7 +885,7 @@ def a_trees_path_is_said_only_where_the_answer_says_it(machine: Machine) -> None
     [line] = machine.humus()
     nowhere = {"machine": "a-machine", "path": None, "repo": None}
     assert line["trees"] == [
-        nowhere | {"tree": "world", "branch": "of-a", "commit": None},
+        nowhere | {"tree": "wharf", "branch": "of-a", "commit": None},
         nowhere | {"tree": "keyless", "branch": None, "commit": "2"},
         nowhere | {"tree": unsaid, "branch": None, "commit": None},
         nowhere
@@ -896,7 +896,7 @@ def a_trees_path_is_said_only_where_the_answer_says_it(machine: Machine) -> None
 
 
 def only_a_cut_or_a_tree_named_by_a_path_says_where_it_is(machine: Machine) -> None:
-    world = "/world/trees/quest"
+    world = "/wharf/trees/quest"
     machine.log(
         "said",
         # A branch answer with no commit names its tree too, and a key that is one part of

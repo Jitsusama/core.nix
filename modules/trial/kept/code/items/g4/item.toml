@@ -1,0 +1,43 @@
+# Bend the Margin Cat Over Each Corner of a Window: pull request 12323 of this repository, as a session is asked for it.
+from = "Pull request 12323 of Jitsusama/core.nix, merged as 599d38bc57; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/margin-cat/` (the cat that lives in the desktop's margin: JavaScript read by QML, her drawings in `modules/theme/`). Her cases run as one flake check: from the checkout, `ROOM_PLACE=here nix build --no-link -L "path:$PWD#checks.x86_64-linux.<check>"` builds it in about two minutes and sees uncommitted files. The check that runs this change's cases is: `the-margin-cat-sits-above-its-column`.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Bend the Margin Cat Over Each Corner of a Window
+
+## Problem
+
+Joel said on 15 December that the margin cat "wrapping around window corners" looks stupid. Going from a window's top onto its side, or back, she was one rigid drawing turned a quarter in a single frame, so she seemed to flip about the corner. Her square also slid through open air beside the corner while she turned.
+
+## Solution
+
+When her way turns a window's corner, she now plays the three corner drawings in turn, each set at a fixed square against the corner, rather than one drawing turned a quarter while it slides. Each drawing stays put for its share of the beat, so nothing of her moves except by being redrawn, and she comes off the last one already in the stride of the side or top she goes on along.
+
+The beats keep the names they had, so the tests that read a play's beats on niri are unchanged. Where she arrives at a corner without a stride behind her, she still gathers first, as she did.
+
+Not covered here: a floating window's sides, a corner she is dropped onto from a fall, and a walk begun again while she is mid-corner still use the old turn.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/margin-cat/tests/margin-cat-journeys.qml`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

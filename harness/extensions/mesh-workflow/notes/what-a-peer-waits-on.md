@@ -60,7 +60,12 @@ ends the want at their line instead and never says it.
 
 `ask`, where the want has one, is what it offers for an answer:
 its `choices`, the one it would choose, and whether it takes the
-person's own words (`allowOther`). A reply marked `Needs you:`
+person's own words (`allowOther`). A look's ask also says which
+lay of the look it is (`lay`, twelve hex made where the look is
+laid anew and kept where it is laid again in place), so an
+answer kept for one look meets no later look in the same words;
+a look laid before looks carried one says none, for as long as
+it stands. A reply marked `Needs you:`
 and a run ended blocked say an `ask` of no choices that takes
 words (`lib/internal/session/line-ask.ts`), so a launcher can
 offer the person a place to write where they are; the mesh hands
@@ -105,12 +110,12 @@ which cell asked, by the address the spawning session signs with.
 Only the mesh knows that address, so the spawn asks for it
 (`session:signing-ask:v1`, see `lib/internal/session/signing.ts`)
 and the mesh says its peer's, read afresh, before the ask returns:
-its quest's while it holds it, and its own where another live
-session of the quest does.
+its hypha's while it holds it, and its own where another live
+session of the hypha does.
 
 What a session lands is its status, so presence keeps it
 rather than leaving it to be sent. Each change merged through
-`review_offer merge` and each plan item ticked with `quest tick`
+`review_offer merge` and each plan item ticked with `hypha tick`
 is said over the bus (`session:landed:v1`, see
 `lib/internal/session/landings.ts`), and presence carries the
 newest five from the last day as `landings`:
@@ -128,11 +133,30 @@ change's web page, since `ref` drops its owner. A ref landing again takes
 the earlier one's place, and an unticked plan item is taken back
 (`session:unlanded:v1`). Landings are read back from the
 session's own presence at start, and from the one it rolled over
-from, so they outlast a reload and a rollover. An fyi to the
-session heading an orchestration that names one of its sender's
-landings, by `#number`, `PR number` or the document's id, reaches
-it as a glance unless it answers that session: the orchestrator
-can read it in presence instead.
+from, so they outlast a reload and a rollover.
+
+A session takes a landing it said by mistake back from its
+person's list with the away tool's `withdraw`, as
+`landing:` and the ref. The tool asks the peer over the bus
+(`session:landing-withdraw-ask:v1`, see
+`lib/internal/session/landing-withdrawn.ts`), and presence says
+which of its `landings` are taken back as `landingsWithdrawn`:
+
+```json
+[{ "ref": "agentic-harness.pi#920", "at": "2026-11-01T15:00:00.000Z", "withdrawn": "2026-11-01T15:20:00.000Z" }]
+```
+
+`ref` and `at` are the landing's own, letter for letter, and
+`withdrawn` is when its session took it back. The landing stays
+in `landings` and in the month's history: a reader that lists
+landings for the person leaves a withdrawn one out and marks
+nothing read. A mark is said for as long as its landing is, so
+after a reload and a rollover too, and nothing takes one away;
+a ref that lands again is another landing and carries none.
+Only the session's own landings are in reach, and never an
+approval or its posts on a change. An ask put before the peer
+is made is left unfilled, and the tool says nothing was
+changed.
 
 A change merged is also told, once, by the mesh itself, to its
 repository's network: `agentic-harness.pi#920` goes to
@@ -146,3 +170,13 @@ rather than an orchestrator above them all; the person reads it
 in the launcher's Landed. A ref already in presence tells nobody
 again, a landing said before the peer starts is kept but not
 told, and a plan item ticked tells nobody.
+
+A quest that has spent past a bar with nothing of it on a machine
+the person works at is told too, once a bar, to the quest's own
+web: the one line the spend ledger's extension read
+(`lib/mesh/past-the-bar.ts`) goes as an fyi to the session's
+`#quest/` group, which reaches the sessions on that quest and the
+quests under it on any machine, and nobody wider. It says the mesh read it and
+the session did not write it, starts no turn, and goes neither to
+the person nor to an orchestrator. A session on no quest tells
+nobody.

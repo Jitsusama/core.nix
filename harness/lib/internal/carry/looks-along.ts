@@ -53,6 +53,8 @@
 
 import { basename, join } from "node:path";
 import { questAddress, sessionAddress } from "../../mesh/address.ts";
+import { choiceBidFrom } from "../../mesh/biddings.ts";
+import type { LookChoice } from "../../mesh/looks/choice.ts";
 import { copyFrom } from "../../mesh/looks/copy.ts";
 import {
 	ACT_WORDS,
@@ -60,7 +62,6 @@ import {
 	HAPPENED_CHARACTERS,
 	isLookKind,
 	type Look,
-	type LookChoice,
 	type LookWants,
 	looksIn,
 	MATTERS_CHARACTERS,
@@ -70,6 +71,7 @@ import { looksToSay, MOST_LOOKS_SAID } from "../../mesh/presence-looks.ts";
 import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
 import { isSaidNoticeKind } from "../session/notice-kind.ts";
+import { isLay } from "../session/wants.ts";
 import { writeWhole } from "../write-whole.ts";
 import type { WaitingHandover } from "./arrived-wants.ts";
 import { messageOf } from "./message.ts";
@@ -199,7 +201,8 @@ const isChoice = (part: unknown): boolean =>
 	isWords(part.label) &&
 	part.value === part.label &&
 	wordsIn(part.label) <= CHOICE_WORDS &&
-	isFollows(part.follows);
+	isFollows(part.follows) &&
+	(part.bid === undefined || choiceBidFrom(part.bid) !== undefined);
 
 /** Whether `part` is at most as many choices as a look offers. */
 const isChoices = (part: unknown): boolean =>
@@ -229,6 +232,7 @@ const isWants = (part: unknown): boolean =>
  * file names.
  */
 const PARTS: Readonly<Record<string, (part: unknown) => boolean>> = {
+	lay: isLay,
 	ask: isWords,
 	choices: isChoices,
 	happened: (part) => isWords(part) && part.length <= HAPPENED_CHARACTERS,
@@ -252,8 +256,13 @@ function wellMade(entry: { readonly [part: string]: unknown }): boolean {
 
 /** `choice` with the parts a choice has, and no other. */
 function ownChoice(choice: LookChoice): LookChoice {
-	const { value, label, follows } = choice;
-	return { value, label, ...(follows === undefined ? {} : { follows }) };
+	const { value, label, follows, bid } = choice;
+	return {
+		value,
+		label,
+		...(follows === undefined ? {} : { follows }),
+		...(bid === undefined ? {} : { bid }),
+	};
 }
 
 /** `wants` with the parts it has, and no other. */
@@ -321,6 +330,9 @@ function ownRecord(look: Look, quest: string | undefined): Look {
 		v: 1,
 		id: look.id,
 		at: look.at,
+		// Kept as it left, a lay or none: its want there says the ask it
+		// said here, so an answer kept for it still meets it.
+		...said("lay", look.lay),
 		session: look.session,
 		...ownedBy(look, quest),
 		kind: look.kind,

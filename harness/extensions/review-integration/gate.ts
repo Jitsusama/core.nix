@@ -38,7 +38,9 @@ import {
 	fenced,
 	unattendedRefusal,
 } from "../../lib/guardian/apply.ts";
+import { reportGuard } from "../../lib/guardian/report.ts";
 import type { AskInTime } from "../../lib/guardian/unanswered.ts";
+import { drawsNothing } from "../../lib/internal/session/no-screen.ts";
 import { promptSingle, promptTabbed } from "../../lib/ui/panel.ts";
 import { formatRedirectReason } from "../../lib/ui/redirect.ts";
 import { wordWrap } from "../../lib/ui/text-layout.ts";
@@ -353,7 +355,13 @@ export async function confirmWrite(
 	if (approval.kind === "go") return { approved: true };
 	if (approval.kind === "held")
 		return { approved: false, redirect: approval.reason };
-	if (!ctx.hasUI) return { approved: true };
+	if (!ctx.hasUI) {
+		// Bound with no screen of pi's, its person reads the session
+		// elsewhere and is told what the panel would have shown them.
+		if (guard && drawsNothing(ctx))
+			reportGuard({ guard, kind: "shown", title, body: fenced(plain()) });
+		return { approved: true };
+	}
 	const asked = await approval.asked((closer) =>
 		promptSingle(ctx, {
 			title,

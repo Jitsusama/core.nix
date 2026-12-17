@@ -104,16 +104,16 @@ import { createGlances } from "../glances.ts";
 import { handOverOf } from "../in-place.ts";
 import { createLeasing, queueKept, type TakenCall } from "../leases.ts";
 import { createMoving, holdsOf, moveNoteOf } from "../moving.ts";
-import { createOrderedCarrying, refuseInHandover } from "../ordered-carry.ts";
+import { refuseInHandover } from "../ordered-carry.ts";
 import { createPausing, NOTHING_WAKES, resumedBy } from "../pausing.ts";
 import { createScreenSaying } from "../screen.ts";
 import { createTalks, talkUnwritten } from "../talks.ts";
-import type { HubTiming } from "../tools/above.ts";
 import { uncountedTelling } from "../uncounted-told.ts";
 import { type Waiting, watchSettling } from "../wait.ts";
 import { carryJobs, carryNoteBy, carryTells } from "./carry-tells.ts";
 import { handLinesSaid } from "./hand-lines.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
+import { createOrderStanding } from "./order-stands.ts";
 import { orderedHolds } from "./ordered-holds.ts";
 import { REFUSAL_ENTRY } from "./refusal-kept.ts";
 import { createStuckSaying } from "./stuck.ts";
@@ -127,7 +127,6 @@ export function createState(
 	settling: Settling,
 	waitCheckMs: number,
 	lookAgainMs: number,
-	hubTiming: HubTiming = {},
 ): MeshState {
 	const messages = join(paths.mesh, "messages");
 	// Its arrivals come through the node, so hearing one reads no file.
@@ -508,8 +507,8 @@ export function createState(
 				})
 			: undefined;
 	// A carry its orchestrator ordered through the node, or the node chose
-	// (ordered-carry.ts).
-	const ordering = createOrderedCarrying({
+	// (ordered-carry.ts), kept through a refusal by order-stands.ts.
+	const ordering = createOrderStanding({
 		session: sessionOf,
 		idle: () => m.ctx?.isIdle?.() ?? true,
 		abort: () => {
@@ -654,7 +653,6 @@ export function createState(
 		settling,
 		waitCheckMs,
 		lookAgainMs,
-		hubTiming,
 		transport,
 		asWrittenOff,
 		asWrittenOffNow,
@@ -715,19 +713,18 @@ export function createState(
 		settleClock: undefined,
 		onNoModelUntold: undefined,
 		toldOnNoModel: false,
-		endingsUntold: [],
 		classifier: undefined,
 		stopWatching: undefined,
 		caughtUpFrom: undefined,
 		front: createReadFront(),
 		lookClock: undefined,
-		hub: undefined,
 		looksClock: undefined,
 		steering: undefined,
 		steerRoot: undefined,
 		restartAsked: undefined,
 		prompts: 0,
 		atRunEnd: [],
+		atLoadEnd: [],
 		keyedAt: Number.NEGATIVE_INFINITY,
 		unhearKeys: undefined,
 		keepAfterMove: undefined,

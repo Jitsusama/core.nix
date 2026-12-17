@@ -48,9 +48,15 @@
 //! it so is told. A second sense of a repository is so told at once
 //! what the first was; a sense of one change beneath it, which is
 //! read by its number from then on, waits for that reading. That
-//! holds while a receptor makes its rounds: one that fails, or
-//! isn't due, leaves the tray as its last round read it, and the
-//! tray doesn't know one from the other. A unit that holds a name
+//! holds while a receptor makes its rounds. One that fails, or is
+//! held back, leaves the tray as its last round read it, so a unit
+//! is marked too once its receptor has let twice the time pass that
+//! it took between its last two sayings of it, a minute at the
+//! least ([`Said`]); the node marks it as it lets go of what no
+//! receptor said within a day, which it does before each standing
+//! and after each saying. A unit said once yet has no such time and
+//! is not so marked, nor is one that ended, which no receptor says
+//! again. A unit that holds a name
 //! is read only for a sense or an ask of that very unit
 //! ([`wanted`]), so one a sense above it alone is of is marked, and
 //! what is told as its mark goes is told only to a sense of that
@@ -61,8 +67,51 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::found::wanted;
 use super::machines::Machines;
 use super::record::Record;
+use super::whole::{Named, takes};
 use super::{Held, Kept, asked::Asking};
 use crate::sense::Unit;
+
+/// When a receptor last said a unit, in milliseconds since the epoch,
+/// and how long it took between that saying and the one before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Said {
+    pub(super) last: i64,
+    every: Option<i64>,
+}
+
+impl Said {
+    /// The least time between sayings a unit's receptor is held to,
+    /// so two sayings close together, of a lane and of the node's own
+    /// reader, don't mark it the moment a round is late.
+    const EVERY_AT_LEAST: i64 = 60_000;
+
+    /// Said first at `at`, or with nothing known of the saying before.
+    pub(super) const fn once(last: i64) -> Self {
+        Self { last, every: None }
+    }
+
+    /// Said at `now`, after `before` where it was said before.
+    pub(super) fn after(before: Option<Self>, now: i64) -> Self {
+        before.map_or(Self::once(now), |before| before.again(now))
+    }
+
+    /// Said again at `now`, the time since it was last said its time
+    /// between sayings where that is any.
+    pub(super) fn again(self, now: i64) -> Self {
+        let since = now.saturating_sub(self.last);
+        let every = if since > 0 { Some(since) } else { self.every };
+        Self { last: now, every }
+    }
+
+    /// Whether at `now` its receptor has let twice its time between
+    /// sayings pass since it last said it.
+    pub(super) fn overdue(self, now: i64) -> bool {
+        self.every.is_some_and(|every| {
+            let bound = every.max(Self::EVERY_AT_LEAST).saturating_mul(2);
+            now.saturating_sub(self.last) > bound
+        })
+    }
+}
 
 impl Kept {
     /// The count a worker machine that read to the count `after` is
@@ -174,12 +223,20 @@ impl Held {
     /// that moved or was said anew past that count and doesn't lie
     /// unsensed ([`Kept::told_after`]). By the count each is told
     /// by, which no two share, so a unit beneath two of those asked
-    /// is told once.
-    pub(super) fn told_beneath(&self, asked: &[Unit], after: u64) -> BTreeMap<u64, Told<'_>> {
+    /// is told once. One that holds a name, as `named` says, is told
+    /// only where it was asked of itself ([`takes`]): what another
+    /// machine or a cell here named isn't this machine's to hear.
+    pub(super) fn told_beneath(
+        &self,
+        asked: &[Unit],
+        after: u64,
+        named: Named<'_>,
+    ) -> BTreeMap<u64, Told<'_>> {
         let mut told = BTreeMap::new();
         for above in asked {
             let beneath = self.units.range(above..);
             let beneath = beneath.take_while(|(unit, _)| above.holds(unit));
+            let beneath = beneath.filter(|(unit, _)| takes(above, unit, named));
             told.extend(beneath.filter_map(|held| Some((held.1.told_after(after)?, held))));
         }
         told

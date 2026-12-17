@@ -2,31 +2,30 @@
  * Sheds the spend ledger of what is older than it keeps, with no pi
  * session: tool calls, inner calls and dropped calls' marks past
  * thirty days and turns past sixty, on the terms
- * `extensions/spend-workflow/shed.ts` says, pausing at a piece's end
- * where this machine's reclaim gave up or the person's apps stalled
- * (`shed-stops.ts`).
+ * `extensions/spend-workflow/shed.ts` says. It writes what the ledger
+ * keeps into a new file and puts that in the ledger's place, so a run
+ * sheds the ledger whole or leaves it as it was.
  *
- * A ledger's first shedding is run by hand, so that somebody watches
- * it, and prints the record it left:
+ * It is run by hand and prints the record it left:
  *
- *   node scripts/shed-ledger.ts [--shrink] [--minutes N]
+ *   node scripts/shed-ledger.ts --cap BYTES [--minutes N]
  *                                [--dir FOLDER] [--agree]
  *
- * `--shrink` ends a shedding that took everything old enough with one
- * shrink of the file, whatever share of it is free. `--minutes` is how
- * long it sheds before it leaves the rest to the next run, twenty
+ * `--cap` is how many bytes the machine's drives may write while it
+ * runs; the run ends itself past that with the ledger as it was, and
+ * is refused without one. `--minutes` is how long it may take, twenty
  * unless given. Run it where its memory is bound and its work waits
  * behind the person's, as a scope of the background slice does.
  *
  * `--dir` sheds the ledger in another folder than the package's own,
- * as a copy of a ledger is shed before the ledger itself. `--agree`
- * reads the ledger's sums before and after (the whole, and spend by
- * model, day, session, kind, repo and hypha) and the rows old enough
- * to take, prints them with the record, and ends 1 where a sum came
- * apart by a cent or a turn.
+ * as a copy of a ledger is shed. `--agree` reads the ledger's sums
+ * before and after (the whole, and spend by model, day, session, kind,
+ * repo and hypha) and the rows old enough to take, prints them with
+ * the record, and ends 1 where a sum came apart by a cent or a turn.
  *
- * Once that record stands, the daily measure sheds after its report
- * (`measure.ts`), five minutes at the most, and never shrinks.
+ * It ends 3 where the ledger was not shed: refused, left to a pass
+ * that holds it, or ended before the ledger changed, in which case it
+ * wrote up to its cap for nothing and the next run begins anew.
  */
 
 import { join } from "node:path";
@@ -44,35 +43,36 @@ import {
 import { stateDir } from "../lib/internal/paths.ts";
 
 const USAGE =
-	"Usage: node scripts/shed-ledger.ts [--shrink] [--minutes N] [--dir FOLDER] [--agree]";
+	"Usage: node scripts/shed-ledger.ts --cap BYTES [--minutes N] [--dir FOLDER] [--agree]";
 
-/** How long a run by hand sheds unless told, in minutes. */
+/** How long a run may take unless told, in minutes. */
 const BY_HAND_MINUTES = 20;
 
 /** What a run by hand was asked, or what it can't take. */
 export function shedArguments(
 	args: readonly string[],
 ):
-	| { shrink: boolean; minutes: number; dir?: string; agree?: true }
+	| { minutes: number; capBytes?: number; dir?: string; agree?: true }
 	| { stray: string } {
-	let shrink = false;
 	let minutes = BY_HAND_MINUTES;
+	let capBytes: number | undefined;
 	let dir: string | undefined;
 	let agree = false;
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
 		const next = args[i + 1];
-		if (arg === "--shrink") shrink = true;
-		else if (arg === "--agree") agree = true;
+		if (arg === "--agree") agree = true;
 		else if (arg === "--minutes" && Number(next) > 0) {
 			minutes = Number(args[++i]);
+		} else if (arg === "--cap" && Number(next) > 0) {
+			capBytes = Number(args[++i]);
 		} else if (arg === "--dir" && next !== undefined) {
 			dir = args[++i];
 		} else return { stray: String(arg) };
 	}
 	return {
-		shrink,
 		minutes,
+		...(capBytes === undefined ? {} : { capBytes }),
 		...(dir === undefined ? {} : { dir }),
 		...(agree ? { agree: true } : {}),
 	};
@@ -187,6 +187,10 @@ export async function shedAgreeing(
 	};
 }
 
+/** Whether a run shed the ledger, which it does whole or not at all. */
+const shedWhole = (settled: ShedSettled): boolean =>
+	settled.kind === "shed" && settled.record.whole;
+
 async function main(): Promise<void> {
 	const asked = shedArguments(process.argv.slice(2));
 	if ("stray" in asked) {
@@ -195,13 +199,15 @@ async function main(): Promise<void> {
 	}
 	const { dir, agree, ...how } = asked;
 	if (!agree) {
-		const settled = await shedHere({ byHand: true, ...how }, dir);
+		const settled = await shedHere(how, dir);
 		console.log(JSON.stringify(settled, null, 2));
+		if (!shedWhole(settled)) process.exit(3);
 		return;
 	}
-	const agreeing = await shedAgreeing({ byHand: true, ...how }, dir);
+	const agreeing = await shedAgreeing(how, dir);
 	console.log(JSON.stringify(agreeing, null, 2));
 	if (agreeing.apart.length > 0) process.exit(1);
+	if (!shedWhole(agreeing.settled)) process.exit(3);
 }
 
 if (import.meta.main) {

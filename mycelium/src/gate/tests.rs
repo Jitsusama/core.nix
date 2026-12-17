@@ -395,7 +395,7 @@ fn a_gates_log_and_whatever_else_it_leaves_but_its_result_is_withheld_from_a_wor
 /// The quests' scratch folders, with `QUEST`'s there.
 fn scratch() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    fs::create_dir(dir.path().join(QUEST)).expect("the quest's scratch");
+    fs::create_dir(dir.path().join(QUEST)).expect("the hypha's scratch");
     dir
 }
 

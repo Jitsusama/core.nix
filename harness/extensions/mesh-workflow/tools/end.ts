@@ -20,10 +20,11 @@ import {
 	endConversation,
 } from "../../../lib/core/session/owner.ts";
 import { tickedStanding } from "../../../lib/internal/process-ticks.ts";
-import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
+import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { OWN_END_OTHERWISE, selfEndTarget } from "../../../lib/mesh/end.ts";
 import { groupNamed } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
+import { holdTold } from "../../../lib/mesh/typed-say.ts";
 import { endingOf } from "./end-own.ts";
 import {
 	carriedOn,
@@ -31,6 +32,7 @@ import {
 	type OwnEndParams,
 	ownEnd,
 } from "./end-self.ts";
+import { typedSayOf } from "./end-typed.ts";
 import { type Answer, answer, type EndProcess, type Local } from "./local.ts";
 
 /**
@@ -75,7 +77,8 @@ const LOG_UNREAD =
  * What the log of the session `ctx` runs says of the person having
  * written in it, as a clause, read as the seal of a hypha reads it
  * (quest-workflow's verbs/seal-asked.ts): that they wrote a line of
- * their own there, or nothing where they wrote none. A log that can't
+ * their own there, one a page said among them, or nothing where they
+ * wrote none. A log that can't
  * be read may hold their words and is said as that: the doubt falls
  * to the row laid for their say, never to an end without it.
  */
@@ -83,7 +86,7 @@ function wroteIn(ctx: OwnContext | undefined): string | undefined {
 	try {
 		const log = ctx?.sessionManager.getEntries?.();
 		if (log === undefined) return LOG_UNREAD;
-		return personSpokeIn(log) ? "the person wrote in this session" : undefined;
+		return personWroteIn(log) ? "the person wrote in this session" : undefined;
 	} catch {
 		return LOG_UNREAD;
 	}
@@ -156,6 +159,10 @@ async function endSelf(
 		});
 	ending.own = await endingOf(at, {
 		wrote: wroteIn(ctx),
+		// Their typed yes is awaited only where a window stands to type it in.
+		...(ctx?.hasUI
+			? { typed: (since: string) => holdTold(typedSayOf(ctx), since) }
+			: {}),
 		close,
 		// A no-op in the close's place takes it back.
 		stay: () => afterTurn(async () => undefined),

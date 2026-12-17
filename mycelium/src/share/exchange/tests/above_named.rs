@@ -344,6 +344,36 @@ fn a_quest_that_names_a_realm_ends_what_is_served_above_where_none_is_recorded()
     );
 }
 
+// A machine that records no realm has none a README can name: one
+// that names none, or says the key with nothing after it, is no
+// more that machine's than one that names a realm.
+#[test]
+fn a_quest_that_names_no_realm_ends_what_is_served_above_where_none_is_recorded() {
+    for top in [
+        "---\nparent: null\n---\n# Top\n",
+        "---\nrealm:\nparent: null\n---\n# Top\n",
+    ] {
+        let skiff = Machine::new("skiff");
+        no_realm(&skiff);
+        written(&skiff, TWO_ABOVE, top);
+        written(&skiff, QUEST, &under(TWO_ABOVE, ""));
+        let (tern, _near, _far) = session_on_tern(&skiff);
+        assert!(
+            there(&tern, QUEST, "README.md").is_some(),
+            "the control: the quest given is on the worker"
+        );
+        assert_eq!(
+            there(&tern, TWO_ABOVE, "README.md"),
+            None,
+            "and not the one above it, which names no realm: {top:?}"
+        );
+        assert!(
+            skiff.places.above_given("tern", QUEST).is_empty(),
+            "no line is kept for the worker: {top:?}"
+        );
+    }
+}
+
 // A quest that names no realm may be the person's own, on a store
 // that holds quests from before any named one: a worker names what
 // stands above, so it is served the README of none of those.
@@ -384,6 +414,103 @@ fn a_quest_above_left_naming_no_realm_since_is_served_no_longer() {
     written(&skiff, TWO_ABOVE, "---\nparent: null\n---\n# Top, since\n");
     talk(&mut near, &mut far);
     talk(&mut near, &mut far);
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "naming no realm since, it is sent as it now stands no more"
+    );
+}
+
+// What a quest says is asked at each look, so one that names the
+// realm again is served again where its line names it still: to a
+// worker this machine made too, which heeds what this end knows.
+#[test]
+fn a_quest_above_that_names_the_realm_again_is_served_from_the_next_look() {
+    let skiff = Machine::new("skiff");
+    under_two(&skiff, TOP_README, "");
+    let (tern, mut near, mut far) = session_on_tern(&skiff);
+    (near.made, far.made) = (Made::ByThisEnd, Made::ByTheOther);
+    written(&skiff, TWO_ABOVE, "---\nparent: null\n---\n# Top, since\n");
+    talk(&mut near, &mut far);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "the control: naming no realm, it is sent as it now stands no more"
+    );
+    let again = "---\nrealm: work\nparent: null\n---\n# Top, once more\n";
+    written(&skiff, TWO_ABOVE, again);
+    talk(&mut near, &mut far);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(again),
+        "naming the realm again, it is served as it now stands"
+    );
+}
+
+// A worker may ask for a README above between two looks: what the
+// quest says is asked of its README as it stands at the ask.
+#[test]
+fn a_quest_above_left_naming_no_realm_is_sent_to_no_ask_before_the_next_look() {
+    let skiff = Machine::new("skiff");
+    under_two(&skiff, TOP_README, "");
+    let (_tern, mut near, _far) = session_on_tern(&skiff);
+    let want = || Say::Want {
+        quest: TWO_ABOVE.to_owned(),
+        file: README.to_owned(),
+        at: None,
+    };
+    assert!(
+        !near.hear(want()).expect("skiff hears").is_empty(),
+        "the control: asked for while it names the realm, the README is sent"
+    );
+    written(&skiff, TWO_ABOVE, "---\nparent: null\n---\n# Top, since\n");
+    assert!(
+        near.hear(want()).expect("skiff hears").is_empty(),
+        "naming no realm since, it is sent to no ask, though no look came between"
+    );
+}
+
+// A worker's folder that can't be listed says nothing of what is
+// kept above for it: what the last look found may say no longer
+// that it is the realm's, so a look then serves no README above.
+#[test]
+fn a_look_that_cant_list_what_is_kept_serves_no_readme_above() {
+    let skiff = Machine::new("skiff");
+    under_two(&skiff, TOP_README, "");
+    let (tern, mut near, mut far) = session_on_tern(&skiff);
+    let kept = skiff.places.state.join("siblings/tern");
+    fs::remove_dir_all(&kept).expect("its folder taken away");
+    std::os::unix::fs::symlink("tern", &kept).expect("a link to itself in its place");
+    assert!(
+        skiff.places.above_kept_for("tern").is_err(),
+        "the control: what is kept for the worker can't be listed"
+    );
+    assert!(
+        near.serves_above(TWO_ABOVE),
+        "the control: the last look found the quest served above"
+    );
+    let want = Say::Want {
+        quest: TWO_ABOVE.to_owned(),
+        file: README.to_owned(),
+        at: None,
+    };
+    assert!(
+        near.hear(want).expect("skiff hears").is_empty(),
+        "an ask heard before the next look is sent nothing, what is kept being past asking"
+    );
+    written(&skiff, TWO_ABOVE, "---\nparent: null\n---\n# Top, since\n");
+    talk(&mut near, &mut far);
+    talk(&mut near, &mut far);
+    assert!(
+        !near.serves_above(TWO_ABOVE),
+        "the look that couldn't list serves the quest above no longer"
+    );
+    assert!(
+        skiff.places.ledgers().shares(TWO_ABOVE),
+        "and its share stands, for the look that can"
+    );
     assert_eq!(
         there(&tern, TWO_ABOVE, "README.md").as_deref(),
         Some(TOP_README),

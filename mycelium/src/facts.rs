@@ -50,7 +50,7 @@ pub use hardware::{Accelerator, Cpu, Power, power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
-pub use own_node::{Bar, Count, Counted, OwnNode};
+pub use own_node::{Bar, Builds, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
 pub use sources::Sources;
 pub use stopped::Stopped;
@@ -4563,7 +4563,7 @@ mod tests {
             ..a_kernel_feeling_its_room(home.path())
         };
         let hosts = Room {
-            lacks: Some(vec!["delta".to_owned()]),
+            lacks: Some(vec!["atoll".to_owned()]),
             ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
         };
         let said = within::Said {

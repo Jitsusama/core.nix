@@ -51,9 +51,9 @@
  * pause for coffee.
  *
  * Warming comes first (`warm.ts`): an idle session's last request is
- * sent again with a one-token cap every 54 minutes, up to four times,
- * which keeps its cache entry for nearly five hours at a twentieth of
- * the price of writing it. While warming runs, idle compaction waits;
+ * sent again with a one-token cap every 54 minutes, up to twelve times,
+ * which keeps its cache entry for nearly twelve hours at a fortieth of
+ * the price of writing it or less. While warming runs, idle compaction waits;
  * once it ends with the session still idle, idle compaction falls due
  * five minutes before the entry's last refresh expires.
  *
@@ -175,7 +175,7 @@ import { piSummaryProvider } from "./pi-summary.ts";
 import { registerCompactionStatus } from "./status.ts";
 import { registerStillMoments } from "./still.ts";
 import { registerThinkingTrim } from "./trim.ts";
-import { registerIdleWarming } from "./warm.ts";
+import { registerWarming } from "./warming.ts";
 
 /** Modes whose runs continue after a compaction and can be resumed. */
 const RESUMABLE_MODES: ReadonlySet<string> = new Set(["tui", "rpc"]);
@@ -514,7 +514,7 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 		LONG_CACHE_LIFETIME_MS - IDLE_LEAD_MS,
 	);
 
-	const warming = registerIdleWarming(pi, {
+	const warming = registerWarming(pi, {
 		onStart: () => idle.cancel(),
 		onWarmed: (payload, at) => conversation.refreshed(payload, at),
 		onEnd: (ctx, refreshedAt) => {

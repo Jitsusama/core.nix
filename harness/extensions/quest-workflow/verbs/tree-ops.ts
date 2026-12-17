@@ -53,7 +53,10 @@ import {
 	askedWhoElse,
 	atItsEnd,
 	blockedMoved,
+	clearedUnrecorded,
 	forceUntaken,
+	forgetTree,
+	goneEntryCleared,
 	heardOf,
 	heldByAnotherQuest,
 	keptForAnother,
@@ -475,17 +478,23 @@ export async function treeRelease(
 	}
 	const listing = listTreesOnQuest(state.questDir);
 	if (!listing.ok) return refuse(listing.reason);
-	if (listing.trees.length === 0) {
-		return refuse("No trees on the hypha this session extends to release.");
-	}
 	// `ref` is accepted for the prune alone, because it is what this
 	// verb matched on before `cwd` named the tree.
-	const chosen = namedTree(
-		hereFirst(listing.trees),
-		params.cwd ?? params.target ?? params.ref,
-		"tree-release",
-	);
-	if (!chosen.ok) return refuse(chosen.reason);
+	const named = (params.cwd ?? params.target ?? params.ref)?.trim();
+	// A gone tree the quest never recorded has only git's entry to clear.
+	const unrecorded = () =>
+		clearedUnrecorded(state, named && resolve(expandHome(named)), [
+			cwd,
+			...listing.trees.map((tree) => tree.repoRoot),
+		]);
+	if (listing.trees.length === 0) {
+		return (
+			unrecorded() ??
+			refuse("No trees on the hypha this session extends to release.")
+		);
+	}
+	const chosen = namedTree(hereFirst(listing.trees), named, "tree-release");
+	if (!chosen.ok) return unrecorded() ?? refuse(chosen.reason);
 	const target = chosen.tree;
 	// A tree moved here under the record of the machine it left gets a
 	// plain release and no more (tree-ended.ts), and no record goes.
@@ -543,7 +552,7 @@ export async function treeRelease(
 		resolveTreeProvider(target.repoRoot ?? target.path) ??
 		(cwd ? resolveTreeProvider(cwd) : undefined);
 	if (!provider) {
-		if (gone) return forgetTree(state, target.path);
+		if (gone) return forgetTree(state, target, cwd);
 		return refuse(
 			`No tree provider applies to ${target.repoRoot ?? target.path}.`,
 		);
@@ -602,9 +611,9 @@ export async function treeRelease(
 			...(signal ? { signal } : {}),
 		});
 	} catch (error) {
-		// The provider found nothing to remove; git forgets its own note
-		// of the worktree at its next `git worktree prune`.
-		if (gone) return forgetTree(state, target.path, told());
+		// The provider found nothing to remove; git's own note of the
+		// worktree is cleared with the record (tree-ended.ts).
+		if (gone) return forgetTree(state, target, cwd, told());
 		const message = error instanceof Error ? error.message : String(error);
 		// A moved tree is found again only by its folder, so one whose
 		// folder went as its provider failed could never be released
@@ -662,10 +671,16 @@ export async function treeRelease(
 	logHarnessEntry(state, `Released tree at ${target.path}.`);
 	// The tilde form for the person reading; the absolute path stays in details,
 	// which is what a caller acts on.
-	return ok(`Tree at ${displayPath(target.path)} released.${told()}`, {
-		path: target.path,
-		prunesSaid: said,
-	});
+	const cleared = gone
+		? goneEntryCleared(state, target.path, [target.repoRoot, cwd])
+		: "";
+	return ok(
+		`Tree at ${displayPath(target.path)} released.${cleared}${told()}`,
+		{
+			path: target.path,
+			prunesSaid: said,
+		},
+	);
 }
 
 /**
@@ -705,19 +720,6 @@ function workTreeKey(path: string): string | undefined {
 		return undefined;
 	}
 	return within.split(sep)[0];
-}
-
-/** Drop the record of a tree whose folder is already gone. */
-function forgetTree(state: QuestState, path: string, also = ""): QuestResult {
-	if (!state.questDir) return refuse("Extend a hypha first.");
-	const removal = removeTreeFromQuest(state.questDir, path);
-	if (!removal.ok) return refuse(`${removal.reason}${also}`);
-	setPendingPrune(state.questDir, null, { clearPath: path });
-	logHarnessEntry(state, `Forgot tree at ${path}, already gone.`);
-	return ok(
-		`Tree at ${displayPath(path)} was already gone, so only its record was dropped.${also}`,
-		{ path },
-	);
 }
 
 export async function treeExpand(
@@ -766,7 +768,7 @@ export async function treeExpand(
 	}
 	try {
 		// A provider may say what it left undone, as the work's does on the
-		// desktop, where no dev up runs. Anything else it returns is logged,
+		// desktop, where no setup runs. Anything else it returns is logged,
 		// not said.
 		const said = await expander.call(provider, { path: target.path, zone });
 		logHarnessEntry(state, `Expanded ${target.path} with zone ${zone}.`);

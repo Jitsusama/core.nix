@@ -339,19 +339,29 @@ export function removeTree(
  * open folder's own path, as `/proc/self/fd/N` is, which leads to that
  * folder wherever its name has gone since. Nothing under the name is
  * no error; a name that is more than one, or none, is refused, since
- * `rm` would walk out of the folder by it.
+ * `rm` would walk out of the folder by it. Asked `evenReadOnly`, what
+ * `rm` left is made writable by `chmod`, started in that folder and
+ * told the name alone as `rm` is, and `rm` goes again.
  */
 export function removeNamedIn(
 	folder: string,
 	name: string,
 	folders?: readonly string[],
+	way: RemovalWay = {},
 ): void {
 	if (name === "" || name === "." || name === ".." || name.includes("/")) {
 		throw new Error(`${JSON.stringify(name)} is no one name in a folder`);
 	}
-	const rm = systemTool("rm", folders ?? removerFolders());
-	const said = runSync(rm, rmArgs(`./${name}`), folder);
-	if (said !== undefined) throw leftBecause(name, said, undefined);
+	const kept = folders ?? removerFolders();
+	const rm = systemTool("rm", kept);
+	let said = runSync(rm, rmArgs(`./${name}`), folder);
+	let chmodSaid: Said | undefined;
+	if (said !== undefined && way.evenReadOnly === true) {
+		const chmod = systemTool("chmod", kept);
+		chmodSaid = runSync(chmod, writableArgs(`./${name}`), folder);
+		said = runSync(rm, rmArgs(`./${name}`), folder);
+	}
+	if (said !== undefined) throw leftBecause(name, said, chmodSaid);
 }
 
 /**

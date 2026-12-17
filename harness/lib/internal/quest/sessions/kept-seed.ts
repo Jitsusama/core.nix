@@ -4,20 +4,17 @@
  * A session a node sprouts is handed its seed in its environment at
  * its first start, and a start made again on the same conversation
  * was handed none: the seed is a word of the hold's first command
- * only, and a seat that names what it starts again with replaces that
- * command. A review seat takes its ask up from its seed at every
- * start (lib/internal/session/started-ask.ts), so on 9 December a
- * seat whose room laid a harness came back with no ask and could post
- * nothing.
+ * only, and a session that names what it starts again with replaces
+ * that command. Such a start would read as any session's, and take
+ * the hypha that owns its folder as its own.
  *
  * So a start handed a seed writes it to the session's log, under
  * {@link KEPT_SEED} with the session that wrote it, and a start handed
  * none reads the newest. A fork carries the entry and is another
- * session, so reads none. What is read is good for one thing: asking
- * the node whose ask it was. The node answers with the hash of the
- * seed the hold was first started with, so a seed anyone wrote into a
- * log in its place is nobody's ask; and no quest is made, joined or
- * named from a kept seed, nor are its words said.
+ * session, so reads none. What is read is good for one thing: saying
+ * the session was sprouted ({@link wasSprouted}). Anyone may write a
+ * seed into a log, so no hypha is made, joined or named from a kept
+ * seed, nor are its words said, and no node is asked whose ask it was.
  *
  * One thing more is read from it: the models the person named to the
  * session's starter ({@link namedToStarter}), which a fleet's or a
@@ -124,7 +121,7 @@ export function keepSeed(log: SeedLog, seed: string): boolean {
 	try {
 		log.write(KEPT_SEED, { session: log.session, seed });
 	} catch {
-		// Unwritten: the seat asks its node only at a start handed the seed.
+		// Unwritten: the session reads as sprouted only at a start handed the seed.
 		return false;
 	}
 	return true;

@@ -447,7 +447,7 @@ export function fenceRunText(
 		});
 	}
 	// fence-child.ts hands the text to bash in a variable, never as its
-	// argument, since it can hold Delta's token (`delta-token.ts`).
+	// argument, since it can hold a change host's token (`host-token.ts`).
 	const sandbox = place.sandbox ?? sandboxFor(env);
 	if (sandbox.kind !== "fence") {
 		return {

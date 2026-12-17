@@ -28,8 +28,11 @@
  * person, so another session's fenced command may have written the
  * settings, and the carry would run them unfenced.
  *
- * What a run is to whoever asks one is fenced-ran.ts's, which loads
- * no pi; this names the shell pi's commands start in, and does.
+ * What a run is to whoever asks one is fenced-ran.ts's. Neither it
+ * nor this loads pi: the shell a run starts in is its caller's to
+ * name, so a pi names the one its commands start in (shell-here.ts)
+ * and an arrival, which runs before its session's pi does, names
+ * the system's own.
  *
  * Not held: a run is killed by its process group, at its clock, past
  * its size or as its session ends, so what left the group runs on
@@ -54,13 +57,13 @@ import {
 	type SessionCommand,
 	sessionCommand,
 } from "../shell/session-command.ts";
-import { shellHere } from "../shell/shell-here.ts";
 import { readSshGuard, type SshGuard } from "../shell/ssh-guard.ts";
 import {
 	EXIT_UNKEPT,
 	type Fenced,
 	type FencedLimits,
 	type FencedRan,
+	type FencedShell,
 } from "./fenced-ran.ts";
 
 /** The exit of a run that couldn't be started, as a shell says of a program it can't find. */
@@ -68,6 +71,13 @@ const EXIT_UNSTARTED = 127;
 
 /** The exit said of a run a signal that wasn't the carry's ended. */
 const EXIT_SIGNALLED = 1;
+
+/** What every run of one session's is started with: how, where and in which shell. */
+interface Started {
+	readonly started: SessionCommand;
+	readonly cwd: string;
+	readonly shell: FencedShell;
+}
 
 /**
  * Whether a fence is laid for the commands of a session whose
@@ -82,8 +92,9 @@ export function fenceLaid(drawn: Sandbox): boolean {
 
 /**
  * The runs a carry makes for `place`'s session inside `drawn`, its
- * sandbox, under the ssh guard `guard` reads; nothing where no fence
- * is laid for it, so nothing is run there. Throws where one is laid
+ * sandbox, each started in the shell `shell` names, under the ssh
+ * guard `guard` reads; nothing where no fence is laid for it, so
+ * nothing is run there. Throws where one is laid
  * and its guard can't be read: nothing is run then either, but a
  * caller that took it for no fence would let a session go without
  * the work a moment later would have brought.
@@ -91,6 +102,7 @@ export function fenceLaid(drawn: Sandbox): boolean {
 export async function fencedFor(
 	place: { readonly session: string; readonly cwd: string },
 	drawn: Sandbox,
+	shell: FencedShell,
 	guard: () => Promise<SshGuard> = () => readSshGuard(),
 ): Promise<Fenced | undefined> {
 	if (!fenceLaid(drawn)) return undefined;
@@ -100,9 +112,10 @@ export async function fencedFor(
 			"this session's ssh guard couldn't be read, so nothing is started inside its fence",
 		);
 	}
+	const run: Started = { started, cwd: place.cwd, shell };
 	return {
 		into: (command, file, limits) =>
-			keptAs(file, (sink) => ran(started, place.cwd, command, limits, sink)),
+			keptAs(file, (sink) => ran(run, command, limits, sink)),
 		said: async (command, limits) => {
 			const chunks: Buffer[] = [];
 			const sink = new Writable({
@@ -111,7 +124,7 @@ export async function fencedFor(
 					next();
 				},
 			});
-			const answered = await ran(started, place.cwd, command, limits, sink);
+			const answered = await ran(run, command, limits, sink);
 			const said =
 				answered.code === 0 ? Buffer.concat(chunks).toString("utf8") : "";
 			return { ...answered, said };
@@ -152,15 +165,14 @@ async function keptAs(
  * shell lays the fence.
  */
 function ran(
-	started: SessionCommand,
-	cwd: string,
+	run: Started,
 	command: string,
 	limits: FencedLimits,
 	sink: Writable,
 ): Promise<FencedRan> {
 	return new Promise((done) => {
 		try {
-			running(started, cwd, command, limits, sink, done);
+			running(run, command, limits, sink, done);
 		} catch {
 			// Node throws where it can start no process at all, as for a
 			// text longer than a process may be given: no run to wait for.
@@ -171,14 +183,13 @@ function ran(
 
 /** Starts the run {@link ran} answers, calling `done` once with how it ended. */
 function running(
-	started: SessionCommand,
-	cwd: string,
+	{ started, cwd, shell: named }: Started,
 	command: string,
 	limits: FencedLimits,
 	sink: Writable,
 	done: (ran: FencedRan) => void,
 ): void {
-	const { shell, args } = shellHere();
+	const { shell, args } = named();
 	const child = spawn(shell, [...args, RUN_FENCE_TEXT], {
 		cwd,
 		env: { ...started.env, [FENCE_TEXT]: started.text(command) },

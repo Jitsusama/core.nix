@@ -111,28 +111,28 @@ function spills(places, gap) {
 // themselves have a paw on them (Joel, 2026-12-16: "natural flow of what
 // it does"). Sweeping the pile in, as it lies in each of `piles`, a
 // frame each, it reaches and draws back, twice for a long way, and they
-// go from the first. With no `piles` it flicks them out: its paw drawn
-// back, then reached, and they come from under the lip as it reaches
-// (Posts.slips).
-function sweeps(to, piles) {
+// go from the first. Sweeping them `out` (Posts.slips) it's the same
+// backwards: its paw drawn back as they start under the bag's lip, then
+// reached, and they go before it to where they lie, its paw on them to
+// the last frame. They used to be flicked out and slide on by themselves
+// as it turned to go and sit, or spill out while it sat and wagged.
+function sweeps(to, piles, out) {
     const [reaches, draws] = Mail.DRAWN.sweeps;
     const lead = Mail.HELD.sweeps;
-    const twice = piles && piles.length > SWEEP;
-    const left = piles ? Math.max(2, piles.length - lead - (twice ? lead : 0)) : lead + 2;
+    const twice = piles.length > SWEEP + (out ? lead : 0);
+    const left = Math.max(2, piles.length - lead - (twice ? lead : 0));
     const first = twice ? Math.ceil(left / 2) : left;
     const from = to.steps.length;
     [lead, first].concat(twice ? [lead, left - first] : []).forEach((frames, at) => {
-        const pose = (at % 2 === 0) === !piles ? draws : reaches;
+        const pose = (at % 2 === 0) === Boolean(out) ? draws : reaches;
         Mail.show(to, frames, "sweeps", { puppy: Mail.posed(pose, to.now.puppy.x) });
     });
-    if (piles) {
-        amid(to, from, piles);
-    }
+    amid(to, from, piles);
 }
 
 // Stood at the bag, it rakes the whole pile in under the lip (sweeps()).
 function rakes(to) {
-    sweeps(to, spills(to.now.lie).slice(0, -1).reverse().concat([[]]));
+    sweeps(to, spills(to.now.lie).slice(0, -1).reverse().concat([[]]), false);
 }
 
 // Whether it can go after her by the air: there's room over her top

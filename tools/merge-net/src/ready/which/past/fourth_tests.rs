@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::fs;
 
 use super::tests::{BOTH, Cut, far, main_on, text};
-use super::{Checked, Merge, RAN_WITH, here, over};
+use super::{Checked, Merge, RAN_WITH, here, linted_here, over};
 use crate::state::short;
 use crate::tests::git_in;
 
@@ -39,11 +39,11 @@ fn heard(
 }
 
 #[test]
-fn a_merge_whose_tree_does_not_compile_is_owed_and_says_what_cargo_said() {
+fn a_merge_whose_tree_clippy_refuses_is_owed_and_says_the_lints_own_lines() {
     let (cut, ran, main) = far("fourth-failed");
     let failed = || Checked::Failed {
         seconds: 31,
-        said: "error[E0425]: cannot find value `gone`; --> src/a.rs:3:5".to_owned(),
+        said: "error: large future with a size of 16408 bytes; --> src/a.rs:3:5".to_owned(),
     };
     let (said, asked) = heard(&cut, &main, Some(&ran), &failed);
     let tree = git_in(&cut.repo, &["merge-tree", "--write-tree", &main, &cut.head]);
@@ -54,7 +54,7 @@ fn a_merge_whose_tree_does_not_compile_is_owed_and_says_what_cargo_said() {
         "the fourth term wasn't asked once, of the main read, the head and the tree git \
          merges them as"
     );
-    let owed = said.expect_err("a merge whose tree doesn't compile owed nothing");
+    let owed = said.expect_err("a merge whose tree clippy refuses owed nothing");
     assert!(
         owed.starts_with(&format!(
             "mycelium's run past: MERGED_RUN_MAIN names {} as the main",
@@ -63,15 +63,28 @@ fn a_merge_whose_tree_does_not_compile_is_owed_and_says_what_cargo_said() {
             && owed.ends_with(&format!(
                 "; (3) passed: none of the 0 names and 0 quoted strings the head takes out \
                  under mycelium/ is in one of the 1 line main added there since; (4) FAILED: \
-                 `cargo check --all-targets --locked` ended 101, as a target that doesn't \
-                 compile or a manifest cargo can't read does, after 31 s in mycelium/ on the \
-                 tree {}, in the tree's own shell: error[E0425]: cannot find value `gone`; --> \
-                 src/a.rs:3:5; a merge that doesn't compile is a red at main, so no yes is \
-                 said of it, and the head is remade on main and gated again",
+                 `lints-as-mycelium-passes-clippy --locked`, clippy over every target as \
+                 main's check asks it, ended 101, as a line clippy refuses, a target that \
+                 doesn't compile or a manifest cargo can't read does, after 31 s \
+                 in mycelium/ on the tree {}, in the tree's own shell: error: large future \
+                 with a size of 16408 bytes; --> src/a.rs:3:5; a merge clippy refuses is a \
+                 red at main, so no yes is said of it, and the head is remade on main and \
+                 gated again",
                 short(&tree)
             )),
-        "what a merge that doesn't compile owes didn't say each term, the tree, cargo's \
+        "what a merge clippy refuses owes didn't say each term, the tree, the lint's own \
          lines and what mends it: {owed}"
+    );
+}
+
+#[test]
+fn the_lint_is_run_here_for_a_named_run_that_stands_and_for_no_other() {
+    let asked = [(true, true), (true, false), (false, true), (false, false)];
+    assert_eq!(
+        asked.map(|(named, stands)| linted_here(named, stands)),
+        [true, false, false, false],
+        "the fourth term is run for a head that names no run or whose run doesn't stand, \
+         or isn't for a named run that does"
     );
 }
 
@@ -108,10 +121,10 @@ fn a_check_that_could_not_run_is_told_with_its_why_and_owes_nothing() {
         asked.len() == 1
             && told.contains(
                 "; (4) could not be run here, since it wasn't done within 900 seconds and \
-                 was stopped, so `cargo check --all-targets` in mycelium/ on that tree stays \
-                 its writer's to run and to say with its end; so a green run of the library \
-                 whole made on that merge's tree stands where (4) ends 0, and the head may \
-                 land on it: "
+                 was stopped, so `lints-as-mycelium-passes-clippy --locked` in mycelium/ on \
+                 that tree, in the crate's shell, stays its writer's to run and to say with \
+                 its end; so a green run of the library whole made on that merge's tree \
+                 stands where (4) ends 0, and the head may land on it: "
             ),
         "a check that couldn't run wasn't told with its why, the check left its writer's \
          and the run standing where it ends 0: {asked:?} {told}"
@@ -144,7 +157,12 @@ fn no_check_is_asked_where_no_run_is_named_or_none_stands_by_the_terms_before() 
         });
     fs::remove_dir_all(&cut.repo).unwrap();
     assert!(
-        unnamed.contains("; (3) passed: ") && unnamed.contains("; (4) not run here: "),
+        unnamed.contains("; (3) passed: ")
+            && unnamed.contains(
+                "; (4) not run here: `lints-as-mycelium-passes-clippy --locked` in mycelium/ \
+                 on that tree, in the crate's shell, is its writer's to run and to say with \
+                 its end; "
+            ),
         "a head that names no run wasn't told its fourth term isn't run here: {unnamed}"
     );
     assert!(

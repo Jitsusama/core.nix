@@ -1,0 +1,7 @@
+{
+	"name": "CLOSE_WITHIN_MS",
+	"where": "host/tender/tender.mjs",
+	"number": 20,
+	"unit": "s",
+	"why": "How long the tender of a hold that was stopped keeps asking a host to close its session before it ends anyway, saying the session is left to its host. It bounds how long a hold's stop can take; past it, a session whose host was down runs on with no hold once that host is back."
+}

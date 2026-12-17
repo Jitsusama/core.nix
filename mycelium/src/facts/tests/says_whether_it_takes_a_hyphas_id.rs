@@ -83,6 +83,20 @@ fn a_node_alone_asks_its_builds_reader_and_no_other_program_says_it() {
     }
 }
 
+// This build's reader takes a hypha's id under HYPH, so what a node
+// of this build gathers holds a yes: a build whose reader stopped
+// taking one would have every node of it say nothing, and whoever
+// asks a machine before writing it such an id would never write one.
+#[test]
+fn this_builds_reader_takes_a_hyphas_id_so_a_node_of_it_holds_a_yes() {
+    let builds = crate::take::Given::here(Path::new("/nowhere"), "tern", Arc::new(|| ()));
+    assert_eq!(
+        Sources::taking(&builds).takes_hyph,
+        TakesHyph::Read,
+        "a node's sources hold a yes, since this build's reader takes a hypha's id"
+    );
+}
+
 // A measure says what its sources hold of it, and a machine says
 // that as true under the key where it takes one and as nothing
 // there where it doesn't, as a node from before the word.

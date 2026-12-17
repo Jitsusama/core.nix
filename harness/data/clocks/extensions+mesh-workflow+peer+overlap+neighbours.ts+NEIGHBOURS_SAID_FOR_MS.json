@@ -1,0 +1,7 @@
+{
+	"name": "NEIGHBOURS_SAID_FOR_MS",
+	"where": "extensions/mesh-workflow/peer/overlap/neighbours.ts",
+	"number": 6,
+	"unit": "h",
+	"why": "How long a new hypha's session is told of the cells whose work reads nearest its own. By then it has read them or built past the point where reading helps, and a guess right half the time should not stand in every prompt for good."
+}

@@ -77,13 +77,22 @@ import {
 	isBillCut,
 } from "../../lib/internal/spend/spend-watch.ts";
 import { toldLedgerTools } from "../../lib/ledger/index.ts";
-import { builtFromAt } from "../../lib/mesh/built-from.ts";
+import { machinesRunAt } from "../../lib/mesh/code-run.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
+import { registerSpendRead } from "./bar.ts";
 import { boundFolder, RESOURCES_FOLDER } from "./bound.ts";
 import { budgetAsks, registerBudgetItem } from "./budget-item.ts";
 import { formatHoldings, measureQuests } from "./disk.ts";
 import { elsewhereCut, whyUnheard } from "./elsewhere.ts";
 import { fanOutView, summarizeFanOut } from "./fanout.ts";
+import {
+	BUDGET,
+	type Grouping,
+	groupingOf,
+	SAID_GROUPINGS,
+	saidGrouping,
+	withGroupingSaid,
+} from "./grouping.ts";
 import { indexSessionLogs } from "./indexer.ts";
 import {
 	claimLease,
@@ -91,7 +100,6 @@ import {
 	registerKeeper,
 	stampedPass,
 } from "./keeper.ts";
-import { answerQuestSpent } from "./quest-spent.ts";
 import {
 	formatBill,
 	formatElsewhere,
@@ -119,27 +127,6 @@ const BILL_PERIOD: BillPeriod = "30 days";
  * about 1.3 s on a busy machine, so this only stops one that hangs.
  */
 const BILL_TIMEOUT_MS = 20_000;
-
-/** Dimensions the tool will group by, in the ledger's own vocabulary. */
-const DIMENSIONS: readonly CostDimension[] = [
-	"repo",
-	"quest",
-	"document",
-	"model",
-	"day",
-	"session",
-	"kind",
-	"thinking",
-];
-
-/**
- * The grouping only spend-watch's bill answers: pi's ledger holds no
- * budget, so asked by budget the answer is the bill's cut alone.
- */
-const BUDGET = "budget";
-
-/** A grouping the tool takes: the ledger's, or budget. */
-type Grouping = CostDimension | typeof BUDGET;
 
 /** Human wording for each dimension's heading. */
 const HEADINGS: Record<CostDimension, string> = {
@@ -224,10 +211,10 @@ async function quoteBill(
 	const cut = by && isBillCut(by) ? by : undefined;
 	const bill = await askBill(exec, period, cut);
 	if (!bill) return undefined;
-	// Asked for no cut, spend-watch still answers by quest, its own
+	// Asked for no cut, spend-watch still answers by hypha, its own
 	// default; the ledger's section beside it is a total, so this is too.
 	if (!by) return formatBill({ ...bill, rows: [], notes: [] }, limit);
-	return formatBill(bill, limit, cut ? undefined : by);
+	return formatBill(bill, limit, cut ? undefined : saidGrouping(by));
 }
 
 /** Wait for `work` to end, whichever way it ends, when there is any. */
@@ -408,10 +395,10 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 		return readerOpening;
 	};
 
-	// What a session's own reading asks at a landing (quest-spent.ts):
-	// answered from the read-only connection alone, so a landing opens
-	// no store and indexes nothing.
-	answerQuestSpent(pi.events, readOnly);
+	// What a session's own reading asks at a landing (quest-spent.ts)
+	// and the bar told once to a session and its web (bar.ts): both
+	// from the read-only connection alone, so neither opens a store.
+	registerSpendRead(pi, readOnly);
 
 	pi.on("message_end", async (event) => {
 		observeTurn(assistantCost(event.message));
@@ -523,7 +510,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 		description:
 			"Report what pi has actually spent, from the session logs it " +
 			"already writes, with subagent fan-out from the run store beside " +
-			"it. Group by repo, quest, document, model, day, session, kind or " +
+			"it. Group by repo, hypha, document, model, day, session, kind or " +
 			"thinking level, or omit a dimension for the overall total. Indexing is " +
 			"incremental and runs automatically before a report; pass " +
 			"reindex to force a pass without reporting. Every answer states " +
@@ -543,7 +530,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 		parameters: Type.Object({
 			by: Type.Optional(
 				Type.Union(
-					[...DIMENSIONS, BUDGET].map((d) => Type.Literal(d)),
+					SAID_GROUPINGS.map((d) => Type.Literal(d)),
 					{
 						description:
 							"Group spend by this dimension. Omit for the overall total. " +
@@ -654,6 +641,9 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 				}),
 			),
 		}),
+		// pi checks what this returns against the schema next, so an
+		// older word for a grouping is given the one the schema shows.
+		prepareArguments: (args) => withGroupingSaid(args) as never,
 		async execute(
 			_toolCallId,
 			params,
@@ -716,7 +706,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 							...(signal ? { signal } : {}),
 						})
 					).stdout,
-				built: () => builtFromAt(),
+				built: () => machinesRunAt(),
 			});
 			if (reported) return reported;
 
@@ -725,8 +715,9 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 				withShed(formatTotal(total), await opened.shedMarks(), "turns"),
 			];
 			let slices: readonly CostSlice[] = [];
-			const dimension = params.by === BUDGET ? undefined : params.by;
-			if (params.by === BUDGET) {
+			const by = groupingOf(params.by);
+			const dimension = by === BUDGET ? undefined : by;
+			if (by === BUDGET) {
 				sections.push(
 					"The ledger doesn't know which budget a turn drew on; spend-watch's bill below cuts by budget.",
 				);
@@ -752,7 +743,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			}
 			const bill = await quoteBill(
 				params.period ?? BILL_PERIOD,
-				params.by,
+				by,
 				params.limit ?? 12,
 				signal,
 			);

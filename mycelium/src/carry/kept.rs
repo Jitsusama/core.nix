@@ -37,7 +37,7 @@ use super::{Arose, WHERE};
 use crate::record::Session;
 
 mod lines;
-use lines::lines_kept;
+pub mod owed_home;
 mod trimmed;
 pub use lines::{cut_short, lines_of};
 pub use trimmed::{Trimmed, read_counting, trim};
@@ -193,7 +193,7 @@ impl Kept {
 ///
 /// When the file is there but can't be read.
 pub fn read(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Kept>> {
-    Ok(carries(lines_kept(file)?, since))
+    Ok(carries(lines::lines_kept(file)?, since))
 }
 
 /// The carries `file` keeps that were ordered since `since`, newest
@@ -210,7 +210,7 @@ pub fn read_failed(
     file: &Path,
     since: jiff::Timestamp,
 ) -> io::Result<(Vec<Kept>, BTreeMap<String, FailedSaid>)> {
-    let lines = lines_kept(file)?;
+    let lines = lines::lines_kept(file)?;
     let said = last_failed(&lines);
     Ok((carries(lines, since), said))
 }
@@ -319,7 +319,7 @@ pub fn started_there(id: &str, held: &str, at: jiff::Timestamp) -> Value {
 ///
 /// When the file is there but can't be read.
 pub fn asked_of(file: &Path, id: &str) -> io::Result<Option<Value>> {
-    let lines = lines_kept(file)?;
+    let lines = lines::lines_kept(file)?;
     let own = |line: &&Value| line.get("session").is_none();
     let of_it = |line: &&Value| line.get(FAILED).and_then(Value::as_str) == Some(id);
     let mut kept = (lines.iter().filter(own).filter(of_it)).filter_map(|line| line.get(ASKED));
@@ -463,7 +463,7 @@ pub fn went_unanswered(file: &Path, name: &str, since: jiff::Timestamp) -> io::R
         let said = said.and_then(|said| said.parse::<jiff::Timestamp>().ok());
         said.is_some_and(|said| said >= since)
     };
-    let lines = lines_kept(file)?;
+    let lines = lines::lines_kept(file)?;
     let own = |line: &&Value| line.get("session").is_none();
     let of_it = |line: &&Value| line.get(UNANSWERED).and_then(Value::as_str) == Some(name);
     Ok(lines.iter().filter(own).filter(of_it).any(lately))
@@ -574,11 +574,11 @@ pub fn judged(kept: &Kept, seen: &Seen, now: jiff::Timestamp) -> State {
             format!("ended on {to}, not running there, {minutes} minutes after it was ordered")
         }
         None if seen.quest_on.contains(to) => format!(
-            "its quest running on {to} under another session, not it, {minutes} minutes after \
+            "its hypha running on {to} under another session, not it, {minutes} minutes after \
              it was ordered"
         ),
         None => format!(
-            "neither it nor its quest seen running on {to} {minutes} minutes after it was \
+            "neither it nor its hypha seen running on {to} {minutes} minutes after it was \
              ordered"
         ),
     })
@@ -1451,7 +1451,7 @@ mod tests {
         for (seen, why) in [
             (
                 Seen::default(),
-                "neither it nor its quest seen running on tern 30 minutes after it was ordered",
+                "neither it nor its hypha seen running on tern 30 minutes after it was ordered",
             ),
             (
                 on("skiff", false),
@@ -1470,7 +1470,7 @@ mod tests {
             ),
             (
                 quest_on(&["tern"]),
-                "its quest running on tern under another session, not it, 30 minutes after it \
+                "its hypha running on tern under another session, not it, 30 minutes after it \
                  was ordered",
             ),
         ] {

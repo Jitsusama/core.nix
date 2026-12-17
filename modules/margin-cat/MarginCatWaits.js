@@ -129,12 +129,13 @@ function still(to, frames) {
 // Where it `lands` running, as in over the screen's edge, it sets off
 // from no stand: at its gallop from the first, down to her pace, which
 // that says, for the last of its way. Out of a turn it has just
-// `turned` through a step it's at its trot from the first (Mail.TURNED).
+// `turned` through a step it's at its trot from the first, and where it
+// `rounds` into one at its way's end, to the last (Mail.TURNED).
 function strides(to, up, out, how) {
     const bears = to.now.held !== null;
     const paced = Object.assign(Rounds.gaited(bears, to), { stops: true, slowdown: to.slow },
         how.lands ? { trails: { from: Trots.HURRIES, pace: how.lands } }
-            : { starts: true, hurries: how.hurries, turned: how.turned });
+            : { starts: true, hurries: how.hurries, turned: how.turned, rounds: how.rounds });
     const shim = { slow: to.slow, now: to.now,
         screen: Object.assign({}, to.screen, { top: to.screen.top - up }) };
     const steps = Follows.jumps(shim, Trots.way(to.now.puppy.x, out, paced), how.gaps, bears)
@@ -184,6 +185,137 @@ function clears(edge, way, her) {
     return Math.min(her.most, Math.max(0, Math.ceil((off + Letters.SQUARE) / her.pace)));
 }
 
+// Whether her square at `place`, `wide`, is whole on the top of her seat
+// to be, `one`: at its height and within its tile.
+function landed(place, one, wide) {
+    return Boolean(place) && Math.abs(place.y - one.y) < 0.5
+        && place.x >= one.column.left - 0.5
+        && place.x + wide <= one.column.left + one.column.width + 0.5;
+}
+
+// How far across niri scrolled the strip, from the tile of the window
+// her seat is counted from as it `was` and is `now`, each as niri's
+// layout says it with its window's id (MarginCatTiles.js's of): that
+// window in its column yet, at its top and its size, moved across half a
+// pixel or more, as only a scroll leaves it (MarginCatCarried.js's
+// scrolledOff, whose test this is); 0 for anything else, her taking
+// another seat too, and for a window that floats.
+function scrolled(was, now) {
+    const kept = Boolean(was && now) && was.id === now.id && was.column !== null
+        && was.column === now.column && Math.abs(was.top - now.top) < 0.5
+        && Math.abs(was.width - now.width) < 0.5 && Math.abs(was.height - now.height) < 0.5;
+    return kept && Math.abs(now.left - was.left) >= 0.5 ? now.left - was.left : 0;
+}
+
+// The tops it may run after her on, from those her way crosses as her
+// screen said them (`tops`, null where her way isn't all level) and the
+// top it stands on, its `perch`, each a tile's { left, top, width }. A
+// scroll takes her from over the window she left and her way is said
+// anew from the top she's over by then, or as a walk in from the glass's
+// edge, which is no level way (a real niri, 2026-12-17): the top it
+// packs on is none of them, and it had no way to her but the air. Its
+// own top goes before hers where it's level with them and a leap from
+// the nearest; and where none are said, they're its own, the `column`
+// of her seat `to` be and each of the `tiles` said with it between the
+// two, all level and a leap apart at the most (Rounds.LEAPS of its
+// `pixel`s, as the strip's gaps are). As they were said where there's
+// no such run.
+function grounds(tops, perch, to, pixel) {
+    if (!perch || !to?.column || to.column.floats) {
+        return tops;
+    }
+    const level = one => !one.floats && Math.abs(one.top - perch.top) < 1;
+    const ends = one => one.left + one.width;
+    const apart = (one, other) => Math.max(one.left - ends(other), other.left - ends(one));
+    const leapt = gap => gap > -0.5 && gap <= Rounds.LEAPS * pixel + 0.5;
+    if (tops) {
+        const near = Math.min.apply(null, tops.map(one => apart(one, perch)));
+        return level(tops[0]) && leapt(near) ? [perch].concat(tops) : tops;
+    }
+    const [low, high] = perch.left < to.column.left ? [perch, to.column] : [to.column, perch];
+    const run = [low].concat((to.tiles ?? []).filter(one => level(one) && one.left > low.left + 0.5
+        && one.left < high.left - 0.5).sort((one, other) => one.left - other.left), [high]);
+    const whole = level(to.column) && high.left - low.left >= 0.5
+        && run.every((one, nth) => nth === 0 || leapt(apart(one, run[nth - 1])));
+    return whole ? run.map(one => ({ left: one.left, top: one.top, width: one.width })) : tops;
+}
+
+// How far across a seat is, as its name begins (named()).
+const ACROSS = /^-?[\d.]+/;
+
+// The name a seat `at` goes by where the ledge keeps one to know it
+// again, to an eighth of a pixel, so a seat a scroll moved and her
+// screen then says anew is one name though their sums differ in the last
+// place; "" for none.
+function named(at) {
+    return at ? [Math.round(at.x * 8) / 8, Math.round(at.y * 8) / 8].join() : "";
+}
+
+// All the ledge `kept` of the screen, `by` further across, as a scroll of
+// the strip moves every top by the one vector: where it's drawn and laid,
+// the column it's drawn on and the top the puppy perched on, her seat to
+// be as last heard, with its column, tops and tiles, and each name of a
+// seat (named()): its leap's, the one she turned back to, the one it
+// trails her to and the one in what's wanted. So what the puppy is about
+// stands as planned against the tops, nothing cut and nothing planned
+// anew (Joel, 2026-12-16 16:33Z: "the puppy, when moving across windows,
+// needs to jump like the kitty instead of disappearing and reappearing").
+function shifted(kept, by) {
+    const over = one => one && Object.assign({}, one, { x: one.x + by });
+    const across = one => one && Object.assign({}, one, { left: one.left + by });
+    const moved = name => name.replace(ACROSS, x => `${Math.round((Number(x) + by) * 8) / 8}`);
+    const bound = kept.heard.bound;
+    const wants = kept.wantedFor === "" ? null : JSON.parse(kept.wantedFor);
+    return {
+        drawnAt: over(kept.drawnAt), laidAt: over(kept.laidAt),
+        drawnOn: across(kept.drawnOn), perch: across(kept.perch),
+        heard: { at: kept.heard.at, bound: bound && Object.assign(over(bound), {
+            column: across(bound.column), tops: bound.tops?.map(across) ?? null,
+            tiles: bound.tiles?.map(across) ?? null }) },
+        leapt: kept.leapt && Object.assign({}, kept.leapt, { to: moved(kept.leapt.to) }),
+        backed: moved(kept.backed), tailed: moved(kept.tailed),
+        wantedFor: wants === null ? "" : JSON.stringify(Object.assign(wants,
+            { along: wants.along && moved(wants.along) }))
+    };
+}
+
+// Whether a drawing whose left is `at` is off the glass, `on` a screen
+// `across` wide, the drawing `wide`: any of it (`part`), or all of it.
+function unseen(at, on) {
+    return on.part ? at < -0.5 || at + on.wide > on.across + 0.5
+        : at + on.wide <= 0 || at >= on.across;
+}
+
+// Whether the puppy's `next` drawing, running after her, would have it
+// nearer her than the bag's place is from her seat, or before her, as
+// things are `at` that frame: `her` middle and the `puppy` out from the
+// seat the ledge is drawn at, her `way` along it (1 or -1 as the puppy
+// counts), how far `over` its ground she is, and whether it's `free` of
+// its own top, never having perched on one or she whole on hers. What
+// her plan said of her way is only a plan, and she may tarry on it: it's
+// held in the drawing it's in until she's on, never in the air. On its
+// own top yet, another than hers and she not on hers, striding after
+// her to the end she leaves by, it's held the same, whichever way that
+// is, until she's a whole square over that top or under it: until she
+// has passed it, and then the bag's place behind her, so its square and
+// hers never touch as she goes over the corner (clears()).
+function crowds(next, at) {
+    const up = next.lifted ?? 0;
+    const inward = next.x < at.puppy && next.x < at.her + Mail.OVER;
+    if (up === 0) {
+        return inward;
+    }
+    const way = Math.sign(next.x - at.puppy);
+    if (at.free || next.set !== "afoot" || way !== at.way
+        || Math.abs(at.over - up) >= Letters.SQUARE) {
+        return false;
+    }
+    if ((at.her - at.puppy - Letters.SQUARE / 2) * way <= 0) {
+        return true;
+    }
+    return way > 0 ? next.x + Letters.SQUARE > at.her - Mail.OVER : inward;
+}
+
 // Packed, it goes at once to the end of its own top its way leaves by
 // (ended()) and waits there for her to be whole on hers, as its `chase`
 // says her and its `legs`. To the other end than hers it goes at its
@@ -212,14 +344,17 @@ function waits(to, chase) {
         const her = () => ({ out: chase.her + (chase.faces * pace * spent()) / tick, pace,
             most: Math.max(0, (chase.left - spent()) / tick) });
         const goes = (where, how) => {
-            if ((where - to.now.puppy.x) * end.way > 0) {
+            const ahead = (where - to.now.puppy.x) * end.way > 0;
+            if (ahead) {
                 rouses(to);
                 // Setting off at once, it turns through a step into its trot.
                 const turned = to.now.puppy.faces !== end.way && how.lets() === 0;
                 faced(end.way, turned ? Mail.TURNED.away : Mail.TURNED.spot);
                 still(to, how.lets());
-                strides(to, up, where, { gaps: [], hurries: how.hurries, turned });
+                strides(to, up, where,
+                    { gaps: [], hurries: how.hurries, turned, rounds: how.rounds });
             }
+            return ahead;
         };
         // At a column's end it stops its turn short, since turned to
         // face the window it's that much further on (Rounds.about).
@@ -238,8 +373,13 @@ function waits(to, chase) {
                 : { lets: after, hurries: trails });
             faced(end.way);
         } else {
-            goes(rim, { lets: () => 0 });
-            faced(-1);
+            // To a column's end it trots into its turn to the window.
+            const rounds = end.way > 0 && goes(rim - Mail.TURNED.round[2],
+                { lets: () => 0, rounds: true });
+            if (!rounds) {
+                goes(rim, { lets: () => 0 });
+            }
+            faced(-1, rounds ? Mail.TURNED.round : Mail.TURNED.spot);
         }
         if (sat(to.now.puppy)) {
             return;

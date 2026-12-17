@@ -22,6 +22,7 @@ import {
 import { withSession } from "../../../lib/core/session/index.ts";
 import { PERSON_ANSWERED } from "../../../lib/internal/priority/typed.ts";
 import type { KeptWant } from "../../../lib/internal/session/kept-wants.ts";
+import type { Took } from "../../../lib/internal/session/took.ts";
 import {
 	createOwnWants,
 	forgetWants,
@@ -226,7 +227,7 @@ interface Session {
 	 */
 	wakes(at: number, dated?: number, early?: boolean): void;
 	/** He picks `label` on the look that stands. */
-	picks(label: string): boolean | "line" | undefined;
+	picks(label: string): Took | undefined;
 	/** Whether the session is told a question of its own still stands. */
 	asksStill(): boolean;
 	/** What the session's file keeps. */

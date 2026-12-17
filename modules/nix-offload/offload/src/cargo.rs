@@ -29,8 +29,10 @@ use std::process::{Command, Stdio};
 
 use terminal_kit::{Exit, Failure};
 
+use crate::archived::Files;
 use crate::changed::NOT_TAKEN;
 use crate::ended;
+use crate::there;
 
 /// Subcommands whose whole run goes to a lent builder: what they say is
 /// their output, so nothing they make is wanted here.
@@ -238,12 +240,15 @@ pub fn cargo(arguments: &[String], lenders: [&Path; 2]) -> Result<(), Failure> {
         // A builder that stands counts though root doesn't vouch for it
         // yet, since `there --run` waits for root as it does for any run,
         // where running the whole tree here would take the machine.
-        Way::There => going(
-            lenders
+        Way::There => {
+            let stands = lenders
                 .iter()
-                .any(|lender| crate::there::builder_stands(lender)),
-            committed(),
-        ),
+                .any(|lender| crate::there::builder_stands(lender));
+            going(
+                stands,
+                stands && committed(Path::new("."), &crate::scratch()),
+            )
+        }
         other => other,
     };
     let what = subcommand(words).map_or("", |(_, subcommand)| subcommand);
@@ -479,15 +484,22 @@ fn exited(error: &std::io::Error) -> Failure {
     Failure::new(Exit::Unavailable, "cargo couldn't start").because(error.to_string())
 }
 
-/// Whether the tree here holds nothing git would call a change, untracked
-/// files included, since a lent builder's copy has none of them.
-fn committed() -> bool {
-    Command::new("git")
-        .args(["status", "--porcelain", "--untracked-files=normal"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .is_ok_and(|out| out.status.success() && out.stdout.is_empty())
+/// Whether the tree `folder` is in holds nothing git would call a change,
+/// untracked files included, since a lent builder's copy has none of
+/// them. Its files are read in `scratch`, apart from the tree's own
+/// repository, where git's status starts the watcher, the filter and the
+/// hook its config names, in whatever tree cargo is asked
+/// (`archived/files.rs`). A tree that can't be read so isn't committed.
+fn committed(folder: &Path, scratch: &Path) -> bool {
+    let git = |arguments: &[&str]| there::git_with(folder, arguments, None, &[]);
+    let (Some(top), Some(head)) = (
+        git(&["rev-parse", "--show-toplevel"]),
+        git(&["rev-parse", "--verify", "HEAD^{commit}"]),
+    ) else {
+        return false;
+    };
+    Files::new(Path::new(&top), scratch)
+        .is_ok_and(|files| files.unchanged(&head) == Ok(true) && files.all_tracked() == Ok(true))
 }
 
 #[cfg(test)]

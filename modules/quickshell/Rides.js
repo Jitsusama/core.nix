@@ -60,13 +60,22 @@ function ridesOut(session, answers, now, earlier) {
         return 0;
     }
     const since = riddenFrom(session.presence, earlier?.reached);
-    const joined = earlier?.joined ?? null;
-    const stood = Object.assign({}, session, { reachable: true, attach: joined });
     const within = Number.isFinite(since) && Math.abs(now - since) < REDIAL_MS;
-    if (!(within && Waiting.reachable(stood, answers))) {
+    if (!(within && hisInReach(session, answers, earlier))) {
         return 0;
     }
     return Math.max(1, Math.round((now - since) / 10000)) * 10;
+}
+
+// Whether Joel could act on a session's want were its machine in reach (Waiting.js's
+// `reachable`), by the words the shell kept that joined it while it was (`earlier.joined`),
+// the node saying none for a machine no link reaches. What a ride is had by, and what an
+// ask whose machine stays out of reach past its ride stays on his list by (Sessions.qml's
+// `beyondAsking`): one he never could act on from here isn't his for its machine dropping.
+function hisInReach(session, answers, earlier) {
+    const joined = earlier?.joined ?? null;
+    const stood = Object.assign({}, session, { reachable: true, attach: joined });
+    return Waiting.reachable(stood, answers);
 }
 
 // The words that join each session elsewhere from here, by its address: what its record

@@ -8,6 +8,7 @@ use crate::todo::{Knowing, Sandbox};
 
 mod carried;
 mod edges;
+mod holds;
 mod kept;
 
 /// A session on another machine whose presence says `items`.
@@ -438,7 +439,7 @@ fn an_item_whose_name_is_no_name_names_nothing() {
     );
 }
 
-const ODD: &str = "a session on another machine says a to-do whose quest or id is no name, \
+const ODD: &str = "a session on another machine says a to-do whose hypha or id is no name, \
                    which isn't listed, and no more of these are told of until the to-do \
                    daemon starts again";
 

@@ -15,7 +15,7 @@
  *   any `delivered`, with why the words wait (lib/mesh/parked.ts), and
  *   the talk goes on from `delivered` once the session takes them. A
  *   reader takes the latest of these stages as where the talk stands;
- * - `came`: what came of it later, such as a plan concluded;
+ * - `came`: what came of it later, such as a plan sporulated;
  * - `read`: the person has read the reply, appended by the desktop
  *   (the agents daemon, for the launcher) with who read it as `by`;
  *   no session writes it;

@@ -409,6 +409,27 @@ describe("a carried session's standing looks, where it lands", () => {
 		).toEqual([`${kept.id} waiting`]);
 	});
 
+	it("keep what a press on a choice bids, and pass over a look whose bid is not one", async () => {
+		const { there, here } = folders();
+		const change = "https://harbour.example/wren/oars/pull/12";
+		const bidding = (look: ReturnType<typeof pointed>, mode: string) => ({
+			...look,
+			choices: look.choices?.map((choice) => ({
+				...choice,
+				bid: { change, mode },
+			})),
+		});
+		const kept = bidding(pointed(there, 1), "post");
+		const { from } = await carriedLooking([
+			bidding(pointed(there, 2), "show"),
+			kept,
+		]);
+
+		await arriveKeeping(from, here);
+
+		expect(looksIn(here).map((look) => look.choices)).toEqual([kept.choices]);
+	});
+
 	it("keep of each only what a look is made of, its quest and its cell its own", async () => {
 		const { there, here } = folders();
 		const mine = pointed(there, 1);
@@ -590,6 +611,7 @@ describe("a carried session's standing looks, where it lands", () => {
 			{ ...pointed(there, 10), raised: "2" },
 			{ ...pointed(there, 11), wants: { choices: [{ label: 7 }] } },
 			{ ...pointed(there, 12), expiresAt: "soon" },
+			{ ...pointed(there, 13), lay: "not a lay" },
 			kept,
 		]);
 		const left: string[] = [];
@@ -598,7 +620,7 @@ describe("a carried session's standing looks, where it lands", () => {
 
 		expect(standingIn(here)).toEqual([`${kept.id} waiting`]);
 		expect(left[0]).toContain(
-			"1 is kept here and 11 are not: 11 read as no standing look of its own that a list here could open.",
+			"1 is kept here and 12 are not: 12 read as no standing look of its own that a list here could open.",
 		);
 	});
 

@@ -21,7 +21,7 @@
  */
 
 import { createConnection, type Socket } from "node:net";
-import type { Feed, FeedEvents } from "../internal/files/folder-mirror.ts";
+import type { Feed, FeedEvents } from "../internal/files/mirrored-files.ts";
 import { isRecord } from "../internal/record.ts";
 import { socketName } from "../internal/socket-name.ts";
 

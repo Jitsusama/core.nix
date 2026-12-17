@@ -211,7 +211,7 @@ async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = booted(dir.path());
     let told = feels_its_room(&mut skiff, dir.path());
-    room_lacks(&told, "delta");
+    room_lacks(&told, "atoll");
     let none = json!({"ran": "none"});
     for held in 0..30 {
         let (id, session) = (format!("t{held:02}"), format!("s-{held:02}"));
@@ -568,6 +568,56 @@ async fn a_return_this_node_could_not_start_is_asked_again_while_the_boot_lasts(
         given_after(&given[0], "--session"),
         "s-unheld",
         "the look after its wait begins it"
+    );
+}
+
+// A session's folder may lie in a tree only its sessions' account
+// can enter while its line keeps no tree, as where its hold's was
+// left behind when the node was told another folder for its lines.
+// Its return then names the folder itself, which the node's own
+// account can't look at, and until this was refused as a folder the
+// machine hasn't, for the whole boot. A folder closed to the node
+// is there to be opened: its return waits as closed, and is begun
+// at the ask after it is opened.
+#[tokio::test]
+async fn a_return_to_a_folder_closed_to_the_node_waits_and_is_begun_once_it_is_opened() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let top = dir.path().join("shut");
+    let within = top.join("in");
+    fs::create_dir_all(&within).expect("its folder");
+    let shut = json!({"ran": "none", "folder": dir.path(), "cwd": within});
+    left_by_a_boot(&skiff, dir.path(), "c1", ("s-shut", "SHUT01"), &shut);
+
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o000)).expect("it is closed");
+    skiff.settle_carries();
+    let again = asked(dir.path(), "c1").await;
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o700)).expect("it is opened");
+    // The system's account enters every folder, so nothing is closed
+    // to a node that runs as it.
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let why = again["why"].as_str().expect("why nothing began is kept");
+    let closed = format!(
+        "skiff{}{}, since its node holds it as account ",
+        enters::CANT_BEGIN_IN,
+        within.display()
+    );
+    assert!(why.starts_with(&closed), "it is closed to the node: {why}");
+    assert_eq!(again["waits"], json!(1), "it waits to be asked: {why}");
+    asked_ago(dir.path(), "c1", 61);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-shut",
+        "the look after its wait begins it"
+    );
+    assert!(
+        given[0].contains(&within.display().to_string()),
+        "in the folder its line names: {:?}",
+        given[0]
     );
 }
 

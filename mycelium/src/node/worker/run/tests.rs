@@ -352,7 +352,7 @@ async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
         refused(&machine, on("tern")).await,
         "\"tern\" is no room beside skiff that a run here may name, since its node says a \
          person works there, and what the machine that made this one said of those beside \
-         it names it under no quest this machine is served or reaches, and its node says \
+         it names it under no hypha this machine is served or reaches, and its node says \
          \"heron\" made it, where \"kestrel\" made this one, so 5e551011 runs nothing \
          there: no such room is in reach",
     );
@@ -361,7 +361,7 @@ async fn a_run_names_a_machine_on_that_machines_own_word_of_its_maker() {
         refused(&machine, on("tern")).await,
         "\"tern\" is no room beside skiff that a run here may name, since its node says a \
          person works there, and what the machine that made this one said of those beside \
-         it names it under no quest this machine is served or reaches, nor does its node \
+         it names it under no hypha this machine is served or reaches, nor does its node \
          say which machine made it, so 5e551011 runs nothing there: no such room is in \
          reach",
     );
@@ -415,8 +415,8 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
     machine.read_sessions();
     assert_eq!(
         refused(&machine, on("tern")).await,
-        "4UHC5Q in 5e551011 says no quest it works on, and a run asked of a room beside \
-         skiff names the quest its session works on, so it asks no run"
+        "4UHC5Q in 5e551011 says no hypha it works on, and a run asked of a room beside \
+         skiff names the hypha its session works on, so it asks no run"
     );
     let mut unfit = owned("01a1", "4UHC5Q");
     unfit["quest"] = json!("../QEST-20261106-KP0L6A");
@@ -424,7 +424,7 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
     machine.read_sessions();
     assert_eq!(
         refused(&machine, on("tern")).await,
-        "4UHC5Q in 5e551011 says it works on what is no quest's id, so it asks no run"
+        "4UHC5Q in 5e551011 says it works on what is no hypha's id, so it asks no run"
     );
     machine
         .store
@@ -688,4 +688,95 @@ async fn a_hold_asks_a_fifth_run_beside_while_four_of_its_go() {
         "nothing to run: name a command",
         "a run of nothing is refused for that still"
     );
+}
+
+// A session a worker machine holds reaches a node only at its worker
+// socket, so a run it lays, and its ask of one laid before, go by it:
+// asked as its run is, of the machine it names, the command inside
+// the laying and none beside it.
+#[tokio::test]
+async fn a_session_lays_a_run_on_a_machine_beside_its_own_and_asks_of_it_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (machine, _given, _book) = skiff_made_to_work(dir.path());
+    let tern = machine.asks.running_as("tern", vec![Ran::Exited(0)]);
+    let laid = json!({"command": ["nix", "build"], "life": 900, "word": "gate-1"});
+    let mut asking = asks(&machine, json!({"on": "tern", "laid": laid}));
+    assert_eq!(
+        asking.next().await,
+        Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
+        "where it is laid, as a run is answered"
+    );
+    assert_eq!(asking.next().await, Some(json!({"Exited": 0})));
+    let name = "tern:abcdefghijklmnop";
+    let mut asking = asks(
+        &machine,
+        json!({"on": "tern", "ran": {"name": name, "within": 60, "output": true}}),
+    );
+    assert_eq!(
+        asking.next().await,
+        Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
+        "the machine its name says is asked of it"
+    );
+    assert_eq!(asking.next().await, Some(json!({"Exited": 0})));
+
+    let asked = asked_of(&tern);
+    let [lay, of] = asked.as_slice() else {
+        panic!("tern is asked the laying and then of the run: {asked:?}");
+    };
+    assert!(lay.command.is_empty(), "its command is inside its laying");
+    let said = lay.laid.as_deref().expect("it says it is laid");
+    assert_eq!(said.command, ["nix", "build"]);
+    assert_eq!(
+        (said.life, said.word.as_deref()),
+        (Some(900), Some("gate-1"))
+    );
+    assert_eq!(
+        (lay.quest.as_deref(), lay.by),
+        (Some(QUEST), Some(By::Agent(Kind::Fence)))
+    );
+    let said = of.ran.as_deref().expect("it asks of a run laid before");
+    assert_eq!(
+        (said.name.as_str(), said.within, said.output, said.end),
+        (name, Some(60), true, false)
+    );
+    assert!(of.command.is_empty() && of.laid.is_none(), "{of:?}");
+    assert_eq!(
+        of.quest.as_deref(),
+        Some(QUEST),
+        "for the hypha its session works on"
+    );
+}
+
+#[tokio::test]
+async fn a_laying_or_an_ask_of_one_that_names_more_is_refused_before_anything_is_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.running_as("tern", Vec::new());
+    let laid = json!({"command": ["true"]});
+    let both = json!({"on": "tern", "command": ["true"], "laid": laid});
+    let both = refused(&machine, both).await;
+    assert!(
+        both.contains("names a command of its own, an act, or both"),
+        "{both}"
+    );
+    let acted = json!({"on": "tern", "act": "tidy", "ran": {"name": "tern:abcdefghijklmnop"}});
+    let acted = refused(&machine, acted).await;
+    assert!(
+        acted.contains("names a command of its own, an act, or both"),
+        "{acted}"
+    );
+    let elsewhere = json!({"on": "tern", "ran": {"name": "osprey:abcdefghijklmnop"}});
+    assert_eq!(
+        refused(&machine, elsewhere).await,
+        "\"osprey:abcdefghijklmnop\" names no run laid on \"tern\": a laid run's name opens \
+         with its machine, and it is asked of that machine"
+    );
+    let unlaid = json!({"on": "tern", "laid": {"command": []}});
+    assert_eq!(
+        refused(&machine, unlaid).await,
+        "nothing to run: name a command"
+    );
+    let unknown = json!({"on": "tern", "laid": {"command": ["true"], "tied": true}});
+    assert!(asked_of(&tern).is_empty(), "tern is asked nothing");
+    drop(unknown);
 }

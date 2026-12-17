@@ -1,6 +1,7 @@
 //! What a session's cell says of what it asks its person: the one line
-//! it asks in, the whole text where its want says more, and what a
-//! person may answer it by from away from its window.
+//! it asks in, the whole text where its want says more, when what it
+//! asks began, and what a person may answer it by from away from its
+//! window.
 //!
 //! A want is a stranger's words, so the whole text is cleaned and held
 //! to its bound here, where every cell is made, and what it is
@@ -38,12 +39,25 @@ const ANSWERED: [&str; 2] = ["question", "approval"];
 /// says it: that it was seen.
 const SEEN: &str = "seen";
 
-/// What a session's cell says it asks its person. Each is held as a
-/// boxed slice or a box, the three in less than the two strings a
-/// cell's ask once was, since ten thousand cells are held at once and
-/// few ask.
-#[derive(Debug, Clone, Default, Serialize)]
+/// What a session's cell says it asks its person. Each half is held
+/// as a box, the two in less than one string, since ten thousand cells
+/// are held at once and few ask: a cell that asks nothing pays for no
+/// word it might have said.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Asking {
+    /// What it asks, in its own words, and since when.
+    #[serde(flatten)]
+    pub said: Option<Box<Said>>,
+    /// What a person answers it by, where it asks what one can answer
+    /// from away from its window.
+    #[serde(flatten)]
+    pub answered_by: Option<Box<AnsweredBy>>,
+}
+
+/// What a session's want says of its ask: its words, and when it
+/// began.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Said {
     /// What a session asks its person, in its own words. A cell's
     /// `doing` carries the same words for a session that asks, as the
     /// line a person reads; this is the ask alone, for a reader that
@@ -55,10 +69,13 @@ pub struct Asking {
     /// [`ASKED_MOST`] characters, so a reader can show the question whole.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub asked: Option<Box<str>>,
-    /// What a person answers it by, where it asks what one can answer
-    /// from away from its window.
-    #[serde(flatten)]
-    pub answered_by: Option<Box<AnsweredBy>>,
+    /// When what a session asks began, the instant as its want says it:
+    /// when its ask first stood, where its person's words ended it and
+    /// it was asked again, else its want's own start. A cell's `since`
+    /// is its session's start, so a reader that says how long a person
+    /// has been asked reads this.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asks_since: Option<Box<str>>,
 }
 
 impl Asking {
@@ -67,13 +84,33 @@ impl Asking {
     /// reach asks as it did and is answered by nothing.
     pub(super) fn of(session: &Value, reached: bool) -> Self {
         let wants = &session["wants"];
-        Self {
+        let said = Said {
             asks: wants["said"].as_str().map(Box::from),
             asked: (wants["asked"].as_str())
                 .and_then(asked_whole)
                 .map(String::into_boxed_str),
+            asks_since: began(wants).map(Box::from),
+        };
+        Self {
+            said: (said != Said::default()).then(|| Box::new(said)),
             answered_by: reached.then(|| AnsweredBy::of(wants)).flatten(),
         }
+    }
+}
+
+/// When what `wants` asks began, as it says the instant: its
+/// `firstSince`, where that is an instant and its `since` is none or a
+/// later one, as the harness reads a first start, else its `since`.
+/// None where neither is an instant.
+fn began(wants: &Value) -> Option<&str> {
+    let instant = |key: &str| {
+        let said = wants[key].as_str()?;
+        Some((said, said.parse::<jiff::Timestamp>().ok()?))
+    };
+    match (instant("firstSince"), instant("since")) {
+        (Some((first, at)), Some((_, since))) if at < since => Some(first),
+        (Some((first, _)), None) => Some(first),
+        (_, since) => since.map(|(said, _)| said),
     }
 }
 

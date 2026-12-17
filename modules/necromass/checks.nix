@@ -73,7 +73,8 @@ onLinux {
   # than is left of what the watch gives a machine, so one slow to read a
   # log leaves it for a later pass, uncounted, and the watch goes on,
   # asks a machine that takes only work tolerating what it minds again as
-  # tolerating it, and says the end of what a run complained of last,
+  # tolerating it, the watch too where that machine's own node refuses
+  # the run for it, and says the end of what a run complained of last,
   # and has every log's line for a machine being let go, naming who let
   # it go on what still ran there, and ending as one owed a line wherever
   # it can't tell that none is, whoever reads its answer
@@ -158,9 +159,17 @@ onLinux {
       ];
     in
     holds "necromass-gathers-by-words-still-said"
-      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line; or the harness no longer writes what it summed of a day's idle cells where the gatherer looks for it, under the word and within the bytes the gatherer takes one by, so no machine's sum comes home; or the harness's count of a machine's own pains no longer takes one in the words the gatherer's watch says its own in, so a watch the node doesn't hear is found by nobody; or core's locked mycelium no longer takes `stands --on` or says an end, how it came and who asked it in the words the gatherer reads them by, so no line names who asked its end."
+      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, or no longer names the key a machine being emptied refuses work by as the gatherer says it, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line; or the harness no longer writes what it summed of a day's idle cells where the gatherer looks for it, under the word and within the bytes the gatherer takes one by, so no machine's sum comes home; or the harness's count of a machine's own pains no longer takes one in the words the gatherer's watch says its own in, so a watch the node doesn't hear is found by nobody; or core's locked mycelium no longer takes `stands --on` or says an end, how it came and who asked it in the words the gatherer reads them by, so no line names who asked its end; or core's locked mycelium no longer says whether a machine takes work in the word the gatherer's watch reads it by, so no machine come back into reach is gathered."
       (
-        saying "${self.lib.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
+        saying "${self.lib.mycelium}/src/facts.rs" [
+          "    pub made_by: Option<String>,"
+          "    pub state: Readiness,"
+          "#[serde(rename_all = \"lowercase\")]\npub enum Readiness {\n    /// It takes work.\n    Ready,"
+        ]
+        && saying ./gather.py [
+          "READY = \"ready\""
+          "name: within(row, \"state\") == READY"
+        ]
         && saying "${self.lib.mycelium}/src/link/runs.rs" [ "{here} refused the run: {why}" ]
         && saying ./gather.py [ "REFUSED = \"refused the run: \"" ]
         && saying "${self.lib.mycelium}/src/placement/said.rs" [
@@ -168,6 +177,10 @@ onLinux {
           "format!(\": ask again with{}\", flags.concat())"
         ]
         && saying ./gather.py [ "MINDS = re.compile(r\": ask again with((?: --tolerate " ]
+        && saying "${self.lib.mycelium}/src/placement.rs" [
+          "pub const CORDONED: &str = \"cordoned\";"
+        ]
+        && saying ./gather.py [ "EMPTYING = \"cordoned\"" ]
         && saying ./necromass.py [ "fail(FAILED, \"the log couldn't be read\"" ]
         && saying ./necromass.py taken
         && saying ./gather.py [

@@ -27,7 +27,7 @@ const QUEST: &str = "QEST-20261207-K3STR1";
 /// named its quest.
 const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was started: \
                             `mycelium sprout -- WORDS`, with no --quest, starts a lane that \
-                            makes a quest of its own";
+                            makes a hypha of its own";
 
 /// Runs the call `words` say between their backticks, letter for
 /// letter, from `cwd` as a worker's session held in the realm `work`
@@ -65,9 +65,9 @@ fn the_call_lettered_runs(words: &str, home: &Path, cwd: &Path, worker: &Path) -
 /// What a node of the realm `work` refuses, at either of its sockets,
 /// a sprout whose quest is no quest's id, as the cases beside each
 /// socket hold it to, letter for letter.
-const AT_A_SOCKET: &str = "\"not a quest\" isn't a quest's id, so nothing was started: the key \
+const AT_A_SOCKET: &str = "\"not a quest\" isn't a hypha's id, so nothing was started: the key \
                            quest takes one to 40 letters, digits and dashes with no dash \
-                           first, as a quest's id is written: `mycelium --realm work hyphae \
+                           first, as a hypha's id is written: `mycelium --realm work hyphae \
                            list` lists them";
 
 /// What a room's node answers an ask for the quests it holds: one.
@@ -168,8 +168,8 @@ fn a_sprout_naming_a_quest_says_it_to_a_worker_socket_below_its_hold_and_on_a_ma
 #[test]
 fn a_quest_that_is_no_id_is_refused_by_the_command_before_either_socket_is_asked() {
     let (home, rows) = checkout_on_tern();
-    let takes = "isn't a quest's id, so nothing was started: --quest takes one to 40 letters, \
-                 digits and dashes with no dash first, as a quest's id is written: `mycelium \
+    let takes = "isn't a hypha's id, so nothing was started: --quest takes one to 40 letters, \
+                 digits and dashes with no dash first, as a hypha's id is written: `mycelium \
                  hyphae list` lists them";
     let wide = "x".repeat(200);
     let cases = [

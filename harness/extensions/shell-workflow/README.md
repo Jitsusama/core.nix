@@ -66,7 +66,7 @@ What it adds:
 - **What other extensions offer.** An extension can offer variables
   for the agent's commands through `offerShellEnvironment` in
   `lib/internal/shell/environment.ts`, read as each command starts.
-  The quest workflow offers `TMPDIR`, pointing at the loaded quest's
+  The hypha workflow offers `TMPDIR`, pointing at the loaded hypha's
   scratch. No offer can turn a prompt back on.
 - **Guidance.** The tool tells the agent that a trailing pipe into
   `tail` or `head` is dropped from a build or a test run (pi already
@@ -115,8 +115,8 @@ through landrun:
   git folder or a setting. In a repository elsewhere in the home
   folder the settings, hooks, `info` and trees' git folders are
   read-only. The tree's `.git` file and its links back are read-only
-  too. Other quests' scratch folders
-  are read-only, the session's own quest's bound back, since clones
+  too. Other hyphae's scratch folders
+  are read-only, the session's own hypha's bound back, since clones
   there run git outside the fence for their own sessions. On Linux,
   a folder outside the home folder that the person's settings file
   (`~/.config/pi/agentic-harness.pi/config.json`) names in
@@ -155,7 +155,7 @@ through landrun:
   `NIX_REMOTE` points at; the SSH agent's proxy, which signs only
   logins to the hosts it's told of; and the jobs broker
   (`daemons/jobs-broker.sock`), which puts the process asking, as the
-  kernel names it, into a scope of its own in its quest's work slice,
+  kernel names it, into a scope of its own in its hypha's work slice,
   and says how named units stand, in place of the user's bus. Landlock refuses every other socket, an abstract one
   and a signal outside too, so the display, the compositor, the shell's
   ipc, the session and system buses, sound, the keyring, the password
@@ -208,22 +208,29 @@ through landrun:
   unfenced session until an account that only reads is named for the
   fence. The strict profile below does hand a token, so the account a
   machine names for its agents (`gcloud-broker`) must only read too.
-- **Delta from mint.** mint answers only outside the fence, and dev's
-  token cache is hidden, so pi asks `mint token HOST` itself, at
-  most once a quarter hour, and hands each command the token as
-  `WGH_TOKEN` with `WGH_HOST=HOST`, in place of any your shell names.
-  HOST is the change host the home folder's own config names,
-  `changeHost` in its `workplace` section
-  (`lib/internal/workplace/change-host.ts`): a machine that names
-  none, one that can't be read, or one whose config is reached
-  through a link that strays from the home's settings, asks mint for
-  nothing and hands no token, and `quest config` says which. `dt` and
-  the workplace's CI command then read and push through Delta as you.
-  It is a day-long token that writes as
-  you: less than an unfenced session holds, more than the GitHub door
-  gives, which keeps GitHub's token outside. Only Linux's fence hands
-  it: a Mac's fence, and a machine without mint in `/usr/local/bin`,
-  hand none. The strict profile never gets it.
+- **A change host's token, asked for outside.** Where a place of work
+  keeps its changes on a host of its own, the program that prints a
+  token for it answers only outside the fence, and the place's token
+  cache is hidden, so pi runs that program itself, at most once a
+  quarter hour, and hands each command the token and the host in two
+  variables, in place of any your shell names. The host is the one
+  the home folder's own config names, `changeHost` in its `workplace`
+  section (`lib/internal/workplace/change-host.ts`), and the program,
+  its words and the two variables are the ones `changeHostToken`
+  tells there (`lib/internal/workplace/change-host-token.ts`): a
+  machine that tells none is asked as every machine was before a
+  config could say. A machine that names no host, one whose host or
+  way of asking can't be read, or one whose config is reached through
+  a link that strays from the home's settings, runs nothing and hands
+  no token, and `hypha config` says which. The place's tools then
+  read and push through that host as you. It is a day-long token that
+  writes as you: less than an unfenced session holds, more than the
+  GitHub door gives, which keeps GitHub's token outside. Only Linux's
+  fence hands it: a Mac's fence, a machine without the program in
+  `/usr/local/bin`, the one folder it is looked for in, and one whose
+  program prints anything but a JWT that names its expiry, hand none;
+  nor is it handed under a name the fence itself sets or leaves out
+  for a command. The strict profile never gets it.
 
 Everything else is as it was: the home folder's hidden entries, the
 work, the network and the rest of the environment. The strict profile below is for text a
@@ -371,7 +378,7 @@ history, and never writable, so a strict session commits nothing: a
 worktree's own folder there names the repository git uses, and writing
 it would hand over your next git command in that tree. The `.git` file
 naming it lies in the work, so it counts only when the folder it names
-points back at it. Its `TMPDIR` is the sandbox's, not the quest's scratch `tmp`,
+points back at it. Its `TMPDIR` is the sandbox's, not the hypha's scratch `tmp`,
 so what a command saves there for later lands under
 `~/.cache/pi-sandbox/tmp/<session>`, a folder of the session's own: a
 command may run what it writes there, as it may in its working folder,
@@ -492,9 +499,9 @@ is told to start a run meant to outlive its command and its host as a
 transient service instead (`systemd-run --user --unit=NAME --collect
 --same-dir --expand-environment=no`, passing each variable it needs
 with `--setenv`, its `TMPDIR` among them, so its temp files stay in
-the quest's scratch, where a quest is loaded, rather than the `/tmp`
+the hypha's scratch, where a hypha is loaded, rather than the `/tmp`
 every run shares; with none set it falls back to `/tmp`, and a
-quest's conclusion removes its scratch, as it does the run's log
+hypha's conclusion removes its scratch, as it does the run's log
 there). A service starts from the user manager, with the manager's
 environment but for what it is passed, so it carries none of the
 command's marks and no reap finds it, whatever its slice; and the journal records how it ended, which for a scope
@@ -652,7 +659,7 @@ when its timer was due and spends no turn on its move.
   machine a session lands on. A read chained after it (`; tail out`)
   makes the command more than a wait, so it stays held and named:
   read what the work left in the turn its end starts.
-- **Judged again where it lands.** A log arrives through a quest's
+- **Judged again where it lands.** A log arrives through a hypha's
   handover, which a fenced command may write, so what its record
   names is run only where it reads as a timer there too, as it is
   taken up and again as it starts; anything else is said as not

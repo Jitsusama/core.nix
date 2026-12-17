@@ -1,7 +1,9 @@
 /**
  * Shared helpers for quest-workflow tests: a defensive
  * env-isolation guard, two that narrow a result, one that
- * reads a quest's Journey, and the context a verb runs in.
+ * reads a quest's Journey, the context a verb runs in, and a
+ * folder made anew for each case with the stand-in nodes it
+ * starts.
  *
  * The workflow no longer reads `QUEST_WORKFLOW_ROOT` (the
  * quests root comes from the package config, and tests pass
@@ -11,7 +13,11 @@
  * runs.
  */
 
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import type { Server } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, vi } from "vitest";
 import type { handle } from "../../../extensions/quest-workflow/transitions.ts";
 import type { QuestResult } from "../../../extensions/quest-workflow/verbs/shared.ts";
 import { questJourneyLines } from "../../../lib/internal/quest/documents/journey.ts";
@@ -31,6 +37,46 @@ export function fakeCtx(cwd: string, sessionId = "sess-1") {
 export function journeyOf(questDir: string): string {
 	const readme = readFileSync(`${questDir}/README.md`, "utf8");
 	return questJourneyLines(questDir, readme).join("\n");
+}
+
+/**
+ * A machine's folder made anew for each case of the suite this is
+ * called in, named from `prefix`: where it is, the stand-in nodes a
+ * case adds to `servers`, each closed after it with the folder removed
+ * and every stubbed variable put back, and the context of a session
+ * there that no file records.
+ */
+export function caseFolder(prefix: string) {
+	const envGuard = createEnvGuard();
+	const servers: Server[] = [];
+	let root = "";
+	beforeEach(() => {
+		envGuard.enter();
+		root = mkdtempSync(join(tmpdir(), prefix));
+	});
+	afterEach(async () => {
+		vi.unstubAllEnvs();
+		for (const server of servers.splice(0)) {
+			await new Promise((closed) => server.close(closed));
+		}
+		rmSync(root, { recursive: true, force: true });
+		envGuard.leave();
+	});
+	return {
+		servers,
+		get root() {
+			return root;
+		},
+		ctx: () =>
+			({
+				cwd: root,
+				sessionManager: {
+					getSessionId: () => undefined,
+					isPersisted: () => false,
+					getEntries: () => [],
+				},
+			}) as unknown as Parameters<typeof handle>[2],
+	};
 }
 
 const VAR = "QUEST_WORKFLOW_ROOT";

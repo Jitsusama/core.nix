@@ -21,7 +21,12 @@ import {
 	askWithdrawn,
 	WITHDRAW,
 } from "../../../lib/internal/session/approvals.ts";
+import {
+	askingsOf,
+	type Earlier,
+} from "../../../lib/internal/session/askings.ts";
 import { userTextOf } from "../../../lib/internal/session/driven.ts";
+import { raiseHeldAsks } from "../../../lib/internal/session/held-asks.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
@@ -53,13 +58,16 @@ import {
 	orderedAsWritten,
 	takenFrom,
 } from "../../../lib/mesh/steer-who.ts";
+import { laidTaken } from "../../../lib/mesh/waiting-laid.ts";
 import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
 import {
+	ANSWER_CARRIED,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
+	EARLIER_ENTRY,
 	LOOK_GONE,
 	markAnswer,
 	steerDelivery,
@@ -262,20 +270,55 @@ export function createSteerer(m: MeshState) {
 	 * read under the frame their talk comes under, so whatever asks
 	 * whose line it is knows it for theirs.
 	 */
-	const talkedInAnswer = (one: Steer, words: string, idle: boolean) => {
+	const talkedInAnswer = (
+		one: Steer,
+		words: string,
+		idle: boolean,
+		to?: Earlier,
+	) => {
 		const talk = { text: words, from: one.from, now: one.now };
-		m.pausing.talked(one.at, one.from);
+		const framed = { ...one, ...talk, act: undefined };
+		// Counted: which of the three it was, and for which asking. Their
+		// words are handed on whether or not the count can be written.
+		const counted = () => {
+			if (to === undefined) return;
+			const { want, raised } = one;
+			try {
+				m.pi.appendEntry(EARLIER_ENTRY, { ...to, want, raised });
+			} catch {
+				// A log that can't be written to costs a count, never the words.
+			}
+		};
+		// Words to an asking that gave way to another, or to none, answer
+		// nothing the session asks now: they lift no pause of the
+		// person's, and the frame they come under says what they were
+		// written to and what is asked now in its place.
+		const answers = to === undefined || to.asking === "again";
+		const stands = to && !answers ? m.wanting.get(to.kind) : undefined;
+		const asks = stands?.ask === undefined ? undefined : stands.said;
+		const wrote = to === undefined ? undefined : { to, asks };
+		// A session they hold paused stays paused: handed over with no
+		// turn, to read once resumed, as another's words are, so no run
+		// starts only to be ended by the pause.
+		if (!answers && m.pausing.paused) {
+			const content = steerText(framed, { busy: false }, wrote);
+			m.pi.sendMessage(
+				{ customType: HELD_TALK, content, display: true },
+				{ triggerTurn: false },
+			);
+			counted();
+			return;
+		}
+		if (answers) m.pausing.talked(one.at, one.from);
 		const at = steerWrittenAt(one);
 		m.pi.events?.emit(PERSON_TALKED, {
 			intoRun: !idle,
 			...(at === undefined ? {} : { at }),
+			...(to === undefined ? {} : { earlier: to }),
 		});
 		const busy = steerDelivery(talk, idle) === "steer";
-		steered(
-			steerText({ ...one, ...talk, act: undefined }, { busy }),
-			idle,
-			talk,
-		);
+		steered(steerText(framed, { busy }, wrote), idle, talk);
+		counted();
 	};
 
 	/**
@@ -288,6 +331,12 @@ export function createSteerer(m: MeshState) {
 		// What his list says of an answer nothing took, where what it
 		// answers gave words of its own.
 		let why: string | undefined;
+		// An act held on a row is an approval, and a session their pick
+		// woke may read its inbox before whoever keeps its rows has
+		// started: so what rests is raised now, and the answer finds it.
+		if (m.ctx !== undefined && one.want?.startsWith(LOOK_WANT)) {
+			raiseHeldAsks(m.pi.events, sessionKeyOf(m.ctx));
+		}
 		// Read before the answer is given, which lowers what it answers.
 		const looked =
 			m.ctx !== undefined && answersLook(one, m.ctx, m.paths.looks);
@@ -331,10 +380,10 @@ export function createSteerer(m: MeshState) {
 			if (onHisList !== undefined) lost(onHisList);
 		};
 		// Taken by nothing, so the person's list says the answer was lost
-		// rather than taken, and the window says why.
+		// rather than taken, and why: what it answers still waits.
 		const away = takesNothing();
 		if (away !== undefined) {
-			tell(away);
+			tell(away, ANSWER_CARRIED);
 			return false;
 		}
 		if (one.want?.startsWith(TO_DO_WANT)) {
@@ -385,8 +434,12 @@ export function createSteerer(m: MeshState) {
 		if (one.look === undefined) {
 			// Their own words to an ask that offers no answer are a line of
 			// theirs to the session, which no open ask is there to take.
-			return answerSteered(one, sessionKeyOf(at), tell, (words) =>
-				talkedInAnswer(one, words, at.isIdle?.() ?? true),
+			return answerSteered(
+				one,
+				sessionKeyOf(at),
+				tell,
+				(words, to) => talkedInAnswer(one, words, at.isIdle?.() ?? true, to),
+				(want, raised) => askingsOf(m).of(want, raised),
 			);
 		}
 		if (!(m.paths.looks && m.peer)) {
@@ -541,6 +594,15 @@ export function createSteerer(m: MeshState) {
 				// A carry is judged by what the last one latched, and one that
 				// never left lets that go only as its mark is looked at: so it
 				// is looked at here, before the carry its node tries again.
+				if (one.ordered?.withdrawn) {
+					// It takes back an order kept or in hand, and only one of the
+					// same node's for the same machine: so one turned down as it
+					// was taken is handed on too, since this machine's record
+					// unread would else lose its own node's word, and another
+					// machine's node names no order kept here.
+					m.ordering.withdrawn(one.ordered);
+					return;
+				}
 				if (one.ordered || one.act === "carry") takesNothing();
 				if (one.ordered) {
 					const { ordered } = one;
@@ -573,6 +635,7 @@ export function createSteerer(m: MeshState) {
 					answerFromAway(one, inbox);
 					return;
 				}
+				if (laidTaken(m.waiting, one)) return;
 				// An ask to begin again is its seat's follower's to weigh, and
 				// says nothing of whether the person is at the desk.
 				if (one.act === "again") {
