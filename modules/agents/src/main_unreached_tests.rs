@@ -30,7 +30,10 @@ fn answered(
         let mut asks = BufReader::new(stream).lines();
         // The interface's road says hello before its steer; the node's
         // own socket is said the steer alone.
-        let first = asks.next().expect("a line").expect("one read");
+        // None where the case itself ended the wait, asked by nobody.
+        let Some(Ok(first)) = asks.next() else {
+            return;
+        };
         if first.contains("hello") {
             let _ = asks.next();
         }
@@ -45,13 +48,17 @@ fn answered(
     let (told, heard) = mpsc::channel();
     let own = own(
         told,
-        Some(at_node),
+        Some(at_node.clone()),
         Routes::default(),
         (Landings::default(), wanted),
         folder.join("feedback"),
     );
     let answer = json!({"ask": "answer", "address": "ABCDEF", "value": "this", "keyed": true});
     let said = own(&answer, surface).unwrap_or(Value::Null);
+    // A daemon that asked the node nothing would leave the stand-in
+    // waiting for good: this ends its wait, so the case fails on what
+    // was answered and never hangs.
+    drop(UnixStream::connect(&at_node));
     standing_in.join().expect("the node stood in");
     let _ = std::fs::remove_dir_all(&folder);
     let kept = heard
