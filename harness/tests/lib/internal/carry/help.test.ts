@@ -24,7 +24,7 @@ describe("pi-carry's help", () => {
 			"      [--by ADDRESS --why REASON] [--say where,fence]\n",
 			"where QUEST --from MACHINE --session ID\n",
 			"fence QUEST --from MACHINE --session ID\n",
-			"settle QUEST --session ID\n",
+			"settle QUEST --session ID [--tree PATH]\n",
 			"shed HYPHA\n",
 			"begins --session ID\n",
 			"takes\n",

@@ -13,7 +13,9 @@ that reach them (`both-moved-by-tests.txt`), the
 mover of the ref that names the newest main a gate judged, the
 sensors, the measure of what each cell's hours took of it
 (`cell-load.ts`), the count of a day of the machine's own pains
-(`own-pain.ts`), the host rollout tools, the work-tree sweep a timer runs
+(`own-pain.ts`), the count of the starts a machine's sessions
+asked for and whether each came up, for each harness laid
+(`restarts-came-up.ts`), the host rollout tools, the work-tree sweep a timer runs
 outside the hosts, the readers a mycelium node runs for an ask it was
 sent, the word a desk's shell runs at a press to say the person is
 back, the void's door the launcher's agents daemon runs on each line

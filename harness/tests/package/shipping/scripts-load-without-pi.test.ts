@@ -127,6 +127,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
 	"scripts/void-line.ts": () => import("../../../scripts/void-line.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
+	"scripts/restarts-came-up.ts": () =>
+		import("../../../scripts/restarts-came-up.ts"),
 	"scripts/waits-of-realm.ts": () =>
 		import("../../../scripts/waits-of-realm.ts"),
 	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),
