@@ -16344,10 +16344,8 @@ impl<S: Store> Shared<S> {
     /// ends, and its hold's record goes with its holder. Where the cell
     /// this node's book names as the hold's starter has ended, its end
     /// passes to that cell's orchestrator, saying what of its tree in
-    /// `tree` ([`Self::orphaned`]). An end asked by another than the
-    /// session in the hold ends what that hold sprouted too
-    /// ([`end_with_its_sprouts`]); a session's end of its own hold ends
-    /// that hold alone, and what it sprouted lives.
+    /// `tree` ([`Self::orphaned`]). The person's own end alone ends what
+    /// the hold sprouted with it ([`end_asked`]).
     async fn end(&self, held: &str, tree: Option<hold::end::Tree>) -> Reply {
         let (asker, asking) = self.ender().await?;
         let sessions = self.lock().state.sessions();
