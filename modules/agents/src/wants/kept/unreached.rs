@@ -30,7 +30,8 @@
 //! another session began, the yes stands owed that session and,
 //! let go, is said as one that may have gone (`Stood::may_have_gone`;
 //! DM2UB0, 2026-12-17). So is one the node took before its session
-//! went unheard or ended, and one the node said nothing of. And a
+//! went unheard or ended, and one the node said nothing of, each
+//! where it is let go for its age too (`Stood::old_yes_gone`). And a
 //! yes that is with the node is let go by nothing its session says
 //! until the node's word of it is heard (`Stood::with_the_node`).
 
@@ -81,6 +82,10 @@ pub(super) enum Went {
     AsBegan,
 }
 
+/// How a yes that may have gone ended, its session heard without the
+/// gate: past the time a yes stays owed (kept.rs's `YES_STANDS_MS`).
+pub(super) const OLD: &str = "it was more than twelve hours old";
+
 /// How a yes kept for reach ended: its session raises the gate under
 /// another id, or another raising, than the one his row showed him.
 pub(super) const ANEW: &str = "its session raises that gate anew, another raising than the one \
@@ -116,7 +121,8 @@ impl Stood {
     /// The journal's line as that yes is let go at `now_ms`, `how`
     /// saying what its session does now: whose it was, the gate's
     /// kind and since when it stood, and how long the yes was kept.
-    /// It says never given only of one that never went.
+    /// It says never given only of one that never went, and that
+    /// its machine was out of reach only of one kept for reach.
     pub(super) fn yes_let_go(&self, how: &str, now_ms: i64) -> String {
         let at = self
             .answer
@@ -128,13 +134,26 @@ impl Stood {
         } else {
             "never given"
         };
+        let reach = if self.reach == Reach::Beyond {
+            " while its machine was out of reach"
+        } else {
+            ""
+        };
         format!(
-            "agents: the person's yes kept for {} while its machine was out of reach is let \
-             go, {went}: {how}. It was to what it asked (approval) at {}, and was kept \
-             {kept} s",
+            "agents: the person's yes kept for {}{reach} is let go, {went}: {how}. It was \
+             to what it asked (approval) at {}, and was kept {kept} s",
             self.address,
             quoted(self.record["since"].as_str().unwrap_or(""))
         )
+    }
+
+    /// The journal's line as his yes, twelve hours old or more, is
+    /// let go at `now_ms`, its session heard without the gate, where
+    /// it may have gone: none where it never went, which the keep
+    /// says in the line it had (`Kept::heard`).
+    pub(super) fn old_yes_gone(&self, now_ms: i64) -> Option<String> {
+        self.may_have_gone()
+            .then(|| self.yes_let_go(OLD, now_ms) + &self.unborne())
     }
 
     /// Whether that yes, let go now, may have gone to a session all

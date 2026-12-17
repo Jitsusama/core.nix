@@ -1021,14 +1021,17 @@ impl Kept {
             match (one.unheard, one.answer.is_some()) {
                 (_, true) if one.taken => one.leaves(left::TAKEN, &mut lines),
                 (_, true) if one.yes_is_old(now_ms) => {
-                    lines.push(format!(
-                        "agents: his answer kept for {} is let go, never given: his yes to \
-                         what it asked at {} is twelve hours old or more, and it raises \
-                         that no more{}",
-                        one.address,
-                        one.record["since"].as_str().unwrap_or(""),
-                        one.unborne()
-                    ));
+                    // Never given is said only of one that never went.
+                    lines.push(one.old_yes_gone(now_ms).unwrap_or_else(|| {
+                        format!(
+                            "agents: his answer kept for {} is let go, never given: his yes \
+                             to what it asked at {} is twelve hours old or more, and it \
+                             raises that no more{}",
+                            one.address,
+                            one.record["since"].as_str().unwrap_or(""),
+                            one.unborne()
+                        )
+                    }));
                     false
                 }
                 (_, true) if one.yes_for_reach() => {
