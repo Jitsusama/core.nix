@@ -124,7 +124,8 @@ area, each a module of `tests.rs` that shares its helpers:
   One `omni` object, kept as said within its bounds, in bytes and
   in how deep it nests; nothing in it is read as the message's own,
   and one that is no object or past a bound refuses the message,
-  saying nothing it held.
+  saying nothing it held. And what it says it `bears`: the one word
+  a node knows is kept, and any other refuses the message.
 - `own.rs`: a lane's own record, read through the worker socket.
   Whole for its own, known by its hold's wake; another lane's cut to
   who and where it is, its folder under its presence, as the cell
@@ -139,8 +140,8 @@ area, each a module of `tests.rs` that shares its helpers:
   of that hold, read by the session in it whatever its fence, and no
   other hold's. `park/` holds its tests of which session a hold's
   own is, where its program names the command the hold starts next,
-  and of a pi host asking who is joined to a conversation it holds
-  (`park/hosted.rs`).
+  and of an ask of a start that names a conversation
+  (`park/names_nothing.rs`).
 - `reads.rs`: the realm a worker machine's session reads. A hold the
   node started looser than strict reads every session and machine,
   where work would go and what a read of the cells lists, each as the

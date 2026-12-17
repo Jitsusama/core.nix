@@ -141,7 +141,12 @@ In place of words ([Steer](steer.md)), a steer may carry an
   `recommended` and `allowOther`); a tabbed one says only its
   words. An answer for a want that has ended, with a value it
   doesn't offer, or with words where it takes none answers
-  nothing, and the window says so in a line. A want keeps its id
+  nothing, and the window says so in a line. The inbox reads no
+  answer a cell or the machine signed, and the session gives one
+  to no ask should it ever be handed one, since an ask takes an
+  answer as the person's: the window says it as one for a
+  question no longer asked, and its talk is said failed. A want
+  keeps its id
   as asks are raised over one another, so each ask says which
   raising it is (`raised`, a count, in `ask`), and an answer
   may name the one it read as `raised`: it is then taken only
@@ -200,7 +205,21 @@ In place of words ([Steer](steer.md)), a steer may carry an
   answer without a `want` or a `look`, with neither a `value` nor
   `other`, or with `other` for a look, is no act.
 
-Only the person may act, but for a cell's hold: a steer from
+- `again` (`{"act": "again", "at": "<ISO time>"}`) asks the
+  session to begin again on its own conversation: the same
+  session, in a new process, started by its hold. Its seat's
+  follower weighs it by the checks it weighs a harness laid by
+  ([reload-workflow](../../reload-workflow/README.md)), and the
+  session answers whoever signed it each time where it stands
+  ([`peer/again.ts`](../peer/again.ts)): that it is leaving and
+  what it has out, that it waits and on what, or that it stays,
+  for which check and what would satisfy it; the start that
+  follows says it is back and the seconds it was away. A session
+  with no such follower answers that it stays. It wakes no parked
+  session, and one whose pi started after `at` answers that it
+  has begun again since.
+
+Only the person may act, but for a cell's hold or ask: a steer from
 anyone else that carries any other `act` is read for its text
 alone. The person here is whom a steer's `from` names: Joel, the
 person, or nobody. The inbox can't tell who wrote a file, and
@@ -211,7 +230,18 @@ A cell may hold another or wake it: a `pause` or a `resume`
 whose `from` is a cell's address, as `/cell` sends through the
 node, which passes it as it was said, so the address is only whom
 the steer claims. [Pause](pause.md) says how far each reaches,
-and what wakes a session so held once it is parked.
+and what wakes a session so held once it is parked. A cell may
+also ask another to begin again, an `again` signed the same way
+(`echo '{"act":"again","at":"<ISO time>","from":"<its
+address>"}' | mycelium steer <address>`): the session's own
+checks decide it, and the answer goes by mesh message to the
+address that signed. Two things are no asker's to choose. The
+answer says the ask's time as the harness writes one, and an
+`at` that reads as no time is taken as the moment the ask was
+read, so no answer carries words its asker wrote. And a session
+leaves for cells' asks three times an hour at most: one more is
+answered that it stays, with the time after which it would leave
+again. The person's own ask is held to no count.
 
 A run a steer ends leaves away mode on.
 A steer naming nobody is read as the person's, and the node refuses

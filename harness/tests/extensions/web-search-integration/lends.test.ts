@@ -27,7 +27,7 @@ vi.mock("../../../lib/core/web/cookies/index.ts", () => ({
 	StaleKeyError: class StaleKeyError extends Error {},
 	setupChromeKey: vi.fn(),
 }));
-vi.mock("../../../extensions/web-search-integration/tokens.ts", () => ({
+vi.mock("../../../lib/internal/web/tokens.ts", () => ({
 	lending: () => ({
 		tokenFor: lent.tokenFor,
 		said: (answer: string) => `${answer}\n\nNote: unsent`,

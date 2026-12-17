@@ -25,7 +25,7 @@
  * - told `plain spawn <quest>`, it spawns that quest's session naming
  *   no host, so the spawnHost setting decides where it opens;
  * - told `end <address>`, it loads mesh_end, which is deferred, through
- *   tool_search, then ends that peer;
+ *   tool_search, then calls it on that address;
  * - told `fleet <cwd> <extension>`, it runs two subagents in that folder,
  *   each with that extension loaded and told `whoami`;
  * - told `fleet-carry <cwd> <extension>`, it loads subagent through
@@ -333,10 +333,10 @@ const FLEET = /^fleet (\S+) (\S+)$/m;
 /** What `fleet-carry <cwd> <extension>` says: run a background fleet there. */
 const CARRIED = /^fleet-carry (\S+) (\S+)$/m;
 
-/** What `end <address>` says, naming the peer to end. */
+/** What `end <address>` says, naming the address mesh_end is called on. */
 const ENDING = /^end ([0-9A-Z]+)$/m;
 
-/** What a session being ended is asked, by mesh_end or its quest's end. */
+/** What a session being ended is asked, by its quest's end. */
 const ASKED_FOR_NECROMASS = /leave your necromass for the next cell/;
 
 /** The necromass line the model writes when asked for it. */

@@ -277,7 +277,12 @@ Field semantics:
 - `rank`: integer ordering within the sibling set
   (within the same growth and leading hypha). Lower wins.
 - `started`/`updated`: YYYY-MM-DD.
-- `due`/`eta`: optional dates.
+- `due`/`eta`: optional dates, and only ones the person
+  passed in: `due` the day he must have it by, `eta` the
+  day he said he expects it. A session gives its work no
+  day of its own: what is open is done now, waits on a
+  named thing that is not the clock, is handed on or is
+  dropped.
 - `aliases`: list of objects with `type` and `value`,
   recognised by the refs library. Common types are
   `github-issue`, `github-pr`, `github-repo`,

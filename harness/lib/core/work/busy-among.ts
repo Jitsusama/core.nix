@@ -18,6 +18,7 @@ import { everyRealmsDir } from "../../internal/paths.ts";
 import { MACHINES_OWN } from "../../internal/process/pid-namespace.ts";
 import { sealedReader } from "../../internal/quest/discovery/sealed.ts";
 import {
+	type EndedAsk,
 	foldersOfSessionsNobodyClosed,
 	type ParkedFolders,
 } from "../../internal/quest/sessions/loaded.ts";
@@ -61,7 +62,7 @@ export async function presentNow(): Promise<readonly Presence[]> {
  * from its park, and not once its quest is concluded or retired:
  * through its record, and through the mesh, which shows a park by a
  * marker that stands until the next boot, and for good on a machine
- * that won't say when it booted, as a Mac. On 16 December a Mac's mesh
+ * that won't say when it booted. On 16 December a Mac's mesh
  * showed 47 sessions parked more than seven days. A park the mesh
  * shows is timed by its marker, so one whose marker isn't read here,
  * as another machine's, is never aged. One a host's roster keeps
@@ -82,14 +83,20 @@ export async function sessionFolders(
 		passed: (session, why) => left.set(session, why),
 	};
 	const rosters = everyRealmsDir("state", "host-rosters");
+	const mesh = onTheMesh();
+	const ended: EndedAsk | undefined = parked.ended && {
+		...parked.ended,
+		shown: shownBesideRecords(mesh),
+	};
 	const [present, recorded] = await Promise.all([
-		onTheMesh(),
+		mesh,
 		Promise.all(
 			everyRealmsDir("state", "quest-workflow").map((dir) =>
 				foldersOfSessionsNobodyClosed(
 					join(dir, "sessions"),
 					Date.now() - LOST_HOLDS_FOR_MS,
 					parks,
+					ended,
 				),
 			),
 		),
@@ -152,6 +159,23 @@ function parkPast(
 	return quest !== undefined && sealed(quest) ? "sealed" : undefined;
 }
 
+/**
+ * The sessions something other than a record shows: those on the mesh
+ * `present` names and those a host's roster keeps. The node's word
+ * passes over none of them, nor is it asked for on their account.
+ */
+export function shownBesideRecords(
+	present: Promise<readonly Presence[]>,
+): () => Promise<ReadonlySet<string>> {
+	return async () =>
+		new Set([
+			...(await present).map((one) => one.session),
+			...everyRealmsDir("state", "host-rosters").flatMap((dir) => [
+				...rosterHolds(dir).keys(),
+			]),
+		]);
+}
+
 /** What {@link sessionFolders} is asked of the parked sessions' folders. */
 export interface ParkedAsks {
 	/**
@@ -177,6 +201,13 @@ export interface ParkedAsks {
 	 * asks many times hands in the one it keeps.
 	 */
 	sealed?: (quest: string) => boolean;
+	/**
+	 * The machine's node's word of which sessions ended, whose records
+	 * count no folder: asked for only where a record counts a session
+	 * that neither the mesh nor a roster shows, since the node's reader
+	 * may take its whole time.
+	 */
+	ended?: Pick<EndedAsk, "by" | "passed">;
 }
 
 /**
@@ -243,22 +274,25 @@ function untrusted(error: unknown): unknown {
  * process sees only a namespace's share of `/proc`, as in a container,
  * when lsof fails, or when a read fails for any reason but its process
  * having nothing to read, so a tree a session still open holds is never
- * taken on a reading that may have missed what holds it. `sealed` is
- * the run's reader of finished quests, where it keeps one: the sweep
- * asks this of each tree it is about to take.
+ * taken on a reading that may have missed what holds it. `parked`
+ * holds what the run keeps for every asking, its reader of finished
+ * quests and the sessions the node says ended: the sweep asks this of
+ * each tree it is about to take. `reads` stands in for the machine's
+ * own reading of its processes, where a test hands one in.
  */
 export function busyAmong(
 	paths: readonly string[],
-	sealed?: ParkedAsks["sealed"],
+	parked: ParkedAsks = {},
+	reads: Partial<ProcessReads> = {},
 ): Promise<ReadonlySet<string> | undefined> {
 	return busyAmongBy(paths, {
 		readdir: (path) => readdir(path),
 		readlink,
-		sessionFolders: () =>
-			sessionFolders(presentNow, sealed === undefined ? {} : { sealed }),
+		sessionFolders: () => sessionFolders(presentNow, parked),
 		...(process.platform === "darwin"
 			? { openFiles: () => listedOpenFiles() }
 			: {}),
+		...reads,
 	});
 }
 

@@ -6,6 +6,7 @@
 
 import { utimesSync } from "node:fs";
 import { join } from "node:path";
+import type { HeldTree } from "../../../../lib/core/work/broker.ts";
 import type { SweepDeps } from "../../../../lib/core/work/sweep.ts";
 import { sweepEndedTrees } from "../../../../lib/core/work/sweep.ts";
 import { IDLE_WORKTREE_MS } from "../../../../lib/core/work/sweep-idle.ts";
@@ -58,27 +59,44 @@ export async function leaveAlone(
 		sessions: [...sessions],
 		usedAt: Date.now() - ago,
 	});
-	const then = new Date(Date.now() - ago);
+	recordWritten(setup, record, ago);
+	await untouchedFor(tree, ago);
+}
+
+/** Date a tree's record file `ago` milliseconds back, as its last ask. */
+export function recordWritten(
+	setup: Setup,
+	record: HeldTree,
+	ago: number,
+): void {
 	const file = join(
 		setup.state,
 		"cut",
 		`${record.identity.key.replaceAll("/", "-")}.json`,
 	);
+	const then = new Date(Date.now() - ago);
 	utimesSync(file, then, then);
-	await untouchedFor(tree, ago);
+}
+
+/** The files git moves in a tree as it is used. */
+export async function movedByGit(tree: string): Promise<string[]> {
+	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
+	return ["HEAD", "index", join("logs", "HEAD")].map((one) =>
+		join(gitDir, one),
+	);
 }
 
 /** Date the files a tree's git moves, and its folder, `ago` back. */
 export async function untouchedFor(tree: string, ago: number): Promise<void> {
 	const then = new Date(Date.now() - ago);
-	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
-	for (const one of ["HEAD", "index", join("logs", "HEAD")]) {
-		utimesSync(join(gitDir, one), then, then);
-	}
+	for (const one of await movedByGit(tree)) utimesSync(one, then, then);
 	utimesSync(tree, then, then);
 }
 
-/** Sweep where the open session is live and nothing works in any tree. */
+/**
+ * Sweep where the open session is live and nothing works in any tree,
+ * told what `known` says besides.
+ */
 export function sweepWhileOpen(
 	setup: Setup,
 	known: Partial<
@@ -90,6 +108,7 @@ export function sweepWhileOpen(
 			| "claims"
 			| "exec"
 			| "idleTakes"
+			| "idleWithinMs"
 			| "liveSessions"
 			| "memory"
 		>

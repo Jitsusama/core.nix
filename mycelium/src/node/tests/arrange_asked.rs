@@ -124,6 +124,42 @@ async fn an_arrangement_at_a_proved_surface_is_kept_and_answered_as_kept() {
     assert_eq!(ids, [&id], "a list of the kind says it, by its key");
 }
 
+// A surface that lists the kind is told when to list it again by
+// the kind's watch, and reads which of a record's fields may have
+// changed from the kind's live fields: all an arrangement says but
+// its person, which its key holds.
+#[tokio::test]
+async fn an_arrangement_kept_tells_its_kinds_watch_and_its_live_fields_are_all_but_its_person() {
+    let (skiff, _, _dir) = proving(By::Person);
+    let told = daemon::Holds::told(&skiff, "arrangement").expect("the node watches the kind");
+    assert!(
+        !told.has_changed().expect("the watch lives"),
+        "the watch was told before anything was arranged"
+    );
+    let mut answered = kept(asked(&skiff, arrange(said("stands", "launcher"))).await);
+    assert!(
+        told.has_changed().expect("the watch lives"),
+        "an arrangement kept told no watch of its kind"
+    );
+    answered.from = Some("kestrel".to_owned());
+    let whole = serde_json::to_value(&answered).expect("it writes");
+    let mut says: Vec<&str> = whole
+        .as_object()
+        .expect("an object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    says.retain(|field| *field != "person");
+    says.sort_unstable();
+    let kinds = daemon::Holds::kinds(&skiff);
+    let mut live = kinds
+        .get("arrangement")
+        .cloned()
+        .expect("the node says the kind");
+    live.sort_unstable();
+    assert_eq!(live, says, "the kind's live fields, against all one says");
+}
+
 // The person ends what they arranged by the same three names in any
 // case: the ending takes the one held's place, stamped after it, and
 // stands as a record.
@@ -277,6 +313,36 @@ async fn an_arrangement_the_record_cant_hold_is_refused_naming_its_field_or_its_
         );
         assert!(why.chars().count() < 240, "a refusal runs long: {why}");
     }
+}
+
+// What root's list declares posts with no press, and the next list
+// that drops its name ends it. A press that could say the list made
+// it would be ended by a list that never named it, and anything that
+// reaches a proved surface could lay what only root's file may.
+#[tokio::test]
+async fn no_ask_at_the_socket_makes_an_arrangement_that_says_roots_list_declared_it() {
+    let (skiff, _, _dir) = proving(By::Person);
+    let why = refused(&skiff, asked(&skiff, with("by", json!("declared"))).await);
+    let here = &skiff.machine;
+    assert_eq!(
+        why,
+        format!(
+            "{here} keeps no arrangement: `by` says `declared`, which only root's list on \
+             a machine makes; say what the person did, as `press`"
+        ),
+        "an ask that says the list made it"
+    );
+    assert!(why.chars().count() < 240, "a refusal runs long: {why}");
+    let why = refused(&skiff, asked(&skiff, with("repository", json!("*"))).await);
+    assert_eq!(
+        why,
+        format!(
+            "{here} keeps no arrangement: `repository` says `*`, every repository, which \
+             only root's list on a machine arranges; name the one repository"
+        ),
+        "an ask for every repository, which a press never arranges"
+    );
+    assert!(why.chars().count() < 240, "a refusal runs long: {why}");
 }
 
 // A disk that takes no write while he ends one: answered as kept, the

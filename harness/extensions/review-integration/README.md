@@ -98,7 +98,7 @@ then reads as another's. Three roads still put words under
 another's change: the comment a close they typed for carries
 (`review_offer close`); a review on a host that takes none,
 which is published as the one message such a host has; and a
-shell command that posts, which none of this reads (below).
+shell command that posts by a road not read here (below).
 Marking another's change ready says its size and asks no why
 for it, since that why is its writer's and would be such a
 comment.
@@ -223,8 +223,9 @@ says how each is written again, and says the road these tools
 give a merge. The command is read wider than the queue is known
 to read it: in any case of letter, and past a NUL byte. The
 queue's parser is not in this repository, so what it takes
-beyond that is not held here. A shell command that posts on a
-change is read by none of this, as said below.
+beyond that is not held here. A comment typed in the shell is
+read apart, as said below, and one that is the merge's command
+alone is left as it stands.
 
 `review_offer` acts in the person's name beyond a change's
 conversation: its `edit`, `ready`, `unready`, `close`, `reopen`,
@@ -335,9 +336,15 @@ none, nor is one with a condition beside it); it answers only
 what waits as it is typed; and it stands for half an hour, as
 often as the act takes, through a line typed into the run it
 began, until a line of theirs begins other work or says no. A
-merge, a close and a comment are each held by themselves; a yes
-to any other act is a yes to every act on that change that lands
-and posts nothing, as a line naming the change is. A refusal on
+merge and a close are each held by themselves; a yes to any
+other act is a yes to every act on that change that lands and
+posts nothing, as a line naming the change is. It is a yes to
+nothing said on the change. A comment under another's change
+is refused and goes as a review. A thread resolved or reopened
+says in their name that a remark is settled or is not, and
+goes where they are behind the session, as an answer in it
+does. Neither is held for a yes, so what the person is told a
+yes covers names each as past it. A refusal on
 their own line that says not to is held for no yes. Nothing is
 held in a session with no window: no yes can be typed there, so
 none is promised.
@@ -369,8 +376,35 @@ fine if you merge it" until they say "merge it"; and an ask
 typed in one session does not travel to another it hands the
 work to.
 
-Not asked either question yet: a shell command that posts or
-merges. And the rule holds a session to the lists as they are
+A comment or a review typed in the shell is asked the first
+question alone (`shell-posts.ts`). A `gh pr comment` or a `gh pr
+review` a bash line is made of is read before it runs, and the
+change it names is resolved as a tool's is: by its page, by its
+number and `--repo`, by its number in the folder the line runs
+in, or, where it names a branch or none, by asking the host which
+change that branch has. On the person's own change it runs as it
+always did. On another's it is refused, on a list or off it and
+whoever is behind the session: a comment is sent to a review, as
+a tool's loose comment is, and a review to `review_draft`, which
+asks who is behind the session and writes the post down, as one
+typed in the shell does not. Where whose change it is can't be
+told (the host didn't say who is signed in, the branch has no
+change, the folder can't be read from the line) it is refused
+too, and so is one inside another command's words, as a shell's
+`-c` line, where the change can't be read. No mode lets one by
+and none is held for a yes. Three are not held: a comment that
+is the merge's command alone, which says nothing under the
+change; a command that names a host other than github.com for
+itself, which the review tools don't reach through `gh` and so
+can't be named as the way; and a line that only speaks of such a
+command, as a search for it does. In the seven days before this
+was written no session on the machine it was written on had
+typed one, in 140 logs and 122,746 bash calls.
+
+Not asked either question yet: a raw `gh api` call that posts a
+comment or a review, any other program that reaches a host, and
+a merge typed in the shell beyond what is said under What a
+Merge Tells the Person. And the rule holds a session to the lists as they are
 written, not the lists to the person: where a session can write
 the package config, nothing here stops it adding an author or
 calling an account the person's own, so keep the config where
@@ -733,14 +767,67 @@ its time, since a gate skipped whenever it breaks guards nothing. It
 came of four checks going red on core.nix's main on 8 November, each
 from a branch that built before rebasing.
 
-A repo this machine's config names no gate for merges with none
-run, and says so twice: on top of what the person is asked, and in
-the answer, after the commit it merged at or the word that a queue
-took it: "No merge gate is named for `github:Jitsusama/core.nix` on
-this machine, so none ran." Its details carry `mergeGate: "none"`.
-A gate is named per machine, under the repo's key as the sentence
-writes it, so a machine laid without the entry otherwise merges
-unread in silence. On `github:`, which reads a repo's name without
+A repository says its own gate too, so a machine need not be laid
+with it: `.pi/merge-gate.json` at its top holds one gate, in either
+form a machine's entry takes:
+
+```json
+{ "command": "merge-net ready", "minutes": 60 }
+```
+
+It is read where this machine's config names no gate for the repo,
+so a machine may still name another. Where it is read from decides
+who names a command the merge runs, so it is read narrowly
+(`repo-gate.ts`):
+
+- As origin's own branch holds it in the checkout the merge runs
+  in (`origin/HEAD`, the repo's default branch), from the top
+  whatever folder of the checkout that is. Never from the working
+  tree, which often stands on the change being merged, and never
+  from the change's base, which for a stacked change is its
+  author's own lower branch: either way a change would name the
+  gate it is held to. Only a clone that doesn't say which branch is
+  origin's own is read at the change's base. A change to the gate
+  so takes hold once it has merged.
+- Only in a checkout whose origin is the change's repo.
+- Never in a session whose commands run in a sandbox. The gate
+  runs outside it, and a fenced command can write the refs and
+  objects the file is read from; a reload onto a tree is refused
+  there for the same reason. Such a merge says why no gate ran.
+- As the checkout last fetched that branch: the branch is not
+  fetched, only the file itself where a clone keeps no file it
+  hasn't checked out. Each sentence that says what was read names
+  the commit, so a checkout behind the commit that names the gate
+  shows as one.
+
+A file there that names no gate that can be read refuses the merge,
+naming the file, the commit and the branch to mend it on. It came of
+16 December, when a cloud machine's config named no gate and eight
+merges of core.nix went to GitHub with none run, each refused for
+the status only that gate writes.
+
+A repo neither names a gate for merges with none run, and says so
+twice: on top of what the person is asked, and in the answer, after
+the commit it merged at or the word that a queue took it: "No merge
+gate is named for `github:Jitsusama/core.nix` in this machine's
+config, and none was read from the repository (...), so none ran.",
+the brackets holding why: the branch as last fetched holds no such
+file, the folder is another repo's checkout or none, or the session
+is fenced. Its details carry `mergeGate: "none"`. Where the host
+then refuses the merge for a status it wants on the head (GitHub's
+"Required status check ... is expected"), the refusal says which
+status, on which head, and why no gate ran that might have earned
+it, then the host's own words. A host says the same of a check
+still running, so the refusal says to wait for one. Where the
+status is named as a program and its verb, as `merge-net/ready`
+is, and a program of that name is a file on the machine's PATH,
+it names what that program would be asked (the program, the verb
+and the full head) as what to run where that is what writes the
+status. Where a gate did pass and the status is still wanted, the
+refusal says the gate left none.
+
+A machine's entry is written under the repo's key as that sentence
+writes it. On `github:`, which reads a repo's name without
 case, a key that differs from the repo's only by case names the same
 repo; two such keys that say the one gate are read as it, and two
 whose gates differ are refused, since which is meant can't be told.
@@ -1018,8 +1105,31 @@ A session merges a change it can undo without asking, and tells the
 person after. So that the telling doesn't rest on the session
 remembering it, every `review_offer merge` is refused, before
 anything merges, unless `person` says in one sentence what changes
-for them; that there is nothing for them to see or try is such a
-sentence. So nothing reaches their important unexplained either.
+for them. So nothing reaches their important unexplained either.
+
+The line is held to one rule (`lib/internal/session/landing-line.ts`),
+since the person reads it in a list of what landed. It opens with
+the act they do or the thing they see, as "Type /harness to read
+which code a session runs" does: one that opens with "Merged",
+"Landed" or "Nothing" is refused, and the refusal names the line that
+passes. Of the 110 lines sessions wrote in the three days to 16
+December 2026, 88 opened with such a word. A change that alters
+nothing the person meets says the one word `nothing`, and its landing
+is kept with no line for them, rather than a line saying there is
+nothing to read. The landing is marked `nothingForPerson`, and by
+that mark the note to the repository's network says "For the person:
+nothing.", so a count of merges that showed them nothing still
+weighs it; a merge that gave no line at all carries no mark.
+
+Whether their machine runs the change yet is the merge's to say, not
+the line's. Once a change has merged, the answer names each machine
+of theirs built from its repository, which the merge has not reached
+and which runs it after its next update
+(`lib/mesh/looks/runs-yet.ts`); the session tells them so beside
+anything they could type or press. Where no node answers, no machine
+is built from the repository, or its host is never asked, the answer
+says it is not known. The node is waited on three seconds and the
+host five for each machine's build, once a build.
 
 What undoes the merge is kept with the landing as `undo`, and
 answered to the session for its closing reply, which says it as

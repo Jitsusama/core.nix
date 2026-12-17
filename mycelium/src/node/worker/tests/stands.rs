@@ -18,6 +18,7 @@ use crate::node::tests::{P4242, P4343};
 use crate::store::Store;
 use crate::store::memory::Memory;
 
+mod arriving;
 mod asked;
 mod book_word;
 mod by_node;
@@ -27,12 +28,14 @@ mod filed;
 mod held_back;
 mod held_for;
 mod kept;
+mod last_word;
 mod left_unsaid;
 mod let_go_said;
 mod named_here;
 mod node_before;
 mod not_presenting;
 mod outlived;
+mod parked_weigh;
 mod path_named;
 mod raced;
 mod read_once;
@@ -48,6 +51,7 @@ mod stopped;
 mod told_why;
 mod unheld;
 mod unsaid;
+mod works;
 
 /// Waits until the node has taken the hang-up of the connection that
 /// held `session`: a watch of it is refused once no connection of

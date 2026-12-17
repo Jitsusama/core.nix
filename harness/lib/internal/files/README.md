@@ -48,6 +48,9 @@ without being led out of it.
 - **`remove-tree.ts`**: removing a folder and all in it through the
   system's own `rm`, taken only from where root alone puts one, which
   walks by descriptor; a file, a link or an empty folder needs no `rm`.
+- **`reread.ts`**: what a file read again keeps of what it read as
+  before: all of it where its text is the same, as a file whose time
+  alone moved, so its parse is neither made again nor let go.
 - **`settled-read.ts`**: a file's parse kept by its stamp only once
   the file has stood two seconds unwritten, for the person's looks,
   which may be written in place and which nothing writes again by a
@@ -56,7 +59,12 @@ without being led out of it.
 - **`stamped-read.ts`**: a file's parse kept while its inode, mtime
   and size say it is the same file, read on the thread or off it, for
   the mesh's presence listings, and the stamp that says so, which the
-  unread-write guard keeps too.
+  unread-write guard keeps too; a read is handed what the file read
+  as before its stamp moved.
+- **`swept-daily.ts`**: a folder of one file a session swept of the
+  files nothing wrote to for a stretch, once in a while for the
+  machine by a stamp in it, for a session's kept wants and the rows
+  it holds for its person's word.
 - **`tool-path.ts`**: the file a read, write or edit names, as pi's
   file tools read its path, for the interceptors that look first.
 - **`unread-write.ts`**: whether a write would replace a file its

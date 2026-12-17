@@ -16,9 +16,11 @@ use crate::wire::Event;
 pub const KEPT_MESSAGES: usize = 50_000;
 
 mod sessions;
+mod taken;
 #[cfg(test)]
 pub(crate) use sessions::COPIED;
 pub use sessions::Handed;
+pub use taken::Taken;
 
 /// The sessions and messages one node holds.
 #[derive(Debug, Default)]
@@ -31,6 +33,8 @@ pub struct State {
     /// by counting each once more, and reads them once it is let go.
     messages: VecDeque<Arc<Message>>,
     message_ids: HashSet<String>,
+    /// How many messages were kept in all, those let go of among them.
+    came: u64,
     /// What waits among the messages, kept as each comes.
     unanswered: Unanswered,
 }
@@ -146,6 +150,7 @@ impl State {
             .messages
             .partition_point(|held| sent_first(held, &message));
         self.messages.insert(at, Arc::new(message.clone()));
+        self.came += 1;
         self.unanswered
             .add(&message, jiff::Timestamp::now().as_millisecond());
         while self.messages.len() > KEPT_MESSAGES {
@@ -360,6 +365,7 @@ mod tests {
             held_before: Vec::new(),
             joined: None,
             unjoined_since: None,
+            uses: None,
             attach: None,
             host: None,
             conversation: None,

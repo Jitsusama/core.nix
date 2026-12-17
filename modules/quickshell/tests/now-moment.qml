@@ -190,6 +190,11 @@ ShellRoot {
         // His answers kept for each session, as Agents' answeredTo has them, which only a
         // case sets: answerKept here keeps none.
         property var answeredTo: ({})
+        // What its daemon holds, of which a case sets a session's receipts alone: changed
+        // in place, telling nothing, as Daemon's `held` is, with the count of its talks'
+        // moves that Agents keeps beside it.
+        readonly property var rowsKind: ({ held: {} })
+        property int talksMoves: 0
         property bool puts: true
         // Whether an answer not put went unheard: sent, with nothing said of it.
         property bool unheard: false
@@ -5897,6 +5902,28 @@ ShellRoot {
                 ["GONEA", { want: `question@${goneAt}`, value: "c" }]]),
             JSON.stringify(Sessions.unheardAnswered));
         Sessions.unheardAnswered = [];
+        // A bid that names the showing its row shows, by that showing's mark, has the
+        // mark said back with it, so the daemon holds his pick to the showing he read
+        // and the node keeps which one he bid on. A showing said any other way leaves
+        // the bid unread, and his pick says none.
+        const bidMark = "0123456789abcdef".repeat(4);
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answers: {
+            want: `question@${goneAt}`, own: false, choices: [
+                { value: "a", label: "Leave It", description: "nothing is posted",
+                    bid: { change: bidOn, mode: "post", showing: bidMark } },
+                { value: "b", label: "Approve", description: "it is approved",
+                    bid: { change: bidOn, mode: "post", showing: bidMark.toUpperCase() } }] } })];
+        const bidMarked = goneRow()?.verbs() ?? [];
+        bidMarked[0]?.run();
+        bidMarked[1]?.run();
+        expect("his pick of a choice that names the showing it bids on says that showing "
+            + "back with its bid, and of one whose showing is no mark says no bid",
+            JSON.stringify(Sessions.unheardAnswered) === JSON.stringify([
+                ["GONEA", { want: `question@${goneAt}`, value: "a",
+                    bid: { change: bidOn, mode: "post", showing: bidMark } }],
+                ["GONEA", { want: `question@${goneAt}`, value: "b" }]]),
+            JSON.stringify(Sessions.unheardAnswered));
+        Sessions.unheardAnswered = [];
         Sessions.unheardReply = null;
         // One whose answer went with the daemon that held it comes back saying when
         // he gave it and to answer again, at its side and in its drawer, never as
@@ -6046,6 +6073,20 @@ ShellRoot {
         expect("an ask beside its session's first that was asked again is weighed from then",
             againWeighed() === againMeant, againWeighed());
         [Sessions.running, Sessions.beside] = besideWas;
+        // A session's move asks each session once what it asks beside its first: For
+        // You's rows of them and its count of them read one list, where each asked every
+        // session itself, so twice at each move of any, 29 of the 99 ms that ten moves
+        // among 170 sessions took in the keys lab (2026-12-16).
+        const movedWas = [Sessions.running, Sessions.parked];
+        Sessions.parked = [];
+        Sessions.running = [{ address: "MOVEA", title: "Move A", presence: {} }];
+        const askedFrom = Sessions.throughAsked.times;
+        Sessions.running = [{ address: "MOVEA", title: "Move A", presence: {} },
+            { address: "MOVEB", title: "Move B", presence: {} }];
+        const askedIn = Sessions.throughAsked.times - askedFrom;
+        [Sessions.running, Sessions.parked] = movedWas;
+        expect("a session's move asks each session once what it asks beside its first",
+            askedIn === 2, `${askedIn} asks of 2 sessions`);
         // What a session asks beside its first is a row of its own under its session's
         // heading, saying that ask's line, and its acts name that ask alone: a session
         // that asked a question while another ask of its own stood rang for it and
@@ -7613,7 +7654,7 @@ ShellRoot {
         // its want carries Yes and No, is answered in its row the same way.
         Sessions.wanting = [{ address: "WANTF", title: "Session F", presence: {
             session: "s-f", addresses: [], wants: { kind: "approval", since: since,
-                said: "Run tool_gateway_enable_backend" } } }];
+                said: "Run enable_a_backend_of_tools" } } }];
         agents.wants = { WANTF: { answers: { want: "approval@2026-11-12T07:00:00.000Z",
             own: false, choices: [{ value: "yes", label: "Yes", description: "",
                 recommended: false }, { value: "no", label: "No", description: "",
@@ -7932,7 +7973,7 @@ ShellRoot {
             [place.name, machine.map(row => row.name), machine[0].note, place.letter()],
             ["Battery", ["5% left", "Save Power"], "plug in to keep going",
                 { led: unplugged, left: "", stands: "", when: "", hung: [false],
-                    apart: [false] }]);
+                    apart: [false], keeps: 0 }]);
         same("Return on it held still, saying what he can do is below",
             [machine[0].still, machine[0].stillWhy],
             [true, "nowhere to go for this \u00b7 what you can do is below"]);
@@ -8092,6 +8133,47 @@ ShellRoot {
             [last, theLauncher.ledOn.slice(-1), theLauncher.said],
             [[0, [["forYou", true]], [["answered Yes", ""]]], [["forYou", true]],
                 [["nothing more needs you", ""]]]);
+        Sessions.wanting = [wants("WANTG", "Receipts Filed by Trip", "2026-11-12T07:10:00Z",
+            "Which trip?"), wants("WANTH", "Session H", "2026-11-12T07:00:00Z", "Push it?")];
+        agents.answeredTo = his({ stage: "answered", talk: "answer-1-0" });
+        const put = [pile.things().length, pile.answered("WANTH"), pile.answered("WANTG")];
+        agents.rowsKind.held["talks:agents:WANTH"] = { receipts: [
+            { id: "answer-1-0", stage: "taken", why: "" }] };
+        agents.talksMoves += 1;
+        const heard = [pile.things().length, typeof pile.took["answer-1-0"]];
+        pile.took = { "answer-1-0": Date.now() - 60000 };
+        same("an ask whose answer its session has taken stays out of the pile for the hold "
+            + "after that's first heard, stamped as the receipt comes, and is his again "
+            + "past it where its session asks the same still: asked again as it was, it "
+            + "is never kept out by the answer it took",
+            [put, heard, pile.things().length, pile.answered("WANTH")],
+            [[1, true, false], [1, "number"], 2, false]);
+        const againSays = () => (pile.saysOf(pile.things()
+            .filter(thing => thing.from === "session")
+            .find(thing => thing.item.cell().address === "WANTH")).labelled ?? [])
+            .map(line => line.said);
+        const again = againSays();
+        const keptThen = agents.answeredTo;
+        agents.answeredTo = {};
+        const unsaid = againSays();
+        agents.answeredTo = keptThen;
+        same("the letter that returns so says under what led to it that he answered it, "
+            + "what and when, and that it asks again (E6N55C, 2026-12-16: a card saying "
+            + "nothing of that \"will read to him as a card that ignored him\"); with no "
+            + "answer kept, as after the shell started again, it says nothing of one",
+            [again.length, /^You answered Yes, .*\d\d:\d\d \u00b7 it asks again\.$/
+                .test(again[0] ?? ""), unsaid], [1, true, []]);
+        agents.wants = Object.assign({}, agents.wants, { WANTG: Object.assign(
+            yes("question@1"), { writtenTo: "2026-11-12T07:21:00Z" }) });
+        const written = [pile.things().length, pile.answered("WANTG")];
+        agents.wants = Object.assign({}, agents.wants, { WANTG: yes("question@1") });
+        same("an ask whose want says he has written to it, as a line typed in its "
+            + "session's window with no answer kept here, is none of the pile while it "
+            + "says so, and is back as it says so no more",
+            [written, pile.things().length, pile.answered("WANTG")], [[1, true], 2, false]);
+        pile.holds.stop();
+        pile.took = {};
+        delete agents.rowsKind.held["talks:agents:WANTH"];
         [theLauncher.open, theLauncher.held, Sessions.wanting] = stood;
         theLauncher.said = [];
         theLauncher.ledOn = [];
@@ -8204,6 +8286,16 @@ ShellRoot {
             [[listed, false, true, 4 * apart + (lines + 1) * pitch, 4 * apart, lines], 1, true,
                 2 * apart + 2 * pitch]);
         letterHead.most = 3;
+        const asksAgain = "You answered The First Trip, 11:50 \u00b7 it asks again.";
+        letterHead.says = Object.assign(says(`${long}\n${asksAgain}`),
+            { hung: [false, false], apart: [false, true], keeps: 1 });
+        const over = letterHead.drawn.led.split("\n");
+        same("the last lines its source says it keeps are never cut: what led to it is cut "
+            + "over them, and the kept line stands under what's left, half a line apart",
+            [letterHead.drawn.lines, letterHead.drawn.cut, over.length,
+                over[0].endsWith("\u2026") && long.startsWith(`${over[0].slice(0, -1)} `),
+                over[1], letterHead.tall],
+            [3, true, 2, true, asksAgain, 3 * apart + 4 * pitch]);
         letterHead.says = null;
         same("and with no letter it takes no room", letterHead.tall, 0);
     }
@@ -9473,7 +9565,7 @@ ShellRoot {
                 said: said } } });
         WaitingOnYou.now = [toDo("Sign In")];
         Sessions.wanting = [asks("WANTG", "question", "Which branch?"),
-            asks("WANTH", "approval", "Run tool_gateway_enable_backend"),
+            asks("WANTH", "approval", "Run enable_a_backend_of_tools"),
             asks("WANTI", "question", "Push it?")];
         agents.wants = {
             WANTH: { answers: { want: "approval@2026-11-17T07:00:00.000Z", own: false,

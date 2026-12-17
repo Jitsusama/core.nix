@@ -27,6 +27,20 @@
 //! folder's, whose list of its places names none, as the root's list of
 //! folders names none of theirs.
 //!
+//! What a kept gathered file names in turn is the check's only when the
+//! check may evaluate that file: when a file it read names it whole, names
+//! a folder over it and adds to the path (`../. + "/${file}"`,
+//! `./${name}.nix`), which may spell any file there, or names the folder
+//! whose `default.nix` it is. One merely under a folder named is copied,
+//! as a source or a fileset takes it, so it is kept and what it names is
+//! not followed. Followed, quickshell's QML check, which filters modules/,
+//! led by the folders' files using the whole source to every gathered
+//! file: 781 of 1,639 checks kept all 303 on 16 December, and a change to
+//! any folder's `checks.nix` evaluated some 830 checks; 230 keep them all
+//! now. A folder handed bare to another file that imports from under it
+//! would lose what the imported names. None is on 16 December: those
+//! handed on are copied, listed or read as text, which the trace sees.
+//!
 //! Only the names `self` and `core` are seen: a file handed the flake as a
 //! function's argument of another name, which used its checks, would lose
 //! the gathered files it truly depends on. None does on 13 November.
@@ -86,12 +100,12 @@ pub fn narrow(source: &Path, files: &BTreeMap<String, String>, each: &mut BTreeM
         gathered.extend(
             floor
                 .iter()
-                .filter(|one| named.contains(*one))
+                .filter(|one| named.names(one))
                 .map(String::as_str),
         );
     }
     // Many checks read the same files, so each is read once.
-    let mut named: HashMap<String, BTreeSet<String>> = HashMap::new();
+    let mut named: HashMap<String, Named> = HashMap::new();
     for (name, reads) in each.iter_mut() {
         let Some(own) = files.get(*name).filter(|own| *own != ROOT) else {
             continue;
@@ -113,15 +127,23 @@ pub fn narrow(source: &Path, files: &BTreeMap<String, String>, each: &mut BTreeM
             if !looked.insert(file.clone()) {
                 continue;
             }
+            // A file that may need any keeps them all, so there is none
+            // left for what they name to add.
             let these = named.entry(file.clone()).or_insert_with(|| {
-                named_by(source, &file, &gathered, &listed)
-                    .unwrap_or_else(|| gathered.iter().map(|one| (*one).to_owned()).collect())
+                named_by(source, &file, &gathered, &listed).unwrap_or_else(|| Named {
+                    evaluated: BTreeSet::new(),
+                    copied: gathered.iter().map(|one| (*one).to_owned()).collect(),
+                })
             });
-            for one in these.iter() {
-                if kept.insert(one.clone()) {
+            // One kept as copied may be named again as one evaluated, so
+            // what is followed is asked of `looked`, not of `kept`.
+            for one in &these.evaluated {
+                kept.insert(one.clone());
+                if !looked.contains(one) {
                     left.push(one.clone());
                 }
             }
+            kept.extend(these.copied.iter().cloned());
         }
         reads
             .read
@@ -138,6 +160,27 @@ fn gathering(file: &str) -> Option<String> {
     Some(format!("{place}/checks.nix"))
 }
 
+/// The gathered files a file names by path, by what naming them can do.
+#[derive(Debug, Default)]
+struct Named {
+    /// Those it may evaluate, so what they name counts as its own does:
+    /// one named whole, one under a folder whose path a string or a name
+    /// is added to, which may spell any file there, and the
+    /// `default.nix` of a folder named, which importing the folder
+    /// evaluates.
+    evaluated: BTreeSet<String>,
+    /// Those under a folder it names and no more, which gives their text
+    /// as a copy or a fileset does and evaluates none of them.
+    copied: BTreeSet<String>,
+}
+
+impl Named {
+    /// Whether it names `file`, either way.
+    fn names(&self, file: &str) -> bool {
+        self.evaluated.contains(file) || self.copied.contains(file)
+    }
+}
+
 /// The files of `gathered` that `file` names by path, read from `source`,
 /// but those of `listed` the root names exactly, or a folder's file names
 /// exactly and only once among its places, which is its gathering; none
@@ -149,19 +192,19 @@ fn named_by(
     file: &str,
     gathered: &BTreeSet<&str>,
     listed: &BTreeSet<&str>,
-) -> Option<BTreeSet<String>> {
+) -> Option<Named> {
     let text = fs::read_to_string(source.join(file)).ok()?;
     let code = code(&text);
     if takes_whole(&code, MAKING.contains(&file)) {
         return None;
     }
     let here = file.rsplit_once('/').map_or("", |(folder, _)| folder);
-    let named: Vec<String> = paths(&code)
+    let named: Vec<(String, bool)> = paths(&code)
         .iter()
-        .filter_map(|path| resolved(here, path))
+        .filter_map(|named| Some((resolved(here, &named.path)?, named.added_to)))
         .collect();
-    let mut found = BTreeSet::new();
-    for at in &named {
+    let mut found = Named::default();
+    for (at, added_to) in &named {
         for one in gathered {
             let under = at.is_empty() || one.starts_with(&format!("{at}/"));
             // The root's list of files, or a folder's of its places, is
@@ -169,9 +212,16 @@ fn named_by(
             let gathers = listed.contains(one)
                 && (file == ROOT
                     || (gathering(one).as_deref() == Some(file)
-                        && named.iter().filter(|it| *it == at).count() == 1));
-            if under || (*one == at && !gathers) {
-                found.insert((*one).to_owned());
+                        && named.iter().filter(|(it, _)| it == at).count() == 1));
+            let whole = *one == at && !gathers;
+            let default = one
+                .strip_suffix("default.nix")
+                .is_some_and(|folder| folder.strip_suffix('/').unwrap_or(folder) == at)
+                && (at.is_empty() || under);
+            if whole || default || (under && *added_to) {
+                found.evaluated.insert((*one).to_owned());
+            } else if under {
+                found.copied.insert((*one).to_owned());
             }
         }
     }
@@ -218,10 +268,20 @@ fn is_named(character: char) -> bool {
     is_word(character) || "./+".contains(character)
 }
 
+/// A relative path literal as a file's code holds it.
+#[derive(Debug, PartialEq, Eq)]
+struct Literal {
+    /// The path as written, as far as it is one.
+    path: String,
+    /// Whether more is added to it, a string or a name by `+` or an
+    /// interpolation as it ends, so it may spell any file under it.
+    added_to: bool,
+}
+
 /// Each relative path literal in `code` that copies or reads what it
 /// names, once for each time it's used: all but those that only place
 /// others.
-fn paths(code: &str) -> Vec<String> {
+fn paths(code: &str) -> Vec<Literal> {
     let mut found = Vec::new();
     for (at, _) in code.match_indices("./") {
         let start = code[..at].trim_end_matches('.').len();
@@ -233,7 +293,9 @@ fn paths(code: &str) -> Vec<String> {
             .take_while(|character| is_named(*character) && *character != '\'')
             .collect();
         if !places(&code[..start]) {
-            found.push(path);
+            let after = &code[start + path.len()..];
+            let added_to = after.starts_with("${") || after.trim_start().starts_with('+');
+            found.push(Literal { path, added_to });
         }
     }
     found
@@ -260,12 +322,13 @@ fn places(before: &str) -> bool {
 }
 
 /// Whether `before` ends by handing what follows to a fileset's filter
-/// taking only files of one kind other than Nix's, as
-/// `fileFilter (file: file.hasExt "qml")` does. What it gives holds no
-/// gathered file, which is Nix, however many sit beside what it takes. A
-/// file added or removed there is still seen, as the filter lists the
-/// folder and the trace sees the listing. Any other predicate, or another
-/// use of the same folder, still names every file under it.
+/// taking only files of kinds other than Nix's, as
+/// `fileFilter (file: file.hasExt "qml")` does, or one taking any of
+/// several such kinds by `||`. What it gives holds no gathered file,
+/// which is Nix, however many sit beside what it takes. A file added or
+/// removed there is still seen, as the filter lists the folder and the
+/// trace sees the listing. Any other predicate, or another use of the
+/// same folder, still names every file under it.
 fn filters_out_nix(before: &str) -> bool {
     let Some((_, filter)) = before
         .trim_end()
@@ -284,13 +347,14 @@ fn filters_out_nix(before: &str) -> bool {
     else {
         return false;
     };
-    let kind = asked
-        .strip_prefix(name)
-        .and_then(|asked| asked.strip_prefix(".hasExt\""))
-        .and_then(|asked| asked.strip_suffix('"'));
-    !name.is_empty()
-        && name.chars().all(is_word)
-        && kind.is_some_and(|kind| !kind.is_empty() && kind.chars().all(is_word) && kind != "nix")
+    let other_than_nix = |asked: &str| {
+        let kind = asked
+            .strip_prefix(name)
+            .and_then(|asked| asked.strip_prefix(".hasExt\""))
+            .and_then(|asked| asked.strip_suffix('"'));
+        kind.is_some_and(|kind| !kind.is_empty() && kind.chars().all(is_word) && kind != "nix")
+    };
+    !name.is_empty() && name.chars().all(is_word) && asked.split("||").all(other_than_nix)
 }
 
 /// The path `path` names from the folder `here`, both from the

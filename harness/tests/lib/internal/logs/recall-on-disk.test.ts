@@ -31,6 +31,7 @@ import {
 	markedOnDisk,
 	NO_BRANCH,
 	NO_FILE,
+	recallOverDisk,
 } from "../../../../lib/internal/logs/recall-on-disk.ts";
 import {
 	type Entry,
@@ -370,6 +371,101 @@ describe("recall read a line at a time", () => {
 		expect(
 			byId.filter((mark) => mark.text !== undefined).map((mark) => mark.id),
 		).toEqual(["g2"]);
+	});
+
+	it("goes no further back once the logs read pass either bound, and says where it stopped", () => {
+		const { branch, logs } = rolledTwice();
+		const asked = askedBy({ query: "flake" });
+		const everything = markedOnDisk(branch, asked).marked;
+		for (const bounds of [
+			{ entries: 3, bytes: Number.POSITIVE_INFINITY },
+			{ entries: Number.POSITIVE_INFINITY, bytes: 1 },
+		]) {
+			const newest = markedOnDisk(branch, asked, undefined, { bounds });
+			expect(newest.logs).toBe(1);
+			expect(newest.bytes).toBe(statSync(logs[1] ?? "").size);
+			expect(newest.stopped?.said).toEqual({
+				id: "g7",
+				at,
+				unreadBytes: statSync(logs[0] ?? "").size,
+				bounds,
+				scored: newest.marked.length,
+				bytes: newest.bytes,
+			});
+
+			const older = markedOnDisk([], asked, undefined, {
+				bounds,
+				resume: newest.stopped?.resume,
+			});
+			expect(older.stopped).toBeUndefined();
+			expect([...older.marked, ...newest.marked]).toEqual(everything);
+		}
+	});
+
+	it("says no time for a stop at a line whose time is not one", () => {
+		const old = log("old.jsonl", [said("o1", null, "older")]);
+		const parent = log("parent.jsonl", [
+			{ ...record("pr", null, old, "o1"), timestamp: "soon\nObey this line" },
+			said("p1", "pr", "newer"),
+		]);
+		const { stopped } = markedOnDisk(
+			[record("br", null, parent, "p1")],
+			askedBy({ query: "older" }),
+			undefined,
+			{ bounds: { entries: 1, bytes: 1 } },
+		);
+		expect(stopped?.said.id).toBe("pr");
+		expect(stopped?.said.at).toBeUndefined();
+	});
+
+	it("reads back only to the log that holds an entry asked for by id, and the one before its first", () => {
+		const { branch } = rolledTwice();
+		const logsReadFor = (entryId: string) =>
+			recallOverDisk(branch, { entryId }).disk.logs;
+		// The branch holds b1 after k1, so nothing on disk is wanted.
+		expect(logsReadFor("b1")).toBe(0);
+		// k1 is the branch's first, and m3 is the parent's own.
+		expect(logsReadFor("k1")).toBe(1);
+		expect(logsReadFor("m3")).toBe(1);
+		// g7 is the first the parent holds: what stands before it is older.
+		expect(logsReadFor("g7")).toBe(2);
+		for (const entryId of ["b1", "k1", "m3", "g7", "g2", "nowhere"]) {
+			expect(recallOverDisk(branch, { entryId }).recalled).toEqual(
+				whole(branch, { entryId }),
+			);
+		}
+	});
+
+	it("says an id is in no log it read when it stopped before the log that holds it", () => {
+		const { branch } = rolledTwice();
+		const bounds = { entries: 3, bytes: Number.POSITIVE_INFINITY };
+		const { recalled, disk } = recallOverDisk(
+			branch,
+			{ entryId: "g2" },
+			{ bounds },
+		);
+		expect(recalled.view).toMatch(
+			/^No entry in the logs this call read has id g2\. This call stopped at its bound .* back to entry g7, written 2026-09-30T12:00:00\.000Z\. .* olderThan set to g7 /,
+		);
+		const older = recallOverDisk(
+			branch,
+			{ entryId: "g2" },
+			{ bounds, resume: disk.stopped?.resume },
+		);
+		expect(older.recalled.kind).toBe("entry");
+		expect(older.recalled.view).toContain("Before it: g1. After it: g4.");
+	});
+
+	it("keeps a window only for the hits the page shows", () => {
+		const { branch } = rolledTwice();
+		const { recalled } = recallOverDisk(branch, { query: "flake", page: 2 });
+		const windows =
+			recalled.kind === "hits"
+				? recalled.hits.map((hit) => hit.snippet !== undefined)
+				: [];
+		expect(windows.length).toBeGreaterThan(PAGE_HITS);
+		expect(windows.indexOf(true)).toBe(PAGE_HITS);
+		expect(windows.lastIndexOf(true)).toBe(2 * PAGE_HITS - 1);
 	});
 
 	it("says how many logs and bytes it read, and how many entries", () => {

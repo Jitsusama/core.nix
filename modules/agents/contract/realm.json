@@ -556,6 +556,7 @@
         "busy": true,
         "state": "busy",
         "since": "2026-12-14T11:54:00.000Z",
+        "spoken_at": "2026-12-14T11:40:00Z",
         "changed": "2026-12-14T11:54:00.000Z",
         "step": "thinking",
         "stepDetail": {
@@ -637,9 +638,9 @@
           "status": "active"
         },
         "worksOn": "Reef Survey: surveys the reef for the chart",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-lamp02": {
       "standing": "running",
@@ -696,9 +697,9 @@
           "status": "active"
         },
         "worksOn": "Mend the Nets: mends the nets before the run",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-chan01": {
       "standing": "running",

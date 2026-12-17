@@ -50,11 +50,17 @@ import {
 	postingOn,
 } from "../../lib/core/review/posting/posting.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
-import { leftOnItsRow, noteWanted } from "../../lib/guardian/wanted.ts";
+import {
+	dropWanted,
+	leftOnItsRow,
+	noteWanted,
+} from "../../lib/guardian/wanted.ts";
 import { takenBackOf } from "../../lib/internal/session/approvals.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import {
 	type Behind,
+	type NoneBehind,
+	noneBehindSaid,
 	personBehind,
 } from "../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../lib/internal/session/wants.ts";
@@ -78,7 +84,16 @@ export type PostingHere =
 			/** The change's page, where its host gave one. */
 			readonly page?: string;
 	  }
-	| { readonly may: false; readonly why: string };
+	| {
+			readonly may: false;
+			readonly why: string;
+			/**
+			 * Nothing was judged: the session's node has not yet said who
+			 * asked its start, so the same call is made again. It is no
+			 * refusal of a post and is counted as none.
+			 */
+			readonly again?: true;
+	  };
 
 /** What {@link postingFor} let a post go on, as its record keeps it. */
 function postedOn(posting: PostingHere & { may: true }): PostedOn {
@@ -113,6 +128,22 @@ export function postRefused(guard: string, label: string, why: string): Answer {
 	return refuse(why);
 }
 
+/**
+ * Answer a post {@link postingFor} did not let go, in the words `why`:
+ * refused and counted under `guard` as {@link postRefused} counts
+ * one, but where the call is only to be made again, said and counted
+ * as nothing. A post the person asked for is not dropped on a node
+ * that has yet to answer.
+ */
+export function notPosted(
+	guard: string,
+	label: string,
+	posting: PostingHere & { may: false },
+	why: string = posting.why,
+): Answer {
+	return posting.again ? refuse(why) : postRefused(guard, label, why);
+}
+
 /** What a call asks {@link postingFor} for. */
 export interface Asking {
 	/** The change as the caller already read it, which saves asking again. */
@@ -122,13 +153,44 @@ export interface Asking {
 }
 
 /**
- * What a refusal ends with in a session nobody is behind: what holds
- * it, and who to tell. Never that the person type something: a word
+ * What a refusal says to do in a session nothing says a person is
+ * behind: who to tell. Never that the person type something: a word
  * asked of them in a window they don't read is a review that waits
  * for good.
  */
-const NOBODY_BEHIND =
-	"Nobody is behind this session, by what its log holds and what its node says of its start, so it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it. Where the person reads this session themselves, say it in your reply: it posts once they have said anything here.";
+const TELL_ABOVE =
+	"So it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it.";
+
+/** What it adds where a line of the person's would let the post go. */
+const ONCE_THEY_SPEAK =
+	" Where the person reads this session themselves, say it in your reply: it posts once they have said anything here.";
+
+/**
+ * What a post is answered with where the session's node says its
+ * start is still going, `read` saying so: nothing is refused, so
+ * nothing is held, told above or put aside on it, and the same call
+ * is made again. It opens on that and not on what the list said,
+ * which reads as a refusal to write for the person alone.
+ */
+const callAgain = (read: string): string =>
+	`Not posted yet, and nothing is refused. The list doesn't let this session post on this change, so it is posted on only where a person is behind the session. ${read} Make the same call again now, and neither hold this post, put it aside nor tell anybody of it on this answer. Ask the person for no word.`;
+
+/**
+ * What a post not let go ends with, by why nobody is read as behind
+ * the session: which of the three it is ({@link noneBehindSaid}), and
+ * what to do. A session that runs for another, or whose start has no
+ * person, posts by the list whatever is said in it, so it is told of
+ * no line that would let it.
+ */
+function nobodyBehind(none: NoneBehind): string {
+	const read = noneBehindSaid(none);
+	if (none.node === "no-answer") {
+		return `${read} The same call made later may read otherwise. ${TELL_ABOVE}${ONCE_THEY_SPEAK}`;
+	}
+	const speaks =
+		none.node === "said-none" ? !none.unattended : none.why !== "another's";
+	return `${read} ${TELL_ABOVE}${speaks ? ONCE_THEY_SPEAK : ""}`;
+}
 
 /** How each act is said to the person where it waits on their word. */
 const HELD: Record<Act, string> = {
@@ -158,15 +220,24 @@ const YES_SAYS: Record<Act, string> = {
 	say: "Comment on",
 };
 
+/**
+ * Where a yes shared by the acts that land and post nothing stops. A
+ * merge and a close each take a yes of their own. What is said on a
+ * change takes none: a comment, and a thread resolved or reopened,
+ * which says in the person's name that a remark is settled or is
+ * not, go by the posting rule ({@link postingFor}), whatever was
+ * answered here.
+ */
+const SHORT_OF =
+	"short of a merge, a close, a comment, or resolving or reopening a thread";
+
 /** What a row's yes covers besides, for an act that lands and posts nothing. */
-const ROW_COVERS =
-	"It covers anything else done to the change short of a merge, a close or a comment.";
+const ROW_COVERS = `It covers anything else done to the change ${SHORT_OF}.`;
 
 /** What a row's yes is their word for, as a refusal says it to the session. */
 const ROW_YES = {
 	own: "their yes is their word for this one act",
-	shared:
-		"their yes is their word for it, and for anything else done to the change short of a merge, a close or a comment",
+	shared: `their yes is their word for it, and for anything else done to the change ${SHORT_OF}`,
 };
 
 /** What a refusal adds where the act is on a row beside the window's telling. */
@@ -181,9 +252,13 @@ const rowDoes = (yes: string) =>
 const LEFT =
 	"The person left it undone on its row, so it stays undone: don't try it again or ask them another way, and carry on with what doesn't wait on it. It is theirs to ask for, in a line of their own.";
 
-/** What a refusal adds once the person's yes, typed here, does the act. */
+/**
+ * What a refusal adds once the person's yes, typed here, does the
+ * act. A merge and a close are the acts to try first, each held for a
+ * yes of its own; no comment is, so none is named.
+ */
 const YES_DOES =
-	"The person was told so in this session's window, and a plain yes typed there as their next line is their word for it; any other line of theirs ends the wait, and the act is then theirs to ask for. Say to them once, in a line, what is held; try first any merge, close or comment you also mean to make of it, so one yes answers for each; and carry on with what doesn't wait on it.";
+	"The person was told so in this session's window, and a plain yes typed there as their next line is their word for it; any other line of theirs ends the wait, and the act is then theirs to ask for. Say to them once, in a line, what is held; try first any merge or close you also mean to make of it, so one yes answers for each; and carry on with what doesn't wait on it.";
 
 /**
  * Keep `act` on `change` as held for the person's word (wanted.ts),
@@ -212,9 +287,7 @@ function heldForYes(
 		...(own ? {} : { more: ROW_COVERS }),
 	});
 	if (fresh && window) {
-		const more = own
-			? ""
-			: ", and anything else done to it short of a merge, a close or a comment";
+		const more = own ? "" : `, and anything else done to it ${SHORT_OF}`;
 		session.ui.notify(
 			`Held for your word: ${what}. A yes as your next line here does it${more}.`,
 			"info",
@@ -229,10 +302,24 @@ function heldForYes(
 /** The most of a host's own failure a refusal passes on. */
 const UNSAID_MOST = 200;
 
-/** Who is signed in to the change's host, or why the host didn't say. */
-export async function signedInTo(
-	bound: BoundTarget,
-): Promise<{ id?: string; unsaid?: string }> {
+/**
+ * Who a change's host says is signed in, or why it didn't say; and
+ * where it didn't because asking it `failed`, which its next answer
+ * may mend.
+ */
+export interface SignedIn {
+	readonly id?: string;
+	readonly unsaid?: string;
+	readonly failed?: true;
+}
+
+/**
+ * Who is signed in to the change's host, or why the host didn't say.
+ * A host whose answer fails is asked once more: on 16 December one
+ * answered 503 to a session's edit of a change it had put up itself,
+ * and said who a moment later.
+ */
+export async function signedInTo(bound: BoundTarget): Promise<SignedIn> {
 	// A proposal is bound to no change yet, so it has no conversation of
 	// its own to ask; its host still says who is signed in. Until 8
 	// December only the change's was asked, and a proposal in the
@@ -246,17 +333,32 @@ export async function signedInTo(
 			unsaid: `the ${bound.provider.id} provider has no way to say who is signed in`,
 		};
 	}
-	try {
+	const asked = async (): Promise<SignedIn> => {
 		const id = (await viewer(bound.repo))?.id;
 		return id === undefined ? {} : { id };
+	};
+	try {
+		return await asked().catch(asked);
 	} catch (error) {
 		// A host that won't say is one that can't: the rule then holds as
 		// for a change whose author is nobody the person listed, and its
 		// reason is passed on, so a passing fault isn't read as the rule.
 		const why = messageOf(error).replace(/\s+/g, " ").trim();
-		return why === "" ? {} : { unsaid: why.slice(0, UNSAID_MOST) };
+		return {
+			failed: true,
+			...(why === "" ? {} : { unsaid: why.slice(0, UNSAID_MOST) }),
+		};
 	}
 }
+
+/**
+ * What an act is told where its host failed to say who is signed in
+ * and no line of the person's asks for it: nothing is held for their
+ * word. Their yes would answer a fault of the host's, and stand on
+ * their list after the host had mended and the act was done.
+ */
+const HOST_FAILED =
+	"That is the host's failure and no question for the person, so nothing is held for their word: make the same call again in a minute, and say it to them, in a line, only once it has failed this way three times.";
 
 /**
  * Whether `session` may post on what `bound` names. A target nothing
@@ -285,9 +387,10 @@ export async function postingFor(
 	const listed = said;
 	// Past the list, the one question: whether the person is behind
 	// this session, by its whole log and its node's word of its start.
-	const behind = await personBehind(session, {
+	const read = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
+	const { behind } = read;
 	if (behind !== undefined) {
 		// An approval they took back is theirs to ask for again, however
 		// the session was told to go on: a word from away is no line.
@@ -307,7 +410,11 @@ export async function postingFor(
 		const untold = listed.untold === undefined ? {} : { untold: listed.untold };
 		return { may: true, behind, author, ...page, ...untold };
 	}
-	return { may: false, why: `${listed.why} ${NOBODY_BEHIND}` };
+	const { none } = read;
+	if (none.node === "no-answer" && none.going) {
+		return { may: false, why: callAgain(noneBehindSaid(none)), again: true };
+	}
+	return { may: false, why: `${listed.why} ${nobodyBehind(none)}` };
 }
 
 /** A change as a typed line is held to it: its label, and its page where its host gives one. */
@@ -351,6 +458,66 @@ async function byTheList(
 	};
 }
 
+/** Whose a change is: the person's own, or who wrote it or why that can't be told. */
+export type WhoseChange =
+	| { readonly own: true }
+	| {
+			readonly own: false;
+			/** Who wrote it, where its host said. */
+			readonly author?: string;
+			/** Why it can't be told from the person's own, where it can't. */
+			readonly untold?: string;
+			/**
+			 * What the config says of the person's list of their own
+			 * accounts where it didn't read, which is why one of theirs
+			 * reads as another's.
+			 */
+			readonly unread: readonly string[];
+	  };
+
+/**
+ * Whose the change `bound` names is, by who wrote it, who is signed
+ * in to its host and the accounts the person calls their own: what a
+ * post from outside the tools is held to (shell-posts.ts), where no
+ * list of authors and no word of the person's widens it.
+ */
+export async function whoseChange(bound: BoundTarget): Promise<WhoseChange> {
+	const proposal = await bound.proposal();
+	if (!proposal) {
+		return {
+			own: false,
+			untold:
+				"This change couldn't be read, so who wrote it can't be told from the person's own",
+			unread: [],
+		};
+	}
+	const [who, loaded] = await Promise.all([
+		signedInTo(bound),
+		loadReviewConfig(),
+	]);
+	// No list is read for it, so only whose the change is answers.
+	const posting = await postingOn(
+		{
+			author: proposal.author.id,
+			signedIn: who.id,
+			...(who.unsaid === undefined ? {} : { unsaid: who.unsaid }),
+			...ownOf(loaded),
+			repo: bound.repo.key,
+			paths: async () => [],
+		},
+		[],
+	);
+	if (posting.may) return { own: true };
+	return {
+		own: false,
+		author: proposal.author.id,
+		...(posting.untold === undefined ? {} : { untold: posting.untold }),
+		unread: loaded.problems.filter((problem) =>
+			problem.startsWith("review.posting.own"),
+		),
+	};
+}
+
 /**
  * What the config says of the person's list of their own accounts
  * where it didn't read: why a change one of them wrote reads as
@@ -382,7 +549,7 @@ export type Acting =
 interface ActAsked {
 	readonly session: ExtensionContext;
 	readonly act: Act;
-	readonly who: { id?: string; unsaid?: string };
+	readonly who: SignedIn;
 	readonly loaded: Awaited<ReturnType<typeof loadReviewConfig>>;
 }
 
@@ -406,8 +573,36 @@ export async function actingFor(
 	return actingAs(change, proposal, { session, act, who, loaded });
 }
 
-/** {@link actingFor}'s answer for a change as read. */
+/**
+ * {@link actingFor}'s answer for a change as read. An act let through
+ * takes down the row that held it: on 16 December an edit held for
+ * the person's word went through an hour later as their own, and its
+ * row stood on, asking their yes for an act done. The row goes as the
+ * rule lets the act through, whether or not the act then lands: their
+ * word is no longer what holds it. Only the row of that very act
+ * goes: the acts that share a yes share a key, and the row under it
+ * asks for the one first refused, which a line that lets another
+ * through does not ask for. An act they left on its row stays left.
+ */
 function actingAs(
+	change: ChangeRef,
+	proposal: Change | null | undefined,
+	asked: ActAsked,
+): Acting {
+	const acting = heldOrLet(change, proposal, asked);
+	if (acting.may && proposal) {
+		const { label, url } = spelled(change, proposal);
+		dropWanted(
+			asked.session,
+			yesKey(asked.act, url ?? label),
+			`${HELD[asked.act]} ${label}`,
+		);
+	}
+	return acting;
+}
+
+/** Whether the act asked may be done to the change as read, held for their yes where not. */
+function heldOrLet(
 	change: ChangeRef,
 	proposal: Change | null | undefined,
 	{ session, act, who, loaded }: ActAsked,
@@ -443,6 +638,9 @@ function actingAs(
 		problem.startsWith("review.posting.own"),
 	);
 	const why = [acting.why, ...unread].join(" ");
+	// A host that failed to say is asked again by the same call, and
+	// holds nothing for their yes.
+	if (who.failed) return { may: false, why: `${why} ${HOST_FAILED}` };
 	// Held from here for their yes, which they are told of; but for
 	// what their own newest line on it says not to do.
 	const held =
@@ -503,7 +701,9 @@ export async function saidOnRead(
 	if (!bound) return undefined;
 	try {
 		const posting = await postingFor(bound, session, read ? { read } : {});
-		return posting.may ? undefined : posting.why;
+		// A node yet to answer has judged nothing, so a read says nothing
+		// of it: the tools that post ask again.
+		return posting.may || posting.again ? undefined : posting.why;
 	} catch {
 		// Unjudged, the read says what it always said.
 		return undefined;

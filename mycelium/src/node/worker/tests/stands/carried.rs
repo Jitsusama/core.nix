@@ -27,7 +27,7 @@ const QUEST: &str = "QEST-20261106-KP0L6A";
 
 /// Skiff as a room that keeps its carries and shares a scratch, in
 /// `dir`.
-fn carrying_worker_machine(dir: &std::path::Path) -> Shared<Memory> {
+pub(super) fn carrying_worker_machine(dir: &std::path::Path) -> Shared<Memory> {
     let mut shared = reads::worker_machine(dir, None);
     shared.carries = dir.join("carries.jsonl");
     shared.scratch = Some(dir.join("scratch"));
@@ -37,7 +37,7 @@ fn carrying_worker_machine(dir: &std::path::Path) -> Shared<Memory> {
 /// Keeps in `shared`'s carries that `session` was told to carry to
 /// tern `minutes` and a second ago, as its node keeps the line before
 /// any close; when that was.
-fn carried(shared: &Shared<Memory>, session: &str, minutes: i64) -> jiff::Timestamp {
+pub(super) fn carried(shared: &Shared<Memory>, session: &str, minutes: i64) -> jiff::Timestamp {
     let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(60 * minutes + 1);
     let line = json!({"at": at.to_string(), "by": "3WRKR5", "session": session,
                       "address": "3WRKR5", "quest": QUEST, "from": "skiff", "to": "tern",
