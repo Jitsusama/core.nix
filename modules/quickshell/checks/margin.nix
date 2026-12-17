@@ -524,7 +524,7 @@
       "QSG_RHI_BACKEND=opengl"
       "WLRCTL=${lib.getExe pkgs.wlrctl}"
       "PICTURED_SLOWDOWN=4"
-      "PICTURED_ONLY=stack"
+      "PICTURED_ONLY=ground"
     ];
   };
 

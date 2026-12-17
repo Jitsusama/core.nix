@@ -640,6 +640,67 @@ def test_he_goes_up_and_down_a_stack_in_a_middle_third(shell: Shell) -> None:
     scene("a stack in a middle third frame-by-frame", play)
 
 
+def lies(letters: int, low: float) -> Callable[[Json | None], bool]:
+    """Test she's still at or under `low` with this many letters lying and the puppy at rest."""
+
+    def lying(at: Json | None) -> bool:
+        if at is None or at.get("walk") or at.get("move") or at["y"] < low:
+            return False
+        ledge = at["ledge"]
+        return bool(
+            ledge["asked"] == ledge["letters"] == letters
+            and not ledge["beat"]
+            and ledge["puppy"] is not None
+        )
+
+    return lying
+
+
+def test_his_ground_changes_under_him(shell: Shell) -> None:
+    """Slowed only: her window taken into a column, a row closed under her, a lone one closed."""
+
+    def play() -> None:
+        heard = Heard(shell)
+        shell.as_account(f"niri msg output winit scale {SCALE}")
+        time.sleep(3)
+        for title in ("ground one", "ground two", "ground three"):
+            shell.opened(title)
+            shell.as_account("niri msg action set-column-width '33.333%'")
+            time.sleep(1)
+        third = {one["title"]: one for one in shell.windows()}["ground three"]
+        taken = shell.opened("the taken row")
+        say_letters(shell, 1)
+        waited(heard, rests(taken, 1), 60 + 60 * SLOW, "the letter lies on the taken window")
+        time.sleep(2)
+        note("g windows: " + shell.as_account("niri msg --json windows").strip())
+        shell.as_account("niri msg action consume-or-expel-window-left")
+        burst(shell, heard, "g1-taken-into-a-column", lies(1, 300), 30 + 30 * SLOW)
+        time.sleep(2)
+        note("g1 windows: " + shell.as_account("niri msg --json windows").strip())
+        shell.close(taken)
+        burst(shell, heard, "g2-the-lower-row-closed-under-her", rests(third, 1), 30 + 30 * SLOW)
+        time.sleep(2)
+        again = shell.opened("the taken row again")
+        shell.as_account("niri msg action consume-or-expel-window-left")
+        waited(heard, lies(1, 300), 60 + 60 * SLOW, "the letter lies on the lower row again")
+        keys_to(shell, third)
+        waited(heard, rests(third, 1), 60 + 60 * SLOW, "the letter lies on the upper row")
+        time.sleep(2)
+        shell.close(third)
+        burst(shell, heard, "g3-the-upper-row-closed-under-her", rests(again, 1), 30 + 30 * SLOW)
+        time.sleep(2)
+        shell.as_account("niri msg action focus-workspace-down")
+        time.sleep(2)
+        lone = shell.opened("the lone one")
+        waited(heard, rests(lone, 1), 60 + 60 * SLOW, "the letter lies on the lone window")
+        time.sleep(2)
+        shell.close(lone)
+        burst(shell, heard, "g4-a-lone-window-closed", lies(1, 700), 20 + 20 * SLOW)
+        say_letters(shell, "held")
+
+    scene("his ground changes frame-by-frame", play)
+
+
 def test_it_lies_down_in_time(shell: Shell) -> None:
     """At the theme's own pace only: she sits on the upper row until it lies down by the pile."""
 
