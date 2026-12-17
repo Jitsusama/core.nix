@@ -740,12 +740,13 @@ The harness mesh's messages and presence, carried between machines:
   which stands while it is stopped: that mark lifts only once
   a person starts the machine and the machine says itself
   without the mark. It reads so by its maker's marks, for as
-  long as the make stands. And it reads so by a line of the
-  node's taints file (`--vias-taints`), which a person takes
-  out again while the machine is stopped, and which bars only
-  a machine whose record is there and declares something. The
-  node's own cordon only prefers not and bars no start, nor
-  does a taint of any other key, whatever it says. While the
+  long as the make stands. And it reads so by a `never` line
+  of the node's taints file (`--vias-taints`), which a person
+  takes out again while the machine is stopped, and which bars
+  only a machine whose record is there and declares something.
+  The node's own cordon only prefers not and bars no start, nor
+  does a `prefer_not` line of that file, nor a taint of any
+  other key, whatever it says. While the
   taints file has not been read the node starts none, as it
   makes none: it can't tell which machines the file sets
   aside. A start is one of its

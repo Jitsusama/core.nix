@@ -5859,8 +5859,14 @@ starting again: a `MACHINE KEY WHY` line each, MACHINE the name the
 machine says for itself, WHY optional, blank lines and those starting
 `#` passed over. Each line's taint is `never`, so work that doesn't
 tolerate KEY never goes to MACHINE, as `--tolerate KEY` on a start lets
-it; a taint only narrows where work goes, so the file can't widen it,
-and a line naming a machine alone gives nothing. It is given after the
+it. A line whose third word is `prefer_not`, as
+`MACHINE KEY prefer_not WHY`, is the one other: its taint only prefers
+not, so MACHINE refuses no work, weighs as any machine a `prefer_not`
+taint is on, and where KEY is `cordoned` is chosen after every machine
+ranked alike that isn't cordoned. A node from before the word reads
+such a line as `never`, taking the word as the start of its WHY.
+Neither widens where work goes, and a line naming a machine alone
+gives nothing. It is given after the
 maker's marks, which it never changes. A machine the file names that
 said nothing of itself is held out of reach instead, taking no work
 while the file names it, since a carry takes a machine that says
