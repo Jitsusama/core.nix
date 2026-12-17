@@ -2400,7 +2400,11 @@ that hears a worker add to the file as they refuse, so no clock keeps
 it. A machine that counts and refused nothing says `day` and `bar`
 alone. A refusal whose count can't be written within 20 tries of the
 file's lock, a millisecond apart, is refused all the same and left
-out, so the count is a floor. `unlike` is absent
+out, so the count is a floor. The refusal that makes a kind's count of
+the day 3 is said in the log, once that day: `mycelium: NAME was
+refused 3 times this UTC day on this machine, the bar at which a
+refusal counts as a pain of the machine`, with the kind's name, in
+words that stay as they are for whatever follows the log. `unlike` is absent
 from a node built before the word, from a measure that stands in for
 another machine, where mycelium's folder doesn't stand, and where a
 node hears a count in a shape it doesn't know, under a name no kind
