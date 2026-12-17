@@ -165,7 +165,8 @@ brings = core.lib.carryBrings;
 # query binds, the script that writes the folder's module list, the people
 # source and the compositor's binds.
 shell = core.lib.shellSource;
-# The shell's key clock, which its daemon imports, for that lint's path.
+# The shell's key clock, which its daemon imports, for that lint's path:
+# built on Linux alone, on this pkgs' Qt, and not the one the shell loads.
 keyTimesQml = "${core.lib.keyTimes pkgs}/lib/qt-6/qml";
 # qmllint printing every message it counts toward its exit.
 qmllint = lib.getExe (core.lib.qmllintCounted pkgs);

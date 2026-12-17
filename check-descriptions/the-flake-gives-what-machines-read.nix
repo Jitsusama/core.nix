@@ -5,5 +5,6 @@
   what core alone reads there, the pytest VM test, given a package set and a test, is that test
   running its file, what a carry brings is the text of the three files `pi-carry brings` is
   worded in, holding the words a machine's unit believes an end by, and the shell's source is its
-  folder and seven files of it where they lie, with its key clock and the qmllint core runs
+  folder, five files of it and two beside it, each where the flake says it lies, with its key clock
+  on Linux and qmllint printing every message it counts
 ''

@@ -443,10 +443,15 @@
       # The shell's source, for a repository built on core whose own piece
       # of the shell is linted beside core's, laid out as an account's shell
       # has them, and whose check reads the keys the shell and the
-      # compositor bind: `folder` is the shell's folder whole, since its
-      # files import each other by name, and each other name is the one
-      # file such a check has read. `qmldir` is the script that writes
-      # the folder's module list for a lint (modules/quickshell/README.md).
+      # compositor bind. `folder` is the shell's folder whole, since its
+      # files import each other by name: a lint is handed it to read
+      # beside, and of what it holds only the files named here are held
+      # to where they lie, the rest being core's to move. Each other name
+      # is the one file such a check has read, five in that folder and two
+      # beside it: `qmldir` is the script that writes a folder's module
+      # list for a lint, and `binds` is the compositor's binds as a file,
+      # for a program that reads its text, where the option
+      # `jitsusama.niri.binds` is their value.
       lib.shellSource = {
         folder = ./modules/quickshell;
         daemon = ./modules/quickshell/Daemon.qml;
@@ -458,15 +463,18 @@
         binds = ./modules/niri/binds.nix;
       };
 
-      # The shell's own key clock, a QML module its daemon imports, for
-      # such a lint to find: `"${core.lib.keyTimes pkgs}/lib/qt-6/qml"`,
-      # built with the pkgs the machine is.
+      # The shell's key clock, the one module of its own the daemon
+      # imports, for such a lint to read its types by:
+      # `"${core.lib.keyTimes pkgs}/lib/qt-6/qml"`, built on the Qt of the
+      # pkgs given, and on Linux alone. It is for a lint and no shell: the
+      # shell loads the one built with its own Qt
+      # (modules/quickshell/nixos.nix).
       lib.keyTimes = pkgs: pkgs.callPackage ./modules/quickshell/key-times/package.nix { };
 
-      # qmllint as core runs it, printing every message it counts toward
-      # its exit, which its own report can leave out
-      # (tests/lib/qmllint-counted.sh): `lib.getExe (core.lib.qmllintCounted
-      # pkgs)`.
+      # qmllint printing every message it counts toward its exit, which
+      # its own report can leave out (tests/lib/qmllint-counted.sh), with
+      # the flags and files its caller hands it and none of core's own:
+      # `lib.getExe (core.lib.qmllintCounted pkgs)`.
       lib.qmllintCounted = pkgs: pkgs.callPackage ./tests/lib/qmllint-counted.nix { };
 
       # How a repository built on core holds its docs to naming only what
