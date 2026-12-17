@@ -145,7 +145,7 @@ function said(
 	ctx: ExtensionContext,
 	config: SinglePromptConfig,
 	wants: Wants,
-	saying: Saying,
+	{ kind, ask, asked, picked }: Saying,
 ): Promise<PromptResult | null> {
 	const stop = AbortSignal.any(
 		[ctx.signal, config.closer?.signal].filter(
@@ -167,19 +167,19 @@ function said(
 		const forget = trackPanel(cancel);
 		stop.addEventListener("abort", cancel, { once: true });
 		lower = wants.raise(
-			saying.kind,
+			kind,
 			config.want?.said ?? config.title ?? UNTITLED_WANT,
 			new Date(),
 			{
-				...saying.ask,
+				...ask,
 				panel,
 				take: (given) => {
-					const result = saying.picked(given);
+					const result = picked(given);
 					if (result) settle(result);
 					return result ? TAKEN : UNREAD;
 				},
 			},
-			saying.asked,
+			asked,
 		);
 		config.closer?.shown?.();
 	});
