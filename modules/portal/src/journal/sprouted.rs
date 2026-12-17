@@ -17,7 +17,10 @@
 //!
 //! Work asked a second time with no need for a cloud machine is
 //! said as well, with the node's words for why no cloud machine
-//! took it: the line says only where it began.
+//! took it: the line says only where it began. So is work asked a
+//! second time without the word that its words were typed at the
+//! window's line, with the words it was refused in for saying so:
+//! it starts with nothing vouching its words, which no line says.
 
 use super::{Journal, PARTED, Weight, kept};
 
@@ -107,6 +110,20 @@ impl Journal {
         let fields = [
             ("PORTAL_SPROUT_NEED", "none".to_owned()),
             ("PORTAL_SPROUT_CLOUDLESS", why),
+        ];
+        self.send(Weight::Said, &message, &fields);
+    }
+
+    /// Says that new work is asked again without saying its words
+    /// were typed at the window's line, and `why` it was refused
+    /// for saying so.
+    pub fn sprouted_unvouched(&self, why: &str) {
+        let why = kept(why);
+        let message =
+            format!("new work is asked again without saying its words were typed here: {why}");
+        let fields = [
+            ("PORTAL_SPROUT_TYPED", "unsaid".to_owned()),
+            ("PORTAL_SPROUT_UNVOUCHED", why),
         ];
         self.send(Weight::Said, &message, &fields);
     }

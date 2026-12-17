@@ -1,3 +1,54 @@
+//! Whether new work's words are said typed at the window's line,
+//! and which refusals are of that word alone.
+//!
+//! The node keeps the word in the mark of a start it began, where
+//! it saw his own login ask it, so the session that start made can
+//! take its first words as his (mycelium's node/marks/started.rs).
+//! Every line of `:Sprout` is one he typed, but a link alone is no
+//! words of his: the session reads the work from the page it names,
+//! and the node refuses the word of one, so it is never said of
+//! one. What a link alone is, is read here as the node reads it.
+//!
+//! The node refuses the word too where it can't see his login ask,
+//! and its command where it asks below a worker's socket. Each such
+//! refusal says nothing was started, so the work is asked once more
+//! without the word (sprout.rs), and they are known by how they
+//! end, which is fixed where they are written.
+
+use super::Sprout;
+
+/// What each refusal of the word names, and how it ends: the
+/// node's own, and its command's below a worker's socket.
+const REFUSALS: [(&str, &str); 2] = [
+    (
+        "`typed_here`",
+        "so nothing was started: leave `typed_here` out",
+    ),
+    (
+        "--typed-here",
+        "so nothing was started: ask again without it",
+    ),
+];
+
+/// Whether `sprout`'s words are said typed at the window's line:
+/// all are but a link alone, one word that opens as a link does.
+pub(super) fn here(sprout: &Sprout) -> bool {
+    let words = sprout.words.trim();
+    let linked = words.starts_with("https://") || words.starts_with("http://");
+    !linked || words.chars().any(char::is_whitespace)
+}
+
+/// Whether `why` nothing started, the line's parts, is that the
+/// work said its words were typed, and nothing else of it.
+pub(super) fn refused(why: &[String]) -> bool {
+    let of_the_word = |said: &String| {
+        let said = said.trim_end();
+        let is = |(names, ends): &(&str, &str)| said.contains(names) && said.ends_with(ends);
+        REFUSALS.iter().any(is)
+    };
+    why.len() == 2 && why.last().is_some_and(of_the_word)
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};
@@ -138,6 +189,8 @@ mod tests {
             ("github.com/o/r/pull/7", true),
             (LINK, false),
             ("http://reef.example/gate", false),
+            // The daemon takes the words with no space about them.
+            ("  https://github.com/o/r/pull/7 ", false),
         ];
         for (nth, (words, his)) in typed.into_iter().enumerate() {
             let socket = folder.join(format!("agents-{nth}.sock"));

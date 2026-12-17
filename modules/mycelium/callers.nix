@@ -426,15 +426,15 @@ in
   ))
   # The portal's new work on a cloud machine, in a place where one is
   # given, the same asked once more with no such need where the node
-  # said no cloud machine takes it, and its listing of the places work
-  # may start in, each after the socket and the realm it was given. The
-  # work's own words follow the place and a `--`, which help doesn't
-  # read.
+  # said no cloud machine takes it, the same saying its words were typed
+  # where it was asked, and its listing of the places work may start in,
+  # each after the socket and the realm it was given. The work's own
+  # words follow the place and a `--`, which help doesn't read.
   (holds ../portal/src/sprout.rs
     (
       portalNames
       ++ [
-        "let needs = (cloud == Cloud::Needed).then_some(NEEDS);"
+        "let needs = (how.cloud == Cloud::Needed).then_some(NEEDS);"
         "let asked = named.chain([\"sprout\", \"-o\", \"json\"]).chain(needs);"
         "format!(\"--in={place}\")"
         "let work = [\"--\".to_owned(), sprout.words.clone()];"
@@ -473,6 +473,34 @@ in
         "-o"
         "json"
         "--need=cloud"
+        "--in=somewhere"
+      ]
+    )
+  )
+  (holds ../portal/src/sprout.rs
+    (
+      portalNames
+      ++ [
+        "const NEEDS: &str = \"--need=cloud\";"
+        "const TYPED: &str = \"--typed-here\";"
+        "let typed = how.typed.then_some(TYPED);"
+        "let asked = named.chain([\"sprout\", \"-o\", \"json\"]).chain(needs);"
+        "let asked = asked.chain(typed).map(str::to_owned);"
+        "format!(\"--in={place}\")"
+        "let work = [\"--\".to_owned(), sprout.words.clone()];"
+        "asked.chain(place).chain(work).collect()"
+      ]
+    )
+    "sprout"
+    (
+      socket
+      ++ realm
+      ++ [
+        "sprout"
+        "-o"
+        "json"
+        "--need=cloud"
+        "--typed-here"
         "--in=somewhere"
       ]
     )

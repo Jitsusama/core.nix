@@ -38,7 +38,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::{Cloud, LISTED, Road, Sprout, Started, begun, judged, unsprouted};
+use super::{Cloud, How, LISTED, Road, Sprout, Started, begun, judged, unsprouted};
 use crate::cells::Asks;
 use crate::folders;
 
@@ -104,8 +104,8 @@ fn plain(place: &str) -> bool {
 }
 
 /// The line that asks the daemon for `sprout`, of the realm the
-/// window reads its cells from, on a cloud machine where `cloud`
-/// says so, as the command is asked for it.
+/// window reads its cells from, on a cloud machine and its words
+/// typed here where `how` says so, as the command is asked for it.
 ///
 /// # Errors
 ///
@@ -113,13 +113,17 @@ fn plain(place: &str) -> bool {
 /// the place is spelled as the daemon takes none, or it is named
 /// by a word for work that needs no cloud machine, which the
 /// daemon takes a whole path for.
-fn request(asks: Asks, sprout: &Sprout, cloud: Cloud) -> Result<Value, String> {
+fn request(asks: Asks, sprout: &Sprout, how: How) -> Result<Value, String> {
+    let cloud = how.cloud;
     if asks.socket.is_some() {
         return Err("the window was given a node's socket, and agents asks its own node".into());
     }
     let mut ask = json!({"id": ID, "ask": "sprout", "text": sprout.words});
     if cloud == Cloud::Needed {
         ask["needs"] = json!(["cloud"]);
+    }
+    if how.typed {
+        ask["typed_here"] = json!(true);
     }
     if let Some(place) = sprout.place.as_deref() {
         if !place.starts_with('/') && !plain(place) {
@@ -148,18 +152,17 @@ fn unknown(said: String) -> Asked {
 }
 
 /// Asks the daemon listening at `socket` to have `sprout` started,
-/// on a cloud machine or with no such need, which it has `within`
-/// to answer.
+/// asked as `how` says, which it has `within` to answer.
 pub(super) fn ask(
     socket: Option<&Path>,
     asks: Asks,
-    (sprout, cloud): (&Sprout, Cloud),
+    (sprout, how): (&Sprout, How),
     within: Duration,
 ) -> Asked {
     let Some(socket) = socket else {
         return Asked::Absent("no runtime folder is named for agents to listen in".into());
     };
-    let request = match request(asks, sprout, cloud) {
+    let request = match request(asks, sprout, how) {
         Ok(request) => request,
         Err(why) => return Asked::Absent(why),
     };
@@ -239,7 +242,7 @@ mod tests {
 
     use test_pace::Timed;
 
-    use super::super::tests::mend;
+    use super::super::tests::{mend, unsaid};
     use super::super::{UNPLACED, by_either};
     use super::*;
     use crate::cells::tests::work;
@@ -314,7 +317,7 @@ mod tests {
     /// Asks the daemon for work as the window first asks all work:
     /// on a cloud machine.
     fn ask(socket: Option<&Path>, asks: Asks, sprout: &Sprout, within: Duration) -> Asked {
-        super::ask(socket, asks, (sprout, Cloud::Needed), within)
+        super::ask(socket, asks, (sprout, unsaid(Cloud::Needed)), within)
     }
 
     fn into(place: &str) -> Sprout {
@@ -556,14 +559,14 @@ mod tests {
     fn work_with_no_need_for_a_cloud_machine_is_asked_of_the_daemon_into_no_place_s_name() {
         // The daemon takes a place by its name only for work that
         // starts elsewhere than here, and would refuse this one.
-        let named = request(work(), &into("none"), Cloud::Unasked);
+        let named = request(work(), &into("none"), unsaid(Cloud::Unasked));
         let by_name = "agents takes a place by its name only for work that needs a cloud \
             machine, and none is asked with no such need";
         assert_eq!(named, Err(by_name.to_owned()), "a name, no such need");
-        let needing = request(work(), &into("none"), Cloud::Needed);
+        let needing = request(work(), &into("none"), unsaid(Cloud::Needed));
         let folder = needing.map(|ask| ask["folder"].clone());
         assert_eq!(folder, Ok(json!("none")), "a name, a cloud machine needed");
-        let whole = request(work(), &into("/home/joel/src/reef"), Cloud::Unasked);
+        let whole = request(work(), &into("/home/joel/src/reef"), unsaid(Cloud::Unasked));
         let line = json!({"id": 1, "ask": "sprout", "text": "mend the gate's hinge",
             "folder": "/home/joel/src/reef", "realm": "work"});
         assert_eq!(whole, Ok(line), "a whole path, no such need");

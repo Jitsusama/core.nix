@@ -11,7 +11,13 @@
 //! line (`surface`, as the node's key is named); no other is sent. A
 //! start of that line's may also name the id its hypha is made as
 //! (`quest_as`), which the void's program minted for it, so the line
-//! can say the cell's address before the cell is up.
+//! can say the cell's address before the cell is up. An ask may say
+//! as well that the person typed its words at the surface's own prompt
+//! (`typed_here`, as the node's key is named): the boolean true says
+//! so and nothing else does, and it is written to the node only of a
+//! surface proved to have such a prompt, the shell or a portal. What
+//! the words are is the node's to judge, which keeps the word in the
+//! start's mark and refuses it of a link alone.
 //!
 //! A portal asks the same ask. What the node says is passed whole:
 //! where it started the work (`sprouted`), and a refusal its judging
@@ -101,6 +107,12 @@ pub const UNNAMED: &str = "agents: the node here reads no `quest_as` on a sprout
      node is updated keeps it; no more of these are told of until the agents daemon starts \
      again";
 
+/// What the journal is told, once, where the node here read a sprout
+/// only without the word that its words were typed.
+pub const UNTYPED: &str = "agents: the node here reads no `typed_here` on a sprout, so new \
+     work whose words the person typed starts with nothing vouching them theirs; told once \
+     until the agents daemon starts again";
+
 /// The codes a sprout that asked no node is refused by, beside
 /// `unsprouted` for one that says no sprout the node could take.
 const UNPROVED: &str = "unproved";
@@ -112,6 +124,9 @@ static UNSURFACED_TOLD: AtomicBool = AtomicBool::new(false);
 
 /// Whether the journal was told [`UNNAMED`] since the daemon began.
 static UNNAMED_TOLD: AtomicBool = AtomicBool::new(false);
+
+/// Whether the journal was told [`UNTYPED`] since the daemon began.
+static UNTYPED_TOLD: AtomicBool = AtomicBool::new(false);
 
 /// The longest id a node carries for a hypha (mycelium's `quest` key).
 const LONGEST_ID: usize = 40;
@@ -266,16 +281,24 @@ fn elsewhere_realm(said: &Value, node: &Path) -> Option<Value> {
 /// (asker.rs), and `node` is the realm's, none where this machine runs no
 /// node. A node from before a sprout said its surface is told of in the
 /// journal once ([`UNSURFACED`]), and so is one from before a sprout
-/// named the id its hypha is made as ([`UNNAMED`]).
+/// named the id its hypha is made as ([`UNNAMED`]) or said its words
+/// were typed ([`UNTYPED`]).
 pub fn answer(said: &Value, asker: Result<&str, String>, node: Option<&Path>) -> Value {
     answered(said, asker, node, &mut |line| {
-        let told = if line == UNNAMED {
-            &UNNAMED_TOLD
-        } else {
-            &UNSURFACED_TOLD
-        };
-        once(told, || eprintln!("{line}"));
+        once(flag_of(line), || eprintln!("{line}"));
     })
+}
+
+/// What holds whether the journal was told `line`, one of the three it
+/// is told of a node that reads a sprout only without a word.
+fn flag_of(line: &str) -> &'static AtomicBool {
+    if line == UNNAMED {
+        &UNNAMED_TOLD
+    } else if line == UNTYPED {
+        &UNTYPED_TOLD
+    } else {
+        &UNSURFACED_TOLD
+    }
 }
 
 /// Does `say` the first time `told` is asked of, and never after.
@@ -301,8 +324,11 @@ fn left(patience: Duration, spent: Duration) -> Duration {
 /// A start of the talk line's that names the id its hypha is made as is
 /// written with that first, and without it where the node couldn't read
 /// it, told as [`UNNAMED`] by the same rule, before its surface goes.
-/// No other answer is asked again, a silence least of all, since the
-/// work may have begun.
+/// A start that says its words were typed says so first of all, and is
+/// written without the word where the node couldn't read it, told as
+/// [`UNTYPED`]: it then starts with nothing vouching its words, and is
+/// never refused for the word by this daemon. No other answer is asked
+/// again, a silence least of all, since the work may have begun.
 fn answered(
     said: &Value,
     asker: Result<&str, String>,
@@ -316,6 +342,7 @@ fn answered(
         Ok(surface) => surface,
         Err(why) => return coded(UNPROVED, &why),
     };
+    let typed = typed_here(said, surface);
     let surface = door(said, surface);
     if let Some(elsewhere) = elsewhere_realm(said, node) {
         return elsewhere;
@@ -335,21 +362,23 @@ fn answered(
         PATIENCE
     };
     let began = Instant::now();
-    let worded = surfaced(&request, surface);
-    // Each way the sprout is written after the first, the fullest
-    // first, with what the journal is told where the node read that one
-    // and not the one before.
-    let mut again = vec![(&request, UNSURFACED)];
-    let named = id.map(|id| {
-        let mut named = worded.clone();
-        named["Sprout"]["quest_as"] = json!(id);
-        named
-    });
-    if named.is_some() {
-        again.insert(0, (&worded, UNNAMED));
+    // The sprout as it is first written, the fullest, and each way it
+    // is written after, a word fewer each time, with what the journal
+    // is told where the node read that one and not the one before.
+    let mut first = surfaced(&request, surface);
+    let mut again = vec![(request, UNSURFACED)];
+    let words = [
+        ("quest_as", id.map(Value::from), UNNAMED),
+        ("typed_here", typed.then_some(Value::Bool(true)), UNTYPED),
+    ];
+    for (key, word, line) in words {
+        if let Some(word) = word {
+            again.insert(0, (first.clone(), line));
+            first["Sprout"][key] = word;
+        }
     }
-    let mut replied = asked(node, named.as_ref().unwrap_or(&worded), patience);
-    for (next, line) in again {
+    let mut replied = asked(node, &first, patience);
+    for (next, line) in &again {
         if !replied.as_ref().is_ok_and(unread) {
             break;
         }
@@ -389,6 +418,17 @@ fn door<'a>(said: &Value, proved: &'a str) -> &'a str {
     } else {
         proved
     }
+}
+
+/// Whether `said` says the person typed its words at the prompt of the
+/// surface `proved` of what asks: the boolean true of its own key and
+/// nothing else, and only of a surface that has such a prompt, the
+/// shell, for its launcher and its talk line, or a portal. It is read
+/// of what was proved and never of the door an ask says, and what the
+/// words are is left to the node.
+fn typed_here(said: &Value, proved: &str) -> bool {
+    let prompts = [asker::LAUNCHER, asker::PORTAL];
+    said["typed_here"] == Value::Bool(true) && prompts.contains(&proved)
 }
 
 /// `request`, a `Sprout`, saying the `surface` it comes from.

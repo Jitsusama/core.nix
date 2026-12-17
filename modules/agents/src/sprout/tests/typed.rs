@@ -82,6 +82,36 @@ fn only_the_boolean_true_of_the_asks_own_key_says_the_words_were_typed() {
     }
 }
 
+#[test]
+fn a_surface_with_no_prompt_of_the_persons_says_no_words_were_typed() {
+    // No sprout is proved a page's today (asker.rs); should one come
+    // to be, its ask's say is not enough.
+    let (lines, answer, _) = made_as("typed-page", "page", &typed(&json!({})), vec![STARTED]);
+    assert_eq!(
+        said_typed(&lines[0]),
+        (None, &json!("page")),
+        "a page's ask that says the word is sent without it: {lines:?}"
+    );
+    assert_eq!(
+        answer["sprouted"]["held"],
+        json!("h1"),
+        "and it starts as any does"
+    );
+}
+
+#[test]
+fn each_line_the_journal_is_told_once_is_kept_apart_from_the_others() {
+    let lines = [UNSURFACED, UNNAMED, UNTYPED];
+    for (nth, line) in lines.iter().enumerate() {
+        for other in &lines[nth + 1..] {
+            assert!(
+                !std::ptr::eq(flag_of(line), flag_of(other)),
+                "one line told would keep the other from being told: {line} and {other}"
+            );
+        }
+    }
+}
+
 /// How a node from before the word answers a sprout that says its
 /// words were typed.
 const BEFORE_TYPED: &str =

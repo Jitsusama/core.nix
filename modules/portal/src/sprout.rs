@@ -23,6 +23,16 @@
 //! it of no surface of his, and a start says which of the two it
 //! was asked by.
 //!
+//! The work's words are said typed at the window's line
+//! (`--typed-here`, and `typed_here` to the daemon): each line of
+//! `:Sprout` is one he typed and sent himself, and the node keeps
+//! that in the start's mark, so the session it starts can take its
+//! first words as his. A link alone is never said so, which the
+//! node reads as no words of his (typed.rs). Work refused for the
+//! word, as where the node can't see his login ask it, is asked
+//! once more without it and the journal told why: it starts with
+//! nothing vouching its words, and is never refused for them.
+//!
 //! The work is asked to need a cloud machine (`--need=cloud`), since
 //! the window has no word for a machine: the node weighs how new a
 //! room's image is only for work that needs a cloud machine, so a
@@ -69,7 +79,6 @@ use crate::journal::{self, Journal};
 use crate::shell::{self, Unanswered};
 
 mod agents;
-#[cfg(test)]
 mod typed;
 
 /// The node's own command, as Joel's machines have it on their path.
@@ -178,19 +187,32 @@ enum Cloud {
     Unasked,
 }
 
+/// What has the node keep that the work's words were typed where
+/// it was asked.
+const TYPED: &str = "--typed-here";
+
+/// How work is asked: whether it is to need a cloud machine, and
+/// whether its words are said typed at the window's line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct How {
+    cloud: Cloud,
+    typed: bool,
+}
+
 /// The words after the command's name that ask for `sprout`, of the
-/// node the window reads its cells from, on a cloud machine where
-/// `cloud` says so.
-fn words(asks: Asks, sprout: &Sprout, cloud: Cloud) -> Vec<String> {
+/// node the window reads its cells from, on a cloud machine and its
+/// words typed where `how` says so.
+fn words(asks: Asks, sprout: &Sprout, how: How) -> Vec<String> {
     let socket = asks.socket.map(|socket| ["--socket", socket]);
     let realm = asks.realm.map(|realm| ["--realm", realm]);
     // One word with its `=`, so a place that opens with a dash is
     // the option's value and never an option.
     let place = sprout.place.as_ref().map(|place| format!("--in={place}"));
     let named = socket.into_iter().chain(realm).flatten();
-    let needs = (cloud == Cloud::Needed).then_some(NEEDS);
+    let needs = (how.cloud == Cloud::Needed).then_some(NEEDS);
+    let typed = how.typed.then_some(TYPED);
     let asked = named.chain(["sprout", "-o", "json"]).chain(needs);
-    let asked = asked.map(str::to_owned);
+    let asked = asked.chain(typed).map(str::to_owned);
     let work = ["--".to_owned(), sprout.words.clone()];
     asked.chain(place).chain(work).collect()
 }
@@ -214,9 +236,11 @@ pub fn start(asks: Asks, sprout: &Sprout) -> Result<Started, Vec<String>> {
     by_either(door.as_deref(), mycelium, &journal, asks, sprout, from)
 }
 
-/// Asks for the work on a cloud machine, as `start` does, and once
-/// more with no such need where the node says no cloud machine
-/// takes it and none is made for it, telling `journal` why.
+/// Asks for the work on a cloud machine, its words said typed
+/// here unless they are a link alone, as `start` does; once more
+/// without that word where it is refused for it, and once more
+/// with no such need where the node says no cloud machine takes
+/// it and none is made for it, telling `journal` why each time.
 fn by_either(
     door: Option<&Path>,
     mycelium: Command,
@@ -225,14 +249,27 @@ fn by_either(
     sprout: &Sprout,
     from: Option<&Path>,
 ) -> Result<Started, Vec<String>> {
-    let again = twin(&mycelium);
-    let needing = (sprout, Cloud::Needed);
-    match by_road(door, mycelium, journal, asks, needing, from) {
-        Err(why) if cloudless(&why) => {
-            journal.sprouted_with_no_cloud(&why[1..].join(" "));
-            by_road(door, again, journal, asks, (sprout, Cloud::Unasked), from)
+    let mut how = How {
+        cloud: Cloud::Needed,
+        typed: typed::here(sprout),
+    };
+    // Each refusal asked again of leaves a word out for good, so
+    // the work is asked three times at most.
+    let mut command = mycelium;
+    loop {
+        let again = twin(&command);
+        match by_road(door, command, journal, asks, (sprout, how), from) {
+            Err(why) if how.typed && typed::refused(&why) => {
+                journal.sprouted_unvouched(&why[1..].join(" "));
+                how.typed = false;
+            }
+            Err(why) if how.cloud == Cloud::Needed && cloudless(&why) => {
+                journal.sprouted_with_no_cloud(&why[1..].join(" "));
+                how.cloud = Cloud::Unasked;
+            }
+            answered => return answered,
         }
-        answered => answered,
+        command = again;
     }
 }
 
@@ -258,7 +295,7 @@ fn by_road(
     mycelium: Command,
     journal: &Journal,
     asks: Asks,
-    sprout: (&Sprout, Cloud),
+    sprout: (&Sprout, How),
     from: Option<&Path>,
 ) -> Result<Started, Vec<String>> {
     match agents::ask(door, asks, sprout, agents::ANSWERS) {
@@ -271,16 +308,15 @@ fn by_road(
 }
 
 /// Asks as `start` does of the command `mycelium` runs, which has
-/// `within` to answer, for the work on a cloud machine or with no
-/// such need.
+/// `within` to answer, for the work as `how` says it is asked.
 fn asked(
     mut mycelium: Command,
     asks: Asks,
-    (sprout, cloud): (&Sprout, Cloud),
+    (sprout, how): (&Sprout, How),
     from: Option<&Path>,
     within: Duration,
 ) -> Result<Started, Vec<String>> {
-    mycelium.args(words(asks, sprout, cloud));
+    mycelium.args(words(asks, sprout, how));
     // A folder that has gone since the node said it would stop the
     // command running at all, and say nothing of why.
     if let Some(folder) = from.filter(|folder| folder.is_dir()) {
@@ -428,10 +464,17 @@ mod tests {
         }
     }
 
-    /// The words that ask for work as the window first asks all
-    /// work: on a cloud machine.
+    /// Work asked so of a cloud machine, its words not said typed,
+    /// as a link alone is asked.
+    pub(super) fn unsaid(cloud: Cloud) -> How {
+        let typed = false;
+        How { cloud, typed }
+    }
+
+    /// The words that ask for work on a cloud machine, as the
+    /// window first asks all work.
     fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
-        super::words(asks, sprout, Cloud::Needed)
+        super::words(asks, sprout, unsaid(Cloud::Needed))
     }
 
     /// Asks the command for work so.
@@ -442,7 +485,13 @@ mod tests {
         from: Option<&Path>,
         within: Duration,
     ) -> Result<Started, Vec<String>> {
-        super::asked(mycelium, asks, (sprout, Cloud::Needed), from, within)
+        super::asked(
+            mycelium,
+            asks,
+            (sprout, unsaid(Cloud::Needed)),
+            from,
+            within,
+        )
     }
 
     /// What an answer says of work asked into a zone.
