@@ -1613,10 +1613,12 @@ Such a sense is told how that change
 stands, the same way, once a receptor next says it, moved or not, by
 a saying that may wake its cell as a move does; a sense that stood
 before is told then only what moved, and nothing where nothing did.
-Every change that rested is such a one as a node starts. All of this
-holds while a receptor makes its rounds: of a change something senses
-whose receptor fails or isn't due, a sense newly taken is told at
-once what the last round read. A sense of one change is ended
+Every change that rested is such a one as a node starts. So is a
+change whose receptor has let twice the time pass that it took between
+its last two sayings of it, a minute at the least, as one that fails
+or is held back does. A change said once yet has no such time, and one
+that ended is said no more, so a sense newly taken is told at once
+what the last round read of either. A sense of one change is ended
 once that change is; a sense above it goes on. A sense its source can
 never answer is refused as it is gathered, saying why.
 

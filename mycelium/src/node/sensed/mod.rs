@@ -113,8 +113,9 @@ struct Kept {
     fields: Fields,
     /// Whether it is over, merged or closed.
     ended: bool,
-    /// When a receptor last said it, in milliseconds since the epoch.
-    said: i64,
+    /// When a receptor last said it, and how long it took between
+    /// that saying and the one before ([`unsensed::Said`]).
+    said: unsensed::Said,
     /// The node's count as it last moved, which no other unit held
     /// moved at.
     moved: u64,
@@ -137,15 +138,20 @@ struct Kept {
 /// Lets go of each of `units` no receptor said within a [`SAID_WITHIN`]
 /// before `now`, first holding one said after `now` as said at it:
 /// only a planted file or a clock since set back says so, and neither
-/// keeps it longer than a saying now would. Whether any moved.
+/// keeps it longer than a saying now would. Each its receptor has
+/// stopped saying, short of its ending, is marked as lying unsensed
+/// ([`unsensed::Said`]).
+/// Whether any moved.
 fn let_go(units: &mut BTreeMap<Unit, Kept>, now: i64) -> bool {
     let mut moved = false;
-    for kept in units.values_mut().filter(|kept| kept.said > now) {
-        kept.said = now;
-        moved = true;
+    for kept in units.values_mut() {
+        if kept.said.last > now {
+            (kept.said, moved) = (unsensed::Said::once(now), true);
+        }
+        kept.unsensed |= !kept.ended && kept.said.overdue(now);
     }
     let known = units.len();
-    units.retain(|_, kept| now.saturating_sub(kept.said) < SAID_WITHIN);
+    units.retain(|_, kept| now.saturating_sub(kept.said.last) < SAID_WITHIN);
     moved || units.len() != known
 }
 
