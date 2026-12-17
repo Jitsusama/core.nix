@@ -94,6 +94,22 @@ describe("asking the node whether it laid a steer", () => {
 		expect(one.entries[1]?.why).toMatch(/2-b\.json/);
 	});
 
+	it("keeps the node's nothing where the log can't be written", async () => {
+		const vouches = steerVouches(
+			{
+				env: {},
+				pi: {
+					appendEntry: () => {
+						throw new Error("the session's context is gone");
+					},
+				},
+				workerLink: undefined,
+			},
+			async () => ({ kind: "nothing" }),
+		);
+		expect(await vouches(ASKED)).toEqual({ kind: "nothing" });
+	});
+
 	it("says once a session that steers are read by name on an older node", async () => {
 		const one = session({ kind: "older" });
 		expect(await one.vouches(ASKED)).toEqual({ kind: "older" });

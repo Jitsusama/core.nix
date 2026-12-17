@@ -193,8 +193,12 @@ const NOT_A_REQUEST = "not a request";
 /** How an older node refuses one at a worker socket (mycelium's `wire::NO_SUCH_ASK`). */
 const NO_SUCH_ASK = "not an ask of the worker socket";
 
-/** What serde says of a request's name it lacks, after either opening. */
-const UNKNOWN_NAME = "unknown variant";
+/**
+ * What serde says of this request's name where a node lacks it, after
+ * either opening: the word itself, since a refusal may say back a
+ * file's name, which its writer chose.
+ */
+const UNKNOWN_NAME = "unknown variant `WasSteered`";
 
 /**
  * Whether `why` is a node refusing the word itself as one it doesn't

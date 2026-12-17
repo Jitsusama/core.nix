@@ -109,15 +109,25 @@ describe("a steer asked of at a worker socket", () => {
 		expect(standIn.connections[0]?.socket.destroyed, "still held").toBe(false);
 	});
 
-	it("is never written before the node holds the presence", async () => {
+	it("is never written before the node holds the presence, though the presence is said", async () => {
 		const standIn = await node(vouching('{"Ok":{"WasSteered":null}}'));
-		linked();
+		const session = linked();
 
+		expect(await link?.steered(ASKED), "with no presence said").toBeUndefined();
+		link?.present(presence());
 		expect(
 			await link?.steered(ASKED),
 			"said as never asked, so it may be asked again",
 		).toBeUndefined();
-		expect(standIn.connections, "no connection was opened for it").toEqual([]);
+		await answersRead(session);
+
+		expect(
+			standIn.connections.flatMap((on) => on.said).filter(asksSteered),
+			"the node is asked nothing of either",
+		).toEqual([]);
+		expect(await link?.steered(ASKED), "and once it holds it").toEqual({
+			kind: "nothing",
+		});
 	});
 
 	it("answers that no node was reached where the connection drops before its answer", async () => {

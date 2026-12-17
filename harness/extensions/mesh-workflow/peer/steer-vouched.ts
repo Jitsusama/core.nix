@@ -105,12 +105,18 @@ export function steerVouches(
 			if (byNameSaid) return vouching;
 			byNameSaid = true;
 		}
-		m.pi.appendEntry(STEER_UNVOUCHED, {
-			address: asked.address,
-			name: asked.name,
-			read: vouching.kind === "nothing" ? "unvouched" : "by-name",
-			why: WHY[vouching.kind](asked.name),
-		});
+		try {
+			m.pi.appendEntry(STEER_UNVOUCHED, {
+				address: asked.address,
+				name: asked.name,
+				read: vouching.kind === "nothing" ? "unvouched" : "by-name",
+				why: WHY[vouching.kind](asked.name),
+			});
+		} catch {
+			// A session ended while its node answered has no log to say it
+			// in: the answer stands, where a throw would read as no node
+			// answering and a steer no node vouched for be read by name.
+		}
 		return vouching;
 	};
 }
