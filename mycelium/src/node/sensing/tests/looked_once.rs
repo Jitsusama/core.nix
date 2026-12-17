@@ -81,6 +81,57 @@ async fn a_session_at_rest_that_says_nothing_new_is_not_looked_below_again() {
     );
 }
 
+/// Looks twice at the session `aaaaaa` while its presence says it
+/// is in `state`, a fenced command showing below its pi between the
+/// two, and tells the strictest fence the node then saw it in: none
+/// where the second look answered it as it was looked at.
+async fn seen_at_the_look_after(state: &str) -> Kind {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, open) = looking(dir.path());
+    let tern = format!("{TERN}/12");
+    says(&shared, Some(state), &[&tern]);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(seen_in(&shared), Kind::None, "it shows no fence");
+
+    fences_a_command(dir.path());
+    shared.gather_senses_once(&open).await;
+    seen_in(&shared)
+}
+
+// A pi between runs says it is listening: that is the word of a
+// session at rest on every machine, and the one the look keeps most
+// of its sessions by.
+#[tokio::test]
+async fn a_session_that_says_it_listens_rests() {
+    assert_eq!(
+        seen_at_the_look_after("listening").await,
+        Kind::None,
+        "it listens and said nothing new, so it is answered as it was looked at"
+    );
+}
+
+// A pi between runs with something standing for its person says it
+// is waiting: it runs nothing while it waits.
+#[tokio::test]
+async fn a_session_that_says_it_waits_rests() {
+    assert_eq!(
+        seen_at_the_look_after("waiting").await,
+        Kind::None,
+        "it waits and said nothing new, so it is answered as it was looked at"
+    );
+}
+
+// A pi its person paused says so, and one paused in no run runs
+// nothing until the pause is lifted, which its presence then says.
+#[tokio::test]
+async fn a_session_that_says_it_is_paused_rests() {
+    assert_eq!(
+        seen_at_the_look_after("paused").await,
+        Kind::None,
+        "it is paused and said nothing new, so it is answered as it was looked at"
+    );
+}
+
 // A session answered as it was looked at is in the look's answer
 // still: left out of it, its cell would be refused what the
 // unfenced may sense as one showing no fence.

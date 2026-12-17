@@ -42,6 +42,24 @@ async fn a_session_that_says_no_state_is_looked_below_at_every_look() {
     assert_eq!(seen_in(&shared), Kind::Fence, "what runs below it is seen");
 }
 
+// A presence says a session at rest listens, waits or is paused.
+// `idle` is the node's own word for such a session, which no pi
+// writes: one that says it is in a state the look doesn't know is
+// looked below at every look, as one that says none is.
+#[tokio::test]
+async fn a_session_that_says_a_state_no_pi_writes_is_looked_below_at_every_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, open) = looking(dir.path());
+    let tern = format!("{TERN}/12");
+    says(&shared, Some("idle"), &[&tern]);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(seen_in(&shared), Kind::None, "it shows no fence");
+
+    fences_a_command(dir.path());
+    shared.gather_senses_once(&open).await;
+    assert_eq!(seen_in(&shared), Kind::Fence, "what runs below it is seen");
+}
+
 // A session that comes to work says so, and that word is a move of
 // its presence: the look after looks below it.
 #[tokio::test]
