@@ -46,7 +46,7 @@ const approved = (over: object = {}) => ({
 	ref: "world#3101",
 	what: "Approved Harbour/world#3101",
 	approval: {
-		change: "https://github.com/Harbour/world/pull/3101",
+		change: "https://github.com/Harbour/wharf/pull/3101",
 		review: "77",
 		...over,
 	},

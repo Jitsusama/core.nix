@@ -1709,7 +1709,7 @@ fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
     // the oldest then go, said, as when too many wait on one link.
     let let_go: Vec<String> = (store.take_waited(machine, None).into_iter())
         .filter_map(|(came, id, body)| waiting.hold(came, id, body))
-        .map(|id| id_said(&id))
+        .map(|(_, id, _)| id_said(&id))
         .collect();
     let ids: Vec<String> = waiting.ids().iter().map(|id| id_said(id)).collect();
     if !ids.is_empty() {
@@ -4253,7 +4253,7 @@ impl<S: Store> End<S> {
             // were given. One from an end yet to say what it declares
             // is no worker's.
             Frame::Hypha { .. } if self.hears_a_worker() => None,
-            Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no quest for")),
+            Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no hypha for")),
             // A sibling room's run is judged as it's answered
             // ([`Self::run_for_a_sibling`]), by the word of the end
             // that made this machine, and one a worker this machine
@@ -4765,25 +4765,6 @@ impl<S: Store> End<S> {
         self.let_go_said(let_go);
     }
 
-    /// Says `let_go`, the oldest of a worker's messages that waited, let
-    /// go for one more where too many wait.
-    fn let_go_said(&self, let_go: Option<String>) {
-        if let Some(let_go) = let_go {
-            said!(
-                "{}",
-                refusal_said(
-                    &format!(
-                        "{} said {}, which waited for its sender's presence behind {} more",
-                        self.other,
-                        id_said(&let_go),
-                        waiting::MOST
-                    ),
-                    "so it isn't taken"
-                )
-            );
-        }
-    }
-
     /// Judges again each of a worker's messages that wait for their
     /// sender's presence: one whose sender holds one now is taken as it
     /// would have been, and said, one refused for another reason is let
@@ -4841,18 +4822,7 @@ impl<S: Store> End<S> {
             // though a presence comes before the look that would let
             // it go.
             if !waiting::waits_on(came, now) {
-                let from = from.unwrap_or("no session");
-                let why = match name.as_ref().and_then(|name| named.elsewhere.get(name)) {
-                    Some((session, machine)) => {
-                        self.taken_since(&id, from, session, machine.as_deref())
-                    }
-                    None => format!(
-                        "{} within {} s of it",
-                        self.without_presence(&id, from),
-                        waiting::WAITS_FOR.as_secs()
-                    ),
-                };
-                said!("{}", refusal_said(&why, "so it isn't taken"));
+                self.let_go_at_its_time(&id, from, &named, &reading.presences);
                 continue;
             }
             if name.is_some_and(|name| !named.any.contains(&name) || named.untold(&name)) {
@@ -6517,7 +6487,7 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
-                going if !self.pacing.allows(&session, now, going.after(lightly)) => {
+                going if !self.pacing.allows(&session, now, &going, lightly) => {
                     continue;
                 }
                 _ => {}
@@ -6824,7 +6794,7 @@ impl<S: Store> End<S> {
         if !self.tells_maker() {
             return HashSet::new();
         }
-        let (stubs, left) = stubs::beside(&reading.presences, &self.other, &self.linked.there);
+        let (stubs, left) = stubs::beside(reading, &self.other, &self.linked.there);
         if left != std::mem::replace(&mut self.beside_left, left) && left > 0 {
             said!(
                 "{} is told of {} sessions living on machines {} links itself, and of \
@@ -7964,6 +7934,7 @@ mod tests {
     mod leaves;
     mod left_behind;
     mod lent_machine_starter;
+    mod let_go_told;
     pub(super) mod makers;
     mod marks_ahead;
     mod nobody_attends;
@@ -10998,6 +10969,7 @@ mod tests {
         write("s-first", "FIRST1");
         // Whatever this thread built before the links here is not theirs.
         built::taken("lives");
+        let looked = skiff.presence_looks();
         let mut ends = linked_to_each(&skiff, &FAR, "s-first").await;
         // A far end has heard of the first session before its link's
         // opening catch-up, where a link holding a message would judge
@@ -11011,15 +10983,9 @@ mod tests {
         }
         let (unknown, known) = (recent(0, "FIRST1", 1), recent(0, "FIRST1", 2));
         let last = recent(0, "FIRST1", 3);
-        // A link works out where sessions live only to judge a message,
-        // and skiff holds none yet: so the first to judge the one below
-        // builds, and the count is one at least.
-        assert_eq!(
-            built::taken("lives"),
-            0,
-            "no link works out where sessions live before it judges a message"
-        );
-        let looked = skiff.presence_looks();
+        // A link works out where sessions live as it tells of presence
+        // and as it judges a message, the first to ask of a reading: so
+        // the count is one at least, and no more than the readings.
         // For a peer known nowhere, which a link no worker's carries on.
         said(&unknown, "@NEWONE");
         for (_, lines, _) in &mut ends {
@@ -11029,8 +10995,8 @@ mod tests {
         let readings = 1 + skiff.presence_looks() - looked;
         assert!(
             (1..=readings).contains(&built),
-            "{} links judging one message worked out where sessions live {built} times \
-             over {readings} readings of presence",
+            "{} links telling of presence and judging one message worked out where \
+             sessions live {built} times over {readings} readings of presence",
             FAR.len()
         );
         // A session begun since lives here, by that address: the next
@@ -35241,7 +35207,7 @@ mod tests {
         let (pace, mut asking, answer) = pace_asking_after();
         let home = top_and_child(dir.path(), None);
         let attachments = home.quests.join(CHILD).join("attachments");
-        std::fs::create_dir_all(&attachments).expect("the quest's attachments made");
+        std::fs::create_dir_all(&attachments).expect("the hypha's attachments made");
         let notes = attachments.join("notes.md");
         std::fs::write(&notes, "as first written\n").expect("the notes written");
         let (mut lines, mut far_writing) = skiff_pacing(Memory::default(), home, pace);
@@ -44121,8 +44087,8 @@ mod tests {
         assert_eq!(
             answers.get(&1),
             Some(&Err(
-                "skiff answers tern for a quest it was given that is shared still, and for \
-                 one under such a quest, and this is neither. Nothing above a quest is \
+                "skiff answers tern for a hypha it was given that is shared still, and for \
+                 one under such a hypha, and this is neither. Nothing above a hypha is \
                  answered yet. Ask for a share of it"
                     .to_owned()
             )),
@@ -44224,7 +44190,7 @@ mod tests {
         assert_eq!(
             answer,
             Some(Err(
-                "tern's link is too old to read a quest's view".to_owned()
+                "tern's link is too old to read a hypha's view".to_owned()
             )),
             "an end that never said it reads a view is refused one, in words"
         );
@@ -44345,9 +44311,9 @@ mod tests {
         assert_eq!(
             started_for(&mut lines, &[1]).await.remove(&1),
             Some(Err(
-                "skiff answers no quest for tern until it says what it declares".to_owned()
+                "skiff answers no hypha for tern until it says what it declares".to_owned()
             )),
-            "an end yet to say what it declares is answered no quest"
+            "an end yet to say what it declares is answered no hypha"
         );
         let declared = [tern_declaring(Some(declares(false))), quest_asked(2, given)];
         says(&mut far_writing, &declared).await;
@@ -44378,7 +44344,7 @@ mod tests {
         assert_eq!(
             started_for(&mut lines, &[1]).await.remove(&1),
             Some(Err("skiff answers no quest over this link".to_owned())),
-            "a link whose end holds no node's socket answers no quest"
+            "a link whose end holds no node's socket answers no hypha"
         );
     }
 
@@ -44556,7 +44522,7 @@ mod tests {
     }
 
     /// What skiff tells a room beside it of a quest it doesn't reach.
-    const BESIDE: &str = "skiff answers tern, a machine beside it, for a quest skiff shares \
+    const BESIDE: &str = "skiff answers tern, a machine beside it, for a hypha skiff shares \
                           still that the machine that made skiff said tern was given too or \
                           reaches, and this is none. Ask the machine that gave it";
 

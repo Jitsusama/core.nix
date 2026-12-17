@@ -438,7 +438,7 @@ describe("git that pi runs outside the sandbox", () => {
 	});
 
 	// Joel, 17:46 on 2 December: a room is held to the desktop's bar, so
-	// pi's git accepts its checkouts and World trees under any fence.
+	// pi's git accepts its checkouts and Wharf trees under any fence.
 	it("accepts a room's checkouts and trees under a fence, and nothing else there", async () => {
 		const room = join(home, "room");
 		const checkout = repository("room/src/core.nix");
@@ -455,7 +455,7 @@ describe("git that pi runs outside the sandbox", () => {
 		mkdirSync(join(room, "world.git", "objects"), { recursive: true });
 		for (const [path, what] of [
 			[checkout, "a room's checkout"],
-			[laneTree, "a World tree in the room's trees"],
+			[laneTree, "a Wharf tree in the room's trees"],
 		] as const) {
 			expect(gitRun(path, ["status"], fenced), what).toEqual(
 				asOnARoom(...STATUS),

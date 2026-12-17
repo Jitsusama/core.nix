@@ -276,7 +276,7 @@ fn refusal(commit: &str, owed: &Owed, root: &Path) -> String {
             said,
             " By the subtests that reach the change: {}; send them with run-subtests --there \
              NAME WORDS, which keeps their pass and with no words runs nothing, or run the \
-             test whole.",
+             test whole. `merge-net needs` says which files or area named each.",
             owed.subtests.join(" ")
         );
     }
@@ -591,6 +591,7 @@ mod tests {
         for part in [
             "To run whole: vm-a vm-b;",
             "By the subtests that reach the change: vm-c;",
+            "or run the test whole. `merge-net needs` says which files or area named each.",
             "0123456789ab ",
             "nix-offload there --here . checks.x86_64-linux.NAME",
             "run-subtests --there NAME WORDS",

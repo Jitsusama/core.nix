@@ -65,7 +65,7 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
             .expect("the reader's run");
         assert_eq!(
             refused,
-            json!({"Err": "this node can't read its quest store now; ask again"}),
+            json!({"Err": "this node can't read its store of hyphae now; ask again"}),
             "{ask} is refused as its own store's to answer"
         );
     }
@@ -79,7 +79,7 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
     let lacked = asking(&alone, json!({"Hyphae": {"quest": LATER}})).await;
     assert_eq!(
         lacked.expect("the reader's run"),
-        json!({"Err": "this node's index holds no such quest"}),
+        json!({"Err": "this node's index holds no such hypha"}),
         "a quest beside the one left out"
     );
 
@@ -110,7 +110,7 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
     let again = asking(&alone, ask.clone()).await.expect("the reader's run");
     assert_eq!(
         again,
-        json!({"Err": "this node can't read its quest store now; ask again"}),
+        json!({"Err": "this node can't read its store of hyphae now; ask again"}),
         "left out once more"
     );
     fs::remove_file(store.join(OSPREY).join("README.md")).expect("its README gone");
@@ -119,7 +119,7 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
     let unheld = asking(&alone, ask).await.expect("the reader's run");
     assert_eq!(
         unheld,
-        json!({"Err": "this node's index holds no such quest"}),
+        json!({"Err": "this node's index holds no such hypha"}),
         "one let go is no longer a store that can't be read"
     );
 }
@@ -150,7 +150,7 @@ async fn a_document_is_refused_as_its_record_is_where_the_index_cant_say_its_que
     let (mut lines, _writing) = dialled(&machine, &carry).await;
     let mut alone = machine.clone();
     alone.lends_from = None;
-    let cant = json!({"Err": "this node can't read its quest store now; ask again"});
+    let cant = json!({"Err": "this node can't read its store of hyphae now; ask again"});
     let document = json!({"Hyphae": {"quest": OSPREY, "document": "README.md"}});
 
     let first = asking(&alone, document.clone()).await;

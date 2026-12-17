@@ -47,6 +47,8 @@ use super::tree_again::Tree;
 use crate::declared::Declared;
 use crate::wire::Start;
 
+pub(in crate::node) mod of;
+
 /// How much longer a sprout carrying a zone waits for its session to be
 /// present than one carrying none, since a room cuts its tree before pi
 /// starts: a cold cut of a many-zoned repository's zone on a room took
@@ -120,7 +122,7 @@ const CUTS_OR_ENDS: &str = cuts_or!(
 /// The words each run of a start carrying `zone` goes `within`, as
 /// `declared` has it: a launcher's, then, where the machine declares how
 /// to cut a tree and `zone` is one ([`is_a_zone`]), the words that cut a
-/// tree of its own and begin in it ([`begun_in_a_tree_cut`]): named
+/// tree of its own and begin in it ([`CUTS_AND_ENTERS`]): named
 /// afresh, or by the name `kept` where the node begins again a
 /// session that ran in a tree ([`super::tree_again`]), so the cut
 /// takes up the tree that stands. No other word names a tree, and
@@ -148,19 +150,15 @@ pub(super) fn within_as_declared(
     (within, launched, runs_as): (Vec<String>, bool, Option<u32>),
     kept: Option<&str>,
 ) -> (Vec<String>, Option<Tree>, Option<std::path::PathBuf>) {
-    let Some((cut, zone)) = cuts_for(declared, start.zone.as_deref(), launched) else {
+    let Some((cut, zone, of)) = cuts_for(declared, start.zone.as_deref(), launched) else {
         let (within, own) = within_own(declared, start, runs_as, within);
         return (within, None, own.map(Path::to_owned));
     };
     let name = kept.map_or_else(crate::sprout::sprout_id, str::to_owned);
-    let cutting = if nowhere {
-        cut_by(CUTS_OR_ENDS, (cut, &name, zone), &[])
-    } else {
-        begun_in_a_tree_cut(cut, &name, zone, &[])
-    };
-    let zone = zone.to_owned();
+    let words = [CUTS_AND_ENTERS, CUTS_OR_ENDS][usize::from(nowhere)];
+    let cutting = cut_by(words, (cut, &name, zone), &[]);
     let within = within.into_iter().chain(cutting).collect();
-    (within, Some(Tree { name, zone }), None)
+    (within, Some(of.named(name)), None)
 }
 
 /// Whether a start carrying `zone` has its tree cut, as
@@ -174,20 +172,21 @@ pub(super) fn cuts_a_tree(
     cuts_for(declared, zone, launched).is_some()
 }
 
-/// The program `declared` cuts a tree with and the zone it cuts for, as
-/// [`within_as_declared`] has them, where it cuts one.
+/// The program `declared` cuts a tree with, the word it is given and
+/// what that asks a tree of ([`of::of`]), where it cuts one.
 fn cuts_for<'a>(
     declared: Option<&'a Declared>,
     zone: Option<&'a Path>,
     launched: bool,
-) -> Option<(&'a Path, &'a Path)> {
-    let cut = declared.and_then(|declared| declared.trees.as_ref())?;
-    let zone = zone.filter(|zone| is_a_zone(zone))?;
-    launched.then_some((cut.cut.as_path(), zone))
+) -> Option<(&'a Path, &'a Path, of::CutOf)> {
+    let trees = declared.and_then(|declared| declared.trees.as_ref())?;
+    let of = zone.and_then(of::of)?;
+    launched.then_some((of::program(trees, &of)?, zone?, of))
 }
 
 /// `command`, begun in a tree called `name` that `cut` cuts for `zone`
 /// ([`CUTS_AND_ENTERS`]), through `sh` on the account's own path.
+#[cfg(test)]
 pub(super) fn begun_in_a_tree_cut(
     cut: &Path,
     name: &str,

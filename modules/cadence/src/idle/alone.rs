@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn the_quests_are_read_where_the_harness_keeps_them() {
-        let data = Path::new("/world/node/share");
+        let data = Path::new("/srv/node/share");
         let store = "/somewhere/else/quests";
         assert_eq!(
             quests(Some(PathBuf::from(store)), data),

@@ -84,8 +84,8 @@ const unused = (method: string) => async (): Promise<never> => {
  */
 const proposal: Change = {
 	ref: {
-		provider: "meteorite",
-		repo: { key: "meteorite:quay/world" },
+		provider: "elsewhere",
+		repo: { key: "elsewhere:quay/world" },
 		id: "438",
 		label: "quay/world#438",
 	},
@@ -112,7 +112,7 @@ const PUSHED = "0f3c9a1d7e2b4c6a8d0e1f2a3b4c5d6e7f8a9b0c";
  */
 function mergingProvider(
 	read: () => Change = () => proposal,
-	forge = "meteorite",
+	forge = "elsewhere",
 	id = forge,
 	lands = false,
 ) {
@@ -167,7 +167,7 @@ function mergingProvider(
  * Name `command` as the stub repo's merge gate in the package config,
  * on the forge `forge` names, its base queued when `queued` says.
  */
-function gateIs(command: string, forge = "meteorite", queued = false): void {
+function gateIs(command: string, forge = "elsewhere", queued = false): void {
 	mkdirSync(dirname(packageConfigPath()), { recursive: true });
 	const gate = { command, minutes: 1, ...(queued ? { base: "queued" } : {}) };
 	writeFileSync(

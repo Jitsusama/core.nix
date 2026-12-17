@@ -2,6 +2,11 @@
 
 What `../folders.rs` keeps apart from itself, each a module of it:
 
+- `cases.rs`: what the store asks of the crate's own cases on every
+  machine, where one machine's read alone would refuse them: a case
+  that asks for the store's changes runs in a runtime, which a Mac's
+  read needs and a Linux's, the gate's, would let by. In a node's
+  build it does nothing.
 - `gone.rs`: the sessions another machine ran whose presence was let
   go here, kept a week beside the claims, so one that ended there is
   still known by who ran it. They are kept between asks as the

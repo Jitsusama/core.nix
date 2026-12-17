@@ -5,6 +5,7 @@
   each path that went from what was handed on; hands it a nar no narinfo names only at a later
   run, once its seconds have passed, and never one a narinfo names again; asks the store
   nothing; and takes nothing where names have been kept for less than its hours or never, no
-  main was handed on for within them, none names anything in the folder, the command fails,
-  what it keeps can't be read or another run holds what was handed on
+  main was first handed on for within them, as none is where a gate hands on for an old base,
+  none names anything in the folder, the command fails, what it or a run that hands on keeps
+  can't be read or another run holds what was handed on
 ''

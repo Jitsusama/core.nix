@@ -28,6 +28,14 @@ const report = (more: Partial<RunsReport> = {}): RunsReport => ({
 	...more,
 });
 
+/** A machine's `count` refusals of a run for `why`, a word of the count's. */
+const refusal = (machine: string, why: string, count: number) => ({
+	machine,
+	why,
+	says: "why, as the section says it",
+	count,
+});
+
 /** The line a node keeps as a run begins from `from` on `on`. */
 const began = (run: string, from: string, on: string) =>
 	JSON.stringify({
@@ -168,15 +176,16 @@ describe("the day's runs as a count a run from another machine may read", () => 
 		]);
 	});
 
-	it("says what each machine's node refused at its own socket, and how many counted", () => {
+	it("says what each machine's node refused and why, as a word, and how many counted", () => {
 		const counted = runsCounted(
 			report({
 				there: {
-					by: new Map([
-						["a made machine", 7],
-						["tern", 2],
-						["wren", 1],
-					]),
+					by: [
+						refusal("a made machine", "names-no-machine", 7),
+						refusal("tern", "asker-strict", 2),
+						refusal("tern", "worker-not-given-it", 2),
+						refusal("wren", "names-no-machine", 1),
+					],
 					counted: 3,
 					uncounted: 9,
 				},
@@ -185,11 +194,30 @@ describe("the day's runs as a count a run from another machine may read", () => 
 			MACHINES,
 		);
 		expect(counted.rows).toEqual([
-			{ kind: "refused-there", machine: "a made machine", count: 7 },
-			{ kind: "refused-there", machine: "tern", count: 2 },
-			{ kind: "refused-there", machine: "another machine", count: 1 },
+			{
+				kind: "refused-there",
+				machine: "a made machine",
+				why: "names-no-machine",
+				count: 7,
+			},
+			{ kind: "refused-there", machine: "tern", why: "asker-strict", count: 2 },
+			{
+				kind: "refused-there",
+				machine: "tern",
+				why: "worker-not-given-it",
+				count: 2,
+			},
+			{
+				kind: "refused-there",
+				machine: "another machine",
+				why: "names-no-machine",
+				count: 1,
+			},
 			{ kind: "machines", counted: 3, uncounted: 9 },
 		]);
+		expect(
+			notHeld(counted.rows, wordsOf("runs-by-pair") ?? [], MACHINES),
+		).toBeUndefined();
 	});
 
 	it("holds the shape its folder takes, whatever sentence a node wrote", () => {
@@ -198,7 +226,11 @@ describe("the day's runs as a count a run from another machine may read", () => 
 				rows: [pair("skiff", "QEST-20261216-SKSS47", { began: 1 })],
 				failed: new Map([["/home/someone/secret was refused", 1]]),
 				refused: new Map([["Joel said so", 1]]),
-				there: { by: new Map([["a title", 1]]), counted: 1, uncounted: 0 },
+				there: {
+					by: [refusal("a title", "names-no-machine", 1)],
+					counted: 1,
+					uncounted: 0,
+				},
 			}),
 			DAY,
 			MACHINES,

@@ -67,7 +67,7 @@ Usage:
 
 Forms:
   --to     carry the sessions no pi runs and the trees no session
-           holds into the quest's handover, on the machine it leaves
+           holds into the hypha's handover, on the machine it leaves
   arrive   put one session's trees in place and place its file, on
            the machine it goes to; --by and --why tell it who
            carried it and why

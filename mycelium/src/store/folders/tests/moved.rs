@@ -32,16 +32,14 @@ const WITHIN: Duration = Duration::from_secs(30);
 /// Each case that asks for one runs in a runtime: a Mac, where no
 /// process can be watched, judges the sessions from a task as a
 /// store's changes are read, and refuses the read where no runtime
-/// stands. That task is never run, since the runtime has the one
-/// thread and no case awaits, so a Mac's case is told what a
-/// Linux's is: what the folder's watch tells. A case with no runtime
-/// is refused here on every machine, since the gate that weighs a
-/// change is a Linux's, whose read would let it by.
+/// stands. Each takes `#[tokio::test]` as it stands, whose runtime
+/// has the one thread: with no case awaiting, that task is never
+/// run, so a Mac's case is told what a Linux's is, what the
+/// folder's watch tells. One given more threads would be told by
+/// that task as well. A case with no runtime is refused by the
+/// store's own read on every machine, since the gate that weighs a
+/// change is a Linux's, whose read would else let it by.
 fn watched() -> (tempfile::TempDir, Folders, Changes) {
-    assert!(
-        tokio::runtime::Handle::try_current().is_ok(),
-        "a case that asks a store for its changes runs in a runtime, which a Mac's read needs"
-    );
     let (dir, store) = store();
     let changes = store.changes().expect("the store tells its changes");
     (dir, store, changes)
@@ -93,12 +91,13 @@ fn holds(store: &Folders, session: &str) -> bool {
     sessions(store).iter().any(|one| one == session)
 }
 
-// Its own fault: a watched store handed to a case with no runtime,
-// which passes on a Linux and fails only once a Mac builds it.
+// Its own fault: a read of a store's changes that lets a case with
+// no runtime by on a Linux, which fails only once a Mac builds it.
 #[test]
 #[should_panic(expected = "runs in a runtime, which a Mac's read needs")]
-fn a_case_with_no_runtime_is_refused_a_watched_store() {
-    let _refused = watched();
+fn a_case_with_no_runtime_is_refused_a_stores_changes() {
+    let (_dir, store) = store();
+    let _refused = store.changes();
 }
 
 // Its own fault: a write of the store's that names no file, so the

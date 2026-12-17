@@ -37,7 +37,7 @@ const OPENED: &str = "{\"Ok\":{\"Hypha\":{\"record\":{\"id\":\"QEST-20261208-OTH
 /// it reads no quest as it would at home, of this quest: as
 /// `src/link/hyphae/reach.rs` says it and a case of
 /// `src/link/tests/read_as_here.rs` holds it to, letter for letter.
-const ANY_CELL: &str = "A quest's open view is answered to any cell: `mycelium hyphae show \
+const ANY_CELL: &str = "A hypha's open view is answered to any cell: `mycelium hyphae show \
                         QEST-20261208-OTHER1 --open`";
 
 /// What the stand-in's node answers `line` where its hold reads the
@@ -218,7 +218,7 @@ fn the_call_a_session_refused_a_quest_is_told_reads_its_open_view_as_lettered() 
         ran.status.success()
             && printed.contains("QEST-20261208-OTHER1  Other work")
             && printed.contains("summary: what it leaves open"),
-        "the call runs as lettered and prints the quest's open view: {ran:?}"
+        "the call runs as lettered and prints the hypha's open view: {ran:?}"
     );
     let first = std::mem::take(&mut *asked.lock().expect("what was asked"));
     let [ask] = first.as_slice() else {
@@ -227,6 +227,6 @@ fn the_call_a_session_refused_a_quest_is_told_reads_its_open_view_as_lettered() 
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(ask).expect("an ask in JSON"),
         serde_json::json!({"Hyphae": {"quest": "QEST-20261208-OTHER1", "document": "open"}}),
-        "which opens with the ask for that quest's open view"
+        "which opens with the ask for that hypha's open view"
     );
 }

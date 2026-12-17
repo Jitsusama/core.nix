@@ -17,7 +17,18 @@ import {
 	lineNeedText,
 	lineSha,
 } from "../../../lib/mesh/line-need.ts";
-import { AT, BEYOND, MARKED, NOW, SUM, WITHIN, WORDS, world } from "./world.ts";
+import {
+	AT,
+	BEYOND,
+	MARKED,
+	NOW,
+	REF,
+	refOf,
+	SUM,
+	WITHIN,
+	WORDS,
+	world,
+} from "./world.ts";
 
 describe("the seeded case: a line that asks beyond its session's mission", () => {
 	it("goes to the mesh as a need in the person's words, whole", async () => {
@@ -39,7 +50,7 @@ describe("the seeded case: a line that asks beyond its session's mission", () =>
 		});
 	});
 
-	it("is counted as judged and as carried, by its sum and never its words", async () => {
+	it("is counted as judged and as carried, by its keyed sum and never its words or their plain sum", async () => {
 		const { counted, read } = world();
 
 		await read();
@@ -50,28 +61,30 @@ describe("the seeded case: a line that asks beyond its session's mission", () =>
 				mechanism: "line-judge",
 				fired: 1,
 				session: "session-a",
-				ref: SUM,
+				ref: REF,
 			},
 			{
 				at: "2026-12-16T04:25:12.300Z",
 				mechanism: "line-need",
 				fired: 1,
 				session: "session-a",
-				ref: SUM,
+				ref: REF,
 			},
 		]);
 		expect(JSON.stringify(counted)).not.toContain("dedicated");
+		expect(JSON.stringify(counted)).not.toContain(SUM);
 	});
 
-	it("leaves the session's log what came of it", async () => {
+	it("leaves the session's log what came of it, the line named by its keyed sum", async () => {
 		const { kept, read } = world();
 
 		await read();
 
+		expect(JSON.stringify(kept)).not.toContain(SUM);
 		expect(kept).toEqual([
 			{
 				at: "2026-12-16T04:25:10.000Z",
-				sha: SUM,
+				ref: REF,
 				how: "typed",
 				verdict: "beyond",
 				by: ["osprey/light-1", "osprey/deep-1"],
@@ -133,7 +146,7 @@ describe("a line within its session's mission", () => {
 		expect(kept).toEqual([
 			{
 				at: "2026-12-16T04:25:10.000Z",
-				sha: lineSha("yes, fit it"),
+				ref: refOf("yes, fit it"),
 				how: "typed",
 				verdict: "within",
 				by: ["osprey/light-1"],
@@ -226,7 +239,7 @@ describe("a line that is never read for a need", () => {
 				mechanism: "line-judge",
 				fired: 0,
 				session: "session-a",
-				ref: SUM,
+				ref: REF,
 				why: "the session names no realm",
 			},
 		]);
@@ -247,11 +260,11 @@ describe("a line that could not be judged", () => {
 			{
 				mechanism: "line-judge",
 				fired: 0,
-				ref: SUM,
+				ref: REF,
 				why: "osprey/deep-1 gave no answer: 504",
 			},
 		]);
-		expect(kept).toMatchObject([{ verdict: "unjudged", sha: SUM }]);
+		expect(kept).toMatchObject([{ verdict: "unjudged", ref: REF }]);
 	});
 
 	it("stays where the session has no model", async () => {
@@ -282,7 +295,7 @@ describe("a line that asks beyond and goes nowhere", () => {
 			mechanism: "line-need",
 			fired: 0,
 			session: "session-a",
-			ref: SUM,
+			ref: REF,
 			why: "Not sent: no live cell within three ties works on it.",
 		});
 		expect(kept).toMatchObject([{ verdict: "beyond", sent: false }]);
@@ -341,12 +354,12 @@ describe("a line that asks beyond and goes nowhere", () => {
 });
 
 /** A session's log entry of a line that went `minutesAgo`. */
-const sent = (minutesAgo: number, sha = `sum-${minutesAgo}`) => ({
+const sent = (minutesAgo: number, ref = `sum-${minutesAgo}`) => ({
 	type: "custom",
 	customType: LINE_JUDGED,
 	data: {
 		at: new Date(NOW - minutesAgo * 60_000).toISOString(),
-		sha,
+		ref,
 		verdict: "beyond",
 		sent: true,
 	},
@@ -355,7 +368,7 @@ const sent = (minutesAgo: number, sha = `sum-${minutesAgo}`) => ({
 describe("a line whose words went as a need already", () => {
 	it("is held back where this session sent them, at any time", async () => {
 		const { put, told, kept, counted, read } = world({
-			branch: [sent(600, SUM)],
+			branch: [sent(600, REF)],
 		});
 
 		await read();
@@ -374,11 +387,12 @@ describe("a line whose words went as a need already", () => {
 		expect(told[0]?.words).not.toContain("yours to pass on");
 	});
 
-	it("is held back where another session of the machine sent them", async () => {
-		const { put, told, read } = world({ before: true });
+	it("is held back where another session of the machine sent them, asked of the count by its keyed sum", async () => {
+		const { put, told, before, read } = world({ before: true });
 
 		await read();
 
+		expect(before).toEqual([REF]);
 		expect(put).toEqual([]);
 		expect(told).toMatchObject([{ act: false }]);
 	});
@@ -536,7 +550,9 @@ describe("the machine's node's word of a line", () => {
 
 		await read();
 
-		expect(vouched).toEqual([{ sha: SUM, at: AT, terminal: true, models: 0 }]);
+		expect(vouched).toEqual([
+			{ sha: SUM, ref: REF, at: AT, terminal: true, models: 0 },
+		]);
 		expect(asked.length, "and the judge is asked after").toBeGreaterThan(0);
 	});
 
