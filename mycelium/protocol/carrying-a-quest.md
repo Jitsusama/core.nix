@@ -93,7 +93,8 @@ in order and says each step:
    still refuse them, so they start last (step 4).
 2. `push`: before any is told, the node takes away each
    `<session>.cell.json` in the quest's scratch, under
-   `handover/<this machine's short hostname>/` (up to its first dot),
+   `handover/<this machine's name>/`, the name its node goes by in the
+   realm,
    of a session it won't carry whose `<session>.done.json` is gone or
    started: an earlier carry's, refused or finished. One beside a done
    file not yet started, as a failed carry leaves it, stays, so a carry
@@ -173,9 +174,10 @@ in order and says each step:
    never below none, its hour and today as two counts that fit 32
    bits, intents the mesh has and groups' names, each once, at most 64
    groups; a talk's hour, today and ties as counts. The
-   folder a cell is read in is the short name of the machine the carry
-   came from as its link names it, and the leaving machine writes the
-   folder by its hostname, so a cell arrives only where the two agree;
+   folder a cell is read in is named for the machine the carry came
+   from as its link names it, which is the name that machine's node
+   goes by in the realm and the one its sessions write the folder
+   under;
    the node logs each carry it lets go whose session ran there with no
    cell standing, naming the folder it read. On a
    machine nobody works at, every link's end is judged an agent's, so a
