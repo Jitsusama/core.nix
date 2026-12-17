@@ -401,10 +401,30 @@ command, as a search for it does. In the seven days before this
 was written no session on the machine it was written on had
 typed one, in 140 logs and 122,746 bash calls.
 
-Not asked either question yet: a raw `gh api` call that posts a
-comment or a review, any other program that reaches a host, and
-a merge typed in the shell beyond what is said under What a
-Merge Tells the Person. And the rule holds a session to the lists as they are
+Each is read as the shell would run it: its words unquoted, and
+its verb found past a flag that stands before it, as `gh pr -R
+OWNER/REPO comment`. Three more commands that put words on a
+change are asked the same question. A `gh issue comment` goes on
+a pull request by its number as on an issue, so the host is asked
+which the number is: an issue that is no pull request is no
+change and runs, a pull request is asked whose it is, and where
+the host doesn't say which, the comment is refused until it
+does. A `gh pr close` that carries a comment, and a `gh pr edit`
+that writes the description anew, are refused on another's
+change and sent to `review_offer close` and `review_offer edit`,
+which act on another's change only at the person's word; a close
+with no comment and an edit that leaves the description alone
+are not read.
+
+A guard on a shell narrows a road and walls none. Not asked
+either question yet: a raw `gh api` call that posts, any other
+program that reaches a host, what `xargs` runs, a verb that
+comes from a variable or an alias, a close's comment or a new
+description inside another command's words, and a merge typed in
+the shell beyond what is said under What a Merge Tells the
+Person. What posts in the person's name through the review tools
+is held by their own gate, whatever the shell lets by. And the
+rule holds a session to the lists as they are
 written, not the lists to the person: where a session can write
 the package config, nothing here stops it adding an author or
 calling an account the person's own, so keep the config where
