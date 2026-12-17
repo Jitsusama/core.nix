@@ -6276,8 +6276,10 @@ ended by it, and it is only drawn. A start that is relayed carries it as
 said, and each node that books the start, the one asked and the one it
 lands on, keeps it on its line as `"made_by"`, a refused start's too,
 for as long as its book holds the line; a start the node makes itself,
-as a carry's arrival, names none, and a sibling machine's arrival that
-names one says more than a carry does and is refused as such. A
+as a carry's arrival, names none, but for its beginning of a session
+again, which says the one the line kept of that session's hold keeps (A
+Held Session), and a sibling machine's arrival that names one says more
+than a carry does and is refused as such. A
 `made_by` that isn't one of the two shapes as written here, one that
 says `cell` twice among them, or whose cell could be no address, is read
 as none, on a start and on a line alike, where an owner that could be no
