@@ -89,7 +89,7 @@ export interface HomeRoad {
 	acts(
 		words: readonly string[],
 		signal?: AbortSignal,
-		input?: string,
+		input?: string | Uint8Array,
 	): Promise<Ran>;
 	/** Wait `ms`; a test's road waits no time. */
 	pause?(ms: number, signal?: AbortSignal): Promise<void>;
