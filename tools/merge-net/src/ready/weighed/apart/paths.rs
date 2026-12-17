@@ -363,23 +363,50 @@ fn a_yes_that_stands_past_a_page_both_moved_names_the_page_and_what_reads_it_joi
 // Council 000054, F12 and F18: a yes stands past a page both moved
 // on git's answer alone, so that answer is the plain merge's,
 // whatever the head's own attributes say of how a page merges.
+// Council 000058, F2: nor do the asker's default or its own list of
+// attributes steer it, and under each the asker's own git joins the
+// two, so the clash is this program's own word.
 #[test]
 fn a_page_both_moved_that_git_cant_join_has_the_head_weighed_again_whatever_its_attributes() {
     let page = "docs/net.md";
     let clash = |repo: &Path| put(repo, page, &format!("the head's\n{page}\n{LINES}"));
-    let lenient = |repo: &Path| {
+    let joined = |repo: &Path| {
+        let head = clash(repo);
+        git_in(repo, &["merge-tree", "--write-tree", "main", &head]);
+        head
+    };
+    let by_tree = |repo: &Path| {
         put(repo, ".gitattributes", "*.md merge=union\n");
-        clash(repo)
+        joined(repo)
+    };
+    let by_default = |repo: &Path| {
+        git_in(repo, &["config", "merge.default", "union"]);
+        joined(repo)
+    };
+    let by_list = |repo: &Path| {
+        let listed = repo.join(".git/listed");
+        fs::write(&listed, "*.md merge=union\n").unwrap();
+        let listed = listed.to_str().unwrap();
+        git_in(repo, &["config", "core.attributesFile", listed]);
+        joined(repo)
     };
     let on_main = |repo: &Path| above(repo, page);
     assert_eq!(
         [
             crossed("apart-page-clash", &[page], &on_main, &clash),
-            crossed("apart-page-union", &[page], &on_main, &lenient),
+            crossed("apart-page-union", &[page], &on_main, &by_tree),
+            crossed("apart-page-default", &[page], &on_main, &by_default),
+            crossed("apart-page-listed", &[page], &on_main, &by_list),
         ],
-        [(false, (None, vec![])), (false, (None, vec![]))],
+        [
+            (false, (None, vec![])),
+            (false, (None, vec![])),
+            (false, (None, vec![])),
+            (false, (None, vec![])),
+        ],
         "a yes stood past a page the head and main both wrote the first line of, or \
-         the head's attributes had git join the two where the plain merge clashes"
+         the head's attributes, the asker's default or its own list of them had git \
+         join the two where the plain merge clashes"
     );
 }
 
@@ -405,20 +432,33 @@ fn a_file_one_moved_that_names_a_path_the_other_took_away_has_the_head_weighed_a
          a path the other took away, which lands a name of nothing"
     );
     // Council 000054, F7: a path taken away that no moved file names
-    // stops no yes, and a file git can't show is no empty file.
+    // stops no yes.
     let plain = |repo: &Path| put(repo, "c", "the head's\n");
-    let marked = |repo: &Path| put(repo, "a\u{fffd}.txt", "the head's\n");
     let unnamed = crossed("apart-gone-unnamed", &files, &takes, &plain);
-    let unshown = crossed("apart-gone-unshown", &files, &takes, &marked).1;
-    // An ask's last weighing is told to ask again by the next line.
-    begun(true);
-    let ending = crossed("apart-gone-last", &files, &takes, &marked).1;
-    begun(false);
     assert!(
         unnamed.0 && unnamed.1.0.is_some() && unnamed.1.1.is_empty(),
         "a yes didn't stand past a main that took away a path no file the head moved \
          names: {unnamed:?}"
     );
+}
+
+// Council 000054, F7: a file git can't show is no empty file, so
+// what it names is unread and said so. An ask's last weighing is
+// told to ask again by the next line, and not that it is weighed
+// again.
+#[test]
+fn a_move_git_cant_show_a_file_of_is_told_as_unread_and_not_as_weighed_again_at_an_asks_last() {
+    // Main takes a path away, so each file the head moved is read
+    // for its name.
+    let on_main = |repo: &Path| {
+        git_in(repo, &["rm", "-q", "old.sh"]);
+        commit(repo, "main takes a script away")
+    };
+    let marked = |repo: &Path| put(repo, "a\u{fffd}.txt", "the head's\n");
+    let unshown = crossed("apart-gone-unshown", &["old.sh"], &on_main, &marked).1;
+    begun(true);
+    let ending = crossed("apart-gone-last", &["old.sh"], &on_main, &marked).1;
+    begun(false);
     let unread = "whether main's move from AT to IS left the head alone couldn't be read";
     let told = |got: &(Option<String>, Vec<String>), then: &str| {
         let begins = format!("{unread}{then}: ");

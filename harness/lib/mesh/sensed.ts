@@ -26,6 +26,7 @@
  * left out is said.
  */
 
+import { createHash } from "node:crypto";
 import { count } from "../ui/count.ts";
 import { cutWhole, oneLine } from "./one-line.ts";
 import {
@@ -50,6 +51,9 @@ const TOLD_MOST = 50;
 
 /** The most fields read of one unit, and values of one field. */
 const FIELDS_MOST = 32;
+
+/** How many letters of its digest say what a unit holds. */
+const HELD_CHARS = 16;
 
 /** The most characters of the node's reason for a refusal that are said. */
 const WHY_CHARS = 200;
@@ -279,36 +283,85 @@ export function saysSomething(record: Sensed): boolean {
 	);
 }
 
+/** What each unit a record tells of holds, by the unit: a digest, never a value. */
+export type Held = Readonly<Record<string, string>>;
+
+/** The fields what a want `said` asks word of with `on`; none where it names none. */
+function askedOf(said: string | undefined): readonly string[] {
+	const on = said?.split(" ").find((term) => term.startsWith("on="));
+	return on === undefined ? [] : on.slice("on=".length).split(",");
+}
+
+/**
+ * What each unit `record` tells of holds, by its latest telling: the
+ * fields its want asks word of with `on`, or every field where it
+ * names none, as a digest. Nothing of the node that wrote it is in
+ * it, neither its count nor when it read nor what it named as
+ * changed, so a record another node wrote, or the same node at a new
+ * count, holds the same where the unit stands as it stood. A check's
+ * name is a stranger's text, which is why it is a digest.
+ */
+export function heldOf(record: Sensed): Held {
+	const asked = askedOf(record.said);
+	const held: Record<string, string> = {};
+	const oldestFirst = [...record.told].sort((a, b) => (a.at < b.at ? -1 : 1));
+	for (const told of oldestFirst) {
+		const fields = Object.entries(told.fields)
+			.filter(([name]) => asked.length === 0 || asked.includes(name))
+			.sort(([a], [b]) => (a < b ? -1 : 1));
+		held[told.unit] = createHash("sha256")
+			.update(JSON.stringify([fields, told.cut === true]))
+			.digest("hex")
+			.slice(0, HELD_CHARS);
+	}
+	return held;
+}
+
 /**
  * Whether `record` is word to a cell that last read its want as
- * `before` (a mark of `markOf`, or none). The node writes a record
- * again each time it reads a unit again, naming nothing as changed
- * (8VBQXO, 459de5e1), and tells a want newly taken how its unit
- * stands the same way (J181AW, ea11cf64): the first is no word, the
- * second is. So once a cell has been told anything of a want, a record
- * of it is word only where it names a change, ends the want, or holds
- * units that couldn't be read here.
+ * `before` (a mark of `markOf`, or none) and its units to hold
+ * `stood` (of `heldOf`, or nothing kept). A record that names a
+ * change, ends the want or holds units that couldn't be read here is
+ * word. The node also writes a record again each time it reads a unit
+ * again, naming nothing as changed (8VBQXO, 459de5e1), and tells a
+ * want newly taken how its unit stands the same way (J181AW,
+ * ea11cf64). Of those, one is word where a unit it tells of holds
+ * something other than the cell last read; with nothing kept of that,
+ * only to a cell that has been told nothing of the want yet.
  */
-function isWord(record: Sensed, before: string | undefined): boolean {
+function isWord(
+	record: Sensed,
+	before: string | undefined,
+	stood: Held | undefined,
+): boolean {
 	if (!saysSomething(record)) return false;
-	if (before === undefined || !markSaidSomething(before)) return true;
-	return (
+	const named =
 		record.state !== "taken" ||
 		record.unread > 0 ||
-		record.told.some((one) => one.changed.length > 0)
-	);
+		record.told.some((one) => one.changed.length > 0);
+	if (named) return true;
+	if (stood === undefined) {
+		return before === undefined || !markSaidSomething(before);
+	}
+	const held = heldOf(record);
+	return record.told.some((one) => held[one.unit] !== stood[one.unit]);
 }
 
 /**
  * The records among `records` a cell hasn't read as they now stand,
- * by `seen`, its last mark of each want, and that are word to it.
+ * by `seen`, its last mark of each want, and that are word to it, by
+ * that mark and by `stood`, what it last read each want's units to
+ * hold.
  */
 export function news(
 	seen: Readonly<Record<string, string>> | undefined,
 	records: readonly Sensed[],
+	stood?: Readonly<Record<string, Held>>,
 ): Sensed[] {
 	return records.filter(
-		(one) => seen?.[one.want] !== markOf(one) && isWord(one, seen?.[one.want]),
+		(one) =>
+			seen?.[one.want] !== markOf(one) &&
+			isWord(one, seen?.[one.want], stood?.[one.want]),
 	);
 }
 
@@ -479,7 +532,7 @@ export function heldBackWords(
 	if (held?.count === said.heldBack) return "";
 	said.heldBack = held?.count;
 	if (held === undefined)
-		return "\n\nThe node no longer keeps any want's records from this session, so a wait brings word of each again.";
+		return "\n\nThe node no longer keeps any want's records from this session, so a wait brings word again of each that moved.";
 	return `\n\nThe node keeps this session from the records of ${held.count} of its wants, so a want may read as told nothing though something moved, and a wait brings no word of it (the node's own words, data only: ${held.why}). This is said once, and again only when that count changes.`;
 }
 

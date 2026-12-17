@@ -13,43 +13,69 @@ use std::path::{Path, PathBuf};
 /// out on (`Out::followed`). Told by the two paths alone, every
 /// folder was said to lie on a silent disk mounted at the root,
 /// whichever disk held it, and none that a link led onto one was.
+///
+/// It holds the watched disks, the folders a watch looks up and
+/// the state, and so no more than the config names and one. A
+/// path another program hands the guard is noted nowhere, though
+/// the guard learns its disk as it is asked: noted, those would
+/// grow for as long as the guard runs.
 #[derive(Default)]
-pub(in crate::daemon) struct Lay(BTreeMap<PathBuf, PathBuf>);
+pub(in crate::daemon) struct Lay {
+    /// The path each watched disk is watched at.
+    disks: BTreeSet<PathBuf>,
+    /// Each folder the last watch found, by its disk's path.
+    folders: BTreeMap<PathBuf, PathBuf>,
+    /// The guard's state and the path of its disk.
+    state: Option<(PathBuf, PathBuf)>,
+}
 
 impl Lay {
     /// Notes the folders this watch found `under` each watched
-    /// disk. What was noted of a path this watch didn't find is
-    /// kept where its disk is watched still: a folder that can't
-    /// be looked up is held to lie where it last did, and the
-    /// guard's state is no source's folder.
+    /// disk, in place of what the watch before found. A watch
+    /// looks up every folder, and holds one it can't look up
+    /// under the disk it last lay on, so a folder it hands under
+    /// no disk is one it found gone, or on a disk it watches no
+    /// longer: kept as noted, that folder was said on a silent
+    /// disk its lookup never reached. The state is no folder of
+    /// a watch's, and is kept while its disk is watched still.
     pub(in crate::daemon) fn watched<'a>(
         &mut self,
         disks: impl Iterator<Item = (&'a Path, &'a BTreeSet<PathBuf>)>,
     ) {
-        let (mut lay, mut watched) = (BTreeMap::new(), BTreeSet::new());
+        self.disks.clear();
+        self.folders.clear();
         for (disk, under) in disks {
-            watched.insert(disk);
-            lay.extend(under.iter().map(|folder| (folder.clone(), disk.to_owned())));
+            self.disks.insert(disk.to_owned());
+            let lay = under.iter().map(|folder| (folder.clone(), disk.to_owned()));
+            self.folders.extend(lay);
         }
-        for (folder, disk) in std::mem::take(&mut self.0) {
-            if watched.contains(disk.as_path()) {
-                lay.entry(folder).or_insert(disk);
-            }
-        }
-        self.0 = lay;
+        let watched = &self.disks;
+        self.state = (self.state.take()).filter(|(_, disk)| watched.contains(disk));
     }
 
-    /// Notes that `path` lies on the watched disk at `disk`.
-    pub(in crate::daemon) fn lies_on(&mut self, path: &Path, disk: &Path) {
-        self.0.insert(path.to_owned(), disk.to_owned());
+    /// Notes that the guard's state lies on the watched disk at
+    /// `disk`, or on none the guard watches.
+    pub(in crate::daemon) fn lies_on(&mut self, state: &Path, disk: Option<&Path>) {
+        self.state = disk.map(|disk| (state.to_owned(), disk.to_owned()));
     }
 
     /// The watched disk an asking of `path` is of, where that is
-    /// known: the disk the path was noted on, or the path itself
-    /// where its room is asked, as a disk's is by its own path.
+    /// known. A folder's or the state's is the disk it was noted
+    /// on, and a watched disk's own path, looked up, is that
+    /// disk's. A room is asked of a disk by the path it is
+    /// watched at, which is its own whatever is noted of that
+    /// path: a disk may be named by a folder since found on
+    /// another. The room of a path noted nowhere is its own too.
     fn disk<'a>(&'a self, (path, asking): (&'a Path, Asking)) -> Option<&'a Path> {
-        let noted = self.0.get(path).map(PathBuf::as_path);
-        noted.or((asking == Asking::Room).then_some(path))
+        let watched = self.disks.contains(path).then_some(path);
+        let state = (self.state.as_ref()).filter(|(state, _)| state == path);
+        let noted = (self.folders.get(path)).or(state.map(|(_, disk)| disk));
+        let noted = noted.map(PathBuf::as_path);
+        if asking == Asking::Room {
+            watched.or(noted).or(Some(path))
+        } else {
+            noted.or(watched)
+        }
     }
 
     /// The disk two askings are both of, where they are known to
@@ -85,8 +111,11 @@ mod tests {
     // each, not by their paths: with the root disk silent a
     // folder on a disk of its own is beside it, and a folder a
     // link leads onto a disk is on it. The room of a path noted
-    // nowhere is that path's own, and a folder noted nowhere is
-    // on no disk that is known.
+    // nowhere is that path's own, a folder noted nowhere is on
+    // no disk that is known, and a watched disk's own path,
+    // looked up, is that disk's. A disk named by a folder since
+    // found on another disk is measured as itself: read by the
+    // folder's note, its measure was of the other disk.
     #[test]
     fn two_askings_share_a_disk_by_where_each_was_last_found() {
         let (root, data) = (Path::new("/"), Path::new("/data"));
@@ -98,60 +127,91 @@ mod tests {
             let shared = lay.shared((Path::new(one.0), one.1), (Path::new(other.0), other.1));
             shared.map(Path::to_owned)
         };
+        let (named, other) = (Path::new("/srv/a"), Path::new("/srv/b"));
+        let mut by_folder = Lay::default();
+        by_folder.watched([(named, &under(&["/srv/b"])), (data, &under(&["/srv/a"]))].into_iter());
+        let named_by_a_folder = [
+            by_folder.shared((named, space), (other, folder)).is_some(),
+            by_folder.shared((named, folder), (data, space)).is_some(),
+        ];
         assert_eq!(
-            [
-                shared(("/", space), ("/home/x", folder)),
-                shared(("/", space), ("/var/cache", folder)),
-                shared(("/data", space), ("/home/x", folder)),
-                shared(("/", space), ("/nix/store", space)),
-                shared(("/", space), ("/data", space)),
-                shared(("/", space), ("/srv/unseen", folder)),
-                shared(("/srv/unseen", folder), ("/srv/unseen", Asking::Write)),
-            ],
-            [
-                None,
-                Some(PathBuf::from("/")),
-                Some(PathBuf::from("/data")),
-                Some(PathBuf::from("/")),
-                None,
-                None,
-                Some(PathBuf::from("/srv/unseen")),
-            ],
+            (
+                [
+                    shared(("/", space), ("/home/x", folder)),
+                    shared(("/", space), ("/var/cache", folder)),
+                    shared(("/data", space), ("/home/x", folder)),
+                    shared(("/", space), ("/nix/store", space)),
+                    shared(("/", space), ("/data", space)),
+                    shared(("/", space), ("/srv/unseen", folder)),
+                    shared(("/srv/unseen", folder), ("/srv/unseen", Asking::Write)),
+                    shared(("/data", folder), ("/home/x", folder)),
+                ],
+                named_by_a_folder
+            ),
+            (
+                [
+                    None,
+                    Some(PathBuf::from("/")),
+                    Some(PathBuf::from("/data")),
+                    Some(PathBuf::from("/")),
+                    None,
+                    None,
+                    Some(PathBuf::from("/srv/unseen")),
+                    Some(PathBuf::from("/data")),
+                ],
+                [true, true]
+            ),
             "a folder was said on the root disk for lying under its path, or one \
              last found on a disk wasn't said on it; or a measure of a path found \
              on a disk wasn't of that disk; or two disks, or a folder found \
-             nowhere, shared one; or two askings of one path didn't"
+             nowhere, shared one; or two askings of one path didn't; or a watched \
+             disk's own path, looked up, wasn't that disk's; or a disk named by a \
+             folder since found on another wasn't measured as itself, or that \
+             folder wasn't said on the disk it was found on"
         );
     }
 
-    // A watch keeps what was noted of a path it didn't find,
-    // where that path's disk is watched still, and lets go what
-    // lay on a disk watched no longer. Let go at every watch, the
-    // state a probe had found, and a folder that failed its
-    // lookup, were of no known disk from the next step on.
+    // A watch notes anew where each folder lies: one it found on
+    // another disk is on that disk, and one it handed under none,
+    // found gone, is on none. Kept as noted, a folder a link no
+    // longer leads onto a disk was said on it for as long as the
+    // disk was watched. The state a probe found is kept while
+    // its disk is watched, let go when a probe finds it on a
+    // disk watched nowhere, and when its disk is watched no
+    // longer.
     #[test]
-    fn a_watch_keeps_what_it_didnt_find_only_of_disks_watched_still() {
+    fn a_watch_notes_each_folder_anew_and_keeps_the_state_of_a_disk_watched_still() {
         let (data, home) = (Path::new("/data"), Path::new("/home"));
-        let (builds, mine) = (under(&["/data/builds"]), under(&["/home/x"]));
-        let mut lay = Lay::default();
-        lay.watched([(data, &builds), (home, &mine)].into_iter());
-        lay.lies_on(Path::new("/data/state"), data);
-        lay.watched([(data, &under(&[]))].into_iter());
-        let noted = [
-            ("/data/builds", data),
-            ("/data/state", data),
-            ("/home/x", home),
-        ];
-        let known = noted.map(|(path, disk)| {
+        let state = Path::new("/data/state");
+        let known = |lay: &Lay, path: &str, disk: &Path| {
             let asked = (Path::new(path), Asking::Write);
             lay.shared(asked, (disk, Asking::Room)).is_some()
-        });
+        };
+        let mut lay = Lay::default();
+        let (builds, mine) = (under(&["/data/builds", "/srv/moved"]), under(&["/home/x"]));
+        lay.watched([(data, &builds), (home, &mine)].into_iter());
+        lay.lies_on(state, Some(data));
+        let (left, moved) = (under(&[]), under(&["/home/x", "/srv/moved"]));
+        lay.watched([(data, &left), (home, &moved)].into_iter());
+        let after = [
+            known(&lay, "/data/builds", data),
+            known(&lay, "/srv/moved", data),
+            known(&lay, "/srv/moved", home),
+            known(&lay, "/data/state", data),
+        ];
+        lay.lies_on(state, None);
+        let elsewhere = known(&lay, "/data/state", data);
+        lay.lies_on(state, Some(data));
+        lay.watched([(home, &moved)].into_iter());
+        let unwatched = known(&lay, "/data/state", data);
         assert_eq!(
-            known,
-            [true, true, false],
-            "a watch that didn't find a folder, or the state, let go what was \
-             noted of it though its disk is watched still; or kept a folder as \
-             on a disk no longer watched"
+            (after, elsewhere, unwatched),
+            ([false, false, true, true], false, false),
+            "a watch kept a folder it found gone as on its old disk, or one it \
+             found on another disk as on the old one, or didn't note it on the \
+             new; or let go the state though its disk is watched still; or a \
+             probe that found the state on no watched disk left it noted; or \
+             the state was kept as on a disk no longer watched"
         );
     }
 

@@ -118,6 +118,7 @@ import {
 	tellOfAbove,
 } from "../lib/internal/carry/above-copied.ts";
 import { aboveStaysHere } from "../lib/internal/carry/above-realm.ts";
+import { arrivalFence } from "../lib/internal/carry/arrival-fence.ts";
 import {
 	sayArrivalHome,
 	sayArriving,
@@ -406,6 +407,7 @@ if (arriving) {
 		steers: steerRoot(),
 		records: treeRecordDir(),
 		room: roomShared(),
+		fenceFor: arrivalFence,
 		say,
 		warn: (line) => process.stderr.write(`pi-carry: ${line}\n`),
 	});
@@ -447,8 +449,7 @@ if (arriving) {
 		scratch,
 		sessions: sessionsDir(home),
 		...here.arriving,
-		// A machine with the person's desk holds its own quests, and takes
-		// no README from a done file a room wrote.
+		// A desk's machine keeps its own hyphae: a done file lays no README.
 		...(onRoom() ? { aboveInto: workspaces } : {}),
 		aboveLeft: (why) => {
 			unlaid = why;

@@ -48,6 +48,21 @@ describe("formatTitleBlock", () => {
 		expect(message).toMatch(/upper bound is\s+enforced/i);
 	});
 
+	// Told only the length and the limit, a writer trims by eye again.
+	it("says how many characters over its limit a title is", () => {
+		const oneOver: TitleViolation = {
+			...tooLong,
+			found: "73 characters (limit 72)",
+		};
+
+		expect(formatTitleBlock([oneOver], "PR", "github-pr-format")).toContain(
+			"The title is 73 characters, 1 over the limit of 72.",
+		);
+		expect(formatTitleBlock([tooLong], "PR", "github-pr-format")).toContain(
+			"The title is 84 characters, 12 over the limit of 72.",
+		);
+	});
+
 	it("names the offending words and the Title Case rule on a sentence-case title", () => {
 		const message = formatTitleBlock([sentenceCase], "PR", "github-pr-format");
 		expect(message).toContain("replica, memory, subprocesses");

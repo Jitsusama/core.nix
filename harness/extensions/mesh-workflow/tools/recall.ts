@@ -111,7 +111,7 @@ const RECALL_WAIT_MS = 20_000;
  * names: the refusal's own word of whom to name is what its asker
  * needs first, so the records are a short look and a short answer.
  */
-const NEED_WAIT_MS = 3_000;
+export const NEED_WAIT_MS = 3_000;
 const NEED_HOLDERS = 2;
 
 /**
