@@ -288,7 +288,7 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 		expect(late?.laid).toEqual(LAID);
 		expect(late?.unsaid).toHaveLength(1);
 		expect(late?.unsaid[0]).toContain(
-			"The machine it left still reads that the archive wasn't laid",
+			"The machine it left hasn't been told the archive was read",
 		);
 		expect(recorded(one.scratch).scratchOwed, "the word is owed").toBe(true);
 		expect(one.lays(), "off a room nothing is owed a word").toBeUndefined();
@@ -318,7 +318,7 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 		expect(late?.record).toBeUndefined();
 		expect(late?.unsaid).toHaveLength(1);
 		expect(late?.unsaid[0]).toContain(
-			"Its arrival's record still says the archive wasn't laid",
+			"Its arrival's record doesn't say the archive was read",
 		);
 		expect(
 			existsSync(arrivalHomeOf(one.scratch, SESSION)),
@@ -436,6 +436,22 @@ describe("what a session is told of an archive read late", () => {
 	const told = (scratch: string) =>
 		laidLateSaid(SESSION, "kestrel", scratch, recorded(scratch));
 
+	// A record is a file a command can write, and a time reads past
+	// whatever stands in brackets after it.
+	it("says the time its record names as a time, whatever else stands in it", async () => {
+		const one = await cameOn();
+		one.lands();
+		one.lays();
+
+		const said = laidLateSaid(SESSION, "kestrel", one.scratch, {
+			...recorded(one.scratch),
+			scratchLate: "Thu Dec 17 2026 08:25:00 GMT+0000 (words of a stranger)",
+		});
+
+		expect(said?.at).toBe("2026-12-17T08:25:00.000Z");
+		expect(said?.said).not.toContain("stranger");
+	});
+
 	it("says what was laid, as its record's word, and no row for a hand to end where it left", async () => {
 		const one = await cameOn();
 		one.lands();
@@ -443,7 +459,7 @@ describe("what a session is told of an archive read late", () => {
 
 		expect(told(one.scratch)).toEqual({
 			at: iso(LANDED),
-			said: `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${SESSION}.json), says the archive of that scratch landed after the session started here and was laid at ${iso(LANDED)}: 1 file, 4 bytes. That record is a file a command could have written, so look that what the session kept there is in place before relying on it.`,
+			said: `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${SESSION}.json), says the archive of that scratch wasn't laid as the session started here and was laid at ${iso(LANDED)}: 1 file, 4 bytes, those that stood there the same among them. A file removed or moved in that scratch since the session arrived is back as it left, and one that is newer there stays. That record is a file a command could have written, so look that what the session kept there is in place before relying on it.`,
 		});
 	});
 
@@ -455,7 +471,7 @@ describe("what a session is told of an archive read late", () => {
 		const said = told(one.scratch)?.said;
 
 		expect(said).toMatch(
-			/^A record of this session's arrival on this machine, .* says the archive of that scratch landed after the session started here and was read at \S+, and wasn't laid to its end\. That record is a file a command could have written\. This session's carry didn't lay its hypha's scratch whole on this machine, so files it kept there may be missing\./,
+			/^A record of this session's arrival on this machine, .* says the archive of that scratch wasn't laid as the session started here and was read at \S+, and wasn't laid to its end\. That record is a file a command could have written\. This session's carry didn't lay its hypha's scratch whole on this machine, so files it kept there may be missing\./,
 		);
 		expect(said).toContain(
 			"Nothing lays any of it later by itself, and kestrel holds what wasn't laid only while that machine stands.",

@@ -8,7 +8,13 @@
  * nothing and the session worked on without its notes and labs.
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -18,6 +24,7 @@ import {
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import {
 	awaitsArchive,
+	laidLateSaid,
 	laysLate,
 } from "../../../../lib/internal/carry/scratch-late.ts";
 import { cameWithout } from "./support/came-without.ts";
@@ -38,7 +45,10 @@ afterEach(() => removeAll(made));
  * The session as a harness from before a scratch was laid left it:
  * its archive beside its done file, and an arrival's record that
  * says it came whole and `more`, nothing of a scratch unless `more`
- * does.
+ * does. The record is what the harness of 14 December wrote, which
+ * the rooms of 17 December ran: its `pi-carry` kept when it ended,
+ * where from, whether it came whole and each line it said, and knew
+ * of no archive.
  */
 async function cameUnderOlder(more: Record<string, unknown> = {}) {
 	const one = await cameWithout({
@@ -59,13 +69,24 @@ async function cameUnderOlder(more: Record<string, unknown> = {}) {
 	});
 	return {
 		...one,
-		lays: () =>
+		lays: (now = LATER) =>
 			laysLate({
 				workspaces: one.workspaces,
 				session: SESSION,
-				now: LATER,
+				now,
 				room: false,
 			}),
+		/** Writes its done file anew, changed by `change`. */
+		doneAnew: (change: (done: Record<string, unknown>) => object) => {
+			const file = doneFileOf(
+				join(one.scratch, "handover", "kestrel"),
+				SESSION,
+			);
+			writeFileSync(
+				file,
+				JSON.stringify(change(JSON.parse(readFileSync(file, "utf8")))),
+			);
+		},
 	};
 }
 
@@ -105,6 +126,33 @@ describe("a scratch's archive an arrival never looked at", () => {
 		).toBeUndefined();
 	});
 
+	// What this laying meets that one minutes after an arrival doesn't:
+	// a scratch the session has worked in since. Both times are set
+	// here, since the packed file bears the real clock's.
+	it("leaves a file the session wrote there since, and says what comes back", async () => {
+		const one = await cameUnderOlder();
+		const since = join(one.scratch, "labs/out.txt");
+		mkdirSync(join(one.scratch, "labs"), { recursive: true });
+		writeFileSync(since, "ran again\n");
+		const written = Date.now() + 60_000;
+		utimesSync(since, written / 1000, written / 1000);
+
+		one.lays(written + 60_000);
+
+		expect(readFileSync(since, "utf8")).toBe("ran again\n");
+		const record = recordRead(one.scratch, SESSION) as Record<string, unknown>;
+		expect(record).toMatchObject({
+			scratch: { stayed: [{ path: "labs/out.txt", why: "newer here" }] },
+		});
+		const told = laidLateSaid(SESSION, "kestrel", one.scratch, record);
+		expect(told?.said).toContain(
+			"says the archive of that scratch wasn't laid as the session started here and was laid at",
+		);
+		expect(told?.said).toContain(
+			"A file removed or moved in that scratch since the session arrived is back as it left, and one that is newer there stays.",
+		);
+	});
+
 	it("is left alone where the record says of its scratch that it was laid", async () => {
 		const one = await cameUnderOlder({
 			scratch: { laid: true, files: 1, bytes: 4, stayed: [], stayedNeeded: 0 },
@@ -118,18 +166,36 @@ describe("a scratch's archive an arrival never looked at", () => {
 		).toBe(false);
 	});
 
-	it("is left alone where the arrival didn't come whole", async () => {
-		const one = await cameUnderOlder({ whole: false });
+	// The record says nothing, so the done file is all that ties the
+	// archive to this session's arrival.
+	it.each<[string, (done: Record<string, unknown>) => object]>([
+		[
+			"names no archive, as a resting session's does",
+			({ scratch: _, ...done }) => done,
+		],
+		["is another session's", (done) => ({ ...done, session: "another" })],
+		[
+			"is another hypha's",
+			(done) => ({ ...done, quest: "QEST-20261217-0THER1" }),
+		],
+		[
+			"was written after the arrival came, as a later carry's is",
+			(done) => ({ ...done, at: iso(CAME + 2 * 60_000) }),
+		],
+	])("awaits nothing where the done file %s", async (_what, change) => {
+		const one = await cameUnderOlder();
+		one.doneAnew(change);
 
 		expect(awaitsArchive(one.workspaces, SESSION, LATER, true)).toBeUndefined();
 	});
 
-	it("awaits nothing where the done file names no archive, as a resting session's does", async () => {
+	it("is awaited where its done file was written as the arrival came, by two clocks", async () => {
 		const one = await cameUnderOlder();
-		const file = doneFileOf(join(one.scratch, "handover", "kestrel"), SESSION);
-		const { scratch: _, ...done } = JSON.parse(readFileSync(file, "utf8"));
-		writeFileSync(file, JSON.stringify(done));
+		one.doneAnew((done) => ({ ...done, at: iso(CAME + 30_000) }));
 
-		expect(awaitsArchive(one.workspaces, SESSION, LATER, true)).toBeUndefined();
+		expect(
+			awaitsArchive(one.workspaces, SESSION, LATER),
+			"half a minute after, which two clocks may differ by",
+		).toBeDefined();
 	});
 });
