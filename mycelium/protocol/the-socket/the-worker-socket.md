@@ -3443,8 +3443,9 @@ machine or another, at this socket too: `{"Glimpse": {"on", "of",
 answers it yet.
 
 A session says a line the person typed at its own terminal, and asks
-whether one was and whether a steer it took was the person's, at this
-socket too: `Typed` and `WasSteered` on the connection that holds its
-presence, `WasTyped` there or on a connection of its own, each as
+whether one was, whether a steer it took was the person's and
+whether its start was, at this socket too: `Typed`, `WasSteered` and
+`WasStarted` on the connection that holds its presence, `WasTyped`
+there or on a connection of its own, each as
 [The Person's Marks](the-persons-marks.md#the-persons-marks) says. A
 mark said here bears `fenced: false`, always.

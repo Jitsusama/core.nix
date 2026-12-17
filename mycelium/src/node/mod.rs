@@ -12193,9 +12193,9 @@ impl<S: Store> Shared<S> {
     /// links tell them, when they moved, with those it asked other
     /// machines' nodes to make ([`Self::keep_asked_carry`]), each told
     /// as left, since it is kept only once that node said its session
-    /// went, and those it is asking them to make now
-    /// ([`Self::tell_asking`]), none of them left or asked over a day
-    /// ago; and lets go of those another machine told of once no link
+    /// went, those it is asking them to make now ([`Self::tell_asking`])
+    /// and its sprouts' gifts ([`Self::told_beside_its_carries`]), none
+    /// over a day old; and lets go of those another machine told of once no link
     /// has carried it for a day, under that machine's claim, so never
     /// while a link holds it: the claim is what keeps each put of what
     /// a machine told apart from the next ([`link::run`] takes it
@@ -12221,7 +12221,7 @@ impl<S: Store> Shared<S> {
         let asking = asking
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
-        let handed = self.handed_yet(jiff::Timestamp::now());
+        let handed = self.told_beside_its_carries(jiff::Timestamp::now());
         let asking = asking.into_iter().chain(handed).filter_map(|line| {
             let at: jiff::Timestamp = line.get("at")?.as_str()?.parse().ok()?;
             (at >= since).then_some((at, line))
@@ -14493,9 +14493,7 @@ impl<S: Store> Shared<S> {
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
             Request::Takes(_) => Err("answered by `would_take`".into()),
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
-            Request::Recall(_) => {
-                Err("a recall asked over a link is answered by `recall_for`".to_owned())
-            }
+            Request::Recall(_) => Err(recall::ANSWERED_BY.into()),
             Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
             Request::EntriesFor(_) | Request::EntriesAs(_) => Err(
                 "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
@@ -14532,6 +14530,7 @@ impl<S: Store> Shared<S> {
             Request::Typed(_)
             | Request::WasTyped(_)
             | Request::WasSteered(_)
+            | Request::WasStarted(_)
             | Request::SteerCrossed(_) => Err(marks::ANSWERED_BY.into()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),

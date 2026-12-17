@@ -653,10 +653,11 @@ its allowance.
   unfenced session there can lay a bearing: the node's log and
   the sum each session is told say that one was laid, not whose
   hand laid it.
-- An overlap is sensed only between sessions on one quest. Two
-  quests after one outcome, and two cells whose unmerged work
-  changes the same files, are still found by the cells in talk
-  or at a merge; `mesh_settle` records what they then settle. A
+- An overlap is sensed between sessions on one quest, and
+  between cells whose pushed heads git can't join. Two quests
+  after one outcome, and work not yet pushed, are still found by
+  the cells in talk or at a merge; `mesh_settle` records what
+  they then settle. A
   session at rest that holds a quest is not named to a newcomer,
   nor is one past a link that is down. A session hears of a
   joiner at its next prompt, never mid-run, and a saying reaches

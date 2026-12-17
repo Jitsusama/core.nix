@@ -23,11 +23,10 @@ import {
 	thisMachine,
 } from "../../lib/internal/machine/machine.ts";
 import { sessionFolderOf } from "../../lib/internal/quest/reopening/carried.ts";
-import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
+import { removeAll } from "../lib/internal/carry/support/machines.ts";
 import {
-	leavingWith,
+	leavingAndArriving,
 	linesOf,
-	machineIn,
 	piCarry,
 	piCarrySaid,
 } from "./support/carry-machines.ts";
@@ -48,11 +47,9 @@ const HOUR = 60 * 60_000;
  * stands.
  */
 async function comingBack(leftHere: number | undefined) {
-	const cache = folder(made, "cache");
-	const from = await leavingWith(made, cache, QUEST, SESSION);
+	const { cache, from, to } = await leavingAndArriving(made, QUEST, SESSION);
 	mkdirSync(dirname(machineRecordOf(from.env)), { recursive: true });
 	writeFileSync(machineRecordOf(from.env), `${AWAY}\n`);
-	const to = machineIn(made, "arriving", cache);
 	const before = join(to.home, "before");
 	const store = sessionFolderOf(
 		join(to.home, ".pi", "agent", "sessions"),

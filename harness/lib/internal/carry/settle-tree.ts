@@ -71,14 +71,16 @@ export async function takeBundle(
 	if (!inPart && !listed) {
 		return `git couldn't take its bundle: it holds no branch ${tree.branch}.`;
 	}
-	return (await came()) ?? (inPart ? undefined : lacking(git, tree, whole));
+	return (
+		(await came()) ?? (inPart ? undefined : lacking(git, [tree.head], whole))
+	);
 }
 
 /**
  * Whether the tree keeps only part of its repository, with a remote
  * that promises the rest; so too where git couldn't say.
  */
-async function keepsPart(git: ViewGit): Promise<boolean> {
+export async function keepsPart(git: ViewGit): Promise<boolean> {
 	const said = await git.run(
 		"config",
 		"--get-regexp",
@@ -122,17 +124,18 @@ const ANOTHERS_COMMIT = "160000";
  * folder is in no pack of this one, and isn't asked for.
  *
  * What the bundle brought is its head less `whole`
- * ({@link takeBundle}).
+ * ({@link takeBundle}); a bundle of several branches has a head for
+ * each (arrive-branches.ts).
  */
-async function lacking(
+export async function lacking(
 	git: ViewGit,
-	tree: HandedTree,
+	heads: readonly string[],
 	whole: readonly string[],
 ): Promise<string | undefined> {
 	const said = (asked: ExecResult) =>
 		asked.stderr.trim() || `git exited ${asked.code}`;
 	const timed = git.within(READING);
-	const own = await timed.run("rev-list", tree.head, "--not", ...whole);
+	const own = await timed.run("rev-list", ...heads, "--not", ...whole);
 	if (own.code !== 0) {
 		return `git couldn't list the commits its bundle brought: ${said(own)}`;
 	}

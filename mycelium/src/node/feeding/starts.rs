@@ -133,6 +133,7 @@ impl DeskStart {
             unattended: Unattended::Said,
             once: Some(self.once()),
             surface: None,
+            typed_here: false,
             screen: Screen::Pis,
             fence: strictly.then(|| STRICT.to_owned()),
         }
