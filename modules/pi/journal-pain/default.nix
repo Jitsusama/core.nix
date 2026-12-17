@@ -13,10 +13,15 @@
 # A program that writes plain lines and speaks no fields, as the node
 # does, changes nothing at all: lines.nix names the lines it already
 # writes that are pains, and the unit reads those as they are said.
-# A line with the fields written from one of the slices pi's sessions
-# and their jobs run in (host.nix, modules/slices) is passed over: a
-# session's commands are fenced from where the count is kept, and the
-# journal must not be a way round that.
+# A line with the fields written from one of the units the machine runs
+# its agents in (places.nix) is passed over: an agent's commands are
+# fenced from where the count is kept, and the journal must not be a way
+# round that. A unit of core's own that runs among those, as timed work
+# in the jobs slice does, is passed over with them and needs a row of
+# lines.nix. So is a line whose writer was gone before the journal
+# looked, which is some of what a program that writes once and exits
+# says: this door is for a program that stays, and the harness's
+# `bin/own-pain` for one that doesn't.
 # Only the account's journal: what root's programs write is kept in none
 # of the account's counts yet. The unit names no realm, so a line is kept
 # in the home realm's count. It starts with the account's session where
@@ -30,15 +35,14 @@
 }:
 let
   harness = config.jitsusama.pi-packages.harness.install;
-  # The table as the unit's program reads it: the slices the sessions run
-  # in, and each row's writer, words and what the count is told, without
-  # the source file checks.nix holds it to.
+  places = import ./places.nix;
+  # The table as the unit's program reads it: the agents' units and the
+  # person's part of them, and each row's writer, words and what the
+  # count is told, without the source files checks.nix holds them to.
   lines = pkgs.writeText "pi-journal-pain-lines.json" (
     builtins.toJSON {
-      sessions = [
-        "agents"
-        "jobs"
-      ];
+      agents = map (place: place.part) places.agents;
+      persons = map (place: place.part) places.persons;
       lines = map (row: removeAttrs row [ "said" ]) (import ./lines.nix);
     }
   );
@@ -46,6 +50,7 @@ let
     name = "pi-journal-pain";
     runtimeInputs = [
       pkgs.coreutils
+      pkgs.findutils
       pkgs.jq
       pkgs.nodejs
     ];

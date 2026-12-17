@@ -18,20 +18,25 @@ let
   one = value: lib.head (lib.toList value);
   ran = lib.splitString " " (one follower.Service.ExecStart);
   rows = import ./lines.nix;
+  places = import ./places.nix;
   # Whether a row is one the count takes and its source still writes:
-  # a program the count can name, a process and a unit the journal can,
-  # a kind of pain, words of a length the count keeps with no digit in
-  # them, and one line of the file it names that opens its words as the
-  # row says, where it says, and holds every word the row looks for.
+  # a program the count can name, a process, a unit and a slice the
+  # journal can, a kind of pain, words of a length the count keeps with
+  # no digit in them, and one line of the file it names that opens its
+  # words as the row says, where it says, and holds every word the row
+  # looks for, none of them part of the line's pattern.
   sound =
     row:
     let
       opened = "\"${row.opens or ""}";
       written = line: lib.hasInfix opened line && lib.all (held: lib.hasInfix held line) row.holds;
+      printed = words: builtins.match "[^{}\\]*" words != null;
     in
     builtins.match "[A-Za-z0-9_.][A-Za-z0-9_.-]{0,59}" row.program != null
     && builtins.match "[A-Za-z0-9_.-]{1,15}" row.comm != null
     && builtins.match "[a-z0-9-]+" row.unit != null
+    && builtins.match "[a-z0-9-]+" row.slice != null
+    && lib.all printed ([ (row.opens or "") ] ++ row.holds)
     && lib.elem row.kind [
       "failed"
       "refused"
@@ -40,6 +45,9 @@ let
     && row.holds != [ ]
     && lib.all (held: held != "") row.holds
     && lib.any written (lib.splitString "\n" (builtins.readFile row.said));
+  # Whether the file a place names still says it, as a quoted word that
+  # begins so: a slice alone is said without the stroke that ends it.
+  stands = place: lib.hasInfix "\"${lib.removeSuffix "/" place.part}" (builtins.readFile place.said);
 in
 # They read the Linux workstation's own units, which a Mac can't evaluate.
 onLinux {
@@ -70,8 +78,29 @@ onLinux {
   # source fails here rather than being read by nothing from then on.
   pi-reads-lines-their-programs-still-write =
     holds "pi-reads-lines-their-programs-still-write"
-      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process or unit the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words, or looks for an opening and words that no one line of the source file it names writes any more."
-      (lib.all sound rows);
+      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words or for a brace or backslash, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
+      (
+        lib.all sound rows
+        && lib.all (
+          row:
+          !sound (row // { holds = row.holds ++ [ "words no source says" ]; })
+          && !sound (row // { opens = "never opens so "; })
+          && !sound (row // { holds = [ "{}" ]; })
+        ) rows
+      );
+
+  # Each of the agents' units a line with the fields is not heard from,
+  # and the person's part of them, is still said by the file it names,
+  # so a slice or a unit renamed there fails here rather than letting
+  # an agent's line through, or shutting a program of core's out.
+  pi-knows-the-agents-places-as-their-owners-say-them =
+    holds "pi-knows-the-agents-places-as-their-owners-say-them"
+      "A place in modules/pi/journal-pain/places.nix is no longer said by the file it names, there are none of the agents', or one doesn't end where a unit's name goes on."
+      (
+        places.agents != [ ]
+        && lib.all stands (places.agents ++ places.persons)
+        && lib.all (place: builtins.match ".*[/-]" place.part != null) (places.agents ++ places.persons)
+      );
 
   # The program the unit runs is held to each case in hears-a-pain.sh,
   # with a stand-in count and journalctl: which lines it says and under

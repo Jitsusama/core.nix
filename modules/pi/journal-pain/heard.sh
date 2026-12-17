@@ -10,35 +10,49 @@
 # SYSLOG_IDENTIFIER. Whatever MESSAGE says is the program's own business and
 # is never read, so it can be reworded freely. Five alike in a day make the
 # pain sore, and the next pi session on the machine to end a call is told to
-# put it to the network.
+# put it to the network. A line with any other kind is never asked of the
+# journal, so nothing is said of it.
 #
 # A program that writes plain lines and speaks no fields, as the node does,
 # changes nothing: a table (lines.nix, given here as JSON) names the lines
 # it already writes that are pains. Such a line is known by what the
-# journal itself says of its writer, the process's name and the unit it
-# runs in, and never by its identifier, which a unit started through a
-# script files under the script's name and any program may set. It is a
-# pain where it opens as its row says and holds every word of the row.
+# journal itself says of its writer, the process's name, the unit it runs
+# in and that unit's place, and never by its identifier, which a unit
+# started through a script files under the script's name and any program
+# may set. It is a pain where it opens as its row says and holds every
+# word of the row.
 #
-# A line with the fields written from among the sessions' own units is
-# passed over: a session's commands run fenced from where the count is
-# kept, and the journal must not be a way round that. A session's pain is
-# the call it made, which the harness counts itself. So is a line the
-# journal couldn't say the place of, as one whose writer was gone before
-# the journal looked: it could have been written from anywhere.
+# A line with the fields written from one of the units the machine runs
+# its agents in (places.nix) is passed over: an agent's commands run
+# fenced from where the count is kept, and the journal must not be a way
+# round that. An agent's pain is the call it made, which the harness
+# counts itself. So is a line the journal couldn't say the place of: its
+# writer was gone before the journal looked, so it could have been written
+# from anywhere. That is the lot of a program that writes one line and
+# exits, some of the time, so such a program says its pain with the
+# harness's own-pain command instead, and this door is for a program that
+# stays. Either is said once an hour for a program, by its name.
 #
 # default.nix runs it for as long as the account's session lasts, with the
 # count's script, journalctl, the table and the reading of a line
 # (pain-of.jq), each named so its check can stand others in. It keeps the
-# cursor of the last pain it handled, and begins after it, so a pain
-# written while it was down is still said; with no cursor kept, or one
-# the journal no longer reads, it begins at now. A
-# pain read more than an hour after it was written is passed over, since
-# the count would take it as happening now. Each saying starts a node, so
-# in an hour one pain is said six times at most, one more than makes it
-# sore, one program twelve and all of them thirty, which is all the count
-# keeps of programs in an hour. A line asked wrongly is passed over and
-# said so, and the count failing fails nothing. It ends as journalctl
+# cursor of the last line it handled beside the count, in pi's own state,
+# which an agent's fenced command can't write, and begins after it, so a
+# pain written while it was down is still said. A cursor over an hour old
+# is not followed from: the journal is asked for the last hour, since a
+# pain read more than an hour after it was written is passed over anyway,
+# the count taking it as happening now. With no cursor kept, or one that
+# can't be read or the journal won't take, it begins at now, and the next
+# line handled writes over it.
+#
+# Each saying starts a node, so in an hour one pain is said six times at
+# most, one more than makes it sore; one writer twelve, a writer being the
+# unit or process the journal names and never the name a line gives itself;
+# and all of them twenty, which leaves a third of what the count keeps of
+# programs in an hour to the units and the command that say into it beside
+# this. The first line past a bound is said, and the rest of that hour's
+# aren't. A line asked wrongly is passed over and said so once an hour for
+# each way, and the count failing fails nothing. It ends as journalctl
 # ended. Its help and failures take the shape every command of ours does
 # (docs/commands.md), by hand.
 
@@ -102,77 +116,106 @@ if [ -n "$named" ]; then
   done
 fi
 
-# Where the last pain handled is kept. With no folder to keep it in, each
-# start begins at now. A kept cursor is tried before it is followed from:
-# one the journal can't seek to would fail every start alike.
-kept="${XDG_STATE_HOME:-$HOME/.local/state}/pi-journal-pain"
+# Where the last line handled is kept. With no folder to keep it in, or a
+# link standing at either name it is written by, none is kept and each
+# start begins at now: a link there would be written through.
+kept="${XDG_STATE_HOME:-$HOME/.local/state}/pi/journal-pain"
 mkdir -p "$kept" || kept=""
+if [ -n "$kept" ] && { [ -L "$kept/cursor" ] || [ -L "$kept/cursor.new" ]; }; then
+  echo "A link stands where the cursor is kept, so none is kept or followed from."
+  kept=""
+fi
 from=(--lines=0)
-if [ -n "$kept" ] && [ -s "$kept/cursor" ]; then
-  after="--after-cursor=$(< "$kept/cursor")"
-  if "$journalctl" --user --quiet --lines=0 "$after" > /dev/null 2>&1; then
-    from=("$after")
+if [ -n "$kept" ] && [ -f "$kept/cursor" ] && [ -s "$kept/cursor" ]; then
+  old=$(find "$kept/cursor" -mmin +60) || old=""
+  if [ -n "$old" ]; then
+    # Everything between it and an hour ago would be passed over as stale.
+    from=(--since=-1h)
+  elif ! read -r last < "$kept/cursor" ||
+    ! "$journalctl" --user --quiet --lines=0 "--after-cursor=$last" > /dev/null 2>&1; then
+    # Left where it is: a journal that can't be read just now refuses a
+    # good cursor too, and the next line handled writes over a bad one.
+    echo "The cursor kept can't be read or the journal won't take it, so it is followed from now."
   else
-    echo "The journal no longer reads the cursor kept, so it is followed from now."
-    rm -f "$kept/cursor"
+    from=("--after-cursor=$last")
   fi
 fi
 
-# How often each pain, each program and all of them were said in the hour
-# the lines now read were written in.
-declare -A times
+# How often each pain, each writer and all of them were said in the hour
+# the lines now read were written in, and what was said once of that hour.
+declare -A times once
 hour=""
-passed=""
 
-# Whether one more saying under `key` is within `most` this hour, counting it
-# where it is.
-within() {
-  local key=$1 most=$2
-  [ "${times[$key]:-0}" -lt "$most" ] || return 1
-  times[$key]=$((${times[$key]:-0} + 1))
+# Says the words after `key` where nothing was said under it yet this hour.
+first() {
+  local key=$1
+  shift
+  [ -z "${once[$key]:-}" ] || return 0
+  once[$key]=said
+  echo "$*"
 }
 
-# Says one line of the journal, written in the hour `at`, into the count, or
-# says why it is passed over.
+# Whether one more saying under `key` is within `most` this hour, counting it
+# where it is, and saying `full` at the first that isn't.
+within() {
+  local key=$1 most=$2 full=$3
+  if [ "${times[$key]:-0}" -lt "$most" ]; then
+    times[$key]=$((${times[$key]:-0} + 1))
+    return 0
+  fi
+  first "full $key" "$full $most times this hour, so no more of it is counted until the next."
+  return 1
+}
+
+# Says one line of the journal, written in the hour `at` by `writer`, into
+# the count, or says why it is passed over.
 say() {
-  local at=$1 kind=$2 program=$3 words=$4 real
+  local at=$1 kind=$2 program=$3 words=$4 writer=$5 alike=$6 real
+  if [ "$at" != stale ] && [ "$at" != "$hour" ]; then
+    times=()
+    once=()
+    hour=$at
+  fi
   case "$kind" in
   failed | refused) ;;
-  session | unplaced)
-    if [ -z "$passed" ]; then
-      echo "A pain written from among the sessions, or from no place the journal" \
-        "could say, isn't counted."
-      passed=said
-    fi
+  session)
+    first "session $program" \
+      "A pain of ${program:-no name} was written from one of the agents' own units," \
+      "so it isn't counted."
+    return
+    ;;
+  unplaced)
+    first "unplaced $program" \
+      "A pain of ${program:-no name} came from no place the journal could say, so it isn't counted."
     return
     ;;
   *)
-    echo "A line's OWN_PAIN was neither failed nor refused, so it isn't counted."
+    first kind "A line's OWN_PAIN was neither failed nor refused, so it isn't counted."
     return
     ;;
   esac
   case "$program" in
   "" | -* | *[!A-Za-z0-9_.-]*)
-    echo "A pain's SYSLOG_IDENTIFIER is no name the count takes, so it isn't counted."
+    first name "A pain's SYSLOG_IDENTIFIER is no name the count takes, so it isn't counted."
     return
     ;;
   *) ;;
   esac
   if [ "${#program}" -gt 60 ] || [ -z "$words" ]; then
-    echo "A pain of $program came without words, or under too long a name, so it isn't counted."
+    first "wordless ${program:0:60}" \
+      "A pain of ${program:0:60} came without words, or under too long a name, so it isn't counted."
     return
   fi
   if [ "$at" = stale ]; then
-    echo "A pain of $program was read over an hour after it was written, so it isn't counted."
+    first "stale $program" \
+      "A pain of $program was read over an hour after it was written, so it isn't counted."
     return
   fi
-  if [ "$at" != "$hour" ]; then
-    times=()
-    hour=$at
-  fi
   # The narrowest bound first, so a pain past its own uses up none of its
-  # program's or of all of theirs.
-  if ! within "$kind $program $words" 6 || ! within "of $program" 12 || ! within all 30; then
+  # writer's or of all of theirs.
+  if ! within "$kind $program $alike" 6 "A pain of $program was said" ||
+    ! within "of $writer" 12 "Pains written by $writer were said" ||
+    ! within all 20 "Pains from the journal were said"; then
     return
   fi
   # The script as it really lies: an older harness's does nothing when it is
@@ -190,9 +233,9 @@ say() {
 ended=0
 "$journalctl" --user --follow --output=json "${from[@]}" "${asked[@]}" |
   jq --unbuffered --raw-output --slurpfile table "$table" --from-file "$reading" |
-  while IFS=$'\t' read -r cursor at kind program words; do
+  while IFS=$'\t' read -r cursor at kind program words writer alike; do
     [ "$kind" != =none ] || continue
-    say "${at#=}" "${kind#=}" "${program#=}" "${words#=}"
+    say "${at#=}" "${kind#=}" "${program#=}" "${words#=}" "${writer#=}" "${alike#=}"
     if [ -n "$kept" ] && [ "$cursor" != = ]; then
       # Written whole beside it and moved over it, so a stop midway leaves
       # the cursor before and never half of one.

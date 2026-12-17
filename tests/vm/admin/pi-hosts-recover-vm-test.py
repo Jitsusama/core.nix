@@ -78,24 +78,39 @@ PAINLESS = (
 )
 # What the count is given of the line with a pain in it.
 SAID_OF_LINE = "met|failed|portal|A join did not begin again"
-# The same line written from the slice pi's sessions run in, which is passed over.
+# The same line written from a unit named as a pi host's is, in the slice the hosts run in,
+# which is passed over; and whether the journal placed one such line there, since a writer
+# gone before the journal looks is given no place and is passed over for that instead.
 FROM_A_SESSION = (
-    "systemd-run --user --quiet --wait --collect --slice=agents.slice sh -c "
+    "systemd-run --user --quiet --wait --collect --slice=agents.slice"
+    " --unit=pi-host-said-by-a-session sh -c "
     + shlex.quote(
         "printf '%s\\n' MESSAGE=said SYSLOG_IDENTIFIER=portal OWN_PAIN=failed"
         " 'OWN_PAIN_WORDS=A session said so' | logger --journald; sleep 1"
     )
 )
+PLACED_IN_A_SESSION = (
+    "journalctl --user --output=json 'OWN_PAIN_WORDS=A session said so'"
+    " | grep -q 'agents.slice/pi-host-said-by-a-session'"
+)
+# What the follower says of a line it passed over for where it was written.
+PASSED_OVER = "A pain of portal was written from one of the agents' own units"
 # A program named as the node is, and a run of it in a unit named as a realm's node is,
 # writing a plain line of the node's that the follower's table reads as a pain.
 NODE_FOLDER = "/home/alice/a-node"
 NODE = f"{NODE_FOLDER}/mycelium"
 NODE_WRITES = "sleep 1; echo 'told 0AB12C of 2 lanes ended with no end asked'; sleep 1"
-NODE_RUNS = f"systemd-run --user --quiet --wait --collect --unit=mycelium-test {NODE}"
+NODE_RUNS = (
+    f"systemd-run --user --quiet --wait --collect --slice=agents.slice --unit=mycelium-test {NODE}"
+)
 SAID_OF_NODE = "met|failed|mycelium|Lanes ended with no end asked"
 # A line with a pain in it written while the follower is down.
 PAINED_WHILE_DOWN = PAINED.replace("A join did not begin again", "A window failed")
 SAID_WHILE_DOWN = "met|failed|portal|A window failed"
+# What the follower itself told the journal.
+FOLLOWER_SAID = f"journalctl --user --no-pager _SYSTEMD_USER_UNIT={FOLLOWER}"
+# Where the follower keeps the cursor of the last line it handled.
+CURSOR = "/home/alice/.local/state/pi/journal-pain/cursor"
 # How many starts the unit is given in ten minutes before it's left down.
 START_LIMIT = 3
 # How long a start, a watchdog's kill and the five seconds before the next start may take.
@@ -369,9 +384,12 @@ def test_a_journal_line_with_a_pain_in_it_is_said_into_the_harness_s_count(boote
 
     The follower begins at now, so a line written before it reads is not for it: the line is
     written until one is said. A line without the fields is never said, whatever its words,
-    nor one written from among the sessions. A plain line of the node's is said by its row of
-    the table, known by the process and unit the journal names. A pain written while the
-    follower is down is said once it is up, from the cursor it kept.
+    nor one written from a unit of the agents', which is written until the journal places one
+    there. A plain line of the node's is said by its row of the table, known by the process,
+    unit and slice the journal names. A pain written while the follower is down is said once
+    it is up, from the cursor it kept; it is written again each time, since a writer gone
+    before the journal looks is given no place and passed over. A cursor the journal won't
+    take stops nothing: the follower stays up, says so and says the next pain.
     """
     booted.until(SAYING_DONE)
     booted.run(f"rm -f {SAID}")
@@ -381,17 +399,27 @@ def test_a_journal_line_with_a_pain_in_it_is_said_into_the_harness_s_count(boote
     booted.until(f"{PAINED} && sleep 1 && test -s {SAID}")
     assert set(booted.run(f"cat {SAID}").splitlines()) == {SAID_OF_LINE}
 
-    booted.run(FROM_A_SESSION)
+    booted.until(f"{FROM_A_SESSION} && {PLACED_IN_A_SESSION}")
     booted.run(f"mkdir -p {NODE_FOLDER}")
     booted.run(f"printf '#!/bin/sh\\n%s\\n' {shlex.quote(NODE_WRITES)} > {NODE} && chmod +x {NODE}")
     booted.until(f"{NODE_RUNS} && sleep 1 && grep -qxF {shlex.quote(SAID_OF_NODE)} {SAID}")
 
-    booted.run(f"systemctl --user stop {FOLLOWER}")
-    booted.run(PAINED_WHILE_DOWN)
-    booted.run(f"systemctl --user start {FOLLOWER}")
-    booted.until(f"grep -qxF {shlex.quote(SAID_WHILE_DOWN)} {SAID}")
+    booted.until(
+        f"systemctl --user stop {FOLLOWER} && {PAINED_WHILE_DOWN}"
+        f" && systemctl --user start {FOLLOWER} && sleep 2"
+        f" && grep -qxF {shlex.quote(SAID_WHILE_DOWN)} {SAID}"
+    )
     assert set(booted.run(f"cat {SAID}").splitlines()) == {
         SAID_OF_LINE,
         SAID_OF_NODE,
         SAID_WHILE_DOWN,
     }
+    booted.run(f"{FOLLOWER_SAID} | grep -qF {shlex.quote(PASSED_OVER)}")
+
+    booted.run(f"systemctl --user stop {FOLLOWER}")
+    booted.run(f"rm -f {SAID} && echo no-cursor-at-all > {CURSOR}")
+    booted.run(f"systemctl --user start {FOLLOWER}")
+    booted.until(f"{PAINED} && sleep 1 && test -s {SAID}")
+    booted.run(f"systemctl --user is-active {FOLLOWER}")
+    booted.run(f"{FOLLOWER_SAID} | grep -qF 'so it is followed from now'")
+    assert set(booted.run(f"cat {SAID}").splitlines()) == {SAID_OF_LINE}
