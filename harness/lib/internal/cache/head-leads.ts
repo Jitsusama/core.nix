@@ -54,9 +54,14 @@ export function systemMessageLeading<T extends Placed>(
 	return [system, ...messages.slice(0, at), ...messages.slice(at + 1)];
 }
 
-/** Put the first system message at the head of each request `pi` sends. */
+/**
+ * Put the first system message at the head of each request `pi` sends.
+ * Never from `context`: pi hands that event the conversation with its
+ * system messages taken out, so a handler there finds none to move and
+ * the request goes as logged.
+ */
 export function keepSystemMessageLeading(pi: Pick<ExtensionAPI, "on">): void {
-	pi.on("context", (event) => {
+	pi.on("context_with_system", (event) => {
 		const messages = systemMessageLeading(event.messages);
 		return messages ? { messages } : undefined;
 	});

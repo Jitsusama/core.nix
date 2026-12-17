@@ -129,6 +129,10 @@ FAN = 5
 # How long the puppy may take to bring a letter or lay it out again where she now sits: the
 # keys' rest, her way there, its own after her and its unpacking, on a loaded builder.
 LAYS = timedelta(seconds=90)
+# The nearest the screen's edge, in logical pixels, a top's end may be for the puppy to
+# have no way over that edge but a bound: past its jump between two tops and a letter's
+# width (MarginCatRounds.js's LEAPS, of 48).
+BOUNDS_FROM = 100
 
 
 @pytest.fixture(scope="module")
@@ -2422,6 +2426,34 @@ def comes_and_goes_by_an_edge(shell: Shell, window: Json, since: int) -> list[st
     with shell.told("held Pat"):
         shell.as_account("notify-send --expire-time=1000 'Pat' 'call me yet'")
     laid_beside(shell, window, widened)
+    return by_the_top(seen)
+
+
+def bounds_to_a_lone_window(shell: Shell, window: Json, since: int) -> list[str]:
+    """Have the puppy come to a window alone mid-glass and go; say each drop or spring.
+
+    Joel's niri sets a window alone on its workspace mid-glass (`always-center-single-column`),
+    so no top reaches either edge of the screen, and there the puppy dropped in and sprang
+    out every time (2026-12-17, the first real pictures). This niri sets it so too: the
+    puppy comes in one bound from past the screen's edge onto her top's end and, its notice
+    counted as seen, goes out by one, never by the screen's top. It gives each report that
+    has the puppy drawn dropping or springing.
+    """
+    lone = seat(shell, window, since)["seat"]
+    assert lone["left"] > BOUNDS_FROM, f"a window alone on its workspace isn't mid-glass: {lone}"
+    came = shell.mark()
+    with shell.told("held Pat"):
+        shell.as_account("notify-send --expire-time=1000 'Pat' 'are you in?'")
+    laid_beside(shell, window, came)
+    went = shell.mark()
+    shell.as_account(f"qs -p {shell.folder} ipc call notices seen")
+    heard(shell, gone_with_none_asked, went)
+    said, _ = shell.said_since(came)
+    return by_the_top([placed(report[len(SITS) :]) for report in said if report.startswith(SITS)])
+
+
+def by_the_top(seen: list[Json | None]) -> list[str]:
+    """Give each of these reports that has the puppy drawn dropping in or springing out."""
     return [
         f"{at['ledge']}"
         for at in seen
@@ -2494,13 +2526,15 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     that scrolls the strip among them, the puppy is never gone from the glass but by a way
     it's drawn leaving by (gone_with_no_going); nor off the tops at all where the strip
     scrolls as it runs after her (scrolled_as_it_runs). Its first coming, and its going with
-    no letter left, are over the screen's edge, never by its top (comes_and_goes_by_an_edge).
+    no letter left, are over the screen's edge, never by its top (comes_and_goes_by_an_edge),
+    to a window alone mid-glass too (bounds_to_a_lone_window).
     """
     since = shell.mark()
     first = shell.opened("a top the puppy follows her to")
+    over = bounds_to_a_lone_window(shell, first, since)
     second = shell.opened("a top the puppy first comes to")
     sits_over(shell, second, since)
-    over = comes_and_goes_by_an_edge(shell, second, since)
+    over += comes_and_goes_by_an_edge(shell, second, since)
     assert not over, "the puppy came or went by the screen's top, not its edge:\n" + "\n".join(over)
     lain = shell.mark()
     wake(shell)

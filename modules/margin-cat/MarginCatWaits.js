@@ -128,13 +128,14 @@ function still(to, frames) {
 // (Follows.jumps), and as it `hurries`, or at its own gaits with none.
 // Where it `lands` running, as in over the screen's edge, it sets off
 // from no stand: at its gallop from the first, down to her pace, which
-// that says, for the last of its way. Out of a turn it has just
+// that says, for the last of its way, at its bolt as far as `within`
+// that of its stop where it's told (Trots.banded). Out of a turn it has just
 // `turned` through a step it's at its trot from the first, and where it
 // `rounds` into one at its way's end, to the last (Mail.TURNED).
 function strides(to, up, out, how) {
     const bears = to.now.held !== null;
     const paced = Object.assign(Rounds.gaited(bears, to), { stops: true, slowdown: to.slow },
-        how.lands ? { trails: { from: Trots.HURRIES, pace: how.lands } }
+        how.lands ? { trails: { from: Trots.HURRIES, pace: how.lands, within: how.within } }
             : { starts: true, hurries: how.hurries, turned: how.turned, rounds: how.rounds });
     const shim = { slow: to.slow, now: to.now,
         screen: Object.assign({}, to.screen, { top: to.screen.top - up }) };

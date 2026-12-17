@@ -36,7 +36,11 @@ pub enum Asked {
     RunAgain { commit: String },
     /// Write that a his-side reader has read a commit, with the id of
     /// the message that says so (`ready/pull/his_side.rs`).
-    Read { commit: String, id: String },
+    Read {
+        commit: String,
+        id: String,
+        no: bool,
+    },
 }
 
 /// merge-net's help, with each subcommand's under it.
@@ -163,6 +167,7 @@ fn his_side_read() -> Help {
     )
     .argument("SHA", "the commit read, by its forty hex digits")
     .argument("ID", "the id of the reader's message, kept in the status")
+    .option("--no", "writes the reader's no, taking back a yes on SHA")
     .exit(Exit::Failed, "the status wasn't written; stderr says why")
 }
 
@@ -172,10 +177,14 @@ fn his_side_read() -> Help {
 /// and `ready` reads it there.
 fn reading(words: &[&str]) -> Result<Asked, Failure> {
     let sub = "his-side-read";
+    let no = words.contains(&"--no");
+    let kept = words.iter().copied().filter(|word| *word != "--no");
+    let words: Vec<&str> = kept.collect();
     if let Some(flag) = words.iter().find(|word| word.starts_with('-')) {
-        return Err(unknown(flag, &SHARED, sub));
+        let known = [SHARED.as_slice(), ["--no"].as_slice()].concat();
+        return Err(unknown(flag, &known, sub));
     }
-    let [commit, id] = words else {
+    let [commit, id] = words.as_slice() else {
         let needs = "his-side-read needs two words: the SHA read and the ID of the message";
         return Err(short_of(needs, sub));
     };
@@ -191,6 +200,7 @@ fn reading(words: &[&str]) -> Result<Asked, Failure> {
     Ok(Asked::Read {
         commit: (*commit).to_owned(),
         id: (*id).to_owned(),
+        no,
     })
 }
 
@@ -368,8 +378,13 @@ mod tests {
         let whole = "0123456789abcdef0123456789abcdef01234567";
         assert!(
             matches!(asking(&["his-side-read", whole, "2f95756a"]),
-                Asked::Read { commit, id } if commit == whole && id == "2f95756a"),
+                Asked::Read { commit, id, no: false } if commit == whole && id == "2f95756a"),
             "his-side-read SHA ID didn't take the commit and the id as they were given"
+        );
+        assert!(
+            matches!(asking(&["his-side-read", whole, "--no", "2f95756a"]),
+                Asked::Read { commit, id, no: true } if commit == whole && id == "2f95756a"),
+            "his-side-read SHA ID --no didn't take the reader's no with the commit and id"
         );
         let refused = |words: &[&str]| {
             let words: Vec<String> = std::iter::once(&"his-side-read")
@@ -379,7 +394,7 @@ mod tests {
             asked(&words).is_err()
         };
         let (capitals, long) = (whole.to_uppercase(), "i".repeat(141));
-        let rows: [&[&str]; 7] = [
+        let rows: [&[&str]; 8] = [
             &[],
             &[whole],
             &[&whole[..39], "2f95756a"],
@@ -387,12 +402,14 @@ mod tests {
             &[whole, ""],
             &[whole, long.as_str()],
             &[whole, "2f95756a", "more"],
+            &[whole, "2f95756a", "--yes"],
         ];
         assert_eq!(
             rows.map(refused),
-            [true; 7],
+            [true; 8],
             "his-side-read took no commit, no id, a commit short of forty hex digits or in \
-             capitals, an empty id, one past 140 characters or a third word"
+             capitals, an empty id, one past 140 characters, a third word or an option it \
+             doesn't know"
         );
     }
 }
