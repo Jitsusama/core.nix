@@ -605,18 +605,36 @@ and `numbered.ts`):
   still be made as they were and the four large ones hold no row more.
   Otherwise the new file is removed and the ledger is as it was.
   `--agree` reads every sum on either side as well and ends 1 where
-  one came apart.
+  one came apart. It ends 3 where the ledger was not changed, and 4
+  where the run threw, with what threw and no record.
+- **What the check can't tell.** With the ledger held, the run sees a
+  table made otherwise and a row more in a large table. It doesn't
+  see a row changed where it lay (a fact filled on a turn, a mark put
+  on a call's row) or a row written to a small table after its copy.
+  The keepers' lease keeps a current harness's passes off for the
+  whole run; a write that goes round the lease in that time can be
+  lost. A shedding has the same gap.
+- **A run killed** leaves the ledger as it was where it had not yet
+  been put in, and `ledger.db.numbered` beside it, which the next run
+  removes: remove it by hand where the next run is refused for room.
+  Killed after the new file went in, it leaves no record, and the
+  ledger's `user_version` says its shape.
 - **The way back** is `node scripts/number-ledger.ts --back --cap
   BYTES`: the numbered ledger written anew in the first shape, row for
-  row and by its rowid, on the same terms. A run that numbered a
-  ledger prints that command. No copy of the old ledger is kept: the
-  disk's owner asks for one before a run where it wants one.
+  row, a turn, a call and an inner call by its rowid, on the same
+  terms. It asks room for nine times what the numbered ledger keeps,
+  since the first shape is the larger. A run that numbered a ledger
+  prints that command. No copy of the old ledger is kept: the disk's
+  owner asks for one before a run where it wants one.
 - **A shedding reads a numbered ledger's own tables**, and leaves
-  what it leaves in the first shape. One thing differs: a dropped
-  call's mark goes with its call, however young the mark.
-- **`ledger-numbered.json`** says the last run: the shape the ledger
-  stands in, whether it was a way back, the rows written anew, and
-  what a shedding's record says of its terms.
+  what it would leave of the first shape. One thing differs: a
+  dropped call's mark goes with its call, however young the mark, and
+  a log read whole again gives the mark back as a row of its own.
+- **`ledger-numbered.json`** says the last run that began: the shape
+  the ledger stands in, whether it was a way back, the rows written
+  anew, and what a shedding's record says of its terms. A run refused
+  since adds `refused` and keeps the rest; one left to a pass that
+  holds the lease writes nothing.
 
 ## Other Machines' Sessions
 

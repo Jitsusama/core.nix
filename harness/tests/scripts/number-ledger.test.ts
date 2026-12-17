@@ -5,16 +5,18 @@
  * after, the run says how to put it back, and that command does.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	NUMBERED_NAME,
 	numberHere,
+	settleNumbered,
 } from "../../extensions/spend-workflow/number.ts";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
 import {
+	endsWith,
 	numberAgreeing,
 	numberArguments,
 } from "../../scripts/number-ledger.ts";
@@ -126,5 +128,52 @@ describe("numbering the ledger with no session", () => {
 			capBytes: 5,
 		});
 		expect(numberArguments(["--forward"])).toEqual({ stray: "--forward" });
+	});
+
+	it("takes no cap and no minutes that bound nothing", () => {
+		expect(numberArguments(["--cap", "Infinity"])).toEqual({ stray: "--cap" });
+		expect(numberArguments(["--cap", "5", "--minutes", "1e999"])).toEqual({
+			stray: "--minutes",
+		});
+	});
+
+	it("makes no ledger in a folder that holds none, asked for its sums", async () => {
+		rmSync(join(dir, "ledger.db"));
+
+		const agreeing = await numberAgreeing({ ...UNDER_CAP, agree: true }, dir);
+
+		expect(agreeing).toEqual({ settled: { kind: "none" } });
+		expect(existsSync(join(dir, "ledger.db")), "no ledger is made").toBe(false);
+	});
+
+	it("asks room for the first shape's size on the way back, three times what it asks to number", async () => {
+		await numberHere(UNDER_CAP, dir);
+		const needs = async (back: boolean): Promise<number> => {
+			const settled = await settleNumbered(
+				dir,
+				{ ...UNDER_CAP, room: () => 0 },
+				back,
+			);
+			const why = settled.kind === "refused" ? settled.why : "";
+			return Number(why.match(/needs (\d+) bytes free/)?.[1]);
+		};
+		const spare = 256 * 1024 ** 2;
+
+		expect((await needs(true)) - spare).toBe(
+			3 * ((await needs(false)) - spare),
+		);
+		expect(await shape()).toBe(1);
+	});
+
+	it("ends 3 where the ledger was not changed, a sum apart or not, and 1 where a changed ledger's sum is", () => {
+		const held = { settled: { kind: "held" } } as const;
+		const whole = {
+			settled: { kind: "ran", record: { whole: true } },
+		} as unknown as Parameters<typeof endsWith>[0];
+
+		expect(endsWith({ ...held, apart: ["whole"] })).toBe(3);
+		expect(endsWith(held)).toBe(3);
+		expect(endsWith({ ...whole, apart: ["whole"] })).toBe(1);
+		expect(endsWith({ ...whole, apart: [] })).toBe(0);
 	});
 });

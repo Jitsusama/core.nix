@@ -144,6 +144,8 @@ export interface AnewKind<T extends Ran, R> {
 	readonly noun: string;
 	/** What the ledger is once it ran: "shed". */
 	readonly done: string;
+	/** How many times what the ledger keeps the new file may come to; once unless said. */
+	readonly grows?: number;
 	readonly run: (ledger: string, now: number, asks: Asks) => Promise<T>;
 	/** What its record says beside the terms. */
 	readonly said: (ran: T) => R;
@@ -251,7 +253,7 @@ export async function settleAnew<T extends Ran, R>(
 	};
 
 	const keptBefore = await keptBytes(dir);
-	const needed = 3 * keptBefore + SHRINK_SPARE_BYTES;
+	const needed = 3 * (kind.grows ?? 1) * keptBefore + SHRINK_SPARE_BYTES;
 	const had = (deps.room ?? freeBeside)(dir);
 	if (had < needed) {
 		return refused(
@@ -286,7 +288,8 @@ export async function settleAnew<T extends Ran, R>(
 		const rests = { count: 0, ms: 0 };
 		const ran = await kind.run(ledger, now, {
 			// Asked with no statement of the run's under way, so a rest
-			// holds nothing.
+			// holds no lock: only the read of the old ledger that a table's
+			// walk stands on, which keeps its log from being cut short.
 			pause: async () => {
 				for (let rested = 0; ; rested += REST_MS) {
 					if (lost) return "The keepers' lease was lost to another pass.";

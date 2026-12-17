@@ -41,9 +41,15 @@
  *
  * It ends 3 where the ledger was not changed: refused, left to a pass
  * that holds it, or ended before the ledger changed, in which case it
- * wrote up to its cap for nothing and the next run begins anew.
+ * wrote up to its cap for nothing and the next run begins anew. It
+ * ends 4 where the run threw, saying what threw and nothing else: the
+ * ledger's `user_version` then says which shape it stands in, nought
+ * as first made and one numbered, and a run killed leaves
+ * `ledger.db.numbered` beside the ledger for the next run to remove.
  */
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
 	type NumberedSettled,
 	numberHere,
@@ -86,7 +92,9 @@ export async function numberAgreeing(
 	dir = stateDir("observability"),
 ): Promise<NumberedAgreeing> {
 	const { agree, ...how } = asked;
-	const before = agree ? await sumsOf(dir) : undefined;
+	// Reading the sums opens the ledger, which makes one where none is.
+	const held = existsSync(join(dir, "ledger.db"));
+	const before = agree && held ? await sumsOf(dir) : undefined;
 	const settled = await numberHere(how, dir);
 	const numbered = changedWhole(settled) && how.back !== true;
 	return {
@@ -102,6 +110,12 @@ export async function numberAgreeing(
 	};
 }
 
+/** What the command ends with: 0 changed whole, 1 changed with a sum apart, 3 not changed. */
+export function endsWith(agreeing: NumberedAgreeing): 0 | 1 | 3 {
+	if (!changedWhole(agreeing.settled)) return 3;
+	return (agreeing.apart?.length ?? 0) > 0 ? 1 : 0;
+}
+
 async function main(): Promise<void> {
 	const asked = numberArguments(process.argv.slice(2));
 	if ("stray" in asked) {
@@ -109,10 +123,12 @@ async function main(): Promise<void> {
 		process.exit(2);
 	}
 	const { dir, ...how } = asked;
-	const agreeing = await numberAgreeing(how, dir);
+	const agreeing = await numberAgreeing(how, dir).catch((error: unknown) => {
+		console.error(error instanceof Error ? error.message : String(error));
+		process.exit(4);
+	});
 	console.log(JSON.stringify(agreeing, null, 2));
-	if ((agreeing.apart?.length ?? 0) > 0) process.exit(1);
-	if (!changedWhole(agreeing.settled)) process.exit(3);
+	process.exit(endsWith(agreeing));
 }
 
 if (import.meta.main) {

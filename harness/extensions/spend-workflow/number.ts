@@ -20,6 +20,13 @@ import {
 } from "./anew.ts";
 import { type AskedByHand, depsHere } from "./shed.ts";
 
+/**
+ * How many times a numbered ledger's size its first shape may come
+ * to, for the room a way back asks: a made ledger came to 1.7 times,
+ * and the ledger at home is reckoned at 2.4.
+ */
+const BACK_GROWS = 3;
+
 /** The record of the last change of shape, beside the ledger. */
 export const NUMBERED_NAME = "ledger-numbered.json";
 
@@ -49,6 +56,7 @@ export async function settleNumbered(
 		recordName: NUMBERED_NAME,
 		noun: "change of shape",
 		done: back ? "taken back" : "numbered",
+		...(back ? { grows: BACK_GROWS } : {}),
 		run: (ledger, _now, asks) =>
 			numberLedger(ledger, {
 				back,
