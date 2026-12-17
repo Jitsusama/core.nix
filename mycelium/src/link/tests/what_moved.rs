@@ -38,6 +38,15 @@ fn said_of(heard: &[Frame]) -> Vec<&str> {
     named.collect()
 }
 
+/// Whether `store` keeps a presence of the lane, kestrel's session,
+/// that says `said` at `at`, a pointer into its body.
+fn lane_says(store: &Memory, at: &str, said: &str) -> bool {
+    let mut all = store.presences().into_iter();
+    all.any(|one| {
+        one.session == "lane" && one.body.pointer(at).and_then(Value::as_str) == Some(said)
+    })
+}
+
 /// Has [`SESSIONS`] sessions live on `skiff` and links it with
 /// kestrel, a worker, which has heard each of them, the pace of each
 /// passed since: the end, kestrel's half to say on and what kestrel
@@ -183,8 +192,13 @@ async fn a_word_of_the_other_ends_own_session_moves_what_it_reads_of_one_here() 
     let (_skiff_end, mut far_writing, mut lines) = linked_with_a_worker(&skiff).await;
     let lane = |quest: &str| Frame::presence("lane", json!({"session": "lane", "groups": [quest]}));
     says(&mut far_writing, &[lane("#quest/elsewhere")]).await;
+    // Kept ahead of skiff's word, so the pass that says that word
+    // has read the lane, and the lane's next word is of no session
+    // new to the link, which passes whole whatever it says.
+    until(&skiff, |store| lane_says(store, "/session", "lane")).await;
     one_says_another_title(&skiff, &mut lines).await;
 
+    let said_at = tokio::time::Instant::now();
     says(&mut far_writing, &[lane("#quest/q03/lane")]).await;
     let whole = |frame: &Frame| {
         matches!(frame, Frame::Presence { session, body, .. }
@@ -196,5 +210,10 @@ async fn a_word_of_the_other_ends_own_session_moves_what_it_reads_of_one_here() 
         said_of(&heard),
         ["cell03"],
         "the session the lane now works under is said whole, and no other with it"
+    );
+    let waited = said_at.elapsed();
+    assert!(
+        waited < paced::PACE,
+        "it went {waited:?} after the lane's word, which the pass that word woke was to say"
     );
 }
