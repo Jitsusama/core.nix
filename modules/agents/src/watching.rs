@@ -634,8 +634,8 @@ impl Places {
 pub fn follow(shared: &Arc<Shared>, to: Sender<Heard>, asks: Arc<Asks>, steer: &Path) -> Places {
     let watching = Arc::new(Watching::default());
     let stirred = to.clone();
-    let his = move || {
-        let _ = to.send(Heard::Asked);
+    let his = move |names: &[String]| {
+        let _ = to.send(Heard::Stepped(names.to_vec()));
     };
     let stir = move || {
         let _ = stirred.send(Heard::Files(Vec::new()));
@@ -662,7 +662,7 @@ fn heard_by(
     shared: &Shared,
     watching: &Arc<Watching>,
     waits: Duration,
-    his: impl Fn() + Send + Sync + 'static,
+    his: impl Fn(&[String]) + Send + Sync + 'static,
     stir: impl Fn() + Send + Sync + 'static,
 ) {
     let this = Arc::clone(watching);
@@ -670,7 +670,7 @@ fn heard_by(
         let names = this.asked(wanted, Instant::now());
         if !names.is_empty() {
             let until = Instant::now() + waits;
-            his();
+            his(&names);
             let left = this.first(&names, waits);
             if !left.is_empty() {
                 this.wait(&left, until.saturating_duration_since(Instant::now()));

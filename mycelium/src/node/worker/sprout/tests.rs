@@ -538,6 +538,7 @@ mod ends_with;
 #[cfg(target_os = "linux")]
 mod hosted;
 mod kept;
+mod made_as;
 mod made_there;
 pub(in crate::node::worker) mod maker;
 pub(in crate::node::worker) mod named;
