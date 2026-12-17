@@ -630,7 +630,9 @@ impl State {
     /// minutes after a boot took its own list of them, each bot it said
     /// before stands beside those it says now: a list still filling
     /// isn't one a bot left, and a bot's message would knock until it
-    /// was named again. Answers how long until it's asked again.
+    /// was named again. One it says a person goes by the name of
+    /// doesn't stand: a person silenced costs more than a bot that
+    /// knocks. Answers how long until it's asked again.
     pub fn set(&mut self, sender: &str, set: Option<Set>) -> Duration {
         let Some(mut set) = set else {
             return posted::RETRY;
@@ -638,7 +640,8 @@ impl State {
         if let Some(addressed) = self.judge.addressed.get_mut(sender) {
             if set.learning {
                 let known = std::mem::take(&mut addressed.set.bots);
-                let unsaid = known.into_iter().filter(|bot| !set.bots.contains(bot));
+                let said = |bot: &String| set.bots.contains(bot) || set.not_bots.contains(bot);
+                let unsaid = known.into_iter().filter(|bot| !said(bot));
                 set.bots.extend(unsaid.collect::<Vec<_>>());
             }
             addressed.set = set;
@@ -1468,12 +1471,33 @@ mod tests {
         // says now until it's done.
         let said = json!({"names": ["Ada L"], "bots": ["Pager"], "learning": true});
         let filling: Set = serde_json::from_value(said).expect("it reads");
-        state.set("slack", Some(filling.clone()));
-        for (from, at) in [("Deploys", 30), ("Pager", 31)] {
-            let id = state.notify(direct(from), at);
-            assert_eq!(kind(&state, id), Some(Kind::Interest), "{from} knocks");
-            state.holding.mark(&[id], true, None, at);
+        // Said so at each reading of its learning, each stands once.
+        for at in [30, 32] {
+            state.set("slack", Some(filling.clone()));
+            for (from, at) in [("Deploys", at), ("Pager", at + 1)] {
+                let id = state.notify(direct(from), at);
+                assert_eq!(kind(&state, id), Some(Kind::Interest), "{from} knocks");
+                state.holding.mark(&[id], true, None, at);
+            }
+            let held = &state.judge.addressed["slack"].set.bots;
+            assert_eq!(held, &["Pager", "Deploys"], "those held while it learns");
         }
+        // One it now says a person goes by the name of is a person at
+        // once, learning or not.
+        let taken = Set {
+            not_bots: vec!["Deploys".into()],
+            ..filling.clone()
+        };
+        state.set("slack", Some(taken));
+        let person = state.notify(direct("Deploys"), 34);
+        assert_eq!(kind(&state, person), Some(Kind::Needs), "a person's name");
+        state.holding.mark(&[person], true, None, 34);
+        let said = json!({"names": ["Ada L"], "bots": ["Deploys"], "learning": true});
+        let named: Set = serde_json::from_value(said).expect("it reads");
+        state.set("slack", Some(named));
+        state.set("slack", Some(filling.clone()));
+        let held = &state.judge.addressed["slack"].set.bots;
+        assert_eq!(held, &["Pager", "Deploys"], "one named a bot again");
         // Done learning, the bots are those it says: one it no longer
         // says is a person, as one who took a bot's name is.
         let done = Set {

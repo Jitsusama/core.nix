@@ -14,7 +14,7 @@
 //! (modules/slack's settings.rs): his names there and the channels he
 //! set to tell him every message, so nobody types either into a list.
 //! It's asked as the notices daemon starts and every few minutes after,
-//! sooner while it's still learning his bots, and what it last said
+//! sooner while it says it's still learning his bots, and what it last said
 //! stands while it can't say, and through a restart (store.rs).
 
 use std::collections::BTreeSet;
@@ -226,9 +226,6 @@ pub struct Reads {
     /// Whether a reading stands: one made since this began, or one
     /// kept from before it.
     stands: bool,
-    /// Whether the daemon just said another number of bots than the
-    /// time before, so it's likely still learning them.
-    learning: bool,
 }
 
 impl Reads {
@@ -244,12 +241,13 @@ impl Reads {
 
     /// How long until the daemon is asked again, where what it said
     /// would stand for `stands`: no longer than after a failed read
-    /// while its bots still change in number. It learns them a few a
-    /// round after a boot, and each it has learned and this hasn't
-    /// heard of knocks as a person does.
+    /// while it says it's still learning his bots. It learns them a
+    /// few a round after it starts, and each it has learned and this
+    /// hasn't heard of knocks as a person does, unless it was said
+    /// before.
     #[must_use]
     pub fn again(&self, stands: Duration) -> Duration {
-        if self.learning {
+        if self.bots.is_some_and(|(_, still)| still) {
             stands.min(RETRY)
         } else {
             stands
@@ -260,8 +258,6 @@ impl Reads {
     /// `set`, or couldn't.
     pub fn line(&mut self, socket: &Path, set: Option<&Set>) -> Option<String> {
         let read = set.map(|set| (set.bots.len(), set.learning));
-        let counted = |read: Option<(usize, bool)>| read.map(|(bots, _)| bots);
-        self.learning = read.is_some() && counted(self.bots) != counted(read);
         if self.said && self.bots == read {
             return None;
         }
@@ -529,13 +525,11 @@ mod tests {
             !first.contains("secret-plans") && !first.contains("Secret Bot"),
             "a channel or a bot was named: {first}"
         );
-        // The first count may be of a daemon still learning, so it's
-        // asked again within a failed read's wait; the same count twice
-        // stands its whole while.
-        assert_eq!(reads.again(STANDS), RETRY, "a first count stood");
+        // One that doesn't say it's still learning stands its whole
+        // while, and the same read again is said no more.
+        assert_eq!(reads.again(STANDS), STANDS, "one done asked soon");
         assert_eq!(reads.line(chat, Some(&read)), None, "said at each read");
-        assert_eq!(reads.again(STANDS), STANDS, "one settled asked soon");
-        // The daemon learns its bots over its first minutes, so one
+        // The daemon learns a bot as it first writes to him, so one
         // more known is said, and the same read again isn't.
         let mut more = read.clone();
         more.bots.push("Standup".into());
@@ -544,7 +538,6 @@ mod tests {
             grown.contains("4 bots"),
             "a bot more went unsaid: {grown:?}"
         );
-        assert_eq!(reads.again(STANDS), RETRY, "one learning stood");
         assert_eq!(reads.line(chat, Some(&more)), None, "said at each read");
         let fell = reads.line(chat, None).unwrap_or_default();
         assert!(
@@ -572,12 +565,16 @@ mod tests {
             still.contains("still learning them"),
             "one still learning wasn't said so: {still:?}"
         );
+        // It's asked again within a failed read's wait meanwhile, since
+        // it learns a few each round, and no sooner once it's done.
+        assert_eq!(reads.again(STANDS), RETRY, "one learning stood");
         assert_eq!(reads.line(chat, Some(&filling)), None, "said at each read");
         let done = reads.line(chat, Some(&read)).unwrap_or_default();
         assert!(
             done.contains("3 bots") && !done.contains("still learning"),
             "its being done wasn't said: {done:?}"
         );
+        assert_eq!(reads.again(STANDS), STANDS, "one done asked soon");
         // Where a reading was kept from before, that one stands.
         let kept = Reads::after(true).line(chat, None).unwrap_or_default();
         assert!(
