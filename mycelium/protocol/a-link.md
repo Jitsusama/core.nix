@@ -3475,12 +3475,12 @@ The lines are:
     asks of but such a unit, which it is told once a receptor has
     read it for the ask. The five minutes pass as time awake does, so
     an end is to ask more often than that for what it asks of to go on
-    being held. Nothing of a worker machine rests. No
-    receptor is asked yet to read a unit only a worker machine senses;
-    and as yet the node answers at once, holding no ask, so an asking
-    end is to wait before it asks again; the five minutes run from
-    the ask's arrival, and a node that comes to hold an ask is to
-    run them from that ask's end. Nothing
+    being held. Nothing of a worker machine rests. A
+    receptor here is asked to read each unit a worker machine asks
+    of, as it is each a cell here senses; the five minutes run from
+    the ask's arrival, and the node asks an ask it holds again each
+    half of them, so what it waits on is read for as long as it is
+    held. Nothing
     of a source is sent a worker machine unasked, and nothing queues for
     one: while the machine that reads a source sleeps, or its link is
     down, a worker machine is told nothing of that source, and it is
@@ -5011,6 +5011,9 @@ Three seams shape a link:
   a key pinned to this machine's name, as `ssh --from NAME` pins it,
   where that machine is to keep this one as the machine that made it
   ([A Shared Quest](a-shared-quest.md#a-shared-quest)), and run as
+  `PROGRAM bulk --realm REALM PLACE`, it carries a bulk stream the
+  same way to `mycelium bulk` there, let in by the same key
+  ([The Bulk Road](the-bulk-road.md#the-ask)), and run as
   `PROGRAM run PLACE -- WORDS` from a terminal, it runs `WORDS` there,
   and run as `PROGRAM release PLACE` once that machine has handed over,
   a word it says only to an end so let in,

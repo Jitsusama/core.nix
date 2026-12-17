@@ -54,6 +54,51 @@ impl Tree {
         self.said(&["commit", "-q", "-m", subject]);
         self.said(&["rev-parse", "HEAD"])
     }
+
+    /// `commit` again with a signature in its header, as a forge signs
+    /// main's merges, and as a session can write one: its id.
+    fn signed(&self, commit: &str) -> String {
+        let whole = self.said(&["cat-file", "commit", commit]);
+        let (header, message) = whole.split_once("\n\n").expect("a commit with no message");
+        let file = self.top().join(".git/signed");
+        fs::write(
+            &file,
+            format!(
+                "{header}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQEzBAABCAAdFiEE\n \
+                 -----END PGP SIGNATURE-----\n\n{message}\n"
+            ),
+        )
+        .expect("the signed commit wasn't written");
+        self.said(&["hash-object", "-t", "commit", "-w", ".git/signed"])
+    }
+
+    /// Have the tree's config and attributes, which a fenced session can
+    /// write, name a program that leaves `ran` for everything git starts
+    /// of a merge or of a commit it reads: a merge driver and a filter for
+    /// every file, by the attributes of its git folder and of its files,
+    /// and the program that checks a signature.
+    fn plants(&self, ran: &Path) {
+        let program = ran.with_extension("sh");
+        crate::testing::executable(&program, &format!("#!/bin/sh\ntouch {}\n", ran.display()));
+        let program = program.to_string_lossy();
+        for (key, value) in [
+            ("merge.planted.driver", &*program),
+            ("merge.renormalize", "true"),
+            ("filter.planted.clean", &*program),
+            ("filter.planted.smudge", &*program),
+            ("log.showSignature", "true"),
+            ("gpg.program", &*program),
+        ] {
+            self.said(&["config", key, value]);
+        }
+        for attributes in [".git/info/attributes", ".gitattributes"] {
+            fs::write(
+                self.top().join(attributes),
+                "* merge=planted filter=planted\n",
+            )
+            .expect("the attributes weren't written");
+        }
+    }
 }
 
 /// main with a kept head, a newer one that moved `moved`, and a change on
@@ -635,9 +680,81 @@ fn a_commit_that_doesnt_apply_isnt_replayed() {
     let theirs = tree.wrote("modules/one/a", "theirs\n", "theirs");
     tree.said(&["checkout", "-q", "-b", "change", &start]);
     let ours = tree.wrote("modules/one/a", "ours\n", "ours");
-    let why = applied(tree.top(), &ours, &theirs, scratch.path());
+    let why = replayed(
+        tree.top(),
+        &start,
+        &ours,
+        "main",
+        &kept(&[&theirs]),
+        scratch.path(),
+    );
     assert!(
         why.as_ref().is_err_and(|why| why.contains("doesn't apply")),
         "a conflicting commit was replayed: {why:?}"
     );
+    let left = fs::read_dir(scratch.path()).expect("no scratch").count();
+    assert_eq!(left, 0, "a replay that was refused left its repository");
+}
+
+// A fenced session can write its tree's config and attributes, and a gate
+// kept to the lent builders still replays its change. The merge git made
+// in the tree's own repository ran the merge driver they named for a file
+// both main and the change moved, and with `merge.renormalize` their
+// filters, as the person, outside the fence of the session that wrote
+// them.
+#[test]
+fn a_replay_runs_nothing_the_repository_says_of_a_merge() {
+    let tree = Tree::new();
+    let folder = tempfile::tempdir().expect("no folder");
+    let ran = folder.path().join("ran");
+    let lines = "1\n2\n3\n4\n5\n6\n7\n8\n";
+    let base = tree.wrote("modules/one/a", lines, "start");
+    tree.said(&["checkout", "-q", "-b", "change"]);
+    let head = tree.wrote("modules/one/a", &lines.replace('1', "one"), "change one");
+    let head = tree.signed(&head);
+    tree.said(&["checkout", "-q", "main"]);
+    let kept_head = tree.wrote("modules/one/a", &lines.replace('8', "eight"), "main moves");
+    tree.plants(&ran);
+    let replay = replayed(
+        tree.top(),
+        &base,
+        &head,
+        "main",
+        &kept(&[&kept_head]),
+        &folder.path().join("scratch"),
+    )
+    .expect("the replay was refused")
+    .expect("nothing was replayed");
+    assert!(!ran.exists(), "a program of the repository's ran");
+    assert_eq!(
+        tree.said(&[
+            "cat-file",
+            "-p",
+            &format!("{}:modules/one/a", replay.commit)
+        ]),
+        lines.replace('1', "one").replace('8', "eight").trim(),
+        "the file both moved isn't git's own merge of the two"
+    );
+}
+
+// git checks a commit's signature, as it shows or lists one, with the
+// program its config names, where that config asks every signature shown;
+// a forge signs main's merges, and a session can write a signed commit.
+#[test]
+fn reading_mains_commits_runs_nothing_the_repository_says() {
+    let tree = Tree::new();
+    let folder = tempfile::tempdir().expect("no folder");
+    let ran = folder.path().join("ran");
+    tree.wrote("modules/one/a", "one\n", "start");
+    let landed = tree.wrote("modules/two/b", "two\n", "landed");
+    let landed = tree.signed(&landed);
+    tree.said(&["update-ref", "refs/heads/main", &landed]);
+    let evaluated = tree.said(&["rev-parse", "HEAD^{tree}"]);
+    tree.plants(&ran);
+    assert_eq!(
+        kept_by_tree(tree.top(), &landed, "main", &kept(&[&evaluated])),
+        kept(&[&landed]),
+        "a signed commit of main's holding the kept tree wasn't found"
+    );
+    assert!(!ran.exists(), "a program of the repository's ran");
 }
