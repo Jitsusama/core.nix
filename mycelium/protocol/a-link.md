@@ -399,9 +399,18 @@ The lines are:
    it lands, and each minute any since the link began, sent no more
    than a week before that minute, that it hasn't yet sent or heard,
    which a watch that missed a write would otherwise leave behind
-   for good. Each id a link sent, heard or was told the other end
+   for good. A minute's keep reads that week only where the link
+   read it at no time in the ten minutes before: one that comes
+   sooner reads what was sent from an hour before that reading on,
+   by the wall clock, and what was held back. So a line no watch
+   told of goes at the next keep where it was sent in that hour or
+   since, and within ten minutes and one keep more where it was
+   sent before; where the wall clock was set back further than
+   that hour since the week was read, a line sent after waits for
+   the next reading of the week. Each id
+   a link sent, heard or was told the other end
    has is forgotten once its line was sent over a week before, and
-   one that says no time at the next of those minutes, unless the
+   one that says no time, at the next reading of the week, unless the
    line is set aside past its hour or was heard in the last ten
    minutes. The week and the ten minutes are counted on
    the link's own clock: what the wall clock read as the link began
@@ -418,7 +427,8 @@ The lines are:
    folders its links share one listing of the messages it holds,
    which names each the watch tells of and each the node writes,
    and is read from the disk again half a minute on: so one a
-   watch missed goes within that minute and half of one more, and
+   watch missed, where a minute's keep reads it, goes within that
+   minute and half of one more, and
    a node's links list the folder as few as twice a minute between
    them, once more for each that asks from before the time the one
    kept was read from. Only a worker's end says `path`,
