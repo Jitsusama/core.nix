@@ -37,8 +37,8 @@ in
   # for what such a repository read by a path, the helper for VM tests in
   # this folder among them, and one could break with every other check
   # passing, seen first when that repository next moved its lock.
-  # Nothing is built: the command is compared as a derivation with the one
-  # modules/calls builds, the kit's folder is listed beside the one it's
+  # Nothing is built: each command is compared as a derivation with the one
+  # its module builds, the kit's folder is listed beside the one it's
   # cut from, so a file the crate gains is given or named here as core's
   # alone, and the helper is handed a test, whose name and script are read.
   # What `pi-carry brings` says is held to the files that word it and to
@@ -48,6 +48,8 @@ in
     let
       built = pkgs.callPackage ../../modules/calls/package.nix { };
       given = self.lib.aCallIsOn pkgs;
+      upkeepBuilt = pkgs.callPackage ../../modules/git-upkeep/package.nix { };
+      upkeep = self.lib.gitUpkeep pkgs;
       # What the kit's folder holds that only core reads: its own lock,
       # package, checks and tests, none of which a crate built on it takes.
       coresAlone = [
@@ -77,6 +79,8 @@ in
       said = {
         "lib.aCallIsOn of a package set is modules/calls' package, its command a-call-is-on" =
           given.drvPath == built.drvPath && hasSuffix "/bin/a-call-is-on" (getExe given);
+        "lib.gitUpkeep of a package set is modules/git-upkeep's package, its command git-upkeep" =
+          upkeep.drvPath == upkeepBuilt.drvPath && hasSuffix "/bin/git-upkeep" (getExe upkeep);
         "lib.terminalKit is modules/terminal-kit less what this check names core's alone" =
           builtins.readDir self.lib.terminalKit
           == removeAttrs (builtins.readDir ../../modules/terminal-kit) coresAlone;

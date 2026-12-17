@@ -115,7 +115,7 @@ it("lists a tree this process holds as a live session's, one a sweep kept by its
 
 	expect(fieldsOf(listed.lines, ours.path).slice(0, 2)).toEqual([
 		"a live session",
-		"unjudged: the last sweep named it among no tree it kept",
+		"unjudged",
 	]);
 	expect(fieldsOf(listed.lines, kept.path).slice(0, 2)).toEqual([
 		"a hypha's claim (QEST-1)",
@@ -123,7 +123,7 @@ it("lists a tree this process holds as a live session's, one a sweep kept by its
 	]);
 	expect(fieldsOf(listed.lines, loose)).toEqual([
 		"nothing",
-		"unjudged: the last sweep named it among no tree it kept",
+		"unjudged",
 		expect.stringMatching(/^\d+ bytes$/),
 		expect.stringMatching(/; no record$/),
 		expect.stringMatching(/^newest write \d{4}-/),
@@ -132,7 +132,7 @@ it("lists a tree this process holds as a live session's, one a sweep kept by its
 		/; record last used \d{4}-/,
 	);
 	expect(listed.ending, "the line it ends on").toContain(
-		"It reached everything it reads.",
+		" 2 folders read unjudged: the last sweep named them among no tree it kept. It reached everything it reads.",
 	);
 });
 

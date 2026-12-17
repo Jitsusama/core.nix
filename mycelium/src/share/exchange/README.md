@@ -6,7 +6,8 @@ in its own `tests`, under `tests/`, and:
 - `above_kept.rs`: the quests kept above a quest a worker is given
   to write or as a session, whose README alone it is served: the
   READMEs here walked up, whoever wrote each, as far as the first
-  quest that doesn't say it is the realm's; the line kept of them
+  quest that doesn't say it is the realm's, asked at each look and
+  again at a worker's ask for one; the line kept of them
   as the gift is made and again as the worker writes the quest's
   README; and those of them shared for that README alone.
 - `asked_given.rs`: one machine kept as given one quest on the
@@ -20,6 +21,8 @@ in its own `tests`, under `tests/`, and:
   quest alone, and every worker's marks listed once, for a reader
   that asks of many quests and answers each by the one listing, one
   worker's listed again where that reader read its gifts since.
+  And the hyphae those marks say were taken up whole, each with the
+  worker that began it, when, and when its ledger here last moved.
 - `beside_marks.rs`: what a worker keeps of the word of the machine
   that made it, of the other machines that one made: which were
   given each quest, which reach one without being given it and

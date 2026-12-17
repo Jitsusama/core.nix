@@ -29,10 +29,7 @@ import {
 import { isRecord } from "../../lib/internal/record.ts";
 import { FREED_CARRY, freedIn } from "../../lib/internal/session/approvals.ts";
 import { isPersonWords } from "../../lib/internal/session/driven.ts";
-import {
-	personSpokeIn,
-	SPOKE_CARRY,
-} from "../../lib/internal/session/person-behind.ts";
+import { spokeCarry } from "../../lib/internal/session/person-behind.ts";
 import {
 	type Entry,
 	type RolloverRecord,
@@ -90,7 +87,7 @@ export function keptCarry(
 		// A host's command line is its own and no conversation's words, and
 		// no node is asked of a hosted conversation's start, so every line
 		// of the person's in the log counts.
-		[SPOKE_CARRY]: personSpokeIn(branch, [], false),
+		...spokeCarry(branch, [], false),
 		...(freed ? { [FREED_CARRY]: freed } : {}),
 	};
 }

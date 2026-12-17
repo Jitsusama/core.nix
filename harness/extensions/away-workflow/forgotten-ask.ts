@@ -13,20 +13,30 @@
  * So a start reads its log for that ask and takes it up. While its
  * person is away the session rests on it as it starts, so it is
  * listed, as of when its reply ended, and the session is told. Where
- * they are back it is one their absence ended on, and waits for the
- * session's next run to be judged as it settles, as an earlier
- * reply's ask is: nothing is listed as a session starts with them
- * here.
+ * they are back it is one their absence ended on, judged as at a
+ * return (here.ts): the session is sent back once to weigh it, and
+ * it reaches them only as the run that answers still asks. It waits
+ * on no next run, which a session at rest may never have. Sent as a
+ * message, since the job host may not be up as a session starts
+ * (held-back.ts); listed only where it can't be sent back.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { sessionEnv } from "../../lib/core/session/index.ts";
 import { isAway } from "../../lib/internal/away/state.ts";
 import { isRecord } from "../../lib/internal/record.ts";
+import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import { askIn } from "./asking.ts";
 import { TAKEN_BACK_ENTRY } from "./carry-on.ts";
-import { type AbsentJudge, type HereWants, judgeAbsent } from "./here.ts";
+import { moveWaits } from "./held-back.ts";
 import {
-	combine,
+	type AbsentJudge,
+	absenceEnded,
+	type HereWants,
+	judgeAbsent,
+	judgeEarlier,
+} from "./here.ts";
+import {
 	type EarlierAsk,
 	earlierAskOf,
 	NOTHING_RUN,
@@ -34,11 +44,21 @@ import {
 	summarize,
 } from "./keep-going.ts";
 import { AWAY_ENTRY, isAwaySnapshot } from "./lifecycle.ts";
+import { askedOfNobody } from "./no-person.ts";
 import {
+	beforeAsking,
 	type CarriedAsk,
 	EARLIER_ASK_ENTRY,
+	freshSettleFirst,
 	restsAskingText,
+	type SettleFirstMemory,
 } from "./settle-first.ts";
+
+/** What a start takes of the session to take a kept ask up. */
+type StartHere = Pick<
+	HereWants,
+	"restore" | "asksAnew" | "earlier" | "earlierBlocked" | "settled"
+>;
 
 /** What the log says of a kept ask once it was judged. */
 const JUDGED: readonly string[] = [
@@ -108,30 +128,74 @@ export function forgottenAsk(
 }
 
 /**
+ * The ask a starting session's log says an absence kept. Read
+ * before the start follows the machine's word: a return it hears
+ * of then is said in the log at once, which reads from there on as
+ * the session having judged what it kept ({@link forgottenAsk}).
+ */
+export function keptBeforeStart(ctx: ExtensionContext): EarlierAsk | undefined {
+	try {
+		return forgottenAsk(ctx.sessionManager.getBranch());
+	} catch {
+		// No history to read: it kept no ask.
+		return undefined;
+	}
+}
+
+/**
+ * Send a starting session back to weigh `ask`, answering whether it
+ * went: as a first ask is sent back as a run settles (index.ts), in
+ * the same words and under the same `memory`, so the run that
+ * answers is sent back no more. Not where settling first is off, a
+ * move waits for the session, or a question of its own stands.
+ */
+function weighAtStart(
+	here: StartHere,
+	ctx: ExtensionContext,
+	ask: EarlierAsk,
+	memory: SettleFirstMemory,
+	by: AbsentJudge,
+): boolean {
+	const nobody = noPersonHere();
+	const off =
+		(!nobody && sessionEnv(ctx).get("PI_SETTLE_FIRST") === "off") ||
+		moveWaits(ctx.sessionManager.getSessionId());
+	if (off) Object.assign(memory, freshSettleFirst());
+	const asked = off ? undefined : here.asksAnew(ask.lastText);
+	const words = nobody ? askedOfNobody : undefined;
+	const text = beforeAsking(asked, memory, words, true);
+	if (text === undefined) return false;
+	// An ask with no person to reach is none that did not reach them.
+	by.weigh(text, nobody ? undefined : asked);
+	return true;
+}
+
+/**
  * A session somebody reads starts: take up what its file says still
- * stands, and the ask its log says an absence kept. With its person
- * away it is listed, as a session resting on it in their absence
- * is, and the session told. With them back, nothing is listed: it
- * rides `run` as an earlier reply's ask, to be judged as the
- * session's next run settles. Answers `run`.
+ * stands, and `ask`, the one its log said an absence kept. With its
+ * person away it is listed, as a session resting on it in their
+ * absence is, and the session told. With them back it is judged as
+ * at a return ({@link absenceEnded}), sent back by a message
+ * ({@link weighAtStart}): nothing is listed unless it can't be sent
+ * back. Answers `run`, holding the ask where a run is under way.
  */
 export function takeUpAtStart(
-	here: Pick<HereWants, "restore" | "earlier" | "earlierBlocked" | "settled">,
+	here: StartHere,
 	ctx: ExtensionContext,
 	run: RunSummary,
 	by: AbsentJudge,
+	memory: SettleFirstMemory,
+	ask: EarlierAsk | undefined,
 ): RunSummary {
 	here.restore();
-	let ask: EarlierAsk | undefined;
-	try {
-		ask = forgottenAsk(ctx.sessionManager.getBranch());
-	} catch {
-		// No history to read: it kept no ask.
-	}
 	if (ask === undefined) return run;
 	if (!isAway()) {
-		const kept: EarlierAsk = { ...ask, absent: true };
-		return combine({ ...NOTHING_RUN, earlierAsk: kept }, run);
+		const weigh = (at: ExtensionContext, kept: RunSummary) =>
+			judgeEarlier(here, at, kept, {
+				...by,
+				sendBack: (one) => weighAtStart(here, at, one, memory, by),
+			});
+		return absenceEnded(ctx, { kind: "quiet", ask }, run, weigh, by);
 	}
 	judgeAbsent(here, ctx, { kind: "quiet", ask }, by);
 	by.tell(restsAskingText(askIn(ask.lastText) ?? ""));

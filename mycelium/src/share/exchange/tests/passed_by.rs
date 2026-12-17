@@ -404,6 +404,8 @@ fn a_quest_passed_by_is_walked_whole_by_the_look_that_finds_its_ledger_read() {
     let beside = lies.with_extension("since");
     let older = fs::read(&lies).expect("the ledger as it stood");
     let older_beside = fs::read(&beside).ok();
+    let journal = lies.with_file_name("ledgers.since");
+    let older_journal = fs::read(&journal).ok();
     put(&tern.places.quests, &format!("{FIRST}/{NOTE}"), "a note\n");
     talk(&mut near, &mut far);
     assert_eq!(
@@ -415,12 +417,15 @@ fn a_quest_passed_by_is_walked_whole_by_the_look_that_finds_its_ledger_read() {
     lay_unread(&tern, FIRST, Unread::Text);
     near.look().expect("the look stands");
     fs::write(&lies, older).expect("the older ledger put back");
-    // With what stood beside it of what had moved in it by then,
-    // or nothing there where nothing stood.
-    match older_beside {
-        Some(text) => fs::write(&beside, text).expect("its lines put back"),
-        None => {
-            let _ = fs::remove_file(&beside);
+    // With what stood beside it, and in the node's journal, of
+    // what had moved in it by then, or nothing there where
+    // nothing stood.
+    for (stood, older) in [(&beside, older_beside), (&journal, older_journal)] {
+        match older {
+            Some(text) => fs::write(stood, text).expect("its lines put back"),
+            None => {
+                let _ = fs::remove_file(stood);
+            }
         }
     }
     let says = near.look().expect("the look stands");

@@ -69,6 +69,8 @@ carry, which whoever would stop the machine asks,
 `start-folder.ts` for whether a carry would bring the checkout a
 session was started in, read by the carry's own git only where the
 fence keeps its git settings from a sandboxed command,
+`older-files.ts` for the files never added in it that stay for
+their age, there before its session began and unchanged since,
 `start-fenced.ts` for one whose settings such a command can write,
 read and packed by pi-carry run inside the session's fence and
 taken off a pipe as a stranger's, `fenced-forms.ts` for the two
@@ -117,7 +119,10 @@ folder there, `proposed-along.ts` for the record of the changes its
 quest put up, kept beside that folder),
 where a start made again begins what arrived, or why no one folder is
 told (`begins.ts`), settling (`settle.ts`,
-`settle-tree.ts`), the notes and runs that go along (`notes.ts`,
+`settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
+cloud room, which git calls a checkout of its own, `settle-temp.ts`
+for the hypha's temporary folder, shed once its trees are settled),
+the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`)
 and what is said of it (`message.ts`, `help.ts`, `git-english.ts`,
