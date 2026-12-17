@@ -164,9 +164,9 @@ fn asked_said(asked: gated::Asked, head: &str, lent_by: Option<&str>) -> Option<
             short(head)
         )),
         (gated::Asked::Earlier, Some(lender)) => Some(format!(
-            "(a run that passed at {}, an earlier head of the same change that lends this \
-             one its second step, named what moved, origin's main having since moved of \
-             the change's files only pages and notes that lend is across, so none was \
+            "(a run that passed at {}, an earlier head of this change that lends it its \
+             second step, named what moved; of the change's files origin's main has since \
+             moved only pages and notes that step is lent across, so nothing was \
              evaluated)",
             short(lender)
         )),
@@ -363,10 +363,10 @@ mod tests {
             ],
             [
                 Some(
-                    "(a run that passed at 0123456789ab, an earlier head of the same change \
-                     that lends this one its second step, named what moved, origin's main \
-                     having since moved of the change's files only pages and notes that \
-                     lend is across, so none was evaluated)"
+                    "(a run that passed at 0123456789ab, an earlier head of this change \
+                     that lends it its second step, named what moved; of the change's \
+                     files origin's main has since moved only pages and notes that step \
+                     is lent across, so nothing was evaluated)"
                 ),
                 Some(
                     "(a run that passed at an earlier commit of the same change, whose files \

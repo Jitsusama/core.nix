@@ -82,7 +82,7 @@
 //! are main's own, which those tests passed over there. So the yes
 //! says they were not run, and which run they run in.
 //!
-//! A head lent its second step is read the lender's `needs` too
+//! A head lent its second step takes the lender's `needs` with it
 //! where main has moved, of its change's files since the lender's
 //! base, only those the step is lent across ([`across`]): its
 //! change holds no file the lender's doesn't, so no VM test moves

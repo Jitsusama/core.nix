@@ -256,7 +256,7 @@ that adds a line to a note, or whose own lines in a page differ from the
 earlier head's, finds no second step
 (`tools/merge-net/src/ready/writers/lent.rs`).
 
-A head lent a second step is read the lender's `needs` with it: where main
+A head lent a second step takes the lender's `needs` with it: where main
 has moved, of the change's files since the lender's base, only pages and
 notes that step is lent across, `merge-net needs` at the head answers from
 what the lender's run named as moved, evaluates nothing, and says which head
