@@ -358,18 +358,48 @@ function trails(way, wait, her) {
 function runs(to, chase) {
     const begun = to.steps.length;
     const bears = to.now.held !== null;
-    if (to.now.puppy.faces > 0) {
-        Rounds.about(to);
-    }
-    const from = to.now.puppy.x;
+    const stood = Mail.copied(to.now);
     const tick = Trots.TICK * to.slow;
-    const turned = to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
-    const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
-        sits: Math.max(0, (chase.left - turned) / tick) };
-    const paced = Object.assign(Rounds.gaited(bears),
-        { starts: true, stops: true, slowdown: to.slow });
-    const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
-        Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
+    // Its wait and its way, turned to her first as said: `on` the spot, or
+    // through a step, its run then whole from its first stride (Mail.TURNED).
+    const sets = on => {
+        to.steps.length = begun;
+        Object.assign(to.now, Mail.copied(stood));
+        if (stood.puppy.faces > 0) {
+            Rounds.about(to, on);
+        }
+        const from = to.now.puppy.x;
+        const turned = to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
+        const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
+            sits: Math.max(0, (chase.left - turned) / tick) };
+        const paced = Object.assign(Rounds.gaited(bears, to), { starts: true, stops: true,
+            slowdown: to.slow, turned: to.steps.length > begun && on !== Mail.TURNED.spot });
+        const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
+            Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
+        return paces(from, her, hurried);
+    };
+    // Through a step where it sets off at once (Joel, 2026-12-16: "natural
+    // flow of what it does"); with her to watch first, about where it stands.
+    const swung = sets(Mail.TURNED.away);
+    const { wait, way } = Math.round(swung.wait) > 0 ? sets(Mail.TURNED.spot) : swung;
+    watches(to, Math.round(wait));
+    for (const step of to.steps.slice(begun)) {
+        step.stands.puppy.past = 1;
+    }
+    if (way.length > 0) {
+        Rounds.stood(to, Mail.OVER, -1);
+        to.steps.push({ ms: Trots.lasts(way), beat: "follows", way, bears, past: 1,
+            stands: Mail.copied(to.now), rest: false });
+    }
+    Rests.halts(to, "hails", {});
+    to.steps[to.steps.length - 1].rest = true;
+}
+
+// Its way after `her` to the bag's place `from` that far out, and the
+// frames it waits first, by the rules of runs(): `hurried` gives the
+// way that trots at her pace for so far `out` from its start and
+// gallops to so far `back` from its stop.
+function paces(from, her, hurried) {
     const trot = hurried(from, 0);
     // Set off that many frames from now: at its trot till she sits and
     // its gallop then, or, where she's far enough ahead, at its gallop
@@ -377,7 +407,7 @@ function runs(to, chase) {
     // keeps her pace behind her (trails()).
     const planned = after => {
         const late = hurried(after >= her.sits ? 0
-            : from - Trots.read(trot, (her.sits - after) * tick).x, 0);
+            : from - Trots.read(trot, (her.sits - after) * her.tick).x, 0);
         const leads = her.sits > after ? her.out * (1 - after / her.sits) : 0;
         if (after >= her.sits || from - leads <= Trots.FAR) {
             return late;
@@ -402,17 +432,7 @@ function runs(to, chase) {
         wait += more;
         way = planned(wait);
     }
-    watches(to, Math.round(wait));
-    for (const step of to.steps.slice(begun)) {
-        step.stands.puppy.past = 1;
-    }
-    if (way.length > 0) {
-        Rounds.stood(to, Mail.OVER, -1);
-        to.steps.push({ ms: Trots.lasts(way), beat: "follows", way, bears, past: 1,
-            stands: Mail.copied(to.now), rest: false });
-    }
-    Rests.halts(to, "hails", {});
-    to.steps[to.steps.length - 1].rest = true;
+    return { wait, way };
 }
 
 // Its run after her cut short where it `stands`, a drawing of its run

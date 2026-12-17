@@ -1,6 +1,7 @@
 /**
  * pi-sweep as its timer runs it: node running the script as it stands,
- * in a sealed environment of its own, sweeping once and saying so.
+ * in a sealed environment of its own, sweeping once and saying so, or
+ * listing the folders under the trees where it is asked to.
  */
 
 import { execFile } from "node:child_process";
@@ -21,6 +22,7 @@ import {
 	listsFirstProcess,
 	seesEveryProcess,
 } from "../../lib/core/work/busy-among.ts";
+import { namesUnder } from "../support/firings-scratch.ts";
 
 const run = promisify(execFile);
 // The script fails before sweeping where it can't see every process, as
@@ -244,6 +246,52 @@ it(
 	CASE_MS,
 );
 
+// Run wherever the processes can be seen or not, since it won't sweep
+// anywhere: its git won't run. Not as root, which says no pain, since
+// root's files in the count are ones the sessions couldn't use.
+everywhere.skipIf(process.getuid?.() === 0)(
+	"says its own pain when it won't sweep, with no program on its PATH",
+	async () => {
+		// Thinner than a system unit starts it: no XDG folder named, no
+		// realm, nothing of a session's, and a PATH that holds nothing, so
+		// a mark that came to need node, a script or a shell found by PATH
+		// would say none.
+		const home = mkdtempSync(join(tmpdir(), "pi-sweep-"));
+		made.push(home);
+		mkdirSync(join(home, "bin"));
+		const thin = { PATH: join(home, "bin"), HOME: home };
+		const pi = join(home, ".local", "state", "pi", "agentic-harness.pi");
+
+		const ran = await run(
+			process.execPath,
+			["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT],
+			{ env: thin, timeout: 20_000 },
+		).catch((error: { code?: unknown }) => error);
+
+		expect(ran, "how the run ended").toMatchObject({ code: 1 });
+		expect(
+			logLines(join(pi, "work")).map((line) => String(line.failed)),
+			"its log, one line saying why it didn't sweep",
+		).toEqual([expect.stringContaining("git won't run")]);
+		const pains = join(pi, "own-pain", "pains.jsonl");
+		expect(
+			(existsSync(pains) ? readFileSync(pains, "utf8") : "")
+				.split("\n")
+				.filter((line) => line !== "")
+				.map((line) => JSON.parse(line) as Record<string, unknown>),
+			"the machine's count of its own pains",
+		).toEqual([
+			expect.objectContaining({
+				kind: "failed",
+				tool: "program:tree-sweep",
+				words: "A sweep failed before its end",
+				session: "program",
+			}),
+		]);
+	},
+	CASE_MS,
+);
+
 it("waits its turn behind another sweep rather than standing down", async () => {
 	const { home, work } = freshHome();
 	// A lock it can't take or read, as one another sweep is making, let
@@ -352,7 +400,8 @@ it(
 			"pi-sweep: last bounded passes, as their stamps say: " +
 				"review rounds: began 2026-12-10T13:48:40Z, ended 13 s on, " +
 				"rounds removed 17, 3.0 MiB, stopped full; fleet runs: no stamp; " +
-				"tool results: no stamp; compiled code: no stamp; " +
+				"tool results: no stamp; page captures: no stamp; " +
+				"compiled code: no stamp; " +
 				"engine folders: no stamp",
 		);
 		expect(
@@ -440,6 +489,110 @@ it(
 			existsSync(join(scratch, done, "clone", ".git")),
 			"the finished hypha's scratch still stands",
 		).toBe(true);
+	},
+	CASE_MS,
+);
+
+/**
+ * Run the script in `home` alone with `args`, and give the code it
+ * exited with beside what it wrote to stdout and to its journal.
+ */
+async function askedIn(
+	home: string,
+	args: readonly string[],
+): Promise<{ code: number; stdout: string; journal: string }> {
+	const env = {
+		PATH: process.env.PATH,
+		HOME: home,
+		TMPDIR: home,
+		XDG_STATE_HOME: join(home, "state"),
+		XDG_DATA_HOME: join(home, "data"),
+		XDG_CONFIG_HOME: join(home, "config"),
+	};
+	try {
+		const { stdout, stderr } = await run(
+			process.execPath,
+			["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT, ...args],
+			{ env, timeout: 20_000 },
+		);
+		return { code: 0, stdout, journal: stderr };
+	} catch (error) {
+		const failed = error as {
+			code?: unknown;
+			stdout?: unknown;
+			stderr?: unknown;
+		};
+		if (typeof failed.code !== "number") throw error;
+		return {
+			code: failed.code,
+			stdout: String(failed.stdout ?? ""),
+			journal: String(failed.stderr ?? ""),
+		};
+	}
+}
+
+// The listing asks nothing of the machine's processes but who holds a
+// record, so it runs where a sweeper can't.
+everywhere(
+	"given --folders, lists every folder under the trees on stdout, sweeps nothing and leaves no word of a sweeper",
+	async () => {
+		const { home, work } = freshHome();
+		const kept = join(work, "trees", "worktree-kept");
+		const loose = join(work, "trees", "laid-by-hand");
+		mkdirSync(kept, { recursive: true });
+		mkdirSync(loose);
+		writeFileSync(join(loose, "a-file"), "work\n");
+		writeFileSync(
+			join(work, "sweep-kept.json"),
+			JSON.stringify({
+				at: "2026-12-16T16:42:30.806Z",
+				end: "ran",
+				kept: [{ path: kept, why: "it has uncommitted changes" }],
+			}),
+		);
+		const before = namesUnder(work);
+
+		const { code, stdout } = await askedIn(home, ["--folders"]);
+
+		expect(code, "the code it exited with").toBe(0);
+		const lines = stdout.trimEnd().split("\n");
+		expect(
+			lines.slice(0, -1).map((line) => line.split("\t").slice(0, 3)),
+			"a line a folder: its path, its holder and a sweep's word",
+		).toEqual([
+			[
+				loose,
+				"nothing",
+				"unjudged: the last sweep named it among no tree it kept",
+			],
+			[kept, "nothing", "stays: it has uncommitted changes"],
+		]);
+		expect(lines.at(-1), "the line it ends on").toBe(
+			`Listed 2 folders under ${join(work, "trees")} and took nothing: 2 sized whole. Why a folder stays is the word of the sweep that began 2026-12-16T16:42:30.806Z, whose end was "ran". It reached everything it reads.`,
+		);
+		expect(
+			namesUnder(work),
+			"the work folder after: no lock, no log, no word of a sweeper",
+		).toEqual(before);
+	},
+	CASE_MS,
+);
+
+everywhere(
+	"refuses --folders with a time that is none, listing nothing",
+	async () => {
+		const { home } = freshHome();
+
+		const { code, stdout, journal } = await askedIn(home, [
+			"--folders",
+			"--within=soon",
+		]);
+
+		expect(code, "the code it exited with").toBe(2);
+		expect(stdout, "what it listed").toBe("");
+		expect(journal).toContain(
+			"pi-sweep: --within=soon names no time: give the seconds its sizes may take, as --within=300",
+		);
 	},
 	CASE_MS,
 );

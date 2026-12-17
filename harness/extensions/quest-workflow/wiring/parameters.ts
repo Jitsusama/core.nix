@@ -6,13 +6,13 @@
 
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "@sinclair/typebox";
+import { README_GAINS } from "../../../lib/internal/quest/documents/body-edits.ts";
 import { HYPHA_ACTIONS } from "../actions.ts";
 
 /** The hypha tool's arguments, which pi checks each call against. */
 export const QUEST_PARAMETERS = Type.Object({
 	action: StringEnum([...HYPHA_ACTIONS], {
-		description:
-			"The action. `status` is `show`; a document's id answers its outline.",
+		description: "`status` is `show`; a document's id answers its outline.",
 	}),
 	id: Type.Optional(
 		Type.String({
@@ -28,8 +28,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	title: Type.Optional(
 		Type.String({
-			description:
-				"germinate: the hypha's title (its H1). colonise: the document's. section: the heading to replace or add, no emoji. retitle: `id`'s new H1. show: the section to read.",
+			description: `germinate: the hypha's title. colonise: the document's. section: the heading to replace or add, no emoji; a README adds only ${README_GAINS}. retitle: \`id\`'s new H1. show: the section to read.`,
 		}),
 	),
 	leading: Type.Optional(
@@ -52,13 +51,13 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	body: Type.Optional(
 		Type.String({
-			description:
-				"section: the section's new text, without its heading or any `## ` heading.",
+			description: "section: its new text, with no `## ` heading.",
 		}),
 	),
 	reason: Type.Optional(
 		Type.String({
-			description: "regress, abort: why. mission: the word.",
+			description:
+				"regress, abort: why. mission: the word that changes one stated.",
 		}),
 	),
 	priority: Type.Optional(
@@ -96,12 +95,13 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	until: Type.Optional(
 		Type.String({
-			description: "find: on or before this date.",
+			description: "find: on or before this date. mission: what ends it.",
 		}),
 	),
 	role: Type.Optional(
 		Type.String({
-			description: "who: Cast bullets by role (e.g. owner).",
+			description:
+				"who: Cast bullets by role. mission: keeper, owner or lead, for no end.",
 		}),
 	),
 	name: Type.Optional(
@@ -113,19 +113,17 @@ export const QUEST_PARAMETERS = Type.Object({
 	layout: Type.Optional(
 		Type.String({
 			description:
-				"inoculate, reopen-sessions: window, tab or pane (default: the person's setting, else tab).",
+				"inoculate, reopen-sessions: window, tab or pane (default: the person's setting).",
 		}),
 	),
 	terminal: Type.Optional(
 		Type.String({
-			description:
-				"inoculate, reopen-sessions: the terminal, e.g. kitty or tmux, or one configured.",
+			description: "inoculate, reopen-sessions: kitty, tmux or one configured.",
 		}),
 	),
 	host: Type.Optional(
 		Type.String({
-			description:
-				"inoculate: attended or background, in the shared pi host (default: as configured).",
+			description: "inoculate: attended or background, in the shared pi host.",
 		}),
 	),
 	nesting: Type.Optional(
@@ -160,7 +158,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	thinking: Type.Optional(
 		Type.String({
-			description: "inoculate: its thinking level, off to max.",
+			description: "inoculate: its level, off to max.",
 		}),
 	),
 	command: Type.Optional(
@@ -217,7 +215,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	offset: Type.Optional(
 		Type.Integer({
-			description: "list/find/who: rows to skip, to page with limit.",
+			description: "list/find/who: rows to skip.",
 			minimum: 0,
 		}),
 	),

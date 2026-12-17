@@ -39,6 +39,7 @@ import {
 } from "../../lib/internal/reload/launcher-says.ts";
 import { type Holding, whatHolds } from "../../lib/internal/session/free.ts";
 import { whyWriting } from "../../lib/internal/session/hand-over.ts";
+import { idleWait } from "../../lib/internal/session/idle-wait.ts";
 import {
 	AGAIN_ENV,
 	BACKGROUND_PARK_AFTER_MS,
@@ -66,7 +67,6 @@ import {
 	type Parked,
 	type Parking,
 	type ParkOutOfSight,
-	parkAfterMs,
 	RESTART_ASK,
 	type RestartAsk,
 	readParked,
@@ -81,7 +81,6 @@ import {
 	type Wake,
 	whyNotPark,
 	writeAwake,
-	writeParked,
 } from "../../lib/internal/session/park.ts";
 import {
 	type Desk,
@@ -91,6 +90,7 @@ import {
 	machineDesk,
 	onNiri,
 } from "../../lib/internal/session/park-desktop.ts";
+import { markParked } from "../../lib/internal/session/park-marker.ts";
 import {
 	type HeldWindow,
 	heldWindowsOf,
@@ -714,6 +714,7 @@ export function watch(
 	// wake starts this watch knowing it. A park that judged it is in the
 	// log too, and ends it there (spoke.ts).
 	let spokeAt = spokeAtIn(ctx.sessionManager.getBranch?.() ?? [], now());
+	const waits = idleWait(session, options);
 	// Whether its person's line is all that keeps it past the five
 	// minutes a background conversation waits, for its note to say.
 	let lineKeeps = false;
@@ -816,9 +817,9 @@ export function watch(
 	// moment came with none running. Nor while its host's code is stale,
 	// since on 22 November 15 children ran host code 34 hours old, and its
 	// next wake starts it on current code. PI_PARK=off keeps it awake still.
-	const dueAfterMs = (): number | undefined => {
+	const dueAfterMs = (asked = false): number | undefined => {
 		lineKeeps = false;
-		const usual = parkAfterMs(session, options.env, options.switchPath);
+		const usual = waits.due(asked);
 		if (env[PARK_ENV] === "off") return usual;
 		if (parkingHost()) {
 			if (hosted()?.draining?.(session) === true) return 0;
@@ -893,14 +894,13 @@ export function watch(
 		return held ? undefined : "its host would wake it again here at once";
 	};
 	// The person's Park counts no idle time, only what holds it, so long
-	// as parking is on at all.
-	// On a worker machine the idle rule is on only where the switch says
-	// so, and its person's Park goes with no switch written: only the
-	// switch's `off` and `PI_PARK=off` refuse the person there.
+	// as parking is on at all, and nothing that keeps it from the clock.
+	// On a worker machine their Park goes with no switch written: only
+	// the switch's `off` and `PI_PARK=off` refuse the person there.
 	const askedAfterMs = (): number | undefined => {
 		const off = room
 			? env[PARK_ENV] === "off" || switchOff(options.switchPath)
-			: dueAfterMs() === undefined;
+			: dueAfterMs(true) === undefined;
 		return off ? undefined : 0;
 	};
 	const say = (line: string): void =>
@@ -1087,7 +1087,7 @@ export function watch(
 		) {
 			return KEPT_BY_LINE;
 		}
-		if (why !== undefined) return why;
+		if (why !== undefined) return (!asked && waits.kept()) || why;
 		// Its person asking is the moment, as for the windows below.
 		const busy = asked || !parkingHost() ? undefined : screenBusy();
 		if (busy !== undefined) return busy;
@@ -1224,14 +1224,14 @@ export function watch(
 			wake,
 			...(goesOn ? { goesOn: true } : {}),
 		};
-		writeParked(marker, folder);
+		markParked(marker, folder);
 		// Its holder outlives the window; whatever stays open stays parked,
 		// its marker saying why, so a sleeper's window still there explains
 		// itself.
 		if (windows.length > 0) {
 			const left = leftOf(leaveScreen(session, windows, desk()));
 			closedWindows = left.closed.length;
-			writeParked({ ...marker, windows: left }, folder);
+			markParked({ ...marker, windows: left }, folder);
 			// Every window it showed in is closed, each found unfocused as it
 			// went, so its presence may say it is out of sight, which is all
 			// a node reads of a sleeper. One left open says nothing: what the

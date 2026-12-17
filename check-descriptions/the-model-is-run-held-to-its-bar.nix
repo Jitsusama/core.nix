@@ -7,6 +7,6 @@
   barred-smaller.nix makes around the smaller's command; the service names each of the
   two a cache folder of its own, which the smaller's ends without; and the unit in which
   root makes the model's room and the account's service are told the same least memory
-  free to begin a room with, the machine's one figure, as it stands and where a machine
-  names another
+  free to begin a room with and the same share of the idle cache to count on, the
+  machine's one figure for each, as they stand and where a machine names others
 ''

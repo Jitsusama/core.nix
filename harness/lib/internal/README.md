@@ -156,7 +156,9 @@ no caller reads by.
   (`stays-running.ts`);
   and, for a park under niri, which of a parked pi's windows may
   close (`park-window.ts`) and the calls to niri, kitty and the
-  launcher that close them (`park-desktop.ts`); and an extension's
+  launcher that close them (`park-desktop.ts`), and a park's
+  marker, what it says and which boot it was made in, by the token
+  it names (`park-marker.ts`); and an extension's
   state, kept as entries in the session's log and restored from the
   last one (`state.ts`); and, for a window whose folder was removed
   and made again under it, the folder at its path for what comes
@@ -208,8 +210,10 @@ no caller reads by.
   machine, by its node's short name, the projects whose runs the
   queue times, the build tools and the large repositories whose work
   the queue orders (`heavy.ts`), the host its changes live on, the
-  launcher's command that prints a host's key and the programs a
-  fence's nest runs outside its Landlock. The package holds no place's
+  launcher's command that prints a host's key, the programs a
+  fence's nest runs outside its Landlock, and the tools the ledger
+  counts by name: those that run another tool by name and those
+  that retrieve (`ledger-tools.ts`). The package holds no place's
   names, so a machine told nothing does without. The host, the
   command and the programs are read from the home folder's own
   config alone
@@ -223,9 +227,9 @@ no caller reads by.
 - **`automated.ts`**: the turns the harness starts itself, through
   pi's prompt path.
 - **`boot-token.ts`**: the token a machine mints as it boots, which
-  quest liveness and the machine queue judge an earlier boot's
-  leftovers by, since a clock that steps moves a boot worked out
-  from uptime.
+  quest liveness, the machine queue and a park's marker judge an
+  earlier boot's leftovers by, since a clock that steps moves a boot
+  worked out from uptime.
 - **`gateway-key-variables.ts`**: the variables the model gateway's
   key goes under: the harness's own two, and the reading of those a
   machine's config tells of a launcher. Kept here, not in the host,

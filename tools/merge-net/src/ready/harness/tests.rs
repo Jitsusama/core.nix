@@ -528,7 +528,7 @@ fn an_empty_word_names_no_folder() {
 }
 
 /// Commits `text` as `file` in `repo`, and gives the commit.
-fn lay(repo: &Path, file: &str, text: &str) -> String {
+pub(super) fn lay(repo: &Path, file: &str, text: &str) -> String {
     fs::write(repo.join(file), text).unwrap();
     git_in(repo, &["add", file]);
     git_in(repo, &["commit", "-qm", "w"]);

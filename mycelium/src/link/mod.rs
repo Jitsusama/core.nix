@@ -1384,6 +1384,7 @@ async fn run_paced<S: Store>(
         arrived,
         following: inboxes.clone().map(Following::new),
         unfollowed: Unfollowed::default(),
+        unmarked: asks::steered::Unmarked::default(),
         awaited_follow: None,
         inboxes,
         parked: parked_of(starting.as_ref()),
@@ -1708,7 +1709,7 @@ fn waited_before(store: &impl Store, machine: &str) -> waiting::Waiting {
     // the oldest then go, said, as when too many wait on one link.
     let let_go: Vec<String> = (store.take_waited(machine, None).into_iter())
         .filter_map(|(came, id, body)| waiting.hold(came, id, body))
-        .map(|id| id_said(&id))
+        .map(|(_, id, _)| id_said(&id))
         .collect();
     let ids: Vec<String> = waiting.ids().iter().map(|id| id_said(id)).collect();
     if !ids.is_empty() {
@@ -3013,6 +3014,8 @@ struct End<S: Store> {
     /// The talks a worker is yet to be told of
     /// ([`Self::follow_again`]).
     unfollowed: Unfollowed,
+    /// What is held of its node marking no steer ([`Self::marked`]).
+    unmarked: asks::steered::Unmarked,
     /// The talks the other end asked to follow while what it asks was
     /// refused, kept until it says what it declares
     /// ([`Self::follow_awaited`]).
@@ -4106,15 +4109,7 @@ impl<S: Store> End<S> {
             Frame::Watched { sessions } => self.hear_watched(sessions, writing).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
             Frame::Start { ask, start, within } => self.hear_start(ask, *start, within),
-            Frame::Steer {
-                ask,
-                address,
-                steer,
-                checked,
-            } => {
-                let reply = self.steered(&address, &steer, checked);
-                send(writing, &Frame::Started { ask, reply }).await?;
-            }
+            steer @ Frame::Steer { .. } => self.hear_steer(steer, writing).await?,
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),
@@ -4770,25 +4765,6 @@ impl<S: Store> End<S> {
         self.let_go_said(let_go);
     }
 
-    /// Says `let_go`, the oldest of a worker's messages that waited, let
-    /// go for one more where too many wait.
-    fn let_go_said(&self, let_go: Option<String>) {
-        if let Some(let_go) = let_go {
-            said!(
-                "{}",
-                refusal_said(
-                    &format!(
-                        "{} said {}, which waited for its sender's presence behind {} more",
-                        self.other,
-                        id_said(&let_go),
-                        waiting::MOST
-                    ),
-                    "so it isn't taken"
-                )
-            );
-        }
-    }
-
     /// Judges again each of a worker's messages that wait for their
     /// sender's presence: one whose sender holds one now is taken as it
     /// would have been, and said, one refused for another reason is let
@@ -4846,18 +4822,7 @@ impl<S: Store> End<S> {
             // though a presence comes before the look that would let
             // it go.
             if !waiting::waits_on(came, now) {
-                let from = from.unwrap_or("no session");
-                let why = match name.as_ref().and_then(|name| named.elsewhere.get(name)) {
-                    Some((session, machine)) => {
-                        self.taken_since(&id, from, session, machine.as_deref())
-                    }
-                    None => format!(
-                        "{} within {} s of it",
-                        self.without_presence(&id, from),
-                        waiting::WAITS_FOR.as_secs()
-                    ),
-                };
-                said!("{}", refusal_said(&why, "so it isn't taken"));
+                self.let_go_at_its_time(&id, from, &named, &reading.presences);
                 continue;
             }
             if name.is_some_and(|name| !named.any.contains(&name) || named.untold(&name)) {
@@ -6522,7 +6487,7 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
-                going if !self.pacing.allows(&session, now, going.after(lightly)) => {
+                going if !self.pacing.allows(&session, now, &going, lightly) => {
                     continue;
                 }
                 _ => {}
@@ -7969,6 +7934,7 @@ mod tests {
     mod leaves;
     mod left_behind;
     mod lent_machine_starter;
+    mod let_go_told;
     pub(super) mod makers;
     mod marks_ahead;
     mod nobody_attends;
@@ -7986,6 +7952,7 @@ mod tests {
     mod started_keys;
     mod starts_of;
     mod starts_read;
+    mod steered;
     mod stood_dialled;
     mod stops_kept;
     mod successor;
@@ -9449,12 +9416,7 @@ mod tests {
 
     /// A steer to a session here.
     fn steer_to(ask: u64) -> Frame {
-        Frame::Steer {
-            ask,
-            address: "heron".to_owned(),
-            steer: json!({}),
-            checked: true,
-        }
+        Frame::steer(ask, "heron", json!({}), true)
     }
 
     /// A start of a session carried here.
@@ -9767,12 +9729,7 @@ mod tests {
     #[test]
     fn no_ask_passes_a_run_said_before_it_but_a_steer_and_what_a_link_says_itself() {
         let share = want_of("QEST-20261126-SKIFF1", "one");
-        let closes = Frame::Steer {
-            ask: 7,
-            address: "heron".to_owned(),
-            steer: json!({"act": "close", "from": "lane01"}),
-            checked: true,
-        };
+        let closes = Frame::steer(7, "heron", json!({"act": "close", "from": "lane01"}), true);
         for steer in [steer_to(6), closes] {
             let mut queued: VecDeque<io::Result<Frame>> =
                 [share.clone(), run_for(5, None), steer.clone()]
@@ -23829,12 +23786,12 @@ mod tests {
                 start,
                 within: None,
             },
-            Frame::Steer {
-                ask: 2,
-                address: "wcjqsg".to_owned(),
-                steer: json!({"text": "stop", "from": "joel", "id": "t1"}),
-                checked: true,
-            },
+            Frame::steer(
+                2,
+                "wcjqsg",
+                json!({"text": "stop", "from": "joel", "id": "t1"}),
+                true,
+            ),
             Frame::Update { ask: 3 },
             Frame::Run {
                 ask: 4,
@@ -35272,12 +35229,7 @@ mod tests {
             file: "record/attachments/notes.md".to_owned(),
             at: Some(0),
         });
-        let steer = Frame::Steer {
-            ask: 7,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(7);
         says(&mut far_writing, &[want_notes, steer]).await;
         heard_until(&mut lines, |frame| {
             matches!(frame, Frame::Started { ask: 7, .. })
@@ -35441,12 +35393,7 @@ mod tests {
         heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
         // Asked for again, with a steer behind the ask, whose answer says
         // skiff has heard it.
-        let steer = Frame::Steer {
-            ask: 7,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(7);
         says(&mut far_writing, &[want_readme(CHILD), steer]).await;
         heard_until(&mut lines, |frame| {
             matches!(frame, Frame::Started { ask: 7, .. })
@@ -35914,12 +35861,7 @@ mod tests {
     ) -> Vec<Frame> {
         says(far_writing, &said).await;
         tokio::time::sleep(LOOK_EVERY + Duration::from_millis(1)).await;
-        let steer = Frame::Steer {
-            ask,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(ask);
         // A steer is no word of a quest, so an end may hear it ahead of
         // a share said before it. What the far end has keeps its place
         // and holds what is said after it, so said between them the
@@ -36387,12 +36329,7 @@ mod tests {
 
     /// A steer of a session of skiff's, numbered `ask`.
     fn steer_asked(ask: u64) -> Frame {
-        Frame::Steer {
-            ask,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        }
+        Frame::steer(ask, "16V6F4", json!({"text": "carry on"}), false)
     }
 
     /// What skiff says once tern has said `opening`, a look has gone by,
@@ -38044,15 +37981,8 @@ mod tests {
 
     /// The far end naming [`BEGUN`] among the quests it shares.
     fn names_begun() -> Frame {
-        Frame::Share(Say::Shares {
-            quests: vec![BEGUN.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
+        let said = json!({"Shares": {"quests": [BEGUN]}});
+        Frame::Share(serde_json::from_value(said).expect("a word of what an end shares"))
     }
 
     // Council 000049: what crosses a made link the other way. A maker
@@ -43002,14 +42932,8 @@ mod tests {
         let mut lines = BufReader::new(far_reading).lines();
         // A steer's answer follows all tern said before it, so once it
         // comes skiff's end has heard what tern declares.
-        let steer = |ask| Frame::Steer {
-            ask,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
         let mut frames = tern_opening(declared);
-        frames.push(steer(7));
+        frames.push(steer_asked(7));
         says(&mut far_writing, &frames).await;
         heard_until(&mut lines, |frame| {
             matches!(frame, Frame::Started { ask: 7, .. })
@@ -43042,7 +42966,7 @@ mod tests {
         // Refused by skiff's own end, the lend must not have left all
         // the same: a steer's answer follows all skiff said before it.
         let went = said.is_none() || {
-            says(&mut far_writing, &[steer(8)]).await;
+            says(&mut far_writing, &[steer_asked(8)]).await;
             let last = |frame: &Frame| matches!(frame, Frame::Started { ask: 8, .. });
             heard_until(&mut lines, last).await.iter().any(leaves)
         };
@@ -47637,12 +47561,7 @@ mod tests {
         };
         // A steer first, whose answer says skiff's end has heard
         // tern's hello and takes its node's asks of tern.
-        let steer = Frame::Steer {
-            ask: 7,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(7);
         let mut opening = vec![Frame::Hello(realm("tern").hello()), have];
         match heard {
             Heard::Declared => opening.push(tern_declaring(Some(declares(true)))),
@@ -48307,12 +48226,7 @@ mod tests {
             "skiff's node is answered why at once: {asked:?}"
         );
         // A steer after, whose answer says what tern heard before it.
-        let steer = Frame::Steer {
-            ask: 8,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(8);
         says(&mut link.far, &[steer]).await;
         let answered = |frame: &Frame| matches!(frame, Frame::Started { ask: 8, .. });
         let heard = heard_until(&mut link.lines, answered).await;

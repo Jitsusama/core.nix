@@ -404,12 +404,13 @@ let
   );
   askingUnlisted = toString asking.systemd.user.services.tells-unlisted-machines.Service.ExecStart;
   # A machine whose cells may sense the main branch of a repository it
-  # names.
+  # names, a branch of it by its name, and a ref it keeps beside them.
   refsReading = linux (
     both
     // {
       senses.open = [ "refs/library" ];
       readers.refs.repositories.library = "https://git.example/someone/library.git";
+      readers.refs.others = [ "judged/main" ];
     }
   );
   # A machine whose cells in no fence may sense that the person typed a
@@ -1092,9 +1093,12 @@ onLinux {
   # wait, asking nothing until it is over (readers/refs-git.sh). The script is
   # held to each case in tests/refs-git.sh with a stand-in git, which
   # the program the unit runs would put behind its own, so the script
-  # is run as it is kept. Then the program a machine's reader is told
+  # is run as it is kept, and to those of a branch asked by its name
+  # and a ref beside the branches in tests/refs-git-names.sh, the same
+  # way: read by that one ls-remote, a named branch that isn't there
+  # said with no commit. Then the program a machine's reader is told
   # for its word, with the real git, reads a repository made here, at
-  # the path the machine named for it, as that branch's commit
+  # the path the machine named for it, as each ref's commit
   # (tests/refs-reads-a-repository.sh).
   mycelium-refs-git-reads-each-head =
     let
@@ -1118,6 +1122,7 @@ onLinux {
       }
       ''
         bash ${./tests/refs-git.sh} ${./readers/refs-git.sh}
+        bash ${./tests/refs-git-names.sh} ${./readers/refs-git.sh}
         bash ${./tests/refs-reads-a-repository.sh} "$reader"
         touch "$out"
       '';
@@ -1228,6 +1233,66 @@ onLinux {
         (builtins.toJSON {
           unit = "typed/osprey/3022594A";
           fields = line "typed" "NONE";
+        })
+      ];
+    };
+
+  # The refs reader's grammar is refs.nix's own, so it is held to the
+  # node the same way: the node of the mycelium locked here, started on
+  # the table a machine naming a repository gives it, takes a line of
+  # the main branch, of a branch by its name of one part to four, with
+  # a commit and with none, and of a ref beside the branches. A table
+  # that node won't start on, as one saying a level it reads none of,
+  # fails here and not on a machine, where it shuts every unit. And no
+  # line of a branch deeper than the table says, of what is above every
+  # branch, of a ref the machine didn't name, or holding anything but a
+  # head is taken, the node still taking a sound line after
+  # (../slack/tests/locked-node-takes-senses.sh says how it is run, and
+  # what the build's sandbox must allow).
+  mycelium-says-the-refs-as-the-locked-node-takes-them =
+    let
+      head = "0123456789abcdef0123456789abcdef01234567";
+      inherit
+        (import ./readers/lines.nix { inherit lib; } {
+          beneath = [
+            "refs"
+            "library"
+          ];
+          grammar = { };
+          plain = { };
+          longest = { };
+        })
+        said
+        ;
+      at = ref: said ref { inherit head; };
+    in
+    import ./readers/taken.nix { inherit lib pkgs self; } {
+      name = "mycelium-says-the-refs-as-the-locked-node-takes-them";
+      inherit (refsReading.systemd.user) services;
+      source = "refs";
+      reads = "the branch heads";
+      sound = [
+        (at "main")
+        (at "judged/main")
+        (at "heads/a-branch")
+        (at "heads/someone/A_branch.2")
+        (at "heads/one/two/three/${lib.concatStrings (lib.replicate 100 "n")}")
+        (said "heads/someone/gone" { head = "0000000000000000000000000000000000000000"; })
+      ];
+      # Lines no reader may hand on, each alone.
+      unsound = [
+        (at "heads")
+        (at "next")
+        (at "judged/next")
+        (at "heads/one/two/three/four/five")
+        (said "heads/a-branch" { head = "planted words"; })
+        (said "heads/a-branch" {
+          inherit head;
+          branch = "a-branch";
+        })
+        (builtins.toJSON {
+          unit = "refs/archive/heads/a-branch";
+          fields = { inherit head; };
         })
       ];
     };
@@ -2139,7 +2204,7 @@ onLinux {
         let
           asker = [
             "${builtins.storeDir}/a-node/bin/node"
-            "${builtins.storeDir}/a-harness/scripts/pi-room-ask.ts"
+            "${builtins.storeDir}/a-harness/scripts/pi-machine-ask.ts"
             "file"
           ];
           feeds = {
@@ -6021,7 +6086,8 @@ onLinux {
   # The person's desks reach every realm's node in that same store file,
   # each for a review asked, its repositories left out where it names
   # none, since the node refuses the whole table over a desk saying them
-  # empty. A machine naming no desk is given the table as it was, which
+  # empty, and `starts` said only of a desk that starts its cells, since
+  # a node from before starts refuses a table naming it. A machine naming no desk is given the table as it was, which
   # the check above holds. A desk naming no author, an author that is no
   # person's login and no address as another host gives one, a quest or
   # a repository out of shape, or the source that says its authors left
@@ -6030,7 +6096,7 @@ onLinux {
   # nothing failing.
   mycelium-node-reads-its-desks-from-the-store =
     holds "mycelium-node-reads-its-desks-from-the-store"
-      "A node of a machine naming desks isn't given them in the store file saying its sources, each for a review asked and with no empty list of repositories, or a desk the node would refuse is built."
+      "A node of a machine naming desks isn't given them in the store file saying its sources, each for a review asked, with no empty list of repositories and `starts` only where a desk starts its cells, or a desk the node would refuse is built."
       (
         let
           desk = {
@@ -6040,6 +6106,7 @@ onLinux {
               "Heron7"
             ];
           };
+          # A desk whose node starts its cells where none runs.
           narrowed = {
             quest = "QEST-20260102-DEF456";
             by = [ "osprey-dev" ];
@@ -6047,6 +6114,7 @@ onLinux {
               "jsama/tern"
               "kestrel-co/tool.kit"
             ];
+            starts = true;
           };
           # A desk naming an author of another host beside GitHub's.
           addressed = desk // {
@@ -6870,16 +6938,20 @@ onLinux {
       );
 
   # A machine naming a repository says the `refs` source to its node, a
-  # unit for each word with `main` its one branch and the head its one
-  # field, and reads it with the changes reader's rounds while a cell
+  # unit for each word with `main`, each ref it names beside the
+  # branches and, where its nodes read a name, a branch by a name of one
+  # part to four, the head its one field, and reads it with the changes
+  # reader's rounds while a cell
   # may sense it; their timer begins each round on the second of the
   # minute the machine's identity sets rather than on the minute's edge,
   # so many machines reading one repository don't ask it at once. One
   # naming none says and reads nothing, so no machine's units change
-  # until it names one.
+  # until it names one. One whose nodes are built from a mycelium that
+  # reads no name says no branch by its name, which that node would
+  # shut every unit over.
   mycelium-refs-reader-reads-the-heads-named =
     holds "mycelium-refs-reader-reads-the-heads-named"
-      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main its branch and a hex head, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
+      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main, each ref named beside the branches and a branch by a name of one part to four, and a hex head, one whose nodes read no name says a branch by its name, a ref beside the branches that is no two words, is under heads, is named twice or is a fourth isn't refused, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
       (
         let
           inherit (refsReading.systemd.user) services timers;
@@ -6904,6 +6976,13 @@ onLinux {
               !check.assertion
               && lib.hasPrefix "jitsusama.mycelium.readers.refs.repositories gives a URL holding a password or token for library:" check.message
             ) (named { readers.refs.repositories.library = url; }).assertions;
+          refusesOthers =
+            others:
+            lib.any (
+              check:
+              !check.assertion
+              && lib.hasPrefix "jitsusama.mycelium.readers.refs.others names what no table takes as a ref beside the branches: " check.message
+            ) (named (library // { readers.refs.others = others; })).assertions;
           typeRefuses =
             refs:
             let
@@ -6916,6 +6995,48 @@ onLinux {
             [ "library" ]
             [ "main" ]
           ]
+          [
+            [ "library" ]
+            [ "judged" ]
+            [ "main" ]
+          ]
+        ]
+        ++ lib.genList (
+          at:
+          [
+            [ "library" ]
+            [ "heads" ]
+          ]
+          ++ lib.genList (_: "name") (at + 1)
+        ) 4
+        &&
+          (named (library // { nodeFrom = standIn "without"; })).jitsusama.mycelium.senses.sources.refs.units
+          == [
+            [
+              [ "library" ]
+              [ "main" ]
+            ]
+          ]
+        && lib.all refusesOthers [
+          [ "judged" ]
+          [ "judged/main/more" ]
+          [ "Judged/main" ]
+          [ "heads/main" ]
+          [
+            "judged/main"
+            "judged/main"
+          ]
+          [
+            "a/b"
+            "c/d"
+            "e/f"
+            "g/h"
+          ]
+        ]
+        && !refusesOthers [
+          "a/b"
+          "c/d"
+          "e-2/f"
         ]
         && refsReading.jitsusama.mycelium.senses.sources.refs.fields == { head = "hex"; }
         && services.sense-reader-refs.Service.StateDirectory == "sense-reader/refs"
@@ -7104,7 +7225,7 @@ onLinux {
   # and systemd splits an unquoted one at whitespace.
   mycelium-changes-reader-asks-gh-for-the-owners-named-alone =
     holds "mycelium-changes-reader-asks-gh-for-the-owners-named-alone"
-      "A machine naming owners for GitHub's changes to be read through gh doesn't hand the reader exactly those owners and its account's gh, or one naming none hands it either or leaves either to the user manager's own environment."
+      "A machine naming owners for GitHub's changes to be read through gh doesn't hand the reader exactly those owners and its account's gh, or one naming none hands it either or leaves either to the user manager's own environment, or either leaves it a word of a tool gateway."
       (
         let
           sensing = both // {
@@ -7122,18 +7243,24 @@ onLinux {
           service = home: home.systemd.user.services.sense-reader-changes.Service;
           environment = home: (service home).Environment or [ ];
           unset = home: (service home).UnsetEnvironment or [ ];
+          gateway = [
+            "CHANGES_GITHUB_THROUGH_GATEWAY"
+            "CHANGES_GITHUB_GATEWAY"
+            "CHANGES_GITHUB_GATEWAY_TOKEN"
+          ];
         in
         environment named == [
           "CHANGES_GITHUB_THROUGH_GH=Someone,other-one"
           "CHANGES_GITHUB_GH=${lib.getExe named.programs.gh.package}"
         ]
-        && unset named == [ ]
+        && unset named == gateway
         && environment (linux sensing) == [ ]
         &&
           unset (linux sensing) == [
             "CHANGES_GITHUB_THROUGH_GH"
             "CHANGES_GITHUB_GH"
           ]
+          ++ gateway
       );
 
   # What a machine lends reaches its home realm's node from the store, as the

@@ -25,8 +25,10 @@ says what the flag gives by no word that begins as its older one.
 it: one a machine's queue turned away asked of another, the runs
 asked once, what a first refusal for cores or memory busy now ends
 with, the flag that tolerates a taint read each time it is said,
-and the flag that names the commit a run runs at, refused beside a
-folder or input.
+the flag that names the commit a run runs at, refused beside a
+folder or input, and such a run asked on a worker machine, which
+goes by its worker socket as its machine, its commit and its
+command.
 
 `send_flags.rs` holds the cases of the flag by which a send is said
 for a program that is no session: taken in place of a session's

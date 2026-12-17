@@ -252,6 +252,17 @@ describe("a run that raises a look he can answer and ends asking him", () => {
 		});
 	});
 
+	// A reply that asked, judged as of when it ended once a later
+	// reply of the same settling has raised a look (earlier-ask.test.ts).
+	it("takes no look raised after the reply that asked had ended", () => {
+		session("later-look", ({ lays, ends, rang }) => {
+			lays(second(67));
+			ends(`Two ways on.\n\n${OTHER}`, second(38));
+
+			expect(rang()).toEqual([LOOK, ask(OTHER)]);
+		});
+	});
+
 	it("says nothing more however many runs end on that line", () => {
 		session("again", ({ lays, ends, rang }) => {
 			lays(second(38));

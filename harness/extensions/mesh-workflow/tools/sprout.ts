@@ -136,7 +136,7 @@ const SPROUT_SAYS = {
 		folder: Type.Optional(
 			Type.String({
 				description:
-					"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a cloud room's session naming a room beside it, the zone alone, as a path within that room's checkout, never an absolute folder",
+					"The folder it works in: a repository's, or one within it such as a zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder",
 			}),
 		),
 		machine: Type.Optional(
@@ -226,6 +226,8 @@ export async function sproutFrom(
 			? first
 			: await asks({ ...sprouting, once: named(PLAIN) });
 	if (!answered.ok) {
+		const outside = folderRefused(answered, params, seat);
+		if (outside) return answer(`⊘ Nothing was sprouted: ${outside}`, {});
 		const said = unstarted(
 			fell === undefined
 				? answered
@@ -373,6 +375,53 @@ function nameRefused(given: string | undefined): string | undefined {
 	return shapedAsName(given)
 		? undefined
 		: "a name is the one an earlier answer gave, of letters, digits, dots and dashes alone, so give it as it was written";
+}
+
+/**
+ * The words only a room's node says, and only where it refuses the
+ * folder a lane below its asker's hold was to begin in, one that
+ * isn't there, isn't a folder or isn't within that hold's tree. They
+ * stand in the sentence its refusal ends on, after what was wrong and
+ * a colon, which says how mycelium's own command names a folder:
+ * words no tool here takes. A node of 17 December 2026 words that
+ * sentence anew and keeps these, so they are all that is matched.
+ */
+const FOLDER_REFUSED = " a folder within its asker's tree";
+
+/**
+ * What a room's session is told to ask in place of a folder its node
+ * refused. On 16 December 2026 one was refused three folders running
+ * before a fourth took: a zone's path, which mycelium joins to the
+ * session's own folder, its home; its own tree, which only its
+ * account reads and its node runs as another; and the room's
+ * checkout, which lies outside its hold's tree. Each refusal ended on
+ * asking again with the same folder, and none said that the folder
+ * left out begins the lane.
+ */
+const LEAVE_FOLDER_OUT =
+	"Don't ask again with this folder. From a session on a cloud machine that names no machine, call mesh_sprout with folder left out: the lane begins where this machine cuts its trees, and its session cuts a tree of its own, so say the repository or zone in the words. This machine's node takes a folder only within that place and only one its own account can read, which a zone's path, a session's own tree and the machine's checkout are not. To have a tree cut for a zone before the lane starts, name a cloud machine beside this one in machine, with the zone as folder.";
+
+/**
+ * What is said where the node of a worker's `seat` refused the folder
+ * `params` names for a lane on its own machine: the node's own words
+ * of what was wrong with it, then what to ask in its place. Nothing
+ * where the refusal is of anything else, which is said as any is.
+ * No name goes back with it: the node judged the folder before it
+ * started anything, and the ask that works is another ask.
+ */
+function folderRefused(
+	answered: Extract<SproutAnswer, { ok: false }>,
+	params: SproutParams,
+	seat: Seat,
+): string | undefined {
+	if (!seat.worker || answered.mayLand) return undefined;
+	if (!params.folder?.trim() || params.machine?.trim()) return undefined;
+	const named = answered.reason.indexOf(FOLDER_REFUSED);
+	if (named < 0) return undefined;
+	// The colon that opens the sentence those words stand in.
+	const ends = answered.reason.lastIndexOf(": ", named);
+	if (ends < 0) return undefined;
+	return `${answered.reason.slice(0, ends)}. ${LEAVE_FOLDER_OUT}`;
 }
 
 /**

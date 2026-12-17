@@ -13,3 +13,13 @@ The tests of `../weighed.rs` kept apart from it, as a module of it.
   whole, or by the parts that hold the name, so a name written
   into the program fails here where every case that asks skiff
   would pass.
+- `on_its_word.rs`: a session's own carry to a worker machine
+  beside the one it runs on that the machine that made both gave
+  nothing of its quest, that maker linked nowhere and saying
+  nothing. Its node carries it on its own machine's word once the
+  machine beside says it would let the arrival, asked first and
+  once; a quest not shown to be its realm's, or that keeps its
+  documents home, is refused before that machine is asked
+  anything; and that machine's no leaves the session running, told
+  nothing and nothing kept. A machine that declares no arrival is
+  carried no session on that word either.

@@ -21,6 +21,8 @@ impl<S: Store> Shared<S> {
     /// writes one, in the node's own folder. Answers how many were
     /// left past the minute's count.
     pub(super) fn wake_owed(&self, kept: &mut Kept, now: Instant) -> usize {
+        // A hold whose own time has come is woken by the same look.
+        self.wake_timed(jiff::Timestamp::now());
         (kept.woken).retain(|_, woken| now.duration_since(woken.at) < WOKEN_FOR);
         if kept.owed.is_empty() && kept.woken.is_empty() {
             return 0;

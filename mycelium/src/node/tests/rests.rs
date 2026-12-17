@@ -76,6 +76,17 @@ pub(in crate::node) fn under_its_limits(
     machine
 }
 
+/// `machine` saying that a session started there would lack `lacks`,
+/// or saying none of it.
+pub(in crate::node) fn lacking(
+    mut machine: facts::Machine,
+    lacks: Option<&[&str]>,
+) -> facts::Machine {
+    let said = lacks.map(|names| names.iter().map(|&one| one.to_owned()).collect());
+    machine.room.as_mut().expect("a room said").lacks = said;
+    machine
+}
+
 /// What `said`, a machine's word of itself, says where its machine
 /// declares that it leaves at `at`.
 pub(super) fn leaving(said: link::Frame, at: &str) -> link::Frame {

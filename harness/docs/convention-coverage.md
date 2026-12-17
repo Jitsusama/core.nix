@@ -212,7 +212,7 @@ PR description structure and narrative.
 | Writing for a teammate who will not open the diff (plain words, behaviour over artifacts) | Writing for a Person | ⚪ | Judgment; the shape rules bound the worst of it (code spans, artifact lists, long sentences) |
 | Sections in mandated order | Body Structure | 🟢 | core `sections/detect.ts` flags `misordered` (R3 in the remediation plan) |
 | No invented headings | Body Structure | 🟢 | Same detector, `invented` issue kind. A `####` part under Problem, Solution or Validation belongs to its section, and the shape detector says whether the change may have one |
-| A change of 10,000 changed lines or more may carry parts; any other change, or one whose size is unknown, may not, and the refusal says why | A Large Change | 🟢 | core `sections/shape.ts`, the `depth` rule, against `PR_SHAPE.depth`. The size is measured, never claimed: `review_offer` reads the checkout's `git diff --shortstat` on a propose and per head on a stack, and the backend's additions and deletions on an edit, from the change or, where the change leaves them out as Delta's does, the provider's own `size` read (`tools/change-size.ts`). `gh` hands in no size, so its refusal points to `review_offer` |
+| A change of 10,000 changed lines or more may carry parts; any other change, or one whose size is unknown, may not, and the refusal says why | A Large Change | 🟢 | core `sections/shape.ts`, the `depth` rule, against `PR_SHAPE.depth`. The size is measured, never claimed: `review_offer` reads the checkout's `git diff --shortstat` on a propose and per head on a stack, and the backend's additions and deletions on an edit, from the change or, where the change leaves them out as one host's does, the provider's own `size` read (`tools/change-size.ts`). `gh` hands in no size, so its refusal points to `review_offer` |
 | A large section's opening keeps the ordinary ceiling; at most 8 parts a section, each at most 150 words, with the 40-word sentence and no artifact lists | A Large Change | 🟢 | Same detector: the opening runs the section's own rules, each part the part's, and `parts` counts them |
 | A results table only in a large Validation: at most 12 rows, cells of at most 12 words, a number in every row, and a sentence after it | A Large Change | 🟢 | Same detector, `tableRows`, `cellWords`, `tableNumbers`, `tableAfter` and `tablePlace`. A table is counted by its rows, not as prose. In an ordinary body a table is still read as prose |
 | A large description stands alone: no link or code span to a repository `.md` file | A Large Change | 🟢 | Same detector, `docLinks`, in a large change's every section. An ordinary description is not checked for it |
@@ -424,9 +424,13 @@ is followed by judgment, not by a regex.
   gh does and refusing a `gh pr` in a shape it can't read,
   unless every command on the line only reads or runs nothing
   it is given, or every `gh` on it stands where a command
-  starts, where the line is read as one in a simple form is. Not
+  starts, where the line is read as one in a simple form is.
+  What a command substitution holds is read as a line of its
+  own, in a double-quoted word too, and so are the words after
+  a heredoc's delimiter on the line that opens it. Not
   read: a `gh api` call requesting reviewers, a command quoted
-  for another shell (`bash -c '...'`), and gh aliases.
+  for another shell (`bash -c '...'`), gh aliases, and a
+  substitution in a heredoc's body.
 
   A third is gated: 🟢 a change whose tests, comments and
   documents outweigh its program is marked ready only once a
@@ -484,7 +488,8 @@ is followed by judgment, not by a regex.
   personas, the rule both `subagent-fleet-guide` and
   `review-guide` state: a job, a run's `defaults` or a round's
   `who` naming another model than the one it would run on
-  unnamed is refused unless the person named that model, in
+  unnamed is refused unless the person named that model, to the
+  session or to the one whose sprout started it, in
   `lib/internal/session/asked-models.ts`, called from
   `extensions/subagent-workflow/fleet-settings.ts` and
   `extensions/review-integration/tools/ask-roster.ts`. Which persona

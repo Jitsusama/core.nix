@@ -268,6 +268,21 @@ impl Ready {
         moved
     }
 
+    /// The session each cell's row of the place `name` names, as it was
+    /// last told, by pi's id for it, beside that row's order; none of a
+    /// place not held.
+    pub fn sessions(&self, name: &str) -> Vec<(i64, String)> {
+        let records = self.places.get(name).into_iter().flat_map(Kept::all);
+        let sessions = records.filter_map(|record| {
+            let row = &record["row"];
+            let session = row["held"]["session"].as_str()?;
+            Some((row["order"].as_i64()?, session.to_owned()))
+        });
+        sessions
+            .filter(|(_, session)| !session.is_empty())
+            .collect()
+    }
+
     /// Claims the place `name` for a watch beginning on it, so the one
     /// taking after keeps it whatever the loop knew then of what is
     /// watched, and answers whether it is held already, with nothing

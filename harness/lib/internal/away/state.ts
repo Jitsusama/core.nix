@@ -480,9 +480,12 @@ export function decide(
 	changed();
 }
 
-/** Calls held so far in this absence. */
-export function heldCalls(): readonly HeldCall[] {
-	return state().held;
+/**
+ * Calls held so far in this absence: the conversation `ref` names,
+ * for a caller on a clock, outside any hosted dispatch.
+ */
+export function heldCalls(ref?: SessionRef): readonly HeldCall[] {
+	return state(ref).held;
 }
 
 /**

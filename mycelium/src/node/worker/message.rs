@@ -116,7 +116,7 @@ pub(super) fn rebuilt(
     if message.get("program").is_some_and(|said| !said.is_null()) {
         let why = "a worker's line names no program, which only a node writes, for a process \
                    that is no session; say it with no program";
-        return Err(why.into());
+        return Err(Unsaid::unlike(Kind::SayProgram, why.to_owned()));
     }
     let to = targets(message.get("to"))?;
     let text = words("text")?.ok_or("a message says something")?;

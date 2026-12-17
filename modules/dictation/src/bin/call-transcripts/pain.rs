@@ -1,6 +1,7 @@
 //! What call-transcripts says to the journal when its own work fails: a
-//! try at a call's summary that failed, and a call given up on with its
-//! transcript and no summary. Its lines on stderr say the same and
+//! try at a call's summary that failed, a call given up on with its
+//! transcript and no summary, and a summary its own guard on memory
+//! still holds back hours on. Its lines on stderr say the same and
 //! more, in words a person reads; an entry here carries two fields a
 //! program can count, `OWN_PAIN` with what went wrong in a word and
 //! `OWN_PAIN_WORDS` with one fixed sentence, so whatever follows the
@@ -16,8 +17,14 @@
 //!
 //! A wait is no pain: a summary that waits for memory, the charger, a
 //! call that's on or the laptop to wake is the program doing as it was
-//! written, and says nothing here. So a call that only ever waited,
-//! until it's too old to be taken up, is said by neither sentence.
+//! written, and says nothing here. One wait is, once it has lasted: a
+//! making begins only with a least memory free and where the idle
+//! cache can be counted on to make its room (ask.rs), and a summary
+//! those still turn back six hours after Joel was told it waits is the
+//! sign their figures are wrong for the machine. It's said as
+//! `refused`, the daemon's own guard having held its work, where the
+//! others are `failed`. A call that waited on anything else, until
+//! it's too old to be taken up, is said by no sentence.
 //!
 //! Each sentence is fixed and names no call: a call's title, its people
 //! and its words are Joel's, and a count of failures needs none of
@@ -44,6 +51,9 @@ pub enum Pain {
     SummaryFailed,
     /// A call is given up on, left with its transcript and no summary.
     NotSummed,
+    /// A call's summary is turned back for memory still, six hours
+    /// after Joel was told it waits for it.
+    StillWaits,
 }
 
 impl Pain {
@@ -52,6 +62,7 @@ impl Pain {
         match self {
             Self::SummaryFailed => "The call summarizer failed",
             Self::NotSummed => "A call was written down with no summary",
+            Self::StillWaits => "A call's summary still waits for memory six hours on",
         }
     }
 
@@ -59,8 +70,17 @@ impl Pain {
     /// where the call has no summary, a warning where it's tried again.
     const fn weight(self) -> u8 {
         match self {
-            Self::SummaryFailed => 4,
+            Self::SummaryFailed | Self::StillWaits => 4,
             Self::NotSummed => 3,
+        }
+    }
+
+    /// What went wrong in a word, as what follows the journal knows
+    /// them: the daemon's work failed, or its own guard refused it.
+    const fn kind(self) -> &'static str {
+        match self {
+            Self::SummaryFailed | Self::NotSummed => "failed",
+            Self::StillWaits => "refused",
         }
     }
 }
@@ -105,9 +125,10 @@ fn say_at(socket: &Path, pain: Pain) {
 fn entry(pain: Pain) -> String {
     format!(
         "MESSAGE=call-transcripts: {words}\nPRIORITY={weight}\n\
-         SYSLOG_IDENTIFIER=call-transcripts\nOWN_PAIN=failed\nOWN_PAIN_WORDS={words}\n",
+         SYSLOG_IDENTIFIER=call-transcripts\nOWN_PAIN={kind}\nOWN_PAIN_WORDS={words}\n",
         words = pain.words(),
-        weight = pain.weight()
+        weight = pain.weight(),
+        kind = pain.kind()
     )
 }
 
@@ -140,8 +161,18 @@ mod tests {
     }
 
     #[test]
+    fn a_summary_held_back_six_hours_is_a_warning_said_as_refused_by_the_daemons_own_guard() {
+        assert_eq!(
+            entry(Pain::StillWaits),
+            "MESSAGE=call-transcripts: A call's summary still waits for memory six hours on\n\
+             PRIORITY=4\nSYSLOG_IDENTIFIER=call-transcripts\nOWN_PAIN=refused\n\
+             OWN_PAIN_WORDS=A call's summary still waits for memory six hours on\n"
+        );
+    }
+
+    #[test]
     fn every_line_of_an_entry_is_a_field_so_the_journal_takes_it_whole() {
-        for pain in [Pain::SummaryFailed, Pain::NotSummed] {
+        for pain in [Pain::SummaryFailed, Pain::NotSummed, Pain::StillWaits] {
             let entry = entry(pain);
             assert!(
                 entry.ends_with('\n') && entry.lines().all(|field| field.contains('=')),

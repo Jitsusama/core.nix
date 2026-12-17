@@ -105,6 +105,19 @@ QtObject {
             [[1, 2 / 3, 2].map(Trots.hers), most(trails(3)), took(trails(2)) - took(trails(3)),
                 turns(trails(2)) - turns(trails(3))],
             [[2, 3, 2], 3, 107, 0]);
+        // As fast to the eye on both: 1,500 of his pixels on his desk's
+        // screen are as far across the glass as 1,000 on his laptop's.
+        const desk = span => Trots.way(46 + span, 46, Object.assign(Rounds.gaited(false),
+            { starts: true, stops: true, slowdown: 1, glass: 1.5,
+                hurries: { out: 0, back: 0, pace: 3 } }));
+        const drawn = steps => steps.filter(on => on.pose.indexOf("Bolting") >= 0)
+            .map(on => on.pose).filter((pose, at, all) => at === 0 || pose !== all[at - 1]).length;
+        expect("on his desk's screen his run and his bolt are half again the pixels a frame, "
+            + "each step whole pixels and his gallop's drawings turning as fast",
+            [most(way(1600, both)), most(desk(1600)), took(way(1000, both)), took(desk(1500)),
+                desk(1500).every(on => Number.isInteger(on.x)), most(desk(300)),
+                drawn(desk(1500))],
+            [10, 15, 267, 232, true, 6, 48]);
     }
 
     // Whether he can run after her, and where he's counted from once the
@@ -144,6 +157,14 @@ QtObject {
                 run.steps.filter(step => step.rest).length, run.steps[0].past],
             [["follows", "hails"], { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER,
                 faces: -1, set: "laden" }, true, 1, 1]);
+        // A pivot where he stood and then a creep read as a stop and a spin
+        // (Joel, 2026-12-16: "natural flow of what it does"); the round's
+        // turns are held the same way in margin-cat-letters.qml.
+        expect("packed on the side she leaves by, he turns to her through a step into his "
+            + "run: each drawing of the turn a pixel on, and his trot whole from the first",
+            Ledge.drawn(ran(packed(-1, false), 544, 4533)).slice(0, 5)
+                .map(on => [on.stands.puppy.x - 638, frames(on)]),
+            [[1, 4], [1, 5], [1, 4], [0, 3], [-2, 2]]);
         expect("while she walks he trots, no faster than she does; she sat, he gallops",
             [Math.max(...way.filter(on => on.ends <= sits && on.y === 0).map(on => on.came)),
                 Math.max(...way.filter(on => on.ends > sits).map(on => on.came)),

@@ -218,7 +218,10 @@ whether a failure counts: `vitest.config.ts`,
 plugin both load. Each is held whole, by a digest of its text, since
 a line that matters can be undone from anywhere in its file. The
 rule also holds the package's name, each name in the process lane's
-list to a file of that path, and every whole-host suite to that list.
+list to a file of that path, and every whole-host suite to that list
+or to a name of its own, `*.process.test.ts`, where the config takes
+such a name into the lane; a test so named is a file, outside the
+browser lane's folder.
 So a head can name one more test at the end of the process lane's
 list, or one more file at the end of those whose change reruns every
 test, which change no digest. By a change to those scripts or those
@@ -564,7 +567,22 @@ pushes the ref forward to the last it reached, never back and
 over no main no run judged (the first naming alone reads back
 from the tip to the newest listed). A landing whose tree is the
 one its gate judged is so named with no net; one merged past its
-gate's tree waits for its net. A machine that follows the harness
+gate's tree waits for its net. Main gains landings faster than a
+net each can end, so a net told `SINCE_JUDGED=1` beside `NET=1`
+judges its main against the main the ref names as the run begins,
+which it reads itself (`read`, by the commit's own copy), in
+place of the main before it, and records the tree with that main
+after it (`record TREE SINCE`). At a main whose tree isn't listed,
+`move` steps to the newest main ahead whose tree was recorded
+since a main among main's first parents at or behind where the ref
+has reached, over the mains between, and walks on: the tree was
+judged whole against a judged main, so one net answers for every
+landing between, a red one a later landing mended among them. A
+main recorded since one ahead of the ref, or since a commit off
+main's landings, steps nothing, and the first naming reads no such
+line. Such a net ends 96 where the ref names nothing or no landing
+of main's, and 0 with nothing judged where it names the net's main
+or one past it. A machine that follows the harness
 is to read
 that ref (`read`) rather than main's tip. The list is the
 account's to write and the ref is anyone's who may push to
@@ -579,7 +597,9 @@ is told none) and ends 96 where main's gate reads another, and the
 script reads it from the gates' own word. A net of a landing
 that moved nothing under the folder installs and judges nothing:
 it ends 0 only where the ref then names a main that holds the
-same tree in the folder.
+same tree in the folder. A net told `SINCE_JUDGED=1` that finds
+the folder as the ref's main left it judges nothing either, and
+records the tree since that main, so the ref steps to its main.
 
 New library modules should ship with tests that assert
 **observable behaviour through the public API**, never

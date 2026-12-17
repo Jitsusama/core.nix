@@ -284,6 +284,11 @@ Singleton {
     // say it as a share (Shared.why), never show them while one goes on.
     function retake(): void {
         stoodIn = false;
+        // Said, as its going was: nothing else tells that the shell has
+        // left niri's stream, and a check standing in for the daemon
+        // waits on it before it reads what the shell makes of its casts.
+        console.info("niri: the windows daemon answers again;"
+            + " its answer stands in place of niri's own events");
         const was = kept;
         kept = NiriRecords.held();
         const records = [windowsHeard, placesHeard, tilesHeard]

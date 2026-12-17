@@ -9,8 +9,15 @@ The tests of a hold that named its next program, past those in
   said the person is behind it, as the book's line keeps them of a
   sprout counted here and of its maker's relay; no hash of a seed
   of a start that handed its session none; none of them once the
-  hold named another program; and nothing of who asked a relay
-  taken as an agent's, though its line keeps which session did.
+  hold named another program; of a relay taken as an agent's that
+  a link's key proved as its own end's, the cell its line says
+  asked and the machine that relayed it, and nothing more; and of
+  such a relay unproved or naming no session, nothing of who
+  asked.
+- `fed.rs`: what a hold's session is told its node was fed, where
+  the node asked the hold's start by itself for a desk that had no
+  cell: as the book's line keeps it, beside a starter it names none
+  of, and nothing of it once the hold named another program.
 - `its_own.rs`: which session a hold's own is, so a naming of it
   again leaves the hold told who asked its start. The one the hold's
   command names, present yet or not, by its id or by its record's path,
@@ -38,6 +45,10 @@ The tests of a hold that named its next program, past those in
   a pause, a stop and a park waking none, a line that says who
   asked it waking as any and left whole in its inbox, and a hold
   no session presents in told of none.
+- `timed.rs`: the time a session names as it asks its hold marked
+  parked, kept by its node beside the hold, written anew by each
+  park, taken away by one that names none or is refused, and never
+  the park's to lose where it can't be read.
 - `unattended.rs`: whether nobody attends a hold's session, told
   beside who started it as the book's line of the newest start of
   that hold keeps it, an agent's or the person's, and left out where

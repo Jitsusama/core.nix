@@ -39,6 +39,7 @@ use crate::subtests;
 
 pub mod built;
 mod folded;
+pub mod over;
 mod settling;
 mod trailing;
 mod unwatched;
@@ -1661,8 +1662,7 @@ pub fn round_beside(
     // A folder's gate refused fails the round; one not passed keeps the
     // round's base.
     let gate = folded::settle(world, state, &owed, &head, (&ran, &outcomes))?;
-    let mut failed = gate == folded::Gate::Refused;
-    let mut unfinished = false;
+    let (mut failed, mut unfinished) = (gate == folded::Gate::Refused, false);
     for (test, &outcome) in ran.iter().zip(&outcomes) {
         let listed_here = quarantined.contains(test) || listed.contains(test);
         match outcome {
@@ -1696,6 +1696,9 @@ pub fn round_beside(
             // failed then ends the round. The hold is read as it
             // stands now: a settle can make one after its test was
             // heard, and the holds the round began with missed it.
+            // A count over its figure alone fails no round (`over.rs`),
+            // but where a hold stands on its check already.
+            Outcome::Failed if !on_hold(test) && over::stood(state, (&base, &head), test) => {}
             Outcome::Failed => {
                 failed = true;
                 failed_twice(state, settler, test, &head)?;
@@ -2809,7 +2812,9 @@ fn settle(
     let found = match found {
         Found::Merge(found) => found,
         Found::Before { test, log } => {
-            if fixed_forward(world, state, head, &test, None)? {
+            if fixed_forward(world, state, head, &test, None)?
+                || over::goes_on(state, (base, head), &test)
+            {
                 return Ok(());
             }
             return list_still_red(world, state, base, head, &test, &log);
@@ -2852,7 +2857,9 @@ fn settle(
         ));
         return Ok(());
     }
-    if fixed_forward(world, state, head, test, Some(commit))? {
+    if fixed_forward(world, state, head, test, Some(commit))?
+        || over::told(state, &found, head, &|| same_drv(world, commit, head, test))?
+    {
         return Ok(());
     }
     hold_and_tell(world, state, &found, base, head)
@@ -2956,6 +2963,8 @@ mod tests {
     use std::sync::Condvar;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
+
+    mod count_over;
 
     /// The exit the stand-in gives for a run stopped before it ended.
     const STALL: i32 = -1;
