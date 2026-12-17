@@ -1526,6 +1526,49 @@
       "A call's brake isn't the machine's to set, or isn't let go: ${lib.concatStringsSep "; " broken}."
       (broken == [ ]);
 
+  # The door knows Nix's programs and no other's, so a place's own
+  # evaluator is the machine's to name: each reaches the sorter as
+  # --evaluator with its verbs, and one the sorter couldn't know a
+  # command by is refused as the machine is evaluated, where the sorter
+  # would refuse it at each start and sort nothing.
+  a-places-evaluators-are-the-machines =
+    let
+      machine =
+        evaluators:
+        (bareNixos [
+          self.nixosModules.nix-daemon
+          self.nixosModules.slices
+          { jitsusama.slices.evaluators = evaluators; }
+        ]).config;
+      sorter = evaluators: (machine evaluators).systemd.user.services.jobs-sorter.serviceConfig;
+      given = evaluators: "${(sorter evaluators).ExecStart} ";
+      refuses = evaluators: lib.any (a: !a.assertion) (machine evaluators).assertions;
+      two = {
+        dex = [
+          "eval"
+          "build"
+        ];
+        wharf = [ "make" ];
+      };
+      # Each claim by what it means, so a failure names the one that broke.
+      claims = {
+        "each program named reaches the sorter with its verbs" =
+          lib.hasInfix " --evaluator 'dex=eval,build' " (given two)
+          && lib.hasInfix " --evaluator 'wharf=make' " (given two);
+        "what a machine names is taken" = !(refuses two);
+        "a machine that names none gives none" = !(lib.hasInfix " --evaluator " (given { }));
+        "a path is refused" = refuses { "/bin/dex" = [ "eval" ]; };
+        "a verb that opens with a dash is refused" = refuses { dex = [ "--eval" ]; };
+        "a verb of two words is refused" = refuses { dex = [ "eval build" ]; };
+        "a verb holding a comma is refused" = refuses { dex = [ "eval,build" ]; };
+        "an empty verb is refused" = refuses { dex = [ "" ]; };
+      };
+      broken = lib.attrNames (lib.filterAttrs (_: held: !held) claims);
+    in
+    holds "a-places-evaluators-are-the-machines"
+      "A place's evaluators aren't the machine's to name: ${lib.concatStringsSep "; " broken}."
+      (broken == [ ]);
+
   # The hourly test call brakes builds, jobs and agents as a call does only while
   # the file it writes is the one the sorter reads. A name that differs
   # would brake nothing, and nothing would say so: the test call would
