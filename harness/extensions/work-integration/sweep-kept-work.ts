@@ -283,11 +283,13 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 				`couldn't list the refs that hold ended trees' work in ${oneLine(checkout)} (${oneLine(why)}), so none of them is judged; a run after this one asks again`,
 			);
 		}
+		// A first reading of the log that noted no checkout is no line
+		// of its own: a sweep that kept nothing writes its one line.
 		if (
 			said.stands > 0 ||
 			refs.unread.length > 0 ||
 			refs.dropped.length > 0 ||
-			fromLog !== undefined
+			(fromLog ?? 0) > 0
 		) {
 			log({
 				keptWork: said,
