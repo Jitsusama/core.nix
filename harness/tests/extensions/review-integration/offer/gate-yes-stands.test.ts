@@ -844,7 +844,7 @@ describe("a merge its host refuses because the base moved as it merged", () => {
 		]);
 		expect(merges, text).toEqual([{ expectedHead: at("topic") }]);
 		expect(text).toContain(
-			"✔ quay/world#438 merged at deadbeefcafe. Its host refused the merge once because main moved as it merged, so the head was held to its merge gate again and the merge asked again.",
+			"✔ quay/wharf#438 merged at deadbeefcafe. Its host refused the merge once because main moved as it merged, so the head was held to its merge gate again and the merge asked again.",
 		);
 		expect(details).toMatchObject({ merged: true, askedAgain: 1 });
 	});
@@ -901,7 +901,7 @@ describe("a merge its host refuses because the base moved as it merged", () => {
 		expect(merges, "nothing merged").toEqual([]);
 		expect(text).toBe(
 			[
-				"⊘ The host of quay/world#438 refused the merge because main moved as it merged, and the merge was not asked again:",
+				"⊘ The host of quay/wharf#438 refused the merge because main moved as it merged, and the merge was not asked again:",
 				`The merge gate \`sh ${join(root, "gate.sh")}\` refused ${short("topic")} (exit 1), so it was not merged.`,
 				"rebase onto main",
 			].join("\n"),
@@ -925,7 +925,7 @@ describe("a merge its host refuses because the base moved as it merged", () => {
 		expect(merges, "nothing merged").toEqual([]);
 		expect(gateRan(), "the gate read no other head").toEqual([at("topic")]);
 		expect(text).toContain(
-			`⊘ The host of quay/world#438 refused the merge because main moved as it merged, and the merge was not asked again:\nquay/world#438 moved to ${pushed.slice(0, 12)} before its merge gate ran, not ${head}. Not merged;`,
+			`⊘ The host of quay/wharf#438 refused the merge because main moved as it merged, and the merge was not asked again:\nquay/wharf#438 moved to ${pushed.slice(0, 12)} before its merge gate ran, not ${head}. Not merged;`,
 		);
 	});
 

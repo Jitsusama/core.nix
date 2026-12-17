@@ -222,7 +222,7 @@ describe("a merge where this machine names no gate for the repo", () => {
 
 		expect(merges, "it merged at the second asking").toHaveLength(1);
 		expect(text).toBe(
-			`✔ quay/world#438 merged at deadbeefcafe. Its host refused the merge once because its base moved as it merged, so the merge was asked again. ${UNGATED} ${UNDONE}`,
+			`✔ quay/wharf#438 merged at deadbeefcafe. Its host refused the merge once because its base moved as it merged, so the merge was asked again. ${UNGATED} ${UNDONE}`,
 		);
 		expect(details).toMatchObject({ merged: true, askedAgain: 1 });
 	});
