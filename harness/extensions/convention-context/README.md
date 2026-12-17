@@ -49,6 +49,11 @@ directory does not pay the token cost.
 - `reply-note.ts` opens each run of a switched session with
   the reply note, whose words and switch format are in
   `lib/prose/reply-note.ts`.
+- `reread.ts` has a switched session read each finished reply
+  again before its person sees it; the ask's words are in
+  `lib/prose/reread.ts`.
+- `switched.ts` reads a switch's file and keeps the ids a
+  session has been known by, for both.
 
 ## The Reply Note
 
@@ -151,3 +156,91 @@ that way is passed over and said once in that session as a
 warning. With no line that reads, or a switch that won't open,
 no session is given the note; a `reply-note` message at the start
 of a run in the session's log is how to see that one was.
+
+## Reading a Reply Again
+
+Off unless a switch names the session. A reply fails its reader
+mostly by what its writer could not see while writing it: a name
+the reader was never given, a point that leans on one said later,
+the whole left out because the writer held it in mind. Guidance
+said beforehand moves that little at the reasoning effort a live
+session runs at. So when a run in a switched session comes to its
+end on a reply, the session is asked once, in a message kept out
+of sight and kept in its log as `reread`, to read its draft as
+its reader will and write it again. The second reply is the one
+the person reads.
+
+On 17 December, over 70 replies a person had rejected, replayed
+from his logs with two models, drafts written under guidance in
+the system prompt headed off 19 and 21 in 100 of his complaints,
+and the same drafts written again after this ask headed off 27
+and 34, by one auditor. Against its own draft the second reply
+was better at 17 of the 140 and worse at 2. On 40 of the 70
+nothing was tuned; there the drafts headed off 7 and 10 and the
+second replies 20 and 20. On 20 replies he had acted on, the
+second reply kept what he then used at 17 and 18, where the
+drafts did at 18 and 18.
+
+The same ask said beforehand, as guidance to draft in thought,
+reread and send the mended reply, headed off no more than the
+guidance alone: it has to be a turn of its own, over a draft
+that stands finished.
+
+Only some replies are read again:
+
+- one in a run that a line the person typed started or joined,
+  since a run a peer or a finished job woke writes to nobody
+  waiting;
+- one of 60 words or more, about four lines, since on a short
+  answer a second pass costs more than it mends;
+- one the run would end on: not words said before a tool call,
+  not a reply cut short, not one written while another line of
+  the person's waits, and not where the run goes on for another
+  reason;
+- once in a run, so the second reply is never read a third time.
+
+The draft is kept off the screen, since a reply that is read and
+then changes is worse than one that takes longer. While prose
+streams in such a run a line saying it is being written stands
+in its place, and each piece shows whole when it is done. A
+draft that was read again draws nothing, in the session that
+wrote it and in any that opens the log later, where a
+`reread-replaced` entry names it. The log and the model keep
+both replies: nothing a request has sent is taken back.
+
+A draft held back whose second reply never comes is shown after
+all, as a `reread-kept` entry of its own: when the person stops
+the run, when it fails, or when it goes on without the ask.
+
+What it costs is a second reply, which the person waits for, and
+one more request. The request reads the session again, mostly
+from the cache the draft's request wrote, and writes about as
+much as the draft: on the replays, about 900 output tokens with
+one model and 1,500 with the other, half of them thinking.
+
+The second reply runs longer than its draft, by about a third
+where nothing was tuned, and that is where its gain is. The
+same words with "no longer than the draft" added held the
+length and headed off 15 and 12 there, not 20 and 20. A rewrite
+by another model shown only the draft also held the length and
+headed off 15: it can make a draft plainer, and cannot say what
+the draft left out.
+
+The ask tells the session to close on the same line where the
+draft closed on one a harness reads (`Needs you:`, `Done:`,
+`Blocked:` or `Waiting:`). With earlier words that did not say
+so, over 24 replies that had put to the person a choice that was
+his the second reply put every one the draft had, and 40 of 41
+kept such a closing line; one kept its asks and dropped the
+label.
+
+The switch is
+`~/.local/state/pi/agentic-harness.pi/convention-context/reread`,
+read as the reply note's is: each line a session's id, or `all`,
+then the name the ask calls its reader by, a `-` leaving a
+session out. It is read when each run starts. A pi is asked
+nothing until it has been seen to settle one run, so one too old
+to say when a run settles holds no draft back.
+
+Not measured: a live session, a second auditor, and how the
+screen reads to a person watching a reply being written.

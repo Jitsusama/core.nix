@@ -102,8 +102,9 @@ Two have no barrel yet, and are imported file by file.
 - **[`orchestration/`](orchestration/)**: what an orchestrator may
   put to its sessions, read before it goes. No barrel.
 - **[`prose/`](prose/)**: finding prose-standard violations,
-  wrapping, the prose gate's decision, and the standing note on
-  writing to a session's reader.
+  wrapping, the prose gate's decision, the standing note on
+  writing to a session's reader, and the ask to read a finished
+  reply again.
 - **[`roles/`](roles/)**: which of a provider's models are premium,
   primary, light or archaic.
 - **[`thinking/`](thinking/)**: the thinking levels pi accepts,
