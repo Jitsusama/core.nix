@@ -273,6 +273,7 @@ fn the_line_of_an_end_says_its_rules_or_that_none_were_said() {
             since,
             by,
             how,
+            code: None,
             asked_by,
         };
         ended.to_string()
