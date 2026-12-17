@@ -26241,6 +26241,8 @@ mod tests {
     mod worded;
     // And what a session told to carry is told its machine takes.
     mod takes_said;
+    // And that its node sends a scratch's parts there.
+    mod bulk_said;
     // And a seat's own carry under the person's stop of agents'
     // starts.
     mod carry_stopped;
