@@ -199,27 +199,51 @@ fn an_over_json_whose_raisers_dont_read_is_written_on_all_the_same() {
         r#"{"told": ["bb"], "rose": {}, "heads": {}, "seen": 3, "began": "x"}"#,
     )
     .unwrap();
+    // A run's start is kept first, which touches the starts alone: the
+    // heads and the counts seen are lists after it only as each was
+    // written anew, and no change after it says a part again.
+    let begins = || over::began(&state, "ccc", (CHECK, 2), 0);
+    begins();
     let told = tell_bb(&state, false);
+    begins();
     let log = said(&state);
-    let anew = |part: &str, kept_as: &str| {
+    let anew = |part: &str, kept_as: &str, cost: &str| {
         let line = format!(
             "what over.json keeps under {part} doesn't read as {kept_as}, so it is \
-             written anew"
+             written anew: {cost}"
         );
         log.matches(&line).count()
     };
+    let merges = "the merges told for each count";
+    let again = "a merge it held may be told to the figure's keeper once more, and a head \
+                 to come names it only where a head before it did";
+    let lists = [
+        (
+            "heads",
+            "the lines of the heads it held name no count or merge",
+        ),
+        (
+            "seen",
+            "a head whose base's log is gone is taken as failing before its round's merges",
+        ),
+        (
+            "began",
+            "a log whose run's start it held is read from its last line that says nix \
+             builds the check",
+        ),
+    ];
     assert_eq!(
         (
             told,
-            anew("told", "the merges told for each count"),
-            anew("rose", "the merges told for each count"),
-            ["heads", "seen", "began"].map(|part| anew(part, "a list")),
+            anew("told", merges, again),
+            anew("rose", merges, again),
+            lists.map(|(part, cost)| anew(part, "a list", cost)),
             counts_told(&state, "bb").is_some(),
         ),
         (Ok(true), 1, 0, [1, 1, 1], true),
         "a merge that crossed a figure wasn't told over a file none of whose parts is \
-         kept as the net keeps it, or each part written anew wasn't said once, or one \
-         that reads was said: {log}"
+         kept as the net keeps it, or each part written anew wasn't said once with what \
+         goes with it, over every change, or one that reads was said: {log}"
     );
 }
 

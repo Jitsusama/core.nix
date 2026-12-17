@@ -139,46 +139,72 @@ fn a_merge_told_of_a_rise_late_is_named_for_the_heads_whose_rounds_ended_meanwhi
 /// The heads whose lines [`crossed_again`] gives.
 const AFTER_A_FOLD: [&str; 4] = ["ccc", "eeeee", "ffffff", "ggggggg"];
 
-/// What each of [`AFTER_A_FOLD`] says as green where its repeated
-/// lines are from a merge named at each head or, with `named` false,
-/// at none before the fold, and its VM tests' lines the same.
-fn lines_after_a_fold(named: bool) -> [String; 4] {
-    let unnamed = "from a merge no search has named at this head";
-    let bb = if named { "from bb (#2)" } else { unnamed };
-    let end = if named {
-        "each figure's keeper is told and nothing is held"
-    } else {
-        "nothing is held"
-    };
-    let line = |head: &str, repeated: &str| {
+/// What a head's line says of a count no search has named a merge for.
+const UNNAMED: &str = "from a merge no search has named at this head";
+
+/// What a head's line says of a count from `bb`.
+const FROM_BB: &str = "from bb (#2)";
+
+/// What each of [`AFTER_A_FOLD`] says as green where the counts of
+/// the heads before the fold are `first`, from a merge or from none
+/// named, and the VM tests' lines of the two heads past `eeeee` are
+/// `past`: `ccc` raised the repeated lines before the fold, `eeeee`
+/// took them over again and `ggggggg` raised them since.
+fn lines_after_a_fold(first: &str, past: &str) -> [String; 4] {
+    let line = |head: &str, repeated: &str, vm: &str| {
+        let end = if repeated.contains(UNNAMED) || vm == UNNAMED {
+            "nothing is held"
+        } else {
+            "each figure's keeper is told and nothing is held"
+        };
         format!(
             "{head} is green; duplicated-lines is over its figure {FIGURE} by {repeated}, \
-             and vm-test-lines is over its figure {VM_FIGURE} by 6, {bb}: {end}"
+             and vm-test-lines is over its figure {VM_FIGURE} by 6, {vm}: {end}"
         )
     };
     let again = "16, from eeeee (#5)";
+    let since = "20, from eeeee (#5) and raised by ggggggg (#7)";
     [
-        line("ccc", &format!("8, {bb} and raised by ccc (#3)")),
-        line("eeeee", again),
-        line("ffffff", again),
-        line("ggggggg", again),
+        line("ccc", &format!("8, {first} and raised by ccc (#3)"), first),
+        line("eeeee", again, first),
+        line("ffffff", again, past),
+        line("ggggggg", since, past),
     ]
+}
+
+/// Which of the rounds from `eeeee` on and the search that tells it
+/// ends first in a replay of [`crossed_again`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ends {
+    /// The rounds, then the search.
+    Rounds,
+    /// The search, then the rounds.
+    Search,
+    /// The search, then `bb` told again and `ffffff` blamed with no
+    /// count of its own, then the rounds.
+    SearchThenOthers,
 }
 
 /// Replay a main that stood over in both counts from `bb`, where
 /// `ccc` raised the repeated lines, `dddd` folded them under their
-/// figure while the check went on failing for the other count, and
-/// `eeeee` took them over again: with `bb` told as it crossed or its
-/// search not ended, and with the round at `eeeee` ended before its
-/// search or after. Whether each step went as it must, what each of
-/// [`AFTER_A_FOLD`] then says, and what once `bb` is told last.
-fn crossed_again(name: &str, bb_told: bool, round_first: bool) -> (bool, [[String; 4]; 2]) {
+/// figure while the check went on failing for the other count,
+/// `eeeee` took them over again and `ggggggg` raised them: with `bb`
+/// told as it crossed or its search not ended, and with the rounds
+/// from `eeeee` on ended before its search or after. Whether each
+/// step went as it must, what each of [`AFTER_A_FOLD`] then says,
+/// and what once `bb` is told last.
+fn crossed_again(name: &str, bb_told: bool, ends: Ends) -> (bool, [[String; 4]; 2]) {
     let state = state(name);
-    for (commit, repeated) in [("bb", 38421), ("ccc", 38423), ("dddd", 38411)] {
+    let counted = [
+        ("bb", 38421),
+        ("ccc", 38423),
+        ("dddd", 38411),
+        ("eeeee", 38431),
+        ("ffffff", 38431),
+        ("ggggggg", 38435),
+    ];
+    for (commit, repeated) in counted {
         failed_saying(&state, commit, &run_counting(repeated, 51420, 77));
-    }
-    for commit in ["eeeee", "ffffff", "ggggggg"] {
-        failed_saying(&state, commit, &run_counting(38431, 51420, 77));
     }
     let found = |commit: &str, pr: u64| Bad {
         commit: commit.into(),
@@ -198,28 +224,40 @@ fn crossed_again(name: &str, bb_told: bool, round_first: bool) -> (bool, [[Strin
     went.extend([stood(("bb", "ccc")), tell(&found("ccc", 3), ("bb", "ccc"))]);
     let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
     let again = || over::told(&world, &state, &found("eeeee", 5), ("ccc", "eeeee")) == Ok(true);
-    // The round at `eeeee`, and the one after it, carry what `ccc`
-    // kept where they end before the search does.
+    // `ffffff` counts as `eeeee` does: blamed, it has no count of its own.
+    let blamed = || tell(&found("ffffff", 6), ("eeeee", "ffffff"));
+    // The round at `eeeee`, and those after it, carry what `ccc`
+    // kept where they end before the search does; `ggggggg` raised
+    // the count after the fold, which is told as its round ends.
     let rounds = |went: &mut Vec<bool>| {
-        went.extend([("ccc", "eeeee"), ("eeeee", "ffffff")].map(stood));
+        let after = [("ccc", "eeeee"), ("eeeee", "ffffff"), ("ffffff", "ggggggg")];
+        went.extend(after.map(stood));
+        went.push(tell(&found("ggggggg", 7), ("ffffff", "ggggggg")));
     };
-    if round_first {
+    if ends == Ends::Rounds {
         rounds(&mut went);
         went.push(again());
     } else {
         went.push(again());
+        if ends == Ends::SearchThenOthers {
+            // Each is told for other heads than the search's own.
+            went.extend([tell(&search_found_bb(), ("s", "bb")), blamed()]);
+        }
         rounds(&mut went);
     }
-    went.push(stood(("ffffff", "ggggggg")));
     let crossed = json!([{ "name": "duplicated-lines", "count": 38431, "figure": FIGURE }]);
     went.push(counts_told(&state, "eeeee") == Some(crossed));
-    if bb_told {
-        // `ffffff` counts as `eeeee` does: blamed, it has no count of its own.
-        went.push(tell(&found("ffffff", 6), ("eeeee", "ffffff")));
-    }
+    went.push(blamed());
     let then = lines();
-    // The search for `bb` settles last, or again.
-    went.push(tell(&search_found_bb(), ("s", "bb")));
+    // The search for `bb` settles last, or again: one that ran as
+    // far as `ccc`, whose own rise is among its merges.
+    let told = over::told_by(
+        &state,
+        &search_found_bb(),
+        ("s", "ccc"),
+        (&|| false, &|| names("ccc")),
+    );
+    went.push(told == Ok(true));
     let all = went.iter().all(|step| *step);
     assert!(
         all,
@@ -231,28 +269,193 @@ fn crossed_again(name: &str, bb_told: bool, round_first: bool) -> (bool, [[Strin
 
 #[test]
 fn a_count_taken_over_again_behind_a_fold_is_from_the_merge_told_at_its_heads() {
-    let named = lines_after_a_fold(true);
+    let named = lines_after_a_fold(FROM_BB, FROM_BB);
     let both = [named.clone(), named.clone()];
     assert_eq!(
-        crossed_again("over-crossed-again-late", true, true),
+        crossed_again("over-crossed-again-late", true, Ends::Rounds),
         (true, both.clone()),
         "a head whose round ended before the search told the merge that took a count \
          over again, or a head kept after it, names the merge that crossed before the \
-         fold or one that raised the count before it; or a merge blamed with no count \
-         of its own, or the first merge told again, changed the merge a head names"
+         fold or one that raised the count before it, or lost the merge that raised it \
+         since; or a merge blamed with no count of its own, or the first merge told \
+         again, changed the merge a head names"
     );
     assert_eq!(
-        crossed_again("over-crossed-again-early", true, false),
-        (true, both),
+        crossed_again("over-crossed-again-early", true, Ends::Search),
+        (true, both.clone()),
         "a head whose round ended after the search told the merge that took a count \
          over again names a merge that raised the count before the fold"
     );
     assert_eq!(
-        crossed_again("over-crossed-again-unnamed", false, true),
-        (true, [lines_after_a_fold(false), named]),
+        crossed_again("over-crossed-again-between", true, Ends::SearchThenOthers),
+        (true, both),
+        "a head whose round ended after the merge that took a count over again was \
+         told, and after another merge was told since, the first again or one blamed \
+         with no count of its own, names that other merge or one from before the fold"
+    );
+    // The merge blamed is named where no other is, until one is.
+    let unnamed = lines_after_a_fold(UNNAMED, "from ffffff (#6)");
+    assert_eq!(
+        crossed_again("over-crossed-again-unnamed", false, Ends::Rounds),
+        (true, [unnamed, named]),
         "a head before the fold that named no merge was given the merge that crossed \
          after it, or a head after the fold kept a merge that raised the count before \
-         it; or the first merge, told last, wasn't named at the heads it is from"
+         it; or the first merge, told last, wasn't named at the heads it is from, a \
+         head that named a merge blamed with no count of its own among them, or took \
+         from one of its own heads the merge that raised the count there"
+    );
+}
+
+#[test]
+fn a_rise_told_for_a_head_past_a_fold_is_no_raiser_of_the_merge_that_crossed_since() {
+    // One round took in `ccc`, which raised the count, `dddd`, which
+    // folded it under, and `eeeee`, which took it over again: its
+    // search tells `ccc` for the round's head and goes on to `eeeee`.
+    let replayed = |name: &str, round_first: bool| {
+        let state = state(name);
+        let counted = [
+            ("bb", 38421),
+            ("ccc", 38423),
+            ("dddd", 38411),
+            ("eeeee", 38431),
+        ];
+        for (commit, repeated) in counted {
+            failed_saying(&state, commit, &run_counting(repeated, 51420, 77));
+        }
+        let found = |commit: &str, pr: u64| Bad {
+            commit: commit.into(),
+            pr: Some(pr),
+            ..search_found_bb()
+        };
+        let since = || names("dddd eeeee");
+        let rose = || {
+            let round = ("bb", "eeeee");
+            over::told_by(&state, &found("ccc", 3), round, (&|| false, &since))
+        };
+        let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
+        let again = || over::told(&world, &state, &found("eeeee", 5), ("ccc", "eeeee"));
+        let round = || -> Result<bool, String> { Ok(over::stood(&state, ("bb", "eeeee"), CHECK)) };
+        let begun = over::stood(&state, ("s", "bb"), CHECK);
+        let first = over::told_by(
+            &state,
+            &search_found_bb(),
+            ("s", "bb"),
+            (&|| false, &Vec::new),
+        );
+        let mut went = vec![Ok(begun), first];
+        if round_first {
+            went.extend([round(), rose(), again()]);
+        } else {
+            went.extend([rose(), again(), round()]);
+        }
+        let then = green_at(&state, "eeeee");
+        // The search for the rise settles again.
+        went.push(rose());
+        (went, [then, green_at(&state, "eeeee")])
+    };
+    let line = lines_after_a_fold(FROM_BB, FROM_BB)[1].clone();
+    let went = vec![Ok(true); 6];
+    let each = (went, [line.clone(), line]);
+    assert_eq!(
+        [
+            replayed("over-rose-past-a-fold-early", false),
+            replayed("over-rose-past-a-fold-late", true)
+        ],
+        [each.clone(), each],
+        "a merge that raised a count before a fold, told for a head past the merge that \
+         took the count over again, is said to have raised what that merge began: at a \
+         head whose round ended after both were told, before both, or once the rise is \
+         told again"
+    );
+}
+
+#[test]
+fn a_head_before_a_second_crosser_names_the_first_though_the_second_was_told_since() {
+    let state = state("over-first-of-two");
+    let counted = [
+        ("bb", 38423),
+        ("ccc", 38423),
+        ("dddd", 38411),
+        ("eeeee", 38431),
+    ];
+    for (commit, repeated) in counted {
+        failed_saying(&state, commit, &run_counting(repeated, 51420, 77));
+    }
+    // A look's search at `eeeee` told `bb` and went on to tell
+    // `eeeee`, which took the count over again behind the fold at
+    // `dddd`; the rounds at `ccc` and at `eeeee` ended after both.
+    let since = || names("ccc dddd eeeee");
+    let first = over::told_by(
+        &state,
+        &search_found_bb(),
+        ("s", "eeeee"),
+        (&|| false, &since),
+    );
+    let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
+    let found = Bad {
+        commit: "eeeee".into(),
+        pr: Some(5),
+        ..search_found_bb()
+    };
+    let second = over::told(&world, &state, &found, ("bb", "eeeee"));
+    let stood = [("s", "ccc"), ("ccc", "eeeee")].map(|round| over::stood(&state, round, CHECK));
+    let told = "each figure's keeper is told and nothing is held";
+    let ccc = format!(
+        "ccc is green; duplicated-lines is over its figure {FIGURE} by 8 and \
+         vm-test-lines is over its figure {VM_FIGURE} by 6, {FROM_BB}: {told}"
+    );
+    assert_eq!(
+        (
+            first,
+            second,
+            stood,
+            green_at(&state, "ccc"),
+            green_at(&state, "eeeee")
+        ),
+        (
+            Ok(true),
+            Ok(true),
+            [true, true],
+            ccc,
+            lines_after_a_fold(FROM_BB, FROM_BB)[1].clone()
+        ),
+        "a head among the merges a first merge was told for, whose round ended after a \
+         second merge was told for the count, names no merge or the second; or a head \
+         both were told for doesn't name the later of the two"
+    );
+}
+
+#[test]
+fn a_head_kept_before_its_searchs_head_names_no_merge_where_mains_merges_went_unread() {
+    let state = state("over-unread-between");
+    for commit in ["bb", "ccc", "dddd"] {
+        failed_saying(&state, commit, &run_said(38423, 77));
+    }
+    // The rounds at `ccc` and at `dddd` ended before the search for
+    // `dddd` did, and git gave none of main's merges up to it.
+    let stood = [("s", "ccc"), ("ccc", "dddd")].map(|round| over::stood(&state, round, CHECK));
+    let told = over::told_by(
+        &state,
+        &search_found_bb(),
+        ("s", "dddd"),
+        (&|| false, &Vec::new),
+    );
+    assert_eq!(
+        (
+            stood,
+            told,
+            ["ccc", "dddd"].map(|head| green_at(&state, head))
+        ),
+        (
+            [true, true],
+            Ok(true),
+            [
+                format!("ccc is green{}", over_unnamed_by(8)),
+                format!("dddd is green{}", over_by(8)),
+            ]
+        ),
+        "with main's merges unread, a head kept before the head its search ran for was \
+         named the merge told, which may have crossed after it, or that head wasn't"
     );
 }
 
