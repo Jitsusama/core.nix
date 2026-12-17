@@ -25,8 +25,9 @@
  * it by the same rule. A `Blocked:` stands through their line the
  * same way: their line once ended it, and a run then stopped,
  * wordless or ended with its process left nothing on their list,
- * their answer spent and nothing taken of it. The reply to their
- * line ends it as of that line. Words written before a want first
+ * their answer spent and nothing taken of it. The reply that ends
+ * on that very `Blocked:` line keeps the row it was, and any other
+ * ends it as of their line. Words written before a want first
  * stood answer nothing it asks. A later reply ends a `Blocked:` only
  * by ending `Done:` or `Waiting:`: a reply to a peer's line, ending
  * unmarked or on `Needs you: nothing`, is no word that the block is
@@ -230,7 +231,8 @@ export interface HereWants {
 	 * them here. `answers` is whether it answers a line of theirs, as
 	 * {@link HereWants.passed} said of it: a line typed here ends the
 	 * absence, but their words from the launcher end none, and the
-	 * reply to those is said whatever line it rests on.
+	 * reply to those is said whatever line it rests on, but for the
+	 * block their words were written to that it kept: the row it was.
 	 */
 	restedBlocked(text: string, answers: boolean): void;
 	/**
@@ -249,7 +251,8 @@ export interface HereWants {
 	 * stands as it did, as it does for a reply of no words. A reply
 	 * that ends on the same ask keeps it so too; any other asks it no
 	 * more, and the ask is over as of their line. A block their line
-	 * was written to is over as of their line by any reply with words.
+	 * was written to is settled by the same rule: kept by a reply
+	 * that ends on its very `Blocked:` line, over by any other.
 	 */
 	unjudged(ran?: Ran, now?: number): void;
 	/**
@@ -376,6 +379,16 @@ export function hereWants(
 		return nothing ? "nothing left" : "unmarked";
 	};
 	/**
+	 * Whether the reply `text` keeps the block their line was written
+	 * to: it ends on that very `Blocked:` line, word for word. One
+	 * that names nothing keeps none, since nothing tells two apart.
+	 */
+	const keepsBlock = (text: string): boolean => {
+		const marked = wanting.standing("blocked")?.writtenTo !== undefined;
+		const line = endingOf(text) === "blocked" ? blockedLine(text) : "";
+		return marked && line !== "" && wanting.says("blocked", line);
+	};
+	/**
 	 * End the block their line was written to, since the reply to
 	 * that line rests on it no more: over as of their line, as it was
 	 * before a block stood through one. Nothing where no line was
@@ -385,11 +398,14 @@ export function hereWants(
 		const at = wanting.standing("blocked")?.writtenTo;
 		if (at !== undefined) wanting.endedByWord("blocked", new Date(at));
 	};
+	/** Whether the last run not judged here kept the block so. */
+	let blockKept = false;
 	// Settle the question and the block their line was written to as a
 	// run ends that is not judged here, by the rule a judged reply is
 	// held to.
 	const unjudged = (ran: Ran | undefined = undefined, now = Date.now()) => {
 		ranOn(ran);
+		blockKept = false;
 		const marked = (kind: KeptKind) =>
 			wanting.standing(kind)?.writtenTo !== undefined;
 		if (!marked("question") && !marked("blocked")) return;
@@ -398,13 +414,17 @@ export function hereWants(
 		if (text === undefined) wanting.unwritten("stopped", when);
 		else if (lastLineOf(text) === "") wanting.unwritten("no words", when);
 		else {
-			blockOver();
+			// A reply that keeps the block ends `Blocked:`, which ends the
+			// question, so each mark is off before the other is settled.
+			blockKept = keepsBlock(text);
+			if (!blockKept) blockOver();
 			if (marked("question")) {
 				const asked = askIn(text);
 				const same = asked !== undefined && wanting.asksOn(asked);
 				if (same) wanting.unwritten("reply", when, askPartsIn(text));
 				else over(overCause(text), now);
 			}
+			if (blockKept) wanting.unwritten("reply", when);
 		}
 	};
 	/**
@@ -527,6 +547,12 @@ export function hereWants(
 		if (ending === "blocked") {
 			if (unread) wanting.settle("question");
 			over("blocked", now);
+			// The block their line was written to, said again on its very
+			// line: the row it was, mark off, so nothing of it reads as new.
+			if (keepsBlock(text)) {
+				wanting.unwritten("reply", at);
+				return;
+			}
 			blockOver();
 			const line = blockedLine(text) || BLOCKED_UNSAID;
 			if (saidAlready("blocked", line, answers)) return;
@@ -687,7 +713,10 @@ export function hereWants(
 		},
 		restedBlocked(text, answers) {
 			const line = blockedLine(text) || BLOCKED_UNSAID;
-			if (saidAlready("blocked", line, answers)) return;
+			// Kept by this reply to their line: said already, as it was.
+			const kept = blockKept && wanting.says("blocked", line);
+			blockKept = false;
+			if (kept || saidAlready("blocked", line, answers)) return;
 			wanting.say("blocked", line, undefined, text);
 		},
 		passed(now = Date.now(), ran = undefined) {

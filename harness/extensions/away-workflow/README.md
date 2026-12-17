@@ -479,14 +479,17 @@ to a pick is not listed as answering you):
     minutes on. A question a look asks, and an answer kept for
     you to read, end at your line as before.
   - A line of yours ends no `Blocked:` either. It is marked as
-    written to the same way, and a reply to your line with
-    words ends it as of your line, so a
-    `Blocked:` line it ends on rises anew. A run that is stopped, one that
+    written to the same way, and the reply to your line settles
+    it: one that ends on that very `Blocked:` line, word for
+    word, keeps the want it was, the mark off, and any other
+    reply with words ends it as of your line, so another
+    `Blocked:` line rises anew. A run that is stopped, one that
     ends with no words and a session that starts again take the
     mark off and leave it as it stood. Your line once ended it
     at once, and such a run then put nothing back: your answer
     was spent, nothing had taken it, and the ask was off your
-    list.
+    list. A `Blocked:` that names nothing is kept by no reply,
+    since nothing tells two of those apart.
   - The session is told so with your line, each time one comes
     while its ask stands (`away-written-to`, `written-to.ts`):
     the ask's line, that a reply which leaves it unanswered ends
