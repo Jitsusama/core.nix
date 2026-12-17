@@ -657,12 +657,17 @@ over the folder git makes of the two, its `out` named by
 it, apart from the paths main's own list gives to the rules alone (the
 file both-moved-by-rules.txt among the harness's scripts, which the gate's
 desk lays: one pattern a line, a path under `harness/` read by git's glob;
-`ready/harness/by_rules.rs`), and the run's `merged-HEAD8.log` names the
-head, the main it was merged with, the folder git makes of those two, and
+`ready/harness/by_rules.rs`) and the paths its second list gives to the
+tests that reach them (the file both-moved-by-tests.txt beside it, read the
+same way, which no path of the rules' list or of the rules' own folder is
+counted under, and whose tests the run runs over that folder once the rules
+have passed; `ready/harness/by_tests.rs`), and the run's `merged-HEAD8.log`
+names the head, the main it was merged with, the folder git makes of those two, and
 main's copy of the rules (`tools/merge-net/src/ready/harness/merged.rs`).
 That main's `harness` is origin's main's still, or it is a commit origin's
 main was at since the head left it, since which main has moved no path of
-`harness/` that the head moved, those given to the rules alone among them:
+`harness/` that the head moved, those given to the rules alone or to their
+tests among them:
 on 16 December every landing under `harness/` sent each head waiting beside
 it back for another run, and twelve were passed by hand on a run made with
 an older main. Either way main has moved none of the paths its list names
