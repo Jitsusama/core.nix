@@ -135,11 +135,11 @@ pub(super) async fn proved_at_its_own_socket(
     dir: &Path,
     socket: &Path,
     store: &Memory,
-) -> (super::typed::Running, PathBuf) {
+) -> (typed::Running, PathBuf) {
     let (mut node_given, given) = sprouting(dir, socket, None);
     let logs = dir.join("logs");
     node_given.logs.clone_from(&logs);
-    let running = super::typed::at_its_own_socket_given(dir, socket, store, node_given).await;
+    let running = typed::at_its_own_socket_given(dir, socket, store, node_given).await;
     proved_as_its_pis(dir, socket, store, &logs).await;
     (running, given)
 }
