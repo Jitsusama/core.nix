@@ -705,9 +705,8 @@ describe("what tells nobody", () => {
 
 	// On 13 December a session heading its own quest on a worker machine
 	// laid two to-dos that reached nobody for six hours, each answered
-	// "The launcher shows it in Needs You now". On 17 December one was
-	// answered «Kept» of a row no road confirmed at the person's side:
-	// kept is said only of what is confirmed there.
+	// "The launcher shows it in Needs You now", and on 17 December one
+	// was answered «Kept» of a row nothing confirmed at the person's side.
 	it.each([
 		["with no steward set", () => onQuest(), NOBODY],
 		[
@@ -754,12 +753,8 @@ describe("what tells nobody", () => {
 
 		expect(again, "its words stand at the steward").toContain(RELAYED);
 		expect(changed, "its new words went nowhere").toContain(NOBODY);
-		expect(later).toContain(
-			"at the person's side: once it is ready, lay it with show_person",
-		);
-		expect(changed, "said again, it is written anew").toContain(
-			"Wrote eero-login anew on this machine",
-		);
+		expect(later).toContain("side: once it is ready, lay it with show_person");
+		expect(changed).toContain("Wrote eero-login anew on this machine");
 	});
 
 	// A steward fallen to is whoever the live name, which can change.

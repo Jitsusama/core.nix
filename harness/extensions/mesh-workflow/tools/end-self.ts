@@ -36,24 +36,11 @@
  * fails, carries on, and the record says so.
  */
 
-import { dirname } from "node:path";
 import { hosted } from "../../../lib/core/session/host.ts";
-import { stateDir } from "../../../lib/internal/paths.ts";
-import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
-import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.ts";
-import { isRecord } from "../../../lib/internal/record.ts";
 import type { PersonAsk } from "../../../lib/mesh/asks-ended.ts";
-import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
-import {
-	flowFolder,
-	keepFlow,
-	questGroupIn,
-	thereToRead,
-	webOf,
-} from "../../../lib/mesh/own-flow.ts";
+import { keepFlow } from "../../../lib/mesh/own-flow.ts";
 import type { OwnReading } from "../../../lib/mesh/own-reading.ts";
-import { ownLeft, ownRecordCounted } from "../../../lib/mesh/own-record.ts";
 import {
 	carriedOnLine,
 	dropRemains,
@@ -72,20 +59,11 @@ import {
 	remainsStand,
 	rowLaid,
 	rowLaidOn,
-	rowName,
-	saidAt,
 	takenBy,
 	UNTAKEN_AFTER_MS,
 } from "../../../lib/mesh/remains.ts";
-import { starterOf } from "../../../lib/mesh/started-by.ts";
 import { cellAskedStart } from "../../../lib/mesh/started-own.ts";
-import { waitingFolder, waitingKnown } from "../../../lib/mesh/waiting.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
-import { sayToDos, waitOnPerson } from "../wait.ts";
-import { waitTold } from "./ask.ts";
-import { type Local, peers } from "./local.ts";
-import type { NeedDetails } from "./need.ts";
-import { send } from "./send.ts";
 
 /** What a session says of its own end, beside its address. */
 export interface OwnEndParams {
@@ -652,176 +630,4 @@ export async function ownEnd(
 	if ("waits" in say) return say.waits;
 	const ended = await endOnceSaid(own, params, say.had);
 	return say.row === undefined ? ended : `${say.row} ${ended}`;
-}
-
-/** What sending `text` from this session came to. */
-async function putFrom(
-	at: Local,
-	to: readonly string[] | "need",
-	text: string,
-	about: string | undefined,
-): Promise<Put> {
-	const sent = await send(
-		at,
-		to === "need"
-			? // A finding, since no answer could reach a cell that has gone.
-				{ to, intent: "finding", text, ...(about ? { about } : {}) }
-			: { to: to.join(", "), intent: "question", text },
-	);
-	const details: unknown = sent.details;
-	const went = isRecord(details) ? (details as Partial<NeedDetails>) : {};
-	const said = sent.content[0]?.text ?? "nothing was said of why";
-	if (went.sent === true && went.message !== undefined) {
-		return { id: went.message.id, reached: went.reached ?? [] };
-	}
-	// A need the network took and found no other cell for was put
-	// (tools/need.ts says which refusals are that); any other put nothing.
-	return to === "need" && went.lost === true
-		? { lost: said }
-		: { unsent: said };
-}
-
-/**
- * The one row the person has their say from, as this session lays it.
- * Their say is read from where their own answer keeps it (wait.ts),
- * never from the row being gone or the session being told it settled.
- */
-function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
-	const waiting = at.waiting;
-	const row = rowName(at.peer.signature);
-	// At home the launcher reads the folder the row is written in. On a
-	// worker machine the session's presence carries it and the person's
-	// steward is told, and neither says the person's side holds it.
-	const confirmed = at.onARoom !== true;
-	// Said in its presence, and the steward told as a courtesy: whether
-	// that line went is said, and decides nothing.
-	const told = (outcome: ReturnType<typeof waitOnPerson>) => {
-		if (waiting && outcome.written) sayToDos(waiting, at.peer);
-		return waitTold(at, outcome);
-	};
-	return {
-		confirmed,
-		state: (since, now) => {
-			if (waiting === undefined || quest === undefined) return "gone";
-			// Rows that can't be read may hold it: it waits.
-			const items = waitingKnown(waiting.folder, quest);
-			if (items?.some((item) => item.id === row) ?? true) return "waits";
-			// A say from before the row was laid was for another end.
-			const said = saidAt(flowFolder(), at.peer.session);
-			return said !== undefined && said >= since && said <= now
-				? "settled"
-				: "gone";
-		},
-		lay: async (undelivered) => {
-			if (!waiting) {
-				return {
-					written: false,
-					said: "this pi keeps no folder for what waits on the person",
-				};
-			}
-			const outcome = waitOnPerson(
-				waiting,
-				{
-					id: row,
-					title: "A session means to stop with your ask unfinished",
-					why: undelivered,
-					minutes: 2,
-					doneWhen: { by: "person" },
-					steps: [
-						"Read what is not delivered",
-						"Mark it done to let the session stop and hand on what is left",
-						"Or tell the session to carry on",
-					],
-				},
-				!confirmed,
-			);
-			const steward = await told(outcome);
-			if (confirmed || !outcome.written) {
-				return {
-					written: outcome.written,
-					said: outcome.text + steward.note,
-				};
-			}
-			// An unconfirmed row stands whether or not its steward was told:
-			// the person's to-do daemon may read it from this presence, and
-			// their answer to it must still find it to be taken.
-			const mine = outcome.kept?.item.owner?.session === at.peer.session;
-			return {
-				written: true,
-				said: `A row for it is written on this machine${mine ? " and said in this session's presence" : ""}, and the person's steward was told ${steward.reached ? "of it" : "nothing of it"}.${steward.note}`,
-			};
-		},
-		settle: () => {
-			if (!waiting) return;
-			const outcome = waitOnPerson(waiting, { id: row, done: true });
-			told(outcome).catch(() => {
-				// The row is settled on this machine; only word of it failed.
-			});
-		},
-	};
-}
-
-/**
- * What this session's own end reads and does, from the mesh it is on:
- * its record and its web as they stand now, and `own` for what only
- * its pi holds: what its log says of the person having written in it
- * (`wrote`, as {@link theirsBy} takes it), and its close once its
- * turn is over or that taken back. `starter` names the cell its
- * node says started it, which a quest another cell started keeps no
- * word of.
- */
-export async function endingOf(
-	at: Local,
-	own: Pick<OwnEnding, "close" | "stay"> & { readonly wrote?: string },
-	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
-): Promise<OwnEnding> {
-	const quest = at.waiting?.quest();
-	const places = {
-		quests:
-			at.quests ??
-			(quest === undefined ? "" : dirname((await questRecordFor(quest)).dir)),
-		ownChanges: ownChangesBeside(at.looks ?? stateDir("looks")),
-		waiting: at.waiting?.folder ?? waitingFolder(),
-	};
-	const reading = ownRecordCounted(places, quest, { unanswered: [], waits: 0 });
-	const left = quest === undefined ? undefined : ownLeft(places, quest);
-	const asker =
-		reading.asker.by === "cell" && reading.asker.address !== undefined
-			? reading.asker.address
-			: await starter();
-	const web = webOf(
-		{
-			questGroup: questGroupIn(at.peer.scopes),
-			...(asker === undefined ? {} : { asker }),
-		},
-		// The census a send reads: a crashed cell's presence names no end,
-		// and counted as live it would stand in for the person's say.
-		thereToRead((await peers(at)).present, at.peer.session),
-	);
-	return {
-		session: at.peer.session,
-		cell: at.peer.signature,
-		aliases: (address) =>
-			at.presences.all().find((one) => one.addresses.includes(address))
-				?.addresses ?? [],
-		quest,
-		reading,
-		open: left?.open,
-		web,
-		mayBeTheirs: () => theirsBy(own.wrote),
-		asks: at.peer.asks,
-		dir: flowFolder(),
-		now: () => Date.now(),
-		messagesSince: (since) =>
-			at.transport
-				.idsFromDayOf(`${since}`)
-				.filter((id) => !(Number.parseInt(id, 10) < since))
-				.flatMap((id) => at.transport.read(id) ?? []),
-		put: (to, text) => putFrom(at, to, text, left?.title),
-		row: rowOf(at, quest),
-		journal: (line) =>
-			left?.dir !== undefined && appendJourneyByPath(left.dir, line),
-		close: own.close,
-		stay: own.stay,
-	};
 }
