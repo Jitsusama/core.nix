@@ -118,7 +118,10 @@ describe("an act whose row says what it asks, tried again while it waits", () =>
 		holds(wants, "its work moved");
 		const was = standing();
 
-		expect(holds(wants, "nobody wants it", NOON + MINUTE)).toBe(false);
+		expect(
+			holds(wants, "nobody wants it", NOON + MINUTE),
+			"it was asked anew",
+		).toBe(false);
 
 		expect(was?.said).toContain("its work moved");
 		expect(standing(), "its row moved").toEqual(was);
@@ -130,6 +133,7 @@ describe("an act whose row says what it asks, tried again while it waits", () =>
 
 		expect(
 			holds(wants, "its work moved", NOON + MINUTE, `${ASKS}, and 2 drafts`),
+			"it was not asked anew",
 		).toBe(true);
 
 		expect(standing()?.said).toContain("and 2 drafts");
@@ -139,7 +143,10 @@ describe("an act whose row says what it asks, tried again while it waits", () =>
 		const { wants, standing } = rows();
 		noteWanted(SESSION, KEY, ASKS, NOON);
 
-		expect(holds(wants, "its work moved", NOON + MINUTE)).toBe(true);
+		expect(
+			holds(wants, "its work moved", NOON + MINUTE),
+			"no row was raised",
+		).toBe(true);
 
 		expect(standing()?.said).toContain("its work moved");
 	});
@@ -163,7 +170,10 @@ describe("an act whose row says what it asks, tried again while it waits", () =>
 		const again = startsAgain();
 		const was = again.standing();
 
-		expect(holds(again.wants, "nobody wants it", NOON + 2 * HOUR)).toBe(false);
+		expect(
+			holds(again.wants, "nobody wants it", NOON + 2 * HOUR),
+			"it was asked anew",
+		).toBe(false);
 
 		expect(was?.said).toContain("its work moved");
 		expect(again.standing(), "its row moved").toEqual(was);
@@ -178,9 +188,12 @@ describe("an act whose row says what it asks, once they type a line", () => {
 		types("what do you want me for?", NOON + MINUTE);
 
 		expect(standing(), "its row stood on").toBeUndefined();
-		expect(leftOnItsRow(SESSION, KEY)).toBe(true);
-		expect(leftByTheirLine(SESSION, KEY)).toBe(true);
-		expect(holds(wants, "nobody wants it", NOON + 2 * MINUTE)).toBe(false);
+		expect(leftOnItsRow(SESSION, KEY), "it was not left").toBe(true);
+		expect(leftByTheirLine(SESSION, KEY), "not by their line").toBe(true);
+		expect(
+			holds(wants, "nobody wants it", NOON + 2 * MINUTE),
+			"it was asked anew",
+		).toBe(false);
 		expect(standing(), "a row rose for an ask answered").toBeUndefined();
 		types("yes", NOON + 3 * MINUTE, true);
 		expect(yesTo(SESSION, KEY, NOON + 3 * MINUTE)).toBeUndefined();
@@ -193,7 +206,7 @@ describe("an act whose row says what it asks, once they type a line", () => {
 		types("yes", NOON + MINUTE, true);
 
 		expect(yesTo(SESSION, KEY, NOON + MINUTE)).toBe("yes");
-		expect(leftByTheirLine(SESSION, KEY)).toBe(false);
+		expect(leftByTheirLine(SESSION, KEY), "their yes left it").toBe(false);
 	});
 
 	it("stays as they left it on its row, through a line after and a yes after", () => {
@@ -204,10 +217,13 @@ describe("an act whose row says what it asks, once they type a line", () => {
 		types("carry on", NOON + MINUTE);
 		types("yes", NOON + 2 * MINUTE, true);
 
-		expect(leftOnItsRow(SESSION, KEY)).toBe(true);
+		expect(leftOnItsRow(SESSION, KEY), "it was not left").toBe(true);
 		expect(leftByTheirLine(SESSION, KEY), "said as a line's").toBe(false);
 		expect(yesTo(SESSION, KEY, NOON + 2 * MINUTE)).toBeUndefined();
-		expect(holds(wants, "nobody wants it", NOON + 3 * MINUTE)).toBe(false);
+		expect(
+			holds(wants, "nobody wants it", NOON + 3 * MINUTE),
+			"it was asked anew",
+		).toBe(false);
 		expect(standing()).toBeUndefined();
 	});
 
@@ -221,8 +237,11 @@ describe("an act whose row says what it asks, once they type a line", () => {
 		const again = startsAgain();
 
 		expect(again.standing(), "a start raised it").toBeUndefined();
-		expect(leftByTheirLine(SESSION, KEY)).toBe(true);
-		expect(holds(again.wants, "nobody wants it", NOON + 2 * HOUR)).toBe(false);
+		expect(leftByTheirLine(SESSION, KEY), "not by their line").toBe(true);
+		expect(
+			holds(again.wants, "nobody wants it", NOON + 2 * HOUR),
+			"it was asked anew",
+		).toBe(false);
 	});
 
 	it("is not asked again for another thing either, left by their line or on its row", () => {
@@ -231,7 +250,10 @@ describe("an act whose row says what it asks, once they type a line", () => {
 		holds(byLine.wants, "its work moved");
 		types("not now", NOON + MINUTE);
 
-		expect(holds(byLine.wants, "why", NOON + 2 * MINUTE, other)).toBe(false);
+		expect(
+			holds(byLine.wants, "why", NOON + 2 * MINUTE, other),
+			"it was asked anew",
+		).toBe(false);
 		expect(byLine.standing(), "a row rose over their line").toBeUndefined();
 
 		forgetWanted(SESSION);
@@ -239,7 +261,10 @@ describe("an act whose row says what it asks, once they type a line", () => {
 		holds(onRow.wants, "its work moved");
 		onRow.pick("Keep It Open");
 
-		expect(holds(onRow.wants, "why", NOON + 2 * MINUTE, other)).toBe(false);
+		expect(
+			holds(onRow.wants, "why", NOON + 2 * MINUTE, other),
+			"it was asked anew",
+		).toBe(false);
 		expect(onRow.standing(), "a row rose over their answer").toBeUndefined();
 	});
 
@@ -252,10 +277,13 @@ describe("an act whose row says what it asks, once they type a line", () => {
 			holds(wants, "its work moved", NOON + 12 * HOUR - 1),
 			"a millisecond short of half a day",
 		).toBe(false);
-		expect(holds(wants, "its work moved", NOON + 12 * HOUR)).toBe(true);
+		expect(
+			holds(wants, "its work moved", NOON + 12 * HOUR),
+			"it was not asked anew at half a day",
+		).toBe(true);
 
 		expect(standing()?.said).toContain("its work moved");
-		expect(leftByTheirLine(SESSION, KEY)).toBe(false);
+		expect(leftByTheirLine(SESSION, KEY), "it stayed left").toBe(false);
 	});
 });
 
@@ -273,7 +301,10 @@ describe("an act they left, once its session was refused it and told them", () =
 
 		expect(yesTo(SESSION, KEY, NOON + 2 * MINUTE)).toBe("yes");
 		expect(standing(), "a row rose").toBeUndefined();
-		expect(holds(wants, "nobody wants it", NOON + 40 * MINUTE)).toBe(false);
+		expect(
+			holds(wants, "nobody wants it", NOON + 40 * MINUTE),
+			"it was asked anew",
+		).toBe(false);
 		expect(standing(), "a row rose once the yes ran out").toBeUndefined();
 	});
 
@@ -354,7 +385,10 @@ describe("an act whose row says nothing of what it asks", () => {
 
 		types("what does it change?", NOON + MINUTE);
 
-		expect(leftOnItsRow(SESSION, KEY)).toBe(false);
-		expect(holds(wants, "its work moved", NOON + 2 * MINUTE, null)).toBe(true);
+		expect(leftOnItsRow(SESSION, KEY), "it was kept as left").toBe(false);
+		expect(
+			holds(wants, "its work moved", NOON + 2 * MINUTE, null),
+			"it was not asked anew",
+		).toBe(true);
 	});
 });

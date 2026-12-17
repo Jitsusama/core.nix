@@ -331,7 +331,9 @@ describe("a close they left, once its session was refused and told them so", () 
 		types("do it", true);
 
 		expect(held).toContain('The person answered "Keep It Open" on the row');
-		expect(held.endsWith(YES_NEXT)).toBe(true);
+		expect(held.endsWith(YES_NEXT), "it was not told of their next line").toBe(
+			true,
+		);
 		expect(await retires()).toMatchObject({ ok: true });
 		expect(state.questStatus).toBe("retired");
 	});
