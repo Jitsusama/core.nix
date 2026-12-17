@@ -12,11 +12,11 @@ let
   # The two tests of how a windowed pi starts and the helper beside them
   # that makes their starts, which each imports.
   starts = lib.fileset.toSource {
-    root = ../tests;
+    root = ./.;
     fileset = lib.fileset.unions [
-      ../tests/pi-windowed-starts.mjs
-      ../tests/pi-windowed-forks-nothing-unattended.mjs
-      ../tests/pi-windowed-begins-only-where-named.mjs
+      ./pi-windowed-starts.mjs
+      ./pi-windowed-forks-nothing-unattended.mjs
+      ./pi-windowed-begins-only-where-named.mjs
     ];
   };
 in
@@ -65,7 +65,7 @@ in
     pkgs.runCommandLocal "pi-windowed-reads-left-out-entries-light" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${../tests/pi-windowed-reads-left-out-entries-light.mjs} \
+          ${./pi-windowed-reads-left-out-entries-light.mjs} \
           ${windowedPi}/lib/node_modules/pi-monorepo
         touch $out
       '';
