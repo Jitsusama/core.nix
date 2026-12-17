@@ -57,7 +57,7 @@ fn failed(shared: &Shared<Memory>, session: &str, at: jiff::Timestamp, step: &st
 /// carry, now.
 fn left(shared: &Shared<Memory>, session: &str) {
     let scratch = shared.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &shared.hostname);
+    let handover = through::handover(scratch, QUEST, &shared.machine);
     fs::create_dir_all(&handover).expect("its handover");
     let done = json!({"session": session, "at": jiff::Timestamp::now().to_string()});
     fs::write(

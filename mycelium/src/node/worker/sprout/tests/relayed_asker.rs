@@ -7,6 +7,7 @@
 
 use super::beside::a_machine;
 use super::counted::{ends_link_with, newest_booked, sent_to_tern};
+use super::made_as::SEED;
 use super::*;
 
 /// What tern, made in `far`, keeps of who asked `start`, relayed
@@ -129,19 +130,21 @@ async fn a_proven_relay_that_names_its_asker_in_other_letters_keeps_nothing_of_w
 
 // What a start hands its session to tell who asked by is a seed, or
 // the first words of a sprout's own command. A proven relay whose
-// command tells first words behind no sprout's guard hands neither,
-// so nothing of who asked it is kept.
+// command tells first words behind no sprout's guard, and names no
+// seed, hands neither, so nothing of who asked it is kept.
 #[tokio::test]
 async fn a_proven_relay_whose_command_is_no_sprouts_own_keeps_nothing_of_who_asked() {
     let start = sent_to_tern().await;
+    let behind = start.command.get(4..).unwrap_or_default();
+    let unseeded = behind.iter().filter(|word| !word.starts_with(SEED));
     let unguarded = Start {
-        command: start.command.get(4..).unwrap_or_default().to_vec(),
+        command: unseeded.cloned().collect(),
         ..start.clone()
     };
     assert_eq!(
         unguarded.command.first().map(String::as_str),
         Some("env"),
-        "wanted the sprout's command less its guard: {:?}",
+        "wanted the sprout's command less its guard and its seed: {:?}",
         unguarded.command
     );
     let far = tempfile::tempdir().expect("a temporary folder");

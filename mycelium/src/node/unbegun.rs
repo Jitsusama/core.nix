@@ -624,7 +624,7 @@ impl<S: Store> Shared<S> {
         let to = carry.said("to");
         let marked = (self.scratch.as_ref())
             .ok_or_else(|| "this node shares no scratch a handover is in".to_owned())
-            .map(|scratch| through::handover(scratch, carry.said("quest"), &self.hostname))
+            .map(|scratch| through::handover(scratch, carry.said("quest"), &self.machine))
             .and_then(|handover| through::mark_unbegun(&handover, carry.said("session"), to));
         if let Err(why) = marked {
             self.unbegun.waits(&carry.id, tokio::time::Instant::now());

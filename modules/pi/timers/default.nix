@@ -1,7 +1,8 @@
 # The harness's own scripts that Linux runs on a schedule or at login,
 # each from where pi-packages installs the harness: its daily measure, the
 # list of sessions a boot's end took away, the windows joined to sessions
-# elsewhere, and the sweep of ended sessions' work trees. Each is skipped,
+# elsewhere, the sweep of ended sessions' work trees, and the night's
+# shedding of its spend ledger. Each is skipped,
 # not failed, on a machine without the harness or before its first
 # install, and a Mac, with no systemd, gets none. The sweep's two settings,
 # the modules it loads providers from and the folders their programs are
@@ -21,6 +22,19 @@ let
   measure = "${scripts}/measure.ts";
   restoreFile = "${scripts}/restore-file.ts";
   windowsElsewhere = "${scripts}/windows-elsewhere.ts";
+  shedLedger = "${scripts}/shed-ledger.ts";
+  callIsOn = pkgs.callPackage ../../calls/package.nix { };
+  # Whether the night's shedding may start (ledger-shed-may-start.sh).
+  shedMayStart = pkgs.writeShellScript "pi-ledger-shed-may-start" ''
+    set -euo pipefail
+    PATH=${
+      lib.makeBinPath [
+        pkgs.coreutils
+        pkgs.procps
+      ]
+    }
+    ${builtins.readFile ./ledger-shed-may-start.sh}
+  '';
   sweepScript = "${scripts}/pi-sweep.ts";
   # Waits for the machine to have room for a sweep (sweep-room.sh).
   sweepRoom = pkgs.writeShellApplication {
@@ -455,6 +469,70 @@ in
         "*-*-* 02:30"
         "*-*-* 04:00"
       ];
+      Install.WantedBy = [ "timers.target" ];
+    };
+    # The spend ledger's shedding with nobody starting it. The harness's
+    # sessions shed nothing themselves, so a ledger past its bound stayed
+    # there until somebody ran a shedding by hand under a cap they chose;
+    # one stood at 9.3 GB on 17 December 2026. Told it is the night's,
+    # the script reckons what a shedding would give back and
+    # what its drives would write, begins only where that is worth the
+    # writes and within the cap it works out, keeps to an hour, and
+    # after a try that began and changed nothing waits longer each time
+    # (the harness's extensions/spend-workflow/README.md says how). It
+    # ends 0 where it shed or rightly began nothing and 3 where it began
+    # and left the ledger as it was, which fails the unit so that such a
+    # night shows.
+    #
+    # The disk's owner set what the unit holds to on 17 December 2026:
+    # one start a night, in hours said by UTC, never as a call is on or
+    # a summary is made (ledger-shed-may-start.sh), with sleep held off
+    # for the run. systemd-inhibit holds logind's lock against sleep
+    # alone, so the machine still goes idle and locks; a lid closed
+    # still sleeps it, as logind's lid ignores the lock, and the run
+    # then finds its hour spent. Where logind refuses the lock the unit
+    # fails having shed nothing.
+    #
+    # It runs where agents' own background work does, beneath everything
+    # Joel uses. Past 4 GiB the kernel takes the ledger's pages back
+    # from it; it has no hard limit, since a kill partway leaves the
+    # drives having written for nothing and the next try put off. Two
+    # hours end it: its own hour, asked between its steps, and as long
+    # again for a step that ran over or hung.
+    systemd.user.services.pi-ledger-shed-by-night = {
+      Unit = {
+        Description = "Sheds the pi spend ledger by night, where that is worth its writes";
+        ConditionPathExists = shedLedger;
+      };
+      Service = {
+        Type = "oneshot";
+        ExecCondition = "${shedMayStart} ${lib.getExe callIsOn}";
+        ExecStart = lib.concatStringsSep " " [
+          (lib.getExe' pkgs.systemd "systemd-inhibit")
+          "--what=sleep"
+          "--mode=block"
+          "--who=pi-ledger-shed-by-night"
+          "--why=The-spend-ledger-is-being-shed"
+          (lib.getExe pkgs.nodejs)
+          "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"
+          shedLedger
+          "--night"
+        ];
+        Slice = "background.slice";
+        MemoryHigh = "4G";
+        TimeoutStartSec = "2h";
+      };
+    };
+    systemd.user.timers.pi-ledger-shed-by-night = {
+      Unit.Description = "Sheds the pi spend ledger once a night";
+      # Once a night and never caught up: a timer fires on waking for an
+      # hour a sleep took, which the unit's hours then turn away. At
+      # 10:22, as the disk's owner ruled on 17 December 2026: past the
+      # night's other work on the same drive, whose own bars count what
+      # the drive is written and which a shedding beside it would trip.
+      # The minute is off the marks where the five, ten and fifteen
+      # minute timers start.
+      Timer.OnCalendar = "*-*-* 10:22:00 UTC";
       Install.WantedBy = [ "timers.target" ];
     };
     systemd.user.timers.pi-sweep = {

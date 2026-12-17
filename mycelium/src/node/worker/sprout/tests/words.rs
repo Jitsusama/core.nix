@@ -6,6 +6,7 @@
 //! it counts toward.
 
 use super::beside::{a_machine, skiff_beside_machines, sprouts};
+use super::made_as::less_its_id;
 use super::*;
 use crate::placement::Need;
 use crate::wire::Maker;
@@ -268,17 +269,18 @@ async fn a_sprout_naming_its_own_cell_is_told_as_one_naming_none() {
     // Our council 000137: the lane is compared with one that names
     // none, word for word, so no rewording of what a second cell is
     // told leaves this passing on words that are gone; and each ask
-    // is read from a start of its own.
+    // is read from a start of its own. Its seed says an id each
+    // sprout mints for itself, which is left out of what is compared.
     let none = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
     sprouts(&machine, none).await.expect("it sprouts on tern");
-    let plain = tern.lock().expect("what tern was asked")[0].command.clone();
+    let plain = less_its_id(&tern.lock().expect("what tern was asked")[0].command);
     for (nth, from) in ["4UHC5Q", "4uhc5q"].into_iter().enumerate() {
         let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": from});
         sprouts(&machine, asked).await.expect("it sprouts on tern");
         let starts = tern.lock().expect("what tern was asked").clone();
         assert_eq!(starts.len(), nth + 2, "{from}: tern is asked a start more");
         assert_eq!(
-            starts[nth + 1].command,
+            less_its_id(&starts[nth + 1].command),
             plain,
             "{from}: told word for word what one naming none is told"
         );

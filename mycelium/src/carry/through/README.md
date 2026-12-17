@@ -5,6 +5,8 @@ What `../through.rs` keeps apart from itself for its length:
 - `bulk_asked.rs`: the two asks these hands put to their machine's
   node for a session's scratch parts, the send and how each fares,
   and what they make of its answer.
+- `filed_under.rs`: which machine's name these hands read their
+  sessions' handover under: the one its node goes by in the realm.
 - `for_a_program.rs`: the carry a program asks of its machine's node
   with a reason, and its taking back of the order that carry left,
   each one ask of the daemon interface.

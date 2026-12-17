@@ -4,6 +4,9 @@
  * a steer that claims the person isn't read on the node's vouch:
  * nothing else would show why his words came under the harness's
  * header, or that they were read by a name any writer could sign.
+ * An answer that is read on it is said there too, by its talk and
+ * what the node proved and never by what it answered, so a pick taken
+ * as his is read from an entry and not from the log's silence.
  *
  * A worker's node is asked too, on the link that holds the session's
  * presence: its worker socket answers a steer's mark there and on no
@@ -37,7 +40,7 @@ import {
 	NOT_LAID,
 	type Vouching,
 } from "../../../lib/mesh/steer-vouch.ts";
-import { STEER_UNVOUCHED } from "../delivery.ts";
+import { ANSWER_VOUCHED, STEER_UNVOUCHED } from "../delivery.ts";
 import type { MeshState } from "./mesh.ts";
 
 /** What the log says of a steer not read on the node's vouch, by what the asking came to. */
@@ -160,7 +163,10 @@ export function steerAsks(
  * worker, each within `patience`. That no node here knows the word is
  * said once a session; a steer no node vouched for, one a node that
  * knows the word left unanswered, and one no node answered for, once
- * a file.
+ * a file. So is an answer a node vouched for: which node, the one on
+ * the session's `link` or the one at this machine's `socket`, when
+ * and from which surface it proved the asking, none where it proved
+ * his own login, and the talk the answer names.
  */
 export function steerVouches(
 	m: Asking,
@@ -169,7 +175,17 @@ export function steerVouches(
 ): AsksSteered {
 	let byNameSaid = false;
 	let linkKnows = false;
-	return async (asked, noTalk = false) => {
+	// A session ended while its node answered has no log to say it in:
+	// the answer stands, where a throw would read as no node answering
+	// and a steer no node vouched for be read by name.
+	const say = (type: string, said: object): void => {
+		try {
+			m.pi.appendEntry(type, said);
+		} catch {
+			// Nothing to say it in, and the node's word holds without it.
+		}
+	};
+	return async (asked, answer) => {
 		const link = m.workerLink;
 		const heard =
 			link === undefined
@@ -178,33 +194,40 @@ export function steerVouches(
 		if (link !== undefined)
 			linkKnows ||= heard.kind === "vouched" || heard.kind === "nothing";
 		const left = heard.kind === "nothing" || heard.kind === "unanswered";
-		// A worker's answer with no talk to be turned back under (`namesNoTalk`).
+		// A worker's answer with no talk to be turned back under (`answerAsked`).
+		const noTalk = answer !== undefined && answer.talk === undefined;
 		const vouching: Vouching =
 			link !== undefined && left && noTalk ? { kind: "no-talk" } : heard;
-		if (vouching.kind === "vouched") return vouching;
+		if (vouching.kind === "vouched") {
+			const { at, surface } = vouching.vouch;
+			if (answer !== undefined)
+				say(ANSWER_VOUCHED, {
+					address: asked.address,
+					name: asked.name,
+					node: link === undefined ? "socket" : "link",
+					at,
+					...(surface === undefined ? {} : { surface }),
+					...(answer.talk === undefined ? {} : { talk: answer.talk }),
+				});
+			return vouching;
+		}
 		if (vouching.kind === "older") {
 			if (byNameSaid) return vouching;
 			byNameSaid = true;
 		}
 		const unvouched =
 			vouching.kind === "nothing" || vouching.kind === "unanswered";
-		try {
-			m.pi.appendEntry(STEER_UNVOUCHED, {
-				address: asked.address,
-				name: asked.name,
-				read:
-					vouching.kind === "no-talk"
-						? "by-name-no-id"
-						: unvouched
-							? "unvouched"
-							: "by-name",
-				why: WHY[vouching.kind](asked.name),
-			});
-		} catch {
-			// A session ended while its node answered has no log to say it
-			// in: the answer stands, where a throw would read as no node
-			// answering and a steer no node vouched for be read by name.
-		}
+		say(STEER_UNVOUCHED, {
+			address: asked.address,
+			name: asked.name,
+			read:
+				vouching.kind === "no-talk"
+					? "by-name-no-id"
+					: unvouched
+						? "unvouched"
+						: "by-name",
+			why: WHY[vouching.kind](asked.name),
+		});
 		return vouching;
 	};
 }
