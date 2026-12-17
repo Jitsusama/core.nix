@@ -44,6 +44,10 @@ in its own `tests`, under `tests/`, and:
   it moved.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
+- `known_there.rs`: the quests a worker names as shared, judged as
+  it first names each: one it began is taken up, and one this
+  machine knows and never gave it is named back to it, which stops
+  the worker's own share of it.
 - `made_here.rs`: the quests a worker machine keeps that nothing
   ever shared, which its node shares itself as its link to the
   machine that made it looks.
@@ -69,3 +73,8 @@ in its own `tests`, under `tests/`, and:
   aside for that end's copy, which the record of a quest reopened
   where it ended never does, and what refuses a share or a carry of
   one that waits.
+- `took_said.rs`: what a link's end says of the files it takes from
+  its worker, one line a minute at the most: the first as it is
+  taken, and those taken before the minute has passed as how many
+  they were, with the first named, at the next file taken or the
+  next look.

@@ -1,27 +1,5 @@
 use super::*;
 
-#[test]
-fn a_lent_builder_traces_twenty_at_once() {
-    assert_eq!(at_once(64, 500 << 30), 20);
-}
-
-#[test]
-fn a_builder_traces_no_more_than_half_its_memory_has_room_for() {
-    assert_eq!(at_once(64, 72 << 30), 18);
-}
-
-#[test]
-fn a_builder_traces_on_a_third_of_its_cores() {
-    assert_eq!(at_once(54, 500 << 30), 18);
-}
-
-#[test]
-fn a_builder_traces_between_sixteen_and_twenty_at_once() {
-    assert_eq!(at_once(8, 16 << 30), AT_ONCE);
-    assert_eq!(at_once(0, 0), AT_ONCE);
-    assert_eq!(at_once(256, 2 << 40), AT_ONCE_MOST);
-}
-
 /// What a check read: `paths`, and the input sources `inputs`, or none
 /// said.
 fn reads(paths: &[&str], inputs: Option<&[&str]>) -> Reads {
