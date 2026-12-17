@@ -3,7 +3,7 @@
 # gathers with every other place's; its opening comment says why each place
 # keeps its own.
 #
-# Long because Agents is the launcher's largest place: its 30 checks are
+# Long because Agents is the launcher's largest place: its 31 checks are
 # declared here, each beside the stand-ins and inputs it runs on.
 {
   account,
@@ -328,6 +328,7 @@ in
       cp ${../tests/mycelium.qml} mycelium.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../../agents/contract/places.json} places.json
+      cp ${../mycelium-link/places.txt} places.txt
       ${copied [ "launcher/Mycelium.js" ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
@@ -611,6 +612,29 @@ in
             "${../launcher/Agents.qml}"
           ]
         }
+        touch $out
+      '';
+
+  # Every place the harness lets a look name (harness/lib/mesh/looks/target.ts's
+  # LAUNCHER_PLACES) is one mycelium-link lists as opened, and it lists no
+  # other (../mycelium-link/places.txt, a line each in the harness's order),
+  # so a place added on one side alone is seen here and not on Joel's screen:
+  # the launcher's and mycelium-link's own tests hold what they open to that
+  # list. A harness list read as empty fails, so the check can't pass by
+  # having found nothing to compare.
+  the-launcher-opens-each-place-a-look-may-name =
+    pkgs.runCommandLocal "the-launcher-opens-each-place-a-look-may-name" { }
+      ''
+        sed -n '/^const LAUNCHER_PLACES = \[$/,/^\] as const;$/p' \
+          ${../../../harness/lib/mesh/looks/target.ts} | sed -n 's/^\t"\(.*\)",$/\1/p' > harness
+        if ! [ -s harness ]; then
+          echo "No place was read from the harness's LAUNCHER_PLACES."
+          exit 1
+        fi
+        if ! diff harness ${../mycelium-link/places.txt}; then
+          echo "The harness's places a look may name (<) aren't those mycelium-link lists (>)."
+          exit 1
+        fi
         touch $out
       '';
 
