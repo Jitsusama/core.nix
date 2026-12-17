@@ -1543,26 +1543,38 @@ tunnel_keeps='k=; { echo "start $(date -u -Iseconds)" >>"$0"; } 2>/dev/null && e
 # 300: a tunnel's bash and its gcloud hold its file, and a master its
 # own, for as long as they live, and a tunnel writes last as it starts,
 # so one standing for hours was swept while it stood and its last words
-# went with it (20JEF4 c8fa78ea). Where no /proc lists what is open, as
-# on a Mac, every file is swept as before.
+# went with it (20JEF4 c8fa78ea). Nor is a file that says how its
+# WebSocket closed, or an error, swept before its day or counted among
+# the 300: nine tunnels reset together one night had their files
+# swept within hours, under a morning's dials, before anyone read why
+# (JS1WM0 51cdbbca). Such files still count to the 3,000.
+# Where no /proc lists what is open, as on a Mac, every file is swept
+# as before.
 # One sweep runs at a time, so a herd of dials reads /proc once rather
 # than once a dial; one that finds another under way leaves it to that.
 sweep_tunnels() {
-  local open
+  local open told
   if command -v flock >/dev/null 2>&1; then
     { exec 9>>"${tunnels}/.sweeping" && flock -n 9; } 2>/dev/null || return 0
   fi
   open=$(open_tunnel_files)
+  # Named as find names them, the folder's path then the file's.
+  told=$(grep -l -s -E 'Close message|^ERROR:' -- "${tunnels}"/*.log) || told=
   # -H follows the folder named, where it is a link, and no link in it.
   find -H "${tunnels}" -maxdepth 1 -type f -name '*.log' -mmin +1440 -printf '%p\n' 2>/dev/null |
     awk -v open="${open}" 'BEGIN { n = split(open, o, "\n"); for (i = 1; i <= n; i++) held[o[i]] } !($0 in held)' |
     xargs -r -d '\n' rm -f -- 2>/dev/null || true
   find -H "${tunnels}" -maxdepth 1 -type f -name '*.log' -printf '%T@ %p\n' 2>/dev/null |
-    sort -rn | awk -v open="${open}" -v before="$(($(date +%s) - 10800))" '
-      BEGIN { n = split(open, o, "\n"); for (i = 1; i <= n; i++) held[o[i]] }
+    sort -rn | awk -v open="${open}" -v told="${told}" -v before="$(($(date +%s) - 10800))" '
+      BEGIN {
+        n = split(open, o, "\n"); for (i = 1; i <= n; i++) held[o[i]]
+        n = split(told, s, "\n"); for (i = 1; i <= n; i++) says[s[i]]
+      }
       { t = $1; sub(/^[^ ]+ /, "") }
       $0 in held { next }
-      ++kept > 300 && (kept > 3000 || t < before) { print }' |
+      { ++all }
+      $0 in says { if (all > 3000) print; next }
+      ++kept > 300 && (all > 3000 || t < before) { print }' |
     xargs -r -d '\n' rm -f -- 2>/dev/null || true
 }
 

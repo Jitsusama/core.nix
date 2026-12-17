@@ -371,7 +371,8 @@ onLinux {
   # and ends with its status and time; a hangup, term or interrupt to
   # the tunnel ends gcloud too, and a file that won't open keeps nothing
   # (modules/gcp-provider/a-tunnel-says-how-it-ended.sh). The sweep never
-  # deletes a file a process holds open, a master keeps its own words in
+  # deletes a file a process holds open, nor within its day one saying
+  # how its WebSocket closed or an error, a master keeps its own words in
   # a file, and one ended for its silence is said in a line
   # (modules/gcp-provider/a-tunnel-file-outlives-no-tunnel.sh). A link is
   # given a master of its own past half an hour, any other call past
