@@ -16,8 +16,9 @@ an area, each a module of that `tests` that shares its helpers:
   shared again by no worker that names it; and a quest that keeps
   its documents home, as the line was kept or since, or names
   another realm, or none as the line was kept or since, ends what
-  is served above, as one that names a realm does where the
-  machine records none.
+  is served above, as every quest does where the machine records
+  no realm, whatever its README names; and one that names the
+  realm again is served again from the next look.
 - `emptied_then_written.rs`: what stands of a record's file a
   worker's writer emptied and wrote after, the two ends talking
   between the two. Home lets the empty copy be, laying nothing

@@ -344,6 +344,36 @@ fn a_quest_that_names_a_realm_ends_what_is_served_above_where_none_is_recorded()
     );
 }
 
+// A machine that records no realm has none a README can name: one
+// that names none, or says the key with nothing after it, is no
+// more that machine's than one that names a realm.
+#[test]
+fn a_quest_that_names_no_realm_ends_what_is_served_above_where_none_is_recorded() {
+    for top in [
+        "---\nparent: null\n---\n# Top\n",
+        "---\nrealm:\nparent: null\n---\n# Top\n",
+    ] {
+        let skiff = Machine::new("skiff");
+        no_realm(&skiff);
+        written(&skiff, TWO_ABOVE, top);
+        written(&skiff, QUEST, &under(TWO_ABOVE, ""));
+        let (tern, _near, _far) = session_on_tern(&skiff);
+        assert!(
+            there(&tern, QUEST, "README.md").is_some(),
+            "the control: the quest given is on the worker"
+        );
+        assert_eq!(
+            there(&tern, TWO_ABOVE, "README.md"),
+            None,
+            "and not the one above it, which names no realm: {top:?}"
+        );
+        assert!(
+            skiff.places.above_given("tern", QUEST).is_empty(),
+            "no line is kept for the worker: {top:?}"
+        );
+    }
+}
+
 // A quest that names no realm may be the person's own, on a store
 // that holds quests from before any named one: a worker names what
 // stands above, so it is served the README of none of those.
@@ -388,6 +418,32 @@ fn a_quest_above_left_naming_no_realm_since_is_served_no_longer() {
         there(&tern, TWO_ABOVE, "README.md").as_deref(),
         Some(TOP_README),
         "naming no realm since, it is sent as it now stands no more"
+    );
+}
+
+// What a quest says is asked at each look, so one that names the
+// realm again is served again where its line names it still.
+#[test]
+fn a_quest_above_that_names_the_realm_again_is_served_from_the_next_look() {
+    let skiff = Machine::new("skiff");
+    under_two(&skiff, TOP_README, "");
+    let (tern, mut near, mut far) = session_on_tern(&skiff);
+    written(&skiff, TWO_ABOVE, "---\nparent: null\n---\n# Top, since\n");
+    talk(&mut near, &mut far);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(TOP_README),
+        "the control: naming no realm, it is sent as it now stands no more"
+    );
+    let again = "---\nrealm: work\nparent: null\n---\n# Top, once more\n";
+    written(&skiff, TWO_ABOVE, again);
+    talk(&mut near, &mut far);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        there(&tern, TWO_ABOVE, "README.md").as_deref(),
+        Some(again),
+        "naming the realm again, it is served as it now stands"
     );
 }
 
