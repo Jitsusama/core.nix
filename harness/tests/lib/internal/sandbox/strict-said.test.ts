@@ -18,11 +18,10 @@ const NODE = {
 };
 
 describe("a strict session on a machine that grants nothing", () => {
-	// What every strict session was told before a machine could grant
-	// anything, which a machine granting nothing still says as it was.
-	it("is told what it was told before, word for word", () => {
+	// What every strict session is told, whatever its machine grants.
+	it("is told what its commands are kept from, word for word", () => {
 		expect(strictSaid(NO_GRANTS)).toBe(
-			"Commands run in a strict sandbox, since this session reads what strangers wrote: no credentials, no SSH or signing agent, no session or system bus, writes only to the working folder and the sandbox's own TMPDIR and cache (not /tmp or ~/.cache), and Nix as an untrusted user. gcloud, where the machine gives a token, acts as the agents' own cloud account in its one project, never the person's login. A refusal there is the sandbox, not a fault: do the work another way, or say what needs the person.",
+			"Commands run in a strict sandbox, since this session reads what strangers wrote: no credentials, no SSH or signing agent, no session or system bus, no socket of the mesh's node (the session's own mesh tools reach it, a command doesn't), writes only to the working folder and the sandbox's own TMPDIR and cache (not /tmp or ~/.cache), and Nix as an untrusted user. gcloud, where the machine gives a token, acts as the agents' own cloud account in its one project, never the person's login. A refusal there is the sandbox, not a fault: do the work another way, or say what needs the person.",
 		);
 	});
 

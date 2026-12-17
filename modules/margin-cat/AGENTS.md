@@ -1284,14 +1284,11 @@ the letters lie for among them (docs/design.md, The Next Letter).
   letter lies"
 - Held by `margin-cat-letters.qml`: "he fetches the pile's outermost letter, takes it up, and
   sits up holding it out"
-- Held by `margin-cat-letters.qml`: "sat, he wags or looks up at her now and then; holding a
-  letter out, he wags"
-- Held by `margin-cat-letters.qml`: "or he looks up at her, or scratches behind his ear, his
-  paw's three strokes"
-- Held by `margin-cat-letters.qml`: "or he lies down by his crouch, chin on his paws, and is
-  up and sat at his next"
-- Held by `margin-cat-letters.qml`: "where her top ends at his sit he looks up at her
-  instead: no paw or rump past it"
+- Held by `margin-cat-rests.qml`: "sat, he blinks, once or twice: a few frames"
+- Held by `margin-cat-rests.qml`: "holding a letter out he blinks and, one rest in eight, wags"
+- Held by `margin-cat-rests.qml`: "up at her in one drawing; about on his seat"
+- Held by `margin-cat-rests.qml`: "or he lies down by his crouch, chin on his paws"
+- Held by `margin-cat-rests.qml`: "where her top ends at his sit he looks up at her instead"
 - Held by `margin-cat-letters.qml`: "answered, the letter he held out goes back in his bag,
   and he sits at ease"
 - Held by `margin-cat-letters.qml`: "the ledge is laid beside her once she sits at her seat"
@@ -1572,9 +1569,10 @@ knocked off the side it should unravel and disappear off the edge of the window 
 bottom of the screen where it disappears. the yarn ball itself looks too much like a soccer
 ball."
 
-His bag is now a satchel bigger than a letter both ways, worn on his back with every leg
-seen under it. At 16:33Z: "he holds a letter smaller than the ones that are put down which
-looks like shit". Its end lay hidden behind his chest; it's drawn over him now, whole.
+His bag was a satchel on his back; 19:24Z: "the bag on his back doesn't look great". It's
+a canvas pack now, across his trunk, bigger than a letter laid. At 16:33Z: "he holds a
+letter smaller than the ones that are put down which looks like shit". Its end lay hidden
+behind his chest; it's drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,

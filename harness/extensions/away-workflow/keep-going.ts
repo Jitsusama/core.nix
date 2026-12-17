@@ -114,7 +114,7 @@ const NOTHING_OUT =
 
 /** The ways to set a waker up that need nobody but a peer. */
 const SET_ONE_UP =
-	"a background poll of what you wait on (a loop checking a PR's state, main's head or the clock, run with background: true), so its end wakes you; a question to the peer whose work you wait on, so its answer does";
+	"a background poll of what you wait on (a loop checking a PR's state or main's head, or the clock only for a time the user passed in, run with background: true), so its end wakes you; a question to the peer whose work you wait on, so its answer does";
 
 /** Why a run that rests on something was sent back: nothing will wake it. */
 function nothingWakes(label: "Blocked:" | "Waiting:"): string {

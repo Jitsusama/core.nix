@@ -23,6 +23,19 @@ export interface Outgrown {
 	readonly signs: readonly Sign[];
 }
 
+/** What a presence says of its session's last telling. */
+export interface SaysOutgrown {
+	/**
+	 * Its last telling that its work has outgrown one cell: when, and
+	 * by which signs, for the harness of a cell it starts to read as
+	 * that cell makes its hypha. Its harness's word about itself, which
+	 * grants nothing. Kept through a start and once it ends, since a
+	 * cell it started may make its hypha after; missing from a session
+	 * never told, and from an older presence.
+	 */
+	readonly outgrown?: Outgrown;
+}
+
 /**
  * The telling a presence says for one told at `toldAt` by `signs`, or
  * nothing where the time is none a record keeps or no sign is named.
@@ -38,7 +51,7 @@ export function outgrownToSay(
 }
 
 /** The telling a presence read from disk says, held to its shape, or none. */
-export function outgrownSaid(value: unknown): { outgrown?: Outgrown } {
+export function outgrownSaid(value: unknown): SaysOutgrown {
 	if (!isRecord(value)) return {};
 	const outgrown = outgrownToSay(value.toldAt, value.signs);
 	return outgrown ? { outgrown } : {};

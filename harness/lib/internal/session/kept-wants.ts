@@ -59,6 +59,12 @@ export interface KeptWant {
 	/** What makes its ask whole, where its reply said any part. */
 	readonly parts?: WantParts;
 	/**
+	 * When a line of its person's came for it, as an ISO time, where
+	 * the reply to that line has not ended yet: the run under way
+	 * settles it, so a session starting takes the mark off.
+	 */
+	readonly writtenTo?: string;
+	/**
 	 * It says only that a reply answered the person unseen, so their
 	 * looking at it settles it.
 	 */
@@ -135,6 +141,12 @@ function keptFrom(data: unknown): KeptWant | undefined {
 		kind === "question" ? firstSinceOf(data.firstSince, since) : undefined;
 	// Only a question is put whole: a block says what it is in its line.
 	const parts = kind === "question" ? partsOf(data.parts) : undefined;
+	// Only a question stands through a line written to it.
+	const { writtenTo } = data;
+	const written =
+		kind === "question" &&
+		typeof writtenTo === "string" &&
+		!Number.isNaN(Date.parse(writtenTo));
 	return {
 		kind,
 		said,
@@ -142,6 +154,7 @@ function keptFrom(data: unknown): KeptWant | undefined {
 		since,
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
+		...(written ? { writtenTo } : {}),
 		// Only a question is kept as an answer: a block is never only read.
 		...(answered === true && kind === "question" ? { answered } : {}),
 		...(kind === "question" ? lookFrom(look) : {}),

@@ -34,7 +34,6 @@ import {
 	type Mirrored,
 	type MirroredFiles,
 } from "../internal/files/folder-mirror.ts";
-import { rereads } from "../internal/files/reread.ts";
 import {
 	readStamped,
 	type Stamped,
@@ -63,6 +62,7 @@ import { type Doing, isDoing } from "../internal/quest/sessions/doing.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { readmeFor } from "../internal/quest/workspace/above.ts";
 import { isRecord } from "../internal/record.ts";
+import { rereadsScrubbed } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
@@ -104,8 +104,9 @@ import { type Code, codeSaid } from "./presence-code.ts";
 import { footerSaid, type SaysFooter } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
-import { type Outgrown, outgrownSaid } from "./presence-outgrown.ts";
+import { outgrownSaid, type SaysOutgrown } from "./presence-outgrown.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
+import { type RealmChoice, realmChosenSaid } from "./presence-realm.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
@@ -160,7 +161,9 @@ export interface Presence
 		Spoke,
 		CarriesOn,
 		Run,
+		RealmChoice,
 		SaysFooter,
+		SaysOutgrown,
 		SaysStuck {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
@@ -393,16 +396,6 @@ export interface Presence
 	 * (presence-strip.ts). Missing while it says no line.
 	 */
 	readonly strip?: Strip;
-	/**
-	 * Its last telling that its work has outgrown one cell: when, and
-	 * by which signs (presence-outgrown.ts), for the harness of a cell
-	 * it starts to read as that cell makes its hypha. Its harness's
-	 * word about itself, which grants nothing. Kept through a start
-	 * and once it ends, since a cell it started may make its hypha
-	 * after; missing from a session never told, and from an older
-	 * presence.
-	 */
-	readonly outgrown?: Outgrown;
 	/**
 	 * What the person said in it of themselves: that they left, or are
 	 * back, and since when (presence-person.ts). A dated state, kept
@@ -1087,8 +1080,8 @@ function holdsNoPresence(text: string): boolean {
 /** A presence as its file's text says it, or nothing. */
 const parsed = (text: string) => presenceFrom(JSON.parse(text));
 
-/** A presence file's text read, handed what the file read as before (reread.ts). */
-const reread = rereads(parsed);
+/** A presence file's text read, handed what the file read as before (scrubbed-reread.ts). */
+const reread = rereadsScrubbed(parsed);
 
 function read(path: string, was?: Presence): Presence | undefined {
 	try {
@@ -1364,6 +1357,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			? { boot: one.boot }
 			: {}),
 		...runSaid(one),
+		...realmChosenSaid(one),
 		...(typeof one.repo === "string" ? { repo: one.repo } : {}),
 		...(standingFrom(one.wanting).length > 0
 			? { wanting: standingFrom(one.wanting) }
