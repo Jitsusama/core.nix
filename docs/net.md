@@ -864,6 +864,55 @@ main's own build of the check, which nix keeps or says again by building
 it once more, and where it says neither the refusal ends as it did
 (`tools/merge-net/src/ready/merged/held.rs`).
 
+Where the build at the merge fails for a held count alone, the head is
+judged by its own rise against the room at the main its gate was joined
+on, and not again for lines that landed since, as was ruled on 17
+December. On the night of 16 December main stood two to four
+repeated lines under its figure, and heads green twice, whose rise of
+eight or nine fitted the room when their gate was joined, were refused
+at the merge because other merges had taken the room meanwhile; each
+cost a fold, a new commit and a new gate. The other checks are built at
+the merge without the count's, and it alone, and the rule holds only
+where they pass and it fails as code-health ends for a count over its
+figure. The rise is the merge's count less origin's main's, and the room
+the figure less what the gate's main counted. A head whose every rise
+fits merges, with the rise, that main and its room said beside the yes
+(`tools/merge-net/src/ready/merged/held/fits.rs`).
+
+The main a gate was joined on is read by the kind of head. One that
+moves `harness/` names it in the folder `HARNESS_GATE_OUT` names: the
+`main` of its `join.txt`, or with none the base its log names in the
+line `head SHA base SHA tip none`. One that moves `mycelium/` names it
+in that line of its log in the folder `WRITERS_GATE_OUT` names. One that
+moves both names two, and the lesser room holds. Any other was joined
+on the newest of origin's main's first parents held by the commit its
+changed-checks pass was made at, itself or the earlier commit of the
+same change that speaks for it. A base a log names is held to being one
+of origin's main's first parents
+(`tools/merge-net/src/ready/merged/held/joined.rs`).
+
+That main's count is read as origin's main's is, from the log of the
+check's build there, and the check is built there for the first time
+where the machine never built it. A log names no line for a count that
+stands at its figure, which is read as the figure where the tree there
+holds the count at one (`tests/rules/held-counts.nix`). A figure that
+differs at the merge, at origin's main or at the gate's main, a main or
+a count that can't be read, a pass lent by another head, and another
+check failing beside the count's each leave the head refused as before.
+A head whose rise fits neither room is told the larger of the two and
+how many lines to fold.
+
+So main may stand over a figure by the rises of the heads in flight:
+each fitted the room at its own gate's main, and two joined on one main
+each have that main's whole room. A head joined on a main already over
+has no room, and merges only by raising nothing. Main's own check of
+held counts fails from the merge that crossed the figure, which the net
+tells as it tells any broken check, until a fold or the figure's keeper
+brings main back under. No second block stands over a figure: its keeper
+sets it to main's count and 100 whenever main counts more than 100 under
+it, and a head joined before such a set is judged as before, against
+the room origin's main has.
+
 Two heads asked of at the same main still pass each other, and the net after the
 merge is what sees those.
 
