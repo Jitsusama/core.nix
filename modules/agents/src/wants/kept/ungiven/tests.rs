@@ -213,14 +213,17 @@ fn a_yes_kept_for_reach_let_go_with_no_gate_left_stands_as_a_record_of_its_own()
 /// A yes kept for reach that the node holds, how it went not heard
 /// yet, may have gone: let go there, its record says so and never
 /// that it reached nobody for sure (DM2UB0 and VV0WMB, 2026-12-17).
+/// A shell reads that from a mark, never from the sentence, and the
+/// mark stands past a start as the sentence does.
 #[test]
 fn a_yes_on_its_way_as_it_is_let_go_stands_as_a_record_that_says_it_may_have_gone() {
     let gate = asked("approval");
     let yes = json!({"want": format!("approval@{AT}"), "value": "yes", "unreached": "out"});
     let other = asks("SKIFF", "2026-12-15T12:30:00.000Z", "bb");
     let holds = Heard::Holding { parked: true };
-    for said in [vec![], vec![other]] {
-        let mut kept = Kept::default();
+    for (name, said) in [("may", vec![]), ("may-else", vec![other])] {
+        let path = scratch(name);
+        let (mut kept, _) = Kept::read_with(&path, None);
         let _ = served(&mut kept, std::slice::from_ref(&gate), Heard::Held, NOON);
         assert!(kept.laid("SKIFF", &yes, NOON + 2).0, "his yes wasn't kept");
         let _ = kept.heard(&[], |_| holds, NOON + 2_000);
@@ -231,11 +234,19 @@ fn a_yes_on_its_way_as_it_is_let_go_stands_as_a_record_that_says_it_may_have_gon
         );
         let _ = kept.heard(&said, |_| Heard::Without, NOON + 3_000);
         let why = "it was on its way, and nothing says it arrived";
+        let mut marked = record(&gate, why, NOON + 3_000, ("answerLabel", "Yes"));
+        marked["answerRefusedBy"] = json!("sent");
         assert_eq!(
             kept.ungiven().records(),
-            [record(&gate, why, NOON + 3_000, ("answerLabel", "Yes"))],
+            [marked],
             "a yes the node held as it was let go stands as a record that says it reached \
-             nobody for sure"
+             nobody for sure, or bears no mark that it may have gone"
+        );
+        let again = Kept::read_with(&path, None).0.ungiven().records();
+        assert_eq!(
+            again.first().map(|one| &one["answerRefusedBy"]),
+            Some(&json!("sent")),
+            "a daemon started again serves the record with no mark that it may have gone"
         );
     }
 }
