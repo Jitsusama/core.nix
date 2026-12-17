@@ -66,7 +66,7 @@ describe("what a sealing quest says of its open changes", () => {
 		proposed(pull(2), "open");
 
 		expect(openLeftSaid(dir, QUEST)).toBe(
-			`1 change it proposed stood open when last read, and nothing closes it with the quest: ${pull(2)}. Close what is abandoned with review_offer close, which ends its branch too.`,
+			`1 change it proposed stood open when last read, and nothing closes it with the hypha: ${pull(2)}. Close what is abandoned with review_offer close, which ends its branch too.`,
 		);
 	});
 
@@ -75,7 +75,7 @@ describe("what a sealing quest says of its open changes", () => {
 		proposed(pull(4));
 
 		expect(openLeftSaid(dir, QUEST)).toBe(
-			`2 changes it proposed stood open when last read or were never read, and nothing closes them with the quest: ${pull(3)}, ${pull(4)}. Close what is abandoned with review_offer close, which ends its branch too.`,
+			`2 changes it proposed stood open when last read or were never read, and nothing closes them with the hypha: ${pull(3)}, ${pull(4)}. Close what is abandoned with review_offer close, which ends its branch too.`,
 		);
 	});
 

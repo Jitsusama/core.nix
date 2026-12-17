@@ -8912,8 +8912,17 @@ ShellRoot {
         // off is let back first, these having stood since the same moment.
         now.givenLeaves({});
         const driven = stuck({ weight: { started: 0, orchestrates: 0, quest: "driving" } });
+        // Twenty minutes back are said as the day where they reach past
+        // midnight (ForYou.js's reason: how long ago within the day, before
+        // it the day), as a run in a day's first twenty minutes meets (red
+        // so on 17 December 2026). The day is read on each side of the
+        // row's making, since midnight may turn between.
+        const dayOf = at => Qt.formatDate(new Date(at), "yyyy-MM-dd");
+        const agoOn = day => (day === dayOf(since) ? "20 min ago" : "yesterday");
+        const agoBefore = agoOn(dayOf(Date.now()));
         Sessions.running = [lead(driven)];
         const alone = row();
+        const agoMeant = alone?.side === agoBefore ? agoBefore : agoOn(dayOf(Date.now()));
         const aloneLies = now.letters.things()
             .find(thing => thing.is === `stands:VEASWG:${since}`);
         const aloneSays = [alone?.side, alone?.note, ForYouHolds.count, ForYouHolds.asks,
@@ -8928,7 +8937,7 @@ ShellRoot {
         root.same("one whose quest is driven is listed with nobody waiting, one parked as "
             + "one running, and one nothing hangs on or stuck another way isn't",
             [aloneSays, parked, unweighed],
-            [["20 min ago", "", 1, 0, ""], ["blocks 2 sessions", 1], [true, 0]]);
+            [[agoMeant, "", 1, 0, ""], ["blocks 2 sessions", 1], [true, 0]]);
         delete agents.rows.VEASWG;
         WaitingOnYou.now = stoodBefore[0];
         Sessions.wanting = stoodBefore[1];

@@ -54,12 +54,12 @@ const STARVED: OwnFlow = {
 };
 
 describe("the stretch a mission sets", () => {
-	it("is a day where the quest states none", () => {
+	it("is a day where the hypha states none", () => {
 		expect(stretchOf(undefined, false)).toBe(24 * HOUR);
 		expect(stretchOf({}, false)).toBe(24 * HOUR);
 	});
 
-	it("is the whole hours the quest states", () => {
+	it("is the whole hours the hypha states", () => {
 		expect(stretchOf({ [STRETCH_FIELD]: 2 }, false)).toBe(2 * HOUR);
 	});
 
@@ -132,7 +132,7 @@ describe("the cells live on a session's mission", () => {
 		joined: [] as string[],
 	});
 
-	it("takes no cell that only joined its quest's group to hear as kin", () => {
+	it("takes no cell that only joined its hypha's group to hear as kin", () => {
 		const listener = {
 			...peer("LISTEN", "#quest/tern/harbor/skiff", "#quest/osprey"),
 			joined: ["#quest/tern/harbor/skiff"],
@@ -177,7 +177,7 @@ describe("the cells live on a session's mission", () => {
 		]);
 	});
 
-	it("names those on its quest, then above it nearest first, then under it, then its asker", () => {
+	it("names those on its hypha, then above it nearest first, then under it, then its asker", () => {
 		expect(
 			webOf({ questGroup: "#quest/tern/harbor/skiff", asker: "KESTREL" }, [
 				peer("KESTREL", "#quest/kestrel"),
@@ -190,7 +190,7 @@ describe("the cells live on a session's mission", () => {
 		).toEqual(["TWIN01", "HARBOR", "TERN01", "UNDER1", "KESTREL"]);
 	});
 
-	it("takes no quest that only opens with the same letters as kin", () => {
+	it("takes no hypha that only opens with the same letters as kin", () => {
 		expect(
 			webOf({ questGroup: "#quest/harbor" }, [
 				peer("HARBO2", "#quest/harborside"),
@@ -198,7 +198,7 @@ describe("the cells live on a session's mission", () => {
 		).toEqual([]);
 	});
 
-	it("names only its asker for a session on no quest", () => {
+	it("names only its asker for a session on no hypha", () => {
 		expect(
 			webOf({ questGroup: undefined, asker: "KESTREL" }, [
 				peer("KESTREL", "#quest/kestrel"),
@@ -232,7 +232,7 @@ describe("a flow reading as it is said", () => {
 		);
 		expect(lines[2]).toMatch(/^It names no wait, has nothing waiting/u);
 		expect(lines[3]).toBe("Cells live on its mission: FZ9MFJ.");
-		expect(lines[4]).toBe("Things its quest's record holds open: 3.");
+		expect(lines[4]).toBe("Things its hypha's record holds open: 3.");
 	});
 
 	it("names the one road a cell ends itself by, and orders nothing", () => {
@@ -601,7 +601,7 @@ describe("the signs a session's web gives of its end", () => {
 			"The hypha above its own, 5GV2AH, is sealed: the work it branched from has ended.",
 			"The cell its record names as asker, KESTRL, has ended.",
 			"Another cell is live on its own hypha: OSPREY.",
-			"Things its quest's record holds open: 3.",
+			"Things its hypha's record holds open: 3.",
 		]);
 	});
 

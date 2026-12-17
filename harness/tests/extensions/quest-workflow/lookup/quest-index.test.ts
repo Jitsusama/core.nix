@@ -3,6 +3,7 @@
  */
 
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -132,8 +133,9 @@ describe("the quests the desktop lists", () => {
 				status: "active",
 				priority: "active",
 				rank: 1,
+				// Its parent, and no `orchestrator`, though the hypha above it
+				// still carries a mark: an entry names no session above it.
 				parent: MISSION,
-				orchestrator: "MISSON",
 				documents: [
 					{
 						id: "PLAN-20260101-ABCDEF",
@@ -548,12 +550,10 @@ describe("the quests the desktop lists", () => {
 					kind: "quest",
 					"quest.kind": "quest",
 					status: "concluded",
+					// Its parent, and no `orchestrator`, though a marked hypha
+					// stands two above it; and none of the sessions an open
+					// quest now answers for.
 					parent: MIDDLE,
-					// What the node proves a held session's orchestrator by, as
-					// an open quest's record says it (KP0L6A, 17 November): the
-					// orchestrator above, not the parent, and none of the sessions
-					// an open quest now answers for.
-					orchestrator: "MISSON",
 					sessions: [
 						"s-first",
 						"s-back",
@@ -575,11 +575,47 @@ describe("the quests the desktop lists", () => {
 		}
 	});
 
-	it("are written with the orchestrators from one pass over the store", async () => {
+	it("are written in one pass over the store, which makes no list of orchestrators", async () => {
 		const state = mkdtempSync(join(tmpdir(), "quest-index-state-"));
 		const before = process.env.XDG_STATE_HOME;
 		process.env.XDG_STATE_HOME = state;
 		try {
+			quest(
+				MISSION,
+				"status: active\norchestrator: true",
+				"# Bootstrap osprey",
+			);
+
+			await keepDesktopListsCurrent(root);
+
+			expect(existsSync(questIndexPath()), "the index is written").toBe(true);
+			expect(
+				existsSync(orchestratorsPath()),
+				"a marked hypha makes no list where none was",
+			).toBe(false);
+		} finally {
+			if (before === undefined) delete process.env.XDG_STATE_HOME;
+			else process.env.XDG_STATE_HOME = before;
+			rmSync(state, { recursive: true, force: true });
+		}
+	});
+
+	it("are written in one pass over the store, which empties the list of orchestrators an earlier install left", async () => {
+		const state = mkdtempSync(join(tmpdir(), "quest-index-state-"));
+		const before = process.env.XDG_STATE_HOME;
+		process.env.XDG_STATE_HOME = state;
+		try {
+			// What an install before 16 December wrote of a marked hypha, and
+			// what the desktop went on listing after its mark stood unread.
+			mkdirSync(join(orchestratorsPath(), ".."), { recursive: true });
+			writeFileSync(
+				orchestratorsPath(),
+				JSON.stringify({
+					orchestrators: [
+						{ quest: MISSION, address: "MISSON", title: "Bootstrap osprey" },
+					],
+				}),
+			);
 			// A session that went back to the ended quest: only the registry
 			// says so, since its README stamps keep its first attach to each.
 			// And one moved to it headless, after the registry last said where
@@ -673,9 +709,10 @@ describe("the quests the desktop lists", () => {
 				on: "kestrel",
 				takenUp: "2026-01-01T09:00:00Z",
 			});
-			expect(read(orchestratorsPath()).orchestrators).toEqual([
-				{ quest: MISSION, address: "MISSON", title: "Bootstrap osprey" },
-			]);
+			expect(
+				read(orchestratorsPath()),
+				"the marked hypha is listed no more",
+			).toEqual({ orchestrators: [] });
 			expect(
 				read(questIndexPath()).quests.map((one: { id: string }) => one.id),
 			).toEqual([MISSION]);

@@ -427,6 +427,13 @@ def publish(asked: says.Asked) -> int:
         "report.md": _formed(trial, drawn, "markdown") + "\n",
         "report.json": _formed(trial, drawn, "json") + "\n",
     }
+    shown = sorted(item.name for item in trial.items.values() if not item.private)
+    if shown:
+        # Said before anything is laid: a trial laid by an older scaffold says it of every item.
+        says.note(
+            f"{len(shown)} items say `private = false`, so what the person asked in each "
+            f"goes out: {', '.join(shown)}"
+        )
     laid = publishing.publish(trial, reports, into, dry_run=dry)
     for name in laid:
         says.note(f"{'would lay' if dry else 'laid'} {into / name}")
@@ -434,9 +441,6 @@ def publish(asked: says.Asked) -> int:
         f"\n{len(laid)} files {'would be ' if dry else ''}laid in {into}; every piece, record "
         "and item's material stays behind, and so does the models file"
     )
-    shown = sum(1 for item in trial.items.values() if not item.private)
-    if shown:
-        says.note(f"{shown} items say they aren't private: the person's line in each goes out")
     held: dict[str, object] = {
         "schema": "trial.publish/1",
         "dry_run": dry,

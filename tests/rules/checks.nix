@@ -365,9 +365,12 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # that broke a point before the check held it wait in
   # tests/rules/commands-agree-waiting/, with the points each still
   # breaks, and the check fails once one keeps a point it waits on, so the
-  # list only shrinks after the change that adds a point.
+  # list only shrinks after the change that adds a point. It's given only
+  # what it reads of the tree (commands-agree-reads.nix), so a change that
+  # moves none of that, and none of the commands, leaves it as built, where
+  # the whole tree had every change build it again, with every command.
   commands-agree = self.lib.commandsAgree pkgs {
-    src = ../..;
+    src = import ./commands-agree-reads.nix { inherit (pkgs) lib; } ../..;
     commands =
       let
         deviceCheck = pkgs.callPackage ../../modules/device-check/package.nix { };
@@ -457,6 +460,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
             { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
+        mycelium-node = script "mycelium-node" ../../modules/gcp-node/node-starts.sh { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
@@ -498,6 +502,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
+        pi-unit-pain = script "pi-unit-pain" ../../modules/pi/unit-pain/said.sh { };
         roots-its-kit = script "roots-its-kit" ../../modules/mycelium/kits/roots-its-kit.sh { };
         qt-javascript-lint = script "qt-javascript-lint" ../../modules/treefmt/qt-javascript-lint.sh { };
         quickshell-starts-warm =
@@ -626,6 +631,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         night-shift = pkgs.callPackage ../../modules/night-shift/package.nix { };
         nix-offload = pkgs.callPackage ../../modules/nix-offload/offload/package.nix { };
         node-keys = pkgs.callPackage ../../modules/node-keys/package.nix { };
+        node-maker = script "node-maker" ../../modules/gcp-node/node-maker.sh { };
+        node-said = import ../../modules/gcp-node/node-said.nix { inherit pkgs; };
         noise-cancelled = dictation;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
         omni = pkgs.callPackage ../../modules/omni/package.nix { };
@@ -1130,6 +1137,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # given to it are held by name, whatever file it reads first, to what
   # they exit with as built, one given none of and two that spell no name
   # fail it, and all three pass once the programs agree and the rest wait.
+  # And a tree that lacks the script a wrapper reads fails it by the
+  # script's name, so a tree narrowed too far is never read as whole.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1293,6 +1302,19 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       unnamed = pkgs.testers.testBuildFailure (
         wrapped "unnamed-wrappers-agree" { commands = planted "exit 3"; }
       );
+      # A tree given without the script the planted wrappers read.
+      unheld = pkgs.testers.testBuildFailure (
+        wrapped "unheld-wrappers-agree" {
+          src = pkgs.runCommandLocal "planted-wrappers-alone" { } ''
+            mkdir $out
+            cp ${./commands-agree-planted.nix} $out/planted.nix
+          '';
+          commands = planted "exit 64";
+        }
+      );
+      lacked = [
+        "planted.nix has a wrapper read ./commands-agree-planted-act.sh, which the tree the check"
+      ];
       unseen = [
         "planted-act-one (planted.nix) breaks exits; it exits 3"
         "planted-act-two (planted.nix) breaks exits; it exits 3"
@@ -1347,6 +1369,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       ${says unreached lost}
       test -e ${named}
       ${says unnamed unseen}
+      ${says unheld lacked}
       ${says noUnits [ (none "a machine's units" "machine") ]}
       ${says noJobs [ (none "a Mac's jobs" "mac") ]}
       ${says noJobsBeside [ (none "a Mac's jobs" "mac") ]}

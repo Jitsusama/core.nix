@@ -48,6 +48,7 @@ pub(super) fn places_of(
         typed: Typed::beside(Path::new("")),
         measures: Paced::default(),
         rested: Rested::default(),
+        networks: 0,
         told: Arc::downgrade(shared),
     }
 }
@@ -185,7 +186,7 @@ fn a_watch_being_held_leaves_anothers_claim_on_the_same_place_standing() {
 fn looping(
     shared: &Arc<Shared>,
     watching: &Arc<Watching>,
-) -> (mpsc::Receiver<bool>, mpsc::Receiver<()>) {
+) -> (mpsc::Receiver<bool>, mpsc::Receiver<Vec<String>>) {
     let (wake, woken) = mpsc::channel();
     let (asked, his) = mpsc::channel();
     let stirred = wake.clone();
@@ -195,8 +196,8 @@ fn looping(
         shared,
         watching,
         Duration::from_secs(10),
-        move || {
-            let _ = asked.send(());
+        move |names: &[String]| {
+            let _ = asked.send(names.to_vec());
             let _ = wake.send(());
         },
         move || {
@@ -265,9 +266,10 @@ fn a_watch_of_a_place_is_first_answered_with_its_rows_and_its_end_lets_them_go()
         std::iter::from_fn(|| held.recv_timeout(Duration::from_secs(10)).ok()).any(|holds| !holds);
     assert!(let_go, "the place is let go once its watch ends");
     assert_eq!(
-        his.try_iter().count(),
-        1,
-        "only the place's watch beginning is heard as his, not another's nor an ending"
+        his.try_iter().collect::<Vec<_>>(),
+        [owned(&["tides"])],
+        "only the place's watch beginning is heard as his, by its name, not another's nor \
+         an ending"
     );
     assert!(
         !shared.watches("row", "tides"),
@@ -618,8 +620,8 @@ fn cells_is_first_answered_whole_from_the_loops_inputs_with_no_turn_of_the_loop(
         "the first answer holds Cells, its headline and its rows: {first}"
     );
     assert!(
-        matches!(heard.try_recv(), Ok(Heard::Asked)),
-        "and the loop is woken as by his own ask"
+        matches!(heard.try_recv(), Ok(Heard::Stepped(names)) if names == ["cells"]),
+        "and the loop is woken as by his own ask, told which place the watch asked of"
     );
     let _ = std::fs::remove_dir_all(&folder);
 }

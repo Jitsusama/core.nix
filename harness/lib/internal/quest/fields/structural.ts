@@ -42,7 +42,7 @@ export function planReparent(
 	for (const id of targetIds) {
 		const entry = index.quests.get(id);
 		if (!entry) {
-			errors.push(`Quest ${id} not found.`);
+			errors.push(`Hypha ${id} not found.`);
 			continue;
 		}
 		if (newParent === id) {
@@ -89,7 +89,7 @@ export function planStatusChange(
 	for (const id of targetIds) {
 		const entry = index.quests.get(id);
 		if (!entry) {
-			errors.push(`Quest ${id} not found.`);
+			errors.push(`Hypha ${id} not found.`);
 			continue;
 		}
 		const oldStatus = entry.doc.frontMatter.status;

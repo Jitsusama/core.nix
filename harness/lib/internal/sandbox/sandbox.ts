@@ -1261,7 +1261,16 @@ export function wrapFor(
 			// folder is closed to it, the config that holds them too. The
 			// fence it is in was judged by them before it began, and Landlock
 			// laid again only narrows, so its commands are judged by none.
-			const machine = strictCommand(home, place.env) ? NO_ROWS : hidden();
+			// Only where nothing was read of them: a pi that says it is a
+			// strict command and reads its config all the same, as one
+			// started outside every fence with those variables set would,
+			// is judged by its rows and refused as they refuse.
+			const told = hidden();
+			const unread =
+				"refused" in told &&
+				told.read === undefined &&
+				strictCommand(home, place.env);
+			const machine = unread ? NO_ROWS : told;
 			if ("refused" in machine) return () => refused(machine.refused);
 			const unfenced = unfencedFolder(place.cwd, home, undefined, {
 				hides: hiddenHome(machine),

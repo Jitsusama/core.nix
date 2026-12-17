@@ -125,8 +125,8 @@
     # is locked, and answers that it handled it, so a session another
     # session handed the shell then was lost outright. The patch
     # (spawn-behind-the-lock.patch) starts a spawn asked for then behind
-    # the lock, with no activation token; every other action, and every
-    # key binding, is still refused while locked.
+    # the lock, with no activation token; every other action niri
+    # refuses then, and every key binding, is still refused while locked.
     #
     # niri counts only its own input as activity, and a virtual keyboard's
     # keys go straight to the window, so typing through one, as dictation
@@ -341,7 +341,8 @@
     # action measure-frames 10` has each said in a line of its own again
     # for ten minutes, in the count's place, for a measure, and 0 ends it
     # sooner, locked or not; it ends itself, after a day at the most, so
-    # one forgotten or mistyped can't bring the lines back. Buffers are
+    # one forgotten or mistyped can't bring the lines back, and niri
+    # says the figure asked for where it cut one to a day. Buffers are
     # stamped and frames rendered as before. Its action is IPC's alone,
     # so it adds no setting.
     package = pkgs.niri.overrideAttrs (old: {

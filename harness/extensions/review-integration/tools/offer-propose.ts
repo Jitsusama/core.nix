@@ -18,7 +18,7 @@ import { sayProposed } from "../../../lib/internal/session/landings.ts";
 import { REVIEW_COMMANDS, reviewExec } from "../commands.ts";
 import { isOwnRepository, withOwnListUnread } from "../own.ts";
 import { GLYPH, proposalLine } from "../render.ts";
-import { councilFirst } from "../reviewed-first.ts";
+import { councilBeforeReady, councilFirst } from "../reviewed-first.ts";
 import { sizeLine } from "./change-size.ts";
 import { checkoutFacts } from "./offer-checkout.ts";
 import { confirmWrite, missingMethod, proposePanel } from "./offer-gates.ts";
@@ -63,9 +63,9 @@ export async function propose(
 
 	// A draft asks nobody to look, unless it names reviewers; nor does
 	// a change opened in the person's own repository, unless it names them.
-	const asksPeople =
-		(params.reviewers?.length ?? 0) > 0 ||
-		(!params.draft && !(await isOwnRepository(bound)));
+	const named = (params.reviewers?.length ?? 0) > 0;
+	const others = named || !(await isOwnRepository(bound));
+	const asksPeople = named || (!params.draft && others);
 	if (asksPeople) {
 		const waits = await councilFirst(
 			reviewExec,
@@ -151,9 +151,17 @@ export async function propose(
 		}
 		return changes.diff(made.ref);
 	});
-	return say(`${GLYPH.lands} ${proposalLine(made)}${asking}\n   ${size}`, {
-		ok: true,
-		change: made.ref.label,
-		url: made.url,
-	});
+	// A draft that asked no council is told of the one ready waits on,
+	// where ready would ask people, rather than hearing of it there as
+	// a refusal.
+	const ahead =
+		others && !asksPeople ? `\n   ${councilBeforeReady(base, head)}` : "";
+	return say(
+		`${GLYPH.lands} ${proposalLine(made)}${asking}\n   ${size}${ahead}`,
+		{
+			ok: true,
+			change: made.ref.label,
+			url: made.url,
+		},
+	);
 }

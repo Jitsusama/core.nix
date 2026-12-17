@@ -18,12 +18,16 @@
 //! was made and not kept on an end's own first word, and a node no
 //! machine made keeps none. One
 //! for every repository is kept only where it says so declared.
+//!
+//! The realm's bearing comes the same way, said under the one key
+//! `bearing`, which no arrangement holds: it is told apart here and
+//! kept as a bearing is ([`Shared::bearing_heard`]).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::super::Shared;
 use super::declared::{BY, EVERY};
-use super::{NONE_KEPT, PERSON};
+use super::{NONE_KEPT, PERSON, bearing};
 use crate::record::arrangement::{Arrangement, FROM_MOST, names_a_machine};
 use crate::record::letters::shown;
 use crate::store::Store;
@@ -48,7 +52,9 @@ impl<S: Store> Shared<S> {
     /// declared it and `from` isn't the machine that made this one;
     /// and where it covers every repository and says no list did.
     /// Refused first, the name never said back, where `from` is no
-    /// machine's name.
+    /// machine's name. What such an end
+    /// hands it under the one key `bearing` is the realm's bearing,
+    /// answered as [`Self::bearing_heard`] keeps it.
     pub(in crate::node) async fn arranged_asked(&self, heard: Arranged) -> Reply {
         static SAID: AtomicBool = AtomicBool::new(false);
         let Arranged { from, arrangement } = heard;
@@ -70,6 +76,9 @@ impl<S: Store> Shared<S> {
                  end in its own process or the end of its link with the machine that made it, \
                  never by another client of its socket"
             ));
+        }
+        if let Some(told) = bearing::told_in(&arrangement) {
+            return self.bearing_heard(&from, told);
         }
         let one: Arrangement = serde_json::from_value(arrangement).map_err(|error| {
             let why = shown(&error.to_string(), WHY_SHOWN);

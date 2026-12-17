@@ -1,7 +1,10 @@
 //! The words each case wants a cell fed: a claiming cell's, a desk's,
-//! and the line saying the ground each is fed on.
+//! and the line saying the ground each is fed on; and no line at all.
 
-use super::{DESK, OSPREY};
+use super::{DESK, Line, OSPREY};
+
+/// No line at all.
+pub(super) const SILENT: [Line; 0] = [];
 
 /// The words a claiming cell is fed of `change`.
 fn asked_on(change: &str) -> String {
@@ -57,6 +60,21 @@ pub(super) fn beside(words: &str, changes: &[&str]) -> String {
         ". The node feeds",
         &format!(
             ". Said beside it as fyis, each as much your desk's as this: {}. The node feeds",
+            changes.join(", ")
+        ),
+        1,
+    )
+}
+
+/// The `words` a desk's cell is fed of a change where it is said all
+/// the desk holds in one line, as one on another machine or one the
+/// node starts is, naming each of `changes` held beside it.
+pub(super) fn held_beside(words: &str, changes: &[&str]) -> String {
+    words.replacen(
+        ". The node feeds",
+        &format!(
+            ". Held beside it and said in this line alone, each as much your desk's as \
+             this: {}. The node feeds",
             changes.join(", ")
         ),
         1,
