@@ -13,6 +13,13 @@
  * them, and the tool's actions include committing, pushing and replaying, where acting
  * on the wrong one rewrites work in a directory nobody was looking at. So one tree is
  * used and several is a question.
+ *
+ * The trees it chooses among are the caller's to narrow, and are the worktrees its own
+ * session asked for, never every tree the machine's records hold. A tree outlives the
+ * session that cut it, so a machine many sessions share holds dozens, and judged over
+ * all of them no call ever held exactly one: a session that had cut one worktree was
+ * asked which of 99. Narrowing whose trees count is not guessing among them, which
+ * this still never does.
  */
 
 /**
@@ -35,7 +42,8 @@ export interface TreeAmbiguous {
 }
 
 /**
- * Resolve the tree in play from what the caller said and what is held.
+ * Resolve the tree in play from what the caller said and the worktrees that are its
+ * session's own.
  *
  * An explicit name is never second-guessed, even when it matches nothing: somebody who
  * names a tree means that tree, and a typo is better reported than quietly redirected
@@ -43,27 +51,34 @@ export interface TreeAmbiguous {
  */
 export function treeInPlay(
 	asked: string | undefined,
-	held: readonly string[],
+	own: readonly string[],
 ): TreeInPlay | TreeAmbiguous {
 	if (asked !== undefined) return { key: asked };
 
-	const [only, ...rest] = held;
-	if (only === undefined) return { candidates: held };
-	if (rest.length > 0) return { candidates: held };
+	const [only, ...rest] = own;
+	if (only === undefined) return { candidates: own };
+	if (rest.length > 0) return { candidates: own };
 
 	return { key: only };
 }
 
-/** Say what to choose between, when the choice cannot be made here. */
+/**
+ * Say what to choose between, when the choice cannot be made here: the session's own
+ * worktrees and no others, or, where it has none, how a tree is named and how one is
+ * cut. The trees it leaves unnamed are the ones a call never means by saying nothing.
+ */
 export function chooseTree(candidates: readonly string[]): string {
 	if (candidates.length === 0) {
 		return (
-			"No tree is held. Ask for one with work tree, naming the repo, the " +
-			"branch and what it is for."
+			"Say which tree, by its key or its path: this session asked for no " +
+			"worktree of its own, and a snapshot, a carried tree, a hypha's tree or " +
+			"another session's is never acted on unnamed. Work's trees action lists " +
+			"what is held; work tree cuts one, naming the repo, the branch and what " +
+			"it is for."
 		);
 	}
 	return (
-		`Say which tree, by its key or its path. ${candidates.length} are held: ` +
-		`${candidates.join(", ")}.`
+		"Say which tree, by its key or its path. This session asked for " +
+		`${candidates.length} worktrees: ${candidates.join(", ")}.`
 	);
 }

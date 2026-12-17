@@ -26,6 +26,7 @@ import { treeDir } from "../../../extensions/work-integration/broker.ts";
 import { GLYPH } from "../../../extensions/work-integration/render.ts";
 import { useSigns } from "../../../extensions/work-integration/use-signs.ts";
 import { systemFacts } from "../../../lib/core/process/process.ts";
+import { chooseTree } from "../../../lib/core/work/inplay.ts";
 import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import {
 	HAND_LOCKED,
@@ -785,13 +786,13 @@ describe("which tree a call means", () => {
 		const second = await cut("second");
 		const answer = await work({ action: "status" });
 		expect(answer.text).toBe(
-			`${GLYPH.refused} Say which tree, by its key or its path. 2 are held: ${first.key}, ${second.key}.`,
+			`${GLYPH.refused} Say which tree, by its key or its path. This session asked for 2 worktrees: ${first.key}, ${second.key}.`,
 		);
 	});
 
 	it("asks for a tree when none is held", async () => {
 		expect((await work({ action: "status" })).text).toBe(
-			`${GLYPH.refused} No tree is held. Ask for one with work tree, naming the repo, the branch and what it is for.`,
+			`${GLYPH.refused} ${chooseTree([])}`,
 		);
 	});
 });

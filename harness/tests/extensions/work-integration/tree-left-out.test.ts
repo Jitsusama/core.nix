@@ -24,9 +24,12 @@ const ANOTHER = { pid: process.pid, startedAt: 1 };
 /** The session the tool is called in. */
 const session = (): string => HEADLESS.sessionManager.getSessionId();
 
-/** File a tree this session never asked for, its folder standing. */
+/**
+ * File a tree this session never asked for, its folder standing, at a
+ * folder of its own unless the record says another.
+ */
 function filed(key: string, said: Partial<HeldTree>): string {
-	const path = join(scratchDir(), "others", key);
+	const path = said.path ?? join(scratchDir(), "others", key);
 	mkdirSync(path, { recursive: true });
 	createTreeMemory(treeRecordDir()).remember({
 		identity: { key, shareable: false },
@@ -131,6 +134,15 @@ describe("a call that names no tree, on a machine holding many", () => {
 	it("never acts unnamed on a snapshot, though it is all this session pinned", async () => {
 		const commit = await git(checkout(), "rev-parse", "HEAD");
 		await work({ action: "snapshot", repo: REPO, purpose: "read", commit });
+
+		expect((await work({ action: "status" })).text).toBe(NONE_OWN);
+	});
+
+	it("never acts unnamed on a carry's folder, though this session asked for its branch", async () => {
+		// Asked for the branch a carried tree stands on, the tool hands the
+		// folder over and files it under its own key beside the carry's.
+		const { path } = await cut();
+		filed("carried-beside", { path, providerId: CARRIED });
 
 		expect((await work({ action: "status" })).text).toBe(NONE_OWN);
 	});

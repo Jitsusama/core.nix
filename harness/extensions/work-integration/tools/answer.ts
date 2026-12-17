@@ -19,7 +19,7 @@ import { GLYPH } from "../render.ts";
 import { makeBranch, record } from "./author.ts";
 import { carryHome } from "./carry.ts";
 import { cutTree } from "./cut.ts";
-import { claimedTree, heldByName } from "./held.ts";
+import { claimedTree, heldByName, ownWorktrees } from "./held.ts";
 import { datedHeld, listHeld, releaseTree } from "./listing.ts";
 import { publish } from "./push.ts";
 import { replay } from "./replay.ts";
@@ -101,10 +101,12 @@ export async function answerWork(
 		// Several stay a question rather than resolving by recency, which is
 		// where this parts company with the change version: these actions
 		// commit, push and replay, and nothing here states which tree you
-		// meant the way attaching a change does.
+		// meant the way attaching a change does. Its own worktrees only: the
+		// broker holds every session's, and a named tree is found among all.
+		const own = args.tree === undefined ? await ownWorktrees(broker, held) : [];
 		const inPlay = treeInPlay(
 			args.tree,
-			held.map((h) => h.identity.key),
+			own.map((h) => h.identity.key),
 		);
 		if ("candidates" in inPlay) {
 			return refuse(`${GLYPH.refused} ${chooseTree(inPlay.candidates)}`);
@@ -113,7 +115,7 @@ export async function answerWork(
 		// where a listing names every one and uses none. Only this
 		// session's own: dating holds a tree, and another session's or a
 		// quest's is theirs to hold.
-		const named = heldByName(held, inPlay.key);
+		const named = heldByName(args.tree === undefined ? own : held, inPlay.key);
 		if (
 			named !== undefined &&
 			(await datedHeld(broker, [named])).length === 0
