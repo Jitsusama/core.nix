@@ -34,14 +34,22 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from email.message import Message
 
 USAGE = 64
 BAD_INPUT = 65
+UNAVAILABLE = 69
 NOT_FOUND = 66
 TRY_AGAIN = 75
 INTERRUPTED = 130
 # What one stand-in call or turn costs at the stand-in's prices, in dollars.
 CALL_USD = 0.00675
+# The readings the laid trial's measures ask for, and how long any one command may take.
+READINGS = 12
+PATIENCE_SECONDS = 300
 # The columns a level's help has to fit.
 SCREEN = 80
 # What every stand-in call says it used: fresh input, output, cache read and cache write.
@@ -144,6 +152,8 @@ class Models(ThreadingHTTPServer):
         # Models that refuse what they are sent, and models that fail the first call only.
         self.refusing: set[str] = set()
         self.failing_once: set[str] = set()
+        # The keys it was sent, each with the header it came in.
+        self.keys: set[tuple[str, str]] = set()
         # What every piece written from now on says after its own words.
         self.says_more = ""
         # Held while a call is found failing once, so two calls at once don't both find it so.
@@ -154,6 +164,12 @@ class Models(ThreadingHTTPServer):
         """Stop answering before the socket is closed, so no thread is left serving nothing."""
         self.shutdown()
         super().server_close()
+
+    def keyed(self, headers: Message) -> None:
+        """Keep the key a call came with, by the header it came in."""
+        for header in ("x-api-key", "authorization", "x-goog-api-key"):
+            if headers.get(header):
+                self.keys.add((header, headers[header]))
 
     def held_by(self, model: str) -> list[str]:
         """Everything a model was sent, a call each."""
@@ -183,6 +199,7 @@ class Asked(BaseHTTPRequestHandler):
             system = [block["text"] for block in body.get("system", [])]
             held = "\n\n".join([*system, body["messages"][0]["content"]])
         models.asked.append((model, held, body))
+        models.keyed(self.headers)
         with models.once:
             fails = model in models.broken or model in models.failing_once
             models.failing_once.discard(model)
@@ -258,9 +275,14 @@ def hurried() -> dict[str, str]:
 
 
 def trial(program: str, *asked: str) -> subprocess.CompletedProcess[str]:
-    """Run the command to its end, keeping what it said."""
+    """Run the command to its end, keeping what it said: one that never ends fails the case."""
     return subprocess.run(
-        words(program, *asked), capture_output=True, text=True, check=False, env=hurried()
+        words(program, *asked),
+        capture_output=True,
+        text=True,
+        check=False,
+        env=hurried(),
+        timeout=PATIENCE_SECONDS,
     )
 
 
@@ -574,6 +596,24 @@ def a_failed_call_is_set_aside_and_made_by_the_next_run(program: str, here: Path
             for stage in ("calls set aside", "of them, still unmade", "pieces", "readings")
         ]
         assert made == [4, 0, 4, 12], status
+        # A key is read from the variable a model's file names: unset, nothing is asked; set,
+        # it goes to each maker in the header that maker takes it in.
+        shutil.rmtree(folder / "records" / "pieces")
+        for name in ("alder", "birch", "dogwood"):
+            named = f'id = "{name}-1"'
+            changed(folder / "models.toml", named, f'{named}\nkey_env = "TRIAL_TEST_KEY"')
+        asked = len(models.asked)
+        assert trial(program, "run", str(folder)).returncode == UNAVAILABLE
+        assert len(models.asked) == asked, "a model was asked with its key unset"
+        os.environ["TRIAL_TEST_KEY"] = "sesame"
+        keyed = trial(program, "run", str(folder))
+        del os.environ["TRIAL_TEST_KEY"]
+        assert keyed.returncode == 0, keyed
+        assert models.keys == {
+            ("x-api-key", "sesame"),
+            ("authorization", "Bearer sesame"),
+            ("x-goog-api-key", "sesame"),
+        }, models.keys
 
 
 def dollars_come_from_tokens_with_the_cache_counted_apart(program: str, here: Path) -> None:
@@ -794,7 +834,7 @@ def a_ceiling_of_dollars_stops_a_run_partway(program: str, here: Path) -> None:
         # Room for one call and part of the next: the four under way end, and no more start.
         ran = answered(program, "run", str(folder), "--usd-most", str(1.5 * CALL))
         assert (ran["stopped_at_ceiling"], ran["set_aside"]) == (True, 0), ran
-        assert int(str(ran["left_unmade"])) >= len("the readings"), ran
+        assert int(str(ran["left_unmade"])) >= READINGS, ran
         started = len(models.asked)
         assert started <= len(("two to pass it", "and")) + 4, "calls were started past the ceiling"
         assert trial(program, "run", str(folder)).returncode == 0
@@ -1002,6 +1042,8 @@ def heavy_work_is_left_unmade_while_the_machine_is_loaded(program: str, here: Pa
     said = json.loads(ran.stdout)
     assert (said["made"], said["set_aside"], said["held_back"]) == (0, 0, 6), ran
     assert "left unmade: the one-minute load is" in ran.stderr, ran
+    # The run gives up after one wait: only the two that could start at once ever waited.
+    assert ran.stderr.count("left unmade:") == len(("one place", "the other")), ran
     assert not (folder / "records" / "set-aside").exists(), "waiting was counted as failing"
     # Two trials take turns: while another holds both places, nothing heavy starts here.
     changed(folder / "trial.toml", "load_most = -1.0", "load_most = 100000.0")
@@ -1024,7 +1066,9 @@ def a_session_that_ends_badly_is_set_aside_and_a_cap_is_kept(program: str, here:
         ("unpriced", "its turns carried no count of tokens"),
     )
     for effort, why in ended:
-        armed(folder, effort, effort, (10, 50.0, 5.0))
+        # Two turns are all each takes: one that failed on the turn its cap allows last
+        # failed, and is no capped session to keep.
+        armed(folder, effort, effort, (2, 50.0, 5.0))
         ran = trial(program, "run", str(folder), "--arm", effort, "--item", "first")
         assert ran.returncode == 1, ran
         assert why in str(put_aside(folder, "pieces", effort)["why"]), (effort, ran)
@@ -1063,6 +1107,8 @@ def a_session_that_ends_badly_is_set_aside_and_a_cap_is_kept(program: str, here:
     late = trial(program, "run", str(folder), "--arm", "stalls", "--item", "first")
     assert late.returncode == 1, late
     assert "it ran past 0.05 minutes" in str(put_aside(folder, "readings", "stalls")["why"]), late
+    unscored = folder / "records" / "readings" / "hidden" / "first" / "stalls.1.json"
+    assert not unscored.exists(), "a scoring cut off was counted by what it had written"
     # Trees are laid, and so removed, only in a folder that holds nothing but the trial's.
     changed(folder / "trial.toml", "hold_minutes = 0.0", 'hold_minutes = 0.0\nwork = "scripts"')
     stray = trial(program, "run", str(folder), "--arm", "alder-works", "--item", "second")
@@ -1088,16 +1134,20 @@ def a_run_told_to_stop_ends_its_sessions(program: str, here: Path) -> None:
         began: list[Path] = []
         while not began and time.monotonic() < until:
             time.sleep(0.05)
-            began = list(Path(os.environ["XDG_CACHE_HOME"]).rglob("slow/1/session/state/pid"))
-        # Told to end as a service is, which is taken as a Ctrl+C at a terminal is.
+            kept = (folder / "records" / "runs").rglob("first/slow/*.events.jsonl")
+            began = [path for path in kept if "turn_end" in path.read_text()]
+        # Its first turn is read, and then it is told to end as a service is, which is taken
+        # as a Ctrl+C at a terminal is.
+        time.sleep(0.5)
         run.send_signal(signal.SIGTERM)
         _, said = run.communicate(timeout=60)
     assert run.returncode == INTERRUPTED, said
-    assert "the run was stopped while the session worked" in str(
-        put_aside(folder, "pieces", "slow")["why"]
-    ), said
+    aside = put_aside(folder, "pieces", "slow")
+    assert "the run was stopped while the session worked" in str(aside["why"]), said
+    assert aside["usd"] == CALL_USD, "what the session spent before it was stopped was lost"
     with contextlib.suppress(ProcessLookupError):
-        os.kill(int(began[0].read_text()), 0)
+        pid = next(Path(os.environ["XDG_CACHE_HOME"]).rglob("slow/1/session/state/pid"))
+        os.kill(int(pid.read_text()), 0)
         raise AssertionError(said)
 
 

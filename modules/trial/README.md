@@ -175,11 +175,13 @@ runner. Each is an executable file under the trial's folder:
   `TRIAL_EFFORT`, `TRIAL_TREE` and `TRIAL_SYSTEM_ADD` (a file, or empty) in its
   environment. It runs one headless session on the prompt in the file PROMPT,
   keeping its state under STATE, and prints the session's events on stdout,
-  one JSON object a line, as pi's `--mode json` does: a `turn_end` carries the
-  turn's `usage`, `durationMs` and `stopReason`, a `tool_execution_start` the
-  tool's name and arguments. Dollars are those tokens at the trial's prices
-  and model time the turns' own durations, never the clock. It is given the
-  caller's environment whole, the models' keys with it.
+  one JSON object a line, as pi's `--mode json` does: a `turn_start` opens
+  each turn, a `turn_end` carries the turn's `usage`, `durationMs` and
+  `stopReason`, a `tool_execution_start` the tool's name and arguments.
+  Dollars are those tokens at the trial's prices and model time the turns'
+  own durations, never the clock; a turn that says no duration counts as
+  none. It is given the caller's environment, the models' keys with it, but
+  for where the caller had pointed git.
 - `prepare TREE`, an item's, makes the tree a session starts from, in the
   empty folder TREE. It runs once for the session and once for each scoring,
   and has to make the same tree each time: keep it to a checkout, and leave
@@ -188,7 +190,9 @@ runner. Each is an executable file under the trial's folder:
   `{"compiled": true, "tests": {"<name>": "passed"}}`. The item's `expect`
   file lists the tests a finished change must make pass (`fail_to_pass`, at
   least one) and those it mustn't break (`pass_to_pass`). Neither `prepare`
-  nor `score` is given a model's key.
+  nor `score` is given a model's key, or where the caller had pointed git.
+  A scoring ended at its `minutes`, or by a signal, is set aside whatever it
+  had written.
 
 A session has finished when its last turn's `stopReason` is `stop`. It is
 stopped once it has taken its `turns` and asks for another, once its turns'
@@ -207,8 +211,9 @@ isn't there. Git reads a tree through a repository of the command's own
 beside it, with none of the caller's settings, ignored names or attributes,
 so a repository in the tree, or one the trial lies in, is neither read nor
 written; a repository nested inside the tree is kept as a link, not as its
-files. A tree `prepare` left without a repository is given an empty one, so
-the session's own git finds its tree and no folder above it.
+files, and one with nothing committed isn't kept. A tree `prepare` left
+without a repository is given an empty one, so the session's own git finds
+its tree and no folder above it.
 
 The trees lie outside the trial's folder, under `~/.cache/trial/work/`, so a
 session isn't started inside the folder that holds its tests. `[heavy] work`
@@ -218,7 +223,9 @@ can be removed whole whenever no run is under way. None of this confines a
 session: it is a program run as the caller, which can read what the caller
 can, the trial's folder, its records and the folders of other arms' failed
 tries included. `start` is where it is confined, and `prepare` mustn't leave
-the answer in the tree, as a clone's history does. The files the trial names
+the answer in the tree, as a clone's history does. Confining `start` doesn't
+confine what the session wrote: `score` runs that change's code as the
+caller, so it is confined in `score` where that matters. The files the trial names
 are kept by their hash before the first session starts, so a named test or
 script changed under a run shows in the report; a file they read in turn
 isn't hashed.
@@ -227,13 +234,16 @@ A session and a scoring are heavy. `[heavy]` in `trial.toml` says how many
 run `at_once`, the one-minute load (`load_most`) and the share of the disk
 (`disk_percent_most`) above which none starts, and how long one waits
 (`hold_minutes`) before it is left unmade for the next run, which is exit 75
-and never a failure. The wait is counted only while the run holds no place
+and never a failure. Once one has waited that long the run starts no more
+heavy work, so it gives up after one wait, not one for each. The wait is
+counted only while the run holds no place
 itself, since until then the load may be its own. The places are the
 account's: two trials on one machine take turns, as far as they allow the
 same number at once. Every script and session runs in a process group of its
 own, told to end at its time, at its cap or when the run is told to stop,
 and ended outright a little later; what leaves that group, as by `setsid`,
-isn't reached, and isn't waited on.
+isn't reached, and isn't waited on. A run killed outright, as by
+`kill -9`, ends nothing it started: its sessions run on to their own ends.
 
 ## A Run
 
@@ -246,8 +256,10 @@ one is started only where its own cap of dollars, with the caps of those
 under way, leaves the run under that ceiling, and is left unmade otherwise;
 no call is started while those caps could reach it. Ctrl+C, or being told to
 end as a service is, starts nothing more, lets the calls under way end and
-be kept, and ends the sessions under way, each set aside with what it spent.
-A second Ctrl+C leaves at once, ending whatever still runs and dropping what
+be kept, and ends the sessions under way, each set aside with what its
+finished turns cost, which is the least it spent; one that had already said
+its last is kept. A call that fails after that isn't sent again. A second
+Ctrl+C leaves at once, ending whatever still runs and dropping what
 it spent. A run that was started to outlive its terminal, as under `nohup`,
 still does. A call refused for what it sent, as a wrong key is, is not sent again;
 any other failure is tried three times.

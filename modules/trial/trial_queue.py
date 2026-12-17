@@ -46,14 +46,21 @@ def places() -> Path:
 
     Where the account has no runtime folder, as on a Mac or under cron, it is one under the
     temporary folder named for the account, which another account's must not stand in for.
+    So it is where the runtime folder has gone, as it does at the account's last logout
+    under a run left to outlive it.
     """
     runtime = os.environ.get("XDG_RUNTIME_DIR")
-    folder = (
-        Path(runtime) / "trial-heavy"
-        if runtime
-        else Path(tempfile.gettempdir()) / f"trial-heavy-{os.getuid()}"
-    )
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    spare = Path(tempfile.gettempdir()) / f"trial-heavy-{os.getuid()}"
+    folder = Path(runtime) / "trial-heavy" if runtime else spare
+    try:
+        try:
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        except OSError:
+            folder = spare
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    except OSError as failed:
+        why = f"{folder} can't be made, so no place is taken in it: {failed}"
+        raise HeldError(why) from failed
     if folder.is_symlink() or folder.stat().st_uid != os.getuid():
         why = f"{folder} isn't this account's own folder, so no place is taken in it"
         raise HeldError(why)
