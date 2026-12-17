@@ -201,16 +201,16 @@ async fn held<H: Holds>(
 }
 
 /// `kind`'s records built for the one watch that asks, as a daemon
-/// that shares no builds has them made. Each ask is a build, and is
-/// counted so with the time it took ([`Building`]), as a daemon that
-/// shares them counts its own. They are asked as of `moment`, where
-/// the watch waited to one.
+/// that shares no builds has them made, as the worker's socket does.
+/// Each ask is a build, and is counted so with the time it took,
+/// apart from the builds a daemon shares ([`Building`]); an ask for a
+/// kind `holds` doesn't hold counts nothing. They are asked as of
+/// `moment`, where the watch waited to one.
 fn unshared<H: Holds>(holds: &H, kind: &str, moment: Option<Instant>) -> Option<Given> {
-    let (building, began) = (Building::of_process(), Instant::now());
-    building.asked(kind);
+    let began = Instant::now();
     let fresh = holds.records_at(kind, moment)?;
     let build = Arc::new(Build::after(shared(None, fresh), None));
-    building.made(kind, began.elapsed());
+    Building::unshared_of_process().made(kind, began.elapsed());
     Some(Given {
         build,
         behind: false,

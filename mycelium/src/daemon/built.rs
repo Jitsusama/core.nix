@@ -102,9 +102,10 @@ impl Built {
     /// came: two such moments are never nearer than [`BETWEEN_SENDS`],
     /// so the kind built last at one is built anew though it is asked
     /// first at the next, less than that after its build. The ask is
-    /// counted for its process, and so is a build made for it, with
-    /// the time it took from here until it stands to be shared
-    /// ([`Building`]).
+    /// counted for its process once it is answered, and with it a
+    /// build made for it and the time that took, from the lock on the
+    /// builds until it stands to be shared ([`Building`]); an ask for
+    /// a kind `holds` doesn't hold counts nothing.
     pub fn records_at(
         &self,
         holds: &impl Holds,
@@ -112,8 +113,7 @@ impl Built {
         told: u64,
         moment: Option<Instant>,
     ) -> Option<Given> {
-        let building = Building::of_process();
-        building.asked(kind);
+        let count = Building::of_process();
         // Held while building, so watches woken by one change wait for the
         // first's build rather than each making their own.
         let mut builds = self.builds.lock().unwrap_or_else(PoisonError::into_inner);
@@ -121,12 +121,14 @@ impl Built {
         if let Some(last) = builds.get(kind) {
             let build = Arc::clone(&last.build);
             if last.told == told {
+                count.asked(kind);
                 return Some(Given {
                     build,
                     behind: false,
                 });
             }
             if now < last.at + BETWEEN_SENDS {
+                count.asked(kind);
                 return Some(Given {
                     build,
                     behind: true,
@@ -143,7 +145,7 @@ impl Built {
             build: Arc::clone(&build),
         };
         builds.insert(kind.to_owned(), last);
-        building.made(kind, now.elapsed());
+        count.made(kind, now.elapsed());
         Some(Given {
             build,
             behind: false,

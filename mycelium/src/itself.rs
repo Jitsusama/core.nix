@@ -46,10 +46,15 @@
 //! its watches has taken ([`crate::daemon::building`]): what each
 //! rose by since its last count is kept with the counts, the last
 //! minute's alone, and said to the log in one line where any was
-//! built. Its first count, made as it starts, spans no minute and
-//! only reads where the figures stand. That is the node's own to
-//! read, for whoever cuts what its watches cost: no measure says it
-//! and none of it is on the wire.
+//! built. The builds made for one watch alone are kept and said
+//! apart, under `builds_unshared` and in a line of their own: they
+//! are the worker's socket's, where every ask is a build. Its first
+//! count, made as it starts, spans no minute and only reads where
+//! the figures stand; a count that ran late spans more than its
+//! minute, and what it keeps and says is what rose since the one
+//! before it. That is the node's own to read, for whoever cuts what
+//! its watches cost: no measure says it and none of it is on the
+//! wire.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -192,28 +197,22 @@ impl<S: Store> Keeper<S> {
         self
     }
 
-    /// Reads what building each kind's records has taken, keeps what
-    /// each rose by since its last count and says it where any was
-    /// built. Its first count spans no minute, and only reads.
+    /// Reads what building each kind's records has taken, the builds
+    /// shared and those made for one watch alone, keeps what each
+    /// rose by since its last count and says it where any was built.
+    /// Its first count spans no minute, and only reads.
     fn builds(&mut self) {
-        let now = self.given.building.taken();
-        let rose = building::rose(&self.built, &now);
-        self.built = now;
+        let shared = rose_since(&mut self.built, &self.given.building);
+        let unshared = rose_since(&mut self.built_unshared, &self.given.unshared);
         if self.round == 0 {
             return;
         }
-        if let Some(line) = building::said(&rose) {
+        let lines = [building::said(&shared), building::said_unshared(&unshared)];
+        for line in lines.into_iter().flatten() {
             said!("{line}");
         }
-        let kept = rose.into_iter().map(|(kind, taken)| {
-            let builds = Builds {
-                asks: taken.asks,
-                made: taken.made,
-                milliseconds: taken.nanoseconds / 1_000_000,
-            };
-            (kind, builds)
-        });
-        self.counted.builds = kept.collect();
+        self.counted.builds = kept(shared);
+        self.counted.builds_unshared = kept(unshared);
     }
 
     /// What this node has taken in all, as of now.
@@ -269,6 +268,32 @@ impl<S: Store> Keeper<S> {
             Err(_) => {}
         }
     }
+}
+
+/// What each kind rose by in `building` since `last`, the reading
+/// before this one, which this one takes the place of.
+fn rose_since(
+    last: &mut BTreeMap<String, building::Taken>,
+    building: &Building,
+) -> BTreeMap<String, building::Taken> {
+    let now = building.taken();
+    let rose = building::rose(last, &now);
+    *last = now;
+    rose
+}
+
+/// What each kind `rose` by, as the node's file keeps it: its time in
+/// whole milliseconds, the rest of one dropped.
+fn kept(rose: BTreeMap<String, building::Taken>) -> BTreeMap<String, Builds> {
+    let kept = rose.into_iter().map(|(kind, taken)| {
+        let builds = Builds {
+            asks: taken.asks,
+            made: taken.made,
+            milliseconds: taken.nanoseconds / 1_000_000,
+        };
+        (kind, builds)
+    });
+    kept.collect()
 }
 
 /// The processor time this process has taken, its threads' with it,

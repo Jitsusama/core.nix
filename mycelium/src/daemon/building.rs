@@ -6,14 +6,24 @@
 //! nothing it wrote said which kinds' watches woke or how often, so
 //! nobody cutting that cost could count what moved at rest.
 //!
-//! An ask is counted wherever a watch asks for a kind's records; a
-//! build only where the daemon is asked to make them, with the time
-//! from there until they stand ready to share. An ask answered from a
-//! build already made counts no build, so the two figures say how
-//! well the sharing holds. The node's count of itself reads what each
-//! kind rose by each minute ([`crate::itself`]), says it to its log
-//! in one line and keeps it beside its socket; none of it is on the
-//! wire.
+//! An ask is counted once it is answered, for a kind the daemon
+//! holds; a build only where the daemon is asked to make the records,
+//! in one step with the ask it was made for, and with the time from
+//! there until they stand ready to share. That time is the clock's,
+//! so a build that waited on another reader of what it is made from
+//! counts its wait. An ask answered from a build already made counts
+//! no build, so the two figures say how well the sharing holds.
+//!
+//! A node's process holds two daemons over the same kinds: its own
+//! socket, which shares a kind's build among its watches, and the
+//! worker's socket, which shares none, so that every ask there is a
+//! build. The two are counted apart, each in a count of its own, or
+//! the builds never shared would set the figure that says how well
+//! sharing holds.
+//!
+//! The node's count of itself reads what each kind rose by each
+//! minute ([`crate::itself`]), says it to its log in a line for each
+//! count and keeps it beside its socket; none of it is on the wire.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
@@ -34,45 +44,40 @@ pub struct Taken {
     pub nanoseconds: u64,
 }
 
-impl Building {
-    /// The count of the builds this process makes for one watch
-    /// alone, apart from those it shares.
-    #[must_use]
-    pub fn unshared_of_process() -> Arc<Self> {
-        static UNSHARED: LazyLock<Arc<Building>> = LazyLock::new(Arc::default);
-        Arc::clone(&UNSHARED)
-    }
-}
-
-/// The one line that says what a minute's unshared builds took.
-#[must_use]
-pub fn said_unshared(_rose: &BTreeMap<String, Taken>) -> Option<String> {
-    todo!("a minute's unshared builds are said in a line of their own")
-}
-
 /// What building each kind's records has taken since it began to
 /// count, by kind.
 #[derive(Debug, Default)]
 pub struct Building(Mutex<BTreeMap<String, Taken>>);
 
 impl Building {
-    /// The one count of this process, which every build made in it
-    /// is counted in and the node's count of itself reads.
+    /// This process's count of the builds its watches share, which
+    /// the node's count of itself reads.
     #[must_use]
     pub fn of_process() -> Arc<Self> {
         static OF_PROCESS: LazyLock<Arc<Building>> = LazyLock::new(Arc::default);
         Arc::clone(&OF_PROCESS)
     }
 
-    /// Counts one ask for `kind`'s records.
+    /// This process's count of the builds made for one watch alone,
+    /// by a daemon that shares none, apart from those it shares.
+    #[must_use]
+    pub fn unshared_of_process() -> Arc<Self> {
+        static UNSHARED: LazyLock<Arc<Building>> = LazyLock::new(Arc::default);
+        Arc::clone(&UNSHARED)
+    }
+
+    /// Counts one ask for `kind`'s records that a build already made
+    /// answered.
     pub fn asked(&self, kind: &str) {
         self.count(kind, |taken| taken.asks += 1);
     }
 
-    /// Counts one build of `kind`'s records, which took `took`.
+    /// Counts one ask for `kind`'s records and the build made for it,
+    /// which took `took`, in one step.
     pub fn made(&self, kind: &str, took: Duration) {
         let nanoseconds = u64::try_from(took.as_nanos()).unwrap_or(u64::MAX);
         self.count(kind, |taken| {
+            taken.asks += 1;
             taken.made += 1;
             taken.nanoseconds = taken.nanoseconds.saturating_add(nanoseconds);
         });
@@ -118,14 +123,28 @@ pub fn rose(
     rose.collect()
 }
 
-/// The one line that says what a minute's builds took, `rose` being
-/// what each kind rose by in it, or none where nothing was built.
-/// The kinds built are named by the time they took, the costliest
-/// first and those that took alike by name, [`KINDS_SAID`] of them,
-/// and the rest are counted; a kind asked for and never built is not
-/// named.
+/// The one line that says what a minute's shared builds took, `rose`
+/// being what each kind rose by in it, or none where nothing was
+/// built. The kinds built are named by the time they took, the
+/// costliest first and those that took alike by name, [`KINDS_SAID`]
+/// of them, and the rest are counted; a kind asked for and never
+/// built is not named.
 #[must_use]
 pub fn said(rose: &BTreeMap<String, Taken>) -> Option<String> {
+    line(rose, "watches' records built in the last minute", true)
+}
+
+/// [`said`], of the builds made for one watch alone: each is an ask
+/// and a build both, so the line counts the builds and no asks.
+#[must_use]
+pub fn said_unshared(rose: &BTreeMap<String, Taken>) -> Option<String> {
+    let opens = "watches' records built unshared in the last minute";
+    line(rose, opens, false)
+}
+
+/// The line that `opens` so and names what each kind built in `rose`
+/// took, with the asks it was built of where `of_asks`.
+fn line(rose: &BTreeMap<String, Taken>, opens: &str, of_asks: bool) -> Option<String> {
     let mut built: Vec<_> = rose.iter().filter(|(_, taken)| taken.made > 0).collect();
     built.sort_by(|(kind, taken), (other_kind, other)| {
         (other.nanoseconds.cmp(&taken.nanoseconds)).then_with(|| kind.cmp(other_kind))
@@ -133,16 +152,20 @@ pub fn said(rose: &BTreeMap<String, Taken>) -> Option<String> {
     let named = built.iter().take(KINDS_SAID).enumerate();
     let named = named.map(|(place, (kind, taken))| {
         let (made, asks) = (taken.made, taken.asks);
-        let of = if place == 0 { " asks" } else { "" };
+        let of = match (of_asks, place) {
+            (false, _) => String::new(),
+            (true, 0) => format!(" of {asks} asks"),
+            (true, _) => format!(" of {asks}"),
+        };
         let milliseconds = taken.nanoseconds / 1_000_000;
-        format!("{kind} {made} of {asks}{of} in {milliseconds} ms")
+        format!("{kind} {made}{of} in {milliseconds} ms")
     });
     let named = named.collect::<Vec<_>>().join(", ");
     let more = match built.len().saturating_sub(KINDS_SAID) {
         0 => String::new(),
         more => format!("; and {more} more"),
     };
-    (!built.is_empty()).then(|| format!("watches' records built in the last minute: {named}{more}"))
+    (!built.is_empty()).then(|| format!("{opens}: {named}{more}"))
 }
 
 #[cfg(test)]
