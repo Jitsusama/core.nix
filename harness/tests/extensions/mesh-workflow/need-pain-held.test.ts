@@ -12,6 +12,10 @@
  * Another was put by six sessions in thirteen hours and each need went
  * to the live cell on the hypha that holds its key, which answered six
  * times. So such a need is sent to nobody on its first way either.
+ *
+ * A pain that hurts again after the hypha that mended it ended shows
+ * the mend did not hold. So where the need says when the pain was last
+ * met, a hypha that ended before that day holds it no longer.
  */
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -41,13 +45,18 @@ const KEY = "pain-27b24bacb4";
 const GATE = "QEST-20261217-KESTRL";
 
 /** A hypha's record whose summary is `summary` and journey `journey`. */
-function hypha(id: string, summary: string, journey = ""): void {
+function hypha(
+	id: string,
+	summary: string,
+	journey = "",
+	front = "status: active",
+): void {
 	const file = join(fixture.paths.quests, id, "README.md");
 	mkdirSync(dirname(file), { recursive: true });
 	writeFileSync(
 		file,
 		[
-			`---\nid: ${id}\nstatus: active\n---\n`,
+			`---\nid: ${id}\n${front}\n---\n`,
 			"# The Gate Refuses a Substitution\n",
 			"## 📋 Summary\n",
 			`${summary}\n`,
@@ -213,5 +222,57 @@ describe("a need carrying a pain's key", () => {
 		const { started } = await puttingThePain("Who keeps the fonts?");
 
 		expect(started, "no cell was asked of the node").toBe(true);
+	});
+
+	describe("that says when the pain was last met", () => {
+		const HELD = `A need started this session. Its words: a pain (${KEY}).`;
+		const sore = async (): Promise<string> =>
+			sending(await besideCell("Carry a Session"), {
+				to: "need",
+				intent: "finding",
+				text: `A carry lost its tree (${KEY} met 2026-12-17T14:02Z).`,
+				about: "carry",
+			});
+
+		it("goes its way where the hypha that holds the key ended on an earlier day", async () => {
+			hypha(GATE, HELD, "", "status: concluded\nupdated: 2026-12-16");
+
+			const said = await sore();
+
+			expect(said).not.toContain(`holds ${KEY} already`);
+			expect(said).not.toMatch(/^Not sent/);
+		});
+
+		it("is sent to nobody where the hypha ended on the day the pain was met", async () => {
+			hypha(GATE, HELD, "", "status: retired\nupdated: 2026-12-17");
+
+			const said = await sore();
+
+			expect(said).toBe(
+				`Not sent: hypha KESTRL «The Gate Refuses a Substitution» (retired) holds ${KEY} already, and no live cell is on it. hypha show with ${GATE} reads how it stands.`,
+			);
+			expectSentToNobody();
+		});
+
+		it("is sent to nobody where the hypha has not ended, however long since its record changed", async () => {
+			hypha(GATE, HELD, "", "status: active\nupdated: 2026-12-10");
+
+			const said = await sore();
+
+			expect(said).toContain(
+				`holds ${KEY} already, and no live cell is on it.`,
+			);
+			expectSentToNobody();
+		});
+
+		it("is sent to nobody where a live cell is on the hypha that ended", async () => {
+			hypha(GATE, HELD, "", "status: concluded\nupdated: 2026-12-16");
+			cellOn(GATE, "K205V7");
+
+			const said = await sore();
+
+			expect(said).toContain(`holds ${KEY} already, and K205V7 is on it now.`);
+			expectSentToNobody();
+		});
 	});
 });
