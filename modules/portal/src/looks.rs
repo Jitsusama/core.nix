@@ -29,6 +29,7 @@ use crate::cells;
 
 pub mod answer;
 pub mod asked;
+pub mod elsewhere;
 mod here;
 mod kind;
 pub mod offers;
