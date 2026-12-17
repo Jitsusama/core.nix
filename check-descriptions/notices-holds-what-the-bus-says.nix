@@ -26,9 +26,9 @@
   Joel puts its card away, one begun inside ten minutes of the last knock or kept from the
   screen staying silent, while no other sender's said in place is judged again, the
   heaviest of those a conversation's notice took the place of unread; and his names and the
-  channels that tell him every message are what the program's daemon read that he set there,
-  beside what the machine gives, a direct message from a bot that daemon learned being one
-  of the many as one from a bot the machine gives is, a refusal, an answer with no name or
+  channels that tell him every message are what the program's daemon read that he set there
+  and nothing a machine gives, a direct message from a bot that daemon learned being one
+  of the many by its name whole, a refusal, an answer with no name or
   silence being no reading
   of them and leaving the last to stand, a group's direct message being to him whatever he set,
   and the journal told what was read by its counts alone, again as the bots known grow,

@@ -77,18 +77,21 @@ onLinux {
   # It is told where to keep the messages done with, in the runtime
   # folder beside its socket, so a switch restarting it loses none of
   # them: nothing takes that file as it stops, nor systemd its folder.
-  # The bots it knows are kept beside them, for the same restart.
+  # The bots it knows are kept beside them, for the same restart. Its
+  # socket is the one the notices daemon asks who Joel is in Slack, and
+  # Slack's notices are judged by that with nothing given by a machine.
   slack-unreads-go-with-the-service =
     let
       home = account (bareNixos [ { home-manager.sharedModules = [ self.homeModules.slack ]; } ]);
       unit = home.systemd.user.services.slack-unreads;
+      notices = home.jitsusama.quickshell.notices.senders.Slack;
       socket = home.systemd.user.sockets.slack-unreads;
       waiting = "${home.xdg.stateHome}/mission/waiting/slack.json";
       done = "%t/slack-unreads/done.json";
       bots = "%t/slack-unreads/bots.json";
     in
     holds "slack-unreads-go-with-the-service"
-      "slack-unreads lacks its start, keyring, restart, watchdog, cleanup, socket, words or files."
+      "slack-unreads lacks a start, keyring, restart, watchdog, cleanup, socket, word, file or asker."
       (
         # Each start is listed, as home-manager takes ExecStart.
         lib.any (lib.hasInfix waiting) (lib.toList unit.Service.ExecStart)
@@ -109,6 +112,8 @@ onLinux {
         && lib.elem "SLACK_BOTS=${bots}" (lib.toList unit.Service.Environment)
         && !(lib.hasInfix "%t/slack-unreads/" unit.Service.ExecStopPost)
         && !(unit.Service ? RuntimeDirectory)
+        && notices.addressed == true
+        && "%t/${notices.posted}" == socket.Socket.ListenStream
       );
   # The daemon reads Slack for cells only where the machine says both a
   # realm and the workspace's word: it is then told its mycelium, the

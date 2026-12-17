@@ -170,8 +170,8 @@ impl Judge {
         })
     }
 
-    /// The same, saying what's to Joel as home.nix writes it,
-    /// `{ "<sender>": { names, bots, everyMessage } }`.
+    /// The same, naming the senders judged by who Joel is in them as
+    /// home.nix writes them, `{ "<sender>": { posted } }`.
     pub fn addressing(self, addressed: &str) -> Result<Judge, serde_json::Error> {
         Ok(Judge {
             addressed: serde_json::from_str(addressed)?,
@@ -473,10 +473,7 @@ mod tests {
     fn kind_said(summary: &str, body: &str, quiet: bool) -> Option<Kind> {
         let chat = r#"{"names": ["ada"], "bots": ["Deploys"], "everyMessage": ["busy"]}"#;
         let mut one = said(summary, body);
-        let judge = judge()
-            .addressing(&format!(r#"{{"slack": {chat}}}"#))
-            .expect("it reads");
-        judge.judge(&mut one, quiet);
+        set_as(chat).judge(&mut one, quiet);
         one.notice_kind
     }
 
@@ -751,10 +748,17 @@ mod tests {
         }
     }
 
+    /// A judge whose Slack is judged by who Joel is in it, its daemon
+    /// having said this of what he set there.
+    fn set_as(set: &str) -> Judge {
+        let mut judge = judge().addressing(r#"{"slack": {}}"#).expect("it reads");
+        let slack = judge.addressed.get_mut("slack").expect("it's named");
+        slack.set = serde_json::from_str(set).expect("it reads");
+        judge
+    }
+
     fn addressing() -> Judge {
-        judge()
-            .addressing(r#"{"slack": {"names": ["ada"], "everyMessage": ["busy"]}}"#)
-            .expect("it reads")
+        set_as(r#"{"names": ["ada"], "everyMessage": ["busy"]}"#)
     }
 
     #[test]
@@ -868,10 +872,8 @@ mod tests {
     }
 
     #[test]
-    fn with_no_name_given_a_busy_channels_reply_cant_be_told_a_mention_so_chimes() {
-        let nameless = judge()
-            .addressing(r#"{"slack": {"everyMessage": ["busy"]}}"#)
-            .expect("it reads");
+    fn with_no_name_read_a_busy_channels_reply_cant_be_told_a_mention_so_chimes() {
+        let nameless = set_as(r#"{"everyMessage": ["busy"]}"#);
         let mut busy = said("[work] in #busy", "Grace: @ada on it?");
         nameless.judge(&mut busy, false);
         assert_eq!(stands(&busy), ("count", true, true, false, false));

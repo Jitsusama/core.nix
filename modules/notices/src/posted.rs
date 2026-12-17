@@ -206,8 +206,8 @@ pub fn set(socket: &Path, patience: Duration) -> Option<Set> {
 
 /// Whether a daemon last said what Joel set in its program, so the
 /// journal says when it first does or can't, and each time that turns,
-/// with nothing between: while it can't, a channel he set to every
-/// message in Slack that no machine gives knocks at each post, and
+/// with nothing between: until it first can, a channel he set to every
+/// message in Slack knocks at each post, and
 /// nothing else would say why. It says how many of each it read, never
 /// which: the journal holds no word of a sender's. It says so again
 /// as the bots the daemon knows grow, since it learns them over its
@@ -247,7 +247,7 @@ impl Reads {
             ),
             None => format!(
                 "{named} can't say what Joel set in it; until it does, what it last said \
-                 and what the machine gives stand"
+                 stands"
             ),
         })
     }

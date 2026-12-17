@@ -36,16 +36,15 @@ let
       // lib.optionalAttrs (reach != null) { "*" = reach; }
     )
   );
-  # Who Joel is in each chat program's notices that says so, by its name
-  # in lower case, with the socket that tells its posts from its replies
-  # where its module gives one (src/addressed.rs).
-  said =
-    sender:
-    sender.addressed // lib.optionalAttrs (sender.posted or null != null) { inherit (sender) posted; };
+  # Each chat program whose notices are judged by who Joel is in it, by
+  # its name in lower case, with the socket that says who that is and
+  # tells its posts from its replies where its module gives one
+  # (src/addressed.rs).
+  said = sender: lib.optionalAttrs (sender.posted or null != null) { inherit (sender) posted; };
   addressed = pkgs.writeText "notices-addressed.json" (
     builtins.toJSON (
       lib.mapAttrs' (name: sender: lib.nameValuePair (lib.toLower name) (said sender)) (
-        lib.filterAttrs (_: sender: sender.addressed or null != null) (
+        lib.filterAttrs (_: sender: sender.addressed or false) (
           config.jitsusama.quickshell.notices.senders or { }
         )
       )

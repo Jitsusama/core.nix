@@ -929,10 +929,21 @@ mod tests {
     /// to every message and a daemon to ask of its notices.
     fn asked_of(name: &str) -> State {
         let mut state = state(name);
-        let addressed =
-            r#"{"slack": {"names": ["ada"], "everyMessage": ["busy"], "posted": "chat.sock"}}"#;
+        let addressed = r#"{"slack": {"posted": "chat.sock"}}"#;
         state.judge = Judge::default().addressing(addressed).expect("it reads");
+        known_as_ada(&mut state, &["busy"]);
         state
+    }
+
+    /// Slack's daemon says Joel goes by Ada there and set these channels
+    /// to tell every message.
+    fn known_as_ada(state: &mut State, every: &[&str]) {
+        let read = Set {
+            names: vec!["ada".into()],
+            every_message: every.iter().map(|one| (*one).into()).collect(),
+            ..Set::default()
+        };
+        state.set("slack", Some(read));
     }
 
     /// A notice from that channel, said as Slack says one.
@@ -1219,8 +1230,8 @@ mod tests {
     fn the_shells_word_of_a_knock_marks_no_meeting_and_no_shape_not_known() {
         let mut state = asked_of("unmarked");
         let judge = Judge::read("{}", r#"{"meetings": ["calendar"]}"#).expect("they read");
-        let addressed = r#"{"slack": {"names": ["ada"]}}"#;
-        state.judge = judge.addressing(addressed).expect("it reads");
+        state.judge = judge.addressing(r#"{"slack": {}}"#).expect("it reads");
+        known_as_ada(&mut state, &[]);
         // Two things under one title that's no conversation's each
         // knock, whatever the shell says of the first.
         let unknown = || Sent {
@@ -1664,8 +1675,8 @@ mod tests {
     fn a_meetings_start_is_marked_to_knock_once_said_anew_or_in_place() {
         let mut state = state("starts");
         let judge = Judge::read("{}", r#"{"meetings": ["calendar"]}"#).expect("they read");
-        let addressed = r#"{"slack": {"names": ["ada"]}}"#;
-        state.judge = judge.addressing(addressed).expect("it reads");
+        state.judge = judge.addressing(r#"{"slack": {}}"#).expect("it reads");
+        known_as_ada(&mut state, &[]);
         let meeting = |name: &str, begun: bool, replaces: u32| {
             let told = Sent {
                 app: "Calendar".into(),
