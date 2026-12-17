@@ -2430,22 +2430,21 @@ def bounds_to_a_lone_window(shell: Shell, window: Json, since: int) -> list[str]
 
     Joel's niri sets a window alone on its workspace mid-glass (`always-center-single-column`),
     so no top reaches either edge of the screen, and there the puppy dropped in and sprang
-    out every time (2026-12-17, the first real pictures). The column is centred here as his
-    is: the puppy comes in one bound from past the screen's edge onto her top's end and,
-    its notice counted as seen, goes out by one, never by the screen's top. It gives each
-    report that has the puppy drawn dropping or springing.
+    out every time (2026-12-17, the first real pictures). This niri sets it so too: the
+    puppy comes in one bound from past the screen's edge onto her top's end and, its notice
+    counted as seen, goes out by one, never by the screen's top. It gives each report that
+    has the puppy drawn dropping or springing.
     """
-    left = seat(shell, window, since)
-    centred = shell.mark()
-    shell.as_account("niri msg action center-column")
-    settled(shell, window, left["x"], centred)
+    lone = seat(shell, window, since)["seat"]
+    assert lone["left"] > 100, f"a window alone on its workspace isn't set mid-glass: {lone}"
+    came = shell.mark()
     with shell.told("held Pat"):
         shell.as_account("notify-send --expire-time=1000 'Pat' 'are you in?'")
-    laid_beside(shell, window, centred)
+    laid_beside(shell, window, came)
     went = shell.mark()
     shell.as_account(f"qs -p {shell.folder} ipc call notices seen")
     heard(shell, gone_with_none_asked, went)
-    said, _ = shell.said_since(centred)
+    said, _ = shell.said_since(came)
     return by_the_top([placed(report[len(SITS) :]) for report in said if report.startswith(SITS)])
 
 
