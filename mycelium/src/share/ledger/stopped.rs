@@ -11,6 +11,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use super::super::tree::Place;
+use super::part::Column;
 use super::{Entry, Ledger, Ledgers, README, State, is_quest, shared_of};
 
 /// What is kept of a quest as this machine stops sharing it
@@ -86,7 +87,7 @@ impl Ledgers {
                 _ => Ok(()),
             };
         }
-        let holds = |files: &BTreeMap<String, State>| {
+        let holds = |files: &Column<State>| {
             let theirs = files.get(README);
             theirs.is_some_and(|theirs| theirs.hash == readme.hash)
         };

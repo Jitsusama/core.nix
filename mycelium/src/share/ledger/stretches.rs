@@ -217,10 +217,17 @@ impl<V: Clone> Stretches<V> {
         was
     }
 
-    /// Stands in for the split of the stretch at `at` where it holds
-    /// more than `most` keys: the stretch is left whole.
+    /// Splits the stretch at `at` in two where it holds more than
+    /// `most` keys.
     fn split(&mut self, at: usize, most: usize) {
-        let _whole = (self.0.get(at), most);
+        let Some(stretch) = self.0.get_mut(at).filter(|stretch| stretch.len() > most) else {
+            return;
+        };
+        let Some(middle) = stretch.keys().nth(stretch.len() / 2).cloned() else {
+            return;
+        };
+        let upper = own(stretch).split_off(&middle);
+        self.0.insert(at + 1, Arc::new(upper));
     }
 
     /// Takes `key` away, and answers what it held.
@@ -436,11 +443,18 @@ impl<V> ByKey<V> for Stretches<V> {
 
 impl<V> From<BTreeMap<String, V>> for Stretches<V> {
     fn from(whole: BTreeMap<String, V>) -> Self {
-        // Stands in for a map laid in stretches: it is laid as one.
-        if whole.is_empty() {
-            return Self::new();
+        let mut stretches = Vec::with_capacity(whole.len() / LAID + 1);
+        let mut stretch = Stretch::new();
+        for (key, held) in whole {
+            stretch.insert(key, held);
+            if stretch.len() == LAID {
+                stretches.push(Arc::new(std::mem::take(&mut stretch)));
+            }
         }
-        Self(vec![Arc::new(whole)])
+        if !stretch.is_empty() {
+            stretches.push(Arc::new(stretch));
+        }
+        Self(stretches)
     }
 }
 

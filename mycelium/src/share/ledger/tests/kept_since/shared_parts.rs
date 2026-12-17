@@ -189,7 +189,7 @@ fn bounding_what_machines_hold_to_the_files_held_copies_no_column_it_keeps_whole
         "a file this machine holds no longer drops from what tern holds"
     );
     assert_eq!(
-        held.ledger.theirs.get("tern").map(BTreeMap::len),
+        held.ledger.theirs.get("tern").map(Stretches::len),
         Some(1),
         "tern is left holding the one file this machine holds"
     );
@@ -216,7 +216,7 @@ fn forgetting_a_file_deleted_everywhere_copies_only_the_columns_that_held_it() {
         "tern holds it deleted and wren is given the README alone, so it is forgotten"
     );
     assert_eq!(
-        held.ledger.theirs.get("tern").map(BTreeMap::len),
+        held.ledger.theirs.get("tern").map(Stretches::len),
         Some(1),
         "tern is left holding the one file that stands"
     );
