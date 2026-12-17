@@ -23,6 +23,9 @@ committed and files never added, all through real git.
 - `settling.ts`: one session's carry away and the settle of it, and a
   room holding a tree a hypha cut, for the tests of what a settle
   lets go beyond a worktree.
+- `ended.ts`: a machine holding an ended hypha's scratch and one ask
+  to shed it, for the tests of what `pi-carry shed` takes of a scratch
+  and of a temporary folder apart from it.
 - `room-carry.ts`: a tree seated on such a room, its origin's
   branches moved elsewhere, and its carry away, for the tests of what
   a carry from a room brings and names.
