@@ -10,7 +10,7 @@ ends 78.
 | File            | What it holds                                            |
 | --------------- | -------------------------------------------------------- |
 | `a-machine.sh`  | the program: what it is asked, the order it asks in and  |
-|                 | where it stops; it reads the seven parts below from its  |
+|                 | where it stops; it reads the eight parts below from its  |
 |                 | own folder, and ends 69 naming one it can't read         |
 | `judges.sh`     | its part that says which machine is fit and which        |
 |                 | session is asked, from the node's lists                  |
@@ -25,6 +25,9 @@ ends 78.
 | `a-quest.sh`    | its part that takes the sessions of one quest as the one |
 |                 | carry the node makes of them: those gathered, what is    |
 |                 | said and kept of each, and a carry made in part          |
+| `gives.sh`      | its part that gives a quest to the landing machine: with |
+|                 | a second's wait, then waited for beside the others where |
+|                 | that machine doesn't hold it by then                     |
 | `laid-late.sh`  | its part that, as a run starts, ends the rows kept of a  |
 |                 | scratch its session's own pi laid since                  |
 | `cordons.sh`    | its part that cordons the machine left before anything   |
@@ -49,8 +52,10 @@ failed at a step, `../tests/empties-a-machine-laid-late.sh` to what
 it makes of a scratch laid late,
 `../tests/empties-a-machine-cordons.sh` to how it cordons the machine
 left, `../tests/empties-a-machine-stands.sh` to what it makes of an
-order that stands and `../tests/empties-a-machine-ended.sh` to what it
-makes of a session whose quest ended, each on
+order that stands, `../tests/empties-a-machine-ended.sh` to what it
+makes of a session whose quest ended and
+`../tests/empties-a-machine-gives.sh` to how it gives a quest before
+it asks its carry, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
 `../tests/a-node-an-emptying-asks.sh`, and all run in turn by
 `../tests/empties-a-machine-cases.sh`, and
@@ -87,7 +92,24 @@ as a carry not read back does; a file that says nothing of a scratch is
 said so, and the move stands. Four carries are out at once unless said
 (`--at-once`, 1 to 16), each looked at beside the others, and one more is
 asked only once one came in: read back, refused by its session, or
-stopped at its bound. Its
+stopped at its bound.
+
+A quest's giving is asked with a second's wait first. One the landing
+machine holds by then has its carry asked at once. One it doesn't hold
+yet is waited for, two minutes, beside the others: the next quest is
+given and its carry asked meanwhile, and the carry of the one waited
+for is asked as its wait ends with the quest held. The sessions of a
+gift waited for count with the carries out, so no more sessions are
+given or out at once than `--at-once` says. A gift the landing machine
+holds more files of as a wait ends is waited for once more, fifteen
+waits at the most; one it holds no more of is passed over as a quest
+that wasn't given. A gift still waited for as the asking stops is told
+to end, and its sessions are said left, not asked. Known wrong: a gift
+waited for is asked of `mycelium share` twice, a gift whose wait ended
+is taken up only at the next look at the carries out, and one told to
+end may be made all the same.
+
+Its
 last lines count the sessions moved, those read back whole by an arrival's
 file apart from those read back by the list alone, how many of those it
 was to move it asked a carry of, how many of them refused it themselves, of
@@ -257,8 +279,9 @@ between. A release is decided from that file, runs later.
   reads, from a list read just before the session's own asking, since a
   carry takes minutes and the person may sit down at a session while the
   ones before it move, and from a list read once its quest
-  was given, which may take two minutes. A session passed over at the third
-  leaves its quest given to the landing machine.
+  was given, which may take minutes where its gift was waited for. A
+  session passed over at the third leaves its quest given to the
+  landing machine.
 - **It asks last those the person spoke to, and passes over none for
   it.** A session at rest moves whether they spoke to it or not: one they
   spoke to inside a day, one whose word of when can't be read and, asked
@@ -333,9 +356,7 @@ between. A release is decided from that file, runs later.
   is said so, and the order of its quest is taken back then: so is one
   that put a question to the person since, where the landing machine
   doesn't say it lays that again. Known wrong: one that took the order
-  up is judged no more and leaves all the same, and no look is made
-  while the run gives a quest, two minutes at the most, so a question
-  put to the person in that time goes unjudged. One whose time passed is
+  up is judged no more and leaves all the same. One whose time passed is
   said to have refused and is asked anew as the run next goes round. An
   order that still stands as the run ends is taken back
   (`mycelium carry QUEST --to MACHINE --withdrawn`), a quest once, so no

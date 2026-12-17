@@ -304,6 +304,28 @@ the person's side nobody read; and a critical finding a round left since
 still refuses. Anything else has the head weighed as before, told which
 path it was or what else.
 
+A kept yes is let go, and the head weighed, where main has since moved
+a judge, whatever the head moves: a path
+`harness/scripts/judged-by-main.txt` names, read from main's copy, or
+one of merge-net's own lists, `tools/merge-net/must-run.txt`,
+`tools/merge-net/his-side.txt`, a `.json` in
+`tools/merge-net/quarantine/` or a `.pi/merge-gate*.json`
+(`tools/merge-net/src/ready/pull/still/judge.rs`).
+A pass made before such a move met another judge than the one its head
+lands under.
+Where main's list of judges can't say, a head that moves a path under
+`harness/` is let go where the list may hide a judge among main's
+moves, and no other head is.
+A head that moves a path under `mycelium/` or `modules/mycelium/`, and
+no other head, is let go too where main has since moved what the
+crate's gates are made of: `mycelium/scripts/merge-gate.sh`,
+`mycelium/nix/counts.sh`, `mycelium/scripts/writers-gate.sh`,
+`mycelium/scripts/writers-gate-address.sh`,
+`mycelium/scripts/writers-gate-watched.sh`,
+`mycelium/scripts/writers-gate-held.sh` or
+`tools/merge-net/left-to-the-gate.txt`.
+A head that adds a script to one of those gates adds it to that list.
+
 What that gives up: the status is taken at its word, and any login that
 may push can write one, so a yes written with no ask stands here too.
 The checks that judge the whole tree are not built, as they are at every
@@ -311,10 +333,19 @@ merge a head is weighed for: a held count whose room other merges took
 since the yes is crossed by the head that stands on it, and the net says
 so after. A page a program reads by a path the search can't see, one
 built from parts or a folder read whole, lands joined and unread until
-main's own run, and one revert cures it. Main's other moves are asked
-nothing, a lock or the flake's own file among them. A yes of any age
-stands, and a pull request made a draft since the yes isn't marked ready
-again.
+main's own run, and one revert cures it.
+Main's other moves are asked nothing unless they judge, a lock or the
+flake's own file among them.
+A move under `tests/rules/` alone lets no yes go, since a held figure
+moves with every fold and a stop there would let go nearly every kept
+yes: main's own run says a red there after the merge, and one revert
+cures it.
+Nor does a move of merge-net's own source, though a newer `ready` may
+refuse what an older one passed: it moves many times a day, a head that
+moves it merges with no other merge under way, and one revert cures a
+yes the newer tool would have refused.
+A yes of any age stands, and a pull request made a draft since the yes
+isn't marked ready again.
 
 A head that moves a file under `mycelium/` merges on its writers' gate as
 well: main's copy of `mycelium/scripts/writers-gate.sh`, run at the head

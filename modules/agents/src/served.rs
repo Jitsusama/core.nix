@@ -182,6 +182,11 @@ pub enum Tier {
     #[default]
     Whole,
     Rows,
+    /// What is told at once alone, made in place of the rows where
+    /// each one laid is served and each one served is laid
+    /// (`served_part.rs`'s `differs`): no making says it of itself,
+    /// only the floor of the one it let run.
+    Laid,
     Light,
 }
 
@@ -251,6 +256,15 @@ impl Made {
 
 fn key_of(id: &str) -> String {
     format!("row:{PLACE}:{id}")
+}
+
+/// The key of a row named as the rows name themselves (row.rs's
+/// `laid`).
+fn key_as_laid(row: &str) -> String {
+    let id = row
+        .strip_prefix("agent:")
+        .or_else(|| row.strip_prefix("agents:"));
+    key_of(id.unwrap_or(row))
 }
 
 fn items(items: &[Item]) -> Value {
@@ -383,13 +397,8 @@ impl Served {
     /// a watch is told of at once whatever its pace, so a light making
     /// that finds one gives way to one of the rows.
     pub fn lacks(&self, rows: &[String]) -> bool {
-        let key = |row: &String| {
-            let id = row
-                .strip_prefix("agent:")
-                .or_else(|| row.strip_prefix("agents:"));
-            key_of(id.unwrap_or(row))
-        };
-        rows.iter().any(|row| !self.records.contains_key(&key(row)))
+        let held = |row: &String| self.records.contains_key(&key_as_laid(row));
+        !rows.iter().all(held)
     }
 
     /// Takes a making in place of the last, each row given its `order`

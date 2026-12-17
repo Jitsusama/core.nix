@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	baseMovedUnder,
 	checkGithubCli,
 	detectDeleteBranchOnMerge,
 	detectInlineBody,
@@ -310,5 +311,48 @@ describe("whether a failed call's words are its host's own no", () => {
 		["words that merely end on gh", "the merge went through gh: no"],
 	])("takes %s as no answer of the host's", (_, said) => {
 		expect(hostRefused(said), said).toBe(false);
+	});
+});
+
+// 17 December: a merge was refused with these words for a main that
+// took another merge as the host merged, and the same merge asked
+// again seconds later went through.
+describe("whether a failed merge's words say its base moved as it merged", () => {
+	it.each([
+		[
+			"the host's no, after what was being done",
+			"merging pull request 7 failed: gh: Base branch was modified. Review and try the merge again. (HTTP 405)",
+		],
+		[
+			"the host's no, with its body after it",
+			'merging pull request 7 failed: gh: Base branch was modified. Review and try the merge again. (HTTP 405)\n{"message":"Base branch was modified. Review and try the merge again.","status":"405"}',
+		],
+		[
+			"gh's words alone",
+			"gh: Base branch was modified. Review and try the merge again. (HTTP 405)",
+		],
+	])("takes %s as the base having moved", (_, said) => {
+		expect(baseMovedUnder(said), said).toBe(true);
+	});
+
+	it.each([
+		[
+			"a head that moved, which asking again can't cure",
+			"merging pull request 7 failed: gh: Head branch was modified. Review and try the merge again. (HTTP 409)",
+		],
+		[
+			"another no with the same status",
+			"merging pull request 7 failed: gh: Pull Request is not mergeable (HTTP 405)",
+		],
+		[
+			"the words in what the host sent back, not in gh's own",
+			'merging pull request 7 failed: gh: Not Found (HTTP 404)\n{"message":"Base branch was modified"}',
+		],
+		[
+			"the host breaking",
+			"merging pull request 7 failed: gh: Server Error (HTTP 502)",
+		],
+	])("takes %s as no such thing", (_, said) => {
+		expect(baseMovedUnder(said), said).toBe(false);
 	});
 });

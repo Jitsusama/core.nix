@@ -159,6 +159,7 @@ function watch(heeding: Heeding): Watches {
   const [ties, feedings, forages] = [apart("tie"), apart("fed"), apart("forage")];
   const networks = apart("network");
   const questions = apart("unanswered");
+  const landings = apart("landing");
   const looks = apart("look", "to-do");
   let talks: Apart | undefined;
   // What each watch holds, filled as its records arrive. A kind watched apart is
@@ -193,6 +194,9 @@ function watch(heeding: Heeding): Watches {
     },
     get unanswered() {
       return questions.answered() ? questions.held : undefined;
+    },
+    get landing() {
+      return landings.answered() ? landings.held : undefined;
     },
   };
   document.addEventListener("visibilitychange", () => {

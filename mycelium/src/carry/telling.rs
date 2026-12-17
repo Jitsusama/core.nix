@@ -53,29 +53,15 @@ pub fn ended_said(of: Moved<'_>, ended: Result<&Carried, Option<&(String, String
     }
 }
 
-/// What the cell that orchestrates the quest is told where the carry
-/// `of` its sessions, which `by` ordered and it didn't, `failed` and left one closed where it was: the step and
-/// that step's own words, escaped and cut as [`ended_said`] cuts
-/// them. A session that asked its own carry, and one its node carried
-/// to ease the machine, has nobody else that reads why it rests: the
-/// first is told at an address it no longer reads, the second's
-/// orderer is no address at all.
-#[must_use]
-pub fn orchestrator_said(of: Moved<'_>, by: &str, failed: Option<&(String, String)>) -> String {
-    let (quest, names, to) = (of.quest, of.names, of.to);
-    let carry =
-        format!("The carry of {names} ({quest}, which you orchestrate) to {to}, ordered by {by},");
-    no_further(&carry, of.here, failed)
-}
-
 /// What the cell that started the sessions a carry is `of` is told
 /// where that carry, which `by` ordered and it didn't, `failed` and
 /// left them closed where they were: that it hears as
 /// the cell that started them, which says no more of whose they are
 /// than that, then the step and that step's own words, escaped and
-/// cut as [`ended_said`] cuts them. A cell that orchestrates a quest
-/// from another machine is in no record of the carrying node's, and
-/// is most often the cell that started the quest's sessions.
+/// cut as [`ended_said`] cuts them. A session that asked its own
+/// carry, and one its node carried to ease the machine, has nobody
+/// else that reads why it rests: the first is told at an address it
+/// no longer reads, the second's orderer is no address at all.
 #[must_use]
 pub fn starter_said(of: Moved<'_>, by: &str, failed: Option<&(String, String)>) -> String {
     let (quest, names, to) = (of.quest, of.names, of.to);
