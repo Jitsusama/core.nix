@@ -32,6 +32,7 @@ use crate::wire::{BulkPart, Reply, Request, Response, Start, Started, Taking, Te
 mod bulk_asked;
 mod looks;
 mod may_be_given;
+mod named_in;
 mod pi_carry_said;
 
 /// How long between looks at what a carry waits for, once a wait
@@ -2809,34 +2810,6 @@ impl Holder {
     }
 }
 
-/// How the system's list of locks says the kind of lock a done file
-/// is held by ([`held`]).
-const HELD_AS: &str = "FLOCK";
-
-/// The process `locks`, the system's list of locks as Linux says it
-/// in `/proc/locks`, names as holding the file at the device and
-/// inode `stands` by the kind of lock a done file is held by
-/// ([`HELD_AS`]): the first such, as only one can hold it. A line
-/// reads `1: FLOCK  ADVISORY  WRITE 4242 fd:01:5767 0 EOF`, the
-/// device's two numbers in hex; one that only waits for a lock has
-/// `->` after its number and is passed over, as is one of another
-/// kind, of another file, or that says no process or no place.
-fn named_in(locks: &str, stands: (u32, u32, u64)) -> Option<u32> {
-    locks.lines().find_map(|line| {
-        let mut words = line.split_whitespace().skip(1);
-        if words.next() != Some(HELD_AS) {
-            return None;
-        }
-        // Past whether it is advised and what it bars.
-        let process = words.nth(2)?.parse().ok()?;
-        let mut place = words.next()?.split(':');
-        let major = u32::from_str_radix(place.next()?, 16).ok()?;
-        let minor = u32::from_str_radix(place.next()?, 16).ok()?;
-        let inode = place.next()?.parse().ok()?;
-        ((major, minor, inode) == stands).then_some(process)
-    })
-}
-
 /// Who holds `session`'s done file in `handover` where another has
 /// it ([`held`]), as the system's list of locks in `procs`, Linux's
 /// `/proc` or a stand-in for it, names the process ([`named_in`]),
@@ -2863,7 +2836,7 @@ pub fn holder(procs: &Path, handover: &Path, session: &str) -> Option<Holder> {
         hold.st_ino,
     );
     let locks = fs::read_to_string(procs.join("locks")).ok()?;
-    let pid = named_in(&locks, stands)?;
+    let pid = named_in::named_in(&locks, stands)?;
     let program = fs::read_to_string(procs.join(pid.to_string()).join("comm"))
         .ok()
         .map(|name| name.trim_end().to_owned());

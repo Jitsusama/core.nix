@@ -92,6 +92,7 @@ mod first_look;
 mod held_before;
 mod held_here;
 mod kept_told;
+mod lend_told;
 mod line_kept;
 mod link_fared;
 pub use kept_told::AfterBoot;
@@ -25501,7 +25502,7 @@ async fn hand_on_lend<S: Store>(
                 told
             };
             let told = match &unlent {
-                Some(unlent) => none_beside(&told, unlent),
+                Some(unlent) => lend_told::none_beside(&told, unlent),
                 None => told,
             };
             let _ = write(&mut writing, &refused(503, told)).await;
@@ -25615,17 +25616,6 @@ async fn lender_reached_again<S: Store>(shared: &Shared<S>, lender: &str) {
         if shared.asks.there(lender).is_some() {
             return;
         }
-    }
-}
-
-/// What pi is told of a lend refused for `why` that no room beside this
-/// machine lent either: what each said, as `unlent` holds it, or that no
-/// link reaches one.
-fn none_beside(why: &str, unlent: &[String]) -> String {
-    if unlent.is_empty() {
-        format!("{why}; and no link reaches a room beside it")
-    } else {
-        format!("{why}; and no room beside it lent: {}", unlent.join("; "))
     }
 }
 

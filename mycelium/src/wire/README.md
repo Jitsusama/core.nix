@@ -60,6 +60,9 @@ What `../wire.rs` keeps apart from itself for its length:
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
   holds either says.
+- `rests.rs`: which machines a node would let its link with rest,
+  and what keeps each link, as a socket answers an ask for its
+  rests.
 - `returned.rs`: what a session's own machine's node says of its
   return after a boot and of the holds it stood in before, read so
   that a word this build can't read costs that word alone and is
