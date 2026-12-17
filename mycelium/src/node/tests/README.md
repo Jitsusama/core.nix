@@ -1241,6 +1241,8 @@ areas sharing one would hide one from a reader:
   interface is answered where the node reads it as no steer at all:
   `not-a-steer`, in the words that refuse it, of a session here, of
   one a link reaches and of nobody, and before who asks is weighed.
+  One the node reads as a steer and can't hand over, or refuses its
+  asker, is `refused` as it was.
 - `arrange_asked.rs`: what a node keeps of an arrangement a surface
   asks at its socket. One asked at a surface the node proves is kept
   and answered as kept, the node writing who arranges and when, and

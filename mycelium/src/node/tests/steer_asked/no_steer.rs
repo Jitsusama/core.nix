@@ -210,3 +210,64 @@ async fn what_is_no_steer_is_answered_so_before_who_asks_it_is_weighed() {
         "wanted an agent's steer as the person that is no steer answered for what it says"
     );
 }
+
+// What the node reads as a steer and can't hand over is answered as
+// it was, `refused` and in the same words: asked again it may be
+// told, once a session goes by the address or a link reaches its
+// machine.
+#[tokio::test]
+async fn a_steer_the_node_reads_as_one_and_cant_hand_over_is_still_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    standing_afar(&skiff);
+    let pause = json!({"act": "pause", "from": "OSPREY"});
+    assert_eq!(
+        refusing(&skiff, "NOBODY", &pause).await,
+        json!({"code": "refused", "message": "no session goes by NOBODY now"}),
+        "wanted a steer for nobody refused as one that may be told yet"
+    );
+    assert_eq!(
+        refusing(&skiff, AFAR, &pause).await,
+        json!({"code": "refused", "message": "no link reaches tern now"}),
+        "wanted a steer for a session no link reaches refused as one that may be told yet"
+    );
+}
+
+// Who may say a steer is not what the steer says: one refused its
+// asker is a steer all the same, which another asker has told, so
+// it is answered `refused`, in the words the node's own socket
+// refuses it by. So is the person's line said typed by an asker the
+// node didn't see was their own login, and an agent's as the person.
+#[tokio::test]
+async fn a_steer_refused_its_asker_is_still_refused() {
+    /// A process the kernel's stand-in holds no folder of.
+    const UNREAD: i32 = 7_654;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_listening(&dir, By::Person);
+    let pause = json!({"act": "pause", "from": "person"});
+    asked_by_an_agent(&dir);
+    let why = refused_in(&skiff, &pause).await;
+    assert!(
+        why.contains("an agent can't speak as the person"),
+        "wanted an agent's pause as the person refused for who asks: {why}"
+    );
+    assert_eq!(
+        refusing(&skiff, ADDRESS, &pause).await,
+        json!({"code": "refused", "message": why}),
+        "wanted a steer refused its asker answered as one another asker may have told"
+    );
+    skiff.client = Some(UNREAD);
+    let why = refused_in(&skiff, &typed_words()).await;
+    assert_eq!(
+        refusing(&skiff, ADDRESS, &typed_words()).await,
+        json!({"code": "refused", "message": why}),
+        "wanted a typed line refused its asker answered as one the person's login may say"
+    );
+    assert_eq!(
+        held_in(&dir.join("steer").join(ADDRESS)),
+        Vec::<Value>::new(),
+        "wanted nothing written of a steer refused its asker"
+    );
+}
