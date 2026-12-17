@@ -118,6 +118,10 @@ pub enum Heard {
     /// How handing the node an answer kept for the session at this
     /// address went (wants/kept.rs's `Gave`).
     WantGiven(String, wants::kept::Gave),
+    /// The node took Joel's answer, steered to the session heard at
+    /// this address, to the want named so (unreached.rs), so that
+    /// want's leaving is said as answered (wants/kept/left.rs).
+    WantTaken(String, String),
     /// The starts kept moved, one asked, ended or told, each kept on disk
     /// before its ask was answered (starts.rs's Keeping), so their
     /// records are made again.
@@ -243,6 +247,7 @@ impl Heard {
             Self::PutOffWant(..) => "put-off-want",
             Self::KeptAnswer(..) => "kept-answer",
             Self::WantGiven(..) => "want-given",
+            Self::WantTaken(..) => "want-taken",
             Self::StartsMoved => "starts-moved",
             Self::Starts(_) => "starts",
             Self::StartsUnheard => "starts-unheard",
@@ -300,6 +305,7 @@ impl Heard {
             | Self::PutOffWant(..)
             | Self::KeptAnswer(..)
             | Self::WantGiven(..)
+            | Self::WantTaken(..)
             | Self::StartsMoved
             | Self::Asked
             | Self::Stepped(_)
@@ -992,6 +998,11 @@ impl Inputs {
                 self.write_kept_wants(paths);
             }
             Heard::KeptAnswer(..) | Heard::WantGiven(..) => self.kept_want_heard(&heard, paths),
+            // What the keep knows of one answered moves nothing served.
+            Heard::WantTaken(address, want) => {
+                self.kept_wants.took(&address, &want);
+                return false;
+            }
             Heard::StartsMoved => {}
             Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => return false,
         }
@@ -2408,6 +2419,7 @@ pub(crate) mod tests {
             Heard::PutOffWant(String::new(), String::new(), 0),
             Heard::KeptAnswer(String::new(), Value::Null, 0),
             Heard::WantGiven(String::new(), wants::kept::Gave::Took),
+            Heard::WantTaken(String::new(), String::new()),
             Heard::StartsMoved,
             Heard::Asked,
             Heard::Stepped(Vec::new()),
