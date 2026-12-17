@@ -362,7 +362,7 @@ asks=(mycelium)
 if [[ -n "$realm" ]]; then
 	asks+=(--realm "$realm")
 fi
-tab=$'\t' nl=$'\n' to_wants=0
+tab=$'\t' nl=$'\n' to_wants=0 stands=""
 
 # The addresses named, as a list jq reads.
 named=$(printf '%s\n' "${only[@]+"${only[@]}"}" | jq -R . | jq -sc .)
@@ -401,45 +401,6 @@ done
 . "$here/a-quest.sh"
 # shellcheck source=SCRIPTDIR/laid-late.sh
 . "$here/laid-late.sh"
-
-# What the landing machine says now (judges.sh): why it takes no
-# arrival, or `unlisted` (`taken`); whether a carry onto it lays again
-# what a session has standing to the person (`to_wants`); and how busy
-# it is, where that bars a landing for now (`busy`).
-lands_now() {
-	local said
-	said=$(unfit)
-	taken=${said%%"$nl"*} to_wants=0 busy=""
-	if [[ "$said" == *"${nl}wants${nl}"* ]]; then
-		to_wants=1
-	fi
-	if [[ "$said" == *"$nl"* && "$said" != *"${nl}calm" ]]; then
-		busy=${said##*"$nl"}
-	fi
-}
-# How the landing machine stands for one more landing (`stands`):
-# `fit`, `unlisted`, `unfit` or `busy`. Busy while carries of this run
-# are out, their arrivals may be the work it is at: one is waited in,
-# said each time, and the machine read again.
-landing() {
-	while :; do
-		lands_now 2>/dev/null
-		if [[ "$taken" == unlisted ]]; then
-			stands=unlisted
-		elif [[ -n "$taken" ]]; then
-			stands=unfit
-		elif [[ -z "$busy" ]]; then
-			stands=fit
-		elif ((${#out[@]} == 0 || stopped == 1)); then
-			stands=busy
-		else
-			say "asks $1 once a carry of this run came in: $to is $busy"
-			waits_one
-			continue
-		fi
-		return
-	done
-}
 
 if ((dry == 1)); then
 	say "empties $from onto $to, dry: nothing is asked"
