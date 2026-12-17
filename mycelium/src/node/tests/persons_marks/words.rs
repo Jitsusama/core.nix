@@ -6,7 +6,9 @@
 //! session, an address or this machine, the page writes `PID`,
 //! `SESSION`, `ADDRESS` or `HERE` in its place ([`naming`]); where
 //! one of a pick passed on names the machine the pick was made on
-//! or the machine its session lives on, `MACHINE` or `THERE`.
+//! or the machine its session lives on, `MACHINE` or `THERE`; and
+//! where one of keys handed on names the machine a cell is said to
+//! stand on, `MACHINE`.
 
 /// A `Typed` that names less than its three words.
 pub(super) const TYPED_ALL: &str = "`Typed` names a session, a sha and a time, as {\"session\", \
@@ -36,7 +38,7 @@ pub(super) const NOT_ITS_PI: &str = "process PID isn't the pi this node proves o
                                      says `Typed`, never a command it runs";
 
 /// An asker whose number another process may have taken.
-pub(super) const TAKEN: &str = "the process that asked can't be told from one that took its \
+pub(crate) const TAKEN: &str = "the process that asked can't be told from one that took its \
                                 number since: say it again on a new connection";
 
 /// An asker nothing is proved of, for want of a look in time.
@@ -62,7 +64,7 @@ pub(super) const WAS_TYPED_MORE: &str = "`WasTyped` names a sha and a session an
                                          and this names more: say those two alone";
 
 /// An `address` that is none.
-pub(super) const ADDRESS: &str = "`address` is an address a steer reaches, of letters and digits \
+pub(crate) const ADDRESS: &str = "`address` is an address a steer reaches, of letters and digits \
                                   alone, and this isn't one: say the one the inbox is named by";
 
 /// A `name` that is no file's.
@@ -193,8 +195,64 @@ pub(super) const UNSHOWN: &str = "only the shown choices can be picked from here
 pub(super) const APPROVAL: &str = "ADDRESS asks an approval, and HERE passes a yes on from no \
                                    other machine: approve on THERE";
 
+/// A `Keyed` that names less than its two words.
+pub(crate) const KEYED_ALL: &str = "`Keyed` names a cell's address and the machine it stands on, \
+                                    as {\"address\", \"machine\"}, and this doesn't: say both";
+
+/// A `machine` that is no machine's name.
+pub(crate) const MACHINE: &str = "`machine` is the machine a cell stands on, by its name, and this \
+                                  is no machine's name: say the machine the node's record of the \
+                                  cell names";
+
+/// Keys said handed on to the node of a machine no person works on.
+pub(crate) const KEYED_UNWORKED: &str = "HERE is a machine no person works on, so no key of the \
+                                         person's is handed on here and it takes no `Keyed`: say \
+                                         it to the node of the machine the person sits at";
+
+/// Keys said handed on where the machine's read of what it declares
+/// gave no answer.
+pub(crate) const KEYED_UNREAD: &str = "HERE's read of what it declares gave no answer as `Keyed` \
+                                       was asked, so who asks isn't proved: ask again";
+
+/// Keys said handed on to the node of a machine that declares no
+/// program as saying so.
+pub(crate) const KEYED_UNDECLARED: &str = "HERE declares nothing as proving the person's keys, so \
+                                           it takes no `Keyed`: have its declaration name the \
+                                           portal's program as `proves_keys`";
+
+/// Keys said handed on by an asker the kernel names no process for.
+pub(crate) const KEYED_UNNAMED: &str = "HERE can't tell which process is at the other end, so it \
+                                        takes no `Keyed`: say it from the portal's own process on \
+                                        this machine";
+
+/// Keys said handed on by an asker not read as the person's own.
+pub(crate) const KEYED_NOT_THE_PERSONS: &str = "HERE takes `Keyed` only from a process of the \
+                                                person's own login, and this asker isn't read as \
+                                                one: say it from the portal in a terminal the \
+                                                person opened";
+
+/// Keys said handed on where the kernel names no program of a
+/// process.
+pub(crate) const KEYED_NO_PROGRAMS: &str = "HERE's kernel names no program of a process, so its \
+                                            node can't prove the portal and takes no `Keyed`: say \
+                                            it on a machine whose kernel does, as Linux does";
+
+/// Keys said handed on where the declared program leads nowhere.
+pub(crate) const KEYED_LEADS_NOWHERE: &str = "HERE declares a program as `proves_keys` that leads \
+                                              nowhere, so it takes no `Keyed`: say it again once \
+                                              the program stands where the declaration names it";
+
+/// Keys said handed on by any process but the declared program's.
+pub(crate) const KEYED_ANOTHER: &str = "HERE takes `Keyed` only from the program it declares as \
+                                        `proves_keys`, and process PID isn't read as running it: \
+                                        say it from the installed portal's own process";
+
+/// Keys said handed on to a cell the node lists none of.
+pub(crate) const KEYED_UNLISTED: &str = "HERE lists no session at ADDRESS on MACHINE, so nothing \
+                                         is kept: say both as its record of the cell names them";
+
 /// Every refusal the page says, in the order of its rows.
-pub(super) const ALL: [&str; 38] = [
+pub(super) const ALL: [&str; 49] = [
     TYPED_ALL,
     SESSION,
     SHA,
@@ -233,11 +291,22 @@ pub(super) const ALL: [&str; 38] = [
     CHANGED,
     UNSHOWN,
     APPROVAL,
+    KEYED_ALL,
+    MACHINE,
+    KEYED_UNWORKED,
+    KEYED_UNREAD,
+    KEYED_UNDECLARED,
+    KEYED_UNNAMED,
+    KEYED_NOT_THE_PERSONS,
+    KEYED_NO_PROGRAMS,
+    KEYED_LEADS_NOWHERE,
+    KEYED_ANOTHER,
+    KEYED_UNLISTED,
 ];
 
 /// `refusal` as a node says it of the process `pid` and of `named`,
 /// the session, the address or the machine it names.
-pub(super) fn naming(refusal: &str, pid: i32, named: &str) -> String {
+pub(crate) fn naming(refusal: &str, pid: i32, named: &str) -> String {
     let said = refusal.replace("PID", &pid.to_string());
     // One refusal names one of them, and a name may hold another's word.
     let written = ["SESSION", "ADDRESS", "HERE"];
