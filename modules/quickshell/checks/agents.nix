@@ -736,7 +736,8 @@
   # session a line is said over where the agents daemon names none, which
   # TalkOver.js reads and tests/talk-over.qml holds it to, and where a start
   # that says no place begins, which TalkWhere.js asks him and
-  # tests/talk-where.qml holds it to.
+  # tests/talk-where.qml holds it to, and what a program made of a line at his
+  # Return, which TalkVoid.js reads and tests/talk-void.qml holds it to.
   the-talk-line-says-what-became-of-its-words =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -749,6 +750,7 @@
       cp ${../tests/talk-starts.qml} talk-starts.qml
       cp ${../tests/talk-over.qml} talk-over.qml
       cp ${../tests/talk-where.qml} talk-where.qml
+      cp ${../tests/talk-void.qml} talk-void.qml
       ${copied [
         "SessionTalks.js"
         "TalkAsks.js"
@@ -758,6 +760,7 @@
         "TalkPuts.js"
         "TalkStarts.js"
         "TalkThread.js"
+        "TalkVoid.js"
         "TalkWhere.js"
         "launcher/Sprouting.js"
       ]}
@@ -772,6 +775,7 @@
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-starts.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-over.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-where.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-void.qml
       touch $out
     '';
 

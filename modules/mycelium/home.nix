@@ -667,6 +667,7 @@ in
   # A machine still naming the pack loop's option, which went with the
   # loop, is told why nothing reads it now.
   imports = [
+    ../mycelium-repositories/home.nix
     ../signing/home.nix
     ./state-subvolume.nix
     (lib.mkRemovedOptionModule

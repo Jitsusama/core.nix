@@ -852,7 +852,10 @@ machine may not read the folder of holds, its node's alone, so its
 answered `{"Ok": {"HeldOwn": {...}}}`, the record as its holder
 keeps it (A Held Session): that one hold's and no other's, whatever
 the ask goes on to say and whatever fence the hold runs in, since
-what it names is its asker's own start. It is answered `{"Err":
+what it names is its asker's own start. Beside the record's keys
+the node adds `own_session`, the id of the hold's own session as
+the node holds it then, left out while it holds none, and a node
+from before this leaves it out always. It is answered `{"Err":
 "why"}` as `StartedOwn` is, and where the hold is held no longer,
 and may open a connection or be asked on the one that holds a
 presence, as `StartedOwn` may. It writes nothing and the node's log

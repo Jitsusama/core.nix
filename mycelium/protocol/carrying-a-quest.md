@@ -1034,7 +1034,11 @@ whether the arrival began no session there (`"Unbegun"`, The
 Socket), by the session and that hold where it kept one: of the
 newest carry of each session, ordered from here within a day, that
 stands failed at `answer`, whose session neither stands nor is held
-here nor is seen held where it went. It asks one carry of a machine
+here, and which no other machine says lives or said so since this
+node started: a session that lived somewhere began there, and the
+machine it ran on says nothing of it while it is carried on, so a
+carry asked after then would start it a second time. It asks one
+carry of a machine
 at a look and four at the most, and a carry not answered yes waits
 a minute before it is asked after again, doubled each time to a
 quarter hour, for as long as the node runs. A refusal, a node too

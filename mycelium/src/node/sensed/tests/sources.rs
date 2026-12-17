@@ -335,7 +335,7 @@ fn what_rested_of_a_said_source_is_taken_up_again_only_under_a_table_that_still_
     );
     assert_eq!(change[0]["unit"], json!(format!("{TERN}/12")));
     assert_eq!(
-        found_threads(&again, &[reply], 5).same,
+        found_threads(&again, std::slice::from_ref(&reply), 5).same,
         1,
         "and the same line said again is no change"
     );
@@ -375,10 +375,16 @@ fn what_rested_of_a_said_source_is_taken_up_again_only_under_a_table_that_still_
     );
     found(&unread, &[line(12, json!({"draft": "yes"}))], 5);
     unread.rest().expect("it rests");
-    let (thread, _, _) = taken_up(&table(Some(threads())));
+    let (thread, _, judged) = taken_up(&table(Some(threads())));
     assert_eq!(
-        thread[0]["unit"],
-        json!(THREAD),
+        thread,
+        json!([]),
+        "a sense is told nothing that rested unread"
+    );
+    let known = found_threads(&judged, &[reply], 5);
+    assert_eq!(
+        (known.same, &read(&judged, 0)[0]["told"][0]["unit"]),
+        (1, &json!(THREAD)),
         "and what it couldn't yet judge still rests, for the table to judge"
     );
 

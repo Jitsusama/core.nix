@@ -291,15 +291,15 @@ ShellRoot {
         Expect.expect("and its give-back is spent as the walk takes it up",
             Object.keys(Sessions.handedBack).length === 0, JSON.stringify(Sessions.handedBack));
         Expect.expect("the config says sessions start in pi's host", Sessions.startsHosted, "");
-        Sessions.start("QEST-HOSTED", root.folder, true, "Kelp Harbour");
-        Sessions.start("QEST-AWAY", root.folder, false);
-        Sessions.start("QEST-PLAIN", root.folder, false);
-        Sessions.start("QEST-DOTTED", root.folder, false, "Dotted Reef");
-        Sessions.start("QEST-BADHOST", root.folder, false);
-        Sessions.start("QEST-DASHID", root.folder, false);
-        Sessions.start("QEST-DASHHOST", root.folder, false);
-        Sessions.start("QEST-LATE", root.folder, false, "Late Reef");
-        Sessions.start("QEST-LATER", root.folder, false, "Later Reef");
+        Sessions.start("QEST-HOSTED", root.folder, "Kelp Harbour");
+        Sessions.start("QEST-AWAY", root.folder);
+        Sessions.start("QEST-PLAIN", root.folder);
+        Sessions.start("QEST-DOTTED", root.folder, "Dotted Reef");
+        Sessions.start("QEST-BADHOST", root.folder);
+        Sessions.start("QEST-DASHID", root.folder);
+        Sessions.start("QEST-DASHHOST", root.folder);
+        Sessions.start("QEST-LATE", root.folder, "Late Reef");
+        Sessions.start("QEST-LATER", root.folder, "Later Reef");
         root.startedAt = Date.now();
         stage = "starting";
     }
@@ -372,12 +372,11 @@ ShellRoot {
                 + " mycelium "), viewer[0]);
         decided.reload();
         const lines = decided.text().split("\n");
-        const started = (quest, orchestrates) => `started ${quest} in ${root.folder}`
-            + ` orchestrate=${orchestrates ? 1 : 0}`;
-        // Each is asked in its folder, with whether it orchestrates, which
-        // is looked for again until it's read, as the first stage's are.
-        if (![started("QEST-HOSTED", true), started("QEST-AWAY", false),
-            started("QEST-PLAIN", false)].every(line => lines.includes(line)))
+        const started = quest => `started ${quest} in ${root.folder}`;
+        // Each is asked in its folder, which is looked for again until
+        // it's read, as the first stage's are.
+        if (![started("QEST-HOSTED"), started("QEST-AWAY"), started("QEST-PLAIN")]
+            .every(line => lines.includes(line)))
             return;
         // Started again once niri lists its viewer, that viewer is raised,
         // never a second.
@@ -387,7 +386,7 @@ ShellRoot {
             return;
         if (root.againAt === 0) {
             root.actsAgain = Niri.acts.length;
-            Sessions.start("QEST-AGAIN", root.folder, false);
+            Sessions.start("QEST-AGAIN", root.folder);
             root.againAt = Date.now();
             return;
         }
@@ -413,7 +412,7 @@ ShellRoot {
         // file as it's written can't pass for it.
         if (Sessions.startsHosted || !config.text().includes("quest-workflow"))
             return;
-        Sessions.start("QEST-QUIET", root.folder, false);
+        Sessions.start("QEST-QUIET", root.folder);
         Expect.expect("said outside sections, a start opens its window at once",
             startedOn("QEST-QUIET").length === 1, Niri.spawns.join("\n"));
         decided.reload();
@@ -433,7 +432,7 @@ ShellRoot {
             root.nodeAsked = root.nodeAsked.concat([command]);
             then("");
         };
-        Sessions.start("QEST-NAMED", root.folder, false);
+        Sessions.start("QEST-NAMED", root.folder);
         Sessions.tell("say hi", root.folder, undefined);
         Sessions.tell("say hi", root.folder, "");
         Sessions.reopened({ id: "s-by-path" }, root.folder);
@@ -463,7 +462,7 @@ ShellRoot {
             byPath.join("\n"));
         Sessions.tell("say hi", root.folder, "another-pi");
         Sessions.machinesPi = "";
-        Sessions.start("QEST-UNNAMED", root.folder, false);
+        Sessions.start("QEST-UNNAMED", root.folder);
         const byName = Niri.spawns.slice(root.before + 5);
         Expect.expect("a start told words under a program of its own runs that, and with no "
             + "pi named a start runs pi by name",
