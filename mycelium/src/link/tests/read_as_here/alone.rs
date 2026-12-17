@@ -61,6 +61,18 @@ async fn a_session_said_with_no_hold_that_a_strict_start_brought_is_read_no_ques
     );
 }
 
+// A node from before this read reads the ask too, and judges it by
+// its marks as it does one that names nothing: the ask gained no
+// word, so no end refuses its frame.
+#[test]
+fn a_quests_ask_that_says_a_session_and_no_hold_is_a_frame_any_end_reads() {
+    assert_eq!(
+        serde_json::to_value(asked_for(7, OURS, &in_no_hold())).expect("a frame is written"),
+        json!({"Hypha": {"ask": 7, "quest": OURS, "by": BY, "session": SESSION}}),
+        "the session is written and no hold, in the words an ask already bore"
+    );
+}
+
 // A laptop's node hangs from no machine and asks the workers its
 // links reach, each of which proves the laptop by its link alone;
 // and a worker asks the workers beside it. Each end reads the

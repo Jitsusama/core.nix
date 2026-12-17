@@ -5,7 +5,8 @@
 //! node proves the one session that asks, by its own pi or by the
 //! spawner its host said for it, the machines a link reaches are
 //! asked for that session, said by its id alone, whatever session
-//! the process names.
+//! the process names. Where it proves none, or a session there says
+//! the strict fence, no machine is asked.
 
 use std::fs;
 use std::path::Path;
@@ -17,7 +18,7 @@ use super::super::far::{LATER, dialled, handed, read_of, said};
 use super::super::presence;
 use super::chemosense::{asking_own, beside};
 use super::held_none::{Link, record};
-use super::own_socket::{a_machine_asked_at_its_own, asking_its_own};
+use super::own_socket::{HOLDS_NONE, a_machine_asked_at_its_own, asking_its_own, unasked};
 use crate::node::tests::{
     P7101, P7102, asks_below, asks_below_spawner, holds_log, hosts_sessions, started_at,
 };
@@ -33,6 +34,8 @@ enum Below {
     ItsOwnPi,
     /// Below the pi-spawner its pi host said for `s-one`.
     ASaidSpawner,
+    /// Below a pi-spawner its pi host said nothing of.
+    AnUnsaidSpawner,
 }
 
 /// Skiff as [`a_machine_asked_at_its_own`] has it, this process
@@ -111,6 +114,30 @@ async fn a_session_proved_in_no_hold_reads_at_its_nodes_own_socket_a_hypha_a_mac
             read.await.expect("the asker's run"),
             read_of("tern", &record(LATER)),
             "{below:?}: and the session reads the record as tern answered it"
+        );
+    }
+}
+
+// KP0L6A's bounds on the read: a host's sessions share its process,
+// so the nearest claim proves nothing of which one asks, and neither
+// does the session a process names; and a strict session reads its
+// own machine alone, so where one claims the asker's line the
+// strictest fence there judges it, whichever session its spawner
+// serves.
+#[tokio::test]
+async fn an_asker_in_no_hold_that_no_one_session_is_proved_of_or_a_strict_one_claims_asks_none() {
+    for (below, fences) in [
+        (Below::AnUnsaidSpawner, ["fence", "fence"]),
+        (Below::ASaidSpawner, ["strict", "fence"]),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut tern) = asked_from_no_hold(dir.path(), below, &fences).await;
+        assert_eq!(
+            unasked(&mut tern, asking_its_own(&skiff, LATER, None)).await,
+            json!({"Err": HOLDS_NONE}),
+            "{below:?} {fences:?}: no machine is asked, for the session the process names, \
+             the nearest that claims it or any other, and the node says what its own store \
+             holds"
         );
     }
 }
