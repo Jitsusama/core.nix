@@ -24,10 +24,28 @@
  * one another session here took up once its session left: that
  * session runs here, and the item is then said from both machines
  * until each is settled.
+ *
+ * That hears nothing between two cloud rooms: each hears the other's
+ * sessions only as stubs a home node passes on, which say who a
+ * session is and nothing of its to-dos, and a copy stood so for a
+ * day and more. Nor is an item of a hypha its session hasn't loaded said
+ * by any presence, or one settled where it landed. So a copy also
+ * goes on this machine's own record: the done file of its session's
+ * carry from here names it, at a saying as late as the copy's, no
+ * word says that carry failed, and the session is heard living on
+ * another machine, for which a stub is enough. This machine can't see
+ * that the item stands where it went, so such a copy is moved aside,
+ * whole (lib/mesh/waiting.ts's setAside), and never deleted: an
+ * arrival that kept nothing of it told its session to say it again,
+ * and a hand can put the file back.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+	type WaitingWent,
+	waitingWent,
+} from "../../../lib/internal/carry/waiting-went.ts";
 import { carriedAway } from "../../../lib/internal/carry/went.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
@@ -83,6 +101,12 @@ export interface WaitsSweep {
 	 * machine is that machine's word alone, and says it of any session.
 	 */
 	carried(session: string): boolean;
+	/**
+	 * What the done file of `session`'s carry from here names of what
+	 * it had waiting ({@link wentFromHere}); nothing where this
+	 * machine's records say no such carry, or where this is left out.
+	 */
+	named?(session: string): WaitingWent | undefined;
 }
 
 /**
@@ -98,6 +122,25 @@ export function carriedFromHere(session: string, now: number): boolean {
 	} catch {
 		// Unreadable now: nothing says it left, so nothing of it goes.
 		return false;
+	}
+}
+
+/**
+ * What the done file of `session`'s newest carry from this machine
+ * names of what it had waiting, and when it was written, at `now`;
+ * nothing where it wasn't carried from here, came back, or its
+ * records can't be read.
+ */
+export function wentFromHere(
+	session: string,
+	now: number,
+): WaitingWent | undefined {
+	try {
+		const workspaces = questWorkspacesRoot();
+		return waitingWent({ workspaces, session, here: thisMachine(), now });
+	} catch {
+		// Unreadable now: nothing says what went, so nothing is set aside.
+		return undefined;
 	}
 }
 
@@ -169,6 +212,34 @@ export async function sweepWaits(
 			carried(session)
 		);
 	};
+	// Where each session heard from another machine lives: a stub says
+	// it as `relayedFrom`, its `machine` being the link it came by.
+	const elsewhere = new Map(
+		present.flatMap((one): [string, string][] =>
+			one.machine === undefined
+				? []
+				: [[one.session, one.relayedFrom ?? one.machine]],
+		),
+	);
+	const went = new Map<string, WaitingWent | undefined>();
+	const aside = (one: WaitingItem): string | undefined => {
+		const session = one.owner?.session;
+		const lives = session === undefined ? undefined : elsewhere.get(session);
+		if (session === undefined || lives === undefined || here.has(session)) {
+			return undefined;
+		}
+		if (!went.has(session)) went.set(session, sweep.named?.(session));
+		const carry = went.get(session);
+		const named = carry?.toDos.some(
+			(toDo) =>
+				toDo.id === one.id &&
+				toDo.quest === one.quest &&
+				toDo.said >= (one.said ?? 0),
+		);
+		return carry === undefined || !named
+			? undefined
+			: `its session was carried from here at ${new Date(carry.at).toISOString()}, and is heard living on ${lives}`;
+	};
 	let changed = 0;
 	const unswept: Unswept[] = [];
 	for (const { quest, items } of every) {
@@ -177,6 +248,7 @@ export async function sweepWaits(
 			gone: goneOwner,
 			carried: running.has(quest),
 			spent,
+			aside,
 		};
 		// Read whole first, so a file nothing changes is never locked.
 		if (!sweptItems(quest, items, verdicts, judge).changed) continue;

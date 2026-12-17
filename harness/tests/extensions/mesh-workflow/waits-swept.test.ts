@@ -297,6 +297,53 @@ describe("a sweep of what waits on the person", () => {
 		]);
 	});
 
+	/** A sweep in which S1, whose carry from here named `went`, is heard living elsewhere. */
+	const wentSweep = () => {
+		const owner = { session: "S1", address: "S1", state: "ended" as const };
+		addWaiting(folder, item({ id: "went", said: 5, owner }));
+		return sweep(
+			[
+				presence({ session: "ME", quest: LIVE }),
+				presence({ session: "S1", machine: "kestrel" }),
+			],
+			[],
+			{
+				named: () => ({
+					at: NOW - 3_600_000,
+					toDos: toDosToSay([item({ id: "went", said: 5 })]),
+				}),
+			},
+		);
+	};
+	const aside = () => join(folder, "..", "waiting-set-aside");
+
+	it("never writes over a file set aside before it", async () => {
+		mkdirSync(aside());
+		const before = join(aside(), "M6HZ8T-20261203T083000Z.json");
+		writeFileSync(before, "set aside before");
+
+		await sweepWaits(wentSweep(), NOW);
+
+		expect(readFileSync(before, "utf8")).toBe("set aside before");
+		expect(readdirSync(aside()).sort()).toEqual([
+			"M6HZ8T-20261203T083000Z-2.json",
+			"M6HZ8T-20261203T083000Z.json",
+		]);
+		expect(waitingOf(folder, LIVE)).toEqual([]);
+	});
+
+	// Nothing of the person's ends before what holds it stands.
+	it("leaves the copy where it stands when it can't be set aside, and names why in its mark", async () => {
+		writeFileSync(aside(), "no folder");
+
+		await sweepWaits(wentSweep(), NOW);
+
+		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual(["went"]);
+		const mark = JSON.parse(readFileSync(join(folder, ".swept"), "utf8"));
+		expect(mark.unswept).toHaveLength(1);
+		expect(mark.unswept[0].quest).toBe(LIVE);
+	});
+
 	it("sweeps once in a while across the machine, whichever session asks", async () => {
 		addWaiting(folder, item({ quest: DONE }));
 		const heard = [presence({ session: "ME", quest: LIVE })];

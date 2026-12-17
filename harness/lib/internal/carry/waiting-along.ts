@@ -47,8 +47,10 @@
  * that fails after its done file is written leaves the session there
  * with what it raised. That machine's sweep takes the copy away once
  * its own records say the session was carried from it and it hears
- * the item said from another machine
- * (../../../extensions/mesh-workflow/peer/waits-swept.ts).
+ * the item said from another machine, or sets it aside once the
+ * carry's done file names it and the session is heard living
+ * elsewhere (waiting-went.ts,
+ * ../../../extensions/mesh-workflow/peer/waits-swept.ts).
  */
 
 import { existsSync } from "node:fs";
@@ -111,7 +113,7 @@ const UNKEPT = ["check", "signal:file"];
  * session raises, and a bound on what a done file, which a fenced
  * command can write, costs the machine that reads it.
  */
-const WAITING_ALONG = 128;
+export const WAITING_ALONG = 128;
 
 /**
  * The items in `from` that `session` owns, under whichever hypha it

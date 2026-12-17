@@ -392,7 +392,73 @@ export interface SweepJudge {
 	 * none is where this is left out.
 	 */
 	spent?(one: WaitingItem): boolean;
+	/**
+	 * Why an item is set aside, where this machine's own record says
+	 * it went with its session's carry; nothing where it stays. Unlike
+	 * one that is `spent`, nothing here hears it stand where it went,
+	 * so it is moved and never deleted ({@link setAside}).
+	 */
+	aside?(one: WaitingItem): string | undefined;
 }
+
+/** An item a sweep sets aside, and why. */
+interface Aside {
+	readonly item: WaitingItem;
+	readonly why: string;
+}
+
+/** The folder beside `folder` that items set aside are kept in, which no launcher and no presence reads. */
+function setAsideFolder(folder: string): string {
+	return join(dirname(folder), "waiting-set-aside");
+}
+
+/**
+ * Keeps `taken`, items of `quest` a sweep is about to take out of its
+ * file, in a file of their own beside `folder`, named by the quest's
+ * address and the second: each exactly as it stood, in the shape of a
+ * quest's file, so putting one back is a copy, with a line for each
+ * saying which it is, whose, and why it went. It is written before
+ * the quest's file is, and never over a file that stands, so nothing
+ * of the person's ends before what holds it does.
+ */
+function setAside(
+	folder: string,
+	quest: string,
+	taken: readonly Aside[],
+	now: Date,
+): void {
+	const into = setAsideFolder(folder);
+	mkdirSync(into, { recursive: true });
+	const second = now.toISOString().replace(/[-:]|\.\d+/g, "");
+	const text = JSON.stringify(
+		{
+			v: WAITING_VERSION,
+			updated: now.toISOString(),
+			quest,
+			items: taken.map((one) => one.item),
+			why: taken.map(
+				({ item, why }) =>
+					`${quest}:${item.id}, of session ${item.owner?.session ?? "none"} (${item.owner?.address ?? "no address"}): ${why}.`,
+			),
+		},
+		null,
+		2,
+	);
+	for (let nth = 1; ; nth += 1) {
+		const name = `${questAddress(quest)}-${second}${nth === 1 ? "" : `-${nth}`}.json`;
+		try {
+			writeFileSync(join(into, name), text, { flag: "wx" });
+			return;
+		} catch (error) {
+			if (!isRecord(error) || error.code !== "EEXIST" || nth >= ASIDE_TRIES) {
+				throw error;
+			}
+		}
+	}
+}
+
+/** How many names a sweep tries for a file set aside in one second, before it leaves the items where they stand. */
+const ASIDE_TRIES = 16;
 
 /**
  * What `held`, a quest's items, becomes once swept, writing nothing: an
@@ -409,15 +475,25 @@ export function sweptItems(
 	held: readonly WaitingItem[],
 	verdicts: ReadonlyMap<string, Verdict>,
 	judge: SweepJudge,
-): { items: WaitingItem[]; changed: boolean } {
-	if (judge.ended) return { items: [], changed: held.length > 0 };
+): { items: WaitingItem[]; changed: boolean; aside: Aside[] } {
+	if (judge.ended) return { items: [], changed: held.length > 0, aside: [] };
+	const aside: Aside[] = [];
 	const items = withVerdicts(quest, held, verdicts)
-		.items.filter((one) => !judge.spent?.(one))
+		.items.filter((one) => {
+			if (judge.spent?.(one)) return false;
+			const why = judge.aside?.(one);
+			if (why !== undefined) aside.push({ item: one, why });
+			return why === undefined;
+		})
 		.map((one) => sweptItem(one, judge));
 	// Judged by what is left rather than by each step, since a verdict
 	// may ready an item the sweep then puts off again as it was stored
 	// (council 000016, B): a file nothing changes is never written.
-	return { items, changed: JSON.stringify(items) !== JSON.stringify(held) };
+	return {
+		items,
+		changed: JSON.stringify(items) !== JSON.stringify(held),
+		aside,
+	};
 }
 
 /** One item as {@link sweptItems} leaves it. */
@@ -446,6 +522,8 @@ export function sweepWaiting(
 	now = new Date(),
 ): boolean {
 	const found = sweptItems(quest, waitingOf(folder, quest), verdicts, judge);
+	// First, and thrown where it can't be written: the file then stands.
+	if (found.aside.length > 0) setAside(folder, quest, found.aside, now);
 	if (found.changed) write(folder, quest, found.items, now);
 	return found.changed;
 }
