@@ -9,7 +9,7 @@ to its merge gate. The rule in short:
   push. One that loosens the production cloud guard waits for the
   desk's read.
 - A head that changes what happens to an ask of the person's asks
-  the cell that holds an ask's life.
+  the cell that holds the say on an ask of the person's.
 - A sweep or shed that takes from disk what it kept asks the disk's
   owner only where what it takes can't be put back.
 - A head that lets a post in the person's name go where it was
@@ -61,18 +61,28 @@ taken back. That covers the rows `lib/guardian/wanted.ts` lays, kept
 wants, looks with choices, the row a seal holds for the person's
 word, and the rows of a session that has ended.
 
-- **Before the gate** the writer asks the cell that holds an ask's
-  life, by question, with the sha, one sentence of what changes at
-  the person's side, and a count read on the person's laptop of the
-  rows it would change.
-- **The holder answers against five rules:** absence alone never
+- **Before the gate** the writer asks the cell that holds the say
+  on an ask of the person's, by question, with the whole sha, one
+  sentence of what changes at the person's side, and a count read
+  on the person's laptop of the rows it would change.
+- **The holder answers yes or no at that sha,** once it has read
+  the diff there itself, and names the written ruling the answer
+  rests on. A yes says its terms and is withdrawn when the head
+  moves; the writer names it as the head goes to the gate.
+- **The rulings are words of the person's,** or of the cell that
+  keeps what reaches the person. Five of them: absence alone never
   ends an ask; no session rejects the person's row; nothing puts a
   row back unless what it says changed; no bell rings for a row that
   needs no word of the person's; and the person's answer ends an ask
-  everywhere and reaches a session.
-- **Not this holder's:** the code's soundness, the fence, the
-  guards, a token's reach, posts in the person's name and sweeps.
-  Each goes to its own outcome's holder, or to nobody.
+  everywhere and reaches a session. Where none covers a head, the
+  holder asks that cell and the head waits on its ruling.
+- **Not this holder's:** the design of when an ask rises, stays
+  and ends, the order such heads are laid in, and the hourly counts
+  of asks lost unanswered and of answers no session got, which stay
+  with the cell that holds an ask's life; the holder asks it where
+  a head touches them. Nor the code's soundness, the fence, the
+  guards, a token's reach, posts in the person's name and sweeps:
+  each goes to its own outcome's holder, or to nobody.
 
 ## A Sweep or Shed
 
@@ -113,8 +123,10 @@ address is written here. The four are named by what they own:
 
 - **The risk desk:** reads each head on the fence, the guards, the
   secret scrub and where a token may go, and records its risk.
-- **The cell that holds an ask's life:** holds the design of when an
-  ask of the person's rises, stays and ends.
+- **The cell that holds the say on an ask of the person's:**
+  answers yes or no, at its sha, each head that changes when a row
+  of the person's rises, rings, is held, kept, returns or is taken
+  back. It builds none of them.
 - **The disk's owner:** accounts for what the machines keep on disk
   and what takes it away.
 - **The person's steward:** keeps the person's work system and

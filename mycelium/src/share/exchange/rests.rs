@@ -222,7 +222,7 @@ impl Exchange {
                 told_untrue, cut_said, beside_as, apart_beside, unseen_said, readme_ended,
                 stands_over, full, long, waited, settled, held_journeys, rehashed,
                 whole_refused, users, mover, take_up_wait, refused, stopped_holds,
-                stopped_said, ended_said, unnamed, refused_holds, living_there, named,
+                stopped_said, ended, unnamed, refused_holds, living_there, named,
                 worker, undeclared, beside, held_back, ungiven_holds, whole, passed_over,
                 unsaid_told, gates, outbox_said, outbox_hashes, outbox_failed, made, record,
                 given_said, judge, linked, cuts, reached, reaches_said, judged, rest,

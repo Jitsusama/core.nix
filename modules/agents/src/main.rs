@@ -734,9 +734,10 @@ fn serve(args: Args) -> Result<(), Failure> {
         // of a core (perf, 2026-12-02).
         let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
         let began = turns.turned(Instant::now());
-        // What the fleet says of itself is made at most once a second;
+        // What the fleet says of itself is made at most once a second,
+        // how its sessions do whole only as a watch is next told of it;
         // what Joel asks, and all that's heard just after, at once.
-        let heard = (&mut still, &mut floor);
+        let heard = (&mut still, floor.paced_by(&shared));
         // What was heard is weighed with the inputs held for writing, the
         // one time a search waits on the loop: it makes none of the rows.
         // All that follows reads them, beside whatever search is asked.
@@ -748,8 +749,8 @@ fn serve(args: Args) -> Result<(), Failure> {
             turns.places_alone(mycelium.serve_moved(&shared, &inputs), Instant::now());
             continue;
         };
-        let moved = served.take(turns.timed(Part::Making, || inputs.made()));
-        turns.made(&moved, ahead, Instant::now());
+        let moved = served.take(turns.timed(Part::Making, || inputs.made_by(&mut floor, &served)));
+        turns.made(&moved, (ahead, floor.whole()), Instant::now());
         // The landings are read again only once they were made again, and
         // only what moved is told: 4,997 of them, read and cloned at every
         // move, kept the daemon at 49% of a core (perf, 2026-11-16). Made

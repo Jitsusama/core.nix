@@ -132,6 +132,8 @@ mod notices_plain;
 #[cfg(target_os = "linux")]
 mod opens;
 mod pace;
+#[cfg(target_os = "linux")]
+mod pain;
 mod parked;
 mod parked_wakes;
 mod pass;

@@ -13,10 +13,13 @@ use super::ground::{Disk, Ground};
 use super::landing::land;
 use super::lines::{self, Answered, Chunk, Part, Sent, sum_of};
 
+mod dialled;
 mod gone_on;
 mod judged;
 mod landed;
 mod left;
+mod resumed;
+mod sent;
 mod served;
 mod words;
 
