@@ -14,12 +14,29 @@
 //! while any is so the node doesn't act. Else it acts where it is
 //! first by name among itself and those that look still.
 //!
+//! A node says too whether root armed it to act or it only looks,
+//! and one that only looks asks no machine anything. So a node that
+//! says it is armed reads past each that says it only looks: it
+//! stands down to none of them and waits on none, since one first
+//! by name would else leave every machine up. One that says it only
+//! looks stands down to any it hears that doesn't say so, whatever
+//! their names. A node from before the word says nothing of arming
+//! and may be armed, and a node whose own record says nothing of it
+//! judges all by name.
+//!
 //! What it costs: a node sees a word only at a look of its own, and
 //! only of a machine whose record its store holds, which is one its
 //! own link reaches; so two that don't hear each other both act. A
 //! node just started waits on each record it has met and not yet
 //! judged, [`HEARD_WITHIN`] at the most, and one that hears no other
 //! acts at its first look.
+//!
+//! A node that is armed says beside it the machines it cordons, each
+//! one it means to empty ([`StopsAndStarts::cordons`]), so that every
+//! node that hears it turns new work from them as it does: its word
+//! is advice to placement, as the mark `cordoned` is, and a node
+//! believes it only of a machine whose own record names the sayer as
+//! its maker.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -29,13 +46,21 @@ use serde::Serialize;
 use tokio::time::Instant;
 
 use super::Machine;
+use crate::node::demand::names_a_machine;
 
 /// How long a node's word of when it last looked may stand unchanged
 /// before the node that judges takes it as silent.
 pub const HEARD_WITHIN: Duration = Duration::from_secs(180);
 
+/// How many machines a node's word says it cordons at the most, and
+/// how many of them a reader takes.
+const CORDONS_MOST: usize = 8;
+
 /// What tells the log of the word said in a way that isn't read.
 const WHAT: &str = "a machine's word that it stops and starts machines";
+
+/// What tells the log of a word of arming that isn't read.
+const WHETHER: &str = "whether a machine's node that looks is armed";
 
 /// That a machine's node looks at what it would stop or start, as
 /// it says in its machine's record: today a node a hand gave the
@@ -43,15 +68,56 @@ const WHAT: &str = "a machine's word that it stops and starts machines";
 /// provider's sign-in and has the stopping and starting of machines
 /// on. The node lays it as it measures its own machine, and
 /// measuring says none otherwise.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct StopsAndStarts {
     /// When it last looked, by its own clock: a reader's to show,
     /// and held against no clock by any node.
     pub looked: Timestamp,
+    /// Whether root armed it to act on what it looks at, as it
+    /// says itself: no while it only looks, and none said by a node
+    /// from before the word, which may be armed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub armed: Option<bool>,
+    /// The machines it cordons, each one it means to empty and then
+    /// stop, by name: left out where there is none. Said only by a
+    /// node root armed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cordons: Vec<String>,
+}
+
+impl StopsAndStarts {
+    /// The word of a node that last looked at `looked` and cordons
+    /// `cordons`, the first [`CORDONS_MOST`] of them, saying nothing
+    /// of whether it is armed.
+    #[must_use]
+    pub fn cordoning(looked: Timestamp, mut cordons: Vec<String>) -> Self {
+        cordons.truncate(CORDONS_MOST);
+        Self {
+            looked,
+            armed: None,
+            cordons,
+        }
+    }
+}
+
+/// The machines `said`, another node's word, names under `cordons`:
+/// each that is text and could be a machine's name, the first
+/// [`CORDONS_MOST`] of them, and none where it says no list. What
+/// could be no name is passed over, so a record passes on no words
+/// a machine chose but a name.
+fn cordons_said(said: &serde_json::Value) -> Vec<String> {
+    let named = said.get("cordons").and_then(serde_json::Value::as_array);
+    (named.into_iter().flatten())
+        .filter_map(serde_json::Value::as_str)
+        .filter(|name| names_a_machine(name))
+        .take(CORDONS_MOST)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The word as its record says it: when it looked under one key,
-/// left out by the record where there is none.
+/// whether it is armed under another and the machines it cordons
+/// under a third, each left out by the record where there is none.
 pub(super) fn serialize<S: serde::Serializer>(
     word: &impl Serialize,
     to: S,
@@ -64,8 +130,11 @@ pub(super) fn serialize<S: serde::Serializer>(
 /// costs its record only this, never the whole machine, and the log
 /// is told ([`super::known_here::misshapen`]). The instant is kept as
 /// the instant it is, never as the text that said it, so a record
-/// passes on no words a machine chose. A word that can't be read at
-/// all is none said too, where [`crate::heard::word`] reads it apart.
+/// passes on no words a machine chose. The machines it says it
+/// cordons are kept beside it ([`cordons_said`]). A word that can't
+/// be read at all is none said too, where [`crate::heard::word`]
+/// reads it apart. Whether it is armed is kept where it is a yes or
+/// a no, and is unsaid otherwise, of which the log is told too.
 pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<StopsAndStarts>, D::Error> {
@@ -77,7 +146,23 @@ pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
         crate::heard::misread::lost("stops_and_starts", &said);
         super::known_here::misshapen(WHAT, &said, "reads as none said");
     }
-    Ok(looked.map(|looked| StopsAndStarts { looked }))
+    let cordons = cordons_said(&said);
+    Ok(looked.map(|looked| StopsAndStarts {
+        looked,
+        armed: armed(&said),
+        cordons,
+    }))
+}
+
+/// Whether the node that `said` the word says it is armed: none
+/// where it says nothing of it, and none, the log told, where what
+/// it says is no yes or no.
+fn armed(said: &serde_json::Value) -> Option<bool> {
+    let armed = said.get("armed")?;
+    if !armed.is_boolean() {
+        super::known_here::misshapen(WHETHER, armed, "reads as unsaid");
+    }
+    armed.as_bool()
 }
 
 /// How another node that says it stops and starts machines stands to
@@ -98,6 +183,8 @@ pub enum Seen {
 struct Met {
     /// When its node said it last looked.
     looked: Timestamp,
+    /// Whether its node said it is armed, as its word last said.
+    armed: Option<bool>,
     /// When the judging node first saw the machine say the word.
     first: Instant,
     /// When the judging node last saw the word change, where it has.
@@ -152,21 +239,25 @@ impl Looks {
         self.began.get_or_insert(now);
         let mut before = std::mem::take(&mut self.met);
         for machine in machines {
-            let met = match (machine.stops_and_starts, before.remove(&machine.name)) {
-                (Some(StopsAndStarts { looked }), Some(met)) if met.looked == looked => Met {
+            let said = (machine.stops_and_starts.as_ref()).map(|said| (said.looked, said.armed));
+            let met = match (said, before.remove(&machine.name)) {
+                (Some((looked, armed)), Some(met)) if met.looked == looked => Met {
+                    armed,
                     says: true,
                     held: now,
                     ..met
                 },
-                (Some(StopsAndStarts { looked }), Some(met)) => Met {
+                (Some((looked, armed)), Some(met)) => Met {
                     looked,
+                    armed,
                     changed: Some(now),
                     says: true,
                     held: now,
                     ..met
                 },
-                (Some(StopsAndStarts { looked }), None) => Met {
+                (Some((looked, armed)), None) => Met {
                     looked,
+                    armed,
                     first: now,
                     changed: None,
                     says: true,
@@ -200,23 +291,37 @@ impl Looks {
 
     /// What the node on `own` reads at `now` of whether it is the
     /// one to act: the whole of it in one reading, so none asks who
-    /// acts and leaves out that the node listens still.
+    /// acts and leaves out that the node listens still. It reads
+    /// whether it is armed itself from what `own`'s record says
+    /// among those met: armed, it reads past each that says it only
+    /// looks; only looking, it stands down to any it hears that
+    /// doesn't say so; and where its own record says nothing of
+    /// arming, or isn't met, it judges all by name.
     #[must_use]
     pub fn judged(&self, own: &str, now: Instant) -> Judged {
-        let seen = self.seen(now);
         let listens =
             (self.began).is_none_or(|began| now.saturating_duration_since(began) < HEARD_WITHIN);
+        let said = |name: &str| self.met.get(name).filter(|met| met.says);
+        let armed = said(own).and_then(|met| met.armed);
+        let only_looks = |name: &str| said(name).is_some_and(|met| met.armed == Some(false));
+        let mut seen = self.seen(now);
+        if armed == Some(true) {
+            seen.retain(|(name, _)| !only_looks(name));
+        }
         let others = || seen.iter().filter(|(name, _)| name != own);
+        let heard = || others().filter(|(_, seen)| *seen == Seen::Heard);
+        let may_act = (armed == Some(false))
+            .then(|| heard().find(|(name, _)| !only_looks(name)))
+            .flatten();
+        let before = heard().find(|(name, _)| name.as_str() < own);
         Judged {
             listens,
-            acts: !listens && acts(own, &seen),
+            acts: !listens && may_act.is_none() && acts(own, &seen),
             unknown: others()
                 .filter(|(_, seen)| *seen == Seen::Unknown)
                 .map(|(name, _)| name.clone())
                 .collect(),
-            yields_to: others()
-                .find(|(name, seen)| *seen == Seen::Heard && name.as_str() < own)
-                .map(|(name, _)| name.clone()),
+            yields_to: may_act.or(before).map(|(name, _)| name.clone()),
         }
     }
 }
@@ -237,7 +342,8 @@ pub struct Judged {
     /// order of their names: any one keeps it from acting.
     pub unknown: Vec<String>,
     /// The machine it stands down to: the first by name that it
-    /// hears and that is before its own.
+    /// hears and that is before its own, or for a node that only
+    /// looks, the first it hears that may be armed.
     pub yields_to: Option<String>,
 }
 

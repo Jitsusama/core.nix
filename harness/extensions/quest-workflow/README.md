@@ -55,7 +55,15 @@ shipped and tested.
   minted.
 - **Priority and rank**: `promote`, `demote`, `drive`,
   `park`, `defer`, `top`, `bottom`, `bump`, `sink`,
-  `before`, `after`, `renumber`.
+  `before`, `after`, `renumber`. The hypha tool offers none
+  of the seven that rank one quest above another, since a
+  hypha keeps a growth and no place in a queue; the name the
+  tool had still takes them.
+- **Ties**: `tie` keeps on a quest's front matter the quests
+  it is tied to, each by its cause (`fuses`, `nourishes` or
+  `draws`), `untie` takes one off, and `tie` with no `ref`
+  reads the web around a quest from both ends
+  (`ties/tie.ts`).
 - **The machine's queue**: `queue-first` marks the quest `id`
   names with `queue: first`, so its sessions' builds and checks go
   ahead of other agents' bulk work; `queue-normal` takes it off.
@@ -84,28 +92,21 @@ shipped and tested.
   the sweep previews. The list of actions that preview is
   in `dry-run.ts`.
 - **Aliases**: `alias-add`, `alias-remove`.
-- **Orchestration**: nothing writes the `orchestrator` mark:
-  `orchestrate` refuses and names `works-to` (Works to, below),
-  and `unorchestrate` clears a mark the quest `id` names, else
-  the loaded one, still carries from before 16 December. While
-  one carries it, the session with that quest loaded
-  orchestrates every quest below it, up to the next marked one;
-  those sessions name it in presence as `orchestratedBy`, with
-  nothing else wired. Each
-  of those sessions starts with the marked quest's Context
-  section in its prompt, as its standing rules, and is told
-  once when that section changes, unless its own quest names
-  a Context to work to (Works to, below), which it reads in
-  their place. One that names none is told, after the rules,
-  that they are there by the mark, a road being taken out,
-  and how to keep them by naming that quest itself. A quest
-  whose README says `context-stands: true` adds its own
-  Context after them. Every
-  open marked quest is listed, parents first, in
-  `orchestrators.json` in quest-workflow's state folder (its
-  id, address, short name, title and parent), looked at again
-  after each quest action and at session start, so the
-  desktop can offer one that has no session.
+- **Orchestration**: nothing writes the `orchestrator` mark and
+  no session answers to one: `orchestrate` refuses and names `works-to`
+  (Works to, below), and `unorchestrate` clears a mark the
+  quest `id` names, else the loaded one, still carries from
+  before 16 December. A marked quest's session leads nobody:
+  presence names no session above another, and a session
+  reads a Context as its standing rules only from the quest
+  its own README names (Works to, below), with its own after
+  it where its README says `context-stands: true`. A mark
+  hands none down. No
+  marked quest is listed for the desktop: an
+  `orchestrators.json` an earlier install left in
+  quest-workflow's state folder is emptied at the next quest
+  action or session start, kept in its place for whoever
+  watches it, and written never after.
 - **Mission**: `mission` states what the cell of the quest `id`
   names, else the loaded one, is for and what ends it, in the
   quest's README: `note` is the purpose in one sentence, `until`
@@ -191,37 +192,10 @@ shipped and tested.
   machine holds no README of is refused, and a carry takes
   that README with the quest's own.
 
-- **The node's record of an orchestration**: a session with an
-  open marked quest loaded tells the mycelium node it heads that
-  quest and orchestrates each open quest it is nearest above
-  (`mycelium orchestrates`, `orchestration/claim.ts`), at session
-  start, after each quest action, and at a turn's start once the
-  quest changed, or five minutes after it last sent a claim or a forget, by
-  a turn or a timer that looks each minute, when it says the claim
-  again in case the node let it lapse. Between those, a claim the node last recorded for
-  this session is not asked again, and one it refused or never
-  answered waits five minutes, each ask on its own wait. Loading a
-  quest that orchestrates nothing forgets the claim, so does a
-  conversation ending by a quit or a swap (not a reload or a park),
-  whose end sends that forget at once, beside any ask still in
-  flight, and waits up to 1.5 s for its answer, and a session that
-  starts with nothing to claim forgets once, for a claim made before
-  a reload. A refusal leaves the node holding what it held, so a
-  quest headed before, or one an earlier session claimed, is then
-  forgotten, and the claim asked again once an earlier session's is.
-  A keeper's first claim, refused, forgets what it held before and
-  is asked once more at the first turn or tick from half a minute
-  on, so within about a minute and a half, since a swap's successor
-  can reach the node ahead of its predecessor's forget. The node
-  refuses a quest another session heads or lists, and each refusal
-  is logged once, on one line, as a warning in the system journal,
-  tagged `pi`. The node takes the session from the asking process's
-  `PI_SESSION_ID`, so any process of the account, an agent's shell
-  among them, could claim or forget for another session: the claim
-  routes messages, and is no lock. Asks run one at a time with the
-  session's own environment, from `/` rather than the session's
-  folder, at most one waiting, and none after the session shuts
-  down. Without a node socket nothing is asked.
+- **The node is told of no orchestration**: until 16 December a
+  session with a marked hypha loaded told the mycelium node which
+  hyphae it headed (`mycelium orchestrates`), every five minutes.
+  Nothing asks it now, and a claim a node still holds lapses there.
 - **What a session is doing**: after each quest action, each
   write to the focused plan and each start, it says (through
   `lib/internal/quest/sessions/doing.ts`)
@@ -233,7 +207,7 @@ shipped and tested.
 - **Quest index**: every open quest is listed the same way in
   `quests.json` beside it, for the launcher's Agents place:
   its id, address, short name, title, Summary, kind, status,
-  priority, rank, parent, the address of its orchestrator, its
+  priority, rank, parent, its
   documents with their stages, its attached sessions, `resume`
   (the session a closed quest reopens in, its folder, and `at`,
   when it was last live by its log or its presence), `start`
@@ -249,8 +223,9 @@ shipped and tested.
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
-  nothing, as any start does; the launcher's Orchestrate still
-  sets it until the launcher drops that entry.
+  nothing, as any start does: the variable is taken out of its
+  environment and read by nothing. The launcher's Orchestrate
+  still sets it until the launcher drops that entry.
 - **Sessions**: `session-attach`, `session-detach`,
   `session-rename`, `session-audit` (report any session active on
   more than one quest). Loading a quest, and each start on one,
@@ -280,7 +255,21 @@ shipped and tested.
   `tree-release` from a session outside it, and `session-detach`
   for an attached record whose session is already gone. A
   `tree-release` reads every quest afresh, so on a host whose disk
-  is slow it is refused until the read answers. A conclude or a retire of the
+  is slow it is refused until the read answers. A `tree-release`
+  of a tree whose folder is already gone also clears the entry its
+  repository still keeps for it, that one alone, where the tree's
+  repository, the one the session stands in or that of another
+  tree of the quest lists it; its branch stays, and the quest need
+  hold no record of the tree (`verbs/tree-ended.ts`). An entry
+  locked by hand, or by a cut within the hour, stays. Short of
+  cutting a tree at the same path again, nothing else a session
+  may run clears one: a prune takes every gone tree's entry in the
+  repository and is refused. Gone is the folder not standing at
+  that path, as git judges it, so a tree moved by hand and never
+  repaired, or one on a disk not mounted, loses its entry and the
+  staged work that entry holds, as a prune would take it; an entry
+  at a commit on no branch has that commit said whole in the
+  answer, since the entry was its only name. A conclude or a retire of the
   loaded quest tells the provider of each tree it prunes that the
   tree's work has `ended`, and so does a `tree-release` with no
   force of a tree whose quest reads sealed (`verbs/tree-ended.ts`):
@@ -350,7 +339,17 @@ shipped and tested.
   a git tree the quest has no record of adopts it first, as
   `tree-adopt` would, refusing one another quest holds or a
   repository's main checkout, since adding a zone changes nothing
-  already checked out.
+  already checked out. Neither verb asks force for a main checkout
+  the session asked the work tool for, which is what that tool's
+  tree is wherever it is a clone of its own, as on a cloud machine:
+  nobody shares it, and the guard cost such sessions 5 refusals in
+  2 of them in a day, to 17 December. The working layer says whose
+  a tree is, over the bus (`own-tree.ts`), by the reading a
+  `work` call that names no tree chooses among; a snapshot, a
+  carried tree, another session's tree and any other main checkout
+  are refused unforced as before, and so is one another quest
+  holds. The write gate's own adoption does not ask, so a write
+  into such a tree the quest has not adopted goes ahead untracked.
 - **Terminal spawn**: `spawn`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and
@@ -397,8 +396,9 @@ shipped and tested.
   showing it with no pi left under it is closed: the holder's, and
   any kitty window marked `pi_session=<id>`. A window it opens
   itself ends with its pi (`exec`), carries that mark, and sits
-  on its orchestrator's workspace, the orchestrator's window first
-  and its sessions after it by title (`window-place.ts`). Off
+  on the workspace of the window the session last had, else its
+  asker's, by title among the windows there, none kept first
+  (`window-place.ts`). Off
   Linux, and with `PI_SETTLE=off`, as the tests set, it settles
   nothing.
 - **Reopen through the launcher**: `reopen-sessions` with `force`
@@ -575,12 +575,14 @@ shipped and tested.
   a spawn's open waits that long anywhere, rather than leave its
   outcome unknown. Its log lines end `(headless, N ms)`.
 - **Start into a host**: `startHost` in the same section (`off`, the
-  default, or `attended`) sends the launcher's own Start a Session and
-  Orchestrate to the attended host, apart from `spawnHost`, since a
+  default, or `attended`) sends the launcher's own Start a Session
+  to the attended host, apart from `spawnHost`, since a
   person's own sessions move only by their choice. The launcher asks
-  `scripts/spawn-decide.ts --start [--orchestrate] [--model M]` in the
+  `scripts/spawn-decide.ts --start [--model M]` in the
   quest's folder with the quest to load, with the same lines and exits
-  as a spawn's. A start goes to the host only with the setting on and
+  as a spawn's. Its Orchestrate entry asks the same with
+  `--orchestrate`, which the script takes and reads nowhere until
+  the launcher drops the entry. A start goes to the host only with the setting on and
   the host listening; the conversation opens idle on its quest,
   marked as nothing whichever started it, told nothing, since the
   person types first. On `hosted <host> <session>` the launcher opens its viewer at
@@ -855,7 +857,13 @@ while it waits its turn leaves without running.
   is the account's alone, and to `/tmp/pi-quest-<ID>` elsewhere: a
   link to the loaded quest's scratch folder's `tmp/`, out of a
   `/tmp` anything may empty, and laid alone in the fence's runtime
-  folder, so nothing fenced plants another. `GOCACHE` and
+  folder, so nothing fenced plants another. Where `PI_QUEST_WORKSPACES`
+  names another store for the scratches, as a cloud room does, that
+  store is its node's group's to write, so the link leads to
+  `quest-temp/<ID>/` in the cache folder instead: a folder of the
+  account's alone that no group can write, nor any folder above it,
+  which conclude and retire remove with the scratch and a carry
+  takes nothing of. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
   disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
@@ -915,7 +923,17 @@ while it waits its turn leaves without running.
   in `query` that no item reads list the lines holding them
   instead (`a|b` for either), each with its section and its
   number in the file for a `read` with an offset; a bare
-  number is only ever an item. With
+  number is an item wherever the document has any, and words
+  to find in one with none. The search reads the front
+  matter too, said as what a line found there sits under. A
+  README's search reads its
+  hypha's Journey too, file by file under
+  `attachments/journey/` and the two whole files from
+  before, since a README's Journey section only points
+  there: each line found is listed under its file with its
+  number there, its entry's stamp and the part of the entry
+  that holds the words. A search of a plan that finds no
+  line names the call that searches the Journey. With
   neither an id nor either of those, `show` projects the
   quest as before. Plans grow past 400 KB, mostly as notes
   under done items, and sessions hunted them with grep and
@@ -934,7 +952,13 @@ while it waits its turn leaves without running.
   that machine in turn: it answers the quest's record, its
   documents by name and its README's outline, one section or
   item with `title` or `query`, and a document of a quest
-  shown this way by that document's id. Nothing is laid on the
+  shown this way by that document's id. A node is asked by a
+  long id alone, so a tag no folder here ends in is given the
+  one long id ending in it that the session holds, asking
+  nothing: a quest it was shown this way, the one such a
+  record sits under, or the one a cell the mesh shows is on.
+  With none, or two, the refusal says to give the long id.
+  Nothing is laid on the
   room's disk and no verb that edits takes such an id; `load`
   keeps its own refusal and says where such a quest is read,
   asking nothing, and names word for word the share that lets
@@ -942,7 +966,19 @@ while it waits its turn leaves without running.
   --seat`), since a share without `--seat` gives it to read
   only. The ask is made after the tool's shared
   turn, since a node may wait a minute and three quarters on
-  the machine it hangs from, and a stopped call ends it. A
+  the machine it hangs from, and a stopped call ends it.
+  Words searched in such a quest's README are searched in its
+  Journey too (`lib/internal/quest/documents/far-journey.ts`):
+  the node lists the
+  quest's attachments under the name `attachments` and
+  answers each file by name, so the Journey's files are asked
+  for one by one, the newest day first, 40 at the most and
+  none after an ask that failed. Where the node gives no
+  list, a list that leaves files unnamed, no text of a file
+  or more files than are asked for, the answer counts what
+  was not read and names `mesh_recall` with the words sought,
+  and says only of the part that was read that it holds
+  nothing. A
   refusal says the node's own words, on one line; a node from
   before the ask leaves the room's own refusal as it was. A
   list or a `find` is still the room's own files alone. On a
@@ -1056,7 +1092,16 @@ while it waits its turn leaves without running.
   two readings. And a hypha a cell asked for is held as theirs
   where a line of their own stands in the log of the session
   that closes it, so work they took up after it was made is not
-  closed without them. Where a
+  closed without them. One whose record names nobody at all is
+  theirs too, but a row for it rings them, and on a worker
+  machine a cell begun for another cell's need makes such a
+  record. So there its node is asked, as it closes, whether
+  they asked the session's start or stood behind it: where it
+  says so, or a line of theirs stands in the session's log, the
+  close is held for their word; else it neither closes nor
+  raises a row, and its session is told to write who asked
+  into the record, or to say what is open to the cell that
+  started it. With no worker socket it is held as before. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
   (each asked of its host as the quest concludes, so one merged
@@ -1077,9 +1122,24 @@ while it waits its turn leaves without running.
   row. With a
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
-  a later reason in place of an earlier, answered
+  answered
   Autolyse It (or Regress It) or Keep It Open, and the session
-  is told the answer. The row is kept in a file of its session
+  is told the answer. It is one ask: a close tried again keeps
+  its row, its start and the reason first said, and is raised in
+  place only where what is open, or what a retire closes, has
+  changed, since on 17 December a retire raised three rows in
+  four minutes. A line they type that is no yes is kept as their
+  answer, as Keep It Open is, for half a day: the same call
+  raises no row and is told they wrote. Their word still reaches
+  it (`sessions/left-close.ts`): the first refusal has the
+  session tell them a yes as their next line closes it, and their
+  next line once that run has ended on a reply, where a yes,
+  takes it with no row (after a run stopped or failed no yes is
+  awaited); and a close tried
+  inside a run a line of theirs began puts the row that line
+  lowered back as it was, with no bell, for their press. Each
+  such line of theirs is written whole in the hypha's Journey.
+  The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
   raised again dated and worded as it was, and answered once.
@@ -1258,12 +1318,21 @@ started where its folder lies in or holds such a place opens in its
 quest's workspace, as for any place the fence hides; where the rows
 can't be read its folder stays, and its own sandbox says why.
 
-Two more keys name what the package holds no name of, and
+Three more keys name what the package holds no name of, and
 `quest config` says each on a line of its own. `changeHost` is the
 host the machine's changes live on
 (`lib/internal/workplace/change-host.ts`): a host's name in lower
-case, with no scheme, port or path. The fence asks mint for that
-host's token and hands it to fenced commands. `tokenCommand` is the
+case, with no scheme, port or path. The fence asks for that host's
+token outside and hands it to fenced commands. `changeHostToken` is
+how (`lib/internal/workplace/change-host-token.ts`): the program
+that prints the token, as a bare name looked for in `/usr/local/bin`
+alone, with the words before the host, the word after it that asks
+for a fresh one, and the two variables a fenced command reads the
+token and the host from, one ending `_TOKEN` and one `_HOST`,
+neither a name the fence itself sets or leaves out. The program
+must print a JWT that names its expiry. Untold, the token is asked
+as it was before a config could say, and the report says by which
+program; unread, none is handed on. `tokenCommand` is the
 launcher's command that prints a host's gateway key
 (`lib/internal/workplace/token-command.ts`): a list of 1 to 16 plain
 words, its program first, as a bare name or a path from the root,
@@ -1271,23 +1340,23 @@ which `host/service` runs as written, by no shell, where its
 environment holds no key. The report says that command by its
 program and how many words follow it, never the words.
 
-Both are read from the home folder's own config alone
+All three are read from the home folder's own config alone
 (`lib/internal/workplace/own-config.ts`), as `hidden` is, and only
 where no link on the way to the file strays from the home's
 `.config`, which the fence keeps read-only, by the rule the fence's
-own reader of that file holds to: one names a host a token is asked for and the
-other a program run as the person outside every fence, so neither
-comes from a config home the process names or from a file reached
-through a link out of the settings, and the report says so of one
-that is. Neither is refused for: a machine told no host, or one that
-can't be read, is handed no token, and a host told no command
+own reader of that file holds to: one names a host a token is asked
+for and the other two a program run as the person outside every
+fence, so none comes from a config home the process names or from a
+file reached through a link out of the settings, and the report says
+so of one that is. None is refused for: a machine told no host, or
+one that can't be read, is handed no token, and a host told no command
 resolves no key and says which setting names one. A host told a
 command as it starts keeps it, so a changed one waits for the host's
 restart; a host told none reads the config again at each request
 until a command it names prints a key, and again once that command
 fails or the gateway refuses that key, so a first one needs no
-restart. A changed host
-is heard at the fence's next ask of mint, within a quarter hour.
+restart. A changed host, or a changed way of asking for its token,
+is heard at the fence's next ask, within a quarter hour.
 
 ### A Room's Sessions Lie Beside the README
 

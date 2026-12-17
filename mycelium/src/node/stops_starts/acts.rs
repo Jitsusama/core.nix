@@ -46,7 +46,7 @@ use tokio::time::Instant;
 
 use super::super::{Shared, rests, still_asked};
 use super::armed::{ARMED, May, Outside};
-use super::{Line, keep_as, starts};
+use super::{Line, keep_as, starts, timed};
 use crate::balance::Act;
 use crate::facts::{self, Readiness};
 use crate::link;
@@ -71,7 +71,7 @@ const AHEAD_MOST: i64 = 60;
 
 /// What a record gone old, or said by a machine out of reach, is
 /// named among what keeps a machine up.
-const OLD: &str = "old";
+pub(super) const OLD: &str = "old";
 
 /// Why a line isn't kept in a day's file that holds all it may.
 const FULL: &str = "its day's file is full";
@@ -103,11 +103,38 @@ impl Acting {
         true
     }
 
+    /// Whether an asking of `machine` is under way, so a start at
+    /// need begins none beside it.
+    pub(super) fn asks(&self, machine: &str) -> bool {
+        let asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.asking.as_deref() == Some(machine)
+    }
+
+    /// The machine whose asking is under way, and those whose last
+    /// asking ended inside [`ASKED_AGAIN_AFTER`] of `now`: what a
+    /// look reads to say what holds a start ([`super::unstarted`]).
+    pub(super) fn held(&self, now: Instant) -> (Option<String>, Vec<String>) {
+        let asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let lately = |ended: &Instant| now.saturating_duration_since(*ended) < ASKED_AGAIN_AFTER;
+        let ended = asked.ended.iter().filter(|(_, ended)| lately(ended));
+        (
+            asked.asking.clone(),
+            ended.map(|(machine, _)| machine.clone()).collect(),
+        )
+    }
+
     /// Ends the asking of `machine` at `now`.
     pub(super) fn end(&self, machine: &str, now: Instant) {
         let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         asked.asking = None;
         asked.ended.insert(machine.to_owned(), now);
+    }
+
+    /// Lets go of the asking under way and keeps no end of it, so
+    /// its machine may be asked again at once: for one begun only
+    /// to judge whether an asking is to be made.
+    pub(super) fn let_go(&self) {
+        (self.0.lock().unwrap_or_else(PoisonError::into_inner)).asking = None;
     }
 }
 
@@ -244,7 +271,7 @@ impl<S: Store> Shared<S> {
             .and_then(|read| read.map_err(|error| error.to_string()))
             .map_err(|error| format!("its book of makes can't be read: {error}"))?;
         if link::copies::says_its_name(&self.store, machine) {
-            return Err("it keeps copies of the quests this machine shares".to_owned());
+            return Err("it keeps copies of the hyphae this machine shares".to_owned());
         }
         let made = (standing.made.into_iter().rev()).find(|made| made.machine == machine);
         if let Some(made) = made {
@@ -298,7 +325,8 @@ impl<S: Store> Shared<S> {
     /// Asks `machine`'s provider to stop it where it is this node's
     /// to stop, `outside` being what the arming file says of one its
     /// book doesn't hold, and nothing is there, judged as the asking
-    /// is made.
+    /// is made. How long its provider's call took is a line of the
+    /// node's timings ([`timed::stopped`]).
     pub(super) async fn stop_held_nothing(
         &self,
         machine: &str,
@@ -312,15 +340,22 @@ impl<S: Store> Shared<S> {
         if !keeps.is_empty() {
             return Ended::Kept(keeps);
         }
-        match made::stop(&how.provider, &how.place, &how.asker).await {
+        let began = Instant::now();
+        let ended = match made::stop(&how.provider, &how.place, &how.asker).await {
             Ok(()) => Ended::Stopped,
             Err(refused) => Ended::Refused(refused),
+        };
+        let took = (began.elapsed(), Timestamp::now());
+        if let Some(line) = timed::stopped(&ended, (machine, &self.machine), took) {
+            self.keeps_timed(line).await;
         }
+        ended
     }
 
     /// One asking to stop `machine`, begun by a look: made, its end
     /// told the node's log and kept as a line of the day's file in
-    /// `folder`, and laid in `acting` so the next may begin.
+    /// `folder`, and laid in `acting` so the next may begin. A
+    /// machine stopped is cordoned no longer, where it was.
     pub(super) async fn asks_stop(
         self,
         (machine, outside): (String, Option<Outside>),
@@ -331,6 +366,7 @@ impl<S: Store> Shared<S> {
         acting.end(&machine, Instant::now());
         if ended == Ended::Stopped {
             starts::stopped_now(&folder, &machine).await;
+            self.demand.uncordon(&machine);
         }
         said!("{}", ended.said(&machine));
         let at = Timestamp::now().to_string();

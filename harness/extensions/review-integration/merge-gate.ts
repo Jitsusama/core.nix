@@ -44,10 +44,11 @@
  * slow one doing its work.
  *
  * A gate reads the head onto the base as it was, so where the base is
- * on origin is read before and after (`baseTip`), and offer-merge.ts
- * refuses when it moved: core.nix's main has no branch protection to
- * refuse two gated merges overlapping, and the longer a gate the wider
- * that window.
+ * on origin is read before and after (`baseTip`), and a read the base
+ * moved a path of the change's under is no yes to merge on
+ * (tools/offer-gate-reads.ts): core.nix's main has no branch protection
+ * to refuse two gated merges overlapping, and the longer a gate the
+ * wider that window.
  *
  * A forge that lands a change through a queue puts it onto its main's
  * newest tip itself, and runs its own checks there, so comparing the
@@ -93,11 +94,40 @@ const NOT_FOUND = 127;
 const GATE_KEYS = new Set(["command", "minutes", "base"]);
 
 /**
- * The forges whose merges go through a queue onto main's newest tip, by
- * the repo key's part before its colon: Delta, whose merge queue lands
- * World's changes.
+ * The forges whose changes a queue lands, as this gate knew them
+ * before a provider could say so of itself ({@link queueLands}), by
+ * the repo key's part before its colon. It is here so that a provider
+ * older than that reader, which can't yet say `landsByQueue`, keeps
+ * the gate it had: without it every merge there would be refused for
+ * a base its gate must not read. It is the one place the package
+ * still names such a forge, and it goes once the provider that
+ * serves that forge says so on every machine.
  */
-const QUEUED_FORGES = new Set(["delta"]);
+export const QUEUE_LANDS_BEFORE: ReadonlySet<string> = new Set(["delta"]);
+
+/** The one thing read of what a provider declares of itself. */
+interface SaysOfQueue {
+	readonly authoring?: { readonly landsByQueue?: boolean };
+}
+
+/**
+ * Whether a queue lands every change of `repo`, a repo key, so its
+ * gate may say its base is queued: the base is then not read before
+ * the gate and after it, since a queue lands the change on the newest
+ * tip whatever moved meanwhile.
+ *
+ * The package holds no forge's name for it. The provider that serves
+ * the repo says so of itself in what it declares, `declared`, since
+ * only what speaks to a host knows how that host lands a change. One
+ * that says nothing has its gates' bases read, which costs a merge
+ * refused where the base moved and never one let through unread.
+ */
+export function queueLands(declared: SaysOfQueue, repo: string): boolean {
+	return (
+		declared.authoring?.landsByQueue === true ||
+		QUEUE_LANDS_BEFORE.has(forgeOf(repo))
+	);
+}
 
 /**
  * The forges that read a repo's name without case, by the repo key's
@@ -108,7 +138,7 @@ const QUEUED_FORGES = new Set(["delta"]);
 const CASELESS_FORGES = new Set(["github"]);
 
 /** How a gate is named, for a message saying it was named wrongly. */
-const GATE_FORMS = `a command, or { "command": ..., "minutes": ..., "base": "queued" } with minutes a whole number from 1 to ${MOST_GATE_MINUTES} and base queued only on ${[...QUEUED_FORGES].join(", ")}`;
+const GATE_FORMS = `a command, or { "command": ..., "minutes": ..., "base": "queued" } with minutes a whole number from 1 to ${MOST_GATE_MINUTES} and base queued only where the repo's provider says a queue lands its changes`;
 
 /** The gate a repo names, or why the config can't be read for one. */
 export type GateFor =
@@ -133,7 +163,11 @@ export interface Gate {
  * since each would otherwise let it through unread with nothing said.
  * The section's other keys are their own readers' to judge.
  */
-export function gateFor(review: unknown, repo: string): GateFor {
+export function gateFor(
+	review: unknown,
+	repo: string,
+	queueLands = false,
+): GateFor {
 	if (review === undefined) return { kind: "none" };
 	if (!isRecord(review)) {
 		return {
@@ -192,15 +226,23 @@ export function gateFor(review: unknown, repo: string): GateFor {
 			problem: `review.merge.gates names ${repo} twice, as ${[key, ...others].map((one) => `"${one}"`).join(" and ")}, with gates that differ, and ${forgeOf(repo)} reads a repo's name without case, so which gate is its can't be told: keep one.`,
 		};
 	}
-	return gateNamed(named, repo, `review.merge.gates["${key}"]`);
+	return gateNamed(named, repo, `review.merge.gates["${key}"]`, queueLands);
 }
 
 /**
  * The gate `named` says for `repo`, in either of a gate's two forms,
  * or why it can't be read as one: `at` is how a refusal names where
  * it was written, a key of a machine's config or a repository's file.
+ * `queueLands` says whether a queue lands every change of the repo's,
+ * as its provider tells it ({@link queueLands}): only then may a gate
+ * say its base is queued.
  */
-export function gateNamed(named: unknown, repo: string, at: string): GateFor {
+export function gateNamed(
+	named: unknown,
+	repo: string,
+	at: string,
+	queueLands = false,
+): GateFor {
 	const stray = isRecord(named)
 		? Object.keys(named).filter((key) => !GATE_KEYS.has(key))
 		: [];
@@ -219,7 +261,12 @@ export function gateNamed(named: unknown, repo: string, at: string): GateFor {
 			problem: `${at} should be ${GATE_FORMS}.${unknown}`,
 		};
 	}
-	const queued = queuedOf(isRecord(named) ? named.base : undefined, repo, at);
+	const queued = queuedOf(
+		isRecord(named) ? named.base : undefined,
+		repo,
+		at,
+		queueLands,
+	);
 	if (typeof queued === "string") return { kind: "malformed", problem: queued };
 	const minutes = isRecord(named) ? named.minutes : undefined;
 	if (minutes === undefined) {
@@ -268,23 +315,24 @@ function keysNaming(gates: Record<string, unknown>, repo: string): string[] {
 }
 
 /**
- * What a gate's `base` says: nothing when it names none, `queued` on a
- * forge that merges through a queue, and otherwise why it is refused,
- * naming the gate by where it was written, `gate`.
+ * What a gate's `base` says: nothing when it names none, `queued`
+ * where `queueLands` says a queue lands the repo's changes, and
+ * otherwise why it is refused, naming the gate by where it was
+ * written, `gate`.
  */
 function queuedOf(
 	base: unknown,
 	repo: string,
 	gate: string,
+	queueLands: boolean,
 ): { readonly queued?: true } | string {
 	if (base === undefined) return {};
 	const at = `${gate}.base`;
 	if (base !== "queued") {
 		return `${at} may only be "queued", not ${JSON.stringify(base) ?? String(base)}.`;
 	}
-	const forge = forgeOf(repo);
-	if (QUEUED_FORGES.has(forge)) return { queued: true };
-	return `${at} is "queued", but ${forge || repo} isn't known here to land every change through a queue onto its base's newest tip, so the base its gate read must be read; only ${[...QUEUED_FORGES].join(", ")} is.`;
+	if (queueLands) return { queued: true };
+	return `${at} is "queued", but ${forgeOf(repo) || repo} isn't known here to land every change through a queue onto its base's newest tip, so the base its gate read must be read: leave \`base\` out of the gate, or use a provider that says of itself that a queue lands its changes, which this one doesn't.`;
 }
 
 /** How long a gate may run, in milliseconds. */

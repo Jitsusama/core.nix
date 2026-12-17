@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chooseTree, treeInPlay } from "../../../lib/core/work/inplay.ts";
 
 describe("treeInPlay", () => {
-	it("uses the only tree held", () => {
+	it("uses the only worktree that is the session's own", () => {
 		const answer = treeInPlay(undefined, ["worktree-fix-410"]);
 
 		expect("key" in answer && answer.key).toBe("worktree-fix-410");
@@ -16,28 +16,31 @@ describe("treeInPlay", () => {
 		expect("key" in answer && answer.key).toBe("typo");
 	});
 
-	it("asks when several are held, rather than picking the newest", () => {
+	it("asks when several are its own, rather than picking the newest", () => {
 		// The change version resolves this by recency, because attaching a change
-		// states an intent. Holding two trees states nothing.
+		// states an intent. Asking for two trees states nothing.
 		const answer = treeInPlay(undefined, ["one", "two"]);
 
 		expect("candidates" in answer && answer.candidates).toEqual(["one", "two"]);
 	});
 
-	it("asks when none are held", () => {
+	it("asks when none is its own", () => {
 		expect(treeInPlay(undefined, [])).toHaveProperty("candidates");
 	});
 });
 
 describe("chooseTree", () => {
-	it("says how to get a tree when none is held", () => {
-		expect(chooseTree([])).toContain("work tree");
+	it("says how to name a tree and how to get one when none is its own", () => {
+		const said = chooseTree([]);
+
+		expect(said).toContain("by its key or its path");
+		expect(said).toContain("work tree");
 	});
 
-	it("names what is held, so a typo becomes a correction", () => {
+	it("names the session's own, so the choice is among what it asked for", () => {
 		const said = chooseTree(["one", "two"]);
 
 		expect(said).toContain("one, two");
-		expect(said).toContain("2 are held");
+		expect(said).toContain("This session asked for 2 worktrees");
 	});
 });

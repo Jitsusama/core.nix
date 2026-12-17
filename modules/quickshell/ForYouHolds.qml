@@ -202,15 +202,15 @@ Singleton {
     // list their count here and For You's rows of them both read, so a session's move
     // asks each session once. Each had asked every session itself, twice at each move of
     // any: 29 of the 99 ms ten moves among 170 sessions took in the keys lab
-    // (2026-12-16).
-    readonly property var besideEach: {
+    // (2026-12-16). It says what it took by name as an opening listens.
+    readonly property var besideEach: Hearing.reader("For You's beside after", () => {
         const each = [];
         for (const session of Sessions.running.concat(Sessions.parked)) {
             for (const one of besideOf(session))
                 each.push({ session, one });
         }
         return each;
-    }
+    })
     // What sessions asked that the agents daemon keeps while each is unheard
     // (Sessions.unheardAsks), each a row of its own in For You made of its record
     // (launcher/Now.qml's unheardRow), so each counts as one: no session stands

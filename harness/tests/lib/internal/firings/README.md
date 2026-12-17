@@ -23,3 +23,8 @@ held and what fired, and the rules read from it.
 - **`line-mark.test.ts`**: the holding of a line the machine's node
   was asked of, heard on the same channel, and that it words no
   notice of its own.
+- **`line-ref.test.ts`**: a typed line's name in the count: the same
+  for the same words under one key, never their plain sum, and
+  another under another key; and the machine's key, made once for
+  its account alone though many sessions ask at once, with a
+  session's spare where its file can't be had.

@@ -48,7 +48,7 @@ fn sharing(files: &[(&str, &str)]) -> (tempfile::TempDir, impl Sized + use<>, Pa
 /// What the node at `socket` answers `line`, a client's line written
 /// as its text, so a node from before the ask refuses it here as it
 /// would anywhere.
-async fn answers(socket: &Path, line: Value) -> Value {
+pub(super) async fn answers(socket: &Path, line: Value) -> Value {
     use std::io::{BufRead, Write};
     let socket = socket.to_owned();
     let asking = move || {

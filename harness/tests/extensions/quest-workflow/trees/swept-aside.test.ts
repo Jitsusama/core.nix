@@ -37,7 +37,7 @@ const REF = "refs/pi-aside/20260731T120000Z-spent-0cf97c58";
 
 /** What a quest's Journey says of a tree whose work went aside. */
 const said = (path: string, ref = REF, checkout = CHECKOUT) =>
-	`The sweep took the ended tree at \`${path}\` and put the work only it held aside under \`${ref}\` in the repository at \`${checkout}\`. That ref's commit message gives the commands that bring the tree back whole.`;
+	`The sweep took the ended tree at \`${path}\` and put the work only it held aside under \`${ref}\` in the repository at \`${checkout}\`. That ref's commit message gives the commands that bring the tree back whole. A sweep deletes that ref 30 days after it was made, once no hypha that claimed the tree has a session living on this machine.`;
 
 let root: string;
 let host: ReturnType<typeof installTestHost>;

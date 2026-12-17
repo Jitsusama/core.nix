@@ -103,7 +103,7 @@ async fn a_sprout_beside_says_which_session_asked_it_though_its_hold_counts_no_t
 /// prove a process below that pi asks as `01b2`, once the node at
 /// `socket` lists the presence that says so.
 #[cfg(target_os = "linux")]
-async fn proved_as_its_pis(dir: &Path, socket: &Path, store: &Memory, logs: &Path) {
+pub(super) async fn proved_as_its_pis(dir: &Path, socket: &Path, store: &Memory, logs: &Path) {
     const TICKS: u64 = 700;
     let process = dir.join("proc").join(P4242.to_string());
     let zeros = "0 ".repeat(17);

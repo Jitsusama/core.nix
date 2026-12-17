@@ -460,7 +460,7 @@ describe("whether a landing is a change merged", () => {
 			at: "",
 			ref: "world#3101",
 			what: "Approved Harbour/world#3101",
-			approval: { change: "https://github.com/Harbour/world/pull/3101" },
+			approval: { change: "https://github.com/Harbour/wharf/pull/3101" },
 		};
 
 		expect(isMerge(approved), "an approval merges nothing").toBe(false);
@@ -474,7 +474,7 @@ describe("whether a landing is a change merged", () => {
 				what: "Reviewed Harbour/world#3301",
 				posted: {
 					kind: "review",
-					change: "https://github.com/Harbour/world/pull/3301",
+					change: "https://github.com/Harbour/wharf/pull/3301",
 					on: "line",
 					posts: 1,
 				},

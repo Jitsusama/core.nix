@@ -106,6 +106,7 @@ use crate_reach::Crates;
 use serde_json::{Value, json};
 
 use super::overlap::Here;
+use crate::apart::MODULE_LISTS;
 use crate::state::{State, now, short};
 
 pub(super) mod apart;
@@ -313,13 +314,16 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Re
     let more = own.beside_in_either(&mains, &files, &since);
     // Every check's derivation is read from the flake's own file and
     // its lock, and a crate's from a lock: no crate's reach says so.
+    // Nor does one say which checks read a list of modules the flake
+    // reads from beside it, lines of that file until 17 December.
     // One crate's own lock is that crate's file, and `more` holds it
     // where the crate is beside the change's (`own.rs`).
     let manifest = |file: &str| super::text_at(repo, main, file).ok();
     let unheld = since.iter().filter(|file| {
         let kind = Path::new(file).extension();
         let lock = kind.is_some_and(|kind| kind.eq_ignore_ascii_case("lock"));
-        file.as_str() == "flake.nix" || (lock && !own::one_crates(file, &manifest))
+        let flakes = file.as_str() == "flake.nix" || MODULE_LISTS.contains(&file.as_str());
+        flakes || (lock && !own::one_crates(file, &manifest))
     });
     let unheld: Vec<String> = unheld.cloned().collect();
     // A file both moved that a crate holds is among `more`.
@@ -393,12 +397,25 @@ fn named(files: &[String]) -> String {
     format!("{}{more}", super::plainly(&named.join(", ")))
 }
 
+/// What a line of `through.jsonl` kept under the word `on` is, as
+/// it is named where one couldn't be kept: the file holds three
+/// kinds, and only the first is a weighing or a pass heard through.
+fn kept_as(on: &str) -> &'static str {
+    match on {
+        on if on.starts_with(apart::YES) => "a yes that stood past a move of main",
+        on if on.starts_with("met-") => "a move of main that met the harness's gate",
+        _ => "a weighing heard through what main moved",
+    }
+}
+
 /// Keep that the head `commit` was heard at `main` on a weighing made
 /// at `on.0`, or on its gate's pass where `on.1` says so, made on
 /// that main, main having since moved `moved`, as a line of
 /// `through.jsonl` under `root` dated `at`: so each can be counted,
-/// and a red main traced to one. One that can't be kept is said, and
-/// the answer stands either way.
+/// and a red main traced to one. A yes that stood past that move,
+/// and a move that met the harness's gate, are lines of it too, each
+/// under a word of its own (`apart.rs`). One that can't be kept is
+/// said as the kind it was, and the answer stands either way.
 fn heard_through(
     root: &Path,
     (commit, main): (&str, &str),
@@ -416,7 +433,8 @@ fn heard_through(
         .and_then(|mut file| writeln!(file, "{line}"));
     if let Err(why) = added {
         eprintln!(
-            "merge-net: a weighing heard through what main moved wasn't kept in {}: {why}",
+            "merge-net: {} wasn't kept in {}: {why}; the answer here stands all the same",
+            kept_as(on),
             file.display()
         );
     }

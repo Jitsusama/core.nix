@@ -44,7 +44,7 @@ pub(super) fn of_a_gate(why: gate::Refused, here: &str, worker: &str) -> String 
     use gate::Refused;
     match why {
         Refused::Arguments | Refused::Quest | Refused::Commit => {
-            "ask it again with a quest's id and then forty lowercase hex digits, and nothing \
+            "ask it again with a hypha's id and then forty lowercase hex digits, and nothing \
              after them"
                 .to_owned()
         }
@@ -54,7 +54,7 @@ pub(super) fn of_a_gate(why: gate::Refused, here: &str, worker: &str) -> String 
         Refused::Full => "ask it again once one of them has ended".to_owned(),
         Refused::NotGiven => a_session_tells(
             "worker",
-            &format!("that {worker} asked {here} a gate or a lend of a quest it wasn't given"),
+            &format!("that {worker} asked {here} a gate or a lend of a hypha it wasn't given"),
         ),
         Refused::Unlisted
         | Refused::Program

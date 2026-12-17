@@ -1,20 +1,19 @@
-//! What each held session takes of this machine, as the kernel counts
-//! it in the session's control group
-//! (`agents.slice/mycelium-pi-<held>.scope`): processor time, memory
-//! now and at its peak, bytes read and written, and processes; and the
-//! same of the agents' slice whole. Nothing else measures a cell's
-//! footprint, and the kernel already keeps these, so they are read
-//! rather than sampled from `/proc`.
+//! What the agents' slice takes of this machine, as the kernel counts
+//! it in the slice's control group (`agents.slice`, which every held
+//! session's scope is in): processor time, memory now and at its peak,
+//! bytes read and written, and processes. The kernel already keeps
+//! these, so they are read rather than sampled from `/proc`. What one
+//! session's scope takes is its node's to say (uses.rs), read at the
+//! same pace and for as long.
 //!
-//! They are read only while a place that shows one is watched: a maker
-//! that shows a hold says so ([`Wanted::want`]), a reading follows within
+//! It is read only while a place that shows a hold is watched: a maker
+//! that shows one says so ([`Wanted::want`]), a reading follows within
 //! a moment and then one each [`PACE`] for as long as makers keep
 //! saying so, and the reader sleeps on a condition, with no clock,
 //! once they stop. Processors busy are the processor time between two
-//! readings over the time between them, so the first reading of a
-//! session says none.
+//! readings over the time between them, so the first reading says
+//! none.
 
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
@@ -26,9 +25,6 @@ pub const PACE: Duration = Duration::from_secs(5);
 /// How long after a maker last said it shows a hold the reader goes on
 /// reading: past two readings, so one making late doesn't stop it.
 pub const WANTED_FOR: Duration = Duration::from_secs(12);
-
-/// Where a held session's scope starts its name, and how it ends.
-const SCOPE: (&str, &str) = ("mycelium-pi-", ".scope");
 
 /// The slice every held session's scope is in.
 const SLICE: &str = "agents.slice";
@@ -49,17 +45,15 @@ pub struct Counted {
     pub pids: u64,
 }
 
-/// One reading of the slice and of every scope in it, with when.
+/// One reading of the slice, with when.
 #[derive(Debug, Clone)]
 pub struct Reading {
     pub at: Instant,
     /// The agents' slice whole; none where this machine has none.
     pub slice: Option<Counted>,
-    /// Each held session's scope, by the id mycelium holds it under.
-    pub scopes: HashMap<String, Counted>,
 }
 
-/// What a session's control group holds now: its counts, and the
+/// What the slice's control group holds now: its counts, and the
 /// processors it kept busy since the reading before, as cores, once
 /// there are two readings of it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -104,9 +98,8 @@ pub fn io_bytes(io_stat: &str) -> (u64, u64) {
 /// processor time to read, as once its session has gone.
 #[must_use]
 pub fn counted(folder: &Path) -> Option<Counted> {
-    // A file not there holds nothing: a scope goes with its session
-    // between the slice being listed and its files being read, and an
-    // older kernel writes no `memory.peak`.
+    // A file not there holds nothing: an older kernel writes no
+    // `memory.peak`, and a slice with no session left may be gone.
     let read = |file: &str| fs::read_to_string(folder.join(file)).ok();
     let (read_bytes, written) = read("io.stat").map_or((0, 0), |stat| io_bytes(&stat));
     Some(Counted {
@@ -145,16 +138,9 @@ pub fn slice_under(root: &Path, own_cgroup: &str) -> Option<PathBuf> {
 /// One reading of the slice at `slice`, at `at`.
 #[must_use]
 pub fn reading(slice: &Path, at: Instant) -> Reading {
-    let entries = fs::read_dir(slice).into_iter().flatten().flatten();
-    let scopes = entries.filter_map(|entry| {
-        let name = entry.file_name().into_string().ok()?;
-        let held = name.strip_prefix(SCOPE.0)?.strip_suffix(SCOPE.1)?;
-        Some((held.to_owned(), counted(&entry.path())?))
-    });
     Reading {
         at,
         slice: counted(slice),
-        scopes: scopes.collect(),
     }
 }
 
@@ -299,34 +285,22 @@ mod tests {
     }
 
     #[test]
-    fn a_reading_holds_the_slice_and_each_held_sessions_scope() {
+    fn a_reading_holds_the_slice_whole() {
         let folder = scratch("reading");
         let slice = folder.join(SLICE);
         group(&slice, 9_000_000, 5_000_000_000);
-        group(
-            &slice.join("mycelium-pi-e97304ff.scope"),
-            2_000_000,
-            1_500_000_000,
-        );
-        group(&slice.join("another.service"), 1, 1);
-        // A scope whose session has gone has no files left to read.
-        fs::create_dir_all(slice.join("mycelium-pi-gone0000.scope")).expect("an empty scope");
         let read = reading(&slice, Instant::now());
         let whole = read.slice.expect("the slice is read");
         assert_eq!((whole.usage_usec, whole.memory), (9_000_000, 5_000_000_000));
-        let held: Vec<&String> = read.scopes.keys().collect();
-        assert_eq!(held, ["e97304ff"], "only a held session's scope, by its id");
-        let scope = read.scopes["e97304ff"];
-        assert_eq!(scope.peak, Some(3_000_000_000));
-        assert_eq!((scope.read, scope.written, scope.pids), (105, 100, 7));
+        assert_eq!(whole.peak, Some(10_000_000_000));
+        assert_eq!((whole.read, whole.written, whole.pids), (105, 100, 7));
         let _ = fs::remove_dir_all(folder);
     }
 
     #[test]
     fn a_machine_with_no_slice_reads_nothing() {
         let read = reading(Path::new("/nonexistent/agents.slice"), Instant::now());
-        assert_eq!(read.slice, None);
-        assert!(read.scopes.is_empty(), "no scope is read where none is");
+        assert_eq!(read.slice, None, "no slice is read where none is");
     }
 
     #[test]

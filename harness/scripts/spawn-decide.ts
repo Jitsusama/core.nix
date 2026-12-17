@@ -8,14 +8,19 @@
  *   node --no-warnings scripts/spawn-decide.ts --session-id ID
  *     [--model PROVIDER/ID[:LEVEL]]
  *
- * Or, for the launcher's own Start a Session and Orchestrate, in the
+ * Or, for the launcher's own Start a Session, in the
  * quest's folder with QUEST_WORKFLOW_AUTOLOAD_ID set, whether the start
  * goes to the attended host quest-workflow's startHost names, opened
  * idle on its quest and told nothing, for the launcher to open its
  * viewer at once (OSPHT4 [27ca7454]):
  *
- *   node --no-warnings scripts/spawn-decide.ts --start [--orchestrate]
+ *   node --no-warnings scripts/spawn-decide.ts --start
  *     [--model PROVIDER/ID[:LEVEL]]
+ *
+ * `--orchestrate` is taken beside `--start` and changes nothing: the
+ * launcher's Orchestrate entry passes it until that entry is taken out,
+ * and until 16 December it asked the host to mark the session's hypha.
+ * It goes once the launcher passes it no more.
  *
  * It loads no pi. It prints `opening <host>` once it has sent the open,
  * and then the launcher waits for its answer rather than open a window
@@ -38,12 +43,13 @@ import {
 } from "../extensions/quest-workflow/launched-spawn.ts";
 
 const USAGE =
-	"Usage: spawn-decide.ts (--session-id ID | --start [--orchestrate]) [--model PROVIDER/ID[:LEVEL]]";
+	"Usage: spawn-decide.ts (--session-id ID | --start) [--model PROVIDER/ID[:LEVEL]]";
 
 const { values } = parseArgs({
 	options: {
 		"session-id": { type: "string" },
 		start: { type: "boolean" },
+		// Taken and unread, for the launcher's Orchestrate entry (see above).
 		orchestrate: { type: "boolean" },
 		model: { type: "string" },
 	},
@@ -55,7 +61,7 @@ const sessionId = values["session-id"];
 
 if (values.start) {
 	const start = launchedStart(
-		["--start", ...(values.orchestrate ? ["--orchestrate"] : []), ...model],
+		["--start", ...model],
 		process.env,
 		process.cwd(),
 	);

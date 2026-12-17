@@ -13,7 +13,9 @@ hasn't made yet. A listed thing that no longer says one fails too, so the
 lists only shrink. The words that only find a thing, never shown, are left
 to the launcher's words step, but for the names a thing had (`once`): each
 must be a name the glossary replaces, or its plural, so a rename keeps its
-row and no new synonym slips in that way. And so does the check itself,
+row and no new synonym slips in that way. The sentences a row says by key
+(its `said` words) are read for the things SAID_TOO lists and no others
+yet, less each slot and each command as typed. And so does the check itself,
 should one of its rules stop refusing what it's there for, or refuse what
 sits beside it.
 """
@@ -21,6 +23,7 @@ sits beside it.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -63,6 +66,7 @@ OTHER_SENSE = {
     "home:app": "an app on the television, as its maker names them, not a program of Joel's",
     "home:apps": "the television's apps, as its maker names them, not Joel's programs",
     "machine:cpu:pressure": "how long work waits for the processor, as the kernel measures it",
+    "machine:cpu:running": "the tasks the kernel runs, as it names them, not a piece of work",
     "machine:disk:pressure": "how long work waits on the disk, as the kernel measures it",
     "machine:memory:pressure": "memory pressure, as the kernel measures it, not a disk's band",
     "power:limit": "a battery's charge limit, not an allowance",
@@ -75,8 +79,19 @@ OTHER_SENSE = {
     "weather:pressure": "the air's pressure, not a disk's band",
 }
 
-# Things waiting on a rename, each with the quest that owns it.
+# Things waiting on a rename, each with the hypha that owns it.
 WAITING: dict[str, str] = {}
+
+# Things whose replaced names are refused in the sentences a row says by key
+# too, not only in what it shows as written. The launcher took hypha on 16
+# Dec 2026 with the sentences under its rows still saying quest, which
+# reading names alone let by. Every other thing's sentences are unread:
+# about a hundred say a replaced name, each another sense or a rename to make.
+SAID_TOO = frozenset({"hypha", "ramus", "anastomosis", "leading hypha"})
+
+# What a sentence holds and doesn't say: a slot filled as it's said, and a
+# command as it's typed.
+UNSAID = re.compile(r"\{[^}]*\}|`[^`]*`")
 
 
 def shown(entry: dict[str, object]) -> Iterator[str]:
@@ -96,19 +111,36 @@ def shown(entry: dict[str, object]) -> Iterator[str]:
                 yield state["name"]
 
 
+def sentences(kept: object) -> Iterator[str]:
+    """Give the sentences a row says by key, however deep, less their slots and commands."""
+    if isinstance(kept, str):
+        yield UNSAID.sub(" ", kept)
+    elif isinstance(kept, dict):
+        for one in kept.values():
+            yield from sentences(one)
+
+
 def entries(words: dict[str, list[dict[str, object]]]) -> list[dict[str, object]]:
     """Give every thing, place and command the vocabulary holds."""
     return [*words.get("things", []), *words.get("categories", []), *words.get("commands", [])]
 
 
-def drift(things: list[Thing], words: dict[str, list[dict[str, object]]]) -> list[str]:
+def drift(
+    things: list[Thing],
+    words: dict[str, list[dict[str, object]]],
+    said_too: frozenset[str] = SAID_TOO,
+) -> list[str]:
     """Say each shown word the glossary replaces, and each listed thing that no longer says one."""
     kept = set(OTHER_SENSE) | set(WAITING)
+    held = [thing for thing in things if thing.word in said_too]
     out: list[str] = []
     saying: set[str] = set()
     for entry in entries(words):
         ident = str(entry.get("id", ""))
+        told = entry.get("said")
         said = [found for text in shown(entry) for found in replaced(text, things)]
+        if isinstance(told, dict):
+            said.extend(found for text in sentences(told) for found in replaced(text, held))
         if said:
             saying.add(ident)
         if ident not in kept:
@@ -177,6 +209,15 @@ def refuses() -> list[str]:
     things, _ = read(GLOSSARY)
     out = [f"The check lets {why} through." for why, words in REFUSED if not drift(things, words)]
     out.extend(f"The check refuses what it shouldn't: {said}" for said in drift(things, ALLOWED))
+    sleeps = frozenset({"sleep"})
+    told = vocabulary({"id": "nap", "name": "Sleep", "said": {"off": {"late": "it suspends"}}})
+    if not drift(things, told, sleeps):
+        out.append("The check lets a replaced name in a sentence a row says through.")
+    unsaid = vocabulary({"id": "nap", "name": "Sleep", "said": {"off": "{suspend} by `suspend`"}})
+    out.extend(
+        f"The check refuses what it shouldn't: {said}" for said in drift(things, unsaid, sleeps)
+    )
+    out.extend(f"The check refuses what it shouldn't: {said}" for said in drift(things, told))
     made_up: dict[str, list[dict[str, object]]] = {
         "things": [{"id": "nap", "name": "Sleep", "once": ["Snooze"]}]
     }

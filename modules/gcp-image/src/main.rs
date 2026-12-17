@@ -18,7 +18,7 @@
 //! git is too, or `GCP_IMAGE_GIT`.
 //!
 //! What differs by who makes machines comes by its environment, set by
-//! whoever builds it (image.nix's `program`): `GCP_IMAGE_PREFIX`, what
+//! whoever builds it (program.nix): `GCP_IMAGE_PREFIX`, what
 //! every image's name starts with, and `GCP_IMAGE_LANDED_AS`, the field
 //! make's log names the landed commit by. With either unset or out of
 //! shape it asks nothing and ends 78.
@@ -267,8 +267,10 @@ fn landed(checkout: &str, commit: &str) -> Done {
 }
 
 /// One PUT by curl, its config (URL included) on curl's stdin, and the
-/// status it was answered with. What curl says on failing is kept back,
-/// since it can quote the URL. Its first word has curl read no file of
+/// status it was answered with. A curl that fails is a program that
+/// failed, not an answer: it prints a status of 000 where it reached
+/// nothing, which would read as the bucket taking or refusing a write.
+/// What curl says on failing is kept back, since it can quote the URL. Its first word has curl read no file of
 /// the account's own, whose lines could trace the URL to a file or send
 /// it by a proxy.
 fn put(config: &str) -> Result<u16, Failure> {
@@ -288,6 +290,15 @@ fn put(config: &str) -> Result<u16, Failure> {
     let output = running
         .wait_with_output()
         .map_err(|error| Failure::Program(format!("curl didn't finish: {error}")))?;
+    if !output.status.success() {
+        return Err(Failure::Program(format!(
+            "curl failed, ending {}",
+            output
+                .status
+                .code()
+                .map_or_else(|| "on a signal".to_owned(), |code| code.to_string())
+        )));
+    }
     Ok(read_status(&String::from_utf8_lossy(&output.stdout))?)
 }
 

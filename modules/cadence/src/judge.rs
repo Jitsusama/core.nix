@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn too_few_days_before_are_said_and_not_judged() {
-        let before = vec![day(&[("switch.minutes.median", 5.0)], &["tec"])];
+        let before = vec![day(&[("switch.minutes.median", 5.0)], &["tex"])];
         let judged = judge(
             &day(&[("switch.minutes.median", 50.0)], &["biome"]),
             &before,
@@ -429,8 +429,8 @@ mod tests {
 
     #[test]
     fn a_crash_of_a_program_not_seen_before_is_new() {
-        let before: Vec<Day> = (0..3).map(|_| day(&[], &["tec"])).collect();
-        let judged = judge(&day(&[], &["tec", "biome"]), &before);
+        let before: Vec<Day> = (0..3).map(|_| day(&[], &["tex"])).collect();
+        let judged = judge(&day(&[], &["tex", "biome"]), &before);
         let keys: Vec<&str> = judged.worse.iter().map(|f| f.key.as_str()).collect();
         assert_eq!(
             keys,
@@ -481,11 +481,11 @@ mod tests {
             ["changes queued on held:tests/launcher went from 4 to 0"],
             "a zone that stopped holding changes back wasn't said better"
         );
-        let crashing: Vec<Day> = (0..3).map(|_| day(&[], &["tec"])).collect();
+        let crashing: Vec<Day> = (0..3).map(|_| day(&[], &["tex"])).collect();
         let mut often = day(&[], &[]);
         often.named.insert(
             "crashes".to_owned(),
-            BTreeMap::from([("tec".to_owned(), 20)]),
+            BTreeMap::from([("tex".to_owned(), 20)]),
         );
         assert!(
             judge(&often, &crashing).worse.is_empty(),

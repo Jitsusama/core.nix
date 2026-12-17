@@ -491,6 +491,34 @@ describe("the fast layer saying what it found", () => {
 			else process.env.XDG_CACHE_HOME = cache;
 		}
 	});
+
+	// On a machine that names a store for its scratches, a quest's
+	// temporary folder lies apart from them, and is as little the work.
+	it("leaves a quest's temporary files alone where those lie apart from its scratch", async () => {
+		const asked: string[] = [];
+		serve(asked, () => true);
+		vi.stubEnv("XDG_CACHE_HOME", join(root, "cache"));
+		vi.stubEnv("PI_QUEST_WORKSPACES", join(root, "store"));
+		try {
+			const h = await harness();
+			const temporary = join(
+				root,
+				"cache",
+				"pi",
+				"agentic-harness.pi",
+				"quest-temp",
+				"QEST-20261012-AAAAAA",
+				"eval.ts",
+			);
+			await edit(h, temporary);
+			await yieldTurn(h);
+
+			expect(asked).toEqual([]);
+			expect(h.sendMessage).not.toHaveBeenCalled();
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
 });
 
 describe("the verify tool", () => {

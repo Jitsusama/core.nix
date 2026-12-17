@@ -2,7 +2,9 @@
 //! name cells: the fold follows the hubs, so a name goes to a holder
 //! of this machine's, then to a holder elsewhere at its own address,
 //! then to a session here that lists it, and only then to any other
-//! session another machine says.
+//! session another machine says. And when the names are made: once,
+//! and anew only when a session comes, goes or moves a word that
+//! bears a name, or one arrives.
 
 use super::*;
 
@@ -12,6 +14,14 @@ fn says(session: &str, addresses: &[&str], subjects: &[&str]) -> Value {
     json!({"session": session, "addresses": addresses, "groups": [],
            "busy": true, "state": "working", "subjects": subjects,
            "at": jiff::Timestamp::now().to_string()})
+}
+
+/// Where the names `who` holds are kept in memory, by one of them.
+/// Two askings held at once say one place only where the second was
+/// handed the very names the first was: names made anew of the
+/// sessions are others, kept elsewhere.
+fn kept_at(who: &impl std::borrow::Borrow<woven::Who>) -> Option<*const u8> {
+    who.borrow().values().next().map(|name| name.as_ptr())
 }
 
 /// `session` of `shared`'s machine arrived from kestrel as `cell`,
@@ -37,6 +47,66 @@ fn arrived(shared: &mut Shared<Memory>, session: &str, cell: &str) -> tempfile::
     shared.arrivals.carried(session, carried);
     shared.read_arrivals();
     scratch
+}
+
+// A node that makes the names every cell goes by at each ask of a
+// weaving, of the ties, of the hubs and of what the machine says of
+// its talk makes them of every session, 452 of them, more than a
+// hundred times in a minute in which no name moves, most of them to
+// ask whether a weaving still stands: a fortieth of the node.
+#[tokio::test]
+async fn the_names_asked_again_while_none_moved_are_the_very_ones_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _store, _) = skiff_asked_of_both(dir.path());
+    let first = shared.who();
+    let again = shared.who();
+    assert!(
+        kept_at(&first).is_some(),
+        "the node names its cells: {first:?}"
+    );
+    assert_eq!(
+        kept_at(&again),
+        kept_at(&first),
+        "asked again with nothing moved, the names are the ones kept, made of no session anew"
+    );
+}
+
+// Most of what a session says moves no name: it goes from work to
+// rest and back, and says another title, many times an hour. WADE01
+// holds a subject and lists SPARE5, then rests under another title.
+#[tokio::test]
+async fn a_session_that_moves_a_word_bearing_no_name_has_no_names_made_anew() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let works = says("s-wade", &["WADE01", "SPARE5"], &["harbour:tides"]);
+    store.start_here("s-wade", works, true);
+    shared.read_sessions();
+    let first = shared.who();
+    let mut rests = says("s-wade", &["WADE01", "SPARE5"], &["harbour:tides"]);
+    rests["busy"] = json!(false);
+    rests["state"] = json!("listening");
+    rests["title"] = json!("Counts the Tides");
+    store.start_here("s-wade", rests, true);
+    shared.read_sessions();
+    let stands = (shared.lock().state.sessions().into_iter())
+        .find(|one| one.id == "s-wade")
+        .map(|one| (one.state, one.title));
+    assert_eq!(
+        stands,
+        Some((record::State::Idle, Some("Counts the Tides".to_owned()))),
+        "the node took the session as it rests"
+    );
+    let again = shared.who();
+    assert_eq!(
+        again.get("SPARE5").map(String::as_str),
+        Some("WADE01"),
+        "it goes by the names it did"
+    );
+    assert_eq!(
+        kept_at(&again),
+        kept_at(&first),
+        "a session at rest under another title moved no name, so none is made anew"
+    );
 }
 
 // Every own address elsewhere was laid before a name a session here
@@ -315,5 +385,180 @@ async fn a_holder_elsewhere_keeps_its_address_from_one_here_that_lists_it() {
         shared.who().get("SPARE4").map(String::as_str),
         Some("SPARE4"),
         "one subject said elsewhere keeps the address from a lister here"
+    );
+}
+
+// What names kept must never do is say a name as it was. Each case
+// from here asks the names first, so a node that keeps them holds
+// them, then moves one word that bears a name and asks again.
+
+/// What `name` is in the names `shared` says now, read whole.
+fn named(shared: &Shared<Memory>, name: &str) -> Option<String> {
+    shared.read_sessions();
+    shared.who().get(name).cloned()
+}
+
+// A session come is named and one gone is named no longer. Kestrel's
+// GULL07 comes, then its presence is taken away.
+#[tokio::test]
+async fn a_session_come_or_gone_since_the_names_were_asked_is_named_as_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    assert_eq!(named(&shared, "GULL07"), None, "no session goes by it yet");
+    store.start_elsewhere("s-gull", "kestrel", says("s-gull", &["GULL07"], &[]));
+    assert_eq!(
+        named(&shared, "GULL07").as_deref(),
+        Some("GULL07"),
+        "a session come since is named"
+    );
+    store
+        .remove_presence("s-gull", "kestrel")
+        .expect("its presence goes");
+    assert_eq!(
+        named(&shared, "GULL07"),
+        None,
+        "and one gone since is named no longer"
+    );
+}
+
+// A session's own address is the first it lists, and each other it
+// lists is a name of its. WADE01 comes to go by WADE02 and to list
+// SPARE6.
+#[tokio::test]
+async fn a_session_that_moved_its_address_or_lists_another_is_named_as_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    store.start_here("s-wade", says("s-wade", &["WADE01"], &[]), true);
+    assert_eq!(
+        named(&shared, "WADE01").as_deref(),
+        Some("WADE01"),
+        "it goes by its address"
+    );
+    store.start_here("s-wade", says("s-wade", &["WADE01", "SPARE6"], &[]), true);
+    assert_eq!(
+        named(&shared, "SPARE6").as_deref(),
+        Some("WADE01"),
+        "a name it lists since is its own"
+    );
+    store.start_here("s-wade", says("s-wade", &["WADE02", "SPARE6"], &[]), true);
+    assert_eq!(
+        named(&shared, "SPARE6").as_deref(),
+        Some("WADE02"),
+        "an address it took since is what its names are"
+    );
+    assert_eq!(
+        named(&shared, "WADE01"),
+        None,
+        "and the one it left is nobody's"
+    );
+}
+
+// A holder elsewhere keeps its own address from a session here that
+// lists it, and one that holds nothing doesn't. REEF01 lists SPARE7,
+// which kestrel's session goes by: it takes a subject, then leaves it.
+#[tokio::test]
+async fn a_session_that_took_or_left_a_subject_is_named_as_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    store.start_here("s-reef", says("s-reef", &["REEF01", "SPARE7"], &[]), true);
+    store.start_elsewhere("s-gull", "kestrel", says("s-gull", &["SPARE7"], &[]));
+    assert_eq!(
+        named(&shared, "SPARE7").as_deref(),
+        Some("REEF01"),
+        "one that holds nothing elsewhere takes no name a session here lists"
+    );
+    let holds = says("s-gull", &["SPARE7"], &["harbour:tides"]);
+    store.start_elsewhere("s-gull", "kestrel", holds);
+    assert_eq!(
+        named(&shared, "SPARE7").as_deref(),
+        Some("SPARE7"),
+        "a subject taken since keeps its address"
+    );
+    store.start_elsewhere("s-gull", "kestrel", says("s-gull", &["SPARE7"], &[]));
+    assert_eq!(
+        named(&shared, "SPARE7").as_deref(),
+        Some("REEF01"),
+        "and one left since keeps it no longer"
+    );
+}
+
+// Only a session that runs holds a subject. Kestrel's holder goes by
+// SPARE8, which REEF01 lists, and then parks.
+#[tokio::test]
+async fn a_holder_that_ran_no_longer_since_the_names_were_asked_is_named_as_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    store.start_here("s-reef", says("s-reef", &["REEF01", "SPARE8"], &[]), true);
+    let holds = says("s-gull", &["SPARE8"], &["harbour:tides"]);
+    store.start_elsewhere("s-gull", "kestrel", holds.clone());
+    assert_eq!(
+        named(&shared, "SPARE8").as_deref(),
+        Some("SPARE8"),
+        "a holder elsewhere keeps its address while it runs"
+    );
+    let mut parked = holds;
+    parked["state"] = json!("parked");
+    store.start_elsewhere("s-gull", "kestrel", parked);
+    assert_eq!(
+        named(&shared, "SPARE8").as_deref(),
+        Some("REEF01"),
+        "parked since, it holds nothing, and the name is the session's here that lists it"
+    );
+}
+
+// Of two that hold nothing and list one name, this machine's is read
+// first, and of two elsewhere the first by its id. GULL03 and REEF02
+// both list SPARE9 on kestrel, then REEF02's session runs here.
+#[tokio::test]
+async fn a_session_said_by_another_machine_since_the_names_were_asked_is_named_as_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let gull = says("a-gull", &["GULL03", "SPARE9"], &[]);
+    store.start_elsewhere("a-gull", "kestrel", gull);
+    let reef = says("s-reef2", &["REEF02", "SPARE9"], &[]);
+    store.start_elsewhere("s-reef2", "kestrel", reef.clone());
+    assert_eq!(
+        named(&shared, "SPARE9").as_deref(),
+        Some("GULL03"),
+        "of two elsewhere the first by its id has the name"
+    );
+    store
+        .remove_presence("s-reef2", "kestrel")
+        .expect("kestrel's word of it goes");
+    store.start_here("s-reef2", reef, true);
+    assert_eq!(
+        named(&shared, "SPARE9").as_deref(),
+        Some("REEF02"),
+        "run here since, it is read before another machine's"
+    );
+}
+
+// A session that arrives is told by the cell it brought, and one
+// carried in again by its own address until its cell is read anew.
+#[tokio::test]
+async fn a_session_arrived_since_the_names_were_asked_is_named_as_it_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut shared, _store, _) = skiff_asked_of_both(dir.path());
+    assert_eq!(
+        named(&shared, "KELP01").as_deref(),
+        Some("KELP01"),
+        "it goes by its address"
+    );
+    let _scratch = arrived(&mut shared, "s-kelp", "DRIFT1");
+    assert_eq!(
+        shared.who().get("KELP01").map(String::as_str),
+        Some("DRIFT1"),
+        "arrived since, it is the cell it brought"
+    );
+    let again = arrival::Carried {
+        quest: "QEST-20261115-ELSEWHERE".to_owned(),
+        from: "kestrel".to_owned(),
+        at: jiff::Timestamp::now().as_millisecond(),
+    };
+    shared.arrivals.carried("s-kelp", again);
+    assert_eq!(
+        shared.who().get("KELP01").map(String::as_str),
+        Some("KELP01"),
+        "carried in again since, the cell it came with before is let go"
     );
 }

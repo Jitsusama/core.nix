@@ -55,7 +55,7 @@ fn rank(standing: Standing) -> u8 {
         Standing::NeedsYou => 0,
         Standing::Stuck => 1,
         Standing::Moving => 2,
-        Standing::Quiet => 3,
+        Standing::Quiet | Standing::Shows => 3,
         Standing::Unreachable => 4,
         Standing::Unsaid => 5,
         Standing::Dormant => 6,
@@ -170,6 +170,11 @@ mod tests {
             ]
         );
         assert_eq!(among(&cells[2..3]), [], "a cell of no quest made one");
+        // A cell that only shows him a look makes its quest no worse
+        // than a quiet one does: one that moves stands before it.
+        let shows = working("MIRR03", "The Mirror Builds", Standing::Shows, "QEST-A");
+        let moves = among(&[shows, cells[3].clone()]);
+        assert_eq!(moves[0].worst(), Standing::Moving, "a look stood its quest");
         // Listed by the turns they took, a quest's stuck cell may come
         // after one that moves: the quest stands stuck all the same.
         let moving_first = [cells[3].clone(), cells[1].clone()];

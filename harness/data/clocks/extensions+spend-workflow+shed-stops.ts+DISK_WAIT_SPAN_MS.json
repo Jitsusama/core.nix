@@ -1,0 +1,7 @@
+{
+	"name": "DISK_WAIT_SPAN_MS",
+	"where": "extensions/spend-workflow/shed-stops.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "The span of a shedding's own run the apps' disk wait is weighed over, from the kernel's running total: the ten seconds the kernel's shortest average covers, but counted from the run's start, so that what the apps waited while the sums were read before it is not held against its pieces."
+}

@@ -90,8 +90,8 @@ teach the rules the gates hold.
 **Review a change, wherever it lives.** The
 `review-integration` extension hosts a pluggable review
 substrate, so the same tools read a GitHub pull request, a
-Meteorite change, or a range of commits nobody has proposed at
-all. Providers register over the event bus, which means a
+change on another host, or a range of commits nobody has
+proposed at all. Providers register over the event bus, which means a
 provider for a private review system can live in a different
 package entirely. `review-guide` teaches the tools.
 

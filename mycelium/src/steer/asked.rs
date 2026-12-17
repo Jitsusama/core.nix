@@ -78,6 +78,31 @@ impl Steer {
         true
     }
 
+    /// This steer as the node hands it to a link that takes it to
+    /// another machine: bearing who asked ([`Self::asked_by`]) where
+    /// the node checked it and proved `surface` asked. That link's
+    /// end says the word on its frame and takes the key off the
+    /// steer's words ([`Self::asked_afar`]), so no line bears it
+    /// there: the far node's mark of the steer does.
+    #[must_use]
+    pub fn afar_as(&self, surface: Option<&str>) -> Self {
+        let mut afar = self.clone();
+        if let Some(surface) = surface.filter(|_| self.checked) {
+            afar.asked_by(surface, jiff::Timestamp::now().as_millisecond());
+        }
+        afar
+    }
+
+    /// Takes off its words who asked it, which the node lays for its
+    /// link's end alone ([`Self::afar_as`]), and answers the surface
+    /// that named where the node checked the steer: the word the end
+    /// says on the steer's frame.
+    pub fn asked_afar(&mut self) -> Option<String> {
+        let surface = self.asked_as().0;
+        self.body.remove(ASKED);
+        surface.filter(|_| self.checked)
+    }
+
     /// What its line bears of who asked it, as the node's mark of it
     /// says the same: the surface laid on it ([`Self::asked_by`]),
     /// none where none was, and whether it bears [`TYPED`].
@@ -128,6 +153,18 @@ impl Steer {
             steer.body.insert(TYPED.to_owned(), true.into());
         }
         Ok(steer)
+    }
+
+    /// Why `said` is no steer for `address` by what it says alone,
+    /// or nothing where it is one: what [`Self::new`] refuses, and
+    /// `typed` said of what isn't the person's bare words or other
+    /// than as `true`. Who asks is weighed nowhere here, so a steer
+    /// this passes may still be refused its asker ([`Self::seen`],
+    /// [`Self::crossed`]), and one it names no asker has told.
+    #[must_use]
+    pub fn not_one(address: &str, said: &Value) -> Option<String> {
+        let read = Self::new(address, said).and_then(|_| says_typed(said));
+        read.err()
     }
 }
 

@@ -50,6 +50,12 @@
 //! and non cloud machines need to be treated the same"). Where the
 //! commit is fetched from stays the word of the machine that lays
 //! it, and the run is strictly fenced there whoever asks.
+//!
+//! And an ask may say the code it runs is a stranger's
+//! ([`crate::run::stranger`]): the session's own mark, which the
+//! machine asked runs only through the words it declares for one.
+//! It is handed on only to a machine this node keeps as saying those
+//! words, and an act said one is refused.
 
 use std::sync::Arc;
 
@@ -66,7 +72,7 @@ use crate::run::at_commit::{self, At};
 use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
 use crate::store::Store;
-use crate::wire::{Act, Acting, By, Run};
+use crate::wire::{Act, Acting, By, Laid, OfLaid, Run};
 
 /// The most bytes of a command a run takes, its words joined by
 /// spaces, as a sprout's are measured: what to run, not a file sent
@@ -95,6 +101,18 @@ pub(super) struct Running {
     /// lays first: none beside an act.
     #[serde(default)]
     commit: Option<At>,
+    /// Whether the code it runs is not the person's own.
+    #[serde(default)]
+    stranger: bool,
+    /// The command it lays in a command's place, where it is laid
+    /// ([`Laid`]): held on the machine it names, so it outlives its
+    /// asker.
+    #[serde(default)]
+    laid: Option<Laid>,
+    /// The run laid before that it asks of, in a command's place
+    /// ([`OfLaid`]): one whose name says the machine it names.
+    #[serde(default)]
+    ran: Option<OfLaid>,
 }
 
 /// Answers a connection whose first ask is the run `asked`, for the
@@ -150,7 +168,8 @@ pub(super) async fn run<S: Store>(
 /// machine: where the command is empty or longer than
 /// [`COMMAND_MOST`]; where it names an act and a command too, or an
 /// act by what is no act's name; where it names a commit beside an
-/// act, or one in no shape a machine lays a commit by; where the
+/// act, or one in no shape a machine lays a commit by; where it
+/// says a stranger's beside an act; where the
 /// process runs in no hold here; where
 /// that hold is none a room's node itself says it started looser than
 /// strict ([`sprout::said_looser`]), which is told nothing of the
@@ -164,16 +183,18 @@ pub(super) async fn run<S: Store>(
 fn asking<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
-    asked: Running,
+    mut asked: Running,
 ) -> Result<Asking<S>, String> {
+    let command = named_as_one_may(&mut asked)?;
     let Running {
         on: named,
-        command,
         act,
         commit,
+        stranger,
+        laid,
+        ran,
+        ..
     } = asked;
-    names_what_runs(&command, act.as_deref())?;
-    names_where_it_runs(commit.as_ref(), act.is_some(), &named)?;
     let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
     // Judged before any machine is named, so a hold that asks none is
     // told nothing of the machines here.
@@ -206,14 +227,14 @@ fn asking<S: Store>(
     })?;
     let Some(quest) = session.quest.clone() else {
         return Err(format!(
-            "{} in {hold} says no quest it works on, and a run asked of a room beside {} \
-             names the quest its session works on, so it asks no run",
+            "{} in {hold} says no hypha it works on, and a run asked of a room beside {} \
+             names the hypha its session works on, so it asks no run",
             session.address, shared.machine
         ));
     };
     if !is_quest(&quest) {
         return Err(format!(
-            "{} in {hold} says it works on what is no quest's id, so it asks no run",
+            "{} in {hold} says it works on what is no hypha's id, so it asks no run",
             session.address
         ));
     }
@@ -242,11 +263,8 @@ fn asking<S: Store>(
         None if its_maker => format!(", which made {},", shared.machine),
         None => String::new(),
     };
-    let what = match &act {
-        Some(name) => format!("the act {name}"),
-        None if commit.is_some() => "a run at a commit".to_owned(),
-        None => "a run".to_owned(),
-    };
+    let what = asked_as(act.as_deref(), commit.is_some(), stranger);
+    let what = what_is_asked(what, laid.as_ref(), ran.as_ref());
     said!(
         "{} in {hold} asks {what} on {named}{which} for {quest}",
         session.address
@@ -265,7 +283,8 @@ fn asking<S: Store>(
         Run {
             quest: Some(quest),
             by: said_by,
-            ..a_run(a_machine(named), commit, command)
+            stranger: stranger.into(),
+            ..a_run(a_machine(named), commit, command, (laid, ran))
         }
     };
     // Asked as the node, vouched for as the session the kernel named,
@@ -280,6 +299,40 @@ fn asking<S: Store>(
         sprouted_from: None,
     }));
     Ok((node, run, through))
+}
+
+/// The command `asked` is held to a run's bounds by, taken out of
+/// it, where it names what it asks as one may: what it runs
+/// ([`names_what_is_laid`], [`names_what_runs`]), no act as a
+/// stranger's run, and where it runs ([`names_where_it_runs`]).
+///
+/// # Errors
+///
+/// In one line, as each of those says.
+fn named_as_one_may(asked: &mut Running) -> Result<Vec<String>, String> {
+    let acts = asked.act.is_some();
+    let said = (std::mem::take(&mut asked.command), acts);
+    let lays = (asked.laid.as_ref(), asked.ran.as_ref());
+    let command = names_what_is_laid(said, lays, &asked.on)?;
+    if asked.ran.is_none() {
+        names_what_runs(&command, asked.act.as_deref())?;
+    }
+    if asked.stranger && acts {
+        return Err(crate::run::stranger::no_act(&asked.on));
+    }
+    names_where_it_runs(asked.commit.as_ref(), acts, &asked.on)?;
+    Ok(command)
+}
+
+/// What the log says is asked: the `act` by its name, a run at a
+/// `commit`, a `stranger`'s run, or a run.
+fn asked_as(act: Option<&str>, commit: bool, stranger: bool) -> String {
+    match act {
+        Some(name) => format!("the act {name}"),
+        None if commit => "a run at a commit".to_owned(),
+        None if stranger => "a stranger's run".to_owned(),
+        None => "a run".to_owned(),
+    }
 }
 
 /// Whether an ask names what it runs as one may: a `command` of
@@ -325,13 +378,76 @@ fn names_where_it_runs(commit: Option<&At>, acts: bool, named: &str) -> Result<(
     }
 }
 
-/// The run of `command` for `work`, at `commit` where the ask names
-/// one, as the node's own socket takes each.
-fn a_run(work: Work, commit: Option<At>, command: Vec<String>) -> Run {
-    match commit {
+/// What the log says an ask is of: a run to lay, the laid run it
+/// asks of, or `otherwise`, what it says of any other.
+fn what_is_asked(otherwise: String, laid: Option<&Laid>, ran: Option<&OfLaid>) -> String {
+    match (laid, ran) {
+        (Some(_), _) => "a run to lay".to_owned(),
+        (_, Some(of)) => format!("of the laid run {}", of.name.escape_debug()),
+        _ => otherwise,
+    }
+}
+
+/// The run of `command` for `work`, as the node's own socket takes
+/// each: at `commit` where the ask names one, and with no command of
+/// its own where it lays one, which a laying names inside itself, or
+/// asks of a run laid before. One that says a commit and a laying
+/// both is the node's to refuse, as it refuses one asked at its own
+/// socket.
+fn a_run(
+    work: Work,
+    commit: Option<At>,
+    command: Vec<String>,
+    (laid, ran): (Option<Laid>, Option<OfLaid>),
+) -> Run {
+    let command = if laid.is_some() { Vec::new() } else { command };
+    let run = match commit {
         Some(at) => at.run(work, command),
         None => crate::run::asked(work, None, command),
+    };
+    Run {
+        laid: laid.map(Box::new),
+        ran: ran.map(Box::new),
+        ..run
     }
+}
+
+/// The command an ask is held to a run's bounds by: its own, or the
+/// one it lays where it says `laid`, and none where it asks of a run
+/// laid before, `ran`.
+///
+/// # Errors
+///
+/// In one line: where it lays a run or asks of one and names a
+/// command of its own or an act too, or both; and where the run it asks of
+/// isn't named as one laid on the machine `named`.
+fn names_what_is_laid(
+    (command, act): (Vec<String>, bool),
+    (laid, ran): (Option<&Laid>, Option<&OfLaid>),
+    named: &str,
+) -> Result<Vec<String>, String> {
+    if laid.is_none() && ran.is_none() {
+        return Ok(command);
+    }
+    if !command.is_empty() || act || (laid.is_some() && ran.is_some()) {
+        return Err(
+            "a run that is laid names its command inside its laying, and an ask of one laid \
+             before names none: this names a command of its own, an act, or both, so nothing \
+             was asked"
+                .to_owned(),
+        );
+    }
+    if let Some(of) = ran {
+        let on = crate::run::laid::named(&of.name).map(|(machine, _)| machine);
+        if on != Some(named) {
+            return Err(format!(
+                "{:?} names no run laid on {named:?}: a laid run's name opens with its \
+                 machine, and it is asked of that machine",
+                of.name
+            ));
+        }
+    }
+    Ok(laid.map(|laid| laid.command.clone()).unwrap_or_default())
 }
 
 /// The act `name` on the machine `named` as the run it crosses as:

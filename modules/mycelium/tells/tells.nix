@@ -25,6 +25,13 @@
 # them against its node's book (unlisted.sh): what that finds ends the
 # hour's line, and a machine two hours running on no list is told the
 # same groups as a finding, once.
+#
+# What the machines cost says nothing of how fast work moves between
+# them, which is what lets fewer stand. So the same groups are told
+# each hour's moves, each a session carried from one machine to another
+# (moved.sh): how many there were, how many of them software began, how
+# long they took and by which step, and how many landed whole, in a
+# line of its own, and nothing in an hour with none.
 {
   config,
   lib,
@@ -51,6 +58,11 @@ let
       saysNeeded
     ];
     text = builtins.readFile ./unneeded.sh;
+  };
+  tellsMoved = pkgs.writeShellApplication {
+    name = "mycelium-tells-moved";
+    runtimeInputs = [ pkgs.jq ];
+    text = builtins.readFile ./moved.sh;
   };
   tellsUnlisted = pkgs.writeShellApplication {
     name = "mycelium-tells-unlisted";
@@ -97,10 +109,14 @@ in
         readings, how many of those machines the work needed: what its
         busiest minute's busy cores and the sessions held on average
         would fill, and two beside, a machine that said no cores counted
-        as needed. Where the readings say the most the work took and
-        held waiting together, runs that waited to be placed among it,
-        that is what the machines are worked out from, and the line says
-        how many of those cores waited for want of a machine. The
+        as needed. Where the readings say what the machines a reading's
+        verdict is said of carried, both sides of the count are of
+        those machines alone: how many of them were up, and how many
+        the most they had taken would fill with the runs held unplaced
+        beside it, fewer than needed by those held a quarter of an hour
+        on a list short of a machine and more than needed by every run
+        held; the rest that were up are said apart, as taking no work,
+        and a run held a quarter of an hour is named. The
         hour's line ends with that count beside how many were up, or
         says that nothing judged it. Where more than two
         past it were up it tells these groups so in a line of its own,
@@ -123,6 +139,17 @@ in
         in a line of its own, as a finding, once. It stops no machine.
         That unit is there wherever `providers` is set in a realm on
         Linux, and tells its finding to nobody where no group is named.
+
+        The same machine tells these groups each hour's moves, each a
+        session carried from one machine to another, in a line of its
+        own: how many there were, how many of them software began
+        rather than a cell or a hand, how long they took at the middle
+        and the slowest with its slowest step, and how many landed
+        whole, as `mycelium timings --moves --hours 1` says them first.
+        It reads the carries this machine's node kept and those each
+        machine it made laid for it, from its own folders, so it asks
+        no node and no other machine. An hour with no move sends
+        nothing.
       '';
     };
     tellsPaidAs = lib.mkOption {
@@ -168,6 +195,22 @@ in
           (lib.getExe tellsUnneeded)
           (lib.getExe package)
           (lib.getExe' pkgs.libnotify "notify-send")
+        ]
+        ++ asked
+      else
+        null;
+  };
+
+  # The unit and timer that tell the hour's moves, named apart from every
+  # realm as the first is, and its words, as the first's. Null where
+  # nothing is told.
+  moved = {
+    unit = "tells-moved-sessions";
+    start =
+      if told then
+        [
+          (lib.getExe tellsMoved)
+          (lib.getExe package)
         ]
         ++ asked
       else

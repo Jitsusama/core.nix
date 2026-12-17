@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	type EndedCall,
+	haltOf,
 	painOf,
 	SIGN,
 	signatureWords,
@@ -185,6 +186,69 @@ describe("what a finished call comes to", () => {
 			painOf(
 				answered("review_draft", "⊘ F40 dismissed, and left out of the draft."),
 			),
+		).toBeUndefined();
+	});
+
+	it("leaves a replay halted at a conflict, and reads one nothing accounts for", () => {
+		const halted = (under: string): string =>
+			`⊘ Replay halted: topic onto main.\n${under}\n\nSettle these, then resume.`;
+		const atAConflict = halted("   ▪ notes.txt\n   ▪ more.txt");
+
+		// The work tool answers a halt as it answers any refusal: no error.
+		expect(
+			painOf(answered("work", atAConflict)),
+			"a conflict's halt",
+		).toBeUndefined();
+		expect(
+			painOf(answered("work", "⊘ Replay halted.\n   ▪ notes.txt")),
+			"a halt that names no branch",
+		).toBeUndefined();
+		for (const under of [
+			"   nothing is unmerged, so something else stopped it",
+			"   something the tool has never said",
+			"",
+		]) {
+			expect(
+				painOf(answered("work", halted(under))),
+				`a halt that names no unmerged path: ${under}`,
+			).toMatchObject({
+				kind: "refused",
+				words: "⊘ Replay halted: topic onto main.",
+			});
+		}
+		expect(
+			painOf(answered("review_offer", atAConflict)),
+			"another tool's answer in those words",
+		).toMatchObject({ kind: "refused" });
+		expect(
+			painOf(answered("work", "⊘ Restack halted at topic.\n\n   ▪ notes.txt")),
+			"a stack's halt, which is still read",
+		).toMatchObject({ kind: "refused" });
+	});
+
+	it("reads a replay halted again where the session's last one halted", () => {
+		const halted = (at: string): EndedCall =>
+			answered(
+				"work",
+				`⊘ Replay halted: topic onto main, at ${at}.\n   ▪ notes.txt\n\nSettle these.`,
+			);
+		const first = halted("0a1b2c3d");
+
+		expect(painOf(first, haltOf(first)), "the same halt").toMatchObject({
+			kind: "refused",
+			tool: "work",
+		});
+		expect(
+			painOf(halted("4e5f6a7b"), haltOf(first)),
+			"a halt at the next commit, on the same path",
+		).toBeUndefined();
+		expect(
+			painOf({ ...first, stopped: true }, haltOf(first)),
+			"the same halt, its run being stopped",
+		).toBeUndefined();
+		expect(
+			haltOf(answered("work", "▫ Replayed topic onto main.")),
+			"an answer that is no halt",
 		).toBeUndefined();
 	});
 

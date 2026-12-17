@@ -64,6 +64,12 @@
 //!     how much of what was named was named right, and how much of the
 //!     speech was given a name (naming.rs); fail when the set's are below
 //!     RIGHT and NAMED, percentages
+//! call-transcripts kept SPEAKER_MODEL SET [RIGHT NAMED]
+//!     name the voices of each later meeting of each series in SET from
+//!     the voices kept of its people alone, and print how much of what
+//!     was named was named right, and how much of the speech was given a
+//!     name (kept/measured.rs); fail when the set's are below RIGHT and
+//!     NAMED, percentages, or a voice is given a name not its own
 //! call-transcripts summarize SUMMARIZER_DIR TITLE TRANSCRIPT.md [NAME]
 //!     print the summary of the call titled TITLE that a transcript
 //!     writes down (summary.rs), the others on it called NAME if given,
@@ -89,6 +95,11 @@
 //! found by `OPENVINO_TOKENIZERS_PATH_GENAI`, as the service sets it.
 //! Their side's voices are told apart with the speaker model at
 //! `CALL_TRANSCRIPTS_VOICES` (voices.rs), and aren't when it's unset.
+//! A voice is kept from a call with one other person, and a later call's
+//! voices named from those kept, only when `CALL_TRANSCRIPTS_KEEPS_VOICES`
+//! is 1, in `call-transcripts/voices/kept.json` in the state folder; when it's
+//! 0, that file is removed as the service starts, and when it's unset,
+//! as run by hand, none are kept and nothing is removed (kept/store.rs).
 
 mod apart;
 mod ask;
@@ -99,6 +110,7 @@ mod filed;
 mod follow;
 mod freed;
 mod hear;
+mod kept;
 mod left;
 mod mark;
 mod meet;
@@ -212,6 +224,7 @@ fn help() -> Help {
             )
             .exit(Exit::Failed, "a file can't be read, or it's below a floor"),
         )
+        .subcommand(kept_help())
         .subcommand(
             Help::new("summarize", "the summary a transcript makes")
                 .argument("<summarizer-dir>", "the language model's folder")
@@ -244,6 +257,23 @@ fn serve_help() -> Help {
     .exit(Exit::Failed, "the model or the socket failed")
 }
 
+/// What `kept` is told of, apart for the same cause as `room`'s is.
+fn kept_help() -> Help {
+    Help::new("kept", "how well it names voices kept from earlier calls")
+        .argument("<speaker-model>", "the speaker model's ONNX file")
+        .argument("<set>", "the series' folder, as series.nix lays it out")
+        .argument("[right]", "the least percent named right that passes")
+        .argument("[named]", "the least percent of speech named that passes")
+        .example(
+            "call-transcripts kept ~/t.onnx ~/set 99 40",
+            "fails below either",
+        )
+        .exit(
+            Exit::Failed,
+            "a file can't be read, it's below a floor, or a name is wrong",
+        )
+}
+
 /// What `room` is told of, apart since `help` is as long as it may be.
 fn room_help() -> Help {
     Help::new("room", "as root, makes the summarizer's room")
@@ -259,6 +289,20 @@ fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
         act(&context.args)
     })
+}
+
+/// The two floors a measure is held to, each a percentage as
+/// `score::ceiling` reads one; where either isn't, the words were wrong,
+/// and `example` shows how they go.
+fn floors(first: &str, second: &str, example: String) -> Result<(usize, usize), Failure> {
+    match (score::ceiling(first), score::ceiling(second)) {
+        (Some(first), Some(second)) => Ok((first, second)),
+        _ => Err(Failure::new(
+            Exit::Usage,
+            "each floor is a percentage below 100, to one place at most",
+        )
+        .try_this(example)),
+    }
 }
 
 fn act(args: &[String]) -> Result<(), Failure> {
@@ -321,33 +365,21 @@ fn act(args: &[String]) -> Result<(), Failure> {
         }
         ["voices", model, set] => apart::apart(Path::new(model), Path::new(set), None),
         ["voices", model, set, right, handled] => {
-            match (score::ceiling(right), score::ceiling(handled)) {
-                (Some(right), Some(handled)) => {
-                    apart::apart(Path::new(model), Path::new(set), Some((right, handled)))
-                }
-                _ => {
-                    return Err(Failure::new(
-                        Exit::Usage,
-                        "each floor is a percentage below 100, to one place at most",
-                    )
-                    .try_this(format!("call-transcripts voices {model} {set} 90 70")));
-                }
-            }
+            let example = format!("call-transcripts voices {model} {set} 90 70");
+            let floors = floors(right, handled, example)?;
+            apart::apart(Path::new(model), Path::new(set), Some(floors))
+        }
+        ["kept", model, set] => kept::measured::measure(Path::new(model), Path::new(set), None),
+        ["kept", model, set, right, named] => {
+            let example = format!("call-transcripts kept {model} {set} 99 40");
+            let floors = floors(right, named, example)?;
+            kept::measured::measure(Path::new(model), Path::new(set), Some(floors))
         }
         ["names", model, set] => naming::names(Path::new(model), Path::new(set), None),
         ["names", model, set, right, named] => {
-            match (score::ceiling(right), score::ceiling(named)) {
-                (Some(right), Some(named)) => {
-                    naming::names(Path::new(model), Path::new(set), Some((right, named)))
-                }
-                _ => {
-                    return Err(Failure::new(
-                        Exit::Usage,
-                        "each floor is a percentage below 100, to one place at most",
-                    )
-                    .try_this(format!("call-transcripts names {model} {set} 95 40")));
-                }
-            }
+            let example = format!("call-transcripts names {model} {set} 95 40");
+            let floors = floors(right, named, example)?;
+            naming::names(Path::new(model), Path::new(set), Some(floors))
         }
         // The kit has refused a word no subcommand answers to, so only a
         // subcommand given too few or too many words is left.
@@ -363,13 +395,16 @@ fn act(args: &[String]) -> Result<(), Failure> {
     result.map_err(|error| Failure::new(Exit::Failed, error))
 }
 
-/// Where Parakeet runs, as dictation's Whisper does, and the speaker
-/// model their side's voices are told apart with, where there's one.
+/// Where Parakeet runs, as dictation's Whisper does, the speaker model
+/// their side's voices are told apart with, where there's one, and
+/// where voices are kept from one call to name them on the next, where
+/// the service keeps them.
 pub struct Settings {
     pub model: PathBuf,
     pub device: String,
     pub cache: Option<PathBuf>,
     pub voices: Option<PathBuf>,
+    pub keeps: Option<kept::store::Keeps>,
 }
 
 impl Settings {
@@ -379,6 +414,7 @@ impl Settings {
             device: std::env::var("DICTATION_DEVICE").unwrap_or_else(|_| "NPU".to_owned()),
             cache: std::env::var_os("DICTATION_CACHE").map(PathBuf::from),
             voices: std::env::var_os("CALL_TRANSCRIPTS_VOICES").map(PathBuf::from),
+            keeps: None,
         }
     }
 
@@ -442,7 +478,10 @@ fn serve(
     [summarizer, smaller]: [Option<PathBuf>; 2],
     calls: &Path,
 ) -> Result<(), String> {
-    let settings = Settings::read(model);
+    let mut settings = Settings::read(model);
+    // Settled here and not read with the rest, since where voices aren't
+    // kept it removes those kept before, which only the service may.
+    settings.keeps = kept::store::Keeps::settle(settings.voices.as_deref());
     if smaller.is_none() {
         forget_the_smaller();
     }

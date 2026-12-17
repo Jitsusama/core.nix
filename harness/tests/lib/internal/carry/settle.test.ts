@@ -114,6 +114,7 @@ async function settled(
 		home,
 		runsHere,
 		holderOf: async () => holder,
+		seated: () => undefined,
 		forget: (folder) => forgot.push(folder),
 		say: (line) => lines.push(line),
 	});

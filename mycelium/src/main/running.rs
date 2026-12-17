@@ -1,15 +1,23 @@
-//! `mycelium run`: what it takes, and a run asked at a commit, which
+//! `mycelium run`: what it takes, a run asked at a commit, which
 //! the one machine it names lays before it runs the command there
-//! (`mycelium::run::at_commit`).
+//! (`mycelium::run::at_commit`), a run fed its asker's input, and a
+//! stranger's run, asked only where a machine says the words one
+//! goes through (`mycelium::run::stranger`); and what it ends with
+//! where it couldn't run or was turned away, how one asking went,
+//! and the asking again of a run a machine's queue turned away.
 
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use mycelium::run::at_commit;
+use mycelium::client::Client;
+use mycelium::node;
+use mycelium::placement::{Need, Work};
+use mycelium::run::{at_commit, stranger};
+use mycelium::wire::{Request, Response, Run};
 
 use super::asking::Asked;
-use super::{DIDNT_RUN, run_below, run_once, run_where_taken, sessions_machine, taken};
+use super::{asked_once, read_reply, run_below, run_once, sessions_machine, taken};
 
 #[derive(clap::Args)]
 pub(super) struct Running {
@@ -44,9 +52,64 @@ pub(super) struct Running {
     /// command says so.
     #[arg(long, value_name = "REPOSITORY@ID", conflicts_with_all = ["folder", "input"])]
     pub(super) commit: Option<String>,
+    /// Says the code the command runs is not the person's own, as a
+    /// change another person wrote is. The machine that runs it puts
+    /// it through the words its strict fence declares for such a
+    /// run, strictly fenced whoever asks, and one that declares none
+    /// refuses it. It is asked only where a machine its node lists
+    /// says those words, so a node from before the option is asked
+    /// no run, and this command says which machine says none.
+    #[arg(long)]
+    pub(super) stranger: bool,
+    #[command(flatten)]
+    pub(super) laying: super::laying::Outlives,
     /// The command and its arguments, after `--`.
     #[arg(last = true, required = true)]
     pub(super) command: Vec<String>,
+}
+
+/// Why the run `asked` is asked of no node, where it is a stranger's
+/// and none is asked: the node at `socket` lists no machine that
+/// says the words one goes through, of the machine the run names or
+/// of any where it names none (`stranger::unasked`). A node from
+/// before the word reads past it on a run and lists no such
+/// machine, so it is asked no run it would run as the person's own.
+/// A session's run asked of a worker socket `below` it is that
+/// socket's to refuse, which reads no word it doesn't know.
+pub(super) fn unasked_a_strangers(
+    socket: &Path,
+    below: Option<&Path>,
+    asked: &Running,
+) -> io::Result<Option<String>> {
+    if !asked.stranger || (below.is_some() && sessions_machine(asked).is_some()) {
+        return Ok(None);
+    }
+    match read_reply(Client::connect(socket)?.ask(&Request::Machines)?)? {
+        Ok(Response::Machines(machines)) => {
+            let named = stranger::named(&asked.work.needs);
+            Ok(stranger::unasked(&machines, named))
+        }
+        Ok(other) => Err(io::Error::other(format!("the node answered {other:?}"))),
+        Err(why) => Ok(Some(why)),
+    }
+}
+
+/// The run of `command` on `machine` a session asks of its worker
+/// socket, said a stranger's where it is one.
+pub(super) fn below(machine: &str, command: &[String], stranger: bool) -> serde_json::Value {
+    marked(
+        serde_json::json!({"on": machine, "command": command}),
+        stranger,
+    )
+}
+
+/// `ask`, a run as a worker socket takes one, said a stranger's
+/// where it is one: any other writes no such key.
+fn marked(mut ask: serde_json::Value, stranger: bool) -> serde_json::Value {
+    if stranger {
+        ask["stranger"] = serde_json::json!(true);
+    }
+    ask
 }
 
 /// Asks for the run `asked` at the commit `at` names, once, writing
@@ -71,12 +134,16 @@ pub(super) fn run_at_commit(
         && let Some(machine) = sessions_machine(&asked)
     {
         return match at_commit::asked_below(&machine, at, &asked.command) {
-            Ok(ask) => run_below(worker, &ask, ("mycelium", "took a run at a commit")),
+            Ok(ask) => {
+                let ask = marked(ask, asked.stranger);
+                run_below(worker, &ask, ("mycelium", "took a run at a commit"))
+            }
             Err(why) => unasked(why),
         };
     }
+    let stranger = asked.stranger.into();
     let run = match at_commit::asked(asked.work.into(), at, asked.command) {
-        Ok(run) => run,
+        Ok(run) => Run { stranger, ..run },
         Err(why) => return unasked(why),
     };
     let says = |said: String| {
@@ -84,4 +151,153 @@ pub(super) fn run_at_commit(
     };
     let code = run_where_taken(run.work.clone(), |_| run_once(socket, &run), says)?;
     Ok(ExitCode::from(code))
+}
+
+/// Asks the node for a run of `command`, as `run_there` asks one,
+/// fed this command's standard input, which it reads whole first: one
+/// longer than a run is fed is refused with nothing asked. It is
+/// asked once, since its asker's input is read once: a run a machine
+/// turned away ends so (`TURNED_AWAY`), for its asker to ask again,
+/// as does one sent nowhere only for cores or memory busy now. It
+/// is said a `stranger`'s where it is one.
+pub(super) fn run_fed(
+    socket: &Path,
+    work: Work,
+    folder: Option<PathBuf>,
+    (command, stranger): (Vec<String>, bool),
+) -> io::Result<ExitCode> {
+    use mycelium::run::fed;
+    let input = match fed::whole(io::stdin().lock())? {
+        Ok(input) => input,
+        Err(why) => {
+            tell!("mycelium: {why}");
+            return Ok(ExitCode::from(DIDNT_RUN));
+        }
+    };
+    // Work that needs nothing is asked for once, whatever answers:
+    // the run itself is asked with all its work needs.
+    let once = Work {
+        needs: Vec::new(),
+        ..work.clone()
+    };
+    let run = fed::asked(work, folder, command, input.len() as u64);
+    let stranger = stranger.into();
+    let run = Request::Run(Run { stranger, ..run });
+    let mut input = Some(input);
+    let ask = |_: &Work| asked_once(socket, &run, input.take());
+    let code = run_where_taken(once, ask, |said| {
+        tell!("mycelium: {}", fed::refused(taken::run_refused(said)));
+    })?;
+    Ok(ExitCode::from(code))
+}
+
+/// What `mycelium run` ends with when its command couldn't run, as SSH
+/// does.
+pub(super) const DIDNT_RUN: u8 = 255;
+
+/// What a run ends with when the machine it was sent to turned it away,
+/// as a machine's queue does a run past its cores (sysexits'
+/// `EX_TEMPFAIL`), and so what `mycelium run` ends with once every
+/// machine that could take it has, or where the node sent it nowhere
+/// only for cores taken now ([`node::CORES_TAKEN_NOW`]) or memory held
+/// now ([`node::MEMORY_HELD_NOW`]).
+pub(super) const TURNED_AWAY: u8 = 75;
+
+/// How one asking of a run went.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Went {
+    /// It was sent to `machine`, and ended there with `code`.
+    Ended { machine: String, code: u8 },
+    /// The node sent it nowhere, saying why.
+    Refused(String),
+    /// No node could be asked, so no machine has it: the kind of fault
+    /// and its words.
+    Unanswered { kind: io::ErrorKind, why: String },
+}
+
+/// Asks for a run of `work` by `ask` until a machine takes it, and
+/// answers what `mycelium run` ends with, telling `say` each machine
+/// that turned it away. A run turned away ([`TURNED_AWAY`]) is asked
+/// again, needing another machine than each that did, only where its
+/// work needs cores or memory, since only such a run was sent where
+/// they were free and goes on only to machines that say them free, and
+/// needs no
+/// machine by name, since one named has no second. It ends when a run
+/// ends any other way, as the machine that ran it or couldn't ended
+/// it; and turned away where the node, asked again, answers anything
+/// but a machine that hasn't turned it away yet, in the node's words,
+/// which may be of no machine at all, or can't be reached to be asked,
+/// said with why. A run no machine turned away that the node sends
+/// nowhere couldn't run, unless the node's words open by saying that
+/// only the cores it needs are taken now ([`node::CORES_TAKEN_NOW`]) or
+/// the memory it needs held now ([`node::MEMORY_HELD_NOW`]), which ends
+/// it turned away too; and one whose first asking no node
+/// could be reached for fails with that. An asking that fails once
+/// the node was
+/// asked fails with that whatever came before, since a machine may
+/// have the run.
+pub(super) fn run_where_taken(
+    mut work: Work,
+    mut ask: impl FnMut(&Work) -> io::Result<Went>,
+    mut say: impl FnMut(String),
+) -> io::Result<u8> {
+    let named = |one: &Need| matches!(one, Need::Machine(_));
+    let counted = |one: &Need| matches!(one, Need::Cores(_) | Need::Memory(_));
+    let again = work.needs.iter().any(counted) && !work.needs.iter().any(named);
+    let mut turned: Vec<String> = Vec::new();
+    loop {
+        let went = ask(&work)?;
+        match went {
+            // A node that sends it back where it was turned away is not
+            // asked a third time. None is known to: one too old to read
+            // the need refuses the whole request, and ends it below.
+            Went::Ended { machine, code }
+                if again && code == TURNED_AWAY && turned.contains(&machine) =>
+            {
+                say(format!(
+                    "turned away by {}, and the node sent it to {machine} again",
+                    turned.join(", ")
+                ));
+                return Ok(TURNED_AWAY);
+            }
+            Went::Ended { machine, code } if again && code == TURNED_AWAY => {
+                say(format!(
+                    "{machine} turned the run away; asking for another machine"
+                ));
+                work.needs.push(Need::Other(machine.clone()));
+                turned.push(machine);
+            }
+            Went::Ended { code, .. } => return Ok(code),
+            // Sent nowhere only for cores taken now, or memory held
+            // now, as the node's words open by saying, it may be asked
+            // again later, as a run a machine's queue turned away may.
+            Went::Refused(why) if turned.is_empty() => {
+                let later = [node::CORES_TAKEN_NOW, node::MEMORY_HELD_NOW]
+                    .iter()
+                    .any(|words| why.starts_with(words));
+                say(why);
+                return Ok(if later { TURNED_AWAY } else { DIDNT_RUN });
+            }
+            Went::Refused(why) => {
+                say(format!(
+                    "turned away by {}; asked again, the node answered: {why}",
+                    turned.join(", ")
+                ));
+                return Ok(TURNED_AWAY);
+            }
+            Went::Unanswered { kind, why } if turned.is_empty() => {
+                return Err(io::Error::new(kind, why));
+            }
+            // A machine's queue gave it 75, and that is still how it
+            // ended: its asker may ask again later, as before any asking
+            // again there was. No node was asked, so no machine has it.
+            Went::Unanswered { why, .. } => {
+                say(format!(
+                    "turned away by {}; asked again, the node didn't answer: {why}",
+                    turned.join(", ")
+                ));
+                return Ok(TURNED_AWAY);
+            }
+        }
+    }
 }

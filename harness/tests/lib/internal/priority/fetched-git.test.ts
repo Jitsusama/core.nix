@@ -5,11 +5,17 @@ import {
 	readFileSync,
 	rmSync,
 	statSync,
+	symlinkSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { placeFetchedGit } from "../../../../lib/internal/priority/fetched.ts";
+import {
+	fetchedGit,
+	placeFetchedGit,
+} from "../../../../lib/internal/priority/fetched.ts";
 
 // A git of its own: no person's config, so nothing signs or hooks.
 const GIT_ENV = {
@@ -91,6 +97,27 @@ describe("the git an answered shell runs", () => {
 		expect(reads.stdout.trim()).toBe("commit");
 		const fails = answered("-C", world, "rev-parse", "--verify", "-q", "nope");
 		expect(fails.status).toBe(1);
+	});
+
+	it("runs the real git when its script is reached through a link", () => {
+		// As an install names its version in use. Started so the script
+		// once ran nothing and ended 0, every git of the shell left unrun.
+		const current = join(root, "current");
+		symlinkSync(
+			fileURLToPath(new URL("../../../..", import.meta.url)),
+			current,
+		);
+		const wrapper = fetchedGit(
+			world,
+			process.execPath,
+			join(current, "lib/internal/priority/fetched-git.mjs"),
+		);
+		if (wrapper === undefined) throw new Error("the paths can't be quoted");
+		writeFileSync(join(queue, "fetched", "git"), wrapper);
+
+		const reads = answered("-C", world, "cat-file", "-t", main);
+
+		expect(reads.stdout.trim(), reads.stderr).toBe("commit");
 	});
 
 	it("runs the real fetch in any repository but World's", () => {

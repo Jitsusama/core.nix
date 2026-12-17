@@ -89,10 +89,11 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-20 13:00"
-why = "it hands talk to the launcher, and shows nothing back"
+# A cell that asks him is offered no talk on the map: its answer is the
+# act below.
+[act.map.has]
+file = "modules/mycelium/site/talking.ts"
+holds = "Says the words to the session the line is for"
 
 # A talk to a cell that asks shows what it asks first, and his words
 # answer it.
@@ -388,6 +389,7 @@ file = "modules/mycelium/site/acts.ts"
 pattern = '^  ([a-z]+): "'
 
 [offered.acts]
+talk = "talk"
 pause = "hold"
 resume = "hold"
 park = "park"

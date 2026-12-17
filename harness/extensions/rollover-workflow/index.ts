@@ -76,10 +76,7 @@ import {
 	RESTART_ASK,
 	type RestartAsk,
 } from "../../lib/internal/session/park.ts";
-import {
-	personSpokeIn,
-	SPOKE_CARRY,
-} from "../../lib/internal/session/person-behind.ts";
+import { spokeCarry } from "../../lib/internal/session/person-behind.ts";
 import {
 	builtInsLostToRollover,
 	type Carry,
@@ -219,7 +216,7 @@ async function switchToRolled(
 	pi.events.emit(ROLLOVER_CARRY, carry);
 	// Whether the person spoke in this log, since the fresh one holds
 	// none of their words (lib/internal/session/person-behind.ts).
-	carry.carried[SPOKE_CARRY] = personSpokeIn(sessions.getEntries());
+	Object.assign(carry.carried, spokeCarry(sessions.getEntries()));
 	// And which approvals taken back they have spoken since: the fresh
 	// log keeps each take-back and not the line after it.
 	const freed = freedIn(sessions.getEntries());

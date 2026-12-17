@@ -207,7 +207,7 @@ aliases:
     value: someone/thing#12
   - type: slack-message
     value: x
-  - type: meteorite-pr
+  - type: elsewhere-pr
     value: \"12\"
 sessions:
   - id: 01a1388b

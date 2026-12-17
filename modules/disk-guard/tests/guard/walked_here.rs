@@ -66,10 +66,18 @@ fn this_machine_s_walk_counts_a_file_s_second_name_once() {
     ]);
     let counted = walked(&opened(&dir), &dir, &classes);
     let counted = counted.unwrap().unwrap();
+    // Kept under the topmost folder above the path asked of that is
+    // still on its disk, which any account reaches: a root may lie in
+    // a folder only its owner opens.
+    let of = counted.walked_of.as_deref().unwrap();
+    let pool = |path: &Path| disk_guard::pool::pool(path).unwrap();
+    let above = of.parent().map(pool);
     assert_eq!(
-        counted.walked_of.as_deref(),
-        Some(dir.as_path()),
-        "the count doesn't keep the path it was asked of, to be found again by"
+        (dir.starts_with(of), pool(of), above == Some(counted.disk)),
+        (true, counted.disk, false),
+        "the count isn't kept under a folder above the path it was asked of, on its \
+         disk, with none above that on it too: {}",
+        of.display()
     );
     let took = |path: &Path| fs::metadata(path).unwrap().blocks() * 512;
     let (whole, own) = (took(&first.join("inner/file")), took(&second.join("own")));
@@ -281,4 +289,23 @@ fn a_count_lets_its_disk_go_though_a_command_begun_meanwhile_holds_its_files() {
          begun meanwhile holds: {:?}",
         again.err()
     );
+}
+
+// A count by hand may be the first thing to need the machine's state
+// folder, as on a Mac whose guard never started: made with the count's
+// own folders it would be root's alone, and the count kept in it
+// closed to every account that asks what the disk holds.
+#[test]
+fn a_count_that_makes_the_state_folder_leaves_it_any_account_s_to_pass_through() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().join("state");
+    let held = disk_guard::counting::alone(&state.join("account"), 7).unwrap();
+    let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(
+        (mode(&state), mode(&state.join("account"))),
+        (0o711, 0o700),
+        "the state folder a count made, and the folder of its own working files"
+    );
+    drop(held);
 }
