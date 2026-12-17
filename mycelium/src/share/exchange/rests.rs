@@ -80,6 +80,10 @@ thread_local! {
     static AHEAD: std::cell::Cell<Duration> = const { std::cell::Cell::new(Duration::ZERO) };
     /// How many whole looks this thread made ([`whole_here`]).
     static WHOLE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The hyphae each look of this thread that was neither whole
+    /// nor at rest looked at ([`narrow_here`]).
+    static NARROW: std::cell::RefCell<Vec<Vec<String>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Has the looks of the thread that calls it read the time `by`
@@ -93,6 +97,13 @@ pub(super) fn ahead_here(by: Duration) {
 #[cfg(test)]
 pub(super) fn whole_here() -> usize {
     WHOLE.with(std::cell::Cell::get)
+}
+
+/// The hyphae each look of the thread that calls it looked at,
+/// of those that were neither whole nor at rest, in their order.
+#[cfg(test)]
+pub(super) fn narrow_here() -> Vec<Vec<String>> {
+    NARROW.with_borrow(Clone::clone)
 }
 
 /// The time, as a look reads it.
