@@ -853,7 +853,7 @@ table names it.`, then either
 README, or your desk passes it on by address.` or,
 where the README of a running session's quest
 claims the change and no cell it lists is live here, as when its cell
-runs on another machine, `Quest ID claims it by its README, which
+runs on another machine, `Hypha ID claims it by its README, which
 proves nothing, and lists no live cell here. No answer is owed to the
 node: your desk passes it on by address.` The quest named is the one
 its session said and its README, read under that name, bore out, the
