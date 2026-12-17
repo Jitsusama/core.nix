@@ -1,6 +1,6 @@
 //! The tests of `../interest.rs`, its `tests` module, kept beside it so
 //! the file that says what a worker reads stays short. Most say a
-//! session's body and what a reading cuts of it; two ask which
+//! session's body and what a reading cuts of it; the rest ask which
 //! sessions a worker works with.
 
 use serde_json::json;
@@ -45,14 +45,12 @@ fn a_worker_reads_whole_the_cells_of_its_quests_and_those_above_and_below() {
     let beside = json!({"quest": "QEST-B", "groups": []});
     let below = json!({"groups": ["#QUEST/a/b/d"]});
     let named_alike = json!({"groups": ["#quest/a/bc"]});
-    let orchestrator = json!({"addresses": ["orch01"], "groups": ["#quest/o"]});
     let steward = json!({"session": "steward", "groups": ["#quest/s"]});
     let elsewhere = json!({"quest": "QEST-C", "groups": ["#quest/c", "#repo/basin", "#estuary"]});
 
     assert!(interest.wants(&hub), "the hub's quest is above the lane's");
     assert!(interest.wants(&beside), "the same quest");
     assert!(interest.wants(&below), "a quest under the lane's");
-    assert!(interest.wants(&orchestrator), "the cell orchestrating it");
     assert!(interest.wants(&steward), "its steward, named by its id");
     assert!(
         !interest.wants(&named_alike),
@@ -65,10 +63,8 @@ fn a_worker_reads_whole_the_cells_of_its_quests_and_those_above_and_below() {
 
     // A room beside this one reads whole what one of its own
     // leads as well; a worker by its way in is told as ever.
-    let led = json!({"orchestratedBy": "lane", "groups": []});
     let stewarded = json!({"stewardedBy": "LaNe", "groups": []});
     let beside = Interest::beside(&reading(), "tern");
-    assert!(beside.wants(&led), "a session tern's lane orchestrates");
     assert!(beside.wants(&stewarded), "one it stewards, however spelled");
     assert!(
         beside.works_with(&elsewhere, Some("Lane")),
@@ -83,7 +79,33 @@ fn a_worker_reads_whole_the_cells_of_its_quests_and_those_above_and_below() {
         "a worker by its way in reads no more for what it started"
     );
     assert!(beside.wants(&hub) && !beside.wants(&elsewhere));
-    assert!(!interest.wants(&led) && !interest.leads("lane"));
+    assert!(!interest.wants(&stewarded) && !interest.leads("lane"));
+}
+
+// Only a session started on a harness from before it stopped
+// writing `orchestratedBy` says the word, and it draws nothing
+// whole by it: the cell it names goes as a stub, which holds all
+// that routing reads of it.
+#[test]
+fn a_cell_named_as_what_orchestrates_a_session_is_read_whole_for_that_no_more() {
+    let interest = Interest::of(&reading(), "tern");
+    let orchestrator = json!({"addresses": ["orch01"], "groups": ["#quest/o"]});
+    assert!(
+        !interest.wants(&orchestrator),
+        "tern's lane says ORCH01 orchestrates it, and tern read that cell whole for it"
+    );
+
+    let led = json!({"orchestratedBy": "lane", "groups": []});
+    let beside = Interest::beside(&reading(), "tern");
+    assert!(
+        !beside.wants(&led),
+        "a session says tern's lane orchestrates it, and tern read it whole for that"
+    );
+    let stewarded = json!({"stewardedBy": "lane", "groups": []});
+    assert!(
+        beside.wants(&stewarded),
+        "one that names tern's lane as its steward is read whole as before"
+    );
 }
 
 // Our round on #850 (F33): a link matched a listed group as the
