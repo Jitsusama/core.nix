@@ -33,9 +33,9 @@ describe("the review provider registry", () => {
 	it("lists providers in claim order, most specific first", () => {
 		registerReviewProvider(stubProvider({ id: "github", priority: 100 }));
 		registerReviewProvider(stubProvider({ id: "git", priority: 900 }));
-		registerReviewProvider(stubProvider({ id: "meteorite", priority: 50 }));
+		registerReviewProvider(stubProvider({ id: "elsewhere", priority: 50 }));
 		expect(listReviewProviders().map((p) => p.id)).toEqual([
-			"meteorite",
+			"elsewhere",
 			"github",
 			"git",
 		]);

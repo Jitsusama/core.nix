@@ -56,7 +56,7 @@ describe("a fenced command git refused a tree's own git folder", () => {
 		const record = vi.fn();
 		for (const said of [
 			"fatal: Unable to create '/h/src/r/.git/worktrees/t/index.lock': Read-only file system",
-			"error: cannot open '/h/world/git/worktrees/src221/FETCH_HEAD': Read-only file system",
+			"error: cannot open '/h/wharf/git/worktrees/src221/FETCH_HEAD': Read-only file system",
 			"fatal: Unable to create '/h/src/r/.git/index.lock': Read-only file system",
 		]) {
 			record.mockClear();

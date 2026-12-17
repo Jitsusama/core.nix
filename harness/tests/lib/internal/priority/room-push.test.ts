@@ -29,7 +29,7 @@ import {
 	queueHeavyWork,
 } from "../../../../lib/internal/priority/turn.ts";
 
-/** A tree of World as a room's `dev tree add` cuts one. */
+/** A tree of World as a room's `dex tree add` cuts one. */
 const TREE = "/world/home/world/trees/aq/src";
 
 const home = homedir();

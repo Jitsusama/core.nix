@@ -34,7 +34,7 @@ const RUN = "/opt/rooms/push-from-room";
 function tree(follows = true, push: Reply = { when: ["push"] }): Reply[] {
 	return [
 		{ when: ["rev-parse", "--abbrev-ref", "HEAD"], stdout: "topic\n" },
-		{ when: ["--git-common-dir"], stdout: "/repos/world/.git\n" },
+		{ when: ["--git-common-dir"], stdout: "/repos/wharf/.git\n" },
 		{ when: ["rev-parse", "refs/heads/topic"], stdout: `${HEAD}\n` },
 		{ when: ["rev-parse", "refs/remotes/origin/topic"], stdout: `${OLD}\n` },
 		...(follows

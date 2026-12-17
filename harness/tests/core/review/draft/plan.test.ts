@@ -21,7 +21,7 @@ import { question } from "./support/fixtures.ts";
 const target: ReviewTarget = {
 	kind: "change",
 	change: {
-		provider: "meteorite",
+		provider: "elsewhere",
 		repo: { key: "longshore:quay/world" },
 		id: "2000970",
 		label: "quay/world#2000970",

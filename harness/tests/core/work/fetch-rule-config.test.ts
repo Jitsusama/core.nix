@@ -43,10 +43,10 @@ function configWith(work: unknown): void {
 describe("the fetch rule a checkout is read with", () => {
 	it("reads the rule the section names for the checkout's git folder", async () => {
 		configWith({
-			fetches: { "/repos/world/git": { through: "exec turn --" } },
+			fetches: { "/repos/wharf/git": { through: "exec turn --" } },
 		});
 
-		expect(await configuredFetchRule("/repos/world/git", config)).toEqual({
+		expect(await configuredFetchRule("/repos/wharf/git", config)).toEqual({
 			through: "exec turn --",
 		});
 		expect(await configuredFetchRule("/repos/other/git", config)).toBe(
@@ -83,11 +83,11 @@ describe("the fetch rule a checkout is read with", () => {
 	});
 
 	it("reads none from a config that isn't there or can't be parsed", async () => {
-		expect(await configuredFetchRule("/repos/world/git", config)).toBe(
+		expect(await configuredFetchRule("/repos/wharf/git", config)).toBe(
 			undefined,
 		);
 		writeFileSync(config, "{ not json");
-		expect(await configuredFetchRule("/repos/world/git", config)).toBe(
+		expect(await configuredFetchRule("/repos/wharf/git", config)).toBe(
 			undefined,
 		);
 	});

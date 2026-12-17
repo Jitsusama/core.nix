@@ -654,7 +654,7 @@ describe("what decides whether a command moves", () => {
 		const { bus, specs } = recordingHost();
 		const command = controllable();
 		await runOrHandOff({
-			command: "dev up",
+			command: "dex up",
 			session: SESSION,
 			background: true,
 			nested: false,
@@ -671,7 +671,7 @@ describe("what decides whether a command moves", () => {
 		const { bus, specs } = recordingHost();
 		const command = controllable();
 		const running = runOrHandOff({
-			command: "dev up",
+			command: "dex up",
 			session: SESSION,
 			background: false,
 			nested: false,

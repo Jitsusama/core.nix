@@ -1,6 +1,6 @@
 /**
  * The session's own copies of dev's settings and git's global settings,
- * which a fenced `dev up` writes in place of the person's.
+ * which a fenced `dex up` writes in place of the person's.
  */
 
 import { spawnSync } from "node:child_process";

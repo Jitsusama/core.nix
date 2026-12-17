@@ -289,7 +289,7 @@ describe("the strict profile", () => {
 		let cwd: string;
 		beforeEach(() => {
 			top = realpathSync(mkdtempSync(join(tmpdir(), "strict-hooks-")));
-			repository = join(top, "world.git");
+			repository = join(top, "wharf.git");
 			cwd = join(top, "trees", "thing");
 			mkdirSync(repository);
 			mkdirSync(cwd, { recursive: true });
@@ -494,7 +494,7 @@ describe("the strict profile on a machine that grants more", () => {
 });
 
 describe("the strict profile above a repository", () => {
-	// A World node starts its lanes in /world, beside world.git, and
+	// A World node starts its lanes in /world, beside wharf.git, and
 	// grants /world write whatever folder a lane starts in. Landlock only
 	// adds, so a folder granted whole grants the git folder in it.
 	let world: string;
@@ -504,10 +504,10 @@ describe("the strict profile above a repository", () => {
 
 	beforeEach(() => {
 		world = mkdtempSync(join(tmpdir(), "strict-rules-world-"));
-		mkdirSync(join(world, "world.git/objects"), { recursive: true });
-		makeOwnersHooks(join(world, "world.git/hooks"));
-		writeFileSync(join(world, "world.git/HEAD"), "ref: refs/heads/main\n");
-		writeFileSync(join(world, "world.git/config"), "");
+		mkdirSync(join(world, "wharf.git/objects"), { recursive: true });
+		makeOwnersHooks(join(world, "wharf.git/hooks"));
+		writeFileSync(join(world, "wharf.git/HEAD"), "ref: refs/heads/main\n");
+		writeFileSync(join(world, "wharf.git/config"), "");
 		mkdirSync(join(world, "trees/zone"), { recursive: true });
 		writeFileSync(join(world, "trees/zone/.git"), "gitdir: x\n");
 	});
@@ -531,7 +531,7 @@ describe("the strict profile above a repository", () => {
 			.filter(([flag]) => flag === "--rw" || flag === "--rwx")
 			.map(([, path]) => path);
 		expect(
-			written.filter((path) => path.startsWith(join(world, "world.git"))),
+			written.filter((path) => path.startsWith(join(world, "wharf.git"))),
 			"the git folder written",
 		).toEqual([]);
 	});
@@ -566,7 +566,7 @@ describe("the strict profile above a repository", () => {
 		expect(flagsOf(rules, "/dev/kvm"), "a granted device").toEqual(["--rw"]);
 		const writes = fileReach(place, "write");
 		expect(
-			writes.filter((path) => path.startsWith(join(world, "world.git"))),
+			writes.filter((path) => path.startsWith(join(world, "wharf.git"))),
 			"pi's file tools write the git folder",
 		).toEqual([]);
 		expect(writes, "pi's file tools write beside it").toContain(
@@ -576,10 +576,10 @@ describe("the strict profile above a repository", () => {
 
 	// Every session the machine starts takes the same grant, a World node's
 	// (World's build refuses /world itself), so none of them can plant a
-	// hook in world.git; withholding the hooks would stop every lane's
+	// hook in wharf.git; withholding the hooks would stop every lane's
 	// commit hooks on a node.
 	it("runs the repository's hooks under a World node's grants", () => {
-		const repository = join(world, "world.git");
+		const repository = join(world, "wharf.git");
 		const rules = strictRules({
 			home,
 			env: SESSION,

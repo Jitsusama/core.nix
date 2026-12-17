@@ -55,7 +55,7 @@ let root: string;
 let dir: string;
 let undo: (() => void) | undefined;
 beforeEach(() => {
-	// A session that walks from Delta would read every fetch here as one.
+	// A session that walks from Ridge would read every fetch here as one.
 	vi.stubEnv("WORLD_GIT_WALK_FROM_DELTA", undefined);
 	root = mkdtempSync(join(tmpdir(), "turn-"));
 	dir = join(root, "jobs");
@@ -289,7 +289,7 @@ describe("heavy work waiting for its turn", () => {
 		// Runs stopped by a failing cargo test never reached nix-unit, so
 		// they held a build's memory; on 6 November the one that did was
 		// killed at 8.5 GiB against the 4 it was held to.
-		const tests = "tec run //system/cistern/converge:evalTests";
+		const tests = "tec run //strait/cistern/converge:evalTests";
 		const chain = `cargo test && ${tests}`;
 		await ranBefore(
 			{

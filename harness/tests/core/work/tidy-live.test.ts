@@ -722,7 +722,7 @@ describe("reading a repository with many branches and trees", () => {
 		);
 	});
 
-	// One World tree took 733 s to answer its status, and the survey of
+	// One Wharf tree took 733 s to answer its status, and the survey of
 	// every other tree waited on it. Its clock stops it, as the caller's
 	// exec is told to, and that one tree is kept rather than guessed at.
 	it("keeps a tree whose status ran out of time, and reads the rest", async () => {

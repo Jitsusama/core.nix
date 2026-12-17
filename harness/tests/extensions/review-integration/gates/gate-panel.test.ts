@@ -38,8 +38,8 @@ function longBody(count: number, tag = "line"): string {
 
 describe("drawing a write gate", () => {
 	it("names the change and the provider, so two attached changes differ", () => {
-		expect(drawn({ destination: "quay/world#2000980 · meteorite" })).toContain(
-			"quay/world#2000980 · meteorite",
+		expect(drawn({ destination: "quay/world#2000980 · elsewhere" })).toContain(
+			"quay/world#2000980 · elsewhere",
 		);
 	});
 
@@ -73,7 +73,7 @@ describe("drawing a write gate", () => {
 
 	it("keeps the parts in order: destination, context, payload, consequence", () => {
 		const text = drawn({
-			destination: "quay/world#2000980 · meteorite",
+			destination: "quay/world#2000980 · elsewhere",
 			where: "policy.go:166 · open",
 			context: [{ who: "marlo", body: "the parser ignores unknown fields" }],
 			payload: { as: "replying as dana.okafor", body: "Fixed in 0671cb0." },
@@ -158,7 +158,7 @@ describe("drawing a write gate", () => {
 
 	it("reads back as plain text, for the redirect to quote", () => {
 		const panel: GatePanel = {
-			destination: "quay/world#2000980 · meteorite",
+			destination: "quay/world#2000980 · elsewhere",
 			where: "policy.go:166 · open",
 			context: [{ who: "marlo", body: "the parser ignores unknown fields" }],
 			payload: { as: "replying as dana.okafor", body: "Fixed in 0671cb0." },

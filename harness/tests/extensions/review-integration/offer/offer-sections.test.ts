@@ -36,7 +36,7 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "meteorite:quay/world" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 const CAN_AUTHOR: AuthoringCapabilities = {
 	propose: true,
@@ -81,7 +81,7 @@ function recordingProvider(
 	const proposed: { body: string; title?: string }[] = [];
 	const edited: (string | undefined)[] = [];
 	const existing: Change = {
-		ref: { provider: "meteorite", repo: world, id: "7", label: "quay/world#7" },
+		ref: { provider: "elsewhere", repo: world, id: "7", label: "quay/world#7" },
 		title: "Merge Short Commit Ids",
 		body: current,
 		state: "open",
@@ -93,11 +93,11 @@ function recordingProvider(
 		...size,
 	};
 	const provider = stubProvider({
-		id: "meteorite",
+		id: "elsewhere",
 		priority: 50,
 		claimRepo: () => world,
 		claimReference: (input) => ({
-			provider: "meteorite",
+			provider: "elsewhere",
 			repo: world,
 			id: input,
 			label: `quay/world#${input}`,
@@ -488,7 +488,7 @@ describe("a large change going deeper", () => {
 			}),
 		);
 		expect(answer).toContain(
-			"the meteorite provider does not report how many lines",
+			"the elsewhere provider does not report how many lines",
 		);
 		expect(unmeasured.edited).toHaveLength(0);
 	});
@@ -520,7 +520,7 @@ describe("a large change going deeper", () => {
 		);
 
 		expect(answer).toContain(
-			"the meteorite provider could not count the lines this change touches: the files listing answered 502",
+			"the elsewhere provider could not count the lines this change touches: the files listing answered 502",
 		);
 		expect(edited).toHaveLength(0);
 	});

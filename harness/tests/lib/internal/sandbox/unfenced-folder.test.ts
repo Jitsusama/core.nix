@@ -342,7 +342,7 @@ describe("a working folder the sandbox won't let commands write", () => {
 		).toContain(`which holds ${join(at, ".local/share/nvim")}, a path`);
 	});
 
-	it("is one in ~/src and ~/world outside a repository's work, at any depth, and not one in a repository", () => {
+	it("is one in ~/src and ~/wharf outside a repository's work, at any depth, and not one in a repository", () => {
 		const at = join(home, "repo-homes");
 		const place = { treesRoot: join(at, "trees"), mac: false };
 		mkdirSync(join(at, "src/github.com/org/repo/.git/hooks"), {

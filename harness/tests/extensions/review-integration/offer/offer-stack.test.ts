@@ -35,7 +35,7 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "meteorite:quay/world" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 const CAN_STACK: AuthoringCapabilities = {
 	propose: true,
@@ -72,7 +72,7 @@ function recordingProvider(options: { editFails?: boolean } = {}) {
 	const asked: ChangeDraft[][] = [];
 	const edits: { id: string; body?: string }[] = [];
 	const provider = stubProvider({
-		id: "meteorite",
+		id: "elsewhere",
 		priority: 50,
 		claimRepo: () => world,
 		capabilities: { authoring: CAN_STACK },
@@ -105,7 +105,7 @@ function recordingProvider(options: { editFails?: boolean } = {}) {
 function madeFrom(id: string, head: string): Change {
 	return {
 		ref: {
-			provider: "meteorite",
+			provider: "elsewhere",
 			repo: world,
 			id,
 			label: `quay/world#${id}`,
@@ -401,7 +401,7 @@ describe("proposing a stack for review that no council of ours has read", () => 
 		writeFileSync(
 			packageConfigPath(),
 			JSON.stringify({
-				sections: { review: { own: ["meteorite:quay/world"] } },
+				sections: { review: { own: ["elsewhere:quay/world"] } },
 			}),
 		);
 		const { provider, asked } = recordingProvider();

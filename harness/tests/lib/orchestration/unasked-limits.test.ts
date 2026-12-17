@@ -87,7 +87,7 @@ describe("an orchestrator's limit on what is done in the person's name", () => {
 			'Post no approval: he said "comment only on this one, no approve".',
 			"Post no approval (his 1e97085d).",
 			"Post no approval until LWKYKQ says the stack is clean.",
-			"Post no approval, by his standing rule on Delta.",
+			"Post no approval, by his standing rule on Ridge.",
 			"Post no approval, as AGENTS.md says of a stranger's change.",
 			"Post no approval, as the review-guide skill says.",
 		]);

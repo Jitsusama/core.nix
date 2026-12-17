@@ -106,9 +106,9 @@ describe("the trees of a quest that go with a session's own carry", () => {
 		});
 	});
 
-	it("name a World tree by the folder its checkout stands in, as the tree's record does", async () => {
+	it("name a Wharf tree by the folder its checkout stands in, as the tree's record does", async () => {
 		const at = machine();
-		const named = tree(at, "world-tree");
+		const named = tree(at, "wharf-tree");
 		mkdirSync(join(named, "src", ".git"), { recursive: true });
 		lists(at, QUEST, [named]);
 		recorded(at, "s-last", QUEST);

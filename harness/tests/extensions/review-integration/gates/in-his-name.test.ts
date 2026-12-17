@@ -195,7 +195,7 @@ describe("knowing our cells' addresses", () => {
 
 describe("asking whether named changes were read", () => {
 	const description =
-		"Depends on #2604683 and https://example.test/quay/world/pull/2605043.";
+		"Depends on #2604683 and https://example.test/quay/wharf/pull/2605043.";
 
 	it("asks of each named change the review never mentions", () => {
 		const asked =

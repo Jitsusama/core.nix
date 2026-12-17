@@ -33,7 +33,7 @@ import type { QuestSession } from "../../../../../lib/quest/types.ts";
 
 const HOME: QuestSession = { id: "home", status: "active", cwd: "/home/x" };
 const OLD: QuestSession = { id: "old", status: "detached" };
-const SEAT: QuestSession = { id: "seat", status: "active", cwd: "/world/t" };
+const SEAT: QuestSession = { id: "seat", status: "active", cwd: "/wharf/t" };
 
 describe("withSeatSessions", () => {
 	it("reads the README's list as it is where the machine keeps none", () => {

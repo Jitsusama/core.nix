@@ -98,7 +98,7 @@ describe("a session's landings", () => {
 
 		emit(SESSION_LANDED, {
 			...landing("world#88", { what: "Approved Harbour/world#88" }),
-			approval: { change: "https://github.com/Harbour/world/pull/88" },
+			approval: { change: "https://github.com/Harbour/wharf/pull/88" },
 		});
 
 		expect(sentOut(), "an approval merges nothing").toEqual([]);

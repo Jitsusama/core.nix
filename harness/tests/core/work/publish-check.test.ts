@@ -24,7 +24,7 @@ import { fakeExec, type Reply } from "../../support/fake-exec.ts";
 
 const TREE = "/trees/topic";
 
-const GIT_DIR = "/repos/world/.git";
+const GIT_DIR = "/repos/wharf/.git";
 
 const HEAD = "1111111111111111111111111111111111111111";
 

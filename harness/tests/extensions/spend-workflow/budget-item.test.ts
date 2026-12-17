@@ -44,7 +44,7 @@ const ANSWER = {
 		},
 		{
 			name: "delta",
-			label: "Delta team token",
+			label: "Ridge team token",
 			providers: [],
 			standing: "$12 today",
 		},

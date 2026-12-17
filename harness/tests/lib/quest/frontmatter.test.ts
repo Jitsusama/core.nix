@@ -162,7 +162,7 @@ describe("quest front-matter", () => {
 			...SAMPLE_QUEST_FM,
 			trees: [
 				{
-					path: "/Users/joel/src/world/.worktrees/feature-x",
+					path: "/Users/joel/src/wharf/.worktrees/feature-x",
 					branch: "feature-x",
 					repoRoot: "/Users/joel/src/world",
 					providerId: "git-worktree",
@@ -177,12 +177,12 @@ describe("quest front-matter", () => {
 			],
 			pendingPrune: [
 				{
-					path: "/Users/joel/src/world/.worktrees/old",
+					path: "/Users/joel/src/wharf/.worktrees/old",
 					reason: "dirty",
 					detectedAt: "2026-06-03T19:00:00Z",
 				},
 				{
-					path: "/Users/joel/src/world/.worktrees/older",
+					path: "/Users/joel/src/wharf/.worktrees/older",
 					reason: "unmerged",
 					detectedAt: "2026-06-04T08:00:00Z",
 				},
@@ -198,7 +198,7 @@ describe("quest front-matter", () => {
 			...SAMPLE_QUEST_FM,
 			trees: [
 				{
-					path: "/Users/joel/src/world/.worktrees/feature-x",
+					path: "/Users/joel/src/wharf/.worktrees/feature-x",
 					providerId: "git-worktree",
 					origin: "scaffolded",
 				},
@@ -423,7 +423,7 @@ describe("every front-matter field", () => {
 			realm: "work",
 			trees: [
 				{
-					path: "/Users/joel/src/world/.worktrees/feature-x",
+					path: "/Users/joel/src/wharf/.worktrees/feature-x",
 					branch: "feature-x",
 					repoRoot: "/Users/joel/src/world",
 					providerId: "world-dev-tree",
@@ -434,7 +434,7 @@ describe("every front-matter field", () => {
 			],
 			pendingPrune: [
 				{
-					path: "/Users/joel/src/world/.worktrees/old",
+					path: "/Users/joel/src/wharf/.worktrees/old",
 					reason: "dirty",
 					detectedAt: "2026-06-03T19:00:00Z",
 				},

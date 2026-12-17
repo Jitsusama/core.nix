@@ -2,7 +2,7 @@
  * Saying how big a change is.
  *
  * `additions`, `deletions` and `changedFiles` sat on the contract with no
- * reader at all. Meteorite reads the API rather than the CLI largely to get
+ * reader at all. Elsewhere reads the API rather than the CLI largely to get
  * them, so they were fetched for every change and dropped on the floor, and
  * the first thing anybody wants to know about a change they have not read was
  * the one thing the line would not say.

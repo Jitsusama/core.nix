@@ -101,7 +101,7 @@ describe("treeRequestFrom", () => {
 	// this used to answer it on the git provider's behalf: no local
 	// path and no remote was refused here, before any provider was
 	// chosen. A provider needing neither could therefore never be
-	// reached. The World one needs neither, since `dev tree` knows
+	// reached. The World one needs neither, since `dex tree` knows
 	// where World lives, so a World snapshot could only be cut by
 	// naming a checkout the provider then ignored, and a World review
 	// round with nothing configured degraded to the caller's own

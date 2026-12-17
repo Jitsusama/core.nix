@@ -32,7 +32,7 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "meteorite:quay/world" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 const BODY = composePrBody({
 	tldr: "Each target in a session keeps its own answer.",
@@ -74,7 +74,7 @@ type ProposeRequest = {
 function recordingProvider() {
 	const asked: ProposeRequest[] = [];
 	const provider = stubProvider({
-		id: "meteorite",
+		id: "elsewhere",
 		priority: 50,
 		claimRepo: () => world,
 		capabilities: { authoring: CAN_PROPOSE },
@@ -87,7 +87,7 @@ function recordingProvider() {
 					asked.push(request);
 					return {
 						ref: {
-							provider: "meteorite",
+							provider: "elsewhere",
 							repo: request.repo,
 							id: request.head,
 							label: `quay/world#${request.head}`,

@@ -32,7 +32,7 @@ const STANDING_IN = {
 /** A checkout of something else entirely. */
 const SOMEWHERE_ELSE = {
 	key: "github:Harbour/world",
-	remoteUrl: "https://github.com/Harbour/world.git",
+	remoteUrl: "https://github.com/Harbour/wharf.git",
 	localPath: "/Users/someone/world",
 };
 

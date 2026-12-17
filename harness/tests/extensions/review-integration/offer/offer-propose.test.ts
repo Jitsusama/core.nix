@@ -38,7 +38,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** The hosted repo the checkout maps onto, as a provider would claim it. */
-const world: RepoLocator = { key: "meteorite:quay/world" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 /** A body that satisfies the PR section conventions. */
 const BODY = composePrBody({
@@ -99,7 +99,7 @@ function recordingProvider(
 ) {
 	const asked: ProposeRequest[] = [];
 	const provider = stubProvider({
-		id: "meteorite",
+		id: "elsewhere",
 		priority: 50,
 		claimRepo: () => world,
 		capabilities: { authoring: { ...CAN_ONLY_PROPOSE, ...can } },
@@ -120,7 +120,7 @@ function recordingProvider(
 					asked.push(request);
 					return {
 						ref: {
-							provider: "meteorite",
+							provider: "elsewhere",
 							repo: request.repo,
 							id: "1",
 							label: "quay/world#1",
@@ -190,7 +190,7 @@ describe("asking what can be done here", () => {
 		const answer = await review({ action: "capabilities" });
 		const text = JSON.stringify(answer);
 
-		expect(text).toContain("meteorite");
+		expect(text).toContain("elsewhere");
 		expect(text).toContain("serves");
 		expect(text).not.toContain("Name a change");
 	});
@@ -276,7 +276,7 @@ describe("proposing through the tool", () => {
 		registerReviewProvider(provider);
 
 		expect(JSON.stringify(await offer(proposal))).toContain(
-			"\\n   size not read: the meteorite provider gives no diff of a change",
+			"\\n   size not read: the elsewhere provider gives no diff of a change",
 		);
 	});
 
@@ -331,7 +331,7 @@ describe("proposing through the tool", () => {
 		let claims = 0;
 		registerReviewProvider(
 			stubProvider({
-				id: "meteorite",
+				id: "elsewhere",
 				priority: 50,
 				claimRepo: () => {
 					claims += 1;

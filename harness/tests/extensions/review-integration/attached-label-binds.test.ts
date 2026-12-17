@@ -3,9 +3,9 @@
  *
  * A label is what every answer prints, so it is what a caller names
  * back. Naming it used to parse it afresh, as if never seen, and the
- * same `owner/repo#number` can be claimed by two providers: a Delta
+ * same `owner/repo#number` can be claimed by two providers: a Ridge
  * change attached from a URL came back, named from another checkout,
- * as a GitHub pull request, and a remark meant for Delta went to `gh`,
+ * as a GitHub pull request, and a remark meant for Ridge went to `gh`,
  * which has no such pull request and answered 404.
  */
 
@@ -24,7 +24,7 @@ import {
 } from "../../support/stub-provider.ts";
 import { activate, HEADLESS, toolNamed } from "../support/review-extension.ts";
 
-const URL = "https://delta.example/quay/world/pull/2373695";
+const URL = "https://delta.example/quay/wharf/pull/2373695";
 const LABEL = "quay/world#2373695";
 
 /** A conversation that records which provider was asked to comment. */
@@ -48,7 +48,7 @@ function conversation(id: string, said: string[]): ConversationFacet {
 }
 
 /**
- * Two providers that both host `quay/world`, as Delta and the GitHub
+ * Two providers that both host `quay/world`, as Ridge and the GitHub
  * mirror do: the first claims its URL, and its short form only from a
  * checkout of its own; the second claims any short form by shape.
  */

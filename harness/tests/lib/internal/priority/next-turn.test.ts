@@ -275,7 +275,7 @@ describe("whose turn it is", () => {
 
 	it("holds a zone's evaluation tests to what nix-unit held when it was killed, at least", () => {
 		const tec =
-			"~/.local/state/tec/toolchain/base_profile/bin/tec run //system/cistern/converge:evalTests";
+			"~/.local/state/tec/toolchain/base_profile/bin/tec run //strait/cistern/converge:evalTests";
 		const told = BEFORE_TOLD;
 		expect(kindOf(tec, { ...told, home: "/home/j" })).toBe("build");
 		expect(kindOf("nix-unit --flake .#tests")).toBe("build");
@@ -288,7 +288,7 @@ describe("whose turn it is", () => {
 		// Named, not run, or another target: no floor.
 		expect(leastGibOfCommand(`echo "then ${tec}"`, told)).toBe(0);
 		expect(
-			leastGibOfCommand("tec run //system/cistern/converge:test", told),
+			leastGibOfCommand("tec run //strait/cistern/converge:test", told),
 		).toBe(0);
 		expect(leastGibOfCommand("ls /nix/store/x-nix-unit-2.0", told)).toBe(0);
 	});

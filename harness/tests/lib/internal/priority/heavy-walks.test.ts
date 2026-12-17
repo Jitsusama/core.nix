@@ -27,7 +27,7 @@ import {
 import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 import { job, NOW, ROOMY, startedAgo } from "./queue-line.ts";
 
-// A session that walks from Delta would read every fetch here as one.
+// A session that walks from Ridge would read every fetch here as one.
 beforeEach(() => {
 	vi.stubEnv("WORLD_GIT_WALK_FROM_DELTA", undefined);
 });
@@ -339,8 +339,8 @@ describe("walks of World's objects among themselves", () => {
 		).toBe("main-fetch");
 	});
 
-	it("reads a fetch of main asked to walk from Delta as one no answer may take", () => {
-		// World's push gate lets such a fetch reach Delta (world#2613391),
+	it("reads a fetch of main asked to walk from Ridge as one no answer may take", () => {
+		// World's push gate lets such a fetch reach Ridge (world#2613391),
 		// so it must run git rather than take an answered turn.
 		for (const fetching of [
 			"WORLD_GIT_WALK_FROM_DELTA=1 git fetch origin main",

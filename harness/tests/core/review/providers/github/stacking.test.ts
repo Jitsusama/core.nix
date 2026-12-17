@@ -25,7 +25,7 @@ function pull(number: number, head: string, base: string) {
 		baseRefName: base,
 		headRefName: head,
 		headRefOid: `sha-${head}`,
-		url: `https://github.com/Harbour/world/pull/${number}`,
+		url: `https://github.com/Harbour/wharf/pull/${number}`,
 	};
 }
 
@@ -43,7 +43,7 @@ function cursorReply(head: string, base: string, number = 2): Reply {
 			user: { login: "someone" },
 			base: { ref: base },
 			head: { ref: head, sha: "sha" },
-			html_url: `https://github.com/Harbour/world/pull/${number}`,
+			html_url: `https://github.com/Harbour/wharf/pull/${number}`,
 		}),
 	};
 }

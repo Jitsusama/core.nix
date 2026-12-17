@@ -11,7 +11,7 @@
  * which is all the fix decides; what else keeps strict from writing
  * there is the profile's other rules. The home's own spelling has no
  * case here: every folder in it the fence keeps from writes (`~/src`,
- * `~/world`, `~/.config`, `~/.ssh`, `~/.local/bin`) is refused before
+ * `~/wharf`, `~/.config`, `~/.ssh`, `~/.local/bin`) is refused before
  * the grant is judged, so that spelling is held only in case one isn't.
  */
 

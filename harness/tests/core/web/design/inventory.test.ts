@@ -376,7 +376,7 @@ describe("nearness is about how two values look", () => {
 	it("does not call pure red and a mid grey one colour", () => {
 		// Contrast compares relative luminance and nothing else, so
 		// it rates this pair at about 1.001 and any sameness
-		// threshold accepted it. Delta E puts them 104 apart.
+		// threshold accepted it. Ridge E puts them 104 apart.
 		expect(
 			coloursAreNear("rgb(255, 0, 0)", "rgb(127, 127, 127)"),
 			"pure red and a mid grey are not near",

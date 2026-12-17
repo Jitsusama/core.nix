@@ -54,9 +54,9 @@ describe("redirecting gh pr create to a repo's own provider", () => {
 	it("does nothing to an edit, only a create", async () => {
 		registerReviewProvider(
 			stubProvider({
-				id: "meteorite",
+				id: "elsewhere",
 				priority: 10,
-				claimRepo: () => ({ key: "meteorite:world", remoteUrls: [] }),
+				claimRepo: () => ({ key: "elsewhere:world", remoteUrls: [] }),
 				capabilities: { authoring: CAN_PROPOSE },
 			}),
 		);
@@ -64,7 +64,7 @@ describe("redirecting gh pr create to a repo's own provider", () => {
 		const result = await runRedirectGate(freshDeps(), {
 			action: "edit",
 			cwd: "/repo",
-			exec: execReturning("git@example.com:world.git"),
+			exec: execReturning("git@example.com:wharf.git"),
 		});
 
 		expect(result).toBeUndefined();
@@ -75,7 +75,7 @@ describe("redirecting gh pr create to a repo's own provider", () => {
 			await runRedirectGate(freshDeps(), {
 				action: "create",
 				cwd: undefined,
-				exec: execReturning("git@example.com:world.git"),
+				exec: execReturning("git@example.com:wharf.git"),
 			}),
 		).toBeUndefined();
 		expect(
@@ -150,9 +150,9 @@ describe("redirecting gh pr create to a repo's own provider", () => {
 	it("blocks a create against a repo another provider serves", async () => {
 		registerReviewProvider(
 			stubProvider({
-				id: "meteorite",
+				id: "elsewhere",
 				priority: 10,
-				claimRepo: () => ({ key: "meteorite:world", remoteUrls: [] }),
+				claimRepo: () => ({ key: "elsewhere:world", remoteUrls: [] }),
 				capabilities: { authoring: CAN_PROPOSE },
 			}),
 		);
@@ -160,12 +160,12 @@ describe("redirecting gh pr create to a repo's own provider", () => {
 		const result = await runRedirectGate(freshDeps(), {
 			action: "create",
 			cwd: "/repo",
-			exec: execReturning("git@example.com:world.git"),
+			exec: execReturning("git@example.com:wharf.git"),
 		});
 
 		expect(result).toEqual({
 			block: true,
-			reason: expect.stringContaining("meteorite"),
+			reason: expect.stringContaining("elsewhere"),
 		});
 		expect((result as { reason: string }).reason).toContain(
 			"review_offer propose",
@@ -175,9 +175,9 @@ describe("redirecting gh pr create to a repo's own provider", () => {
 	it("relents once the same redirect has been blocked before", async () => {
 		registerReviewProvider(
 			stubProvider({
-				id: "meteorite",
+				id: "elsewhere",
 				priority: 10,
-				claimRepo: () => ({ key: "meteorite:world", remoteUrls: [] }),
+				claimRepo: () => ({ key: "elsewhere:world", remoteUrls: [] }),
 				capabilities: { authoring: CAN_PROPOSE },
 			}),
 		);
@@ -185,7 +185,7 @@ describe("redirecting gh pr create to a repo's own provider", () => {
 		const subject = {
 			action: "create",
 			cwd: "/repo",
-			exec: execReturning("git@example.com:world.git"),
+			exec: execReturning("git@example.com:wharf.git"),
 		};
 
 		const first = await runRedirectGate(deps, subject);

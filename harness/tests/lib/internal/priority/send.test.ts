@@ -117,8 +117,8 @@ describe("where a copy of a tree's VM check runs", () => {
 		expect(refused).toContain("run-subtests --there");
 	});
 
-	it("leaves a World tree's VM tests here, and a run that needs this machine", async () => {
-		const world = repoWith("world", "https://delta.example/world.git");
+	it("leaves a Wharf tree's VM tests here, and a run that needs this machine", async () => {
+		const world = repoWith("world", "https://delta.example/wharf.git");
 		expect(await refusedHere("world", LOOP, world)).toBeUndefined();
 		const repo = repoWith("public", "https://github.com/Owner/public.git");
 		expect(

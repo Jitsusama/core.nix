@@ -105,7 +105,7 @@ describe("resuming once a conflict is settled in the file", {
 		);
 	});
 
-	it("stages it from a directory inside the tree, as a World tree's is", async () => {
+	it("stages it from a directory inside the tree, as a Wharf tree's is", async () => {
 		await halted(
 			{ "src/keep.md": "keep\n", "notes.md": "a\n" },
 			{ "notes.md": "main\n" },

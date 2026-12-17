@@ -459,7 +459,7 @@ describe("carrying a session's work away", () => {
 		expect(carried.handover.trees).toEqual([]);
 	});
 
-	// Carried as whole, a sparse World tree would check out all of World.
+	// Carried as whole, a sparse Wharf tree would check out all of World.
 	it("refuses a sparse tree whose patterns can't be carried, rather than carrying it whole", async () => {
 		const { home, tree, into } = await homeWithTree();
 		await git(tree, "config", "core.sparseCheckout", "true");

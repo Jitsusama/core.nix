@@ -85,8 +85,8 @@ describe("settling a thread behind a reply", () => {
 describe("refusing before anything is posted", () => {
 	it("refuses an unresolve a provider cannot do", () => {
 		expect(
-			settleRefusal({ resolve: async () => {} }, "unresolve", "meteorite"),
-		).toContain("meteorite");
+			settleRefusal({ resolve: async () => {} }, "unresolve", "elsewhere"),
+		).toContain("elsewhere");
 	});
 
 	it("allows an unresolve a provider can do", () => {
@@ -94,14 +94,14 @@ describe("refusing before anything is posted", () => {
 			settleRefusal(
 				{ resolve: async () => {}, unresolve: async () => {} },
 				"unresolve",
-				"meteorite",
+				"elsewhere",
 			),
 		).toBeUndefined();
 	});
 
 	it("has nothing to say about leaving a thread alone", () => {
 		expect(
-			settleRefusal({ resolve: async () => {} }, "leave", "meteorite"),
+			settleRefusal({ resolve: async () => {} }, "leave", "elsewhere"),
 		).toBeUndefined();
 	});
 });

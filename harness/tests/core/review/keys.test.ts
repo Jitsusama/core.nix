@@ -10,13 +10,13 @@ import {
 
 const world: RepoLocator = {
 	key: "longshore:quay/world",
-	remoteUrl: "https://longshore.example/quay/world.git",
+	remoteUrl: "https://longshore.example/quay/wharf.git",
 };
 
 const proposal: ReviewTarget = {
 	kind: "change",
 	change: {
-		provider: "meteorite",
+		provider: "elsewhere",
 		repo: world,
 		id: "2000970",
 		label: "quay/world#2000970",
@@ -32,12 +32,12 @@ describe("repoKey", () => {
 describe("changeKey", () => {
 	it("scopes the change to its provider and repo", () => {
 		const ref: ChangeRef = {
-			provider: "meteorite",
+			provider: "elsewhere",
 			repo: world,
 			id: "2000970",
 			label: "quay/world#2000970",
 		};
-		expect(changeKey(ref)).toBe("meteorite/longshore:quay~world/2000970");
+		expect(changeKey(ref)).toBe("elsewhere/longshore:quay~world/2000970");
 	});
 
 	it("distinguishes the same id under different providers", () => {
@@ -47,20 +47,20 @@ describe("changeKey", () => {
 			id: "2000970",
 			label: "Harbour/world#2000970",
 		};
-		const meteorite: ChangeRef = {
-			provider: "meteorite",
+		const elsewhere: ChangeRef = {
+			provider: "elsewhere",
 			repo: world,
 			id: "2000970",
 			label: "quay/world#2000970",
 		};
-		expect(changeKey(github)).not.toBe(changeKey(meteorite));
+		expect(changeKey(github)).not.toBe(changeKey(elsewhere));
 	});
 });
 
 describe("targetKey", () => {
 	it("keys a hosted proposal by its change", () => {
 		expect(targetKey(proposal)).toBe(
-			"proposal/meteorite/longshore:quay~world/2000970",
+			"proposal/elsewhere/longshore:quay~world/2000970",
 		);
 	});
 

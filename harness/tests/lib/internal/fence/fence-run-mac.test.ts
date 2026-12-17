@@ -320,7 +320,7 @@ describe("the fence on a Mac", () => {
 
 	it("keeps a git folder in its folder closed when strict, though it writes the folder", () => {
 		const lanes = join(home, "lanes");
-		const git = join(lanes, "world.git");
+		const git = join(lanes, "wharf.git");
 		mkdirSync(join(git, "objects"), { recursive: true });
 		mkdirSync(join(git, "hooks"), { recursive: true });
 		writeFileSync(join(git, "HEAD"), "ref: refs/heads/main\n");

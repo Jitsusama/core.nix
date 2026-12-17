@@ -378,7 +378,7 @@ describe("the kind of heavy work a command runs", () => {
 			"go test ./...",
 			"go build ./cmd/x",
 			// 3 December: six of these ran at once beside their evaluations.
-			"tec build //system/cistern/cluster:accessTestPlanted",
+			"tec build //strait/cistern/cluster:accessTestPlanted",
 			"~/.local/state/tec/toolchain/base_profile/bin/tec build //a:b",
 			"tec --ref main build //a:b",
 			"tec -v build //a:b",

@@ -24,10 +24,10 @@ const CHECKOUT = {
 	// probe reads every remote out of the config, and the guard against
 	// listing a repo you did not name asks origin for its URL.
 	"--get-regexp": {
-		stdout: "remote.origin.url https://github.com/Harbour/world.git\n",
+		stdout: "remote.origin.url https://github.com/Harbour/wharf.git\n",
 	},
 	"remote get-url origin": {
-		stdout: "https://github.com/Harbour/world.git\n",
+		stdout: "https://github.com/Harbour/wharf.git\n",
 	},
 	"pr list": {
 		stdout: JSON.stringify([
@@ -39,7 +39,7 @@ const CHECKOUT = {
 				author: { login: "someone" },
 				headRefName: "widget-flight",
 				baseRefName: "main",
-				url: "https://github.com/Harbour/world/pull/41",
+				url: "https://github.com/Harbour/wharf/pull/41",
 				updatedAt: "2026-08-10T00:00:00Z",
 			},
 		]),

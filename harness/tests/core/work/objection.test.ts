@@ -20,13 +20,13 @@ describe("reading objections as a refusal", () => {
 	it("names who objected and why", () => {
 		const said = refusalFrom([
 			{
-				from: "meteorite",
+				from: "elsewhere",
 				reason: "This change is queued to merge, and pushing ejects it.",
 				instead: "Cancel the merge first.",
 			},
 		]);
 
-		expect(said).toContain("meteorite");
+		expect(said).toContain("elsewhere");
 		expect(said).toContain("queued to merge");
 		expect(said).toContain("Cancel the merge first");
 	});
@@ -35,11 +35,11 @@ describe("reading objections as a refusal", () => {
 		// Two systems objecting for two reasons is a fact about the push, not a
 		// formatting problem to be summarized away.
 		const said = refusalFrom([
-			{ from: "meteorite", reason: "queued to merge" },
+			{ from: "elsewhere", reason: "queued to merge" },
 			{ from: "github", reason: "waiting on checks" },
 		]);
 
-		expect(said).toContain("meteorite");
+		expect(said).toContain("elsewhere");
 		expect(said).toContain("github");
 		expect(said).toContain("queued to merge");
 		expect(said).toContain("waiting on checks");
@@ -65,7 +65,7 @@ describe("a caution, which decorates rather than decides", () => {
 	// is worst, and a guard that refuses everything protects nothing once it is
 	// switched off.
 	const unsure = {
-		from: "meteorite",
+		from: "elsewhere",
 		blocking: false,
 		reason: "cannot tell whether this one is queued",
 		instead: "Cancel the merge first if it is.",
@@ -89,7 +89,7 @@ describe("a caution, which decorates rather than decides", () => {
 		const both = [unsure, { from: "github", reason: "it is queued" }];
 
 		expect(refusalFrom(both)).toContain("github");
-		expect(refusalFrom(both)).not.toContain("meteorite");
+		expect(refusalFrom(both)).not.toContain("elsewhere");
 		expect(cautionsFrom(both)).toHaveLength(1);
 	});
 });

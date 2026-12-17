@@ -733,8 +733,8 @@ describe("the host's engine", () => {
 
 	// A team's quest draws on its agent's key, which the quest workflow
 	// lays over the conversation's environment. The host wrote its own key
-	// over it on every request, so from 17 to 18 November Delta's hosted
-	// conversations logged $170.55 and Delta's key was billed nothing.
+	// over it on every request, so from 17 to 18 November Ridge's hosted
+	// conversations logged $170.55 and Ridge's key was billed nothing.
 	it(
 		"sends a budget's key for a conversation on it, warms included, and the host's for one on none",
 		async () => {

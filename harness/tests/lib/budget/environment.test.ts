@@ -69,7 +69,7 @@ describe("a budget laid over an environment", () => {
 
 		layBudget(
 			env,
-			{ name: "delta", label: "Delta", env: { Z_KEY: "t", KEY: "team" } },
+			{ name: "delta", label: "Ridge", env: { Z_KEY: "t", KEY: "team" } },
 			overlay,
 		);
 		expect(budgetKeysOf(env)).toEqual(["KEY", "Z_KEY"]);
@@ -114,7 +114,7 @@ describe("a budget laid over an environment", () => {
 		const env: NodeJS.ProcessEnv = {};
 		const delta = {
 			name: "delta",
-			label: "Delta",
+			label: "Ridge",
 			env: {
 				KEY: "team",
 				PI_BUDGET: "cistern",

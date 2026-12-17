@@ -28,7 +28,7 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "meteorite:quay/world" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 const BODY = composePrBody({
 	tldr: "A change waits for our own council before anyone is asked.",
@@ -59,7 +59,7 @@ const unused = (method: string) => async (): Promise<never> => {
 
 function changeAt(id: string, head: string, draft: boolean): Change {
 	return {
-		ref: { provider: "meteorite", repo: world, id, label: `quay/world#${id}` },
+		ref: { provider: "elsewhere", repo: world, id, label: `quay/world#${id}` },
 		title: "Wait for Our Own Council",
 		body: BODY,
 		state: "open",
@@ -80,11 +80,11 @@ function recordingProvider(
 	/** The changes whose commits the host was asked for. */
 	const listed: string[] = [];
 	const provider = stubProvider({
-		id: "meteorite",
+		id: "elsewhere",
 		priority: 50,
 		claimRepo: () => world,
 		claimReference: (input): ChangeRef => ({
-			provider: "meteorite",
+			provider: "elsewhere",
 			repo: world,
 			id: input,
 			label: `quay/world#${input}`,
@@ -360,7 +360,7 @@ describe("waiting for our own council", () => {
 			rmSync(runDir(), { recursive: true, force: true });
 			witnessCouncilsWith(undefined);
 			await createRunStore(runDir()).record(
-				{ provider: "meteorite", repo: world, id: "7", label: "quay/world#7" },
+				{ provider: "elsewhere", repo: world, id: "7", label: "quay/world#7" },
 				{
 					id: "council-on-seven",
 					round: "council",

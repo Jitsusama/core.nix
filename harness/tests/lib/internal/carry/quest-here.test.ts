@@ -275,7 +275,7 @@ describe("what a quest has on this machine", () => {
 		expect(found.held).toEqual([{ path: held, sessions: ["s-moved-on"] }]);
 	});
 
-	it("names a World tree by the src its checkout stands in", () => {
+	it("names a Wharf tree by the src its checkout stands in", () => {
 		const at = stores();
 		// A World dev-tree stands as trees/<name>/src, its git in src, while
 		// the quest's README names trees/<name>, as tree-add writes it
@@ -315,7 +315,7 @@ describe("what a quest has on this machine", () => {
 
 		expect(
 			found.trees,
-			"a World tree by its src, and a tree with a git of its own or none at all as named",
+			"a Wharf tree by its src, and a tree with a git of its own or none at all as named",
 		).toEqual([join(world, "src"), own, bare]);
 	});
 
@@ -397,7 +397,7 @@ describe("what a quest has on a room, whose sessions lie beside the README", () 
 		vi.stubEnv("MYCELIUM_WORKER_SOCKET", "/run/mycelium/worker.sock");
 		const at = stores();
 		record(at, "s-rest");
-		const folder = join(at.sessionStore, "--world-trees-s-rest--");
+		const folder = join(at.sessionStore, "--wharf-trees-s-rest--");
 		mkdirSync(folder);
 		writeFileSync(
 			join(folder, "2026-11-07T20-00-00-000Z_s-rest.jsonl"),
