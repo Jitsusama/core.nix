@@ -98,7 +98,6 @@
 
 use std::cell::RefCell;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -112,6 +111,9 @@ use crate::state::{State, now, short};
 pub(super) mod apart;
 mod own;
 mod pass;
+mod through;
+
+use through::heard_through;
 
 /// How long a weighing speaks, in seconds: a day. Each main it stands
 /// at steps over more that no file's name shows, and one left longer
@@ -395,49 +397,6 @@ fn named(files: &[String]) -> String {
     };
     // A path is the tree's own text.
     format!("{}{more}", super::plainly(&named.join(", ")))
-}
-
-/// What a line of `through.jsonl` kept under the word `on` is, as
-/// it is named where one couldn't be kept: the file holds three
-/// kinds, and only the first is a weighing or a pass heard through.
-fn kept_as(on: &str) -> &'static str {
-    match on {
-        on if on.starts_with(apart::YES) => "a yes that stood past a move of main",
-        on if on.starts_with("met-") => "a move of main that met the harness's gate",
-        _ => "a weighing heard through what main moved",
-    }
-}
-
-/// Keep that the head `commit` was heard at `main` on a weighing made
-/// at `on.0`, or on its gate's pass where `on.1` says so, made on
-/// that main, main having since moved `moved`, as a line of
-/// `through.jsonl` under `root` dated `at`: so each can be counted,
-/// and a red main traced to one. A yes that stood past that move,
-/// and a move that met the harness's gate, are lines of it too, each
-/// under a word of its own (`apart.rs`). One that can't be kept is
-/// said as the kind it was, and the answer stands either way.
-fn heard_through(
-    root: &Path,
-    (commit, main): (&str, &str),
-    (weighed_at, on): (&str, &str),
-    moved: &str,
-    at: u64,
-) {
-    let line = json!({
-        "at": at, "head": commit, "main": main, "weighed_at": weighed_at, "moved": moved,
-        "on": on,
-    });
-    let file = root.join("through.jsonl");
-    let added = fs::create_dir_all(root)
-        .and_then(|()| fs::OpenOptions::new().create(true).append(true).open(&file))
-        .and_then(|mut file| writeln!(file, "{line}"));
-    if let Err(why) = added {
-        eprintln!(
-            "merge-net: {} wasn't kept in {}: {why}; the answer here stands all the same",
-            kept_as(on),
-            file.display()
-        );
-    }
 }
 
 /// Whether the head `here` says may merge, `stands` saying where it

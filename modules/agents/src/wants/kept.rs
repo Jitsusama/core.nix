@@ -90,6 +90,11 @@ pub const FILE: &str = "wants-kept.json";
 /// a park of its session, and no entry else.
 const PARKED: &str = "heldThroughPark";
 
+/// The key an entry of the file bears where its ask was kept for
+/// reach (`Kept::beyond`), and no entry else: that it was, never
+/// what he answered it.
+const BEYOND: &str = "keptForReach";
+
 /// How long an ask whose session was unheard still stands once that
 /// session is heard again without it: a session started again says its
 /// presence before it raises again what it was asking, and the shell
@@ -187,6 +192,12 @@ struct Stood {
     record: Value,
     /// Whether its session was unheard when last weighed.
     unheard: bool,
+    /// Whether it was kept for reach: its session stood in the node's
+    /// listing on a machine out of reach, as he answered it or as it
+    /// was weighed (`Kept::beyond`, kept/unreached.rs), where an ask
+    /// only `unheard` may be one no session says any more. Once so,
+    /// it is so for as long as it is kept.
+    reach: Reach,
     /// Since when its session, unheard before, is heard without it.
     back_at: Option<i64>,
     /// His answer, owed its session or taken for it by the node:
@@ -246,6 +257,15 @@ enum Listing {
         since: i64,
         long: bool,
     },
+}
+
+/// Whether an ask kept was kept for reach (`Kept::beyond`): marked
+/// so once, or never marked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Reach {
+    #[default]
+    Unmarked,
+    Beyond,
 }
 
 /// How an ask stands by a park of its session: never held through
@@ -534,6 +554,7 @@ impl Stood {
             address,
             record,
             unheard: false,
+            reach: Reach::Unmarked,
             back_at: None,
             answer: None,
             taken: false,
@@ -571,7 +592,10 @@ impl Stood {
     /// being to the other, and where it is a yes past
     /// `YES_STANDS_MS`. Where the node took his answer and this is
     /// another raising, or says otherwise, it is another ask and the
-    /// answer is let go unsaid.
+    /// answer is let go unsaid. A yes to a gate kept for reach is
+    /// to the raising his row showed him alone: where this is another
+    /// raising, or goes by another id, it is let go with its line
+    /// (kept/unreached.rs) and the gate is asked of him again.
     fn said_again(&mut self, record: &Value, busy: &mut bool, now_ms: i64) -> Option<String> {
         let id = id(record);
         let reworded = !sums_alike(&self.record, record) || !shows_alike(&self.record, record);
@@ -579,6 +603,9 @@ impl Stood {
             self.lost_at = None;
         }
         let another = reworded || raised(&self.record) != raised(record);
+        let anew = !reworded && (another || self::id(&self.record) != id);
+        let let_go =
+            (anew && self.yes_for_reach()).then(|| self.yes_let_go(unreached::ANEW, now_ms));
         self.record = record.clone();
         self.unheard = false;
         self.back_at = None;
@@ -604,6 +631,12 @@ impl Stood {
         }
         if !self.owed() {
             return None;
+        }
+        if let_go.is_some() {
+            self.tried_at = None;
+            self.out = Out::No;
+            self.answer = None;
+            return let_go;
         }
         let why = if reworded {
             format!("what it asks under {id} says otherwise now than when he answered")
@@ -649,7 +682,9 @@ impl Stood {
     /// taken for that raising or lost with a daemon. Where the record
     /// says no such thing, it stands only while his answer is owed,
     /// marked beside (`set_beside`), for when its session says the
-    /// thing again or stands quiet without it (`Kept::heard`).
+    /// thing again or stands quiet without it (`Kept::heard`). A
+    /// yes to a gate kept for reach is let go there, with its line:
+    /// its session is heard and raises that gate no more.
     fn said_beside(
         &mut self,
         record: &Value,
@@ -664,6 +699,9 @@ impl Stood {
             .or_else(|| things.iter().find(alike))
             .or(named);
         let Some(thing) = found else {
+            if self.yes_for_reach() {
+                return (false, Some(self.yes_let_go(unreached::ELSE, now_ms)));
+            }
             set_beside(&mut self.record);
             return (self.owed(), None);
         };
@@ -838,6 +876,9 @@ impl Kept {
                 if one.park != Park::Never {
                     entry[PARKED] = json!(true);
                 }
+                if one.reach == Reach::Beyond {
+                    entry[BEYOND] = json!(true);
+                }
                 if let Listing::Unnamed { since, .. } = one.listing {
                     entry["unlistedAt"] = json!(since);
                 }
@@ -867,7 +908,10 @@ impl Kept {
     /// once that session has stood `Heard::Without` for `BACK_FOR_MS`
     /// (`settled`), and one to a gate stays owed. One whose answer the
     /// node took is let go, its session having read it, and where that
-    /// session went unheard instead, the answer is owed again.
+    /// session went unheard instead, the answer is owed again. A yes
+    /// to a gate kept for reach (kept/unreached.rs) is let go the
+    /// moment its session is heard without the gate, and said: it
+    /// settled that gate another way, and his yes meets no later one.
     #[must_use = "its lines are the journal's"]
     pub fn heard(
         &mut self,
@@ -941,6 +985,10 @@ impl Kept {
                         one.address,
                         one.record["since"].as_str().unwrap_or("")
                     ));
+                    false
+                }
+                (_, true) if one.yes_for_reach() => {
+                    lines.push(one.yes_let_go(unreached::NO_MORE, now_ms));
                     false
                 }
                 (_, true) => {
@@ -1458,7 +1506,7 @@ impl Kept {
                     }
                 }
                 if one.out == Out::Words {
-                    let text = worded(&one.record, answer);
+                    let text = worded(&one.record, answer, one.reach == Reach::Beyond);
                     ask = json!({"ask": "talk", "address": one.address, "text": text});
                 }
                 if let Some(own) = one.said_alone().filter(|_| one.out == Out::Said) {
@@ -1548,6 +1596,7 @@ impl Kept {
             Gave::Refused(why) => Some(why),
         };
         let gave_at = one.answer.as_ref().and_then(|answer| answer["at"].as_i64());
+        let beyond = one.reach == Reach::Beyond;
         let after = one
             .tried_at
             .zip(gave_at)
@@ -1557,6 +1606,9 @@ impl Kept {
         self.unwritten = true;
         Some(why.map_or_else(
             || {
+                if beyond {
+                    return unreached::went_as_words(&address, after);
+                }
                 format!(
                     "agents: his answer kept for {address} went to the node for it as \
                      words, {after} s after he gave it: it is heard and asks that no more"
@@ -1662,9 +1714,11 @@ fn quoted(text: &str) -> String {
 /// harness's header, what was asked and when, where the record's
 /// start is a time, in its own line, what he answered, a choice by
 /// its label, and when, and what the words are for: what he chose
-/// then, to be asked again where it still matters.
+/// then, to be asked again where it still matters. One kept for
+/// reach (`beyond`) says so, in place of that no session was heard:
+/// its session was listed all the while, on a machine out of reach.
 /// What a session or he wrote is quoted as `quoted` has it.
-fn worded(record: &Value, answer: &Value) -> String {
+fn worded(record: &Value, answer: &Value, beyond: bool) -> String {
     let line = |field: &str| {
         record[field]
             .as_str()
@@ -1687,12 +1741,16 @@ fn worded(record: &Value, answer: &Value) -> String {
             || "earlier".to_owned(),
             |ms| format!("at {}", clock::text_of(ms)),
         );
+    let (opens, kept_while) = if beyond {
+        unreached::WORDS
+    } else {
+        (HANDED_ON, "no session was heard at this address")
+    };
     format!(
-        "{HANDED_ON}The person answered what was asked of them from this address {since} \
-         (\"{}\"): \"{}\". They answered at {}, while no session was heard at this \
-         address. No session at this address says that ask now, so their answer is handed \
-         on in these words: take it as what they chose then, and ask again if it still \
-         matters.",
+        "{opens}The person answered what was asked of them from this address {since} \
+         (\"{}\"): \"{}\". They answered at {}, while {kept_while}. No session at this \
+         address says that ask now, so their answer is handed on in these words: take it \
+         as what they chose then, and ask again if it still matters.",
         quoted(asked),
         quoted(said),
         clock::text_of(answer["at"].as_i64().unwrap_or(0)),
@@ -1712,6 +1770,11 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
     let held = said["answeredAt"].as_i64();
     let stood = Stood {
         unheard: said["unheard"] == true,
+        reach: if said[BEYOND] == true {
+            Reach::Beyond
+        } else {
+            Reach::Unmarked
+        },
         back_at: said["backAt"].as_i64(),
         lost_at: held.or_else(|| said["lostAt"].as_i64()),
         park: if said[PARKED] == true {

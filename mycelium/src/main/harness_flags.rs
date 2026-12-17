@@ -17,12 +17,12 @@ pub(super) struct HarnessFlags {
     /// holds no work tree of a session, as a worker machine's, whose
     /// node runs as one account and its sessions as another: told
     /// it, the node seeks the harness's work trees, its records of
-    /// the sessions holding each and pi's records of their quests
+    /// the sessions holding each and pi's records of their hyphae
     /// under it and not under its own state home, and judges by them a run
     /// another machine's agent asks in one: such a run is refused
-    /// where a quest of the tree isn't shared with that machine, and
+    /// where a hypha of the tree isn't shared with that machine, and
     /// none is spared its fence on their word, nor is a run asked at
-    /// the node's own socket named a quest by them. A unit says it
+    /// the node's own socket named a hypha by them. A unit says it
     /// as `MYCELIUM_HARNESS_STATE` in the node's environment, which a
     /// build from before this flag reads past. Told of none, the
     /// node reads its own state home.

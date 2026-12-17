@@ -641,6 +641,7 @@ pub(super) fn said_asking(
         words: crate::sprout::seed_hash(command),
         surface: asking.and_then(|read| read.surface.clone()),
         asking_session: session.map(|(id, _)| id.clone()),
+        gives: None,
         asker,
     }
     .fit()
@@ -702,6 +703,7 @@ pub(super) fn relayed_asking(
         words: handed_hash(&asked.command),
         surface: None,
         asking_session: said.and_then(|said| said.asking_session.clone()),
+        gives: None,
         asker: None,
     }
     .fit()

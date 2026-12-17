@@ -8743,28 +8743,6 @@ fn full_among(
         .collect()
 }
 
-/// Lays on `body`, what a session is told as its carry is ordered,
-/// the words that are this node's own to say whatever whoever asked
-/// the carry gave: `by`, who ordered it, as `by` and as who it is
-/// from, so it never reads as the person's; and what the machine it
-/// goes to says the program laying its work down there takes
-/// ([`steer::TAKES`]), only ever as `there`, that machine's own
-/// record, declares it, which is kept off the link that is that
-/// machine, and [`steer::TAKES_UNSAID`] where it declares none or
-/// isn't known. The session's harness judges by that line whether
-/// its tree is taken there, before anything leaves.
-fn ordered_as_judged(
-    body: &mut serde_json::Map<String, serde_json::Value>,
-    by: &str,
-    there: Option<&crate::declared::Declared>,
-) {
-    body.insert("by".to_owned(), by.into());
-    body.insert("from".to_owned(), by.into());
-    let takes = there.and_then(|declared| declared.carry_takes.as_deref());
-    let takes = takes.unwrap_or(steer::TAKES_UNSAID);
-    body.insert(steer::TAKES.to_owned(), takes.into());
-}
-
 /// Why `address` isn't carried to `there`, where a taint it carries
 /// refuses a carried session's arrival outright: one of effect
 /// `never` that it declares, that its measures give or that this
@@ -18915,7 +18893,7 @@ impl<S: Store> Shared<S> {
         self.shares_what_it_carries(&extra, (&address, to))?;
         self.session_may_be_carried(&address, session, to)?;
         let mut body = said.as_object().cloned().unwrap_or_default();
-        ordered_as_judged(&mut body, by, declared);
+        carried::judged::ordered_as_judged(&mut body, by, declared, self.carries_bulk_to(to));
         let steer = Steer::new(&address, &serde_json::Value::Object(body))?;
         let mut kept = serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),
@@ -26233,6 +26211,8 @@ mod tests {
     mod worded;
     // And what a session told to carry is told its machine takes.
     mod takes_said;
+    // And that its node sends a scratch's parts there.
+    mod bulk_said;
     // And a seat's own carry under the person's stop of agents'
     // starts.
     mod carry_stopped;
@@ -72567,7 +72547,7 @@ esac
                 refused,
                 flow::Refusal::new(
                     flow::Code::NotACell,
-                    format!("{from:?} isn't a cell: give its address or its quest's id"),
+                    format!("{from:?} isn't a cell: give its address or its hypha's id"),
                 ),
                 "refused as no cell, in the words the protocol gives: {from:?}"
             );

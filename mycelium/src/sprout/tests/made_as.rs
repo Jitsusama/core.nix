@@ -128,7 +128,7 @@ fn an_id_to_make_a_quest_under_that_is_none_is_refused_by_its_key_and_shown_in_p
         assert_eq!(
             refused.why,
             format!(
-                "osprey makes no quest under {shown}, so nothing was started: `quest_as` is \
+                "osprey makes no hypha under {shown}, so nothing was started: `quest_as` is \
                  one to 40 letters, digits and dashes, no dash first. Name one so written, or \
                  leave it out and the session mints its own"
             ),
@@ -199,8 +199,8 @@ fn a_brief_of_pages_keeps_its_seed_and_the_id_its_quest_is_made_under() {
 /// What a seed left out says of the id `id` that went with it.
 fn goes_with_its_seed(id: &str) -> String {
     format!(
-        "the id its quest was to be made under, {id}, goes with its seed, so its session \
-         makes that quest under an id of its own"
+        "the id its hypha was to be made under, {id}, goes with its seed, so its session \
+         makes that hypha under an id of its own"
     )
 }
 
@@ -225,7 +225,7 @@ fn a_seed_left_out_for_its_words_says_the_id_went_with_it() {
         [
             format!(
                 "its seed is left out, its id with it: {} UTF-16 units of words, past the \
-                 {SEED_MOST} a session reads, so its first words alone make the quest, and a \
+                 {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
                  session of it started again can't tell it made one",
                 SEED_MOST + 1
             ),
@@ -253,7 +253,7 @@ fn a_lane_whose_seed_is_left_out_has_no_command_and_says_the_id_went() {
         [
             format!(
                 "its seed is left out, its id with it: {} UTF-16 units of words, past the \
-                 {SEED_MOST} a session reads, so its first words alone make the quest, and a \
+                 {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
                  session of it started again can't tell it made one",
                 SEED_MOST + 1
             ),
@@ -275,7 +275,7 @@ fn a_seed_left_out_for_what_it_was_told_says_the_id_went_with_it() {
         gone,
         Some(format!(
             "its seed is left out, its id with it: {} UTF-16 units it was told, past the \
-             {SEED_MOST} a session reads, so its first words alone make the quest, and a \
+             {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
              session of it started again can't tell it made one, {}",
             SEED_MOST + 1,
             goes_with_its_seed(UNDER)

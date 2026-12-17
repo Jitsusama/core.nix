@@ -76,9 +76,11 @@ pub(in crate::node::worker) struct Sprouting {
     /// The quest its lane works, where it names one ([`a_quests_id`]):
     /// the lane is told to load that quest and make none, and to say
     /// a load refused to its asker ([`first_words`]). It is told to
-    /// the lane and nothing more: this node shares no quest and judges
-    /// nothing of whose it is, and the start counts toward the asking
-    /// cell and that cell's quest whatever quest is named.
+    /// the lane, and this node judges nothing of whose it is, but
+    /// that its asker's own is given first to a worker machine beside
+    /// this one the lane is asked of ([`super::gives`]). The start
+    /// counts toward the asking cell and that cell's quest whatever
+    /// quest is named.
     #[serde(default)]
     pub(super) quest: Option<String>,
     /// The id its lane's quest is made under, where it names one, as
@@ -179,6 +181,7 @@ pub(super) fn stood<S: Store>(
         words: Some(hashed),
         surface: None,
         asking_session: Some(id.to_owned()),
+        gives: None,
         asker: asker.map(Box::new),
     }
 }
@@ -330,7 +333,7 @@ pub(super) fn lane(
         let (command, left_out) =
             crate::sprout::Sprouted::lane_made_under(asks, words, note, under);
         for why in left_out {
-            said!("{address} in {hold} sprouts a lane naming an id for its quest: {why}");
+            said!("{address} in {hold} sprouts a lane naming an id for its hypha: {why}");
         }
         command
     });

@@ -14,6 +14,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use super::super::far::{asking, dialled, handed, said};
 use super::super::presence;
 use super::super::reads::{client_of, worker_below, worker_machine};
+use crate::node::tests::P4242;
 use crate::node::{Shared, document, hyphae};
 use crate::store::memory::Memory;
 
@@ -540,4 +541,192 @@ async fn an_answer_names_six_workers_beside_at_the_most_those_that_named_a_quest
         "the six that named a quest, by name; the one that named none and the silent one \
          are left out: {reply}"
     );
+}
+
+/// `machine`, where a session that says the fence `fence` claims
+/// the program of the hold 5e551011: the node's own socket judges
+/// who asks it by the sessions that claim the asker.
+fn claimed(machine: Shared<Memory>, fence: &str) -> Shared<Memory> {
+    let mut says = presence("0c0c", "HELD01");
+    says["owner"] = json!({"pid": P4242});
+    says["fence"] = json!(fence);
+    machine.store.start_here("0c0c", says, true);
+    machine.read_sessions();
+    machine
+}
+
+/// What `machine`'s node answers `ask` on its own socket, where the
+/// kernel names this process as the one that asks.
+fn asking_own(machine: &Shared<Memory>, ask: Value) -> tokio::task::JoinHandle<Value> {
+    let mut node = machine.clone();
+    node.client = i32::try_from(std::process::id()).ok();
+    node.client_started = crate::node::started_at(node.client, &node.processes);
+    let asked = serde_json::from_value(ask).expect("a chemosense");
+    tokio::spawn(async move {
+        serde_json::to_value(node.chemosense(asked).await).expect("an answer is JSON")
+    })
+}
+
+/// The machines `reply` names, in its order.
+fn machines_in(reply: &Value) -> Vec<&str> {
+    (reply["Ok"]["Chemosense"]["machines"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one["machine"].as_str())
+        .collect()
+}
+
+// A machine that hangs from none is sent what its workers share and
+// no more, so a record a worker alone keeps is no file there, and a
+// session there found it by no words. Its node asks each machine its
+// links reach the same words, at the same time as it reads its own.
+#[tokio::test]
+async fn a_node_that_hangs_from_no_machine_asks_each_machine_its_links_reach_the_same_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = sharing(worker_machine(dir.path(), Some("\"fence\"")), dir.path());
+    let (mut osprey, mut to_osprey) = dialled(&machine, &beside("osprey")).await;
+    let (mut tern, mut to_tern) = dialled(&machine, &beside("tern")).await;
+
+    let mut read = asking(&machine, chemosense(&["night", "repack"], 5));
+    let of_osprey = handed(&mut osprey, &mut read).await;
+    let of_tern = handed(&mut tern, &mut read).await;
+    let answered = json!({"ask": of_osprey["ask"], "reply": answer_of("osprey", &ospreys())});
+    said(&mut to_osprey, &answered).await;
+    let asleep = json!({"ask": of_tern["ask"], "reply": {"Err": "tern is asleep"}});
+    said(&mut to_tern, &asleep).await;
+
+    assert_eq!(
+        of_osprey["asked"],
+        json!({"Chemosense": {
+            "asked": {"words": ["night", "repack"], "most": 5},
+            "by": "the worker's session in 5e551011", "held": "5e551011",
+        }}),
+        "the words and the bound as they were asked, and which hold of the machine asked"
+    );
+    assert_eq!(
+        of_tern["asked"], of_osprey["asked"],
+        "each is asked the same"
+    );
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()},
+            {"machine": "osprey", "said": ospreys()},
+            {"machine": "tern", "silent": "tern is asleep"},
+        ]}}}),
+        "its own records first, then the machine that named a quest, then the silent one"
+    );
+}
+
+// Where sessions run as the node's own account they ask its own
+// socket, which asked no machine: a session there read its own
+// machine's records and no worker's. A session in a hold the node
+// keeps is one, so its ask goes to each machine reached. The end of
+// a link asks on that socket too, for another machine, and runs in
+// no hold: it is answered of this machine alone, as is a strict
+// session and an ask of the realm's quests, which a link's end
+// puts.
+#[tokio::test]
+async fn a_session_in_a_hold_asking_the_nodes_own_socket_has_each_machine_reached_asked_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = sharing(worker_machine(dir.path(), Some("\"fence\"")), dir.path());
+    let machine = claimed(machine, "fence");
+    let (mut osprey, mut to_osprey) = dialled(&machine, &beside("osprey")).await;
+    let plain = json!({"words": ["night", "repack"], "most": 5});
+
+    let mut read = asking_own(&machine, plain.clone());
+    let asked = handed(&mut osprey, &mut read).await;
+    let answered = json!({"ask": asked["ask"], "reply": answer_of("osprey", &ospreys())});
+    said(&mut to_osprey, &answered).await;
+
+    assert_eq!(
+        asked["asked"],
+        json!({"Chemosense": {
+            "asked": plain, "by": "the session in 5e551011", "held": "5e551011",
+            "session": "0c0c",
+        }}),
+        "the words and the bound as they were asked, and which hold and session asked"
+    );
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()},
+            {"machine": "osprey", "said": ospreys()},
+        ]}}}),
+        "its own records first, then what the machine reached says of its own"
+    );
+
+    let of_realm = json!({"words": ["night", "repack"], "most": 5, "of_realm": true});
+    let alone = asking_own(&machine, of_realm)
+        .await
+        .expect("the asker's run");
+    assert_eq!(
+        machines_in(&alone),
+        ["skiff"],
+        "an ask of the realm's quests is passed on to no machine: {alone}"
+    );
+    let (unheld, strict) = (
+        tempfile::tempdir().expect("a temporary folder"),
+        tempfile::tempdir().expect("a temporary folder"),
+    );
+    for (fence, program, at) in [
+        ("fence", None, unheld.path()),
+        ("strict", Some(P4242), strict.path()),
+    ] {
+        let said = format!("\"{fence}\"");
+        let machine = sharing(worker_below(at, Some(said.as_str()), program), at);
+        let machine = claimed(machine, fence);
+        let _link = dialled(&machine, &beside("osprey")).await;
+        let alone = asking_own(&machine, plain.clone())
+            .await
+            .expect("the asker's run");
+        assert_eq!(
+            machines_in(&alone),
+            ["skiff"],
+            "a process in no hold, and a strict session, is answered of this machine \
+             alone: {alone}"
+        );
+    }
+}
+
+// Each ask a session puts costs every machine reached a reading, and
+// the node's own socket counted none. A session in a hold is
+// answered there as many a minute as on the worker socket, and a
+// process in no hold, which asks no machine, is counted as nothing.
+#[tokio::test]
+async fn a_hold_asking_the_nodes_own_socket_is_answered_twelve_chemosenses_a_minute() {
+    let (held, unheld) = (
+        tempfile::tempdir().expect("a temporary folder"),
+        tempfile::tempdir().expect("a temporary folder"),
+    );
+    let machine = sharing(worker_machine(held.path(), Some("\"fence\"")), held.path());
+    let machine = claimed(machine, "fence");
+    let one = json!({"words": ["night"], "most": 1});
+    for nth in 1..=12 {
+        let reply = asking_own(&machine, one.clone()).await.expect("its run");
+        assert!(reply.get("Ok").is_some(), "ask {nth} is answered: {reply}");
+    }
+
+    let refused = asking_own(&machine, one.clone()).await.expect("its run");
+
+    let why = refused["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with(
+            "this node answers one asker 12 chemosenses a minute, and this is one more; ask \
+             again in "
+        ) && why.ends_with(" s"),
+        "the thirteenth within the minute is refused, saying when to ask again: {refused}"
+    );
+    let at = unheld.path();
+    let machine = claimed(
+        sharing(worker_below(at, Some("\"fence\""), None), at),
+        "fence",
+    );
+    for nth in 1..=13 {
+        let reply = asking_own(&machine, one.clone()).await.expect("its run");
+        assert!(
+            reply.get("Ok").is_some(),
+            "ask {nth} of a process in no hold is answered: {reply}"
+        );
+    }
 }

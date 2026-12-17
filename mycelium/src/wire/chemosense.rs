@@ -15,7 +15,10 @@ use serde::{Deserialize, Serialize};
 /// know refuses the ask whole, so no word an asker rests on is
 /// passed by. A node answers of its own records inside twenty
 /// seconds, ten for its turn and ten for its reading, or says to ask
-/// again (RETRIES.md).
+/// again (RETRIES.md). One that says `of_realm` is answered of the
+/// hyphae that say they are of the answering node's realm and of no
+/// other, and is passed on to no machine: a link says it to its own
+/// node for an end it proves alone, and no node says it in a frame.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chemosense {
@@ -25,6 +28,11 @@ pub struct Chemosense {
     pub words: Vec<String>,
     /// The most rows a machine answers, one a quest. Never left out.
     pub most: u64,
+    /// Whether only the hyphae whose README names the answering
+    /// node's realm, and surely bears no mark that keeps its
+    /// documents home, are read. Left out where not.
+    #[serde(default, skip_serializing_if = "is_none")]
+    pub of_realm: bool,
 }
 
 impl Chemosense {

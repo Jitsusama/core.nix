@@ -22,4 +22,7 @@ a case leaves to be taken away. The
 tests of a look said as a want share `looks.ts`: a look at a page,
 and a session's wants with all they said and were told. The tests of
 `mesh_sprout`'s answer share `sprout.ts`: a runner that answers what a
-case gives it, what a node answers a start, and who asks.
+case gives it, what a node answers a start, and who asks. The tests
+of a carry a machine's node chose share `viewed.ts`: a session a
+window views, the inbox its steers are written into, and why it
+refused.

@@ -132,7 +132,9 @@ quest put up, kept beside that folder, `waiting-along.ts` for what it
 has waiting on its person under every hypha, and `waiting-went.ts`
 for what the machine it left reads of those its carry named),
 where a start made again begins what arrived, or why no one folder is
-told (`begins.ts`), settling (`settle.ts`,
+told (`begins.ts`), the folder and the fence an arrived session
+starts in and under, as two verbs say them and as an arrival asked
+`--say` says them last (`arrived-says.ts`), settling (`settle.ts`,
 `settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled),
