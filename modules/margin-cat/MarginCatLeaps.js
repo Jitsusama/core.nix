@@ -104,12 +104,13 @@ function hop(to, leg, bears) {
     };
     const drawn = {
         gathers: { pose: air.gathers, jaws: air.jaws.gathers },
-        springs: { pose: air.springs, jaws: air.jaws.springs },
+        // SCRATCH, the try E6N55C asked (c5cdf04b): Rising up and Falling down.
+        springs: { pose: bears ? air.springs : jump.soars, jaws: air.jaws.springs },
         rises: { pose: jump.rises, jaws: jump.jaws.rises },
         tucks: { pose: jump.tucks, jaws: jump.jaws.tucks },
         reaches: { pose: jump.reaches, jaws: jump.jaws.reaches },
-        drops: { pose: air.drops[0], jaws: air.jaws.drops?.[0] },
-        lands: { pose: air.drops[1], jaws: air.jaws.drops?.[1] }
+        drops: { pose: bears ? air.drops[0] : jump.stoops, jaws: air.jaws.drops?.[0] },
+        lands: { pose: bears ? air.drops[1] : jump.stoops, jaws: air.jaws.drops?.[1] }
     };
     const stood = (count, pose, where) => Rounds.held(to, count,
         { pose, x: where.x, y: where.up, facing: -1, jaws: air.jaws[pose === air.lands
