@@ -536,6 +536,15 @@
 # shellcheck's in its scripts and their tests that says why beside it: a
 # test asked for its answer, words another shell expands, a variable the
 # script it is read into sets.
+# On 17 December the launcher that runs a made machine's runs as worker,
+# its stopper and their test joined core under modules/gcp-node/worker,
+# by the same word, as they stood in the repository that builds such
+# machines, which no change of core's made: suppressions rose by 19, to
+# the 714 counted with them, each a line of shellcheck's that says why
+# beside it: words another shell or sed reads as they are written, a
+# function only a trap runs, and tests whose failed commands are their
+# answers. A launcher that stays beside sudo through a stop was brought
+# whole rather than rewritten to pass a lint.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -551,12 +560,12 @@
 {
   held = {
     duplicated-lines = 37822;
-    suppressions = 695;
+    suppressions = 714;
     vm-test-lines = 51414;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
-    suppressions = "2026-12-16";
+    suppressions = "2026-12-17";
     vm-test-lines = "2026-12-18";
   };
 }

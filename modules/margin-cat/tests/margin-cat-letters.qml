@@ -386,10 +386,30 @@ QtObject {
             hidden, []);
         expect("he never backs more than eight pixels: any further he turns for",
             [furthest, Mail.BACKS], [8, 8]);
-        const leaving = Ledge.drawn(Posts.shows(Ledge.plan(Mail.bare(), 1, false).done,
-            Ledge.want(0, false), Ledge.pace)).filter(on => on.beat === "goes");
-        expect("turned from her, his trot starts over two shorter steps, as it stops",
-            leaving.slice(0, 3).map(on => on.stands.puppy.x), [43, 44, 46]);
+        // A pivot on the spot with a creep either side read as a stop, a
+        // spin and a creep (Joel, 2026-12-16: "the puppy needs more attention
+        // on the quality of its animations and natural flow of what it does").
+        // Each turn's drawings from the one before it to the two after: how
+        // far on from that one each begins, and the turn's three holds.
+        const turns = (showing, square) => {
+            const all = Ledge.drawn(showing);
+            return all.map((on, at) => (on.stands.puppy?.pose === square ? at : -1))
+                .filter(at => at >= 0).map(at => [all.slice(at - 2, at + 4).map(on =>
+                    on.stands.puppy.x - all[at - 2].stands.puppy.x),
+                all.slice(at - 1, at + 2).map(on => Math.round(on.ms / Trots.TICK))]);
+        };
+        const leaving = Posts.shows(Ledge.plan(Mail.bare(), 1, false).done,
+            Ledge.want(0, false), Ledge.pace);
+        expect("he turns through a step, never on the spot with a creep after: away from her "
+            + "a pixel, a pixel and none short of a pivot's three, his trot whole from there; "
+            + "round to her two, two and one on, and down; with a letter in his jaws and "
+            + "with his bag on the same",
+            [turns(Ledge.plan(Mail.bare(), 3, false), Mail.DRAWN.turned),
+                turns(Ledge.plan(Mail.bare(), 1, true), Mail.DRAWN.fronts),
+                turns(leaving, Mail.DRAWN.abouts)],
+            [[[[0, -1, -1, -1, -1, 1], [4, 5, 4]], [[0, 2, 4, 5, 5, 4], [4, 5, 4]]],
+                [[[0, -1, -1, -1, 0, 2], [4, 5, 4]], [[0, 2, 4, 5, 5, 4], [4, 5, 4]]],
+                [[[0, -1, -1, -1, 0, 2], [4, 5, 4]]]]);
         expect("the theme's slowdown stretches every drawing's hold",
             Posts.shows(Mail.bare(), Ledge.want(2, false), { slowdown: 2, ends: 140 }).ends,
             2 * Ledge.plan(Mail.bare(), 2, false).ends);

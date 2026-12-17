@@ -17,6 +17,9 @@ What `../wire.rs` keeps apart from itself for its length:
   and the most bytes one holds.
 - `bid.rs`: what the person bids on a change, as a surface asks the
   node to keep it.
+- `bulk.rs`: the two asks a carry puts to its node for a session's
+  scratch parts, the send of them to a machine and how each fares,
+  and the one answer to both, with each bound in its note.
 - `business.rs`: what a node has on the machines it links itself,
   as it answers an ask for its business.
 - `by.rs`: who is behind an ask, as the node judges it: the person's
@@ -60,6 +63,9 @@ What `../wire.rs` keeps apart from itself for its length:
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
   holds either says.
+- `rests.rs`: which machines a node would let its link with rest,
+  and what keeps each link, as a socket answers an ask for its
+  rests.
 - `returned.rs`: what a session's own machine's node says of its
   return after a boot and of the holds it stood in before, read so
   that a word this build can't read costs that word alone and is
@@ -99,3 +105,7 @@ What `../wire.rs` keeps apart from itself for its length:
   reader of a heard word: one read for what it says, and one an ask
   or an answer keeps as it was said, alone, or none, in a list or in
   an object, refused where a record would pass it on to no reader.
+
+Many entries because `../wire.rs` gives up one kind of ask or answer
+to a file at a time: each file here is one kind, read and tested by
+itself, and a file a kind reads better than fewer, longer ones.

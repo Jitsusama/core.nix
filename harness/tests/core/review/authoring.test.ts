@@ -19,8 +19,8 @@ const github: AuthoringCapabilities = {
 	rerunChecks: true,
 };
 
-/** What Meteorite answered. Every difference here was measured. */
-const meteorite: AuthoringCapabilities = {
+/** What Elsewhere answered. Every difference here was measured. */
+const elsewhere: AuthoringCapabilities = {
 	propose: true,
 	proposeStack: true,
 	reviewersAt: "creation",
@@ -48,10 +48,10 @@ describe("what a provider will accept", () => {
 	it("refuses what it does not, naming the provider", () => {
 		// Never a generic failure: which backend was asked is the first
 		// thing somebody needs to know.
-		const answer = offerable({ kind: "reopen" }, meteorite, "meteorite");
+		const answer = offerable({ kind: "reopen" }, elsewhere, "elsewhere");
 
 		expect(answer).toMatchObject({ ok: false });
-		expect(!answer.ok && answer.reason).toContain("meteorite");
+		expect(!answer.ok && answer.reason).toContain("elsewhere");
 	});
 
 	it("refuses when there is no authoring facet at all", () => {
@@ -70,10 +70,10 @@ describe("retargeting, which is not the same operation everywhere", () => {
 	});
 
 	it("refuses a change retarget where retargeting is a stack operation", () => {
-		// The measured difference: on Meteorite a base change goes
+		// The measured difference: on Elsewhere a base change goes
 		// through submitting the whole stack, so retargeting one change
 		// is not a smaller version of the same thing.
-		const answer = offerable({ kind: "retarget" }, meteorite, "meteorite");
+		const answer = offerable({ kind: "retarget" }, elsewhere, "elsewhere");
 
 		expect(answer).toMatchObject({ ok: false });
 		expect(!answer.ok && answer.instead).toMatch(/stack/i);
@@ -90,8 +90,8 @@ describe("reviewers, which one backend only takes at creation", () => {
 	it("refuses requesting reviewers later where they are creation-only", () => {
 		const answer = offerable(
 			{ kind: "request-reviewers" },
-			meteorite,
-			"meteorite",
+			elsewhere,
+			"elsewhere",
 		);
 
 		expect(answer).toMatchObject({ ok: false });
@@ -107,8 +107,8 @@ describe("reviewers, which one backend only takes at creation", () => {
 		expect(
 			offerable(
 				{ kind: "propose", withReviewers: true },
-				meteorite,
-				"meteorite",
+				elsewhere,
+				"elsewhere",
 			),
 		).toMatchObject({ ok: true });
 	});
@@ -131,8 +131,8 @@ describe("mutating a change that is queued to merge", () => {
 		// re-running CI for the rest reaches into the hundreds.
 		const answer = offerable(
 			{ kind: "retarget", queue: { posture: "queued", solo: false } },
-			{ ...meteorite, retarget: "change" },
-			"meteorite",
+			{ ...elsewhere, retarget: "change" },
+			"elsewhere",
 		);
 
 		expect(answer).toMatchObject({ ok: false });
@@ -143,8 +143,8 @@ describe("mutating a change that is queued to merge", () => {
 		expect(
 			offerable(
 				{ kind: "retarget", queue: { posture: "unqueued" } },
-				{ ...meteorite, retarget: "change" },
-				"meteorite",
+				{ ...elsewhere, retarget: "change" },
+				"elsewhere",
 			),
 		).toMatchObject({ ok: true });
 	});
@@ -155,8 +155,8 @@ describe("mutating a change that is queued to merge", () => {
 		expect(
 			offerable(
 				{ kind: "retarget" },
-				{ ...meteorite, retarget: "change" },
-				"meteorite",
+				{ ...elsewhere, retarget: "change" },
+				"elsewhere",
 			),
 		).toMatchObject({ ok: true });
 	});
@@ -177,8 +177,8 @@ describe("mutating a change that is queued to merge", () => {
 		expect(
 			offerable(
 				{ kind: "merge", queue: { posture: "queued" } },
-				meteorite,
-				"meteorite",
+				elsewhere,
+				"elsewhere",
 			),
 		).toMatchObject({ ok: true });
 	});
@@ -188,8 +188,8 @@ describe("mutating a change that is queued to merge", () => {
 		// new commit does not retrigger them.
 		const answer = offerable(
 			{ kind: "retarget", queue: { posture: "waiting" } },
-			{ ...meteorite, retarget: "change" },
-			"meteorite",
+			{ ...elsewhere, retarget: "change" },
+			"elsewhere",
 		);
 
 		expect(answer).toMatchObject({ ok: false });
@@ -199,7 +199,7 @@ describe("mutating a change that is queued to merge", () => {
 
 describe("the draft flag, which defaults opposite ways", () => {
 	it("refuses flipping draft where the backend cannot", () => {
-		const answer = offerable({ kind: "set-draft" }, meteorite, "meteorite");
+		const answer = offerable({ kind: "set-draft" }, elsewhere, "elsewhere");
 
 		expect(answer).toMatchObject({ ok: false });
 	});

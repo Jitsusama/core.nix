@@ -11,10 +11,10 @@ import {
 	wrappedPrograms,
 } from "../../../../lib/internal/priority/wrapped-program.ts";
 
-const BUILDERS = new Set(["nix", "tec"]);
+const BUILDERS = new Set(["nix", "tex"]);
 
 /**
- * A step's words before its builder, as the World-build refusal gives
+ * A step's words before its builder, as the Wharf-build refusal gives
  * them to {@link movedFolders}, so a builder's own option never reads as
  * a move (round 000015 on #2768, F6).
  */
@@ -31,37 +31,37 @@ function runs(step: string): readonly (string | undefined)[] {
 
 describe("the programs a wrapped step may run", () => {
 	it("reads each builder past a wrapper", () => {
-		expect(runs("nice -n 19 tec build //a:b"), "past an option").toEqual([
-			"tec",
+		expect(runs("nice -n 19 tex build //a:b"), "past an option").toEqual([
+			"tex",
 		]);
-		expect(runs("/usr/bin/nice ~/.bin/tec build"), "by a bin folder").toEqual([
-			"~/.bin/tec",
+		expect(runs("/usr/bin/nice ~/.bin/tex build"), "by a bin folder").toEqual([
+			"~/.bin/tex",
 		]);
-		expect(runs("env -C /tmp/nix tec build"), "an option's folder").toEqual([
-			"tec",
+		expect(runs("env -C /tmp/nix tex build"), "an option's folder").toEqual([
+			"tex",
 		]);
 	});
 
 	it("stops at a sender, unless it may be an option's value", () => {
-		expect(runs("nice ssh room tec build"), "a sender").toEqual([]);
-		expect(runs("env -C ssh tec build"), "a folder named ssh").toEqual(["tec"]);
+		expect(runs("nice ssh room tex build"), "a sender").toEqual([]);
+		expect(runs("env -C ssh tex build"), "a folder named ssh").toEqual(["tex"]);
 		expect(runs("sudo -u mosh nix build .#x"), "a user named mosh").toEqual([
 			"nix",
 		]);
 	});
 
 	it("knows the options that take no value", () => {
-		expect(runs("env -i ssh room tec build"), "env -i").toEqual([]);
-		expect(runs("timeout --foreground 60 ssh room tec build")).toEqual([]);
-		expect(runs("systemd-run --user --scope ssh room tec build")).toEqual([]);
+		expect(runs("env -i ssh room tex build"), "env -i").toEqual([]);
+		expect(runs("timeout --foreground 60 ssh room tex build")).toEqual([]);
+		expect(runs("systemd-run --user --scope ssh room tex build")).toEqual([]);
 		expect(
-			runs("env -u X timeout --foreground 60 ssh room tec build"),
+			runs("env -u X timeout --foreground 60 ssh room tex build"),
 			"the nearest wrapper's options",
 		).toEqual([]);
 		expect(
-			runs("nice -i ssh room tec build"),
+			runs("nice -i ssh room tex build"),
 			"another wrapper's no-value option may take one here",
-		).toEqual(["tec"]);
+		).toEqual(["tex"]);
 	});
 
 	it("reads flock's first word as its lock file", () => {
@@ -83,11 +83,11 @@ describe("the programs a wrapped step may run", () => {
 
 	it("reads timeout's first word as its duration", () => {
 		expect(
-			runs("timeout --foreground ssh room tec build"),
+			runs("timeout --foreground ssh room tex build"),
 			"a duration named ssh",
-		).toEqual(["tec"]);
+		).toEqual(["tex"]);
 		expect(
-			runs("timeout -s KILL 60 ssh room tec build"),
+			runs("timeout -s KILL 60 ssh room tex build"),
 			"past a value, then a sender",
 		).toEqual([]);
 	});
@@ -185,9 +185,9 @@ describe("the folders a wrapper moves its program to", () => {
 	});
 
 	it.each([
-		"WORLD=~/world/x nix build",
-		"env WORLD=~/world/x nix build",
-		"flock ~/world/.lock nix build",
+		"WORLD=~/wharf/x nix build",
+		"env WORLD=~/wharf/x nix build",
+		"flock ~/wharf/.lock nix build",
 		"nice -n 19 nix build",
 		"systemd-run --user --unit=x nix build",
 		"bwrap --ro-bind /w /w nix build",

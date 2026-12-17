@@ -10,6 +10,9 @@
  * text of a settling was judged, so nothing read the ask: no row rose
  * on its person's list for 3 h 20 min, until the session wrote the
  * line again, while the session took its ask to stand.
+ *
+ * A reply that ended `Blocked:` with its person not away was lost the
+ * same way, and is kept the same way: as of when its own reply ended.
  */
 
 import { rmSync } from "node:fs";
@@ -64,6 +67,9 @@ const T0 = Date.parse("2026-12-16T23:12:09.000Z");
 const ASK = "Two ways on.\n\nNeeds you: say which of the two.";
 const LINE = "say which of the two.";
 const TO_PEER = "Told the peer where its branch stands.";
+const BLOCKED = "The key is theirs alone.\n\nBlocked: the deploy key to turn.";
+const BLOCK = "the deploy key to turn.";
+const BLOCK_MARKED = "Blocked: the deploy key to turn.";
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
@@ -159,6 +165,12 @@ function session() {
 			const last = wants.filter((want) => want.kind === "question").at(-1);
 			if (!last || last.said === null) throw new Error("no question stands");
 			return last;
+		},
+		/** When the `Blocked:` that stands began. */
+		blockedSince: () => {
+			const last = wants.filter((want) => want.kind === "blocked").at(-1);
+			if (!last || last.said === null) throw new Error("no block stands");
+			return last.since;
 		},
 		/** What its log says of asks an earlier reply ended on. */
 		carried: () =>
@@ -470,6 +482,143 @@ describe("an earlier reply's ask that nothing says to its person yet", () => {
 		expect(pi.said()).toEqual([["question", LINE]]);
 		expect(pi.question().since).toBe(new Date(T0).toISOString());
 		expect(pi.carried()).toMatchObject([{ did: "raised" }]);
+	});
+});
+
+describe("a `Blocked:` a reply ended on, with a reply to a peer after it", () => {
+	it("is said from when its reply ended, where the next run ended before the session settled", async () => {
+		const pi = await started();
+
+		await pi.ends(BLOCKED);
+		later(3.6);
+		await pi.ends(TO_PEER);
+		await pi.fire("agent_settled", {});
+
+		expect(pi.said()).toEqual([["blocked", BLOCK]]);
+		expect(pi.blockedSince()).toBe(new Date(T0).toISOString());
+		expect(pi.carried()).toEqual([
+			{
+				asked: BLOCK_MARKED,
+				endedAt: new Date(T0).toISOString(),
+				did: "raised",
+			},
+		]);
+	});
+
+	it("is said where the peer's message was taken up in the run that said it", async () => {
+		const pi = await started();
+
+		await pi.ends(BLOCKED, TO_PEER);
+		await pi.fire("agent_settled", {});
+
+		expect(pi.said()).toEqual([["blocked", BLOCK]]);
+	});
+
+	it("is said once where it stood already, and its log says it stood", async () => {
+		const pi = await started();
+		await pi.ends(BLOCKED);
+		await pi.fire("agent_settled", {});
+
+		later(60);
+		await pi.ends(BLOCKED, TO_PEER);
+		await pi.fire("agent_settled", {});
+
+		expect(pi.said()).toEqual([["blocked", BLOCK]]);
+		expect(pi.carried()).toMatchObject([{ asked: BLOCK_MARKED, did: "stood" }]);
+	});
+
+	it("is over where a reply after it ended Done: or Waiting:", async () => {
+		const done = await started();
+		await done.ends(BLOCKED, "Done: a peer turned it.", TO_PEER);
+		await done.fire("agent_settled", {});
+		expect(done.said()).toEqual([]);
+		expect(done.carried()).toEqual([]);
+
+		forgetWants();
+		const waiting = await started();
+		await waiting.ends(BLOCKED, "Waiting: the peer's merge.");
+		await waiting.fire("agent_settled", {});
+		expect(waiting.said()).toEqual([]);
+		expect(waiting.carried()).toEqual([]);
+	});
+
+	it("gives way to the `Blocked:` a reply after it ends on", async () => {
+		const pi = await started();
+
+		await pi.ends(BLOCKED, "Blocked: their word on the plan.", TO_PEER);
+		await pi.fire("agent_settled", {});
+
+		expect(pi.said()).toEqual([["blocked", "their word on the plan."]]);
+	});
+
+	it("is kept beside the ask the last reply ends on", async () => {
+		const asks = await started();
+		await asks.ends(BLOCKED, ASK);
+		await asks.fire("agent_settled", {});
+		expect(asks.said()).toEqual([
+			["blocked", BLOCK],
+			["question", LINE],
+		]);
+	});
+
+	it("is kept through a last reply that needs nothing, which ends no block", async () => {
+		const nothing = await started();
+		await nothing.ends(BLOCKED, "The peer has it.\n\nNeeds you: nothing");
+		await nothing.fire("agent_settled", {});
+		expect(nothing.said()).toEqual([["blocked", BLOCK]]);
+	});
+
+	it("is said with the ask a reply before it ended on, each from its own reply's end", async () => {
+		const pi = await started();
+
+		await pi.ends(ASK);
+		later(1);
+		await pi.ends(BLOCKED);
+		later(1);
+		await pi.ends(TO_PEER);
+		await pi.fire("agent_settled", {});
+
+		expect(pi.said()).toEqual([
+			["question", LINE],
+			["blocked", BLOCK],
+		]);
+		expect(pi.question().since).toBe(new Date(T0).toISOString());
+		expect(pi.blockedSince()).toBe(new Date(T0 + 1000).toISOString());
+	});
+
+	it("is over by a line of theirs written after it", async () => {
+		const pi = await started();
+
+		await pi.ends(BLOCKED);
+		later(2);
+		await pi.fire("input", { text: "turned", source: "interactive" });
+		await pi.ends("Deployed.");
+		await pi.fire("agent_settled", {});
+
+		expect(pi.said()).toEqual([]);
+		expect(pi.carried()).toEqual([]);
+	});
+
+	it("is said where the run after it was stopped", async () => {
+		const pi = await started();
+
+		await pi.ends(BLOCKED);
+		await pi.ends(reply("Telling the pe", { stopReason: "aborted" }));
+		await pi.fire("agent_settled", { aborted: true });
+
+		expect(pi.said()).toEqual([["blocked", BLOCK]]);
+	});
+
+	it("is left to their absence, which sends the last reply back", async () => {
+		const pi = await started();
+		await pi.leaves();
+
+		await pi.ends(BLOCKED, TO_PEER);
+		await pi.fire("agent_settled", {});
+
+		expect(pi.said()).toEqual([]);
+		expect(pi.sentBack).toHaveLength(1);
+		expect(pi.carried()).toEqual([]);
 	});
 });
 
