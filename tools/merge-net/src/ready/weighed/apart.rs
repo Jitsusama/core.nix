@@ -39,9 +39,10 @@
 //!   is made of, under a head that moves a file of `mycelium/`.
 //! - Of what the harness is installed from, or its gate reads from
 //!   main for every head, refuses or judges by, under a head that
-//!   moves a file of `harness/`; and any move where main's list of
-//!   those judges can't say (`ready/harness/met.rs`). A head so met
-//!   is told how, and the
+//!   moves a file of `harness/`; and, where main's list of those
+//!   judges can't say, a move of a path under `harness/`, or any
+//!   move where the line that list can't say by lies outside it
+//!   (`ready/harness/met.rs`). A head so met is told how, and the
 //!   move is kept as a line of `through.jsonl` under a word for how,
 //!   so what still has such a head weighed again can be counted by
 //!   its cause.
@@ -148,22 +149,26 @@ fn leant_line(of: &str, (at, is): (&str, &str), last: bool) -> String {
 /// that it is to be asked again. It promises nothing of what that
 /// weighing asks: one made past a main that moved the harness's
 /// folder refuses the gate's pass, and the writer gates again.
-/// Where no weighing asks anything of the head, it is told what
-/// cures the meeting instead.
+/// Where the harness's gate asks nothing of the head at that
+/// weighing, the line doesn't send it there, and a head met by a
+/// list that can't say is told what ends such meetings.
 fn met_line(how: &harness::met::Met, (at, is): (&str, &str), last: bool) -> String {
     let again = if last {
         String::new()
     } else {
         format!("; so the head is weighed again at {}", short(is))
     };
-    let asked = match how.cure() {
-        Some(cure) => format!(". {cure}"),
-        None if last => String::new(),
-        None => ", and that weighing says what is asked of you".to_owned(),
+    let asked = if last || !how.asks() {
+        ""
+    } else {
+        ", and that weighing says what is asked of you"
     };
+    let cure = how
+        .cure()
+        .map_or_else(String::new, |cure| format!(". {cure}"));
     format!(
         "origin's main moved from {} to {} while this was weighed and met the harness's \
-         gate: {}{again}{asked}",
+         gate: {}{again}{asked}{cure}",
         short(at),
         short(is),
         how.said()

@@ -129,13 +129,14 @@ def assert_walk_said_by_key(line: str, start: str, place: Json) -> None:
     """Check a one-row walk's line says its place by its key, and not its name.
 
     The place is keyed by an own kind and an id, as `category:<id>` (first_place), said whole
-    to its 64th letter, so the line says exactly that much of it, never only its start.
+    to its 64th letter, so the line says exactly that much of it, never only its start, and
+    quoted as JSON, as every walk's rows are.
     """
     step = line.removeprefix(f"launcher: {start}")
     assert str(place["words"]) not in line, f"the walk said its row's name: {line}"
     assert step, f"the walk said no row: {line}"
     assert "\u203a" not in step, f"a walk of one row said more than one: {line}"
-    wanted = str(place["id"])[:OWN_LENGTH]
+    wanted = json.dumps(str(place["id"])[:OWN_LENGTH], ensure_ascii=False)
     assert step == wanted, f"the walk said another row than its own: {line}"
 
 

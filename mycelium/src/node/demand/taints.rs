@@ -21,7 +21,7 @@ const EVERY_MACHINE: &str = "";
 
 /// The taint every machine is given while the taints file has never been
 /// read, so a node can't tell which machines it keeps work off.
-const UNREAD: &str = "taints-unread";
+pub const UNREAD: &str = "taints-unread";
 
 /// The file `--vias-taints` names, if any, and what is held of it.
 pub(super) struct Taints {

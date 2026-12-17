@@ -247,10 +247,15 @@ The harness mesh's messages and presence, carried between machines:
   taint that says never, named in `refusing`, in order, since
   placement sends it no work that doesn't tolerate its key and its
   free cores carry nothing of another's; one that takes runs still
-  is weighed and is not named there. Those of `refusing` that hold a
-  run in hand or a session are named in `laden`, in order, left out
-  when none does, and while it names any the pack never reads
-  `one_fewer`, since their work is on no machine weighed. It says
+  is weighed and is not named there. Those of `refusing` being
+  emptied, which refuse by the cordon's key, that hold a run in hand
+  or a session are named in `laden`, in order, left out when none
+  does. Their work lands on the rest, so the cores taken on them are
+  said as `laden_cores` and the pack reads `one_fewer` only where the
+  rest would carry those too, their memory and sessions with them.
+  Where one of them doesn't say its figures `laden_cores` is left
+  out and the pack never reads `one_fewer`. One that refuses by
+  another key keeps the work it holds and changes nothing. It says
   of those weighed the `cores` work
   may use on them and the
   `cores_taken`, counted as a run that names its cores is placed (on
@@ -663,7 +668,22 @@ The harness mesh's messages and presence, carried between machines:
   first; one made beside the book only where the record the
   node keeps of it says this node made it, as for a stop. One
   that reads stopped and runs still, its link at rest or
-  holding the node off, is none to start. A start is one of its
+  holding the node off, is none to start. Nor is one, whoever
+  stopped it, that is cordoned outright, the mark `cordoned`
+  on it as a taint that says never: it would come up and take
+  no work. It reads so by the last record the machine said,
+  which stands while it is stopped: that mark lifts only once
+  a person starts the machine and the machine says itself
+  without the mark. It reads so by its maker's marks, for as
+  long as the make stands. And it reads so by a line of the
+  node's taints file (`--vias-taints`), which a person takes
+  out again while the machine is stopped, and which bars only
+  a machine whose record is there and declares something. The
+  node's own cordon only prefers not and bars no start, nor
+  does a taint of any other key, whatever it says. While the
+  taints file has not been read the node starts none, as it
+  makes none: it can't tell which machines the file sets
+  aside. A start is one of its
   askings: one at a time, and none of a machine inside twenty
   minutes of its last, so a machine just stopped isn't started
   nor one just started stopped; and after a start that ended
@@ -723,7 +743,13 @@ The harness mesh's messages and presence, carried between machines:
   started whatever its size; a machine a person stopped by hand
   and means to keep stopped is started all the same while the
   arming file names it, twenty minutes on at the soonest, so
-  its line is taken out of that file first; a machine whose way
+  it is cordoned outright first, which any session of the
+  node's account can undo in the record, or its line is taken
+  out of that file, which only root can put back; a machine
+  passed over as cordoned is passed in silence, no line
+  saying why a need starts nothing; one the node stopped whose
+  record is gone or declares nothing is started though the
+  taints file cordons it; a machine whose way
   in says nothing of its provider reads out of reach, not
   stopped, and is started only if the node stopped it itself;
   a machine a person started and

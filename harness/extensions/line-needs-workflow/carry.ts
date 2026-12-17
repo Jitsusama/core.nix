@@ -222,13 +222,26 @@ function reasonOf(said: string): string {
 	return said.split("\n")[0]?.trim() || "the mesh gave no reason";
 }
 
+/** A character a regular expression reads as more than itself. */
+const SPECIAL = /[.*+?^${}()|[\]\\]/g;
+
 /**
  * `why` as the machine's count keeps it: a refusal names what the need
  * is about, which are words drawn from the person's line, and the
- * count holds none of those.
+ * count holds none of those. The mesh says them as one phrase and
+ * apart («No cell works on december»), so the phrase is taken out and
+ * then each of its words, in any case, where it stands as a word.
  */
 function counted(why: string, about: string): string {
-	return why.replaceAll(about, "what it is about");
+	let kept = why.replaceAll(about, "what it is about");
+	for (const word of about.split(/\s+/).filter((one) => one !== "")) {
+		const whole = new RegExp(
+			`(?<![\\p{L}\\p{N}])${word.replace(SPECIAL, "\\$&")}(?![\\p{L}\\p{N}])`,
+			"giu",
+		);
+		kept = kept.replace(whole, "(a word of it)");
+	}
+	return kept;
 }
 
 /** What the count says of a line that holds what reads as a secret. */
