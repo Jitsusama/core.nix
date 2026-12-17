@@ -54,6 +54,7 @@ import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
 import { logOf } from "./lifecycle.ts";
+import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
 import type { QuestState } from "./state.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
@@ -187,6 +188,7 @@ export async function handle(
 					// Read before it ends: a sealed quest is put down. Only an
 					// ending says anything past this session, so only one reads it.
 					const kept = ends(params) && keepsHome(state, actedOn);
+					const sealed = ends(params) ? sealedNow(state, actedOn) : undefined;
 					const was = state.questId;
 					const result = await dispatch(state, pi, ctx, params, signal);
 					// Said before anything else of this call, so whoever tells of
@@ -196,7 +198,8 @@ export async function handle(
 					}
 					tellConcluded(pi, params, actedOn, result, kept);
 					tellLanded(pi, params, result);
-					return result;
+					if (!sealed) return result;
+					return withFarParksAsked(state, pi, params, actedOn, sealed, result);
 				},
 				{ signal },
 			);

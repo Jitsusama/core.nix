@@ -283,6 +283,12 @@ module:
   its log; an act it asks is held to no system, and the log names
   it; one fed its asker's input or naming a folder is refused
   in words that say what works, and the node is handed nothing.
+- `beside_one_node.rs`: a kind of line the links of one node say
+  together. Two links beside one node that each take a worker's
+  word of its lines' paths, or each set messages aside, in one
+  minute say one line of the kind, and the next line said ends
+  with how many were kept from the log since, what they counted
+  and the machine of the first.
 - `said_stuck.rs`: what a node says a session is stuck on, across a
   link. It crosses beside the presence of that session and of no
   other, as it comes, moves or is taken back, at once where the

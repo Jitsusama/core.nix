@@ -47,8 +47,12 @@ import {
 	type Wants,
 } from "../../lib/internal/session/wants.ts";
 import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
-import type { Look } from "../../lib/mesh/looks/looks.ts";
+import { type Look, looksIn } from "../../lib/mesh/looks/looks.ts";
 import {
+	askingBeside,
+	countsLooksBeside,
+	listAsking,
+	listStanding,
 	lookLeft,
 	looksStoodAgain,
 	type Raised,
@@ -259,6 +263,59 @@ export function whereSaid(title: string, listed: boolean): string {
 	return listed
 		? `On the person's look list: ${title}.`
 		: `Kept for the person, behind what this session already asks of them: ${title}. It reaches their look list once that is answered or taken back, and they are not shown it until then.`;
+}
+
+/**
+ * Keep `look`, laid by a run on a machine whose launcher reads the
+ * look list, as one that asks on the session's wants where it does
+ * (raised.ts), so a line the run ends on asking the same thing is
+ * not a second row; and answer what its pointing agent reads.
+ */
+export function listedSaid(look: Look, wants: Wants = sessionWants()): string {
+	listAsking(wants, look, Date.now());
+	return whereSaid(look.title, true);
+}
+
+/**
+ * Hold what the session's wants keep of a list its launcher reads to
+ * `looks`, its own as that list holds them now (raised.ts): nothing
+ * where looks cross, whose wants are each lowered by their own road.
+ */
+export function heldToList(
+	looks: readonly Look[],
+	wants: Wants = sessionWants(),
+): void {
+	if (!looksCross()) listStanding(wants, looks);
+}
+
+/**
+ * Have a start hold its session's own `looks` that stand again:
+ * raised as wants where looks cross ({@link raiseStanding}), and kept
+ * as asking where a launcher reads the list.
+ */
+export function standAgain(
+	looks: readonly Look[],
+	tell: (text: string) => void,
+	wants: Wants = sessionWants(),
+): void {
+	if (looksCross()) raiseStanding(looks, tell, wants);
+	heldToList(looks, wants);
+}
+
+/**
+ * Have the session's wants count, as a question of its own is said,
+ * the looks in `dir` that ask and another session of its hypha laid,
+ * by who `holding` says it is then.
+ */
+export function countBeside(
+	dir: string,
+	holding: () => { session: string; quest?: string },
+	wants: Wants = sessionWants(),
+): void {
+	countsLooksBeside(wants, () => {
+		const { session, quest } = holding();
+		return askingBeside(looksIn(dir), session, quest).length;
+	});
 }
 
 /**
