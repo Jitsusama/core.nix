@@ -28,7 +28,11 @@
  * is, and one that only names it in a list is not. A line of theirs
  * in the log of a session the record does list holds it from either,
  * as does one of those logs this machine can't read
- * (lib/internal/quest/sessions/wrote-in-another.ts).
+ * (lib/internal/quest/sessions/wrote-in-another.ts). On a worker
+ * machine a quest whose record names nobody has no node asked from
+ * a session that is none of its own, which speaks only of that
+ * session's start: it stays open with no row, unless a line of
+ * theirs stands in a session it lists (../verbs/seal-asked.ts).
  *
  * The quest the session has loaded is read before the sweep, with
  * the rest of what its own close reads (../transitions.ts). What
@@ -124,7 +128,7 @@ export async function heldAtSweep(
 		const onIt = entry.doc.frontMatter.sessions.some(
 			(attached) => attached.id === here,
 		);
-		const start = onIt ? await startAtSeal(loaded, one) : undefined;
+		const start = await startAtSeal(loaded, one, onIt);
 		// A retire by id closes its drafts too (../verbs/sweep.ts), so
 		// the row that holds it says how many, as its own session's does.
 		const closing = asks
