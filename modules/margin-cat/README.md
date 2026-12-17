@@ -296,7 +296,7 @@ first and of trotting till she sits, it takes the way that's there
 sooner. Her plan is only
 a plan, so the view holds it in the drawing it's in, never in the air,
 wherever its next would be nearer her than the bag's place
-(`MarginCatLedge.qml`'s `crowds()`). The pile lies on the side it comes
+(`MarginCatWaits.js`'s `crowds()`). The pile lies on the side it comes
 from, since it never passes her. Packed as she's 200 pixels ahead, it
 halts about a second and a half after she sits, and the pile is laid a
 second and a half after that. Where she changes her mind as it runs,
@@ -304,8 +304,32 @@ bound for another seat or for none it can run to, its run is cut short
 where it is, on her ground and never in the air: stood, through its
 gather where it galloped, and its hail, a third of a second, and it's
 set after her anew from there (`strays()`, `Follows.stops`), so it never
-runs on past her to a seat she left for another. Known wrong: while
-niri scrolls her window under her it's drawn where the tops will rest.
+runs on past her to a seat she left for another.
+
+Where niri scrolls the strip under its run, the keys gone on to a
+column off the glass, its run stands (Joel, 2026-12-16 19:24Z: "the
+puppy is not racing across the screen, he jumps up and down from the
+top"). The window her seat is counted from is the witness, said by her
+screen with its id (`sat`): moved across in its column, at its top and
+its size, it's a scroll (`Waits.scrolled`), and all the ledge keeps of
+the screen goes over by that one vector in the turn it's heard
+(`Waits.shifted`), so what it's about stands against the tops, nothing
+cut and nothing planned anew, an arc over a gap landing where it would
+have. The whole ledge is drawn a lag short of there, closing on niri's
+spring (`aside`), by her screen where she rides. Nothing is settled
+until her screen has said her way anew, a report or two and a tenth of
+a second at most (`stale()`), and it's held in its drawing meanwhile.
+A run isn't cut while any of it is off the glass: it plays on, so the
+puppy runs into sight by its own run, and is cut once it's whole in
+sight. Only where its run ends with it wholly off the glass is it taken
+as gone, to come in along the tops from that edge. Sat by her row as
+her window rides, she carries it herself (`Letters.reads`), and all
+else the ledge keeps goes with it; wholly off the glass too, two steps
+of the keys at a tap, where the row is gone only once it's out of
+sight, to come as a first time along the tops. Known wrong: a top only cut by the
+glass is no ground to it, so from one it goes by the air; and a column
+opened, closed or resized beside hers as it runs moves the tops by
+more than one vector, which it takes as her mind changed.
 
 Where her way climbs or drops, as to a stack's lower window, the next
 column's or a floating one, it can't climb as she does, and it goes

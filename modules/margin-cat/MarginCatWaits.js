@@ -193,6 +193,96 @@ function landed(place, one, wide) {
         && place.x + wide <= one.column.left + one.column.width + 0.5;
 }
 
+// How far across niri scrolled the strip, from the tile of the window
+// her seat is counted from as it `was` and is `now`, each as niri's
+// layout says it with its window's id (MarginCatTiles.js's of): that
+// window in its column yet, at its top and its size, moved across half a
+// pixel or more, as only a scroll leaves it (MarginCatCarried.js's
+// scrolledOff, whose test this is); 0 for anything else, her taking
+// another seat too, and for a window that floats.
+function scrolled(was, now) {
+    const kept = Boolean(was && now) && was.id === now.id && was.column !== null
+        && was.column === now.column && Math.abs(was.top - now.top) < 0.5
+        && Math.abs(was.width - now.width) < 0.5 && Math.abs(was.height - now.height) < 0.5;
+    return kept && Math.abs(now.left - was.left) >= 0.5 ? now.left - was.left : 0;
+}
+
+// How far across a seat is, as its name begins (named()).
+const ACROSS = /^-?[\d.]+/;
+
+// The name a seat `at` goes by where the ledge keeps one to know it
+// again, to an eighth of a pixel, so a seat a scroll moved and her
+// screen then says anew is one name though their sums differ in the last
+// place; "" for none.
+function named(at) {
+    return at ? [Math.round(at.x * 8) / 8, Math.round(at.y * 8) / 8].join() : "";
+}
+
+// All the ledge `kept` of the screen, `by` further across, as a scroll of
+// the strip moves every top by the one vector: where it's drawn and laid,
+// the column it's drawn on and the top the puppy perched on, her seat to
+// be as last heard, with its column, tops and tiles, and each name of a
+// seat (named()): its leap's, the one she turned back to, the one it
+// trails her to and the one in what's wanted. So what the puppy is about
+// stands as planned against the tops, nothing cut and nothing planned
+// anew (Joel, 2026-12-16 16:33Z: "the puppy, when moving across windows,
+// needs to jump like the kitty instead of disappearing and reappearing").
+function shifted(kept, by) {
+    const over = one => one && Object.assign({}, one, { x: one.x + by });
+    const across = one => one && Object.assign({}, one, { left: one.left + by });
+    const moved = name => name.replace(ACROSS, x => `${Math.round((Number(x) + by) * 8) / 8}`);
+    const bound = kept.heard.bound;
+    const wants = kept.wantedFor === "" ? null : JSON.parse(kept.wantedFor);
+    return {
+        drawnAt: over(kept.drawnAt), laidAt: over(kept.laidAt),
+        drawnOn: across(kept.drawnOn), perch: across(kept.perch),
+        heard: { at: kept.heard.at, bound: bound && Object.assign(over(bound), {
+            column: across(bound.column), tops: bound.tops?.map(across) ?? null,
+            tiles: bound.tiles?.map(across) ?? null }) },
+        leapt: kept.leapt && Object.assign({}, kept.leapt, { to: moved(kept.leapt.to) }),
+        backed: moved(kept.backed), tailed: moved(kept.tailed),
+        wantedFor: wants === null ? "" : JSON.stringify(Object.assign(wants,
+            { along: wants.along && moved(wants.along) }))
+    };
+}
+
+// Whether a drawing whose left is `at` is off the glass, `on` a screen
+// `across` wide, the drawing `wide`: any of it (`part`), or all of it.
+function unseen(at, on) {
+    return on.part ? at < -0.5 || at + on.wide > on.across + 0.5
+        : at + on.wide <= 0 || at >= on.across;
+}
+
+// Whether the puppy's `next` drawing, running after her, would have it
+// nearer her than the bag's place is from her seat, or before her, as
+// things are `at` that frame: `her` middle and the `puppy` out from the
+// seat the ledge is drawn at, her `way` along it (1 or -1 as the puppy
+// counts), how far `over` its ground she is, and whether it's `free` of
+// its own top, never having perched on one or she whole on hers. What
+// her plan said of her way is only a plan, and she may tarry on it: it's
+// held in the drawing it's in until she's on, never in the air. On its
+// own top yet, another than hers and she not on hers, striding after
+// her to the end she leaves by, it's held the same, whichever way that
+// is, until she's a whole square over that top or under it: until she
+// has passed it, and then the bag's place behind her, so its square and
+// hers never touch as she goes over the corner (clears()).
+function crowds(next, at) {
+    const up = next.lifted ?? 0;
+    const inward = next.x < at.puppy && next.x < at.her + Mail.OVER;
+    if (up === 0) {
+        return inward;
+    }
+    const way = Math.sign(next.x - at.puppy);
+    if (at.free || next.set !== "afoot" || way !== at.way
+        || Math.abs(at.over - up) >= Letters.SQUARE) {
+        return false;
+    }
+    if ((at.her - at.puppy - Letters.SQUARE / 2) * way <= 0) {
+        return true;
+    }
+    return way > 0 ? next.x + Letters.SQUARE > at.her - Mail.OVER : inward;
+}
+
 // Packed, it goes at once to the end of its own top its way leaves by
 // (ended()) and waits there for her to be whole on hers, as its `chase`
 // says her and its `legs`. To the other end than hers it goes at its
