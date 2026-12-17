@@ -55,13 +55,13 @@
 //!   program main builds (`handed.rs`), which the weighing made
 //!   again does.
 //! - To a main that doesn't come after the one weighed, or one git
-//!   couldn't read the moves of, which is said.
+//!   couldn't read the moves of, which is said, ahead of any stop.
 //!
 //! Whatever else stops a yes, a path, a merge git can't make or a
 //! name of a path taken away, the head is told which, and the move
-//! is kept as a line under one word (`apart/lines.rs`): the stops a
-//! night of fast moves repeats most were the ones nobody could
-//! count.
+//! is kept as a line under one word with what stopped the yes
+//! beside it (`apart/lines.rs`): the stops a night of fast moves
+//! repeats most were the ones nobody could count.
 //!
 //! What this gives up: two changes that each fit under a whole-tree
 //! figure and land within one weighing redden main. The net judges
@@ -170,13 +170,14 @@ fn left_alone(
         Some(of) => Left::Leant(of, named(&main)),
         None => Left::Stopped(why, named(&main)),
     };
+    // The names of a main that doesn't come after the one weighed
+    // are no move of main's, and it is said here, ahead of any stop:
+    // a stop is told and kept as a move of main's that made it.
+    crate::git_at(repo, &["merge-base", "--is-ancestor", at, is])
+        .map_err(|_| format!("{} doesn't come after {}", short(is), short(at)))?;
     if stopped && !gated {
         return Ok(stop(by_names.unwrap_or_default()));
     }
-    // The names of a main that doesn't come after the one weighed
-    // are no move of main's, and it is said here.
-    crate::git_at(repo, &["merge-base", "--is-ancestor", at, is])
-        .map_err(|_| format!("{} doesn't come after {}", short(is), short(at)))?;
     // Git writes the merge's tree to answer this. Two it can't merge
     // land no folder, and the weighing made again says so.
     let Some(joined) = crate::earlier::merged_tree(repo, is, commit) else {
@@ -205,8 +206,12 @@ fn left_alone(
     // the tree the two make, where a page is shared.
     let (sides, pages) = ((&head[..], &main[..]), pages_of_both(&head, &main));
     let naming = names_a_path_gone(repo, (base.as_str(), commit), (at, is), sides)?;
-    let built = naming.is_none() && in_a_crate(repo, &joined, &pages)?;
-    if let Some(why) = naming.or_else(|| built.then(|| shared_in_a_crate(&pages))) {
+    let why = if naming.is_some() {
+        naming
+    } else {
+        in_a_crate(repo, &joined, &pages)?.map(|page| shared_in_a_crate(&page))
+    };
+    if let Some(why) = why {
         return Ok(stop(why));
     }
     let kinds = [under(&head, CRATE), gated, builder(&head)];
@@ -220,11 +225,26 @@ pub struct Past<'a> {
     commit: &'a str,
     /// The folder the harness's pass lies in, where one is named.
     gate: Option<PathBuf>,
-    /// The main weighed at, the main that is, what main moved, and
-    /// the word the line kept of it bears: a yes that stood, a
-    /// harness head's apart, how the move met the harness's gate,
-    /// or that it stopped the yes another way.
-    stood: RefCell<Option<(String, String, String, &'static str)>>,
+    /// The move of main this ask heard last, as a line is kept of it.
+    stood: RefCell<Option<Stood>>,
+}
+
+/// A move of main one ask heard, as a line of `through.jsonl` keeps
+/// it.
+struct Stood {
+    /// The main weighed at, and the main that is.
+    mains: (String, String),
+    /// What main moved, as a line names it.
+    moved: String,
+    /// The word the line bears: a yes that stood, a harness head's
+    /// apart, how the move met the harness's gate, or that it
+    /// stopped the yes another way.
+    on: &'static str,
+    /// What stopped the yes, as the head was told it, where a path
+    /// or a merge did: a move names its first few files only, so
+    /// the one that stopped the yes may be none of them, and one
+    /// word is kept for every such stop.
+    why: Option<String>,
 }
 
 impl<'a> Past<'a> {
@@ -257,28 +277,34 @@ impl<'a> Past<'a> {
     /// the head weighed again, which is told with `tell`, with what
     /// stopped the yes or that the move couldn't be read.
     pub fn said(&self, at: &str, is: &str, tell: &dyn Fn(&str)) -> Option<String> {
-        let keep = |moved: String, on: &'static str| {
-            self.stood
-                .replace(Some((at.to_owned(), is.to_owned(), moved, on)));
+        let keep = |moved: String, on: &'static str, why: Option<String>| {
+            let mains = (at.to_owned(), is.to_owned());
+            let stood = Stood {
+                mains,
+                moved,
+                on,
+                why,
+            };
+            self.stood.replace(Some(stood));
         };
         match left_alone(&self.repo, self.commit, (at, is), self.gate.as_deref()) {
             Ok(Left::Alone((files, moved))) => {
-                keep(moved, kept_under(&files));
+                keep(moved, kept_under(&files), None);
                 Some(line(&files, at, is))
             }
             Ok(Left::Met(how, moved)) => {
-                keep(moved, how.word());
+                keep(moved, how.word(), None);
                 tell(&met_line(&how, (at, is), LAST.get()));
                 None
             }
             Ok(Left::Leant(of, moved)) => {
-                keep(moved, UNJUDGED);
+                keep(moved, UNJUDGED, None);
                 tell(&leant_line(of, (at, is), LAST.get()));
                 None
             }
             Ok(Left::Stopped(why, moved)) => {
-                keep(moved, STOPPED);
-                tell(&stopped_line(&why, (at, is), LAST.get()));
+                tell(&stopped_line(&why, (at, is)));
+                keep(moved, STOPPED, Some(why));
                 None
             }
             Err(why) => {
@@ -309,9 +335,11 @@ impl<'a> Past<'a> {
 
     fn kept_in(self, root: &Path, answer: ExitCode) -> ExitCode {
         let stood = self.stood.into_inner();
-        let kept = stood.filter(|(.., on)| !on.starts_with(YES) || answer == ExitCode::SUCCESS);
-        if let Some((at, is, moved, on)) = kept {
-            heard_through(root, (self.commit, &is), (&at, on), &moved, now());
+        let kept = stood.filter(|stood| !stood.on.starts_with(YES) || answer == ExitCode::SUCCESS);
+        if let Some(stood) = kept {
+            let (at, is) = (stood.mains.0.as_str(), stood.mains.1.as_str());
+            let moved = (stood.moved.as_str(), stood.why.as_deref());
+            heard_through(root, (self.commit, is), (at, stood.on), moved, now());
         }
         answer
     }
@@ -386,8 +414,7 @@ mod tests {
     /// in a weighing that isn't its ask's last.
     pub(super) fn stopped_as(why: &str) -> Vec<String> {
         vec![format!(
-            "origin's main moved from AT to IS while this was weighed and {why}; so the \
-             head is weighed again at IS"
+            "origin's main moved from AT to IS while this was weighed and {why}"
         )]
     }
 
@@ -605,7 +632,9 @@ mod tests {
     // Council 000300, F6, F12, F19 and F27: the arm that fails closed.
     #[test]
     fn a_move_git_cant_read_or_to_a_main_not_after_the_one_weighed_is_told_and_weighed_again() {
-        let (repo, at, is, head) = moved("apart-back", &[], &["docs/b.md"], &["c"]);
+        // Council 000064, F3: main moved a file that stops any head,
+        // and its going back is still no move of main's.
+        let (repo, at, is, head) = moved("apart-back", &[], &["docs/b.md", "flake.nix"], &["c"]);
         let told = RefCell::new(Vec::new());
         let tell = |line: &str| told.borrow_mut().push(line.replace(short(&at), "AT"));
         let past = Past::of_in(&repo, &head);

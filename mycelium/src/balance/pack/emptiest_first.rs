@@ -59,7 +59,8 @@ pub fn read_past(
 /// runs within it isn't weighed, and that one's word, which lapses
 /// with its node and which any machine could say of another, keeps
 /// no other.
-pub(super) fn kept(machine: &Machine) -> bool {
+#[must_use]
+pub fn kept(machine: &Machine) -> bool {
     let declared = machine.declared.as_ref();
     declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
 }

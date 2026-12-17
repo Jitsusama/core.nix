@@ -82,6 +82,7 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.slack
           core.homeModules.sudo
           core.homeModules.trial
+          core.homeModules.try-lines
           core.homeModules.wifid
           core.homeModules.zoom
         ];

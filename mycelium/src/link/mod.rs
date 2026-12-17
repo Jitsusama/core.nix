@@ -13814,7 +13814,7 @@ mod tests {
 
     /// Tern's words as its link with skiff, a room beside it, opens:
     /// its machine, and a session of its own that names `lane01` as
-    /// what orchestrates it, so skiff tells it that session whole.
+    /// its steward, so skiff tells it that session whole.
     /// Then waits until skiff keeps both and two paces have passed,
     /// so what `lines` hears from there on is of what moves.
     async fn settled_beside(
@@ -13823,7 +13823,7 @@ mod tests {
         far: &mut WriteHalf<DuplexStream>,
     ) {
         let terns = json!({"session": "tern01", "addresses": [], "groups": [],
-                           "orchestratedBy": "lane01"});
+                           "stewardedBy": "lane01"});
         says(far, &sibling_opening(terns)).await;
         until(store, |store| {
             lives_on(store, "tern01", "tern")
@@ -14069,14 +14069,14 @@ mod tests {
     // node dates each lane's idleness by when its last turn ended,
     // holds its idle notice while it waits on something of its own,
     // and counts it stuck where it is paused. So the hub's room reads
-    // whole a lane that names the hub as what orchestrates it, though
+    // whole a lane that names the hub as its steward, though
     // they share no quest.
     #[tokio::test(start_paused = true)]
     async fn a_hubs_machine_reads_whole_the_lane_that_names_it_on_a_machine_beside() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let mut lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), false);
-        lane["orchestratedBy"] = json!("hub001");
+        lane["stewardedBy"] = json!("hub001");
         lane["waits"] = json!(["a build"]);
         lane["paused"] = json!(true);
         store.start_here("lane01", lane, true);

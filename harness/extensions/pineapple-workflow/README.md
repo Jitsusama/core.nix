@@ -23,7 +23,7 @@ writes it reaches:
   that change a pull request or issue, and the review tools'
   `review_offer`, `review_say` and a published `review_draft`;
 - switches and deploys (`switch-system`, `nixos-rebuild switch` and
-  the like), for a stop on a quest, a realm or everything only;
+  the like), for a stop on a hypha, a realm or everything only;
 - starts of more agents, for the same stops: `pi`, `pi-host` or
   `pi-carry` run, however wrapped or launched (a shell's `-c` line,
   `systemd-run`, `tmux`, `ssh`, `xargs`, `npx` and the like), short of
@@ -35,7 +35,7 @@ writes it reaches:
   out of a host (`host-cutover.ts`, `host-drain.ts`,
   `host-release.ts`, `host-take-up.ts`, `host-join.ts`),
   `pi-packages update`, which restarts every host onto the install it
-  moves, the quest tool's spawns and a forced `reopen-sessions`, a
+  moves, the hypha tool's spawns and a forced `reopen-sessions`, a
   `subagent` fleet, a `mesh_sprout`, a question or finding sent with
   `mesh_send` to `need` saying what it is `about`, which starts a
   cell where no cell works on it and so is held on every machine,
@@ -61,7 +61,7 @@ What a stop reaches, by its record's `reaches`:
 | `pr:owner/name#12` | writes to that change, or a push to its branch |
 | `branch:owner/name@b` | writes to that branch |
 | `repo:owner/name` | writes to that repository |
-| `quest:ID` | writes from a session whose quest is it or under it |
+| `quest:ID` | writes from a session whose hypha is it or under it |
 | `realm:work` | writes from a session in that realm, switches too |
 | `named:word` | writes whose repository, branch or folder carries the word |
 | `everything` | every write |
@@ -86,10 +86,10 @@ refused again.
 
 A stop wider than one change parks the sessions it reaches: the turn
 under way finishes, and a run nobody typed (a peer's question, a
-background job's result, a steer) ends as it starts. A quest parks the
+background job's result, a steer) ends as it starts. A hypha parks the
 sessions on it or under it, a repository those with its clone or a
 tree of it, a realm its sessions, and `named:` those whose repository,
-folder or quest carries the word. A stop on one pull request or branch
+folder or hypha carries the word. A stop on one pull request or branch
 parks nobody.
 
 What Joel types still runs, since a safe word that stopped him working
@@ -112,7 +112,7 @@ or restarted while parked is left idle by the resume too.
 ## Holds
 
 Each stop sends a mesh hold from the address `PINEAPPLE`, to the
-narrowest groups its work is in: `#quest/...` for a quest, `#repo/...`
+narrowest groups its work is in: `#quest/...` for a hypha, `#repo/...`
 for a repository or a change in one, and `#all` otherwise. It says
 who said what and where, what it stops, and asks each session to say
 what it was doing there. It is renewed every 100 minutes, inside the

@@ -1,0 +1,7 @@
+{
+	"name": "SOON_MS",
+	"where": "lib/internal/carry/arrival-looks.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long a waiting arrival looks for its handover ten times a second before it falls back to once: the longest of those 11 waits was three seconds, so ten covers a share on its way and costs a hundred small looks at the most."
+}
