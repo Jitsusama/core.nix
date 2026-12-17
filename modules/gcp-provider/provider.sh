@@ -295,6 +295,14 @@ data_type=${GCP_PROVIDER_DATA_TYPE:?package.nix names the kind of the data disk}
 # package.nix says it on every build, blank where it names none, so a
 # provider never takes one from whoever runs it.
 room_bar=${GCP_PROVIDER_ROOM_BAR?package.nix names the startup script, or says there is none}
+# Files each machine made here is given as keys of its metadata, as
+# KEY=FILE words with commas between, passed beside the startup script,
+# where package.nix names any: what its image reads at its first boot,
+# as a room's door, which no image holds either. Said on every build,
+# blank where none is named, and looked for before a place is kept, as
+# the startup script is. package.nix refuses a key the make writes
+# itself, and a key or a file with a comma, `=` or space in it.
+metadata_files=${GCP_PROVIDER_METADATA_FILES?package.nix names the files a make gives as metadata, or says there are none}
 # The snapshot each machine's data disk is made of, as "NAME ID" on one
 # line, kept by the hand that snapshotted the disk it was filled on, or
 # no file. As with the image, it's taken only by the id kept: described
@@ -812,6 +820,13 @@ make_machine() {
   # A comma would end the file's name where gcloud reads the next key.
   [[ -z "${room_bar}" || (-f "${room_bar}" && -r "${room_bar}" && "${room_bar}" != *,*) ]] ||
     fail "${room_bar} is no file to read as the startup script package.nix names, so nothing is made"
+  local -a given=()
+  local each
+  IFS=, read -r -a given <<<"${metadata_files}"
+  for each in "${given[@]}"; do
+    [[ -f "${each#*=}" && -r "${each#*=}" ]] ||
+      fail "${each#*=} is no file to read as the metadata ${each%%=*} package.nix names, so nothing is made"
+  done
   if is_room "${shape}"; then
     [[ "${seconds}" -le "${room_lasts}" ]] || seconds=${room_lasts}
   else
@@ -963,7 +978,7 @@ make_machine() {
       "${account[@]}" \
       "--labels=${made_labels}" \
       "--metadata=block-project-ssh-keys=TRUE,enable-oslogin=FALSE,enable-guest-attributes=TRUE,mycelium-realm=${realm},mycelium-from=${from},mycelium-leaves-at=${leaves_said},mycelium-carries=${carries}${room_words}" \
-      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}" \
+      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}${metadata_files:+,${metadata_files}}" \
       --quiet --format='value(id)' 2>"${dir}/answer") ||
       made_id=$(still_making "$?" "${name}" "${zone}"); then
       # Its end counts from now, the create, not from before the wait.
