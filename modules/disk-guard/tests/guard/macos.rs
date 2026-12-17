@@ -370,36 +370,47 @@ fn a_thread_of_this_mac_s_guard_lowers_itself_alone() {
     );
 }
 
-/// Where every Mac mounts a home kept on a network, when one is first
-/// opened: a mount served from elsewhere that no case has to make.
-const HOMES: &str = "/System/Volumes/Data/home";
-
 // A walk opens a root a folder at a time from the top, and an open of
 // a mount whose server is gone waits as long as the mount does. The
 // kernel's own list says which mounts are served from elsewhere, and
-// asks nothing of them.
+// asks nothing of them. Most Macs mount homes kept on a network under
+// their data volume when one is first opened, which is such a mount;
+// a Mac with none has nothing here to refuse.
 #[test]
 fn this_mac_s_walk_opens_no_root_under_a_mount_served_from_elsewhere() {
     let (_dir, root, _link) = rooted();
+    let mounts = disk_guard::pool::mounts().unwrap();
+    let own = |at: &str| {
+        let found = mounts.iter().rev().find(|(on, _)| on == Path::new(at));
+        found.map(|(_, own)| *own)
+    };
+    assert_eq!(
+        (own("/"), own("/dev")),
+        (Some(true), Some(true)),
+        "the root's filesystem and the devices' weren't read as this Mac's own"
+    );
     let said = "which is served from elsewhere, and the guard opens no such mount";
     let refused = |path: &Path| {
         let asked = disk_guard::pool::unserved(path).and(disk_guard::pool::placed(path));
         asked.is_err_and(|error| error.to_string().ends_with(said))
     };
-    let away = Path::new(HOMES).join("anyone");
+    let away = mounts.iter().filter(|(_, own)| !own);
+    let away: Vec<_> = away.map(|(on, _)| on.join("anyone")).collect();
     assert_eq!(
-        [refused(&away), refused(&root), refused(Path::new("/dev"))],
-        [true, false, false],
-        "a home's mount wasn't refused as served from elsewhere, or this disk or the \
-         devices' filesystem was"
+        (away.iter().find(|path| !refused(path)), refused(&root)),
+        (None, false),
+        "a path under a mount served from elsewhere wasn't refused as that, or this \
+         disk's was"
     );
-    let classes = all_of(&[&root, &away]);
+    let mut roots = vec![root.as_path()];
+    roots.extend(away.iter().map(std::path::PathBuf::as_path));
+    let classes = all_of(&roots);
     let state = tempfile::tempdir().unwrap();
     let counted = disk_guard::counting::of_any_kind(&root, &classes, &[], state.path(), &|| false);
     let counted = counted.unwrap().unwrap();
     assert!(
-        counted.notes.iter().any(|note| note.contains(said)),
-        "the root under the homes' mount wasn't said as one a walk never opens: {:?}",
+        away.is_empty() || counted.notes.iter().any(|note| note.contains(said)),
+        "a root under such a mount wasn't said as one the guard never opens: {:?}",
         counted.notes
     );
 }
