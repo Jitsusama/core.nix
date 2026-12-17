@@ -205,3 +205,153 @@ async fn what_the_watches_held_back_and_passed_over_is_said_each_minute() {
          {said:?}"
     );
 }
+
+/// One answer that changes the session `id` by `fields` and says
+/// nothing gone, as a watch that read it would hold it.
+fn changing(id: &str, mut fields: Value) -> Sends {
+    fields["key"] = json!(key("session", id));
+    vec![(vec![fields], Vec::new())]
+}
+
+/// Has tern take a step, which the watch holds back in an ask that
+/// meets skiff as it stands.
+async fn tern_steps(holds: &Quay, running: &mut Running, step: &str) {
+    holds.says("tern", json!({"step": step, "told": "1"}));
+    let held_back = sent(running).await;
+    assert_eq!(held_back, Sends::new(), "tern's step alone is held back");
+}
+
+// A change held back is owed: the record's next change that moves a
+// field asked for says all that moved since the record was last sent,
+// and inside a field asked deep only that, however many asks met the
+// record between and however often it moved again.
+#[tokio::test(start_paused = true)]
+async fn a_change_held_back_comes_with_the_next_that_moves_a_field_asked_for() {
+    let skiff = |step: &str, told: &str, at: u32| {
+        let presence = json!({"at": at, "step": step, "worksOn": ["kestrel"]});
+        json!({"step": step, "told": told, "presence": presence})
+    };
+    for shares in [true, false] {
+        let holds = Quay::holding(shares);
+        let mut running = watching(&holds, &["told"], &["presence"]).await;
+        holds.says("skiff", skiff("read", "2", 1));
+        let first = sent(&mut running).await;
+        assert_eq!(first.len(), 1, "told again, skiff comes with its presence");
+        for at in [2, 3] {
+            holds.says("skiff", skiff("edit", "2", at));
+            let held_back = sent(&mut running).await;
+            assert_eq!(held_back, Sends::new(), "a step and a tick are held back");
+            tern_steps(&holds, &mut running, if at == 2 { "edit" } else { "test" }).await;
+        }
+        holds.says("skiff", skiff("edit", "3", 3));
+        let owed = json!({"told": "3", "step": "edit", "presence": {"at": 3, "step": "edit"}});
+        assert_eq!(
+            sent(&mut running).await,
+            changing("skiff", owed),
+            "sharing its builds: {shares}; told again, it says all that moved since it was \
+             sent, and inside its presence only that"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_record_moved_back_to_what_was_sent_owes_nothing_of_what_was_held_back() {
+    for shares in [true, false] {
+        let holds = Quay::holding(shares);
+        let mut running = watching(&holds, &["told"], &[]).await;
+        for step in ["edit", "read"] {
+            holds.says("skiff", json!({"step": step, "told": "1"}));
+            let held_back = sent(&mut running).await;
+            assert_eq!(held_back, Sends::new(), "a step alone is held back");
+            tern_steps(&holds, &mut running, step).await;
+        }
+        holds.says("skiff", json!({"step": "read", "told": "2"}));
+        assert_eq!(
+            sent(&mut running).await,
+            changing("skiff", json!({"told": "2"})),
+            "sharing its builds: {shares}; its step stands as it was sent, so only what it \
+             was told moved"
+        );
+    }
+}
+
+// What was held back is held against the record as it was last sent.
+// Once the record is sent anew, its standing again as it did when it
+// was held back is a change like any other, and is sent as one.
+#[tokio::test(start_paused = true)]
+async fn a_record_sent_anew_that_stands_again_as_it_was_held_back_is_sent() {
+    for shares in [true, false] {
+        let holds = Quay::holding(shares);
+        let mut running = watching(&holds, &["told"], &[]).await;
+        holds.says("skiff", json!({"step": "edit", "told": "1"}));
+        let held_back = sent(&mut running).await;
+        assert_eq!(held_back, Sends::new(), "a step alone is held back");
+        tern_steps(&holds, &mut running, "edit").await;
+        holds.says("skiff", json!({"step": "edit", "told": "2"}));
+        assert_eq!(
+            sent(&mut running).await,
+            changing("skiff", json!({"step": "edit", "told": "2"})),
+            "told again, it is sent with the step held back"
+        );
+        holds.says("skiff", json!({"step": "edit", "told": "1"}));
+        assert_eq!(
+            sent(&mut running).await,
+            changing("skiff", json!({"told": "1"})),
+            "sharing its builds: {shares}; told as before, it moves a field asked for, \
+             though it stands as it did when it was held back"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_change_of_what_is_asked_for_lets_through_at_once_what_it_names() {
+    for shares in [true, false] {
+        let holds = Quay::holding(shares);
+        let mut running = watching(&holds, &["told"], &[]).await;
+        holds.says("skiff", json!({"step": "edit", "told": "1"}));
+        let held_back = sent(&mut running).await;
+        assert_eq!(held_back, Sends::new(), "a step alone is held back");
+        holds.says("tern", json!({"step": "read", "told": "2"}));
+        assert_eq!(
+            sent(&mut running).await,
+            changing("tern", json!({"told": "2"})),
+            "tern, told again, is sent in an ask that meets skiff as it stands"
+        );
+        let asks = running.1.send(Some(fields(&["step"])));
+        asks.expect("a watch that still runs");
+        assert_eq!(
+            sent(&mut running).await,
+            changing("skiff", json!({"step": "edit"})),
+            "sharing its builds: {shares}; asked for steps, the watch sends the one it \
+             held back, told of no change"
+        );
+    }
+}
+
+// A record gone is forgotten whole: one that comes again under its
+// key is new to the watch, whatever it stood as when it went.
+#[tokio::test(start_paused = true)]
+async fn a_record_held_back_that_goes_is_said_gone_and_comes_again_whole() {
+    for shares in [true, false] {
+        let holds = Quay::holding(shares);
+        let mut running = watching(&holds, &["told"], &[]).await;
+        let stepped = json!({"step": "edit", "told": "1"});
+        holds.says("skiff", stepped.clone());
+        let held_back = sent(&mut running).await;
+        assert_eq!(held_back, Sends::new(), "a step alone is held back");
+        tern_steps(&holds, &mut running, "edit").await;
+        holds.says("skiff", Value::Null);
+        assert_eq!(
+            sent(&mut running).await,
+            vec![(Vec::new(), vec![key("session", "skiff")])],
+            "gone, it is said gone"
+        );
+        holds.says("skiff", stepped.clone());
+        assert_eq!(
+            sent(&mut running).await,
+            vec![(vec![record("session", "skiff", 1, stepped)], Vec::new())],
+            "sharing its builds: {shares}; come again as it stood when it was held back, \
+             it is sent whole"
+        );
+    }
+}
