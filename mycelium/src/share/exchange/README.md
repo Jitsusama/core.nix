@@ -72,6 +72,13 @@ in its own `tests`, under `tests/`, and:
   nothing of it: the mark that says so, read as that maker's word by
   nothing; what holds a quest to that word (nothing of it held here
   before); and how many are held on one machine's word and on all.
+- `own_word_record.rs`: a quest's record crossing with a session
+  that a worker carries to a worker beside it on its own word,
+  their maker having said nothing of the two: when the machine left
+  says it (it gave that worker the quest to write), when the
+  machine landed on takes it (it holds the quest on that machine's
+  word), and the quest's README as a first copy, never over one
+  that stands.
 - `passed_by.rs`: a quest whose ledger is there and can't be read,
   passed by at each look of a link and said as the last look that
   stood said it, or by its id alone as a quest above others, until

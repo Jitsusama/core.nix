@@ -64,6 +64,7 @@ mod known_there;
 mod made_here;
 mod marking;
 mod on_its_word;
+mod own_word_record;
 mod passed_by;
 mod quest_looked;
 mod removed;
@@ -5518,13 +5519,6 @@ impl Exchange {
     /// having made the other ([`Self::for_sibling`]).
     fn sibling(&self) -> bool {
         self.beside.is_some()
-    }
-
-    /// Whether quest `id`'s handover is taken from the other end for a
-    /// carry ([`Places::take_for_a_carry`]); not where the mark can't
-    /// be looked for.
-    fn takes_carry(&self, id: &str) -> bool {
-        self.places.takes_carry(&self.other, id).unwrap_or(false)
     }
 
     /// Whether file `key` of quest `id` is one the other end, a worker
