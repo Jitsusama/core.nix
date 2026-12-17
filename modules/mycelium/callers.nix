@@ -157,10 +157,12 @@ in
       "json"
     ]
   ))
-  (holds ./empties/carries.sh [ "sessions -o json </dev/null" ] "sessions" (
+  (holds ./empties/judges.sh [ "sessions --on \"$from\" -o json" ] "sessions" (
     realm
     ++ [
       "sessions"
+      "--on"
+      "somewhere"
       "-o"
       "json"
     ]

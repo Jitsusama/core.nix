@@ -535,6 +535,23 @@ contains it. It keeps no record of such a tree, and `release`
 refuses it with `hypha tree-release` as the way back: one owner,
 one removal path.
 
+The checkout a session was begun in is acted on the same way when
+the session names it, by its path or a folder inside it that stands
+(`tools/begun-in.ts`). A session a need starts on a room is begun in
+a checkout its room cut under the start's name, which no record here
+names and no hypha lists, so naming it answered that no such tree was
+held: five times in five sessions on 17 December, each of which then
+committed and pushed there by raw git, past the subject's limit, the
+prose gate and the push's checks. It is found last, after a record
+and a claim, by the nearest `.git` above the session's folder and
+above the path named, which must be one folder: a clone inside the
+session's checkout is not it, nor a path where nothing stands. It is
+never chosen for a call that names no tree, since such a session
+often cuts a worktree and works there, and `release` refuses it:
+whoever began the session there holds it. A session begun in the
+person's own checkout acts on that one by its path the same, as it
+could by raw git before.
+
 A claim may name a folder that holds its checkout rather than the
 checkout: a heavy tree is cut as a folder with its checkout in
 `src/`, the hypha lists the folder, and git lists the checkout. So

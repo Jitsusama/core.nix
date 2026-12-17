@@ -542,6 +542,100 @@ call past thirty days or a turn past sixty (asked of each reader on
   14 November 2026, before this, one pass read 1,210 MB whole to take
   in 29.9 MB of new lines.
 
+### Numbering Its Sessions
+
+Shed whole, a ledger made in a lab from home's counts still kept
+4,779,659,264 bytes, over the bound of 4 GiB for the file and its log.
+What is left is the shape: a session's id of 67 characters stands in
+every row and every session index of the four large tables, and a
+dropped call's mark is a row of its own. One change of shape takes
+both out ([`number.ts`](number.ts), over the ledger's own `number.ts`
+and `numbered.ts`):
+
+- **Nothing runs it by itself.** No session, start or timer changes
+  a ledger's shape, and opening a ledger never does. One command does,
+  by hand: `node scripts/number-ledger.ts --cap BYTES [--minutes N]
+  [--dir FOLDER] [--agree]`. A ledger made new stays in the first
+  shape.
+- **Not on a machine the person works at until its disk's owner
+  says.** No session runs it on the laptop or the Mac, at any cap,
+  before that machine's disk owner has given a cap for it by the sha
+  it runs. It is for a ledger a whole shedding leaves over its bound.
+- **What changes.** A row of `turns`, `tool_calls`, `inner_calls` and
+  `dropped_calls` holds the number of its session's row in `sessions`
+  in place of the id. A dropped call's mark stands on its call's row,
+  and in a row of its own only where the ledger holds no such call
+  under the same session. `served_account` is a number naming a row
+  of `accounts`. One index on a turn's session and time stands for
+  the two the first shape kept. No row is shed and none is lost.
+- **Every old name still reads true.** The rows live in `turn_rows`,
+  `tool_call_rows`, `inner_call_rows` and `dropped_rows`, and each old
+  name is a view that gives every old column, the session's id and
+  the account as their text. So every report, every `.sql` here and
+  every query put to the `spend` tool reads as it did, on any harness.
+  On a made ledger of 1.27 million rows the reports took between 0.9
+  and 1.4 times as long through the views.
+- **A harness from before is refused, not misled.** The ledger says
+  its shape as its `user_version`: nought as first made, one numbered.
+  A session on a harness from before the change holds the ledger open
+  and writes the first shape: each such write is refused by a trigger
+  with a sentence that says so, the row staying in the session's log,
+  where a current harness reads it. It reads true through the old
+  names meanwhile. Opening the ledger anew, such a harness fails on
+  SQLite's own words, `views may not be indexed`, before it makes
+  anything. So run it once the machine's sessions run a harness that
+  holds this. A shape number past one is refused by this harness,
+  unread and unwritten, with a sentence of its own.
+- **A store writes either shape.** It reads the shape before each
+  batch, so a session that held the ledger open while it was numbered,
+  or taken back, goes on writing.
+- **A session with no row gains one.** A row that names a session the
+  ledger had no row for gets a bare one, since a number must name a
+  row; a count of `sessions` rises by those, and going back keeps
+  them.
+- **Written anew, as a shedding is**, into `ledger.db.numbered`
+  beside the ledger and put in its place by SQLite's backup, under the
+  same terms ([`anew.ts`](anew.ts)): the cap on what the drives may
+  write, room for three times what the ledger keeps, the keepers'
+  lease, the machine's stops and rests. See Shedding What Is Old for
+  each.
+- **Checked before the ledger changes.** The new file must sum to the
+  same cost over the same turns, hold as many tool calls, inner calls
+  and dropped marks, and pass `quick_check`; the ledger's tables must
+  still be made as they were and the four large ones hold no row more.
+  Otherwise the new file is removed and the ledger is as it was.
+  `--agree` reads every sum on either side as well and ends 1 where
+  one came apart. It ends 3 where the ledger was not changed, and 4
+  where the run threw, with what threw and no record.
+- **What the check can't tell.** With the ledger held, the run sees a
+  table made otherwise and a row more in a large table. It doesn't
+  see a row changed where it lay (a fact filled on a turn, a mark put
+  on a call's row) or a row written to a small table after its copy.
+  The keepers' lease keeps a current harness's passes off for the
+  whole run; a write that goes round the lease in that time can be
+  lost. A shedding has the same gap.
+- **A run killed** leaves the ledger as it was where it had not yet
+  been put in, and `ledger.db.numbered` beside it, which the next run
+  removes: remove it by hand where the next run is refused for room.
+  Killed after the new file went in, it leaves no record, and the
+  ledger's `user_version` says its shape.
+- **The way back** is `node scripts/number-ledger.ts --back --cap
+  BYTES`: the numbered ledger written anew in the first shape, row for
+  row, a turn, a call and an inner call by its rowid, on the same
+  terms. It asks room for nine times what the numbered ledger keeps,
+  since the first shape is the larger. A run that numbered a ledger
+  prints that command. No copy of the old ledger is kept: the disk's
+  owner asks for one before a run where it wants one.
+- **A shedding reads a numbered ledger's own tables**, and leaves
+  what it would leave of the first shape. One thing differs: a
+  dropped call's mark goes with its call, however young the mark, and
+  a log read whole again gives the mark back as a row of its own.
+- **`ledger-numbered.json`** says the last run that began: the shape
+  the ledger stands in, whether it was a way back, the rows written
+  anew, and what a shedding's record says of its terms. A run refused
+  since adds `refused` and keeps the rest; one left to a pass that
+  holds the lease writes nothing.
+
 ## Other Machines' Sessions
 
 The ledger is read from this machine's session logs, and a session on
@@ -732,9 +826,13 @@ dependency, and it is DuckDB doing the retrospecting either way.
   current and registers `/budget`, over
   `lib/internal/spend/spend-watch-budgets.ts` and
   `lib/internal/spend/claude-plan.ts`.
-- `shed.ts`: one run of the ledger's shedding, its room, lease,
-  capture and record; `shed-stops.ts`: what pauses it on its machine;
-  `shed-said.ts`: what a report says of it.
+- `shed.ts`: one run of the ledger's shedding and its record;
+  `shed-stops.ts`: what pauses it on its machine; `shed-said.ts`:
+  what a report says of it.
+- `number.ts`: one run of the change of the ledger's shape, its
+  sessions as numbers, and its record.
+- `anew.ts`: the terms both are held to, since each writes the
+  ledger anew: the cap, the room, the lease, the stops and rests.
 - `bound.ts`: what the keeper's pass does to keep the ledger's folder
   within a bound; `shrink.ts` decides when the ledger's file is
   rewritten without its free pages and says what that did, over the

@@ -73,7 +73,8 @@ refusal tells the agent exactly what to do instead:
   of what a hard reset, a checkout of every path, a forced
   branch delete or a forced clean throws away and lets it run,
   and refuses one written where no copy can be kept first: sent
-  again, it is refused again. `production-cloud`
+  again, it is refused again. So is git's upkeep (a gc, a
+  prune, a repack) in a store several trees share. `production-cloud`
   blocks a shell command that deletes, or changes access or keys,
   in a production cloud project your settings name, records its
   other changes, and is pinned like `slack`. `need-cell-spend`

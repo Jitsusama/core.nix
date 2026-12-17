@@ -98,10 +98,12 @@ onLinux {
       another = {
         jitsusama.call-transcripts.summarizerLeastFree = 2048;
         jitsusama.call-transcripts.summarizerIdleCounted = 90;
+        jitsusama.call-transcripts.summarizerLoadCovered = 9000;
       };
-      # What each program is told of the least free and of the idle
-      # cache counted on, on a machine of `modules`: root's unit names
-      # the two alone, the service among others.
+      # What each program is told of the least free, of the idle cache
+      # counted on and of what a load must be covered by, on a machine
+      # of `modules`: root's unit names the three alone, the service
+      # among others.
       toldTheLeast =
         modules:
         let
@@ -110,16 +112,20 @@ onLinux {
           least = "SUMMARIZER_LEAST_FREE=${toString figure}";
           share = machine.config.jitsusama.call-transcripts.summarizerIdleCounted;
           counted = "SUMMARIZER_IDLE_COUNTED=${toString share}";
+          cover = machine.config.jitsusama.call-transcripts.summarizerLoadCovered;
+          covered = "SUMMARIZER_LOAD_COVERED=${toString cover}";
         in
         machine.config.systemd.services."summarizer-room@".serviceConfig.Environment == [
           least
           counted
+          covered
         ]
         && lib.elem least (serviceOf modules).Environment
-        && lib.elem counted (serviceOf modules).Environment;
+        && lib.elem counted (serviceOf modules).Environment
+        && lib.elem covered (serviceOf modules).Environment;
     in
     holds "the-model-is-run-held-to-its-bar"
-      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first, or root's unit and the service aren't told the machine's one least memory free to begin a room with and its one share of the idle cache to count on."
+      "The XPS 14's call-transcripts isn't given barred.nix's program around Gemma 4 E4B's command and no other, or a machine that names a larger model and a smaller isn't given the larger's and then barred-smaller.nix's around the smaller's, or the service doesn't name each a cache folder of its own, or the room the machine makes isn't sized by the model the service asks first, or root's unit and the service aren't told the machine's one least memory free to begin a room with, its one share of the idle cache to count on and its one figure a load must be covered by."
       (
         has "${barred smallerModel} %h/" (given xps)
         && has "${barred larger} ${smaller} %h/" (given (xps ++ [ both ]))
@@ -132,6 +138,8 @@ onLinux {
         && lib.elem "SUMMARIZER_LEAST_FREE=2048" (serviceOf (xps ++ [ another ])).Environment
         && lib.elem "SUMMARIZER_IDLE_COUNTED=80" service.Environment
         && lib.elem "SUMMARIZER_IDLE_COUNTED=90" (serviceOf (xps ++ [ another ])).Environment
+        && lib.elem "SUMMARIZER_LOAD_COVERED=8282" service.Environment
+        && lib.elem "SUMMARIZER_LOAD_COVERED=9000" (serviceOf (xps ++ [ another ])).Environment
       );
 
   # The calls are read for cells only where the machine says a realm and
