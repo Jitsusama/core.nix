@@ -133,7 +133,7 @@ Forms:
            take away the archive a scratch was laid whole from,
            once each file it holds stands in the scratch, the
            record saying so first, or saying why it stays; the
-           session's pi asks it as a run begins, and a hand may
+           session's pi asks it as a turn begins, and a hand may
            for any archive that record says wasn't laid or stays
 
 A value starting with a dash goes in one word, as --why=-h.
