@@ -144,6 +144,19 @@ QtObject {
                 same({ home: { x: 937, y: 0 } }).bound, same({ heard: false }).bound,
                 Grounds.leaves(fell, null, lower, null).bound],
             [{ x: 1 }, undefined, undefined, undefined, undefined]);
+        const floor = { x: 703, y: 856 };
+        const lands = { home: null, place: floor, sitting: false, departing: true,
+            bound: { x: 703, y: 856, column: null } };
+        const sat = Grounds.arrives(lands, floor);
+        expect("the row come down where she's bound and she there in her landing yet: to the "
+            + "ledge she sits there already, bound nowhere",
+            [sat.home, sat.sitting, sat.departing, sat.bound], [floor, true, false, null]);
+        const down = Object.assign({}, lands, { place: { x: 703, y: 400 } });
+        const onward = Object.assign({}, lands, { bound: { x: 937, y: 0 } });
+        expect("never while she's on her way down yet, landed there bound on elsewhere, or "
+            + "with no row there",
+            [Grounds.arrives(down, floor), Grounds.arrives(onward, floor),
+                Grounds.arrives(lands, null)], [down, onward, lands]);
     }
 
     function falls(expect: var): void {
