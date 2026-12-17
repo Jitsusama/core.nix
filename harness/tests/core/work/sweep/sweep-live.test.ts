@@ -514,7 +514,7 @@ describe("sweeping the trees whose sessions have ended", () => {
 				},
 				{
 					path: claimed,
-					why: "its quest claims it, and no remote holds its branch",
+					why: "its hypha claims it, and no remote holds its branch",
 				},
 			]),
 		);

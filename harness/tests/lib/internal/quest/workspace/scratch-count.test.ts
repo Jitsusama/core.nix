@@ -375,7 +375,7 @@ describe("questScratchLine", () => {
 
 	it("names the root and says how many it counted of those that stand, every tally, and what it left out", () => {
 		expect(questScratchLine({ root: "/kept/scratch", ...tallies })).toBe(
-			"quests' scratch folders under /kept/scratch, counted and not weighed: 10 of 16; of a quest concluded or retired 5 (4 top a week quiet, 2 a checkout within three folders, 1 not looked through); of a quest under way 3 (0 top a week quiet, 1 a checkout within three folders); of no quest read 2 (2 top a week quiet, 0 a checkout within three folders); quests not read whole 0 (0 top a week quiet, 0 a checkout within three folders); not a quest's folder 1; would not list 2; not reached in time 4",
+			"hyphae's scratch folders under /kept/scratch, counted and not weighed: 10 of 16; of a hypha autolysed or regressed 5 (4 top a week quiet, 2 a checkout within three folders, 1 not looked through); of a hypha under way 3 (0 top a week quiet, 1 a checkout within three folders); of no hypha read 2 (2 top a week quiet, 0 a checkout within three folders); hyphae not read whole 0 (0 top a week quiet, 0 a checkout within three folders); not a hypha's folder 1; would not list 2; not reached in time 4",
 		);
 	});
 
@@ -392,10 +392,10 @@ describe("questScratchLine", () => {
 		};
 
 		expect(questScratchLine({ ...nothing, rootUnread: "absent" })).toBe(
-			"quests' scratch folders under /kept/scratch: no such folder, so none stands there",
+			"hyphae's scratch folders under /kept/scratch: no such folder, so none stands there",
 		);
 		expect(questScratchLine({ ...nothing, rootUnread: "unlistable" })).toBe(
-			"quests' scratch folders under /kept/scratch: that folder won't list, so none is counted and nothing is said of what stands there",
+			"hyphae's scratch folders under /kept/scratch: that folder won't list, so none is counted and nothing is said of what stands there",
 		);
 	});
 });

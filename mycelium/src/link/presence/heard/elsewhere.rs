@@ -120,14 +120,14 @@ impl<S: Store> End<S> {
                  held here go unread: {error}"
             )
         })?;
-        let lost = stubs::out_of_reach(&reading.presences);
+        let reach = stubs::reach(&reading);
         // A link the node let rest marks no drop, and stands no more:
         // a room's word of who lives on its machine is the node's one
         // road to hearing of them, and what it dials the machine by.
         let at_rest = self.at_rest.clone();
         let linked = |machine: &str| {
             store.claimed_here().contains(machine)
-                || (!lost.contains(machine)
+                || (!reach.lost(machine)
                     && link_stands(&store, machine)
                     && at_rest.of_machine(machine).is_none())
         };

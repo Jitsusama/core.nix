@@ -211,9 +211,9 @@ export function advisory(
 	const steward = person !== undefined && "steward" in person;
 	const self = person !== undefined && "stewards" in person;
 	const otherwise = self
-		? "otherwise in your next reply, since your quest is the person's steward"
+		? "otherwise in your next reply, since your hypha is the person's steward"
 		: !steward && above === undefined
-			? "otherwise in your next reply, since no orchestrator is above your quest"
+			? "otherwise in your next reply, since no orchestrator is above your hypha"
 			: onARoom
 				? TOLD_FROM_A_ROOM
 				: TOLD_HERE;
@@ -230,7 +230,7 @@ export function advisory(
 		passer === undefined
 			? "the person, said to you"
 			: `the person, said to you or passed on by ${passer}`;
-	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
+	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
 }
 
 /**

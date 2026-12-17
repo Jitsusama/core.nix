@@ -36,6 +36,8 @@
 }:
 let
   package = pkgs.callPackage ./package.nix { };
+  # The harness's door for a line said into the void, from the store.
+  voidLine = pkgs.callPackage ../pi/void-line/package.nix { };
   # The slice the daemon's unit runs in, which is part of what names it to
   # the node.
   slice = "background.slice";
@@ -77,6 +79,29 @@ in
           ++ lib.optionals (realm != null) [
             "--node"
             "%t/mycelium/${realm}.sock"
+            # What does a line said into the void at his Return, with no
+            # session's turn (src/void.rs): the harness's own door from
+            # the store, and after its words every place it reads and
+            # writes, since the daemon runs it with none of a session's
+            # environment: the void's folder, whose answers the node
+            # serves the shell, the mesh's messages, the quests and the
+            # realm's node, whose cells are the live ones. Only in a
+            # realm: with no node no cell is live to claim a line, and
+            # the shell says it to the void's session as before.
+            "--void-with"
+            (builtins.toJSON (
+              voidLine.words
+              ++ [
+                "--record"
+                "${config.xdg.stateHome}/void"
+                "--messages"
+                "${config.xdg.stateHome}/pi/agentic-harness.pi/mesh-workflow/messages"
+                "--quests"
+                "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests"
+                "--node"
+                "%t/mycelium/${realm}.sock"
+              ]
+            ))
           ]
           # The realm's map as local-sites serves it, which each session's
           # Map act opens its place on, at the address local-sites says it
@@ -153,6 +178,16 @@ in
         Restart = "always";
         RestartSec = 5;
         Slice = slice;
+        # Where the daemon keeps his answers to sessions it couldn't reach
+        # past a start of its own (src/wants/kept/owed.rs): it hands them to
+        # its manager as a sealed memory file, and is handed them back when
+        # started again. Taken from its main process alone, so no program
+        # beside it lays one; kept while the unit stands, so a stop and a
+        # start keep them as a restart does; two, so the one being put in
+        # place has room beside the one it replaces.
+        NotifyAccess = "main";
+        FileDescriptorStoreMax = 2;
+        FileDescriptorStorePreserve = "yes";
       };
       Install.WantedBy = [ "default.target" ];
     };

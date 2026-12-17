@@ -340,7 +340,7 @@ export function firstRead(
 	return [
 		`The last cell on ${hypha} to end left this necromass. ${NOTES_NOT_ORDERS}`,
 		necromassSaid(newest),
-		"quest action=necromass lists every one kept.",
+		"hypha action=necromass lists every one kept.",
 	].join("\n");
 }
 
@@ -447,7 +447,7 @@ export function isOwnWordsAsk(text: string): boolean {
  */
 export function ownWordsAsk(endedBy: string): string {
 	return [
-		`${ENDING_OPENS}${endedBy}). Before it ends, leave your necromass for the next cell on this quest: write this alone on one line of your reply's text, as one-line JSON, not in a tool call:`,
+		`${ENDING_OPENS}${endedBy}). Before it ends, leave your necromass for the next cell on this hypha: write this alone on one line of your reply's text, as one-line JSON, not in a tool call:`,
 		'necromass: {"learnt": [...], "undone": [...]}',
 		`At most ${LEARNT_AT_MOST} learnt and ${UNDONE_AT_MOST} undone, each under ${LINE_AT_MOST} characters: what you learnt that the next cell can't read from the code or the journal, and what you leave undone with where it stands. Write that line and stop; the end goes ahead in about ${OWN_WORDS_WAIT_MS / 60_000} minutes whether or not it is written.`,
 	].join("\n");

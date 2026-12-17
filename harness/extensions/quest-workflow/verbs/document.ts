@@ -444,7 +444,7 @@ export function retitle(
 ): QuestResult {
 	if (!params.id?.trim()) {
 		return refuse(
-			"Pass the quest or document to retitle as `id`: a rename always names what it renames.",
+			"Pass the hypha or document to retitle as `id`: a rename always names what it renames.",
 		);
 	}
 	const title = params.title?.trim();

@@ -130,7 +130,7 @@ describe("an action that cannot honour a dry run", () => {
 
 		// It says what undo would put back, which is what the caller wanted.
 		expect(result.guidance).toContain("conclude");
-		expect(result.guidance).toContain("1 quest");
+		expect(result.guidance).toContain("1 hypha");
 		expect(result.guidance).toContain(otherId);
 		expect(result.guidance).toContain("status concluded back to active");
 		expect(snapshot()).toEqual(before);
@@ -243,7 +243,7 @@ describe("an action that honours a dry run", () => {
 			await run({ action: "conclude", id: spareId, dryRun: true }),
 		);
 
-		expect(result.message).toContain("would conclude 1 quest");
+		expect(result.message).toContain("would conclude 1 hypha");
 		expect(snapshot()).toEqual(before);
 		expect(read(readmeOf(spareId))).toEqual(spareBefore);
 	});

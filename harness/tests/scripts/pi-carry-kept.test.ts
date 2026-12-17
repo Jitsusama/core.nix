@@ -100,7 +100,7 @@ describe("pi-carry, carrying a quest's rest beside a host", () => {
 		).toBe(1);
 		expect(carried.lines).toContainEqual({ kind: "done", files: [] });
 		expect(failedWhy(carried.lines)).toContain(
-			`session ${SESSION} stays and one tree a session of this quest holds stays here: a host's roster here couldn't be read (${roster}), `,
+			`session ${SESSION} stays and one tree a session of this hypha holds stays here: a host's roster here couldn't be read (${roster}), `,
 		);
 	});
 });

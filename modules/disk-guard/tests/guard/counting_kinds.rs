@@ -417,8 +417,16 @@ fn a_root_that_isnt_there_on_a_disk_of_another_kind_is_asked_of_the_folder_above
     // isn't there lies where the nearest folder above it does, and
     // /proc is on no disk a count reads. A VM's disk shows the other
     // answer.
+    heard_of_a_root_never_made(false, &[]);
+}
+
+/// Holds what a guard says of a night to `said` alone: one whose
+/// roots are another disk's and one never made, on /proc, its one
+/// count refused and taken up, walking by night where `walks`.
+fn heard_of_a_root_never_made(walks: bool, said: &[&str]) {
     let home = Home::new();
     let mut config = elsewhere(&home);
+    config.account.walks = walks;
     also(
         &mut config,
         "never made",
@@ -428,26 +436,14 @@ fn a_root_that_isnt_there_on_a_disk_of_another_kind_is_asked_of_the_folder_above
     let (heard, asked) = refusing(&mut guard);
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
     taken_up(&mut guard);
-    heard_only(&heard, &[]);
+    heard_only(&heard, said);
 }
 
 // Where the night walks, /proc is a disk a count reads, so the same
 // root never made may be all there is of one to count.
 #[test]
 fn a_root_that_isnt_there_on_a_disk_the_night_walks_keeps_no_night_silent() {
-    let home = Home::new();
-    let mut config = elsewhere(&home);
-    config.account.walks = true;
-    also(
-        &mut config,
-        "never made",
-        std::path::Path::new("/proc/never/made"),
-    );
-    let mut guard = home.guard(config);
-    let (heard, asked) = refusing(&mut guard);
-    until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    taken_up(&mut guard);
-    heard_only(&heard, &[NOTHING_COUNTED]);
+    heard_of_a_root_never_made(true, &[NOTHING_COUNTED]);
 }
 
 /// A machine's config whose one class is rooted on a disk of another

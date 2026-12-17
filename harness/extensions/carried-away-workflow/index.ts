@@ -309,7 +309,7 @@ const LOOK = "`mycelium sessions` says where each session runs.";
 function stoodOf(session: string, stood: Stood): string {
 	const { file, why } = stood;
 	if (stood.unsaid) return `carried-away: ${session}: ${leftUnsaid(stood)}`;
-	return `carried-away: ${session}: its carry from here failed before it left, but its done file, ${file}, couldn't be set aside, so a later carry of its quest would push it again: ${byHand(stood)}. What moving it said: ${why}`;
+	return `carried-away: ${session}: its carry from here failed before it left, but its done file, ${file}, couldn't be set aside, so a later carry of its hypha would push it again: ${byHand(stood)}. What moving it said: ${why}`;
 }
 
 /**

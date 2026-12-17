@@ -15,6 +15,7 @@ use super::super::{Shared, write};
 use super::{Asked, Processes, Reply, Said, reads};
 use crate::declared::Kind;
 use crate::hold::Held;
+use crate::hold::outcome::asked_by;
 use crate::store::Store;
 
 mod arriving;
@@ -628,13 +629,36 @@ pub(super) fn stood<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) ->
 /// on to say and whatever fence the hold runs in: what it names is
 /// its asker's own start, and which hold each session of the room
 /// runs in the sessions say already. It writes nothing, and the log
-/// says nothing of a read.
+/// says nothing of a read. Beside the record it says the session
+/// this node holds as that hold's own ([`ItsHold`]).
 pub(super) fn held<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
     let id = asker_hold(&shared.held, client, &shared.processes)?;
     let kept = crate::hold::held(&shared.held);
-    let own = kept.into_iter().find(|one| one.id == id);
-    own.map(Said::HeldOwn)
-        .ok_or_else(|| format!("{id} is held here no longer"))
+    let record = kept.into_iter().find(|one| one.id == id);
+    let record = record.ok_or_else(|| format!("{id} is held here no longer"))?;
+    let own_session = shared.in_holds.first_of(&id);
+    Ok(Said::HeldOwn(ItsHold {
+        record,
+        own_session,
+    }))
+}
+
+/// What [`held`] answers: a hold's record, as its holder keeps it,
+/// and beside its keys the session the node holds as that hold's
+/// own. The holder knows of no session, and whether a session that
+/// names itself is told who started its hold or marks the hold for
+/// good turns on which one the node holds, so a session reads here
+/// which it is before it names itself.
+#[derive(Debug, serde::Serialize)]
+pub(super) struct ItsHold {
+    /// The record, each of its keys as the holder wrote it.
+    #[serde(flatten)]
+    record: Held,
+    /// The session held as the hold's own
+    /// ([`sessions_held::SessionsHeld::first_of`]), left out while
+    /// the node holds none as that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    own_session: Option<String>,
 }
 
 /// Answers `writing`, a connection whose first and only ask is one
@@ -733,12 +757,17 @@ impl<S: Store> super::Present<'_, S> {
 }
 
 /// Ends the hold `held` in `folder` for the session running in it, as the
-/// person's own end does, saying on the node's log that it ended itself.
+/// person's own end does, saying on the node's log that it ended itself
+/// and keeping beside how it ends that the ask came from inside it
+/// ([`asked_by::ITSELF`]).
 pub(super) async fn end(folder: &Path, held: String) {
     let folder = folder.to_owned();
     let id = held.clone();
     let grace = crate::hold::end::GRACE;
-    let ends = move || crate::hold::end::end(&folder, &id, grace);
+    let ends = move || {
+        asked_by::keep(&folder, &id, asked_by::ITSELF);
+        crate::hold::end::end(&folder, &id, grace)
+    };
     match tokio::task::spawn_blocking(ends).await {
         Ok(Ok(ending)) => {
             said!("ended {held}, held here, by the worker's session in it: {ending:?}");

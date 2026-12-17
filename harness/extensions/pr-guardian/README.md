@@ -46,7 +46,21 @@ command on it is a `gh pr` that only reads (`view`, `list`,
 of a short list that runs nothing it is given (`jq`, `grep`,
 `head`, `echo` and the like). A shell, `eval`, `xargs`, a
 variable where a word should be, or a quoted word holding a
-substitution is still asked for in a simple form. It doesn't read
+substitution is still asked for in a simple form.
+
+A line in such a shape whose every `gh` stands where a command
+starts, between the line's `;`, `&&`, `||`, `|` and line ends,
+is read as a line in a simple form is, whatever stands beside
+it: a loop that waits on a file, a `cd`, a `git`. A `gh pr
+ready` in a loop is then refused by name, and a `gh` that only
+reads runs. Not read that way: a `gh` inside a group or a
+substitution or behind a variable; a `gh pr create` or `gh pr
+edit`, whose title and description the pr guard reads only in a
+simple form; and a line with a comment, a function, a backslash
+outside its quotes, or a program that is a quoted word or a
+variable. The refusal of a line for its shape names this guard
+and says why it can't read `gh` there, quoting the command, so
+the `gh` can be given a call of its own. It doesn't read
 `gh api` calls, a command quoted for another shell
 (`bash -c '...'`), or gh aliases. It runs before the description panel, so nobody reads
 a description for a create it then refuses.

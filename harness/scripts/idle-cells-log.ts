@@ -190,6 +190,12 @@ const MESH_HEAD =
 	/^Mesh message \[[0-9a-f]+\] \((\w+)\) from \S+ to ([^\n]*?) at \d\d:\d\d(, answering)?/;
 /** A mesh message that is context only and starts no turn of its own. */
 const CONTEXT_ONLY = new Set(["fyi", "finding"]);
+
+/** The mesh's reasons, as a delivery keeps them, that make context start a turn. */
+const AWAITED = new Set([
+	"answering this peer's question",
+	"from the peer this peer rests blocked on",
+]);
 /** How a log's first line opens: the session's own record, with when it was made. */
 const SESSION_HEAD = '{"type":"session"';
 /** A shell command that only waits, then at most says the time: a session's own timer. */
@@ -583,9 +589,17 @@ function judged(
 }
 
 /**
- * What a delivery's messages say, as its entry keeps them: one meant
- * for the cell where any is, since a delivery hands over every message
- * that waited and the one meant for it is what began the turn.
+ * What a delivery's messages say, as its entry keeps them: the one that
+ * starts a turn where any does, since a delivery hands over every
+ * message that waited and context put to the cell alone waits with the
+ * rest until a question, a hold or an answer begins the turn. Read from
+ * the first that waited, a parked cell's seconds to its first act ran
+ * from context sent a quarter of an hour before the question that woke
+ * it. An answer starts a turn only where the mesh's own reason for the
+ * message, kept beside it, says it answers a question the cell sent or
+ * comes from the peer it rests blocked on: a message that answers
+ * another's is context still. With none that starts a turn, one meant
+ * for the cell, else the first.
  */
 function meshSaid(
 	details: Readonly<Record<string, unknown>>,
@@ -593,18 +607,28 @@ function meshSaid(
 	const messages = Array.isArray(details.messages)
 		? details.messages.filter(isRecord)
 		: [];
-	const each = messages.map((message) => {
+	const why = Array.isArray(details.why) ? details.why.map(String) : [];
+	const each = messages.map((message, index) => {
 		const sent = Date.parse(String(message.at));
+		const intent = String(message.intent ?? "");
+		const answers = typeof message.re === "string";
 		return {
-			...judged(
-				String(message.intent ?? ""),
-				Array.isArray(message.to) ? message.to.map(String) : [],
-				typeof message.re === "string",
-			),
-			...(Number.isFinite(sent) ? { sent } : {}),
+			starts: !CONTEXT_ONLY.has(intent) || AWAITED.has(why[index] ?? ""),
+			said: {
+				...judged(
+					intent,
+					Array.isArray(message.to) ? message.to.map(String) : [],
+					answers,
+				),
+				...(Number.isFinite(sent) ? { sent } : {}),
+			},
 		};
 	});
-	return each.find((one) => one.meant) ?? each[0];
+	const began =
+		each.find((one) => one.starts) ??
+		each.find((one) => one.said.meant) ??
+		each[0];
+	return began?.said;
 }
 
 /** The same from a delivery's first line, where its entry kept no messages. */

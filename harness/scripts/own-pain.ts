@@ -43,7 +43,6 @@
  */
 
 import { stat } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
 import { type PainDay, painDay } from "../lib/internal/pain/day.ts";
 import {
 	PROGRAM,
@@ -287,6 +286,9 @@ export async function main(
 	return 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-	process.exitCode = await main(process.argv.slice(2));
-}
+// Node's own word for having been started on this file, as the scripts
+// beside this one ask it. The path node was given is never compared:
+// every program is given it through the link to the harness in use, and
+// compared with where the file really is, a program's pain said through
+// that link was kept nowhere while the command still exited 0.
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2));

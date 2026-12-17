@@ -545,7 +545,7 @@ describe("restore verb", () => {
 				`(cd '${tmpRoot}' && QUEST_WORKFLOW_AUTOLOAD_ID='QEST-2' pi)  # QEST-2`,
 			);
 			expect(message).toMatch(
-				/QEST-2 .*sess-new.*pi never saved it, so it starts fresh on its quest/,
+				/QEST-2 .*sess-new.*pi never saved it, so it starts fresh on its hypha/,
 			);
 		});
 
@@ -559,7 +559,7 @@ describe("restore verb", () => {
 			]);
 			expect(result.message).toContain("Reopened 1 of 1");
 			expect(result.message).toContain(
-				"Started fresh on their quests, since pi never saved them:",
+				"Started fresh on their hyphae, since pi never saved them:",
 			);
 			expect(result.message).toContain("- sess-new: QEST-2");
 			expect(result.message).not.toContain("not yet seen running");
@@ -613,7 +613,6 @@ describe("restore through the desktop's launcher", () => {
 			id: string;
 			cwd: string;
 			replaces?: string;
-			orchestratedBy?: string;
 			title?: string;
 		};
 		const handed: Handed[][] = [];
@@ -651,7 +650,7 @@ describe("restore through the desktop's launcher", () => {
 		);
 	});
 
-	it("says each one's orchestrator and title, so it opens on that workspace in its place", async () => {
+	it("says each one's title and the place it takes, and no lead or workspace above it", async () => {
 		const quests = join(tmpRoot, "quests");
 		const readme = (id: string, fields: string) => {
 			mkdirSync(join(quests, id), { recursive: true });
@@ -675,9 +674,10 @@ describe("restore through the desktop's launcher", () => {
 		expect(shell.handed[0]?.[0]).toMatchObject({
 			id: "sess-A",
 			replaces: "sess-A",
-			orchestratedBy: "LEADER",
 			title: "Edge Checks",
 		});
+		expect(shell.handed[0]?.[0]).not.toHaveProperty("orchestratedBy");
+		expect(shell.handed[0]?.[0]).not.toHaveProperty("workspace");
 	});
 
 	it("opens them itself, paced, when the launcher refuses them", async () => {

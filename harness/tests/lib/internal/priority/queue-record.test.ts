@@ -1,4 +1,4 @@
-import { statSync, writeFileSync } from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { platform } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -8,6 +8,10 @@ import {
 	machineQueueDir,
 	readQueue,
 } from "../../../../lib/internal/priority/folder.ts";
+import {
+	WALK,
+	WALK_TO_BE,
+} from "../../../../lib/internal/priority/walk-kind.ts";
 import {
 	dir,
 	folder,
@@ -248,5 +252,22 @@ describe("the machine's queue folder", () => {
 		expect(record().heartbeat).toBe(first);
 		folder().keep(pressed, NOW + HEARTBEAT_MS, () => undefined);
 		expect(record().machine.pressure.cpu).toBe(TIGHT.pressure.cpu + 3);
+	});
+
+	it("keeps a job a later harness queued under the word to be as a walk", () => {
+		// The word a walk is queued under changes in two steps, so a
+		// harness that writes the new one runs beside this one for a while.
+		const queued = { ...job("push"), kind: WALK_TO_BE, walk: "push" };
+		mkdirSync(dir, { recursive: true });
+		writeFileSync(join(dir, "push.job"), `${JSON.stringify(queued)}\n`);
+		shellSays("push", 300);
+
+		folder().keep(ROOMY, NOW, () => undefined);
+
+		expect(record().jobs[0]).toMatchObject({
+			id: "push",
+			kind: WALK,
+			class: "bulk",
+		});
 	});
 });

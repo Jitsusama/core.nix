@@ -6,176 +6,32 @@
  * a turn, and the sessions whose lines are never read.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Held } from "../../../lib/internal/firings/kept.ts";
+import { describe, expect, it, vi } from "vitest";
 import { fakePi } from "../../support/fake-pi.ts";
+import {
+	answers,
+	asked,
+	BEYOND,
+	config,
+	judgeHeld,
+	laid,
+	lineNeedsWorkflow,
+	QUEST,
+	SESSION,
+	SESSIONS,
+	session,
+	WORDS,
+} from "./wired.ts";
 
-/** What each model answers, and each request made of one. */
-const answers: Record<string, string> = {};
-const asked: { model?: string; prompt: string }[] = [];
-/** Held until released, where a test wants a road still under way. */
-let gate: Promise<void> = Promise.resolve();
-vi.mock("../../../lib/completion/index.ts", async (original) => ({
-	...(await original<object>()),
-	runSideCompletion: async (
-		_registry: unknown,
-		request: { provider?: string; model?: string; prompt: string },
-	) => {
-		asked.push({ model: request.model, prompt: request.prompt });
-		await gate;
-		return {
-			ok: true,
-			text: answers[request.model ?? ""] ?? "",
-			provider: request.provider,
-			model: request.model,
-		};
-	},
-}));
-
-const { default: lineNeedsWorkflow } = await import(
-	"../../../extensions/line-needs-workflow/index.ts"
-);
-const { onLineCounted } = await import(
-	"../../../lib/internal/firings/line-need.ts"
-);
 const { lineNeedIn, lineNeedText, lineSha } = await import(
 	"../../../lib/mesh/line-need.ts"
 );
 const { readLines } = await import(
 	"../../../lib/internal/quest/documents/person-lines.ts"
 );
-const { announceNeedRoad } = await import("../../../lib/mesh/need-road.ts");
 const { sessionAddress } = await import("../../../lib/mesh/address.ts");
-
-const SESSION = "019b2f1e-0000-7000-8000-00000000000a";
-const QUEST = "QEST-20261216-SKIFF1";
-const AT = Date.parse("2026-12-16T04:25:10.000Z");
-const WORDS = "the system has to know when it lacks a need";
-const BEYOND = '{"beyond": true, "about": "cells for unmet needs"}';
-
-let root = "";
-beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "line-needs-"));
-	vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
-	vi.stubEnv("XDG_CONFIG_HOME", join(root, "config"));
-	vi.stubEnv("PI_QUESTS_ROOT", join(root, "quests"));
-	vi.stubEnv("MYCELIUM_REALM", "tern");
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(root, "worker.sock"));
-	vi.stubEnv("SUBAGENT_SUPERVISOR", "");
-	vi.stubEnv("SUBAGENT_RUN_ID", "");
-	mkdirSync(
-		join(
-			root,
-			"state",
-			"pi",
-			"agentic-harness.pi",
-			"quest-workflow",
-			"sessions",
-		),
-		{
-			recursive: true,
-		},
-	);
-	writeFileSync(
-		join(
-			root,
-			"state",
-			"pi",
-			"agentic-harness.pi",
-			"quest-workflow",
-			"sessions",
-			`${SESSION}.json`,
-		),
-		JSON.stringify({ quest: QUEST }),
-	);
-	mkdirSync(join(root, "quests", QUEST), { recursive: true });
-	writeFileSync(
-		join(root, "quests", QUEST, "README.md"),
-		`---\nid: ${QUEST}\nkind: quest\nstatus: active\npriority: active\n---\n\n# Mend the Skiff's Rudder\n\n## 📋 Summary\n\nThe rudder sticks.\n`,
-	);
-	for (const model of Object.keys(answers)) delete answers[model];
-	asked.length = 0;
-	gate = Promise.resolve();
-});
-afterEach(() => {
-	vi.unstubAllEnvs();
-	rmSync(root, { recursive: true, force: true });
-});
-
-const SESSIONS = () =>
-	join(root, "state", "pi", "agentic-harness.pi", "quest-workflow", "sessions");
-
-/** Write the machine's config for the workflow's package. */
-function config(body: object): void {
-	mkdirSync(join(root, "config", "pi", "agentic-harness.pi"), {
-		recursive: true,
-	});
-	writeFileSync(
-		join(root, "config", "pi", "agentic-harness.pi", "config.json"),
-		JSON.stringify({ version: 1, ...body }),
-	);
-}
-
-/** A session on the workflow, on the mesh unless `road` is false, with what it did. */
-function session(over: { hasUI?: boolean; road?: boolean } = {}) {
-	const pi = fakePi();
-	const counted: Held[] = [];
-	const put: { about: string; text: string }[] = [];
-	onLineCounted(pi.events, async (row) => {
-		counted.push(row);
-	});
-	if (over.road !== false) {
-		announceNeedRoad(pi.events, () => async (need) => {
-			put.push(need);
-			return { sent: true, message: "9c41d2aa", reached: ["T3RN01"], said: "" };
-		});
-	}
-	lineNeedsWorkflow(pi);
-	let idle = false;
-	const ctx = {
-		cwd: "/srv/skiff",
-		hasUI: over.hasUI ?? true,
-		model: { provider: "osprey", id: "deep-1" },
-		modelRegistry: { getAvailable: () => [] },
-		isIdle: () => idle,
-		sessionManager: {
-			getSessionId: () => SESSION,
-			getSessionName: () => undefined,
-			getBranch: () => [],
-			getEntries: () => [],
-		},
-	};
-	const fire = async (event: string, payload: object) => {
-		for (const handler of pi.recorded.handlers.get(event) ?? []) {
-			await handler({ type: event, ...payload }, ctx);
-		}
-	};
-	const reads = (content: string, role = "user", details?: unknown) =>
-		fire("message_start", {
-			message: {
-				role,
-				content,
-				timestamp: AT,
-				...(details ? { details } : {}),
-			},
-		});
-	const ends = (reason = "quit") => fire("session_shutdown", { reason });
-	return {
-		pi,
-		counted,
-		put,
-		reads,
-		ends,
-		rests: () => {
-			idle = true;
-		},
-		runs: () => fire("agent_start", {}),
-		settles: () => fire("agent_settled", {}),
-	};
-}
 
 describe("a line typed to a session on the workflow", () => {
 	it("is carried with the session's own quest, address and machine", async () => {
@@ -204,10 +60,7 @@ describe("a line typed to a session on the workflow", () => {
 	});
 
 	it("tells the session in the run that reads the line", async () => {
-		let release = () => {};
-		gate = new Promise((resolve) => {
-			release = resolve;
-		});
+		const release = judgeHeld();
 		answers["deep-1"] = BEYOND;
 		const { pi, reads, runs } = session();
 
@@ -239,10 +92,7 @@ describe("a line typed to a session on the workflow", () => {
 	});
 
 	it("starts no turn while pi is busy with no run, as when it compacts", async () => {
-		let release = () => {};
-		gate = new Promise((resolve) => {
-			release = resolve;
-		});
+		const release = judgeHeld();
 		answers["deep-1"] = BEYOND;
 		const { pi, reads, runs, settles } = session();
 
@@ -259,10 +109,7 @@ describe("a line typed to a session on the workflow", () => {
 	});
 
 	it("starts no turn in a session that is ending, whatever came of the line", async () => {
-		let release = () => {};
-		gate = new Promise((resolve) => {
-			release = resolve;
-		});
+		const release = judgeHeld();
 		answers["deep-1"] = BEYOND;
 		const { pi, reads, ends, rests } = session({ road: false });
 		rests();
@@ -279,10 +126,7 @@ describe("a line typed to a session on the workflow", () => {
 	});
 
 	it("is waited on by a reload too, so its count and note are not lost", async () => {
-		let release = () => {};
-		gate = new Promise((resolve) => {
-			release = resolve;
-		});
+		const release = judgeHeld();
 		answers["deep-1"] = BEYOND;
 		const { put, counted, reads, ends } = session();
 
@@ -296,10 +140,7 @@ describe("a line typed to a session on the workflow", () => {
 	});
 
 	it("is read by the session without waiting on its road", async () => {
-		let release = () => {};
-		gate = new Promise((resolve) => {
-			release = resolve;
-		});
+		const release = judgeHeld();
 		answers["deep-1"] = BEYOND;
 		const { put, reads, ends } = session();
 
@@ -372,7 +213,7 @@ describe("a line typed to a session on the workflow", () => {
 
 describe("a quest's record of the lines that are its own", () => {
 	const WITHIN = '{"beyond": false, "about": ""}';
-	const held = () => readLines(join(root, "quests", QUEST)).lines;
+	const held = () => readLines(laid("quests", QUEST)).lines;
 	/** A line typed to another session, as the mesh hands its need over. */
 	const frame = (session = "session-b", words = WORDS) =>
 		lineNeedText({
@@ -435,6 +276,26 @@ describe("a quest's record of the lines that are its own", () => {
 			},
 		]);
 		expect(asked, "a carried line judged again").toEqual([]);
+	});
+
+	it("holds a line said into the void, as typed to no session", async () => {
+		const { reads } = session();
+		const said = lineNeedText({
+			at: "2026-12-16T04:00:00.000Z",
+			machine: "osprey",
+			how: "void",
+			words: WORDS,
+		});
+
+		await reads(
+			`Mesh message [5ebf6e0d] (finding) from T3RN01 to K3STRL:\n${said}`,
+			"custom",
+		);
+
+		expect(held()).toMatchObject([
+			{ words: WORDS, how: "void", came: { need: "5ebf6e0d" } },
+		]);
+		expect(held()[0]?.typedTo, "a session it was typed to").toBeUndefined();
 	});
 
 	it("keeps beside a carried line who the mesh says sent it", async () => {
