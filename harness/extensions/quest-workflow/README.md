@@ -576,7 +576,11 @@ shipped and tested.
   `--model`, `--thinking` and `--session` or words to say first, a
   node that can't replace its process) keeps pi's screen, drops the
   variable so nothing it starts or carries asks again, and says why
-  once it is up.
+  once it is up. The tender is handed the pi to become should the
+  session leave its host for plain pi: this pi's own program and its
+  `--model` and `--thinking`, and the variables that pi starts
+  without, `PI_SCREEN` and what the first start alone was given
+  (`host/tender/` has the way back).
 - **Decide before any window opens**: to take out that blink, the
   launcher first runs `scripts/spawn-decide.ts --session-id ID
   [--model M]` headless, in the spawn's folder and environment. It
