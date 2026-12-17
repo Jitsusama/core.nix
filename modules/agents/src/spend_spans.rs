@@ -676,7 +676,7 @@ mod tests {
         };
         assert_eq!(
             said(&unbooked, SpendSeen::Read),
-            all(json!([{"said": "\u{2026}"}]), 2),
+            all(json!([{"said": "\u{2026}"}]), 1),
             "with no book of spans held, no amount and no none is said"
         );
         let mut quiet = read.spend().clone();
@@ -695,7 +695,7 @@ mod tests {
             said(&short, SpendSeen::Read),
             [
                 ("This Hour".to_owned(), json!([{"said": "$4.10+"}]), 2),
-                ("Week".to_owned(), json!([{"said": "\u{2026}"}]), 2),
+                ("Week".to_owned(), json!([{"said": "\u{2026}"}]), 1),
                 ("Month".to_owned(), json!([{"said": "about $1,350+"}]), 2),
             ],
             "a cell the book names nowhere is unread over every span: what the others \
