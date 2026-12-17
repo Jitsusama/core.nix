@@ -29,7 +29,7 @@
 //! and as little as 0.44 from another's, which is why fewer than
 //! `LEAST_PIECES` name nobody and keep nobody.
 
-use dictation::voices::{self, Heard};
+use dictation::voices::{self, Heard, LEAST_SHARE};
 
 /// How far apart, in cosine distance, a voice and a person's kept voice
 /// may be and still be one person's.
@@ -141,7 +141,7 @@ pub fn who<'a>(voices: &[Sound], kept: &'a [Kept], present: &[&str]) -> Vec<Opti
             let there = present.iter().filter(|&&one| one == people[person]).count() == 1;
             let own = apart[voice][person]?;
             let another = (0..voices.len()).any(|other| {
-                let rivals = |theirs: f32| theirs <= NEAR || theirs < own;
+                let rivals = |theirs: f32| theirs <= NEAR || theirs - own < CLEAR;
                 other != voice && apart[other][person].is_some_and(rivals)
             });
             (there && !another).then_some(people[person])
@@ -196,7 +196,7 @@ impl Largest {
     /// a seat and the other says a tenth of it or more, since whoever
     /// spoke most there needn't be who the far end is named for.
     pub fn alone(self) -> Option<Sound> {
-        let one_voice = as_f64(self.of - self.outside) >= 0.5 * as_f64(self.of);
+        let one_voice = as_f64(self.outside) < LEAST_SHARE * as_f64(self.of);
         (one_voice && self.sound.pieces >= LEAST_PIECES).then_some(self.sound)
     }
 }
