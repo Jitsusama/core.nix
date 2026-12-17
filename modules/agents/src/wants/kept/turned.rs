@@ -47,6 +47,8 @@ use serde_json::{Value, json};
 use super::{Kept, Out, Stood, address, id, left, quoted};
 use crate::receipts::{self, Went};
 
+mod again;
+
 /// The most talks kept of one answer's handings, the newest.
 const HANDED_AT_MOST: usize = 8;
 
@@ -388,7 +390,7 @@ mod tests {
     const SECOND: &str = "answer-1797336000009-2";
 
     /// Why a session took nothing of one, eighteen letters.
-    const WHY: &str = "raised again since";
+    pub(super) const WHY: &str = "raised again since";
 
     /// The want SKIFF's question goes by.
     fn question() -> String {
@@ -397,7 +399,7 @@ mod tests {
 
     /// The node's record of the talk `id` names, SKIFF's session
     /// having said `stage` of it, and `why`.
-    fn went(id: &str, stage: &str, why: &str) -> Value {
+    pub(super) fn went(id: &str, stage: &str, why: &str) -> Value {
         json!({"address": "skiff", "id": id, "lines": [{"stage": stage, "why": why}]})
     }
 
@@ -414,15 +416,30 @@ mod tests {
     /// One making of the rows at `now_ms`, SKIFF asking `made` and
     /// the node's talks being `talks`: what is served and the
     /// journal's lines, the receipts read before any leaving is said.
-    fn making(
+    pub(super) fn making(
         kept: &mut Kept,
         made: &[Value],
         talks: &[Value],
         now_ms: i64,
     ) -> (Vec<Value>, Vec<String>) {
+        making_as(kept, made, talks, Heard::Without, now_ms)
+    }
+
+    /// That making with every address that asks nothing standing as
+    /// `heard` says, as the loop makes one: the receipts read, the
+    /// asks heard, the lines of what was read, then each keep ended
+    /// that would be handed a further time.
+    pub(super) fn making_as(
+        kept: &mut Kept,
+        made: &[Value],
+        talks: &[Value],
+        heard: Heard,
+        now_ms: i64,
+    ) -> (Vec<Value>, Vec<String>) {
         kept.turned_back(talks.iter(), now_ms);
-        let mut lines = kept.heard(made, |_| Heard::Without, now_ms);
+        let mut lines = kept.heard(made, |_| heard, now_ms);
         lines.extend(kept.turned_said());
+        lines.extend(kept.turned_kept(now_ms));
         (kept.standing(made.to_vec()), lines)
     }
 
@@ -654,7 +671,7 @@ mod tests {
     /// His answer kept for SKIFF unheard, handed at its return three
     /// milliseconds past noon and taken by the node; and what it
     /// asks.
-    fn handed_once() -> (Kept, [Value; 1]) {
+    pub(super) fn handed_once() -> (Kept, [Value; 1]) {
         let asked = [asks("SKIFF", AT, "aa")];
         let mut kept = answered_unheard("aa");
         let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 3);
@@ -664,8 +681,8 @@ mod tests {
 
     /// The journal's line of a kept answer let go because its
     /// session turned it back.
-    const LET_GO: &str = "agents: the person's answer kept for SKIFF is let go, turned back by \
-                          its session, and what it asks stands again saying so";
+    pub(super) const LET_GO: &str = "agents: the person's answer kept for SKIFF is let go, turned \
+                                     back by its session, and what it asks stands again saying so";
 
     /// An answer kept and taken by the node hides its ask while its
     /// session says that raising. Turned back by that session, it
