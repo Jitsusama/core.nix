@@ -135,7 +135,11 @@ case "$*" in
     said lib "test result: ok. 5 passed; 0 failed; 0 ignored" | by_programs || exit
     ordered lib
     ;;
-  *--doc) by_programs <<< "test result: ok. 1 passed; 0 failed; 0 ignored" ;;
+  *--doc)
+    # Cargo names the doc tests, then rustdoc runs their one program.
+    echo "   Doc-tests fixture"
+    by_programs <<< "test result: ok. 1 passed; 0 failed; 0 ignored"
+    ;;
   test*)
     if [[ -f ${STUB}/rest ]]; then
       by_programs < "${STUB}/rest"

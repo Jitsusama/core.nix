@@ -3,8 +3,8 @@
 # runs with the home a build of the tests under nix hands one, which
 # nothing can open, and on Linux barred from gaining privileges,
 # while cargo keeps the home the run was handed; the log says how
-# many ran so; and the step is red where a test program said a result
-# and ran otherwise, where one ran unbarred, where no setpriv is on
+# many ran so, none where the doc tests hold no test to run; and the
+# step is red where a test program said a result and ran otherwise, where one ran unbarred, where no setpriv is on
 # the path, and, nothing run, where that home stands on the machine.
 # The rest of the gate's cases are in writers-gate-test.sh, which is
 # long.
@@ -24,14 +24,21 @@ source "$(dirname "${BASH_SOURCE[0]}")/writers-gate-stand-ins.sh"
 
 # Cargo stood in for once more: with `elsewhere` among the orders it
 # runs the library's tests as a cargo that builds for a machine the
-# step names no runner for, so their program runs as it is. Every
-# other call is the stand-in's own.
+# step names no runner for, so their program runs as it is, and with
+# `no-doc-tests` it says of the doc tests what rustdoc says where
+# there is none to run, a result and no program. Every other call is
+# the stand-in's own.
 mv "${work}/bin/cargo" "${work}/bin/cargo-as-ordered"
 cat > "${work}/bin/cargo" << EOF
 #!${BASH}
 if [[ -f \${STUB}/elsewhere && \$* == *--lib && \$* != *--no-run* ]]; then
   unset CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER \\
     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER
+fi
+if [[ -f \${STUB}/no-doc-tests && \$* == *--doc ]]; then
+  printf '%s\n' "   Doc-tests fixture" "running 0 tests" \\
+    "test result: ok. 0 passed; 0 failed; 0 ignored"
+  exit 0
 fi
 exec "${work}/bin/cargo-as-ordered" "\$@"
 EOF
@@ -160,6 +167,15 @@ if [[ ${beside} != "${one}"$'\n'"${one}" ]]; then
     "${beside}" >&2
   failed=1
 fi
+
+# Doc tests with no test to run: rustdoc says a result and runs no
+# program, so the step ran none as built and is no red for it.
+orders
+: > "${STUB}/no-doc-tests"
+ran
+ends 0 "${every}" "a head whose doc tests hold no test to run passes"
+logged holds "test programs the step doc ran ${so}: 0" \
+  "the log says no test program of the doc tests ran, where rustdoc had none to run"
 
 # A cargo that builds for a machine the step names no runner for runs
 # the library's test program as it is: it says a result and ran with
