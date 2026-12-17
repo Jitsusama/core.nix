@@ -193,20 +193,31 @@ export function renderRealm(day: string, reads: readonly Read[]): string {
 			"",
 		);
 	}
-	if (none.length > 0) {
-		const by = new Map<string, string[]>();
-		for (const { machine, unread } of none) {
-			by.set(unread, [...(by.get(unread) ?? []), machine]);
-		}
-		lines.push("Gave no day:", "");
-		for (const [why, machines] of by) {
-			lines.push(
-				`- ${machines.length}: ${why} (${machines.sort().join(", ")})`,
-			);
-		}
-		lines.push("");
+	return [...lines, ...gaveNone(none)].join("\n");
+}
+
+/**
+ * The machines of `none`, which gave no day, as a report's last
+ * lines: how many for each reason and which, or no line where every
+ * machine gave its day.
+ */
+export function gaveNone(
+	none: readonly { readonly machine: string; readonly unread: string }[],
+): string[] {
+	if (none.length === 0) return [];
+	const by = new Map<string, string[]>();
+	for (const { machine, unread } of none) {
+		by.set(unread, [...(by.get(unread) ?? []), machine]);
 	}
-	return lines.join("\n");
+	return [
+		"Gave no day:",
+		"",
+		...[...by].map(
+			([why, machines]) =>
+				`- ${machines.length}: ${why} (${machines.sort().join(", ")})`,
+		),
+		"",
+	];
 }
 
 /**
@@ -232,24 +243,34 @@ export function readyIn(printed: string | undefined): string[] | undefined {
 	);
 }
 
-/** This machine's own file of `day`, or nothing where it keeps none. */
-function ownFile(day: string): string | undefined {
+/** This machine's own file of `day` for `section`, or nothing where it keeps none. */
+function ownFile(day: string, section: string): string | undefined {
 	try {
-		return readFileSync(join(countsDir(), day, `${SECTION}.json`), "utf8");
+		return readFileSync(join(countsDir(), day, `${section}.json`), "utf8");
 	} catch {
 		// Not counted here that day, or not offered.
 		return undefined;
 	}
 }
 
+/** What asks a machine for its file of a day, answering nothing where it gave none. */
+export type AskMachine = (
+	machine: string,
+	day: string,
+) => Promise<string | undefined>;
+
 /**
- * What `machine` answers when asked for its file of `day`, or
- * nothing. This machine is asked nothing: no run names the machine
- * it is asked from.
+ * What `machine` answers when asked for its file of `day` for the
+ * count `section`, or nothing. This machine is asked nothing: no run
+ * names the machine it is asked from.
  */
-function asked(machine: string, day: string): Promise<string | undefined> {
-	if (machine === hostname()) return Promise.resolve(ownFile(day));
-	const file = `${COUNTS_IN_HOME}/${day}/${SECTION}.json`;
+export function fileAsked(
+	machine: string,
+	day: string,
+	section: string,
+): Promise<string | undefined> {
+	if (machine === hostname()) return Promise.resolve(ownFile(day, section));
+	const file = `${COUNTS_IN_HOME}/${day}/${section}.json`;
 	return new Promise((resolve) => {
 		execFile(
 			"mycelium",
@@ -272,34 +293,46 @@ function asked(machine: string, day: string): Promise<string | undefined> {
 	});
 }
 
+/** What is said of a machine that answered nothing. */
+export const GAVE_NOTHING = "it gave no file of the day, or no answer";
+
 /**
- * Each of `machines`' day, a few asked at once through `ask`, in the
- * order they were given. A machine that answers nothing keeps no
- * file of the day, refused the run or had no room for it in time.
+ * What each of `machines` answers through `ask` for `day`, a few
+ * asked at once, in the order they were given. A machine that
+ * answers nothing keeps no file of the day, refused the run or had
+ * no room for it in time.
  */
-export async function readRealm(
+export async function answersOf(
 	machines: readonly string[],
 	day: string,
-	ask: (machine: string, day: string) => Promise<string | undefined> = asked,
-): Promise<Read[]> {
-	const reads: Read[] = [];
+	ask: AskMachine,
+): Promise<(string | undefined)[]> {
+	const answers = machines.map((): string | undefined => undefined);
 	const left = [...machines.entries()];
 	const one = async (): Promise<void> => {
 		for (let next = left.shift(); next; next = left.shift()) {
 			const [at, machine] = next;
-			const answer = await ask(machine, day);
-			const read =
-				answer === undefined
-					? "it gave no file of the day, or no answer"
-					: dayIn(answer, day);
-			reads[at] =
-				typeof read === "string"
-					? { machine, unread: read }
-					: { machine, day: read };
+			answers[at] = await ask(machine, day);
 		}
 	};
 	await Promise.all(Array.from({ length: AT_ONCE }, one));
-	return reads;
+	return answers;
+}
+
+/** Each of `machines`' day, asked through `ask`, in the order they were given. */
+export async function readRealm(
+	machines: readonly string[],
+	day: string,
+	ask: AskMachine = (machine, of) => fileAsked(machine, of, SECTION),
+): Promise<Read[]> {
+	const answers = await answersOf(machines, day, ask);
+	return machines.map((machine, at) => {
+		const answer = answers[at];
+		const read = answer === undefined ? GAVE_NOTHING : dayIn(answer, day);
+		return typeof read === "string"
+			? { machine, unread: read }
+			: { machine, day: read };
+	});
 }
 
 /**
@@ -311,7 +344,7 @@ export async function readRealm(
 export async function realmSection(
 	day: string,
 	listed: () => string[] | undefined = () => readyIn(machinesListed()),
-	ask?: (machine: string, day: string) => Promise<string | undefined>,
+	ask?: AskMachine,
 ): Promise<string> {
 	const title = `## Waits on One Named Cell or Machine Across the Realm, ${day}\n\n`;
 	try {

@@ -215,3 +215,21 @@ be one he answered while thinking it should not have reached
 him, approvals at a gate and secret asks are not read, and each
 machine counts its own sessions, so the whole is the machines'
 rows added. The daily measure holds this table.
+
+The machines' rows are added by one command, with no cell on any
+of them asked:
+
+```bash
+node scripts/asks-of-realm.ts [--day YYYY-MM-DD]
+```
+
+Each machine writes its days as numbers to
+`counts/<day>/asks-reached.json`, where a run from another machine
+reads them: the daily measure does where a timer runs it, and a
+session's closed-day count does on a worker machine. The command
+asks every ready machine for the day's file and prints the
+machines that had any ask side by side with their sum; the daily
+measure ends on the same reading. A machine that keeps more than
+one realm's sessions writes none, so its row is read from its
+own measure. A worker's file is written soon after its day
+closes, so an ask he answers the day after reads open in it.
