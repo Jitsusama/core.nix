@@ -8,17 +8,9 @@
  * carry takes.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { parkedPresence, wokenPresence } from "../../../../lib/mesh/parked.ts";
 import { localPeer } from "../../../../lib/mesh/peer.ts";
 import {
@@ -26,17 +18,9 @@ import {
 	rewritePresence,
 } from "../../../../lib/mesh/presence.ts";
 import type { CarrySaid } from "../../../../lib/mesh/presence-carry.ts";
-import { session, surroundingsAt } from "./support/presences.ts";
+import { rootEachTest, session, surroundingsAt } from "./support/presences.ts";
 
-let root: string;
-
-beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "mesh-carry-said-"));
-});
-
-afterEach(() => {
-	rmSync(root, { recursive: true, force: true });
-});
+const root = rootEachTest("mesh-carry-said-");
 
 const REFUSED: CarrySaid = {
 	to: "skiff",
@@ -48,7 +32,7 @@ const REFUSED: CarrySaid = {
 
 describe("how a carry ordered of this session stands", () => {
 	it("is said at once in its presence, and taken back when no order stands", () => {
-		const at = surroundingsAt(root);
+		const at = surroundingsAt(root());
 		const peer = localPeer(at);
 		peer.refresh();
 		expect(at.presences.of(session)).not.toHaveProperty("carry");
@@ -69,7 +53,7 @@ describe("how a carry ordered of this session stands", () => {
 	});
 
 	it("is not said by the session's next start, nor once it has ended", () => {
-		const at = surroundingsAt(root);
+		const at = surroundingsAt(root());
 		const peer = localPeer(at);
 		peer.refresh();
 		peer.setCarry(REFUSED);
@@ -109,7 +93,7 @@ describe("what a session's peer says its carry leaves", () => {
 	// starts it carries it, so the word of the one that ran it would
 	// let a mover take it on a carry nobody has read.
 	it("is said as its harness names it while its pi runs, and by no session parked or ended", () => {
-		const at = { ...surroundingsAt(root), carryLeaves: LEAVES };
+		const at = { ...surroundingsAt(root()), carryLeaves: LEAVES };
 		const peer = localPeer(at);
 		expect(at.presences.of(session)?.carryLeaves).toEqual(LEAVES);
 
@@ -135,9 +119,9 @@ describe("what a session's peer says its carry leaves", () => {
 	// changes another field keeps the word; one that rests the session
 	// takes it, and its wake brings none back for the next pi to say.
 	it("is kept through a host's rewrite of another field, and taken as its host rests it", () => {
-		const at = { ...surroundingsAt(root), carryLeaves: LEAVES };
+		const at = { ...surroundingsAt(root()), carryLeaves: LEAVES };
 		localPeer(at);
-		const kept = join(root, "presence");
+		const kept = join(root(), "presence");
 
 		rewritePresence(kept, session, (one) => ({ ...one, repo: "anew" }));
 		const rewritten = createPresences(kept).of(session);
@@ -160,15 +144,15 @@ describe("what a session's peer says its carry leaves", () => {
 	// No list is a harness whose carry takes everything: an empty one
 	// would say the same in more words, to a mover that reads the file.
 	it("is left out of the file where its harness names nothing", () => {
-		const unsaid = surroundingsAt(join(root, "unsaid"));
+		const unsaid = surroundingsAt(join(root(), "unsaid"));
 		localPeer(unsaid);
 		unsaid.presences.settle();
-		const empty = { ...surroundingsAt(join(root, "empty")), carryLeaves: [] };
+		const empty = { ...surroundingsAt(join(root(), "empty")), carryLeaves: [] };
 		localPeer(empty);
 		empty.presences.settle();
 
 		for (const of of ["unsaid", "empty"]) {
-			const dir = join(root, of, "presence");
+			const dir = join(root(), of, "presence");
 			const files = readdirSync(dir).filter((name) => name.endsWith(".json"));
 			expect(files, of).toHaveLength(1);
 			const written = JSON.parse(
@@ -183,7 +167,7 @@ describe("what a session's peer says its carry leaves", () => {
 	// reader moves.test.ts holds row by row: here, only that this
 	// field is handed to it.
 	it("is read back as the short plain words a presence lists, and no others", () => {
-		const kept = join(root, "read");
+		const kept = join(root(), "read");
 
 		expect(
 			readBack(kept, ["older-files", 3, "Older Files", "", "y".repeat(33)])
