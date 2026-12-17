@@ -7,6 +7,7 @@
 use std::io;
 
 use super::ended_here::unread;
+use super::failed_named::said_doing;
 use super::quest_looked::Gathered;
 use super::{Exchange, Ledgers, Told};
 
@@ -42,6 +43,7 @@ impl Exchange {
         let Err(failed) = self.looks_at_quest(ledgers, id.clone(), decide, look) else {
             return Ok(());
         };
+        let failed = said_doing(&format!("looking at {id}"), &failed);
         let Some(error) = unread_at(ledgers, &id) else {
             return Err(failed);
         };
