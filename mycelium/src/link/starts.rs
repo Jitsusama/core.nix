@@ -38,6 +38,7 @@ use crate::wire::{
 
 pub mod chemosense;
 mod run_asked;
+mod steer_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
 /// another machine have to be answered.
@@ -815,13 +816,6 @@ impl Asks {
             .await?
             .map_err(|why| Unsent { why, sent: true })?;
         Ok(said)
-    }
-
-    /// Asks `machine` to put `steer` into its session's inbox, through the
-    /// link reaching it, answering as that end does, or why no answer came.
-    pub async fn steer(&self, machine: &str, steer: Steer) -> Reply {
-        self.send(machine, Asked::Steer(steer), Some(ANSWERED_WITHIN))
-            .await?
     }
 
     /// Asks `machine` to update itself to its configuration's main,
