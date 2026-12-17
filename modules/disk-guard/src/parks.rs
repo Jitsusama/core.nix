@@ -112,6 +112,10 @@ pub struct Parks {
     /// holding nothing: one written since this boot that names
     /// another. A survey's line counts them all and names the first.
     pub untold: Vec<PathBuf>,
+    /// Whether the folder's listing failed, or stopped part way: the
+    /// markers it didn't reach say nothing, so what a reading before
+    /// held is missed by none such (`Lingering::hold`).
+    pub short: bool,
 }
 
 /// What the markers in `parked` say is parked now, each a JSON file
@@ -151,6 +155,7 @@ pub fn read(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return found,
         Err(_) => {
             found.untold.push(parked.to_path_buf());
+            found.short = true;
             return found;
         }
     };
@@ -159,6 +164,7 @@ pub fn read(
         // are, which the folder is counted for.
         let Ok(entry) = entry else {
             found.untold.push(parked.to_path_buf());
+            found.short = true;
             break;
         };
         let path = entry.path();
@@ -353,8 +359,14 @@ impl Lingering {
     /// could miss a session woken under it. One at an earlier second
     /// than that first holds too, since a clock set back says nothing of
     /// five minutes gone. A marker whose week ended lingers as one gone
-    /// does. Kept in memory alone: a guard that starts reads what the
-    /// markers say then.
+    /// does. A reading whose listing failed or stopped part way missed
+    /// nothing: the fault of the moment that keeps a marker from being
+    /// opened fails the listing as readily, which then read no marker
+    /// at all, and five minutes on every parked session was let go. So
+    /// what the readings before held stays held while a source's
+    /// listing is short, and the five minutes count from the first
+    /// whole reading that finds a marker gone. Kept in memory alone: a
+    /// guard that starts reads what the markers say then.
     pub fn hold(&mut self, read: &mut BTreeMap<String, Parks>, now: f64) {
         for (source, parks) in read.iter() {
             for session in &parks.sessions {
@@ -367,13 +379,14 @@ impl Lingering {
             }
         }
         let read_now = |source: &str| read.get(source);
+        let short = |source: &str| read_now(source).is_some_and(|parks| parks.short);
         self.sessions.retain(|(source, session), missed| {
             let held = read_now(source).is_some_and(|parks| parks.sessions.contains(session));
-            held || now - *missed.get_or_insert(now) <= LINGERS
+            held || short(source) || now - *missed.get_or_insert(now) <= LINGERS
         });
         self.quests.retain(|(source, quest), missed| {
             let held = read_now(source).is_some_and(|parks| parks.quests.contains(quest));
-            held || now - *missed.get_or_insert(now) <= LINGERS
+            held || short(source) || now - *missed.get_or_insert(now) <= LINGERS
         });
         for (source, session) in self.sessions.keys() {
             if let Some(parks) = read.get_mut(source) {
