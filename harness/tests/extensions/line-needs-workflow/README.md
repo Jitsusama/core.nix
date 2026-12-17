@@ -10,7 +10,8 @@ mission.
   It opens with the seeded case: a line typed to a session about one
   thing that asks how the system of cells should work goes out as a
   need whose words are the person's byte for byte, is counted by its
-  sum, and the session is told where it went. After it come a line
+  keyed sum and never its plain one, and the session is told where
+  it went. After it come a line
   within the mission, the lines never read for a need, a line no model
   could judge, a line that asks beyond and goes nowhere, the most
   one session sends in an hour, and what the machine's node said of

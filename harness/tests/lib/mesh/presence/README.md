@@ -15,6 +15,7 @@ move is tested beside that step, pause or move.
 | `orchestration.test.ts` | its place in an orchestration                           |
 | `activity.test.ts`      | what it is doing, and what it waits on its person for   |
 | `panel.test.ts`         | the panel a want carries, whole where a node reads it   |
+| `words.test.ts`         | the words only a person reads, told at most once in 30 s |
 | `moves.test.ts`         | what a node needs to move it                            |
 | `kept.test.ts`          | the groups, stops and landings it keeps across a reload |
 | `trees.test.ts`         | the trees its session holds, named by repository        |

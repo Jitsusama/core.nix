@@ -268,6 +268,10 @@ no caller reads by.
   back for node to refuse, and `noSocketName` says why. Every bind
   and connect to a path goes through it, as
   `tests/package/code/sockets-go-by-their-name.test.ts` holds.
+- **`started-here.mjs`**: whether node was started on a file or only
+  loaded it, asked by a file that is both a program and a module. It
+  holds through the link every program of this package is given its
+  path by, where comparing the path as given ran nothing and ended 0.
 - **`stripped-source.mjs`**, **`stripped-source-start.mjs`**,
   **`stripped-source-sweep.mjs`** and
   **`stripped-source-comments.mjs`**: what

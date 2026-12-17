@@ -62,6 +62,25 @@ impl Starts {
         }
         lanes
     }
+
+    /// The session this node itself brought back in the hold `held`
+    /// on `here`, as the newest start the book keeps landed so says:
+    /// one it let go ahead that is its own return of a session
+    /// ([`Kept::returns_by_the_node`]), a mark the node sets of the
+    /// start it asks itself, after a boot or as a regrow asks, and
+    /// never on an asker's word, with the session that start resumed.
+    /// None for a hold any other start began, whatever session its
+    /// words name.
+    ///
+    /// What it gives: which session stands in a hold is said by the
+    /// node's own book, where a presence would say it of itself.
+    #[must_use]
+    pub fn returned_in(&self, held: &str, here: &str) -> Option<String> {
+        let book = self.lock();
+        let own = |one: &&Kept| one.refused.is_none() && one.returns_by_the_node();
+        let start = book.newest_on(here, held).filter(own)?;
+        start.resumes.clone()
+    }
 }
 
 /// Each hold on `machine` that `book` keeps as sprouted below another,

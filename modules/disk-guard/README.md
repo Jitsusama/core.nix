@@ -229,7 +229,7 @@ parts live; it does not name every file.
   guard's step, with every pass after it, for good. A producer
   whose watched path said something new runs in that upkeep whatever its
   schedule, as a cache gaining a version ends an older one's use, but no
-  sooner than an hour after it last ran: tec's cache gained a build
+  sooner than an hour after it last ran: one cache gained a build
   every 12 minutes or so, and 638 of the 856 runs that set off from 29
   November to 6 December freed nothing, while its rule lets a build go
   only a day after it is written. A pressed pass waits the hour too,

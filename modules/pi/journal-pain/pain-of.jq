@@ -1,17 +1,22 @@
 # From one line of the journal, as its follower gives it, the line heard.sh
 # reads: its cursor, the hour it was written in and the pain it is, as its
-# kind, its program and its words, then who wrote it and the words as the
-# count would know them, a tab between and `=` before each, so an empty one
-# still stands in its place. $table is the table heard.sh was given,
-# slurped: the units the machine runs its agents in, the part of those
-# that is the person's own, and the rows of lines.nix.
+# kind, its program and its words, then who wrote it, the words as the
+# count would know them and how the count is told, `met` or, for a row
+# whose program counted it to a bar of its own, `counted`; a tab between
+# and `=` before each, so an empty one still stands in its place. $table
+# is the table heard.sh was given, slurped: the units the machine runs
+# its agents in, the part of those that is the person's own, and the
+# rows of lines.nix.
 #
 # A line that carries the field is the pain it says, or of kind `session`
 # where it was written from one of the agents' units and `unplaced` where
 # the journal says no place for it. Any other is the first row of the
 # table whose process the journal says wrote it, in the row's unit and
 # that unit's own place in the row's slice, and whose opening and every
-# word its MESSAGE holds, or of kind `none`. A plain line is asked its
+# word its MESSAGE holds, or of kind `none`. A row that says its line
+# names what it is about takes the one word after its opening, where it
+# is a name's letters, the row's words follow it and the line ends as the
+# row says, and tells it before its own words. A plain line is asked its
 # place as well as its unit, since a unit an agent's command starts under
 # the node's name lands among the agents' and not where the node runs. A
 # field that is no text, as one journald gave as bytes, reads as empty,
@@ -58,13 +63,28 @@ def among($parts): . as $place | any($parts[]; . as $part | $place | contains("/
           and ((.opens // "") as $opens | $said | startswith($opens))
           and all(.holds[]; . as $held | $said | contains($held))
         )
+      | if .named == true then
+          (.opens // "") as $opens
+          | .holds[0] as $next
+          | ($said | ltrimstr($opens) | split(" ")[0] // "") as $name
+          | select(
+              ($name | test("^[a-z0-9:._-]{1,64}$"))
+              and ($said | startswith($opens + $name + " " + $next))
+              and ((.ends // "") as $ends | $ends != "" and ($said | endswith($ends)))
+            )
+          | .words = $name + " " + .words
+        else
+          .
+        end
     ) // null)
-    | if . == null then ["none", "", ""] else [.kind, .program, .words] end
+    | if . == null then ["none", "", ""]
+      else [.kind, .program, .words, (if .counted == true then "counted" else "met" end)]
+      end
   end) as $pain
 | (if $at > 0 and now - $at > 3600 then "stale" else ($at / 3600 | floor | tostring) end)
   as $hour
 | ($pain[2] | gsub("[0-9]+"; "N") | split(" ") | map(select(. != "")) | .[0:6] | join(" "))
   as $alike
-| [(.__CURSOR | text), $hour] + $pain + [$writer, $alike]
+| [(.__CURSOR | text), $hour] + $pain[0:3] + [$writer, $alike, ($pain[3] // "met")]
 | map("=" + .)
 | @tsv

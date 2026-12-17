@@ -111,14 +111,11 @@ pub(in crate::node::worker) struct Sprouting {
     #[serde(default)]
     pub(super) unattended: Unattended,
     /// The fence it asks for its lane, where it says one: the strict
-    /// one alone ([`STRICT`]), so the word tightens a lane and never
-    /// loosens one. Any other is refused ([`super::early`]).
+    /// one alone, so the word tightens a lane and never loosens one.
+    /// Any other is refused ([`crate::node::sprouted::looser_refused`]).
     #[serde(default)]
     pub(super) fence: Option<String>,
 }
-
-/// The one fence a sprout may ask for.
-pub(super) const STRICT: &str = "strict";
 
 impl Sprouting {
     /// Whether its read kept what it says was typed.

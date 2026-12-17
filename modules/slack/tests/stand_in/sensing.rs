@@ -83,7 +83,7 @@ const BEFORE: &str = "1796497200.000300";
 fn plant(line: &str, mention_at: &str) -> String {
     let message = concat!(
         r#"{"ts": "DIRECT_AT", "user": "U7", "text": "marmalade quokka "#,
-        r#"<https://code.example/acme/world/pull/7|zeppelin thistle>"}"#
+        r#"<https://code.example/acme/wharf/pull/7|zeppelin thistle>"}"#
     )
     .replace("DIRECT_AT", DIRECT_AT);
     if line.contains("client.counts") {

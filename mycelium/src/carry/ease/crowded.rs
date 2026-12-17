@@ -18,6 +18,14 @@
 //! felt never eases itself, by this either: one within another
 //! measures its host's cores.
 //!
+//! A machine with more work than cores doesn't wait those minutes.
+//! Where its node judges its processors saturated, by a load of the
+//! last minute at its cores ([`crate::room::felt`]), at
+//! [`SATURATED_FOR`] looks on end, it carries one session the same
+//! way to a machine with the same space: the load is a minute's
+//! already, and a machine so far past its cores stalls what runs on
+//! it long before a pressure has held.
+//!
 //! The share busy is the node's own measure of its machine, taken as
 //! it looks, and no word of the reading's nor of its queue's record:
 //! the reading says each machine's share spent with its pressure in
@@ -31,13 +39,21 @@ use crate::balance::{Flag, ROOM_PROCESSOR, Reading};
 use crate::facts::Machine;
 use crate::placement;
 
-/// Since when a machine's looks have read half its cores busy.
+/// How many looks on end a node judges its machine's processors
+/// saturated before it carries a session for it.
+const SATURATED_FOR: u32 = 2;
+
+/// Since when a machine's looks have read half its cores busy, and
+/// how many on end have judged its processors saturated.
 #[derive(Debug, Default)]
 pub(super) struct Crowd {
     /// When the first look of the run read so.
     since: Option<Timestamp>,
     /// Whether the latest look read fewer busy.
     lull: bool,
+    /// How many looks on end, the latest among them, its node
+    /// judged its processors saturated.
+    saturated: u32,
 }
 
 impl Crowd {
@@ -66,25 +82,57 @@ impl Crowd {
             .is_some_and(|since| now.duration_since(since) >= HOT_FOR)
     }
 
+    /// Takes in whether the look's node judged its processors
+    /// saturated: one that didn't starts the count of looks again.
+    fn judged(&mut self, saturated: bool) {
+        self.saturated = if saturated {
+            self.saturated.saturating_add(1)
+        } else {
+            0
+        };
+    }
+
+    /// Whether the machine carries a session for its cores as of
+    /// `now`: half of them busy for [`HOT_FOR`], or more work than
+    /// cores at [`SATURATED_FOR`] looks on end.
+    fn carries(&self, now: Timestamp) -> bool {
+        self.saturated >= SATURATED_FOR || self.held(now)
+    }
+
     /// What a carry's reason says of it, after the machine's load:
-    /// nothing where the latest look read fewer busy.
-    pub(super) fn said(&self) -> String {
-        self.since().map_or_else(String::new, |since| {
-            format!(" with half its cores busy since {since}")
-        })
+    /// since when it has been over, `hot_since`, and that it has
+    /// more work than cores where it goes for that; or, of one not
+    /// over, since when half its cores have been busy, and nothing
+    /// where the latest look read fewer busy.
+    pub(super) fn said(&self, hot_since: Option<Timestamp>) -> String {
+        let work = if self.saturated >= SATURATED_FOR {
+            " with more work than cores"
+        } else {
+            ""
+        };
+        match (hot_since, self.since()) {
+            (Some(since), _) => format!(" since {since}{work}"),
+            (None, Some(since)) => format!(" with half its cores busy since {since}"),
+            (None, None) => String::new(),
+        }
     }
 }
 
 impl History {
     /// Takes in `reading` ([`History::read`]) and, as of `now`,
-    /// whether `here`'s node measured half its cores busy or more.
-    /// Fewer where it says no share, or one that is no number.
+    /// whether `here`'s node measured half its cores busy or more,
+    /// and whether it judged its processors saturated. Fewer where
+    /// it says no share, or one that is no number; not saturated
+    /// where it felt no room.
     pub fn looked(&mut self, here: &Here, reading: &Reading, now: Timestamp) {
         self.read(here.name, reading);
         let own = here.machines.iter().find(|one| one.name == here.name);
         let share = own.and_then(|own| own.cpu.busy.filter(|busy| busy.is_finite()));
         self.crowd
             .note(share.is_some_and(|busy| busy >= ROOM_PROCESSOR), now);
+        let room = own.and_then(|own| own.room.as_ref());
+        self.crowd
+            .judged(room.and_then(|room| room.saturated) == Some(true));
     }
 }
 
@@ -96,10 +144,10 @@ fn taken_half(machine: &Machine, now: Timestamp) -> Option<bool> {
 }
 
 /// What `here` does of its `cells` where its pressure moves nothing,
-/// for `why`: a carry, where its pressure can be felt
-/// and half its cores have been busy for [`HOT_FOR`], or nothing,
-/// saying beside `why` since when they have been where that is
-/// shorter.
+/// for `why`: a carry, where its pressure can be felt and half its
+/// cores have been busy for [`HOT_FOR`] or it has had more work
+/// than cores at [`SATURATED_FOR`] looks on end, or nothing, saying
+/// beside `why` how far short of either it is.
 pub(super) fn choose(
     here: &Here,
     cells: &[Cell],
@@ -112,8 +160,20 @@ pub(super) fn choose(
         .machines
         .iter()
         .any(|load| load.machine == here.name && load.stall.is_some());
-    match history.crowd.since().filter(|_| felt) {
-        Some(_) if history.crowd.held(now) => carry(here, cells, reading, history, now),
+    let crowd = &history.crowd;
+    if !felt {
+        return nothing(why);
+    }
+    if crowd.carries(now) {
+        return carry(here, cells, reading, history, now);
+    }
+    if crowd.saturated > 0 {
+        return nothing(format!(
+            "{why}; and it has had more work than cores for {} look, not {SATURATED_FOR} on end",
+            crowd.saturated
+        ));
+    }
+    match crowd.since() {
         Some(since) => nothing(format!(
             "{why}; and half its cores have been busy only since {since}, not {} minutes",
             HOT_FOR.as_mins()
@@ -138,7 +198,8 @@ fn spare(machine: &Machine, reading: &Reading, now: Timestamp) -> bool {
 
 /// The machines `here` may carry to: those with room while it is over,
 /// as the watch holds it and in `reading` itself, or with space while
-/// half its cores have been busy for [`HOT_FOR`] ([`spare`]); peers
+/// half its cores have been busy for [`HOT_FOR`] or it has more work
+/// than cores ([`Crowd::carries`], [`spare`]); peers
 /// or workers that declare they take carries and that `here` names,
 /// whose facts in `reading` aren't too old to place by, and none a
 /// session came from within the hour. [`carry`] then leaves out those
@@ -169,7 +230,7 @@ pub(super) fn peers(
             .any(|flag| matches!(flag, Flag::Stale { machine } if machine == name))
     };
     let held = reading.held.as_deref().unwrap_or_default();
-    let crowded = history.crowd.held(now);
+    let crowded = history.crowd.carries(now);
     here.machines
         .iter()
         .filter(|machine| {

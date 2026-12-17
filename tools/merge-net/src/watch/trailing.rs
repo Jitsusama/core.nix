@@ -37,7 +37,7 @@ use serde_json::json;
 
 use super::settling::{Job, Settler};
 use super::{
-    Outcome, World, attempt, failed_twice, listed_on_main, newest_known, owner_of, stalled,
+    Outcome, World, attempt, failed_twice, listed_on_main, newest_known, over, owner_of, stalled,
 };
 use crate::green::Came;
 use crate::state::{State, now, short};
@@ -146,7 +146,8 @@ pub fn passed_round(
     head: &str,
     (behind, ran): (&[String], &[String]),
 ) {
-    state.say(&said(head, behind, &world.elsewhere(head)));
+    let passed = said(head, behind, &world.elsewhere(head));
+    state.say(&over::beside(state, head, passed));
     let asked = |broken: &[String]| gone(world, head, broken);
     crate::green::passed_round(state, head, (behind, ran), &asked);
 }

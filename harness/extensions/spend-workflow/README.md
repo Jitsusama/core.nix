@@ -386,8 +386,93 @@ eight hours old as if they were current. So a pi also keeps it:
   writes the ledger cuts it back to that when a write starts it again
   from its top. Before, it kept the size of the largest pass that
   ever went through it.
-- The run store beside the ledger, `runs.db`, is neither shrunk nor
-  swept: the spend watch reads it whole.
+- The run store beside the ledger, `runs.db`, is neither shrunk,
+  swept nor shed: the spend watch reads it whole.
+
+### Shedding What Is Old
+
+The ledger kept every row it was ever given, and at home that came to
+6.86 GB on 16 December 2026, most of it November's calls and turns,
+against a bound of 4 GiB for the file and its log. No program reads a
+call past thirty days or a turn past sixty (asked of each reader on
+16 December), so those go ([`shed.ts`](shed.ts), over the ledger's own
+`shed.ts`):
+
+- **Calls past thirty days**: tool calls, the calls one tool made to
+  another and dropped calls' marks. The table `calls_shed` keeps how
+  many calls of each tool each day held, and how many failed.
+- **Turns past sixty days** are rolled: one row a day, session, model,
+  kind and quest stands for them in `turns`, their tokens and cost
+  summed and `rolled` saying how many turns it is. Totals and spend by
+  model, session, kind, day, repo and quest read as they did. What
+  goes is the turn itself: a rolled row has no document, thinking
+  level, run or cache facts, so spend by document or thinking level
+  shows it in the unnamed slice, and `misses`, `cycles`, `runs` and
+  `compaction_moments` hold nothing older, and a run that began
+  before the sixty days reads from its first kept turn. Turns with no
+  cost are rolled apart from those with one, so how many had none
+  holds. A day is the machine's own, and a rolled row is stamped at
+  that day's noon by the machine's own clock.
+- **A row whose time reads as no day** (a log entry with none is kept
+  with an empty one) is never shed and never turned away.
+- **Never shed**: a session, a rolled row, a day's counts, and a
+  session's days said from another machine.
+- **A shed row does not come back.** The time rows were shed before is
+  kept in `shed_marks`, moved with the first rows it speaks for, and
+  a trigger on each table ignores an insert older than its mark, so a
+  log read whole again adds nothing, on older code too. The cost: a
+  log older than the mark that the ledger first meets after a
+  shedding adds nothing either, and nothing says so. The session logs
+  still hold every row: indexing them into a new ledger gives all of
+  them again.
+- **In pieces.** Each table is walked from its lowest rowid, 2,000
+  rows at a time. A piece is read, written to the capture, then taken
+  in one transaction with what it leaves, so the write lock is held
+  for one piece: 224 ms at the longest, 52 ms on average, shedding
+  267,000 of 400,000 calls on a cloud machine, against the five
+  seconds a writer waits. Each row taken costs about 5 KB of writes,
+  since every index's page it stood on is written again. The walk ends at
+  the first piece of rows all young enough to keep, so a row out of
+  time's order behind it waits until the rows before it are old too.
+- **Captured first.** A piece's rows are written to
+  `ledger-shed/<time>.jsonl.gz` beside the ledger, a line a row under
+  its table's name, and are on the disk before they are taken. A
+  capture goes thirty days after it was written.
+- **In one place**, the daily measure's unit, after its report: in the
+  background slice, its memory bound, in no session, five minutes at
+  the most, the rest left to the next morning. It takes nothing by
+  itself until a first run by hand has shed and left its record in
+  `ledger-shed.json`; a refusal's record or a failure's alone opens
+  nothing: `node scripts/shed-ledger.ts [--shrink] [--minutes N]`.
+- **A copy first**: `--dir FOLDER --agree` sheds a ledger copied to
+  another folder and reads its sums on either side: the whole, and
+  spend by model, day, session, kind, repo and hypha, with the rows
+  old enough to take. It ends 1 where a sum came apart by a cent or a
+  turn, so a real ledger is shed only after its copy agreed.
+- **It refuses** without room beside the ledger for three times what
+  the ledger keeps and 256 MiB, saying the figure, and leaves the
+  ledger to a pass that holds the keepers' lease.
+- **It pauses at a piece's end** ([`shed-stops.ts`](shed-stops.ts))
+  when the kernel's reclaim has given up on a node, when the apps'
+  memory stalled more than 100,000 us in the minute before, or when
+  the apps' disk wait over ten seconds passes twice what it was in the
+  five minutes before the run, which is as far back as the kernel
+  keeps it. The record says why.
+- **`ledger-shed.json`** says the last run: the times shed before,
+  each table's rows, pieces and lock time, the file and log before
+  and after, the capture, the room, the process's peak memory and
+  bytes written, the three stops as last read, and `overBound` where
+  the ledger keeps more than 4 GiB with everything old enough shed.
+  A run refused or failed since adds `refused` or `failed` to it, with
+  why, and the next whole run takes that away. Lock time is counted
+  from when a piece had the lock, not from when it began to wait.
+- **A shrink at its end** only when a run by hand asks, once the walk
+  is whole, whatever share of the file is free. Where it stalled the
+  apps' memory more than 10,000 us it writes `ledger-shrink-held.json`,
+  and the keeper's own shrink stays off until that file is removed.
+- The reports over calls (`repeats`, `regret`, `verify`) and the
+  payback's replay say the day they reach back to, and the total says
+  the day turns stand rolled before.
 - A grown log is read from where the last pass stopped. Beside the
   ledger, `ledger-resume/` keeps, for each log a pass read, the byte
   it stopped after and what its scan knew there. A pass trusts that
@@ -562,6 +647,9 @@ dependency, and it is DuckDB doing the retrospecting either way.
   current and registers `/budget`, over
   `lib/internal/spend/spend-watch-budgets.ts` and
   `lib/internal/spend/claude-plan.ts`.
+- `shed.ts`: one run of the ledger's shedding, its room, lease,
+  capture and record; `shed-stops.ts`: what pauses it on its machine;
+  `shed-said.ts`: what a report says of it.
 - `bound.ts`: what the keeper's pass does to keep the ledger's folder
   within a bound; `shrink.ts` decides when the ledger's file is
   rewritten without its free pages and says what that did, over the

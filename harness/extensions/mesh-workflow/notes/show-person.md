@@ -235,7 +235,12 @@ window is refused before anything is kept
 ([`look-only-window.ts`](../tools/look-only-window.ts)). Joel met
 four such rows in an hour on 16 December 2026 ("my look list sent
 me here, what is up?"), each leading to a session with nothing
-addressed to him. Two lays made them. A look of kind `terminal`
+addressed to him. Choices that give him nothing to choose, one
+alone or several whose follows all say one thing, ask nothing
+back either: such a look is laid without them, as the read it is,
+or refused where a read would be, and its session is told how a
+press that grants something is asked, with the no beside it. Two
+lays made the rows. A look of kind `terminal`
 with no choices is refused on every machine. And on a machine
 whose looks cross as wants, a look with no choices is refused
 where his launcher opens nothing of it where he reads it, by the

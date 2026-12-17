@@ -36,7 +36,7 @@ fn a_home_mark_is_a_mark_however_its_key_is_written() {
         assert_eq!(
             asked(&documents, PLAN),
             Ok(Document::Kept(Kept::Home)),
-            "a quest opening {front:?} keeps its documents home"
+            "a hypha opening {front:?} keeps its documents home"
         );
         assert!(
             kept_home(dir.path(), KESTRL),
@@ -81,7 +81,7 @@ fn a_home_mark_below_its_key_is_read_from_the_next_line_alone() {
         let (dir, _documents) = kept(front, HOVERS);
         assert!(
             kept_home(dir.path(), KESTRL),
-            "a quest opening {front:?} keeps its documents home"
+            "a hypha opening {front:?} keeps its documents home"
         );
     }
     for front in [
@@ -149,7 +149,7 @@ fn a_home_mark_is_read_in_the_front_matter_a_person_sees() {
         assert_eq!(
             asked(&documents, PLAN),
             Ok(Document::Kept(Kept::Home)),
-            "a quest opening {front:?} keeps its documents home"
+            "a hypha opening {front:?} keeps its documents home"
         );
         assert!(
             kept_home(dir.path(), KESTRL),
@@ -225,7 +225,7 @@ fn a_home_mark_read_before_the_opening_was_read_as_seen_is_read_still() {
         assert_eq!(
             asked(&documents, PLAN),
             Ok(Document::Kept(Kept::Home)),
-            "a quest opening {front:?} keeps its documents home"
+            "a hypha opening {front:?} keeps its documents home"
         );
         assert!(
             kept_home(dir.path(), KESTRL),
@@ -476,7 +476,7 @@ fn a_document_its_hypha_names_that_cant_be_opened_is_never_said_to_be_unnamed() 
         .got("tern", KESTRL, PLAN)
         .expect("its plan")
         .record;
-    let unread = Err("the quest store can't be read now; ask again".to_owned());
+    let unread = Err("the store of hyphae can't be read now; ask again".to_owned());
     let closed = |path: &std::path::Path, mode: u32| {
         fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("its leave set");
     };
@@ -510,11 +510,11 @@ fn a_quest_the_index_doesnt_hold_is_logged_by_no_spelling_of_its_askers() {
     let documents = Documents::of(Some(dir.path().to_owned()), index);
     assert_eq!(
         documents.got("tern", KESTRL, PLAN),
-        Err("this node's store holds that quest and its index doesn't; ask again".to_owned())
+        Err("this node's store holds that hypha and its index doesn't; ask again".to_owned())
     );
     assert_eq!(
         crate::lines::said(),
-        ["mycelium: tern asked for a document of a quest its index doesn't hold"],
+        ["mycelium: tern asked for a document of a hypha its index doesn't hold"],
         "the id is its asker's spelling until the index holds it"
     );
 }
@@ -548,7 +548,7 @@ fn an_ask_whose_read_doesnt_end_is_told_to_ask_again_and_its_turn_is_held_until_
             .expect("an ask is answered while its read is held");
         assert_eq!(
             slow,
-            Err("the quest store is slow to answer; ask again".to_owned()),
+            Err("the store of hyphae is slow to answer; ask again".to_owned()),
             "an ask whose read doesn't end is answered, and waits on no store for good"
         );
         assert_eq!(
@@ -559,7 +559,7 @@ fn an_ask_whose_read_doesnt_end_is_told_to_ask_again_and_its_turn_is_held_until_
         assert_eq!(
             crate::lines::said(),
             [
-                "mycelium: tern asked for a document the quest store was slow to give, and was \
+                "mycelium: tern asked for a document the store of hyphae was slow to give, and was \
                  told to ask again"
             ],
             "and the log says who was told so, naming nothing it asked for"
@@ -572,12 +572,12 @@ fn an_ask_whose_read_doesnt_end_is_told_to_ask_again_and_its_turn_is_held_until_
             .expect("an ask is answered while its read is held");
         assert_eq!(
             slow,
-            Err("the quest store is slow to answer; ask again".to_owned())
+            Err("the store of hyphae is slow to answer; ask again".to_owned())
         );
         assert_eq!(
             crate::lines::said().last().map(String::as_str),
             Some(
-                "mycelium: tern asked for a quest's record the quest store was slow to give, \
+                "mycelium: tern asked for a hypha's record the store of hyphae was slow to give, \
                  and was told to ask again"
             ),
             "a record is said as a record"
