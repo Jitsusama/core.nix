@@ -2085,11 +2085,11 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 		`${own}/commondir`,
 		`${own}/gitdir`,
 		`${own}/HEAD`,
-		`${home}/world/git/HEAD`,
-		`${home}/world/git/config`,
-		`${home}/world/git/objects/`,
-		`${home}/world/git/worktrees/zone/config.worktree`,
-		`${home}/world/git/worktrees/zone/index`,
+		`${home}/wharf/git/HEAD`,
+		`${home}/wharf/git/config`,
+		`${home}/wharf/git/objects/`,
+		`${home}/wharf/git/worktrees/zone/config.worktree`,
+		`${home}/wharf/git/worktrees/zone/index`,
 		`${home}/notes/.git/config`,
 		`${home}/notes/.git/hooks/`,
 		`${home}/notes/.git/objects/`,
@@ -2872,7 +2872,7 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 	it("keeps src and world read-only, each git folder there but what a commit writes", () => {
 		const at = (flag: string, path: string) =>
 			args.findIndex((arg, index) => arg === flag && args[index + 1] === path);
-		for (const top of [`${home}/src`, `${home}/world`]) {
+		for (const top of [`${home}/src`, `${home}/wharf`]) {
 			expect(
 				at("--ro-bind", top),
 				`${top} is read-only over the home's writable bind`,
@@ -2881,7 +2881,7 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 		for (const objects of [
 			`${home}/src/repo/.git/objects`,
 			`${home}/src/github.com/org/deep/.git/objects`,
-			`${home}/world/git/objects`,
+			`${home}/wharf/git/objects`,
 		]) {
 			expect(
 				at("--bind", objects),
@@ -2953,7 +2953,7 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 	});
 
 	it("binds the session's own worktree folder back writable from a read-only worktrees folder, its settings still read-only", () => {
-		const zone = `${home}/world/git/worktrees/zone`;
+		const zone = `${home}/wharf/git/worktrees/zone`;
 		const inWorld = fenceArgs(
 			{
 				home,
@@ -2967,7 +2967,7 @@ describe("what the fence keeps from the person's own keys, devices and repositor
 			inWorld.findIndex(
 				(arg, index) => arg === flag && inWorld[index + 1] === path,
 			);
-		const worktrees = at("--ro-bind", `${home}/world`);
+		const worktrees = at("--ro-bind", `${home}/wharf`);
 		const back = at("--bind", zone);
 		const settings = at("--ro-bind", `${zone}/config.worktree`);
 		expect(worktrees, "world is writable").toBeGreaterThan(-1);

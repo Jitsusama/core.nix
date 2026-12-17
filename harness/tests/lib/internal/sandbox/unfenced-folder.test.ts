@@ -350,17 +350,17 @@ describe("a working folder the sandbox won't let commands write", () => {
 		});
 		mkdirSync(join(at, "src/github.com/org/repo/sub"), { recursive: true });
 		mkdirSync(join(at, "src/a/b/c/d/repo/.git"), { recursive: true });
-		mkdirSync(join(at, "world/area"), { recursive: true });
-		mkdirSync(join(at, "world/trees/t/src/.git"), { recursive: true });
-		mkdirSync(join(at, "world/trees/t/src/area"), { recursive: true });
+		mkdirSync(join(at, "wharf/area"), { recursive: true });
+		mkdirSync(join(at, "wharf/trees/t/src/.git"), { recursive: true });
+		mkdirSync(join(at, "wharf/trees/t/src/area"), { recursive: true });
 		for (const above of [
 			"src",
 			"src/github.com",
 			"src/github.com/org",
 			"src/a/b/c/d",
-			"world",
-			"world/area",
-			"world/trees/t",
+			"wharf",
+			"wharf/area",
+			"wharf/trees/t",
 		]) {
 			expect(
 				unfencedFolder(join(at, above), at, ASKED, place),
@@ -369,7 +369,7 @@ describe("a working folder the sandbox won't let commands write", () => {
 		}
 		for (const below of [
 			"src/github.com/org/repo/sub",
-			"world/trees/t/src/area",
+			"wharf/trees/t/src/area",
 		]) {
 			expect(
 				unfencedFolder(join(at, below), at, ASKED, place),
@@ -377,7 +377,7 @@ describe("a working folder the sandbox won't let commands write", () => {
 			).toBeUndefined();
 		}
 		expect(
-			unfencedFolder(join(at, "world/trees/t/src"), at, ASKED, place),
+			unfencedFolder(join(at, "wharf/trees/t/src"), at, ASKED, place),
 		).toContain("holds its repository's git folder");
 		expect(
 			unfencedFolder(join(at, "SRC/github.com"), at, ASKED, {

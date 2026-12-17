@@ -33,7 +33,8 @@
  * - **No startup files:** the settings and startup files that run code
  *   as the person later (`READ_ONLY`) are read-only, from this command
  *   and from pi's own file tools (`../sandbox/sandbox-files.ts`).
- * - **No repositories of its making:** `~/src` and `~/world`, where the
+ * - **No repositories of its making:** `~/src` and the folder a
+ *   place's trees are reached through from a home, where the
  *   repositories pi runs git in outside the fence live, are read-only
  *   but for the session's own tree and what a commit writes in each git
  *   folder (`GIT_WRITTEN`), so no command plants a repository, a
@@ -74,6 +75,7 @@
 
 import { basename, dirname, join, relative, sep } from "node:path";
 import { ROOM_STEER_INBOXES } from "../../mesh/worker-socket.ts";
+import { roomLayout } from "../room/layout.ts";
 import { gitFolderAt, keptUnder, namedBare } from "../sandbox/git-under.ts";
 import type { MachineGrants } from "../sandbox/machine-grants.ts";
 import { loginCompileRoots } from "./compile-cache-place.ts";
@@ -104,7 +106,7 @@ import { renderNodeArgs } from "./fence-gpu.ts";
 import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
 import {
 	cachesWithin,
-	REPOSITORY_HOMES,
+	ownRepositoryHomes,
 	readOnlyEntry,
 	readOnlyPaths,
 	repositoryHomes,
@@ -507,7 +509,7 @@ function workingEntry(place: FencePlace): string | undefined {
 	if (!place.cwd) return undefined;
 	const first = relative(place.home, place.cwd).split(sep)[0] ?? "";
 	if (first === "" || first === ".." || !browsed(first)) return undefined;
-	const kept = REPOSITORY_HOMES.some(
+	const kept = ownRepositoryHomes(roomLayout(place.home)).some(
 		({ where, kept }) => kept && where === first,
 	);
 	return kept ? undefined : first;
@@ -1610,7 +1612,7 @@ export function nixDoor(
 /**
  * Whether an absolute path lies where the fence keeps pi's own file
  * tools from writing: a read-only path, the runtime folder, another
- * quest's scratch, shared or temporary folder, `src` and `world` but the session's own tree
+ * quest's scratch, shared or temporary folder, a kept repository home but the session's own tree
  * there (its `.git` file aside), the work broker's trees and records
  * but the trees the session may write (their `.git` files aside), a
  * browsed entry of the home folder but the one the session works in, or

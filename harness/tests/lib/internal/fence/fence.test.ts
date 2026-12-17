@@ -735,7 +735,7 @@ describe("pi's file tools in a fenced session", () => {
 		const checkout = join(home, "src/repo");
 		mkdirSync(checkout, { recursive: true });
 		expect(refusal("write", join(checkout, "file.ts"))).toContain(
-			"under ~/src and ~/world",
+			"under ~/src and ~/wharf",
 		);
 		expect(refusal("read", join(checkout, "file.ts"))).toBeUndefined();
 	});

@@ -3,7 +3,7 @@
  * what's written there is read later outside every sandbox: the home
  * folder's startup files, a repository's git folder, the records a
  * machine's mycelium node trusts, and the code pi's host compiled for
- * the next one, the folders in ~/src and ~/world outside a repository's
+ * the next one, the folders in a kept repository home outside a repository's
  * work (but for pi-fence on Linux, whose bubblewrap keeps them read-only),
  * every path in the home folder the agent fence hides or keeps read-only,
  * npm's and Docker's configs among them, wherever their links lead,

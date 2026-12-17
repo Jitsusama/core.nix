@@ -9,6 +9,7 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
+import { type RoomLayout, roomLayout } from "../room/layout.ts";
 import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
 import { FENCE_FOLDER, READ_ONLY } from "./fence-read-only.ts";
 import {
@@ -207,17 +208,45 @@ export function readOnlyPaths(home: string): string[] {
 /**
  * Folders that may hold repositories, and how many levels down: the
  * home folder's own entries, `src` as deep as `src/github.com/org/repo`
- * and a level more, and `world`. `src` and `world` are kept read-only
- * inside, so no command can make a repository there, and only theirs
- * count as guarded: a command can still make a git folder in a hidden
- * entry of the home folder, or the browsed one its session works in,
- * and write its settings before the fence ever guards them.
+ * and a level more, and the folder a place's trees are reached through
+ * from a home, where its config tells a path to them
+ * (`../workplace/room.ts`): the one folder beside `src` a carry lays
+ * a checkout's tree in (`../carry/arrival-place.ts`), so the two read
+ * one layout and can't differ. `src` and that folder are kept
+ * read-only inside, so no command can make a repository there, and
+ * only theirs count as guarded: a command can still make a git folder
+ * in a hidden entry of the home folder, or the browsed one its session
+ * works in, and write its settings before the fence ever guards them.
  */
-export const REPOSITORY_HOMES = [
+export function ownRepositoryHomes(
+	layout: Pick<RoomLayout, "link">,
+): readonly OwnHome[] {
+	const [through] = layout.link ?? [];
+	return through === undefined
+		? EVERY_PLACES
+		: [...EVERY_PLACES, { where: through, depth: 1, kept: true }];
+}
+
+/** A folder under home that may hold repositories, as its name there. */
+interface OwnHome {
+	readonly where: string;
+	readonly depth: number;
+	readonly kept: boolean;
+}
+
+/** The home folder's own entries and `src`, which every place has. */
+const EVERY_PLACES: readonly OwnHome[] = [
 	{ where: "", depth: 1, kept: false },
 	{ where: "src", depth: 4, kept: true },
-	{ where: "world", depth: 1, kept: true },
-] as const;
+];
+
+/** The folders under home kept read-only for their repositories, as `~/NAME`. */
+export function keptHomesSaid(home: string): string {
+	return ownRepositoryHomes(roomLayout(home))
+		.filter(({ kept }) => kept)
+		.map(({ where }) => `~/${where}`)
+		.join(" and ");
+}
 
 /** A folder that may hold repositories, how deep, and whether it is kept read-only. */
 export interface RepositoryHome {
@@ -236,7 +265,7 @@ export function repositoryHomes(
 	named: readonly string[] = namedRepositoryHomes(home),
 ): RepositoryHome[] {
 	return [
-		...REPOSITORY_HOMES.map(({ where, depth, kept }) => ({
+		...ownRepositoryHomes(roomLayout(home)).map(({ where, depth, kept }) => ({
 			top: join(home, where),
 			depth,
 			kept,

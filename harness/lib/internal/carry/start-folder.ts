@@ -242,11 +242,15 @@ function liesApart(real: string, places: StartPlaces): string | undefined {
 		return "It is the home folder, or holds it, whose files are the person's own and no carry's to take.";
 	}
 	// A room's trees are reached from home through a link, and the
-	// folder that link lies in holds the checkouts they are cut from.
-	const parts = roomTreesLink();
-	const link = parts === undefined ? undefined : join(places.home, ...parts);
-	for (const through of link === undefined ? [] : [dirname(link), link]) {
-		const root = leadsTo(through);
+	// folder its first part names holds the checkouts they are cut
+	// from, as the carry's own roots have it (`checkoutRoots`).
+	const [first, ...rest] = roomTreesLink() ?? [];
+	const through =
+		first === undefined
+			? []
+			: [join(places.home, first), join(places.home, first, ...rest)];
+	for (const reached of through) {
+		const root = leadsTo(reached);
 		if (root !== undefined && within(real, root)) {
 			return "It lies in the folder a room's shared trees are reached through, where a carry takes a tree by the work tool's record of it and never by a session's folder.";
 		}

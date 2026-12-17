@@ -478,8 +478,8 @@ describe("the fence's guarded git folders", () => {
 			"src/v/w/x/y/z",
 			"src/.hidden/r",
 			"src/a/inner",
-			"world/r",
-			"world/r2/deeper",
+			"wharf/r",
+			"wharf/r2/deeper",
 			"elsewhere/r",
 		];
 		for (const where of places) {
@@ -497,7 +497,7 @@ describe("the fence's guarded git folders", () => {
 		// A repository in another entry of the home folder is guarded by
 		// the fence but counts for nothing: a command can make one there.
 		const kept = (git: string) =>
-			["src", "world"].some((top) => git.startsWith(join(home, top, "/")));
+			["src", "wharf"].some((top) => git.startsWith(join(home, top, "/")));
 		for (const git of candidates) {
 			expect(guardsGitFolder(git, home), git).toBe(
 				listed.has(git) && kept(git),

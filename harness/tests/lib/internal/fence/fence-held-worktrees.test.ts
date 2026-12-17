@@ -45,8 +45,8 @@ const harness: HeldWorktree = {
 	gitFolder: `${home}/src/harness/.git/worktrees/worktree-harness`,
 };
 const world: HeldWorktree = {
-	tree: `${home}/world/trees/w-zone/src`,
-	gitFolder: `${home}/world/git/worktrees/src221`,
+	tree: `${home}/wharf/trees/w-zone/src`,
+	gitFolder: `${home}/wharf/git/worktrees/src221`,
 };
 const disk = diskOf([
 	`${start}/.git/HEAD`,
@@ -58,8 +58,8 @@ const disk = diskOf([
 	`${harness.gitFolder}/commondir`,
 	`${harness.gitFolder}/gitdir`,
 	`${harness.tree}/.git`,
-	`${home}/world/git/HEAD`,
-	`${home}/world/git/objects/`,
+	`${home}/wharf/git/HEAD`,
+	`${home}/wharf/git/objects/`,
 	`${world.gitFolder}/HEAD`,
 	`${world.gitFolder}/commondir`,
 	`${world.gitFolder}/gitdir`,
@@ -110,17 +110,17 @@ describe("a worktree the session holds but doesn't stand in", () => {
 		}
 	});
 
-	it("is writable under ~/world, for commands and pi's file tools alike, but its .git file", () => {
+	it("is writable under ~/wharf, for commands and pi's file tools alike, but its .git file", () => {
 		expect(
 			at("--bind", world.tree),
 			"the World tree isn't bound back over world's read-only bind",
-		).toBeGreaterThan(at("--ro-bind", `${home}/world`));
+		).toBeGreaterThan(at("--ro-bind", `${home}/wharf`));
 		const refuses = (path: string) => fenceRefusesWrite(path, place, disk);
 		expect(
 			{
 				file: refuses(`${world.tree}/areas/x.rb`),
 				gitFile: refuses(`${world.tree}/.git`),
-				otherTree: refuses(`${home}/world/trees/w-other/src/x.rb`),
+				otherTree: refuses(`${home}/wharf/trees/w-other/src/x.rb`),
 				checkout: refuses(`${home}/src/harness/file.ts`),
 			},
 			"what pi's write tool may write",
