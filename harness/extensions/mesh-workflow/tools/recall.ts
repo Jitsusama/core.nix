@@ -21,6 +21,7 @@ import {
 	type Necromass,
 	necromassOf,
 } from "../../../lib/internal/quest/sessions/necromass.ts";
+import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import { CHEMOSENSE_PATIENCE_MS } from "../../../lib/mesh/chemosense.ts";
 import {
 	LONGEST_WORD,
@@ -489,12 +490,19 @@ export async function recallForNeed(
  * says its need: a journey that only speaks of the key, as a count's
  * own does of every pain, holds nothing. One a cell is on now comes
  * first. It ends on the record, and on the cell only for what the
- * record lacks, since every machine that counts the pain reads it. It
+ * record lacks, since every machine that counts the pain reads it.
+ *
+ * A pain that hurts again after its hypha ended shows the mend did
+ * not hold, so a hypha that ended with no cell on it holds nothing
+ * where `met`, the day the pain was last met, is later than the day
+ * its record last changed. A record says a day and no hour, so one
+ * met on the day its hypha ended is held until the next; and another
+ * machine's node says neither status nor day, so its hypha holds. It
  * reads as long as {@link recallForNeed} does.
  */
 export async function heldByKey(
 	at: Local,
-	key: string,
+	{ key, met }: { readonly key: string; readonly met?: string },
 	present: readonly Presence[],
 	now: number = Date.now(),
 ): Promise<string | undefined> {
@@ -513,10 +521,16 @@ export async function heldByKey(
 		hypha: string;
 		title: string | undefined;
 		status: string | undefined;
+		updated?: string;
 	}[] = [
 		...found.holders
 			.filter(({ lines }) => lines.some(({ place }) => place === "summary"))
-			.map(({ hypha, title, status }) => ({ hypha, title, status })),
+			.map(({ hypha, title, status, updated }) => ({
+				hypha,
+				title,
+				status,
+				...(updated === undefined ? {} : { updated }),
+			})),
 		...found.far
 			.filter(({ row }) => row.document === "README.md")
 			.map(({ row }) => ({
@@ -525,12 +539,21 @@ export async function heldByKey(
 				status: undefined,
 			})),
 	];
-	const held = near.map((one) => ({
-		...one,
-		on: (cells.get(one.hypha) ?? [])
-			.flatMap(({ addresses }) => addresses.slice(0, 1))
-			.filter((address) => !mine.has(address)),
-	}));
+	const held = near
+		.map((one) => ({
+			...one,
+			on: (cells.get(one.hypha) ?? [])
+				.flatMap(({ addresses }) => addresses.slice(0, 1))
+				.filter((address) => !mine.has(address)),
+		}))
+		.filter(
+			({ on, status, updated }) =>
+				on.length > 0 ||
+				!isSealedStatus(status) ||
+				met === undefined ||
+				updated === undefined ||
+				met <= updated,
+		);
 	const holder = held.find(({ on }) => on.length > 0) ?? held[0];
 	if (holder === undefined) return undefined;
 	const tag = holder.hypha.slice(holder.hypha.lastIndexOf("-") + 1);

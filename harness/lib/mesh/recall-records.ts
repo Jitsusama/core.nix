@@ -84,6 +84,9 @@ const JOURNEY_ENTRY = /^[-*]\s+\*\*(\d{4}-\d{2}-\d{2})[^*]*\*\*:?\s*/;
  */
 const STATUS = /^status:[ \t]*([a-z][a-z-]{0,23})[ \t]*$/m;
 
+/** The day a quest's record says it last changed: a date and no more. */
+const UPDATED = /^updated:[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*$/m;
+
 /** What the records here hold that may say a need. */
 export interface RecordsRead {
 	/** The quests with a block that may say a thing of the need. */
@@ -236,10 +239,12 @@ function parted(text: string): { front: string; body: string } {
 function readmeRead(text: string): {
 	title: string;
 	status?: string;
+	updated?: string;
 	blocks: { place: RecallPlace; text: string }[];
 } {
 	const { front, body } = parted(text);
 	const status = STATUS.exec(front)?.[1];
+	const updated = UPDATED.exec(front)?.[1];
 	let title = "";
 	let place: RecallPlace = "summary";
 	const blocks: { place: RecallPlace; text: string }[] = [];
@@ -258,7 +263,12 @@ function readmeRead(text: string): {
 		else if (/^summary$/i.test(named)) place = "summary";
 		else place = "document";
 	}
-	return { title, ...(status === undefined ? {} : { status }), blocks };
+	return {
+		title,
+		...(status === undefined ? {} : { status }),
+		...(updated === undefined ? {} : { updated }),
+		blocks,
+	};
 }
 
 /** A block as a record's line, a journey's entry with its day apart. */
@@ -334,7 +344,7 @@ async function recordOf(
 	if ("failed" in readme) return readme;
 	pass.bytes += readme.bytes;
 	if (readme.cut) pass.cut = true;
-	const { title, status, blocks } = readmeRead(readme.text);
+	const { title, status, updated, blocks } = readmeRead(readme.text);
 	const lines: RecallLine[] = [
 		{ place: "title", text: title },
 		...keptOf(blocks, pass).map((block) =>
@@ -361,6 +371,7 @@ async function recordOf(
 		hypha,
 		title,
 		...(status === undefined ? {} : { status }),
+		...(updated === undefined ? {} : { updated }),
 		lines,
 	};
 }

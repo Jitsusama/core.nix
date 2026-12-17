@@ -123,9 +123,27 @@ const STARTS_A_CELL: ReadonlySet<string> = new Set(["question", "finding"]);
 /**
  * A pain's id as a machine's count says it in the need it has a session
  * put: the same on every machine for the same refusal, so the hypha a
- * first need of it started is found by it from any other.
+ * first need of it started is found by it from any other. A count may
+ * say after it when the pain was last met, to the minute; the day of
+ * that is read, since a hypha's record says no more than a day.
  */
-const PAIN_KEY = /\bpain-[0-9a-f]{10}\b/u;
+const PAIN_KEY =
+	/\b(pain-[0-9a-f]{10})\b(?: met (\d{4}-\d{2}-\d{2})T\d{2}:\d{2}Z)?/gu;
+
+/**
+ * The pain `said` carries a key of, with the day it was last met where
+ * any saying of that key gives one: an about may say the key bare and
+ * the text beside it say when.
+ */
+function painOf(
+	said: string,
+): { readonly key: string; readonly met?: string } | undefined {
+	const all = [...said.matchAll(PAIN_KEY)];
+	const key = all[0]?.[1];
+	if (key === undefined) return undefined;
+	const met = all.find((one) => one[1] === key && one[2] !== undefined)?.[2];
+	return { key, ...(met === undefined ? {} : { met }) };
+}
 
 /** What `to` says once a need in it is read, or why it may not be sent. */
 export type NeedRead =
@@ -225,13 +243,13 @@ export async function needRead(
 	let asked: Promise<string | undefined> | undefined;
 	const holderOfPain = (): Promise<string | undefined> => {
 		if (asked !== undefined) return asked;
-		const key = STARTS_A_CELL.has(params.intent)
-			? PAIN_KEY.exec(`${written} ${params.text}`)?.[0]
+		const pain = STARTS_A_CELL.has(params.intent)
+			? painOf(`${written} ${params.text}`)
 			: undefined;
 		asked =
-			key === undefined
+			pain === undefined
 				? Promise.resolve(undefined)
-				: heldByKey(at, key, standing.present, now);
+				: heldByKey(at, pain, standing.present, now);
 		return asked;
 	};
 	// One pain was put from three machines in seven hours and started a

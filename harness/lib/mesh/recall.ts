@@ -57,6 +57,8 @@ export interface RecallRecord {
 	readonly title: string;
 	/** Its status, as its record says it. */
 	readonly status?: string;
+	/** The day its record last changed, as its record says it. */
+	readonly updated?: string;
 	readonly lines: readonly RecallLine[];
 }
 
@@ -73,6 +75,8 @@ export interface Holder {
 	readonly hypha: string;
 	readonly title: string;
 	readonly status?: string;
+	/** The day its record last changed, where its record says one. */
+	readonly updated?: string;
 	/** The need's words its passages say, in the need's order. */
 	readonly says: readonly string[];
 	/** Its passages that say most of the need, best first. */
@@ -283,6 +287,7 @@ export function recalled(
 			hypha: record.hypha,
 			title: record.title,
 			...(record.status === undefined ? {} : { status: record.status }),
+			...(record.updated === undefined ? {} : { updated: record.updated }),
 			says: units.filter((unit) => says.has(unit)),
 			lines: kept.map((one) => one.line),
 			share: Math.min(1, Math.max(...weighed.map((one) => one.sum)) / whole),
