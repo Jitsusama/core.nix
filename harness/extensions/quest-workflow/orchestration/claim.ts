@@ -373,7 +373,7 @@ export function claimKeeper(
 		const what =
 			claim === "forget"
 				? "forget its orchestration"
-				: `claim ${claim.heads} and ${claim.quests.length} quests below it`;
+				: `claim ${claim.heads} and ${claim.quests.length} hyphae below it`;
 		const how = told.kind === "refused" ? "refused" : "wasn't asked";
 		say(
 			`quest-workflow: session ${session} couldn't ${what}: the node ${how}, ${told.why}`,

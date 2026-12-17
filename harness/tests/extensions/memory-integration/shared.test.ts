@@ -42,7 +42,7 @@ const WRITTEN = "2026-12-02T09:00:00.000Z";
 const TOKEN = `github_pat_${"a1B2c3D4".repeat(4)}`;
 /** What a quest's log is told where the record of holds wasn't written. */
 const UNRECORDED =
-	"What the drop rule held of this quest's notes was not recorded: the record of holds can't be written. The next reading or sharing of them on this machine tries again.";
+	"What the drop rule held of this hypha's notes was not recorded: the record of holds can't be written. The next reading or sharing of them on this machine tries again.";
 
 /** A session whose log's last quest entry names `quest`, or none. */
 function sessionOn(quest: string | undefined): ExtensionContext {
@@ -97,7 +97,7 @@ beforeEach(async () => {
 	root = mkdtempSync(join(tmpdir(), "sharing-"));
 	questDir = join(root, QUEST);
 	mkdirSync(questDir);
-	writeFileSync(join(questDir, "README.md"), "# A Quest\n");
+	writeFileSync(join(questDir, "README.md"), "# A Hypha\n");
 	store = await openMemoryStore(":memory:");
 	logged = [];
 	held = [];
@@ -147,7 +147,7 @@ function fileOf(
 
 const ctx = sessionOn(QUEST);
 
-describe("a session's writing of its quest's notes", () => {
+describe("a session's writing of its hypha's notes", () => {
 	it("says nothing of a write that went well, and logs nothing", async () => {
 		await store.retain({ scope: SCOPE, text: "kept here" });
 
@@ -166,10 +166,10 @@ describe("a session's writing of its quest's notes", () => {
 		).toEqual([]);
 	});
 
-	it("names the facts that hold the notes back and why, logs it to the quest once while it stands, and records each hold once", async () => {
+	it("names the facts that hold the notes back and why, logs it to the hypha once while it stands, and records each hold once", async () => {
 		const first = await store.retain({ scope: SCOPE, text: `one ${TOKEN}` });
 		const second = await store.retain({ scope: SCOPE, text: `two ${TOKEN}` });
-		const says = `This quest's notes are held back from its other machines: facts #${first.id}, #${second.id} hold what must not leave this machine (a credential). Invalidate each with memory_edit and retain each again without that; until then none of this quest's notes are shared.`;
+		const says = `This hypha's notes are held back from its other machines: facts #${first.id}, #${second.id} hold what must not leave this machine (a credential). Invalidate each with memory_edit and retain each again without that; until then none of this hypha's notes are shared.`;
 
 		expect(await sharing.share(store, ctx)).toBe(says);
 		expect(await sharing.share(store, ctx), "said at every write").toBe(says);
@@ -193,7 +193,7 @@ describe("a session's writing of its quest's notes", () => {
 		});
 		await store.retain({ scope: SCOPE, text: "kept here" });
 		const says =
-			"This quest's notes for other machines were not written: it names no machine.";
+			"This hypha's notes for other machines were not written: it names no machine.";
 
 		expect(await renamed.share(store, ctx)).toBe(says);
 		named = true;
@@ -221,14 +221,14 @@ describe("a session's writing of its quest's notes", () => {
 			chmodSync(join(questDir, "attachments"), 0o755);
 			expect(unheard, "a write nobody hears doesn't spend it").toBeUndefined();
 			expect(first).toBe(
-				"This quest's record is read-only on this machine, so what is retained here stays on this machine: it is not shared with the quest's other machines.",
+				"This hypha's record is read-only on this machine, so what is retained here stays on this machine: it is not shared with the hypha's other machines.",
 			);
 			expect(second, "not at every fact the session keeps").toBeUndefined();
 			expect(logged).toEqual([]);
 		},
 	);
 
-	it("still says what went wrong where the quest's log can't be written", async () => {
+	it("still says what went wrong where the hypha's log can't be written", async () => {
 		const unlogged = sharingWith({
 			log: () => {
 				throw new Error("EROFS: read-only file system");
@@ -239,12 +239,12 @@ describe("a session's writing of its quest's notes", () => {
 		expect(await unlogged.share(store, ctx)).toContain("are held back");
 	});
 
-	it("writes another quest's notes beside that quest's record, saying nothing", async () => {
+	it("writes another hypha's notes beside that hypha's record, saying nothing", async () => {
 		mkdirSync(join(root, OTHER));
-		writeFileSync(join(root, OTHER, "README.md"), "# Another Quest\n");
+		writeFileSync(join(root, OTHER, "README.md"), "# Another Hypha\n");
 		await store.retain({
 			scope: { kind: "quest", id: OTHER },
-			text: "the other quest's",
+			text: "the other hypha's",
 		});
 
 		await sharing.shareQuest(store, OTHER);
@@ -255,13 +255,13 @@ describe("a session's writing of its quest's notes", () => {
 			),
 		).toMatchObject({
 			quest: OTHER,
-			notes: [{ text: "the other quest's", tags: [] }],
+			notes: [{ text: "the other hypha's", tags: [] }],
 		});
 		expect(logged).toEqual([]);
 	});
 });
 
-describe("a session's reading of what its quest's other machines keep", () => {
+describe("a session's reading of what its hypha's other machines keep", () => {
 	it("is each machine's notes, kept out of this machine's store, and logs nothing to the record", async () => {
 		plant("osprey", fileOf("osprey", ["Joel wants parity", "room 4"]));
 
@@ -473,7 +473,7 @@ describe("a session's reading of what its quest's other machines keep", () => {
 			{ name: "notes-from-osprey.json", why: "it isn't JSON" },
 		]);
 		expect(logged).toEqual([
-			"quest: notes-from-osprey.json beside this quest's record was not read: it isn't JSON.",
+			"quest: notes-from-osprey.json beside this hypha's record was not read: it isn't JSON.",
 		]);
 	});
 
@@ -492,7 +492,7 @@ describe("a session's reading of what its quest's other machines keep", () => {
 		);
 		expect(residentNotes(view ?? viewOf([]))).toBeUndefined();
 		expect(logged).toEqual([
-			"quest: notes-from-room-7.json beside this quest's record was not read: it doesn't say when.",
+			"quest: notes-from-room-7.json beside this hypha's record was not read: it doesn't say when.",
 		]);
 	});
 
@@ -538,7 +538,7 @@ describe("a session's reading of what its quest's other machines keep", () => {
 		]);
 	});
 
-	it("does nothing for a session on no quest", async () => {
+	it("does nothing for a session on no hypha", async () => {
 		const off = sharingWith({ record: async () => undefined });
 		await store.retain({ scope: SCOPE, text: "kept here" });
 
@@ -562,11 +562,11 @@ describe("a session's reading of what its quest's other machines keep", () => {
 			}),
 		);
 		expect(await sharing.share(broken, ctx)).toBe(
-			"This quest's notes for other machines were not written: database is locked.",
+			"This hypha's notes for other machines were not written: database is locked.",
 		);
 		expect(logged).toEqual([
 			"quest: No other machine's notes were read: database is locked.",
-			"quest: This quest's notes for other machines were not written: database is locked.",
+			"quest: This hypha's notes for other machines were not written: database is locked.",
 		]);
 	});
 });
@@ -581,7 +581,7 @@ describe("what a write says to the agent", () => {
 
 	it("names one held fact, with no reason where an earlier look alone holds it", () => {
 		expect(sharedSays({ kind: "held", facts: [7], reasons: [] })).toBe(
-			"This quest's notes are held back from its other machines: fact #7 holds what must not leave this machine. Invalidate it with memory_edit and retain it again without that; until then none of this quest's notes are shared.",
+			"This hypha's notes are held back from its other machines: fact #7 holds what must not leave this machine. Invalidate it with memory_edit and retain it again without that; until then none of this hypha's notes are shared.",
 		);
 	});
 
@@ -599,16 +599,16 @@ describe("what a write says to the agent", () => {
 
 	it("says why notes that are too much are not shared, and that their file now says only that", () => {
 		expect(sharedSays({ kind: "too-much", why: "there are too many" })).toBe(
-			"This quest's notes are not shared with its other machines, whose copy now says only that: there are too many.",
+			"This hypha's notes are not shared with its other machines, whose copy now says only that: there are too many.",
 		);
 	});
 
 	it("says why notes that can't be written, or fell behind, were not written", () => {
 		expect(
 			sharedSays({ kind: "unwritable", why: "no room", readOnly: false }),
-		).toBe("This quest's notes for other machines were not written: no room.");
+		).toBe("This hypha's notes for other machines were not written: no room.");
 		expect(sharedSays({ kind: "behind" })).toBe(
-			"This quest's notes for other machines were not written: other sessions of the quest wrote them each time this one looked, so they may not hold what this session keeps until its next write.",
+			"This hypha's notes for other machines were not written: other sessions of the hypha wrote them each time this one looked, so they may not hold what this session keeps until its next write.",
 		);
 	});
 });
@@ -626,7 +626,7 @@ describe("another machine's notes in the resident prompt", () => {
 		const said = residentNotes(view);
 
 		expect(said).toBe(
-			"This quest's sessions on 2 other machines keep 5 notes of their own, read-only here and not shown here: read them with memory_recall before re-deriving what they may hold.",
+			"This hypha's sessions on 2 other machines keep 5 notes of their own, read-only here and not shown here: read them with memory_recall before re-deriving what they may hold.",
 		);
 		for (const notes of view.from) {
 			expect(said, "no machine's name").not.toContain(notes.machine);
@@ -642,7 +642,7 @@ describe("another machine's notes in the resident prompt", () => {
 		]);
 
 		expect(residentNotes(viewOf([planted]))).toBe(
-			"This quest's sessions on 1 other machine keep 1 note of their own, read-only here and not shown here: read them with memory_recall before re-deriving what they may hold.",
+			"This hypha's sessions on 1 other machine keep 1 note of their own, read-only here and not shown here: read them with memory_recall before re-deriving what they may hold.",
 		);
 	});
 
@@ -651,12 +651,12 @@ describe("another machine's notes in the resident prompt", () => {
 		const withheld = notesOf("room-7", [], { withheld: "too-much" });
 
 		expect(residentNotes(viewOf([held]))).toBe(
-			"1 other machine holds its notes for this quest back; memory_recall says why.",
+			"1 other machine holds its notes for this hypha back; memory_recall says why.",
 		);
 		expect(
 			residentNotes(viewOf([held, withheld, notesOf("room-8", ["kept"])])),
 		).toBe(
-			"This quest's sessions on 1 other machine keep 1 note of their own, read-only here and not shown here: read them with memory_recall before re-deriving what they may hold. 2 other machines hold their notes for this quest back; memory_recall says why.",
+			"This hypha's sessions on 1 other machine keep 1 note of their own, read-only here and not shown here: read them with memory_recall before re-deriving what they may hold. 2 other machines hold their notes for this hypha back; memory_recall says why.",
 		);
 		expect(residentNotes(viewOf([notesOf("osprey", [])]))).toBeUndefined();
 		expect(residentNotes(viewOf([]))).toBeUndefined();
@@ -748,11 +748,11 @@ describe("another machine's notes in a recall", () => {
 		);
 
 		expect(recalledNotes(view, { query: "anything", limit: 20 })).toEqual({
-			view: "osprey's file holds this quest's notes back: a fact there must not leave that machine.\n\nroom-7's file holds none of its notes: they are more than a file may hold.",
+			view: "osprey's file holds this hypha's notes back: a fact there must not leave that machine.\n\nroom-7's file holds none of its notes: they are more than a file may hold.",
 			records: [],
 			elided: false,
 			trailer:
-				"notes-from-mars.json beside this quest's record was not read: it isn't JSON.\n3 more files named as notes were not read either.",
+				"notes-from-mars.json beside this hypha's record was not read: it isn't JSON.\n3 more files named as notes were not read either.",
 		});
 	});
 });

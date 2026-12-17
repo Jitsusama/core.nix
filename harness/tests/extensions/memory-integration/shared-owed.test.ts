@@ -24,10 +24,10 @@ const SCOPE = { kind: "quest", id: QUEST } as const;
 const TOKEN = `github_pat_${"a1B2c3D4".repeat(4)}`;
 /** What a quest's log is told where the record of holds wasn't written. */
 const UNRECORDED =
-	"What the drop rule held of this quest's notes was not recorded: the record of holds can't be written. The next reading or sharing of them on this machine tries again.";
+	"What the drop rule held of this hypha's notes was not recorded: the record of holds can't be written. The next reading or sharing of them on this machine tries again.";
 /** What it is told where the store couldn't say what it owes the record. */
 const UNASKED =
-	"What this machine's memory owes the record of holds for this quest couldn't be read: its store didn't answer. A hold it owes stays owed, and the next sharing of the quest's notes on this machine asks again.";
+	"What this machine's memory owes the record of holds for this hypha couldn't be read: its store didn't answer. A hold it owes stays owed, and the next sharing of the hypha's notes on this machine asks again.";
 /** Longer than a read of a store in memory takes, by a wide margin. */
 const STORE_READS_WITHIN_MS = 20;
 /** The sharing is told its quest's record, so the session is asked nothing. */
@@ -43,7 +43,7 @@ beforeEach(async () => {
 	root = mkdtempSync(join(tmpdir(), "sharing-owed-"));
 	questDir = join(root, QUEST);
 	mkdirSync(questDir);
-	writeFileSync(join(questDir, "README.md"), "# A Quest\n");
+	writeFileSync(join(questDir, "README.md"), "# A Hypha\n");
 	store = await openMemoryStore(":memory:");
 	logged = [];
 	held = [];
@@ -69,7 +69,7 @@ function sharingWith(deps: Parameters<typeof createSharing>[0]): Sharing {
 	});
 }
 
-describe("the holds a quest's sharing owes the record of holds", () => {
+describe("the holds a hypha's sharing owes the record of holds", () => {
 	// The round on #2755, B: a fact is marked held once, so the holds a
 	// failed record didn't take were said to be tried again and never were.
 	it("records at its next sharing the holds a record that couldn't be written didn't take", async () => {

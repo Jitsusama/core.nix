@@ -72,8 +72,8 @@ const read = (changes: readonly { url: string; stands?: Stands }[]) =>
 		.map((one) => [one.url, one.stands?.state ?? "unread"])
 		.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
 
-describe("a pass over a quest's changes", () => {
-	it("writes this machine's own beside the quest's record, for another machine to read", () => {
+describe("a pass over a hypha's changes", () => {
+	it("writes this machine's own beside the hypha's record, for another machine to read", () => {
 		keepStanding(own, QUEST, pull(1), mergedOnTrunk(NOON - HOUR));
 
 		pass();
@@ -241,7 +241,7 @@ describe("a pass over a quest's changes", () => {
 			[
 				{
 					name: "changes-from-tern-2.json",
-					why: "it names another quest, or none",
+					why: "it names another hypha, or none",
 				},
 			],
 			[[pull(1), "unread"]],
@@ -263,7 +263,7 @@ describe("a pass over a quest's changes", () => {
 		expect([[...pass().whole], read(ownChanges(own, QUEST))]).toEqual([[], []]);
 	});
 
-	it("does nothing for a quest this machine doesn't hold", () => {
+	it("does nothing for a hypha this machine doesn't hold", () => {
 		keepProposed(own, OTHER, [pull(1)]);
 
 		const { whole } = shareQuestChanges({
@@ -279,7 +279,7 @@ describe("a pass over a quest's changes", () => {
 	});
 
 	// The gathering hands over a quest's name as another machine said it.
-	it("writes nothing for a name that is no quest's id, though a folder answers to it", () => {
+	it("writes nothing for a name that is no hypha's id, though a folder answers to it", () => {
 		const beside = questHeld(root, "beside");
 
 		shareQuestChanges({
@@ -294,7 +294,7 @@ describe("a pass over a quest's changes", () => {
 		expect(readdirSync(join(beside, "attachments"))).toEqual([]);
 	});
 
-	it("writes for a quest whose id opens with the newer of its two prefixes", () => {
+	it("writes for a hypha whose id opens with the newer of its two prefixes", () => {
 		const newer = "HYPH-20261216-SHARE4";
 		const questDir = questHeld(quests, newer);
 		keepProposed(own, newer, [pull(9)]);
@@ -317,7 +317,7 @@ describe("a day's sweep of what a machine keeps", () => {
 	const sweep = (now: number) =>
 		shareEveryQuests({ ownChanges: own, quests, machine: "kestrel", now });
 
-	it("says every quest's changes beside its record once a UTC day, whoever asks", () => {
+	it("says every hypha's changes beside its record once a UTC day, whoever asks", () => {
 		const otherDir = questHeld(quests, OTHER);
 		keepProposed(own, QUEST, [pull(1)]);
 		keepProposed(own, OTHER, [pull(2)]);
@@ -349,7 +349,7 @@ describe("a day's sweep of what a machine keeps", () => {
 
 	// A cell that only read or reviewed proposed nothing, and its row at
 	// home stayed in part for want of its machine's word.
-	it("says a quest whose sessions ran here proposed nothing, where this machine keeps its sessions", () => {
+	it("says a hypha whose sessions ran here proposed nothing, where this machine keeps its sessions", () => {
 		const otherDir = questHeld(quests, OTHER);
 		seatKept(questDir, "kestrel");
 		seatKept(otherDir, "osprey");

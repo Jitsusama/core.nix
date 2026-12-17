@@ -32,7 +32,7 @@ afterEach(disposeAll);
 const WATCHED = ["own", "seen", "leaving"];
 
 /** What kept a claimed tree on a branch no remote holds before. */
-const CLAIMED = "its quest claims it, and no remote holds its branch";
+const CLAIMED = "its hypha claims it, and no remote holds its branch";
 
 /** A record's line of `tree`, whose one session ended as `by` says. */
 function line(
@@ -352,7 +352,7 @@ describe("a sweep told which claimed trees the node counts spent", () => {
 		expect(existsSync(tree), "the tree is taken").toBe(false);
 	});
 
-	it("keeps a freed tree a stash was made on, as its quest's claim always did", async () => {
+	it("keeps a freed tree a stash was made on, as its hypha's claim always did", async () => {
 		const { tree, sweep } = await claimedAndLeft();
 		writeFileSync(join(tree, "notes.txt"), "set aside\n");
 		await git(tree, "stash", "push", "-q", "--include-untracked");
@@ -365,7 +365,7 @@ describe("a sweep told which claimed trees the node counts spent", () => {
 		expect(outcome.kept).toEqual([
 			{
 				path: tree,
-				why: "its quest claims it and a stash was made on it, which exists nowhere else",
+				why: "its hypha claims it and a stash was made on it, which exists nowhere else",
 			},
 		]);
 	});
@@ -480,7 +480,7 @@ describe("a sweep told which claimed trees the node counts spent", () => {
 		expect(failed, "the records failed as the sweep ran").toBe(true);
 		expect(outcome.taken).toEqual([]);
 		expect(outcome.kept.find((one) => one.path === tree)?.why).toBe(
-			"its quest claims it again: its record couldn't be read again: the records folder went away",
+			"its hypha claims it again: its record couldn't be read again: the records folder went away",
 		);
 		expect(existsSync(tree), "the tree stands").toBe(true);
 	});
@@ -509,7 +509,7 @@ describe("a sweep told which claimed trees the node counts spent", () => {
 		expect(outcome.kept).toEqual([
 			{
 				path: tree,
-				why: "its quest claims it again: its records here name other sessions than the node was asked of",
+				why: "its hypha claims it again: its records here name other sessions than the node was asked of",
 			},
 		]);
 		expect(existsSync(tree), "the tree stands").toBe(true);

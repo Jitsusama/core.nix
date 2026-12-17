@@ -140,11 +140,11 @@ describe("tree-adopt", () => {
 		// takes it, the machine by name, and what the quest's carry needs.
 		const here = thisMachine();
 		expect(adopted.message).toBe(
-			`Adopted tree at ${realpathSync(wt)}; it will not be auto-pruned. Adopting wrote no tree record, and a session's carry takes a tree only by one: unless a tree record on ${here} names this session on it, count on it staying on ${here} when this session is carried to another machine, so push its branch first. What stays goes only with a carry of the whole quest (\`mycelium carry ${state.questId} --to <machine>\`), after the quest's sessions have left ${here}, and only where it is on a branch and has an origin.`,
+			`Adopted tree at ${realpathSync(wt)}; it will not be auto-pruned. Adopting wrote no tree record, and a session's carry takes a tree only by one: unless a tree record on ${here} names this session on it, count on it staying on ${here} when this session is carried to another machine, so push its branch first. What stays goes only with a carry of the whole hypha (\`mycelium carry ${state.questId} --to <machine>\`), after the hypha's sessions have left ${here}, and only where it is on a branch and has an origin.`,
 		);
 		if (!again.ok) throw new Error(again.guidance);
 		expect(again.message, "said at the adoption alone").toBe(
-			`Tree at ${realpathSync(wt)} is already tracked on this quest.`,
+			`Tree at ${realpathSync(wt)} is already tracked on this hypha.`,
 		);
 	});
 

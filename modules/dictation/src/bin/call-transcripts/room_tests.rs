@@ -324,6 +324,69 @@ fn a_room_free_already_is_made_with_nothing_asked() {
 }
 
 #[test]
+fn a_room_isnt_begun_under_the_least_free_the_machine_names() {
+    // Cache enough to make it, and too little free to begin.
+    let mut memory = Stood::with(GIB, 20 * GIB);
+    memory.least = 1340 * MIB;
+    assert_eq!(
+        made(16 * GIB, &mut memory),
+        Rooted::Short(
+            "the summarizer waits for 1340 MiB free before it makes room, and 1024 MiB is"
+                .to_owned()
+        ),
+        "root began a room with 1024 MiB free on a machine that names 1340, or said \
+         it otherwise than short, which costs the summary no round"
+    );
+    assert!(memory.asked.is_empty(), "cache was asked for all the same");
+    // At the least it names the room is made, and one free already is
+    // held to none.
+    let mut memory = Stood::with(1340 * MIB, 20 * GIB);
+    memory.least = 1340 * MIB;
+    assert_eq!(made(16 * GIB, &mut memory), Rooted::Made);
+    let mut memory = Stood::with(18 * GIB, 0);
+    memory.least = 32 * GIB;
+    assert_eq!(made(16 * GIB, &mut memory), Rooted::Made);
+    // A figure that can't be read begins none.
+    let mut memory = Stood::with(4 * GIB, 20 * GIB);
+    memory.unread_least = Some("it says \"lots\"".to_owned());
+    assert_eq!(
+        made(16 * GIB, &mut memory),
+        Rooted::Short(
+            "the summarizer makes no room, the least memory free one begins with not read: \
+             it says \"lots\""
+                .to_owned()
+        )
+    );
+    assert_eq!(memory.asked, [] as [u64; 0]);
+}
+
+#[test]
+fn the_machine_is_held_to_the_least_free_it_is_told() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("memory.reclaim"), "").unwrap();
+    fs::write(dir.path().join("meminfo"), "MemFree: 1048576 kB\n").unwrap();
+    stat(dir.path(), 8 * GIB);
+    let mut machine = machine_in(dir.path(), Vec::new());
+    machine.least = Ok(1340 * MIB);
+    assert_eq!(
+        machine.round(4 * GIB),
+        Rooted::Short(
+            "the summarizer waits for 1340 MiB free before it makes room, and 1024 MiB is"
+                .to_owned()
+        )
+    );
+    assert_eq!(
+        fs::read_to_string(dir.path().join("memory.reclaim")).unwrap(),
+        "",
+        "the machine's cache was asked for under the least free it names"
+    );
+    assert!(
+        machine.waits.is_empty() && !dir.path().join("asked").exists(),
+        "a making that wasn't begun said an ask or marked a round"
+    );
+}
+
+#[test]
 fn a_room_the_machines_idle_cache_cant_reach_is_short_with_nothing_asked() {
     let mut memory = Stood::with(2 * GIB, 13 * GIB);
     assert_eq!(

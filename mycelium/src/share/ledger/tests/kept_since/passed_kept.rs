@@ -207,6 +207,40 @@ fn a_file_of_lines_passed_over_later_takes_the_place_of_the_one_kept() {
     );
 }
 
+// What is kept is the file the read passed lines of over: one put in
+// its place since, as a hand outside mycelium may, held none of them.
+#[test]
+fn lines_put_in_the_place_of_those_passed_over_are_taken_away_and_kept_by_none() {
+    let (other, ledgers, _) = with_a_line_unread(0);
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let staged = other.path().join("staged.since");
+    fs::write(&staged, "{\"follows\":0}\n").expect("another file of lines written");
+    fs::rename(staged, lines_at(other.path())).expect("put in the place of the one read");
+    let plan = "record/PLAN.md";
+    held.ledger.files.insert(plan.to_owned(), holding("new"));
+    held.keep().expect("kept");
+    drop(held);
+    assert_eq!(
+        (
+            lines_at(other.path()).exists(),
+            aside_at(other.path()).exists()
+        ),
+        (false, false),
+        "no lines stand beside the whole just written, and no file is kept as passed over"
+    );
+    assert_eq!(
+        crate::lines::said_holding(QUEST),
+        Vec::<String>::new(),
+        "of which the log is told nothing"
+    );
+    let anew = on_disk(other.path(), QUEST);
+    assert_eq!(
+        (anew.files.get(NOTES), anew.files.get(plan)),
+        (Some(&holding("two")), Some(&holding("new"))),
+        "and the whole holds what was read and what was kept"
+    );
+}
+
 #[test]
 fn an_end_takes_the_file_of_lines_passed_over_away_with_the_ledger() {
     let (other, ledgers, _) = with_a_line_unread(0);

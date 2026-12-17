@@ -44,11 +44,11 @@ fn a_session_would_go_to_a_busier_machine_where_the_idlest_has_a_work_disk_nearl
     let realm = [
         skiff,
         with_left("tern", 4.6, 149),
-        with_left("osprey", 20.0, 150),
+        with_left("osprey", 20.0, 151),
     ];
     assert_eq!(
         first_look(&realm, &[cell("s1")])["empties"],
         json!([would_go("s1", "osprey")]),
-        "osprey, busier, has three tenths of its work disk left, so S1 would go there"
+        "osprey, busier, has a GiB over three tenths of its work disk left, so S1 would go there"
     );
 }

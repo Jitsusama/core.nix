@@ -3,11 +3,14 @@
 //! Long because every case makes its round on the one stand-in machine
 //! built here, its mycelium and its programs, which a split would have
 //! to pass from file to file. What a node's silence is given is in
-//! round/silences.rs, a part of this file's own.
+//! round/silences.rs and what a host's daemon that may be starting is
+//! in round/waking.rs, each a part of this file's own.
 
 mod common;
 #[path = "round/silences.rs"]
 mod silences;
+#[path = "round/waking.rs"]
+mod waking;
 
 use std::cell::Cell;
 use std::fs;
@@ -107,6 +110,9 @@ struct Machine {
     /// What keeps its rounds coming, where a case is of the reader
     /// saying itself.
     kept: Option<Kept>,
+    /// How far apart its rounds come, where a case is of a reader that
+    /// says nothing of itself and is told so.
+    apart: Option<u64>,
     /// How long each round's clock says it ran: no time at all, so
     /// what is said of how often is the wait alone however loaded the
     /// builder, unless a case is of a slow round.
@@ -126,6 +132,7 @@ impl Machine {
             reading: Patience::default().reading,
             asking: Patience::default().asking,
             kept: None,
+            apart: None,
             ran: Duration::ZERO,
         }
     }
@@ -183,6 +190,7 @@ impl Machine {
                 ..Patience::default()
             },
             kept: self.kept,
+            apart: self.apart,
             clock,
         }
         .make(&mut notes);

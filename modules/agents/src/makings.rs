@@ -17,6 +17,10 @@ pub struct Makings {
     /// Those the floor between makings would have held, made ahead of
     /// it (floor.rs).
     ahead: u32,
+    /// Those that made every record, and not only what a watch is told
+    /// of at once (floor.rs): what the cut of 2026-12-16 keeps few,
+    /// read here since the minute's line is silent under its floor.
+    whole: u32,
     took: Duration,
     longest: Duration,
 }
@@ -30,20 +34,23 @@ impl Makings {
             count: 0,
             idle: 0,
             ahead: 0,
+            whole: 0,
             took: Duration::ZERO,
             longest: Duration::ZERO,
         }
     }
 
     /// Counts a making that `took` so long, the records served after it
-    /// read against those before among it, whether any `moved`, and
+    /// read against those before among it, whether any `moved`,
     /// whether it ran `ahead` of the floor, which would have held it:
     /// for Joel's ask, the launcher opening, or something of his
-    /// desktop's, a file's or an inbox's that moved.
-    pub fn made(&mut self, took: Duration, moved: bool, ahead: bool) {
+    /// desktop's, a file's or an inbox's that moved; and whether it
+    /// was `whole`.
+    pub fn made(&mut self, took: Duration, moved: bool, (ahead, whole): (bool, bool)) {
         self.count += 1;
         self.idle += u32::from(!moved);
         self.ahead += u32::from(ahead);
+        self.whole += u32::from(whole);
         self.took += took;
         self.longest = self.longest.max(took);
     }
@@ -51,9 +58,10 @@ impl Makings {
     /// What the journal hears at `now`, once [`SAID_EVERY`] has passed
     /// since the last was said and any were made, counting afresh from
     /// then: how many, what share of the thread they took, the longest,
-    /// how many moved no record, and how many ran ahead of the floor,
+    /// how many moved no record, how many ran ahead of the floor,
     /// which says whether it holds: an hour of the fleet alone is 3,600
-    /// makings at most, and each more than that ran ahead.
+    /// makings at most, and each more than that ran ahead; and how many
+    /// made every record.
     pub fn said(&mut self, now: Instant) -> Option<String> {
         let over = now.saturating_duration_since(self.since);
         if over < SAID_EVERY {
@@ -63,13 +71,14 @@ impl Makings {
         (was.count > 0).then(|| {
             format!(
                 "agents: {} makings of the rows in {} min took {:.1}% of its thread, the longest \
-                 {} ms; {} moved no record, {} ran ahead of the floor",
+                 {} ms; {} moved no record, {} ran ahead of the floor, {} made every record",
                 was.count,
                 over.as_secs() / 60,
                 100.0 * was.took.as_secs_f64() / over.as_secs_f64(),
                 was.longest.as_millis(),
                 was.idle,
-                was.ahead
+                was.ahead,
+                was.whole
             )
         })
     }
@@ -84,14 +93,14 @@ mod tests {
         let start = Instant::now();
         let mut makings = Makings::from(start);
         let ms = Duration::from_millis;
-        makings.made(ms(60), true, false);
-        makings.made(ms(150), false, true);
-        makings.made(ms(90), true, true);
+        makings.made(ms(60), true, (false, true));
+        makings.made(ms(150), false, (true, false));
+        makings.made(ms(90), true, (true, true));
         let early = makings.said(start + SAID_EVERY / 2);
         let hour = makings.said(start + SAID_EVERY);
         let next = start + SAID_EVERY;
         let none = makings.said(next + SAID_EVERY + SAID_EVERY);
-        makings.made(ms(36_000), true, false);
+        makings.made(ms(36_000), true, (false, false));
         let late = makings.said(next + SAID_EVERY + SAID_EVERY + SAID_EVERY);
         assert_eq!(
             (early, hour, none, late),
@@ -99,13 +108,13 @@ mod tests {
                 None,
                 Some(
                     "agents: 3 makings of the rows in 60 min took 0.0% of its thread, the longest \
-                     150 ms; 1 moved no record, 2 ran ahead of the floor"
+                     150 ms; 1 moved no record, 2 ran ahead of the floor, 2 made every record"
                         .to_owned()
                 ),
                 None,
                 Some(
                     "agents: 1 makings of the rows in 60 min took 1.0% of its thread, the longest \
-                     36000 ms; 0 moved no record, 0 ran ahead of the floor"
+                     36000 ms; 0 moved no record, 0 ran ahead of the floor, 0 made every record"
                         .to_owned()
                 ),
             ),

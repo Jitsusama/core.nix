@@ -27,9 +27,20 @@ one need, with no turn of its model and nobody's word
   session that started again judges by the same count, and judges
   nothing while more than a twentieth of them can't be read.
 - **The need:** a finding in fixed words that only the cell's
-  address and the two counts fill, about the cell's quest title and
-  declared subjects, with the cell itself named among those the
-  need passes over. Routing then takes the cell's own hold of a word
+  address and its counts fill: what it was put and by how many
+  cells, the median, and how much of it asks something of the cell
+  (a question or a finding) against how much is news. It asks its
+  taker first for what feeds the flood, said once to the cell and
+  to whoever's rule or habit sends the most, and only then for
+  work a waiting question names: on 16 December a cell started for
+  a lead's need found 87 of the hour's 110 were reports asking
+  nothing, sent by a rule of the lead's own, which the lead took
+  away eighteen minutes after the strain was sensed. No cell could
+  have taken any of that load. The need is about the cell's hypha
+  title, its stated mission and its declared subjects: that lead's
+  title named work it had left, and its need went to two cells of
+  that work before a cell was started. The cell itself is named
+  among those the need passes over. Routing then takes the cell's own hold of a word
   for nothing, so the need goes to another cell that works on some
   of it, found from the cell's own ties, and never comes back as its
   own. The line kept of the need, and the words its taker reads,
