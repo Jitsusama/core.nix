@@ -1,11 +1,14 @@
 //! How long each act on a session took, step by step: every carry,
 //! resume and fork a node or its commands finish keeps one JSON line in
 //! a day's file of the node's `timings` folder, so the slowest step is
-//! read from what happened rather than guessed. `mycelium timings` reads
+//! read from what happened rather than guessed. An armed node keeps a
+//! line the same way for each machine it starts or stops, from its
+//! asking on. `mycelium timings` reads
 //! them back as how many there were, and how long each act and each of
 //! its steps took at the middle, the ninetieth and the worst.
 //!
-//! A line names its subject by id alone, a quest's or a session's, never
+//! A line names its subject by id alone, a quest's or a session's, or by
+//! a machine's name, never
 //! a brief or a folder's words, since the log is read by whoever reads
 //! the node's state. Lines are appended one whole write each, from a
 //! blocking task or a command, never the node's own thread, and the days
@@ -41,7 +44,8 @@ pub fn millis(took: Duration) -> u64 {
     u64::try_from(took.as_millis()).unwrap_or(u64::MAX)
 }
 
-/// The acts on a session that are timed.
+/// The acts that are timed: those on a session, and a node's start
+/// and stop of a machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Act {
@@ -57,6 +61,11 @@ pub enum Act {
     /// A carried session's work taken out of the handover where it
     /// arrives, as `pi-carry arrive` lays it down.
     Arrive,
+    /// A stopped machine started by an armed node, from its asking
+    /// to the machine's first work.
+    Start,
+    /// A machine stopped by an armed node.
+    Stop,
 }
 
 /// How long one step of an act took.
@@ -76,7 +85,7 @@ pub struct Record {
     /// What was done.
     pub act: Act,
     /// What it was done to, by id alone: a carry's quest, a resume's or
-    /// a fork's session.
+    /// a fork's session, a start's or a stop's machine by its name.
     pub subject: String,
     /// The machine it was done from.
     pub from: String,
@@ -204,6 +213,8 @@ fn act_name(act: Act) -> &'static str {
         Act::Fork => "fork",
         Act::Handover => "handover",
         Act::Arrive => "arrive",
+        Act::Start => "start",
+        Act::Stop => "stop",
     }
 }
 
@@ -331,12 +342,13 @@ pub fn summary(records: &[Record]) -> Vec<ActSpread> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use serde_json::json;
 
     use super::*;
 
-    fn took(step: &str, ms: u64) -> Took {
+    /// `step` as a line holds it, having taken `ms`.
+    pub(crate) fn took(step: &str, ms: u64) -> Took {
         Took {
             step: step.to_owned(),
             ms,

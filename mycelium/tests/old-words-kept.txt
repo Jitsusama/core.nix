@@ -126,6 +126,7 @@ src/node/sensing/tests/waited.rs room how many more a line of sensing can take
 src/node/starts.rs room when there is space for a start
 src/node/stops.rs ROOM how much more a list can take
 src/node/stops.rs room how much more a list can take
+src/node/stops_starts/tests/timed.rs room how much more a machine can take
 src/node/tests/agent_machines.rs Rooms the request's earlier word, still answered
 src/node/tests/agent_machines.rs rooms an answer's earlier key and a file's earlier name
 src/node/tests/begun_later.rs room how much more a machine can take
