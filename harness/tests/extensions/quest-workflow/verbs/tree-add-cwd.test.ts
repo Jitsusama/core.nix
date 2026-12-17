@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,6 +14,7 @@ import {
 	clearTreeProviders,
 	registerBuiltinTreeProviders,
 } from "../../../../lib/core/tree/index.ts";
+import { addedTreesRead } from "../../../../lib/internal/quest/workspace/added-tree.ts";
 import { treesHeldByNow } from "../../../../lib/internal/work-records.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { freshRepo, git } from "../../../support/git-fixture.ts";
@@ -60,11 +67,12 @@ describe("tree-add from a repo subdirectory", () => {
 	});
 });
 
-// A carry takes the trees the work tool's records name its session on,
-// and leaves one only its hypha's README lists: so a tree is written
-// down for the session that added it, as it is added.
+// A hypha's last session to leave takes a tree its README lists only
+// where a record of this machine's names who holds it: so a tree is
+// written down for the session that added it, as it is added, apart
+// from the trees the work tool's records say that session holds.
 describe("tree-add writes the tree down", () => {
-	it("names the session that added it in the work tool's records", async () => {
+	it("names the session that added it in a record of its own, and in none of the work tool's", async () => {
 		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		const created = await handle(state, fakePi(), fakeCtx(tmpRoot), {
 			action: "create",
@@ -86,7 +94,11 @@ describe("tree-add writes the tree down", () => {
 		const tree = added.details?.tree as { path: string } | undefined;
 
 		expect(tree?.path, "the tree it answered").toBeTypeOf("string");
-		expect(await treesHeldByNow(id)).toEqual([tree?.path]);
+		expect(addedTreesRead()).toContainEqual({
+			path: realpathSync(tree?.path ?? ""),
+			sessions: [id],
+		});
+		expect(await treesHeldByNow(id)).toEqual([]);
 	});
 });
 
