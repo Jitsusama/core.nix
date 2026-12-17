@@ -461,3 +461,72 @@ fn a_clearing_that_cant_be_kept_clears_nothing() {
         "a clearing that can't be kept cleared"
     );
 }
+
+/// What he answered is in no file, so it outlasts a start of the
+/// daemon only by the sealed hand-over his answers owed go by
+/// (owed.rs): handed back, the record says it again, and with
+/// nothing handed back, as past a log-out, it says all but that. One
+/// handed back for a record he cleared since is served by nothing.
+#[test]
+fn what_he_answered_outlasts_a_start_by_the_sealed_hand_over_alone() {
+    let path = scratch("handed");
+    let (mut kept, _) = Kept::read_with(&path, None);
+    let mut line = asked("question");
+    line["answers"] = Value::Null;
+    answer_in(&mut kept, &line, json!({"other": "the blue key"}));
+    let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
+    let _ = served(&mut kept, &[], Heard::Without, NOON + 31_000);
+    assert_eq!(kept.to_give(NOON + 31_000).len(), 1, "no words were handed");
+    let _ = kept.given("SKIFF", &Gave::Refused("SKIFF takes no talk".to_owned()));
+    let whole = record(
+        &line,
+        "SKIFF takes no talk",
+        NOON + 31_000,
+        ("answerWords", "the blue key"),
+    );
+    let said = kept.answers_said();
+    assert_eq!(
+        said["ungiven"],
+        json!([{"key": whole["key"], "words": "the blue key"}]),
+        "what he answered isn't among what the manager is handed"
+    );
+    let after = |answers: Option<&Value>| {
+        let (read, lines) = Kept::read_with(&path, answers);
+        let said = |one: &Value| one["answerWords"].clone();
+        (lines, read.ungiven().records().iter().map(said).collect())
+    };
+    assert_eq!(
+        (after(Some(&said)), after(None)),
+        (
+            (Vec::new(), vec![json!("the blue key")]),
+            (Vec::new(), vec![Value::Null])
+        ),
+        "a daemon started again, handed what he answered back and handed nothing, each \
+         as (the journal's lines, what each record says he typed)"
+    );
+    let key = whole["key"].as_str().unwrap_or("").to_owned();
+    assert_eq!(kept.ungiven().cleared(&[key]).ok(), Some(1));
+    assert_eq!(
+        after(Some(&said)),
+        (Vec::new(), Vec::new()),
+        "what he answered, handed back for a record he cleared, is served"
+    );
+}
+
+/// What he chose goes the same way, by its label.
+#[test]
+fn what_he_chose_outlasts_a_start_by_its_label() {
+    let path = scratch("handed-label");
+    let (mut kept, _) = Kept::read_with(&path, None);
+    let gate = asked("approval");
+    answer_in(&mut kept, &gate, json!({"value": "yes"}));
+    let let_go = NOON + YES_STANDS_MS + 2;
+    let _ = kept.heard(&[], |_| Heard::Without, let_go);
+    let said = kept.answers_said();
+    let (read, _) = Kept::read_with(&path, Some(&said));
+    assert_eq!(
+        read.ungiven().records(),
+        [record(&gate, OLD_YES, let_go, ("answerLabel", "Yes"))],
+        "what he chose isn't said again past a start of the daemon"
+    );
+}
