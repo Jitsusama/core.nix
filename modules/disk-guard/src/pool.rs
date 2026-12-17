@@ -140,11 +140,38 @@ pub fn apfs_container(kind: &str, from: &str) -> Option<u64> {
         .then_some(container | 1 << 63)
 }
 
+/// How a machine names the folders on the way to a mount.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Named {
+    /// As a Mac does: a folder of its data volume by either of its
+    /// two names, and any name whatever the case of its letters from
+    /// A to Z, since a Mac's disk most often tells none apart.
+    Mac,
+    /// As a Linux machine does: each by its one name, as spelled.
+    Linux,
+}
+
+impl Named {
+    /// Whether two names are one to such a machine.
+    fn alike(self, one: &std::ffi::OsStr, other: &std::ffi::OsStr) -> bool {
+        match self {
+            Self::Mac => one.eq_ignore_ascii_case(other),
+            Self::Linux => one == other,
+        }
+    }
+}
+
+/// How this machine names them.
+#[cfg(target_os = "macos")]
+const NAMED: Named = Named::Mac;
+#[cfg(target_os = "linux")]
+const NAMED: Named = Named::Linux;
+
 /// The names `path` passes from the root down. A Mac reaches the
 /// folders of its data volume from its root too, `/Users` and
 /// `/System/Volumes/Data/Users` being one folder, so a path that goes
 /// on beneath that volume is named as from the root.
-fn names(path: &Path) -> Vec<&std::ffi::OsStr> {
+fn names(path: &Path, named: Named) -> Vec<&std::ffi::OsStr> {
     let names = path.components().filter_map(|part| match part {
         std::path::Component::Normal(name) => Some(name),
         _ => None,
@@ -152,30 +179,69 @@ fn names(path: &Path) -> Vec<&std::ffi::OsStr> {
     let names: Vec<_> = names.collect();
     let data = ["System", "Volumes", "Data"];
     let on_it = |(name, data): (&&std::ffi::OsStr, &str)| name.eq_ignore_ascii_case(data);
-    if names.len() > data.len() && names.iter().zip(data).all(on_it) {
+    let beneath = names.len() > data.len() && names.iter().zip(data).all(on_it);
+    if beneath && named == Named::Mac {
         names[data.len()..].to_vec()
     } else {
         names
     }
 }
 
-/// The mount among `mounts`, each named by where it is mounted and
-/// whether its filesystem is the machine's own, that serves `path`
-/// from elsewhere: the first such one `path` is on or under, by
-/// either name of a folder on a Mac's data volume. A name is matched
-/// whatever the case of its letters from A to Z, since a Mac's disk
-/// most often tells none apart, and no other letter's: a mount taken
-/// for the machine's own is opened.
+/// The kinds of filesystem a Linux machine reads from a server, or
+/// mounts only when a folder is first opened: an open of one may wait
+/// for a server that is gone. One a program of the machine's serves,
+/// as each of FUSE's is, is taken for such a one whatever it reads
+/// from, since nothing says what that program waits on.
+const AWAY: [&str; 12] = [
+    "nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "virtiofs", "ceph", "afs", "coda", "autofs",
+    "fuse",
+];
+
+/// Each mount `mountinfo` lists, as `/proc/self/mountinfo` reads, in
+/// its order: where it is mounted, and whether its filesystem is the
+/// machine's own, which one of a kind among `AWAY` isn't.
 #[must_use]
-pub fn served<'a>(mounts: &'a [(std::path::PathBuf, bool)], path: &Path) -> Option<&'a Path> {
-    let asked = names(path);
-    let under = |on: &Path| {
-        let on = names(on);
-        let mut alike = on.iter().zip(&asked);
-        on.len() <= asked.len() && alike.all(|(on, ours)| ours.eq_ignore_ascii_case(on))
+pub fn mounts_of(mountinfo: &str) -> Vec<(std::path::PathBuf, bool)> {
+    let each = |line: &str| {
+        // A space within a path is written `\040`, so none holds ` - `.
+        let (mount, filesystem) = line.split_once(" - ")?;
+        let on = crate::accounting::unescaped(mount.split(' ').nth(4)?);
+        let kind = filesystem.split(' ').next()?;
+        let away = AWAY.contains(&kind) || kind.starts_with("fuse.");
+        Some((std::path::PathBuf::from(on), !away))
     };
-    let found = mounts.iter().find(|(on, own)| !own && under(on));
-    found.map(|(on, _)| on.as_path())
+    mountinfo.lines().filter_map(each).collect()
+}
+
+/// The mount among `mounts`, each given in the kernel's order by
+/// where it is mounted and whether its filesystem is the machine's
+/// own, that serves `path` from elsewhere: the first such one `path`
+/// is on or under, its names matched as a machine that names them as
+/// `named` does matches them, and no further: a mount taken for the
+/// machine's own is opened. A mount another was since mounted over at
+/// its own place is out of sight and serves nothing, as a folder
+/// mounted when first opened is once what it waited for is mounted
+/// there.
+#[must_use]
+pub fn served<'a>(
+    mounts: &'a [(std::path::PathBuf, bool)],
+    path: &Path,
+    named: Named,
+) -> Option<&'a Path> {
+    let asked = names(path, named);
+    let places: Vec<_> = mounts.iter().map(|(on, _)| names(on, named)).collect();
+    let within = |on: &[&std::ffi::OsStr], path: &[&std::ffi::OsStr]| {
+        let mut both = on.iter().zip(path);
+        on.len() <= path.len() && both.all(|(on, ours)| named.alike(on, ours))
+    };
+    let serves = |at: usize| {
+        let on = &places[at];
+        let mut later = places[at + 1..].iter();
+        let covered = later.any(|later| later.len() == on.len() && within(on, later));
+        !mounts[at].1 && within(on, &asked) && !covered
+    };
+    let found = (0..mounts.len()).find(|at| serves(*at));
+    found.map(|at| mounts[at].0.as_path())
 }
 
 /// Why a path on a mount served from elsewhere isn't opened, and the
@@ -312,6 +378,23 @@ pub fn mounts() -> io::Result<Vec<(std::path::PathBuf, bool)>> {
     Ok(listed()?.iter().map(each).collect())
 }
 
+/// Each mount the kernel lists, by where it is mounted and whether its
+/// filesystem is the machine's own, as `mounts_of` reads the kernel's
+/// list of them.
+///
+/// # Errors
+///
+/// Where the kernel's list can't be read.
+#[cfg(target_os = "linux")]
+pub fn mounts() -> io::Result<Vec<(std::path::PathBuf, bool)>> {
+    let unlisted = |error: io::Error| {
+        let said = format!("the kernel wouldn't list its mounts: {error}");
+        io::Error::new(error.kind(), said)
+    };
+    let listed = std::fs::read_to_string("/proc/self/mountinfo").map_err(unlisted)?;
+    Ok(mounts_of(&listed))
+}
+
 /// Refuses a path on or under a mount served from elsewhere, as a
 /// network's share or a folder mounted when first opened is, before
 /// anything on the way to it is opened: an open of a mount whose
@@ -322,9 +405,9 @@ pub fn mounts() -> io::Result<Vec<(std::path::PathBuf, bool)>> {
 ///
 /// Where `path` is on such a mount, or the kernel won't list its
 /// mounts.
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub fn unserved(path: &Path) -> io::Result<()> {
-    served(&mounts()?, path).map_or(Ok(()), |mount| Err(away(mount)))
+    served(&mounts()?, path, NAMED).map_or(Ok(()), |mount| Err(away(mount)))
 }
 
 /// On macOS an APFS container counts once, whatever volumes it holds.
@@ -390,13 +473,16 @@ pub fn placed(path: &Path) -> io::Result<Option<u64>> {
 
 /// The pool `path` is on where a count may go through it, read through
 /// one handle taken without following a link: none for a path that is
-/// a link or reached through one.
+/// a link or reached through one. A path on a mount served from
+/// elsewhere is refused before it is looked at, as `unserved` has it.
 ///
 /// # Errors
 ///
-/// Where nothing is there, or it won't say its filesystem.
+/// Where nothing is there, it is served from elsewhere, or it won't
+/// say its filesystem.
 #[cfg(target_os = "linux")]
 pub fn placed(path: &Path) -> io::Result<Option<u64>> {
+    unserved(path)?;
     crate::linux::placed(path)
 }
 

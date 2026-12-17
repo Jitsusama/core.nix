@@ -258,7 +258,7 @@ mod by_night {
             let passed = |root: &Path, disk: u64| {
                 night.done.contains(&disk) || waiting.contains(&disk) || night.asked.contains(root)
             };
-            let Some((root, disk)) = untried(&found.placed, &passed) else {
+            let Some((root, disk)) = untried(&found.placed, &passed, &night.short) else {
                 // A root on no disk, or a link in a root's place, may
                 // be all there is of a disk a count reads.
                 break (found.lost(with.lost), found.declared());
@@ -290,8 +290,12 @@ mod by_night {
                     night.holds(root, with.hears);
                     continue;
                 }
-                One::Kept { disk, spared } => {
-                    night.done.insert(disk);
+                One::Kept { disk: kept, spared } => {
+                    night.done.insert(kept);
+                    // By the look's name for it too, which is the
+                    // one a count cut short was noted under.
+                    night.short.remove(&kept);
+                    night.short.remove(&disk);
                     night.tried.any = true;
                     Some(spared)
                 }
@@ -320,6 +324,9 @@ mod by_night {
                 return (lines, Ended::Moved, night);
             }
             if stopped {
+                if spared.is_none() {
+                    night.short.insert(disk);
+                }
                 return (lines, Ended::Short, night);
             }
         };
@@ -595,8 +602,12 @@ mod by_night {
             let places = (self.processes.join("swaps"), self.state().to_owned());
             // The night a pass left goes on, but one begun most of a
             // day ago or after now, by a clock since set back.
-            let left = self.counts.night.take().filter(|night| !night.stale(now));
-            let night = left.unwrap_or_else(|| Night::beginning(now));
+            let left = self.counts.night.take();
+            // A disk whose count a stop cut short goes last on the
+            // night after too.
+            let short = left.as_ref().map(|night| night.short.clone());
+            let left = left.filter(|night| !night.stale(now));
+            let night = left.unwrap_or_else(|| Night::beginning(now, short.unwrap_or_default()));
             self.counts.began = night.began;
             let unstarted = night.clone();
             let asked = (under, self.config.account.walks);

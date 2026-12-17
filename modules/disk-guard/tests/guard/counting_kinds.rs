@@ -616,9 +616,9 @@ fn a_disk_of_another_kind_is_walked_by_night_where_its_machine_asks_and_its_coun
     let kept = kept(&home.root.join("state"));
     let of: Vec<_> = kept.iter().map(|count| count.walked_of.clone()).collect();
     assert_eq!(
-        of,
-        [Some(root.to_owned())],
-        "the walk's count isn't kept: {:?}",
+        (of, root.starts_with("/proc")),
+        (vec![Some("/proc".into())], true),
+        "the walk's count isn't kept, under the topmost folder of its root's disk: {:?}",
         heard.lock().unwrap()
     );
     let walks = walks(&home, "account");
@@ -704,4 +704,42 @@ fn a_walk_s_line_says_no_read_spared_of_the_roots_it_couldn_t_read() {
         Some(0),
         "a walk of three roots that read two: {walks:?}"
     );
+}
+
+// A look at a root on a share whose server is gone waits as long as
+// the mount does, so one placed there is looked at no further: it is
+// on no disk of this machine's, and lost to none.
+#[test]
+fn a_root_on_a_mount_served_from_elsewhere_is_no_disk_s_and_is_looked_at_no_further() {
+    let home = Home::new();
+    let (config, first, second) = two_roots(&home);
+    let own = first.clone();
+    let (mut guard, heard, asked) = answering(&home, config, move |root| found_on(&own, root));
+    let away = second.clone();
+    let placing: Placing = Arc::new(move |root| {
+        if root.starts_with(&away) {
+            return Err(disk_guard::pool::away(&away));
+        }
+        Ok(Some(OWN))
+    });
+    guard.count_placed_with(placing);
+    let looked = Asked::default();
+    let noted = Arc::clone(&looked);
+    let lost: Lost = Arc::new(move |root| {
+        noted.lock().unwrap().push(root.to_owned());
+        true
+    });
+    guard.count_lost_with(lost);
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    taken_up(&mut guard);
+    assert_eq!(
+        (
+            asked.lock().unwrap().clone(),
+            looked.lock().unwrap().contains(&second)
+        ),
+        (vec![first], false),
+        "a root on a mount served from elsewhere was counted through, or asked whether \
+         it lies where a count reads"
+    );
+    heard_only(&heard, &[]);
 }

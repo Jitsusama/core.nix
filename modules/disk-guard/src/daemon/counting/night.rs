@@ -104,13 +104,19 @@ pub(super) struct Night {
     held: Vec<PathBuf>,
     waits: BTreeSet<PathBuf>,
     passes: usize,
+    /// The disks whose count a stop cut short, each until one of it
+    /// is kept: asked through after every other disk, on this night
+    /// and on the one that comes after it.
+    pub short: BTreeSet<u64>,
 }
 
 impl Night {
-    /// A night whose first pass begins at `now`.
-    pub fn beginning(now: f64) -> Night {
+    /// A night whose first pass begins at `now`, after one that left
+    /// the counts of the disks `short` cut short.
+    pub fn beginning(now: f64, short: BTreeSet<u64>) -> Night {
         Night {
             began: now,
+            short,
             ..Night::default()
         }
     }

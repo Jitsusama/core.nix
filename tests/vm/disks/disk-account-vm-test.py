@@ -464,7 +464,7 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     # note of its last count, and the folder that is written through, the one folder that
     # holds more than a lock is /home's.
     kept = json.loads(laid_out.succeed(f"cat {KEPT}"))
-    assert {None, "/run/walked"} <= {count.get("walked_of") for count in kept}, kept
+    assert {None, "/run"} <= {count.get("walked_of") for count in kept}, kept
     # A disk asked of this way is held by a lock in a folder of its own, all that folder
     # holds.
     assert len(laid_out.succeed(MORE).split()) == 1, laid_out.succeed(f"{FOLDERS} -ls")
@@ -473,10 +473,10 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     # a guard started again is due at once, and keeps a count of /run made after the one by
     # hand, told by that count's own time and no clock's. Its note written again says every
     # disk was tried, so no case after this meets a count under way.
-    by_hand = max(count["at"] for count in kept if count.get("walked_of") == "/run/walked")
+    by_hand = max(count["at"] for count in kept if count.get("walked_of") == "/run")
     laid_out.succeed(f"rm -f {LAST}", "systemctl restart disk-guard.service")
     laid_out.wait_until_succeeds(f"jq -e '. > 0' {LAST}", timeout=SOON)
-    renewed = f'any(.[]; .walked_of == "/run/walked" and .at > {by_hand!r})'
+    renewed = f'any(.[]; .walked_of == "/run" and .at > {by_hand!r})'
     laid_out.succeed(f"jq -e '{renewed}' {KEPT}")
 
 

@@ -16,6 +16,10 @@ pub(super) struct Roots<'a> {
     /// Those on no disk: one that isn't there, as on a disk not
     /// mounted yet.
     absent: Vec<&'a PathBuf>,
+    /// How many lie on a mount served from elsewhere: on no disk of
+    /// this machine's, and looked at no further, since a look at one
+    /// whose server is gone waits as long as the mount does.
+    away: usize,
 }
 
 impl<'a> Roots<'a> {
@@ -37,7 +41,8 @@ impl<'a> Roots<'a> {
 
     /// Whether any root is declared at all.
     pub(super) fn declared(&self) -> bool {
-        !(self.placed.is_empty() && self.linked.is_empty() && self.absent.is_empty())
+        let here = self.placed.is_empty() && self.linked.is_empty() && self.absent.is_empty();
+        self.away > 0 || !here
     }
 }
 
@@ -55,11 +60,13 @@ pub(super) fn roots<'a>(classes: &'a BTreeMap<String, Class>, placing: &Placing)
         placed: Vec::new(),
         linked: Vec::new(),
         absent: Vec::new(),
+        away: 0,
     };
     for root in classes.values().flat_map(|class| &class.roots) {
         match placing(root) {
             Ok(Some(disk)) => found.placed.push((root, disk)),
             Ok(None) => found.linked.push(root),
+            Err(error) if crate::pool::is_away(&error) => found.away += 1,
             Err(_) => found.absent.push(root),
         }
     }
@@ -86,12 +93,23 @@ pub(super) fn reads_there(_root: &Path, walks: bool) -> bool {
 /// is done or that was asked through this night is, so a root that
 /// names another disk at each look is asked through once, and a
 /// disk it comes to name is counted through the next root on it.
+/// A root on one of the disks `short`, whose count a stop cut short
+/// before, comes after every other: a disk too large to count in the
+/// hours a night has would else be begun first each night, and keep
+/// every disk after it from ever being counted.
 pub(super) fn untried<'a>(
     placed: &[(&'a PathBuf, u64)],
     passed: &dyn Fn(&Path, u64) -> bool,
+    short: &BTreeSet<u64>,
 ) -> Option<(&'a PathBuf, u64)> {
-    let mut left = placed.iter().copied();
-    left.find(|(root, disk)| !passed(root, *disk))
+    let left = || {
+        placed
+            .iter()
+            .copied()
+            .filter(|(root, disk)| !passed(root, *disk))
+    };
+    let whole = left().find(|(_, disk)| !short.contains(disk));
+    whole.or_else(|| left().next())
 }
 
 // No case runs a night on a Mac, so its night is held only as far as
