@@ -460,7 +460,10 @@ Item {
         }
         if (backed !== "" && (next === null || backed !== Waits.named(next)))
             backed = "";
-        const tops = next === null ? null : next.tops ?? (backed === "" ? null : [next.column]);
+        // The top it stands on is ground to run from too (Waits.grounds).
+        const hers = next === null ? null : next.tops ?? (backed === "" ? null : [next.column]);
+        const tops = next === null || now.moving || perch !== null ? hers
+            : Waits.grounds(hers, drawnOn, next, pixel);
         const heads = tops && !apart ? Follows.heads(lies,
             Object.assign(laidOn({ x: next.x, y: next.y }), { column: next.column }),
             packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }, tops)

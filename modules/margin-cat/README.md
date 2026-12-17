@@ -335,7 +335,12 @@ lost the puppy, to come anew by the air). Caught by a scroll as she
 walked off, she rides it, the row hers no longer: nothing is settled
 while she rides, so what the puppy was about plays on beside the
 strip, off the glass with it where that goes, and it's set after her
-from there as she walks on. Known wrong: a top only cut by the glass
+from there as she walks on. Her way is said anew by then from the top
+she's over, or as a walk in from the glass's edge, so the top it packed
+on is none of hers: that top is ground to run from all the same, before
+hers where it's a leap from them, with the tiles between where none
+are said (`Waits.grounds`), and it runs into sight by its own run.
+Known wrong: a top only cut by the glass
 is no ground to a way that climbs or to a first coming, which her
 screen tells only of tiles whole on the glass, so there it goes by the
 air; and a column opened, closed or resized beside hers as it runs
