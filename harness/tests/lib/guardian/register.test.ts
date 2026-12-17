@@ -656,6 +656,44 @@ describe("registerGuardian over the checks a wait names", () => {
 		expect(list()[0]?.lastOutcome?.kind).toBe("blocked");
 	});
 
+	/** The same guardian, saying it reads a shape the gate can't whole. */
+	const reading = () => {
+		const { pi, handler } = captureHandler();
+		registerGuardian(
+			pi,
+			guardian({
+				detect: (c) => c.includes("push"),
+				unreadIsRead: () => true,
+				parse: (c) => (c.includes("--dry-run") ? null : c),
+			}),
+		);
+		return handler;
+	};
+
+	it("refuses one in such a shape that the guardian reads whole and finds something in, as one it would review", async () => {
+		const result = await reading()()(
+			waitEvent({
+				doneWhen: { check: "for r in a b; do git push --force $r; done" },
+			}),
+			ctx(true),
+		);
+
+		expect(result?.reason).toContain(
+			"Its doneWhen check is one a guard would review",
+		);
+	});
+
+	it("keeps one in such a shape that the guardian reads whole and finds nothing in", async () => {
+		const result = await reading()()(
+			waitEvent({
+				doneWhen: { check: "for r in a b; do git push --dry-run $r; done" },
+			}),
+			ctx(true),
+		);
+
+		expect(result).toBeUndefined();
+	});
+
 	it.each([
 		["a check it detects nothing in", { doneWhen: LOOK, readyWhen: LOOK }],
 		[

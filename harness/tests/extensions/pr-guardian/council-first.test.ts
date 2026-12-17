@@ -121,6 +121,7 @@ describe("a shell gh pr that asks people to look", () => {
 			"propose with draft",
 		],
 		["gh pr view 1 && gh pr ready 1", "gh pr ready", "review_offer ready"],
+		["! gh pr ready 1797", "gh pr ready", "review_offer ready"],
 	];
 
 	for (const [command, move, instead] of asking) {
@@ -229,7 +230,9 @@ describe("a shape the gate can't read whose every gh starts a command", () => {
 	const beside = [
 		// A loop that only waits on a file, beside a gh that only reads.
 		"d=/tmp/out; for i in $(seq 1 170); do if [[ -f $d/rc.txt || -f $d/rc ]]; then break; fi; sleep 20; done; ls $d; gh api repos/o/r/commits/abc/statuses --jq '.[] | .state' 2>&1 | head",
-		"for n in $(cat failed.txt); do gh api repos/o/r/actions/runs/$n --jq '.status' > $n.json; done",
+		"mkdir -p out; for n in $(cat failed.txt); do gh api repos/o/r/actions/runs/$n --jq '.status' > out/$n.json; done",
+		// A single-quoted word that ends in a dollar is no dollar-quote.
+		"git fetch; for n in 12; do gh pr view $n --json title | grep -v 'WIP$'; done",
 		"cd /tmp/core && for n in 13026 13180; do echo \"== $n\"; gh pr view $n --json title --jq '.title'; done; gh pr diff 13026 | grep -n -i 'screen'",
 		"cd core; . ../env.sh 2>/dev/null; git fetch -q origin; M=$(git rev-parse origin/main); echo main $M; gh pr view 13251 --json isDraft --jq '.isDraft'",
 		'for n in 1 2; do timeout 20 gh pr diff $n -R o/r > prdiffs/$n.diff 2>/dev/null || echo "fail $n"; done',
@@ -238,8 +241,6 @@ describe("a shape the gate can't read whose every gh starts a command", () => {
 		'M=$(git rev-parse origin/main); echo "main $M at $(date -u +%T)"; gh pr view 12 --json state',
 		"if ! gh pr view 12 > /dev/null; then git status; fi",
 		"(git fetch -q origin || true); gh pr checks 12 | cut -c1-140",
-		// A draft still goes up from the shell, beside a loop.
-		"for f in a b; do git add $f; done; gh pr create --draft --fill",
 	];
 
 	for (const command of beside) {
@@ -266,12 +267,8 @@ describe("a shape the gate can't read whose every gh starts a command", () => {
 		["while gh pr ready 12; do sleep 1; done", "review_offer ready"],
 		["if ! gh pr ready 12; then echo no; fi", "review_offer ready"],
 		[
-			"cd core; M=$(git rev-parse HEAD); git push -q origin $M:refs/heads/topic; gh pr create --fill",
-			"propose with draft",
-		],
-		[
-			"for r in evan; do timeout 30 gh pr edit 12 --add-reviewer $r; done",
-			"review_offer reviewers",
+			"cd core; M=$(git rev-parse HEAD); for n in 12; do timeout 30 gh pr ready $n; done",
+			"review_offer ready",
 		],
 		// A redirect to a file whose name opens with a digit: the shell
 		// reads the whole word as the file, and `ready` as gh's verb.
@@ -301,10 +298,26 @@ describe("a shape the gate can't read that may ask people", () => {
 		"git fetch; for n in 12; do gh pr view $n; done; g\\h pr ready 12",
 		"git fetch; for n in 12; do gh pr view $n; done; g\\\nh pr ready 12",
 		"git fetch; for n in 12; do gh \\\npr ready $n; done",
-		// A variable that chooses which gh runs, or with whose aliases.
 		"for n in 12; do git fetch; PATH=/tmp/x gh pr view $n; done",
-		"export PATH=/tmp/x:$PATH; for n in 12; do gh pr view $n; done; git log -1",
-		"GH_CONFIG_DIR=/tmp/x; for n in 12; do git fetch; done; gh pr view 12",
+		// A create or an edit, whose description the pr guard reads only
+		// in a simple form: a draft, a create that asks, a reviewer.
+		"for f in a b; do git add $f; done; gh pr create --draft --fill",
+		"cd core; M=$(git rev-parse HEAD); git push -q origin $M:refs/heads/topic; gh pr create --fill",
+		"for r in evan; do timeout 30 gh pr edit 12 --add-reviewer $r; done",
+		"for n in 12 13; do git fetch; gh pr edit $n --body-file notes-$n.md; done",
+		// A comment whose quote hides the next line from the reading.
+		"git fetch; for n in 12; do gh pr view $n; done # don't\ngh pr ready 12\necho 'x'",
+		// A function named for a wrapper.
+		'timeout() { "$2" "$3" ready "$5"; }; timeout 5 gh pr view 12',
+		"git fetch; function nice { gh_ready; }; nice gh pr view 12",
+		// A quoted or variable program, which in a group the reading
+		// doesn't see is gh.
+		'gh pr view 1; ("gh" pr ready 12)',
+		"gh pr view 12; { 'gh' pr ready 12; }",
+		'git fetch; gh pr view 1; (timeout 5 "gh" pr ready 12)',
+		"g=gh; git fetch; gh pr view 1; ($g pr ready 12)",
+		// A dollar-quoted word, beside a gh in sight.
+		"git fetch; for n in 12; do gh pr view $n; done; echo $'\\'' ; gh pr ready 2 ; echo 'x'",
 		// A quoted word or a heredoc whose substitution may name gh.
 		'git fetch; for n in 12; do echo "$(gh pr ready $n)"; done; gh pr view 12',
 		"git fetch; for n in 12; do cat <<EOF\n$(gh pr ready $n)\nEOF\ndone; gh pr view 12",
@@ -364,10 +377,43 @@ describe("a shape the gate can't read that may ask people", () => {
 				"so that nothing a guard here holds runs unread inside it.",
 			);
 			expect(result?.reason, "which guard").toContain(
-				"The council-first guard holds `gh`",
+				"The council-first guard holds `gh",
 			);
 		});
 	}
+
+	it.each([
+		[
+			"for f in a b; do git add $f; done; gh pr create --draft --fill",
+			"The council-first guard holds `gh pr create --draft --fill`, whose title and description are read only in a simple form.",
+		],
+		[
+			"git fetch; for n in 12; do gh pr view $n; done # don't\ngh pr ready 12\necho 'x'",
+			"holds `gh`, which it can't read on a line with a comment.",
+		],
+		[
+			'timeout() { "$2" "$3" ready "$5"; }; timeout 5 gh pr view 12',
+			"holds `gh`, which it can't read on a line with a function.",
+		],
+		[
+			'git fetch; gh pr view 1; (timeout 5 "gh" pr ready 12)',
+			'holds `gh`, which it can\'t read on a line with a program that is not written out, in `timeout 5 "" pr ready 12`.',
+		],
+		[
+			"git fetch; for n in 12; do gh pr view $n; done; echo $'\\'' ; gh pr ready 2 ; echo 'x'",
+			"holds `gh`, which it can't read on a line with a dollar-quoted word.",
+		],
+		[
+			"git fetch; for n in 12; do gh pr view $n; done; g\\h pr ready 12",
+			"holds `gh`, which it can't read on a line with a backslash outside its quotes.",
+		],
+		[
+			'git fetch; for n in 12; do echo "$(gh pr ready $n)"; done; gh pr view 12',
+			"holds `gh`, which it can't read on a line with a quoted substitution beside quoted words that name gh.",
+		],
+	])("says why it can't read: %s", async (command, why) => {
+		expect((await gate()(command))?.reason).toContain(why);
+	});
 
 	it("says where the gh it can't read stands, and the short way on", async () => {
 		const result = await gate()(

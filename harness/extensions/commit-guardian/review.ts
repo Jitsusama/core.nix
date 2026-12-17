@@ -65,10 +65,6 @@ export function createCommitGuardian(
 			return isCommitCommand(command);
 		},
 
-		unreadHolds() {
-			return "`git commit`, whose message it reads";
-		},
-
 		parse(command, ctx) {
 			// Resolve a `git commit -F <file>` too, so the gate still
 			// sees the message even when the message lives in a file.

@@ -58,10 +58,6 @@ export function createPrGuardian(pi: ExtensionAPI): CommandGuardian<PrCommand> {
 			return isPrCommand(command);
 		},
 
-		unreadHolds() {
-			return "`gh pr create` or `gh pr edit`, whose title and description it reads";
-		},
-
 		parse(command, ctx) {
 			// A body in a file is read too, so the gates see it.
 			return parsePrCommand(command, ctx && bodyReader(ctx));

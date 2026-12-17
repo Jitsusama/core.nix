@@ -28,12 +28,12 @@
  * in such a shape runs where it asks nobody (asksNobodyUnread): a loop
  * over `gh pr view` is a read, and refusing it gave the person
  * nothing. One whose every `gh` stands where a command starts is read
- * as a line in a simple form is (readsEveryGh), whatever stands beside
- * it: 81 of the 88 lines one machine's sessions had refused for their
+ * as a line in a simple form is (ghHeldUnread says which), whatever
+ * stands beside it: 81 of the 88 lines one machine's sessions had refused for their
  * shape in thirteen days were refused by this guard, none for a `gh`
  * that asked anybody, each for a `cd`, a `git` or a variable beside a
  * `gh` that only read. A refusal for a line's shape says where the `gh`
- * it can't read stands (ghHeldUnread). Not
+ * it can't read stands. Not
  * read: `gh api` calls that request reviewers, which name an endpoint
  * rather than a move; a command inside a quoted string handed to
  * another shell (`bash -c '...'`); and gh aliases.
@@ -396,12 +396,10 @@ const named = (text: string) => text.split(/(?<![\w.-])gh(?![\w.-])/).length;
 const STRUCTURE = /[(){}`]/;
 /** A word of gh's own that is written out: its command, or a verb. */
 const WRITTEN_OUT = /^[a-z][a-z-]*$/;
-/**
- * A variable being set that says which gh runs, or with whose
- * settings and aliases.
- */
-const CHOOSES_GH =
-	/(?:^|\W)(?:PATH|HOME|ENV|BASH_ENV|XDG_CONFIG_HOME|GH_\w+)\+?=/;
+/** A function being defined, which may take a wrapper's name. */
+const FUNCTION = /\(\s*\)|(?:^|[\s;&|(){}])function\s/;
+/** A `gh pr` verb whose title and description the pr guard reads. */
+const WRITES = new Set(["create", "edit"]);
 
 /**
  * Whether one command of a stripped line that names gh is one the
@@ -426,53 +424,119 @@ function commandsOf(stripped: string): { one: SimpleCommand; text: string }[] {
 	}));
 }
 
-/**
- * Whether the reading reads every gh on a line the gate can't read:
- * each stands where a command starts, between the line's `;`, `&&`,
- * `||`, `|` and line ends, inside a loop or out of one, so the reading
- * that splits a line there finds each and reads it as it reads a line
- * in a simple form. What stands beside them is then held to no more
- * than it is on such a line. Not so, and left to `asksNobodyUnread`: a
- * gh inside a group or a substitution, behind a variable or a program
- * that is no wrapper, or with its command or verb not written out; a
- * line with a backslash outside its quotes or a line joined by one,
- * which may spell gh in two parts; one that sets a variable choosing
- * which gh runs (`PATH`, `GH_CONFIG_DIR`); a dollar-quoted word; and
- * a quoted word or a heredoc holding a substitution on a line whose
- * quoted words, heredocs or comments name gh, since the substitution
- * may be what names it.
- */
-export function readsEveryGh(stripped: string, command: string): boolean {
-	if (command.includes("$'") || CHOOSES_GH.test(stripped)) return false;
-	if (stripped.includes("\\") || command.includes("\\\n")) return false;
-	const hidden = opened(command) !== opened(stripped);
-	if (hidden && named(command) !== named(stripped)) return false;
-	return commandsOf(stripped).every(
-		({ one, text }) => !GH.test(text) || standsPlain(one, text),
+/** Whether a line as written holds a comment, which the reading may misread. */
+function hasComment(command: string): boolean {
+	return tokenize(command).commands.some((one) =>
+		one.argv.some((word) => word.text.startsWith("#")),
 	);
 }
+
+/**
+ * Whether one command of a stripped line, split wherever a command may
+ * start, runs a program that is not written out: a quoted word or a
+ * variable where the program stands, past any wrapper, or a quoted
+ * word anywhere behind a wrapper, whose own words the gate can't tell
+ * from the program's. Such a word may be gh, in a place the reading
+ * doesn't reach. A lone `$` opens a substitution, read as its own
+ * command.
+ */
+function runsUnwritten(segment: string): boolean {
+	const words = segment.split(/[ \t]+/).filter((word) => word !== "");
+	let at = 0;
+	while (
+		OPENERS.has(words[at] ?? "") ||
+		BRACES.has(words[at] ?? "") ||
+		ASSIGNS.test(words[at] ?? "")
+	)
+		at++;
+	if (GH.test(segment)) return false;
+	const first = at;
+	for (;;) {
+		const word = words[at] ?? "";
+		const own = WRAPPERS[word.slice(word.lastIndexOf("/") + 1)];
+		if (own === undefined) break;
+		at++;
+		while (words[at]?.startsWith("-") || words[at]?.includes("=")) at++;
+		at += own;
+	}
+	if (/['"]|\$./.test(words[at] ?? "")) return true;
+	return at > first && words.slice(first).some((word) => /^['"]/.test(word));
+}
+
+/** A variable being set ahead of a command. */
+const ASSIGNS = /^[A-Za-z_]\w*=/;
 
 /** The most of a command a refusal quotes. */
 const QUOTED_AT_MOST = 60;
 
+/** A command as a refusal quotes it: on one line, cut, in a code span. */
+function quoted(text: string): string {
+	const shown = text.trim().replace(/\s+/g, " ").replaceAll("`", "'");
+	return shown.length > QUOTED_AT_MOST
+		? `\`${shown.slice(0, QUOTED_AT_MOST)}…\``
+		: `\`${shown}\``;
+}
+
 /**
- * What the refusal of a line for its shape says this guard holds: gh,
- * and the first command where the reading can't read it, as the gate
- * sees it, its quoted words emptied.
+ * What this guard holds on a line the gate can't read and the reading
+ * can't either, in the refusal's words, or nothing where the reading
+ * reads every gh on it: each stands where a command starts, between
+ * the line's `;`, `&&`, `||`, `|` and line ends, inside a loop or out
+ * of one, so the reading that splits a line there finds each and reads
+ * it as it reads a line in a simple form. What stands beside them is
+ * then held to no more than it is on such a line. Not read so, and
+ * left to `asksNobodyUnread`:
+ *
+ * - a gh inside a group or a substitution, behind a variable, an
+ *   assignment or a program that is no wrapper, or with its command or
+ *   verb not written out;
+ * - a `gh pr create` or `gh pr edit`, since the pr guard reads a title
+ *   and a description only in a simple form, and under its default
+ *   mode lets one it can't read run;
+ * - a line with a dollar-quoted word, a backslash outside its quotes
+ *   or a line joined by one, which may spell gh in two parts;
+ * - a quoted word or a heredoc holding a substitution, on a line whose
+ *   quoted words or heredocs name gh, since the substitution may be
+ *   what names it;
+ * - a line with a comment, where a quote in the comment makes the
+ *   reading and the stripping split the line differently;
+ * - a line that defines a function, which may take a wrapper's name;
+ * - a line where a program is a quoted word or a variable, or a quoted
+ *   word stands behind a wrapper, since inside a group the reading
+ *   does not see that it is gh.
  */
-export function ghHeldUnread(stripped: string): string {
-	const unread = commandsOf(stripped).find(
-		({ one, text }) => GH.test(text) && !standsPlain(one, text),
-	);
-	if (!unread) {
-		return "`gh`, on a line where a quoted word, a backslash or a variable being set (`PATH`, `GH_HOST`) may change what runs";
+function ghHeldUnread(stripped: string, command: string): string | undefined {
+	const line = (what: string) =>
+		`\`gh\`, which it can't read on a line with ${what}`;
+	if (stripped.includes("$'")) return line("a dollar-quoted word");
+	if (stripped.includes("\\") || command.includes("\\\n"))
+		return line("a backslash outside its quotes");
+	if (
+		opened(command) !== opened(stripped) &&
+		named(command) !== named(stripped)
+	)
+		return line("a quoted substitution beside quoted words that name gh");
+	if (FUNCTION.test(stripped)) return line("a function");
+	if (hasComment(command)) return line("a comment");
+	for (const { one, text } of commandsOf(stripped)) {
+		if (!GH.test(text)) continue;
+		if (!standsPlain(one, text))
+			return `\`gh\`, which it can't read where it stands in ${quoted(text)}`;
+		const words = pastOpeners(one.argv.map((word) => word.text));
+		if (WRITES.has(subcommandOf(words)?.sub ?? "")) {
+			const written = words.slice(ghStart(words) - 1).join(" ");
+			return `${quoted(written)}, whose title and description are read only in a simple form`;
+		}
 	}
-	const shown = unread.text.replace(/\s+/g, " ").replaceAll("`", "'");
-	const cut =
-		shown.length > QUOTED_AT_MOST
-			? `${shown.slice(0, QUOTED_AT_MOST)}…`
-			: shown;
-	return `\`gh\`, which it can't read where it stands in \`${cut}\``;
+	const unwritten = stripped.split(/[;&|()`\n]/).find(runsUnwritten);
+	return unwritten === undefined
+		? undefined
+		: line(`a program that is not written out, in ${quoted(unwritten)}`);
+}
+
+/** Whether the reading reads every gh on a line the gate can't read. */
+function readsEveryGh(stripped: string, command: string): boolean {
+	return ghHeldUnread(stripped, command) === undefined;
 }
 
 /**
