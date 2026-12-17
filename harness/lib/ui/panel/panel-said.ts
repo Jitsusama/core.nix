@@ -37,7 +37,9 @@
  * the same vouch, which comes down as that key on the panel would. A
  * yes from the list approves only what its row showed, so a panel
  * the want can't carry whole, or would say only scrubbed, offers no
- * choices and says to answer in its session's window.
+ * choices and says to answer in its session's window. So does a gate
+ * its guard keeps to that window (`atWindow`, lib/guardian/policy.ts):
+ * its row says where to answer and none of its panel.
  *
  * Not said yet, so not answerable from away: a note beside a choice
  * or an action, and Escape. A turn that stops, a session that ends or a caller that
@@ -171,6 +173,10 @@ function gateAsk(
 export const ANSWERED_AT_WINDOW =
 	"This approval shows more than its row here can say whole and as written, so it offers no choice here: answer it in its session's window.";
 
+/** What the row of a gate its guard keeps to its window says, and no choices. */
+const AT_WINDOW_ALONE =
+	"This approval is answered in its session's window alone, so it offers no choice here: answer it in its session's window.";
+
 /** A prompt's row as a want says it: what it asks, and what a pick answers. */
 export interface PromptRow extends Pick<Saying, "ask" | "picked" | "vouched"> {
 	/** The whole of what it asks, in words. */
@@ -191,12 +197,15 @@ export interface WordsRow {
  * asker gave no words, or `asked` alone, saying where to answer,
  * where the want would say less than the panel shows: a body past its
  * bound, one a want says only scrubbed, or one that can't be laid
- * away from its screen, which must not cost the panel its asking.
+ * away from its screen, which must not cost the panel its asking. A
+ * gate its guard keeps to its window says where to answer and lays no
+ * panel.
  */
 export function gateRow(
 	ctx: ExtensionContext,
 	config: SinglePromptConfig,
 ): PromptRow | WordsRow {
+	if (config.closer?.atWindow) return { asked: AT_WINDOW_ALONE };
 	const panel = laidAway(ctx, config);
 	const shown = [panel?.title ?? "", ...(panel?.body ?? [])].join("\n");
 	if (!panel || panel.cut !== undefined || scrubSecrets(shown).text !== shown)

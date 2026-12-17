@@ -115,6 +115,7 @@ export function standingBy(asked: Asked): Standing | undefined {
 			},
 			...(closer?.touched ? { touched: closer.touched } : {}),
 			...(closer?.shown ? { shown: closer.shown } : {}),
+			...(closer?.atWindow ? { atWindow: true } : {}),
 		},
 		stopped: () => cause === "stopped",
 		leave: () => {

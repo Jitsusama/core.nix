@@ -59,6 +59,14 @@ row can't show all the panel does, a panel longer than a row carries
 or one holding what is said only scrubbed, it offers no choice and
 says to answer in the session's window.
 
+Three kinds of panel are answered in the session's window alone for
+now, so their rows offer no choice and say so: a command that reaches
+a production cloud project, anything sent to Slack, and what the
+review tools post or do to a change. Each goes out in your name or
+can't be put back. A guard says it with `atWindow` in its
+declaration (`lib/internal/guardian/guards.ts`), and taking that line
+off opens its row.
+
 Where pi draws the panel, its answer is counted and not said again,
 since the panel's own record stands in the transcript: one entry in
 the session's file says which gate asked, how long its panel stood

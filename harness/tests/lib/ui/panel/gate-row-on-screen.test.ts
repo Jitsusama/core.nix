@@ -20,10 +20,19 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { approvalUnder } from "../../../../lib/guardian/apply.ts";
+import {
+	type GuardDeclaration,
+	setConfiguredModes,
+} from "../../../../lib/guardian/policy.ts";
 import {
 	type GuardReport,
 	setGuardReportSink,
 } from "../../../../lib/guardian/report.ts";
+import {
+	declareGuards,
+	GUARDS,
+} from "../../../../lib/internal/guardian/guards.ts";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
 import { GONE, UNVOUCHED } from "../../../../lib/internal/session/took.ts";
 import {
@@ -272,6 +281,48 @@ describe("a gate its guard keeps to its session's window", () => {
 
 		panel.resolve({ type: "action", key: "__enter__" });
 		expect(await answer).toEqual({ type: "action", key: "__enter__" });
+	});
+
+	/** Whether the row of a gate `guard` asks, set to ask, offers choices. */
+	async function offersChoices(guard: GuardDeclaration): Promise<boolean> {
+		declareGuards(guard);
+		setConfiguredModes({ [guard.name]: "block" });
+		const approval = approvalUnder(guard.name, "Send a message");
+		if (approval.kind !== "ask") throw new Error(`it ${approval.kind}`);
+		const answer = approval.asked((closer) => {
+			const prompt = promptSingle(ctx, gate({ closer }));
+			vi.advanceTimersByTime(WANT_AFTER_MS);
+			return prompt;
+		});
+		await vi.advanceTimersByTimeAsync(0);
+		const offered = standingWant(heard).ask !== undefined;
+		panel.resolve(null);
+		await answer;
+		setConfiguredModes({});
+		return offered;
+	}
+
+	it("is one asked under the production cloud guard, Slack's or a review tool's, by their own declarations", async () => {
+		for (const guard of [
+			GUARDS.productionCloud,
+			GUARDS.slack,
+			GUARDS.reviewSay,
+			GUARDS.reviewPublish,
+			GUARDS.reviewOffer,
+		])
+			expect(await offersChoices(guard), guard.name).toBe(false);
+	});
+
+	it("is none asked under the mail and calendar guard, the hold-ending guard or a command guard", async () => {
+		for (const guard of [
+			GUARDS.google,
+			GUARDS.meshEndHold,
+			GUARDS.commit,
+			GUARDS.history,
+			GUARDS.pr,
+			GUARDS.issue,
+		])
+			expect(await offersChoices(guard), guard.name).toBe(true);
 	});
 
 	it("never lays its panel to be said, so one that can't be laid costs nothing", async () => {
