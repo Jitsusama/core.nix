@@ -78,7 +78,7 @@ pub(in crate::node::tests) fn work(mut given: Given, socket: &Path) -> Given {
 /// says which.
 fn not_carried(address: &str, way: &str) -> String {
     format!(
-        "skiff doesn't carry {address}: its node finds it on no quest its realm shares, so \
+        "skiff doesn't carry {address}: its node finds it on no hypha its realm shares, so \
          nothing shows its words may leave: {way}"
     )
 }

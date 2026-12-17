@@ -39,8 +39,8 @@ const ABSENT: &str = "QEST-20261116-ABSENT";
 const PLAN: &str = "plans/PLAN-20261116-HOVERS.md";
 
 /// What an end is told of a quest it doesn't reach, held here or not.
-const UNREACHED: &str = "skiff answers tern for a quest it was given that is shared still, and \
-                         for one under such a quest, and this is neither. Nothing above a quest \
+const UNREACHED: &str = "skiff answers tern for a hypha it was given that is shared still, and \
+                         for one under such a hypha, and this is neither. Nothing above a hypha \
                          is answered yet. Ask for a share of it";
 
 /// How the log's line ends for an ask that named no hold, of a
@@ -54,7 +54,7 @@ fn named_none(which: &str, by: &str) -> String {
 }
 
 /// What an ask past the two a link answers at once is told.
-const TWO_AT_A_TIME: &str = "skiff answers tern 2 quests at a time; ask again";
+const TWO_AT_A_TIME: &str = "skiff answers tern 2 hyphae at a time; ask again";
 
 /// Where skiff keeps its quests, under `dir`.
 fn places(dir: &Path) -> Places {
@@ -361,7 +361,7 @@ async fn a_node_that_answers_as_no_quest_is_answered_is_said_gone_and_keeps_no_t
         ask(&answering, hands, (UNDER, None, "5e551011"), &replies);
         assert_eq!(
             next(&mut answers).await,
-            Err("skiff's node gave no answer for the quest; ask again".to_owned()),
+            Err("skiff's node gave no answer for the hypha; ask again".to_owned()),
             "an answer that is no quest's never crosses, and keeps no turn"
         );
     }
@@ -369,7 +369,7 @@ async fn a_node_that_answers_as_no_quest_is_answered_is_said_gone_and_keeps_no_t
         told()[1],
         format!(
             "mycelium: tern asked skiff for {UNDER}'s record, for \"5e551011\", which its node \
-             didn't answer: what it said is no answer to a quest's ask"
+             didn't answer: what it said is no answer to a hypha's ask"
         )
     );
 }
@@ -414,7 +414,7 @@ async fn a_quest_unreached_is_refused_in_words_naming_none_and_never_asked_of_th
             said(&format!("a document of {STRANGER}")),
             said(&format!("{ABSENT}'s record")),
             said(&format!("{ABOVE}'s record")),
-            said("a quest named as none is's record"),
+            said("a hypha named as none is's record"),
         ],
         "the log names a quest only by an id shaped as one, and who asked as one line cut \
          short"
@@ -494,7 +494,7 @@ async fn a_node_slow_to_answer_is_waited_on_no_longer_and_keeps_its_turn_until_i
     for _ in 0..2 {
         assert_eq!(
             next(&mut answers).await,
-            Err("skiff's node gave no answer for the quest in time; ask again".to_owned()),
+            Err("skiff's node gave no answer for the hypha in time; ask again".to_owned()),
             "an ask the node holds past the wait is answered so, as one to ask again"
         );
         let heard = tokio::time::timeout(PATIENCE, asks.recv()).await;
@@ -566,7 +566,7 @@ fn long_winded(socket: &Path, most: usize) -> mpsc::UnboundedReceiver<Request> {
                 record: long,
                 document: Some(Document::Said("words".to_owned())),
             })),
-            _ => return Err("this node holds no such quest".to_owned()),
+            _ => return Err("this node holds no such hypha".to_owned()),
         })
     })
 }
@@ -612,7 +612,7 @@ async fn a_reply_written_past_the_most_keeps_its_document_and_a_node_gone_is_sai
         kept_long(DEEPER),
         "and one a byte past it keeps its document"
     );
-    let long = Err("the quest's record is past what a link answers in one line".to_owned());
+    let long = Err("the hypha's record is past what a link answers in one line".to_owned());
     assert_eq!(
         answered(DEEPER, None).await,
         long,
@@ -626,7 +626,7 @@ async fn a_reply_written_past_the_most_keeps_its_document_and_a_node_gone_is_sai
     // What the node refuses is said as the node said it.
     assert_eq!(
         answered(STRANGER, None).await,
-        Err("this node holds no such quest".to_owned())
+        Err("this node holds no such hypha".to_owned())
     );
     // A node that isn't there is said so, as one to ask again, in words
     // that say nothing of where the node is.
@@ -639,7 +639,7 @@ async fn a_reply_written_past_the_most_keeps_its_document_and_a_node_gone_is_sai
     );
     assert_eq!(
         next(&mut answers).await,
-        Err("skiff's node gave no answer for the quest; ask again".to_owned())
+        Err("skiff's node gave no answer for the hypha; ask again".to_owned())
     );
     let said = told();
     assert_eq!(
@@ -655,7 +655,7 @@ async fn a_reply_written_past_the_most_keeps_its_document_and_a_node_gone_is_sai
             ),
             format!(
                 "mycelium: tern asked skiff for {STRANGER}'s record, for \"5e551011\", which \
-                 its node refused: this node holds no such quest"
+                 its node refused: this node holds no such hypha"
             ),
         ]
     );
@@ -754,7 +754,7 @@ async fn the_log_says_an_ask_once_a_minute_and_each_kind_no_more_than_its_most()
     drop(answering);
     assert_eq!(
         told().last().map(String::as_str),
-        Some("mycelium: 2 asks for quests over a link went unsaid as it ended")
+        Some("mycelium: 2 asks for hyphae over a link went unsaid as it ended")
     );
 }
 

@@ -23,8 +23,8 @@ pub(super) const BY: &str = "the worker's session in 5e551011";
 pub(super) const OURS: &str = "QEST-20261124-SKIFF7";
 
 /// What an end is told of a quest it doesn't reach, held here or not.
-const UNREACHED: &str = "skiff answers tern for a quest it was given that is shared still, and \
-                         for one under such a quest, and this is neither. Nothing above a quest \
+const UNREACHED: &str = "skiff answers tern for a hypha it was given that is shared still, and \
+                         for one under such a hypha, and this is neither. Nothing above a hypha \
                          is answered yet. Ask for a share of it";
 
 /// The node's yes: its book holds no strict start of the hold.
@@ -187,9 +187,9 @@ fn of_the_book(held: &str) -> Value {
 /// of its own, for `reason`.
 fn not_as_here(reason: &str) -> String {
     format!(
-        "skiff reads a quest to a session of tern's as it would to the same session here, by \
+        "skiff reads a hypha to a session of tern's as it would to the same session here, by \
          the fence skiff's own book of starts wrote for its hold, and no hold of tern's in \
-         that book reads so: {reason}. A quest's open view is answered to any cell: `mycelium \
+         that book reads so: {reason}. A hypha's open view is answered to any cell: `mycelium \
          hyphae show {OURS} --open`"
     )
 }
@@ -258,7 +258,7 @@ async fn a_hold_grown_below_another_is_judged_by_the_hold_above_it() {
 async fn a_session_read_as_here_is_read_no_quest_that_keeps_its_documents_home() {
     let marked = "---\ndocuments: home\n---\n# Ours\n";
     for (readme, why) in [
-        (Some(marked), "a quest marked to keep its documents home"),
+        (Some(marked), "a hypha marked to keep its documents home"),
         (None, "a quest skiff doesn't hold, told the same"),
     ] {
         let mut home = Home::linked(YES, readme).await;
@@ -358,7 +358,7 @@ async fn a_node_that_gives_no_yes_reads_no_session_as_here() {
 #[tokio::test]
 async fn a_node_that_gives_no_answer_of_its_book_is_one_to_ask_again() {
     let runs = json!({"held": HELD, "session": SESSION});
-    let gone = Err("skiff's node gave no answer for the quest; ask again".to_owned());
+    let gone = Err("skiff's node gave no answer for the hypha; ask again".to_owned());
     for (hangs_up, why) in [
         (true, "a node that hangs up on the ask"),
         (false, "a node that isn't there"),
@@ -653,7 +653,7 @@ async fn an_id_shaped_as_no_quests_is_said_in_the_log_as_plainly_unreached() {
         "an id that is no quest's is refused as unreached, skiff's node asked nothing"
     );
     let line = format!(
-        "mycelium: tern asked skiff for a quest named as none is's record, for {BY:?}, which \
+        "mycelium: tern asked skiff for a hypha named as none is's record, for {BY:?}, which \
          it doesn't reach, and was refused"
     );
     assert_eq!(
@@ -699,7 +699,7 @@ async fn an_ask_that_names_no_hold_is_said_in_the_log_as_one_that_named_none() {
 async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
     let marked = "---\ndocuments: home\n---\n# Ours\n";
     for (readme, why) in [
-        (Some(marked), "a quest marked to keep its documents home"),
+        (Some(marked), "a hypha marked to keep its documents home"),
         (None, "a quest skiff holds no README of"),
     ] {
         let mut home = Home::linked(YES, readme).await;
@@ -712,7 +712,7 @@ async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
         );
         let line = format!(
             "mycelium: tern asked skiff for {OURS}'s record, for {BY:?}, which it doesn't \
-             reach, and its session reads as here but the quest keeps its documents home, or \
+             reach, and its session reads as here but the hypha keeps its documents home, or \
              skiff holds no README of it that it can read, and was refused"
         );
         assert_eq!(
