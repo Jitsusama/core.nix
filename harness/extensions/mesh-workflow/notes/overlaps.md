@@ -56,6 +56,40 @@ A quest with several live sessions is settled when every one of
 them has said what it holds, at most one says the whole, and not
 all say none (`questStanding`).
 
+## Heads That Clash
+
+Two cells whose unmerged work git can't join were found by the
+second to land, at its rebase or its gate: "prevent conflicts,
+have cells not clobber each other" (30 November). On 16 December
+two landings in 31 minutes each voided twenty gates begun before
+them. A session was told of another only while both edited one
+file within ten minutes on one machine's board.
+
+Every session's presence already names the trees it holds, by
+repository and branch, on every machine, and the remote holds
+each pushed branch's head. So a session with unmerged commits
+asks the remote for the heads of the branches other cells hold
+in its repository, and git whether its own head joins with each
+(`lib/mesh/heads.ts`). It is told of a cell only for a path both
+branches changed since they left the trunk and git can't join:
+two heads on one file where git joins them are said nothing of.
+The same asking says where main itself has moved under the head.
+
+The asking runs beside the session, begun before a run and as
+one ends, and what it found is said at the next prompt as
+standing context (`mesh-heads`). The remote is asked again only
+once the session's head has moved or a quarter of an hour has
+passed, and never by a session with nothing unmerged. A pair of
+heads is weighed once while neither moves.
+
+The rule it gives costs neither cell a wait: the head that lands
+first stands, and the other takes main in and mends those lines.
+Where one change undoes the other's, or both build the same
+thing, the two say so before more is built on it, and keep what
+they agree with `mesh_settle`. Only a pushed head is seen; a
+session at rest is named, since its head still lands; one that
+ended for good is not.
+
 ## The Record
 
 `attachments/overlaps-from-<machine>.jsonl` in the quest's folder,
@@ -65,15 +99,16 @@ two of them changed. Every reader lays all of a quest's files
 together, oldest first, and passes over a torn line.
 
 - `told`: the harness told this session of other live sessions on
-  its quest. `{ kind, at, quest, cell, session, about, with }`,
-  written once for each session it had not been told of.
+  its quest, or of cells whose heads clash with its own.
+  `{ kind, at, quest, cell, session, about, with }`, written once
+  for each session or cell it had not been told of.
 - `holds`: a cell said what it holds. The same fields, with `how`
   (`whole`, `part` or `none`), `holds` (its words, one line, at
   most 300 characters) and `found` (who found the overlap:
   `harness`, `cells`, `hub`, `person` or `merge`).
 
-`about` is `quest` for sessions sharing the quest itself, and
-otherwise the cells' own words for what two quests share, each
+`about` is `quest` for sessions sharing the quest itself, `heads`
+for cells whose unmerged heads git can't join, and otherwise the cells' own words for what two quests share, each
 side written in its own quest's record. `found` is `harness`
 where a `told` line of the session came first, and else what the
 cell said, `cells` when it said nothing.
