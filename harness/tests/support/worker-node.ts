@@ -180,6 +180,8 @@ export const LEASES_AGAIN_MS = 30;
 /** What a session using the link has been handed. */
 export interface Session {
 	readonly kept: Message[];
+	/** Each message the watch told, as the node said it, kept or not. */
+	readonly told: Message[];
 	readonly refused: Refused[];
 	/** Each send answered for: its id, and whether the node took it. */
 	readonly went: [id: string, took: boolean][];
@@ -201,6 +203,7 @@ export function linked(
 ): Session {
 	const session: Session = {
 		kept: [],
+		told: [],
 		refused: [],
 		went: [],
 		uncounted: [],
@@ -213,6 +216,7 @@ export function linked(
 			keep(one);
 			session.kept.push(one);
 		},
+		told: (one) => session.told.push(one),
 		...(lastRead ? { lastRead } : {}),
 		refused: (one) => session.refused.push(one),
 		went: (one, took) => {
@@ -282,6 +286,21 @@ function laidApart(socket: string): MockInstance[] {
 
 /** What stands in for the disk's word on the stand-in's socket. */
 let stoodIn: MockInstance[] = [];
+
+/** The node as agreed, answering each ask named `word` with `answer`. */
+export const answering =
+	(word: string, answer: string): Answer =>
+	(asked, on) =>
+		word in asked ? [answer] : agreed()(asked, on);
+
+/** A link whose presence its node holds, and that node. */
+export async function held(answer: Answer): Promise<Node> {
+	const standIn = await node(answer);
+	const session = linked();
+	link?.present(presence());
+	await answersRead(session);
+	return standIn;
+}
 
 /** Makes each test's folder, and ends its node and link after it. */
 export function useStandInNode(): void {

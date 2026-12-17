@@ -30,7 +30,10 @@ fn answered(
         let mut asks = BufReader::new(stream).lines();
         // The interface's road says hello before its steer; the node's
         // own socket is said the steer alone.
-        let first = asks.next().expect("a line").expect("one read");
+        // None where the case itself ended the wait, asked by nobody.
+        let Some(Ok(first)) = asks.next() else {
+            return;
+        };
         if first.contains("hello") {
             let _ = asks.next();
         }
@@ -45,13 +48,17 @@ fn answered(
     let (told, heard) = mpsc::channel();
     let own = own(
         told,
-        Some(at_node),
+        Some(at_node.clone()),
         Routes::default(),
         (Landings::default(), wanted),
         folder.join("feedback"),
     );
     let answer = json!({"ask": "answer", "address": "ABCDEF", "value": "this", "keyed": true});
     let said = own(&answer, surface).unwrap_or(Value::Null);
+    // A daemon that asked the node nothing would leave the stand-in
+    // waiting for good: this ends its wait, so the case fails on what
+    // was answered and never hangs.
+    drop(UnixStream::connect(&at_node));
     standing_in.join().expect("the node stood in");
     let _ = std::fs::remove_dir_all(&folder);
     let kept = heard
@@ -121,5 +128,34 @@ fn a_steer_refused_for_what_it_says_or_never_answered_is_kept_nowhere() {
         (&said["error"]["code"], kept.len()),
         (&json!("unanswered"), 0),
         "an answer the node never answered wasn't said unanswered, or was kept"
+    );
+}
+
+/// The answer told to be kept bears the raising it was pressed on:
+/// the count the press named, else the one its ask stood at as the
+/// steer was made, which is the count that steer went with. Without
+/// it the keep held the answer for the ask at whatever raising it
+/// stood by the time the loop laid it (a council on the kept answer,
+/// 2026-12-17).
+#[test]
+fn an_answer_told_to_be_kept_bears_the_raising_it_was_pressed_on() {
+    let want = json!({"kind": wants::KIND, "address": "ABCDEF",
+        "answers": {"want": "which", "raised": 3}});
+    let wanted = Wants::default();
+    let _ = wanted.hold([&want].into_iter(), 0);
+    let pressed = |raised: Value| {
+        let answer = json!({"ask": "answer", "address": "ABCDEF", "want": "which",
+            "value": "this", "raised": raised});
+        wanted.answer_told(&answer, 0)
+    };
+    let kept = Some((
+        "ABCDEF".to_owned(),
+        json!({"want": "which", "value": "this", "raised": 3}),
+    ));
+    assert_eq!(
+        (pressed(json!(3)), pressed(Value::Null)),
+        (kept.clone(), kept),
+        "an answer told to be kept, as (one naming its raising, one naming none), doesn't \
+         bear the raising it went to the node with"
     );
 }

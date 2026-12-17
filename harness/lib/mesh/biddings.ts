@@ -44,6 +44,9 @@ export type BidMode = "post" | "show" | "decline";
 /** The most letters of a change a node keeps a bidding on. */
 const CHANGE_MOST = 300;
 
+/** The mark of a showing, as a node keeps one: sixty-four hex letters. */
+const SHOWING = /^[0-9a-f]{64}$/;
+
 /**
  * What a press on one choice of a row asks the person's node to keep:
  * a bidding on `change`, saying `mode`. The row's maker writes it and
@@ -54,22 +57,36 @@ export interface ChoiceBid {
 	/** The change, spelled as the posting gate looks a bidding up by. */
 	readonly change: string;
 	readonly mode: "post" | "decline";
+	/**
+	 * The mark of what the row shows (lib/core/review/posting/shown.ts),
+	 * so the bidding says which showing the press was made on.
+	 */
+	readonly showing?: string;
 }
 
 /**
  * The bid a choice read from outside carries, whole or not at all: an
- * object of exactly a change a node would keep and a mode a press may
- * bid, as a node carries one across a link.
+ * object of exactly a change a node would keep, a mode a press may
+ * bid and, where it says one, the mark of a showing, as a node
+ * carries one across a link.
  */
 export function choiceBidFrom(value: unknown): ChoiceBid | undefined {
-	if (!isRecord(value) || Object.keys(value).length !== 2) return undefined;
-	const { change, mode } = value;
+	if (!isRecord(value)) return undefined;
+	const { change, mode, showing, ...more } = value;
+	if (Object.keys(more).length > 0) return undefined;
+	if ("showing" in value && !isShowingMark(showing)) return undefined;
 	if (typeof change !== "string" || change === "") return undefined;
 	// A node refuses a change past its bound or with a blank at an end.
 	if ([...change].length > CHANGE_MOST || change.trim() !== change) {
 		return undefined;
 	}
-	return mode === "post" || mode === "decline" ? { change, mode } : undefined;
+	if (mode !== "post" && mode !== "decline") return undefined;
+	return { change, mode, ...(isShowingMark(showing) ? { showing } : {}) };
+}
+
+/** Whether `value` is the mark of a showing, as a node would keep it. */
+function isShowingMark(value: unknown): value is string {
+	return typeof value === "string" && SHOWING.test(value);
 }
 
 /** How much each mode holds back, the least first, as the node orders them. */
@@ -86,6 +103,8 @@ export interface Bidding {
 	readonly surface: string;
 	/** When they bid it, in milliseconds since 1970. */
 	readonly at: number;
+	/** The mark of the showing their press was made on, where it said one. */
+	readonly showing?: string;
 }
 
 /** What the person arranged with one author for one repository, while it stands. */
@@ -107,6 +126,18 @@ export interface Arranged {
 	readonly host: string;
 	readonly author: string;
 	readonly repository: string;
+	/**
+	 * The number the host gives the author's account, where it gives
+	 * one: an arrangement for every repository is then read by this
+	 * alone, since a login can pass to another account.
+	 */
+	readonly account?: string;
+	/**
+	 * Whether the change's host numbers its accounts, whether or not
+	 * this change says its author's: one that says none there reads no
+	 * arrangement for every repository at all.
+	 */
+	readonly numbered?: boolean;
 }
 
 /** The records a node's list answers with, or nothing where it lists none. */
@@ -152,7 +183,10 @@ function biddingIn(record: Record<string, unknown>): Bidding | undefined {
 		word,
 	);
 	const at = instant(record.at);
+	const { showing } = record;
 	if (record.person !== PERSON) return undefined;
+	// A mark that isn't one can't say which showing was pressed on.
+	if (showing !== undefined && !isShowingMark(showing)) return undefined;
 	if (mode !== "post" && mode !== "show" && mode !== "decline") {
 		return undefined;
 	}
@@ -164,7 +198,14 @@ function biddingIn(record: Record<string, unknown>): Bidding | undefined {
 	) {
 		return undefined;
 	}
-	return { change, mode, by, surface, at };
+	return {
+		change,
+		mode,
+		by,
+		surface,
+		at,
+		...(showing === undefined ? {} : { showing }),
+	};
 }
 
 /**
@@ -246,10 +287,38 @@ function arrangementIn(
 }
 
 /**
+ * What an arrangement's `repository` says where it is for every
+ * repository of its host, and what made the only kind that may say
+ * so: the machine's own list, which a node keeps as the person's.
+ * A press arranges one repository, and a node refuses one that
+ * says otherwise.
+ */
+const EVERY_REPOSITORY = "*";
+const DECLARED = "declared";
+
+/**
+ * What opens an arrangement's `author` where it names an account by
+ * the number its host gives it. No login holds a colon.
+ */
+const ACCOUNT = "id:";
+
+/**
  * The arrangement a node's list of its `arrangement` kind holds for
  * `of`'s author and repository, its three names matched in any ASCII
  * case, while it stands; nothing where the newest one for them is
  * ended, or one for them doesn't read whole, which may be its ending.
+ *
+ * Where the node keeps none for that repository, the one its list
+ * declared for every repository of the host is read the same way.
+ * One kept for the repository, standing or ended, is the narrower
+ * say and decides alone, so a press still ends one repository.
+ *
+ * Where the host numbers its accounts and the change says its
+ * author's (`of.account`), the one for every repository is read only
+ * where its author is that number, said as `id:` and the number,
+ * which no login can spell: a login grants nothing there, since
+ * another account can take one given up. A change of such a host
+ * that says no number (`of.numbered` alone) reads none.
  */
 export function arrangementFrom(
 	line: string,
@@ -257,12 +326,36 @@ export function arrangementFrom(
 ): Arrangement | undefined {
 	const named = (value: unknown, name: string) =>
 		typeof value === "string" && sameName(value, name);
-	const theirs = (recordsOf(line) ?? []).filter(
-		(record) =>
-			named(record.host, of.host) &&
-			named(record.author, of.author) &&
-			named(record.repository, of.repository),
+	const numbered = (value: unknown) =>
+		of.account !== undefined && value === `${ACCOUNT}${of.account}`;
+	const byNumber = of.account !== undefined || of.numbered === true;
+	const hosted = (recordsOf(line) ?? []).filter((record) =>
+		named(record.host, of.host),
 	);
+	const one = hosted.filter(
+		(record) =>
+			named(record.repository, of.repository) &&
+			(named(record.author, of.author) || numbered(record.author)),
+	);
+	if (one.length > 0) return standingOf(one);
+	const every = standingOf(
+		hosted.filter(
+			(record) =>
+				record.repository === EVERY_REPOSITORY &&
+				(byNumber ? numbered(record.author) : named(record.author, of.author)),
+		),
+	);
+	return every?.by === DECLARED && every.paths.length === 0 ? every : undefined;
+}
+
+/**
+ * The newest of `theirs`, the records kept by one key, while it
+ * stands; nothing where it is ended or one of them doesn't read
+ * whole.
+ */
+function standingOf(
+	theirs: readonly Record<string, unknown>[],
+): Arrangement | undefined {
 	const read = theirs.flatMap((record) => arrangementIn(record) ?? []);
 	if (read.length < theirs.length) return undefined;
 	const newest = read.reduce<ReturnType<typeof arrangementIn>>(
@@ -302,25 +395,37 @@ export function biddingSockets(
 /**
  * The first of `sockets` whose node lists `kind`, as its answer line,
  * and whether a command of this account could listen there in the
- * node's place.
+ * node's place. A node that answers and lists nothing when asked for
+ * `fields` is asked once more for `older`, where given: the fields a
+ * node from before the newest of them knows.
  */
 async function listed(
 	sockets: readonly string[],
 	kind: string,
 	fields: readonly string[],
 	patience: number,
+	older?: readonly string[],
 ): Promise<{ line: string; replaceable: boolean } | undefined> {
 	for (const socket of sockets) {
 		const line = await listAt(socket, kind, fields, patience);
-		if (line !== undefined && recordsOf(line) !== undefined) {
+		if (line === undefined) continue;
+		if (recordsOf(line) !== undefined) {
 			return { line, replaceable: !standsApart(socket) };
+		}
+		if (older === undefined) continue;
+		const again = await listAt(socket, kind, older, patience);
+		if (again !== undefined && recordsOf(again) !== undefined) {
+			return { line: again, replaceable: !standsApart(socket) };
 		}
 	}
 	return undefined;
 }
 
-/** The fields of a bidding a reader asks its node for. */
+/** The fields of a bidding every node that keeps one knows. */
 const BIDDING_FIELDS = ["change", "person", "mode", "by", "surface", "at"];
+
+/** Those, and the mark of a showing, which a node since it keeps. */
+const BIDDING_FIELDS_MARKED = [...BIDDING_FIELDS, "showing"];
 
 /** The fields of an arrangement a reader asks its node for. */
 const ARRANGEMENT_FIELDS = [
@@ -368,7 +473,13 @@ export async function biddingAt(
 	change: string,
 	patience: number = BIDDINGS_PATIENCE_MS,
 ): Promise<BiddingHeard> {
-	const listing = await listed(sockets, "bidding", BIDDING_FIELDS, patience);
+	const listing = await listed(
+		sockets,
+		"bidding",
+		BIDDING_FIELDS_MARKED,
+		patience,
+		BIDDING_FIELDS,
+	);
 	if (listing === undefined || biddingUnread(listing.line, change)) {
 		return { heard: false };
 	}

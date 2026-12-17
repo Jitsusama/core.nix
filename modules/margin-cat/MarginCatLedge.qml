@@ -154,6 +154,14 @@ Item {
     // one out, and how long until it may again (Posts.fetches).
     property real fetchedAt: 0
     property real fetchEvery: Posts.FETCHES
+    // Whether it seeks its way in or out over other tops than hers
+    // (Comes.seeks), and so her screen is to hear every tile of the glass
+    // (MarginCat.travels): from the turn it means to come or go until
+    // that's under way or SCOUTS has passed, and through its going. Never
+    // as it sits or lies, and never by what the tiles say, which would
+    // have the two ask each other in a ring.
+    property bool sought: false
+    readonly property bool scouts: sought && (scout.running || showing !== null)
     // The tile of the window her seat is counted from, with its id (her
     // screen's Tiles.of), and what the strip's last scroll under a puppy
     // afoot left (strip()): that tile as last heard, when it scrolled,
@@ -524,10 +532,26 @@ Item {
         const off = now.departing || (lay.laid !== null && onward === null);
         // Off for a seat that's said, the seat she left may be nowhere, its
         // window scrolled off the glass: the ground it's drawn on stands.
-        const wanted = Letters.wants(up, { here: set.here && hops === null && !apart, waited,
+        // With nothing on it, it's laid on the side a way in reaches the
+        // screen's edge by (Comes.sided), and as ever where none does.
+        const rows = { "1": laid(1), "-1": laid(-1) };
+        const here = set.here && hops === null && !apart;
+        // Its way sought over other tops than hers is planned once her
+        // screen has said them (`heard`), or SCOUTS on, as it was before.
+        const seeks = here && !carded && (up ? asked === 0 && stands.puppy !== null : asked > 0)
+            && Comes.seeks(rows, up ? lies : null);
+        if (seeks && !sought)
+            scout.restart();
+        sought = seeks;
+        if (seeks && scout.running && !now.heard)
+            return;
+        const pick = up || !set.here || asked === 0 ? 0
+            : Comes.sided(rows, laidOn(drawnAt), now.tiles);
+        const row = up ? lies : pick === 0 ? free : laid(pick);
+        const wanted = Letters.wants(up, { here, waited,
             stands: Letters.grounded(now) || behind !== null
                 || (Boolean(now.departing) && to !== null),
-            left: wentBy, came, off, along }, { held: lies, free });
+            left: wentBy, came, off, along }, { held: lies, free: row });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor) {
             if (set.here)
@@ -575,9 +599,14 @@ Item {
         // he jumps up and down from the top"). Gone by the air it drops.
         const fresh = chase === null && set.here && stands.puppy === null
             && (stands.seen === 0 || slidOff);
-        const enters = fresh ? Comes.enters(lies, laidOn(drawnAt), now.tiles) : null;
-        const plan = Posts.shows(showing?.done ?? stands, wanted,
-            Object.assign(paced(), { chase: fresh ? { enters, fresh } : chase }));
+        const enters = fresh ? Comes.enters(row, laidOn(drawnAt), now.tiles) : null;
+        // With nothing left for him it goes out along the tops where its
+        // own doesn't reach the screen's edge (Comes.exits).
+        const quits = wanted.laid && wanted.count === 0 && stands.puppy !== null
+            ? { exits: Comes.exits(lies, laidOn(drawnAt), now.tiles) } : chase;
+        const plan = Posts.shows(showing?.done ?? stands, wanted, Object.assign(paced(),
+            row ? { ends: row.ends, back: row.back, closed: row.closed, screen: row.screen } : {},
+            { chase: fresh ? { enters, fresh } : quits }));
         if (plan.steps.length === 0 || carded || wanted.gone) {
             clock.stop();
             showing = null;
@@ -712,6 +741,14 @@ Item {
     Timer {
         id: fetch
 
+        onTriggered: ledge.later()
+    }
+
+    // How long its way waits on the tiles it asked for (`scouts`).
+    Timer {
+        id: scout
+
+        interval: Comes.SCOUTS
         onTriggered: ledge.later()
     }
 

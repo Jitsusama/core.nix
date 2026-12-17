@@ -568,13 +568,19 @@ describe("the questions put to a session and unanswered", () => {
 		expect(askers([answered, answer, asked, elsewhere, told])).toEqual([]);
 	});
 
-	it("counts none older than two hours, signed by a node or from another realm", () => {
+	it("counts none older than two hours, vouched for by its node or from another realm", () => {
 		const old = message({ at: new Date(NOON - 2 * HOUR - 1).toISOString() });
-		const node = message({ from: "mycelium@kestrel" });
+		const node = message({ from: "mycelium@kestrel", saidByNode: true });
 		const far = message({ fromRealm: "work" });
 		const kept = message({ at: new Date(NOON - 2 * HOUR).toISOString() });
 
 		expect(askers([old, node, far, kept])).toEqual(["XL4N3E"]);
+	});
+
+	it("counts one merely signed with a node's name, as any peer's", () => {
+		const shaped = message({ from: "mycelium@kestrel" });
+
+		expect(askers([shaped])).toEqual(["mycelium@kestrel"]);
 	});
 });
 

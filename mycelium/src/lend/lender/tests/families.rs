@@ -153,10 +153,10 @@ async fn an_anthropic_stream_is_charged_its_caches_tokens_beside_those_asked() {
         json!({"type": "content_block_start", "index": 0,
                "content_block": {"type": "text", "text": ""}}),
         json!({"type": "content_block_delta", "index": 0,
-               "delta": {"type": "text_delta", "text": "Hello."}}),
+               "atoll": {"type": "text_delta", "text": "Hello."}}),
         json!({"type": "content_block_stop", "index": 0}),
         // Its last count says again what was asked, as the first did.
-        json!({"type": "message_delta", "delta": {"stop_reason": "end_turn"},
+        json!({"type": "message_delta", "atoll": {"stop_reason": "end_turn"},
                "usage": {"input_tokens": 1000, "cache_creation_input_tokens": 200,
                          "cache_read_input_tokens": 2000, "output_tokens": 50}}),
         json!({"type": "message_stop"}),
@@ -173,7 +173,7 @@ async fn an_anthropic_stream_is_charged_its_caches_tokens_beside_those_asked() {
 fn completion_piece(text: &str, asked_usage: bool) -> serde_json::Value {
     let mut piece = json!({
         "id": "chatcmpl-1", "object": "chat.completion.chunk", "model": "a-model",
-        "choices": [{"index": 0, "delta": {"content": text}, "finish_reason": null}],
+        "choices": [{"index": 0, "atoll": {"content": text}, "finish_reason": null}],
     });
     if asked_usage {
         piece["usage"] = serde_json::Value::Null;
@@ -498,8 +498,8 @@ fn responses_begun() -> Vec<serde_json::Value> {
             "in_progress",
             &serde_json::Value::Null,
         ),
-        json!({"type": "response.output_text.delta", "output_index": 0,
-               "delta": "\"usage\":{\"output_tokens\":9999}"}),
+        json!({"type": "response.output_text.atoll", "output_index": 0,
+               "atoll": "\"usage\":{\"output_tokens\":9999}"}),
     ]
 }
 

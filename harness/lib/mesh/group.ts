@@ -201,6 +201,18 @@ export function homeOf(address: string): string {
 	return `@${address}`;
 }
 
+/** What a repository's group is named after (scope.ts names each). */
+export const REPOSITORY_GROUP = "#repo/";
+
+/**
+ * Whether a group is a repository's: the one a peer is in for having
+ * a tree of the repository, as every peer working there is, rather
+ * than one it joined or a hypha's.
+ */
+export function isRepositoryGroup(group: string): boolean {
+	return group.startsWith(REPOSITORY_GROUP);
+}
+
 /**
  * The longest group a presence may name: a quest's group twelve deep,
  * where the deepest on the Mac on 23 November was five (41 long).

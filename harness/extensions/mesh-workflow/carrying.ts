@@ -148,9 +148,9 @@ import { neverLeft } from "../../lib/internal/carry/went.ts";
 import { woundDown } from "../../lib/internal/carry/wind-down.ts";
 import { packageRoot } from "../../lib/internal/fence/installed-only.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
-import { roomShared } from "../../lib/internal/paths.ts";
 import { questLoadedIn } from "../../lib/internal/quest/sessions/loaded.ts";
 import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
+import { roomShared } from "../../lib/internal/room/place.ts";
 import {
 	turnAway,
 	turnedAway,

@@ -259,7 +259,29 @@ Pieces, so a change to one piece touches that piece's note.
     (`ends-unfinished-<address>`, a name mesh_wait refuses), and
     their say is their own answer to it, kept as it is taken
     (`wait.ts`): a row gone by any other hand is no say and is
-    laid anew, and one say stands for one end. A row they did not
+    laid anew, and one say stands for one end. A plain yes they
+    type in the session's window is that answer too
+    (`tools/end-typed.ts`, `lib/mesh/typed-say.ts`), since on 17
+    December one typed there was met by a second «Nothing ended».
+    The harness's own judge reads it (`saysPlainYes`), never the
+    session, and none is guessed: only their first line after the
+    reply of a run in which the session was told its hold stands,
+    or after a reply that ends on the ask to end word for word,
+    whichever run wrote it, so the ask does what it says; never a
+    line typed into a run under way, and none after a run they
+    stopped or that failed. It is written where their press
+    writes it, so the row leaves their list at once; they are
+    told what their yes takes, and the session to call mesh_end
+    again. Any other line takes nothing and changes nothing: the
+    row stands as it was, and the session takes the line as work
+    and tells them to type yes after it next says it means to end.
+    On a row not confirmed at their side the ask is one question,
+    whether the session may end, and only words of assent are read
+    as their yes: «go ahead» and its like may mean carry on.
+    The session's log keeps each with their line whole, as
+    `mesh-end-hold-typed-yes` and `mesh-end-hold-typed-unread`,
+    the second with why it was not read as a yes, so the judge is
+    widened on a count. A row they did not
     settle, laid while the record named nobody, is the session's
     own to take back once the record names a cell's address as who
     asked for the work, by an `asker` line written since or the
@@ -297,7 +319,10 @@ Pieces, so a change to one piece touches that piece's note.
     a row unmarked two minutes after it was written, on any
     worker machine, and puts the ask to them on its own
     `Needs you:` line, once; a later call then says that ask
-    stands, word for word. The two minutes bound a wait on the
+    stands, word for word. The ask offers no yes typed there,
+    which is awaited once and no longer after a later reply: the
+    session says that apart, in one plain line, where it is told
+    to. The two minutes bound a wait on the
     word (`UNLAID_AFTER_MS` there); a word that comes after them
     tells the session nothing and takes no ask back, so the ask
     may stand beside the row once their machine lays it. Such a row is
@@ -491,6 +516,9 @@ the person is shown before ending it carries its words bare.
 - [A Need Sent On](notes/need-sent-on.md): the cell a need
   reached says it is not its work with one word, and the need goes
   on by itself to the cell that holds it or a cell of its own.
+- [A Need Passes By a Cell at Rest](notes/need-passes-by.md): a
+  parked cell that sent nothing in the last day, or one on a sealed
+  hypha, takes no need and is not woken for one.
 - [A Cell's Own Overload](notes/strain-need.md): a session put
   more by address in an hour than a cell can take puts one need
   about its own work, past itself, with no turn of its model.
@@ -526,6 +554,9 @@ the person is shown before ending it carries its words bare.
 - [Who Is Still There](notes/who-is-still-there.md): whether a
   peer is still there, asked of the machine through the process
   its presence names.
+- [The Node's Own Word](notes/node-word.md): what a session does
+  for its machine's node alone, and how it knows a line is the
+  node's rather than one signed with its name.
 - [What a Peer Waits On](notes/what-a-peer-waits-on.md): what a
   peer waits on its person for, said in its presence as `wants`;
   with what wakes a resting session, the address a spawn signs

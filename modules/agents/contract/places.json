@@ -2915,7 +2915,15 @@
     "key": "row:cell/TIDE01:since",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "copy": {
+            "as": "moment",
+            "at": 1797249240000
+          },
+          "key": "verb:copy"
+        }
+      ],
       "depth": 1,
       "key": "row:cell/TIDE01:since",
       "kind": "figure",
@@ -2925,7 +2933,8 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "as": "moment",
+          "at": 1797249240000
         }
       ]
     }

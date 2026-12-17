@@ -1,7 +1,0 @@
-{
-	"name": "CAPTURES_KEPT_MS",
-	"where": "extensions/spend-workflow/shed.ts",
-	"number": 30,
-	"unit": "d",
-	"why": "How long the compressed file of the rows a shedding took is kept beside the ledger before a later run sweeps it: long enough to put a row back that a reader turns out to want, and gone by itself after."
-}

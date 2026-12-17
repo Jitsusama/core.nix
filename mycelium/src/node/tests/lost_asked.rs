@@ -91,6 +91,19 @@ pub(super) async fn told_once_each(skiff: &Shared<Memory>, store: &Memory, lanes
     }
 }
 
+/// Has `skiff` read an answer of `unknown` that came in, and look
+/// again a settle on: what the link is then handed, the ask put
+/// once more of each lane its machine's node couldn't say of.
+pub(super) async fn asked_once_more(
+    skiff: &Shared<Memory>,
+    lines: &mut Lines<BufReader<OwnedReadHalf>>,
+) -> Value {
+    let waits = |line: &String| line.contains("is asked of once more");
+    looks_until(skiff, 1, || crate::lines::said().iter().any(waits)).await;
+    looks_in(skiff, 12);
+    heard(lines).await
+}
+
 /// Whether the link whose `lines` these are is handed nothing more.
 pub(super) async fn handed_nothing(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> bool {
     tokio::time::timeout(Duration::from_millis(50), lines.next_line())
@@ -245,7 +258,15 @@ async fn a_lane_its_machines_node_cant_say_of_is_told_in_the_read_first_words_sa
         &answer(&asked, &json!({"0c01": {"is": "unknown"}})),
     )
     .await;
-    looks_until(&skiff, 1, || !told_lost(&store).is_empty()).await;
+    // It may be an end tern is yet to settle, so it is asked once
+    // more a settle on, and what it can't say then is told.
+    let again = asked_once_more(&skiff, &mut lines).await;
+    said(
+        &mut writing,
+        &answer(&again, &json!({"0c01": {"is": "unknown"}})),
+    )
+    .await;
+    looks_until(&skiff, 12, || !told_lost(&store).is_empty()).await;
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "its starter is told: {told:?}");
     let lane = listed(&told[0], "LANE01");
@@ -367,9 +388,17 @@ async fn an_unknown_told_so_is_never_counted_or_worded_as_a_loss() {
                         "0f02": {"is": "unknown"}});
     said(&mut writing, &answer(&asked, &stands)).await;
     looks_until(&skiff, 1, || !told_lost(&store).is_empty()).await;
-    let told = told_lost(&store);
-    assert_eq!(told.len(), 1, "one finding lists the two: {told:?}");
-    let (confirmed, unknown) = (listed(&told[0], "LANE01"), listed(&told[0], "LANE02"));
+    // The one tern couldn't say of is asked of once more a settle
+    // on, so it is told after the other, in a finding of its own.
+    let again = asked_once_more(&skiff, &mut lines).await;
+    said(
+        &mut writing,
+        &answer(&again, &json!({"0f02": {"is": "unknown"}})),
+    )
+    .await;
+    looks_until(&skiff, 12, || told_lost(&store).len() == 2).await;
+    let told = told_lost(&store).join("\n");
+    let (confirmed, unknown) = (listed(&told, "LANE01"), listed(&told, "LANE02"));
     assert!(
         confirmed.contains("it ended, as tern's node confirms"),
         "the one tern says ended is a loss it confirms: {confirmed}"
@@ -384,7 +413,7 @@ async fn an_unknown_told_so_is_never_counted_or_worded_as_a_loss() {
             "and in no word of a loss, `{loss}` among them: {unknown}"
         );
     }
-    let counts = "told OAR001 of 2 lanes ended with no end asked, 1 of them confirmed ended by \
+    let counts = "told OAR001 of 1 lanes ended with no end asked, 0 of them confirmed ended by \
                   their machines' nodes and 1 whose nodes didn't say how they stand";
     let said = crate::lines::said();
     assert!(
@@ -664,7 +693,14 @@ async fn a_lane_hushed_while_a_word_of_here_shut_it_out_is_asked_anew_once_that_
         "settled, tern is asked of it once more"
     );
     said(&mut writing, &answer(&again, &unknown)).await;
-    looks_until(&skiff, 13, || !told_lost(&store).is_empty()).await;
+    // A going known anew is asked of as any is, so an `unknown` has
+    // tern asked of it once more a settle on, and that is told.
+    let waits = |line: &String| line.contains("0n01") && line.contains("is asked of once more");
+    looks_until(&skiff, 13, || crate::lines::said().iter().any(waits)).await;
+    looks_in(&skiff, 24);
+    let more = heard(&mut lines).await;
+    said(&mut writing, &answer(&more, &unknown)).await;
+    looks_until(&skiff, 24, || !told_lost(&store).is_empty()).await;
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "its starter is told once: {told:?}");
     let lane = listed(&told[0], "LANE01");

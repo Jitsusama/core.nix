@@ -420,7 +420,12 @@ async fn a_get_between_two_builds_leaves_the_reading_they_share_kept() {
 
 /// Has KELP01 say `title` in `store` as written at `at`, and `shared`
 /// read it.
-fn kelp_says_at(shared: &Shared<Memory>, store: &Memory, title: &str, at: jiff::Timestamp) {
+pub(super) fn kelp_says_at(
+    shared: &Shared<Memory>,
+    store: &Memory,
+    title: &str,
+    at: jiff::Timestamp,
+) {
     let said = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
            "busy": true, "state": "working", "title": title, "at": at.to_string()});
     store.start_here("s-kelp", said, true);

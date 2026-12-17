@@ -12,20 +12,54 @@
  * The first time a session is told of a cell, that is a line of its
  * quest's record, as for a shared quest (overlaps.ts), so a measure
  * reads that the harness found the clash before a merge did.
+ *
+ * Other cells' branches are read two ways and joined: from the trees
+ * each presence names, and from the open changes each hypha's record
+ * holds (lib/mesh/heads-recorded.ts), which reaches a cell on another
+ * machine. The session's own trees are those it asked for and those
+ * its hypha's record names on this machine.
+ *
+ * A fenced session writes its tree's git settings and the record that
+ * names the tree, and git runs what those settings name. So where the
+ * session has a fence, the git of its trees runs inside it, as an
+ * arrival's does (lib/internal/carry/fenced-git.ts): it reaches what
+ * the session's own commands reach and no more. Where the fence can't
+ * be laid nothing is asked out here, and the note says nothing.
+ *
+ * The same asking says which files many cells' heads change that this
+ * session's changes most (lib/mesh/crowded.ts), kept the same way.
  */
 
 import { join } from "node:path";
 import { type Exec, spawnExec } from "../../../../lib/core/exec/index.ts";
+import { arrivalFence } from "../../../../lib/internal/carry/arrival-fence.ts";
+import {
+	type FenceAt,
+	fencedExec,
+} from "../../../../lib/internal/carry/fenced-git.ts";
 import { keptTreesHeldBy } from "../../../../lib/internal/work-records.ts";
+import {
+	ABOUT_CROWDED,
+	type CrowdedPath,
+	crowdedCells,
+	crowdedFound,
+	crowdedSaid,
+} from "../../../../lib/mesh/crowded.ts";
 import {
 	ABOUT_HEADS,
 	clashingCells,
 	type HeadsFound,
 	headsFound,
 	headsSaid,
+	joinedHeads,
 	type KeptClashes,
 	otherHeads,
 } from "../../../../lib/mesh/heads.ts";
+import {
+	recordedBranches,
+	recordedHeads,
+	recordedTrees,
+} from "../../../../lib/mesh/heads-recorded.ts";
 import {
 	keepOverlap,
 	MOST_WITH,
@@ -77,7 +111,10 @@ export interface HeadsOf {
 
 /** What an asking is made with, which a test stands in for. */
 export interface HeadsAsked {
+	/** The git of a session with no fence; a test's own, which asks for no fence either. */
 	readonly exec?: Exec;
+	/** The runs inside a session's fence, or nothing where it has none. */
+	readonly fenceOf?: (session: string) => FenceAt | undefined;
 	/** The checkouts a session holds, or nothing while they aren't read yet. */
 	readonly trees?: (session: string) => readonly string[] | undefined;
 	readonly now?: () => number;
@@ -85,7 +122,25 @@ export interface HeadsAsked {
 
 /** This session's reading of where its heads stand. */
 export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
-	const exec = asked.exec ?? spawnExec({ timeoutMs: GIT_WITHIN_MS });
+	const plain = asked.exec ?? spawnExec({ timeoutMs: GIT_WITHIN_MS });
+	const fenceOf =
+		asked.fenceOf ??
+		(asked.exec === undefined
+			? (session: string) => arrivalFence(session, undefined)?.at
+			: () => undefined);
+	// One git a folder, kept: a fence is laid at its first command.
+	const gits = new Map<string, Exec>();
+	const gitAt = (session: string, folder: string): Exec => {
+		const known = gits.get(folder);
+		if (known !== undefined) return known;
+		const fence = fenceOf(session);
+		const git =
+			fence === undefined
+				? plain
+				: fencedExec(fence, folder, GIT_WITHIN_MS / 1000);
+		gits.set(folder, git);
+		return git;
+	};
 	const trees =
 		asked.trees ??
 		// No folder of records named, as in a test's machine: no trees,
@@ -100,22 +155,18 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 	let under: Promise<void> | undefined;
 	let last: { readonly at: number; readonly heads: string } | undefined;
 
-	/** Keep, once a cell, that this session was told of it. */
-	const record = (found: readonly HeadsFound[]) => {
+	/** Keep, once a cell, that this session was told of it `about` that. */
+	const record = (about: string, cells: readonly string[]) => {
 		const peer = m.peer;
 		const quest = peer?.quest;
 		if (peer === undefined || quest === undefined || !m.paths.quests) return;
 		const questDir = join(m.paths.quests, quest);
 		const told = new Set(
 			overlapsOf(questDir)
-				.filter(
-					(line) => line.session === peer.session && line.about === ABOUT_HEADS,
-				)
+				.filter((line) => line.session === peer.session && line.about === about)
 				.flatMap((line) => line.with),
 		);
-		const untold = [...new Set(found.flatMap(clashingCells))].filter(
-			(address) => !told.has(address),
-		);
+		const untold = [...new Set(cells)].filter((address) => !told.has(address));
 		if (untold.length === 0) return;
 		keepOverlap(questDir, {
 			kind: "told",
@@ -123,7 +174,7 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 			quest,
 			cell: peer.signature,
 			session: peer.session,
-			about: ABOUT_HEADS,
+			about,
 			with: untold.slice(0, MOST_WITH),
 		});
 	};
@@ -131,7 +182,13 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 	const ask = async () => {
 		const peer = m.peer;
 		if (peer === undefined) return;
-		const held = (trees(peer.session) ?? []).flatMap((path) => {
+		const hyphae = m.paths.quests;
+		const cut =
+			hyphae === undefined || peer.quest === undefined
+				? []
+				: recordedTrees(hyphae, peer.quest);
+		const folders = [...new Set([...(trees(peer.session) ?? []), ...cut])];
+		const held = folders.flatMap((path) => {
 			const tree = heldTreeAt(path);
 			return tree?.branch === undefined
 				? []
@@ -145,7 +202,12 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 		// remote is asked only once one has moved or the last asking aged.
 		const ids: string[] = [];
 		for (const tree of held) {
-			const at = await exec("git", ["-C", tree.path, "rev-parse", "HEAD"]);
+			const at = await gitAt(peer.session, tree.path)("git", [
+				"-C",
+				tree.path,
+				"rev-parse",
+				"HEAD",
+			]);
 			ids.push(`${tree.path}@${at.stdout.trim()}`);
 		}
 		const heads = ids.join(" ");
@@ -158,26 +220,68 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 		}
 		const everyone = await m.presences.listed();
 		const own = new Set(held.map((one) => one.branch));
+		const self = { session: peer.session, hypha: peer.quest };
 		const found: HeadsFound[] = [];
+		const crowded: { branch: string; paths: CrowdedPath[] }[] = [];
 		let unasked = false;
+		// Other cells' branches in a repository, read once an asking.
+		const read = new Map<string, ReturnType<typeof joinedHeads>>();
+		const othersIn = (repo: string) => {
+			const known = read.get(repo);
+			if (known !== undefined) return known;
+			// The branches of this hypha's own open changes are its own too:
+			// a stack's other branches are no other cell's.
+			const mine =
+				hyphae === undefined || peer.quest === undefined
+					? own
+					: new Set([
+							...own,
+							...recordedBranches(hyphae, peer.quest, repo, now()),
+						]);
+			// A branch a change was proposed from is pushed, where one a
+			// tree is on may never have been: the records' go first.
+			const others = joinedHeads(
+				hyphae === undefined
+					? []
+					: recordedHeads(self, hyphae, repo, mine, everyone, now()),
+				otherHeads(self, repo, mine, everyone),
+			);
+			read.set(repo, others);
+			return others;
+		};
 		for (const tree of held.slice(0, MOST_TREES)) {
+			const git = gitAt(peer.session, tree.path);
 			const one = await headsFound(
-				exec,
+				git,
 				tree.path,
 				tree.branch,
-				otherHeads({ session: peer.session }, tree.repo, own, everyone),
+				othersIn(tree.repo),
 				kept,
 			);
-			if (one === undefined) unasked = true;
-			else found.push(one);
+			if (one === undefined) {
+				unasked = true;
+				continue;
+			}
+			found.push(one);
+			crowded.push({
+				branch: one.branch,
+				paths: await crowdedFound(git, tree.path, one),
+			});
 		}
 		last = { at: now(), heads };
 		// A tree whose remote gave no answer is no word that it joins:
 		// what was said stands until an asking reads every tree.
 		if (unasked) return;
-		const notes = found.flatMap((one) => headsSaid(one) ?? []);
+		const notes = [
+			...found.flatMap((one) => headsSaid(one) ?? []),
+			...crowded.flatMap((one) => crowdedSaid(one.branch, one.paths) ?? []),
+		];
 		said = notes.length > 0 ? notes.join(" ") : null;
-		record(found);
+		record(ABOUT_HEADS, found.flatMap(clashingCells));
+		record(
+			ABOUT_CROWDED,
+			crowded.flatMap((one) => crowdedCells(one.paths)),
+		);
 	};
 
 	return {

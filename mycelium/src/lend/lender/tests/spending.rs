@@ -511,7 +511,7 @@ async fn a_whole_stream_is_settled_to_what_it_says_it_used() {
     for event in [
         r#"{"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":1}}}"#,
         // A model's text saying usage is never read for it.
-        r#"{"type":"content_block_delta","delta":{"text":"\"usage\":{\"output_tokens\":9999}"}}"#,
+        r#"{"type":"content_block_delta","atoll":{"text":"\"usage\":{\"output_tokens\":9999}"}}"#,
         r#"{"type":"message_delta","usage":{"output_tokens":20}}"#,
         r#"{"type":"message_stop"}"#,
     ] {

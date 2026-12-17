@@ -22,7 +22,6 @@ import {
 	parkedSessions,
 } from "../../../lib/internal/session/park.ts";
 import { settledWithin } from "../../../lib/internal/settled.ts";
-import { heldElsewhereIn, sessionAddress } from "../../../lib/mesh/address.ts";
 import {
 	attend,
 	type Concern,
@@ -69,7 +68,7 @@ import {
 } from "../../../lib/mesh/message.ts";
 import { isUnread, type Unread } from "../../../lib/mesh/message-file.ts";
 import { answeredByName, namedAmong } from "../../../lib/mesh/named-answer.ts";
-import { nodeSocket, servedAt } from "../../../lib/mesh/node.ts";
+import { nodeSocket } from "../../../lib/mesh/node.ts";
 import { ASK_AGAIN_MS, shortAgain } from "../../../lib/mesh/owed.ts";
 import {
 	parkedAmong,
@@ -84,13 +83,7 @@ import {
 	roomToJoin,
 } from "../../../lib/mesh/presence.ts";
 import { seenAtStart } from "../../../lib/mesh/reading.ts";
-import {
-	readsAsReceptor,
-	type Unvouched,
-	unvouched,
-	VOUCH_AGAIN_MS,
-	vouchedOnly,
-} from "../../../lib/mesh/receptor.ts";
+import { readsAsReceptor } from "../../../lib/mesh/receptor.ts";
 import type { Judge } from "../../../lib/mesh/routing.ts";
 import { isStopped } from "../../../lib/mesh/stop.ts";
 import {
@@ -103,12 +96,7 @@ import {
 	sentBy,
 } from "../../../lib/mesh/thread.ts";
 import { dayOf, readEachOff } from "../../../lib/mesh/transport.ts";
-import {
-	CATCH_UP_FAILED,
-	HELD_ELSEWHERE,
-	NOTED,
-	UNVOUCHED,
-} from "../delivery.ts";
+import { CATCH_UP_FAILED, NOTED } from "../delivery.ts";
 import { takenAtNextLook } from "../steer.ts";
 import type { Handing } from "./handing.ts";
 import { hearLanding, landingConcern } from "./landing-heard.ts";
@@ -122,6 +110,12 @@ import {
 	STOPPED,
 } from "./mesh.ts";
 import { ownWindowNow } from "./own-window.ts";
+import {
+	heedHeldElsewhere,
+	sayUnvouched,
+	vouchedArrivals,
+	vouchedSince,
+} from "./vouched.ts";
 
 /** Wakes kept to tell a later ask from a first, before they are let go. */
 const MOST_ASKED = 1000;
@@ -342,37 +336,23 @@ export function createHearing(m: MeshState, f: Handing) {
 		// The peer this was routed for: a session that ends while it is
 		// judged leaves the rest undone (see session_shutdown).
 		const routedFor = m.peer;
-		// Only the node speaks as a receptor, but anything the account writes
-		// lands in the folder, so one under a receptor's name is shown only
-		// when the node serves it as written, and dropped, said in the log,
-		// otherwise. A batch holding none never waits on the node; one that
-		// does waits as a whole, so its messages keep their order: the node
-		// is asked, then again after each of VOUCH_AGAIN_MS, each ask given
-		// its patience. A catch-up asks again once only, since what it
-		// reads was written before this session started, so the node has
-		// long had it, and a planted file holds back its first turn no
-		// longer than it must. One dropped is handed
-		// over as needing nothing more, or the read marker would stop
-		// behind it for the rest of the session. Drops are said once the
-		// wait is over, and only to the session they were routed for, since
-		// one that ended or switched meanwhile has no log of its own here.
-		const drops: [Message, Unvouched][] = [];
-		const vouched = arrived.some((one) => readsAsReceptor(one.from))
-			? await vouchedOnly(
-					arrived,
-					(ids) => servedAt(nodeSocket(m.env), ids),
-					(message, why) => drops.push([message, why]),
-					starting ? VOUCH_AGAIN_MS.slice(0, 1) : VOUCH_AGAIN_MS,
-				)
-			: arrived;
+		// A name is only what its sender wrote, so what is done for the
+		// node alone waits on the node's own say (vouched.ts): a receptor's
+		// signal it doesn't serve is dropped, a line under its name is its
+		// word only where it said it at a socket, and a line that says a
+		// session elsewhere holds this peer's address only has the node
+		// asked. One dropped is handed over as needing nothing more, or the
+		// read marker would stop behind it for the rest of the session.
+		// What went unvouched is said once the wait is over, and only to
+		// the session it was routed for, since one that ended or switched
+		// meanwhile has no log of its own here.
+		const { messages: vouched, drops } = await vouchedArrivals(
+			m,
+			arrived,
+			starting,
+		);
 		if (m.peer !== routedFor) return;
-		for (const [message, why] of drops) {
-			m.pi.appendEntry(UNVOUCHED, {
-				id: message.id,
-				from: message.from,
-				why: unvouched(message.from, message.id, why),
-			});
-		}
+		sayUnvouched(m, { messages: vouched, drops });
 		if (drops.length > 0) f.handedOver(drops.map(([message]) => message));
 		if (vouched.length === 0 || !m.ctx) return;
 		// What is put to this peer by address is counted as it is heard, a
@@ -397,28 +377,8 @@ export function createHearing(m: MeshState, f: Handing) {
 				)
 			: vouched;
 		if (m.peer !== routedFor || !m.ctx) return;
-		// A node's word that another machine's session holds an address
-		// this peer signed with: it signs as itself before it says more, so
-		// its words are taken, and goes on answering to the address. The
-		// word is one node's, of a session this machine can't see, and a
-		// stale one cost eight live seats their names on 5 December; a
-		// session this machine does see holding the address takes it by
-		// the rules that need no word (address.ts, and a node's refusal of
-		// a presence, state.ts). It says so in its log, since nothing else
-		// would show why it no longer signs with that address. The word is
-		// known by its sender's name alone (NODE_SPEAKS), so the entry
-		// names who signed it rather than saying the node spoke.
-		const own = sessionAddress(m.peer.session);
-		for (const message of messages) {
-			const held = heldElsewhereIn(message, own);
-			if (held === undefined || !m.peer.signAsItself(held)) continue;
-			m.pi.appendEntry(HELD_ELSEWHERE, {
-				address: held,
-				id: message.id,
-				from: message.from,
-				why: `a word signed ${message.from} says a session on another machine answers to ${held}, so this session signs as ${m.peer.signature} until it starts or reloads again; it still answers to ${held}, which nothing this machine shows holds but this session`,
-			});
-		}
+		await heedHeldElsewhere(m, messages);
+		if (m.peer !== routedFor || !m.ctx) return;
 		m.peer.refresh();
 		identity();
 		// What it changes now tells its business from another's best.
@@ -1099,7 +1059,13 @@ export function createHearing(m: MeshState, f: Handing) {
 		// turn to answer in, and what it owes is read with his next line.
 		const again =
 			(m.ctx?.isIdle?.() ?? true) && !ownWindowNow(m)
-				? m.owing.due(undefined, askerGone, owedNoMore)
+				? m.owing.due(
+						undefined,
+						// One the node has vouched for since is owed nothing.
+						(message, held) =>
+							vouchedSince(m, message) || askerGone(message, held),
+						owedNoMore,
+					)
 				: [];
 		if (again.length > 0) {
 			const minutes = Math.round(ASK_AGAIN_MS / 60_000);

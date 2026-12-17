@@ -1,11 +1,13 @@
-//! A look that rests: a link whose last whole look said nothing
-//! looks whole again only once something it minds moved, something
-//! waits on it, or a minute passed.
+//! A look that rests, and one that looks at what stirred alone: a
+//! link whose last whole look stood looks at the hyphae something
+//! named, at none where nothing was, and whole again only where it
+//! can't tell which they are, or a minute passed.
 
 use std::sync::Mutex;
 
 use super::super::super::moved::Moved;
-use super::super::rests::{WHOLE_EVERY, ahead_here, whole_here};
+use super::super::quest_looked::shares_said;
+use super::super::rests::{WHOLE_EVERY, ahead_here, narrow_here, whole_here};
 use super::*;
 
 /// Another quest shared on skiff, which no worker here is given.
@@ -23,10 +25,26 @@ fn whole_of(near: &mut Exchange, looks: usize) -> usize {
     whole_here() - before
 }
 
+/// The hyphae each of the next `looks` looks of `near` looked at,
+/// of those that were neither whole nor at rest.
+fn narrow_of(near: &mut Exchange, looks: usize) -> Vec<Vec<String>> {
+    let before = narrow_here().len();
+    for _ in 0..looks {
+        near.look().expect("it looks");
+    }
+    narrow_here().split_off(before)
+}
+
+/// How many of the next `looks` looks of `near` did not rest.
+fn looked_of(near: &mut Exchange, looks: usize) -> usize {
+    let narrow = narrow_here().len();
+    whole_of(near, looks) + narrow_here().len() - narrow
+}
+
 /// Has `near` look until a look rests, and says whether one did
 /// within the few looks a link takes to say all it found.
 fn rested(near: &mut Exchange) -> bool {
-    (0..8).any(|_| whole_of(near, 1) == 0)
+    (0..8).any(|_| looked_of(near, 1) == 0)
 }
 
 /// Skiff's end of a link with `other`, sharing the one quest, its
@@ -102,7 +120,8 @@ fn a_workers_link_rests_through_a_ledger_kept_of_a_quest_it_isnt_given() {
     near.rest
         .moved
         .hear(&ledger_of(&skiff, QUEST).with_extension("since"));
-    assert_eq!(whole_of(&mut near, 1), 1, "its own quest's lines moved");
+    let looked = narrow_of(&mut near, 1);
+    assert_eq!(looked, [[QUEST]], "its own quest's lines moved");
 }
 
 /// Adds to skiff's journal a line that names quest `id`, as a keep
@@ -145,7 +164,8 @@ fn a_workers_link_rests_through_a_line_the_journal_gains_of_a_quest_it_isnt_give
     journal_gains(&skiff, &near, BESIDE);
     assert_eq!(whole_of(&mut near, 3), 0, "another quest's line was added");
     journal_gains(&skiff, &near, QUEST);
-    assert_eq!(whole_of(&mut near, 1), 1, "its own quest's line was added");
+    let looked = narrow_of(&mut near, 1);
+    assert_eq!(looked, [[QUEST]], "its own quest's line was added");
 }
 
 #[test]
@@ -173,7 +193,12 @@ fn what_the_other_end_says_ends_the_rest() {
         files: BTreeMap::new(),
     };
     near.hear(holds).expect("it hears");
-    assert_eq!(whole_of(&mut near, 1), 1, "something was heard");
+    let looked = narrow_of(&mut near, 1);
+    assert_eq!(looked, [[QUEST]], "a word of the quest was heard");
+    assert!(rested(&mut near), "and it rests again after");
+    let shares = shares_said(&BTreeMap::new(), &BTreeMap::new(), BTreeSet::new());
+    near.hear(shares).expect("it hears");
+    assert_eq!(whole_of(&mut near, 1), 1, "a word that names no quest");
 }
 
 #[test]
@@ -185,7 +210,8 @@ fn a_file_written_in_a_quests_record_ends_the_rest() {
     let notes = skiff.places.quests.join(QUEST).join("notes.md");
     let heard = near.watch.wait_for(&notes, HEARD_WITHIN);
     assert!(heard, "the watcher hears the file");
-    assert_eq!(whole_of(&mut near, 1), 1, "the record is walked");
+    let looked = narrow_of(&mut near, 1);
+    assert_eq!(looked, [[QUEST]], "the record is walked");
     assert!(rested(&mut near), "and the link rests again after");
 }
 
@@ -197,7 +223,8 @@ fn a_ledger_held_back_unwritten_keeps_a_link_from_resting() {
     let held = skiff.places.ledgers().hold(QUEST).expect("held");
     held.keep_soon(|_| {}).expect("kept soon");
     drop(held);
-    assert_eq!(whole_of(&mut near, 1), 1, "a ledger waits to be written");
+    let looked = narrow_of(&mut near, 1);
+    assert_eq!(looked, [[QUEST]], "a ledger waits to be written");
     skiff.places.ledgers().write_unwritten();
     assert!(rested(&mut near), "and it rests once that is written");
 }
@@ -225,7 +252,8 @@ fn a_workers_link_rests_through_a_ledger_held_back_of_a_quest_it_isnt_given() {
         "another quest's ledger waits to be written"
     );
     held_back(QUEST);
-    assert_eq!(whole_of(&mut near, 1), 1, "its own quest's waits too");
+    let looked = narrow_of(&mut near, 1);
+    assert_eq!(looked, [[QUEST]], "its own quest's waits too");
     skiff.places.ledgers().write_unwritten();
     assert!(rested(&mut near), "and it rests once both are written");
 }
@@ -294,7 +322,8 @@ fn an_ask_out_and_a_wait_that_is_over_keep_a_link_from_resting() {
     assert!(rested(&mut near), "it rests again");
     let file = (QUEST.to_owned(), "README.md".to_owned());
     near.unanswered.insert(file);
-    assert_eq!(whole_of(&mut near, 2), 2, "an ask is waited on");
+    let looked = narrow_of(&mut near, 2);
+    assert_eq!(looked, [[QUEST], [QUEST]], "an ask is waited on");
 }
 
 #[test]
@@ -379,5 +408,82 @@ fn a_ledger_kept_is_heard_by_the_states_watch() {
     held.keep().expect("kept");
     drop(held);
     assert!(table.waits_past(before, HEARD_WITHIN), "the watch hears it");
-    assert_eq!(whole_of(&mut near, 1), 1, "the ledger moved");
+    assert_eq!(looked_of(&mut near, 1), 1, "the ledger moved");
+}
+
+// A word of one hypha is not to cost a walk of every hypha its
+// worker is given: a node's busy workers hold hundreds, and say
+// a word each second.
+#[test]
+fn a_word_of_one_hypha_has_the_next_look_at_that_one_alone() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    shared(&skiff, BESIDE, "# Beside\n");
+    for id in [QUEST, BESIDE] {
+        let given = skiff.places.give_to_write("tern", id);
+        given.expect("tern is given it");
+    }
+    let mut near = linked_to(&skiff, &tern).for_worker();
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    let holds = Say::Holds {
+        quest: BESIDE.to_owned(),
+        files: BTreeMap::new(),
+    };
+    near.hear(holds).expect("it hears");
+    let looked = narrow_of(&mut near, 1);
+    assert_eq!(looked, [[BESIDE]], "one was named, of the two it is given");
+    // A worker's first word of a hypha is kept, and written soon.
+    skiff.places.ledgers().write_unwritten();
+    assert!(rested(&mut near), "and it rests again after");
+}
+
+/// The key of the note [`note_written`] writes.
+const NOTE: &str = "record/attachments/notes.md";
+
+/// Writes a note among the quest's attachments on skiff, and waits
+/// until the watcher of `near` has heard their folder made.
+fn note_written(skiff: &Machine, near: &mut Exchange) {
+    skiff.write("attachments/notes.md", "more\n");
+    let folder = skiff.places.quests.join(QUEST).join("attachments");
+    let heard = near.watch.wait_for(&folder, HEARD_WITHIN);
+    assert!(heard, "the watcher hears the folder");
+}
+
+/// Whether `said` says the quest's note among the files held.
+fn says_note(said: &[Say]) -> bool {
+    let names = |say: &Say| {
+        let Say::Holds { quest, files } = say else {
+            return false;
+        };
+        quest == QUEST && files.contains_key(NOTE)
+    };
+    said.iter().any(names)
+}
+
+// A look that says something is to leave a place to rest from: a
+// busy worker's link says something each second, and would never
+// rest.
+#[test]
+fn what_a_look_at_one_hypha_says_leaves_the_link_at_rest() {
+    let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+    let mut near = linked_to(&skiff, &kestrel);
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    note_written(&skiff, &mut near);
+    let said = near.look().expect("it looks");
+    assert!(says_note(&said), "the look says the file: {said:?}");
+    assert_eq!(whole_of(&mut near, 3), 0, "and no look after is whole");
+}
+
+#[test]
+fn a_whole_look_that_said_something_is_stood_on_by_the_looks_after() {
+    let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+    let mut near = linked_to(&skiff, &kestrel);
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    note_written(&skiff, &mut near);
+    // A ledger of a quest this link never said has the look whole.
+    near.rest.moved.hear(&ledger_of(&skiff, BESIDE));
+    let whole = whole_here();
+    let said = near.look().expect("it looks");
+    assert_eq!(whole_here() - whole, 1, "the look is whole");
+    assert!(says_note(&said), "and says the file: {said:?}");
+    assert_eq!(whole_of(&mut near, 3), 0, "and the looks after stand on it");
 }

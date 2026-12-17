@@ -505,11 +505,11 @@ fn backup_said(backup: Backup) -> Option<(String, Look)> {
     let age = match backup {
         Backup::Unread(why) => {
             return Some((
-                format!("can't tell when its quests last backed up ({why})"),
+                format!("can't tell when its hyphae last backed up ({why})"),
                 Look {
                     health: Health::Watch,
-                    side: "quest backup's time unknown".to_owned(),
-                    matters: "Quests changed since its last backup would be lost with this \
+                    side: "hypha backup's time unknown".to_owned(),
+                    matters: "Hyphae changed since its last backup would be lost with this \
                               machine's disk, and when that was can't be told."
                         .to_owned(),
                 },
@@ -524,11 +524,11 @@ fn backup_said(backup: Backup) -> Option<(String, Look)> {
         _ => return None,
     };
     Some((
-        format!("hasn't backed up its quests in {hours} h{BACKUP_HINT}"),
+        format!("hasn't backed up its hyphae in {hours} h{BACKUP_HINT}"),
         Look {
             health,
-            side: format!("no quest backup in {hours} h"),
-            matters: "Quests changed since then would be lost with this machine's disk.".to_owned(),
+            side: format!("no hypha backup in {hours} h"),
+            matters: "Hyphae changed since then would be lost with this machine's disk.".to_owned(),
         },
     ))
 }
@@ -601,10 +601,10 @@ mod tests {
         assert_eq!(health, Health::Watch);
         assert_eq!(
             laptop.says,
-            format!("hasn't backed up its quests in 2 h{BACKUP_HINT}"),
+            format!("hasn't backed up its hyphae in 2 h{BACKUP_HINT}"),
             "the journal is named only where the backup runs as a user service"
         );
-        assert_eq!(laptop.side, ["no quest backup in 2 h"]);
+        assert_eq!(laptop.side, ["no hypha backup in 2 h"]);
         assert_eq!(
             at(Some(2 * 3_600 + 59 * 60)).1.says,
             laptop.says,
@@ -621,12 +621,12 @@ mod tests {
         assert_eq!(health, Health::Watch);
         assert_eq!(
             laptop.side,
-            ["no quest backup in 6 h"],
+            ["no hypha backup in 6 h"],
             "the same words never read as both worth a look and failing"
         );
         let (health, laptop, _) = at(Some(7 * 3_600));
         assert_eq!((health, laptop.health), (Health::Bad, Health::Bad));
-        assert_eq!(laptop.side, ["no quest backup in 7 h"]);
+        assert_eq!(laptop.side, ["no hypha backup in 7 h"]);
         let (health, laptop, _) = at(None);
         assert_eq!(
             (health, laptop.says.as_str()),
@@ -694,9 +694,9 @@ mod tests {
         assert_eq!(laptop.health, Health::Watch);
         assert_eq!(
             laptop.says,
-            "can't tell when its quests last backed up (the backup's time file says no time)"
+            "can't tell when its hyphae last backed up (the backup's time file says no time)"
         );
-        assert_eq!(laptop.side, ["quest backup's time unknown"]);
+        assert_eq!(laptop.side, ["hypha backup's time unknown"]);
     }
 
     fn laptop(over: &[&str], band: &str) -> Value {
@@ -1197,14 +1197,14 @@ mod tests {
             part.things[0].says,
             format!(
                 "booted 3 hours ago after a firmware error, \
-                 hasn't backed up its quests in 7 h{BACKUP_HINT}"
+                 hasn't backed up its hyphae in 7 h{BACKUP_HINT}"
             ),
             "said in the order they were found"
         );
         assert_eq!(
             part.things[0].side,
             [
-                "no quest backup in 7 h",
+                "no hypha backup in 7 h",
                 "booted 3 hours ago after a firmware error"
             ],
             "the side leads with the worst"
@@ -1225,12 +1225,12 @@ mod tests {
         assert_eq!(
             unread.says,
             format!(
-                "the node didn't answer; this machine hasn't backed up its quests in 7 h{BACKUP_HINT}"
+                "the node didn't answer; this machine hasn't backed up its hyphae in 7 h{BACKUP_HINT}"
             )
         );
         assert_eq!(
             unread.side,
-            ["the node didn't answer", "no quest backup in 7 h"]
+            ["the node didn't answer", "no hypha backup in 7 h"]
         );
         let none = super::machines(
             &Ok(realm(&[])),
@@ -1316,8 +1316,8 @@ mod tests {
             ),
             (
                 "laptop",
-                "no quest backup in 7 h",
-                "Quests changed since then would be lost with this machine's disk.",
+                "no hypha backup in 7 h",
+                "Hyphae changed since then would be lost with this machine's disk.",
             ),
         ];
         whys.sort_unstable();
@@ -1327,7 +1327,7 @@ mod tests {
         assert_eq!(
             unread.as_deref(),
             Some(
-                "Quests changed since its last backup would be lost with this machine's disk, \
+                "Hyphae changed since its last backup would be lost with this machine's disk, \
                  and when that was can't be told."
             ),
             "a backup whose time can't be told says why too"

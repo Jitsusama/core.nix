@@ -67,14 +67,27 @@ two landings in 31 minutes each voided twenty gates begun before
 them. A session was told of another only while both edited one
 file within ten minutes on one machine's board.
 
-Every session's presence already names the trees it holds, by
-repository and branch, on every machine, and the remote holds
-each pushed branch's head. So a session with unmerged commits
-asks the remote for the heads of the branches other cells hold
-in its repository, and git whether its own head joins with each
+Other cells' branches are read two ways and joined. A session's
+presence names the trees it asked for, by repository and branch,
+but a machine another made is told no other machine's trees, and
+a session working in a tree its hypha cut names none. So each
+hypha's record is read too: every machine writes there the
+changes its sessions proposed, with the branch that holds each
+(`lib/mesh/heads-recorded.ts`), and a hypha's sessions are the
+cells of its open changes in the session's repository. A
+session's own trees are those it asked for and those its hypha's
+record names. A hypha this machine keeps no record of, and a
+branch nobody proposed a change from, are still unseen.
+
+The remote holds each pushed branch's head. So a session with
+unmerged commits asks the remote for the heads of those branches,
+and git whether its own head joins with each
 (`lib/mesh/heads.ts`). It is told of a cell only for a path both
 branches changed since they left the trunk and git can't join:
 two heads on one file where git joins them are said nothing of.
+A path either head can't join with main is left out too: that
+is the head's own to mend, and a head left far behind main would
+otherwise be named to every cell that touched its files.
 The same asking says where main itself has moved under the head.
 
 The asking runs beside the session, begun before a run and as
@@ -83,6 +96,28 @@ standing context (`mesh-heads`). The remote is asked again only
 once the session's head has moved or a quarter of an hour has
 passed, and never by a session with nothing unmerged. A pair of
 heads is weighed once while neither moves.
+
+### A Crowded Path
+
+Git joining two heads on one file is not the end of what it
+costs: each landing on that file sends the others through their
+gates again. Of 101 changes ready to merge on 17 December, 51
+changed a file that five or more of them changed, and those
+files were lists every cell adds to. "Dynamically centralize
+responsibilities" (14 December) is here one cell cutting such a
+list once, so the rest stop meeting on it.
+
+So the same asking counts, for each path this head changes, the
+other cells whose heads change it too (`lib/mesh/crowded.ts`).
+Where four or more cells in all change a path, only the session
+whose head changes it most, by lines, is told, with the cells and
+a rule: cut a shared list so each addition is a file or a line of
+its own, or do nothing where it is no such list. Every harness
+reads the same heads, so each finds the same cell and nobody
+names it; it passes to the next when that head lands. The
+telling is a `told` line whose `about` is `crowded`. What a
+session sees is bounded by the branches it can read, so two
+machines may count a path differently.
 
 The rule it gives costs neither cell a wait: the head that lands
 first stands, and the other takes main in and mends those lines.

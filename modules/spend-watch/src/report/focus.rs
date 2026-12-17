@@ -281,7 +281,7 @@ pub fn quests(picture: &Picture, period: Period) -> Report {
         source: source_line(pieces),
         rest: None,
         columns: [
-            spend_columns("quest"),
+            spend_columns("hypha"),
             vec![("status", Align::Left), ("pull requests", Align::Right)],
         ]
         .concat(),

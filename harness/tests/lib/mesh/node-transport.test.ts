@@ -115,6 +115,33 @@ describe("a transport the node says arrivals to", () => {
 		).toMatchObject({ text: "over the socket" });
 	});
 
+	it("says what the node's watch says to whoever tells the node's word, and nothing the folder alone holds", async () => {
+		await node();
+		const told: string[] = [];
+		const transport = nodeTransport(
+			folderTransport(dir),
+			socketPath,
+			{},
+			(message) => told.push(`${message.id}: ${message.text}`),
+		);
+		const arrived: string[] = [];
+		stops.push(transport.watch((id) => arrived.push(id)));
+		const laid = transport.send(draft("laid in the folder"));
+		await vi.waitFor(() => expect(clients.length, "watched").toBe(1));
+
+		await vi.waitFor(() => {
+			say("1793046604647-WCJQSG-7-00000001", "over the socket");
+			expect(arrived, "heard").toContain("1793046604647-WCJQSG-7-00000001");
+		});
+
+		expect(transport.read(laid.id)?.text, "the file is read").toBe(
+			"laid in the folder",
+		);
+		expect([...new Set(told)]).toEqual([
+			"1793046604647-WCJQSG-7-00000001: over the socket",
+		]);
+	});
+
 	it("stops hearing by the folder once the node takes the watch", async () => {
 		await node();
 		const { arrived } = watching(socketPath);

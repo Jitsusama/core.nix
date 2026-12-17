@@ -1,6 +1,6 @@
 /**
- * The ledger's shedding as it is run with no session: by hand for a
- * ledger's first, and after the daily measure's report from then on.
+ * The ledger's shedding as it is run with no session: by hand, under
+ * the cap it is told on what the drives may write.
  * A ledger in a folder it is given is shed with its sums read before
  * and after, which must agree to the cent.
  */
@@ -11,7 +11,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SHED_NAME, shedHere } from "../../extensions/spend-workflow/shed.ts";
 import { openTurnStore } from "../../lib/core/observability/ledger/index.ts";
-import { shedAfter } from "../../scripts/measure.ts";
 import {
 	shedAgreeing,
 	shedArguments,
@@ -21,6 +20,9 @@ import {
 import { callAged, turnAged } from "../core/observability/ledger/aged.ts";
 
 let dir: string;
+
+/** A cap no shedding here comes near, on drives that write nothing else. */
+const UNDER_CAP = { capBytes: 1024 ** 3, drivesWrote: () => 0 };
 
 beforeEach(async () => {
 	dir = mkdtempSync(join(tmpdir(), "shed-ledger-"));
@@ -45,35 +47,34 @@ async function calls(): Promise<number> {
 }
 
 describe("shedding the ledger with no session", () => {
-	it("takes nothing by itself from a ledger never shed by hand", async () => {
-		expect(await shedHere({}, dir)).toEqual({ kind: "none" });
+	it("is refused where it is told no cap", async () => {
+		expect((await shedHere({}, dir)).kind).toBe("refused");
 		expect(await calls()).toBe(2);
 	});
 
-	it("sheds by hand, and by itself from then on", async () => {
-		const first = await shedHere({ byHand: true }, dir);
+	it("sheds under the cap it is told, and leaves its record", async () => {
+		const settled = await shedHere(UNDER_CAP, dir);
 
-		expect(first.kind).toBe("shed");
+		expect(settled.kind).toBe("shed");
 		expect(await calls()).toBe(0);
 		expect(existsSync(join(dir, SHED_NAME)), "its record stands").toBe(true);
-		expect((await shedHere({}, dir)).kind).toBe("shed");
 	});
 
-	it("takes a shrink and its minutes as options, and nothing else", () => {
-		expect(shedArguments([])).toEqual({ shrink: false, minutes: 20 });
-		expect(shedArguments(["--shrink", "--minutes", "45"])).toEqual({
-			shrink: true,
+	it("takes a cap and its minutes as options, and nothing else", () => {
+		expect(shedArguments([])).toEqual({ minutes: 20 });
+		expect(shedArguments(["--cap", "5000", "--minutes", "45"])).toEqual({
 			minutes: 45,
+			capBytes: 5000,
 		});
+		expect(shedArguments(["--cap", "lots"])).toEqual({ stray: "--cap" });
 		expect(shedArguments(["--minutes", "soon"])).toEqual({
 			stray: "--minutes",
 		});
-		expect(shedArguments(["--all"])).toEqual({ stray: "--all" });
+		expect(shedArguments(["--shrink"])).toEqual({ stray: "--shrink" });
 	});
 
 	it("takes a folder to shed in, and whether to read its sums", () => {
 		expect(shedArguments(["--dir", "/copy", "--agree"])).toEqual({
-			shrink: false,
 			minutes: 20,
 			dir: "/copy",
 			agree: true,
@@ -121,7 +122,7 @@ describe("a shedding whose sums are read before and after", () => {
 		await unevenTurns();
 		const before = await sumsOf(dir);
 
-		const shed = await shedAgreeing({ byHand: true }, dir);
+		const shed = await shedAgreeing(UNDER_CAP, dir);
 
 		expect(shed.apart).toEqual([]);
 		expect(sumsApart(before, await sumsOf(dir))).toEqual([]);
@@ -140,7 +141,7 @@ describe("a shedding whose sums are read before and after", () => {
 	it("counts the rows old enough before against those it took", async () => {
 		await unevenTurns();
 
-		const shed = await shedAgreeing({ byHand: true }, dir);
+		const shed = await shedAgreeing(UNDER_CAP, dir);
 
 		expect(shed.old).toEqual([
 			{ tool_calls: 2, inner_calls: 0, dropped_calls: 0, turns: 240 },
@@ -171,33 +172,5 @@ describe("a shedding whose sums are read before and after", () => {
 			"model b: 6.00 over 3 turns before, 0.00 over 0 after.",
 			"model c: 0.00 over 0 turns before, 6.00 over 3 after.",
 		]);
-	});
-});
-
-describe("the measure's word on its shedding", () => {
-	it("says how many rows went", async () => {
-		expect(await shedAfter(() => shedHere({ byHand: true }, dir))).toBe(
-			"Shed 2 rows from the ledger.",
-		);
-	});
-
-	it("says a ledger never shed by hand was left alone", async () => {
-		expect(await shedAfter(() => shedHere({}, dir))).toBe(
-			"Shed nothing from the ledger.",
-		);
-	});
-
-	it("says a failure and does not throw it", async () => {
-		expect(
-			await shedAfter(async () => {
-				throw new Error("The disk is full.");
-			}),
-		).toBe("The ledger's shedding failed: The disk is full.");
-	});
-
-	it("says a refusal as it was given", async () => {
-		expect(
-			await shedAfter(async () => ({ kind: "refused", why: "No room." })),
-		).toBe("No room.");
 	});
 });
