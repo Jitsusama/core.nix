@@ -102,13 +102,20 @@ pub(super) fn keeps(walks: bool) -> &'static str {
     }
 }
 
+/// What tells a lock's holder on this kind of machine, the one step
+/// a line about a held lock gives its reader.
+#[cfg(target_os = "linux")]
+const TELLS: &str = "which `lslocks` names";
+#[cfg(target_os = "macos")]
+const TELLS: &str = "which is among those `lsof` lists as holding the file open";
+
 /// As a count that would begin waits for the lock on `path`, which
 /// another holds: said as the wait begins and each hour it goes on.
 /// It names what tells the holder, the one step its reader has.
 pub(super) fn waits(path: &Path) -> String {
     format!(
         "disk-guard: the count of the disks for their account waits for whatever holds \
-         the lock on {} to let it go, which `lslocks` names",
+         the lock on {} to let it go, {TELLS}",
         path.display()
     )
 }
@@ -119,7 +126,7 @@ pub(super) fn waits(path: &Path) -> String {
 pub(super) fn lost_to(path: &Path) -> String {
     format!(
         "{}disk-guard: the count of the disks for their account wasn't made this night: \
-         its hours ended with the lock on {} held by another still, which `lslocks` names, \
+         its hours ended with the lock on {} held by another still, {TELLS}, \
          and a holder that never lets go costs every night's count",
         crate::WARNING_LEVEL,
         path.display()
@@ -268,8 +275,10 @@ mod tests {
     fn a_count_waiting_for_its_lock_names_the_file() {
         assert_eq!(
             waits(Path::new("/run/walk.lock")),
-            "disk-guard: the count of the disks for their account waits for whatever holds \
-             the lock on /run/walk.lock to let it go, which `lslocks` names",
+            format!(
+                "disk-guard: the count of the disks for their account waits for whatever \
+                 holds the lock on /run/walk.lock to let it go, {TELLS}"
+            ),
             "so whoever reads the log knows what to look at, and with what"
         );
         assert_eq!(
@@ -277,11 +286,25 @@ mod tests {
             format!(
                 "{}disk-guard: the count of the disks for their account wasn't made this \
                  night: its hours ended with the lock on /run/walk.lock held by another \
-                 still, which `lslocks` names, and a holder that never lets go costs every \
-                 night's count",
+                 still, {TELLS}, and a holder that never lets go costs every night's count",
                 crate::WARNING_LEVEL
             ),
             "a night lost to the lock asks for a hand"
+        );
+    }
+
+    // The step a held lock's line gives is one its machine can take:
+    // `lslocks` is Linux's alone.
+    #[test]
+    fn a_held_lock_s_line_names_a_tool_its_machine_has() {
+        let tool = if cfg!(target_os = "linux") {
+            "`lslocks`"
+        } else {
+            "`lsof`"
+        };
+        assert!(
+            TELLS.contains(tool),
+            "the line names no tool this kind of machine has: {TELLS}"
         );
     }
 }

@@ -313,12 +313,19 @@ fn this_mac_s_one_count_walks_a_disk_and_takes_no_path_through_a_link() {
         counted.notes
     );
     let (through, gone) = (link.join("file"), root.join("never made"));
-    let none = [&link, &through, &gone, Path::new("/dev/null")];
+    // A pipe nobody writes: opened to read and waited on, it would
+    // never answer.
+    let pipe = link.with_file_name("pipe");
+    let named = CString::new(pipe.as_os_str().as_bytes()).unwrap();
+    // SAFETY: it reads a path that ends in a nought, and makes a pipe
+    // there.
+    assert_eq!(unsafe { libc::mkfifo(named.as_ptr(), 0o600) }, 0, "no pipe");
+    let none = [&link, &through, &gone, &pipe, Path::new("/dev/null")];
     let answered = none.map(|path| answer(&count(path).unwrap_err()));
     assert_eq!(
         answered,
-        [Some(Answer::NoRoot); 4],
-        "a link, a path through one, one that isn't there and a device"
+        [Some(Answer::NoRoot); 5],
+        "a link, a path through one, one that isn't there, a pipe and a device"
     );
 }
 
@@ -342,20 +349,24 @@ fn this_mac_places_a_root_through_no_link() {
 }
 
 // macOS says 1 of a thread in the background band and 0 of one that
-// isn't. The night's count lowers its own thread and no other.
+// isn't, and says the same of a process whole. The night's count
+// lowers its own thread, and the process is left as it was: lowered
+// whole, the guard's passes would slow with the count.
 #[test]
 fn a_thread_of_this_mac_s_guard_lowers_itself_alone() {
-    // SAFETY: it reads the calling thread's own band and nothing else.
+    // SAFETY: each reads a band of the caller's own and nothing else.
     let band = || unsafe { libc::getpriority(libc::PRIO_DARWIN_THREAD, 0) };
+    let whole = || unsafe { libc::getpriority(libc::PRIO_DARWIN_PROCESS, 0) };
+    let process = whole();
     let lowers = std::thread::spawn(move || {
         let before = band();
         disk_guard::commands::idle_thread();
         (before, band())
     });
     assert_eq!(
-        (lowers.join().unwrap(), band()),
-        ((0, 1), 0),
-        "the thread that asked wasn't lowered, or this one was with it"
+        (lowers.join().unwrap(), whole() == process),
+        ((0, 1), true),
+        "the thread that asked wasn't lowered, or the process was with it"
     );
 }
 

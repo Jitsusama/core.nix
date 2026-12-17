@@ -317,6 +317,18 @@ pub fn placed(path: &Path) -> io::Result<Option<u64>> {
         .transpose()
 }
 
+/// The pool `path` is on where a count may go through it, read through
+/// one handle taken without following a link: none for a path that is
+/// a link or reached through one.
+///
+/// # Errors
+///
+/// Where nothing is there, or it won't say its filesystem.
+#[cfg(target_os = "linux")]
+pub fn placed(path: &Path) -> io::Result<Option<u64>> {
+    crate::linux::placed(path)
+}
+
 /// Anywhere else, the device.
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 pub fn pool(path: &Path) -> io::Result<u64> {
