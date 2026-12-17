@@ -6,9 +6,7 @@
 use super::routine::Moment;
 use super::{Guard, Senses};
 
-#[cfg(target_os = "linux")]
 pub(super) use by_night::Counts;
-#[cfg(target_os = "linux")]
 pub use by_night::{Counter, Hears, Lost, Moving, Placing};
 
 impl Guard {
@@ -18,28 +16,17 @@ impl Guard {
     /// spare it, or the three days' bound of `moment` lets it go.
     pub(super) fn read_disks(&mut self, now: f64, senses: &Senses, moment: Moment) {
         self.measure_holders(now);
-        // Only a Linux machine's guard counts by night.
-        #[cfg(target_os = "linux")]
         self.count_disks(now, self.count_powered(senses, moment, now));
-        #[cfg(not(target_os = "linux"))]
-        let _ = (senses, moment);
     }
 }
 
-#[cfg(target_os = "linux")]
 mod lock;
-#[cfg(target_os = "linux")]
 mod night;
-#[cfg(target_os = "linux")]
 mod one;
-#[cfg(target_os = "linux")]
 mod roots;
-#[cfg(target_os = "linux")]
 mod says;
-#[cfg(target_os = "linux")]
 mod store;
 
-#[cfg(target_os = "linux")]
 mod by_night {
     use super::Guard;
     use super::lock::{self, Under};
@@ -50,9 +37,12 @@ mod by_night {
     use crate::accounting::Counted;
     use crate::band::Band;
     use crate::config::{Class, Scope};
+    #[cfg(target_os = "linux")]
+    use crate::counting::disk as trees;
     use crate::daemon::routine::Powered;
     use crate::disk_reads::Walk;
     use crate::journal::Line;
+    use crate::pool::placed;
     use std::collections::{BTreeMap, BTreeSet};
     use std::io;
     use std::path::{Path, PathBuf};
@@ -79,12 +69,34 @@ mod by_night {
     /// night `walks`, and of a Btrfs disk's trees alone where it
     /// doesn't, a disk of another kind then answered as one no count
     /// reads and passed by.
-    fn own(walks: bool) -> Counter {
+    pub(super) fn own(walks: bool) -> Counter {
         if walks {
             Arc::new(crate::counting::of_any_kind)
         } else {
-            Arc::new(crate::counting::disk)
+            Arc::new(trees)
         }
+    }
+
+    /// A count of a disk's trees on a Mac, whose disks keep none a
+    /// count could read: each is answered as a disk of another kind.
+    #[cfg(target_os = "macos")]
+    fn trees(
+        path: &Path,
+        _declared: &BTreeMap<String, Class>,
+        _swaps: &[PathBuf],
+        _state: &Path,
+        _stop: &dyn Fn() -> bool,
+    ) -> io::Result<Option<Counted>> {
+        Err(crate::counting::said::another_kind(path))
+    }
+
+    /// Puts the calling thread at idle priority for the processor and
+    /// the disk, as each kind of machine lowers one thread.
+    pub(super) fn lowered() {
+        #[cfg(target_os = "linux")]
+        crate::commands::idle();
+        #[cfg(target_os = "macos")]
+        crate::commands::idle_thread();
     }
 
     /// What names the operation moving the disk a path is on, where one
@@ -103,7 +115,8 @@ mod by_night {
     pub type Lost = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 
     /// What says which disk a root is on where a count may go through
-    /// it, and none for a link, as `crate::linux::placed` does.
+    /// it, and none for a link, as `crate::linux::placed` does, and
+    /// `crate::pool::placed` on a Mac.
     pub type Placing = Arc<dyn Fn(&Path) -> io::Result<Option<u64>> + Send + Sync>;
 
     /// Says `line` of a count, and hands it to `hears` where a case
@@ -338,12 +351,13 @@ mod by_night {
             std::thread::Builder::new()
                 .name("account".to_owned())
                 .spawn(move || {
-                    // At idle priority, as the measure of the holders is.
-                    crate::commands::idle();
+                    // At idle priority, as a Linux machine's measure of
+                    // the holders is.
+                    lowered();
                     let counter = counter.unwrap_or_else(|| own(walks));
                     let lost =
                         lost.unwrap_or_else(|| Arc::new(move |root| reads_there(root, walks)));
-                    let placing = placing.unwrap_or_else(|| Arc::new(crate::linux::placed));
+                    let placing = placing.unwrap_or_else(|| Arc::new(placed));
                     let began = std::cell::Cell::new(false);
                     let with = With {
                         by: &counter,
@@ -453,7 +467,7 @@ mod by_night {
             let real: Moving = Arc::new(crate::moving::moving);
             let moving = self.counts.moving.as_ref().unwrap_or(&real);
             let hears = self.counts.hears.as_ref();
-            let real: Placing = Arc::new(crate::linux::placed);
+            let real: Placing = Arc::new(placed);
             let found = roots(classes, self.counts.placing.as_ref().unwrap_or(&real));
             let first = found.first();
             for root in found.linked {
@@ -722,5 +736,31 @@ mod by_night {
                 }
             }
         }
+    }
+}
+
+// No case runs a night on a Mac, so its night is held only as far as
+// its own two answers go: this one, and where a root lies.
+#[cfg(all(test, target_os = "macos"))]
+mod on_a_mac {
+    use crate::counting::said::{Answer, answer};
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    #[test]
+    fn a_mac_s_night_unasked_answers_every_disk_as_one_of_another_kind() {
+        let count = super::by_night::own(false);
+        let asked = count(
+            Path::new("/"),
+            &BTreeMap::new(),
+            &[],
+            Path::new("/"),
+            &|| false,
+        );
+        assert_eq!(
+            asked.err().as_ref().and_then(answer),
+            Some(Answer::AnotherKind),
+            "so a night passes the disk by, and says nothing was amiss"
+        );
     }
 }

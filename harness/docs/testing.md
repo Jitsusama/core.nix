@@ -97,11 +97,10 @@ imports in turn, that imports a script, since they would read it as
 JavaScript. A name built from parts is past the first, so such a test
 imports its scripts by hand, as `ssh-guard.test.ts` does the guard's
 wrappers, and the second holds it to them. The rule is a package
-test, so it runs under a whole `pnpm test` and the merge gate,
-and under `pnpm check` only when a change reaches it. So removing a
-script another only follows runs no test under `pnpm check`, since
-nothing imports it then; the merge gate names it gone, when it
-was named from beside.
+test, so it runs under `pnpm check`, a whole `pnpm test` and the
+merge gate. So removing a script another only follows, which no
+test imports, is named gone by each, when it was named from
+beside.
 Vite's `?raw` won't do: vitest drops a dependency whose id, query
 included, names no file. A `.ts` script a test runs as its own process
 is still reached only by what it imports.
@@ -222,9 +221,10 @@ list to a file of that path, and every whole-host suite to that list
 or to a name of its own, `*.process.test.ts`, where the config takes
 such a name into the lane; a test so named is a file, outside the
 browser lane's folder.
-So a head can name one more test at the end of the process lane's
-list, or one more file at the end of those whose change reruns every
-test, which change no digest. By a change to those scripts or those
+So a head can add a test that names itself for the process lane,
+`<name>.process.test.ts`, which touches no list, or name one more
+file at the end of those whose change reruns every test, which
+changes no digest. By a change to those scripts or those
 three files it can't have a name run something else, take a test the
 list held out of the process lane, or have a failed case asked again;
 nor can it add a config vitest would find by itself. Held is what
@@ -737,7 +737,10 @@ project, this one included.
 
 There is no CI. `pnpm check` runs `pnpm lint`, `pnpm typecheck`,
 `pnpm knip` (an unused file, dependency or export fails it), the tests the change touches beside
-origin's main, the browser
+origin's main, every rule under `tests/package` (they read
+across every file and import none, so a change's tests reach
+one only when it changes itself; 77 s on a loaded machine on 16
+December 2026), the browser
 tests it touches (`pnpm test:browser:changed`), and
 `pnpm load-check`, before merging. A change that reaches no
 browser test runs none, so only one that does needs a Chrome. The load check installs a copy with production dependencies only, the way pi

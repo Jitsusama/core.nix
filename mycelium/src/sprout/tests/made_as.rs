@@ -236,7 +236,7 @@ fn a_sprout_a_rule_moves_with_its_zone_names_the_id_for_its_quest_still() {
     let mut moved = starting(&asked, home, home, "osprey", &disk).expect("it starts");
     let _ = as_declared(&mut moved, &asked, home, (&[], &rules), &disk);
 
-    let zone = Some(PathBuf::from("areas/tools/wren"));
+    let zone = Some(PathBuf::from("banks/tools/wren"));
     assert_eq!(moved.start.zone, zone, "the rule moved it, zone and all");
     let seed = seed_given(&moved.start).expect("a seed");
     assert_eq!(

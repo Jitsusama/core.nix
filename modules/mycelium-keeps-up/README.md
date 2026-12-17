@@ -141,9 +141,11 @@ look until the file can be written. A file that could be written as
 the look read it and can't be once the build or the ask has ended is
 said, and ends the look the same way once the node a switch started
 is read: an ask that went through has its line written, and the look
-after asks for nothing while the file stays so; a failure is taken at
-the next look as if none had been; a giving up is told to nobody,
-since every look after would tell it again. What is kept of an ask
+after asks for nothing while the file stays so; a failure is taken
+as if none had been, its commit asked for again only once the file
+can be written; a giving up, of an ask or of a pass under a green
+set back, is told to nobody, since every look after would tell it
+again. What is kept of an ask
 put off is not read so, since one put off switches nothing: where it
 can't be written its refusals count no further, which is said and
 ends the look the same way. A wait that can't be remembered is a line

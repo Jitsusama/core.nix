@@ -22,6 +22,8 @@
 # `--tolerate` for each, after `run`, is refused in the node's words for a
 # machine that takes only work tolerating them, as one being emptied does,
 # the cause said last, past where a line's first four hundred letters end.
+# The key `cordoned` among them is refused as the node refuses for a machine
+# being emptied: it names no flag, and takes a run that says the key.
 # Where it left `complaint` there, the run fails saying that, as a run does
 # whose last words were the machine's. Where it left `machines.fails` or
 # `sessions.fails` under $STAND_IN, that is answered as a node that isn't
@@ -108,7 +110,15 @@ case "$1" in
       while read -r key; do
         case "$tolerated" in
           *" $key "*) ;;
-          *) flags="$flags --tolerate $key" ;;
+          *)
+            if [ "$key" = cordoned ]; then
+              emptied="refuses: being emptied on its keeper's ruling; taken out only if"
+              meanwhile="work that names no machine goes wherever one takes it"
+              echo "mycelium: $machine $emptied the emptying is called off; $meanwhile" >&2
+              exit 1
+            fi
+            flags="$flags --tolerate $key"
+            ;;
         esac
       done < "$STAND_IN/far/$machine/minds"
       if [ -n "$flags" ]; then

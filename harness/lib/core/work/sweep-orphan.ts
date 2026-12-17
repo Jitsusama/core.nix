@@ -182,7 +182,7 @@ export const CUT_NAME = /^(snapshot|worktree)-/;
 const GOING = ".going-";
 
 /** Whether `name` ends as a take's moved-aside tree is named. */
-function setAside(name: string): boolean {
+export function setAside(name: string): boolean {
 	return /\.going-[0-9a-f]{8}$/.test(name);
 }
 

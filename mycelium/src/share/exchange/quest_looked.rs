@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 
-use super::{Exchange, Ledger, Ledgers, README, Say, Scanned, Told};
+use super::{Exchange, Ledger, Ledgers, Made, README, Say, Scanned, Told};
 use super::{clones_from, holds_of, scans_for};
 
 /// What a look has gathered of the quests it has looked at so far
@@ -48,7 +48,7 @@ impl Exchange {
             }
         }
         if decide && self.spent_here(ledgers, &id)? {
-            let why = "was shared for the quests under it, and none is shared now";
+            let why = "was shared for the hyphae under it, and none is shared now";
             self.stop(ledgers, &id, why)?;
             return Ok(());
         }
@@ -132,7 +132,11 @@ impl Exchange {
         // its README changes, so what stayed home for the README's
         // word, or for what the README held, is said once it may be.
         let all = anew || (self.untaken.keeper.is_some() && changed.contains(README));
-        let files = self.files_said(&id, &ledger, (!all).then_some(&changed), &carried);
+        let mut files = self.files_said(&id, &ledger, (!all).then_some(&changed), &carried);
+        // What a worker beside this one wrote is said on by it alone.
+        if self.made == Made::ByTheOther && !ledger.read.is_empty() {
+            files.retain(|key, _| !self.relayed(&ledger, key));
+        }
         if !files.is_empty() || anew {
             look.holds.extend(holds_of(&id, files));
         }
@@ -194,5 +198,10 @@ pub(super) fn shares_said(
             .map(|(id, told)| (id.clone(), told.reaches.clone()))
             .collect(),
         known,
+        writes: shares
+            .iter()
+            .filter(|(_, told)| !told.writes.is_empty())
+            .map(|(id, told)| (id.clone(), told.writes.clone()))
+            .collect(),
     }
 }

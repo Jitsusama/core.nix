@@ -68,8 +68,17 @@ const READ_BY_NAME: [&str; 5] = [
     "package.nix",
 ];
 
-/// The files every check reads, at the top of the repository.
-const READ_AT_THE_TOP: [&str; 2] = ["flake.nix", "flake.lock"];
+/// The files every check reads, at the top of the repository, and the
+/// lists of modules flake.nix reads from beside it, lines of flake.nix
+/// itself until 17 December: which of a Mac's checks read each isn't
+/// kept, so each is taken as read by them as flake.nix is.
+const READ_AT_THE_TOP: [&str; 5] = [
+    "flake.nix",
+    "flake.lock",
+    "darwin-modules.nix",
+    "home-modules.nix",
+    "nixos-modules.nix",
+];
 
 /// Whether a Mac's checks read the file at `path`, from the top of the
 /// repository.
@@ -519,6 +528,9 @@ mod tests {
         for path in [
             "flake.nix",
             "flake.lock",
+            "darwin-modules.nix",
+            "home-modules.nix",
+            "nixos-modules.nix",
             "modules/zsh/home.nix",
             "modules/zsh/darwin.nix",
             "modules/nix/system.nix",
@@ -538,6 +550,7 @@ mod tests {
             "README.md",
             "docs/testing.md",
             "flake.nix.orig",
+            "docs/home-modules.nix",
         ] {
             assert!(!reads(path), "{path} is taken as unread by a Mac's checks");
         }

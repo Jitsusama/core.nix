@@ -111,15 +111,14 @@ asked_at() {
 
 # The carries of those asked together, of a quest, are out since a
 # second, each read back by itself (carries.sh); given the addresses
-# a carry made in part took, only theirs. Those asked before the
-# others (0) are kept as such.
+# a carry made in part took, only theirs.
 go_out() {
 	local n
 	for n in "${!group[@]}"; do
-		if [[ -n "${4-}" && ", $4, " != *", ${group_at[n]}, "* ]]; then
+		if [[ -n "${3-}" && ", $3, " != *", ${group_at[n]}, "* ]]; then
 			continue
 		fi
-		goes_out "${group[n]}" "${group_at[n]}" "$1" "${group_before[n]}" "$2" "$3"
+		goes_out "${group[n]}" "${group_at[n]}" "$1" "${group_before[n]}" "$2"
 	done
 }
 

@@ -352,7 +352,7 @@ fn a_node_from_before_pieces_is_said_in_the_commands_own_words() {
     let older = format!(
         "{PLAN} of {QUEST} is longer than one answer holds, and the node asked is from before \
          a long document was read in pieces, so none of it is printed: `mycelium hyphae show \
-         {QUEST} --open` reads what the quest leaves open"
+         {QUEST} --open` reads what the hypha leaves open"
     );
     for why in [
         "not a request: unknown variant `HyphaPiece`, expected one of `Hello`, `Hypha`",

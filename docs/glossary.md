@@ -124,11 +124,18 @@ up:
 
 - **rivus**: a channel drawn off a stream, for one reader's filtered view
   of the flumen, such as the launcher's or Joel's asks.
-- **tie**: what joins two cells, by its cause: talk between them, a tree
-  or a file they share, one starting the other, a need one answers or a
-  change one reviews; a link joins machines. A network then becomes the
-  cells working with each other now, across hyphae, joined by their ties
-  and named by what most of them share.
+- **tie**: what joins two cells, counted from their talk, or two hyphae,
+  declared on one's record, by its cause. Between cells the cause is talk
+  between them, a tree or a file they share, one starting the other, a
+  need one answers or a change one reviews; a link joins machines. A
+  network then becomes the cells working with each other now, across
+  hyphae, joined by their ties and named by what most of them share.
+  Between hyphae the cause is one of three the hypha tool's `tie` takes:
+  it `fuses` with another it came up beside, as hyphae that meet do, it
+  `nourishes` one its landings go to, or it `draws` from one whose
+  landings it lives on; the hypha a ramus came off is said as «branched
+  from». A hypha's tie is kept on one record, the other end read from it,
+  and reaches no hypha on another machine yet.
 - **spore**: what a cell germinates from, as a new cell's brief or the
   bundle a moved cell travels as and regrows from; today's carry bundle
   and a spawned session's first words.
@@ -477,7 +484,7 @@ screens themselves are the machine's, in Machine.
 | to try | a landing whose line asks Joel to try something, kept in For You until he opens or clears it, its session withdraws it, or a day from when it landed | | |
 | to read | a look that asks nothing of Joel, only to be seen, kept in For You's last row 24 hours and then put in History as expired | | `for-you:kind:read` |
 | Lately | what came for Joel that asks nothing of him, one row for each place it came from, among Now's own rows after the moment's; a row stands in For You while one of its own notices is critical, unread and off the screen, so Mail's never does, and stays there until the launcher next opens unless it comes to hold nothing | | |
-| What Moved | Now's row, after the location, for each workstream that moved since Joel last looked, one row each named by its hypha: what landed, else that a date moved, else what it took on, and the next date it owes; it asks nothing of him, so it's never in For You, and leaving the launcher after stepping in counts what it showed as he stepped in looked at | what's new | `on:moved`, the quests daemon's `moved:quests` |
+| What Moved | Now's row, after the location, for each workstream that moved since Joel last looked, one row each named by its hypha: what landed, else that a date moved, else what it took on, and the next date he set for it; it asks nothing of him, so it's never in For You, and leaving the launcher after stepping in counts what it showed as he stepped in looked at | what's new | `on:moved`, the quests daemon's `moved:quests` |
 | clipboard | what was copied last, and what was copied before it | | |
 | selected text | what Joel has selected in any window, Wayland's primary selection, read only when asked and never kept | | `selection:primary` |
 | On the Selection | the place on Super+X: the selected text at its head, and what an agent can do with it as pi-verbs serves them, Ask last | | `OnSelection.qml`, `pi-verbs` |
@@ -856,7 +863,10 @@ place: its command is `trial`, its guide `modules/trial/README.md`, and the
 | item | one piece of real material every arm is given, such as a session and a line of the person's, saying where it came from | | `items/<item>/item.toml` |
 | scenario | the kind of work an item is, by which items are tabled together | | an item's `scenario` |
 | rung | one of several asks of one context, from a line to a report, by which one context's answers are read side by side | | an item's `rung` |
+| cut | of an item whose piece no model makes: each arm's is taken from its piece of another item, as a reply's first paragraph, and read as a rung of its own | | an item's `cut_from`, `cut` |
 | piece | what an arm made of an item on one repeat, or what was really written at the time | | `records/pieces/` |
+| group | arms read side by side; a trial that names its groups lets an arm stand in several, so an arm added later is read in one of its own | | `[groups]`, an arm's `group` |
+| next turn | of an arm made from another's piece: its instruction put to the call that wrote the piece, which holds everything that call held | | an arm's `next_turn` |
 | repeat | one more piece of an item by the same arm, to see how far an arm differs from itself | | `repeats` |
 | measure | one thing read of every piece: counts, a quiz, a panel, truth or tests | | `[[measure]]` |
 | maker | who made a model, by which a reader is kept from judging its own maker's piece | | a model's `maker` |
@@ -883,6 +893,9 @@ place: its command is `trial`, its guide `modules/trial/README.md`, and the
 | good enough | of a piece that meets the least a trial says will do, by one of its measures, so that what such a piece costs can be said | | `[good_enough]` |
 | publish | to copy out of a trial only its report and its declaration, refusing a run of words copied from its private material | | `trial publish`, `public` |
 | settled | of a lead the items bear out: a panel's by a sign test over items that clears a coin, a share's by intervals that don't meet, and never where the result is thin | | the report's `settled` |
+| warm turn | what a piece made by one call would cost as an ordinary turn of a session under way: all it was sent read from the cache, its answer as output | | the report's `usd_warm` |
+| adopt | to take records another program laid in a trial's folder as the trial's own, each told what it was read from, asking no model | | `trial adopt` |
+| kept trial | a trial held whole in the repository to be run again when a model arrives, its private material outside it | | `modules/trial/kept/` |
 | argued | of a rule a trial left, with its reason in the file, which every report prints | waived | a measure's `[argued]` |
 | thin | of a result resting on too little to act on, said with why: few items, an interval that takes in an even split, readers split | | a table's `thin` |
 

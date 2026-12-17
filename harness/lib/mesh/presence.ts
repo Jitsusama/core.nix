@@ -110,7 +110,7 @@ import { type Spoke, saidOfPerson } from "./presence-person.ts";
 import { type RealmChoice, realmChosenSaid } from "./presence-realm.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
-import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
+import { type QuestRead, refusesReadIn } from "./presence-rooms.ts";
 import { type Run, runSaid } from "./presence-run.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
@@ -281,11 +281,9 @@ export interface Presence
 	 * Missing while it holds none.
 	 */
 	readonly trees?: readonly HeldTree[];
-	/**
-	 * Why a carry to any room would be refused for a tree among those,
-	 * on one line (presence-rooms.ts); missing while none would, while
-	 * its trees can't be read, and from a peer whose harness doesn't say.
-	 */
+	/** Why a carry would be refused for a tree among those (presence-rooms.ts). */
+	readonly refusesCarry?: string;
+	/** The same line under its older key, for a node that reads only that. */
 	readonly refusesRooms?: string;
 	/** The process holding it, when the machine would say. */
 	readonly owner?: TickedOwner;
@@ -1341,7 +1339,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			? { events: eventsFrom(one.events) }
 			: {}),
 		...(treesFrom(one.trees).length > 0 ? { trees: treesFrom(one.trees) } : {}),
-		...refusesRoomsSaid(one.refusesRooms),
+		...refusesReadIn(one),
 		...(landingsFrom(one.landings).length > 0
 			? { landings: landingsFrom(one.landings) }
 			: {}),

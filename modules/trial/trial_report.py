@@ -178,9 +178,46 @@ def pieces(
     return made
 
 
+def _warm(trial: Trial, held: dict[str, object]) -> float | None:
+    """Give what a piece made by one call costs as an ordinary turn of a session under way.
+
+    Everything it was sent is priced as read from the cache where its arm holds the item's
+    context and caches, and its answer as output: what a record says it cost follows which
+    call happened to write the cache, and this doesn't. An arm that holds only another's
+    piece has no cache to read, so its prompt is priced fresh. None for a session's piece,
+    whose turns were each priced as they fell, and for a piece cut from another.
+    """
+    arm = trial.arms.get(records.text_in(held, "arm"))
+    if arm is None or arm.session or held.get("cut"):
+        return None
+    model = trial.models[arm.model]
+    usage = records.table_in(held, "usage")
+    prompt = ("input", "cache_read", "cache_write")
+    sent = sum(records.number_in(usage, name) or 0.0 for name in prompt)
+    cached = arm.cache and (not arm.source or arm.holds_context or arm.next_turn)
+    price = model.cache_read if cached else model.fresh
+    return (sent * price + (records.number_in(usage, "output") or 0.0) * model.output) / 1e6
+
+
+def _warm_source(trial: Trial, item: str, held: dict[str, object]) -> float:
+    """Give what the piece a piece was made from costs as a warm turn, nothing where none."""
+    before = records.table_in(held, "from")
+    arm = records.text_in(before, "arm")
+    if not arm:
+        return 0.0
+    of = records.text_in(before, "item") or item
+    repeat = int(records.number_in(held, "repeat") or 1)
+    source = records.read(records.piece(trial.records, of, arm, repeat))
+    if source is None:
+        return 0.0
+    return (_warm(trial, source) or 0.0) + _warm_source(trial, of, source)
+
+
 def counts(trial: Trial, where: Where, measure: Measure) -> Drawn:
     """Draw what each arm's pieces count to, with what they cost and how long they took."""
     sourced = any(trial.arms[arm].source for arm in where.arms)
+    sourced = sourced or any(trial.items[item].cut_from for item in where.items)
+    called = any(not trial.arms[arm].session for arm in where.arms)
     columns = (
         Column("arm", "arm"),
         Column("pieces", "pieces"),
@@ -191,6 +228,12 @@ def counts(trial: Trial, where: Where, measure: Measure) -> Drawn:
         Column("model_seconds", "model seconds", "0"),
         Column("usd", "$ a piece", MONEY),
         *([Column("usd_with_source", "$ with its source", MONEY)] if sourced else []),
+        *([Column("usd_warm", "$ as a warm turn", "3")] if called else []),
+        *(
+            [Column("usd_warm_with_source", "$ warm with its source", "3")]
+            if called and sourced
+            else []
+        ),
     )
     drawn = where.drawn("counts", measure.name, columns)
     total = 0
@@ -215,6 +258,13 @@ def counts(trial: Trial, where: Where, measure: Measure) -> Drawn:
         )
         row["usd"] = statistics.mean(spent)
         row["usd_with_source"] = statistics.mean(spent) + statistics.mean(before)
+        warm = [(_warm(trial, held), _warm_source(trial, item, held)) for item, held in found]
+        own = [cost for cost, _ in warm if cost is not None]
+        if own or any(source for _, source in warm):
+            row["usd_warm"] = statistics.mean(own) if own else 0.0
+            row["usd_warm_with_source"] = statistics.mean(
+                (cost or 0.0) + source for cost, source in warm
+            )
         drawn.rows.append(row)
     drawn.rests(total, "pieces of", read)
     return drawn
@@ -224,6 +274,8 @@ def alone(trial: Trial, where: Where, measure: Measure, arm: str) -> list[dict[s
     """Give the readings a quiz or a truth measure made of an arm's pieces, each read alone."""
     found = []
     for item in where.items:
+        if not trial.measured(measure, arm, item):
+            continue
         readers = [
             name
             for name in measure.readers
@@ -544,25 +596,46 @@ def spend(trial: Trial) -> Drawn:
     return drawn
 
 
-def cells(trial: Trial) -> list[Where]:
-    """Give every cell of the trial: each scenario and rung, with each group of arms."""
+@dataclass(frozen=True)
+class Narrowed:
+    """What a report is narrowed to: one rung, one group, one measure, each every one if unsaid."""
+
+    rung: str = ""
+    group: str = ""
+    measure: str = ""
+
+
+def cells(trial: Trial, only: Narrowed | None = None) -> list[Where]:
+    """Give every cell of the trial: each scenario and rung, with each group read on it.
+
+    A cell's items share a rung, so a group is read on all of them or on none: one whose
+    arms don't all make that rung has no cell there.
+    """
+    only = only or Narrowed()
     sound = frozenset(run.stands(run.steps(trial), trial.records))
     return [
         Where(scenario, rung, group, items, arms, sound)
         for (scenario, rung), items in trial.cells().items()
         for group, arms in trial.groups().items()
+        if trial.read_on(group, items[0]) and only.rung in {"", rung} and only.group in {"", group}
     ]
 
 
-def tables(trial: Trial) -> list[Drawn]:
+def tables(trial: Trial, only: Narrowed | None = None) -> list[Drawn]:
     """Draw every table the trial's records give: the cold measures, then truth, then spend."""
+    only = only or Narrowed()
     cold: list[Drawn] = []
     apart: list[Drawn] = []
-    for where in cells(trial):
+    for where in cells(trial, only):
         for measure in trial.measures.values():
+            if only.measure not in {"", measure.name}:
+                continue
+            if not trial.covers(measure, where.items[0], where.group):
+                continue
             if measure.kind == "counts":
                 cold.append(counts(trial, where, measure))
-                if any(trial.arms[arm].session for arm in where.arms):
+                cut = trial.items[where.items[0]].cut_from
+                if not cut and any(trial.arms[arm].session for arm in where.arms):
                     cold.append(runs(trial, where, measure))
             elif measure.kind == "tests":
                 cold.append(tests(trial, where, measure))

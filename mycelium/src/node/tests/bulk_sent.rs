@@ -9,7 +9,7 @@ use super::*;
 use crate::bulk::resumed::{Dials, Undialled};
 use crate::bulk::unsent;
 use crate::link::budget::{Flight, IN_FLIGHT};
-use crate::link::dial::bulk::{Asked, Unborne};
+use crate::link::dial::bulk::{Asked, Through, Unborne};
 use crate::node::bulk_sent::Dialling;
 use crate::share::tree::content;
 
@@ -31,10 +31,11 @@ static STARTED: AtomicUsize = AtomicUsize::new(0);
 fn held_open(asked: &Asked) -> io::Result<crate::bulk::dialled::Stream> {
     STARTED.fetch_add(1, Ordering::Relaxed);
     let asked = Asked {
+        through: Through::Ssh,
         words: vec!["-c".to_owned(), "cat >/dev/null".to_owned()],
         destination: asked.destination.clone(),
     };
-    crate::bulk::dialled::Stream::through("sh", &asked)
+    crate::bulk::dialled::Stream::run("sh", &asked)
 }
 
 /// A way in to `machine`, which said its name over it this run, that
@@ -43,6 +44,7 @@ fn line_to(machine: &str, carries: Result<(), Unborne>) -> given::Line {
     let (said, to) = (machine.to_owned(), machine.to_owned());
     let asked = move |_: &str| {
         carries.map(|()| Asked {
+            through: Through::Ssh,
             words: vec![format!("{to}.example"), "bulk".to_owned()],
             destination: format!("{to}.example"),
         })
@@ -193,10 +195,10 @@ async fn a_bulk_stream_no_way_carries_takes_no_turn_and_says_which_it_lacks() {
         "a way to osprey is asked for a stream to tern"
     );
 
-    let _way = ways.keeping(line_to("tern", Err(Unborne::ByProgram)));
-    let by_program = dialling(&ways, &bringing).dial().await;
+    let _way = ways.keeping(line_to("tern", Err(Unborne::KeepsCopies)));
+    let copies = dialling(&ways, &bringing).dial().await;
     assert!(
-        matches!(by_program, Err(Undialled::Unborne(Unborne::ByProgram))),
+        matches!(copies, Err(Undialled::Unborne(Unborne::KeepsCopies))),
         "a way that carries no stream is dialled one, or says another lack"
     );
 }

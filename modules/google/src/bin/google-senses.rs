@@ -22,11 +22,14 @@
 //! daemon has heard Google since it started, nothing is said and it
 //! ends 75, which the reader takes as none read and says of the source;
 //! a round later reads again. The one round that still speaks then is
-//! one asked only whether a meeting is near: it says that is unknown
-//! and ends 0, since the cell it is said to is on another machine and
-//! would else go on reading the last `no` (src/sense.rs). The
-//! calendar's marks, what moved since
-//! the round before, are kept in `$STATE_DIRECTORY`, the folder the
+//! one asked only whether a meeting is near, once what the round
+//! before read is fifteen minutes old or there was none: it says that
+//! is unknown and ends 0, since the cell it is said to is on another
+//! machine and would else go on reading the last `no` (src/sense.rs).
+//! Sooner it ends as any other round does, so the last word stands
+//! through a daemon's start. The calendar's marks, what moved since
+//! the round before and when Google was heard, are kept in
+//! `$STATE_DIRECTORY`, the folder the
 //! reader hands it, written whole or not at all. A socket named from
 //! the runtime folder with no runtime folder said ends 69: it is never
 //! looked for under whatever folder the program was started in, where
@@ -208,12 +211,6 @@ fn said(word: &str, socket: &Path) -> Result<(), Failure> {
                 .because("STATE_DIRECTORY is unset")
         })?;
     let units = units()?;
-    let (events, heard) = match calendar(socket, &declared) {
-        Ok(read) => read,
-        // Asked only whether a meeting is near, a round that can't read
-        // says so rather than nothing: no mark is kept of it.
-        Err(unread) => return untold(&units, word).map_or(Err(unread), |lines| wrote(&lines)),
-    };
     let file = folder.join(MARKS);
     // Marks not there are a first round's, which has said nothing yet,
     // and marks torn are begun anew rather than end every round after:
@@ -223,7 +220,17 @@ fn said(word: &str, socket: &Path) -> Result<(), Failure> {
         .ok()
         .and_then(|kept| serde_json::from_slice::<Marks>(&kept).ok())
         .unwrap_or_default();
+    let read = calendar(socket, &declared);
     let now = jiff::Timestamp::now().as_millisecond();
+    let (events, heard) = match read {
+        Ok(read) => read,
+        // Asked only whether a meeting is near, a round that can't read
+        // says so rather than nothing, once what was last said is old:
+        // no mark is kept of it.
+        Err(unread) => {
+            return untold(&units, word, &marks, now).map_or(Err(unread), |lines| wrote(&lines));
+        }
+    };
     wrote(&lines(&events, &units, word, now, heard, &mut marks))?;
     keep(&file, &marks).map_err(|error| {
         Failure::new(Exit::Failed, "the marks couldn't be kept").because(error.to_string())

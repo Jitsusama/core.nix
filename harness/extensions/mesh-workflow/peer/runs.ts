@@ -336,12 +336,6 @@ export function onRuns(
 		m.tones?.trier.stop();
 		m.tones?.laid.stop();
 		m.tones = undefined;
-		m.hub?.stop();
-		m.hub = undefined;
-		// Endings still untold were this session's: a session started next in
-		// the same process would sign them as its own, so they end with it,
-		// as a reload ends them.
-		m.endingsUntold = [];
 		clearInterval(m.looksClock);
 		m.looksClock = undefined;
 		// A session parking is still there to wake, so only one ending for
@@ -394,6 +388,9 @@ export function onRuns(
 		// The node removes its presence file then too, and nothing else on
 		// a room says the groups it had joined: its log keeps what its file
 		// would have said of this end (lib/mesh/worker-presences.ts).
+		// Its words held for their time are told first, so what is kept
+		// holds them (lib/mesh/presence-pace.ts).
+		m.peer?.tellHeld();
 		const said =
 			m.peer && m.nodeKeepsPresence()
 				? m.presences.of(m.peer.session)

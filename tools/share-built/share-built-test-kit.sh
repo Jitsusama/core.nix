@@ -59,10 +59,14 @@ case "$1 ${2:-}" in
   for path in "$@"; do beneath "$path"; done
   ;;
 '--query --outputs')
+  # Each derivation's output, and any more a file under makes says it
+  # makes: the store names an output with a hash of its own, so none
+  # opens as its derivation does.
   shift 2
   for path in "$@"; do
     [ -f "$path" ]
     printf '%s\n' "${path%.drv}-out"
+    if [ -e "$at/makes/${path##*/}" ]; then cat "$at/makes/${path##*/}"; fi
   done
   ;;
 '--check-validity --print-invalid')

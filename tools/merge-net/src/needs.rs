@@ -46,21 +46,13 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     let (files, lock_moved) = lock::left(files, &merge_base, Path::new(&root));
     let owning = owning(&root, &files);
     let clean = git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty());
-    let came_before = |commit: &str| {
-        crate::gits::git()
-            .args(["merge-base", "--is-ancestor", commit, &merge_base])
-            .status()
-            .is_ok_and(|status| status.success())
-    };
     // What a gate that passed here says moved is read before deciding
     // nothing runs, since it costs no evaluation and a change can move a
     // machine's initrd from a file no area names. A rebased head has no run
     // of its own, but an earlier commit of the same change whose files main
-    // hasn't moved since speaks for it, as it does for `ready`.
-    let record = ready::record(&head);
-    let kept = gated::kept(&record, clean, &merge_base, &came_before, || {
-        crate::earlier::pass(&head, &git(&["rev-parse", base]).ok()?)
-    });
+    // hasn't moved since speaks for it, as it does for `ready`; so does one
+    // whose second step `ready` lends the head across what main moved.
+    let (kept, lender) = already_named(&head, base, &merge_base, clean);
     let named = kept.as_ref().map(|(said, _)| said.as_str());
     let wide = rules::first(&areas, &files, named, known.as_deref());
     if nothing_asked(&owning, &wide, named, lock_moved) {
@@ -75,15 +67,16 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     // evaluation, which only a change touching an area or a VM test's
     // files pays, and none whose gate already passed at its head.
     if wider::owed(kept.is_some(), gated::asked_by_ready()) {
-        let owed = wide.by_subtests(&owning);
-        let early = (&wide, owed.as_slice(), known.is_some());
-        print!("{}", wider::said(early, base, lock_moved, touched));
+        let early = (&wide, owning.as_slice(), known.is_some());
+        print!("{}", wider::said(early, &areas, base, lock_moved, touched));
         if touched {
             return Ok(ExitCode::SUCCESS);
         }
     }
     let (said, asked) = gated::moved(kept, gated::asked_by_ready(), || moved_from(base))?;
-    say_asked(asked, &head);
+    if let Some(said) = asked_said(asked, &head, lender.as_deref()) {
+        println!("{said}");
+    }
     if said.is_none() {
         println!("(changed-checks couldn't say which VM tests moved, so every one named runs)");
     }
@@ -114,10 +107,8 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     println!("yes:");
-    print!("{}", by_subtests::owners(&owners, base, &list));
-    let said_so: Vec<String> = owners.iter().chain(&found.tests).cloned().collect();
-    let by_area = found.by_area(&areas, &said_so);
-    print!("{}", by_subtests::areas(&by_area, base, &list));
+    let told = by_subtests::said(&owners, (&found, areas.as_slice()), base, &list);
+    print!("{told}");
     if !found.whole {
         return Ok(ExitCode::SUCCESS);
     }
@@ -148,19 +139,54 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     Ok(ExitCode::SUCCESS)
 }
 
+/// What a run that passed already named as moved from `merge_base` for
+/// `head`, and whose run it was (`gated::kept`); with it, the head that
+/// lent the run, where `ready` lends `head` that one's second step.
+fn already_named(
+    head: &str,
+    base: &str,
+    merge_base: &str,
+    clean: bool,
+) -> (Option<(String, gated::Asked)>, Option<String>) {
+    let came_before = |commit: &str| {
+        crate::gits::git()
+            .args(["merge-base", "--is-ancestor", commit, merge_base])
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+    let mut lender = None;
+    let own = ready::record(head);
+    let kept = gated::kept(&own, clean, merge_base, &came_before, || {
+        let main = git(&["rev-parse", base]).ok()?;
+        let (record, lent_by) = crate::earlier::pass(head, &main)?;
+        lender = lent_by;
+        Some(record)
+    });
+    (kept, lender)
+}
+
 /// Say where what moved was read from, when no evaluation said it: a
-/// run that passed at `head`, or at an earlier commit of its change.
-fn say_asked(asked: gated::Asked, head: &str) {
-    match asked {
-        gated::Asked::Gate => println!(
+/// run that passed at `head`, or at an earlier commit of its change,
+/// named where the head is `lent_by` it (`ready/writers/lent.rs`).
+fn asked_said(asked: gated::Asked, head: &str, lent_by: Option<&str>) -> Option<String> {
+    match (asked, lent_by) {
+        (gated::Asked::Gate, _) => Some(format!(
             "(a run that passed at {} named what moved, so none was evaluated)",
             short(head)
-        ),
-        gated::Asked::Earlier => println!(
+        )),
+        (gated::Asked::Earlier, Some(lender)) => Some(format!(
+            "(a run that passed at {}, an earlier head of this change that lends it its \
+             second step, named what moved; of the change's files origin's main has since \
+             moved only pages and notes that step is lent across, so nothing was \
+             evaluated)",
+            short(lender)
+        )),
+        (gated::Asked::Earlier, None) => Some(
             "(a run that passed at an earlier commit of the same change, whose files main \
              hasn't moved since, named what moved, so none was evaluated)"
+                .to_owned(),
         ),
-        gated::Asked::Changed | gated::Asked::Nothing => {}
+        (gated::Asked::Changed | gated::Asked::Nothing, _) => None,
     }
 }
 
@@ -264,7 +290,10 @@ fn nothing_asked(
 /// which the reading couldn't find, each named for any change.
 fn owning(root: &str, files: &[String]) -> Vec<String> {
     let Some(owning) = owners::in_tree(Path::new(root), files) else {
-        println!("(checks.nix or flake.nix didn't read, so no VM test is named for its files)");
+        println!(
+            "({} couldn't be read, so no VM test is named for the change's files)",
+            owners::unread(Path::new(root)).join(" ")
+        );
         return Vec::new();
     };
     if !owning.unread.is_empty() {
@@ -273,7 +302,34 @@ fn owning(root: &str, files: &[String]) -> Vec<String> {
             owning.unread.join(" ")
         );
     }
+    if let Some(line) = unplaced(&owning.unplaced, &owners::unread(Path::new(root))) {
+        println!("{line}");
+    }
     owning.tests
+}
+
+/// Why a VM test is named for any change: the modules it names that no
+/// list of modules gave a folder, `unplaced`, the first few of them, and
+/// the files that went `unread`, where a list was one. Without it a
+/// list that stopped being read names nearly every VM test for a page
+/// of prose, hours on shared builders, with no word of why.
+fn unplaced(unplaced: &[String], unread: &[String]) -> Option<String> {
+    let (first, rest) = unplaced.split_at(unplaced.len().min(3));
+    let more = match rest.len() {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    let lacked = match unread {
+        [] => String::new(),
+        unread => format!("; {} couldn't be read", unread.join(" ")),
+    };
+    (!first.is_empty()).then(|| {
+        format!(
+            "(no list of modules read from flake.nix places {}{more}{lacked}, so each VM \
+             test naming one is named for any change)",
+            first.join(" ")
+        )
+    })
 }
 
 /// What the changed-checks it was built with (the profile has none) says
@@ -310,6 +366,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_module_no_list_places_is_said_with_the_list_that_went_unread() {
+        let words =
+            |words: &str| -> Vec<String> { words.split_whitespace().map(str::to_owned).collect() };
+        assert_eq!(unplaced(&[], &words("nixos-modules.nix")), None);
+        assert_eq!(
+            unplaced(&words("homeModules.a"), &[]).as_deref(),
+            Some(
+                "(no list of modules read from flake.nix places homeModules.a, so each VM \
+                 test naming one is named for any change)"
+            )
+        );
+        assert_eq!(
+            unplaced(
+                &words("homeModules.a homeModules.b homeModules.c homeModules.d homeModules.e"),
+                &words("home-modules.nix")
+            )
+            .as_deref(),
+            Some(
+                "(no list of modules read from flake.nix places homeModules.a homeModules.b \
+                 homeModules.c and 2 more; home-modules.nix couldn't be read, so each VM \
+                 test naming one is named for any change)"
+            )
+        );
+    }
+
+    #[test]
     fn a_test_listed_by_subtests_is_named_with_how_its_pass_is_kept() {
         let list = serde_json::json!([
             { "test": "vm-a", "reason": "r1", "owner_pr": 7, "subtests": ["test_p"] },
@@ -332,6 +414,36 @@ mod tests {
             listed_by_subtests(&names(&["vm-b", "vm-c"]), &list),
             None,
             "a test listed whole, or not at all, was spoken of as one listed by subtests"
+        );
+    }
+
+    #[test]
+    fn a_needs_read_from_a_lent_step_says_which_head_lent_it_and_across_what() {
+        let lender = "0123456789abcdef0123456789abcdef01234567";
+        let said = |asked, lent_by| asked_said(asked, "fedcba9876543210", lent_by);
+        assert_eq!(
+            [
+                said(gated::Asked::Earlier, Some(lender)).as_deref(),
+                said(gated::Asked::Earlier, None).as_deref(),
+                said(gated::Asked::Gate, None).as_deref(),
+                said(gated::Asked::Changed, None).as_deref(),
+            ],
+            [
+                Some(
+                    "(a run that passed at 0123456789ab, an earlier head of this change \
+                     that lends it its second step, named what moved; of the change's \
+                     files origin's main has since moved only pages and notes that step \
+                     is lent across, so nothing was evaluated)"
+                ),
+                Some(
+                    "(a run that passed at an earlier commit of the same change, whose files \
+                     main hasn't moved since, named what moved, so none was evaluated)"
+                ),
+                Some("(a run that passed at fedcba987654 named what moved, so none was evaluated)"),
+                None,
+            ],
+            "a needs read from a lent step didn't name the head that lent it, or one read \
+             another way said it was lent"
         );
     }
 

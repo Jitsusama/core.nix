@@ -12,11 +12,12 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::path::Path;
 
 use crate::watch::down;
 
 /// How busy a machine is at a tick: its load over the last minute, as
-/// `/proc/loadavg` opens, and the processors it may run on.
+/// `/proc/loadavg` opens, and the processors the machine has online.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Load {
     pub one: f64,
@@ -60,15 +61,72 @@ impl Load {
         )
     }
 
-    /// This machine's load now; none where it has no `/proc/loadavg`,
-    /// as a Mac has none, or can't say how many processors it has.
-    fn read() -> Option<Self> {
-        let processors = std::thread::available_parallelism().ok()?.get();
-        // A machine with no `/proc`, as a Mac, has no load to read
-        // here, and a load unread holds no ask.
-        let loadavg = fs::read_to_string("/proc/loadavg").ok()?;
-        Self::parsed(&loadavg, u32::try_from(processors).ok()?)
+    /// This machine's load now, on the processors it has online, said
+    /// to the journal by `journal` where it can't be read.
+    fn read(journal: &mut impl FnMut(&str)) -> Option<Self> {
+        Self::read_from(
+            Path::new("/proc/loadavg"),
+            Path::new("/sys/devices/system/cpu/online"),
+            journal,
+        )
     }
+
+    /// The load the file `loadavg` says, on the processors the file
+    /// `processors` says are online, each as the kernel keeps it. The
+    /// processors are the machine's, as its load is, and never those
+    /// the tick's own process may use: a unit bounded to one
+    /// processor is told it has one, and one in a slice bounded to
+    /// eight is told eight. The first tick a made machine ran, on 17
+    /// December, under such a bound, said «47.83 on 1 processors» on a
+    /// machine of 48, which would hold every ask at any load of a half
+    /// or more, and the person's machine, of 16, ran its tick in a
+    /// slice of eight (CGFUHT f16d0038). Where either can't be read,
+    /// as on a machine with no `/proc`, there is no load, the journal
+    /// is told why, and no ask is held: never a count guessed.
+    fn read_from(
+        loadavg: &Path,
+        processors: &Path,
+        journal: &mut impl FnMut(&str),
+    ) -> Option<Self> {
+        let said = |file: &Path| {
+            fs::read_to_string(file).map_err(|err| format!("{}: {err}", file.display()))
+        };
+        let read = said(loadavg).and_then(|load| {
+            let counted = said(processors)?;
+            let count = online(&counted).ok_or_else(|| {
+                let counted = counted.trim();
+                format!("{} counts no processors: `{counted}`", processors.display())
+            })?;
+            Self::parsed(&load, count).ok_or_else(|| {
+                let load = load.trim();
+                format!("{} opens with no load: `{load}`", loadavg.display())
+            })
+        });
+        read.map_err(|why| journal(&unread(&why))).ok()
+    }
+}
+
+/// What the journal is told at a tick whose machine's load couldn't be
+/// read, for `why`.
+fn unread(why: &str) -> String {
+    format!(
+        "cadence: this machine's load couldn't be read ({why}), so no ask is held for it at \
+         this tick."
+    )
+}
+
+/// How many processors a machine has online, from what its kernel says
+/// in `/sys/devices/system/cpu/online`: numbers and ranges of them
+/// between commas, as `0-47` or `0-3,8-11`. None where it reads as
+/// anything else, or as more than a count holds.
+#[must_use]
+pub fn online(said: &str) -> Option<u32> {
+    said.trim().split(',').try_fold(0_u32, |count, part| {
+        let (first, last) = part.split_once('-').unwrap_or((part, part));
+        let first: u32 = first.parse().ok()?;
+        let last: u32 = last.parse().ok()?;
+        count.checked_add(last.checked_sub(first)?.checked_add(1)?)
+    })
 }
 
 /// The states a node says of a session it holds that runs: at rest
@@ -140,7 +198,7 @@ impl Here {
         // presence is of this boot there, so its tick asks nobody.
         let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id").ok();
         Self {
-            load: Load::read(),
+            load: Load::read(journal),
             held,
             boot: boot.map(|id| id.trim().to_owned()),
         }
@@ -205,6 +263,103 @@ mod tests {
             load.said(),
             "cadence: this machine's load is 42.38 on 48 processors, at or over half of them"
         );
+    }
+
+    #[test]
+    fn a_machines_processors_are_those_its_kernel_says_are_online() {
+        for (said, count, why) in [
+            ("0-47\n", Some(48), "one range"),
+            ("0\n", Some(1), "one processor"),
+            ("0-3,8-11\n", Some(8), "two ranges"),
+            ("0,2-3,7\n", Some(4), "numbers and a range"),
+            ("", None, "no words"),
+            ("\n", None, "a blank line"),
+            ("3-1\n", None, "a range that ends before it begins"),
+            ("0-many\n", None, "a word for a number"),
+            ("0-3,\n", None, "a list that ends on a comma"),
+            ("0-4294967295\n", None, "more than a count holds"),
+        ] {
+            assert_eq!(online(said), count, "{why}: `{}`", said.trim_end());
+        }
+    }
+
+    #[test]
+    fn a_load_is_read_on_the_machines_processors_whatever_its_own_process_may_use() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let loadavg = folder.path().join("loadavg");
+        let processors = folder.path().join("online");
+        fs::write(&loadavg, "47.83 32.41 31.21 36/4913 1770261\n").expect("a load");
+        // More processors than any machine these cases run on has, so
+        // a count of what this process may use can't pass for it.
+        fs::write(&processors, "0-999\n").expect("its processors");
+        let mut journal = Vec::new();
+        let read = Load::read_from(&loadavg, &processors, &mut |note: &str| {
+            journal.push(note.to_owned());
+        });
+        assert_eq!(
+            read.map(|load| (load.said(), load.holds())),
+            Some((
+                "cadence: this machine's load is 47.83 on 1000 processors, at or over half of \
+                 them"
+                    .to_owned(),
+                false
+            )),
+            "a load wasn't read on the processors the machine's own file says are online"
+        );
+        assert_eq!(journal, Vec::<String>::new(), "a load read was said unread");
+    }
+
+    #[test]
+    fn a_load_unread_holds_nothing_and_tells_the_journal_why() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let loadavg = folder.path().join("loadavg");
+        let processors = folder.path().join("online");
+        let none = folder.path().join("none");
+        fs::write(&loadavg, "47.83 32.41 31.21 36/4913 1770261\n").expect("a load");
+        fs::write(&processors, "0-47\n").expect("its processors");
+        let wordless = folder.path().join("wordless");
+        fs::write(&wordless, "busy\n").expect("a file");
+        let at = |file: &Path| file.display().to_string();
+        for (load, count, why, which) in [
+            (
+                &none,
+                &processors,
+                format!("{}: No such file or directory (os error 2)", at(&none)),
+                "a machine keeping no load",
+            ),
+            (
+                &loadavg,
+                &none,
+                format!("{}: No such file or directory (os error 2)", at(&none)),
+                "a machine whose processors no file counts",
+            ),
+            (
+                &loadavg,
+                &wordless,
+                format!("{} counts no processors: `busy`", at(&wordless)),
+                "a count that is no count",
+            ),
+            (
+                &wordless,
+                &processors,
+                format!("{} opens with no load: `busy`", at(&wordless)),
+                "a load that is no number",
+            ),
+        ] {
+            let mut journal = Vec::new();
+            let read = Load::read_from(load, count, &mut |note: &str| {
+                journal.push(note.to_owned());
+            });
+            assert_eq!(read, None, "{which} was read as having a load");
+            assert_eq!(
+                journal,
+                vec![format!(
+                    "cadence: this machine's load couldn't be read ({why}), so no ask is held \
+                     for it at this tick."
+                )],
+                "{which} didn't tell the journal why, once"
+            );
+        }
     }
 
     #[test]

@@ -51,6 +51,9 @@ use dictation::voices::{self, Heard, Voices};
 use crate::Settings;
 use crate::book::{self, Attendance, Record, Shared, TRANSCRIPT, write_whole};
 use crate::filed;
+use crate::kept;
+use crate::kept::call::{self, FromKept};
+use crate::kept::store::Keeps;
 use crate::notices::{self, Notice};
 use crate::presence::{self, Present, Spoke, Who};
 use crate::said;
@@ -112,6 +115,7 @@ struct Writing {
     read: usize,
     done: HashSet<Side>,
     heard: Vec<Heard>,
+    grouped: Vec<Option<usize>>,
     pieces: Vec<Piece>,
     words: HashMap<usize, Vec<Word>>,
     takes: usize,
@@ -339,7 +343,7 @@ pub fn hear(
                     .or_insert_with(|| taken_up(&mut ended, book, &key, me));
                 writing.done.insert(side);
                 if writing.done.len() == 2 {
-                    tell_apart(book, &key, writing, me);
+                    tell_apart(book, &key, writing, me, settings.keeps.as_ref());
                     write(book, &key, writing, me, false);
                     put_away(&mut calls, &mut ended, &mut told, &mut unsummed, key);
                 }
@@ -737,44 +741,130 @@ fn speakers_loaded(took: Duration, kept: Option<bool>) -> String {
 /// the record names their side for certain, as when one other person was
 /// on the call; no more voices than the people known to be on it. Once
 /// they're grouped anew, each voice is named where who was in the Meet
-/// says so.
-fn tell_apart(book: &Shared, key: &str, writing: &mut Writing, me: &str) {
-    let (record, seen) = {
+/// says so, and then, where this machine `keeps` voices, where a voice
+/// kept from an earlier call does. A call whose side is named keeps its
+/// voice there instead, for the calls after it (kept/call.rs), unless
+/// Joel stopped its transcribing, which lets go what a leg of it that
+/// ended before he did kept.
+fn tell_apart(book: &Shared, key: &str, writing: &mut Writing, me: &str, keeps: Option<&Keeps>) {
+    let (record, seen, stopped) = {
         let book = book.lock();
         let Some(record) = book.record(key).cloned() else {
             return;
         };
-        (record, book.attendance(key))
+        (record, book.attendance(key), book.stopped(key))
     };
-    if let TheirSide::Unnamed { people } = their_side(&record, me)
-        && give_voices(writing, people)
-    {
-        writing.guesses = give_names(&mut writing.lines, &record, &seen);
-        // Counts alone, never names, so the log holds nothing of the call.
-        let voices = |named: bool| {
-            let theirs = writing.lines.iter().filter(|line| line.voice.is_some());
-            let chosen = theirs.filter(|line| line.name.is_some() || !named);
-            chosen
-                .filter_map(|line| line.voice)
-                .collect::<HashSet<_>>()
-                .len()
-        };
-        eprintln!(
-            "call-transcripts: {} of {} voices named from {} seen in the Meet, {key}",
-            voices(true),
-            voices(false),
-            seen.present.len(),
-        );
+    if let Some(keeps) = keeps.filter(|_| stopped) {
+        call::let_go(keeps, &record);
     }
+    let TheirSide::Unnamed { people } = their_side(&record, me) else {
+        if let Some(keeps) = keeps.filter(|_| !stopped) {
+            call::keep(keeps, &record, me, by_last_look(writing, &record, &seen));
+        }
+        return;
+    };
+    if !give_voices(writing, people) {
+        return;
+    }
+    // None where they couldn't be read, as where none are kept.
+    let kept = keeps.and_then(Keeps::read).map(|kept| kept.naming());
+    let sounds = kept::of_voices(&writing.heard, &writing.grouped);
+    let from = kept.as_deref().map(|kept| FromKept {
+        sounds: &sounds,
+        kept,
+    });
+    writing.guesses = give_names(&mut writing.lines, &record, &seen, from.as_ref());
+    // Counts alone, never names, so the log holds nothing of the call.
+    let voices = |named: bool| {
+        let theirs = writing.lines.iter().filter(|line| line.voice.is_some());
+        let chosen = theirs.filter(|line| line.name.is_some() || !named);
+        chosen
+            .filter_map(|line| line.voice)
+            .collect::<HashSet<_>>()
+            .len()
+    };
+    eprintln!(
+        "call-transcripts: {} of {} voices named, with {} seen in the Meet and {} voices \
+         kept, {key}",
+        voices(true),
+        voices(false),
+        seen.present.len(),
+        kept.as_ref().map_or(0, Vec::len),
+    );
+}
+
+/// How much older than a look what it saw of a Meet may be, in
+/// milliseconds: the google daemon asks Meet every half minute, and
+/// Meet's clock and this one's may be `DRIFT` apart.
+const BEHIND: u64 = 30_000 + crate::presence::DRIFT;
+
+/// The pieces of theirs heard by the time the call's Meet was last
+/// looked at, less `BEHIND`, for keeping a voice from: someone may have
+/// joined since, as `by_presence` leaves out what was said after it for
+/// the same cause. None for a Meet never looked at. A look is when the
+/// google daemon was asked, not when Meet answered it: while Meet can't
+/// be reached the daemon says again what it last heard, for minutes,
+/// and someone who joined meanwhile is kept from as the one before.
+fn by_last_look<'a>(writing: &'a Writing, record: &Record, seen: &Attendance) -> &'a [Heard] {
+    let cut = seen.looked.saturating_sub(BEHIND);
+    let ended = |piece: &Piece, heard: &Heard| {
+        let since = (piece.start + heard.samples) * 1000 / RATE;
+        let since = u64::try_from(since).unwrap_or(u64::MAX);
+        record.started.saturating_add(since)
+    };
+    let pieces = writing.pieces.iter().zip(&writing.heard);
+    let by = pieces.take_while(|(piece, heard)| ended(piece, heard) <= cut);
+    &writing.heard[..by.count()]
+}
+
+/// Who the Meet says each voice is, and which of them it heard say words
+/// while it was looked at.
+struct InMeet {
+    who: Vec<Who>,
+    heard: Vec<bool>,
 }
 
 /// Gives each line of theirs whose voice is someone for certain that
-/// person's name, by who the `record` has on the call and when Meet was
-/// `seen` to have each in; what can be said of the voices left numbered
-/// is given back, for the transcript's note.
-fn give_names(lines: &mut [Line], record: &Record, seen: &Attendance) -> Option<String> {
-    // A call whose Meet was never seen, a Tuple call or a Meet in a
-    // browser's tab, says nothing of who was in when.
+/// person's name: by who the `record` has on the call and when Meet was
+/// `seen` to have each in, and then, for a voice that leaves numbered,
+/// `from` the voices kept, where there are any. What can be said of the
+/// voices left numbered, and which names came from a kept voice, is
+/// given back, for the transcript's note.
+fn give_names(
+    lines: &mut [Line],
+    record: &Record,
+    seen: &Attendance,
+    from: Option<&FromKept>,
+) -> Option<String> {
+    let voices = lines.iter().filter_map(|line| line.voice).max()? + 1;
+    let in_meet = by_presence(lines, record, seen, voices);
+    let named = from.map_or_else(Vec::new, |from| {
+        let who = in_meet.as_ref().map(|in_meet| in_meet.who.as_slice());
+        call::name(lines, record, seen, who, from)
+    });
+    // A voice a kept voice named has its lines under that name, so what
+    // the Meet could only guess of it needs no saying.
+    let guesses = in_meet.and_then(|InMeet { who, mut heard }| {
+        for &(voice, _) in &named {
+            heard[voice] = false;
+        }
+        presence::guesses(&who, &heard)
+    });
+    match (guesses, call::said_of(&named)) {
+        (Some(guesses), Some(kept)) => Some(format!("{guesses} {kept}")),
+        (guesses, kept) => guesses.or(kept),
+    }
+}
+
+/// Names each voice the Meet is sure of, and gives back what it says of
+/// them all; none for a call whose Meet was never seen, a Tuple call or
+/// a Meet in a browser's tab, which says nothing of who was in when.
+fn by_presence(
+    lines: &mut [Line],
+    record: &Record,
+    seen: &Attendance,
+    voices: usize,
+) -> Option<InMeet> {
     if seen.present.is_empty() {
         return None;
     }
@@ -809,7 +899,6 @@ fn give_names(lines: &mut [Line], record: &Record, seen: &Attendance) -> Option<
         })
         .filter(|take| take.to <= seen.looked)
         .collect();
-    let voices = lines.iter().filter_map(|line| line.voice).max()? + 1;
     let who = presence::who(&present, &spoke, voices);
     for line in lines.iter_mut() {
         if let Some(Who::Is(name)) = line.voice.map(|voice| &who[voice]) {
@@ -819,7 +908,7 @@ fn give_names(lines: &mut [Line], record: &Record, seen: &Attendance) -> Option<
     let heard: Vec<bool> = (0..voices)
         .map(|voice| spoke.iter().any(|take| take.voice == voice))
         .collect();
-    presence::guesses(&who, &heard)
+    Some(InMeet { who, heard })
 }
 
 /// What a call's record says of their side, for telling its voices apart.
@@ -904,9 +993,9 @@ fn give_voices(writing: &mut Writing, people: Option<usize>) -> bool {
         let of = writing.heard.len();
         eprintln!("call-transcripts: {over} of {of} pieces left out of telling voices apart");
     }
-    let grouped = voices::group(&writing.heard, people);
+    writing.grouped = voices::group(&writing.heard, people);
     let takes: Vec<usize> = writing.pieces.iter().map(|piece| piece.take).collect();
-    let voiced = pieces::within_takes(&takes, &grouped);
+    let voiced = pieces::within_takes(&takes, &writing.grouped);
     let mut call = split::Call {
         lines: &mut writing.lines,
         pieces: &mut writing.pieces,

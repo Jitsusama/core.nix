@@ -82,6 +82,17 @@
 //! are main's own, which those tests passed over there. So the yes
 //! says they were not run, and which run they run in.
 //!
+//! A head lent its second step takes the lender's `needs` with it
+//! where main has moved, of its change's files since the lender's
+//! base, only those the step is lent across ([`across`]): its
+//! change holds no file the lender's doesn't, so no VM test moves
+//! with it that didn't with the lender's. On 17 December 2026 a
+//! head of 136 notes, 29 of them moved by main, was lent its gate
+//! and its step and then refused for want of a `needs`, which asked
+//! by hand evaluated the tree for 448 seconds to name none. Where
+//! main moved any other file of the change, `needs` is asked of the
+//! head as before.
+//!
 //! Not lent: a head whose own lines in a page differ from the earlier
 //! head's finds no second step, since its id is another, and nor
 //! does one that adds a line to a note; and nothing here reads the
@@ -143,16 +154,29 @@ const LOGS: usize = 8;
 /// of mycelium's Nix, and the list of checks left to it.
 const GATE: [&str; 3] = ["mycelium/scripts", "mycelium/nix", super::LEFT];
 
-/// The files under [`GATE`]'s folders the gate is not made of: the
-/// scripts that cut and test the pages, which it neither runs nor
-/// reads. Only a check of the pages runs them, in the second step
-/// (`mycelium/nix/checks.nix`). On 17 December 2026 main moved the
-/// second, and every head made again across that was lent no gate
-/// with only pages apart.
+/// Two files under [`GATE`]'s folders, the scripts that cut and test
+/// the pages: the gate is made of neither. Only a check of the pages
+/// runs them, in the second step (`mycelium/nix/checks.nix`). On 17
+/// December 2026 main moved the second, and every head made again
+/// across that was lent no gate with only pages apart. A head whose
+/// own change moves one that main moved too is still lent nothing:
+/// it is a file of the change that is no page ([`unmoved`]).
 const ASIDE: [&str; 2] = [
     "mycelium/scripts/protocol-pages.sh",
     "mycelium/scripts/protocol-pages-test.sh",
 ];
+
+/// Whether `file` is one the writers' gate is made of: [`GATE`]'s
+/// list or a file under one of its folders, and none of [`ASIDE`].
+/// A yes that stands past a move of main asks it too
+/// (`weighed/apart.rs`), so one list says the gate in both places.
+pub(in crate::ready) fn of_the_gate(file: &str) -> bool {
+    let within = |gate: &&str| {
+        let rest = file.strip_prefix(*gate);
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    };
+    GATE.iter().any(within) && !ASIDE.contains(&file)
+}
 
 /// The most letters GitHub keeps of a status's description.
 pub(in crate::ready) const DESCRIBED: usize = 140;
@@ -299,6 +323,21 @@ fn keep(lent: Lent) {
             kept.push(lent);
         }
     });
+}
+
+/// Whether the second step this ask lent its head is `lender`'s and
+/// is lent across each of `shared`, the files of the change origin's
+/// main has moved since `lender`'s base: each a page the two are
+/// apart in or a note left out of both. What `lender`'s run named
+/// as moved is then the head's to be read (`earlier/mod.rs`). A
+/// gate's lend says nothing of it.
+pub fn across(lender: &str, shared: &[String]) -> bool {
+    LENT.with_borrow(|kept| {
+        kept.iter().any(|lent| {
+            let lends = |file: &String| lent.pages.contains(file) || lent.notes.contains(file);
+            lent.log.is_none() && lent.lender == lender && shared.iter().all(lends)
+        })
+    })
 }
 
 /// The tree git merges `lender` with `branched` as, from `base`, in
@@ -457,8 +496,7 @@ fn regated(repo: &Path, base: &str, branched: &str) -> Result<(), String> {
             super::super::plainly(&why)
         )
     })?;
-    let of_the_gate = |file: &&str| !file.is_empty() && !ASIDE.contains(file);
-    match moved.split('\0').find(of_the_gate) {
+    match moved.split('\0').find(|file| of_the_gate(file)) {
         None => Ok(()),
         Some(file) => Err(format!(
             "main moved {}, which the gate is made of, between that head's base and this \

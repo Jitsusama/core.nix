@@ -217,7 +217,7 @@ fn scope_of(procs: &Path, held: &Held) -> Option<PathBuf> {
 /// as on a machine whose groups are of the older kinds alone, and
 /// where the kernel writes that place's name with an escape, as it
 /// does a space.
-fn mounted(procs: &Path) -> Option<PathBuf> {
+pub(crate) fn mounted(procs: &Path) -> Option<PathBuf> {
     let mounts = said(&procs.join("self").join("mounts"), MOUNTS_MOST)?;
     mounts.lines().find_map(|line| {
         let mut words = line.split(' ');

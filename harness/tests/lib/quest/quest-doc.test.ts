@@ -143,6 +143,33 @@ describe("Cast extraction", () => {
 	});
 });
 
+describe("a README headed in the mycelium's words", () => {
+	const body = [
+		"# A Hypha",
+		"",
+		"## \u{1F9ED} Tropism",
+		"",
+		"Toward a tool that says what a mycelium does.",
+		"",
+		"## \u{1F3AD} Symbionts",
+		"",
+		"- **owner**: Dana Okafor. Grows it.",
+		"",
+	].join("\n");
+
+	it("reads its tropism as the purpose a README kept", () => {
+		expect(extractSectionParagraph(body, "purpose")).toBe(
+			"Toward a tool that says what a mycelium does.",
+		);
+	});
+
+	it("reads its symbionts as the cast a README kept", () => {
+		expect(extractCast(body).map((one) => one.subject)).toEqual([
+			"Dana Okafor",
+		]);
+	});
+});
+
 describe("Journey extraction", () => {
 	it("parses dated entries", () => {
 		const doc = parseQuestDoc(SAMPLE_README);

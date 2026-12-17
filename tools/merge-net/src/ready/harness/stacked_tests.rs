@@ -471,12 +471,12 @@ fn a_stacked_heads_early_pass_read_here_merges_it_once_the_head_under_it_is_main
 }
 
 #[test]
-fn a_judge_main_moved_is_named_by_its_list_and_a_main_with_none_or_an_empty_one_names_none() {
+fn a_judge_main_moved_is_named_by_its_list_and_a_list_that_cant_say_is_told_as_one() {
     let full = stack("judge-moved");
     let regate = |repo: &Path| fs::write(repo.join("harness/gates/gate.sh"), "false\n").unwrap();
     let judged = full.moved(&regate);
     let named = moved_a_judge(&full.repo, &full.main, &judged);
-    // The list's own move is the folder's, asked beside this.
+    // The list's own move is asked beside this, by its name.
     let unlisted = full.moved(&|repo| {
         regate(repo);
         fs::remove_file(repo.join(LIST)).unwrap();
@@ -487,15 +487,21 @@ fn a_judge_main_moved_is_named_by_its_list_and_a_main_with_none_or_an_empty_one_
         fs::write(repo.join(LIST), "# none\n").unwrap();
     });
     let empty = moved_a_judge(&full.repo, &full.main, &pathless);
+    let stale = full.moved(&|repo| {
+        fs::write(repo.join(LIST), "harness/gates/**\ngone.txt\n").unwrap();
+    });
+    let stray = moved_a_judge(&full.repo, &full.main, &stale);
     fs::remove_dir_all(&full.repo).unwrap();
     assert_eq!(
-        (named, none, empty),
+        (named, none, empty, stray),
         (
-            Ok(Some("harness/gates/gate.sh".to_owned())),
-            Ok(None),
-            Ok(None)
+            Ok(Ok(Some("harness/gates/gate.sh".to_owned()))),
+            Ok(Err(Unlisted::Unkept)),
+            Ok(Err(Unlisted::Pathless)),
+            Ok(Err(Unlisted::Stale("gone.txt".to_owned()))),
         ),
-        "a judge main moved wasn't named, or a main that keeps no list, or one whose \
-         list names no path, was asked of every file it moved"
+        "a judge main moved wasn't named, or a main that keeps no list, one whose list \
+         names no path or one with a line that names no file wasn't told as a list \
+         that can't say, so a judge main moved goes by unread"
     );
 }

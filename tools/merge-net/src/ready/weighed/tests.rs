@@ -190,7 +190,7 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the
     // What main moves after the weighing's, and what of it reaches
     // the change.
     let moves: [(&[&str], &[&str]); 21] = [
-        (&["c/src/lib.rs"], &[]),
+        (&["c/src/lib.rs", "c/home-modules.nix"], &[]),
         // A far crate's own lock, and two with no package's manifest
         // beside them: any crate under either may be built from it.
         (&["c/Cargo.lock"], &[]),
@@ -219,8 +219,8 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the
         (&["flake.lock"], &["flake.lock"]),
         (&["flake.nix"], &["flake.nix"]),
         (
-            &["b/src/lib.rs", "c/src/lib.rs", "flake.lock"],
-            &["b/src/lib.rs", "flake.lock"],
+            &["b/src/lib.rs", "c/src/lib.rs", "nixos-modules.nix"],
+            &["b/src/lib.rs", "nixos-modules.nix"],
         ),
     ];
     let mut came = Vec::new();
@@ -741,12 +741,12 @@ fn a_weighing_heard_through_a_landing_builds_what_it_lacked_and_is_kept_as_it_wa
 #[test]
 fn a_line_that_couldnt_be_kept_is_named_as_the_kind_it_was() {
     assert_eq!(
-        ["weighing", "pass", "yes", "met-folder", "met-join"].map(kept_as),
+        ["weighing", "pass", "yes", "yes-harness", "met-join"].map(kept_as),
         [
             "a weighing heard through what main moved",
             "a weighing heard through what main moved",
             "a yes that stood past a move of main",
-            "a move of main that met the harness's gate",
+            "a yes that stood past a move of main",
             "a move of main that met the harness's gate",
         ],
         "a yes that stood, or a move that met the harness's gate, is named as a \

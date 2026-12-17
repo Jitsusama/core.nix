@@ -86,6 +86,29 @@ in
       "group"
     ]
   ))
+  # The hourly tell of the hour's moves.
+  (holds ./tells/moved.sh [ "timings --moves --hours 1)" ] "timings" (
+    realm
+    ++ [
+      "timings"
+      "--moves"
+      "--hours"
+      "1"
+    ]
+  ))
+  (holds ./tells/moved.sh [ ''send --from "$from" --intent fyi --text -'' ] "send" (
+    realm
+    ++ [
+      "send"
+      "--from"
+      "someone"
+      "--intent"
+      "fyi"
+      "--text"
+      "-"
+      "group"
+    ]
+  ))
   # The hourly ask of the providers, and the finding it tells.
   (holds ./tells/unlisted.sh [ ''balance "''${asks[@]}" -o json)'' ] "balance" (
     realm
@@ -127,7 +150,8 @@ in
   ))
   # The program that empties a machine: the two lists it reads, in the
   # part that judges and the part that reads a carry back, the quest it
-  # gives the landing machine and, in the part that asks, the carry.
+  # gives the landing machine, in the part that asks, the carry and, in
+  # the part that cordons, the act it asks of the machine left.
   (holds ./empties/judges.sh [ "listed machines" "\"$1\" -o json </dev/null" ] "machines" (
     realm
     ++ [
@@ -144,7 +168,7 @@ in
       "json"
     ]
   ))
-  (holds ./empties/reads-back.sh [ "sessions -o json </dev/null" ] "sessions" (
+  (holds ./empties/carries.sh [ "sessions -o json </dev/null" ] "sessions" (
     realm
     ++ [
       "sessions"
@@ -178,6 +202,15 @@ in
       "osprey"
       "--why"
       "emptying a machine"
+    ]
+  ))
+  (holds ./empties/cordons.sh [ "act \"$1\" --on \"$from\" </dev/null" "acts cordon" ] "act" (
+    realm
+    ++ [
+      "act"
+      "cordon"
+      "--on"
+      "kestrel"
     ]
   ))
   # How each receptor stands, and the words slack, repos and

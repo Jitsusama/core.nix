@@ -132,10 +132,12 @@ the most today first by spend-watch's `sessionsOver`, each saying that
 after how long it has stood; a cell the watch says nothing of comes after
 those it does, in the one order, and says no amount. It shows its first
 twelve whatever they do, and says no amount while the screen is shared.
-`lens/heaviest` is the same by what each cell holds of its machine: the
+`lens/heaviest` is the same by what each cell uses of its machine: the
 one keeping the most processors busy first, then by the memory it holds,
-each saying both ("6.00 cores", "3.00 GB"); a cell whose hold nothing
-has read comes after and says neither.
+each saying both as its page's Footprint does ("600% of a core",
+"3.00 GB"). A cell with no figure of both comes after: "…" where its
+figure can't be said yet, and "not counted" or "counted with others"
+where it has none (What a Cell Uses, below).
 
 `lens/standing/ended` leads with the sessions there are to reopen, which
 no record of the node's holds any more: each a row of kind `cell` keyed
@@ -689,7 +691,7 @@ are rows under it by `parent`, each with a steady id; then the names as
 | Networks  | the networks it is in                    | those it bridges to          | those it feeds                    |
 | Machines  | its machine, named Machine               | those it runs on             | those it links to                 |
 | AI Spend  | today, this hour, week, month            | its cells' sum               | its rent, and its cells' sum      |
-| Footprint | its hold's processor, memory, disk       | its cells' sum               | cores, memory, disk, traffic      |
+| Footprint | its processor, memory, disk, processes   | its cells' sum               | cores, memory, disk, traffic      |
 | Health    | none: Standing says it                   | stuck cells, machines away   | reach, pressures, version         |
 | Landed    | its landings                             | its cells' landings          | its cells' landings               |
 
@@ -849,9 +851,11 @@ On a cell's page as the daemon makes it today:
   cell's standing wears.
 - A page and its drawer are made only by the cell's own address as it
   writes it, which is what their keys are made of.
-- Footprint says the processors the cell keeps busy and the memory it
-  holds, as Processor and Memory do under it, where its hold was read,
-  and "…" where it wasn't; its other figures say "…".
+- Footprint says what the cell uses of its machine, as its machine's
+  node counts it (What a Cell Uses, below): the processor it keeps busy
+  and the memory it holds on the part, then Processor, Memory, Disk and
+  Processes under it. Its Trees, Its Log and Traffic have no source yet
+  and say "…".
 - Context Rebuilt says what spend-watch says rebuilding the cell's
   context cost today ("$1.20"), read by one function for the page and
   the cell's drawer. It is "none" where the watch's book of today
@@ -1075,6 +1079,63 @@ part's row says in the worst hue any of it wears, and what names the
 thing as `nerd`, behind the fold. A network's eyebrow is what its shape
 is called and a machine's the realm it is of. The agents' slice is read
 while a page or a drawer that shows a hold is watched, and for no list.
+
+**What a cell uses.** A cell's footprint is what its own machine's node
+says its hold uses (`uses` on its record in the reply to `Sessions`:
+processor time, memory now and at its peak, bytes read and written,
+processes, each counted since the hold began). The daemon asks its node
+each five seconds while a place that shows one is watched: a cell's page,
+its drawer, the heaviest lens, and the pages that sum their cells. Three
+places say it, through one function, so none says other than another:
+
+- The page's Footprint part says the processor then the memory
+  ("200% of a core", "2.00 GB", the processor kept longer), and under it
+  Processor ("200% of a core", a share of one core), Memory ("2.00 GB",
+  "3.50 GB at its peak"), Disk ("12.0 MB read a minute", "3.00 MB
+  written a minute") and Processes ("19"), each copied as one line. The
+  part's drawer (Peek) says why a figure isn't said, where one isn't, and
+  Measured Over ("the last 5 seconds"), and folds away Processes and
+  Counted Since, the moment its counts began. A part with none of these
+  has no drawer and no Peek.
+- Its row in `lens/heaviest` says the part's side, after how long it has
+  stood and ahead of what it spent.
+- The cell's own drawer folds away Footprint, the part's side on one
+  line or why it says no figure, and Processes where they're counted.
+
+A rate is made of two readings and the time between them by the node's
+own clock, where both are of one hold (`since`), the later read no more
+than a minute after the earlier, and the earlier still a reading of now
+when the later was heard. A reading the node says again is no newer for
+it, and one read at an earlier time than the one held takes its place
+and makes no rate, so a clock set back never holds old figures as
+current. A reading is one of now for seventeen seconds after the node
+first said it. One rule holds every figure:
+
+- One that exists and can't be said yet is "…", never nought: a rate of
+  one reading (its counts are said from the first), and one whose count
+  fell and began again; a cell on another machine, whose node nothing
+  here asks yet; a cell its node hasn't answered of, or hasn't listed
+  yet, as one begun since its last answer; one whose `uses` is in a
+  shape that isn't read here; and one its node lists with no `uses`
+  while it says no session's, as a node from before it counted them
+  does. The part and the row say "…" alone, and the drawers say which.
+  Why the node gave no list is said in the journal, once each time it
+  changes.
+- One that doesn't exist says so in words: "counted with others" of a
+  cell a pi host runs, whose process holds every session of that host
+  (the drawer says with how many more, where the realm says), and "not
+  counted" of a cell no hold keeps, of one its node lists with no `uses` while it
+  says another's, whose hold runs in no group of its own (every hold on
+  a Mac), and of a count the kernel says none of. An ended cell says
+  "none".
+- A network's Footprint sums its cells from the same readings, and is
+  "…" while one of them says no processor and memory, as it was.
+
+`realm.json` says the readings as `uses`: the node's answers in turn,
+the earlier first, each by session id, with null by one the node listed
+and said nothing of. It says them of cells on other
+machines too, as an answer brought from there will, though no ask
+reaches another machine's node yet; DORY01 has none, and says "…".
 
 **Numbers.** A measure keeps three significant digits with its zeros
 and a decimal unit: "71.0 GB of 384 GB", "1.40 TB held", "14.0 cores".

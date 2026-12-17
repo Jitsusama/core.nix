@@ -229,7 +229,7 @@ parts live; it does not name every file.
   guard's step, with every pass after it, for good. A producer
   whose watched path said something new runs in that upkeep whatever its
   schedule, as a cache gaining a version ends an older one's use, but no
-  sooner than an hour after it last ran: tec's cache gained a build
+  sooner than an hour after it last ran: one cache gained a build
   every 12 minutes or so, and 638 of the 856 runs that set off from 29
   November to 6 December freed nothing, while its rule lets a build go
   only a day after it is written. A pressed pass waits the hour too,
@@ -1821,7 +1821,15 @@ parts live; it does not name every file.
   when the moment ends. It runs only in the night's hours, 01:30 to 07:00
   unless `dedupe.hours` says otherwise, and stops when they end: a run
   reads every file not yet linked, and on a disk with no I/O scheduler its
-  idle weight holds back nothing of that. An account's guard on the same filesystem asks it to
+  idle weight holds back nothing of that. A Mac's guard links none:
+  `dedupe.every` is null there unless its machine names a span, and a
+  null span is due at no time. Nothing confines a run on a Mac, and the
+  one run seen there, begun at 01:30 on 17 December in macOS's background
+  band, went on past forty minutes while programs from outside the
+  system, those a login shell starts with among them, waited over a
+  minute and a half to start. A Mac that names a span pays that for as long as
+  its run goes, up to the night's end.
+  An account's guard on the same filesystem asks it to
   collect rather than collecting itself; with no system daemon answering, it
   collects with `nix store gc --max` once nearly full.
 - **Footprint.** A file's size and blocks are what it holds once read; on a
@@ -2234,8 +2242,8 @@ parts live; it does not name every file.
   (`src/daemon/counting/lock.rs`), so whatever else reads the disk
   hard by night and locks the same file never reads beside a count.
   A count that finds the lock held waits, said as the wait begins and
-  each hour it goes on, with `lslocks` named as what tells the
-  holder; hours that end on the wait say, as a warning, that the
+  each hour it goes on, with the tool named that tells the holder
+  (`lslocks`, or `lsof` on a Mac); hours that end on the wait say, as a warning, that the
   night's count wasn't made, since a holder that never lets go, as a
   process left running with a job's lock, costs every night's.
   Whoever may read the file can hold a count off so. One that finds
@@ -4107,25 +4115,56 @@ disk of another kind, as ext4. There `sudo disk-guard account --count` walks eac
 a folder at a time and lays every file's bytes to the class whose root is nearest above it.
 `src/walked.rs` holds the walk and `src/walked/opened.rs` the machine's own folders, opened
 through no link. A Mac's reading of a folder is in `src/walked/bulk.rs`, parsed by
-`src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Where a Linux machine
-asks for it (`account.walks`), its guard walks such a disk by night too, as it counts a Btrfs
-one: `src/counting/either.rs` is the one count the command and the night then both ask.
-Unasked, and on a Mac, no guard counts such a disk by night, so it is counted only when asked;
-where the night counts a Btrfs disk beside it, a walked count is let go thirty days on, as any
-disk's not counted since is.
+`src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Where a machine asks
+for it (`account.walks`), its guard walks such a disk by night too, as a Linux machine's counts
+a Btrfs one: `src/counting/either.rs` is the one count the command and the night then both
+ask. Unasked, no guard counts such a disk by night, so it is counted only when asked; where the
+night counts a Btrfs disk beside it, a walked count is let go thirty days on, as any disk's not
+counted since is. A Mac's guard counts by night as a Linux machine's does, in the same hours,
+on the charger, under the same lock and holds, on a thread it lowers to the background band
+alone. It declares no classes of its own, so it counts nothing until its machine declares
+some and asks for the walk. No night has been run on a Mac: its count by hand is what has.
+Three things of a Mac's night are known and unmended. Its hours are the night's
+(`account.hours`), which a Mac asleep through them never meets, so a Mac that asks names
+hours it is awake in, or none. macOS keeps parts of a home, as its Documents, from a program
+its person hasn't let in, and the guard the system runs may be one where a count by hand from
+a terminal isn't: what a night's walk is refused it says unread, and its count takes the
+place of a fuller one made by hand. And a walk holds a folder open for each level it is deep
+in, up to 128, which by night are the guard's own, of the 256 a Mac starts it with.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
-  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
-  says. No file is opened or read, and no folder is opened through a link. The same answer
+  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no
+  stat says. No file is opened or read, and no folder is opened through a link. The same answer
   says of a folder whether it is kept elsewhere, as a cloud's folder not yet brought down is,
-  and whether a filesystem is mounted on it or would be at its first opening. A walk opens
-  none of these that it meets beneath a root: listing the first would fetch it, and opening a
-  mount whose server is gone waits as long as the mount does. A folder kept elsewhere holds
-  nothing of this disk and is passed by unsaid. What is mounted is asked after in the mounts
-  the kernel lists, by the folder's path as the kernel spells it, which asks nothing of the
-  mount. Three things are still opened by name: a class's root and each folder on the way to
-  it, whatever they are, since nothing lists a root before it is opened; a folder mounted on
-  or sent away after its listing was read; and a folder whose listing says neither.
+  and whether a filesystem is mounted on it or would be at its first opening. A walk opens none
+  of these that it meets beneath a root: listing the first would fetch it, and opening a mount
+  whose server is gone waits as long as the mount does. A folder kept elsewhere holds nothing
+  of this disk and is passed by unsaid. What is mounted is asked after in the mounts the kernel
+  lists, by the folder's path as the kernel spells it, which asks nothing of the mount. A root
+  is opened by its name, a folder at a time from the top, since nothing lists it first, so
+  three things stand before that open. The kernel's mounts are read, and a root on or under one
+  served from elsewhere, as a network's share or a folder mounted when first opened is, is
+  never opened (`pool::served`): a walk leaves it out without a word, as it leaves any other
+  disk's root, and a count asked by hand of a path there is refused and says why. The walk's
+  thread asks the kernel to fetch nothing for it (`src/macos/fetching.rs`, by a call the guard
+  declares itself), so a root kept elsewhere, or under a folder that is, is refused by the
+  kernel and said as kept elsewhere. And a folder just opened is looked at before it is listed,
+  so one sent away since its listing was read is said too. The one look that places a root for
+  a night, or takes the path a count was asked of, goes by the same two: no mount served from
+  elsewhere is opened, and nothing is fetched by the open, after which its thread is left as it
+  was. A path typed for a count by hand is resolved first, which asks after each folder on the
+  way by name: the path as typed is held to the mounts before that, and nothing is fetched for
+  the command from there on. Four things are still asked by name: a mount made after the mounts
+  were read; one the kernel calls the machine's own though what it reads from isn't, as a disk
+  image kept on a share; a path typed through a link that leads onto a share, which resolving
+  it follows; and the path a walk's count was made of, which a Mac's account asks its disk of
+  each time it is read. A mount is matched by the root's path under either name of a folder on
+  the data volume, which a Mac reaches from its root too, and whatever the case of its letters
+  from A to Z, and no further: a root declared in other letters than the kernel's spelling of
+  its mount, as an accented letter in another case or composed another way, is opened, and on a
+  disk that tells case apart a folder named as a share's mount in another case is left out with
+  it. None of this has met a cloud's folder or a mount whose server is gone: the kernel's
+  answers are held by cases, and what it does then isn't.
 - **On Linux.** A folder's names are listed and each asked of by name through the folder held
   open, never past a link: a file takes the blocks the kernel says it holds. No stat says which
   files share bytes, so a file of several names is counted once and nothing else is: where the

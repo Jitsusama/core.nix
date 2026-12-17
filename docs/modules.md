@@ -24,14 +24,16 @@ lists each such name with why.
    { programs.jq.enable = true; }
    ```
 
-2. Name it in `flake.nix`, keeping the list in alphabetical order:
+2. Name it in the list of its module system, which `flake.nix` reads,
+   keeping the list in alphabetical order:
 
    ```nix
-   homeModules = {
+   # home-modules.nix
+   {
      # ...
      jq = ./modules/jq/home.nix;
      # ...
-   };
+   }
    ```
 
 3. Import it from the role for the machines that should have it:
@@ -61,9 +63,9 @@ module installs it.
 
 ## A Module That Needs an Input
 
-Take the input by name as an outer function, and give it in `flake.nix`
-through `moduleFrom`, which keeps the result importable twice and nameable in
-`disabledModules`:
+Take the input by name as an outer function, and give it in the module's
+line of its list through `moduleFrom`, which keeps the result importable
+twice and nameable in `disabledModules`:
 
 ```nix
 # modules/wezterm/home.nix
@@ -75,11 +77,13 @@ through `moduleFrom`, which keeps the result importable twice and nameable in
 ```
 
 ```nix
-# flake.nix
+# home-modules.nix
 wezterm = moduleFrom ./modules/wezterm/home.nix { inherit wallpapers; };
 ```
 
-Name the input in the arguments of `outputs` if it isn't there already.
+Name the input in the list's own arguments if it isn't there already, and
+hand it over where `flake.nix` reads the list; an input new to core is
+named in the arguments of `outputs` too.
 
 ## A Tool on More Than One System
 
@@ -126,8 +130,8 @@ account the home-manager half:
 }
 ```
 
-Write only the files that have something in them, and name each in
-`flake.nix` after the modules of its module system:
+Write only the files that have something in them, and name each in the
+list of its module system, after the modules:
 
 ```nix
 <role> = moduleFrom ./roles/<role>/nixos.nix { inherit (self) nixosModules homeModules; };

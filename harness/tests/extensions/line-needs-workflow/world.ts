@@ -12,6 +12,7 @@ import {
 } from "../../../extensions/line-needs-workflow/carry.ts";
 import type { Complete } from "../../../extensions/line-needs-workflow/judge.ts";
 import type { Held } from "../../../lib/internal/firings/kept.ts";
+import { lineRef } from "../../../lib/internal/firings/line-ref.ts";
 import { lineSha } from "../../../lib/mesh/line-need.ts";
 import type { NeedPut, NeedWent } from "../../../lib/mesh/need-road.ts";
 import type { Vouch } from "../../../lib/mesh/typed-mark.ts";
@@ -25,6 +26,12 @@ export const WORDS =
 	"i don't want dedicated cells keeping the system in check.\nthe system has to know when it lacks a need.";
 /** The line's sum. */
 export const SUM = lineSha(WORDS);
+/** The key the stood-in machine names its lines under. */
+const KEY = Buffer.alloc(32, 3);
+/** The name `words` go by in the count and the log: their keyed sum. */
+export const refOf = (words: string): string => lineRef(KEY, words);
+/** The line's name in the count and the log. */
+export const REF = refOf(WORDS);
 
 /** A model's answer that the line asks beyond its session. */
 export const BEYOND = '{"beyond": true, "about": "cells for unmet needs"}';
@@ -71,6 +78,7 @@ export function world(
 	/** Each line the node was asked of, and how many models had been asked by then. */
 	const vouched: {
 		sha: string;
+		ref: string;
 		at: number;
 		terminal: boolean;
 		models: number;
@@ -82,6 +90,8 @@ export function world(
 	const held: { sha: string; words: string; came: string }[] = [];
 	const put: NeedPut[] = [];
 	const asked: string[] = [];
+	/** Each name the machine's count was asked of for a need sent already. */
+	const before: string[] = [];
 	const answers = over.answers ?? { "light-1": BEYOND, "deep-1": BEYOND };
 	const complete: Complete = async (_registry, request) => {
 		asked.push(request.prompt ?? "");
@@ -154,7 +164,11 @@ export function world(
 						);
 					},
 		sending: new Set<string>(),
-		wentBefore: async () => over.before ?? false,
+		keyed: refOf,
+		wentBefore: async (ref) => {
+			before.push(ref);
+			return over.before ?? false;
+		},
 		count: (row) => counted.push(row),
 		keep: (entry) => kept.push(entry),
 		hold: ({ sha, words, node }, came) => {
@@ -178,5 +192,16 @@ export function world(
 			typed,
 			ports,
 		);
-	return { counted, kept, told, held, put, asked, read, vouched, nodes };
+	return {
+		counted,
+		kept,
+		told,
+		held,
+		put,
+		asked,
+		read,
+		vouched,
+		nodes,
+		before,
+	};
 }

@@ -15,9 +15,18 @@
 //! person's own login say them: said by any other asker, or of
 //! anything but the person's bare words, the steer is refused whole
 //! and nothing of it is written.
+//!
+//! And what a steer the node refuses is answered in the daemon
+//! interface, by what it says or by what the node can't do
+//! (`steer_asked/no_steer.rs`), and what one it hands nowhere, its
+//! session's machine out of reach, is answered there
+//! (`steer_asked/unreached.rs`).
 
 use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
+
+mod no_steer;
+mod unreached;
 
 /// The address the one session on skiff goes by.
 const ADDRESS: &str = "HERE01";

@@ -135,3 +135,47 @@ fn an_armed_that_is_no_yes_or_no_is_unsaid_and_the_log_is_told_once() {
         "wanted the log told once of a word of arming it doesn't read"
     );
 }
+
+// An armed node says beside when it looked the machines it cordons,
+// so every node that hears its record turns new work from them. A
+// record keeps them as names and nothing else: what is no text or
+// could be no machine's name is passed over, eight are kept at the
+// most, a word that is no list is none, and where there is none the
+// key is left out, as a node from before it says its word.
+#[test]
+fn a_record_keeps_the_machines_a_node_says_it_cordons() {
+    let looked = "2026-12-15T15:00:00Z";
+    let kept = |cordons: &str| {
+        let word = format!(r#"{{"looked":"{looked}","cordons":{cordons}}}"#);
+        heard_from_text(KEY, &word)
+    };
+    assert_eq!(
+        kept(r#"["osprey","kestrel"]"#),
+        json!({"looked": looked, "cordons": ["osprey", "kestrel"]}),
+        "the machines it says it cordons, as it says them"
+    );
+    assert_eq!(
+        kept(r#"["osprey",7,"no name","",null,["tern"],"wren"]"#),
+        json!({"looked": looked, "cordons": ["osprey", "wren"]}),
+        "what could be no machine's name is passed over"
+    );
+    let many: Vec<String> = (0..12).map(|one| format!("skiff-{one}")).collect();
+    let said = serde_json::to_string(&many).expect("a list");
+    assert_eq!(
+        kept(&said)["cordons"],
+        json!(many[..8]),
+        "the first eight and no more"
+    );
+    for none in ["[]", r#""osprey""#, "7", r#"{"osprey":true}"#, "[7]"] {
+        assert_eq!(
+            kept(none),
+            json!({"looked": looked}),
+            "{none} is none cordoned, and the key is left out"
+        );
+    }
+    assert_eq!(
+        heard_from_text(KEY, r#"{"cordons":["osprey"]}"#),
+        Value::Null,
+        "a word that says no instant it looked at is none said, whatever it cordons"
+    );
+}

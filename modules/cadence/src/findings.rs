@@ -704,7 +704,7 @@ pub(crate) mod tests {
         update(
             &mut ledger,
             &day("d1", DAY),
-            &[found("crashes:tec")],
+            &[found("crashes:tex")],
             &owners(),
         );
         let line = serde_json::to_string(&ledger[0]).expect("an entry as a line");
@@ -725,7 +725,7 @@ pub(crate) mod tests {
         let folder = tempfile::tempdir().expect("a scratch folder");
         let path = ledger_in(&folder);
         let mut ledger = Vec::new();
-        let worse = [found("crashes:tec"), found("oom.machine")];
+        let worse = [found("crashes:tex"), found("oom.machine")];
         update(&mut ledger, &day("d1", DAY), &worse, &owners());
         let [first, second] = [&ledger[0], &ledger[1]]
             .map(|entry| serde_json::to_string(entry).expect("an entry as a line"));
@@ -760,7 +760,7 @@ pub(crate) mod tests {
         let folder = tempfile::tempdir().expect("a scratch folder");
         let path = ledger_in(&folder);
         let mut ledger = Vec::new();
-        let worse = [found("crashes:tec"), found("oom.machine")];
+        let worse = [found("crashes:tex"), found("oom.machine")];
         update(&mut ledger, &day("d1", DAY), &worse, &owners());
         let [first, second] = [&ledger[0], &ledger[1]]
             .map(|entry| serde_json::to_string(entry).expect("an entry as a line"));
@@ -804,7 +804,7 @@ pub(crate) mod tests {
         assert_eq!(
             [
                 owner_of("crashes:chrome", &owners),
-                owner_of("crashes:tec", &owners),
+                owner_of("crashes:tex", &owners),
                 owner_of("oom.machine", &owners),
             ],
             [Some("B".to_owned()), Some("A".to_owned()), None],
@@ -817,10 +817,10 @@ pub(crate) mod tests {
     #[test]
     fn a_line_naming_no_address_keeps_its_keys_out_of_a_wider_line() {
         let mut owners = owners();
-        owners.insert("crashes:tec".to_owned(), " ".to_owned());
+        owners.insert("crashes:tex".to_owned(), " ".to_owned());
         assert_eq!(
             [
-                owner_of("crashes:tec:core", &owners),
+                owner_of("crashes:tex:core", &owners),
                 owner_of("crashes:chrome", &owners),
                 owner_of("crashes:other", &owners),
             ],
@@ -882,7 +882,7 @@ pub(crate) mod tests {
     /// found it or before, leaves the day's line its own.
     #[test]
     fn a_must_under_a_key_the_day_finds_takes_nothing_of_the_days_line() {
-        let key = "crashes:tec";
+        let key = "crashes:tex";
         let must = |ledger: &mut Vec<Entry>| {
             ledger.push(Entry {
                 kind: Some("must".to_owned()),
@@ -904,7 +904,7 @@ pub(crate) mod tests {
                 .map(|e| (e.kind.is_some(), e.words.clone(), e.last.clone()))
                 .collect()
         };
-        let worse = "crashes:tec got worse".to_owned();
+        let worse = "crashes:tex got worse".to_owned();
         let mine = (true, "mine now".to_owned(), "d1".to_owned());
         assert_eq!(
             (lines(&after), lines(&before)),
@@ -946,13 +946,13 @@ pub(crate) mod tests {
         update(
             &mut ledger,
             &day("d1", DAY),
-            &[found("crashes:tec")],
+            &[found("crashes:tex")],
             &owners(),
         );
         update(
             &mut ledger,
             &day("d2", 2 * DAY),
-            &[found("crashes:tec")],
+            &[found("crashes:tex")],
             &owners(),
         );
         assert_eq!(
@@ -982,7 +982,7 @@ pub(crate) mod tests {
             "a finding two days back closed with no fix said: {ledger:?}"
         );
         assert_eq!(
-            fixed(&mut ledger, "crashes:tec", "core #6000"),
+            fixed(&mut ledger, "crashes:tex", "core #6000"),
             Some(true),
             "its owner's fix didn't close a finding already back"
         );
@@ -992,7 +992,7 @@ pub(crate) mod tests {
     #[test]
     fn a_figure_back_alone_asks_its_owner_again_for_the_fix() {
         let mut ledger = Vec::new();
-        let worse = [found("crashes:tec")];
+        let worse = [found("crashes:tex")];
         update(&mut ledger, &day("d1", DAY), &worse, &owners());
         tell(&mut ledger, "d1", None);
         let mut asked = Vec::new();
@@ -1029,10 +1029,10 @@ pub(crate) mod tests {
     #[test]
     fn a_fix_said_before_its_figure_is_back_waits_for_it() {
         let mut ledger = Vec::new();
-        let worse = [found("crashes:tec")];
+        let worse = [found("crashes:tex")];
         update(&mut ledger, &day("d1", DAY), &worse, &owners());
         tell(&mut ledger, "d1", None);
-        fixed(&mut ledger, "crashes:tec", "core #5999");
+        fixed(&mut ledger, "crashes:tex", "core #5999");
         update(&mut ledger, &day("d2", 2 * DAY), &worse, &owners());
         let told = tell(&mut ledger, "d2", None).len();
         assert_eq!(
@@ -1041,7 +1041,7 @@ pub(crate) mod tests {
             "a fix found worse again was kept, or its owner wasn't asked again"
         );
         assert_eq!(
-            fixed(&mut ledger, "crashes:tec", "core #6000"),
+            fixed(&mut ledger, "crashes:tex", "core #6000"),
             Some(false),
             "a fix said closed a finding whose figure isn't back"
         );
@@ -1054,7 +1054,7 @@ pub(crate) mod tests {
             "two days back after its fix was said didn't close it: {ledger:?}"
         );
         assert_eq!(
-            fixed(&mut ledger, "crashes:tec", "core #6001"),
+            fixed(&mut ledger, "crashes:tex", "core #6001"),
             None,
             "a closed finding took a fix"
         );
@@ -1066,17 +1066,17 @@ pub(crate) mod tests {
         update(
             &mut ledger,
             &day("d1", DAY),
-            &[found("crashes:tec")],
+            &[found("crashes:tex")],
             &owners(),
         );
         tell(&mut ledger, "d1", None);
-        fixed(&mut ledger, "crashes:tec", "core #6000");
+        fixed(&mut ledger, "crashes:tex", "core #6000");
         update(&mut ledger, &day("d3", 3 * DAY), &[], &owners());
         assert!(!ledger[0].open, "the finding didn't close: {ledger:?}");
         update(
             &mut ledger,
             &day("d5", 5 * DAY),
-            &[found("crashes:tec")],
+            &[found("crashes:tex")],
             &owners(),
         );
         assert_eq!(
@@ -1134,7 +1134,7 @@ pub(crate) mod tests {
     fn each_owner_is_told_once_in_one_message() {
         let mut ledger = Vec::new();
         let worse = [
-            found("crashes:tec"),
+            found("crashes:tex"),
             found("crashes:biome"),
             found("oom.machine"),
         ];
@@ -1174,7 +1174,7 @@ pub(crate) mod tests {
         update(
             &mut ledger,
             &day("d1", DAY),
-            &[found("crashes:tec")],
+            &[found("crashes:tex")],
             &owners(),
         );
         let today = tell(&mut ledger, "d1", None);
@@ -1187,7 +1187,7 @@ pub(crate) mod tests {
         update(
             &mut ledger,
             &day("d1", DAY),
-            &[found("crashes:tec")],
+            &[found("crashes:tex")],
             &owners(),
         );
         update(&mut ledger, &day("d2", 2 * DAY), &[], &owners());
@@ -1195,7 +1195,7 @@ pub(crate) mod tests {
         assert!(
             later[0]
                 .1
-                .contains("- crashes:tec: crashes:tec got worse, found by the d1 read."),
+                .contains("- crashes:tex: crashes:tex got worse, found by the d1 read."),
             "a finding first told a day on read as that day's: {}",
             later[0].1
         );
@@ -1244,11 +1244,11 @@ pub(crate) mod tests {
     #[test]
     fn a_line_that_names_no_address_takes_an_open_finding_from_the_wider_owner() {
         let mut ledger = Vec::new();
-        let worse = [found("crashes:tec:core"), found("switch:slow")];
+        let worse = [found("crashes:tex:core"), found("switch:slow")];
         update(&mut ledger, &day("d1", DAY), &worse, &owners());
         tell(&mut ledger, "d1", Some("W"));
         let mut blanked = owners();
-        blanked.insert("crashes:tec".to_owned(), " ".to_owned());
+        blanked.insert("crashes:tex".to_owned(), " ".to_owned());
         // A line taken away names nobody to take its finding, which
         // stays with whom it had.
         blanked.remove("switch");
@@ -1314,7 +1314,7 @@ pub(crate) mod tests {
         update(
             &mut ledger,
             &day("d1", DAY),
-            &[found("crashes:tec")],
+            &[found("crashes:tex")],
             &owners(),
         );
         ledger[0].kind = Some("hole".to_owned());

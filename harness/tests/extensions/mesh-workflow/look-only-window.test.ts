@@ -11,7 +11,10 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { Keeping } from "../../../extensions/mesh-workflow/look-copy.ts";
 import { carriedBy } from "../../../extensions/mesh-workflow/tools/look-carried.ts";
-import { onlyWindowRefusal } from "../../../extensions/mesh-workflow/tools/look-only-window.ts";
+import {
+	offersNoChoice,
+	onlyWindowRefusal,
+} from "../../../extensions/mesh-workflow/tools/look-only-window.ts";
 import { sessionWants } from "../../../lib/internal/session/wants.ts";
 import { looksIn, type Pointing } from "../../../lib/mesh/looks/looks.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
@@ -388,5 +391,113 @@ describe("a picture laid on a worker machine, asking nothing back", () => {
 			existsSync(join(how.root, QUEST, "attachments")),
 			"and no copy of it was kept",
 		).toBe(false);
+	});
+});
+
+/** What a session is told of choices that give nothing to choose. */
+const NO_CHOICE =
+	"This one's choices gave the person nothing to choose (one alone, or all with the same `follows`), so it asks nothing back. Where one press would grant something, ask with the no beside it: two choices that lead to different things, each with its own `follows`.";
+
+/** A look whose one press only says it was read. */
+const acknowledges = {
+	...shows,
+	act: "Got It",
+	choices: ["Got It"],
+	follows: ["Nothing changes."],
+};
+
+describe("a look whose choices give the person nothing to choose", () => {
+	it.each([
+		["one choice alone", acknowledges],
+		[
+			"choices that all lead to one thing",
+			{ ...asks, follows: ["Nothing changes.", "nothing changes. "] },
+		],
+	])(
+		"is refused at a session's window for %s, as one with no choices is",
+		async (_what, look) => {
+			const show = await showing(false);
+
+			const said = await show({ ...look, kind: "terminal", target: "7M6JKG" });
+
+			expect(said).toBe(`${TERMINAL} ${NO_CHOICE}`);
+			expect(show.kept(), "no look was kept").toEqual([]);
+		},
+	);
+
+	it("tells a session whose one press would grant something to put the no beside it", async () => {
+		const show = await showing(false);
+
+		const said = await show({
+			...shows,
+			act: "Grant It",
+			choices: ["Grant Access"],
+			follows: ["I open the build's door for a day."],
+			kind: "terminal",
+			target: "7M6JKG",
+		});
+
+		expect(said).toContain(
+			"Where one press would grant something, ask with the no beside it: two choices that lead to different things, each with its own `follows`.",
+		);
+	});
+
+	it("goes as a look to read where it opens something, and says so", async () => {
+		const show = await showing(false);
+
+		const said = await show({
+			...acknowledges,
+			kind: "page",
+			target: "https://example.com/tour",
+		});
+
+		expect(said).toContain(
+			`${NO_CHOICE} It went as a look to read, and no pick comes back.`,
+		);
+		expect(said).not.toContain("What they pick comes back as a message.");
+		expect(show.kept().map((look) => look.choices)).toEqual([undefined]);
+	});
+
+	it("is refused from a worker machine where a read would open nothing there", async () => {
+		const show = await showing(true);
+		try {
+			const said = await show({
+				...acknowledges,
+				kind: "diff",
+				target: "https://example.com/c.diff",
+			});
+
+			expect(said).toBe(`${onlyHere(NO_DIFF)} ${NO_CHOICE}`);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it.each([
+		["names no choices", {}, false],
+		["names one choice", { choices: ["Got It"] }, true],
+		[
+			"names two that lead to different things",
+			{ choices: ["Keep It", "Drop It"], follows: ["It stays.", "It goes."] },
+			false,
+		],
+		[
+			"names two that lead to one thing",
+			{ choices: ["Keep It", "Fine"], follows: ["It stays.", "It stays."] },
+			true,
+		],
+		[
+			"takes his own words beside one choice",
+			{ choices: ["Got It"], words: true },
+			false,
+		],
+	])("reads a look that %s", (_what, said, hollow) => {
+		expect(
+			offersNoChoice({
+				...pointing("page", "https://example.com/tour"),
+				...said,
+			}),
+			"whether it offers no choice",
+		).toBe(hollow);
 	});
 });
