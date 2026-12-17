@@ -269,8 +269,15 @@ Pieces, so a change to one piece touches that piece's note.
     is in its reach, a row it can't take back still holds it, and
     word of the taking back goes to a steward as any settled row's
     does, unawaited.
-    On a cloud machine it counts as laid only where the
-    steward's relay reached. Then its remains (what its quest holds open by
+    On a worker machine the row is written and said in the
+    session's presence, and the steward is told as a courtesy:
+    nothing confirms it is at the person's side, so the call says
+    so, says neither kept nor that it holds the session, and ends
+    nothing. The session puts the ask to them on its own
+    `Needs you:` line and rests until the row is answered or taken
+    back. Such a row is not taken back where no steward was told,
+    so their own answer by the presence still finds it. Then its
+    remains (what its quest holds open by
     kind, its own words of what it learnt and leaves undone, and
     what it asks the person, which leaves their list as it ends)
     go as one question to the cells live on its mission, three at
