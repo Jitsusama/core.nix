@@ -127,9 +127,10 @@ pub struct Sprout {
     /// word of lowercase letters, such as `launcher`. The node keeps
     /// the word only of an asker it proves to be the program its
     /// machine declares as proving its surfaces
-    /// ([`crate::declared::ProvesSurfaces`]); any other's is dropped,
-    /// its log saying why, and the sprout goes on as one that named
-    /// none. Left out where it names none. A node from before it
+    /// ([`crate::declared::ProvesSurfaces`]), and the one word
+    /// [`Self::COMMAND`] of any asker it proves the person's own;
+    /// any other's is dropped, its log saying why, and the sprout
+    /// goes on as one that named none. Left out where it names none. A node from before it
     /// refuses a sprout that says it, as any field it doesn't know,
     /// naming the field, so its asker asks again without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -162,6 +163,11 @@ pub struct Sprout {
 }
 
 impl Sprout {
+    /// The surface the `mycelium sprout` command says asks, where the
+    /// person asks it and no session does, typed or run by a unit of
+    /// theirs.
+    pub const COMMAND: &str = "command";
+
     /// The longest word a surface is named by.
     pub const SURFACE_LONGEST: usize = 32;
 
