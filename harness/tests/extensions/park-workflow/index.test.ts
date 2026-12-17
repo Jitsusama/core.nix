@@ -21,6 +21,7 @@ import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import {
 	BACKGROUND_PARK_AFTER_MS,
 	PARK_AFTER_MS,
+	PARK_NOW_ASK,
 	PARK_SAID_ENV,
 	PARKED_ENV,
 	parkSwitch,
@@ -89,7 +90,7 @@ describe("park workflow as it loads", () => {
 		await say("session_start");
 		return { pi, say };
 	};
-	/** A background host no window views, on Linux: where a line is weighed. */
+	/** A background host no window views, on Linux. */
 	const background = () => {
 		vi.spyOn(process, "platform", "get").mockReturnValue("linux");
 		const host = installTestHost("one-background");
@@ -150,14 +151,20 @@ describe("park workflow as it loads", () => {
 		}
 	});
 
-	it("keeps nothing in the log of a session whose parking weighs no line, as a plain pi's", async () => {
+	it("keeps it in a plain pi's log as in a host's, since every session's parking weighs their line", async () => {
+		vi.useFakeTimers({ now: Date.parse("2026-12-05T04:53:00.000Z") });
 		const { pi, say } = await started();
+		try {
+			await say("input", { source: "extension", text: "a peer's message" });
+			expect(spoken(pi), "nothing a machine sent").toEqual([]);
 
-		await say("input", { source: "interactive", text: "where are we at?" });
-		pi.events.emit(PERSON_TALKED, { at: new Date().toISOString() });
-		await say("session_shutdown");
-
-		expect(spoken(pi)).toEqual([]);
+			await say("input", { source: "interactive", text: "where are we at?" });
+			pi.events.emit(PERSON_TALKED, { at: "2026-12-05T04:52:00.000Z" });
+			expect(spoken(pi)).toEqual([{ at: "2026-12-05T04:53:00.000Z" }]);
+		} finally {
+			await say("session_shutdown");
+			vi.useRealTimers();
+		}
 	});
 
 	it("keeps a background conversation its person typed to past its five minutes, and parks one a machine wrote to", async () => {
@@ -232,20 +239,28 @@ describe("park workflow as it loads", () => {
 		}
 	});
 
-	it("says in its log that a park judged their line", async () => {
+	it("says in its log that a park judged their line, which the idle clock no longer does inside its day", async () => {
 		vi.useFakeTimers({ now: Date.parse("2026-12-05T04:53:00.000Z") });
 		vi.spyOn(process, "platform", "get").mockReturnValue("linux");
 		mkdirSync(dirname(parkSwitch()), { recursive: true });
 		writeFileSync(parkSwitch(), "on\n");
 		writeFileSync(join(folder, "session.jsonl"), "{}\n");
 		const host = installTestHost("one-background");
-		host.host.park = () => undefined;
+		const asked: string[] = [];
+		host.host.park = (id) => asked.push(id);
 		host.host.viewed = () => false;
 		try {
 			const { pi, say } = await started();
 			await say("input", { source: "interactive", text: "where are we at?" });
 			vi.advanceTimersByTime(PARK_AFTER_MS + LOOK_EVERY_MS);
+			expect(asked, "the idle clock parks it not").toEqual([]);
+			expect(spoken(pi), "and judges nothing").toEqual([
+				{ at: "2026-12-05T04:53:00.000Z" },
+			]);
 
+			const park = { session: SESSION, parked: false };
+			pi.events.emit(PARK_NOW_ASK, park);
+			expect(park.parked, "their own Park").toBe(true);
 			expect(spoken(pi)).toEqual([
 				{ at: "2026-12-05T04:53:00.000Z" },
 				{ ended: expect.stringMatching(/^2026-12-05T05:2[34]:/) },
