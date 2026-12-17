@@ -72,7 +72,7 @@ const GOING = ".going-";
 /**
  * How long after its `.git` file is written a tree is left alone. A cut
  * writes that file first and its record last, after checking out every
- * file, and a World checkout takes minutes; ten covers the slowest seen.
+ * file, and a heavy checkout takes minutes; ten covers the slowest seen.
  */
 export const CUT_GRACE_MS = 10 * 60 * 1000;
 

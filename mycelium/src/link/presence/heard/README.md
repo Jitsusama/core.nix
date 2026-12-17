@@ -55,7 +55,8 @@ on its machine, a file for each part of it.
 - `refusals.rs`: the sessions whose presence the store refused as
   not the other end's to say, remembered so each refusal is told
   the log once, and the few of those, and of the words let go as
-  of sessions this node holds, that a link's log says whole.
+  of sessions this node holds, that a link's log says whole, the
+  words let go said with the other links of its node.
 - `unkept.rs`: the presences the other end said that are held
   unkept, to put again. What holds one back, the pass that puts
   each again as the sessions here move, the reading it is judged

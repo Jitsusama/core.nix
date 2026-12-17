@@ -506,7 +506,14 @@ name.
   boot is its clock's zero, so there the week alone ends one. Known
   and left: the week is counted on the wall clock, so a clock stepped
   forward by a week less a park's age still ends a park the harness
-  holds, and a marker that can't be opened is judged by its time. What
+  holds. A marker that a fault of the moment keeps from being opened,
+  the guard out of open files say, says nothing of itself: it holds
+  whatever its time, until its week, and is counted with those that
+  told less, as the harness's reading of a marker's boot leaves one
+  untold. It holds the trees cut for its session; its quest is held
+  only where the session's own record reads. Known and left: the same
+  fault at the folder's listing reads no marker at all, so the guard
+  keeps what one that read none kept. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
@@ -2971,7 +2978,12 @@ name.
   keepers are told, so its wait for a status the step is
   writing reads as no write, and it is said back from its
   write as it is let go, not answered: a keeper says its own
-  failure. The step is looked for once, as the keepers
+  failure. Its keepers done, the thread says so before it
+  waits for the status to be let go in, and is out on no
+  write from then: the step holds the status through its own
+  write of it and may take it again first, and found the
+  thread listed still, it warned of a write that had
+  returned. The step is looked for once, as the keepers
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
@@ -2989,7 +3001,14 @@ name.
   any, and each look is held as out as a measure is, said as a
   lookup of the folder: one that won't be looked up holds the
   step there, the status goes unstamped, and the folder is
-  named. Held as out by nothing, the disk above such a folder
+  named. One that was said out and then finds no folder
+  where the last watch found one is warned of as a folder no
+  longer, and not said to have answered: where no other
+  folder of the guard's lies on its disk, that disk is watched
+  no longer from that step, and with no failure of it open it
+  goes with no line of its own. A folder the last watch found
+  none at didn't go, and its look answers as any does. Held as
+  out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped
   all the while. Each asking is out by itself, so the
   heartbeat's beats that find the step out, the step's thread

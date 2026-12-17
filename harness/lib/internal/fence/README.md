@@ -167,7 +167,7 @@ would miss what another binds over it.
 - **`fence-git-route.ts`**: the route a fenced git command is told
   when the read-only shared git folder fails it (a branch or tag
   delete, `git pack-refs`, pruning a packed ref), a tree it doesn't
-  hold, signing or World's Delta credential, each one counted.
+  hold, signing or a change host's credential, each one counted.
 - **`fence-route.ts`**: the route a fenced command is told when the
   fence refused it something not git's: a pass kept, or a write
   outside what the session holds, each one counted.

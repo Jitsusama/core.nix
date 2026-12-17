@@ -643,6 +643,22 @@ gone before the one that made it hears it tells nothing, and one
 tells of a carry for a day: where the machine that made it hears
 nothing of it for longer, the carry gives nothing.
 
+A made machine tells so too of a quest a sprout of its gave a made
+machine beside it on its own word, for a lane begun there (A Shared
+Quest). Once the lane's start is answered in any words but that
+nothing started, and that machine is given the quest to write, its
+node keeps a line in `carries-given.jsonl` beside `carries.jsonl`,
+as `carries-asked.jsonl` is kept and let go: `at` when it was kept,
+`sprout` the name the gift was noted under, where a carry's line
+names its `session`, the `quest`, `from` this machine, `to` the
+machine given, and `left` true. It tells the line among its carries
+for a day, the newest alone of each machine and quest. The machine
+that made both gives by it as by a carry that left its teller, under
+the same marks, and its log says a sprout of it and the sprout's
+name. Nothing that reads a carry by its session reads such a line,
+and a node from before this gives by it as by a carry or drops it as
+it drops a carry told.
+
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
 done, since each step before `answer` can be taken again. Where
@@ -1865,6 +1881,29 @@ that step's line is the last, and a line before their push said
 which wasn't told; but where the node carries others on and theirs
 failed before any start, the last line is at `answer` and says they
 weren't carried on.
+
+Typed with `--stands SECONDS` beside `--why`, from 1 to 3600, the
+carry is always its node's to ask, whoever runs the command, and
+the order each session is told stands that long through a refusal
+(The Daemon Interface, `carry` said with `stands`). The steer says
+until when as `standsUntil`. A session that refuses it writes its
+refusal as of any carry, keeps the order, and takes it up again at
+its first look that finds nothing holding it, leaving its done file
+beside the refusal: the done file is then the later word. The node
+carrying it on waits the refusal out until ten minutes past the
+time, which is how long a session that took the order up a moment
+before its time may still be ending a turn, and fails the carry as
+refused only then. A session whose harness is from before this
+reads the order as spent, and the node waits its time for nothing.
+`mycelium carry QEST-... --to <machine> --withdrawn`, typed with no
+`--why`, takes that order back: this machine's node is asked the
+daemon's `carry-withdrawn`, each session of the quest still running
+where the order was told is told `ordered-carry-withdrawn` and keeps
+the order no more, and the last line names those told, `{"step":
+"withdrawn", "sessions": [ADDRESS, ...]}`. A session that already
+left goes on. `--stands` is refused with `--itself` or
+`--though-unshown`, and `--withdrawn` with `--why`, `--stands`,
+`--itself` or `--though-unshown`.
 
 A machine may declare one unit its sessions leave by (`leaves_by`,
 The Socket). A program in that unit, typing the carry with `--why`

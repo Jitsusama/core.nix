@@ -130,7 +130,7 @@ const INSIDE = `${PART}(/${PART})*`;
  *
  * A sparse index is listed as it stands, a folder it keeps closed as
  * one entry. Opening them has git read every tree under each, which in
- * a World tree on the desktop, whose trees aren't all on disk, hadn't
+ * a heavy tree on the desktop, whose trees aren't all on disk, hadn't
  * ended after two minutes where this takes a twentieth of a second
  * (85PKB2's measure, 3 December).
  *

@@ -281,10 +281,33 @@ Pieces, so a change to one piece touches that piece's note.
     session's presence, and the steward is told as a courtesy:
     nothing confirms it is at the person's side, so the call says
     so, says neither kept nor that it holds the session, and ends
-    nothing. The session puts the ask to them on its own
-    `Needs you:` line and rests until the row is answered or taken
-    back. Such a row is not taken back where no steward was told,
-    so their own answer by the presence still finds it. Then its
+    nothing. Their machine's to-do daemon confirms it, by the
+    word `laid` in the session's steer inbox
+    (`lib/mesh/steer-laid.ts`): the machine's word
+    alone, from its to-do program, naming the row's key and the
+    saying it was laid for. It starts no turn and tells the
+    session nothing; it marks the row for that saying
+    (`lib/mesh/waiting-laid.ts`). A later call reads the mark: a
+    row marked for the saying it was last written under holds the
+    session as a row at home does; unmarked, it is not confirmed
+    yet and the session rests. The first answer names no
+    `Needs you:` line, which would be a second row for one hold
+    once theirs is laid. So that no hold rests seen by nobody,
+    the session is told once, in a line that starts its turn, of
+    a row unmarked two minutes after it was written, on any
+    worker machine, and puts the ask to them on its own
+    `Needs you:` line, once; a later call then says that ask
+    stands, word for word. The two minutes bound a wait on the
+    word (`UNLAID_AFTER_MS` there); a word that comes after them
+    tells the session nothing and takes no ask back, so the ask
+    may stand beside the row once their machine lays it. Such a row is
+    not taken back where no steward was told, so their own answer
+    by the presence still finds it. A record that names nobody
+    has no row written on a worker machine where nothing shows
+    they asked for the work: no line of theirs in the session and
+    no word of its node that they asked its start. The session is
+    told to write who asked, or to say what is open to the cell
+    that started it or to need. Then its
     remains (what its hypha holds open by
     kind, its own words of what it learnt and leaves undone, and
     what it asks the person, which leaves their list as it ends)
@@ -653,10 +676,13 @@ its allowance.
   unfenced session there can lay a bearing: the node's log and
   the sum each session is told say that one was laid, not whose
   hand laid it.
-- An overlap is sensed only between sessions on one quest. Two
-  quests after one outcome, and two cells whose unmerged work
-  changes the same files, are still found by the cells in talk
-  or at a merge; `mesh_settle` records what they then settle. A
+- An overlap is sensed between sessions on one quest, and
+  between cells whose pushed heads git can't join; a new hypha
+  is told once of the cells whose titles read nearest, a guess
+  right about half the time. Two hyphae after one outcome under
+  unlike titles, and work not yet pushed, are still found by the
+  cells in talk or at a merge; `mesh_settle` records what they
+  then settle. A
   session at rest that holds a quest is not named to a newcomer,
   nor is one past a link that is down. A session hears of a
   joiner at its next prompt, never mid-run, and a saying reaches

@@ -220,7 +220,8 @@ shipped and tested.
   and that went a day with no write, by the node's one read of
   the hyphae it took up (`lib/internal/quest/discovery/left-behind.ts`),
   asked once a pass; its priority stands, no file of it changes,
-  and where the node gives no answer no hypha says `leftBehind`. What a
+  and a pass the node gives no answer to keeps the `leftBehind` the
+  list holds, except on a hypha a session runs on here. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its hypha and marks
@@ -972,12 +973,14 @@ while it waits its turn leaves without running.
   that machine in turn: it answers the hypha's record, its
   documents by name and its README's outline, one section or
   item with `title` or `query`, and a document of a hypha
-  shown this way by that document's id. A node is asked by a
-  long id alone, so a tag no folder here ends in is given the
-  one long id ending in it that the session holds, asking
-  nothing: a hypha it was shown this way, the one such a
-  record sits under, or the one a cell the mesh shows is on.
-  With none, or two, the refusal says to give the long id.
+  shown this way by that document's id. A tag no folder here
+  ends in is given the one long id ending in it that the
+  session holds, asking nothing: a hypha it was shown this
+  way, the one such a record sits under, or the one a cell
+  the mesh shows is on. With two, the refusal names them.
+  With none, the node is asked by the tag itself, and its
+  record says the long id; where it names none, its no is
+  said and the refusal says to give the long id.
   Nothing is laid on the
   room's disk and no verb that edits takes such an id; `load`
   keeps its own refusal and says where such a hypha is read,

@@ -23,7 +23,7 @@
  *   work's own answers, and nothing in them says the system is at
  *   fault.
  *
- * Five things that look like one are none:
+ * Seven things that look like one are none:
  *
  * - A call the run's stop ended, before or as it ran: nothing refused
  *   it.
@@ -48,6 +48,18 @@
  *   commit on the same paths, is read: a resume that changed nothing
  *   is the tool not taking what was settled, or a session resuming
  *   with nothing settled, and five of either are worth a cell.
+ * - A need the mesh sent to nobody because a hypha holds its pain
+ *   already. On 17 December one pain was put from five machines in
+ *   thirteen hours, each machine counting its own five, and the cell
+ *   that held it answered six times. The mesh now names the hypha in
+ *   place of sending, and that answer is the count's own question
+ *   answered, not a send refused ({@link heldOf}).
+ * - A need the mesh answered with a cell of its own: one started for
+ *   it, one that may have started, or one already asked for the same
+ *   words. Each says nothing was sent to a live cell, and the send's
+ *   tool gives it as an error, but the mesh did its work. Only the
+ *   first is the need put ({@link cellStarted}); the others say when
+ *   to ask again.
  *
  * A pain is known again by its signature: its kind, its tool and the
  * first six words of its answer's first line, with what most often
@@ -133,6 +145,83 @@ export function haltOf(call: EndedCall): string | undefined {
 	const end = under.findIndex((line) => !UNMERGED.test(line));
 	const paths = end === -1 ? under : under.slice(0, end);
 	return paths.length === 0 ? undefined : [head, ...paths].join("\n");
+}
+
+/** The tool a session puts a need to the network with. */
+const SENDS = "mesh_send";
+
+/** A cell's address as the mesh says one: a hypha's six or a session's eight. */
+const CELL = "[A-Za-z0-9]{6,8}";
+
+/** How far a need got before the mesh said no cell was started for it. */
+const PASSED =
+	"(?:as many as a need is sent on past|and no other cell works on a word of it)";
+
+/**
+ * The three ways the mesh says why no cell was started for a need, in
+ * its own fixed words: spelled whole, since other answers that open
+ * «Not sent» carry the sender's own input in the same place.
+ */
+const NO_CELL_WHY = `(?:no word of its about is one any cell works on\\.|${CELL}(?:, ${CELL})* said it is no work of (?:its own|theirs), ${PASSED}\\.|${CELL} asks it past itself, ${PASSED}\\.)`;
+
+/**
+ * How the mesh answers a need it sent to nobody because a hypha holds
+ * its pain already, on the answer's first line and in the mesh's own
+ * order: why no cell was started, where it says that; the hypha's tag,
+ * and its title and status where its record has them; the pain's
+ * signature between `holds` and `already`; and whether a cell is on
+ * the hypha now. It is held to that shape whole, since other answers
+ * that open «Not sent» go on in other cells' words: the records a
+ * lost need is told of under its refusal, and a hypha's own title.
+ */
+const HELD_ALREADY = new RegExp(
+	`^Not sent: (?:${NO_CELL_WHY} No cell was started for it: )?hypha ([A-Z0-9]{6})(?: «[^»\\n]{0,200}»)?(?: \\([^()\\n]{1,40}\\))? holds (pain-[0-9a-f]{10}) already, and (?:no live cell is on it\\b|(${CELL})(?:, ${CELL})* (?:is|are) on it now\\b)`,
+	"u",
+);
+
+/**
+ * How the mesh opens every answer to a need it answered with a cell
+ * of its own, started or only asked for: said of no other answer.
+ */
+const TO_NO_LIVE_CELL = /^Not sent to a live cell: /u;
+
+/** Such an answer where it says a cell was started for this need. */
+const CELL_STARTED =
+	/^Not sent to a live cell: [^\n]{1,400}? So a cell was started for it, /u;
+
+/** A pain a hypha holds already, as the mesh answered a need of it. */
+export interface Held {
+	/** The pain's signature. */
+	readonly sign: string;
+	/** The tag of the hypha that holds it. */
+	readonly hypha: string;
+	/** The first cell on that hypha now; none where no live cell is. */
+	readonly cell?: string;
+}
+
+/**
+ * The pain `call`'s answer says a hypha holds already, and which
+ * hypha, or nothing for any other answer: only a need's send is
+ * answered so, and an answer that changes its shape is read as a
+ * refusal again.
+ */
+export function heldOf(call: EndedCall): Held | undefined {
+	if (call.tool !== SENDS) return undefined;
+	const said = HELD_ALREADY.exec(call.text.trimStart());
+	const [, hypha, sign, cell] = said ?? [];
+	return hypha === undefined || sign === undefined
+		? undefined
+		: { sign, hypha, ...(cell !== undefined && { cell }) };
+}
+
+/**
+ * Whether `call` is a need's send the mesh answered by starting a
+ * cell for it: the need was put, though to no live cell. Not so where
+ * the answer says a cell may have started, or was asked for by another
+ * need of the same words: those say when to ask again.
+ */
+export function cellStarted(call: EndedCall): boolean {
+	return call.tool === SENDS && CELL_STARTED.test(call.text.trimStart());
 }
 
 /**
@@ -267,9 +356,10 @@ function kindOf(call: EndedCall): PainKind | undefined {
 /**
  * The pain `call` came to, or nothing where it came to none: a call
  * that went as asked, an error that is the work's own answer, a
- * replay halted at a conflict, or a tool whose name does not read as
- * one. `haltedBefore` is where the session's last replay halted, as
- * `haltOf` says it: a halt there again is a pain.
+ * replay halted at a conflict, a need a hypha holds the pain of
+ * already or the mesh answered with a cell of its own, or a tool whose
+ * name does not read as one. `haltedBefore` is where the session's last replay halted,
+ * as `haltOf` says it: a halt there again is a pain.
  */
 export function painOf(
 	call: EndedCall,
@@ -278,6 +368,10 @@ export function painOf(
 	if (!TOOL.test(call.tool)) return undefined;
 	const halt = call.stopped ? undefined : haltOf(call);
 	if (halt !== undefined && halt !== haltedBefore) return undefined;
+	const answered =
+		heldOf(call) !== undefined ||
+		(call.tool === SENDS && TO_NO_LIVE_CELL.test(call.text.trimStart()));
+	if (!call.stopped && answered) return undefined;
 	const kind = kindOf(call);
 	if (kind === undefined) return undefined;
 	const words = signatureWords(call.text);

@@ -75,6 +75,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `or_none.rs`: how a word said key by key is read where any other
   shape reads as none, which the words of who asked a start share.
 - `ran.rs`: what a run says as it goes.
+- `uses.rs`: the ask a node takes what sessions use on a machine
+  it names, and the openings its refusals are told apart by, which
+  a reader's own copy is held to.
 - `reads_as.rs`: whether a session on another machine reads a quest
   here as it would here, as an end of a link asks its own node and
   is answered.
@@ -107,9 +110,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `start.rs`: a program to start held, and where, as a client or a
   node asks it of a node, and the title a start may name.
 - `started.rs`: a program started held, as a node answers the start
-  that began it, and the words a link's end opens with where a
-  carried session's arrival started nothing.
-- `starts_act.rs`: what a node's book of starts is asked to do.
+  that began it, the words a link's end opens with where a
+  carried session's arrival started nothing, and what a node's book
+  of starts is asked to do.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.
 - `taking.rs`: the starts a carry would ask, as a node is asked
@@ -120,7 +123,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `tends.rs`: what a session's tender says of itself to its
   machine's node, which is the session it tends, and what a session
   it may name is.
-- `tests/`: cases of `../wire.rs` kept apart from it for its length.
+- `tests/`: cases of `../wire.rs` kept apart from it for its length,
+  and the list of them.
 - `typed.rs`: what a session asking a start says the person typed
   to it, and how that word is read.
 - `unattended.rs`: what a start says of who attends the session it

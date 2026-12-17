@@ -608,7 +608,15 @@ impl Inputs {
         // names no more, where no session heard says a newer one.
         let heard_now =
             |address: &str| heard.contains_key(address) || asking.iter().any(|one| one == address);
-        for (address, word) in last_words(&self.sessions, &heard_now) {
+        let words = last_words(&self.sessions, &heard_now);
+        // His answer kept for a session that ended reaches nobody: it
+        // is let go first, so an ask its last word takes back goes at
+        // this making and not the next.
+        let ends = listed_ends(&self.sessions);
+        for line in self.kept_wants.ended(whole, &ends, &words, ms) {
+            eprintln!("{line}");
+        }
+        for (address, word) in words {
             for line in self.kept_wants.taken_back(&address, &word) {
                 eprintln!("{line}");
             }
@@ -631,6 +639,11 @@ impl Inputs {
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
         }
+        // What is kept under an address left out for reach is kept
+        // for reach, so a yes to its gate meets the raising the
+        // person answered and no other (wants/kept/unreached.rs).
+        let beyond: Vec<String> = beyond.into_iter().collect();
+        self.kept_wants.beyond(&beyond);
         self.want_askers = asking
             .into_iter()
             .filter_map(|address| {
@@ -1251,6 +1264,23 @@ fn end_chosen(one: Session) -> bool {
         .presence()
         .and_then(|presence| presence.get("endChosen"));
     chose == Some(&Value::Bool(true))
+}
+
+/// What each record of the node's listing says of its session's end,
+/// by every address it goes by: its machine, whether that is in
+/// reach, and whether it says it ended by choice (`end_chosen`).
+fn listed_ends(sessions: &Held) -> Vec<wants::kept::Listed> {
+    let ends = sessions.records().flat_map(|(_, one)| {
+        let one = Session(one);
+        let chose_end = ended_at(one).is_some() && end_chosen(one);
+        one.addresses().map(move |address| wants::kept::Listed {
+            address: capitals(address),
+            machine: one.machine().to_owned(),
+            chose_end,
+            near: one.reachable(),
+        })
+    });
+    ends.collect()
 }
 
 /// The newest last word of a chosen end (`end_chosen`) under each
@@ -2770,6 +2800,51 @@ pub(crate) mod tests {
         );
     }
 
+    /// A yes to a gate asked from a machine out of reach is kept for
+    /// reach, as one the node refused to hand on is: what is kept
+    /// under an address left out for reach is marked so
+    /// (wants/kept/unreached.rs), and the yes goes to the raising the
+    /// person answered alone. Unmarked, it followed the rule for a
+    /// session nothing hears and was handed that gate said anew, a
+    /// raising no row had shown them (DM2UB0, 2026-12-17).
+    #[test]
+    fn a_yes_to_a_gate_asked_from_out_of_reach_meets_no_other_raising() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-kept-yes-reach-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let gate = |since: &str, mut session: Value| {
+            session["presence"]["wants"] = json!({"kind": "approval", "said": "Land it?",
+                "since": since, "ask": {"choices": [{"value": "yes", "label": "Yes"}]}});
+            Heard::Sessions(json!({"records": [session]}))
+        };
+        let (at, anew) = ("2026-12-15T12:00:00.000Z", "2026-12-15T12:30:00.000Z");
+        let mut inputs = Inputs::default();
+        let _ = heard_at(&mut inputs, &paths, gate(at, skiff_asking()), NOON);
+        let past = NOON + 1_000 + crate::ride::REDIAL_MS;
+        let lost = gate(at, skiff_out_of_reach(NOON + 1_000));
+        let _ = heard_at(&mut inputs, &paths, lost, past);
+        let yes = json!({"want": format!("approval@{at}"), "value": "yes"});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), yes, past + 1_000);
+        let _ = heard_at(&mut inputs, &paths, kept, past + 1_000);
+        let answered = skiff_want(&inputs, past + 1_000);
+        let _ = heard_at(
+            &mut inputs,
+            &paths,
+            gate(anew, skiff_asking()),
+            past + 2_000,
+        );
+        let handed = inputs.kept_wants.to_give(past + 2_000).len();
+        let shown = skiff_want(&inputs, past + 2_000).map(|want| want["answers"]["want"].clone());
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (answered, handed, shown),
+            (None, 0, Some(json!(format!("approval@{anew}")))),
+            "a gate answered while its machine was out of reach stood on; or the yes was \
+             handed that gate raised anew once in reach; or that raising wasn't shown"
+        );
+    }
+
     /// One that only shows him something is its session's still with
     /// its machine out of reach, however long: the shell lists a look
     /// out of reach by its session, so said unheard too it was two
@@ -2868,6 +2943,47 @@ pub(crate) mod tests {
             let beside = want["also"].as_array().map_or(0, Vec::len);
             (want["wants"].clone(), want["unheard"].clone(), beside)
         })
+    }
+
+    /// His answer kept for SKIFF's session is let go once the node has
+    /// listed that session ended by choice for six minutes: its ask,
+    /// which its last word still names, is served again saying its
+    /// session ended. One whose end nobody chose may be back, and
+    /// keeps the answer, its ask off his list.
+    #[test]
+    fn an_answer_kept_for_a_session_listed_ended_by_choice_is_let_go_six_minutes_on() {
+        let asked = skiff_asking()["presence"]["wants"].clone();
+        let chosen = skiff_ended("2026-12-15T12:00:03.000Z", &json!({"wants": asked}));
+        let mut unchosen = chosen.clone();
+        unchosen["presence"]["endChosen"] = Value::Null;
+        let says = |last: Value| {
+            let folder =
+                std::env::temp_dir().join(format!("agents-ended-kept-{}", std::process::id()));
+            let _ = fs::remove_dir_all(&folder);
+            let paths = paths_in(&folder);
+            let mut inputs = Inputs::default();
+            let said = Heard::Sessions(json!({"records": [skiff_asking()]}));
+            let _ = heard_at(&mut inputs, &paths, said, NOON);
+            let said = Heard::Sessions(json!({"changed": [last.clone()]}));
+            let _ = heard_at(&mut inputs, &paths, said, NOON + 5_000);
+            let yes = json!({"want": "question@2026-12-15T12:00:00.000Z", "value": "ebb"});
+            let kept = Heard::KeptAnswer("SKIFF".to_owned(), yes, NOON + 6_000);
+            let _ = heard_at(&mut inputs, &paths, kept, NOON + 6_000);
+            let hidden = skiff_want(&inputs, NOON + 6_000).is_none();
+            let later = NOON + 5_000 + 360_000;
+            let said = Heard::Sessions(json!({"changed": [last]}));
+            let _ = heard_at(&mut inputs, &paths, said, later);
+            let _ = fs::remove_dir_all(&folder);
+            let why = skiff_want(&inputs, later).map(|want| want["answerRefused"].clone());
+            (hidden, why)
+        };
+        assert_eq!(
+            (says(chosen), says(unchosen)),
+            ((true, Some(json!("its session ended"))), (true, None)),
+            "an answer kept for a session listed ended, by choice and not, as (whether \
+             its ask was off his list once he answered, what the ask says six minutes \
+             on of why the answer wasn't given)"
+        );
     }
 
     /// What SKIFF asks is let go once the node lists its session ended

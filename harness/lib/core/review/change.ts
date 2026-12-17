@@ -49,7 +49,7 @@ export interface ChangeRef {
 	/**
 	 * Short human name for this change, in whatever form its
 	 * own system uses: `Harbour/world#123` for a GitHub pull
-	 * request, and whatever Meteorite or GitLab call theirs.
+	 * request, and whatever GitLab or another forge calls its own.
 	 *
 	 * Carried on the reference rather than asked of the
 	 * provider, because a consumer that reloaded a reference
