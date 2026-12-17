@@ -331,7 +331,7 @@ function queuedOf(
 		return `${at} may only be "queued", not ${JSON.stringify(base) ?? String(base)}.`;
 	}
 	if (queueLands) return { queued: true };
-	return `${at} is "queued", but ${forgeOf(repo) || repo} isn't known here to land every change through a queue onto its base's newest tip, so the base its gate read must be read; a provider says so of itself, and this one doesn't.`;
+	return `${at} is "queued", but ${forgeOf(repo) || repo} isn't known here to land every change through a queue onto its base's newest tip, so the base its gate read must be read: leave \`base\` out of the gate, or use a provider that says of itself that a queue lands its changes, which this one doesn't.`;
 }
 
 /** How long a gate may run, in milliseconds. */
