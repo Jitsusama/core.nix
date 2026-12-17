@@ -352,6 +352,43 @@ impl Ungiven {
         Ok(cleared)
     }
 
+    /// What he answered of each record that says it, by its key, for
+    /// the sealed hand-over his answers owed go by (owed.rs): the one
+    /// road it takes past a start of the daemon, and it ends with his
+    /// login.
+    pub(super) fn answers(&self) -> Value {
+        let records = self.held();
+        let said = records.all.iter().filter_map(|one| {
+            Some(match one.said.as_ref()? {
+                Said::Label(label) => json!({"key": one.key(), "label": label}),
+                Said::Words(words) => json!({"key": one.key(), "words": words}),
+            })
+        });
+        said.collect()
+    }
+
+    /// Gives each record read from the file what he answered of it,
+    /// where `handed`, what the manager hands back, says it under
+    /// that record's key. One it says for a key that stands no more,
+    /// he having cleared it, is served by nothing.
+    pub(super) fn given_back(&self, handed: Option<&Value>) {
+        let answers = handed.and_then(|handed| handed["ungiven"].as_array());
+        let mut records = self.held();
+        for answer in answers.into_iter().flatten() {
+            let its = |one: &&mut One| one.said.is_none() && answer["key"] == one.key().as_str();
+            let cut = |said: &str| said.chars().take(TYPED_AT_MOST).collect();
+            let label = answer["label"]
+                .as_str()
+                .map(|label| Said::Label(cut(label)));
+            let words = answer["words"]
+                .as_str()
+                .map(|words| Said::Words(cut(words)));
+            if let Some(one) = records.all.iter_mut().find(its) {
+                one.said = words.or(label);
+            }
+        }
+    }
+
     /// Writes the records again where a write of them failed.
     pub(super) fn keep(&self) {
         let mut records = self.held();

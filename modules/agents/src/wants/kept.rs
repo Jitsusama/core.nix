@@ -805,6 +805,7 @@ impl Kept {
         // Read whatever becomes of the asks: an answer that reached
         // nobody stands by its own file (ungiven.rs).
         let (ungiven, mut lines) = ungiven::Ungiven::kept_at(&path.with_file_name(ungiven::FILE));
+        ungiven.given_back(answers);
         let none = |ungiven| Self {
             ungiven,
             ..Self::default()
