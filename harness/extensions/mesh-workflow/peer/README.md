@@ -60,9 +60,9 @@ another in a circle.
   a note in its own conversation before that is carried.
 - `refusal-kept.ts`: how a session keeps an ordered carry it
   refused, in its log at once and, idle, in its conversation.
-- `carry-stops.ts`: which background jobs an ordered carry's close
-  stops for good, the end it leaves of each, and which its note
-  names.
+- `carry-stops.ts`: which background jobs a carry's close stops for
+  good, an ordered one's or the person's own, the end it leaves of
+  each, and which are named as stopped.
 - `own-landed.ts`: asking hosts how the changes a quest's own
   sessions proposed stand, a session a quest at a time and at once
   when one of them lands, for the count on the quest's strip. One

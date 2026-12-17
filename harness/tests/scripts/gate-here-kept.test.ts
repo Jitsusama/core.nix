@@ -14,9 +14,11 @@
 
 import { execFileSync } from "node:child_process";
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	readdirSync,
+	readFileSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -25,12 +27,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { removeAll } from "../lib/internal/carry/support/machines.ts";
 import { git } from "../support/git-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a script
-// it runs changes alone; it runs them from their paths below.
+// it runs changes alone; it runs them from their paths below. The check
+// a commit carries is named by the room's own file, which commits it.
 import "../../scripts/gate-here.sh";
 import "../../scripts/lent-check-gate.sh";
-// The check a gate runs on a room is the commit's own, which each case
-// commits a stand-in for.
-import "../../scripts/lent-check-run.sh";
 import { scriptsAtTop } from "./support/gate-folder.ts";
 import {
 	answer,
@@ -53,6 +53,28 @@ const machine = (): Promise<Machine> => room(made);
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
+/** The line a log of another origin's run opens with. */
+const ELSEWHERE = "gate-here: a run for origin /elsewhere/origin.git\n";
+
+/** The machine's own git, which a stand-in on a room's PATH hands on to. */
+function realGit(): string {
+	return execFileSync("bash", ["-c", "command -v git"], {
+		encoding: "utf8",
+	}).trim();
+}
+
+/**
+ * Puts a git on `on`'s PATH that does `first` when asked for every
+ * branch of origin's, as the sweep asks, and is the machine's own git
+ * otherwise.
+ */
+function askedForBranches(on: Machine, first: string): void {
+	program(
+		on.bin,
+		"git",
+		`for word; do [[ $word != --heads ]] || ${first}; done\nexec "${realGit()}" "$@"`,
+	);
+}
 
 /** Sets `path` as last written `ago` before now. */
 function aged(path: string, ago: number): void {
@@ -71,6 +93,18 @@ function logOf(on: Machine, sha: string): string {
 /** The logs the gate holds, by name. */
 function logs(on: Machine): string[] {
 	return readdirSync(join(gateHome(on), "here")).sort();
+}
+
+/**
+ * Lays a log named `name` under the gate's home as though last written
+ * `ago` before now, holding `text`, and gives where it is.
+ */
+function laid(on: Machine, name: string, text: string, ago: number): string {
+	const here = join(gateHome(on), "here");
+	mkdirSync(here, { recursive: true });
+	writeFileSync(join(here, name), text);
+	aged(join(here, name), ago);
+	return join(here, name);
 }
 
 /** Pushes the commit checked out to origin as `branch`, over what it held. */
@@ -99,12 +133,15 @@ async function refused(
 	return sha;
 }
 
-/** Runs the gate once more, on a change of its own that passes. */
-async function nextRun(on: Machine): Promise<string> {
+/**
+ * Runs the gate once more, on a change of its own that passes, and
+ * gives its commit with all the gate said.
+ */
+async function nextRun(on: Machine): Promise<{ sha: string; said: string }> {
 	const sha = await change(on, "lib/tidy.ts");
 	const answered = await answer(on, LENT_GATE, sha);
 	expect(answered.code, answered.said).toBe(0);
-	return sha;
+	return { sha, said: answered.said };
 }
 
 describe("what a room's gate keeps of what its runs said", () => {
@@ -119,11 +156,14 @@ describe("what a room's gate keeps of what its runs said", () => {
 		await pushed(on, "kept");
 		expect((await answer(on, LENT_GATE, landed)).code).toBe(0);
 		aged(logOf(on, landed), 4 * HOUR_MS);
+		// Main's commit takes its log whatever origin the log names, as a
+		// net's run names a stand-in for the commits main holds.
+		laid(on, `${landed}.test-host.log`, ELSEWHERE, 4 * HOUR_MS);
 		await pushed(on, "main");
 
 		const next = await nextRun(on);
 
-		expect(logs(on)).toEqual([named(standing), named(next)].sort());
+		expect(logs(on)).toEqual([named(standing), named(next.sha)].sort());
 	});
 
 	it("takes none under three hours old, and a standing head's only past a week", async () => {
@@ -135,7 +175,7 @@ describe("what a room's gate keeps of what its runs said", () => {
 		const next = await nextRun(on);
 
 		expect(logs(on)).toEqual(
-			[named(young), named(sixDays), named(next)].sort(),
+			[named(young), named(sixDays), named(next.sha)].sort(),
 		);
 	});
 
@@ -147,15 +187,7 @@ describe("what a room's gate keeps of what its runs said", () => {
 		async (_, ends) => {
 			const on = await machine();
 			const sha = await refused(on, 4 * HOUR_MS);
-			const real = execFileSync("bash", ["-c", "command -v git"], {
-				encoding: "utf8",
-			}).trim();
-			// A git that answers so only when asked for every branch, as the sweep asks.
-			program(
-				on.bin,
-				"git",
-				`for word; do [[ $word != --heads ]] || ${ends}; done\nexec "${real}" "$@"`,
-			);
+			askedForBranches(on, ends);
 
 			await nextRun(on);
 
@@ -163,30 +195,69 @@ describe("what a room's gate keeps of what its runs said", () => {
 		},
 	);
 
-	// A net's kept run names a stand-in of two branches as its origin,
-	// and the gates of every checkout of an account share one home.
+	it("spares a log another gate began again while origin was asked, and takes one left as it was", async () => {
+		const on = await machine();
+		const begun = await refused(on, 4 * HOUR_MS);
+		await refused(on, 5 * HOUR_MS);
+		askedForBranches(on, `touch "${logOf(on, begun)}"`);
+
+		const next = await nextRun(on);
+
+		expect(logs(on)).toEqual([named(begun), named(next.sha)].sort());
+	});
+
+	// A net's kept run names a bare copy of its own clone as its origin,
+	// and the gates of every checkout of an account share one home. A
+	// head of this origin's that moved has origin asked for its branches,
+	// so only the origin each file names spares the rest.
 	it("judges a log by the branches of the origin it was run for alone, and leaves a file no gate wrote", async () => {
 		const on = await machine();
-		const here = join(gateHome(on), "here");
-		mkdirSync(here, { recursive: true });
-		const elsewhere = "gate-here: a run for origin /elsewhere/origin.git\n";
-		const others = ["a", "b", "c"].map((letter) => named(letter.repeat(40)));
-		const ages = [4 * HOUR_MS, 4 * HOUR_MS, 8 * DAY_MS];
-		const texts = [
-			elsewhere,
-			"a run of before origins were named\n",
-			elsewhere,
-		];
-		for (const [at, name] of [...others, "notes.log"].entries()) {
-			writeFileSync(join(here, name), texts[at] ?? "a person's own\n");
-			aged(join(here, name), ages[at] ?? 8 * DAY_MS);
-		}
+		const moved = await refused(on, 4 * HOUR_MS);
+		const others = named("a".repeat(40));
+		const unnamed = named("b".repeat(40));
+		// Another origin's run of the commit this origin names no more.
+		const shared = `${moved}.test-host.log`;
+		laid(on, others, ELSEWHERE, 4 * HOUR_MS);
+		laid(on, unnamed, "a run of before origins were named\n", 4 * HOUR_MS);
+		laid(on, shared, ELSEWHERE, 4 * HOUR_MS);
+		laid(on, "notes.log", "a person's own\n", 8 * DAY_MS);
+		laid(on, named("c".repeat(40)), ELSEWHERE, 8 * DAY_MS);
 
 		const next = await nextRun(on);
 
 		expect(logs(on)).toEqual(
-			[others[0], others[1], "notes.log", named(next)].sort(),
+			[others, unnamed, shared, "notes.log", named(next.sha)].sort(),
 		);
+	});
+
+	// Git reads no sign-in off a file:// address, so one stands in here
+	// for the https address that holds a token.
+	it("opens a run's log with its origin, less the sign-in its address holds, and knows that log for its own", async () => {
+		const on = await machine();
+		const at = (await git(on.checkout, "remote", "get-url", "origin")).trim();
+		const signedIn = `file://tern:secret@${at}`;
+		await git(on.checkout, "remote", "set-url", "origin", signedIn);
+		// A head on no branch, whose log goes only as this origin's own.
+		await refused(on, 4 * HOUR_MS);
+
+		const next = await nextRun(on);
+
+		expect(readFileSync(logOf(on, next.sha), "utf8").split("\n")[0]).toBe(
+			`gate-here: a run for origin file://${at}`,
+		);
+		expect(logs(on)).toEqual([named(next.sha)]);
+	});
+
+	// Where the tests run as root every file opens, and this proves nothing.
+	it("keeps a log it can't read, and says nothing of it", async () => {
+		const on = await machine();
+		const unread = named("d".repeat(40));
+		chmodSync(laid(on, unread, "another account's\n", 4 * HOUR_MS), 0);
+
+		const next = await nextRun(on);
+
+		expect(next.said).not.toContain(unread);
+		expect(logs(on)).toEqual([unread, named(next.sha)].sort());
 	});
 });
 

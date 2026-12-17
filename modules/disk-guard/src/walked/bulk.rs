@@ -20,8 +20,9 @@ pub(super) fn device(said: &rustix::fs::Stat) -> u64 {
 /// The room one answer is given: a few hundred entries' worth.
 const ROOM: usize = 64 * 1024;
 
-/// Every entry of `folder`.
-pub(super) fn list(folder: &Folder) -> io::Result<Vec<Entry>> {
+/// Every entry of `folder`, where it holds no more than `room`: asked
+/// after each answer, so a few hundred past it are read at the most.
+pub(super) fn list(folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
     let mut asked = libc::attrlist {
         bitmapcount: libc::ATTR_BIT_MAP_COUNT,
         reserved: 0,
@@ -50,6 +51,9 @@ pub(super) fn list(folder: &Folder) -> io::Result<Vec<Entry>> {
             Err(_) => return Err(io::Error::last_os_error()),
             Ok(0) => return Ok(entries),
             Ok(count) => entries.extend(records::read(&answer, count)?),
+        }
+        if entries.len() > room {
+            return Err(super::wide(room));
         }
     }
 }

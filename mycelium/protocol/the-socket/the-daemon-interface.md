@@ -217,11 +217,11 @@ was refused is on a record only where something else made one. A refusal
 a build from before the word kept is dated too, by the writing of the
 file that keeps it, and a state folder copied without its files' times
 dates each by the copy. Only a file a refusal is read from is dated, so
-the record says `refused` of no machine `mycelium health` could say no
-why of. It is each node's own count: two nodes may say different numbers
-of one machine, each right of what it keeps; no link carries it, and
-this machine's own record says none. A node from before the word says
-none either, and a reader that finds no `link` on another machine's
+the record says `refused` only of a machine `mycelium health` has a why
+to say of. It is each node's own count: two nodes may say different
+numbers of one machine, each right of what it keeps; no link carries it,
+and this machine's own record says none. A node from before the word
+says none either, and a reader that finds no `link` on another machine's
 record is on such a node: it knows nothing of that link by this record.
 No change of `link` tells a watch by itself, not a refusal kept, a link
 admitted, a drop marked, nor the count falling by the clock as a drop

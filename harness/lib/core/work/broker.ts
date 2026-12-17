@@ -60,8 +60,8 @@ export interface HeldTree {
 	 * Optional because a record written before this existed has none,
 	 * and because a machine that will not report a start time gives
 	 * half an identity, which is worse than none: a pid alone reads as
-	 * whoever holds that number next. Absent means "nobody can say",
-	 * which every reader here treats as still held.
+	 * whoever holds that number next. Absent means "nobody can say": no
+	 * rule reads it as ended, and the idle rules judge it by its use.
 	 */
 	owners?: Owner[];
 	/**

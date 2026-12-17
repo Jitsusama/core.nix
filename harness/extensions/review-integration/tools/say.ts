@@ -33,6 +33,7 @@ import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import {
 	actingFor,
+	notPosted,
 	ownAccountsUnread,
 	type PostingHere,
 	postedFacts,
@@ -146,7 +147,7 @@ export async function saySomething(
 		// where they are behind this session.
 		const posting = await postingFor(bound, ctx);
 		if (!posting.may) {
-			return postRefused(GUARDS.reviewSay.name, change.label, posting.why);
+			return notPosted(GUARDS.reviewSay.name, change.label, posting);
 		}
 
 		const cannot = batchRefusal(params as Record<string, unknown>);
