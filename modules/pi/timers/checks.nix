@@ -398,7 +398,7 @@ onLinux {
         && lib.hasSuffix "/bin/pi-ledger-shed-may-start" (lib.head condition)
         && lib.hasSuffix "/bin/a-call-is-on" (lib.elemAt condition 1)
         && lib.hasPrefix "${lib.getExe' pkgs.systemd "systemd-inhibit"} --what=sleep --mode=block " start
-        && lib.hasInfix " ${lib.getExe pkgs.nodejs} " start
+        && lib.elem (lib.getExe pkgs.nodejs) (lib.splitString " " start)
         && lib.hasSuffix "/scripts/shed-ledger.ts --night" start
         && lib.hasSuffix "/scripts/shed-ledger.ts" (first service.Unit.ConditionPathExists)
         && service.Service.Slice == "background.slice"
