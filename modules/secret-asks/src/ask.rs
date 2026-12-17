@@ -18,13 +18,20 @@
 //! asked: nothing runs here on its yes, and the value is answered
 //! sealed to that key (seal.rs). Neither is said without the other, nor
 //! either without `from`, and its tree is an absolute path, since no
-//! folder here stands for it to be read from. A releaser from before
+//! folder here stands for it to be read from, of a path's plain
+//! characters alone, since the line says it as written beside the
+//! machine's name and must read as nothing but a path. A releaser from before
 //! such asks reads one as an ask that names a tree, which is no ask to
 //! it, so none is run here that was written to run there.
 
 use serde_json::{Value, json};
 
 use crate::{seal, told};
+
+/// Whether `byte` may stand in a tree another machine's ask names.
+fn plain_there(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"/._-+@".contains(&byte)
+}
 
 /// The shape's version this reads.
 pub const VERSION: u64 = 1;
@@ -188,10 +195,19 @@ impl Ask {
                 return Err("a tree named by an ask from another machine".to_owned());
             }
             (Some(_), Some(_)) => match said["tree"].as_str() {
-                Some(tree) if tree.starts_with('/') => tree.to_owned(),
-                Some(_) => {
+                Some(tree) if !tree.starts_with('/') => {
                     return Err("a tree on another machine that is no absolute path".to_owned());
                 }
+                // The line says this tree as written, ahead of the
+                // machine's name, and nothing here can read it: a
+                // space or a brace in it could read as more of the
+                // line, as another machine's name.
+                Some(tree) if tree.len() > 1024 || !tree.bytes().all(plain_there) => {
+                    return Err("a tree on another machine that holds more than letters, \
+                                digits and /._-+@, or more than 1024 bytes"
+                        .to_owned());
+                }
+                Some(tree) => tree.to_owned(),
                 None => return Err("a sealed_to with no tree to run in".to_owned()),
             },
             (None, _) => text_of("tree")?,
@@ -383,6 +399,30 @@ mod tests {
             Ask::read(ID, &relative.to_string()).err().as_deref(),
             Some("a tree on another machine that is no absolute path")
         );
+        // A tree that could read as more of the line is no tree.
+        let long = format!("/{}", "a".repeat(1024));
+        for tree in [
+            "/trees/core on optimus",
+            "/trees/{machine}",
+            "/trees/core\n",
+            "/trees/caf\u{e9}",
+            "/trees/'core'",
+            long.as_str(),
+        ] {
+            let mut odd = there.clone();
+            odd["tree"] = json!(tree);
+            assert_eq!(
+                Ask::read(ID, &odd.to_string()).err().as_deref(),
+                Some(
+                    "a tree on another machine that holds more than letters, digits and \
+                     /._-+@, or more than 1024 bytes"
+                ),
+                "the tree {tree:?}"
+            );
+        }
+        let mut plain = there.clone();
+        plain["tree"] = json!("/world/trees/core.nix/.worktrees/a_b-c+d@e");
+        assert!(Ask::read(ID, &plain.to_string()).is_ok(), "a plain tree");
         for key in [
             json!(""),
             json!(&KEY[1..]),

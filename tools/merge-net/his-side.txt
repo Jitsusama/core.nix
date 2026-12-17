@@ -191,3 +191,11 @@ harness/lib/core/review/posting/
 harness/extensions/review-integration/bidden/
 harness/extensions/review-integration/typed.ts
 harness/extensions/review-integration/tools/draft-shown.ts
+# The secret asks: what an ask's row says, what their yes releases, and
+# where the value goes, sealed for another machine among it.
+modules/secret-asks/src/ask.rs
+modules/secret-asks/src/row.rs
+modules/secret-asks/src/engine.rs
+modules/secret-asks/src/seal.rs
+modules/passwords/src/asks.rs
+modules/passwords/src/asks/

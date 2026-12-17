@@ -352,11 +352,14 @@ pub fn row_lasting(
         facts
             .push(json!({"name": words.fill("fact:changes", &[]), "said": said, "hue": "warning"}));
     }
+    // A value sealed to go to another machine is under no time limit
+    // this machine holds, so its line names the variable and no minutes.
     let minutes = ask.minutes.to_string();
-    facts.push(json!({
-        "name": words.fill("fact:given", &[]),
-        "said": words.fill("given", &[("name", &ask.given), ("minutes", &minutes)]),
-    }));
+    let given = match ask.sealed() {
+        Some(_) => ask.given.clone(),
+        None => words.fill("given", &[("name", &ask.given), ("minutes", &minutes)]),
+    };
+    facts.push(json!({"name": words.fill("fact:given", &[]), "said": given}));
     // How long the ask waits, named apart from a grant's Ends, so it
     // never reads as when a yes ends (VKCF3Z, 15 November).
     if held.state == State::Waiting {
@@ -582,6 +585,11 @@ mod tests {
         assert_eq!(
             facts[2]["said"], "tree's own code on room-8, unseen from here",
             "whose code gets the secret"
+        );
+        assert_eq!(
+            facts[3]["said"],
+            held_there().ask.given,
+            "a limit was said that this machine doesn't hold"
         );
     }
 

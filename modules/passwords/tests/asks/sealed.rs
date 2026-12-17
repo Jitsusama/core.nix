@@ -198,6 +198,25 @@ fn an_ask_to_run_on_its_own_machine_for_what_isnt_listed_is_refused_unseen() {
 }
 
 #[test]
+fn an_ask_sealed_to_a_key_that_shares_no_secret_is_refused_unseen() {
+    let running = Running::releasing("asks-sealed-dead-key", &[LISTED]);
+    let id = "5ea1ed6789abcdef0123456789abcde2";
+    // The point of all zeroes, which every private key meets at zero.
+    let mut ask = asking(id, LISTED);
+    ask["sealed_to"] = json!("A".repeat(43));
+    put_up(&running, id, &ask);
+    let answered = answer(&running, id);
+    assert_eq!(answered["state"], "refused", "the answer: {answered}");
+    let why = answered["why"].as_str().unwrap();
+    assert!(
+        why.starts_with("no value can be sealed to its sealed_to ("),
+        "it was refused for: {why}"
+    );
+    assert!(!released(&running), "the manager was asked to release");
+    assert_eq!(running.bwrapped(), "", "a command ran on this machine");
+}
+
+#[test]
 fn a_tree_on_another_machine_with_no_key_to_seal_to_is_no_ask() {
     let running = Running::releasing("asks-sealed-keyless", &[LISTED]);
     let id = "5ea1ed6789abcdef0123456789abcde1";

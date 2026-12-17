@@ -369,5 +369,22 @@ mod tests {
             sealed(&long, SEALED_TO, &Secret::new("v".to_owned())).is_err(),
             "a value was sealed over more than the crate takes"
         );
+        // At the most it binds, a value is sealed and opens: the bound
+        // is within what the crate takes, so no seal at it panics.
+        let mut most = ask();
+        most.argv = vec![String::new()];
+        let spare = MOST_INFO - info(&most).len();
+        most.argv = vec!["a".repeat(spare)];
+        assert_eq!(info(&most).len(), MOST_INFO, "the ask is at the bound");
+        assert_eq!(unsealable(&most, SEALED_TO), None, "the bound itself");
+        let at_most = sealed(&most, SEALED_TO, &Secret::new("v".to_owned()))
+            .expect("a value is sealed at the bound");
+        assert_eq!(
+            opened(&most, &at_most).ok().as_deref(),
+            Some(b"v".as_slice()),
+            "what was sealed at the bound"
+        );
+        most.argv[0].push('a');
+        assert!(unsealable(&most, SEALED_TO).is_some(), "a byte past it");
     }
 }
