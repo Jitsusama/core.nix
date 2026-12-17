@@ -168,6 +168,8 @@ async fn a_message_refused_because_its_sender_is_a_workers_is_counted_as_the_dif
     let (answered, counted) = counted_for(None, |now| {
         let mut ending = message(now + 2, &["@P9R1KI"], "fyi");
         ending["endsHold"] = json!(true);
+        let mut named = message(now + 9, &["@P9R1KI"], "fyi");
+        named["program"] = json!("backup");
         vec![
             message(now, &["@P9R1KI"], "hold"),
             message(now + 1, &["#quest/wcjqsg"], "pivot"),
@@ -178,6 +180,7 @@ async fn a_message_refused_because_its_sender_is_a_workers_is_counted_as_the_dif
             message(now + 6, &["#peer"], "question"),
             message(now + 7, &["#outside"], "fyi"),
             message(now + 8, &["#Outside/github"], "fyi"),
+            named,
         ]
     })
     .await;
@@ -190,6 +193,7 @@ async fn a_message_refused_because_its_sender_is_a_workers_is_counted_as_the_dif
         [
             ("socket:end-hold", 1),
             ("socket:say-intent", 2),
+            ("socket:say-program", 1),
             ("socket:say-to-kind", 2),
             ("socket:say-to-machine", 2),
             ("socket:say-to-receptors", 2),
