@@ -30,6 +30,7 @@ import {
 } from "./support/hosted-case.ts";
 import { itOnlyOn, SCRIPT_REFUSES_A_SOCKET } from "./support/only-on.mts";
 import { type Seal, seal } from "./support/seal.ts";
+import { endTakeUps } from "./support/take-ups.ts";
 import {
 	SCRIPTED_PROVIDER,
 	startTerminalPi,
@@ -53,6 +54,7 @@ beforeEach(async () => {
 afterEach(async () => {
 	await plain?.stop();
 	await host?.kill();
+	await endTakeUps(sealed);
 	await sealed.dispose();
 });
 

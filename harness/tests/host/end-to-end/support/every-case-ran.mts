@@ -1,4 +1,4 @@
-// A vitest reporter for `pnpm test:host`, failing the run when any host case skipped, naming each and why, and naming each case asked twice.
+// A vitest reporter for `pnpm test:host`, failing the run when any host case skipped or a process of the run's is left running, naming each and why, and naming each case asked twice.
 /**
  * `pnpm test:host` is the host's one gate, and no CI runs it, so a case
  * that skipped there is a check nobody made. An ordinary run skips a host
@@ -21,10 +21,21 @@
  * failed, and the gate says that block in its own lines and keeps it
  * (scripts/gate-here.sh), so a case that needs asking twice often is
  * counted and mended.
+ *
+ * A run that leaves a process of its own running fails too, each named
+ * (left-behind.ts): the cases passed on 17 December 2026 while a take-up
+ * one of them started held a run machine up for an hour.
  */
 import { relative } from "node:path";
 import type { Reporter, TestModule } from "vitest/node";
 import { letsBy, ONLY_ON_KEY } from "../../../../host/service/proof.ts";
+import { SOCKET_ROOT } from "../../../setup/temp-root.ts";
+import {
+	leftAfter,
+	type Running,
+	runFolders,
+	saidLeft,
+} from "./left-behind.ts";
 
 /** A case as the reporter reads it: its name, how it ended and its meta. */
 interface Ended {
@@ -116,28 +127,57 @@ export function saidTwice(twice: readonly string[]): string {
 	return `pnpm test:host asked ${twice.length} case(s) twice, each passing the second time:\n${indented(twice)}`;
 }
 
-/** Fails the run, listing them, when any case skipped but one only Linux runs on a Mac. */
+/**
+ * Fails the run, listing them, when any case skipped but one only Linux
+ * runs on a Mac, or when the run left a process of its own running.
+ */
 export default class EveryCaseRan implements Reporter {
-	onTestRunEnd(modules: readonly TestModule[]): void {
-		const { refused, elsewhere } = skipsIn(modules, process.cwd());
-		const twice = twiceIn(modules, process.cwd());
-		// What passed, though not plainly: each a block of its own.
-		const letBy: string[] = [];
-		if (twice.length > 0) letBy.push(saidTwice(twice));
-		if (elsewhere.length > 0)
-			letBy.push(
-				`pnpm test:host let by ${elsewhere.length} only Linux runs:\n${indented(elsewhere)}`,
-			);
-		if (letBy.length > 0)
-			// biome-ignore lint/suspicious/noConsole: the gate says what it let by, as vitest's own reporters do.
-			console.info(letBy.join("\n"));
-		if (refused.length === 0) return;
+	onTestRunEnd(modules: readonly TestModule[]): Promise<void> {
+		return runEnded(modules, leftByThisRun);
+	}
+}
+
+/**
+ * Say what a run that ended with `modules` let by, and fail it, saying
+ * why, for each case it refused and each process `left` says it left
+ * running: the machine's own, unless a test says.
+ */
+export async function runEnded(
+	modules: readonly TestModule[],
+	left: () => Promise<readonly Running[]>,
+): Promise<void> {
+	const { refused, elsewhere } = skipsIn(modules, process.cwd());
+	const twice = twiceIn(modules, process.cwd());
+	// What passed, though not plainly: each a block of its own.
+	const letBy: string[] = [];
+	if (twice.length > 0) letBy.push(saidTwice(twice));
+	if (elsewhere.length > 0)
+		letBy.push(
+			`pnpm test:host let by ${elsewhere.length} only Linux runs:\n${indented(elsewhere)}`,
+		);
+	if (letBy.length > 0)
+		// biome-ignore lint/suspicious/noConsole: the gate says what it let by, as vitest's own reporters do.
+		console.info(letBy.join("\n"));
+	if (refused.length > 0) {
 		// biome-ignore lint/suspicious/noConsole: the gate says what it refused, as vitest's own reporters do.
 		console.error(
 			`pnpm test:host runs every host case; ${refused.length} skipped:\n${indented(refused)}`,
 		);
 		process.exitCode = 1;
 	}
+	const running = await left();
+	if (running.length === 0) return;
+	// biome-ignore lint/suspicious/noConsole: the gate says what the run left, as vitest's own reporters do.
+	console.error(saidLeft(running));
+	process.exitCode = 1;
+}
+
+/** What this run left running, by the folders its setup names here until its teardown. */
+function leftByThisRun(): Promise<readonly Running[]> {
+	return leftAfter(
+		runFolders([process.env.TMPDIR, process.env[SOCKET_ROOT]]),
+		process.pid,
+	);
 }
 
 /** Lines as the reporter lists them, one a line, indented. */

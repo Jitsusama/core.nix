@@ -245,6 +245,8 @@ function fakeMachine(script: {
 	leaving?: string[][];
 	/** Sessions whose own window takes the move back before the cutover claims it. */
 	takenBack?: string[];
+	/** Each look, the sessions whose own window takes its waiting note. */
+	taking?: string[][];
 	/** Sessions the target host's roster keeps though its adopt failed. */
 	kept?: string[];
 	/** Where each session's window stands just before its tell. */
@@ -295,6 +297,10 @@ function fakeMachine(script: {
 			return one;
 		},
 		kept: async (session) => script.kept?.includes(session) ?? false,
+		noted: (session) => {
+			if (notes.has(session)) return "waiting";
+			return claimed.has(session) ? "claimed" : "none";
+		},
 		giveBack: (session) => {
 			const one = claimed.get(session);
 			if (one === undefined) return;
@@ -309,6 +315,7 @@ function fakeMachine(script: {
 				: one.pid !== 0,
 		held: async () => {
 			for (const session of script.leaving?.[looks] ?? []) held.delete(session);
+			for (const session of script.taking?.[looks] ?? []) notes.delete(session);
 			for (const session of script.ending[looks] ?? []) {
 				notes.set(session, note(session, goes.get(session) ?? "background", 0));
 			}
@@ -583,6 +590,37 @@ describe("carryOut", () => {
 		expect(report.waiting).toEqual([]);
 		expect(report.takenBack).toEqual(["A"]);
 		expect(machine.said).toContain("A taken back in its own window");
+	});
+
+	it("settles a session whose window took its refused move back between looks, rather than waiting out the deadline", async () => {
+		const machine = fakeMachine({
+			ending: [["a"]],
+			refuse: () => "the work-attended host refused: full",
+			taking: [[], [], ["a"]],
+		});
+		const report = await carryOut(
+			[move("a", "attended")],
+			machine.facts,
+			3_600_000,
+		);
+		expect(report.takenBack).toEqual(["A"]);
+		expect(report.refused).toEqual([]);
+		expect(machine.facts.now(), "at the look it shows").toBe(4_000);
+		expect(machine.said.at(-1)).toBe(
+			"A left nothing to adopt, its note gone and no host holding it: taken back in its own window",
+		);
+	});
+
+	it("waits on a note that went while its host's roster keeps the session", async () => {
+		const machine = fakeMachine({
+			ending: [],
+			notes: [note("a", "attended")],
+			taking: [[], ["a"]],
+			kept: ["a"],
+		});
+		const report = await carryOut([], machine.facts, 6_000);
+		expect(report.takenBack).toEqual([]);
+		expect(report.waiting).toEqual([{ address: "A" }]);
 	});
 
 	it("gives a release written since it was read back to the release", async () => {
