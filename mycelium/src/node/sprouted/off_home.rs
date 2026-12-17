@@ -33,11 +33,10 @@ use crate::wire::{Answer, Sprout};
 /// `judged` on a machine that is one of the person's own outside
 /// the cloud, as what it declares says by the node's own word, and
 /// nothing says where it may go: it names no machine and no need,
-/// and no rule the machine declares gave it one. Each of those is
-/// read from the needs its work was judged to have, among which a
-/// machine or a need it names is laid. The need that keeps it on
-/// this machine for its folder's sake ([`Sprouted::kept_here`]) is
-/// no such word: nobody said it. Nothing where it stands as asked.
+/// and no rule the machine declares gave it one. The need that
+/// keeps it on this machine for its folder's sake
+/// ([`Sprouted::kept_here`]) is no such word: nobody said it.
+/// Nothing where it stands as asked.
 pub(super) fn needing_the_cloud(
     asked: &Sprout,
     judged: &Sprouted,
@@ -45,7 +44,8 @@ pub(super) fn needing_the_cloud(
 ) -> Option<Sprout> {
     let for_its_folder =
         |need: &Need| judged.kept_here && matches!(need, Need::Machine(on) if *on == judged.here);
-    let says_where = !judged.start.work.needs.iter().all(for_its_folder);
+    let ruled = !judged.start.work.needs.iter().all(for_its_folder);
+    let says_where = asked.on.is_some() || !asked.needs.is_empty() || ruled;
     let lent = declared.is_some_and(|said| said.held_as_worker(guarded));
     (!says_where && !lent).then(|| Sprout {
         needs: vec![Need::Cloud],
