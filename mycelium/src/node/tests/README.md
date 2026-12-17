@@ -1967,7 +1967,9 @@ areas sharing one would hide one from a reader:
   and a count on its line, is asked again when its doubling wait is
   over, and at once when what the machine declares changes; and a
   reason longer than a line keeps is said by its opening and a count
-  of the rest.
+  of the rest. A return tolerates the key its machine's work disk
+  lays to take no new work, where that disk alone lays it, and no
+  full disk its guard says.
 - `left_asleep.rs`: a park dated before now steered to a session
   parked this boot, its holder running and that holder's record
   saying its program runs. It is answered as put and left in the

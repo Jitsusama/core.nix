@@ -2527,7 +2527,11 @@ the look says of each, with the rest, `NAME's work disk is more than
 machine that says no `work_disk` is held by this to nothing: one
 whose home and work are one disk, which placement judges by its
 band, and one built before the key. A carry ordered to a machine by
-name is held by it to nothing either. One that refuses outright, by
+name is held by it to nothing either. Placement lays `disk-full`,
+as `never`, on a machine that says seven tenths of its work disk
+used or more (the-socket.md), so one at seven tenths to the byte is
+refused as the next sentence says, and so is a carry ordered there
+by name. One that refuses outright, by
 the cordon's key said as `never` or by any other, is refused in its
 own words, as any taint refuses, whatever it would rather not. And
 `no session runs on NAME`, said where the look has none to choose,
