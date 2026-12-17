@@ -282,7 +282,7 @@ describe("placing a pull request by the zone it touches", () => {
 
 		expect(placement.candidates).toEqual([]);
 		expect(placement.tried[0]).toBe(
-			"the pull request quay/world#2431000 (no quest claims it or a tree its 1 file sits under, no session wrote of it)",
+			"the pull request quay/world#2431000 (no hypha claims it or a tree its 1 file sits under, no session wrote of it)",
 		);
 	});
 

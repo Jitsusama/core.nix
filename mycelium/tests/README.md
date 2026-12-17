@@ -149,6 +149,12 @@ reader.
   option said as that, with none of the input sent; a seat's of a
   room beside its own refused with nothing asked; and a run a
   machine turned away asked once, ending turned away
+- `run_at_commit.rs`: `mycelium run --commit` naming a repository
+  and no commit, refused by the command with nothing asked; and one
+  at a commit of a repository its machine doesn't declare, refused
+  in the node's words, said whole; and the call each refusal names,
+  run as it is written, asked of the node as a run at a commit and
+  answered as run
 - `run_at_home.rs`: `mycelium run` naming no folder, refused by its
   node as one that would begin at home in the strict fence, ending
   255 with the node's words whole; and the call those words name, run
@@ -157,6 +163,10 @@ reader.
   words, printing them whole; and the call they name, run as they
   write it, asking a start in the folder it names and answered as
   held
+- `run_stranger.rs`: `mycelium run --stranger` asked where its node
+  lists no machine that says the words a stranger's run goes
+  through, refused by the command with its node asked what its
+  machines say and no run
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in
@@ -587,6 +597,16 @@ reader.
 - `shown.rs`: `mycelium shown` asking the node, by a word of its
   own, for the sessions rooms told it of that live on rooms beside
   them, and printing its answer as one line
+- `bearing.rs`: `mycelium bearing lay FILE` asking this machine's
+  node, a stand-in, to keep a file's text whole as the realm's
+  bearing, and printing the sum, the length and the instant the
+  node keeps it by; failing in the node's words where it is
+  refused; a file past 16384 bytes, one that is no text and one
+  that isn't there refused before the node is asked; `mycelium
+  bearing show` printing the file kept beside the node's socket, of
+  its own realm alone, or beside the worker socket it was told,
+  and nothing where none is kept, the node asked nothing; and the
+  command alone printing what it takes
 - `business.rs`: `mycelium business` asking the node, by a word of
   its own, what it has on each machine it links, and printing its
   answer as one line; and failing, saying to restart it, at a node
@@ -673,6 +693,10 @@ reader.
   for them with `-o json`, saying what it says without; and a group
   named as the mesh writes it, `@KELP01` or `#quest/4uhc5q`, asking
   what the node's own spelling asks
+- `stood_in/`: the folder a machine's node keeps its socket in, a
+  stand-in for that node answering each line it is asked, and a
+  command run within a bound with what it printed, that `bearing.rs`
+  and `made_said.rs` share
 - `sprout/`: a home kept in git with a checkout in it, a node standing
   in that answers each ask in turn, and `mycelium sprout` as a worker's
   session asks it, that `sprouted.rs` and `sprouted_named.rs` share;
@@ -728,6 +752,15 @@ reader.
   under that, the line to type alone and whole; the line that says
   it is asking giving way to what came of it, every word kept in its
   order, and the ending the same
+- `sprouted_fenced.rs`: `mycelium sprout --fence strict`, which asks
+  a worker's node for a lane declared strict whatever fence its
+  asker's session runs in. Said to a worker socket as its asker said
+  it, below its hold and on a machine beside, and only then; refused
+  by the command at the node's own socket, which takes no fence for
+  a sprout; refused for any fence but the strict one, the node
+  asked nothing either time; of a node from before the word, asked
+  once and nothing in its stead; and listed by the help asked at
+  length alone
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
@@ -819,6 +852,10 @@ reader.
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
+- `stand_in/`: a stand-in node at a realm's own socket that answers
+  each ask as its case says and keeps what it was asked, and a call
+  asked of it as a session where a node serves it asks, that
+  `run_at_commit.rs`, `run_at_home.rs` and `run_stranger.rs` share
 - `standing/`: what a machine declares of itself to the node a test
   starts under a home of its own, a worker's, that `entered_as.rs`,
   `siblings.rs` and `ways.rs` share

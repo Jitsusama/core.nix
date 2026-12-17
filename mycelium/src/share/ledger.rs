@@ -47,6 +47,7 @@ mod workers;
 pub use part::copied_here;
 use part::{Columns, Part, copy_of};
 use stamp::Stamp;
+pub use stopped::Stopped;
 
 /// One file as this machine last saw it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -201,6 +202,11 @@ pub struct Ledger {
     /// swept at its word.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_by: Option<String>,
+    /// The machine this quest, ended here, is shared again for, while
+    /// it is: one that missed the end, so no other machine's word
+    /// stops the share ([`Ledgers::owes_end`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends_for: Option<String>,
     /// What each file of the record landed as here that names a place
     /// under this account's home folder by name ([`Landed`]), by its
     /// path in the record: read by it, the file crosses as it came
@@ -903,19 +909,6 @@ pub struct LetGo {
 
 /// A quest's README, as a ledger names its files.
 const README: &str = "record/README.md";
-
-/// What is kept of a quest as this machine stops sharing it
-/// ([`Ledgers::stop`]).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Stopped {
-    /// The state its README stood at.
-    #[serde(flatten)]
-    pub readme: State,
-    /// The machines that had said they held the README so: one of them
-    /// holding another since changed it after the end.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub held: BTreeSet<String>,
-}
 
 /// Where this machine keeps its ledgers, one a shared quest.
 #[derive(Debug, Clone)]

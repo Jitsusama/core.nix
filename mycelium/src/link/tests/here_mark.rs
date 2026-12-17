@@ -434,12 +434,7 @@ fn typed_to_holds(kept: &std::path::Path) -> Vec<Value> {
 // a worker beside is refused as every steer of a worker's is.
 #[tokio::test]
 async fn a_line_the_person_typed_crosses_only_from_the_machine_that_made_this_one() {
-    let steer = |checked| Frame::Steer {
-        ask: 7,
-        address: TYPED_TO.to_owned(),
-        steer: typed_line(),
-        checked,
-    };
+    let steer = |checked| Frame::steer(7, TYPED_TO, typed_line(), checked);
     let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
     let (_end, mut lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), HOME).await;
     says(&mut writing, &[steer(true)]).await;

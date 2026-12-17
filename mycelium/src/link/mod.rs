@@ -86,6 +86,7 @@ mod reached;
 pub mod refused;
 mod runs;
 mod said_again;
+mod said_together;
 pub(crate) mod secret;
 mod sending;
 mod set_aside;
@@ -1383,6 +1384,7 @@ async fn run_paced<S: Store>(
         arrived,
         following: inboxes.clone().map(Following::new),
         unfollowed: Unfollowed::default(),
+        unmarked: asks::steered::Unmarked::default(),
         awaited_follow: None,
         inboxes,
         parked: parked_of(starting.as_ref()),
@@ -1685,7 +1687,7 @@ async fn run_paced<S: Store>(
             said!("what a link held back of its ledgers isn't written as it ends: {stopped}");
         }
     }
-    end.say_paths();
+    end.say_paths(true);
     end.say_filed();
     end.tell_filed(true).await;
     let waited = end.leave_waiting();
@@ -3012,6 +3014,8 @@ struct End<S: Store> {
     /// The talks a worker is yet to be told of
     /// ([`Self::follow_again`]).
     unfollowed: Unfollowed,
+    /// What is held of its node marking no steer ([`Self::marked`]).
+    unmarked: asks::steered::Unmarked,
     /// The talks the other end asked to follow while what it asks was
     /// refused, kept until it says what it declares
     /// ([`Self::follow_awaited`]).
@@ -3599,7 +3603,7 @@ impl<S: Store> End<S> {
     /// was never told its line reached nobody, so a link dropped
     /// within its minute took a worker's word and left no mark of it.
     fn say_what_is_left(&mut self) {
-        self.say_paths();
+        self.say_paths(true);
         self.say_filed();
         if let Some(line) = self.late.owed(&self.other) {
             said!("{line}");
@@ -4105,15 +4109,7 @@ impl<S: Store> End<S> {
             Frame::Watched { sessions } => self.hear_watched(sessions, writing).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
             Frame::Start { ask, start, within } => self.hear_start(ask, *start, within),
-            Frame::Steer {
-                ask,
-                address,
-                steer,
-                checked,
-            } => {
-                let reply = self.steered(&address, &steer, checked);
-                send(writing, &Frame::Started { ask, reply }).await?;
-            }
+            steer @ Frame::Steer { .. } => self.hear_steer(steer, writing).await?,
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),
@@ -4514,7 +4510,9 @@ impl<S: Store> End<S> {
     /// node said under its name over a link that holds the worker to
     /// that name ([`Self::said_by_its_node`]); one signed with a name a
     /// session elsewhere answers to, between its presences or not, is
-    /// refused as it comes. One that waited already and is found so since may
+    /// refused as it comes, but an answer of a session that a proved
+    /// worker beside carried here ([`Self::came_after_its_sayer`]).
+    /// One that waited already and is found so since may
     /// wait on, to be refused here once somebody can be told
     /// ([`Named::untold`]).
     fn message_refused(
@@ -4591,7 +4589,7 @@ impl<S: Store> End<S> {
             return None;
         }
         let (its_own, taken) = self.speaks_as(from, presences);
-        if taken {
+        if taken && !self.came_after_its_sayer(id, body, from, presences) {
             let (told, for_name) = self.tell_refused(id, from, presences);
             let how = for_name.map_or_else(String::new, |why| {
                 format!(", each other only once for the name, since {why}")
@@ -4604,7 +4602,7 @@ impl<S: Store> End<S> {
             );
             return Some(Untaken::Dropped(why));
         }
-        if its_own {
+        if its_own || taken {
             return None;
         }
         // Judged last, so a name a session elsewhere holds now is
@@ -6071,7 +6069,7 @@ impl<S: Store> End<S> {
         self.keep_carried()?;
         self.keep_held_back(false);
         self.say_unkept();
-        self.say_paths();
+        self.say_paths(false);
         self.say_filed();
         self.tell_filed(false).await;
         // Those said back and counted are said by the clock too, so a
@@ -6418,39 +6416,6 @@ impl<S: Store> End<S> {
         self.paths.lines += usize::from(named);
     }
 
-    /// Says in the log whose word of its lines' paths this end took
-    /// since it last said so, and of how many it passed one over
-    /// ([`Self::note_path`]): once a minute, at the keep, and as the
-    /// link ends, left or dropped ([`Self::say_what_is_left`]), or
-    /// one that ended within its minute would take a worker's word
-    /// and say nothing of it.
-    fn say_paths(&mut self) {
-        let Paths {
-            lines,
-            machines,
-            unfit,
-        } = std::mem::take(&mut self.paths);
-        if lines > 0 {
-            let machines: Vec<String> = machines.into_iter().collect();
-            said!(
-                "{} takes {}'s word that {lines} of its lines went on to {} by links it runs \
-                 itself, so none of them is told of as reaching nobody",
-                self.here,
-                self.other,
-                machines.join(", ")
-            );
-        }
-        if unfit > 0 {
-            said!(
-                "{} passes over the path {} named for {unfit} of its lines, each of more than \
-                 {PATH_MOST} machines or holding what is no machine's name, so they are \
-                 judged as lines that named none",
-                self.here,
-                self.other
-            );
-        }
-    }
-
     /// Sends what changed in this machine's living sessions since last
     /// sent, each to a worker only as far as it reads it ([`interest`]).
     /// The machine that keeps copies is told of none ([`copies`]), so
@@ -6527,11 +6492,11 @@ impl<S: Store> End<S> {
                 .map(str::to_owned);
             let tied = (interest.as_ref(), started_by.as_deref());
             let body = self.as_read(&session, &body, tied, (stub, light));
-            // An end told as a worker is, or a session told as who it
-            // is alone, reads no step, and ticks as to a worker, which
-            // reads a far `at` up to ten minutes older for it.
+            // An end told as a worker is, or a session told as who it is alone, reads no
+            // step, and ticks as to a worker, which reads a far `at` ten minutes older.
             let lightly = light || self.sends_to_a_worker();
-            let read = self.pacing.read(&session, &body, lightly);
+            let read_as = self.read_as(lightly, held.as_deref());
+            let read = self.pacing.read(&session, &body, read_as);
             let leases = if stub || light {
                 Vec::new()
             } else {
@@ -6544,8 +6509,7 @@ impl<S: Store> End<S> {
             // or what its node says of its return or of the holds it
             // stood in before, goes at once; one whose far read moved,
             // or its node's word of it stuck, when its pace allows, and one that only ticked when
-            // a minute does, or ten
-            // to a worker, which reads a far `at` older by that much more
+            // a minute does, or ten to a worker, which reads a far `at` older by that much more
             // (`paced` says what by it), each as it then reads; one the
             // same as sent goes not.
             match said.after(self.sent.get(&session)) {
@@ -7162,6 +7126,7 @@ impl<S: Store> End<S> {
         .await
         .map_err(io::Error::other)?;
         self.parks_ended = ended;
+        self.last_words.arrived_from(&held, &self.other);
         let living = self.living_in(&reading, &held);
         // No end told few is told what a holder counts, a machine a
         // reach holds among them, whatever it is sent.
@@ -7169,7 +7134,7 @@ impl<S: Store> End<S> {
             HashMap::new()
         } else {
             held.iter()
-                .filter_map(|one| Some((one.id.clone(), joined_said(one)?)))
+                .filter_map(|one| Some((one.id.clone(), held_once::joined_said(one)?)))
                 .collect()
         };
         Ok((reading, living, read_first))
@@ -7402,20 +7367,6 @@ fn claimed(body: &Value, joined: Option<&Value>) -> Value {
         fields.insert(mesh::JOINED_AS.to_owned(), joined.clone());
     }
     body
-}
-
-/// What `held`, a holder's record, counts of the terminals joined to
-/// it, as it goes with its session's presence: how many are `joined`
-/// and, while none is, the `unjoined_since` it says. None of a holder
-/// from before the count.
-fn joined_said(held: &hold::Held) -> Option<Value> {
-    let joined = held.joined?;
-    let mut said = serde_json::Map::new();
-    said.insert("joined".to_owned(), joined.into());
-    if let Some(since) = held.unjoined_since.as_ref().filter(|_| joined == 0) {
-        said.insert("unjoined_since".to_owned(), since.clone().into());
-    }
-    Some(Value::Object(said))
 }
 
 fn now() -> i64 {
@@ -7995,6 +7946,7 @@ fn refusal(reason: String) -> io::Error {
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
+    mod beside_one_node;
     mod catch_up_left;
     mod catch_up_week;
     mod chemosense;
@@ -8029,11 +7981,13 @@ mod tests {
     mod started_keys;
     mod starts_of;
     mod starts_read;
+    mod steered;
     mod stood_dialled;
     mod stops_kept;
     mod successor;
     mod successor_stands;
     mod taken_over;
+    mod wants_over;
     mod watched;
     mod ways_counted;
     mod weighed;
@@ -9491,12 +9445,7 @@ mod tests {
 
     /// A steer to a session here.
     fn steer_to(ask: u64) -> Frame {
-        Frame::Steer {
-            ask,
-            address: "heron".to_owned(),
-            steer: json!({}),
-            checked: true,
-        }
+        Frame::steer(ask, "heron", json!({}), true)
     }
 
     /// A start of a session carried here.
@@ -9809,12 +9758,7 @@ mod tests {
     #[test]
     fn no_ask_passes_a_run_said_before_it_but_a_steer_and_what_a_link_says_itself() {
         let share = want_of("QEST-20261126-SKIFF1", "one");
-        let closes = Frame::Steer {
-            ask: 7,
-            address: "heron".to_owned(),
-            steer: json!({"act": "close", "from": "lane01"}),
-            checked: true,
-        };
+        let closes = Frame::steer(7, "heron", json!({"act": "close", "from": "lane01"}), true);
         for steer in [steer_to(6), closes] {
             let mut queued: VecDeque<io::Result<Frame>> =
                 [share.clone(), run_for(5, None), steer.clone()]
@@ -23871,12 +23815,12 @@ mod tests {
                 start,
                 within: None,
             },
-            Frame::Steer {
-                ask: 2,
-                address: "wcjqsg".to_owned(),
-                steer: json!({"text": "stop", "from": "joel", "id": "t1"}),
-                checked: true,
-            },
+            Frame::steer(
+                2,
+                "wcjqsg",
+                json!({"text": "stop", "from": "joel", "id": "t1"}),
+                true,
+            ),
             Frame::Update { ask: 3 },
             Frame::Run {
                 ask: 4,
@@ -35314,12 +35258,7 @@ mod tests {
             file: "record/attachments/notes.md".to_owned(),
             at: Some(0),
         });
-        let steer = Frame::Steer {
-            ask: 7,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(7);
         says(&mut far_writing, &[want_notes, steer]).await;
         heard_until(&mut lines, |frame| {
             matches!(frame, Frame::Started { ask: 7, .. })
@@ -35483,12 +35422,7 @@ mod tests {
         heard_until(&mut lines, |frame| carries_of(frame, CHILD)).await;
         // Asked for again, with a steer behind the ask, whose answer says
         // skiff has heard it.
-        let steer = Frame::Steer {
-            ask: 7,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(7);
         says(&mut far_writing, &[want_readme(CHILD), steer]).await;
         heard_until(&mut lines, |frame| {
             matches!(frame, Frame::Started { ask: 7, .. })
@@ -35956,12 +35890,7 @@ mod tests {
     ) -> Vec<Frame> {
         says(far_writing, &said).await;
         tokio::time::sleep(LOOK_EVERY + Duration::from_millis(1)).await;
-        let steer = Frame::Steer {
-            ask,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(ask);
         // A steer is no word of a quest, so an end may hear it ahead of
         // a share said before it. What the far end has keeps its place
         // and holds what is said after it, so said between them the
@@ -36429,12 +36358,7 @@ mod tests {
 
     /// A steer of a session of skiff's, numbered `ask`.
     fn steer_asked(ask: u64) -> Frame {
-        Frame::Steer {
-            ask,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        }
+        Frame::steer(ask, "16V6F4", json!({"text": "carry on"}), false)
     }
 
     /// What skiff says once tern has said `opening`, a look has gone by,
@@ -43044,14 +42968,8 @@ mod tests {
         let mut lines = BufReader::new(far_reading).lines();
         // A steer's answer follows all tern said before it, so once it
         // comes skiff's end has heard what tern declares.
-        let steer = |ask| Frame::Steer {
-            ask,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
         let mut frames = tern_opening(declared);
-        frames.push(steer(7));
+        frames.push(steer_asked(7));
         says(&mut far_writing, &frames).await;
         heard_until(&mut lines, |frame| {
             matches!(frame, Frame::Started { ask: 7, .. })
@@ -43084,7 +43002,7 @@ mod tests {
         // Refused by skiff's own end, the lend must not have left all
         // the same: a steer's answer follows all skiff said before it.
         let went = said.is_none() || {
-            says(&mut far_writing, &[steer(8)]).await;
+            says(&mut far_writing, &[steer_asked(8)]).await;
             let last = |frame: &Frame| matches!(frame, Frame::Started { ask: 8, .. });
             heard_until(&mut lines, last).await.iter().any(leaves)
         };
@@ -47679,12 +47597,7 @@ mod tests {
         };
         // A steer first, whose answer says skiff's end has heard
         // tern's hello and takes its node's asks of tern.
-        let steer = Frame::Steer {
-            ask: 7,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(7);
         let mut opening = vec![Frame::Hello(realm("tern").hello()), have];
         match heard {
             Heard::Declared => opening.push(tern_declaring(Some(declares(true)))),
@@ -48349,12 +48262,7 @@ mod tests {
             "skiff's node is answered why at once: {asked:?}"
         );
         // A steer after, whose answer says what tern heard before it.
-        let steer = Frame::Steer {
-            ask: 8,
-            address: "16V6F4".to_owned(),
-            steer: json!({"text": "carry on"}),
-            checked: false,
-        };
+        let steer = steer_asked(8);
         says(&mut link.far, &[steer]).await;
         let answered = |frame: &Frame| matches!(frame, Frame::Started { ask: 8, .. });
         let heard = heard_until(&mut link.lines, answered).await;

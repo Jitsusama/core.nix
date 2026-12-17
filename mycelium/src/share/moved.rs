@@ -173,19 +173,21 @@ impl Moved {
     }
 
     /// Asks the watch for the state's folders that are there, and
-    /// keeps whether it hears the state itself and its ledgers, with
-    /// every folder of marks that is there: a look rests on nothing
-    /// less.
+    /// keeps whether it hears the state itself, with its ledgers'
+    /// folder and every folder of marks that is there: a look rests
+    /// on nothing less. One not there yet is heard made by the
+    /// state's own watch, and the watch is asked again then.
     fn watch(&self) {
         let mut watcher = self.watcher.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(watcher) = watcher.as_mut() else {
             return;
         };
         let [_, state] = &self.told.state;
-        let mut new = vec![
-            (state.clone(), RecursiveMode::NonRecursive),
-            (state.join(LEDGERS), RecursiveMode::NonRecursive),
-        ];
+        let mut new = vec![(state.clone(), RecursiveMode::NonRecursive)];
+        let ledgers = state.join(LEDGERS);
+        if ledgers.is_dir() {
+            new.push((ledgers, RecursiveMode::NonRecursive));
+        }
         let marks = MARKS.iter().map(|folder| state.join(folder));
         new.extend(
             marks

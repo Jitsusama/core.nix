@@ -181,7 +181,7 @@ describe("a terminal look that asks nothing back", () => {
 		expect(back).toContain("Taken back");
 	});
 
-	it("leaves its rule in the quest's harness log, with no word of the look", async () => {
+	it("leaves its rule in the hypha's harness log, with no word of the look", async () => {
 		const show = await showing(false);
 
 		await show({ ...shows, kind: "terminal", target: "7M6JKG" });
@@ -253,7 +253,7 @@ describe("a look that asks nothing back, laid on a worker machine", () => {
 			expect(show.kept(), "no look was kept").toEqual([]);
 			expect(
 				existsSync(join(fixture.paths.quests, QUEST, "attachments")),
-				"and nothing was written to its quest's record",
+				"and nothing was written to its hypha's record",
 			).toBe(false);
 		} finally {
 			vi.unstubAllEnvs();
@@ -345,7 +345,7 @@ describe("a picture laid on a worker machine, asking nothing back", () => {
 		);
 	}
 
-	it("is taken where its whole file is kept in its session's own quest", () => {
+	it("is taken where its whole file is kept in its session's own hypha", () => {
 		const shot = made("shot.png", new Uint8Array([137, 80, 78, 71, 0, 1]));
 		const how = keeping();
 
@@ -361,12 +361,12 @@ describe("a picture laid on a worker machine, asking nothing back", () => {
 
 		expect(refusalOf(shot, keeping({ quest: undefined }))).toBe(
 			onlyHere(
-				"it is a picture no hypha's record keeps, since this session is on no quest whose record could keep it",
+				"it is a picture no hypha's record keeps, since this session is on no hypha whose record could keep it",
 			).replace("⊘ Nothing was added. ", ""),
 		);
 	});
 
-	it("is refused where another quest's record keeps it", () => {
+	it("is refused where another hypha's record keeps it", () => {
 		const how = keeping();
 		const other = join(how.root, "QEST-20261021-5GV2AH", "attachments");
 		mkdirSync(other, { recursive: true });

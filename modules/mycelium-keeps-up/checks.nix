@@ -224,7 +224,9 @@ in
   # most, so the green after it is built; the pace, the Mac's floors,
   # a cargo, a held lock, a person's hold and someone at the keys are
   # each a wait kept once; what it can't read builds and asks
-  # nothing; and, over git itself, a green the remote's main doesn't
+  # nothing, nor does a build or an ask whose words it can't keep;
+  # what only one look tells is told though the record or the log
+  # can't be written by then; and, over git itself, a green the remote's main doesn't
   # hold is neither built nor read, nor one behind what it asked for
   # built; and it says it asks before it does, and where a command
   # reads the node it is run once an ask went through, or one failed

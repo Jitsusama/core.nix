@@ -690,7 +690,7 @@ describe("arriving with a carried session", () => {
 		expect(whole, "an arrival without its notes is not whole").toBe(false);
 		expect(said).toContainEqual({
 			kind: "failed",
-			why: "The quest's 1 notes weren't taken up: database is locked",
+			why: "The hypha's 1 notes weren't taken up: database is locked",
 		});
 	});
 
@@ -708,7 +708,7 @@ describe("arriving with a carried session", () => {
 		expect(whole, "an arrival without its notes is not whole").toBe(false);
 		expect(said).toContainEqual({
 			kind: "failed",
-			why: expect.stringMatching(/^The quest's 1 notes weren't taken up: \S/),
+			why: expect.stringMatching(/^The hypha's 1 notes weren't taken up: \S/),
 		});
 	});
 });

@@ -21,9 +21,10 @@ use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{mpsc, oneshot};
 
-use super::{Shared, write};
+use super::{Shared, refused, run_at_commit, write};
 use crate::acts::TELLS;
 use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces, Taken};
+use crate::run::stranger;
 use crate::store::Store;
 use crate::wire::{By, Ran, Reply, Response, Run};
 
@@ -99,10 +100,13 @@ pub(super) struct Input {
 ///
 /// # Errors
 ///
-/// When it says an act, names a command of its own beside the one it
-/// is fed, or says more input follows than a run is fed: before
-/// anything starts.
+/// When it says an act, runs at a commit, names a command of its own
+/// beside the one it is fed, or says more input follows than a run
+/// is fed: before anything starts.
 fn named(asked: &mut Run) -> Result<Counted, String> {
+    if let Some(more) = (asked.commit.as_ref()).and(crate::run::at_commit::says_more(asked)) {
+        return Err(crate::run::at_commit::said_more(more));
+    }
     if asked.act.is_some() {
         return Err(format!(
             "an act takes no input, so nothing was started: {TELLS}"
@@ -147,7 +151,10 @@ pub(super) fn noted(
 /// says as it goes or why it can't be asked. One that is fed names
 /// its command beside its count alone again, as it came, and a
 /// link's refusal of its input is said in words that name both
-/// machines ([`fed::afar`]).
+/// machines ([`fed::afar`]). One at a commit names its command
+/// beside its commit alone again too, and what a node from before
+/// that word answers it is said as that
+/// ([`run_at_commit::heard_from`]).
 pub(super) async fn afar(
     asks: &crate::link::starts::Asks,
     (machine, here): (&str, &str),
@@ -157,8 +164,14 @@ pub(super) async fn afar(
     if asked.fed.is_some() {
         asked.command.clear();
     }
+    let at_commit = run_at_commit::carried(&mut asked);
     let said = asks.run_fed(machine, asked, input).await;
-    said.map_err(|why| fed::afar(why, (machine, here)))
+    let said = said.map_err(|why| fed::afar(why, (machine, here)))?;
+    Ok(if at_commit {
+        run_at_commit::heard_from(said, machine)
+    } else {
+        said
+    })
 }
 
 impl<S: Store> Shared<S> {
@@ -171,16 +184,37 @@ impl<S: Store> Shared<S> {
     ///
     /// # Errors
     ///
-    /// The judge's refusal, with nothing said to any link; or why
-    /// the link takes no run now.
+    /// That `machine` says no words for a stranger's run, where
+    /// `asked` is one ([`Self::strangers_go_to`]), or the judge's
+    /// refusal, each with nothing said to any link; or why the link
+    /// takes no run now.
     pub(super) async fn run_afar(
         &self,
         machine: &str,
         (who, session): (By, Option<&str>),
         (asked, input): (Run, Option<Pieces>),
     ) -> Result<mpsc::Receiver<Ran>, String> {
+        self.strangers_go_to(&asked, machine)?;
         self.run_may_leave((who, asked.from.as_deref()), session, machine)?;
         afar(&self.asks, (machine, &self.machine), asked, input).await
+    }
+
+    /// Lets `asked` go on to `machine`, which a link here reaches,
+    /// where it is no stranger's run or that machine says the words
+    /// one goes through ([`stranger::says`]), as this node keeps it.
+    /// A node from before the word reads past it on a run and would
+    /// run the command as the person's own, and says no such words.
+    ///
+    /// # Errors
+    ///
+    /// That `machine` says none, with nothing asked of it.
+    pub(super) fn strangers_go_to(&self, asked: &Run, machine: &str) -> Result<(), String> {
+        let strangers = asked.stranger.is_strangers();
+        let unsaid = strangers.then(|| stranger::unsaid(&self.machines(), machine));
+        unsaid.flatten().map_or(Ok(()), |why| {
+            refused(&why);
+            Err(why)
+        })
     }
 }
 
@@ -206,7 +240,7 @@ async fn hand_on_fed<S: Store>(
         said: counted.as_ref().map_or(0, Counted::said),
         pieces,
     };
-    let (machine, said) = match shared.run_placed(asked, Some(input)).await {
+    let (machine, said) = match shared.run_counted(asked, Some(input)).await {
         Ok(running) => running,
         Err(why) => {
             let _ = write(&mut writing, &Reply::Err(why)).await;

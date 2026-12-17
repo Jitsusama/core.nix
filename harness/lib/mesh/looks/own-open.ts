@@ -85,7 +85,7 @@ export function openLeftSaid(dir: string, quest: string): string | undefined {
 	const stood = unread
 		? `stood open when last read or ${verb(many, "was", "were")} never read`
 		: "stood open when last read";
-	return `${count(many, "change")} it proposed ${stood}, and nothing closes ${verb(many, "it", "them")} with the quest: ${named}${more > 0 ? ` and ${more} more` : ""}. Close what is abandoned with review_offer close, which ends its branch too.`;
+	return `${count(many, "change")} it proposed ${stood}, and nothing closes ${verb(many, "it", "them")} with the hypha: ${named}${more > 0 ? ` and ${more} more` : ""}. Close what is abandoned with review_offer close, which ends its branch too.`;
 }
 
 /** The changes a quest proposed that hold its conclude, by why each does. */

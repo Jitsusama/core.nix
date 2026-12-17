@@ -86,7 +86,7 @@ const OFFER_PARAMETERS = Type.Object({
 	title: Type.Optional(
 		Type.String({
 			description:
-				"For propose and edit: the title. On propose it defaults to the last commit's subject.",
+				"For propose and edit: the title, in Title Case and at most 72 characters, naming the value the change brings; conventional commit form ('fix(auth): ...') is refused, so never give a commit's subject. Left out on propose, it is made from the last commit's subject: a conventional type and scope taken off and the rest put in Title Case.",
 		}),
 	),
 	...sectionParameters(),
@@ -99,7 +99,7 @@ const OFFER_PARAMETERS = Type.Object({
 	draft: Type.Optional(
 		Type.Boolean({
 			description:
-				"For propose: whether it opens as a draft. Required for propose, since the backends default opposite ways.",
+				"For propose: whether it opens as a draft. Required for propose, since the backends default opposite ways. False is refused outside the person's own repositories until a council of ours has read the range (review_ask start); true with no reviewers needs none.",
 		}),
 	),
 	comment: Type.Optional(

@@ -22,6 +22,7 @@ import {
 } from "../../internal/quest/fields/ranking.ts";
 import { isSealedStatus } from "../../internal/quest/status.ts";
 import { writeQuestFrontMatter } from "./front-matter.ts";
+import { saidStatus } from "./said.ts";
 import type { QuestState } from "./state.ts";
 
 /** Where a reorder moves a quest among its siblings. */
@@ -55,13 +56,13 @@ export function reorderSiblings(
 	if (!pivot) {
 		return {
 			ok: false,
-			guidance: `No quest with id "${questId}" under ${state.questsRoot}.`,
+			guidance: `No hypha with id "${questId}" under ${state.questsRoot}.`,
 		};
 	}
 	if (isSealedStatus(pivot.doc.frontMatter.status)) {
 		return {
 			ok: false,
-			guidance: `Quest "${questId}" is ${pivot.doc.frontMatter.status}; reopen it before reordering.`,
+			guidance: `Hypha "${questId}" is ${saidStatus(pivot.doc.frontMatter.status)}; regrow it before reordering.`,
 		};
 	}
 	const siblings: QuestEntry[] = [];

@@ -75,7 +75,7 @@ describe("the count of the person's lines, in words", () => {
 		expect(text.split("\n")).toEqual([
 			`By the record kept on this machine, between ${at(FROM)} and ${at(TO)} the person said 3 lines to 2 sessions.`,
 			`- ABCD12 on QEST-20261204-ABC123: 2 lines, first ${at(NOON)}, last ${at(NOON + 2 * MINUTE)}`,
-			`- DCBA43 on no quest: 1 line, at ${at(NOON + MINUTE)}`,
+			`- DCBA43 on no hypha: 1 line, at ${at(NOON + MINUTE)}`,
 			`The record here runs from ${at(NOON - 24 * HOUR)} to ${at(NOON + 2 * MINUTE)}.`,
 			CLOSING,
 		]);
@@ -160,7 +160,7 @@ describe("the count of the person's lines, in words", () => {
 
 		expect(text).toContain("the person said 2 lines to 1 session.");
 		expect(text).toContain(
-			`- ABCD12 on no quest: 2 lines, first ${at(NOON)}, last ${at(NOON + 2 * MINUTE)}, and 1 handed to it as it started`,
+			`- ABCD12 on no hypha: 2 lines, first ${at(NOON)}, last ${at(NOON + 2 * MINUTE)}, and 1 handed to it as it started`,
 		);
 		// A start's words are a script's, a reopen's or the person's own.
 		expect(text).toContain(
@@ -216,5 +216,21 @@ describe("the count of the person's lines, in words", () => {
 		expect(text).toContain(
 			"1 line in the files read names no time or session as the record writes one, and is not counted.",
 		);
+	});
+
+	// KP0L6A, 16 December: so no model reads a worker's count as his day.
+	it("says, on a machine that runs sessions away from the person's own, that the count is of that machine alone", () => {
+		const text = ownLinesCountedText(counted([session()]), FROM, TO, true);
+
+		expect(text.split("\n").slice(0, 2)).toEqual([
+			`By the record kept on this machine, between ${at(FROM)} and ${at(TO)} the person said 2 lines to 1 session.`,
+			"This machine runs sessions for the person away from their own machine, so this counts only the lines said to sessions here, never their whole day.",
+		]);
+	});
+
+	it("says no such thing on the person's own machine", () => {
+		const text = ownLinesCountedText(counted([session()]), FROM, TO);
+
+		expect(text).not.toContain("never their whole day");
 	});
 });

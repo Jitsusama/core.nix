@@ -19,7 +19,15 @@
 //! of authors is, laid with no press, so no ask at the socket may
 //! say it was declared, and one a link brought says so only from the
 //! machine that made this one.
+//!
+//! The realm's bearing, the person's standing words to every session
+//! of the realm, is kept beside them ([`bearing`]) and told over the
+//! same links, since it goes where they go: laid at the node no
+//! machine made and taken by each machine from the one that made it
+//! ([`bearing_asked`]).
 
+mod bearing;
+mod bearing_asked;
 mod declared;
 mod heard;
 mod kept;

@@ -138,3 +138,96 @@ fn a_join_made_again_that_ends_closed_for_everyone_is_asked_for_no_more() {
     }
     crate::journal::tests::gone(&folder);
 }
+
+/// The word a session says of when the run that closed began, and
+/// the one it says of a run begun after it.
+const FIRST: &str = "2026-12-17T01:00:00.000Z";
+const LATER: &str = "2026-12-17T01:20:00.000Z";
+
+/// Hears the node say how its sessions stand: the gate's alone,
+/// saying `began` of its run, or no word of one.
+fn node_stands(opened: &mut Opened, began: Option<&str>) {
+    let mut gate = json!({"key": "session:GATE01", "state": "idle", "address": "GATE01"});
+    if let Some(began) = began {
+        gate["presence"] = json!({"began": began});
+    }
+    hears_stand(opened, Some(vec![gate]));
+}
+
+/// Hears the node's answer to how its sessions stand.
+fn hears_stand(opened: &mut Opened, sessions: Option<Vec<Value>>) {
+    let told = Told::Reach(Answered::States(sessions));
+    let ended = opened.window.hear(told).expect("it hears");
+    assert_eq!(ended, None, "how the sessions stand ended the window");
+}
+
+// Every host running said the closing words of a conversation it
+// only stopped, and kept its cell held: the window turned from
+// such a session at the minute, where before the words were read it
+// joined it a second on. What its session says of when its run
+// began tells a session begun again from one that is closed.
+#[test]
+fn a_session_said_closed_is_asked_for_once_its_session_says_another_run() {
+    let (heard, journal, folder) = crate::journal::tests::listening("closed-run");
+    let mut opened = alone_and_waiting_after(CLOSED);
+    opened.window.journal = journal;
+    let at_once = "its run wasn't asked for as its join ended";
+    assert_eq!(opened.states(), 1, "{at_once}");
+    node_stands(&mut opened, Some(FIRST));
+    for second in [1, 2] {
+        woken_in(&mut opened, second);
+        assert_eq!(opened.asked(), [""; 0], "asked for in the run that closed");
+        assert_eq!(opened.states(), 1, "its run wasn't asked for again");
+        node_stands(&mut opened, Some(FIRST));
+    }
+    node_stands(&mut opened, Some(LATER));
+    woken_in(&mut opened, 3);
+    let another = "a session in another run wasn't asked for";
+    assert_eq!(opened.asked(), ["join GATE01"], "{another}");
+    assert_eq!(opened.states(), 0, "a wait that asks asked for its run");
+    let said = journalled(&heard);
+    assert!(
+        said.contains(" its join is asked for again after ")
+            && said.contains(" s: its session began another run\n"),
+        "a session begun again was journalled as {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+}
+
+// A host from before a presence said when its run began says the
+// closing words of a stop too, and nothing tells its runs apart: it
+// is asked for a second on, as it was before the words were read.
+#[test]
+fn a_session_said_closed_whose_host_says_no_run_is_asked_for_as_any() {
+    let (heard, journal, folder) = crate::journal::tests::listening("closed-unsaid");
+    let mut opened = alone_and_waiting_after(CLOSED);
+    opened.window.journal = journal;
+    node_stands(&mut opened, None);
+    woken_in(&mut opened, 1);
+    assert_eq!(opened.asked(), ["join GATE01"], "a host that says no run");
+    let said = journalled(&heard);
+    assert!(
+        said.contains(" s: its session says no run to tell another by\n"),
+        "a host that says no run was journalled as {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+}
+
+// What the node doesn't say is no word of another run: a node that
+// gave no list, a list without its session, and a session that says
+// no run once it has said one, leave the wait asking for no join.
+#[test]
+fn a_node_that_says_nothing_of_its_run_leaves_a_closed_wait_unasked() {
+    let mut opened = alone_and_waiting_after(CLOSED);
+    hears_stand(&mut opened, None);
+    woken_in(&mut opened, 1);
+    assert_eq!(opened.asked(), [""; 0], "a node that gave no list");
+    let other = json!({"key": "session:MIRROR", "presence": {"began": LATER}});
+    hears_stand(&mut opened, Some(vec![other]));
+    woken_in(&mut opened, 2);
+    assert_eq!(opened.asked(), [""; 0], "a list without its session");
+    node_stands(&mut opened, Some(FIRST));
+    node_stands(&mut opened, None);
+    woken_in(&mut opened, 3);
+    assert_eq!(opened.asked(), [""; 0], "a run said and then unsaid");
+}

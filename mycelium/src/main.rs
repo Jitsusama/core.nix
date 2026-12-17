@@ -127,11 +127,19 @@ macro_rules! tell {
 // Declared below the macro it says its lines with.
 #[path = "main/acting.rs"]
 mod acting;
+#[path = "main/running.rs"]
+mod running;
+use running::Running;
 #[path = "main/hyphae_asked.rs"]
 mod hyphae_asked;
 use hyphae_asked::{HyphaeAsked, hyphae};
+#[path = "main/bearing.rs"]
+mod bearing;
 #[path = "main/made_said.rs"]
 mod made_said;
+#[path = "main/worker_reads.rs"]
+mod worker_reads;
+use worker_reads::worker_socket_for_reads;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
@@ -974,6 +982,11 @@ enum Action {
     /// For a provider's program, once after each stop, start or release.
     #[command(override_usage = made_said::USAGE, after_help = made_said::EXAMPLE)]
     Made(made_said::MadeAsked),
+    /// Lays or prints the realm's bearing.
+    ///
+    /// The person's standing words to every session of the realm.
+    #[command(after_help = "Example:\n  mycelium bearing show")]
+    Bearing(bearing::BearingAsked),
     /// Prints the latest messages on the mesh.
     ///
     /// Each is a JSON line, the newest last.
@@ -2663,32 +2676,6 @@ struct Shared<'a> {
 }
 
 #[derive(clap::Args)]
-struct Running {
-    /// What the machine must be, as for `place`.
-    #[command(flatten)]
-    work: Asked,
-    /// The folder it runs in, found as for `start`. An agent's run a
-    /// launcher there runs as another account is refused one that
-    /// machine hasn't.
-    #[arg(long)]
-    folder: Option<PathBuf>,
-    /// Feeds the command this command's own standard input, read
-    /// whole before anything is asked: 16777216 bytes at most, and a
-    /// longer one is refused with nothing asked. The command reads
-    /// its end once every byte came; a run sent fewer than its ask
-    /// said is stopped and says so, never left to read an early end.
-    /// It is asked once, and of no other machine after one turned it
-    /// away. A node from before the option starts nothing, and this
-    /// command says so. Nothing else of the run changes: its folder
-    /// is found as without it. Without it, a run reads nothing.
-    #[arg(long)]
-    input: bool,
-    /// The command and its arguments, after `--`.
-    #[arg(last = true, required = true)]
-    command: Vec<String>,
-}
-
-#[derive(clap::Args)]
 struct Acted {
     /// The act's name, as its machine declares it: small letters,
     /// digits and dashes.
@@ -4048,6 +4035,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             print_reply(&socket, &Request::Rooms { act, machine })
         }
         Action::Made(asked) => return made_said::say(&socket, asked),
+        Action::Bearing(asked) => return bearing::asked(&socket, worker.as_deref(), &realm, asked),
         Action::Start(asked) => start(&socket, asked),
         Action::Sprout(asked) => sprout(
             &socket,
@@ -6977,22 +6965,6 @@ fn drawn_networks(
     networks::network(&mycelium, &name, &look, asked.all).map_err(not_found)
 }
 
-/// The worker socket a read of the realm goes through in place of the
-/// node's socket `node`: the one the node named to this process, as it
-/// names it to a session it holds on a worker machine, where that session runs as
-/// an account of its own with no node socket, and only where none is
-/// `named` and no node's socket is there.
-fn worker_socket_for_reads(
-    named: bool,
-    node: &Path,
-    worker: Option<std::ffi::OsString>,
-) -> Option<PathBuf> {
-    if named || node.exists() {
-        return None;
-    }
-    worker.map(PathBuf::from)
-}
-
 /// The `worker` socket told, where it is asked past what stands at
 /// `node` and is no node's ([`own_socket_passed_over`]); asked of a
 /// realm the process is held in, with no socket named.
@@ -8692,6 +8664,14 @@ fn run_where_taken(
 /// for the realm it is held in, `below` ([`run_below`]); any other asks
 /// `socket`, a refusal there said as [`taken::run_refused`] reads it.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
+    if let Some(why) = running::unasked_a_strangers(socket, below, &asked)? {
+        tell!("mycelium: {why}");
+        return Ok(ExitCode::from(DIDNT_RUN));
+    }
+    let stranger = asked.stranger;
+    if let Some(at) = asked.commit.clone() {
+        return running::run_at_commit(socket, below, asked, &at);
+    }
     if let Some(worker) = below
         && let Some(machine) = sessions_machine(&asked)
     {
@@ -8699,54 +8679,25 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
-        let ask = serde_json::json!({"on": machine, "command": asked.command});
+        let ask = running::below(&machine, &asked.command, stranger);
         return run_below(worker, &ask, ("mycelium", "took a run"));
     }
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
     if asked.input {
-        return run_fed(socket, asked.work.into(), folder, command);
+        return running::run_fed(socket, asked.work.into(), folder, (command, stranger));
     }
     let ask = |work: &Work| {
         let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
-        run_once(socket, &run)
+        run_once(
+            socket,
+            &Run {
+                stranger: stranger.into(),
+                ..run
+            },
+        )
     };
     let code = run_where_taken(asked.work.into(), ask, taken::tells_run)?;
-    Ok(ExitCode::from(code))
-}
-
-/// Asks the node for a run of `command`, as [`run_there`] asks one,
-/// fed this command's standard input, which it reads whole first: one
-/// longer than a run is fed is refused with nothing asked. It is
-/// asked once, since its asker's input is read once: a run a machine
-/// turned away ends so ([`TURNED_AWAY`]), for its asker to ask again,
-/// as does one sent nowhere only for cores or memory busy now.
-fn run_fed(
-    socket: &Path,
-    work: Work,
-    folder: Option<PathBuf>,
-    command: Vec<String>,
-) -> io::Result<ExitCode> {
-    use mycelium::run::fed;
-    let input = match fed::whole(io::stdin().lock())? {
-        Ok(input) => input,
-        Err(why) => {
-            tell!("mycelium: {why}");
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-    };
-    // Work that needs nothing is asked for once, whatever answers:
-    // the run itself is asked with all its work needs.
-    let once = Work {
-        needs: Vec::new(),
-        ..work.clone()
-    };
-    let run = Request::Run(fed::asked(work, folder, command, input.len() as u64));
-    let mut input = Some(input);
-    let ask = |_: &Work| asked_once(socket, &run, input.take());
-    let code = run_where_taken(once, ask, |said| {
-        tell!("mycelium: {}", fed::refused(taken::run_refused(said)));
-    })?;
     Ok(ExitCode::from(code))
 }
 

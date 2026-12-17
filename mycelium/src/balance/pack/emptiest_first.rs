@@ -8,6 +8,20 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Weighed, may_fill, within};
+use crate::facts::Machine;
+
+/// Whether `machine` is kept: never software's to drain or stop, by
+/// what it declares ([`crate::declared::Declared::kept`]). This is the
+/// one place that reads it: a kept machine is weighed as any other
+/// that doesn't refuse, named as kept whether it does or not, and
+/// never the one to go. Its own word alone keeps it: a machine that
+/// runs within it isn't weighed, and that one's word, which lapses
+/// with its node and which any machine could say of another, keeps
+/// no other.
+pub(super) fn kept(machine: &Machine) -> bool {
+    let declared = machine.declared.as_ref();
+    declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
+}
 
 /// Those of `weighed` that may be drained, as none named in `kept`
 /// may, the one that would go first leading: the one holding the

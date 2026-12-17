@@ -197,6 +197,16 @@ approval want with its choices, or one saying it was seen, and so
 crosses in presence to Needs You ([`look-want.ts`](../look-want.ts)). His pick comes
 back as a steer answering the want, which is lowered, and the
 session is told what he picked; taking the look back lowers it.
+Where a launcher does read the list, no want is raised, and a look
+that asks is kept beside the session's wants all the same
+([`raised.ts`](../../../lib/mesh/looks/raised.ts)), so a line its run
+ends on asking the same thing is not a second row; it leaves as a
+raised look does, and what is kept is held to the list at a start
+and at each tick after, so one whose record is gone, ended or
+pointed at again by another road is let go.
+A look with choices that asks a decision says in `matters` which
+the session would choose and why: the question's own row, which
+would have said it, is not listed beside the look.
 A look laid again over the one it replaces, opening the same thing,
 its file reading the same and offering the same choices, is said on
 that raising in place: his launcher rings for a new raising, so it

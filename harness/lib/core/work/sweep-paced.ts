@@ -44,7 +44,7 @@ export function pacedBoundKept(most: number): string {
 
 /** Why a paced take is kept where the quests' claims couldn't all be read. */
 export function pacedUnreadKept(unread: string): string {
-	return `no claim can be trusted while ${unread}, so a tree that may be a quest's is left as it is`;
+	return `no claim can be trusted while ${unread}, so a tree that may be a hypha's is left as it is`;
 }
 
 /** Why a paced take is kept once another sweep holds this one's lock. */

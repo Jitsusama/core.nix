@@ -117,6 +117,13 @@ export interface ScratchLaid extends StayedSaid {
 	readonly partsHere?: true;
 }
 
+/**
+ * How an archive's why opens where it wasn't beside its done file as
+ * the arrival laid it: the one why a later landing mends
+ * (scratch-late.ts).
+ */
+export const ARCHIVE_ABSENT = "the archive isn't here";
+
 /** What laying an archive needs. */
 export interface Laying {
 	/** The archive, beside the done file that names it. */
@@ -193,12 +200,12 @@ export function laidSaid(laid: ScratchLaid, from: string): string | undefined {
 	const more = laid.more === undefined ? "" : `, and ${laid.more} more`;
 	const stayed = `${named.join("; ")}${more}`;
 	if (laid.laid) {
-		return `its quest's scratch was laid but for these, which stay as they stand here: ${stayed}`;
+		return `its hypha's scratch was laid but for these, which stay as they stand here: ${stayed}`;
 	}
 	const rest = laid.partsHere
 		? "is in the parts that stay here, and an arrival of it asked again lays on from them"
 		: `is on ${from} while that machine stands`;
-	return `its quest's scratch wasn't laid whole: ${stayed}; what wasn't laid ${rest}`;
+	return `its hypha's scratch wasn't laid whole: ${stayed}; what wasn't laid ${rest}`;
 }
 
 /** How the archive is opened: no link followed, no pipe waited on. */
@@ -411,7 +418,7 @@ function readInto(
 		archive = openSync(laying.archive, READ_AS_FILE);
 	} catch (error) {
 		return errnoOf(error) === "ENOENT"
-			? (laying.absent ?? "the archive isn't here")
+			? (laying.absent ?? ARCHIVE_ABSENT)
 			: `the archive couldn't be opened (${errnoOf(error) ?? messageOf(error)})`;
 	}
 	try {
