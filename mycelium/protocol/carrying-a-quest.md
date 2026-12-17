@@ -696,9 +696,11 @@ own link: at the link's catch-up after it keeps one, and as each
 link with that machine opens. Each minute that machine's node
 reads the lines so told, and gives by one as it gives by the telling
 of the machine the session left, by the same marks and no further.
-It gives only where the hash holds under the key it said for the
-machine the line names as left, and the machine the line names as
-gone to is the one that told it, a worker by its own link. So a made
+It gives only where the hash holds under the key of the machine the
+line names as left, and the machine the line names as gone to is the
+one that told it, a worker by its own link. That key is of the
+machine's name and of the way the newest make of that name in this
+node's book booked it over, released or not. So a made
 machine's bare claim that a session came to it gives nothing, nor
 does a line sworn of a carry to another machine or of another quest,
 nor one under a key that node never said. A line told again gives
@@ -711,9 +713,18 @@ and by no time, so one sworn long ago gives for as long as the marks
 of the machine that swore it stand; whoever reads a made machine's
 state as its account, a session with root there among them, holds
 its key and can swear its lines; a made machine that was said no
-key, as one made by a node from before the key, swears nothing; and
-a machine that lost its secret takes no line sworn under the old
-one.
+key, as one made by a node from before the key, swears nothing; a
+machine that lost its secret takes no line sworn under the old one;
+a line a made machine swore gives nothing once its name is made
+again, and where two makes of one name stand only the newer's lines
+give; a machine made again under a name by the same program at the
+same place is said the key of the one before it; a make whose line
+the book cut short is read past, so a sworn line gives under the key
+of the make of that name before it; a line sworn under a key of a
+name alone, as a node from before this said one, gives nothing; and
+a made machine beside another, which a pinned key proved, can fill
+32 of the 64 lines that other keeps for as long as it says them
+again, and two can fill all 64, so the lines of a third are dropped.
 
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
