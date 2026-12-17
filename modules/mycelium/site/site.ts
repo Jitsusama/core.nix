@@ -146,13 +146,15 @@ function draw(arrived = false): void {
   land();
 }
 
-/** Opens the cell `id` on the map, the cursor on it, or shuts what is open for none. */
-function openCell(id: string | null): void {
+/** Opens the cell `id`, the cursor on it, or shuts what is open for none; `his`, by his act. */
+function openCell(id: string | null, his = true): void {
   if (id !== null) {
     cursor = id;
   }
-  // What the foot last said was of the view before: it goes with the reason for it.
-  say("");
+  // What the foot said was of the view before his act, which takes it; the page's own doesn't.
+  if (his) {
+    say("");
+  }
   if (open === id) {
     return;
   }
@@ -174,7 +176,7 @@ function land(): void {
   const at = laid && held !== undefined ? addressing.lands(held) : undefined;
   if (at?.kind === "cell") {
     showOutline(false);
-    openCell(at.id);
+    openCell(at.id, false);
   } else if (at?.kind === "row") {
     showOutline(true);
     outlining.landOn(at.id);

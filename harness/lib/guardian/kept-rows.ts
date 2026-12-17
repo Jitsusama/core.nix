@@ -286,6 +286,32 @@ export function keptRowOf(
 }
 
 /**
+ * A row a session other than `but` keeps of one of the acts `keys`,
+ * one the person left before one that waits on them, or nothing
+ * where no other session keeps one. An act is held by the session
+ * that raised its row, so what would do the act from another session
+ * asks here first: their answer on that row is the word for it, and
+ * a second row would ask them the same thing twice.
+ */
+export function keptElsewhere(
+	keys: readonly string[],
+	but: string | undefined,
+	dir = keptRowsDir(),
+): KeptRow | undefined {
+	const own = but === undefined ? undefined : fileOf(dir, but);
+	let waits: KeptRow | undefined;
+	for (const session of sessionsKept(dir)) {
+		if (fileOf(dir, session) === own) continue;
+		for (const row of readKeptRows(session, dir)) {
+			if (!keys.includes(row.key)) continue;
+			if (row.left) return row;
+			waits ??= row;
+		}
+	}
+	return waits;
+}
+
+/**
  * Take away each file nothing wrote to in `forMs`, but the one of
  * the session `but` names, and what a writer that died left staged:
  * a session whose rows nothing wrote for that long, and which has

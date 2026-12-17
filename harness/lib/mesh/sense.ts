@@ -99,6 +99,44 @@ export interface Sense {
 	readonly watch?: true;
 }
 
+/** The source whose units are changes, and how many parts name one. */
+const CHANGES = "changes";
+const ONE_CHANGE_PARTS = 4;
+
+/** The field that says how a change stands, and the values that end it. */
+const STATE = "state";
+const ENDED = new Set(["merged", "closed"]);
+
+/**
+ * Whether a sense moves only as what it watches ends: it names one
+ * change, wants word of its `state` alone, and holds that state to
+ * merged or closed. Such a sense tells its cell once, of the end the
+ * cell rests on; any other may move while its change is open, as often
+ * as a stranger pushes to it. The fields and values are the node's to
+ * judge, so one that reads otherwise is taken as moving freely.
+ */
+export function movesOnlyAsItEnds(said: string): boolean {
+	const line = spaced(said);
+	if (senseRefusal(line) !== undefined) return false;
+	const [unit = "", ...terms] = line.split(" ");
+	const [source, ...parts] = unit.split("/");
+	if (source !== CHANGES || parts.length !== ONE_CHANGE_PARTS) return false;
+	const held = new Map(
+		terms.map((term) => {
+			const at = term.indexOf("=");
+			return [term.slice(0, at), term.slice(at + 1).split(",")] as const;
+		}),
+	);
+	const on = held.get(ON) ?? [];
+	const states = held.get(STATE) ?? [];
+	return (
+		on.length === 1 &&
+		on[0] === STATE &&
+		states.length > 0 &&
+		states.every((state) => ENDED.has(state))
+	);
+}
+
 /** A sense's line with one space between its unit and each term. */
 function spaced(said: string): string {
 	return said.trim().split(/\s+/u).join(" ");
