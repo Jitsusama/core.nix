@@ -16,11 +16,9 @@ import {
 	type Reading,
 	stopwatch,
 } from "../../../../lib/internal/carry/timings.ts";
-import { git } from "../../../support/git-fixture.ts";
 import {
 	bareOrigin,
-	cloneAt,
-	commit,
+	cloneAhead,
 	exec,
 	folder,
 	removeAll,
@@ -31,10 +29,11 @@ afterEach(() => removeAll(made));
 
 const QUEST = "QEST-20261217-TIMED1";
 
-/** A home with a clone of a fresh origin at `~/src/app`. */
+/** A home with a clone of a fresh origin at `~/src/app`, a commit ahead on a branch of its own. */
 async function homeWithTree() {
 	const home = folder(made, "home");
-	const tree = await cloneAt(await bareOrigin(made), join(home, "src", "app"));
+	const at = join(home, "src", "app");
+	const tree = await cloneAhead(await bareOrigin(made), at, "timed");
 	const into = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
 	return { home, tree, into };
 }
@@ -57,8 +56,6 @@ const written = (file: string): Record<string, unknown> =>
 describe("the time a carry's done file says its steps took", () => {
 	it("is each step's before the file's writing, in a quest's own too", async () => {
 		const { home, tree, into } = await homeWithTree();
-		await git(tree, "checkout", "-q", "-b", "topic");
-		await commit(tree, "work.txt", "unpushed\n");
 		const sessionFile = join(folder(made, "sessions"), "2026-12-17_s-t.jsonl");
 		writeFileSync(sessionFile, '{"type":"session","id":"s-t"}\n');
 
