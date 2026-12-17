@@ -744,8 +744,8 @@ impl<S: Store> daemon::Steers for Listed<S> {
         &self,
         _address: &str,
         _said: &Value,
-    ) -> impl Future<Output = Result<String, String>> + Send {
-        std::future::ready(Err(READS_ALONE.to_owned()))
+    ) -> impl Future<Output = Result<String, daemon::Refusal>> + Send {
+        std::future::ready(Err(daemon::Refusal::Refused(READS_ALONE.to_owned())))
     }
 
     fn update(&self, _machine: &str) -> impl Future<Output = Result<Value, String>> + Send {
