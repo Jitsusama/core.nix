@@ -1,7 +1,8 @@
 //! What the to-do daemon serves in version 1 of the shell's daemon
 //! interface (RSCH-20261029-0E8050, "Daemons: One Interface"), which
-//! daemon-serve speaks for every daemon: its kinds, and its two asks of its
-//! own, Joel's word on a to-do and on a look (acts.rs answers them).
+//! daemon-serve speaks for every daemon: its kinds, and its three asks of
+//! its own, Joel's word on a to-do and on a look, and the launcher's
+//! word that it drew a row (acts.rs answers them).
 
 use daemon_serve::asks::Domain;
 use serde_json::Value;
@@ -69,6 +70,31 @@ pub fn look_settled_of(said: &Value) -> Option<LookSettled> {
             look: field("look"),
             state: field("state"),
             how: said["how"].clone(),
+        }
+    })
+}
+
+/// The launcher's word that it drew the row of a to-do a session on
+/// another machine said: the to-do's identity, who says it and what
+/// its row shows, each as that to-do's record gives them in its acts'
+/// asks. One of the last two said in no words is kept as empty, which
+/// no to-do bears, so the word is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Drawn {
+    pub item: String,
+    pub of: String,
+    pub said: String,
+}
+
+/// The row drawn an ask says, if it's one:
+/// `{"ask": "drawn", "item", "of", "said"}`.
+pub fn drawn_of(said: &Value) -> Option<Drawn> {
+    (said["ask"] == "drawn").then(|| {
+        let field = |name: &str| said[name].as_str().unwrap_or("").to_owned();
+        Drawn {
+            item: field("item"),
+            of: field("of"),
+            said: field("said"),
         }
     })
 }
