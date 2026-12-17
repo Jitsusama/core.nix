@@ -212,8 +212,8 @@ impl<S: Store> Shared<S> {
         // since no line after says it: the quest's by a clause that
         // says no letter of the word, the taints' whole.
         let here = sprout::RefusedAt::Node;
-        if let Some(refused) = sprout::quest_refused(&asked, &self.realm) {
-            self.logs(|log| here.tell(sprout::RefusedAt::NO_QUEST, log));
+        if let Some((refused, said)) = sprout::quest_refused(&asked, &self.realm, &self.machine) {
+            self.logs(|log| here.tell(said, log));
             return Answer::Refused(refused);
         }
         // Held to what a sprout may name before who asks is read, so

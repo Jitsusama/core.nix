@@ -38,7 +38,7 @@ import {
 	dependenciesAsked,
 	workingsComplaint,
 } from "../in-his-name.ts";
-import { postedFacts, postingFor, postRefused } from "../posting.ts";
+import { notPosted, postedFacts, postingFor, postRefused } from "../posting.ts";
 import { queuesMerge } from "../queued.ts";
 import {
 	bodiesIn,
@@ -93,11 +93,17 @@ export async function planOrPublish(
 	if (!posting.may) {
 		if (!posts) return refuse(posting.why);
 		// What waits on their say is shown to them, on a row they press.
+		// A node yet to answer names no row, and the call is made again.
 		const shown =
 			posting.row === undefined
 				? undefined
 				: await shownOnRow(pi, posting.row, label, draft, ctx, signal);
-		return postRefused(GUARDS.reviewPublish.name, label, shown ?? posting.why);
+		return notPosted(
+			GUARDS.reviewPublish.name,
+			label,
+			posting,
+			shown ?? posting.why,
+		);
 	}
 	// What lands is written down for the person, whatever let it go.
 	// The approval is read now, since what lands leaves the draft.
@@ -390,10 +396,16 @@ export async function publishStack(
 				posting.row === undefined
 					? undefined
 					: await shownOnRow(pi, posting.row, change.label, one, ctx, signal);
-			return postRefused(
+			// A node yet to answer refused nothing, so the whole publish is
+			// made again and no change is sent apart.
+			const apart = posting.again
+				? ""
+				: " Publish the stack's other changes one at a time.";
+			return notPosted(
 				GUARDS.reviewPublish.name,
 				change.label,
-				`${node.ref}: ${shown ?? posting.why} Publish the stack's other changes one at a time.`,
+				posting,
+				`${node.ref}: ${shown ?? posting.why}${apart}`,
 			);
 		}
 		on.set(node.ref, postedFacts(posting));

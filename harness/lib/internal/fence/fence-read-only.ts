@@ -90,6 +90,47 @@ export const READ_ONLY = [
 	".local/share/systemd",
 	".local/share/pi-packages",
 	".local/share/pi-fence",
+	// The folder the quest backup keeps its local repository in
+	// (core.nix's quest-backup), with the lock each run takes beside
+	// it and the list of record versions the person read and cleared
+	// by hand. Its hourly unit asks git of that repository from outside
+	// every fence, with the person's sign-in to the remote, and git
+	// obeys what stands in a repository's folder, its settings and
+	// hooks among it: a fenced command that laid a hook there had it
+	// run as the person the next time the run moved a ref or pushed
+	// (the security desk's read, and its run of both in scratch, 16
+	// December 2026). A version a command added to the cleared list
+	// had a record held for a secret sent to the remote besides. The
+	// folder whole, not the repository by its name: the lock and the
+	// list lie beside it, the repository's name is a machine's to
+	// set, and the run makes a repository only where none stands, so
+	// one a command laid at that name first would be the one its git
+	// reads.
+	// What a session loses: `quest-backup back-up` and `quest-backup
+	// restore` typed in a fence, a dry run among them, end at the
+	// lock, which neither can make; the hourly run goes on as it did.
+	// In one machine's session logs of the week before this entry,
+	// 121,124 shell calls, none wrote there or ran the program; no
+	// fence is laid on that machine, and the machines that lay one
+	// were not counted.
+	// Made first where it is absent, so a command inside lays no
+	// repository of its own there, nor a link in its place: an empty
+	// folder, the person's alone, on a machine no backup runs on,
+	// which the run makes its repository inside as it would in one it
+	// made. As a folder: a link here has its holder, the home's whole
+	// data, bound read-only in its place, the quests' records with it,
+	// and what it leads to left as it was. Kept only at this name: a
+	// data folder that is itself a link, or one XDG_DATA_HOME names
+	// elsewhere, is not followed, nor is a repository a machine's
+	// settings name outside this folder. Not closed by this entry
+	// either: what a command laid there before it stays, since
+	// nothing sweeps it, until the backup's holder looks the folder
+	// over once from outside a fence; a session begun before it lays
+	// its fences without it until it ends; and reading stays open, so
+	// the records the repository holds plain are read by a fenced
+	// command still. The folder, never taken away from outside: a
+	// kept folder removed lets its mount go in every fence laid on it.
+	".local/share/quest-backup",
 	".local/state/nix",
 	".local/state/tec/toolchain",
 	".local/state/pi",

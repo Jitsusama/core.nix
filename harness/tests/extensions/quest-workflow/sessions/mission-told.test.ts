@@ -111,7 +111,33 @@ describe("what a session is told of its quest's mission", () => {
 		succeeded(await run({ action: "mission", note: purpose, until: UNTIL }));
 
 		expect(told()).toBe(
-			`${id}'s mission, as its README states it: "${purpose}"; done when "${UNTIL}". Stated by its cell. ${WEIGH} As stated it holds a document's id and a path, which nobody outside this cell can read: state it anew now in plain words that say what each is, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`,
+			`${id}'s mission, as its README states it: "${purpose}"; done when "${UNTIL}". Stated by its cell. ${WEIGH} As stated its purpose holds a document's id and a path, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving \`note\` the purpose in one sentence of at most 240 bytes, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`,
+		);
+	});
+
+	it("says which half holds the name, and what to give to say that half again", async () => {
+		const { run, told } = await loadedQuest();
+		succeeded(
+			await run({
+				action: "mission",
+				note: PURPOSE,
+				until: "merged, and K3STR1 told",
+			}),
+		);
+		const endAlone = told();
+		succeeded(
+			await run({
+				action: "mission",
+				note: "Mend `gates.ts`",
+				reason: "mend the gates file",
+			}),
+		);
+
+		expect(endAlone).toContain(
+			" As stated what ends it holds a cell's address, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving `until` what ends it in one sentence of at most 240 bytes, changing nothing",
+		);
+		expect(told()).toContain(
+			" As stated its purpose holds a path and code and what ends it holds a cell's address, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving `note` the purpose and `until` what ends it, each in one sentence of at most 240 bytes, changing nothing",
 		);
 	});
 
@@ -128,7 +154,7 @@ describe("what a session is told of its quest's mission", () => {
 		);
 
 		expect(told()).toMatch(
-			/and where it is not state it anew with `hypha mission`\. As stated it holds an id, which nobody outside this cell can read: /u,
+			/and where it is not state it anew with `hypha mission`\. As stated its purpose holds an id, which nobody outside this cell can read: /u,
 		);
 	});
 
