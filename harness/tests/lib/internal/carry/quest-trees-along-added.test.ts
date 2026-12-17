@@ -8,6 +8,7 @@
 import { mkdirSync, renameSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { ROOM_TREES_LINK } from "../../../../lib/internal/carry/arrival-place.ts";
 import {
 	type AlongPlaces,
 	questTreesAlong,
@@ -32,9 +33,12 @@ function machine(): AlongPlaces & { readonly added: string } {
 	return { ...alongMachine(made), added: folder(made, "added") };
 }
 
-/** A tree as a heavy provider cuts one under `at`'s home: a folder in ~/world/trees holding its checkout in src. */
+/** Where a room's sessions share their trees, as a home reaches it. */
+const SHARED = ROOM_TREES_LINK.join("/");
+
+/** A tree as a heavy provider cuts one under `at`'s home: a folder among the shared trees holding its checkout in src. */
 function heavy(at: AlongPlaces, name: string): string {
-	const path = join(at.home, "world", "trees", name);
+	const path = join(at.home, ...ROOM_TREES_LINK, name);
 	mkdirSync(join(path, "src", ".git"), { recursive: true });
 	return path;
 }
@@ -108,7 +112,7 @@ describe("a tree its hypha added", () => {
 			left: [
 				{
 					path: added,
-					why: "it lies at ~/src/app/.worktrees/added, where no machine puts a tree that arrives: one is taken by its name only at ~/world/trees, as a tree there or its src",
+					why: `it lies at ~/src/app/.worktrees/added, where no machine puts a tree that arrives: one is taken by its name only at ~/${SHARED}, as a tree there or its src`,
 				},
 			],
 		});

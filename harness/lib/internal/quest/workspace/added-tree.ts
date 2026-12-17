@@ -27,6 +27,11 @@
  * that added what stands there is named. `tree-adopt` writes none:
  * what it takes up may be the person's own checkout, which a README
  * line must not send anywhere.
+ *
+ * A tree that goes by this record is let go on the machine it left
+ * once its arrival is confirmed, as any tree a done file names is
+ * (`harness/lib/internal/carry/settle.ts`): that is meant, since the
+ * tree then stands whole where its hypha's sessions are.
  */
 
 import { createHash } from "node:crypto";

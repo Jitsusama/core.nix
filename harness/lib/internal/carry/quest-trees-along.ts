@@ -86,7 +86,7 @@ import {
 import { addedTreeDir, addedTreesRead } from "../quest/workspace/added-tree.ts";
 import { rostersRead, unreadRostersSaid } from "../session/host-holds.ts";
 import { treeRecordDir, treesHeldByNow } from "../work-records.ts";
-import { roomSharesPlace } from "./arrival-place.ts";
+import { ROOM_TREES_LINK, roomSharesPlace } from "./arrival-place.ts";
 import { doneFileOf, doneNames, readHandover, withinHome } from "./handover.ts";
 import { folderNamed, heldOnce } from "./held-once.ts";
 import { messageOf } from "./message.ts";
@@ -408,7 +408,7 @@ function whyNowhere(folder: string, home: string): string | undefined {
 	const named = withinHome(spelled, home);
 	return roomSharesPlace(named)
 		? undefined
-		: `it lies at ${named}, where no machine puts a tree that arrives: one is taken by its name only at ~/world/trees, as a tree there or its src`;
+		: `it lies at ${named}, where no machine puts a tree that arrives: one is taken by its name only at ~/${ROOM_TREES_LINK.join("/")}, as a tree there or its src`;
 }
 
 /**
