@@ -2909,7 +2909,12 @@ The lines are:
     mend it: ``<here>'s node answers <machine> no document of <id>:
     it holds none of it, or the hypha keeps its documents home. Its
     open view is answered to any cell: `mycelium hyphae show <id>
-    --open` ``. The log says which on that quest's line, and of
+    --open` ``. By its words from `it holds` to `home` a worker
+    machine's node knows the answering machine has none to give,
+    and asks the machines beside it
+    ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)),
+    so they aren't reworded without that end's read. The log says
+    which on that quest's line, and of
     an ask that names no hold that it named none. A no is refused
     in one line, the same whether
     that machine holds the quest or not: ``<here> reads a quest to

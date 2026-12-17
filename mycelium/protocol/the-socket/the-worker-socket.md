@@ -1219,6 +1219,12 @@ machine's build, so neither is reworded without the other end's read.
 A node reads each, and the link's own refusal of an ask it is too old
 to carry, with `hypha` in the place of `quest` too, ahead of any end
 that writes it so.
+It says nothing of the quest either where it says it has no document
+of it to give, in a refusal that holds the words
+`it holds none of it, or the hypha keeps its documents home`
+([A Link](../a-link.md#a-link), `Hypha`), which that machine's build
+writes too: the realm bounds a read, and a machine beside may hold
+what the machine hung from doesn't.
 What that machine answers or refuses of the
 quest is taken where it comes before theirs, or by when theirs is
 looked at. Once they are asked, the first of them to answer the
@@ -1256,9 +1262,11 @@ it hangs from was asked nothing: no link reaches it, as while it sleeps,
 is held off, was never heard or redials; this machine's own link
 refused for it, since nothing proves that link is its, or the link or
 that machine's mycelium is too old for a quest's ask; or the node
-hangs from none. Only a machine that declares itself a worker does so,
-and none while the record of what a machine it links was given can't
-be looked at. Each machine a link here reaches but that one is tried
+hangs from none. It asks them too where that machine says it has no
+document of the quest to give, in the words above: any other refusal
+of that machine's stands. Only a machine that declares itself a
+worker does so, and none while the record of what a machine it links
+was given can't be looked at. Each machine a link here reaches but that one is tried
 in the order of their names: eight are out at once, the next asked as
 one of those answers or refuses, and thirty-two are asked at most, all
 within the ninety seconds that began as the machine hung from was
@@ -1306,8 +1314,22 @@ A worker machine that hangs from no machine says
 `this node's index holds no <id>, and it hangs from no machine` ahead
 of those words, and where none was asked it answers as a node no link
 reaches does. Where the machine a worker machine hangs from answers,
-refuses, or takes the ask and says nothing, that stands, and no machine
-beside hears of the quest but one the record names.
+refuses in any other words, or takes the ask and says nothing, that
+stands, and no machine beside hears of the quest but one the record
+names.
+
+A round of the machines beside that ended with none of them answering
+the quest, and neither they nor the machine hung from saying to
+`ask again`, found none to hold it, and the node remembers that for a
+minute, in memory alone, of the last sixty-four such quests. An ask
+for the quest inside that minute asks the machine hung from alone, so
+an asker that asks over and over for an id nobody holds costs the
+machines beside one round a minute. Where that machine answers
+nothing then, the refusal ends
+`; and no machine beside it is asked for this quest yet: none of those
+asked for it within the last minute held it. Ask again once that
+minute is out`, which is no word to ask again at once. A worker
+machine that hangs from none keeps no such memory.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as

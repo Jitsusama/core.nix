@@ -19,7 +19,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::reader::Reader;
+use super::reader::{NONE_HELD, Reader};
 use super::{
     Answering, Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached,
 };
@@ -219,14 +219,14 @@ fn kept_from(here: &str) -> String {
 /// documents home ([`kept_home`]): what is so, which names no share,
 /// since none would mend it, and the call any cell is answered by.
 /// It tells the two apart no more than the view that call reads
-/// does. The quest is named as it was asked for: the book is asked
-/// only of an id shaped as a quest's ([`reads_as_here`]).
+/// does, in the words a worker's node knows it by ([`NONE_HELD`]).
+/// The quest is named as it was asked for: the book is asked only
+/// of an id shaped as a quest's ([`reads_as_here`]).
 fn no_document(between: &Between, quest: &str) -> String {
     let Between { here, other } = between;
     format!(
-        "{here}'s node answers {other} no document of {quest}: it holds none of it, or the \
-         hypha keeps its documents home. Its open view is answered to any cell: `mycelium \
-         hyphae show {quest} --open`"
+        "{here}'s node answers {other} no document of {quest}: {NONE_HELD}. Its open view is \
+         answered to any cell: `mycelium hyphae show {quest} --open`"
     )
 }
 

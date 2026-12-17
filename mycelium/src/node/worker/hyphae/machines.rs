@@ -13,7 +13,7 @@ use std::time::Duration;
 use super::super::super::hyphae::{Hyphae, KIND};
 use super::MOST_BESIDE;
 use crate::link::NO_QUEST_ASKED;
-use crate::link::starts::{AskedFor, Asks, QUEST_ANSWERED_WITHIN, Unsent};
+use crate::link::starts::{AskedFor, Asks, NONE_HELD, QUEST_ANSWERED_WITHIN, Unsent};
 use crate::wire::{Document, Hypha, Response};
 
 /// What a refusal says after why the machine a node hangs from said
@@ -61,6 +61,44 @@ const MOST_UNNAMED: usize = 32;
 /// them is one the maker said was given the quest.
 pub(super) const NOR_PROVEN: &str =
     "; nor did any machine beside it that a link here proves answer for it: ";
+
+/// What a refusal ends with where the machines beside were asked
+/// for the quest a round ago that found none to hold it, and are
+/// asked for it by no ask yet ([`rounded`]). It ends on when to
+/// ask, and not on the word an asker takes to ask again at once,
+/// which would be for the same answer.
+const NOR_LATELY: &str = "; and no machine beside it is asked for this quest yet: none of those \
+                          asked for it within the last minute held it. Ask again once that minute \
+                          is out";
+
+/// Whether `refusal` is a machine's own word that it has no
+/// document of the quest to give ([`NONE_HELD`]), said to a session
+/// its book reads as one there: the quest is as unanswered as with
+/// that machine asleep, and another machine may hold it.
+fn none_held(refusal: &str) -> bool {
+    refusal.contains(NONE_HELD)
+}
+
+/// What a reader is told where no machine answered a quest, `why`
+/// being how each asked said so, and what the node remembers of it
+/// in `hyphae`.
+///
+/// A round that asked the machines beside ([`far`], [`unnamed`])
+/// and ended with none of them, nor the machine the node hangs
+/// from, saying to ask again found none to hold the quest, and is
+/// remembered so a while. `lately` says such a round is remembered
+/// of `quest` still: none of those machines was asked this time,
+/// and the refusal ends saying so.
+pub(super) fn rounded(hyphae: &Hyphae, quest: &str, lately: bool, why: String) -> String {
+    if lately {
+        return format!("{why}{NOR_LATELY}");
+    }
+    let beside = why.contains(NOR_BESIDE) || why.contains(NOR_PROVEN);
+    if beside && !says_again(&why) {
+        hyphae.unheld.found_none(quest);
+    }
+    why
+}
 
 /// How a link here too old to be asked for a hypha is refused
 /// ([`crate::link::carried`]), which says nothing of the hypha: as a
@@ -361,11 +399,12 @@ impl Unanswered {
 
 /// What the machine `lender`, which this node hangs from, answers
 /// for the quest, the document and the asker `asked` names in that
-/// order; and where it was asked nothing ([`heard`]) and this node
-/// is a `worker` that may ask them, what the machines beside it answer
-/// ([`unnamed`]), all within the one wait a quest's ask has, which
-/// begins here as `lender` is asked. `worker` is found only where
-/// `lender` was asked nothing.
+/// order; and where it was asked nothing ([`heard`]), or says it
+/// has no document of the quest to give ([`none_held`]), and this
+/// node is a `worker` that may ask them, what the machines beside
+/// it answer ([`unnamed`]), all within the one wait a quest's ask
+/// has, which begins here as `lender` is asked. `worker` is found
+/// only where `lender` gave no word that stands.
 ///
 /// # Errors
 ///
@@ -381,15 +420,22 @@ pub(in super::super) async fn hung_then_beside<'by>(
     let asked = (quest, document, held);
     let began = tokio::time::Instant::now();
     let said = asks.hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
-    match heard(said.await) {
-        Ok(said) => answered(lender, asked.0, said).map_err(|why| (why, Unanswered::NONE)),
-        Err(why) if !worker.await => Err((why, Unanswered::NONE)),
-        // That machine was asked nothing, and no record names
-        // another a link here reaches.
-        Err(why) => unnamed(asks, (Some(lender), &[]), asked, began)
-            .await
-            .map_err(|none| (why, none)),
+    // Why that machine's word of the quest doesn't stand: it was
+    // asked nothing, or has no document of the quest to give.
+    let why = match heard(said.await) {
+        Ok(Err(why)) if none_held(&why) => why,
+        Ok(said) => {
+            return answered(lender, asked.0, said).map_err(|why| (why, Unanswered::NONE));
+        }
+        Err(why) => why,
+    };
+    if !worker.await {
+        return Err((why, Unanswered::NONE));
     }
+    // No record names another machine a link here reaches.
+    unnamed(asks, (Some(lender), &[]), asked, began)
+        .await
+        .map_err(|none| (why, none))
 }
 
 /// What the machines beside this one answer for the quest, the
@@ -529,7 +575,8 @@ fn heard(said: Result<crate::wire::Reply, Unsent>) -> Result<crate::wire::Reply,
 /// ran out), where it or its link says it can't answer now and to
 /// `ask again`, where its link here is too old to carry a quest's
 /// ask, where its link's own end asks it no quest ([`NO_QUEST_ASKED`]),
-/// and where it answers no quest at all ([`ANSWERS_NONE`]).
+/// where it answers no quest at all ([`ANSWERS_NONE`]), and where
+/// it says it has no document of the quest to give ([`none_held`]).
 /// Then the quest is as unanswered as with that machine asleep, so
 /// the machines beside are asked.
 fn lenders(
@@ -539,7 +586,7 @@ fn lenders(
 ) -> Result<Result<(String, Hypha), String>, String> {
     match said {
         Err(unsent) => Err(unsent.why),
-        Ok(Err(why)) if says_again(&why) || asked_nothing(&why) => Err(why),
+        Ok(Err(why)) if says_again(&why) || asked_nothing(&why) || none_held(&why) => Err(why),
         Ok(Err(why)) if ANSWERS_NONE.iter().any(|none| why.ends_with(none)) => Err(why),
         Ok(said) => Ok(answered(lender, quest, said)),
     }

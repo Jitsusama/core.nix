@@ -50,8 +50,9 @@
 //! as an index could list one, is asked of it, and the log names a
 //! quest only once that machine has answered for it.
 //!
-//! Where that machine can't be asked or can't answer now, or says
-//! nothing for a while, the machines beside this one are asked too
+//! Where that machine can't be asked or can't answer now, says it
+//! has no document of the quest to give, or says nothing for a
+//! while, the machines beside this one are asked too
 //! ([`far`]): only those a
 //! link here reaches that this machine's own record, the word of the
 //! machine that made it, says were given the quest ([`beside`]). Any
@@ -66,8 +67,10 @@
 //! quest under one it was given from the room that holds it.
 //!
 //! A room whose record names no machine for a quest, and that can't
-//! ask the machine it hangs from at all, asks the machines beside it
-//! that a link here reaches ([`unnamed`]): a room that never heard
+//! ask the machine it hangs from at all or is told by it that it
+//! has no document of the quest to give, asks the machines beside it
+//! that a link here reaches ([`unnamed`]), and none of them again
+//! for a minute where they held none ([`rounded`]): a room that never heard
 //! the machine that made it keeps no record, and one whose maker
 //! sleeps keeps none of a quest given since. That machine can't be
 //! asked where no link reaches it, where the link's own end asked it
@@ -109,7 +112,7 @@ pub(super) mod chemosense;
 pub(super) mod machines;
 
 use machines::{
-    NOR_BESIDE, NOR_COPY, NOR_PROVEN, far, hung_then_beside, unnamed, view_or_copy, views,
+    NOR_BESIDE, NOR_COPY, NOR_PROVEN, far, hung_then_beside, rounded, unnamed, view_or_copy, views,
 };
 
 /// The most records one page lists, the first by id.
@@ -509,7 +512,10 @@ async fn elsewhere<S: Store>(
     } else {
         Vec::new()
     };
-    let (beside, unlooked) = if viewed {
+    // No machine beside is asked for a quest a round of them found
+    // none to hold a while ago: the lender alone, as for a view.
+    let lately = !viewed && shared.hyphae.unheld.lately(quest);
+    let (beside, unlooked) = if viewed || lately {
         (Vec::new(), true)
     } else {
         beside(shared, lender, quest, &by).await
@@ -540,7 +546,7 @@ async fn elsewhere<S: Store>(
     } else {
         far(&shared.asks, (lender, &beside), whole, BESIDE_AFTER).await
     };
-    let read = read.map_err(|why| unheld(&why))?;
+    let read = read.map_err(|why| unheld(&rounded(&shared.hyphae, quest, lately, why)))?;
     // Nothing else answered for a view's word is one: no view comes to
     // more than a link writes, so none is said too long to.
     if viewed && !matches!(read.1.document, Some(Document::Open(_))) {
