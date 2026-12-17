@@ -9,14 +9,16 @@
 # provider itself ran is written: each URL asked here, as `curl`, its
 # method and the URL, split by tabs.
 #
-# It takes only the words the provider asks curl with: no curlrc, its
-# config on its input, HTTPS alone, a bound on each answer, the status
-# written after each body on a line of its own that ends ` answered`,
-# and for a POST the JSON content type and a body. As Compute Engine's
-# API does, it says an error's body on many lines though asked for one,
-# and every body so while $API_PRETTY is set. Any other word is refused, as is a
-# header in its words, where a token would be read by any process: the
-# token comes in the config on its input, one line, and any but
+# It takes only the words the provider asks curl with, and refuses an
+# ask that leaves one of them out: no curlrc, its config on its input,
+# nothing said but errors, no globbing, HTTPS alone, a bound on the
+# connect and on each answer, the status written after each body on a
+# line of its own that ends ` answered`, and for a POST the JSON
+# content type and a body. As Compute Engine's API does, it says an
+# error's body on many lines though asked for one, and every body so
+# while $API_PRETTY is set. Any other word is refused, as is a header
+# in its words, where a token would be read by any process: the token
+# comes in the config on its input, one line, and any but
 # stand-in-api-token.sh's is answered 401.
 #
 # - `GET instances/NAME` says the VM's id, status, boot disk, the
@@ -31,16 +33,17 @@
 #   with the cloud's refusal as its error where it refused; a start
 #   whose answer is lost ($START_ANSWER_LOST) starts the VM and answers
 #   nothing, ending 28 as a curl cut off does.
-# - `POST instances/NAME/setLabels` lays the labels its body holds past
-#   those the VM has, where the body holds each the VM has and their
-#   fingerprint as last read; else 412, or 400 of a body that would
-#   drop one.
+# - `POST instances/NAME/setLabels` lays the labels its body holds that
+#   the VM lacks or holds with another value, where the body names
+#   each the VM has and their fingerprint as last read; else 412, or
+#   400 of a body that would drop one.
 # - `POST operations/NAME/wait` says the operation done, or, the first
 #   time while $OP_RUNS_ONCE names a file that isn't there, running
 #   still, making the file.
 # - An ask whose method and path match $API_SILENT is never heard and
-#   answered nothing, ending 28; one matching $API_UNAVAILABLE is
-#   answered 503, and one matching $API_REFUSES 400, neither heard.
+#   answered nothing, ending 28 and saying so on its error output as
+#   curl does; one matching $API_UNAVAILABLE is answered 503, and one
+#   matching $API_REFUSES 400, neither heard.
 #
 #   bash stand-in-curl.sh --disable --config - WORD... URL...
 set -euo pipefail
@@ -57,16 +60,21 @@ refuse() {
 [[ "${1:-} ${2:-} ${3:-}" = "--disable --config -" ]] ||
   refuse "asked $*, not with no curlrc and its config on its input"
 shift 3
-method=GET data='' with_data='' wrote='' urls=()
+method=GET data='' with_data='' wrote='' urls=() given=' '
 while (($#)); do
   case $1 in
-  --silent | --globoff) shift ;;
+  --silent | --show-error | --globoff)
+    given+="$1 "
+    shift
+    ;;
   --proto)
     [[ "${2:-}" = '=https' ]] || refuse "asked over ${2:-nothing}, not HTTPS alone"
+    given+="$1 "
     shift 2
     ;;
   --connect-timeout | --max-time)
-    [[ "${2:-}" =~ ^[0-9]+$ ]] || refuse "asked with $1 ${2:-}, which bounds nothing"
+    [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || refuse "asked with $1 ${2:-}, which bounds nothing"
+    given+="$1 "
     shift 2
     ;;
   --write-out)
@@ -94,6 +102,9 @@ while (($#)); do
   esac
 done
 [[ "${wrote}" = '\n%{http_code} answered\n' ]] || refuse "asked to write ${wrote:-nothing} after each answer"
+for word in --silent --show-error --globoff --proto --connect-timeout --max-time; do
+  [[ "${given}" = *" ${word} "* ]] || refuse "asked without ${word}, which every ask of the provider's has"
+done
 ((${#urls[@]})) || refuse "asked of no URL"
 config=$(cat)
 
@@ -168,6 +179,7 @@ for url in "${urls[@]}"; do
   fi
   if [[ -n "${API_SILENT:-}" && "${method} ${rest}" =~ ${API_SILENT} ]]; then
     answer 000 ''
+    printf 'curl: (28) Operation timed out\n' >&2
     silent=yes
     continue
   fi
@@ -218,6 +230,7 @@ for url in "${urls[@]}"; do
       operation "${verb}"
     elif [[ "${verb}" = start && -n "${START_ANSWER_LOST:-}" ]]; then
       answer 000 ''
+      printf 'curl: (28) Operation timed out\n' >&2
       silent=yes
     else
       operation "${verb}" "$(tr '\n' ' ' <"${said}")"
@@ -229,11 +242,11 @@ for url in "${urls[@]}"; do
     has=$(labels_of "${name}")
     if ! jq -e --arg fingerprint "$(fingerprint_of "${name}")" '.labelFingerprint == $fingerprint' <<<"${data}" >/dev/null 2>&1; then
       answer 412 "$(error 412 "Labels fingerprint either invalid or resource labels have changed")"
-    elif ! jq -e --argjson has "${has}" '.labels as $new | $has | to_entries | all(.[]; $new[.key] == .value)' <<<"${data}" >/dev/null 2>&1; then
+    elif ! jq -e --argjson has "${has}" '.labels as $new | $has | keys | all(.[]; . as $key | $new | has($key))' <<<"${data}" >/dev/null 2>&1; then
       answer 400 "$(error 400 "the body would drop a label the VM has")"
     else
       mkdir -p "${beside}"
-      jq -r --argjson has "${has}" '[.labels | to_entries[] | select($has[.key] == null) | "\(.key)=\(.value)"] | join(",")' \
+      jq -r --argjson has "${has}" '[.labels | to_entries[] | select($has[.key] != .value) | "\(.key)=\(.value)"] | join(",")' \
         <<<"${data}" >>"${beside}/${name}.labels"
       operation setLabels
     fi
