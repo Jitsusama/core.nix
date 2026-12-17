@@ -192,7 +192,8 @@ impl Naming {
 /// Why a command that isn't pi reopening a session is named for none.
 const NOT_PI: &str = "a command named for a hold is pi, --session and a session's bare id or \
                       its record's whole path, then at most the model it runs (--model, \
-                      --models, --provider, --thinking, each with one word): what the hold \
+                      --models, --provider, --thinking, each with one word) and, last, \
+                      --harness-tree and a harness folder's whole path: what the hold \
                       starts within was chosen for that program and no other";
 
 /// What the name of a session's record ends in, as pi writes one:
@@ -208,6 +209,12 @@ const MODEL_FLAGS: [&str; 4] = ["--model", "--models", "--provider", "--thinking
 /// pattern, so it alone holds `,`, between them, and `*`.
 const LISTS_MODELS: &str = "--models";
 
+/// The flag a session named again may be given last, once, with a harness folder's whole
+/// path, which a cloud machine's launcher takes from pi's words to load that harness, so a
+/// session reloaded onto a tree of its harness starts again on it (60I7EB 6856e251; KP0L6A
+/// 5797b36e). The node reads nothing there; a launcher that doesn't take it hands it to pi.
+const HARNESS_TREE: &str = "--harness-tree";
+
 /// Whether `command` is pi, named bare, reopening one session and doing
 /// nothing more: `pi --session` and the session's bare id, of letters,
 /// digits, `-` and `_`, or its record's whole path, which opens with
@@ -219,7 +226,8 @@ const LISTS_MODELS: &str = "--models";
 /// and `._-/:`, opening with none of `-`, `/` and `.`, and holding
 /// neither `..` nor `//`. Where it lists models ([`LISTS_MODELS`])
 /// it is such names parted by `,`, each judged so by itself, and
-/// each may hold `*`. An
+/// each may hold `*`; and last, once, [`HARNESS_TREE`] and a whole path, judged as a
+/// record's is but for how it ends. An
 /// extension (`-e`), approving its own asks (`-a`), a prompt, a
 /// shell or `env` before it, or pi by a path each loads or runs what
 /// its asker chose within what the hold's launcher was chosen to
@@ -258,21 +266,24 @@ fn reopens_a_session(command: &[String]) -> bool {
         }
     };
     let bare = |word: &str| of(word, b"-_") && !word.starts_with('-');
+    let whole = |word: &str| {
+        word.starts_with('/') && of(word, b"-_./") && !word.contains("..") && !word.contains("//")
+    };
     let recorded = |word: &str| {
         let named = word.strip_suffix(RECORD);
-        word.starts_with('/')
-            && of(word, b"-_./")
-            && !word.contains("..")
-            && !word.contains("//")
-            && named.is_some_and(|path| !path.ends_with('/'))
+        whole(word) && named.is_some_and(|path| !path.ends_with('/'))
+    };
+    let (pairs, odd) = model.as_chunks::<2>();
+    let (pairs, tree) = match pairs {
+        [rest @ .., [flag, word]] if flag == HARNESS_TREE => (rest, Some(word)),
+        _ => (pairs, None),
     };
     program == "pi"
         && flag == "--session"
         && (bare(session) || recorded(session))
-        && model.as_chunks::<2>().1.is_empty()
-        && model
-            .as_chunks::<2>()
-            .0
+        && odd.is_empty()
+        && tree.is_none_or(|word| whole(word))
+        && pairs
             .iter()
             .all(|[flag, word]| MODEL_FLAGS.contains(&flag.as_str()) && named(flag, word))
 }
