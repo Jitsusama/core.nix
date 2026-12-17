@@ -21,7 +21,7 @@
 import { isHyphaId } from "../internal/quest/creation/id.ts";
 import { isRecord } from "../internal/record.ts";
 import { hearAt } from "./node.ts";
-import { cutWhole, oneLine } from "./one-line.ts";
+import { cutWhole, isName, oneLine } from "./one-line.ts";
 
 /**
  * How long the node has to answer. It waits up to ten seconds for a
@@ -76,7 +76,14 @@ export type HyphaText = { readonly said: string } | { readonly kept: string };
 
 /** What asking a node for a quest comes to. */
 export type Hypha =
-	| { readonly record: HyphaRecord; readonly document?: HyphaText }
+	| {
+			readonly record: HyphaRecord;
+			readonly document?: HyphaText;
+			/** The machine whose record it is; none where it is the node's own. */
+			readonly from?: string;
+			/** The machine asked first that said nothing, `from` holding a copy. */
+			readonly asked?: string;
+	  }
 	/** The node's own words for why not, on one line. */
 	| { readonly refused: string }
 	/** No node answered, or what answered can't be read. */
@@ -189,7 +196,13 @@ export function hyphaFrom(line: string, quest: string): Hypha {
 		return { unanswered: `its node's answer held no record of ${quest}` };
 	}
 	const document = textIn(ok.document);
-	return { record, ...(document ? { document } : {}) };
+	const { from, asked } = ok;
+	return {
+		record,
+		...(document ? { document } : {}),
+		...(typeof from === "string" && isName(from) ? { from } : {}),
+		...(typeof asked === "string" && isName(asked) ? { asked } : {}),
+	};
 }
 
 /**
