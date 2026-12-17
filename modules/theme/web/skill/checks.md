@@ -350,7 +350,11 @@ does.
   widest line is under 35 characters (under 25 below 1024 px wide). Any is a
   column too narrow: "only a few words of text in a row is shit"
   (2026-10-20). A change that raises the count doesn't ship.
-- **No long lines.** No line of prose over 75 characters.
+- **No long lines.** No column of prose is wider than the kit's
+  `--measure`, 36em. A full line of Fraunces there averages 78
+  characters, inside the 45 to 80 `rulings.md` holds prose to, and a
+  line of narrow letters runs a few past 80, so judge the column's
+  width and never its longest line.
 - **Nothing overlaps.** For every text node, take its line boxes with a
   `Range` and check none crosses another's or leaves its container; every
   `scrollWidth` is at most its `clientWidth` where it doesn't scroll on

@@ -43,10 +43,15 @@ Type is the main material: most of what made the loved sites sing.
 - **Reading text is soft and quiet**: Fraunces at weight 380, "SOFT" 50,
   "WONK" 0, 17 to 19.5 px on a line of about 1.6, oldstyle figures in
   running text. Slack Water reads in Newsreader. Either way it's a serif.
+  The kit sets it a little larger, 18 to 20 px (`craft.md`, Type Steps),
+  and a new page takes the kit's.
 - **Mono is furniture, small and tracked**: eyebrows, numerals, dates,
   labels and figures that are data, at 0.66 to 0.82 rem, often uppercase
   with 0.14 to 0.24 em of tracking, in the tint or muted. It never sets a
-  heading, a row's title written in words, or a paragraph.
+  heading, a row's title written in words, or a paragraph. The bottom
+  of that range is how the loved sites were built and no longer passes:
+  0.66 rem is 10.6 px, and no text goes under 12 px now (`floor.js`). A
+  new page's label takes the kit's small step.
 - **Figures that are results are display numbers**: lining and tabular,
   large, with the unit small, italic and in the tint ("23.6/s").
 - **Rank by voice and weight before size**: roman against italic, cream

@@ -24,3 +24,8 @@ that is how those sites stood, and he has since turned staggered widths
 down. A site modelled on one sets its words, its tables, its drawings and
 its rows on one column, the kit's measure; a head's centred lines are
 composed on its axis and stay.
+
+Read each example's smallest sizes through the floor too. The Ledger
+set its mono labels from 0.66rem, which is 10.6 px: that is how it
+stood, and no text goes under 12 px now (`../floor.js`). A site modelled
+on one takes the kit's steps (`../craft.md`, Type Steps).
