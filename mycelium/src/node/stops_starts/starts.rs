@@ -38,7 +38,7 @@ use super::super::demand::{UNREAD, names_a_machine};
 use super::super::{Shared, still_asked};
 use super::acts::{self, ASKED_AGAIN_AFTER, Acting};
 use super::armed::{ARMED, May, Outside};
-use super::left::Leaving;
+use super::left::{self, Leaving};
 use super::needs::{Asks, Need};
 use super::timed::{self, Timed};
 use super::{Line, keep_as};
@@ -458,19 +458,27 @@ impl<S: Store> Shared<S> {
         };
         let begins = |one: &str| asking.begin(one, now);
         let all = to_start(may, &others, &names, said_at);
+        let tainted = self.demand.tainted();
+        let gone = starting.leaving.due(now);
+        let all = left::before(gone, (&others, &tainted), all);
         let Some(machine) = due_start(line, may, &all, &up, begins) else {
             return;
         };
-        let by = if names.contains(&machine) {
-            said!("asks to start {machine}, which it stopped by a look and root armed it for");
-            By::Look
-        } else {
-            said!(
+        let by = By::of(&machine, &names, &others);
+        match by {
+            By::Look => {
+                said!("asks to start {machine}, which it stopped by a look and root armed it for");
+            }
+            By::Provider => said!(
                 "asks to start {machine}, which its provider says is stopped and root armed \
                  it for"
-            );
-            By::Provider
-        };
+            ),
+            By::Left => said!(
+                "asks to start {machine}, which another stopped and root armed it for: none \
+                 of its records has held it for twenty minutes or more, and the last said \
+                 this node made it"
+            ),
+        }
         let asked = (machine.clone(), may.get(&machine).cloned().flatten(), by);
         let held = (asking.clone(), starting.started.clone());
         tokio::spawn((self.clone()).asks_start(asked, held, folder.to_owned()));
