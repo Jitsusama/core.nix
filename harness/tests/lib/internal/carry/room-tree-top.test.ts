@@ -32,7 +32,7 @@ describe("the top of a tree an arrival makes on a room", () => {
 		const { whole, tree } = await arriveOn(made, room, from);
 
 		expect(whole, "the arrival is whole").toBe(true);
-		expect(tree, "nothing is said shut").not.toHaveProperty("shut");
+		expect(tree, "nothing is said shut").not.toHaveProperty("topShut");
 		expect(modeOf(join(room.trees, "app")).toString(8)).toBe("711");
 	});
 

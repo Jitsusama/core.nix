@@ -124,7 +124,7 @@ type Made =
 			/** Why the folder its `src` lies in bears no mark of its hypha. */
 			readonly unmarked?: string;
 			/** Why its top couldn't be laid for another account to enter. */
-			readonly shut?: string;
+			readonly topShut?: string;
 	  }
 	| {
 			readonly did: "fetched";
@@ -359,13 +359,13 @@ export async function roomTree(
 			hypha === undefined || !own ? undefined : markFolder(into, hypha);
 		// Its top, that folder or the tree itself, is laid for the node's
 		// account to stand in (tree-top.ts).
-		const shut = own
+		const topShut = own
 			? topLaid(into, folder, undefined, madeFolder)
 			: topLaid(into, folder, basename(path), true);
 		return {
 			did: "cloned",
 			...(unmarked === undefined ? {} : { unmarked }),
-			...(shut === undefined ? {} : { shut }),
+			...(topShut === undefined ? {} : { topShut }),
 			...(settling?.unsure === undefined ? {} : { unsure: settling.unsure }),
 			...(settling?.asked === undefined ? {} : { asked: settling.asked }),
 			...(kept === undefined ? {} : { earlier: kept }),
