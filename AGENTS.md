@@ -189,7 +189,10 @@ isn't weighed at the merge, `ready` commits in the asking tree only where its as
 on a branch other than main, asked from its top, with nothing uncommitted and no run
 going, where the merge clashes nowhere and writes over no file that isn't committed,
 it merges origin's main in, starts the run at the head that makes and pushes
-nothing (`tools/merge-net/src/ready/brought.rs`).
+nothing (`tools/merge-net/src/ready/brought.rs`). For any head whose `needs` named a VM
+test that keeps no pass at it and one at an earlier commit of the same change, it
+evaluates that test at both, to say whether the pass stands at the head
+(`tools/merge-net/src/ready/carried/before.rs`).
 
 Prove a change with the cheapest check that shows it while editing, and run
 everything once, before pushing, never after each edit:

@@ -5,9 +5,12 @@
 //! change by what `ready` says, so the tests are held here.
 //!
 //! A pass is a line nix-offload kept for the commit (`passed.rs` there),
-//! and only the commit being merged counts: round 2 of #8124 found a
-//! pass at an earlier commit of the same change read for a rebased
-//! head, whose tests never ran on what merged.
+//! and one kept for the commit being merged counts. Round 2 of #8124
+//! found a pass at an earlier commit of the same change read for a
+//! rebased head, whose tests never ran on what merged: such a pass
+//! counts only for a test nix builds at the head as the very
+//! derivation it is at that commit, the same build
+//! (`carried/before.rs`).
 //! A test named to run whole is passed by its whole check, built at a
 //! clean tree. One named for the subtests that reach the change is
 //! passed by that too, or by subtests of it sent with `run-subtests`,
@@ -39,7 +42,8 @@
 //! moved and keeps a pass only when all of it passes, and one
 //! nix-offload replayed onto a main a lent builder keeps is kept under
 //! the replay's commit, which isn't the commit merged (round 2 of
-//! #8135); a machine no builder is lent to replays none.
+//! #8135) and counts as an earlier commit of the change does; a
+//! machine no builder is lent to replays none.
 
 use std::fmt::Write as _;
 use std::fs;
@@ -277,7 +281,8 @@ fn refusal(commit: &str, owed: &Owed, root: &Path) -> String {
              builds it whole, excuses a failure in those alone and keeps its pass. That \
              run builds every VM test the change moved and keeps a pass only when all of \
              it passes; where nix-offload says it replayed the change, the pass is kept \
-             under the replay's commit, which ready doesn't read.",
+             under the replay's commit, which counts as an earlier commit of the change \
+             does.",
             owed.whole.join(" ")
         );
     }
@@ -345,8 +350,10 @@ pub fn ungated(root: &Path, commit: &str) -> String {
 /// run again at a head behind main would check it against the same old
 /// base, so its writer takes main in first: on the head that makes,
 /// `ready` starts the run again itself, which builds only what main
-/// moved, and a pass of a VM test kept at this head speaks for none at
-/// that one. Nothing else takes it there: until 7 December such a head
+/// moved, and a pass of a VM test kept before that head stands at it
+/// only where nix builds the test there as it did where it passed
+/// (`carried/before.rs`).
+/// Nothing else takes it there: until 7 December such a head
 /// boarded a merge train as it stood, and each waited on every other
 /// aboard. No answer is kept here, since the head that takes main in
 /// keeps the one line its change counts (`answers.rs`).
@@ -355,8 +362,10 @@ pub fn behind(commit: &str, main: &str, checked: &str, shared: &[String]) -> Str
         "the same change passed at {}, but origin's main, {}, has since moved {}, which its \
          run didn't see; take origin/main in at {}, by a merge or a rebase, push, and ask \
          merge-net ready of that head, which runs changed-checks again there for what main \
-         moved; a VM test merge-net needs names passes only at the head merged, so each \
-         runs at that head too",
+         moved; a VM test merge-net needs names keeps its pass at an earlier commit of \
+         the change only where nix builds it at that head as at that commit, which ready \
+         asks on a machine that builds its own checks, and each other runs at that head \
+         too",
         short(checked),
         short(main),
         super::plainly(&shared.join(", ")),
@@ -385,7 +394,10 @@ mod tests {
             "origin's main, bbbbbbbbbbbb, has since moved docs/testing.md, flake .nix,",
             "take origin/main in at aaaaaaaaaaaa, by a merge or a rebase, push, and ask \
              merge-net ready of that head",
-            "a VM test merge-net needs names passes only at the head merged",
+            "a VM test merge-net needs names keeps its pass at an earlier commit of the \
+             change only where nix builds it at that head as at that commit, which ready \
+             asks on a machine that builds its own checks, and each other runs at that \
+             head too",
         ] {
             assert!(
                 said.contains(holds),
@@ -610,7 +622,7 @@ mod tests {
             "changed-checks --build at the clean tree",
             "excuses a failure in those alone and keeps its pass",
             "keeps a pass only when all of it passes",
-            "under the replay's commit, which ready doesn't read",
+            "under the replay's commit, which counts as an earlier commit of the change does",
             "/var/lib/nix-offload-passed/COMMIT where it runs the keeper",
             "else passed/COMMIT in nix-offload's state folder",
             "to the file /state/passed-elsewhere/0123456789abcdef here, making its folder",

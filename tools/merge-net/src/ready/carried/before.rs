@@ -1,15 +1,46 @@
 //! Whether a VM test's pass kept at an earlier commit of the same
-//! change stands at the head: the seams it is asked through, which
-//! let no such pass stand yet.
+//! change stands at the head.
+//!
+//! `ready` asked for each VM test's pass at the head alone: round 2
+//! of #8124 found a pass at an earlier commit read for a rebased
+//! head, whose tests never ran on what merged. On 17 December a
+//! change whose two VM tests had passed whole took main in, as
+//! `ready` told it to once main's list named more tests for its
+//! files (#13742), and both ran whole again, 45 minutes, with nix
+//! never asked whether main had moved what either is built from.
+//!
+//! Nix says exactly what a VM test is built from (`carried.rs`). A
+//! test whose derivation at the head is the very one at an earlier
+//! commit is the same build, so its pass there is a pass of what the
+//! head builds, and stands. Where they differ it doesn't, and the
+//! test is owed at the head, as it is where nix refuses to say. A nix
+//! that was stopped, killed or never ran says nothing of the tests,
+//! so the ask is made again, and that ends it.
+//!
+//! Only a test with no pass at the head is asked of, one main's
+//! quarantine list names whole aside, which holds nothing. Each is
+//! asked of once, at the newest earlier commit that keeps its pass:
+//! its whole check where `needs` named it whole, and subtests of it
+//! too where it named those. A pass at an older commit is not looked
+//! for once the newest doesn't stand, which costs a run and never a
+//! merge. The earlier commits are those a `needs` answer is carried
+//! from (`carried_of` in `main.rs`), among the commits a record was
+//! kept for in the last day, so another change's pass is never read,
+//! whatever nix would say of it. A commit nix-offload replayed the
+//! change as is read as any other of them. A machine that builds none
+//! of its own checks asks nix nothing, as it weighs no merge
+//! (`merged.rs`), and no earlier pass stands there.
 
 use std::path::Path;
 
 use serde_json::Value;
 
-use super::{Timed, Uncarried, stopped_within};
+use super::{Timed, Uncarried, at_both, cut, memory_to, moved, parts, stopped_within};
 use crate::earlier::same::same_change;
 use crate::gated::Named;
 use crate::ready::merged::builds_here;
+use crate::ready::passes::{owed, passed_some, passed_whole};
+use crate::state::short;
 
 /// The derivation of each test asked of at an earlier commit, then of
 /// each at the head.
@@ -41,9 +72,90 @@ pub(super) fn left(
     list: &Value,
     asks: &Asks,
 ) -> Result<Named, String> {
-    let _ = (head, records, list);
-    let _ = (asks.earlier, asks.kept, asks.built, asks.say);
-    Ok(named.clone())
+    let owed = owed(named, records, list);
+    let (mut whole, mut subtests) = (owed.whole, owed.subtests);
+    let mut left = named.clone();
+    if whole.is_empty() && subtests.is_empty() {
+        return Ok(left);
+    }
+    for earlier in (asks.earlier)() {
+        if whole.is_empty() && subtests.is_empty() {
+            break;
+        }
+        if earlier == head {
+            continue;
+        }
+        let theirs = (asks.kept)(&earlier);
+        let wholly = |test: &String| theirs.iter().any(|record| passed_whole(record, test));
+        let partly = |test: &String| theirs.iter().any(|record| passed_some(record, test));
+        // A test is asked of at the first commit that keeps its pass,
+        // and of no commit after it.
+        let (as_whole, others): (Vec<_>, Vec<_>) = whole.into_iter().partition(wholly);
+        whole = others;
+        let either = |test: &String| wholly(test) || partly(test);
+        let (by_part, others): (Vec<_>, Vec<_>) = subtests.into_iter().partition(either);
+        subtests = others;
+        let passed = as_whole.iter().chain(&by_part);
+        let mut tests: Vec<&str> = passed.map(String::as_str).collect();
+        tests.sort_unstable();
+        tests.dedup();
+        if tests.is_empty() {
+            continue;
+        }
+        let standing = stands(head, &earlier, &tests, asks)?;
+        let stood = |kept: &[String], test: &String| {
+            kept.contains(test) && standing.contains(&test.as_str())
+        };
+        left.whole.retain(|test| !stood(&as_whole, test));
+        left.subtests.retain(|test| !stood(&by_part, test));
+    }
+    Ok(left)
+}
+
+/// Those of `tests`, each passed at `earlier`, whose pass there
+/// stands at `head`: the ones nix builds at both as one derivation,
+/// saying which stand and which don't, and why where nix refused to
+/// say. Where nix said nothing of them, what that leaves to do.
+fn stands<'a>(
+    head: &str,
+    earlier: &str,
+    tests: &[&'a str],
+    asks: &Asks,
+) -> Result<Vec<&'a str>, String> {
+    let (at, before, names) = (short(head), short(earlier), tests.join(", "));
+    let change = "an earlier commit of the same change";
+    (asks.say)(&format!(
+        "asking nix, here, for the derivations of {names} at {at} and at {before}, {change} \
+         that keeps a pass of each"
+    ));
+    let unknown = |why: &str| {
+        format!("whether the pass of {names} kept at {before} stands at {at} isn't known: {why}")
+    };
+    let (there, here) = match (asks.built)(earlier, tests) {
+        Ok(built) => built,
+        Err(unsaid) if unsaid.again => return Err(unknown(&unsaid.why)),
+        Err(unsaid) => {
+            (asks.say)(&unknown(&unsaid.why));
+            return Ok(Vec::new());
+        }
+    };
+    let apart = moved(tests, &there, &here);
+    let unmoved = |test: &&&str| !apart.contains(test);
+    let same: Vec<&str> = tests.iter().filter(unmoved).copied().collect();
+    if !same.is_empty() {
+        (asks.say)(&format!(
+            "nix builds {} at {at} as at {before}, {change}, so the pass kept there stands",
+            same.join(", ")
+        ));
+    }
+    if !apart.is_empty() {
+        (asks.say)(&format!(
+            "nix builds {} otherwise at {at} than at {before}, {change}, so the pass kept \
+             there doesn't stand",
+            apart.join(", ")
+        ));
+    }
+    Ok(same)
 }
 
 /// As [`left`], of the head `of.0` whose change on the main `of.1` is
@@ -93,13 +205,20 @@ pub(super) fn earlier_in(
 }
 
 /// How nix builds `tests` at an earlier commit and at the head,
-/// `revs`, of the checkout at `top`, as `nix` says.
+/// `revs`, of the checkout at `top`, as `nix` says: both asked at
+/// once, no more nix together than the machine has room for, as at
+/// the merge. One that says nothing leaves asking again, or a pass
+/// of each test at the head, which asks nix nothing.
 pub(super) fn built_by(
     nix: Timed,
     top: &str,
     revs: (&str, &str),
     tests: &[&str],
 ) -> Result<Built, Uncarried> {
-    let _ = (nix, top, revs, tests);
-    Ok((Vec::new(), Vec::new()))
+    let (at_once, _) = parts::at_once_with(memory_to(cut(tests)[0].len()));
+    let or = format!(
+        ", or pass each VM test at {}, which asks nix nothing",
+        short(revs.1)
+    );
+    at_both(nix, top, revs, tests, (at_once, &or))
 }
