@@ -19,13 +19,20 @@
 //! - one of merge-net's own lists ([`listed`]): what a head must
 //!   run before it merges, which files are the person's side, which
 //!   tests main keeps out, and how a merge gate is asked.
+//! - what a gate of mycelium's crate is made of ([`GATES`]), for a
+//!   head that moves a path under the crate's folders and for no
+//!   other: such a head merges on main's copy of those gates, and
+//!   no other head holds a pass of theirs.
 //!
 //! A move under `tests/rules/` alone lets no yes go. A held figure
 //! moves with every fold, so a stop there would let go nearly every
 //! kept yes; main's own run says a red there after the merge, and
 //! one revert cures it. Nor does a script at the top of
 //! `harness/scripts/` the list doesn't name, which a weighing that
-//! stands within one ask stops for (`ready/harness/met.rs`).
+//! stands within one ask stops for (`ready/harness/met.rs`). Nor
+//! does merge-net's own source, though a newer `ready` may refuse
+//! what an older one passed: it moves many times a day, and a stop
+//! there would let go nearly every kept yes too.
 
 use std::path::Path;
 
@@ -46,6 +53,36 @@ const KEPT_OUT: &str = "tools/merge-net/quarantine/";
 /// opens, at the top of the folder a harness reads its settings
 /// from.
 const GATE: &str = ".pi/merge-gate";
+
+/// The folders of mycelium's crate: a head that moves a path under
+/// either merges on the crate's own gates and holds their passes.
+const CRATE: [&str; 2] = ["mycelium/", "modules/mycelium/"];
+
+/// What those gates are made of, as the tree keeps it and main's
+/// copy judges: the script that judges a head's counts and the
+/// rule it reads them by, the writers' gate and its parts, and the
+/// checks changed-checks leaves to the writers' gate. A head that
+/// adds a script to a gate adds it here.
+const GATES: [&str; 7] = [
+    "mycelium/scripts/merge-gate.sh",
+    "mycelium/nix/counts.sh",
+    "mycelium/scripts/writers-gate.sh",
+    "mycelium/scripts/writers-gate-address.sh",
+    "mycelium/scripts/writers-gate-watched.sh",
+    "mycelium/scripts/writers-gate-held.sh",
+    "tools/merge-net/left-to-the-gate.txt",
+];
+
+/// The first of `since`, what main moved, that a gate of mycelium's
+/// crate is made of, where `files`, a head's change, moves a path
+/// under the crate's folders: nothing for any other head.
+fn gate<'a>(since: &'a [String], files: &[String]) -> Option<&'a String> {
+    let judged = |file: &String| CRATE.iter().any(|folder| file.starts_with(*folder));
+    let asked = files.iter().any(judged);
+    since
+        .iter()
+        .find(|file| asked && GATES.contains(&file.as_str()))
+}
 
 /// What `file` is, where it is one of merge-net's own lists a head
 /// is judged by: nothing where it is none.
@@ -82,6 +119,12 @@ pub(super) fn moved(
     let own = since.iter().find_map(|file| Some((file, listed(file)?)));
     if let Some((file, what)) = own {
         return Some(format!("main has since moved {}, {what}", plainly(file)));
+    }
+    if let Some(file) = gate(since, files) {
+        return Some(format!(
+            "main has since moved {}, which a gate of the crate under mycelium/ is made of",
+            plainly(file)
+        ));
     }
     if since.is_empty() {
         return None;

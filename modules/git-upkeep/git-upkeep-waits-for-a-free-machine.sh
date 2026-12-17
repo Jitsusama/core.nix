@@ -5,10 +5,14 @@
 # The first says a build is on where pgrep finds a cargo, a rustc or a
 # nix build, each asked for as the Mac's builder tells them and as
 # nixpkgs wraps them, which the machine's own pgrep finds a process so
-# named by, or where the lock is a link under three hours old whose
-# holder runs; says none where pgrep finds none and the lock is absent,
-# a file, old, dated ahead or a gone holder's; never opens what lies at
-# the lock's name; and says it can't tell where pgrep can't.
+# named by, where it finds a nix of root's, asked for by that account
+# and the whole name, words the machine's own pgrep takes and leaves
+# this account's nix out by, or where the lock is a link under three
+# hours old whose holder runs; says none where pgrep finds none and
+# the lock is absent, a file, old, dated ahead or a gone holder's;
+# never opens what lies at the lock's name; says it can't tell where
+# pgrep can't; says nothing of pgrep's own; and ends the same with
+# nowhere to say it.
 #
 # The second becomes the command it is given, with its own exit, once
 # every bar ends 1 at each of two asks, asking again after its wait
@@ -38,10 +42,13 @@ says() {
 }
 
 # A stand-in for pgrep, which notes what it was asked, a bar after
-# each word, and ends as the file named for the asking's number says,
-# or 1 where there is none.
+# each word, says a line of its own each way, which the command must
+# keep out of what it says, and ends as the file named for the
+# asking's number says, or 1 where there is none.
 cat >"${here}/pgrep" <<EOF
 #!${BASH}
+echo "a line of pgrep's own"
+echo "a complaint of pgrep's own" >&2
 printf '%s|' "\$@" >>"${here}/pgrep-asked"
 echo >>"${here}/pgrep-asked"
 asked=\$(wc -l <"${here}/pgrep-asked")
@@ -60,19 +67,27 @@ asks() {
 	status=0
 	timeout 60 "${a_build_is_on}" "${lock}" >"${here}/said" 2>&1 || status=$?
 }
+# Asks the same with nowhere for it to say anything.
+asks_unheard() {
+	rm -f "${here}/pgrep-asked"
+	: >"${here}/said"
+	status=0
+	timeout 60 "${a_build_is_on}" "${lock}" >&- 2>&- || status=$?
+}
 ended() {
 	[[ ${status} == "$1" ]] || fail "$2: it ended ${status}, not $1"
 }
 
-# No build: none of the three, and no lock. It says nothing, having
-# asked once for each, the nix build's two words as one.
+# No build: none of the four, and no lock. It says nothing, having
+# asked once for each, the nix build's two words as one and root's nix
+# by root's account and the whole name.
 asks
 ended 1 "no build"
 [[ ! -s ${here}/said ]] || fail "with no build on it said something"
-wanted=$'-x|\\.?cargo(-wrapped)?|\n-x|\\.?rustc(-wrapped)?|\n-f|nix build|'
-[[ $(<"${here}/pgrep-asked") == "${wanted}" ]] || fail "pgrep was asked '$(<"${here}/pgrep-asked")', not once each for a cargo, a rustc and a nix build"
+wanted=$'-x|\\.?cargo(-wrapped)?|\n-x|\\.?rustc(-wrapped)?|\n-f|nix build|\n-u|0|-x|nix|'
+[[ $(<"${here}/pgrep-asked") == "${wanted}" ]] || fail "pgrep was asked '$(<"${here}/pgrep-asked")', not once each for a cargo, a rustc, a nix build and root's nix"
 
-# Each of the three is a build, said by its name.
+# Each of the four is a build, said by its name.
 echo 0 >"${here}/pgrep-ends-1"
 asks
 ended 0 "a cargo"
@@ -83,6 +98,15 @@ asks
 ended 0 "a rustc"
 says "git-upkeep-a-build-is-on: a rustc runs here" "a rustc"
 rm -f "${here}/pgrep-ends-2"
+echo 0 >"${here}/pgrep-ends-4"
+asks
+ended 0 "root's nix"
+[[ $(<"${here}/said") == "git-upkeep-a-build-is-on: root's nix runs here" ]] || fail "with root's nix found it said more or other than that"
+# A sign it can't say is found all the same: with nowhere to write, it
+# ends as it does with somewhere.
+asks_unheard
+ended 0 "root's nix, with nowhere to say so"
+rm -f "${here}/pgrep-ends-4"
 echo 0 >"${here}/pgrep-ends-3"
 asks
 ended 0 "a nix build"
@@ -98,6 +122,14 @@ asks
 ended 69 "a pgrep that can't say"
 says "it can't tell whether a cargo runs here (pgrep exited 3)" "a pgrep that can't say"
 rm -f "${here}/pgrep-ends-1"
+# Of root's nix too, the last it asks for.
+echo 2 >"${here}/pgrep-ends-4"
+asks
+ended 69 "a pgrep that can't say of root's nix"
+says "it can't tell whether root's nix runs here (pgrep exited 2)" "a pgrep that can't say of root's nix"
+asks_unheard
+ended 69 "a pgrep that can't say, with nowhere to say so"
+rm -f "${here}/pgrep-ends-4"
 
 # The machine's own pgrep finds a process named as a cargo is, and as
 # nixpkgs names the one it wraps: a copy of this shell under each name.
@@ -113,6 +145,36 @@ for name in cargo .cargo-wrapped; do
 	ended 0 "a process named ${name}, asked of the machine's own pgrep"
 	says "a cargo runs here" "a process named ${name}"
 done
+
+# The machine's own pgrep takes the words root's nix is asked for by,
+# and by them leaves out a nix that isn't root's: a copy of this shell
+# under that name, which it finds by the name alone. Another nix of
+# root's may well run beside this on a builder, so only this one's
+# number is looked for, and an account that is root itself can't tell
+# the two apart.
+cp "${BASH}" "${here}/nix"
+"${here}/nix" -c 'while :; do sleep 1; done' &
+stands_in=$!
+named=
+# It is a nix only once it has become the copy, a moment after it is
+# started, so the name is asked for until it shows, five seconds at
+# most.
+for _ in {1..50}; do
+	named=$(PATH=${PATH}:/usr/bin pgrep -x nix) || true
+	[[ $'\n'${named}$'\n' != *$'\n'"${stands_in}"$'\n'* ]] || break
+	sleep 0.1
+done
+status=0
+roots=$(PATH=${PATH}:/usr/bin pgrep -u 0 -x nix 2>&1) || status=$?
+kill "${stands_in}" 2>/dev/null || true
+wait "${stands_in}" 2>/dev/null || true
+echo "${roots}" >"${here}/said"
+[[ $'\n'${named}$'\n' == *$'\n'"${stands_in}"$'\n'* ]] || fail "the machine's own pgrep didn't find a process named nix by its name"
+[[ ${status} == [01] ]] || fail "the machine's own pgrep ended ${status} asked for root's nix, not 0 or 1"
+account=$(id -u)
+if [[ ${account} != 0 && $'\n'${roots}$'\n' == *$'\n'"${stands_in}"$'\n'* ]]; then
+	fail "the machine's own pgrep counted this account's nix as root's"
+fi
 
 # The lock held by a process that runs, this one, is a build.
 ln -s "$$ keeps-up 0123abc" "${lock}"

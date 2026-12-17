@@ -1571,10 +1571,9 @@ knocked off the side it should unravel and disappear off the edge of the window 
 bottom of the screen where it disappears. the yarn ball itself looks too much like a soccer
 ball."
 
-His bag was a satchel on his back; 19:24Z: "the bag on his back doesn't look great". It's
-a canvas pack now, across his trunk, bigger than a letter laid. At 16:33Z: "he holds a
-letter smaller than the ones that are put down which looks like shit". Its end lay hidden
-behind his chest; it's drawn over him now, whole.
+At 19:24Z: "the bag on his back doesn't look great". It's a canvas pack now, across his
+trunk, bigger than a letter laid. At 16:33Z: "he holds a letter smaller than the ones that
+are put down which looks like shit". It's drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
@@ -1585,6 +1584,7 @@ behind his chest; it's drawn over him now, whole.
   degrees on from the one before"
 - Held by `margin-cat-journeys.qml`: "sprung up from the floor by the screen's edge her paws
   are to her window"
+- Held by `margin-cat.qml`: "a column told at the screen's foot, or under it, holds it nowhere"
 - Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
   drags its workspace"
 - Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from
@@ -1601,7 +1601,7 @@ behind his chest; it's drawn over him now, whole.
   only sat at rest"
 - Held by `margin-cat-chases.qml`: "perched, a teal body lies under its wings and two
   feelers reach out before it"
-- Owed since 2026-12-16: the butterfly never a beetle; and the puppy's flow, which The Puppy
-  Brings the Letters holds with these words.
+- Owed since 2026-12-16: the butterfly never a beetle; and the puppy's flow, held under The
+  Puppy Brings the Letters.
 
 [design]: ../../docs/design.md

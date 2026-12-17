@@ -568,8 +568,10 @@ impl Exchange {
     /// the other end. None where something waits that only a whole
     /// look finds: the quests this end knows unsaid, a gate or an
     /// outbox kept, a clone being made, a look that failed, a quest
-    /// passed by or named by its id alone, a file with no body or a
-    /// quest deleted whole, the quests above just lifted or to be
+    /// passed by or named by its id alone, the judgings a look left
+    /// over once a look reads who was given what
+    /// ([`Looks::reads_next`]), which alone judges on, a file with
+    /// no body or a quest deleted whole, the quests above just lifted or to be
     /// decided again, a gift untaken, and what is due by `at` of a
     /// quest refused and of a walk of the quests made here.
     fn awaited(&self, at: Instant) -> Option<Stirred> {
@@ -597,7 +599,7 @@ impl Exchange {
         let asked = !(gate_wanted.is_empty() && outbox_passed.is_empty());
         let looked = *above_again
             || look_failed.is_some()
-            || judged_to.is_some()
+            || (judged_to.is_some() && self.rest.looks.reads_next())
             || !(passed_by.is_empty() && named_alone.is_empty());
         let sent = no_body.coming
             || !(deleted_whole.quests.is_empty()

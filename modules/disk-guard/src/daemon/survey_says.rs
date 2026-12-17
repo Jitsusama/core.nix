@@ -46,12 +46,19 @@ pub(super) struct Said {
 }
 
 impl Said {
-    /// Keeps what a survey's reading of the quests' `trees` found
-    /// to say: the quests unread, the entries refused and the
-    /// sessions' records that won't list.
-    pub(super) fn surveyed(&mut self, trees: &super::quest_trees::Trees) {
+    /// Keeps what a survey's reading of the quests' `trees` and of
+    /// the trees `held` found to say: the quests unread, the entries
+    /// refused, and the sessions' records, the hosts' rosters and
+    /// the brokers' records that won't read whole.
+    pub(super) fn surveyed(
+        &mut self,
+        trees: &super::quest_trees::Trees,
+        held: &super::quest_trees::Held,
+    ) {
         self.quests.found(&trees.unread, &trees.refused);
-        self.records.found(trees.unlisted.clone());
+        let unheld = held.as_ref().err().cloned();
+        self.records
+            .found(trees.unlisted.iter().cloned().chain(unheld).collect());
     }
 }
 
@@ -109,7 +116,8 @@ impl Unlisted {
 
     /// The line the guard's log wants of the sessions' records the
     /// last survey found unlisted, and none while they are as last
-    /// said. It asks for a hand while any won't list, or holds a
+    /// said, a host's rosters and a broker's records among them. It
+    /// asks for a hand while any won't list, or holds a
     /// record that won't open: until each
     /// reads, every quest going keeps its trees' builds as a live
     /// session's, and the line of what a pass left for sessions

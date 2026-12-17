@@ -453,7 +453,7 @@ impl Turns {
         match tier {
             Tier::Whole => self.whole = (self.whole.0 + 1, self.whole.1 + self.lapped),
             Tier::Rows => self.rows = (self.rows.0 + 1, self.rows.1 + self.lapped),
-            Tier::Light => {}
+            Tier::Laid | Tier::Light => {}
         }
         if let Some(why) = why {
             *self.whole_for.entry(why).or_default() += 1;
