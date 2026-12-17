@@ -17,12 +17,19 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { type Exec, spawnExec } from "../../../../../lib/core/exec/index.ts";
 import type { HandedTree } from "../../../../../lib/internal/carry/handover.ts";
+import {
+	gitIn,
+	type ViewGit,
+} from "../../../../../lib/internal/carry/origin-view.ts";
 import { freshRepo, git } from "../../../../support/git-fixture.ts";
 
 const run = promisify(execFile);
 
 /** git as the library runs it: unattended, never prompting. */
 export const exec = spawnExec();
+
+/** The git an arrival runs in the tree at `path`. */
+export const viewOf = (path: string): ViewGit => gitIn(exec, path);
 
 /** A folder of its own, at its real path; `made` keeps it for removal. */
 export function folder(made: string[], name: string): string {

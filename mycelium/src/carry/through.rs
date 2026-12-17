@@ -5313,7 +5313,7 @@ mod tests {
         session_for_asked(&places, asked, &made("osprey"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("osprey", quest),
-            "a room is served only what it was given, so it is given a seat on the quest \
+            "a room is served only what it was given, so it is given a seat on the hypha \
              a carry asked of another node brings it, and what its session writes comes back"
         );
 
@@ -5341,7 +5341,7 @@ mod tests {
         session_for_asked(&places, asked, &made("heron"), &Guarded::of(&[])).expect("a session");
         assert!(
             places.given_a_session("heron", quest),
-            "a room given the quest only to read is given the seat too"
+            "a room given the hypha only to read is given the seat too"
         );
 
         places

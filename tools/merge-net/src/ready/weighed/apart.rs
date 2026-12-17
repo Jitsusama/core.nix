@@ -27,9 +27,10 @@
 //!
 //! Seven moves have the head weighed again whatever paths they are:
 //!
-//! - Of `flake.nix` or `flake.lock` at the top, under any head: each
-//!   check's derivation is read from them, so one can change every
-//!   build.
+//! - Of `flake.nix` or `flake.lock` at the top, or a list of modules
+//!   the flake reads from beside it, under any head: each check's
+//!   derivation is read from the first two, so one can change every
+//!   build, and a list was lines of `flake.nix` until 17 December.
 //! - Of a `Cargo.toml` or `Cargo.lock` in a folder above a file the
 //!   head moves: that file's crate is built from it. And of a file
 //!   under the folder of one the head moves, which would land built
@@ -403,6 +404,7 @@ mod tests {
         let said = format!(
             "origin's main moved from AT to IS while this was weighed, and moved none of \
              these: {own}, a Cargo.toml or Cargo.lock in a folder above {them}, flake.nix, \
+             a list of modules it reads, \
              flake.lock, a file of merge-net's own{more}. No file either moved names a \
              path the other took away, and git merges the two with no conflict, so the \
              yes stands, said for AT, the main that was weighed; what the two make \
@@ -515,6 +517,12 @@ mod tests {
                 &["flake.lock"][..],
                 &["docs/b.md"][..],
                 "the flake's lock",
+            ),
+            (
+                "apart-list",
+                &["home-modules.nix"][..],
+                &["docs/b.md"][..],
+                "a list of modules the flake reads",
             ),
             // F4, F8, F16 and F23: the ask goes to main's program.
             (

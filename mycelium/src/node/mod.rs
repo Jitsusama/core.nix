@@ -3831,7 +3831,7 @@ async fn linking(
                 }
             }
             Ok(link::Ending::Left) => said!("the link over {} ended", dial.describe()),
-            Err(error) => down.failed(&dial.describe(), &error),
+            Err(error) => down.failed(&dial.describe(), &error, &store),
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
         wait = (hurried.waited((now, next), ever_up, (&*dial, &store))).await;
@@ -6914,6 +6914,8 @@ struct Shared<S> {
     /// The day's messages as last folded into the ties, kept for every
     /// ask until they move.
     folded: Arc<tie::folded::Folded>,
+    /// The names every cell goes by, kept until one moves.
+    names: Arc<tie::names::Names>,
     /// Each session's record as last made, kept until what it says
     /// moves.
     sessions_made: Arc<daemon::Made<session_made::Shown>>,
@@ -10089,6 +10091,7 @@ impl<S: Store> Shared<S> {
             )),
             weaving: Arc::default(),
             folded: Arc::default(),
+            names: Arc::default(),
             sessions_made: Arc::default(),
             messages_made: Arc::default(),
             made_once: Arc::default(),
@@ -12669,64 +12672,6 @@ impl<S: Store> Shared<S> {
         let mut made = self.ties_named(&who, now).ties.clone();
         made.extend(self.sensing.tied.records_as(&self.machine, &who, now));
         made
-    }
-
-    /// Each name a cell goes by, by that name, as its ties name it: each
-    /// session's addresses its own, and a session that arrived as the
-    /// cell it brought. The fold follows the hubs ([`hub::one_each`]):
-    /// this machine's own addresses come first, then the names its
-    /// holders list, then the own addresses of holders elsewhere,
-    /// then the names this machine's other sessions list, then the
-    /// own addresses of the other sessions elsewhere, then the names
-    /// sessions elsewhere list. So no session elsewhere takes a name
-    /// a holder here goes by or lists; none here that holds no
-    /// subject takes the own address of a holder elsewhere, which
-    /// stands among a subject's fits all the same and would read as
-    /// never heard; and none elsewhere that holds no subject takes a
-    /// name a session here lists, where the hubs seat neither. A
-    /// session that arrived is not named the cell it brought where
-    /// another holder here goes by the address it runs under, whatever
-    /// it holds itself, nor, holding no subject, where a holder
-    /// elsewhere does: that holder is the fit, counted by the address,
-    /// and a subject is free to say. The cell names itself all the
-    /// same, so none that lists its name takes it.
-    fn who(&self) -> woven::Who {
-        type Two<'a> = (Vec<&'a Session>, Vec<&'a Session>);
-        let inner = self.lock();
-        let here = |session: &&Session| session.machine == self.machine;
-        let holds = |session: &&Session| hub::holds(session);
-        let (own, far): Two = inner.state.each_session().partition(here);
-        let (holders, others): Two = own.iter().copied().partition(holds);
-        let (far_holders, far_others): Two = far.iter().copied().partition(holds);
-        let mut aliases = woven::Who::new();
-        tie::lay_own(&mut aliases, own.iter().copied());
-        tie::fold_listed(&mut aliases, holders.iter().copied());
-        tie::lay_own(&mut aliases, far_holders.iter().copied());
-        tie::fold_listed(&mut aliases, others);
-        tie::lay_own(&mut aliases, far_others);
-        tie::fold_listed(&mut aliases, far);
-        let mut held_here: HashMap<String, usize> = HashMap::new();
-        for holder in &holders {
-            *held_here
-                .entry(holder.address.to_ascii_uppercase())
-                .or_default() += 1;
-        }
-        let held_far: HashSet<String> = far_holders
-            .iter()
-            .map(|session| session.address.to_ascii_uppercase())
-            .collect();
-        let (stand, withheld): Two = own.into_iter().partition(|session| {
-            let address = session.address.to_ascii_uppercase();
-            let here = held_here.get(&address).copied().unwrap_or_default();
-            if hub::holds(session) {
-                here < 2
-            } else {
-                here == 0 && !held_far.contains(&address)
-            }
-        });
-        self.arrivals.alias(stand, &mut aliases);
-        self.arrivals.pin(withheld, &mut aliases);
-        aliases
     }
 
     /// Each subject the realm's running cells declare, and its hubs, the
@@ -31652,7 +31597,7 @@ esac
             )
             .await,
             Err(
-                "HARBOR doesn't orchestrate QEST-20261108-OSPHT4 by the quests' record, so it \
+                "HARBOR doesn't orchestrate QEST-20261108-OSPHT4 by the harness's list of hyphae, so it \
                  can't order OSPHT4's carry: only a session of WCJQSG could"
                     .to_owned()
             ),
@@ -33255,7 +33200,7 @@ esac
             refused.as_ref().is_err_and(|why| why.contains(
                 "says FORGER orchestrates QEST-20261120-KESTRL, but the harness's list of hyphae says OSPHT4"
             )),
-            "FORGER claimed KESTRL's quest, which the quests' record gives OSPHT4: {refused:?}"
+            "FORGER claimed KESTRL's hypha, which the harness's list of hyphae gives OSPHT4: {refused:?}"
         );
         let unnamed = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Pushed)).await;
         assert!(
@@ -40948,7 +40893,7 @@ esac
                 && told.contains(": its find failed: ")
                 && told.ends_with("is taken back, since no session started there"),
             "a room is served only what it was given, so the node that asks a carry \
-             there gives it a seat on the quest first, and takes it back where the \
+             there gives it a seat on the hypha first, and takes it back where the \
              node asked says it carried nothing: {answered}"
         );
 
@@ -42663,7 +42608,7 @@ esac
         assert_eq!(
             orders_harbour(&socket, P7001).await,
             Err(
-                "the quests' record gives QEST-20261115-HARBOR's chain as OSPHT4 then WCJQSG, \
+                "the harness's list of hyphae gives QEST-20261115-HARBOR's chain as OSPHT4 then WCJQSG, \
                  but this node's record gives it as WCJQSG, so the chain isn't believed"
                     .to_owned()
             ),
@@ -68022,7 +67967,7 @@ esac
         assert_eq!(
             kept.lines().count(),
             1,
-            "no quest's record holds it, so no line of its own: {kept}"
+            "no hypha's record holds it, so no line of its own: {kept}"
         );
         store.start_elsewhere("s-harbour", "wren", json!({"session": "s-harbour"}));
         store

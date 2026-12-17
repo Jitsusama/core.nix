@@ -140,6 +140,86 @@ pub fn apfs_container(kind: &str, from: &str) -> Option<u64> {
         .then_some(container | 1 << 63)
 }
 
+/// The names `path` passes from the root down. A Mac reaches the
+/// folders of its data volume from its root too, `/Users` and
+/// `/System/Volumes/Data/Users` being one folder, so a path that goes
+/// on beneath that volume is named as from the root.
+fn names(path: &Path) -> Vec<&std::ffi::OsStr> {
+    let names = path.components().filter_map(|part| match part {
+        std::path::Component::Normal(name) => Some(name),
+        _ => None,
+    });
+    let names: Vec<_> = names.collect();
+    let data = ["System", "Volumes", "Data"];
+    let on_it = |(name, data): (&&std::ffi::OsStr, &str)| name.eq_ignore_ascii_case(data);
+    if names.len() > data.len() && names.iter().zip(data).all(on_it) {
+        names[data.len()..].to_vec()
+    } else {
+        names
+    }
+}
+
+/// The mount among `mounts`, each named by where it is mounted and
+/// whether its filesystem is the machine's own, that serves `path`
+/// from elsewhere: the first such one `path` is on or under, by
+/// either name of a folder on a Mac's data volume. A name is matched
+/// whatever the case of its letters from A to Z, since a Mac's disk
+/// most often tells none apart, and no other letter's: a mount taken
+/// for the machine's own is opened.
+#[must_use]
+pub fn served<'a>(mounts: &'a [(std::path::PathBuf, bool)], path: &Path) -> Option<&'a Path> {
+    let asked = names(path);
+    let under = |on: &Path| {
+        let on = names(on);
+        let mut alike = on.iter().zip(&asked);
+        on.len() <= asked.len() && alike.all(|(on, ours)| ours.eq_ignore_ascii_case(on))
+    };
+    let found = mounts.iter().find(|(on, own)| !own && under(on));
+    found.map(|(on, _)| on.as_path())
+}
+
+/// Why a path on a mount served from elsewhere isn't opened, and the
+/// mount.
+#[derive(Debug)]
+struct Away(std::path::PathBuf);
+
+impl std::fmt::Display for Away {
+    fn fmt(&self, said: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mount = self.0.display();
+        write!(
+            said,
+            "it lies on {mount}, which is served from elsewhere, and the guard opens no such mount"
+        )
+    }
+}
+
+impl std::error::Error for Away {}
+
+/// The refusal of a path on `mount`, which is served from elsewhere.
+#[must_use]
+pub fn away(mount: &Path) -> io::Error {
+    io::Error::other(Away(mount.to_owned()))
+}
+
+/// Whether `error` refuses a path for lying on a mount served from
+/// elsewhere: what lies there is on no disk of this machine's.
+#[must_use]
+pub fn is_away(error: &io::Error) -> bool {
+    let inner = error.get_ref();
+    inner.is_some_and(|inner| inner.downcast_ref::<Away>().is_some())
+}
+
+/// What the kernel failed with just now, as its refusal to list its
+/// mounts.
+#[cfg(target_os = "macos")]
+fn unlisted() -> io::Error {
+    let error = io::Error::last_os_error();
+    io::Error::new(
+        error.kind(),
+        format!("the kernel wouldn't list its mounts: {error}"),
+    )
+}
+
 /// The APFS container the filesystem `stat` tells of is in, where it
 /// is in one.
 #[cfg(target_os = "macos")]
@@ -155,11 +235,46 @@ fn container(stat: &rustix::fs::StatFs) -> Option<u64> {
     apfs_container(&text(&stat.f_fstypename), &text(&stat.f_mntfromname))
 }
 
-/// The APFS container of what is mounted at `path`, none where that
-/// is in no container and so shares its room with nothing: read from
-/// the kernel's list of mounts as it last heard of each. The list asks
+/// The kernel's list of mounts as it last heard of each. The list asks
 /// nothing of a mount, so one whose server is gone is answered for as
 /// any other, where a question put to the mount itself would wait.
+#[cfg(target_os = "macos")]
+fn listed() -> io::Result<Vec<libc::statfs>> {
+    // SAFETY: a mount's entry is numbers and bytes, and all noughts is
+    // one.
+    let unsaid = unsafe { std::mem::zeroed::<libc::statfs>() };
+    let mut mounts = Vec::new();
+    loop {
+        // SAFETY: handed no buffer, the kernel only counts its mounts.
+        let listed = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
+        let listed = usize::try_from(listed).map_err(|_| unlisted())?;
+        // Room for a few made since they were counted.
+        mounts.resize(listed + 8, unsaid);
+        let room = std::mem::size_of_val(mounts.as_slice());
+        let room = libc::c_int::try_from(room).unwrap_or(libc::c_int::MAX);
+        // SAFETY: the kernel writes whole entries into no more of the
+        // buffer than the room said.
+        let filled = unsafe { libc::getfsstat(mounts.as_mut_ptr(), room, libc::MNT_NOWAIT) };
+        let filled = usize::try_from(filled).map_err(|_| unlisted())?;
+        // A list that fills its room may have left a mount out, and
+        // one left out would be opened: it is asked for again.
+        if filled < mounts.len() {
+            mounts.truncate(filled);
+            return Ok(mounts);
+        }
+    }
+}
+
+/// Where the kernel says `mount` is mounted, as bytes.
+#[cfg(target_os = "macos")]
+fn mounted_on(mount: &libc::statfs) -> Vec<u8> {
+    let on = mount.f_mntonname.iter().take_while(|&&c| c != 0);
+    on.map(|&c| c.cast_unsigned()).collect()
+}
+
+/// The APFS container of what is mounted at `path`, none where that
+/// is in no container and so shares its room with nothing: read from
+/// the kernel's list of mounts, which asks nothing of the mount.
 ///
 /// # Errors
 ///
@@ -167,32 +282,49 @@ fn container(stat: &rustix::fs::StatFs) -> Option<u64> {
 #[cfg(target_os = "macos")]
 pub fn container_mounted(path: &Path) -> io::Result<Option<u64>> {
     use std::os::unix::ffi::OsStrExt;
-    // SAFETY: handed no buffer, the kernel only counts its mounts.
-    let listed = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
-    let listed = usize::try_from(listed).map_err(|_| io::Error::last_os_error())?;
-    // SAFETY: a mount's entry is numbers and bytes, and all noughts is
-    // one.
-    let unsaid = unsafe { std::mem::zeroed::<libc::statfs>() };
-    // Room for a few made since they were counted.
-    let mut mounts = vec![unsaid; listed + 8];
-    let room = std::mem::size_of_val(mounts.as_slice());
-    let room = libc::c_int::try_from(room).unwrap_or(libc::c_int::MAX);
-    // SAFETY: the kernel writes whole entries into no more of the
-    // buffer than the room said.
-    let filled = unsafe { libc::getfsstat(mounts.as_mut_ptr(), room, libc::MNT_NOWAIT) };
-    let filled = usize::try_from(filled).map_err(|_| io::Error::last_os_error())?;
+    let mounts = listed()?;
     let named = path.as_os_str().as_bytes();
-    let at = |mount: &&libc::statfs| {
-        let on = mount.f_mntonname.iter().take_while(|&&c| c != 0);
-        on.map(|&c| c.cast_unsigned()).eq(named.iter().copied())
-    };
+    let at = |mount: &&libc::statfs| mounted_on(mount) == named;
     // The last listed is the one in sight where one lies over another.
-    match mounts.iter().take(filled).rev().find(at) {
+    match mounts.iter().rev().find(at) {
         Some(mount) => Ok(container(mount)),
         None => Err(io::Error::other(
             "a filesystem is mounted on it, and the machine lists no mount by its name",
         )),
     }
+}
+
+/// Each mount the kernel lists, by where it is mounted and whether its
+/// filesystem is the machine's own, which the kernel says of one it
+/// reads from a disk of the machine's.
+///
+/// # Errors
+///
+/// Where the kernel won't list its mounts.
+#[cfg(target_os = "macos")]
+pub fn mounts() -> io::Result<Vec<(std::path::PathBuf, bool)>> {
+    use std::os::unix::ffi::OsStringExt;
+    let own = libc::MNT_LOCAL.cast_unsigned();
+    let each = |mount: &libc::statfs| {
+        let on = std::ffi::OsString::from_vec(mounted_on(mount));
+        (std::path::PathBuf::from(on), mount.f_flags & own != 0)
+    };
+    Ok(listed()?.iter().map(each).collect())
+}
+
+/// Refuses a path on or under a mount served from elsewhere, as a
+/// network's share or a folder mounted when first opened is, before
+/// anything on the way to it is opened: an open of a mount whose
+/// server is gone waits as long as the mount does. Read from the
+/// kernel's list of mounts, which asks nothing of a mount.
+///
+/// # Errors
+///
+/// Where `path` is on such a mount, or the kernel won't list its
+/// mounts.
+#[cfg(target_os = "macos")]
+pub fn unserved(path: &Path) -> io::Result<()> {
+    served(&mounts()?, path).map_or(Ok(()), |mount| Err(away(mount)))
 }
 
 /// On macOS an APFS container counts once, whatever volumes it holds.
@@ -220,19 +352,24 @@ pub fn pool_held(held: &OwnedFd) -> io::Result<u64> {
 /// The folder or file `path` names, held without reading it and
 /// through no link anywhere along the path: none for a path that is a
 /// link or reached through one. Never waited on, where a pipe's open
-/// would wait for a writer.
+/// would wait for a writer or a mount's for a server that is gone, and
+/// nothing is fetched by it, where the open of a file kept elsewhere
+/// would bring the file down.
 ///
 /// # Errors
 ///
-/// Where nothing is there, or it can't be opened.
+/// Where nothing is there, it is served or kept elsewhere, or it can't
+/// be opened.
 #[cfg(target_os = "macos")]
 pub fn held_unlinked(path: &Path) -> io::Result<Option<OwnedFd>> {
+    use crate::macos::fetching;
     use rustix::fs::{Mode, OFlags};
+    unserved(path)?;
     let how = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY;
-    match rustix::fs::open(path, how, Mode::empty()) {
+    match fetching::without(|| rustix::fs::open(path, how, Mode::empty()))? {
         Ok(held) => Ok(Some(held)),
         Err(rustix::io::Errno::LOOP) => Ok(None),
-        Err(error) => Err(error.into()),
+        Err(error) => Err(fetching::told(error)),
     }
 }
 

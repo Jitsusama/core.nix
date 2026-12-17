@@ -144,7 +144,7 @@ fn a_readme_not_taken_and_then_put_beside_on_one_link_is_logged_as_each() {
     assert_eq!(said.len(), before + 1, "the control: said once: {said:?}");
     assert!(
         said.last()
-            .is_some_and(|line| line.contains("holds no README of that quest")),
+            .is_some_and(|line| line.contains("holds no README of that hypha")),
         "as one not taken: {said:?}"
     );
 

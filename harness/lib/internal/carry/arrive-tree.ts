@@ -42,6 +42,11 @@ import { guardsGitFolder } from "../fence/fence.ts";
 import { real, treeGit, within } from "../sandbox/tree-git.ts";
 import { type Grants, grantsOf, type Holding } from "./arrival-holds.ts";
 import { placedFor, placeRefused } from "./arrival-place.ts";
+import {
+	type BranchesCame,
+	branchesArrive,
+	branchesStayed,
+} from "./arrive-branches.ts";
 import { andLeft, claimed, letGoOf, strayClonesGone } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
 import { type FenceAt, fencedExec, unrunInFence } from "./fenced-git.ts";
@@ -73,8 +78,8 @@ import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
  */
 export const CATCHING_UP = 3600;
 
-/** What arriving says of one tree, as `pi-carry arrive` prints it. */
-export interface TreeLine {
+/** What arriving says of one tree, as `pi-carry arrive` prints it; of its other branches, as arrive-branches.ts does. */
+export interface TreeLine extends BranchesCame {
 	readonly kind: "tree";
 	readonly path: string;
 	readonly branch: string;
@@ -330,7 +335,10 @@ export async function arriveTree(
 				: (seen, builtOn) => notOwn(path, placed.at, seen, builtOn),
 			here.inTurn,
 		);
-		return { ...line, ...made };
+		// One found standing there is only read, so all it says of the tree's
+		// other branches is what its done file says stayed.
+		const stayed = made.did === "fetched" ? branchesStayed(tree) : {};
+		return { ...line, ...stayed, ...made };
 	}
 	const readied = await readyTree(
 		exec,
@@ -343,8 +351,12 @@ export async function arriveTree(
 	if (readied.kind === "refused") {
 		return { ...line, did: "refused", why: readied.why };
 	}
-	if (readied.kind === "already") return { ...line, did: "fetched" };
+	// Inside its session's fence where one is laid, its other branches too.
 	const git = readied.git;
+	const along = () => branchesArrive(git, tree, from);
+	if (readied.kind === "already") {
+		return { ...line, ...(await along()), did: "fetched" };
+	}
 	const made = readied.kind === "cloned" || readied.kind === "cut";
 	// Only a tree made here takes the sparse checkout it left in; one
 	// already here keeps its own.
@@ -359,10 +371,11 @@ export async function arriveTree(
 			? await openWhereStood(git.run, git.said, path)
 			: undefined);
 	if (why === undefined) {
-		if (readied.kind === "cut") return { ...line, did: "cloned" };
+		const came = { ...line, ...(await along()) };
+		if (readied.kind === "cut") return { ...came, did: "cloned" };
 		return readied.kind === "cloned" && readied.unsure !== undefined
-			? { ...line, did: readied.kind, unsure: readied.unsure }
-			: { ...line, did: readied.kind };
+			? { ...came, did: readied.kind, unsure: readied.unsure }
+			: { ...came, did: readied.kind };
 	}
 	// A tree made here holds nothing of anyone's, so arriving again starts
 	// afresh; one cut leaves the checkout's branch where it stood.
@@ -549,13 +562,10 @@ async function readyTree(
 		// Laid anew at the tree's place, which is there only now.
 		const git = gitIn(inside?.(path) ?? exec, path);
 		// git's own words may name the clone's folder, now at the tree's place.
-		return cloned.unsure === undefined
+		const unsure = cloned.unsure?.replaceAll(cloning, () => path);
+		return unsure === undefined
 			? { kind: "cloned", git }
-			: {
-					kind: "cloned",
-					git,
-					unsure: cloned.unsure.replaceAll(cloning, () => path),
-				};
+			: { kind: "cloned", git, unsure };
 	}
 	const git = gitIn(
 		inside === undefined || standsGuarded(path, here.home)

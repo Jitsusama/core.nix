@@ -59,6 +59,7 @@ import { count } from "../../ui/count.ts";
 import { ownSettingsAside } from "../sandbox/own-settings.ts";
 import { within } from "../sandbox/tree-git.ts";
 import { ROOM_TREE } from "./arrival-place.ts";
+import { type BranchesCame, branchesArrive } from "./arrive-branches.ts";
 import {
 	andLeft,
 	claimedFor,
@@ -108,7 +109,7 @@ export interface Room {
 
 /** How making a tree went, as arriving says it of the tree. */
 type Made =
-	| {
+	| (BranchesCame & {
 			readonly did: "cloned";
 			readonly unsure?: string;
 			/** What its store fetched from origin for it, and how long each took. */
@@ -125,7 +126,7 @@ type Made =
 			readonly unmarked?: string;
 			/** Why its top couldn't be laid for another account to enter. */
 			readonly topShut?: string;
-	  }
+	  })
 	| {
 			readonly did: "fetched";
 			/**
@@ -254,6 +255,8 @@ export async function roomTree(
 			? await openWhereStood(git.run, git.said, making)
 			: undefined;
 	if (shut !== undefined) return no(shut);
+	// Where it is made, before it is put in place: nothing there is written after.
+	const along = await branchesArrive(git, tree, from);
 	// The folder judged the session's own to put aside, by the disk's
 	// number for it, looked at before it is read: only that one is moved.
 	let judged: string | undefined;
@@ -384,6 +387,7 @@ export async function roomTree(
 					: topLaid(into, folder, basename(path), stood);
 		return {
 			did: "cloned",
+			...along,
 			...(unmarked === undefined ? {} : { unmarked }),
 			...(topShut === undefined ? {} : { topShut }),
 			...(settling?.unsure === undefined ? {} : { unsure: settling.unsure }),

@@ -290,7 +290,10 @@ fn nothing_asked(
 /// which the reading couldn't find, each named for any change.
 fn owning(root: &str, files: &[String]) -> Vec<String> {
     let Some(owning) = owners::in_tree(Path::new(root), files) else {
-        println!("(checks.nix or flake.nix didn't read, so no VM test is named for its files)");
+        println!(
+            "({} couldn't be read, so no VM test is named for the change's files)",
+            owners::unread(Path::new(root)).join(" ")
+        );
         return Vec::new();
     };
     if !owning.unread.is_empty() {
@@ -299,7 +302,34 @@ fn owning(root: &str, files: &[String]) -> Vec<String> {
             owning.unread.join(" ")
         );
     }
+    if let Some(line) = unplaced(&owning.unplaced, &owners::unread(Path::new(root))) {
+        println!("{line}");
+    }
     owning.tests
+}
+
+/// Why a VM test is named for any change: the modules it names that no
+/// list of modules gave a folder, `unplaced`, the first few of them, and
+/// the files that went `unread`, where a list was one. Without it a
+/// list that stopped being read names nearly every VM test for a page
+/// of prose, hours on shared builders, with no word of why.
+fn unplaced(unplaced: &[String], unread: &[String]) -> Option<String> {
+    let (first, rest) = unplaced.split_at(unplaced.len().min(3));
+    let more = match rest.len() {
+        0 => String::new(),
+        more => format!(" and {more} more"),
+    };
+    let lacked = match unread {
+        [] => String::new(),
+        unread => format!("; {} couldn't be read", unread.join(" ")),
+    };
+    (!first.is_empty()).then(|| {
+        format!(
+            "(no list of modules read from flake.nix places {}{more}{lacked}, so each VM \
+             test naming one is named for any change)",
+            first.join(" ")
+        )
+    })
 }
 
 /// What the changed-checks it was built with (the profile has none) says
@@ -334,6 +364,32 @@ fn known_vm_tests() -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_module_no_list_places_is_said_with_the_list_that_went_unread() {
+        let words =
+            |words: &str| -> Vec<String> { words.split_whitespace().map(str::to_owned).collect() };
+        assert_eq!(unplaced(&[], &words("nixos-modules.nix")), None);
+        assert_eq!(
+            unplaced(&words("homeModules.a"), &[]).as_deref(),
+            Some(
+                "(no list of modules read from flake.nix places homeModules.a, so each VM \
+                 test naming one is named for any change)"
+            )
+        );
+        assert_eq!(
+            unplaced(
+                &words("homeModules.a homeModules.b homeModules.c homeModules.d homeModules.e"),
+                &words("home-modules.nix")
+            )
+            .as_deref(),
+            Some(
+                "(no list of modules read from flake.nix places homeModules.a homeModules.b \
+                 homeModules.c and 2 more; home-modules.nix couldn't be read, so each VM \
+                 test naming one is named for any change)"
+            )
+        );
+    }
 
     #[test]
     fn a_test_listed_by_subtests_is_named_with_how_its_pass_is_kept() {

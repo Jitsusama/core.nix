@@ -38739,7 +38739,7 @@ mod tests {
                 && said[0].contains("skiff")
                 && said[0].contains(CHILD)
                 && said[0].contains("isn't kept whole: 6 are no")
-                && said[0].contains("and 2 are past the 32 a quest"),
+                && said[0].contains("and 2 are past the 32 a hypha"),
             "and the log says once a link what wasn't kept: {said:?}"
         );
 
@@ -40242,7 +40242,7 @@ mod tests {
             names.len() == 1
                 && names[0].contains(CHILD)
                 && names[0].contains("isn't kept whole: 3 are no")
-                && names[0].contains("and 2 are past the 32 a quest"),
+                && names[0].contains("and 2 are past the 32 a hypha"),
             "the log says once a link which names weren't kept: {names:?}"
         );
         let quests = logged("are past the 256 kept, the first by id");
