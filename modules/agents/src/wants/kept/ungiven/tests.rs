@@ -288,6 +288,7 @@ fn one(at: i64) -> One {
         why: NEVER_TAKEN.to_owned(),
         let_go_at: NOON + at + 1,
         said: Some(Said::Words("the blue key".to_owned())),
+        served: false,
     }
 }
 

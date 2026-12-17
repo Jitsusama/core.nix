@@ -61,6 +61,14 @@ pub(super) const PAST_THE_MOST: &str =
 // Two whys say a figure in words he reads, so each holds to its own.
 const _: () = assert!(WORDS_AT_MOST == 5 && AT_MOST == 64);
 
+/// How long what moved is counted before the journal says it, and
+/// how often it says what stands unread while anything does.
+const SAID_EVERY_MS: i64 = 3_600_000;
+
+/// How many whys are counted apart in that time: the node's own name
+/// sessions and machines, so they are without number.
+const WHYS_AT_MOST: usize = 8;
+
 /// The most characters of what he typed that a record says.
 const TYPED_AT_MOST: usize = 600;
 
@@ -88,6 +96,8 @@ struct One {
     let_go_at: i64,
     /// What he answered, held in memory alone.
     said: Option<Said>,
+    /// Whether a making served it yet, since this daemon started.
+    served: bool,
 }
 
 impl One {
@@ -124,6 +134,7 @@ impl One {
             why: let_go::said_why(said["answerRefused"].as_str().unwrap_or("")),
             let_go_at: said["letGoAt"].as_i64()?,
             said: None,
+            served: false,
         })
     }
 
@@ -174,7 +185,76 @@ impl Stood {
             said: typed
                 .map(|typed| Said::Words(typed.chars().take(TYPED_AT_MOST).collect()))
                 .or_else(|| chose.map(Said::Label)),
+            served: false,
         }
+    }
+}
+
+/// What moved since the journal last said it. Held in memory alone:
+/// a daemon started again counts anew, and serves each record that
+/// stands as for the first time.
+#[derive(Debug, Default)]
+struct Hour {
+    /// When the counting began; none while nothing stands or moved.
+    since: Option<i64>,
+    /// How many answers reached nobody for each why, `WHYS_AT_MOST`
+    /// whys at the most, and how many for a why past those.
+    whys: Vec<(String, u32)>,
+    more: u32,
+    /// How many records a making served for the first time.
+    served: u32,
+    /// How many he cleared.
+    cleared: u32,
+    /// How many were let go unread for the count: each is a wrong,
+    /// and none is wanted.
+    dropped: u32,
+}
+
+impl Hour {
+    /// Counts an answer that reached nobody for `why`.
+    fn counted(&mut self, why: &str) {
+        if let Some((_, count)) = self.whys.iter_mut().find(|(known, _)| known == why) {
+            *count += 1;
+        } else if self.whys.len() < WHYS_AT_MOST {
+            self.whys.push((why.to_owned(), 1));
+        } else {
+            self.more += 1;
+        }
+    }
+
+    /// Whether anything was counted.
+    fn moved(&self) -> bool {
+        let made = !self.whys.is_empty() || self.more > 0;
+        made || self.served > 0 || self.cleared > 0 || self.dropped > 0
+    }
+
+    /// The journal's line of what was counted over `minutes`, with
+    /// how many records `stand` unread at its end: how many answers
+    /// reached nobody, by why, the most first.
+    fn line(mut self, minutes: i64, stand: usize) -> String {
+        self.whys
+            .sort_by(|(a, most), (b, fewer)| fewer.cmp(most).then_with(|| a.cmp(b)));
+        let all: u32 = self.whys.iter().map(|(_, count)| count).sum::<u32>() + self.more;
+        let mut by_why: Vec<String> = self
+            .whys
+            .iter()
+            .map(|(why, count)| format!("{count} \"{why}\""))
+            .collect();
+        if self.more > 0 {
+            by_why.push(format!("{} for other whys", self.more));
+        }
+        if by_why.is_empty() {
+            by_why.push("none".to_owned());
+        }
+        format!(
+            "agents: answers of the person's that reached nobody, in {minutes} min: {all}, \
+             by why: {}; served as a row: {}; cleared by the person: {}; standing unread: \
+             {stand}; let go unread for the count: {}",
+            by_why.join(", "),
+            self.served,
+            self.cleared,
+            self.dropped
+        )
     }
 }
 
@@ -182,6 +262,8 @@ impl Stood {
 #[derive(Debug, Default)]
 struct Records {
     all: Vec<One>,
+    /// What moved since the journal last said it.
+    hour: Hour,
     /// The file they are kept in; none for a keep read from no file,
     /// as a case's is.
     path: Option<PathBuf>,
@@ -196,12 +278,14 @@ impl Records {
     /// line says whose it was, what it asked and why it had reached
     /// nobody, for him to be told by hand (DM2UB0, 2026-12-17).
     fn made(&mut self, made: One) -> Option<String> {
+        self.hour.counted(&made.why);
         self.all.retain(|kept| kept.key() != made.key());
         self.all.push(made);
         if self.all.len() <= STAND_AT_MOST {
             return None;
         }
         let gone = self.all.remove(0);
+        self.hour.dropped += 1;
         let said = |field: &str| gone.ask[field].as_str().map_or("", str::trim);
         let asked = Some(said("said")).filter(|said| !said.is_empty());
         Some(format!(
@@ -319,6 +403,7 @@ impl Ungiven {
         let _ = all.drain(..over);
         let records = Records {
             all,
+            hour: Hour::default(),
             path: Some(path.to_owned()),
             unwritten: false,
         };
@@ -349,6 +434,7 @@ impl Ungiven {
             records.all = stood;
             return Err(why);
         }
+        records.hour.cleared += u32::try_from(cleared).unwrap_or(u32::MAX);
         Ok(cleared)
     }
 
@@ -389,9 +475,30 @@ impl Ungiven {
         }
     }
 
-    /// The journal's line of the hour.
-    pub(super) fn said(&self, _now_ms: i64) -> Option<String> {
-        None
+    /// The journal's line of what moved, once `SAID_EVERY_MS` have
+    /// passed at `now_ms` since the counting began, which it does as
+    /// this is first asked with something counted or any record
+    /// standing: so the line is said each hour an answer reached
+    /// nobody, he cleared one or one was let go for the count, and
+    /// each hour on while any stands unread, since an answer of his
+    /// that stands is never in no line (DM2UB0, 2026-12-17). With
+    /// none standing and nothing counted it says nothing.
+    pub(super) fn said(&self, now_ms: i64) -> Option<String> {
+        let mut records = self.held();
+        let stand = records.all.len();
+        let Some(since) = records.hour.since else {
+            if stand > 0 || records.hour.moved() {
+                records.hour.since = Some(now_ms);
+            }
+            return None;
+        };
+        let over = now_ms - since;
+        if over < SAID_EVERY_MS {
+            return None;
+        }
+        let was = std::mem::take(&mut records.hour);
+        records.hour.since = (stand > 0).then_some(now_ms);
+        Some(was.line(over / 60_000, stand))
     }
 
     /// Writes the records again where a write of them failed.
@@ -402,10 +509,17 @@ impl Ungiven {
         }
     }
 
-    /// Each answer standing, a whole record, the oldest first.
+    /// Each answer standing, a whole record, the oldest first, as a
+    /// making serves it: one served for the first time is counted.
     #[must_use]
     pub fn records(&self) -> Vec<Value> {
-        self.held().all.iter().map(One::record).collect()
+        let mut records = self.held();
+        let Records { all, hour, .. } = &mut *records;
+        for one in all.iter_mut().filter(|one| !one.served) {
+            one.served = true;
+            hour.served += 1;
+        }
+        all.iter().map(One::record).collect()
     }
 }
 

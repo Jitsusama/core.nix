@@ -1059,6 +1059,7 @@ impl Kept {
         self.unwritten |= self.asks != before;
         self.count_gone(&before, now_ms);
         lines.extend(self.gone.said(now_ms));
+        lines.extend(self.ungiven.said(now_ms));
         lines
     }
 
