@@ -12,6 +12,39 @@
 //! writes them itself, as it lives, so the journal can say where
 //! each came from.
 
+/// The field that says an entry is a pain, by how it went wrong,
+/// and the one that says it in words that never vary.
+const PAIN: &str = "OWN_PAIN";
+const WORDS: &str = "OWN_PAIN_WORDS";
+
+/// How each pain of the portal's went wrong: something failed.
+const FAILED: &str = "failed";
+
+/// How a wait that ended with no join begins what it says of
+/// itself, each with the words of its pain.
+const WAITS: [(&str, &str); 2] = [
+    ("didn't begin again after ", "A join didn't begin again"),
+    ("wasn't made again after ", "A join wasn't made again"),
+];
+
+/// The fields of a pain said in `words`.
+fn fields(words: &str) -> Vec<(&'static str, String)> {
+    vec![(PAIN, FAILED.to_owned()), (WORDS, words.to_owned())]
+}
+
+/// The fields that `how` a wait stands adds to its entry: a pain's
+/// where it ended with no join, and none otherwise.
+pub(super) fn of_a_wait(how: &str) -> Vec<(&'static str, String)> {
+    let ended = WAITS.iter().find(|(begins, _)| how.starts_with(begins));
+    ended.map_or_else(Vec::new, |(_, words)| fields(words))
+}
+
+/// The fields of the pain that something the portal keeps of him
+/// couldn't be read or written.
+pub(super) fn of_a_failure() -> Vec<(&'static str, String)> {
+    fields("Something the ostiole keeps couldn't be read or written")
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::{gone, listening, next};
@@ -73,7 +106,7 @@ mod tests {
         let entry = next(&heard).expect("an entry for what failed");
         let said = "MESSAGE=his marks couldn't be written: no space left\nPRIORITY=3\n";
         assert!(entry.starts_with(said), "what it says: {entry}");
-        let pain = pain("A window failed");
+        let pain = pain("Something the ostiole keeps couldn't be read or written");
         assert!(entry.ends_with(&pain), "{pain:?} unsaid: {entry}");
         gone(&folder);
     }
