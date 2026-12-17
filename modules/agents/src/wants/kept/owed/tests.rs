@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use super::super::tests::{AT, NOON, answered_unheard, asks, served};
 use super::super::{FILE, Gave, Heard, Kept};
 use super::{SEALS, Store, named, opened, sealed};
+use crate::by_page;
 
 /// An empty folder of the case `name`'s own.
 fn scratch(name: &str) -> PathBuf {
@@ -271,6 +272,40 @@ fn an_answer_kept_for_another_asking_is_dropped_and_said() {
         "a daemon started again, handed his answer as it was kept and then as kept for \
          another session, want, sum, raising and for a thing beside, each as (the lines \
          saying one was dropped, the journal's lines, how many asks stand on his list)"
+    );
+}
+
+/// An answer in his words pressed on a page is kept with the page
+/// beside it (`by_page.rs`), and past a start of the daemon it is handed
+/// its session as a page's still: handed as his own line it would say
+/// more than was pressed. One pressed elsewhere names no surface
+/// after the start, as before it.
+#[test]
+fn a_pages_answer_kept_past_a_start_is_handed_as_a_pages_still() {
+    let handed = |surface: Option<&str>| {
+        let mut kept = Kept::default();
+        let asked = [asks("SKIFF", AT, "aa")];
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let words = json!({"want": format!("question@{AT}"), "other": "the blue key"});
+        let answer = by_page::kept_as(words, surface);
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words pressed on {surface:?} weren't kept"
+        );
+        let said = kept.answers_said();
+        let path = scratch(surface.unwrap_or("no-surface")).join(FILE);
+        kept.write(&path).expect("the asks written");
+        let (mut read, _) = Kept::read_with(&path, Some(&said));
+        let _ = served(&mut read, &asked, Heard::Unheard, NOON + 5);
+        let given = read.to_give(NOON + 5);
+        given.iter().map(|give| give.surface).collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (handed(Some("page")), handed(None)),
+        (vec![Some("page")], vec![None]),
+        "his words kept past a start of the daemon, pressed on a page and pressed \
+         elsewhere, each as the surface every answer handed then names"
     );
 }
 
