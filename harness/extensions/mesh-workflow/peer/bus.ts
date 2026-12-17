@@ -11,6 +11,12 @@ import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { onCode } from "../../../lib/internal/session/code.ts";
 import { onDid } from "../../../lib/internal/session/events.ts";
 import { onFooter } from "../../../lib/internal/session/footer.ts";
+import { onHeldAsks } from "../../../lib/internal/session/held-asks.ts";
+import {
+	isLandingWithdrawAsk,
+	LANDING_WITHDRAW_ASK,
+	leftToTakeBack,
+} from "../../../lib/internal/session/landing-withdrawn.ts";
 import {
 	onClosed,
 	onLanded,
@@ -356,6 +362,19 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
+	// The asks it holds for its person's word and says no more, as
+	// whoever keeps its held rows says them: named in its presence, so
+	// a row lowered for a park stays on their list and their answer
+	// wakes the session. Kept for each session until the peer is made,
+	// as what it runs is.
+	if (m.pi.events) {
+		onHeldAsks(m.pi.events, (said) => {
+			m.heldAsks ??= new Map();
+			m.heldAsks.set(said.session, said.held);
+			if (said.session === m.peer?.session) m.peer.holds(said.held);
+		});
+	}
+
 	// The jobs it has running, as its job host notes them, said in its
 	// presence for a node judging whether it is idle. Before the peer is
 	// made nothing is kept: its start asks for them (start-kept.ts).
@@ -542,6 +561,21 @@ export function onBus(m: MeshState, f: Handing) {
 			...(named ? [named] : []),
 			...meshWakers(ownOnMesh(m.peer)),
 		);
+	});
+
+	// A session asks a landing of its own back from its person's list:
+	// its presence says it withdrawn, and what it can still take back is
+	// named. Asked before the peer is made, it is left unfilled, which
+	// its asker reads as nothing taken back.
+	m.pi.events?.on(LANDING_WITHDRAW_ASK, (data: unknown) => {
+		if (
+			!isLandingWithdrawAsk(data) ||
+			!m.peer ||
+			data.session !== m.peer.session
+		)
+			return;
+		data.took = m.peer.withdrawLanding(data.ref);
+		data.holds = leftToTakeBack(m.peer.landings, m.peer.landingsWithdrawn);
 	});
 
 	// A session's own reading asks what the mesh holds of the session

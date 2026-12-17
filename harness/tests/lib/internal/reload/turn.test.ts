@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	askAgainAt,
+	GIVES_TURN_BACK,
 	giveTurnBack,
 	giveTurnBackAfter,
 	passTurnOn,
@@ -334,5 +335,21 @@ describe("a turn given back after a while", () => {
 
 		await quietFor(20, 4);
 		expect(takeTurn("second"), "another's turn stands").toBe(false);
+	});
+
+	// reload-frees finds these timers in a real host by this name, and
+	// waits until none is left: a function renamed here would match none
+	// there, and that wait would end at once having waited on nothing.
+	it("is armed on a timer that calls a function of the name a host test finds it by", () => {
+		const armed = vi.spyOn(globalThis, "setTimeout");
+		try {
+			giveTurnBackAfter("first", Date.now(), WHILE_MS);
+
+			const calls = armed.mock.calls.map(([called]) => called.name);
+			expect(calls).toEqual([GIVES_TURN_BACK]);
+		} finally {
+			for (const { value } of armed.mock.results) clearTimeout(value);
+			armed.mockRestore();
+		}
 	});
 });

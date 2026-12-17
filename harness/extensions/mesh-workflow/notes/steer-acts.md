@@ -39,20 +39,20 @@ In place of words ([Steer](steer.md)), a steer may carry an
   progress is ended, then pi shuts down, so its record reads
   closed rather than lost (in a host, the host closes it, and its
   journal names the steer's writer), and `restore.json` and Reopen Them
-  All don't offer it back. Its quest, trees and Needs You
-  items stay, and for 24 hours `quest reopen-sessions` can
+  All don't offer it back. Its hypha, trees and Needs You
+  items stay, and for 24 hours `hypha reopen-sessions` can
   still reopen it by id.
 - `carry`, with `to` naming a machine (`{"act": "carry", "to":
   "skiff"}`), takes the session's work to that machine, as
   `mycelium carry <quest> --to <machine>` asks of each of a
-  quest's sessions: any run in progress is ended and waited
+  hypha's sessions: any run in progress is ended and waited
   out, every tree the work broker holds for it, its own file, the
-  fence its commands run under and its quest's remembered facts
-  go into its quest's handover with its done file written last
+  fence its commands run under and its hypha's remembered facts
+  go into its hypha's handover with its done file written last
   ([`carrying.ts`](../carrying.ts)), and then it closes as `close`
   does. A run that starts from then on is ended. A carry with no
   machine, or one that isn't a hostname, is no act; one that
-  fails, as with no quest loaded, leaves the session open and
+  fails, as with no hypha loaded, leaves the session open and
   says why. A session still running a harness its install left
   over 15 minutes ago refuses at once, naming both versions, so
   it carries only once it has reloaded onto current code
@@ -164,9 +164,9 @@ In place of words ([Steer](steer.md)), a steer may carry an
   `look` naming a look by its id in place of `want`, and `value`
   one of its choices, answers that look instead: it resolves
   with what he picked, and the agent is told what he answered and
-  to what. It goes to the look's session's inbox, or its quest's
+  to what. It goes to the look's session's inbox, or its hypha's
   when that session has ended, and a session answers only a look
-  of its own or of its quest's. A look no longer waiting answers
+  of its own or of its hypha's. A look no longer waiting answers
   nothing, and the window says so. A look keeps its id when it is
   pointed at again, so its record says which showing it is
   (`raised`, a count from one, one more at every pointing), and
@@ -183,7 +183,21 @@ In place of words ([Steer](steer.md)), a steer may carry an
   takes nothing here, fails its talk saying the session is
   moving or has moved and that what it answers still waits with
   it, to be answered again in a moment where it now shows: both
-  once said nothing waited, while the row stood.
+  once said nothing waited, while the row stood. An answer to
+  an act held for the person's word, read where no load is
+  there to tell its session, fails its talk the same way
+  (`ANSWER_UNTOLD`): it was once said taken, over a row that
+  stood and an act never done. So does one whose ask was over
+  by the time it came (`ANSWER_OVER`: answered already, or its
+  act done, ended or asked anew) and one its ask read as none
+  of its own (`ANSWER_UNREAD`): an ask's take names what became
+  of the answer (`lib/internal/session/took.ts`), and only one
+  it took is said taken. Their own words to an ask that was
+  over are not lost with it: they go to the session as their
+  line, under a frame that says they were written to an ask
+  over by then and answer nothing it asks now, and are counted
+  with the words to an earlier asking (`asking: "over"`). A
+  pick to such an ask stays failed.
   The second is said of nothing else (`ANSWER_CARRIED`), so the
   talks under an inbox's `replies/` whose `failed` line holds it
   are the person's answers turned back at a carry, to be

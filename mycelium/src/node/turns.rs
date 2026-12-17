@@ -23,6 +23,10 @@ use crate::record::{Session, State};
 mod asked;
 mod short;
 
+/// What says an ask for a turn is answered apart from every ask
+/// answered without waiting.
+pub(super) const ANSWERED_BY: &str = "a turn is answered by `take_turn`";
+
 /// How many resumed sessions run their first turn at once on a machine
 /// not short of memory ([`Turns::short`]). Four first
 /// requests of about half a megabyte go up in about three seconds of a

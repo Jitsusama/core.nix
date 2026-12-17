@@ -30,7 +30,10 @@ fn answered(
         let mut asks = BufReader::new(stream).lines();
         // The interface's road says hello before its steer; the node's
         // own socket is said the steer alone.
-        let first = asks.next().expect("a line").expect("one read");
+        // None where the case itself ended the wait, asked by nobody.
+        let Some(Ok(first)) = asks.next() else {
+            return;
+        };
         if first.contains("hello") {
             let _ = asks.next();
         }
@@ -45,13 +48,17 @@ fn answered(
     let (told, heard) = mpsc::channel();
     let own = own(
         told,
-        Some(at_node),
+        Some(at_node.clone()),
         Routes::default(),
         (Landings::default(), wanted),
         folder.join("feedback"),
     );
     let answer = json!({"ask": "answer", "address": "ABCDEF", "value": "this", "keyed": true});
     let said = own(&answer, surface).unwrap_or(Value::Null);
+    // A daemon that asked the node nothing would leave the stand-in
+    // waiting for good: this ends its wait, so the case fails on what
+    // was answered and never hangs.
+    drop(UnixStream::connect(&at_node));
     standing_in.join().expect("the node stood in");
     let _ = std::fs::remove_dir_all(&folder);
     let kept = heard
@@ -66,17 +73,21 @@ fn answered(
 
 /// A row read heard, its machine out of reach at the press: the node
 /// refuses to hand his answer on, and the daemon keeps it and answers
-/// `kept`, by the launcher's road and by the interface's alike. He is
-/// refused nothing, and the loop is told the answer once, with why
+/// `kept`, by the launcher's road and by the interface's alike, the
+/// interface saying a machine out of reach under a code of its own
+/// (`unreached`) and a node from before that code under `refused`. He
+/// is refused nothing, and the loop is told the answer once, with why
 /// the node wouldn't take it. An answer pressed in the seconds before
 /// the daemon had the node's word that a machine went was refused him
 /// and kept nowhere, its row standing on his list.
 #[test]
 fn an_answer_the_node_wont_hand_on_is_kept_and_refuses_him_nothing() {
-    let by_interface = json!({"id": 2, "error": {"code": "refused", "message": OUT}});
+    let by_interface =
+        |code: &str| json!({"id": 2, "error": {"code": code, "message": OUT}}).to_string();
     for (road, surface, reply) in [
         ("pressed", Some("launcher"), json!({"Err": OUT}).to_string()),
-        ("asked", None, by_interface.to_string()),
+        ("asked", None, by_interface("refused")),
+        ("asked-unreached", None, by_interface("unreached")),
     ] {
         let (said, kept) = answered(road, surface, reply);
         assert_eq!(

@@ -892,7 +892,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		// Their absence judges this run, which answers any line of theirs:
 		// words from the launcher, since a line typed here ended it.
-		const answers = here.passed(undefined, ran);
+		const answers = here.passed(undefined, ran, settledAborted(event));
 		if (settledAborted(event) || ran.aborted) {
 			// A steer stopped it, not the person: they are still away, and
 			// the run stays stopped, as the steer asked.
@@ -971,7 +971,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 				content: [{ type: "text" as const, text }],
 				details: { started },
 			});
-			const tookBack = takeBackAsked(params, ctx);
+			const tookBack = takeBackAsked(params, ctx, pi.events);
 			if (tookBack !== undefined) return said(tookBack);
 			if (params.back === true) return said(await sayBack(ctx));
 			if (isTheVoid(ctx.cwd)) {

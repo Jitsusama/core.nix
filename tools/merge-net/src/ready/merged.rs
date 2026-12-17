@@ -462,7 +462,7 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
         |_| repo.to_path_buf(),
         std::path::PathBuf::from,
     );
-    let merged = ran(crate::gits::plain(&top).args([
+    let merged = ran(crate::gits::plain(&top)?.args([
         "merge-tree",
         "--write-tree",
         "--name-only",

@@ -23,7 +23,7 @@ use crate::receptor::Source;
 use crate::sprout;
 use crate::stimuli::{self, Desk};
 use crate::store::Store;
-use crate::wire::{Answer, By, Response, Screen, Sprout, Start, Unattended};
+use crate::wire::{Answer, By, PersonsModel, Response, Screen, Sprout, Start, Unattended};
 
 /// The fence a sprout asks for to be begun strictly.
 const STRICT: &str = "strict";
@@ -113,8 +113,8 @@ impl DeskStart {
 
     /// The sprout the node asks itself: the feeding as its words, in
     /// the desk's quest, on the machine `on`, with no repository,
-    /// nobody attending and nothing said of the person, in the strict
-    /// fence where `strictly`.
+    /// nobody attending and nothing said of the person or of a model
+    /// the person named, in the strict fence where `strictly`.
     fn sprout(&self, on: String, strictly: bool) -> Sprout {
         Sprout {
             words: vec![self.words.clone()],
@@ -133,8 +133,10 @@ impl DeskStart {
             unattended: Unattended::Said,
             once: Some(self.once()),
             surface: None,
+            typed_here: false,
             screen: Screen::Pis,
             fence: strictly.then(|| STRICT.to_owned()),
+            persons_model: PersonsModel::default(),
         }
     }
 

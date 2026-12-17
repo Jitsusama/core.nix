@@ -14,6 +14,7 @@ import {
 import type { SaidCode } from "../../../lib/internal/session/code.ts";
 import type { SessionEvent } from "../../../lib/internal/session/events.ts";
 import type { SaidFooter } from "../../../lib/internal/session/footer.ts";
+import type { HeldAsk } from "../../../lib/internal/session/held-asks.ts";
 import type { Landing } from "../../../lib/internal/session/landings.ts";
 import type { NoModelEvent } from "../../../lib/internal/session/no-model.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
@@ -318,6 +319,8 @@ export interface MeshState {
 	prompts: number;
 	// What waits for this run's end, heard with the rest of it (runs.ts).
 	readonly atRunEnd: (() => void)[];
+	// What waits for this load's end, heard as the session shuts down.
+	readonly atLoadEnd: (() => void)[];
 	// When a key was last pressed in this window, which a move in place
 	// waits to go quiet.
 	keyedAt: number;
@@ -396,6 +399,13 @@ export interface MeshState {
 	 * few sessions, one more at each rollover, so none is dropped.
 	 */
 	codes?: Map<string, SaidCode>;
+	/**
+	 * The asks each session holds for its person's word and says no
+	 * more, as last said on the bus, by session: held until the peer is
+	 * made, which takes its own in place of what its last presence
+	 * named.
+	 */
+	heldAsks?: Map<string, readonly HeldAsk[]>;
 	readonly unlanded: Landing[];
 	readonly undone: SessionEvent[];
 	/** What this session proposed before its peer was made, kept once it is. */

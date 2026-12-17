@@ -47,7 +47,7 @@ writes none.
 ## What It Sounds Like
 
 Where a machine names a voice, the session is named by its name, which
-quest-workflow sets to the quest's short title, or by its folder when
+quest-workflow sets to the hypha's short title, or by its folder when
 that's a few words long, or as "pi".
 
 | Platform | Ding          | Voice                                     |

@@ -1,33 +1,13 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it } from "vitest";
-import ask from "../../../extensions/ask-workflow/index.ts";
 import {
 	comeBack,
 	goAway,
 	resetAway,
 } from "../../../lib/internal/away/state.ts";
-
-interface Tool {
-	execute: (
-		id: string,
-		params: unknown,
-		signal: undefined,
-		onUpdate: undefined,
-		ctx: unknown,
-	) => Promise<{ content: { type: string; text: string }[] }>;
-}
-
-let tool: Tool;
+import { askedOf } from "./asked.ts";
 
 beforeEach(() => {
 	resetAway();
-	const pi = {
-		on: () => undefined,
-		registerTool: (definition: Tool) => {
-			tool = definition;
-		},
-	};
-	ask(pi as unknown as ExtensionAPI);
 });
 
 const QUESTION = {
@@ -39,18 +19,9 @@ const QUESTION = {
 	],
 };
 
-async function asked(question: Record<string, unknown>): Promise<string> {
-	const result = await tool.execute(
-		"t1",
-		{ questions: [question] },
-		undefined,
-		undefined,
-		{
-			hasUI: true,
-		},
-	);
-	return result.content[0]?.text ?? "";
-}
+/** What `ask` answers for `question` at a window. */
+const asked = (question: Record<string, unknown>): Promise<string> =>
+	askedOf([question], { hasUI: true });
 
 describe("ask while the user is away", () => {
 	beforeEach(() => {
@@ -74,14 +45,10 @@ describe("ask while the user is away", () => {
 	});
 
 	it("does not need a UI to answer", async () => {
-		const result = await tool.execute(
-			"t1",
-			{ questions: [{ ...QUESTION, recommended: "small" }] },
-			undefined,
-			undefined,
-			{ hasUI: false },
-		);
+		const text = await askedOf([{ ...QUESTION, recommended: "small" }], {
+			hasUI: false,
+		});
 
-		expect(result.content[0]?.text).toContain("1. Small");
+		expect(text).toContain("1. Small");
 	});
 });

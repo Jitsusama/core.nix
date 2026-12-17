@@ -32,6 +32,7 @@ import {
 	MARKERS_REMEMBERED,
 	madeIn,
 	markerRead,
+	markerStandingAt,
 	markParked,
 	namedBootReader,
 	type Parked,
@@ -356,6 +357,31 @@ describe("a marker read whole", () => {
 
 		expect(markerRead(path, steady())?.made).toBe("this");
 		expect(markerRead(path, stepped())?.made).toBe("another");
+	});
+
+	it("is not read as a session not parked where a fault of the moment stopped the read", () => {
+		const path = parked("s-live", THIS_BOOT);
+		const failing = (code: string) => () => {
+			throw Object.assign(new Error(code), { code });
+		};
+
+		expect(() => markerRead(path, stepped(), failing("EMFILE"))).toThrow(
+			"EMFILE",
+		);
+		expect(() => markerStandingAt(path, stepped(), failing("ENOMEM"))).toThrow(
+			"ENOMEM",
+		);
+		expect(
+			markerRead(path, stepped(), failing("ENOENT")),
+			"gone is not parked",
+		).toBeUndefined();
+		expect(
+			markerStandingAt(path, stepped(), failing("ELOOP")),
+			"a link is no park",
+		).toBeUndefined();
+		expect(markerStandingAt(path, stepped())).toEqual(
+			marker("s-live", THIS_BOOT),
+		);
 	});
 });
 

@@ -50,11 +50,13 @@ impl<S: Store> End<S> {
     /// that go to that machine, as [`Self::tell_arriving`] says, and
     /// the machine it made tells it, where it is the end kept as
     /// having made it, only those that leave that machine
-    /// ([`Self::tell_its_maker`]).
+    /// ([`Self::tell_its_maker`]). Ahead of those it says what it
+    /// has to say of sworn carries ([`Self::say_sworn`]).
     pub(in crate::link) async fn send_carries(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        self.say_sworn(writing).await?;
         if self.arrivals == Arrivals::Tells {
             return self.tell_arriving(writing).await;
         }
@@ -70,6 +72,37 @@ impl<S: Store> End<S> {
             .remove(&self.here)
             .unwrap_or_default();
         send(writing, &Frame::Carries { carries }).await
+    }
+
+    /// As a link opens, lets go of what was told of carries under
+    /// the other end's name over an earlier link, where what this
+    /// one tells takes its place ([`Self::lets_told_go_as_it_opens`]),
+    /// and of the sworn lines a worker told ([`Self::open_sworn`]),
+    /// and tells the other end of this machine's.
+    pub(in crate::link) async fn open_carries(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if self.lets_told_go_as_it_opens() {
+            let record = format!("{}'s carries", self.other);
+            self.kept(&record, self.put_told(&[]));
+        }
+        self.open_sworn();
+        self.send_carries(writing).await
+    }
+
+    /// At a catch-up, tells of this machine's carries again where
+    /// one of the two machines made the other, since a watch may
+    /// have missed them changing, and any other end only what this
+    /// one has to say of sworn carries ([`Self::say_sworn`]).
+    pub(in crate::link) async fn catch_up_carries(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if matches!(self.arrivals, Arrivals::Tells | Arrivals::Keeps) {
+            return self.send_carries(writing).await;
+        }
+        self.say_sworn(writing).await
     }
 
     /// Tells the machine this end made of the carries this machine's
@@ -698,8 +731,7 @@ impl<S: Store> End<S> {
             quest,
             to,
             from: other.clone(),
-            unit: asked.unit,
-            why: asked.why,
+            asked,
         };
         tokio::spawn(async move {
             let reply = starts::carry_asked(node, carry).await;

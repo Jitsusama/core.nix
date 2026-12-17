@@ -5,6 +5,13 @@ owns the provider registry, registers the providers this package
 ships, and exposes reviewing as tools rather than as shell
 commands.
 
+Many entries because each file here is one rule or reader the tools
+share and changes for its own reason (who may post, the merge gate,
+the queue, a round's reading, what a run recorded); the parts that
+grew files of their own have folders: `tools/` for each tool's
+steps, `personas/` for the council's lenses and `bidden/` for what
+the person said of a post.
+
 ## The Tools
 
 | Tool | For |
@@ -128,6 +135,167 @@ change. Where a host won't say who is signed in, or who wrote
 the change, it can't be told from the person's own and nothing
 is posted; the refusal carries the host's own reason, so a
 passing fault isn't read as the rule.
+
+Before the list, on a change that is not the person's own, their
+machine's node is asked what they said of this very post
+(`bidden/bidden-for.ts`, `lib/mesh/biddings.ts`,
+`lib/core/review/posting/bidden.ts`). A
+node keeps two says of theirs, each only of a press at a surface it
+proves, so no session and no peer can make one: a bidding on one
+change, and an arrangement with one author for one repository,
+narrowed to paths or not. The node of the machine they pressed at
+tells each bidding to the machines it made, so a session on a
+machine made for agents reads at its own node what they pressed at
+their desk (Joel, 10 December: "cloud machines and non cloud
+machines need to be treated the same").
+
+- A bidding that says `show` holds a review, a remark on a line, a
+  reply and a reaction (Joel, 14 December: "if i say it should give
+  me an overview before posting, it should wait on me"). One that
+  says `decline` holds them too, and tells the session to write for
+  the person alone.
+- A bidding that says `post` lets go one thing, once: a
+  `review_draft` publish of the draft they were shown before they
+  pressed, item for item, with its verdict and summary, none added
+  and none taken away (`lib/core/review/posting/shown.ts`). A
+  publish it lets go keeps what was left of the draft once it
+  ended, and the press then lets that remainder go and nothing
+  else, so the rest of a review that landed in part still goes and
+  a press whose review has landed whole lets nothing more go,
+  however long the bidding stands. A draft that changed since, or
+  was cut down, is held and shown again; a reply, a remark or a
+  reaction outside a draft never goes by it. A press made before
+  anything was shown lets nothing go by itself: a start they asked
+  at a surface already puts them behind that session.
+- With no bidding that decides, an arrangement that stands for the
+  change's host, author and repository, the names read in any case,
+  lets them go where it says `post` and holds them where it says
+  `show`, where every path the change touches lies in or under one
+  of the arrangement's paths. A change one of whose files shows no
+  path is covered by no narrowed arrangement. The host is the one
+  the change's page names, and the repository its key after its
+  provider's prefix. Where the node keeps none for the repository,
+  one its machine's own list declared for every repository of the
+  host (`repository` `*`, `by` `declared`, no paths) is read the
+  same way; one kept for the repository, standing or ended,
+  decides alone, so a press of theirs still ends one repository. A
+  node from before that list serves none, and a `*` one a press
+  made is never read. Where the change's host numbers its accounts
+  (GitHub's pull request says its author's), the `*` one is read
+  only where its `author` is that number, written `id:` and the
+  number, which no login can spell: a login there grants nothing,
+  since another account can take one given up, and a change of
+  GitHub's that says no number reads no `*` one at all. A host that
+  numbers no accounts, as one that names an author by address, is
+  read by the author's name.
+- What holds a post gives way to a newer say of theirs on that
+  post: a line of their own in the session's log dated later that
+  asks for the post, or the words of a start they asked themselves,
+  counted later (`postAskedFor` in
+  `lib/core/review/posting/asked-acts.ts`). It is read narrower
+  than a comment's line: only "post" said of it or of the review,
+  with nothing it waits on ("post it after I read it" lifts
+  nothing), and a newer line that says not to stands over it. One
+  that names the change lifts any hold. One that names none ("post
+  it") lifts a hold that waits on a showing, and only where this
+  change's review is the one the session showed them last and the
+  line came after that showing; it lifts no decline. The line that
+  asks for the review lifts nothing, nor does one that asks for a
+  comment, names the change or speaks of anything else, and a
+  start a cell asked, saying they were behind it, is the cell's
+  word. A bidding they spoke past holds no more, and what they
+  arranged is read after it.
+- Their own change is never asked about. A session whose commands
+  run in the strict sandbox reads neither say: it reads strangers'
+  text, so what it would post is not theirs to have bid on, and a
+  node lists neither to it.
+- A say that lets a post go, a press to post or an arrangement that
+  posts, is read only from a listener that stands apart from the
+  session's own account (`lib/mesh/stands-apart.ts`): a worker
+  machine's socket, in a folder of the node's own account. At home
+  the node serves in the person's own runtime folder, where any
+  command of a session could listen in its place and say they let a
+  post go; what is listed there may hold a post back and never lets
+  one go, and no row is laid there, since a press could post
+  nothing. A post there goes by the list and by the person behind
+  the session, as before.
+
+A node that lists no biddings, by not answering in time, by knowing
+no such kind or by a record for the change that doesn't read whole,
+may hide a decline: nothing they arranged lets a post go then, and
+the rule is the one below. So is it with no node, and with no
+record. A session whose commands are fenced asks the worker socket
+alone, whose folder its commands can't write; one that runs
+unfenced asks the machine's node's own socket after it. A post
+their say lets go is written down as going on it (`bidding` or
+`arrangement`, with its surface and its time), and an approval it
+lets go is told as a landing, as one the person behind a session
+lets go is, since no line of theirs was typed for it.
+
+A review held for want of their say is shown to them, and they
+answer it with a press (Joel, 14 December, of a request he did not
+expect: "i will want for us to internally review it but then i
+should be prompted before posting"). A publish refused because they
+bid or arranged to be shown first, or because the list doesn't
+cover the change and nobody is behind the session, writes the
+draft out as a document and asks the mesh to lay its row
+(`tools/draft-shown.ts`, `lib/internal/session/held-review.ts`).
+The document says first what posting sends, each thread it
+resolves or reopens and each reaction with it, since the press
+lets all of that go. It is written in the harness's own state
+folder, which a fenced session's commands can't write, and is
+taken away thirty days on.
+The row's words and its two choices, Post It and Don't Post It, are
+the harness's own, and each choice carries what a press on it bids
+of the change; the person's surface asks that of their node and
+then tells the session, which publishes again and is let go by the
+gate's own read of the node. Nothing the session is told opens the
+gate. One row stands for a change, the same review is shown once
+while its row is fresh (a day), or once more for a press that
+could not be read as made on it, and none is laid for a change they
+declined, for a plan, in the strict sandbox, in a session started
+with no person, or where no node that stands apart lists their
+biddings, since no press could come back. Where no row is laid the
+refusal says what it said before.
+
+Known wrong, 17 December. A worker machine's node serves a session
+neither kind until it runs the node's change of 16 December, so a
+session there reads nothing said and lays no row. At home, and on
+any machine whose node runs as the person's own account, no press
+and no arrangement posts and no row is laid, until the node there
+runs as an account of its own as a worker machine's does. No
+surface asks a node to keep an arrangement; the list root declares
+is the one maker of a standing say with no press. A press is read as made after a showing by two
+machines' clocks, the node's that kept the press and the session's
+that dated the showing; where they disagree by more than the time
+they took to press, the review is shown again, once; where the
+session's clock runs behind, a draft changed and shown again just
+after a press can read as shown before it, since a press names its
+change and not the showing it was made on. A line is read as
+typed after a hold by the same two clocks. The later line, the
+showing and what a press's publish left are read from the
+session's own log, which the session's shell can write, as whether
+they are behind it is; and on a machine made for agents no command
+is fenced, so the document can be rewritten there. A line typed
+before the session's log was rolled is not read. On a machine made
+for agents the node's file of biddings lies where sessions hold
+root, so there a bidding is that machine's own word. A node that
+is there and answers late is read as one that lists nothing, so a
+decline it holds is not heard and the list and the person behind
+the session decide as before. And a change whose label holds a
+word of six capitals is laid no row, since no look may say one.
+
+The clocks and bounds these reads hold to:
+
+| What                                      | Held to     | Where                  |
+| ----------------------------------------- | ----------- | ---------------------- |
+| A node's list of what they bid            | 2 s         | `BIDDINGS_PATIENCE_MS` |
+| A node's list of what they arranged       | 2 s         | `BIDDINGS_PATIENCE_MS` |
+| The mesh laying a held review's row       | 20 s        | `SHOWN_WAIT_MS`        |
+| A showing standing for its row            | 1 day       | `SHOWN_STANDS_MS`      |
+| A shown review's document kept            | 30 days     | `SHOWN_KEPT_MS`        |
+| A change's spelling on a choice's bid     | 300 letters | `CHANGE_MOST`          |
+| An author's name in a row's sentence      | 24 letters  | `AUTHOR_MOST`          |
 
 Where the list refuses, one thing is asked before anything else:
 whether the person is behind the session
@@ -672,7 +840,7 @@ id it had, on the `jobs:take-up:v1` bus (`lib/jobs/take-up.ts`).
   reviewers named, still holds a move, as "a review watch".
 
 A checks watch goes to another machine too, with less. A log
-arrives there through a quest's handover, which a fenced command
+arrives there through a hypha's handover, which a fenced command
 may write, and the watch is run again with no call of the model's,
 so what is taken up is closed:
 
@@ -1257,7 +1425,7 @@ tell it. A queued change keeps its line, its kind and any such
 words with its note, and the person is told when the queue lands
 it, not when it is asked. The note is its session's own, so where
 that session has ended before the change lands, a session still
-running on its quest says the landing with the line the note kept
+running on its hypha says the landing with the line the note kept
 (`lib/mesh/looks/untold.ts`).
 
 A merge typed in the shell says no landing, so on github.com, the
@@ -1266,7 +1434,7 @@ sent here (the
 [GitHub CLI interceptor](../github-cli-interceptor/README.md)).
 A merge made by any other road, as a push, a comment a queue
 reads or the host's own page, is heard by the read of what the
-quest proposed, and said landed as one that told the person
+hypha proposed, and said landed as one that told the person
 nothing (the mesh workflow's `peer/own-landed.ts`).
 
 A change another merges, as a keeper's loop does the second a
@@ -1350,7 +1518,7 @@ chosen in layers, first match winning:
 | Layer | Chosen when |
 |---|---|
 | The round's `set` | The call names one; `built-in` names the package's own |
-| `quests` | The session has that quest loaded |
+| `quests` | The session has that hypha loaded |
 | `projects` | The change belongs to that repository |
 | `reviewers` and `judge` | Written straight under `ask` |
 | Built-in | Nothing above applies |

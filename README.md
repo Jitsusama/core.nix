@@ -85,6 +85,7 @@ core.nix/
 ├── home-modules.nix       # its list of home-manager modules and roles
 ├── darwin-modules.nix     # its list of nix-darwin modules and roles
 ├── nixos-modules.nix      # its list of NixOS modules, roles and hardware
+├── lib-outputs.nix        # its `lib` outputs, for repositories built on core
 ├── modules/<tool>/        # one directory per tool
 │   ├── home.nix           #   its home-manager module
 │   ├── darwin.nix         #   its nix-darwin module

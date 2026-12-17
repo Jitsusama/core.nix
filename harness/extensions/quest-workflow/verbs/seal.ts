@@ -230,7 +230,11 @@ interface Left {
  * Why nothing takes the tree at `path` as the hypha ends, read now:
  * a session of the hypha stands within it, another live hypha lists
  * it here, or the machine says something else stands within it or
- * couldn't say. Nothing where none of that holds.
+ * couldn't say. Nothing where none of that holds, or where all the
+ * machine couldn't read is its processes, from a pid namespace of
+ * its own as every worker's session is: its sessions were each read
+ * and name nobody there, and only a tree with nothing uncommitted or
+ * unpushed goes by this, so a process left in it loses nothing.
  */
 async function whyKept(
 	state: QuestState,
@@ -250,7 +254,8 @@ async function whyKept(
 			state.standsWithin ??
 			((within: string, own?: string) =>
 				elseStoodIn(within, machineHere(), own));
-		return (await asks(path, state.questId ?? undefined))?.why;
+		const stood = await asks(path, state.questId ?? undefined);
+		return stood?.unseen ? undefined : stood?.why;
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		return `this machine couldn't say who else stands within it: ${oneLine(why)}`;
@@ -351,6 +356,24 @@ async function carriedGivenBack(
 		appendJourneyEntry(state, `${leftSaid(left)} Each stays as it was.`);
 	}
 	return { back, left };
+}
+
+/**
+ * What an answer says of the trees a carry brought: those given back,
+ * those left, and the way a session asks after those again.
+ */
+function carriedSaid(
+	carried: { back: readonly string[]; left: readonly Left[] },
+	action: "conclude" | "retire",
+): string {
+	const { back, left } = carried;
+	const gave =
+		back.length > 0
+			? ` Gave back ${count(back.length, "tree")} a carry brought: ${back.join(", ")}.`
+			: "";
+	if (left.length === 0) return gave;
+	const verbed = action === "conclude" ? "autolyse" : "regress";
+	return `${gave} ${leftSaid(left)} \`hypha ${verbed}\` of it again asks after each afresh.`;
 }
 
 /** What is said of the trees a carry brought that were left standing. */
@@ -535,7 +558,12 @@ export async function sealLoadedQuest(
 	}
 	const target = action === "conclude" ? "concluded" : "retired";
 	if (state.questStatus === target) {
-		return ok(`Hypha already ${saidStatus(target)}.`);
+		// A tree a carry brought that the seal left is asked after afresh.
+		const again = await carriedGivenBack(state, new Set(), signal, place);
+		return ok(
+			`Hypha already ${saidStatus(target)}.${carriedSaid(again, action)}`,
+			{ carriedBack: again.back, carriedLeft: again.left },
+		);
 	}
 	// A concluded quest's record is what the backup keeps and what a
 	// later reader trusts, so it must be whole before the quest seals:
@@ -667,10 +695,7 @@ export async function sealLoadedQuest(
 		message += ` ${count(reworded, "item")} of its plan ${verb(reworded, "was", "were")} reworded, not ticked, since its autolyse was refused.`;
 	}
 	if (pruned.length > 0) message += ` Pruned ${count(pruned.length, "tree")}.`;
-	if (carried.back.length > 0) {
-		message += ` Gave back ${count(carried.back.length, "tree")} a carry brought: ${carried.back.join(", ")}.`;
-	}
-	if (carried.left.length > 0) message += ` ${leftSaid(carried.left)}`;
+	message += carriedSaid(carried, action);
 	// Where a provider kept a tree's uncommitted work is for the person
 	// to read here; the Journey holds it since it was said.
 	if (told) message += ` ${told}`;

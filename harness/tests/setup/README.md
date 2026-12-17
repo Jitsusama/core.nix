@@ -4,8 +4,8 @@ What vitest runs around every unit test, named in `vitest.config.ts`: every
 XDG directory pointed at a throwaway tree, none of the developer's
 session left in its environment (its sandbox, desktop and `MYCELIUM_`
 variables), one temp root per run with a
-short folder for sockets in /tmp (`PI_TEST_SOCKET_ROOT`), the quest
-workflow's signal listeners taken back out, the quest lock pointed at an
+short folder for sockets in /tmp (`PI_TEST_SOCKET_ROOT`), the hypha
+workflow's signal listeners taken back out, the hypha lock pointed at an
 empty runtime folder rather than the machine's own, the process taken
 to share the machine's own pid namespace (`pid-namespace.ts`), so a run
 on a room or in a fence signs and knows its mesh messages as one on a

@@ -406,15 +406,7 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
             let now = u128::try_from(ms).unwrap_or(0);
             let gave = match kept_steer(&give, now) {
                 Err(why) => Gave::Refused(why),
-                Ok(steer) => {
-                    let answer = acts::done_by(Ok(steer), &node, give.surface);
-                    let why = || answer["error"]["message"].as_str().unwrap_or("").to_owned();
-                    if node_took(&answer) {
-                        Gave::Took
-                    } else {
-                        Gave::Missed(why())
-                    }
-                }
+                Ok(steer) => unreached::gave(&acts::done_by(Ok(steer), &node, give.surface)),
             };
             let _ = to.send(Heard::WantGiven(give.address, gave));
         });
@@ -731,8 +723,9 @@ fn serve(args: Args) -> Result<(), Failure> {
         let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
         let began = turns.turned(Instant::now());
         // What the fleet says of itself is made at most once a second,
-        // how its sessions do whole only as a watch is next told of it;
-        // what Joel asks, and all that's heard just after, at once.
+        // how its sessions do whole only as a watch is next told of it,
+        // a row they bring with the rows alone until then; what Joel
+        // asks, and all that's heard just after, at once.
         let heard = (&mut still, floor.paced_by(&shared));
         // What was heard is weighed with the inputs held for writing, the
         // one time a search waits on the loop: it makes none of the rows.
@@ -746,7 +739,7 @@ fn serve(args: Args) -> Result<(), Failure> {
             continue;
         };
         let moved = served.take(turns.timed(Part::Making, || inputs.made_by(&mut floor, &served)));
-        turns.made(&moved, (ahead, floor.whole()), Instant::now());
+        turns.made(&moved, (ahead, floor.last()), Instant::now());
         // The landings are read again only once they were made again, and
         // only what moved is told: 4,997 of them, read and cloned at every
         // move, kept the daemon at 49% of a core (perf, 2026-11-16). Made

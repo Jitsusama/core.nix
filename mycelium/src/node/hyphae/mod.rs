@@ -49,7 +49,8 @@
 //! lists named where a fault is sorted (`walk::of_one_quest`). The kind is the node's own socket's: the worker socket lists
 //! no kind of it, and answers a session that reads the realm by an ask
 //! of its own ([`super::worker`]), a page of records at a time
-//! ([`Hyphae::after`]) or one ([`Hyphae::holding`]).
+//! ([`Hyphae::after`]) or one, by its id or by the tag its id ends
+//! in ([`Hyphae::named`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -72,6 +73,7 @@ use super::Shared;
 use crate::daemon;
 use crate::store::Store;
 
+mod by_tag;
 mod elsewhere;
 mod readme;
 #[cfg(test)]
@@ -240,6 +242,10 @@ pub(super) enum Holding {
     /// The last look left its folder out for a fault of the disk
     /// under it, so nothing says whether the store holds it.
     LeftOut,
+    /// It was asked for by a tag more than one quest's id ends in
+    /// ([`Hyphae::named`]): how many, and what its asker is told,
+    /// which names them.
+    Many(usize, String),
 }
 
 /// What a look reads and leaves, which the node shares with the
@@ -273,6 +279,9 @@ struct Kept {
 
 /// The quests this machine's store holds, as last looked at.
 pub(super) struct Hyphae {
+    /// The machine whose quests these are, as a refusal that names
+    /// it says it ([`Self::on`]).
+    here: String,
     /// What a look reads and leaves.
     kept: Arc<Kept>,
     /// Woken as a watch of the kind begins, which looks at once.
@@ -342,6 +351,7 @@ impl Hyphae {
         walk: Box<dyn Walk>,
     ) -> Self {
         Self {
+            here: "this node".to_owned(),
             kept: Arc::new(Kept {
                 store,
                 most,
@@ -362,6 +372,13 @@ impl Hyphae {
             elsewhere: elsewhere::Elsewhere::default(),
             unheld: elsewhere::Unheld::default(),
         }
+    }
+
+    /// This index, a refusal of its own naming `machine` as the one
+    /// that holds its quests, where it would else say «this node».
+    pub(super) fn on(mut self, machine: &str) -> Self {
+        machine.clone_into(&mut self.here);
+        self
     }
 
     /// Told as what is held changes. A watch begins by asking this, so

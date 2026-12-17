@@ -17,7 +17,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { folderMirrors } from "../../../../lib/internal/files/folder-mirror.ts";
+import {
+	folderMirrors,
+	MIRROR_ON_THE_CLOCK,
+} from "../../../../lib/internal/files/folder-mirror.ts";
 import type {
 	FeedEvents,
 	MirroredFiles,
@@ -438,6 +441,23 @@ describe("a mirror its kind's feed follows", () => {
 		again.events.put("a.txt", "fed again");
 		again.events.ready();
 		expect(wordsOf(folder.files()), "the new feed's").toEqual(["fed again"]);
+	});
+
+	it("sets its clock to a function of the name a host's proof counts it by", () => {
+		const set = vi.spyOn(globalThis, "setInterval");
+		let called: string[];
+		try {
+			fedMirror().files();
+			called = set.mock.calls.map(([calls]) =>
+				typeof calls === "function" ? calls.name : "",
+			);
+		} finally {
+			set.mockRestore();
+			restMirrors();
+		}
+		// A host counts the timers that call a function of this name: one
+		// renamed, or wrapped in another, would read there as no mirror.
+		expect(called).toEqual([MIRROR_ON_THE_CLOCK]);
 	});
 
 	it("is put down at once with every mirror in the process, feed, watch and clock, and takes them up when asked again", async () => {

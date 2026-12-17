@@ -1617,8 +1617,11 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
         shell.launcher_until(all_found)
         shell.made_settled("agents")
         listed = made_by_agents(shell) - before
+        # The last of them named, so a run that makes more says which: a count of 26 for a
+        # dozen cells told nothing of the two past each cell's row and its Return.
         assert listed <= ROW_AND_RETURN * len(cells), (
-            f"a letter more in Agents made {listed} rows for {len(cells)} cells found"
+            f"a letter more in Agents made {listed} rows for {len(cells)} cells found, "
+            f"the last of them: {made_lately(shell)}"
         )
         before = made_by_agents(shell)
         lay("DRFT01", cells["DRFT01"], {**quiet, "usage": {**FULL, "day": today}})
@@ -8559,7 +8562,8 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
     its session, reading it after, took nothing of one to an ask it had raised again. The
     steer names a talk of its own, and the session says how it went on that talk's file, as
     pi does. Only that answer turns: one before it, whose talk says nothing, reads as it did,
-    and the journal says the turn by the talk, with the session's own why. That it says it
+    its Talk says the session's own why, and the journal says the turn by the talk, with
+    that why, and counts it among the answers a session turned back. That it says it
     once, and which of the node's word and the session's comes first, aren't held here:
     each is talk-answers.qml's.
     The file is the caller's to take away, however this ends.
@@ -8571,7 +8575,7 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
     at = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     failed = {"stage": "failed", "why": "nothing here waits for it any more", "at": at}
     said.write_text(json.dumps(failed) + "\n")
-    untaken = "not delivered \u00b7 its session took nothing of it"
+    untaken = f"not delivered \u00b7 {failed['why']}"
     stands: list[tuple[str, str]] = []
 
     def says_so(shown: Json) -> bool:
@@ -8594,6 +8598,9 @@ def untaken_says_so(shell: Shell, inbox: Path, steer: Json) -> None:
         assert told or time.monotonic() < deadline, f"the journal never said {journal!r}"
         time.sleep(0.1)
     assert failed["why"] in told[0], f"the journal's line lacks the session's why: {told}"
+    counted = "launcher: answers of his a session turned back: "
+    logged = launcher_on_niri.logged_since(shell, 0).splitlines()
+    assert any(counted in line for line in logged), f"the journal never counted it: {told}"
 
 
 def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(

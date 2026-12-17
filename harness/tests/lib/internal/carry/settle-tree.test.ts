@@ -9,10 +9,13 @@
  * own check of what it stands on is all git makes, so the cases here
  * keep how git is asked beside what the tree then holds, and that a
  * bundle which left out what its commits name is still refused,
- * wherever among them the hole lies.
+ * wherever among them the hole lies. And checking the tree out then:
+ * git writes a tree's files one by one unless told, a second and a
+ * half for a tree of 22,210 files on 17 December, so the last cases
+ * keep that it is told.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -20,7 +23,11 @@ import {
 	type HandedTree,
 } from "../../../../lib/internal/carry/handover.ts";
 import { gitIn } from "../../../../lib/internal/carry/origin-view.ts";
-import { takeBundle } from "../../../../lib/internal/carry/settle-tree.ts";
+import {
+	manyHands,
+	standOnBranch,
+	takeBundle,
+} from "../../../../lib/internal/carry/settle-tree.ts";
 import { git } from "../../../support/git-fixture.ts";
 import { arrivals, SESSION } from "./support/arriving.ts";
 import {
@@ -36,20 +43,23 @@ import { cloneAt, exec, folder, removeAll } from "./support/machines.ts";
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
+/** The tree's git here, each thing it is asked kept in `asks`. */
+const kept = ({ here, asks }: Machines) =>
+	gitIn((command, args) => {
+		asks.push(args);
+		return exec(command, args);
+	}, here);
+
 /**
  * Takes the tree's bundle here; with `whole` unsaid, as a room does,
  * whose store holds each need whole.
  */
 function take(
-	{ here, from, asks }: Machines,
+	there: Machines,
 	tree: HandedTree,
 	whole: readonly string[] = tree.needs.map((need) => need.commit),
 ): Promise<string | undefined> {
-	const kept = gitIn((command, args) => {
-		asks.push(args);
-		return exec(command, args);
-	}, here);
-	return takeBundle(kept, tree, from, whole);
+	return takeBundle(kept(there), tree, there.from, whole);
 }
 
 /** What git was asked after `word`, the first time it was. */
@@ -256,5 +266,81 @@ describe("a bundle that left out what its commits name", () => {
 
 		expect(again.whole, "it arrived whole").toBe(false);
 		expect(JSON.stringify(again.said), "what it said").toContain(refusal);
+	});
+});
+
+/** What git was told before `word`, the first time it was asked it. */
+const toldBefore = (asks: Machines["asks"], word: string) => {
+	const args = asks.find((one) => one.includes(word)) ?? [];
+	return args.slice(2, args.indexOf(word));
+};
+
+describe("checking a carried tree out on its branch", () => {
+	it("tells git eight hands on a machine of many cores, half its cores on a small one, and nothing where that is one", async () => {
+		const tree = kept(await machines(made));
+
+		expect(await manyHands(tree, 96), "of 96 cores").toEqual([
+			"-c",
+			"checkout.workers=8",
+		]);
+		expect(await manyHands(tree, 6), "of six").toEqual([
+			"-c",
+			"checkout.workers=3",
+		]);
+		expect(await manyHands(tree, 3), "of three").toEqual([]);
+	});
+
+	it("tells git nothing where the tree's own settings say how many", async () => {
+		const there = await machines(made);
+		await git(there.here, "config", "checkout.workers", "2");
+
+		expect(await manyHands(kept(there), 96)).toEqual([]);
+	});
+
+	// git writes with one hand whatever it is told until a checkout has
+	// a hundred files to write, so this one has more.
+	it("lands every file of a tree of 150 as its head holds it, written by eight hands", async () => {
+		const there = await machines(made);
+		const names = Array.from({ length: 150 }, (_, at) => `many/${at}.txt`);
+		mkdirSync(join(there.leaving, "many"));
+		for (const name of names) {
+			writeFileSync(join(there.leaving, name), `${name}\n`);
+		}
+		await git(there.leaving, "add", "many");
+		await git(there.leaving, "commit", "-q", "-m", "many files");
+		const tree = await bundled(there);
+		await take(there, tree);
+		const told = ["-c", "checkout.workers=8"];
+
+		const said = await standOnBranch(kept(there), tree, there.from, told);
+
+		expect(said, "said against it").toBeUndefined();
+		expect(toldBefore(there.asks, "checkout"), "what git was told").toEqual(
+			told,
+		);
+		expect(await git(there.here, "rev-parse", "HEAD"), "where").toBe(tree.head);
+		expect(await git(there.here, "status", "--porcelain"), "changed").toBe("");
+		expect(
+			names.map((name) => readFileSync(join(there.here, name), "utf8")),
+			"what each file holds",
+		).toEqual(names.map((name) => `${name}\n`));
+	});
+
+	it("is told so at an arrival, for a tree made alone", async () => {
+		const { carried, arriveAt } = arrivals(made);
+		const { from } = await carried();
+		const home = folder(made, "arriving");
+		const asks: Machines["asks"] = [];
+
+		const { whole } = await arriveAt(home, from, undefined, [], {}, (...on) => {
+			asks.push(on[1]);
+			return exec(...on);
+		});
+
+		expect(whole, "it arrived whole").toBe(true);
+		const tree = gitIn(exec, join(home, "src", "app"));
+		expect(toldBefore(asks, "checkout"), "what git was told").toEqual(
+			await manyHands(tree),
+		);
 	});
 });

@@ -212,6 +212,24 @@ index alone.
 | `{"Kept": "Long"}` | it is longer than an answer may be |
 | `{"Piece": piece}` | one piece of it, to an ask for a piece |
 
+`quest` is the quest's whole id or its tag, the six letters or
+digits that id ends in, the letters capitals:
+`{"Hypha": {"quest": "KESTRL"}}` is answered as the ask by the id
+is where one id this node's index holds ends in `-KESTRL`, its
+record saying the whole id, and each document and view of it is read
+by the tag as by the id. An id is one lookup of the index; a tag is
+a look at each key it holds, which only an ask by a tag pays. Where
+more than one id ends in the tag, a folder the last look left out
+counted among them, nothing says which was meant and the ask is
+refused in words that name the machine and them:
+`<machine> holds 2 hyphae whose ids end in -KESTRL:
+QEST-20261116-KESTRL, QEST-20261201-KESTRL. Ask for the one meant by
+its whole id`, four ids at most and then `and <count> more`. The log
+says of it only
+`<asker> asked for a hypha by a tag that 2 of the ids held here end
+in`, the count and no id. Where none does, the tag stands as an id
+the index doesn't hold does.
+
 A kept document stays where it is, and the record says it is there,
 for its reader to ask whoever owns the quest. A later node may keep
 one for a reason not listed here, which a reader takes as kept all

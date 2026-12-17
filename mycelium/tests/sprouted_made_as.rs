@@ -9,17 +9,15 @@
 //! mints for the hypha of the cell it starts reaches that cell's
 //! session by this option or not at all.
 
-use std::path::Path;
-
 use serde_json::json;
 
-/// A stand-in node's asks, read as JSON.
-#[path = "sprout/asks.rs"]
-mod asks;
+/// A sprout asked of either socket, and what its node was asked.
+#[path = "sprout/either.rs"]
+mod either;
 mod sprout;
 
-use asks::asks_of;
-use sprout::{Answer, always, checkout_on_tern, node_answering, worker_sprouts};
+use either::{as_a_node_before, asks_of, begun, sprouts};
+use sprout::{always, checkout_on_tern, node_answering};
 
 /// The id the sprouts below name for their session's hypha.
 const UNDER: &str = "QEST-20260102-HARBOR";
@@ -35,61 +33,6 @@ const WITHOUT_ITS_ID: &str = "mycelium sprout: the node here is from before a sp
 const QUEST_AND_ITS_ID: &str = "--quest names a hypha already made and --quest-as the id one \
                                 is made under, and a sprout takes one of them, so nothing was \
                                 started: leave one out";
-
-/// What a socket answers a sprout it began: a worker socket, where
-/// `below`, the lane, and a node's own the session held in `rows`.
-fn begun(rows: &Path, below: bool) -> serde_json::Value {
-    if below {
-        return json!({"Ok": {"Sprouted": {"machine": "tern", "held": "ad0be5ad"}}});
-    }
-    let attach = ["mycelium", "--realm", "work", "attach", "ad0b"];
-    let started = json!({"machine": "tern", "held": "ad0b", "folder": rows, "attach": attach});
-    json!({"Ok": {"Started": started}})
-}
-
-/// What a node from before a sprout named the id its hypha is made
-/// under answers the line it was asked: where the line says the key,
-/// serde's own refusal of a key it doesn't know, wrapped as that
-/// socket wraps a line it can't read; and where it doesn't, what a
-/// sprout begun answers.
-fn as_a_node_before(rows: &Path, below: bool) -> Answer {
-    // All such a node knows of a sprout, for this: any other key
-    // refuses the ask.
-    #[derive(serde::Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Known {
-        words: Option<serde_json::Value>,
-    }
-    let began = begun(rows, below);
-    let unread = if below {
-        "not an ask of the worker socket"
-    } else {
-        "not a request"
-    };
-    Box::new(move |ask: &str| {
-        let ask: serde_json::Value = serde_json::from_str(ask.trim_end()).expect("an ask is JSON");
-        let named = ask["Sprout"].get("quest_as");
-        let named = named.map(|under| json!({"quest_as": under}));
-        match named.map(serde_json::from_value::<Known>) {
-            Some(Err(error)) => json!({"Err": format!("{unread}: {error}")}),
-            Some(Ok(Known { words })) => panic!("such a node read the key: {words:?}"),
-            None => began,
-        }
-    })
-}
-
-/// Whether `mycelium sprout` with `more` ran well, asked of `socket`,
-/// and what it said: of a worker socket where `below`, and of the
-/// node's own otherwise.
-fn sprouts(home: &Path, rows: &Path, socket: &Path, below: bool, more: &[&str]) -> (bool, String) {
-    if below {
-        return worker_sprouts(home, rows, Some(socket), more);
-    }
-    let own = socket.to_string_lossy();
-    let mut named = vec!["--socket", &*own];
-    named.extend_from_slice(more);
-    worker_sprouts(home, rows, None, &named)
-}
 
 // The id goes to whichever socket the command asks, under the one
 // key both read, and a sprout that names none says no such key: a
@@ -134,7 +77,7 @@ fn a_node_from_before_a_hyphas_id_was_named_is_asked_once_more_without_it_at_eit
     let (home, rows) = checkout_on_tern();
     for below in [false, true] {
         let socket = home.path().join(format!("before-{below}.sock"));
-        let before = || as_a_node_before(&rows, below);
+        let before = || as_a_node_before(&rows, below, "quest_as");
         let asked = node_answering(&socket, vec![before(), before()]);
         let named = ["--quest-as", UNDER];
         let (ran, said) = sprouts(home.path(), &rows, &socket, below, &named);

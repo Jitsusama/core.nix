@@ -16,7 +16,16 @@
  * two folders' devices would, since two mounts of one disk share a
  * device and still refuse a link between them.
  *
- * Where it can't, the tree takes what it is to name over git's own pack
+ * Where it can't by the name the arrival knows its folder by, the
+ * folder may have another: a disk mounted twice gives it one under each
+ * mount ([`other-paths.ts`](other-paths.ts)), and under the twin's the
+ * two link after all. So the clone is asked again by each such name,
+ * found in the machine's mount table and taken only where it is the
+ * same folder. On a worker whose home is a second mount of its disk
+ * that linked 19 packs of 278 MB in 0.02 seconds, inside a session's
+ * fence as outside one (17 December 2026).
+ *
+ * Where no name links, the tree takes what it is to name over git's own pack
  * road: the twin's view of origin, or for a twin with none its own
  * branches, as [`origin-view.ts`](origin-view.ts) lends them, with the
  * tags on what those reach, fetched into an empty repository. That
@@ -43,7 +52,7 @@
  * {@link twinCloned} gives. The twin is only read either way.
  */
 
-import { readdirSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import type { Exec } from "../../core/exec/index.ts";
 import {
 	gitIn,
@@ -53,6 +62,7 @@ import {
 	takeView,
 	type ViewGit,
 } from "./origin-view.ts";
+import { otherPathsOf } from "./other-paths.ts";
 
 /** A twin's view of origin's branches, and where the tree keeps them. */
 const VIEW = "refs/remotes/origin/";
@@ -72,7 +82,7 @@ type FromTwin =
  * at a time. `beside` is what a fence has its clone told besides.
  *
  * Not a clone of the origin with the twin as a reference: that still
- * asks the origin for every branch, and Delta refused one for World on
+ * asks the origin for every branch, and one host refused such a clone on
  * 23 November, as asking for 519,886 objects at once past its bound of
  * 200,000. A clone from the twin asks the network for nothing.
  *
@@ -168,17 +178,13 @@ async function twinInto(
 	left: () => number,
 	beside: readonly string[],
 ): Promise<"linked" | "packed" | Untaken> {
-	const linked = await exec("git", [
-		"clone",
-		"-q",
-		"--local",
-		"--no-checkout",
-		...beside,
-		"--",
-		twin,
-		cloning,
-	]);
+	const linked = await exec("git", linking(twin, cloning, beside));
 	if (linked.code === 0) return "linked";
+	if (
+		standsEmpty(cloning) &&
+		(await linkedByOther(exec, twin, cloning, beside))
+	)
+		return "linked";
 	// git takes out what a clone that failed made, down to the folder it
 	// was given. One that left something there was stopped part way, and
 	// is not written over.
@@ -190,6 +196,60 @@ async function twinInto(
 	// Both, since a clone may fail for more than a link it can't make.
 	const said = `${saidOf(linked)}; and a pack of it didn't come: ${unsent}`;
 	return { said };
+}
+
+/** git's words for a clone of `twin` at `into` that links its objects or fails. */
+const linking = (twin: string, into: string, beside: readonly string[]) => [
+	"clone",
+	"-q",
+	"--local",
+	"--no-checkout",
+	...beside,
+	"--",
+	twin,
+	into,
+];
+
+/** The most other names of its folder a clone is asked by. */
+const OTHERS = 3;
+
+/**
+ * Whether the twin was cloned into the empty folder `cloning` by
+ * another name its disk gives that folder, git linking by it what it
+ * couldn't by the name given. The mount table is read through `exec`,
+ * so inside a fence it is the fence's own; and a name is taken only
+ * where it is this very folder, never one a later mount lies over.
+ */
+async function linkedByOther(
+	exec: Exec,
+	twin: string,
+	cloning: string,
+	beside: readonly string[],
+): Promise<boolean> {
+	const table = await exec("cat", ["/proc/self/mountinfo"]).catch(
+		() => undefined,
+	);
+	if (table === undefined || table.code !== 0) return false;
+	const others = otherPathsOf(cloning, table.stdout).filter((other) =>
+		sameFolder(other, cloning),
+	);
+	for (const other of others.slice(0, OTHERS)) {
+		const linked = await exec("git", linking(twin, other, beside));
+		// Left as it found it, a clone that failed asks the next name.
+		if (!standsEmpty(cloning)) return linked.code === 0;
+	}
+	return false;
+}
+
+/** Whether `other` is the folder `folder`, under another name. */
+function sameFolder(other: string, folder: string): boolean {
+	try {
+		const [one, same] = [statSync(other), statSync(folder)];
+		return one.isDirectory() && one.dev === same.dev && one.ino === same.ino;
+	} catch {
+		// No such name here, so not the folder.
+		return false;
+	}
 }
 
 /** Whether `folder` is there with nothing in it. */

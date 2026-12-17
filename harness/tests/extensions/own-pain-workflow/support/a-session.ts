@@ -86,6 +86,23 @@ export function session(id: string, shape: Shape = {}) {
 					: { sent: false },
 				isError: false,
 			}),
+		/**
+		 * This session's need, which the mesh answered `answer` and sent to
+		 * no live cell: its result and then its end, each as the error the
+		 * mesh gives such an answer as.
+		 */
+		unsent: async (input: { text: string; about?: string }, answer: string) => {
+			await says("tool_result", {
+				type: "tool_result",
+				toolCallId: "call-2",
+				toolName: "mesh_send",
+				input: { intent: "question", to: "need", ...input },
+				content: [{ type: "text", text: answer }],
+				details: { sent: false },
+				isError: true,
+			});
+			return says("tool_execution_end", ended("mesh_send", answer, true));
+		},
 		/** This session's bash running `command`, which printed `printed`. */
 		runs: (command: string, printed = "", isError = false) =>
 			says("tool_result", {

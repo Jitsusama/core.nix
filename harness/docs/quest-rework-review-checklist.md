@@ -1,4 +1,4 @@
-# Quest Workflow Rework Review Checklist
+# Hypha Workflow Rework Review Checklist
 
 Every PR in the quest-workflow rework (PLAN-20260704-Y1KP37) is held
 against this checklist. The seven experience principles are
@@ -41,7 +41,7 @@ The executable tripwire is
 `tests/extensions/quest-workflow/do-not-lose.test.ts`.
 
 - [ ] One tool with one verb surface.
-- [ ] The single hierarchical model, with documents under quests.
+- [ ] The single hierarchical model, with documents under hyphae.
 - [ ] The four-kind stage machine and the focus loop.
 - [ ] The discipline gate's honest-by-destination classification.
 - [ ] Atomic, per-quest-locked writes.

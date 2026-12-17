@@ -64,7 +64,7 @@ use serde_json::{Value, json};
 pub use self::answer::Arriving;
 pub(crate) use self::answer::HOLD_RUNS;
 pub(crate) use self::arrival::arriving;
-pub use self::asked::Asked;
+pub use self::asked::{Asked, Standing};
 pub use self::ground::Lent;
 use self::late::{dated_before, not_in_time};
 pub use self::telling::{Moved, ended_said, orchestrator_said, starter_said};

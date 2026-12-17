@@ -24,7 +24,7 @@ use super::exchange::{
     Carries, Places, beside_carries, home_from_a_reader, is_attachment, spent_for_worker,
     too_large_for_worker,
 };
-use super::ledger::shared_of;
+use super::ledger::{part::Column, shared_of, stretches::ByKey};
 use super::settle::State;
 use super::version::Standing;
 use crate::client::Client;
@@ -277,11 +277,11 @@ fn held_there(
     to: &str,
     above: bool,
 ) -> io::Result<Option<BTreeMap<String, State>>> {
-    let theirs = |id: &str| -> io::Result<Option<BTreeMap<String, State>>> {
+    let theirs = |id: &str| -> io::Result<Option<Column<State>>> {
         let mut ledger = places.ledgers().hold(id)?.ledger;
         Ok(ledger.theirs.remove(to).or_else(|| ledger.read.remove(to)))
     };
-    let Some(mut files) = theirs(quest)? else {
+    let Some(mut files) = theirs(quest)?.map(BTreeMap::from) else {
         return Ok(None);
     };
     if !above {
@@ -297,10 +297,10 @@ fn held_there(
 
 /// The keys of `here` that `there` doesn't hold at that version or newer.
 #[must_use]
-pub fn lacking(here: &BTreeMap<String, State>, there: &BTreeMap<String, State>) -> Vec<String> {
+pub fn lacking(here: &BTreeMap<String, State>, there: &impl ByKey<State>) -> Vec<String> {
     here.iter()
         .filter(|(key, ours)| {
-            !there.get(*key).is_some_and(|theirs| {
+            !there.under(key).is_some_and(|theirs| {
                 matches!(
                     theirs.version.against(&ours.version),
                     Standing::Same | Standing::Newer

@@ -21,6 +21,7 @@
  */
 
 import { isRecord } from "../record.ts";
+import { GONE, TAKEN } from "../session/took.ts";
 import {
 	ASKED_CHARS,
 	type GivenAnswer,
@@ -196,9 +197,11 @@ export function askHome(
 				choices: [],
 				allowOther: true,
 				take(given: GivenAnswer) {
+					if (ended) return GONE;
 					const answer =
 						"other" in given ? homeAnswerOf(given.other) : undefined;
 					end(answer ? { kind: "answered", answer } : { kind: "garbled" });
+					return TAKEN;
 				},
 			},
 			body,
