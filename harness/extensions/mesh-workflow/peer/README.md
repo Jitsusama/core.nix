@@ -68,10 +68,11 @@ add a level every import then names.
   held at its own tool calls and the start of its runs.
 - `overlap/`: what a session is told of work it shares or clashes
   on with another cell, apart since each changes with what counts
-  as an overlap and never with how a peer hears or sends.
-  `overlap/overlaps.ts` is what a session is told, at each prompt,
-  of the other live sessions on its quest, and the line its
-  quest's record keeps of the telling. `overlap/heads.ts` is what
+  as an overlap and never with how a peer hears or sends; only
+  `index.ts` imports them, so the folder adds a level to no other
+  part. `overlap/overlaps.ts` is what a session is told, at each prompt,
+  of the other live sessions on its hypha, and the line its
+  hypha's record keeps of the telling. `overlap/heads.ts` is what
   a session is told of the cells whose pushed heads git can't join
   with its own, asked beside its runs.
 - `looks.ts`: asking hosts about the person's looks, and resolving
