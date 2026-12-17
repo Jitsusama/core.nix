@@ -54,22 +54,22 @@
  * Our council read the rows on 12 December. A session with no window
  * parks minutes after its run ends, and its row stood on in what it
  * left behind: their yes woke a session that held nothing, and
- * nothing took it. So a park waits while a row stands
- * ({@link rowsHoldPark}), for half a day at most, and the act is
- * asked anew when it is next tried after that. A session that does
- * park, its rows older than that or its wake following at once, says
- * no row while its process is gone, and the person's daemon lets an
- * ask go as soon as a presence is heard without it: until
- * 16 December such a park took the row off their list with no key
- * of theirs. So the park names each row first, by the id its want
- * went by and the count of its raising, and only then lowers it
+ * nothing took it. So a park waited while a row stood, for half a
+ * day at most, and a session with no window stayed up for its row.
+ * A session that parks says no row while its process is gone, and
+ * the person's daemon lets an ask go as soon as a presence is heard
+ * without it: until 16 December a park of rows older than that took
+ * them off their list with no key of theirs. So the park names each
+ * row first, by the id its want went by and the count of its
+ * raising, and only then lowers it
  * ({@link restRows}): its session's presence names what it holds and
  * no longer says (lib/internal/session/held-asks.ts), their daemon
  * keeps the row on their list, and their pick wakes the session,
  * which raises its rows as the asks they were before the answer is
- * taken. Each row
- * answers to values of its own, so a yes read on one lands on no
- * other; a pick reads nothing of the call that held the act, whose
+ * taken. Their machines read those names now, so a row holds no
+ * park, however young: its session rests as any other does. Each
+ * row answers to values of its own, so a yes read on one lands on
+ * no other; a pick reads nothing of the call that held the act, whose
  * context pi takes away at a reload; and a row says what its yes
  * covers where that is more than its act. A row's yes is taken
  * however long it stood, since it names the act it is for.
@@ -122,7 +122,6 @@ import {
 	withSession,
 } from "../core/session/index.ts";
 import { type HeldAsk, heldWant } from "../internal/session/held-asks.ts";
-import { isParkAsk } from "../internal/session/park.ts";
 import { GONE, TAKEN, UNREAD, UNTOLD } from "../internal/session/took.ts";
 import {
 	oneLine,
@@ -157,9 +156,6 @@ const HELD_SAID = "Held for your word: ";
 /** How a row's two answers open, by value, before the row's own mark. */
 const YES = "yes:";
 const LEAVE = "leave:";
-
-/** What a park is refused for while a row stands. */
-const ROW_HOLDS = "an act waits on a row for the person's word";
 
 /** How a yes given on a row opens, kept as the line that said it. */
 const ROW_LINE = "their yes on its row, ";
@@ -225,11 +221,6 @@ interface Held {
 	readonly named?: () => WantName | undefined;
 	/** What its row was known by, once a park lowered it. */
 	readonly name?: WantName;
-	/**
-	 * When this process raised its row, where that was after the act
-	 * was first held: a park waits half a day from then.
-	 */
-	readonly stood?: number;
 }
 
 /** What a row says beside its act, as its file keeps it. */
@@ -695,9 +686,7 @@ function standChanged(
  * one a row of which couldn't be said: the next start says it. One
  * left unwritten is dated from this start all the same, since a
  * file goes by how long nothing wrote to it and a session that
- * still starts is not gone. A
- * row this process held before keeps the time it has stood from, so
- * a park taken back holds the next park no longer. `row` gives
+ * still starts is not gone. `row` gives
  * the wants and the clock, where they are not the session's own. The
  * session is named by its context, or by its id alone where an
  * answer that woke it asks before its start has said a context:
@@ -759,11 +748,6 @@ function raiseKept(
 				typed,
 				...raised,
 				row: words,
-				...(has === undefined
-					? { stood: now }
-					: has.stood === undefined
-						? {}
-						: { stood: has.stood }),
 				...(kept.back ? { back: true as const } : {}),
 				...byLine,
 			});
@@ -996,7 +980,6 @@ export function backForTheirPress(
 		typed,
 		...raised,
 		row: words,
-		stood: now,
 		back: true,
 		...lineOf(held),
 	});
@@ -1101,19 +1084,6 @@ export function leftByTheirLine(
 	return wanted(session).held.get(key)?.line === true;
 }
 
-/**
- * Whether a row of `state` holds its session awake at `now`: one
- * that stands, and has stood less than half a day in this process,
- * since a session is kept awake for a row no longer than that.
- */
-function rowHolds(state: Wanted, now: number): boolean {
-	for (const held of state.held.values()) {
-		if (held.lower === undefined) continue;
-		if ((held.stood ?? held.at) > now - HELD_FOR_MS) return true;
-	}
-	return false;
-}
-
 /** How a reader of presences knows the row `name` names, where it says a time. */
 function askOf(name: WantName | undefined): HeldAsk | undefined {
 	const want = name === undefined ? undefined : heldWant(name.since);
@@ -1174,31 +1144,6 @@ export function restRows(
  */
 export function restingAsks(session: SessionRef): HeldAsk[] {
 	return asksOf(wanted(session), true);
-}
-
-/**
- * What refuses a park of `session` while a row of its stands, given
- * each ask to park (lib/internal/session/park.ts): a parked session
- * says no row until it wakes, and until every reader of presences
- * keeps a row a parked session names ({@link restRows}) its row
- * would leave the person's list. A restart, and a park its wake
- * follows at once, go ahead: the session comes back raising its rows
- * again ({@link raiseKeptRows}). So does one whose rows have each
- * stood half a day. An ask lowers nothing: the park it allows may
- * not come. Read once, as the session starts, for the reason
- * {@link raiseRow} reads at the raise.
- */
-export function rowsHoldPark(
-	session: ExtensionContext,
-	now: () => number = Date.now,
-): (ask: unknown) => void {
-	const state = wanted(session);
-	const id = sessionKeyOf(session);
-	return (ask) => {
-		if (!isParkAsk(ask) || ask.session !== id) return;
-		if (ask.restart === true || ask.goesOn === true) return;
-		if (rowHolds(state, now())) ask.refusals.push(ROW_HOLDS);
-	};
 }
 
 /**

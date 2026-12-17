@@ -15,7 +15,6 @@ import {
 	forgetWanted,
 	leftOnItsRow,
 	noteWanted,
-	rowsHoldPark,
 	tellHeldThrough,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
@@ -524,66 +523,16 @@ describe("an act held for the person's word, as a row they answer anywhere", () 
 		expect(leftOnItsRow(SESSION, "merge:a#1"), "after their line").toBe(false);
 	});
 
-	describe("and a park of its session", () => {
-		let clock = NOON + MINUTE;
-		/** What a park asked of `session` is refused for, by its rows. */
-		const park = (more: object = {}, session = "s-1") => {
-			const ask = { session, refusals: [] as string[], ...more };
-			rowsHoldPark(SESSION, () => clock)(ask);
-			return ask.refusals;
-		};
-		beforeEach(() => {
-			clock = NOON + MINUTE;
-		});
+	it("is asked anew once it has waited half a day, its row standing until it is tried", () => {
+		const { wants, standing } = rows();
+		holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
 
-		it("waits while the row stands, since its answer would wake a session that holds nothing", () => {
-			const { wants } = rows();
-			holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
-
-			expect(park()).toEqual(["an act waits on a row for the person's word"]);
-		});
-
-		it("goes ahead once the row is answered, either way", () => {
-			const { wants, pick } = rows();
-			holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
-			holds(wants, "close:b#2", "closing b#2", "Close b#2", false);
-
-			pick("Close b#2");
-			expect(park(), "one row still stood").toHaveLength(1);
-			pick("Leave It");
-
-			expect(park()).toEqual([]);
-		});
-
-		it("goes ahead where nothing is held, or what is held has no row", () => {
-			expect(park()).toEqual([]);
-			noteWanted(SESSION, "merge:a#1", "merging a#1", NOON);
-			expect(park()).toEqual([]);
-		});
-
-		it("isn't held for another session, nor where the same session comes straight back", () => {
-			const { wants } = rows();
-			holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
-
-			expect(park({}, "s-2"), "another session's park").toEqual([]);
-			expect(park({ restart: true }), "a restart").toEqual([]);
-			expect(park({ goesOn: true }), "a park its wake follows").toEqual([]);
-			expect(() => rowsHoldPark(SESSION)("not an ask")).not.toThrow();
-		});
-
-		it("waits no longer on a row that stood half a day, which stands until the park itself", () => {
-			const { wants, standing } = rows();
-			holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
-			clock = NOON + 12 * HOUR;
-
-			expect(park()).toEqual([]);
-
-			expect(standing(), "an ask to park lowered it").toBeDefined();
-			expect(
-				holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false, clock),
-				"the act is asked anew",
-			).toBe(true);
-		});
+		expect(standing(), "its row went before the act was tried").toBeDefined();
+		const anew = NOON + 12 * HOUR;
+		expect(
+			holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false, anew),
+			"the act is asked anew",
+		).toBe(true);
 	});
 
 	// Held by the wants themselves, which say nothing there (wants.ts).

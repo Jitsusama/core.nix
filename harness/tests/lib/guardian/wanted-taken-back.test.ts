@@ -26,7 +26,7 @@ import {
 	leftOnItsRow,
 	noteWanted,
 	raiseKeptRows,
-	rowsHoldPark,
+	restRows,
 	takeBackWanted,
 	tellHeldThrough,
 	yesTo,
@@ -37,7 +37,6 @@ import { installTestHost } from "../../support/session-host.ts";
 
 const NOON = 1_800_000_000_000;
 const MINUTE = 60_000;
-const HALF_A_DAY = 12 * 60 * MINUTE;
 const MERGE = "merge:https://example.test/a/pull/1";
 const CLOSE = "seal:conclude:H1";
 
@@ -185,9 +184,7 @@ describe("an act held for the person's word, taken back by its session", () => {
 
 	it("is taken back where a park lowered its row: the wake raises nothing", () => {
 		holdsMerge(rows().wants);
-		const ask = { session: "s-1", refusals: [] as string[] };
-		rowsHoldPark(SESSION, () => NOON + HALF_A_DAY)(ask);
-		expect(ask.refusals, "the row held the park").toEqual([]);
+		restRows(SESSION, () => {});
 
 		expect(takeBackWanted(SESSION, MERGE)?.key).toBe(MERGE);
 
