@@ -24,7 +24,9 @@
 //! machine this node reads for itself as the one that made it. What
 //! the node would not carry it refuses before the seat is told: the
 //! machine named must be another that machine made, which its word
-//! or this asking of its own says was given the quest ([`given`]),
+//! or this asking of its own says was given the quest, or, of a
+//! quest that ended here, one this node carries to on its own word
+//! ([`given`]),
 //! each session of the quest here must stand in a hold this node
 //! itself says it started looser than strict, and the whole reason
 //! must be one the machine beside takes.
@@ -217,11 +219,15 @@ impl<S: Store> Shared<S> {
             let judged = self.fence_of_hold(target, &address).and_then(|started| {
                 let id = easing::id(target);
                 self.none_on_way(id, &address).map_err(OnWay::said)?;
-                given(self, &shares, (to, quest), &address)?;
+                let on_its_word = given(self, &shares, (to, quest), (&address, id))?;
                 self.lands_and_is_paced(&shares, (quest, to), (id, &address))?;
-                Ok(started)
+                Ok((started, on_its_word))
             });
-            let started = Some(judged.map_err(none)?);
+            let (started, on_its_word) = judged.map_err(none)?;
+            if on_its_word {
+                first.goes_on_its_word(to);
+            }
+            let started = Some(started);
             going.push(Going {
                 target,
                 address,
@@ -591,29 +597,53 @@ fn held_back(
 /// ([`Places::given_as_asked`]) and its log says it did. What
 /// that machine says next stands over it, as over all it said.
 ///
+/// A quest that ended here is given to no machine by the machine
+/// that made this one, so of such a quest the asking is no word of
+/// a gift and nothing is kept by it: where that machine hasn't said
+/// `to` was given `quest`, the session standing here by `address`,
+/// `session` by its id, goes on this machine's own word, as its own
+/// carry would ([`Shared::carries_on_its_word`]), and the log says
+/// so. Answers whether it goes so.
+///
 /// # Errors
 ///
 /// Where `to` is none the record keeps: `node`'s machine, the one
 /// that made it, or no machine's name; where the record keeps as
-/// many machines as given `quest` as it keeps of one quest; and
-/// where that word can't be read or kept, which only the log says
-/// why, as it names this node's files, at a pace no asker chooses
-/// ([`Shared::given_unread`]).
+/// many machines as given `quest` as it keeps of one quest; where
+/// the quest ended here and the carry goes on no word of this
+/// machine's own; and where that word can't be read or kept, which
+/// only the log says why, as it names this node's files, at a pace
+/// no asker chooses ([`Shared::given_unread`]).
 fn given<S: Store>(
     node: &Shared<S>,
     places: &Places,
     (to, quest): (&str, &str),
-    address: &str,
-) -> Result<(), String> {
+    (address, session): (&str, &str),
+) -> Result<bool, String> {
     let here = &node.machine;
+    if places.ended(quest) {
+        return match places.sibling_given(to, quest) {
+            Ok(true) => Ok(false),
+            Ok(false) => {
+                node.carries_on_its_word(to, address, (session, quest))?;
+                said!(
+                    "{here} carries {address} to {to} on its own word at a program's \
+                     asking: {quest} ended here, and the machine that made {here} gives a \
+                     hypha that ended to no machine"
+                );
+                Ok(true)
+            }
+            Err(error) => Err(node.given_unread((address, to), &error)),
+        };
+    }
     match places.given_as_asked(here, to, quest) {
-        Ok(AskedGiven::Said) => Ok(()),
+        Ok(AskedGiven::Said) => Ok(false),
         Ok(AskedGiven::Kept) => {
             said!(
                 "{here} keeps {to} as given {quest} on the asking of the machine that made \
                  it, which asks a carry there and hadn't said so here"
             );
-            Ok(())
+            Ok(false)
         }
         Ok(AskedGiven::NoneBeside) => Err(format!(
             "{address} isn't carried: {here} carries its session at a program's asking \
