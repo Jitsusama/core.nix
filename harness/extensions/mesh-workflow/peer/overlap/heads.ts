@@ -25,6 +25,9 @@
  * arrival's does (lib/internal/carry/fenced-git.ts): it reaches what
  * the session's own commands reach and no more. Where the fence can't
  * be laid nothing is asked out here, and the note says nothing.
+ *
+ * The same asking says which files many cells' heads change that this
+ * session's changes most (lib/mesh/crowded.ts), kept the same way.
  */
 
 import { join } from "node:path";
@@ -35,6 +38,13 @@ import {
 	fencedExec,
 } from "../../../../lib/internal/carry/fenced-git.ts";
 import { keptTreesHeldBy } from "../../../../lib/internal/work-records.ts";
+import {
+	ABOUT_CROWDED,
+	type CrowdedPath,
+	crowdedCells,
+	crowdedFound,
+	crowdedSaid,
+} from "../../../../lib/mesh/crowded.ts";
 import {
 	ABOUT_HEADS,
 	clashingCells,
@@ -145,22 +155,18 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 	let under: Promise<void> | undefined;
 	let last: { readonly at: number; readonly heads: string } | undefined;
 
-	/** Keep, once a cell, that this session was told of it. */
-	const record = (found: readonly HeadsFound[]) => {
+	/** Keep, once a cell, that this session was told of it `about` that. */
+	const record = (about: string, cells: readonly string[]) => {
 		const peer = m.peer;
 		const quest = peer?.quest;
 		if (peer === undefined || quest === undefined || !m.paths.quests) return;
 		const questDir = join(m.paths.quests, quest);
 		const told = new Set(
 			overlapsOf(questDir)
-				.filter(
-					(line) => line.session === peer.session && line.about === ABOUT_HEADS,
-				)
+				.filter((line) => line.session === peer.session && line.about === about)
 				.flatMap((line) => line.with),
 		);
-		const untold = [...new Set(found.flatMap(clashingCells))].filter(
-			(address) => !told.has(address),
-		);
+		const untold = [...new Set(cells)].filter((address) => !told.has(address));
 		if (untold.length === 0) return;
 		keepOverlap(questDir, {
 			kind: "told",
@@ -168,7 +174,7 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 			quest,
 			cell: peer.signature,
 			session: peer.session,
-			about: ABOUT_HEADS,
+			about,
 			with: untold.slice(0, MOST_WITH),
 		});
 	};
@@ -216,6 +222,7 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 		const own = new Set(held.map((one) => one.branch));
 		const self = { session: peer.session, hypha: peer.quest };
 		const found: HeadsFound[] = [];
+		const crowded: { branch: string; paths: CrowdedPath[] }[] = [];
 		let unasked = false;
 		// Other cells' branches in a repository, read once an asking.
 		const read = new Map<string, ReturnType<typeof joinedHeads>>();
@@ -243,23 +250,38 @@ export function createHeads(m: HeadsOf, asked: HeadsAsked = {}): Heads {
 			return others;
 		};
 		for (const tree of held.slice(0, MOST_TREES)) {
+			const git = gitAt(peer.session, tree.path);
 			const one = await headsFound(
-				gitAt(peer.session, tree.path),
+				git,
 				tree.path,
 				tree.branch,
 				othersIn(tree.repo),
 				kept,
 			);
-			if (one === undefined) unasked = true;
-			else found.push(one);
+			if (one === undefined) {
+				unasked = true;
+				continue;
+			}
+			found.push(one);
+			crowded.push({
+				branch: one.branch,
+				paths: await crowdedFound(git, tree.path, one),
+			});
 		}
 		last = { at: now(), heads };
 		// A tree whose remote gave no answer is no word that it joins:
 		// what was said stands until an asking reads every tree.
 		if (unasked) return;
-		const notes = found.flatMap((one) => headsSaid(one) ?? []);
+		const notes = [
+			...found.flatMap((one) => headsSaid(one) ?? []),
+			...crowded.flatMap((one) => crowdedSaid(one.branch, one.paths) ?? []),
+		];
 		said = notes.length > 0 ? notes.join(" ") : null;
-		record(found);
+		record(ABOUT_HEADS, found.flatMap(clashingCells));
+		record(
+			ABOUT_CROWDED,
+			crowded.flatMap((one) => crowdedCells(one.paths)),
+		);
 	};
 
 	return {
