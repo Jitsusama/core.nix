@@ -399,16 +399,16 @@ pub enum Request {
     /// machine running the session that goes by its address ([`Tell`]).
     Steer(Tell),
     /// End the session held as `held` for good, on the machine holding
-    /// it: here, or through the link reaching that machine. Only the
-    /// person's own login ends one, or, on the machine where both run,
-    /// the session the node's record proves orchestrates it. Where its
-    /// starter has ended, the starter's orchestrator ends it, saying how
-    /// its tree stands.
+    /// it: here, or through the link reaching that machine. The
+    /// person's own login ends one, and so does the session that runs
+    /// in it, on the machine where it runs, or the cell the asked
+    /// node's book names its starter. No other session ends one,
+    /// whatever it leads.
     End {
         /// Its held id, as `holds` lists it.
         held: String,
-        /// What the ender says of the tree it worked in, which an end
-        /// passed from a starter that has ended needs.
+        /// What the ender may say of the tree it worked in: read, and
+        /// nothing is judged or kept by it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         tree: Option<crate::hold::end::Tree>,
     },
@@ -426,20 +426,20 @@ pub enum Request {
         /// The cell whose start it is, as that node proved it asks.
         cell: String,
     },
-    /// End the session held here as `held` for good, as [`Request::EndStart`]
-    /// does for its starter, where that starter has ended and the node of
-    /// `from` proved its orchestrator asks in its place. A variant of its
-    /// own, since a node too old to know it refuses it, where one would
-    /// drop a field it didn't know and end the hold as the starter's own
-    /// end, past every bar on an orphan's.
+    /// What a client from before this asks to end the session held here
+    /// as `held` for the cell that led its starter, once that starter
+    /// has ended. A node ends nothing for it and refuses in words. A
+    /// variant of its own that is still read, since read as
+    /// [`Request::EndStart`] with a field dropped it would end the hold
+    /// as the starter's own end.
     EndOrphan {
         /// Its held id, as `holds` lists it.
         held: String,
         /// The machine whose node asks it.
         from: String,
-        /// The ended starter, the orchestrator that node proved asks in
-        /// its place, the quest the work returns to and what the
-        /// orchestrator says of its tree.
+        /// The ended starter, the cell that led it and asks in its
+        /// place, the hypha the work returns to and what that cell
+        /// says of its tree.
         orphaned: crate::hold::end::Orphaned,
     },
     /// The latest messages to the groups `groups` hears, oldest first.
