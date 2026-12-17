@@ -38,8 +38,64 @@ in
         "$BASH" ${./git-upkeep-waits-for-a-free-machine.sh} ${program "a-build-is-on"} ${program "once-free"}
         touch $out
       '';
+
+  # A Mac's nights are read for ones that went unfinished, and three
+  # the job tried with none finished are said in one line
+  # (git-upkeep-says-unkept-nights.sh), on a Mac as on Linux, since
+  # the reader asks GNU's date of a night's opening.
+  git-upkeep-says-unkept-nights = pkgs.runCommandLocal "git-upkeep-says-unkept-nights" { } ''
+    "$BASH" ${./git-upkeep-says-unkept-nights.sh} ${program "unkept"}
+    touch $out
+  '';
 }
 // onLinux {
+  # A Mac's account that names roots reads its night's log each
+  # morning, after the night's last try can have ended, and says three
+  # unfinished nights through the program built to say an error into
+  # the Mac's own log under the job's name; one that names none, and a
+  # Linux account, gets no such agent.
+  a-mac-says-its-unkept-nights =
+    let
+      alone = settings: {
+        home-manager.users.someone.imports = [
+          self.homeModules.git-upkeep
+          settings
+        ];
+      };
+      roots.jitsusama.git-upkeep.keep = [
+        {
+          under = "src";
+          down = 4;
+        }
+      ];
+      mac = account (bareDarwin [ (alone roots) ]);
+      unnamedMac = account (bareDarwin [ (alone { }) ]);
+      linux = account (bareNixos [ (alone roots) ]);
+      agent = mac.launchd.agents.git-upkeep-unkept;
+      reads = agent.config.ProgramArguments;
+      night = mac.launchd.agents.git-upkeep.config;
+    in
+    holds "a-mac-says-its-unkept-nights"
+      "a Mac's account that names roots doesn't read its night's log each morning at 07:39 with git-upkeep-unkept, at the lowest priority, or reads another log than the night's agent writes, or isn't given the program that says an error under the name git-upkeep, or logs elsewhere than ~/Library/Logs/git-upkeep-unkept.log; or an account that names no root, or a Linux one, gets the agent"
+      (
+        agent.enable
+        && lib.length reads == 3
+        && lib.hasSuffix "/bin/git-upkeep-unkept" (lib.head reads)
+        && lib.elemAt reads 1 == night.StandardOutPath
+        && lib.elemAt reads 1 == "/Users/someone/Library/Logs/git-upkeep.log"
+        && lib.hasSuffix "-git-upkeep-says-an-error-1/libexec/git-upkeep" (lib.elemAt reads 2)
+        && lib.length agent.config.StartCalendarInterval == 1
+        && (lib.head agent.config.StartCalendarInterval).Hour == 7
+        && (lib.head agent.config.StartCalendarInterval).Minute == 39
+        && agent.config.ProcessType == "Background"
+        && agent.config.LowPriorityIO
+        && agent.config.Nice == 19
+        && agent.config.StandardOutPath == "/Users/someone/Library/Logs/git-upkeep-unkept.log"
+        && agent.config.StandardErrorPath == agent.config.StandardOutPath
+        && !(unnamedMac.launchd.agents ? git-upkeep-unkept)
+        && !(linux.launchd.agents ? git-upkeep-unkept)
+      );
+
   # An account that names roots runs git-upkeep at night through
   # night-shift, at the hours and bounds home.nix gives, over those
   # roots and no other, asking first whether a call is on or the pool's
