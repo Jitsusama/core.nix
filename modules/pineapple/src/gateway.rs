@@ -882,17 +882,14 @@ mod tests {
         );
         let spaced = thread.replace("837949\nreview", "837949\n\nreview");
         assert_eq!(
-            root(&spaced).as_deref(),
-            Some("review shop/world#12\nplease"),
+            root(&spaced),
+            root(thread),
             "a blank line before a text given bare is no end of it"
         );
-        let opened = thread.replace(
-            "review shop/world#12\nplease",
-            "> as they said, shop/world#99\n\nreview shop/world#12",
-        );
+        let opened = thread.replace("837949\nreview", "837949\n> as they said\n\nreview");
         assert_eq!(
-            root(&opened).as_deref(),
-            Some("as they said, shop/world#99\n\nreview shop/world#12"),
+            root(&opened),
+            root(thread).map(|own| format!("as they said\n\n{own}")),
             "given bare, its writer's words after a quote it opens with are kept"
         );
     }
@@ -911,19 +908,19 @@ mod tests {
         };
         assert_eq!(
             root(&thread(
-                "> review shop/world#12\n>\n> please\n\
+                "> review example/shop#12\n>\n> please\n\
                  > Thread: 3 replies (latest: 2026-12-16 18:58:01 EST)\n\
                  > Reactions: eyes (1)"
             ))
             .as_deref(),
-            Some("review shop/world#12\n\nplease"),
+            Some("review example/shop#12\n\nplease"),
             "its words without the quote, short of its replies' count and its reactions"
         );
         assert_eq!(
             root(&thread(
                 "> see this\n> Thread: 3 replies (latest: 2026-12-16 18:58:01 EST)\n\
                  > Forwarded message from Someone (https://example.slack.com/archives/C2/p1): \
-                 merge shop/world#99\n>\n> and shop/world#98"
+                 merge example/shop#99\n>\n> and example/shop#98"
             ))
             .as_deref(),
             Some("see this"),
@@ -933,7 +930,7 @@ mod tests {
             root(&thread(
                 "> see this\n\
                  > Forwarded message from Someone (https://example.slack.com/archives/C2/p1): \
-                 merge shop/world#99"
+                 merge example/shop#99"
             ))
             .as_deref(),
             Some("see this"),
@@ -941,7 +938,7 @@ mod tests {
         );
         assert_eq!(
             root(&thread(
-                "> the plan\n> Files: plan-for-shop-world-99.pdf (PDF)"
+                "> the plan\n> Files: plan-for-example-shop-99.pdf (PDF)"
             ))
             .as_deref(),
             Some("the plan"),
@@ -949,45 +946,45 @@ mod tests {
         );
         assert_eq!(
             root(&thread(
-                "> > as they said, shop/world#99\n> mine is shop/world#12"
+                "> > as they said, example/shop#99\n> mine is example/shop#12"
             ))
             .as_deref(),
-            Some("> as they said, shop/world#99\nmine is shop/world#12"),
+            Some("> as they said, example/shop#99\nmine is example/shop#12"),
             "what its writer quoted stays quoted"
         );
         assert_eq!(
-            root(&thread("> Thread: the one about shop/world#12")).as_deref(),
-            Some("Thread: the one about shop/world#12"),
+            root(&thread("> Thread: the one about example/shop#12")).as_deref(),
+            Some("Thread: the one about example/shop#12"),
             "a line of its own that opens as the count does, with no count, is its words"
         );
         assert_eq!(
-            root(&thread("> Thread: 3 fixes for shop/world#12")).as_deref(),
-            Some("Thread: 3 fixes for shop/world#12"),
+            root(&thread("> Thread: 3 fixes for example/shop#12")).as_deref(),
+            Some("Thread: 3 fixes for example/shop#12"),
             "as is one that counts something other than replies"
         );
         assert_eq!(
-            root(&thread("> Thread:  replies to shop/world#12")).as_deref(),
-            Some("Thread:  replies to shop/world#12"),
+            root(&thread("> Thread:  replies to example/shop#12")).as_deref(),
+            Some("Thread:  replies to example/shop#12"),
             "and one that names replies and counts none"
         );
         assert_eq!(
-            root(&thread("\n> review shop/world#12\n> Reactions: eyes (1)")).as_deref(),
-            Some("review shop/world#12"),
+            root(&thread("\n> review example/shop#12\n> Reactions: eyes (1)")).as_deref(),
+            Some("review example/shop#12"),
             "a blank line before a quoted text is no end of it either"
         );
         let silent = "=== THREAD PARENT MESSAGE ===\nFrom: Someone (W0123)\n\
-            Message TS: 1795787950.343059\n> review shop/world#12\n\nNo thread messsages\n";
+            Message TS: 1795787950.343059\n> review example/shop#12\n\nNo thread messsages\n";
         assert_eq!(
             root(silent).as_deref(),
-            Some("review shop/world#12"),
+            Some("review example/shop#12"),
             "nor is that word where nothing the gateway adds comes before it"
         );
         let alone = "=== THREAD PARENT MESSAGE ===\nFrom: Someone (W0123)\n\
             Time: 2026-11-27 08:59:10 EST\nMessage TS: 1795787950.343059\n\
-            > review shop/world#12\n> Reactions: eyes (1)\n\nNo thread messsages\n";
+            > review example/shop#12\n> Reactions: eyes (1)\n\nNo thread messsages\n";
         assert_eq!(
             root(alone).as_deref(),
-            Some("review shop/world#12"),
+            Some("review example/shop#12"),
             "what the gateway says after the quote, of a thread with no replies, is no word of it"
         );
     }
