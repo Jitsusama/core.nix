@@ -21405,10 +21405,10 @@ mod tests {
             "whether a node stays silent isn't known as its link is let in"
         );
         let silent = |name: &str| {
-            format!(
-                "{name} is back in reach: who works there, and whether it keeps the fence an \
-                 arrival declares, go unsaid until its node says its machine again"
-            )
+            let said = "is back in reach: who works there, whether it keeps the fence an arrival \
+                        declares and whether its build reads a hypha's id go unsaid until its \
+                        node says its machine again";
+            format!("{name} {said}")
         };
         // Gull's link ends within its first minute, its node silent:
         // its record keeps no word for a later link to find dropped,
