@@ -57,8 +57,14 @@
 //! note the earlier head's change holds is left out of both, and
 //! the head's own change holds no line of any note ([`unnoted`]):
 //! what lands of each is then main's, byte for byte. It is lent by
-//! the same merge, with what reads a note built ([`NOTED`]), and its
-//! yes names each note left out.
+//! the same merge, and its yes names each note left out.
+//!
+//! Where a note is apart or left out, the tree's rules are built
+//! with the pages' checks ([`NOTES`]) and nothing of cargo is: the
+//! tests that read the source would be a build of the crate at every
+//! such ask, where `ready` builds no crate, and the notes that land
+//! are main's own, which those tests passed over there. So the yes
+//! says they were not run and ride the run laid on what lands.
 //!
 //! Not lent: a head whose own lines in a page differ from the earlier
 //! head's finds no second step, since its id is another, and nor
@@ -81,11 +87,15 @@ const PAGES: [&str; 3] = [
     "mycelium-markdown-is-clean",
 ];
 
-/// What reads each folder's note, built with [`PAGES`] where a note
-/// differs or was left out of a change's id: the tree's rules, and
-/// the check whose tests read the source alone, which tell a row a
-/// note lacks.
-const NOTED: [&str; 2] = ["mycelium-tree-keeps-its-rules", "mycelium-passes-clippy"];
+/// The check that reads each folder's note, built with [`PAGES`]
+/// where a note differs or was left out of a change's id.
+const NOTES: &str = "mycelium-tree-keeps-its-rules";
+
+/// What a yes says of the tests no check here runs, where a note is
+/// apart or left out.
+const UNREAD: &str = "; the tests that read mycelium's source, its notes among it, were not \
+                      run at what this head lands as and ride the run its writer lays on \
+                      main as it lands";
 
 /// The shape of the diff a change's id is read from here, which is
 /// a pass's (`gits.rs`).
@@ -185,6 +195,11 @@ impl Lent {
     /// The checks built for it at what the head lands as.
     fn checks(&self) -> Vec<&'static str> {
         checks(&self.pages, &self.notes)
+    }
+
+    /// Whether a folder's note is among what it was lent across.
+    fn noted(&self) -> bool {
+        !self.notes.is_empty() || self.pages.iter().any(|page| which::note(page))
     }
 }
 
@@ -509,9 +524,8 @@ fn checks(pages: &[String], notes: &[String]) -> Vec<&'static str> {
     if pages.is_empty() && notes.is_empty() {
         return Vec::new();
     }
-    let reads = !notes.is_empty() || pages.iter().any(|page| which::note(page));
-    let noted = reads.then_some(NOTED).into_iter().flatten();
-    PAGES.into_iter().chain(noted).collect()
+    let noted = !notes.is_empty() || pages.iter().any(|page| which::note(page));
+    PAGES.into_iter().chain(noted.then_some(NOTES)).collect()
 }
 
 /// What a head is told of the `checks` built for the pages it is
@@ -550,13 +564,18 @@ pub fn with(passes: &[&str], also: &[String]) -> Vec<String> {
 pub fn beside(said: &str) -> String {
     LENT.with_borrow(|kept| {
         let lent: Vec<String> = kept.iter().map(Lent::said).collect();
+        let unread = if kept.iter().any(Lent::noted) {
+            UNREAD
+        } else {
+            ""
+        };
         if lent.is_empty() {
             said.to_owned()
         } else {
             format!(
                 "{said}; lent to it, a head made again, from git's merge of an earlier one \
-                 with its base on main: {}; it merges as it stands, and made again with \
-                 any other file apart it lays its gate and its second step again",
+                 with its base on main: {}{unread}; it merges as it stands, and made again \
+                 with any other file apart it lays its gate and its second step again",
                 lent.join("; and ")
             )
         }

@@ -288,8 +288,8 @@ fn a_folders_note_apart_lends_only_while_no_rust_takes_a_note_in() {
     let pages = made.apart_in(&made.again, true);
     assert_eq!(
         pages.as_deref().map(|pages| checks(pages, &[])),
-        Ok(vec![PAGES[0], PAGES[1], PAGES[2], NOTED[0], NOTED[1]]),
-        "a folder's note apart didn't lend, or what reads a note wasn't built"
+        Ok(vec![PAGES[0], PAGES[1], PAGES[2], NOTES]),
+        "a folder's note apart didn't lend, or the check that reads notes wasn't built"
     );
     let _ = fs::remove_dir_all(&made.repo);
 
@@ -340,8 +340,8 @@ fn a_head_that_has_a_note_as_main_does_is_lent_the_step_of_the_change_that_held_
     );
     assert_eq!(
         with(&[&earlier], &[]),
-        [PAGES[0], PAGES[1], PAGES[2], NOTED[0], NOTED[1]],
-        "what reads a note wasn't built at what the head lands as"
+        [PAGES[0], PAGES[1], PAGES[2], NOTES],
+        "the check that reads notes wasn't built at what the head lands as, or more was"
     );
     let lender = short(&earlier);
     assert_eq!(
@@ -352,12 +352,15 @@ fn a_head_that_has_a_note_as_main_does_is_lent_the_step_of_the_change_that_held_
                  one with its base on main: the changed-checks run at {lender}, whose \
                  change is this head's once the notes src/README.md are left out of both, \
                  each of which this head holds as its base on main does; the two are apart \
-                 only in src/README.md; it merges as it stands, and made again with any \
-                 other file apart it lays its gate and its second step again"
+                 only in src/README.md; the tests that read mycelium's source, its notes \
+                 among it, were not run at what this head lands as and ride the run its \
+                 writer lays on main as it lands; it merges as it stands, and made again \
+                 with any other file apart it lays its gate and its second step again"
             ),
             format!(", lent by {lender}: step two; apart in src/README.md")
         ),
-        "the yes didn't name the head that earned the step and the note left out"
+        "the yes didn't name the head that earned the step, the note left out and the \
+         tests no check ran"
     );
     assert_eq!(
         unnoted(&repo, &main, &earlier, &again).is_some(),
