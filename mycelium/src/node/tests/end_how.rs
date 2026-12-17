@@ -15,6 +15,8 @@ use super::*;
 mod asked_by;
 // Read of another machine, through the node asked.
 mod asked_there;
+// A lane elsewhere that ended well, which is told to nobody.
+mod ended_well;
 // And how the session itself said it ended, carried in its record.
 mod said_itself;
 

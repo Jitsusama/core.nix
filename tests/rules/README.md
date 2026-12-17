@@ -60,6 +60,9 @@ beside it, from `waiting-beside/`, refused.
 
 Many entries because each rule keeps its three files side by side, where a
 reader opening one finds the others, rather than in a folder of its own.
+`as-stored.nix` is no rule: it is the tree a check reads whole, as the
+copy its flake made of it, so no check here or in `tests/repository/` writes
+the tree into the store a second time.
 `rust_source.py` is no rule: it reads Rust as code alone, past its strings and
 comments, for `every-assert-says-what-was-wrong` and `every-fixed-wait-says-why`,
 whose checks each take it beside the rule as one folder. The second first sees

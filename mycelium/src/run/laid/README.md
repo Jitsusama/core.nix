@@ -13,4 +13,4 @@ What `../laid.rs` keeps apart from itself:
   a run whose holder went with no end kept, how many a machine
   keeps and for how long, a laying answered once its holder holds
   and failed where it doesn't, one laid again under its word, and
-  the scope its holder is started in.
+  the scope its holder is started in, named by who laid it.

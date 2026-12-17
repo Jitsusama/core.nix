@@ -258,11 +258,12 @@ fn start(home: &Path, may_cost: bool) -> serde_json::Value {
 }
 
 /// The units a machine runs its agents in, as the node tells them
-/// (`node::asker`): pi's hosts, each held session's scope, and the queues
-/// their commands wait in.
-const AGENTS_UNITS: [&str; 4] = [
+/// (`node::asker`): pi's hosts, each held session's scope, the scope that
+/// holds each run an agent laid, and the queues their commands wait in.
+const AGENTS_UNITS: [&str; 5] = [
     "agents.slice/pi-host-",
     "agents.slice/mycelium-pi-",
+    "agents.slice/mycelium-run-a-",
     "jobs.slice/",
     "offload.slice/",
 ];

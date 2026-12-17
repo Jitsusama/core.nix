@@ -414,11 +414,11 @@ async fn a_run_laid_again_under_its_askers_word_answers_the_first() {
 fn a_holders_scope_is_named_apart_from_a_sessions() {
     let program = Path::new("/bin/mycelium");
     assert_eq!(
-        scoped(Scope::None, program, LETTERS),
+        scoped(Scope::None, program, LETTERS, By::Person),
         ["/bin/mycelium"],
         "beside what starts it where nothing has a service manager"
     );
-    let words = scoped(Scope::Apart, program, LETTERS);
+    let words = scoped(Scope::Apart, program, LETTERS, By::Person);
     assert_eq!(words.first().map(String::as_str), Some("systemd-run"));
     assert!(
         words.contains(&format!("--unit=mycelium-run-{LETTERS}")),
@@ -433,4 +433,30 @@ fn a_holders_scope_is_named_apart_from_a_sessions() {
         "a session's scope is read as a session: {words:?}"
     );
     assert_eq!(words.last().map(String::as_str), Some("/bin/mycelium"));
+}
+
+// A node reads who asks at its socket by the unit the asker runs in,
+// and a holder's scope keeps nothing of who laid its run but its
+// name. So an agent's is named apart from one the person lays, whose
+// name stays as it was, and each keeps the opening other programs
+// find a run's scope by.
+#[test]
+fn an_agents_holder_is_scoped_apart_from_one_the_person_lays() {
+    let program = Path::new("/bin/mycelium");
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let agents = scoped(Scope::Apart, program, LETTERS, agent);
+    let persons = scoped(Scope::Apart, program, LETTERS, By::Person);
+    assert!(
+        agents.contains(&format!("--unit=mycelium-run-a-{LETTERS}")),
+        "an agent's says so in its name: {agents:?}"
+    );
+    assert!(
+        persons.contains(&format!("--unit=mycelium-run-{LETTERS}")),
+        "the person's is named as it was: {persons:?}"
+    );
+    assert_eq!(
+        scoped(Scope::None, program, LETTERS, agent),
+        ["/bin/mycelium"],
+        "and where nothing has a service manager there is no scope to name"
+    );
 }

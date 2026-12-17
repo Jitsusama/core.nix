@@ -15,9 +15,14 @@ import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
 
 const LINES = Array.from({ length: 12 }, (_, at) => `line ${at + 1}`);
 
+/** `shared.txt` with each of its lines `at`, counted from one, reading `text`. */
+export function withLines(at: readonly number[], text: string): string {
+	return `${LINES.map((line, index) => (at.includes(index + 1) ? text : line)).join("\n")}\n`;
+}
+
 /** `shared.txt` with its line `at`, counted from one, reading `text`. */
 export function withLine(at: number, text: string): string {
-	return `${LINES.map((line, index) => (index === at - 1 ? text : line)).join("\n")}\n`;
+	return withLines([at], text);
 }
 
 /** A remote and the two clones of it. */

@@ -36,11 +36,13 @@ What `../stops_starts.rs` keeps in files of their own:
   step by step, as a line of the node's timings: a stop's is its
   provider's call, and a start's goes on, by a watch of the
   machine, to its first run or session.
-- `fills.rs`: how an armed node fills a machine it started: the
-  third file of root's that says which program lays on a machine
-  what a session there needs, which link of the machine's counts
-  as its coming up, and the program's run with the machine's name
-  alone.
+- `fills.rs`: how an armed node fills a machine as its link is
+  let in. It holds the third file of root's, which says which
+  program lays on a machine what a session there needs; which
+  machines the node fills and which let-in of a machine's link
+  counts; that one machine is filled at a time and none again
+  inside two minutes; the program's run with the machine's name
+  alone; and what a start whose link never comes keeps.
 - `needs.rs`: how an armed node starts machines between its
   looks, the second need rises: how often it reads the realm's
   balance, how many readings together have it ask, how many

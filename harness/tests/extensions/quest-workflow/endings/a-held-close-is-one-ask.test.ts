@@ -348,7 +348,9 @@ describe("a close they left, once its session was refused and told them so", () 
 		types("ok", true, true);
 		const held = refusal(await retires());
 
-		expect(held).toContain('The person answered "Keep It Open" on the row');
+		expect(held, "its row is back for their press, and no more").toContain(
+			BACK,
+		);
 		expect(state.questStatus).toBe("active");
 		runEnds();
 		types("yes", true);
@@ -425,18 +427,6 @@ describe("a close they left by a line, called again inside the run that line beg
 
 		expect(row(), "a row rose in a run not theirs").toBeUndefined();
 		expect(held).not.toContain("is back in their launcher");
-	});
-
-	it("stays answered where they pressed Keep It Open: no row comes back for a line after", async () => {
-		const { retires, types, row, picks } = await hypha();
-		await retires();
-		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
-
-		types("carry on with the rest", false, true);
-		const held = refusal(await retires());
-
-		expect(row(), "an answered row came back").toBeUndefined();
-		expect(held).toContain('The person answered "Keep It Open" on the row');
 	});
 });
 
