@@ -36,8 +36,10 @@
 let
   # The tests that read PROTOCOL.md and its pages against the code. A
   # source that holds the pages holds them, and no other source does,
-  # so a change of pages builds anew the one check that runs them.
+  # so a change of pages builds anew the one check that runs them. The
+  # folder is a module of written.rs, which is full, and no program.
   pageReaders = lib.fileset.unions [
+    ../tests/frames_written
     ../tests/written.rs
     ../tests/mission_written.rs
     ../tests/idle_written.rs
@@ -85,6 +87,17 @@ rustPlatform.buildRustPackage {
     # the hash a build with `lib.fakeHash` here prints.
     outputHashes."terminal-kit-0.1.0" = "sha256-e0LMlySaaQU2Nu02qBQj4M1mV7LQvy5aXs4JqbHQ4H0=";
   };
+  # nixpkgs tells every Rust build that its jemalloc is a library of the
+  # system's, at a path that isn't there, so a crate that would build
+  # its own fails (`cargoUseSystemLibs`, as the configure phase starts).
+  # The command built for x86_64 Linux with glibc builds its own, as cargo does
+  # outside nix, so that the thread that gives freed memory back runs
+  # from its start (Cargo.toml): nixpkgs' library starts none, and
+  # tests/freed.rs fails on a node that runs none. So that word is taken
+  # back before anything is compiled.
+  postConfigure = ''
+    unset JEMALLOC_OVERRIDE
+  '';
   # The tests make a git clone, as a machine does of one another holds,
   # sign commits with keys `ssh-keygen` makes, as a builder signs the
   # records it publishes, and on Linux lay a folder another owns under

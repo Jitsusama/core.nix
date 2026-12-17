@@ -8,6 +8,11 @@ How the repository is built and checked, read by `flake.nix`:
   as either command builds; a machine's package is built from the code
   alone, so a change of pages, notes or tests leaves it as main built it
 - `checks.nix`: every check `nix flake check` runs
+- `lints-then-runs.sh`: what `mycelium-passes-clippy` and
+  `mycelium-says-its-pages` do as they build, clippy and then the
+  tests, which `checks.nix` runs; it asks clippy by the check's own
+  program, which the crate's shell has on its path too, so a merge's
+  tree is linted as the check lints
 - `tree.sh`: the tree's own rules, which `checks.nix` runs
 - `counts.sh`: long files, crowded folders and lints turned off, counted
   as core.nix's code-health counts them, which only fall; those there

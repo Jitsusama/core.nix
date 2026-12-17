@@ -30,6 +30,13 @@
  * custom entry in the session's own log, and, where the line asks
  * beyond, to the session. A line the harness could not judge or carry
  * is still the session's to read, as it always was.
+ *
+ * The count and the log's entry name the line by its sum keyed under
+ * the machine's own secret (`lib/internal/firings/line-ref.ts`),
+ * since neither holds its words beside: the plain sum of a short line
+ * is the line to whoever tries a few. The plain sum goes only where
+ * the words are whole beside it, as in the need and the quest's
+ * record, and to this machine's own node.
  */
 
 import type { CompletionRegistry } from "../../lib/completion/index.ts";
@@ -80,8 +87,11 @@ const HOUR_MS = 60 * 60_000;
 export interface LineJudged {
 	/** When the line was read, as an ISO time. */
 	readonly at: string;
-	/** The sha256 of its words: the words are the line's own entry. */
-	readonly sha: string;
+	/**
+	 * The line's name as the machine's count keeps it, its keyed sum:
+	 * an entry read apart from the line's own tells nothing of it.
+	 */
+	readonly ref: string;
 	readonly how: CarriedHow;
 	readonly verdict: "beyond" | "within" | "unjudged";
 	/** The models that answered, in the order asked. */
@@ -150,16 +160,18 @@ export interface Ports {
 	readonly complete: Complete;
 	/** The need's road now, or none while the session is off the mesh. */
 	road(): NeedRoad | undefined;
+	/** The name `words` go by in the machine's count: their keyed sum. */
+	keyed(words: string): string;
 	/**
-	 * The sums of this session's lines on the need's road
+	 * The names of this session's lines on the need's road
 	 * now, one set for the session's life. A line is in the session's log
 	 * as sent only once the mesh has answered, so lines judged at once
 	 * would each read the log as it was and pass the cap together; these
 	 * are counted with it.
 	 */
 	readonly sending: Set<string>;
-	/** Whether the machine's count holds a need sent for this sum lately. */
-	wentBefore(sha: string): Promise<boolean>;
+	/** Whether the machine's count holds a need sent for this name lately. */
+	wentBefore(ref: string): Promise<boolean>;
 	/** Say a holding to the machine's count. */
 	count(row: Held): void;
 	/** Keep what came of the line in the session's log. */
@@ -177,6 +189,8 @@ export interface Ports {
 	 */
 	vouched(line: {
 		readonly sha: string;
+		/** The line's name in the machine's count. */
+		readonly ref: string;
 		readonly at: number;
 		readonly terminal: boolean;
 	}): Promise<Vouch>;
@@ -185,15 +199,19 @@ export interface Ports {
 	now(): number;
 }
 
-/** What `log` keeps of each line that went as a need. */
-function sentIn(log: readonly unknown[]): { at: number; sha: unknown }[] {
-	const sent: { at: number; sha: unknown }[] = [];
+/**
+ * What `log` keeps of each line that went as a need. An entry from
+ * before lines were named by a keyed sum has no name here: it counts
+ * toward the hour's cap and matches no line.
+ */
+function sentIn(log: readonly unknown[]): { at: number; ref: unknown }[] {
+	const sent: { at: number; ref: unknown }[] = [];
 	for (const entry of log) {
 		if (!isRecord(entry) || entry.type !== "custom") continue;
 		if (entry.customType !== LINE_JUDGED || !isRecord(entry.data)) continue;
-		const { at, sent: went, sha } = entry.data;
+		const { at, sent: went, ref } = entry.data;
 		if (went === true && typeof at === "string") {
-			sent.push({ at: Date.parse(at), sha });
+			sent.push({ at: Date.parse(at), ref });
 		}
 	}
 	return sent;
@@ -204,13 +222,26 @@ function reasonOf(said: string): string {
 	return said.split("\n")[0]?.trim() || "the mesh gave no reason";
 }
 
+/** A character a regular expression reads as more than itself. */
+const SPECIAL = /[.*+?^${}()|[\]\\]/g;
+
 /**
  * `why` as the machine's count keeps it: a refusal names what the need
  * is about, which are words drawn from the person's line, and the
- * count holds none of those.
+ * count holds none of those. The mesh says them as one phrase and
+ * apart («No cell works on december»), so the phrase is taken out and
+ * then each of its words, in any case, where it stands as a word.
  */
 function counted(why: string, about: string): string {
-	return why.replaceAll(about, "what it is about");
+	let kept = why.replaceAll(about, "what it is about");
+	for (const word of about.split(/\s+/).filter((one) => one !== "")) {
+		const whole = new RegExp(
+			`(?<![\\p{L}\\p{N}])${word.replace(SPECIAL, "\\$&")}(?![\\p{L}\\p{N}])`,
+			"giu",
+		);
+		kept = kept.replace(whole, "(a word of it)");
+	}
+	return kept;
 }
 
 /** What the count says of a line that holds what reads as a secret. */
@@ -256,18 +287,20 @@ export async function carryLine(
 	const words = line.words;
 	const at = new Date(read.at).toISOString();
 	const sha = lineSha(words);
+	const ref = ports.keyed(words);
 	const row = (mechanism: string, fired: number, why?: string): Held => ({
 		at: new Date(ports.now()).toISOString(),
 		mechanism,
 		fired,
 		session: typed.session,
-		ref: sha,
+		ref,
 		...(why !== undefined && { why }),
 	});
 	// Only a line typed at the window can be the terminal's: one said
 	// from outside it came in the harness's frame, whatever handed it on.
 	const node = await ports.vouched({
 		sha,
+		ref,
 		at: read.at,
 		terminal: read.terminal === true && how === "typed",
 	});
@@ -307,19 +340,19 @@ export async function carryLine(
 	);
 	if (!judgement.judged) {
 		ports.count(row(LINE_JUDGE, 0, judgement.why));
-		ports.keep({ at, sha, how, verdict: "unjudged", why: judgement.why });
+		ports.keep({ at, ref, how, verdict: "unjudged", why: judgement.why });
 		ports.hold(whole, "unjudged");
 		return;
 	}
 	ports.count(row(LINE_JUDGE, 1));
 	const { verdict, by } = judgement;
 	if (!verdict.beyond) {
-		ports.keep({ at, sha, how, verdict: "within", by });
+		ports.keep({ at, ref, how, verdict: "within", by });
 		ports.hold(whole, "within");
 		return;
 	}
 	const about = verdict.about;
-	const beyond = { at, sha, how, verdict: "beyond" as const, by, about };
+	const beyond = { at, ref, how, verdict: "beyond" as const, by, about };
 	// Held back on purpose: the session is asked for nothing, since
 	// telling it to act would have it send what was just held back.
 	const held = (why: string, more: string, stopped: boolean) => {
@@ -343,12 +376,12 @@ export async function carryLine(
 		tell(toldSecret(at, about), true);
 		return;
 	}
-	const before = await ports.wentBefore(sha);
+	const before = await ports.wentBefore(ref);
 	// Nothing waits from here to the send, so lines judged at once each
 	// see the ones before them on their way.
 	const under = ports.sending;
 	const sent = sentIn(typed.log());
-	if (before || under.has(sha) || sent.some((one) => one.sha === sha)) {
+	if (before || under.has(ref) || sent.some((one) => one.ref === ref)) {
 		// No stop of the mechanism: the need this line makes has gone.
 		held(
 			"the same words went as a need already",
@@ -372,7 +405,7 @@ export async function carryLine(
 		stays("this session is not on the mesh");
 		return;
 	}
-	under.add(sha);
+	under.add(ref);
 	try {
 		const went = await put(
 			road,
@@ -400,6 +433,6 @@ export async function carryLine(
 		});
 		tell(toldWent(at, about, went.reached, went.message), false);
 	} finally {
-		under.delete(sha);
+		under.delete(ref);
 	}
 }

@@ -16,7 +16,10 @@ const FOLDER: u32 = 0o700;
 const FILE: u32 = 0o600;
 
 /// Writes `text` to `file` whole, as dictation's daemon.rs does, through
-/// a part beside it renamed into place, readable by Joel alone.
+/// a part beside it renamed into place, readable by Joel alone. A link
+/// where the part goes is refused and never written through: the part
+/// is this program's alone, so a link there was put by something else,
+/// to have a file of Joel's elsewhere written over.
 pub fn write_whole(file: &Path, text: &str) -> std::io::Result<()> {
     let name = file.file_name().unwrap_or_default().to_string_lossy();
     let part = file.with_file_name(format!(".{name}.part"));
@@ -25,6 +28,7 @@ pub fn write_whole(file: &Path, text: &str) -> std::io::Result<()> {
         .create(true)
         .truncate(true)
         .mode(FILE)
+        .custom_flags(libc::O_NOFOLLOW)
         .open(&part)?;
     // A part an earlier run left keeps the mode it was made with, which
     // opening it doesn't change, so it's said again.
@@ -113,6 +117,27 @@ mod tests {
             mode(&file),
             0o600,
             "a part an earlier run left kept its open mode"
+        );
+    }
+
+    #[test]
+    fn a_link_where_the_part_goes_is_never_written_through() {
+        let calls = tempfile::tempdir().unwrap();
+        let file = calls.path().join("summary.md");
+        let outside = calls.path().join("elsewhere.md");
+        std::fs::write(&outside, "not a call's").unwrap();
+        std::os::unix::fs::symlink(&outside, calls.path().join(".summary.md.part")).unwrap();
+        assert!(
+            write_whole(&file, "summed\n").is_err(),
+            "a write through a link where its part goes wasn't refused"
+        );
+        assert_eq!(
+            (
+                std::fs::read_to_string(&outside).unwrap().as_str(),
+                file.exists()
+            ),
+            ("not a call's", false),
+            "what a link where the part goes names was written over, or put where the file goes"
         );
     }
 

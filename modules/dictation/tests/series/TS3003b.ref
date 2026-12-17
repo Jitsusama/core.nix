@@ -1,0 +1,85 @@
+# AMI TS3003b, its first 600 s: AMI Meeting Corpus, CC BY 4.0.
+57.11 71.00 A Okay Everybody found his place again Yeah That's nice Okay so this is our second meeting And uh still failing
+60.55 60.96 D Yes
+71.80 72.11 D Yeah
+72.76 86.45 A Uh now we're going um into the functional design Um important thing of this phase is that we're going to uh try to get an agreement
+86.45 92.45 A about the user requirements technical function design and the working design
+93.12 107.05 A So that we can move onto the second uh phase But first this phase Um first an announcement There's a little adaptation in the air conditioning system
+107.05 107.74 A So
+109.66 119.93 A There's our ghost mouse again That that means that you can have a little trouble with little trouble with the air conditioning that's because of this uh
+120.38 120.74 B Okay
+121.11 121.48 D Okay
+121.57 134.94 A It's in wing C_ and E_ So it should be over in a in a while couple of days But it's going to be cold anyway so I don't think you're gonna need it Then our
+132.84 133.18 D No
+134.94 139.11 A agenda Now first the opening Uh this time I will take the minutes
+140.36 154.29 A Uh you're going to have a presentation All of you Um and we've got forty minutes for the whole uh for the whole uh presentations So uh
+154.29 163.54 A I suggest we take about seven minutes per presentation and then we can have a little discussion about the new project requirements uh which have been sent to me
+164.39 177.59 A And then the decision on the control functions uh which we wanna include and those which we don't wanna include So we've got forty minutes for all of it So I suggest um let's start with the first
+177.59 181.34 A presentation Um who wants to be first
+178.78 179.07 D Yes
+182.76 183.55 D Think I'll go first
+183.74 186.07 A Okay So
+187.94 197.87 A Just maybe it's easier if you um Yeah I think you will tell your presentation as well Just which function you have and what you're gonna talk about
+206.59 210.91 D 'Kay My name is Freek Van Ponnen I'm the Market Expert But you already knew that
+212.10 226.02 D Um I've done some research We have we uh have been doing research in a usability lab where we observed um users operating remote controls Uh we let them fill out a questionnaire We had
+226.02 228.22 D one hundred of these uh test subjects
+229.36 236.64 D Uh in addition we did some market research Uh see what the market consists of What ages are involved
+238.90 249.63 D Well these are three quite astonishing results I thought Um remotes are being considered ugly uh seventy five percent of the um
+250.97 263.20 D people questioned uh indicated that they thought their remote were was ugly Um and an additional eighty percent indicated that they would spend more money on a fancy-looking remote control So
+264.67 273.32 D Um in addition remotes were not very functional Fifty percent of the people indicated they only used about ten percent of the buttons on a remote control
+275.08 279.39 D And fifty percent of the people indicated that their remote tended to get lost in their room
+280.47 280.80 D So
+281.83 282.08 B Mm
+282.33 283.07 D some things
+285.34 299.01 D Then we did some research to the most relevant functions Channel selection and volume selection um both got a ten on a scale of one to ten for relevancy The power button got a nine And
+299.01 302.22 D teletext got a six and a half So these are the most
+303.35 317.17 D most uh important functions on a remote control Then there are some one-time use function That's what I like to call them That uh audio settings video settings and channel settings buttons Which are not really used very
+317.17 320.74 D frequently but are still considered to be of some importance
+322.10 329.43 D Um channel selection was also indicated to be used very frequently One hundred and sixty eight times per hour
+332.14 341.15 D Then these are the This is the market Um sixty percent of the market consists of users between the ages sixteen and forty six
+342.13 342.70 D Um
+344.14 356.72 D Main characteristic of this group is that they're very critical on the remote control Um they like to use new new functions But they also are very critical They won't spend their money very easily So
+357.86 361.84 D Um the users of forty six to sixty five years
+362.36 364.23 D The make up forty percent of the market
+365.24 369.97 D They are not really very interested in features But they do tend to spend their money a lot easier
+373.83 374.31 D Um
+375.35 378.11 D What I think this indicates for our um
+379.43 384.80 D design I think we should make a remote for the future And this means we would
+386.00 389.84 D um have to focus on the age ages sixteen to forty five
+390.82 399.38 D Uh this also makes up most the biggest part of the market so that will also be where our main profit would be gettable
+400.47 403.42 D Um this would mean we would have to make a fancy design
+404.85 405.54 D Um
+406.60 416.14 D The results also indicated that um about one quarter of the people questioned thought that the remote control caused R_S_ R_S_I_
+417.57 431.54 D Um this is certainly something to take into account And thirty four percent thought that it was hard to learn a how to operate a new control remote control So these are two factors that I think should
+431.54 436.72 D be included in the design Besides of course that the remote must look very nice
+438.07 439.12 D And the functionality
+440.41 451.75 D As a lot of people indicated they only use about ten percent of the buttons I think we should make very few buttons Uh this will also be uh beneficial to the design of the remote
+453.27 466.95 D Uh I think the most frequently used buttons should be emphasised Especially the channel selection and audio uh selection buttons 'Cause they're used most and so they should be robust They shouldn't break down easily
+469.16 469.72 D Um
+471.64 478.51 D Then as as a lot of people indicated that their um remote got lost in the room it might be
+479.62 493.43 D and I say might be because it would um certainly boost the uh production costs a lot But it might be a good idea to make a docking station And this would could get a button in it which would
+493.43 503.92 D send a signal to the remote which would then beep So you'd know where it is in the room And in addition to this it could um recharge the batteries in the remote if you put it in
+505.71 518.26 D Then um a surprisingly great deal of people indicated that um an L_C_D_ screen in the remote control would be preferred This was um
+519.58 533.42 D mostly people in the age of sixteen to twenty five But up till forty five it remains feasible This would also greatly increase the production costs but I think these are just
+533.42 535.74 D some small factors we could consider
+538.03 538.34 A Okay
+538.59 539.25 D That would be all
+540.04 545.16 A Thank you So anybody have um any questions until now
+544.20 544.90 D Any questions
+546.16 546.78 B Mm-hmm
+546.23 549.06 A About functional requirements Okay that's clear
+547.87 548.25 C No
+550.33 550.53 D 'Kay
+550.67 551.60 A Now to the second
+560.28 572.20 B Uh okay Um I've been looking at uh the user interface of it Um for the techno functions uh of of it Um
+567.51 567.66 A Yeah
+574.62 578.48 A Yeah you can take your time We've got uh plenty of time so
+574.97 575.43 B Okay
+576.96 577.16 B Mm
+577.42 581.87 D Yeah you should go to the top thingy Slide show Oh yeah
+578.52 578.91 B Oh
+580.10 580.52 B Uh
+581.58 583.37 A Yeah There it is Yeah
+581.65 581.91 B Okay
+584.44 598.20 B Um yeah I think uh we uh must use the general functions uh of the uh remote control Uh uh I've I've uh done a
+598.20 600.00 B little uh research on the internet and

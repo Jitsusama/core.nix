@@ -180,6 +180,13 @@ export const RESUMED_TEXT =
 /** What follows the asker in the words a session is given for a steer from outside its window. */
 export const ASKING_FROM_OUTSIDE = " is asking from outside this window";
 
+/**
+ * What follows {@link ASKING_FROM_OUTSIDE} or {@link ANSWERED_A_LOOK}
+ * in the words a session is given for a steer a page said, which
+ * whatever reads who is behind a session knows it by (steer-whose.ts).
+ */
+export const FROM_A_PAGE = ", from a page";
+
 /** What follows the asker in the words a session is given for an answer to a look. */
 export const ANSWERED_A_LOOK =
 	" answered from outside this window what this session put on their look list";
@@ -326,6 +333,13 @@ export interface Steer {
 	 * vouched for it. Its `from` is then `FROM_UNVOUCHED`.
 	 */
 	readonly unvouched?: string;
+	/**
+	 * Whether a page said it: its node vouched that surface, or, read
+	 * by its name, its own file says so (steer-vouch.ts). Its words
+	 * are the person's to the session, and nothing is done in their
+	 * name on them alone.
+	 */
+	readonly page?: true;
 	/** The file it came in, for what is said about it on screen. */
 	readonly file: string;
 }
@@ -651,9 +665,9 @@ export async function takenSteers(
 			),
 		),
 	);
-	held.forEach(({ name, taking, steer }, at) => {
+	held.forEach(({ name, raw, taking, steer }, at) => {
 		const vouching = judged[at] ?? { kind: "unreached" };
-		settle(inbox, name, taking, steerJudged(steer, vouching), taken);
+		settle(inbox, name, taking, steerJudged(steer, vouching, raw), taken);
 	});
 	return { ...taken, steers: inWrittenOrder(taken.steers) };
 }

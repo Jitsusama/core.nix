@@ -67,7 +67,21 @@ describe("the block a writer leaves in a description", () => {
 
 		expect(block.split("\n"), "one line").toHaveLength(1);
 		expect(block.length).toBe("> Landing line: ".length + 120);
-		expect(block.endsWith("\u2026"), "a cut says so").toBe(true);
+		expect(block.endsWith("x..."), "a cut says so, in plain dots").toBe(true);
+	});
+
+	// The block is written into a description, whose judge refuses the
+	// ellipsis character of whoever edits a section of it next.
+	it("writes no ellipsis character, cut short or given by its writer", () => {
+		const cut = handedBlock({ person: "y".repeat(300) });
+		const given = handedBlock({
+			person: "Panels cover\u2026 what they're drawn over\u2026",
+		});
+
+		expect(cut).not.toContain("\u2026");
+		expect(given).toBe(
+			"> Landing line: Panels cover... what they're drawn over...",
+		);
 	});
 
 	it("carries no credential its writer quoted", () => {

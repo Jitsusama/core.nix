@@ -141,9 +141,9 @@ QtObject {
             [["puppyOfferingBreath"], [waiting.held.y - 1], [waiting.held.y], waiting]);
         const more = Posts.shows(inward.done, Ledge.want(4, true), Ledge.pace);
         expect("a letter come as he holds a breath: it's let out first, the letter back in his "
-            + "jaws' row",
+            + "jaws' row, and then he's up to fetch it",
             [poses(more).slice(0, 2), Ledge.drawn(more)[0].stands.held.y, waiting.held.y],
-            [["puppyOffering", "puppyOfferingWag"], -2, -2]);
+            [["puppyOffering", Mail.DRAWN.heaves], -2, -2]);
     }
 
     // A dog that lies down stays down: half a minute or so, and what
@@ -184,12 +184,14 @@ QtObject {
                 ["puppySlidingB", 79], ["puppySlidingA", 77], ["puppyOffering", 76]], [6, 5, 7, 6],
                 sat3.puppy, true]);
         const called = Ledge.plan(dozed.done, 4, false);
-        expect("a letter has him up at once: his eyes open first, then onto his feet for it",
-            [Ledge.beats(called)[0], placed(called).slice(0, 3), frames(called).slice(0, 2),
+        expect("a letter has him up at once: his eyes open first, then onto his feet back "
+            + "through his slide, his chest first and then his rump, never a crouch backwards",
+            [Ledge.beats(called)[0], placed(called).slice(0, 7), frames(called).slice(0, 7),
                 Ledge.beats(Ledge.plan(down.done, 4, false))[0],
                 placed(Ledge.plan(down.done, 4, false))[0]],
-            ["fetches", [["puppyLyingLidded", 80], ["puppyLying", 80], [Mail.DRAWN.downs, 80]],
-                [6, 6], "fetches", [Mail.DRAWN.downs, 80]]);
+            ["fetches", [["puppyLyingLidded", 80], ["puppyLying", 80], ["puppySlidingB", 79],
+                ["puppySlidingA", 77], [Mail.DRAWN.settles, 77], [Mail.DRAWN.squats, 78],
+                [Mail.DRAWN.stands, 78]], [6, 6, 5, 5, 6, 4, 6], "fetches", ["puppySlidingB", 79]]);
     }
 
     // His head goes after her as she plays in sight of him.

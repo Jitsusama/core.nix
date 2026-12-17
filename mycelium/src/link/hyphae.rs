@@ -15,10 +15,10 @@
 //! is, so a worker that once wrote one could name any quest above it.
 //! A quest that keeps its documents home is reached only where it was
 //! itself given, since its record names them, and nothing is reached
-//! through it. A session this machine's own book of starts started,
-//! and not strict, reaches more: any quest held here that doesn't
-//! keep its documents home, as the same session would here
-//! ([`reach`]). Where
+//! through it. A session whose hold the asking end's node says, and
+//! this machine's own book of starts began as no strict one, reaches
+//! more: any quest held here that doesn't keep its documents home,
+//! as the same session would here ([`reach`]). Where
 //! this machine can't read a quest's ledger, a README on the way up,
 //! or whether a worker began a quest on it, the quest is reached by
 //! nothing, the end is told what it is told of any quest it doesn't
@@ -29,14 +29,14 @@
 //!
 //! A machine beside this one, neither its worker nor made by it, is
 //! given nothing by this machine, so no mark of this machine's own
-//! says what it may read. It is answered by the word of the machine
-//! that made this one ([`reaches_beside`]): for a quest this machine
+//! says what it may read. Where its ask names a hold it is read as
+//! a worker's session is, by the book ([`reach`]). First, and where
+//! it names none, it is answered by the word of the machine that
+//! made this one ([`reaches_beside`]): for a quest this machine
 //! shares still which that maker said the asker was given, or
 //! reaches without being given it, kept on this machine's disk as
 //! the maker last said it, and never by the asker's word of itself.
-//! So one room reads from another a quest both hold, or one under a
-//! quest it was given, while the machine that made them can't be
-//! reached, and the record is as fresh as the maker's last word.
+//! So one reads from another while their maker can't be reached.
 //! Unlike the marks above, this one says why it couldn't be looked
 //! at, and one this machine last kept with a fault, or whose maker's
 //! name it can't read, is no yes either.
@@ -65,7 +65,7 @@ use std::time::Duration;
 use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
-use self::reach::Reach;
+pub(super) use self::reach::Reach;
 use self::reader::Reader;
 use crate::client::Client;
 use crate::forage;
@@ -252,7 +252,7 @@ impl Answering {
     }
 
     /// Answers `asked` for a quest the other end reaches by `reach`.
-    fn answer_by(
+    pub(super) fn answer_by(
         &self,
         reach: Reach,
         hands: Result<(PathBuf, Places), String>,
@@ -265,13 +265,13 @@ impl Answering {
         let held = hands.and_then(|hands| {
             if viewed && !self.views {
                 let other = &between.other;
-                return Err(format!("{other}'s link is too old to read a quest's view"));
+                return Err(format!("{other}'s link is too old to read a hypha's view"));
             }
             // How cells stand is said to this machine's own workers
             // and the machines it made, which hang from it: never to
             // a machine beside it, which would learn of every cell
             // here what only the machine above both is to say.
-            if matches!(view, Some(View::Cell | View::Cells)) && matches!(reach, Reach::Beside) {
+            if matches!(view, Some(View::Cell | View::Cells)) && reach.beside() {
                 let Between { here, other } = &between;
                 return Err(format!(
                     "{here} says how cells stand to its own workers and the machines it made, \
@@ -281,7 +281,7 @@ impl Answering {
             let turn = Arc::clone(&self.turns).try_acquire_owned();
             turn.map(|turn| (hands, turn)).map_err(|_| {
                 format!(
-                    "{} answers {} {AT_ONCE} quests at a time; ask again",
+                    "{} answers {} {AT_ONCE} hyphae at a time; ask again",
                     between.here, between.other
                 )
             })
@@ -341,7 +341,7 @@ impl Answering {
                     });
                     (
                         Err(format!(
-                            "{}'s node gave no answer for the quest in time; ask again",
+                            "{}'s node gave no answer for the hypha in time; ask again",
                             between.here
                         )),
                         Went::Late,
@@ -419,9 +419,9 @@ impl Drop for Told {
     fn drop(&mut self) {
         match self.heard.unsaid + self.refused.unsaid + self.unread.unsaid {
             0 => {}
-            1 => said!("mycelium: 1 ask for quests over a link went unsaid as it ended"),
+            1 => said!("mycelium: 1 ask for hyphae over a link went unsaid as it ended"),
             unsaid => {
-                said!("mycelium: {unsaid} asks for quests over a link went unsaid as it ended");
+                said!("mycelium: {unsaid} asks for hyphae over a link went unsaid as it ended");
             }
         }
     }
@@ -476,7 +476,7 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     let quest = if is_quest(&asked.quest) {
         asked.quest.as_str()
     } else {
-        "a quest named as none is"
+        "a hypha named as none is"
     };
     let which = match asked.document.as_deref().map(View::named) {
         Some(Some(View::Open)) => format!("{quest}'s open view"),
@@ -526,20 +526,20 @@ fn answered(
         // until the link writes it.
         Ok(Ok(Ok(Ok(_)))) => (
             Err(format!(
-                "{here}'s node gave no answer for the quest; ask again"
+                "{here}'s node gave no answer for the hypha; ask again"
             )),
-            Went::Gone("what it said is no answer to a quest's ask".to_owned()),
+            Went::Gone("what it said is no answer to a hypha's ask".to_owned()),
         ),
         Ok(Ok(Ok(Err(why)))) => (Err(why.clone()), Went::Kept(why)),
         Ok(Ok(Err(unreached))) => reach.refused(unreached, between, quest),
         Ok(Err(error)) => (
             Err(format!(
-                "{here}'s node gave no answer for the quest; ask again"
+                "{here}'s node gave no answer for the hypha; ask again"
             )),
             Went::Gone(error.to_string()),
         ),
         Err(error) => (
-            Err(format!("{here}'s answer for the quest stopped; ask again")),
+            Err(format!("{here}'s answer for the hypha stopped; ask again")),
             Went::Gone(error.to_string()),
         ),
     }
@@ -551,8 +551,8 @@ fn answered(
 /// by another.
 fn unreached(here: &str, other: &str) -> String {
     format!(
-        "{here} answers {other} for a quest it was given that is shared still, and for one \
-         under such a quest, and this is neither. Nothing above a quest is answered yet. Ask \
+        "{here} answers {other} for a hypha it was given that is shared still, and for one \
+         under such a hypha, and this is neither. Nothing above a hypha is answered yet. Ask \
          for a share of it"
     )
 }
@@ -589,7 +589,7 @@ pub(super) fn reaches_beside(places: &Places, other: &str, quest: &str) -> Resul
     }
     let unread = |error: std::io::Error| {
         Unreached::Unread(format!(
-            "the record of which machines were given a quest can't be looked at: {error}"
+            "the record of which machines were given a hypha can't be looked at: {error}"
         ))
     };
     if !places.sibling_given(other, quest).map_err(unread)?
@@ -746,7 +746,7 @@ fn reaches_reading(
     let begun = |id: &str| {
         marks.begun(places, id).unwrap_or_else(|error| {
             unread.replace(Some(format!(
-                "a worker's mark of a quest it began can't be looked at: {error}"
+                "a worker's mark of a hypha it began can't be looked at: {error}"
             )));
             true
         })

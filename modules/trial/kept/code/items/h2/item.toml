@@ -1,0 +1,43 @@
+# Keep a Session's Focused Plan When It Begins Again: pull request 11687 of this repository, as a session is asked for it.
+from = "Pull request 11687 of Jitsusama/core.nix, merged as e86c033ab9; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `harness/` (TypeScript). Its packages are installed: from `harness/`, `pnpm exec vitest run <paths>` runs tests and `pnpm typecheck` checks types.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Keep a Session's Focused Plan When It Begins Again
+
+## Problem
+
+Serves outcome E: a session moved onto a newer harness must come back as it was. A session begun again runs its hold's command, which still names the quest its spawn asked for. A start handed a quest loaded it and picked a plan from the quest's record, never from the session's log. On 14 December the first session begun again this way came back with no plan focused where it had one. A plan in think or draft defers edits to tracked code, so a session without its focus may edit what its plan had held back. Eight more sessions, the person's live one among them, are due to begin again within a day.
+
+## Solution
+
+When a start is handed a quest and the session's log last named that same quest, the start now focuses the document the log focused, and leaves the plan down where the log says it was put down on purpose. That is what a reload already did, so the two roads now share one function. Where that document is gone or unreadable, or the plan was retired or concluded since, the start takes the quest's own pick of a plan, as on a reload. A spawn that reopens an idle session is such a start too, so it comes back on that session's own focus.
+
+A start handed another quest than the log's is as it was: it takes the quest's primary plan, or its only active one, and nothing of the log's.
+
+A start also sets the put-down mark as its log says, so one left by an earlier conversation in the same pi is no longer written into the next one's log. The file ends at 800 lines.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change will be judged by tests you cannot see, written for the behaviour described below, and every test that passes now must still pass.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

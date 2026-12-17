@@ -91,7 +91,7 @@ fn each_ask_a_node_from_before_didnt_take_says_who_to_tell_and_then_the_nodes_re
         ("sessions", "read the realm"),
         ("run --need machine=tern -- echo hi", "took a run"),
         (carry, "took a session's carry of itself"),
-        ("hyphae list -o json", "answered a read of its quests"),
+        ("hyphae list -o json", "answered a read of its hyphae"),
     ];
     for (words, what) in asks {
         let dir = tempfile::tempdir().expect("a temporary folder");

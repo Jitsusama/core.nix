@@ -31,15 +31,15 @@
 //! Otherwise they pack on one fewer where, with the emptiest gone,
 //! two or more are left, the cores taken fit in a half of what the
 //! rest leave past their own two largest, the memory in use fits in
-//! [`ROOM_MEMORY`] of theirs, and one of the rest has space; what a
-//! machine that takes sessions holds lands only on others that take
-//! them, by their space and memory alone
+//! [`super::ROOM_MEMORY`] of theirs, and one of the rest has space;
+//! what a machine that takes sessions holds lands only on others
+//! that take them, by their space and memory alone
 //! ([`emptiest_first::carried`]). The emptiest is the one holding the
 //! fewest sessions, then with the fewest cores taken, then first by
-//! name, among those that may be drained ([`kept`]), and only it is
-//! tried. Otherwise, or with every one kept, they stay as they are.
-//! Beside one fewer a reading names each that could go alone, the
-//! emptiest first, and how many of those together
+//! name, of those that may be drained ([`emptiest_first::kept`]), and
+//! only it is tried. Otherwise, or with every one kept, they stay as
+//! they are. Beside one fewer a reading names each that could go
+//! alone, the emptiest first, and how many of those together
 //! ([`emptiest_first`]).
 //!
 //! Never a guess: while any machine weighed doesn't say its figures
@@ -64,18 +64,21 @@ use std::collections::VecDeque;
 use serde::{Deserialize, Serialize};
 
 use super::part::or_none;
-use super::{HELD_FROM, Load, ROOM_MEMORY, ROOM_PROCESSOR, WINDOW};
+use super::{HELD_FROM, Load, ROOM_PROCESSOR, WINDOW};
 use crate::facts::Machine;
 use crate::placement;
 use crate::record::{Session, State};
 
 mod emptiest_first;
 mod held;
+mod laden;
 mod reached;
 pub(super) mod unplaced;
+mod waited;
 
 pub use emptiest_first::Emptiest;
 pub use held::VerdictHeld;
+use laden::Laden;
 
 /// Whether the machines that cost money and take work pack. Each part
 /// reads as none where a line doesn't say it.
@@ -93,17 +96,18 @@ pub struct Pack {
     /// never the one to go.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub kept: Vec<String>,
-    /// The machines that cost money and are ready but refuse work, in
-    /// order: by a taint that says never, as their rows say
-    /// ([`Load::refuses`]). Placement sends them no work that doesn't
-    /// tolerate the key, so none is weighed: it isn't counted among
-    /// the machines, lends no room or cores, lacks nothing that
-    /// stops a verdict, and is never the one to go. One that takes
-    /// runs still ([`Load::takes_runs`]) is weighed and not named
-    /// here: it may go as any may, and nothing a machine that takes
-    /// sessions holds is weighed as landing on it.
+    /// The machines that cost money and are ready but refuse work and
+    /// take no runs, in order: named, never weighed ([`laden`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub refusing: Vec<String>,
+    /// Those of them being emptied that hold a run in hand or a
+    /// session, in order: their work lands on the rest ([`laden`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub laden: Vec<String>,
+    /// The cores taken on those, which the rest must carry: none
+    /// where one doesn't say its figures, and then one fewer isn't.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub laden_cores: Option<f64>,
     /// How many of them have room by the reading's own lines.
     pub roomy: usize,
     /// The cores kept free between them, none where one of them shows
@@ -146,6 +150,10 @@ pub struct Pack {
     /// beside those taken for every verdict ([`unplaced`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unplaced: Option<unplaced::Unplaced>,
+    /// The runs nodes say they turned away for want of cores or
+    /// memory, summed: while any is, one fewer isn't ([`waited`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waited: Option<crate::facts::Waited>,
     /// How many machines' worth is short, said beside one more.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub more: Option<usize>,
@@ -402,14 +410,23 @@ pub(super) fn read(
     };
     let roomy = |machine: &Machine| load_of(machine).is_some_and(|load| load.room);
     let shown: Option<Vec<u32>> = counted.iter().map(|one| cores_of(one)).collect();
+    let laden = laden::read(&apart, sessions, now);
     let mut pack = Pack {
         machines: counted.len(),
         weighed: names(&mut counted.iter()),
-        kept: names(&mut counted.iter().chain(&apart).filter(|one| kept(one))),
+        kept: names(
+            &mut counted
+                .iter()
+                .chain(&apart)
+                .filter(|one| emptiest_first::kept(one)),
+        ),
         refusing: names(&mut apart.iter()),
+        laden: laden.names(),
+        laden_cores: laden.cores(),
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: shown.as_deref().and_then(emptiest_first::two_largest),
         unplaced: unplaced::read(machines, now),
+        waited: waited::read(machines, now),
         ..Pack::default()
     };
     let mut weighed = Vec::new();
@@ -434,9 +451,9 @@ pub(super) fn read(
         }
     }
     if let Some(overhead) = pack.overhead_cores.filter(|_| !unheard) {
-        judge(&mut pack, &weighed, overhead, silent);
+        judge(&mut pack, &weighed, &laden, overhead, silent);
     }
-    Some(pack)
+    Some(waited::asking(pack.roomy == 0, pack, now))
 }
 
 /// Says in `pack` the sums, the emptiest and the verdict of the
@@ -448,7 +465,7 @@ pub(super) fn read(
 /// verdict would be a guess at what the unsaid hold, so nothing is
 /// said but whether those that say hold more than they may fill
 /// alone ([`Pack::short`]).
-fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
+fn judge(pack: &mut Pack, weighed: &[Weighed], laden: &Laden, overhead: u32, silent: u32) {
     let sum = |of: fn(&Weighed) -> u64| {
         weighed
             .iter()
@@ -461,7 +478,7 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let emptiest = ranked.first().copied();
     let unplaced = pack.unplaced.clone();
     let held = unplaced::Unplaced::wanted(unplaced.as_ref());
-    let fits = |gone: &Weighed| emptiest_first::carried(weighed, &[gone], silent, held);
+    let fits = |gone: &Weighed| laden.carried(weighed, &[gone], silent, held);
     let most = may_fill(cores.saturating_sub(overhead));
     let short = unplaced::Unplaced::short(unplaced.as_ref(), taken, most);
     let holds_off = unplaced.as_ref().is_some_and(unplaced::Unplaced::holds_off);
@@ -471,7 +488,7 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let wants_more = short || full;
     let verdict = if wants_more {
         Verdict::OneMore
-    } else if !holds_off && emptiest.is_some_and(fits) {
+    } else if !holds_off && pack.waited.is_none() && emptiest.is_some_and(fits) {
         Verdict::OneFewer
     } else {
         Verdict::AsIs
@@ -487,24 +504,11 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     pack.memory_used = Some(used);
     pack.emptiest = emptiest.map(Emptiest::of);
     if verdict == Verdict::OneFewer {
-        (pack.emptiest_first, pack.fewer) = emptiest_first::said(weighed, &ranked, silent, held);
+        (pack.emptiest_first, pack.fewer) = laden.said(weighed, &ranked, silent, held);
     } else if verdict == Verdict::OneMore {
         let cores = weighed.iter().map(|one| one.cores);
         pack.more = Some(unplaced::more(unplaced.as_ref(), taken - most, cores));
     }
-}
-
-/// Whether `machine` is kept: never software's to drain or stop, by
-/// what it declares ([`crate::declared::Declared::kept`]). This is the
-/// one place that reads it: a kept machine is weighed as any other
-/// that doesn't refuse, named as kept whether it does or not, and
-/// never the one to go. Its own word alone keeps it: a machine that
-/// runs within it isn't weighed, and that one's word, which lapses
-/// with its node and which any machine could say of another, keeps no
-/// host.
-fn kept(machine: &Machine) -> bool {
-    let declared = machine.declared.as_ref();
-    declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
 }
 
 /// The cores work on `machine` may use, as placement counts them: those
@@ -580,13 +584,6 @@ pub(super) fn may_fill(cores: u32) -> f64 {
     ROOM_PROCESSOR * f64::from(cores)
 }
 
-/// Whether `used` bytes fit in the share of `memory` a machine with
-/// room may use, each weighed in mebibytes, which a double holds whole.
-fn within(used: u64, memory: u64) -> bool {
-    let mebibytes = |bytes: u64| f64::from(u32::try_from(bytes >> 20).unwrap_or(u32::MAX));
-    mebibytes(used) <= ROOM_MEMORY * mebibytes(memory)
-}
-
 #[cfg(test)]
 mod tests {
     use serde_json::{Value, json};
@@ -605,6 +602,7 @@ mod tests {
     mod out_of_reach;
     mod runs;
     mod unplaced;
+    mod waited;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
     const GIB: u64 = 1 << 30;

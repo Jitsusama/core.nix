@@ -114,7 +114,7 @@ mod tests {
                 parked: false
             }
         );
-        assert!(by["QEST-B"].parked, "one parked still holds its quest");
+        assert!(by["QEST-B"].parked, "one parked still holds its hypha");
     }
 
     #[test]
@@ -135,10 +135,10 @@ mod tests {
         let mut info = session("I", "running", "QEST-20261001-OLDOLD", 1);
         info["presence"]["questInfo"] = json!({"id": "QEST-20261201-NEWNEW"});
         let by = holders([scratch, info].iter());
-        assert_eq!(by["F0BKO3"].address, "S", "a bare quest is held");
+        assert_eq!(by["F0BKO3"].address, "S", "a bare hypha is held");
         assert!(
             !by.contains_key("QEST-20261025-85PKB2"),
-            "a quest only owned isn't held"
+            "a hypha only owned isn't held"
         );
         assert_eq!(
             by["QEST-20261201-NEWNEW"].address, "I",

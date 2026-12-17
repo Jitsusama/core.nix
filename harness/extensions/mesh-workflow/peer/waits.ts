@@ -35,6 +35,26 @@ export type WaitsOn = Pick<
 			| undefined;
 	};
 
+/**
+ * Hand the session `content` as a note of the mesh's: a turn of its
+ * own when `idle`, unless one was asked already or its person holds
+ * it, and after the run under way if not.
+ */
+export function noteToSession(
+	m: Pick<WaitsOn, "pi" | "turnAsked" | "pausing">,
+	content: string,
+	idle: boolean,
+): void {
+	const message = { customType: NOTED, content, display: true };
+	if (!idle) {
+		m.pi.sendMessage(message, { deliverAs: "followUp" });
+		return;
+	}
+	const turn = !m.turnAsked && !m.pausing.paused;
+	if (turn) m.turnAsked = true;
+	m.pi.sendMessage(message, { triggerTurn: turn });
+}
+
 /** The clocks over what this peer waits on. */
 export function createWaits(m: WaitsOn) {
 	/** Whether the holds waited on still stand, asked while any is. */
@@ -73,19 +93,7 @@ export function createWaits(m: WaitsOn) {
 			clearInterval(m.settleClock);
 			m.settleClock = undefined;
 		}
-		if (gone.length === 0) return;
-		const message = {
-			customType: NOTED,
-			content: settledText(gone),
-			display: true,
-		};
-		if (!idle) {
-			m.pi.sendMessage(message, { deliverAs: "followUp" });
-			return;
-		}
-		const turn = !m.turnAsked && !m.pausing.paused;
-		if (turn) m.turnAsked = true;
-		m.pi.sendMessage(message, { triggerTurn: turn });
+		if (gone.length > 0) noteToSession(m, settledText(gone), idle);
 	};
 	/**
 	 * Tell this session, once, of the row for the person's say it wrote

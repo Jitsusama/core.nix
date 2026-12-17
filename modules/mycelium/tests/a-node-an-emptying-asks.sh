@@ -41,6 +41,8 @@
 # the carry is refused in the node's words for one made in part. One
 # marked `carry-handed.QUEST` says after its answer, in the node's
 # line of whom it handed, the addresses the mark names, a line each.
+# An act ends 0 and says nothing, or, marked `act-ends.NAME`, ends as
+# the mark's first line counts, saying its second.
 set -euo pipefail
 : "${WORK:?the folder a case keeps its marks in}"
 echo "$*" >>"$WORK/calls"
@@ -263,6 +265,13 @@ carry)
 	if [[ -e "$WORK/after-carry.$quest" ]]; then
 		jq -c -f "$WORK/after-carry.$quest" "$WORK/sessions" >"$WORK/sessions.next"
 		mv "$WORK/sessions.next" "$WORK/sessions"
+	fi
+	;;
+act)
+	if [[ -e "$WORK/act-ends.$1" ]]; then
+		sed -n 2p "$WORK/act-ends.$1"
+		ends=$(sed -n 1p "$WORK/act-ends.$1")
+		exit "$ends"
 	fi
 	;;
 *)

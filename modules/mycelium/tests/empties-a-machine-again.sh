@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Holds empties/a-machine.sh to how it goes round its sessions again:
-# while one is left that a minute may free (one in a turn, one with a
-# command out, one that refused its carry, one whose carry the node
-# refused for a turn it keeps or a gift the machine left hadn't heard
-# of), it judges every session anew a minute after it last began to
+# while one is left that a minute may free (one that refused its
+# carry, one whose carry the node refused for a turn it keeps or a
+# gift the machine left hadn't heard of, one a landing machine at
+# work kept back), it judges every session anew a minute after it last began to
 # and asks those fit, thirty minutes unless said and thirty times at
 # the most; a why is said once; a session passed over for the whole
 # run is waited for by nobody; and a turn the node still keeps the
@@ -39,10 +39,23 @@ chmod +x "$WORK/bin/date"
 none="0 refused it themselves, the node refused it of 0"
 again="goes round again a minute after it last began to"
 in_turn='{"state": "busy", "presence": {"busy": true}}'
-rested='{"state": "idle", "presence": {"busy": false}}'
 busy=$(session skiff kestrel Q-ONE "$in_turn")
 one=$(session skiff kestrel Q-ONE)
 other=$(session tern kestrel Q-TWO)
+# A landing machine at work on nine tenths of its cores, which keeps
+# a session back for what a minute may end with nothing asked of it.
+working=$(machine osprey '{"cpu":{"cores":16,"busy":0.9}}')
+at_work="osprey is at work on 0.9 of its cores, and nothing lands past a half"
+
+# During the first wait each machine says it is at work on SHARE of
+# its cores.
+then_at_work() {
+	cat >"$WORK/on-sleep" <<EOF
+jq -c '.Ok.Machines |= map(.cpu = {cores: 16, busy: $1})' "\$WORK/machines" \\
+	>"\$WORK/machines.next"
+mv "\$WORK/machines.next" "\$WORK/machines"
+EOF
+}
 
 # During the first wait the list lays LAYS over skiff.
 then_skiff() {
@@ -82,55 +95,36 @@ grep -qxF "empties-a-machine: --again wants whole seconds, 1800 at the most, and
 bash "$empties" --help >"$WORK/out" || fail "its help: it ended $?"
 says "  --again SECONDS    how long the sessions a minute may" "its help"
 
-# A session in a turn is passed over, and asked once its turn ended:
-# the one fit is moved first, the run goes round again a minute after
-# it began to, twelve waits of five seconds, and judges skiff anew.
-case="one in a turn whose turn ends"
+# A session in a turn is asked at once, in its place beside one at
+# rest, and one with a command out beside them: each moves the first
+# time round, and the run waits no minute and goes round no more.
+case="one in a turn and one with a command out, beside one at rest"
 fresh
-listing "$busy" "$other"
-then_skiff "$rested"
+out=$(session wren kestrel Q-SIX '{"presence": {"waits": [{"label": "cargo test"}]}}')
+listing "$busy" "$other" "$out"
 run --all --again 1800
 ends 0 "$case"
-closes "passes over skiff: it is in a turn" "$case"
-closes "$again: 1 session may yet move" "$case"
-ordered "share Q-TWO carry Q-TWO share Q-ONE carry Q-ONE" "$case"
-fives 12 "$case"
+ordered "share Q-ONE carry Q-ONE share Q-TWO carry Q-TWO share Q-SIX carry Q-SIX" "$case"
+fives 0 "$case"
 says "moved skiff to osprey in" "$case"
-closes "moved 2, 2 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
+says "moved wren to osprey in" "$case"
+closes "moved 3, 3 read back whole by an arrival's file and 0 by the list alone; passed over 0" \
 	"$case"
-closes "asked a carry of 2 of 2: $none; not asked 0" "$case"
-closes "went round 2 times, a minute apart, and asked 2 carries" "$case"
-never_says "left: skiff" "$case"
-never_says "goes round no more" "$case"
-
-# So is one with a command out its harness doesn't lay again.
-case="one with a command out that comes back"
-fresh
-out=$(session skiff kestrel Q-ONE '{"presence": {"waits": [{"label": "cargo test"}]}}')
-listing "$out"
-then_skiff '{"presence": {"waits": []}}'
-run --all --again 1800
-ends 0 "$case"
-closes "passes over skiff: it has a command out: cargo test" "$case"
-ordered "share Q-ONE carry Q-ONE" "$case"
-closes "went round 2 times, a minute apart, and asked 1 carry" "$case"
+closes "asked a carry of 3 of 3: $none; not asked 0" "$case"
+never_says "passes over" "$case"
+never_says "goes round" "$case"
 
 # A landing machine at work on over half its cores is landed on no
 # more that time round, and is read again as the run next goes round:
 # at work on a half or less by then, its sessions are asked.
 case="a landing machine at work that rests"
 fresh
-working=$(machine osprey '{"cpu":{"cores":16,"busy":0.9}}')
 made "$kestrel" "$working"
 listing "$one"
-cat >"$WORK/on-sleep" <<'EOF'
-jq -c '.Ok.Machines |= map(.cpu = {cores: 16, busy: 0.5})' "$WORK/machines" >"$WORK/machines.next"
-mv "$WORK/machines.next" "$WORK/machines"
-EOF
+then_at_work 0.5
 run --all --again 1800
 ends 0 "$case"
-closes "passes over skiff: osprey is at work on 0.9 of its cores, and nothing lands past a half" \
-	"$case"
+closes "passes over skiff: $at_work" "$case"
 closes "$again: 1 session may yet move" "$case"
 ordered "share Q-ONE carry Q-ONE" "$case"
 says "moved skiff to osprey in" "$case"
@@ -198,13 +192,14 @@ carries 30 "$case, asked again"
 
 # A why is said as a session is first passed over and not again while
 # it stays the same, however often the run goes round.
-case="one in a turn the whole run"
+case="a landing machine at work the whole run"
 fresh
-listing "$busy"
+made "$kestrel" "$working"
+listing "$one"
 run --all --again 180
-ends 0 "$case"
-said_times "passes over skiff: it is in a turn" 1 "$case"
-said_times "left: skiff (Q-ONE): it is in a turn" 1 "$case"
+ends 75 "$case"
+said_times "passes over skiff: $at_work" 1 "$case"
+said_times "left: skiff (Q-ONE): $at_work" 1 "$case"
 asked_nothing "$case"
 closes "went round 3 times and goes round no more: 1 session may yet move" "$case"
 closes "asked a carry of 0 of 1: $none; not asked 1" "$case"
@@ -213,14 +208,15 @@ closes "went round 3 times, a minute apart, and asked 0 carries" "$case"
 # One whose why changed is said again.
 case="one whose why changes"
 fresh
-listing "$busy"
-then_skiff '{"state": "idle", "presence": {"busy": false, "waits": [{"label": "make"}]}}'
+made "$kestrel" "$working"
+listing "$one"
+then_at_work 0.8
 run --all --again 120
-ends 0 "$case"
-closes "passes over skiff: it is in a turn" "$case"
-closes "passes over skiff: it has a command out: make" "$case"
+ends 75 "$case"
+closes "passes over skiff: $at_work" "$case"
+closes "passes over skiff: ${at_work/0.9/0.8}" "$case"
 said_times "left: skiff" 1 "$case"
-closes "left: skiff (Q-ONE): it has a command out: make" "$case"
+closes "left: skiff (Q-ONE): ${at_work/0.9/0.8}" "$case"
 
 # A session passed over for the whole run is waited for by nobody:
 # with only such a one left the run ends as it did, at once.
@@ -237,13 +233,15 @@ closes "passes over gull: a terminal is joined to it" "$case"
 never_says "goes round" "$case"
 never_says "went round" "$case"
 
-# Nor does a dry run go round: it asks nothing and waits for nothing.
+# Nor does a dry run go round: it asks nothing and waits for nothing,
+# and says one in a turn as one it would ask.
 case="a dry run with one in a turn"
 fresh
 listing "$busy"
 run --all --dry --again 1800
 ends 0 "$case"
-closes "passes over skiff: it is in a turn" "$case"
+says "would give Q-ONE to osprey, then carry skiff there" "$case"
+asked_nothing "$case"
 [[ ! -s "$WORK/sleeps" ]] || fail "$case: it waited"
 never_says "goes round" "$case"
 
@@ -319,12 +317,13 @@ closes "asked a carry of 1 of 1: 0 refused it themselves, the node refused it of
 # its minute, goes round once more and no further.
 case="thirty minutes by the clock"
 fresh
-listing "$busy"
+made "$kestrel" "$working"
+listing "$one"
 cat >"$WORK/on-sleep" <<'EOF'
 echo 1800 >"$WORK/ahead"
 EOF
 run --all --again 1800
-ends 0 "$case"
+ends 75 "$case"
 fives 1 "$case"
 closes "went round 2 times and goes round no more: 1 session may yet move" "$case"
 closes "went round 2 times, a minute apart, and asked 0 carries" "$case"
@@ -333,20 +332,23 @@ closes "went round 2 times, a minute apart, and asked 0 carries" "$case"
 # what stood before it said.
 case="a list not read the second time round"
 fresh
-listing "$busy"
-echo 2 >"$WORK/no-sessions-at"
+listing "$one"
+touch "$WORK/carry-refuses.Q-ONE"
+echo 5 >"$WORK/no-sessions-at"
 run --all --again 1800
 ends 69 "$case"
 grep -qF "the node's list of sessions can't be read, so nothing more is asked" "$WORK/err" ||
 	fail "$case: it never said the list can't be read"
-closes "left: skiff (Q-ONE): it is in a turn" "$case"
+closes "left: skiff (Q-ONE): it refused its carry to osprey, and nothing moved: it is in a turn" \
+	"$case"
 fives 12 "$case"
 
 # A session that left the machine while the run waited ends it: no
 # session stands there, and none is said left.
 case="one that left as the run waited"
 fresh
-listing "$busy"
+made "$kestrel" "$working"
+listing "$one"
 then_skiff '{"machine": "heron"}'
 run --all --again 1800
 ends 0 "$case"
@@ -355,45 +357,36 @@ closes "still on kestrel by the list: none" "$case"
 never_says "left: skiff" "$case"
 closes "passed over 0" "$case"
 
-# A session that began a turn since the run's list was read is passed
-# over at the read before its asking, and asked once that turn ended.
+# A session that began a turn since the run's list was read, or while
+# its quest was given, is asked all the same, that time round.
 case="a turn begun since the run began"
 fresh
 listing "$one"
 later skiff "$in_turn" >"$WORK/after-first-list"
-then_skiff "$rested"
 run --all --again 1800
 ends 0 "$case"
-closes "passes over skiff: it is in a turn, read again before its asking" "$case"
-closes "$again: 1 session may yet move" "$case"
+ordered "share Q-ONE carry Q-ONE" "$case"
 says "moved skiff to osprey in" "$case"
-closes "went round 2 times, a minute apart, and asked 1 carry" "$case"
-
-# So is one that began it while its quest was given: the quest is
-# given again the next time round, and the carry asked then.
+never_says "passes over" "$case"
+never_says "goes round" "$case"
 case="a turn begun during the giving"
 fresh
 listing "$one"
 later skiff "$in_turn" >"$WORK/after-share.Q-ONE"
-cat >"$WORK/on-sleep" <<'EOF'
-rm "$WORK/after-share.Q-ONE"
-jq -c '.Ok.Sessions |= map(. * {state: "idle", presence: {busy: false}})' \
-	"$WORK/sessions" >"$WORK/sessions.next"
-mv "$WORK/sessions.next" "$WORK/sessions"
-EOF
 run --all --again 1800
 ends 0 "$case"
-closes "passes over skiff: it is in a turn, read again once its quest was given" "$case"
-closes "$again: 1 session may yet move" "$case"
-ordered "share Q-ONE share Q-ONE carry Q-ONE" "$case"
+ordered "share Q-ONE carry Q-ONE" "$case"
 says "moved skiff to osprey in" "$case"
+never_says "passes over" "$case"
+never_says "goes round" "$case"
 
 # An address named that no session has is counted once, however often
 # the run goes round, said once, and waited for by nobody.
-case="one named that isn't there, beside one in a turn"
+case="one named that isn't there, beside one kept back a minute"
 fresh
-listing "$busy"
-then_skiff "$rested"
+made "$kestrel" "$working"
+listing "$one"
+then_at_work 0.5
 run --only skiff --only wren --again 1800
 ends 0 "$case"
 said_times "passes over wren: no session of that address stands on kestrel by the list" \
@@ -461,21 +454,23 @@ carries 1 "$case"
 
 # A minute given goes round once and says so; under a minute each
 # session is asked once and nothing is said of going round.
-case="one in a turn, a minute given"
+case="one kept back, a minute given"
 fresh
-listing "$busy"
+made "$kestrel" "$working"
+listing "$one"
 run --all --again 60
-ends 0 "$case"
+ends 75 "$case"
 closes "went round once and goes round no more: 1 session may yet move" "$case"
 never_says "goes round again" "$case"
 never_says "a minute apart" "$case"
 fives 0 "$case"
-case="one in a turn, under a minute given"
+case="one kept back, under a minute given"
 fresh
-listing "$busy"
+made "$kestrel" "$working"
+listing "$one"
 run --all --again 59
-ends 0 "$case"
-closes "passes over skiff: it is in a turn" "$case"
+ends 75 "$case"
+closes "passes over skiff: $at_work" "$case"
 never_says "goes round" "$case"
 never_says "went round" "$case"
 

@@ -437,9 +437,15 @@ fn a_count_under_way_stands_down_as_the_machine_saves_power_or_leaves_its_charge
         saver: true,
         ..CALM
     };
-    for unpowered in [saving, on_battery(100)] {
+    // A night that walks says what a walk cut short keeps, which is
+    // nothing.
+    let kept = "keeping what it read";
+    let afresh = "keeping what it read of a disk's trees, where a walk cut short starts again";
+    for (unpowered, asks, keeps) in [(saving, false, kept), (on_battery(100), true, afresh)] {
         let home = Home::new();
-        let mut guard = home.guard(declaring(&home));
+        let mut config = declaring(&home);
+        config.account.walks = asks;
+        let mut guard = home.guard(config);
         let asked = Arc::new(AtomicUsize::new(0));
         counting(&mut guard, &asked, true);
         let heard = hearing(&mut guard);
@@ -448,10 +454,8 @@ fn a_count_under_way_stands_down_as_the_machine_saves_power_or_leaves_its_charge
         let ended = || !walks(&home, "account").is_empty();
         let unmet = || "the count's walk journaled as it stands down".to_owned();
         until_sensing(&mut guard, NIGHT, 0, &unpowered, &ended, &unmet);
-        heard_only(
-            &heard,
-            &["stands down for no power to spare, keeping what it read"],
-        );
+        let stands_down = format!("stands down for no power to spare, {keeps}");
+        heard_only(&heard, &[&stands_down]);
         let walk = &walks(&home, "account")[0];
         assert_eq!(
             walk["cut_short"], true,

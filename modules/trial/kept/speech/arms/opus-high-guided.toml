@@ -1,0 +1,4 @@
+# Claude Opus 5.5 at high effort, under the written standard for replies.
+model = "opus"
+effort = "high"
+ask_add = ["texts/standing-agents.txt", "texts/standard.txt"]

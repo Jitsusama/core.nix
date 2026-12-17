@@ -2,6 +2,15 @@
 
 What `../ease.rs` keeps apart from itself for its length:
 
+- `crowded.rs`: a machine eased for how busy its cores are: since
+  when its looks have read half of them busy by its node's own
+  measure, the one session it carries once that has held ten minutes
+  and its pressure moves nothing, and which machines have space for
+  it; and that a machine with more work than cores, as its node
+  judged its processors saturated, carries one at its second such
+  look on end. Its cases go through the whole look
+  (`../easing/tests/crowded.rs`).
+
 - `empties.rs`: what the look of a machine told to empty says of each
   of its sessions, where a carry would take it or why it stays, that
   one has ended once its looks have read it so for ten minutes on

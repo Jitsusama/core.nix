@@ -610,6 +610,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Back { .. } => "Back",
         Frame::Bidding { .. } => "Bidding",
         Frame::Arrangement { .. } => "Arrangement",
+        Frame::EndedHere { .. } => "EndedHere",
         Frame::Share(_) => "Share",
         Frame::Machine(_) => "Machine",
         Frame::Start { .. } => "Start",
@@ -620,6 +621,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Stops { .. } => "Stops",
         Frame::StartsOf { .. } => "StartsOf",
         Frame::Unbegun { .. } => "Unbegun",
+        Frame::Regrow { .. } => "Regrow",
         Frame::Weigh { .. } => "Weigh",
         Frame::Stands { .. } => "Stands",
         Frame::Secret { .. } => "Secret",
@@ -649,6 +651,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Hands(_) => "Hands",
         Frame::Ways { .. } => "Ways",
         Frame::Watched { .. } => "Watched",
+        Frame::Got { .. } => "Got",
     }
 }
 

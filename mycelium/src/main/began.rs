@@ -73,12 +73,12 @@ pub(super) fn started_said(started: &Started, here: &str) -> String {
         Some(tree) if on == here => format!(
             "started on {on} in a tree {} cut for {}",
             tree.name,
-            tree.zone.display()
+            tree.cut_of()
         ),
         Some(tree) => format!(
             "started on {on}, which was asked to cut it a tree {} for {}",
             tree.name,
-            tree.zone.display()
+            tree.cut_of()
         ),
         None if started.launched => {
             format!("started on {on}; its launcher was asked to begin it in {folder}")

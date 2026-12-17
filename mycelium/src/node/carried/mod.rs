@@ -4,7 +4,11 @@
 //!
 //! - `ordered.rs`: a carry an orchestrator orders, or a session asks
 //!   of itself, judged once and put into the session's inbox.
+//! - `shared_from.rs`: where a carry shares its quest from, and the
+//!   refusal of one whose quest this machine couldn't share.
 //! - `on.rs`: a carry carried on in the background, and how it ended.
+//! - `moved.rs`: what such a carry's line says of each session it
+//!   carried, and the copy of the line laid for this machine's maker.
 //! - `together.rs`: the sessions of one quest a program's asking
 //!   carries together, judged all first, then each kept and told.
 //! - `told.rs`: who is told of a carry: the cell that orchestrates its
@@ -32,6 +36,9 @@
 //!   which a look that finds it past its length trims first.
 //! - `counted.rs`: how long that record is, said in the node's log
 //!   once as it starts, and the trim of one past its length.
+//! - `told_beside.rs`: a carry a worker this node made told it of,
+//!   made to a worker beside it: the session on its quest the node
+//!   gives the worker it went to, each minute, by the marks.
 
 mod arrival_said;
 mod back;
@@ -40,13 +47,16 @@ mod dated_before;
 mod failed;
 mod kept;
 mod looked_at;
+mod moved;
 mod on;
 mod ordered;
 mod own_failed;
 pub(super) mod paced;
+mod shared_from;
 mod stopped;
 pub(super) mod together;
 mod told;
+mod told_beside;
 mod whys;
 
 pub(super) use own_failed::OwnFailed;

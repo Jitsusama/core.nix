@@ -6,7 +6,7 @@
   "reach:pr": "pull request {repo}#{number}",
   "reach:branch": "branch {branch} of {repo}",
   "reach:repo": "the {repo} repository",
-  "reach:quest": "quest {quest}",
+  "reach:quest": "hypha {quest}",
   "reach:realm": "the {realm} realm",
   "reach:named": "{name}"
 }

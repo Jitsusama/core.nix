@@ -10,19 +10,23 @@ let
   # A launcher's stand-in, by the name a made machine's would be found by:
   # the checks read only that an offer says it as it was declared.
   launcher = name: "${pkgs.writeShellScript name ''exec "$@"''}";
-  # What cuts a tree there, a stand-in too, under bin as a real one is
-  # found. A file written out, not a writeShellScriptBin: it is no
-  # command a person runs, which commands-agree reads each of those in a
-  # file outside the tests as.
-  cut = pkgs.writeTextFile {
-    name = "cut-a-tree";
-    destination = "/bin/cut-a-tree";
-    executable = true;
-    text = ''
-      #!${pkgs.runtimeShell}
-      exec "$@"
-    '';
-  };
+  # What cuts a tree there, and one of another repository, each a
+  # stand-in too, under bin as a real one is found. A file written out,
+  # not a writeShellScriptBin: it is no command a person runs, which
+  # commands-agree reads each of those in a file outside the tests as.
+  cuts =
+    name:
+    "${
+      pkgs.writeTextFile {
+        inherit name;
+        destination = "/bin/${name}";
+        executable = true;
+        text = ''
+          #!${pkgs.runtimeShell}
+          exec "$@"
+        '';
+      }
+    }/bin/${name}";
   # The gcloud a provider built on these settings finds first, which
   # asks nothing of any cloud and says why.
   refuses = pkgs.writeTextFile {
@@ -64,7 +68,8 @@ let
       costs_money = true;
       taints = [ ];
       arrives_fenced = true;
-      trees.cut = "${cut}/bin/cut-a-tree";
+      trees.cut = cuts "cut-a-tree";
+      trees.repository = cuts "cut-a-repositorys-tree";
       fence = {
         inherit strict;
         fence = strict // {

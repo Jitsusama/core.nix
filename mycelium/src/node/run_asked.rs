@@ -21,9 +21,10 @@ use tokio::io::{AsyncBufReadExt as _, AsyncReadExt as _, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::{mpsc, oneshot};
 
-use super::{Shared, run_at_commit, write};
+use super::{Shared, refused, run_at_commit, write};
 use crate::acts::TELLS;
 use crate::run::fed::{self, Counted, Feed, LINE_MOST, Pieces, Taken};
+use crate::run::stranger;
 use crate::store::Store;
 use crate::wire::{By, Ran, Reply, Response, Run};
 
@@ -37,6 +38,17 @@ pub(super) async fn hand_on_run<S: Store>(
     lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
     writing: OwnedWriteHalf,
 ) {
+    // An ask of a run laid before runs nothing: it is answered of
+    // this machine's own, or passed to the machine it names.
+    if asked.ran.is_some() {
+        return told(shared.ran(asked).await, lines, writing).await;
+    }
+    // A laying is read before the road a fed run or one at a commit
+    // takes, so one that says either too is refused on neither.
+    let mut asked = asked;
+    if let Err(why) = super::laid_run::named(&mut asked) {
+        return told(Err(why), lines, writing).await;
+    }
     if asked.fed.is_some() {
         return hand_on_fed(shared, asked, lines.into_inner(), writing).await;
     }
@@ -160,7 +172,7 @@ pub(super) async fn afar(
     mut asked: Run,
     input: Option<Pieces>,
 ) -> Result<mpsc::Receiver<Ran>, String> {
-    if asked.fed.is_some() {
+    if asked.fed.is_some() || asked.laid.is_some() {
         asked.command.clear();
     }
     let at_commit = run_at_commit::carried(&mut asked);
@@ -183,16 +195,37 @@ impl<S: Store> Shared<S> {
     ///
     /// # Errors
     ///
-    /// The judge's refusal, with nothing said to any link; or why
-    /// the link takes no run now.
+    /// That `machine` says no words for a stranger's run, where
+    /// `asked` is one ([`Self::strangers_go_to`]), or the judge's
+    /// refusal, each with nothing said to any link; or why the link
+    /// takes no run now.
     pub(super) async fn run_afar(
         &self,
         machine: &str,
         (who, session): (By, Option<&str>),
         (asked, input): (Run, Option<Pieces>),
     ) -> Result<mpsc::Receiver<Ran>, String> {
+        self.strangers_go_to(&asked, machine)?;
         self.run_may_leave((who, asked.from.as_deref()), session, machine)?;
         afar(&self.asks, (machine, &self.machine), asked, input).await
+    }
+
+    /// Lets `asked` go on to `machine`, which a link here reaches,
+    /// where it is no stranger's run or that machine says the words
+    /// one goes through ([`stranger::says`]), as this node keeps it.
+    /// A node from before the word reads past it on a run and would
+    /// run the command as the person's own, and says no such words.
+    ///
+    /// # Errors
+    ///
+    /// That `machine` says none, with nothing asked of it.
+    pub(super) fn strangers_go_to(&self, asked: &Run, machine: &str) -> Result<(), String> {
+        let strangers = asked.stranger.is_strangers();
+        let unsaid = strangers.then(|| stranger::unsaid(&self.machines(), machine));
+        unsaid.flatten().map_or(Ok(()), |why| {
+            refused(&why);
+            Err(why)
+        })
     }
 }
 
@@ -218,7 +251,7 @@ async fn hand_on_fed<S: Store>(
         said: counted.as_ref().map_or(0, Counted::said),
         pieces,
     };
-    let (machine, said) = match shared.run_placed(asked, Some(input)).await {
+    let (machine, said) = match shared.run_counted(asked, Some(input)).await {
         Ok(running) => running,
         Err(why) => {
             let _ = write(&mut writing, &Reply::Err(why)).await;

@@ -35,8 +35,10 @@ import {
 	ownInRoom,
 	secondsLeft,
 	type TreeLine,
+	type TreesArriving,
+	treesHere,
 } from "./arrive-tree.ts";
-import { lacksScratchAlone, namedIn, owedFor, waitsUntil } from "./crossing.ts";
+import { comesWithout, namedIn, owedFor, waitsUntil } from "./crossing.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
 import {
 	doneFileOf,
@@ -54,7 +56,6 @@ import {
 	putBackBefore,
 } from "./older-logs.ts";
 import { isReadForm, type Placing, placeSession } from "./place-session.ts";
-import type { Room } from "./room-tree.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import {
 	inTurnByName,
@@ -62,6 +63,7 @@ import {
 	severalAtOnce,
 } from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
+import { machinesTurns, TREES_AT_ONCE, type TreeTurn } from "./tree-turns.ts";
 import type { TreesLeft } from "./trees-left.ts";
 import { keepArrivedStanding } from "./waiting-along.ts";
 
@@ -76,15 +78,6 @@ export const WAITING_SAID_MS = 30_000;
 
 /** How often the handover folder is looked at while waiting. */
 const LOOK_MS = 1000;
-
-/**
- * How many of a session's trees are made together in a worker
- * machine's shared trees. Each is one git checkout, which keeps about
- * one core busy: twelve made together on a machine of 48 cores each
- * took the 19 seconds one takes alone, and eight leave the machine's
- * other sessions theirs.
- */
-const TREES_AT_ONCE = 8;
 
 /** A tree the done file names, and the line arriving says of it. */
 interface Brought {
@@ -151,7 +144,7 @@ export type ArrivalLine =
 	  };
 
 /** What arriving needs; its scratch, sessions and unzip bound place the session. */
-export interface Arriving extends Placing {
+export interface Arriving extends Placing, TreesArriving {
 	readonly exec: Exec;
 	/** The handover folder the carrying machine wrote: `handover/<machine>/`. */
 	readonly from: string;
@@ -215,14 +208,10 @@ export interface Arriving extends Placing {
 	readonly wantsLeft?: (why: string) => void;
 	/** Where the work tool cuts trees; its own folder unless a test names one. */
 	readonly trees?: string;
+	/** Makes each tree in this machine's turn (tree-turns.ts); a test gives one. */
+	readonly turns?: TreeTurn;
 	/** The work broker's records; its own folder unless a test names one. */
 	readonly records?: string;
-	/**
-	 * On a room, the trees folder its sessions share and the store they
-	 * borrow, where a tree placed in that folder is made; left out on any
-	 * other machine, which takes no tree there.
-	 */
-	readonly room?: Room;
 	/**
 	 * What works in a folder, asked before a returning session's earlier
 	 * tree on a room is put aside; what the machine says unless a test
@@ -327,12 +316,15 @@ async function arriveTimed(
 					// only the records that changed since the last.
 					memory: arrivalMemory(records, handover.session),
 				};
-	// Trees made together ask the machine's store for a branch of
-	// origin in turn: two fetches of one name into it refuse.
-	const here = { home, trees, room: arriving.room, inTurn: inTurnByName() };
 	// One record is written at a time, however many trees are made
 	// together: each writing opens the records the one before it wrote.
 	const written = oneAfterAnother();
+	// Trees made together ask the machine's store for a branch of
+	// origin in turn: two fetches of one name into it refuse.
+	const made = treesHere(arriving, handover.fence, holding, written);
+	const here = { home, trees, inTurn: inTurnByName(), ...made };
+	// Every arrival on the machine makes its trees among the same few.
+	const turn = arriving.turns ?? machinesTurns(arriving.clock, arriving.signal);
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
 		// Timed since the step before it ended, as every step is: for
 		// trees made together that is the tree before, not its own start.
@@ -375,8 +367,8 @@ async function arriveTimed(
 	};
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
-			together: ownInRoom(tree, here),
-			work: bring(tree),
+			together: ownInRoom(tree, here, from),
+			work: () => turn(bring(tree)),
 		})),
 		TREES_AT_ONCE,
 		({ tree, line }) => {
@@ -733,7 +725,7 @@ async function waitForHandover(
 			...(names ?? []).map((name) => join(from, name)),
 		];
 		most = Math.max(most, owed ?? 0);
-		const alone = read !== undefined && lacksScratchAlone(read, names ?? []);
+		const alone = read !== undefined && comesWithout(read, names ?? []);
 		const waited = { start, known, came, least: ARRIVAL_WAIT_MS, most, alone };
 		const wait =
 			names === undefined

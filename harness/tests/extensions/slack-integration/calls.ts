@@ -5,19 +5,19 @@
  */
 export const calls = (tool: string) =>
 	[
-		["the gateway's helper", "tool_gateway_run_tool", { tool_name: tool }],
-		["its helper for reads", "tool_gateway_run_read_tool", { tool_name: tool }],
-		["the helper, the tool as `name`", "tool_gateway_run_tool", { name: tool }],
+		["the gateway's helper", "relay_server_run_tool", { tool_name: tool }],
+		["its helper for reads", "relay_server_run_read_tool", { tool_name: tool }],
+		["the helper, the tool as `name`", "relay_server_run_tool", { name: tool }],
 		["a direct tool", tool, {}],
 		[
 			"a helper the helper runs",
-			"tool_gateway_run_tool",
-			{ tool_name: "tool_gateway_run_read_tool", arguments: { name: tool } },
+			"relay_server_run_tool",
+			{ tool_name: "relay_server_run_read_tool", arguments: { name: tool } },
 		],
-		["pi's own MCP tool", `mcp__tool_gateway__${tool}`, {}],
+		["pi's own MCP tool", `mcp__relay_server__${tool}`, {}],
 		[
 			"pi's own MCP tool for the helper",
-			"mcp__tool_gateway__tool_gateway_run_tool",
+			"mcp__relay_server__relay_server_run_tool",
 			{ tool_name: tool },
 		],
 	] as const;

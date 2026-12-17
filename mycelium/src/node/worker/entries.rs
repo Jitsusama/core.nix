@@ -54,12 +54,12 @@ fn asking<S: Store>(shared: &Shared<S>, hold: &str) -> Result<(String, Reads), S
         if several {
             format!(
                 "more than one session is listed in {hold}, so which of them reads can't be \
-                 told; ask that session's quest for them"
+                 told; ask that session's hypha for them"
             )
         } else {
             format!(
                 "no session is listed in {hold}, so none is there to read a session's \
-                 entries; ask that session's quest for them"
+                 entries; ask that session's hypha for them"
             )
         }
     })?;
@@ -69,7 +69,7 @@ fn asking<S: Store>(shared: &Shared<S>, hold: &str) -> Result<(String, Reads), S
     if !shared.in_holds.sits_alone(&session.id, hold) {
         return Err(format!(
             "this node's record doesn't say session {} stands alone in {hold}, so it reads no \
-             session's entries here; ask that session's quest for them",
+             session's entries here; ask that session's hypha for them",
             session.id
         ));
     }

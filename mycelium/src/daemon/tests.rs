@@ -95,8 +95,8 @@ impl Holds for Held {
 }
 
 impl Steers for Held {
-    fn steer(&self, _: &str, _: &Value) -> impl Future<Output = Result<String, String>> + Send {
-        std::future::ready(Err("not here".to_owned()))
+    fn steer(&self, _: &str, _: &Value) -> impl Future<Output = Result<String, Refusal>> + Send {
+        std::future::ready(Err(Refusal::Refused("not here".to_owned())))
     }
 
     fn update(&self, _: &str) -> impl Future<Output = Result<Value, String>> + Send {

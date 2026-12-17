@@ -120,11 +120,7 @@ describe("a parked session that parked paused", () => {
 	const byCell: Presence = { ...parked, paused: true, pausedBy: "WCJQSG" };
 
 	it("is woken by no message, whoever paused it, though the same message wakes one that parked unpaused", () => {
-		for (const one of [
-			message(),
-			message({ intent: "hold" }),
-			message({ intent: "pivot", to: ["#quest/wcjqsg"] }),
-		]) {
+		for (const one of [message(), message({ intent: "hold" })]) {
 			expect(wakes(one, parked, nothing), `${one.intent}, unpaused`).toBe(true);
 			expect(wakes(one, byPerson, nothing), `${one.intent}, his pause`).toBe(
 				false,

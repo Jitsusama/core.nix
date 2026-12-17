@@ -316,8 +316,8 @@ refused here, unseen.
 
   --from MACHINE         the machine the ask came from, as this node knows it
   --session ADDRESS      the asking session's address there
-  --quest ID             its quest, said with --quest-title
-  --quest-title TITLE    the quest's title, as one line
+  --quest ID             its hypha, said with --quest-title
+  --quest-title TITLE    the hypha's title, as one line
   --told PROGRAM         run as PROGRAM released --room MACHINE --name ITEM
                          once the item was released, so the day's card
                          counts it

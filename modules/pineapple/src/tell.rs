@@ -466,7 +466,7 @@ mod tests {
             ("reach:pr", "pull request {repo}#{number}"),
             ("reach:repo", "the {repo} repository"),
             ("reach:branch", "branch {branch} of {repo}"),
-            ("reach:quest", "quest {quest}"),
+            ("reach:quest", "hypha {quest}"),
             ("reach:realm", "the {realm} realm"),
             ("reach:named", "{name}"),
         ])
@@ -748,7 +748,7 @@ mod tests {
         };
         let row = &rows(&kept, 10, &words())[0];
         assert_eq!(
-            row["title"], "Someone asked to resume quest QEST-A",
+            row["title"], "Someone asked to resume hypha QEST-A",
             "what it resumes"
         );
         assert_eq!(verbs(row), ["approve", "dismiss"], "approve and dismiss");

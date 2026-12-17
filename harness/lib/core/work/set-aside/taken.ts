@@ -38,8 +38,10 @@
  * than its own minutes was left by a take that died.
  *
  * What is moved out is counted in every line after, by the records
- * the takes wrote, with the days its oldest folder has stood, and
- * nothing here takes it.
+ * the takes wrote, with the days its oldest folder has stood. Nothing
+ * here takes it: it is work kept for whoever's tree it was, and goes
+ * by the rule for kept work (`../kept-work/moved-out.ts`), under the
+ * same mark as a take.
  */
 
 import { randomBytes } from "node:crypto";
@@ -178,9 +180,13 @@ function youngByItsTop(path: string, now: number): boolean {
 /**
  * Mark that a sweep is taking trees, and answer how the mark is
  * dated again and how it is lifted; or why this run takes nothing,
- * where another's mark stands or none can be made.
+ * where another's mark stands or none can be made. What takes a
+ * folder of the kept-out folder itself marks so too, so nothing is
+ * moved into one as it goes.
  */
-function marked(keptOut: string): { again(): void; lift(): void } | string {
+export function marked(
+	keptOut: string,
+): { again(): void; lift(): void } | string {
 	const mark = join(keptOut, TAKING);
 	const theirs = "another sweep taking them";
 	try {

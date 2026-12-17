@@ -7,7 +7,22 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Weighed, may_fill, within};
+use super::{Weighed, may_fill};
+use crate::balance::ROOM_MEMORY;
+use crate::facts::Machine;
+
+/// Whether `machine` is kept: never software's to drain or stop, by
+/// what it declares ([`crate::declared::Declared::kept`]). This is the
+/// one place that reads it: a kept machine is weighed as any other
+/// that doesn't refuse, named as kept whether it does or not, and
+/// never the one to go. Its own word alone keeps it: a machine that
+/// runs within it isn't weighed, and that one's word, which lapses
+/// with its node and which any machine could say of another, keeps
+/// no other.
+pub(super) fn kept(machine: &Machine) -> bool {
+    let declared = machine.declared.as_ref();
+    declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
+}
 
 /// Those of `weighed` that may be drained, as none named in `kept`
 /// may, the one that would go first leading: the one holding the
@@ -49,32 +64,49 @@ pub(super) fn fills(cores: impl Iterator<Item = u32>, silent: u32) -> f64 {
     may_fill(all.saturating_sub(two_largest(&each).unwrap_or(0)))
 }
 
+/// Whether `used` bytes fit in the share of `memory` a machine with
+/// room may use, each weighed in mebibytes, which a double holds whole.
+fn within(used: u64, memory: u64) -> bool {
+    let mebibytes = |bytes: u64| f64::from(u32::try_from(bytes >> 20).unwrap_or(u32::MAX));
+    mebibytes(used) <= ROOM_MEMORY * mebibytes(memory)
+}
+
 /// Whether the rest of `weighed` would carry the work of them all
-/// with each of `gone` gone: two or more are left, the cores taken
+/// with each of `gone` gone, and that of each of `going` beside it,
+/// a machine being emptied and not among those weighed
+/// ([`super::laden`]): two or more are left, the cores taken
 /// and the `held`, those of runs machines hold unplaced, fit in
 /// what the rest may fill ([`fills`]), the memory in use
 /// fits in the share of the rest's that a machine may use, and one
 /// of the rest has space by the reading's own lines. Where one of
-/// `gone` takes sessions, that one with space takes them too, and
-/// the memory in use on those that take sessions fits in that
-/// share of the ones left: a session lands only where one may.
-pub(super) fn carried(weighed: &[Weighed], gone: &[&Weighed], silent: u32, held: f64) -> bool {
+/// `gone` or `going` takes sessions, that one with space takes them
+/// too, and the memory in use on those that take sessions fits in
+/// that share of the ones left: a session lands only where one may.
+pub(super) fn carried(
+    weighed: &[Weighed],
+    gone: &[&Weighed],
+    going: &[Weighed],
+    silent: u32,
+    held: f64,
+) -> bool {
     let stays = |one: &&Weighed| !gone.iter().any(|gone| std::ptr::eq(*gone, *one));
     let rest = || weighed.iter().filter(stays);
-    let sessions_go = gone.iter().any(|gone| gone.takes_sessions);
+    let leaves = || gone.iter().copied().chain(going);
+    let sessions_go = leaves().any(|one| one.takes_sessions);
     let lands = |one: &&Weighed| one.takes_sessions || !sessions_go;
     let sum = |those: &mut dyn Iterator<Item = &Weighed>, of: fn(&Weighed) -> u64| {
         those.fold(0_u64, |sum, one| sum.saturating_add(of(one)))
     };
-    let taken = weighed.iter().map(|one| one.taken).sum::<f64>() + held;
+    let all = || weighed.iter().chain(going);
+    let taken = all().map(|one| one.taken).sum::<f64>() + held;
     let used = |one: &Weighed| one.used;
     let memory = |one: &Weighed| one.memory;
     rest().count() >= 2
         && taken <= fills(rest().map(|one| one.cores), silent)
-        && within(sum(&mut weighed.iter(), used), sum(&mut rest(), memory))
+        && within(sum(&mut all(), used), sum(&mut rest(), memory))
         && rest().filter(lands).any(|one| one.space)
         && within(
-            sum(&mut weighed.iter().filter(lands), used),
+            sum(&mut all().filter(lands), used),
             sum(&mut rest().filter(lands), memory),
         )
 }
@@ -83,19 +115,21 @@ pub(super) fn carried(weighed: &[Weighed], gone: &[&Weighed], silent: u32, held:
 /// names of those of `ranked` whose going alone the rest of
 /// `weighed` would carry, in their order, and how many from the
 /// front of those could go together, with the `held` cores of runs
-/// unplaced to carry too. Each count is weighed with all
+/// unplaced and the work of each of `going` to carry too. Each
+/// count is weighed with all
 /// before it gone and ends at the first the rest wouldn't carry, so
 /// the number is of the front of the list and of no other pick from
 /// it.
 pub(super) fn said(
     weighed: &[Weighed],
     ranked: &[&Weighed],
+    going: &[Weighed],
     silent: u32,
     held: f64,
 ) -> (Vec<String>, Option<usize>) {
-    let alone = |one: &&Weighed| carried(weighed, &[*one], silent, held);
+    let alone = |one: &&Weighed| carried(weighed, &[*one], going, silent, held);
     let alone: Vec<&Weighed> = ranked.iter().copied().filter(alone).collect();
-    let together = |many: &usize| carried(weighed, &alone[..*many], silent, held);
+    let together = |many: &usize| carried(weighed, &alone[..*many], going, silent, held);
     let fewer = (1..=alone.len()).take_while(together).count();
     let names = alone.iter().map(|one| one.machine.name.clone());
     (names.collect(), (fewer > 0).then_some(fewer))

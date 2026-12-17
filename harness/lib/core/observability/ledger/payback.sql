@@ -25,6 +25,7 @@ after_turns AS (
 	FROM compactions c
 	JOIN turns t
 		ON t.session_id = c.session_id AND t.timestamp > c.timestamp
+			AND t.rolled IS NULL
 ),
 after_agg AS (
 	SELECT compaction_digest,

@@ -172,6 +172,34 @@ describe("a sprout's seed", () => {
 		}
 	});
 
+	it("takes words of 16384 characters, the most read, and none of a seed past them", () => {
+		const most = "w".repeat(16_384);
+		expect(
+			sproutSeedFrom(seed({ words: most }))?.words?.length,
+			"the most is read whole",
+		).toBe(16_384);
+		expect(
+			sproutSeedFrom(seed({ words: `${most}w` })),
+			"dropped whole, so the node's prose stands",
+		).toBeUndefined();
+	});
+
+	it("keeps the id its quest is to be made under beside words as long as a worker's socket takes", () => {
+		// A worker's node takes 8,192 bytes of a sprout's words at most
+		// (mycelium's node/worker/sprout/early.rs), so a cell's brief of
+		// any length it can say carries its id.
+		const brief = "b".repeat(8192);
+		const read = sproutSeedFrom(
+			seed({ words: brief, quest_as: "QEST-20261216-KESTR1", from: "TERN02" }),
+		);
+		expect(read?.words?.length, "the brief is read whole").toBe(8192);
+		expect({ ...read, words: "" }).toEqual({
+			words: "",
+			from: "TERN02",
+			under: "QEST-20261216-KESTR1",
+		});
+	});
+
 	it("keeps what the start tells the session, apart from the words", () => {
 		expect(
 			sproutSeedFrom(seed({ words: "tea", told: " Work in home/x. " })),
@@ -182,7 +210,7 @@ describe("a sprout's seed", () => {
 		const cases: [unknown, string | undefined][] = [
 			[7, "it isn't words"],
 			[["a"], "it isn't words"],
-			["x".repeat(4001), "it runs past 4000 characters"],
+			["x".repeat(16_385), "it runs past 16384 characters"],
 			["", undefined],
 			["   ", undefined],
 		];
@@ -194,12 +222,11 @@ describe("a sprout's seed", () => {
 		}
 	});
 
-	it("keeps a told of 4000 characters, the most read", () => {
-		const told = "x".repeat(4000);
-		expect(sproutSeedFrom(seed({ words: "tea", told }))).toEqual({
-			words: "tea",
-			told,
-		});
+	it("keeps a told of 16384 characters, the most read", () => {
+		const told = "x".repeat(16_384);
+		const read = sproutSeedFrom(seed({ words: "tea", told }));
+		expect(read?.toldLeftOut, "nothing is left out").toBeUndefined();
+		expect(read?.told?.length, "the most is kept whole").toBe(16_384);
 	});
 });
 

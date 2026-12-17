@@ -17,8 +17,9 @@
  * editing the file, and git also wants it added before it will carry on, a
  * step these tools give no way to take: a file edited clean but never added
  * halted resume again and again, until the agent left for raw git. So resume
- * stages a file that is plainly settled (see `settledIn`), and leaves every
- * other kind of conflict for the one resolving it to stage.
+ * stages a file that is plainly settled, with every tracked file changed
+ * beside it (see `resume-stage.ts`), and leaves every other kind of conflict
+ * for the one resolving it to stage.
  *
  * The one conflict settled without being asked is two additions at the same
  * place in a Markdown file, which is how appended logs conflict on nearly
@@ -46,13 +47,16 @@ import {
 	staleIn,
 } from "./appends.ts";
 import { keptLine, type Landed, landedAs } from "./landed.ts";
+import { readPlain, writePlain } from "./plain-file.ts";
 import {
-	pathInTree,
-	readPlain,
-	readPlainAll,
-	writePlain,
-} from "./plain-file.ts";
-import { ask, conflictedIn, remoteTrunk } from "./tree-git.ts";
+	gitSaid,
+	inTheWay,
+	stagedLine,
+	stageSettled,
+	takeEdits,
+} from "./resume-stage.ts";
+import { ask, conflictedIn } from "./tree-git.ts";
+import { counted, trunkJudgedBy } from "./trunk-judged.ts";
 import { unattended } from "./unattended.ts";
 
 /**
@@ -79,11 +83,13 @@ export const REAPPLY_CHERRY_PICKS = "--reapply-cherry-picks";
  * What a replay settled by itself on the way: files where both sides only
  * added (see `appends.ts`), files whose citations it rewrote for a number an
  * earlier halt moved, commits that had already landed, whose Markdown kept
- * the base's side, and, once it finished, lines the branch added that still
+ * the base's side, tracked files changed while it stood halted, which a
+ * resume staged, and, once it finished, lines the branch added that still
  * cite a number one of its entries moved off. Each is absent when there is
  * nothing to say.
  */
 export interface Settling {
+	taken?: readonly string[];
 	settled?: readonly SettledFile[];
 	recited?: readonly string[];
 	stale?: readonly StaleCitation[];
@@ -93,6 +99,7 @@ export interface Settling {
 /** Only what a replay's settling has to say, without its empty keys. */
 export function settlingOf(carried: Settling): Settling {
 	return {
+		...(carried.taken ? { taken: carried.taken } : {}),
 		...(carried.settled ? { settled: carried.settled } : {}),
 		...(carried.recited ? { recited: carried.recited } : {}),
 		...(carried.stale ? { stale: carried.stale } : {}),
@@ -108,7 +115,7 @@ export type RebaseOutcome =
 			onto: string;
 			commits: number;
 			trunk?: TrunkLeft;
-			/** There was no remote trunk to judge by, so every commit was replayed. */
+			/** There was no trunk to judge by, so every commit was replayed. */
 			unjudged?: true;
 	  } & Settling)
 	| { kind: "already-there"; branch: string; onto: string }
@@ -124,6 +131,7 @@ export type RebaseOutcome =
 			conflicted: readonly string[];
 			/** Commits still to replay that change one of those paths too. */
 			ahead?: Ahead;
+			taken?: readonly string[];
 			settled?: readonly SettledFile[];
 			recited?: readonly string[];
 			landed?: readonly Landed[];
@@ -160,6 +168,7 @@ export type ResumeOutcome =
 			conflicted: readonly string[];
 			/** Commits still to replay that change one of those paths too. */
 			ahead?: Ahead;
+			taken?: readonly string[];
 			settled?: readonly SettledFile[];
 			recited?: readonly string[];
 			landed?: readonly Landed[];
@@ -171,10 +180,13 @@ export type ResumeOutcome =
  * What a replay may ask of its caller: `freshenTrunk` fetches the remote
  * trunk named, and is asked only once the replay must judge which of the
  * branch's commits are trunk's, since a fetch of a large repository's
- * main costs minutes and most replays never need one.
+ * main costs minutes and most replays never need one. `trunk` is the
+ * caller's own word of what trunk is, judged by in place of the remote
+ * trunk the tree views (see `trunk-judged.ts`).
  */
 export interface RebaseOptions {
 	freshenTrunk?: (trunk: string) => Promise<void>;
+	trunk?: string;
 }
 
 /** Replaying work in a tree. */
@@ -190,68 +202,6 @@ export interface WorkRebaser {
 	abandon(treePath: string): Promise<ResumeOutcome>;
 	/** Whether a replay is part-way through, which changes what is safe. */
 	halted(treePath: string): Promise<boolean>;
-}
-
-/** A conflict marker git writes at the start of a line; `=======` alone is a heading underline too. */
-const MARKER = /^(?:<{7}|>{7}|\|{7})(?:[ \t]|$)/m;
-
-/** How far into a file git looks for a NUL to call it binary. */
-const BINARY_SNIFF = 8000;
-
-/**
- * Which of these unmerged paths are plainly settled in the working tree.
- *
- * Plainly means a text file both sides changed, which is the one conflict
- * git writes markers into, with every marker gone. Anything else has no
- * marker to remove, so its file says nothing about whether anyone settled
- * it: a binary file holds one side's bytes untouched, and when one side
- * deleted or added the file, what is left is one side's version as git
- * left it. Staging any of those would choose a side nobody chose. A file
- * removed from the tree is left too, since removing it is a choice to
- * make with git rather than one to read off the disk.
- */
-async function settledIn(
-	exec: Exec,
-	treePath: string,
-	conflicted: readonly string[],
-): Promise<readonly string[]> {
-	if (conflicted.length === 0) return [];
-	const top = await ask(exec, treePath, ["rev-parse", "--show-toplevel"]);
-	const listed = await exec("git", [
-		"-C",
-		treePath,
-		"ls-files",
-		"-u",
-		"-z",
-		"--full-name",
-		"--",
-		":(top)",
-	]);
-	if (top === undefined || listed.code !== 0) return [];
-
-	// Each entry is `mode object stage\tpath`; stages 2 and 3 are the two sides.
-	const sides = new Map<string, Set<string>>();
-	for (const entry of listed.stdout.split("\0")) {
-		const tab = entry.indexOf("\t");
-		if (tab < 0) continue;
-		const stage = entry.slice(0, tab).split(" ")[2] ?? "";
-		const path = entry.slice(tab + 1);
-		sides.set(path, (sides.get(path) ?? new Set()).add(stage));
-	}
-
-	return conflicted.filter((path) => {
-		const stages = sides.get(path);
-		if (!stages?.has("2") || !stages.has("3")) return false;
-		// A link or a fifo at a conflicted path, or a link at a folder on
-		// the way to it, is never settled by reading it: a link would read
-		// outside the tree, a fifo hold the replay.
-		const at = pathInTree(top, path);
-		if (at === undefined) return false;
-		const content = readPlainAll(at);
-		if (content === undefined) return false;
-		if (content.subarray(0, BINARY_SNIFF).includes(0)) return false;
-		return !MARKER.test(content.toString("utf8"));
-	});
 }
 
 /**
@@ -448,6 +398,7 @@ export type CarriedOn =
 	| {
 			kind: "halted";
 			conflicted: readonly string[];
+			taken?: readonly string[];
 			settled?: readonly SettledFile[];
 			recited?: readonly string[];
 			landed?: readonly Landed[];
@@ -456,8 +407,9 @@ export type CarriedOn =
 
 /**
  * Carry a halted replay on as far as it goes without anyone's judgement:
- * settle what only added, stage what was plainly settled, and continue,
- * halt after halt, until a conflict needs someone or the replay ends.
+ * settle what only added, stage what was plainly settled and the tracked
+ * files changed beside it, and continue, halt after halt, until a conflict
+ * needs someone or the replay ends.
  *
  * `onlyIfSettled` is for a halt just reached, where carrying on is worth it
  * only when something was settled; a resume always carries on. A halt whose
@@ -482,14 +434,20 @@ export async function carryOn(
 	const settled: SettledFile[] = [];
 	const recited = new Set<string>();
 	const landed: Landed[] = [];
+	const taken: string[] = [];
 	const some = () => ({
+		...(taken.length > 0 ? { taken } : {}),
 		...(settled.length > 0 ? { settled } : {}),
 		...(recited.size > 0 ? { recited: [...recited] } : {}),
 		...(landed.length > 0 ? { landed } : {}),
 	});
 	const refused = (reason: string): CarriedOn => ({
 		kind: "refused",
-		reason: [reason, ...landed.map(keptLine)].join("\n"),
+		reason: [
+			reason,
+			...(taken.length > 0 ? [stagedLine(taken)] : []),
+			...landed.map(keptLine),
+		].join("\n"),
 	});
 
 	for (let round = 0; round < CARRY_ON_LIMIT; round += 1) {
@@ -527,23 +485,13 @@ export async function carryOn(
 		)
 			return { kind: "untouched" };
 
-		const conflicted = await conflictedIn(exec, treePath);
-		const plain = await settledIn(exec, treePath, conflicted);
-		if (plain.length > 0) {
-			const added = await exec("git", [
-				"-C",
-				treePath,
-				"add",
-				"--",
-				...plain.map((path) => `:(top,literal)${path}`),
-			]);
-			if (added.code !== 0)
-				return refused(added.stderr.trim() || `git add exited ${added.code}`);
-		}
-		const left =
-			plain.length > 0 ? await conflictedIn(exec, treePath) : conflicted;
-
-		if (left.length > 0) return { kind: "halted", conflicted: left, ...some() };
+		const staged = await stageSettled(exec, treePath);
+		if ("refused" in staged) return refused(staged.refused);
+		if (staged.left.length > 0)
+			return { kind: "halted", conflicted: staged.left, ...some() };
+		const edits = await takeEdits(exec, treePath);
+		if ("refused" in edits) return refused(edits.refused);
+		taken.push(...edits.taken);
 
 		// Continuing a conflicted pick commits with `-e`, so without this git
 		// opens an editor on a stdin nobody is attached to and waits for a human
@@ -576,10 +524,11 @@ export async function carryOn(
 			};
 		}
 		const still = await conflictedIn(exec, treePath);
-		if (still.length === 0)
-			return refused(
-				result.stderr.trim() || `git rebase --continue exited ${result.code}`,
-			);
+		if (still.length === 0) {
+			const said = gitSaid(result, "git rebase --continue");
+			const way = await inTheWay(exec, treePath, said);
+			return refused(way === undefined ? said : `${said}\n${way}`);
+		}
 		// The next commit halted too; see whether it only added as well. None
 		// of its files has had any move applied yet.
 		rewrote = new Set();
@@ -650,27 +599,11 @@ async function isAncestor(
 	return said.code === 0;
 }
 
-/** How many commits, merges left out since a replay drops them, git counts. */
-async function counted(
-	exec: Exec,
-	treePath: string,
-	revisions: readonly string[],
-): Promise<number | undefined> {
-	const said = await ask(exec, treePath, [
-		"rev-list",
-		"--count",
-		"--no-merges",
-		...revisions,
-	]);
-	const count = said === undefined ? Number.NaN : Number(said);
-	return Number.isInteger(count) ? count : undefined;
-}
-
 /**
  * How a replay onto `onto` keeps trunk's commits off the branch.
  *
  * - `plain`: replay every commit the base lacks, as git does, since none
- *   of them is trunk's or there is no remote trunk to judge by;
+ *   of them is trunk's or there is no trunk to judge by and they are few;
  * - `cut`: replay only the commits trunk lacks too, from trunk itself,
  *   leaving off the `left` commits of trunk's the base lacks;
  * - `refused`: neither is right, and `reason` says why and what to do.
@@ -700,6 +633,8 @@ type TrunkCut =
  * trunk would pick again, so it is refused with the order that works. So
  * is a branch with nothing of its own above trunk, which would become the
  * base. A trunk git can't judge by refuses rather than replaying whole.
+ * Which trunk judges, and what a replay with none does, is
+ * `trunk-judged.ts`'s to say.
  *
  * Trunk is fetched first, when the caller can, and then judged and
  * replayed from by its commit rather than its name, so a fetch another
@@ -712,10 +647,11 @@ async function trunkCut(
 	branch: string,
 	onto: string,
 	ontoAt: string,
-	freshenTrunk?: (trunk: string) => Promise<void>,
+	{ freshenTrunk, trunk: named }: RebaseOptions,
 ): Promise<TrunkCut> {
-	const trunkRef = await remoteTrunk(exec, treePath);
-	if (trunkRef === undefined) return { kind: "plain", unjudged: true };
+	const replayed = { branch, onto, ontoAt };
+	const trunkRef = await trunkJudgedBy(exec, treePath, replayed, named);
+	if (typeof trunkRef !== "string") return trunkRef;
 	await freshenTrunk?.(trunkRef);
 	const trunkName = trunkRef.replace(/^refs\/remotes\//, "");
 	const cannot = (what: string): TrunkCut => ({
@@ -971,14 +907,7 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 				`${ontoAt}..HEAD`,
 			]);
 
-			const cut = await trunkCut(
-				exec,
-				treePath,
-				branch,
-				onto,
-				ontoAt,
-				options.freshenTrunk,
-			);
+			const cut = await trunkCut(exec, treePath, branch, onto, ontoAt, options);
 			if (cut.kind === "refused") return cut;
 			// Merges aren't replayed, so they aren't counted; a count git can't
 			// give falls back to every commit above the base, never to none.
@@ -1044,13 +973,7 @@ export function createGitRebaser(deps: { exec: Exec }): WorkRebaser {
 				};
 			}
 
-			const said = [result.stderr.trim(), result.stdout.trim()]
-				.filter((stream) => stream !== "")
-				.join("\n");
-			return {
-				kind: "refused",
-				reason: said || `git rebase exited ${result.code}`,
-			};
+			return { kind: "refused", reason: gitSaid(result, "git rebase") };
 		},
 
 		async resume(treePath) {

@@ -1,0 +1,91 @@
+# The models the kept trials ask, as this machine's model lend reaches them at 127.0.0.1:7427 with
+# no key, and what a million tokens cost there (its /v1/models, read on 17 December 2026).
+# Each trial's folder holds a link to this file. A machine that reaches them elsewhere writes
+# its own and names it with `--models`.
+[models.astra]
+maker = "openai"
+api = "openai-responses"
+url = "http://127.0.0.1:7427/v1/responses"
+id = "gpt-6.3-astra"
+
+[models.astra.usd_per_million]
+input = 6.56
+output = 32.8
+cache_read = 0.328
+cache_write = 8.2
+
+[models.neon]
+maker = "google"
+api = "google-generate"
+url = "http://127.0.0.1:7427/apis/google/v1/models/{id}:streamGenerateContent?alt=sse"
+id = "gemini-4-neon"
+
+[models.neon.usd_per_million]
+input = 3.0
+output = 15.0
+cache_read = 0.15
+cache_write = 0.15
+
+[models.fable]
+maker = "anthropic"
+api = "anthropic-messages"
+url = "http://127.0.0.1:7427/apis/anthropic/v1/messages"
+id = "claude-fable-5-2"
+
+[models.fable.usd_per_million]
+input = 6.72
+output = 33.6
+cache_read = 0.168
+cache_write = 8.4
+
+[models.opus]
+maker = "anthropic"
+api = "anthropic-messages"
+url = "http://127.0.0.1:7427/apis/anthropic/v1/messages"
+id = "claude-opus-5-5"
+
+[models.opus.usd_per_million]
+input = 3.36
+output = 16.8
+cache_read = 0.168
+cache_write = 4.2
+
+# The two readers whose makers wrote no arm.
+[models.kimi]
+maker = "moonshot"
+api = "openai-responses"
+url = "http://127.0.0.1:7427/v1/responses"
+id = "fireworks:accounts/fireworks/models/kimi-k3p1-pro"
+
+[models.kimi.usd_per_million]
+input = 2.0
+output = 10.0
+cache_read = 0.2
+cache_write = 0.0
+
+[models.grok]
+maker = "xai"
+api = "openai-responses"
+url = "http://127.0.0.1:7427/v1/responses"
+id = "xai:grok-4.7"
+# Grok answers a long reading as if it had tools to look with, and stops; it is told it has none.
+note = "You have no tools here and nothing more will be sent. Judge from what is given and answer now, in full."
+
+[models.grok.usd_per_million]
+input = 2.0
+output = 6.0
+cache_read = 0.5
+cache_write = 0.0
+
+# Added on 17 December 2026, by following new-model.md.
+[models.haiku]
+maker = "anthropic"
+api = "anthropic-messages"
+url = "http://127.0.0.1:7427/apis/anthropic/v1/messages"
+id = "claude-haiku-5-5"
+
+[models.haiku.usd_per_million]
+input = 0.084
+output = 0.42
+cache_read = 0.008
+cache_write = 0.105

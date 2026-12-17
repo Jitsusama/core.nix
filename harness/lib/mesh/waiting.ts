@@ -37,6 +37,7 @@
 import {
 	lstatSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	renameSync,
 	rmSync,
@@ -47,7 +48,9 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isRecord } from "../internal/record.ts";
+import { count } from "../ui/count.ts";
 import { questAddress } from "./address.ts";
+import { type Aside, setAside } from "./waiting-aside.ts";
 
 /** The version of a quest's file this writes. */
 export const WAITING_VERSION = 2;
@@ -150,6 +153,12 @@ export interface WaitingItem {
 	readonly wrote?: { readonly session: string; readonly fence: string };
 	/** When it was first raised. */
 	readonly raisedAt?: string;
+	/**
+	 * The item it says again, by that one's quest, a colon and its id,
+	 * where another session raised its ask first: `raisedAt` is then
+	 * that item's (extensions/mesh-workflow/tools/wait-first-raised.ts).
+	 */
+	readonly saysAgain?: string;
 	/**
 	 * When it was last found still true: said again by its session, or
 	 * found ready by the desktop's daemon.
@@ -393,8 +402,13 @@ function readyAgain(one: WaitingItem): WaitingItem {
 export interface SweepJudge {
 	/** Whether the quest has concluded or been retired. */
 	readonly ended: boolean;
-	/** Whether a session that raised an item is gone from the mesh. */
-	gone(owner: Owner, raisedAt: string | undefined): boolean;
+	/**
+	 * Whether a session that raised an item, last said here at `said`,
+	 * is gone from the mesh. The last saying, not the first raising: an
+	 * item that says again another's, or arrived with its session's
+	 * carry, bears a time from before its session was heard here.
+	 */
+	gone(owner: Owner, said: string | undefined): boolean;
 	/** Whether any session runs on the quest now. */
 	readonly carried: boolean;
 	/**
@@ -403,6 +417,19 @@ export interface SweepJudge {
 	 * none is where this is left out.
 	 */
 	spent?(one: WaitingItem): boolean;
+	/**
+	 * Why an item is set aside, where this machine's own record says
+	 * it went with its session's carry; nothing where it stays. Unlike
+	 * one that is `spent`, nothing here hears it stand where it went,
+	 * so it is moved and never deleted (waiting-aside.ts).
+	 */
+	aside?(one: WaitingItem): string | undefined;
+	/**
+	 * The folder items set aside are kept in, which a fence keeps
+	 * read-only and no launcher or presence reads; one beside the
+	 * folder of what waits where this is left out, as a test leaves it.
+	 */
+	readonly asideInto?: string;
 }
 
 /**
@@ -420,22 +447,33 @@ export function sweptItems(
 	held: readonly WaitingItem[],
 	verdicts: ReadonlyMap<string, Verdict>,
 	judge: SweepJudge,
-): { items: WaitingItem[]; changed: boolean } {
-	if (judge.ended) return { items: [], changed: held.length > 0 };
+): { items: WaitingItem[]; changed: boolean; aside: Aside<WaitingItem>[] } {
+	if (judge.ended) return { items: [], changed: held.length > 0, aside: [] };
+	const aside: Aside<WaitingItem>[] = [];
 	const items = withVerdicts(quest, held, verdicts)
-		.items.filter((one) => !judge.spent?.(one))
+		.items.filter((one) => {
+			if (judge.spent?.(one)) return false;
+			const why = judge.aside?.(one);
+			if (why !== undefined) aside.push({ item: one, why });
+			return why === undefined;
+		})
 		.map((one) => sweptItem(one, judge));
 	// Judged by what is left rather than by each step, since a verdict
 	// may ready an item the sweep then puts off again as it was stored
 	// (council 000016, B): a file nothing changes is never written.
-	return { items, changed: JSON.stringify(items) !== JSON.stringify(held) };
+	return {
+		items,
+		changed: JSON.stringify(items) !== JSON.stringify(held),
+		aside,
+	};
 }
 
 /** One item as {@link sweptItems} leaves it. */
 function sweptItem(one: WaitingItem, judge: SweepJudge): WaitingItem {
 	let swept = one;
 	const owner = one.owner;
-	if (owner && owner.state !== "ended" && judge.gone(owner, one.raisedAt)) {
+	const said = laterOf(one.raisedAt, one.checkedAt);
+	if (owner && owner.state !== "ended" && judge.gone(owner, said)) {
 		swept = { ...swept, owner: { ...owner, state: "ended" } };
 	}
 	if (judge.carried) return readyAgain(swept);
@@ -447,7 +485,9 @@ function sweptItem(one: WaitingItem, judge: SweepJudge): WaitingItem {
 
 /**
  * Sweep `quest`'s file as {@link sweptItems} says, writing it only when
- * that changes it. Answers whether anything changed.
+ * that changes it. Answers whether anything changed. Where what it
+ * sets aside can't be kept, those items stay, the rest of the sweep
+ * is written, and why is thrown for the sweep's mark to name.
  */
 export function sweepWaiting(
 	folder: string,
@@ -456,9 +496,41 @@ export function sweepWaiting(
 	judge: SweepJudge,
 	now = new Date(),
 ): boolean {
-	const found = sweptItems(quest, waitingOf(folder, quest), verdicts, judge);
-	if (found.changed) write(folder, quest, found.items, now);
-	return found.changed;
+	const held = waitingOf(folder, quest);
+	const found = sweptItems(quest, held, verdicts, judge);
+	if (found.aside.length === 0) {
+		if (found.changed) write(folder, quest, found.items, now);
+		return found.changed;
+	}
+	const into = judge.asideInto ?? join(dirname(folder), "waiting-set-aside");
+	const head = { v: WAITING_VERSION, updated: now.toISOString() };
+	try {
+		// First: an item leaves its file only once its copy stands.
+		setAside(into, quest, head, found.aside, now);
+	} catch (error) {
+		const { aside: _none, ...staying } = judge;
+		const rest = sweptItems(quest, held, verdicts, staying);
+		if (rest.changed) write(folder, quest, rest.items, now);
+		const why = error instanceof Error ? error.message : String(error);
+		throw new Error(
+			`${count(found.aside.length, "item")} couldn't be set aside and ${found.aside.length === 1 ? "stays" : "stay"}: ${why}`,
+		);
+	}
+	write(folder, quest, found.items, now);
+	return true;
+}
+
+/**
+ * The hypha the file kept for `quest` in `folder` says it is of,
+ * where one stands and can be read: a file is named by its hypha's
+ * last six letters alone, so two ids may name one file.
+ */
+export function standsUnder(folder: string, quest: string): string | undefined {
+	try {
+		return questOf(readFileSync(waitingFile(folder, quest), "utf8"));
+	} catch {
+		return undefined;
+	}
 }
 
 /** One quest's file, as {@link everyWaitingOff} reads it. */
@@ -492,6 +564,32 @@ export async function everyWaitingOff(folder: string): Promise<QuestWaiting[]> {
 			}),
 	);
 	return read.filter((one) => one !== undefined);
+}
+
+/**
+ * Every quest's file in `folder`, as {@link everyWaitingOff} reads
+ * them, read at once: a carry names what its session owns under
+ * every hypha before it leaves. A folder that can't be listed reads
+ * as holding none, as a file that can't be read does.
+ */
+export function everyWaiting(folder: string): QuestWaiting[] {
+	let names: string[];
+	try {
+		names = readdirSync(folder);
+	} catch {
+		return [];
+	}
+	return names
+		.filter((name) => name.endsWith(".json") && !name.startsWith("."))
+		.flatMap((name) => {
+			try {
+				const text = readFileSync(join(folder, name), "utf8");
+				const quest = questOf(text);
+				return quest ? [{ quest, items: itemsOf(text) }] : [];
+			} catch {
+				return [];
+			}
+		});
 }
 
 /** The quest a file's text names, if it names one. */

@@ -6,9 +6,13 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 
-use super::super::worker::tests::reads::client_of;
-use super::super::worker::tests::{Client, presence, worker_within};
+use super::super::worker::Holdings;
+use super::super::worker::tests::{presence, served, worker_within};
 use super::*;
+
+/// A session's own end of its node's worker socket, on the case's own
+/// runtime.
+type OwnEnd = BufReader<UnixStream>;
 
 /// The quest skiff's seat works on, as its presence says.
 pub(super) const QUEST: &str = "QEST-20261106-KP0L6A";
@@ -39,10 +43,12 @@ pub(super) fn declares_a_machine(socket: &Path) {
 }
 
 /// Where the room at `socket` keeps what it shares, kestrel kept as
-/// the machine that made it, which said `beside` was given [`QUEST`].
+/// the machine that made it, which said `beside` was given [`QUEST`]
+/// and whose share of it laid its folder here.
 pub(super) fn shares_of_a_machine(socket: &Path, beside: &str) -> Places {
     let folder = socket.with_file_name("places");
     let state = folder.join("state");
+    fs::create_dir_all(folder.join("quests").join(QUEST)).expect("the quest's folder");
     let mark = state.join("siblings").join(beside).join(QUEST);
     fs::create_dir_all(&mark).expect("the mark's folder");
     fs::write(mark.join("given"), "").expect("the mark");
@@ -201,12 +207,18 @@ fn skiff_given_a_session(dir: &Path, socket: &Path, store: &Memory) -> Shared<Me
 /// What skiff's seat is answered the run of `command` on tern, asked
 /// of `machine`'s worker socket again until its node takes it, since
 /// nothing tells a test when a link carries what a node asks: how
-/// many bytes the run said on its output, and how it ended.
-fn session_runs(machine: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
-    let began = std::time::Instant::now();
-    let mut session: Client = loop {
-        let mut session = client_of(machine);
-        let said = session.ask(&json!({"Run": {"on": "tern", "command": command}}));
+/// many bytes the run said on its output, and how it ended. The session
+/// asks on the case's own runtime, whose clock is paused: the wait
+/// from one ask to the next passes no time of the wall's, and the
+/// clock moves only once nothing here has work left.
+async fn session_runs(machine: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
+    let asked = format!("{}\n", json!({"Run": {"on": "tern", "command": command}}));
+    let began = tokio::time::Instant::now();
+    let mut session: OwnEnd = loop {
+        let mut session = OwnEnd::new(served(machine, &Holdings::default()));
+        let asking = session.get_mut().write_all(asked.as_bytes());
+        asking.await.expect("the seat asks");
+        let said = said_next(&mut session).await;
         if said == json!({"Ok": {"Running": {"machine": "tern"}}}) {
             break session;
         }
@@ -214,16 +226,24 @@ fn session_runs(machine: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
             began.elapsed() < PATIENCE,
             "skiff's node never took the run: {said}"
         );
-        std::thread::sleep(Duration::from_millis(10));
+        tokio::time::sleep(Duration::from_millis(10)).await;
     };
     let mut out = 0;
     loop {
-        let said = session.next();
+        let said = said_next(&mut session).await;
         match said["Out"].as_str() {
             Some(piece) => out += run::bytes(piece).expect("base64").len(),
             None => return (out, said),
         }
     }
+}
+
+/// The next line skiff's node says to its `session`.
+async fn said_next(session: &mut OwnEnd) -> Value {
+    let mut line = String::new();
+    let read = session.read_line(&mut line).await;
+    read.expect("the node answers, or hangs up");
+    serde_json::from_str(&line).expect("a line of JSON")
 }
 
 // Joel, 5 December 2026 (b4b38cff): "a mycelial network that is self
@@ -232,8 +252,12 @@ fn session_runs(machine: &Shared<Memory>, command: &[&str]) -> (usize, Value) {
 // live for no cell it is for (KP0L6A 13322842). A seat asks its own
 // node's worker socket, and the run goes to its end on the room
 // beside: here from the room that was dialled, the half that a run
-// could not cross from until #1222, with a flood coming back.
-#[tokio::test]
+// could not cross from until #1222, with a flood coming back. Its
+// clock is paused and all of it runs on the one runtime, so the bound
+// on the run counts only time in which nothing here had work left: a
+// machine that is slow fails nothing, and a run that stops fails at
+// once.
+#[tokio::test(start_paused = true)]
 async fn a_machines_session_runs_a_command_to_its_end_on_the_worker_machine_that_dialled_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = dir.path().join("skiff").join("work.sock");
@@ -249,12 +273,10 @@ async fn a_machines_session_runs_a_command_to_its_end_on_the_worker_machine_that
         shares_of_a_machine(&tern, "skiff"),
     );
     let before = crate::lines::said().len();
-    let door = machine.clone();
-    let ran = tokio::task::spawn_blocking(move || session_runs(&door, &["flood", "4 MiB"]));
+    let ran = session_runs(&machine, &["flood", "4 MiB"]);
     let (out, ended) = tokio::time::timeout(PATIENCE, ran)
         .await
-        .expect("the run ends in time")
-        .expect("the seat asks");
+        .expect("the run ends in time");
     assert_eq!(out, FLOOD, "all the run said comes back to the seat");
     assert_eq!(ended, json!({"Exited": 7}), "and its exit code is its own");
     let run = handed.try_recv().expect("tern's node is handed the run");
