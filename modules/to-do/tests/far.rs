@@ -4,7 +4,8 @@
 //! left to its session, Joel's word on it kept by the daemon alone, a
 //! key the folder says left the folder's, each gone once its session
 //! has twice said its to-dos without it, one its session settles as it
-//! ends gone with that one writing, one kept on this machine's disk
+//! ends gone with that one writing, one whose session is carried to
+//! another machine kept whatever it names there, one kept on this machine's disk
 //! told still by a daemon started where its session is gone, his done
 //! on it sent as to any and kept beside it, so a daemon started after
 //! tells it done from the first, a done resting for a session that
@@ -486,6 +487,46 @@ fn one_its_session_settles_as_it_ends_leaves_with_that_one_writing() {
         !held.contains_key("to-do:QEST-F:kept")
     });
     assert_eq!(held.get("to-do:QEST-F:kept"), None, "and no row stands");
+}
+
+// A carry brings a session's to-dos of the hypha it has loaded and no
+// others, so one arrives under its name and address naming as held
+// less than it holds.
+#[test]
+fn one_whose_session_is_carried_to_another_machine_stays_through_what_it_names_there() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    let more = json!({"done": "person", "ready": true, "said": 1});
+    says.send(elsewhere(&json!([said("kept", &more)])))
+        .expect("the stand-in node runs");
+    let (daemon, journal) = following_heard(dir, &json!([]));
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    told(&mut client, &mut held, |held| {
+        held.contains_key("to-do:QEST-F:kept")
+    });
+    let carried = json!({"id": 2, "changed": [{"key": "session:s-skiff", "machine": "quay",
+        "presence": {"session": "s-skiff", "quest": "QEST-F", "began": BEGAN,
+            "toDosHeld": []}}]});
+    says.send(carried).expect("the stand-in node runs");
+    let lines = heard_until(&journal, "the list");
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some(
+            "<6>the to-do kept of QEST-F is kept on the list: the session SKIFF1, which said \
+             it, runs on another machine than it said it from, so nothing says whether it \
+             still waits"
+        ),
+        "carried, its session names nothing held where it arrives, and the to-do is kept: \
+         {lines:?}"
+    );
+    let done = ask_of(&held, "kept", "done", 2);
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(
+        answer["done"], true,
+        "its row stands, so his done on it is taken: {answer}"
+    );
 }
 
 #[test]
