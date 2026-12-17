@@ -30,7 +30,7 @@ impl<S: Store> Shared<S> {
         let Some(handover) = self
             .scratch
             .as_ref()
-            .map(|scratch| through::handover(scratch, carry.said("quest"), &self.hostname))
+            .map(|scratch| through::handover(scratch, carry.said("quest"), &self.machine))
         else {
             return kept::Seen {
                 arriving,

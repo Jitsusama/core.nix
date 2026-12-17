@@ -42,7 +42,7 @@ pub(super) fn each_told<const N: usize>(
             .find(|one| one.id == id)
             .expect("its session stands here as it is told")
     });
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("its handover");
     (skiff, held, began)
 }
@@ -59,7 +59,7 @@ pub(super) fn each_carried_on<const N: usize>(
 ) -> (Shared<Memory>, [Session; N], jiff::Timestamp) {
     let (skiff, held, began) = each_told(dir, by, sessions, also);
     let scratch = skiff.scratch.as_ref().expect("it shares a scratch");
-    let handover = through::handover(scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(scratch, QUEST, &skiff.machine);
     for (id, address) in sessions {
         let done = json!({"session": id, "at": jiff::Timestamp::now().to_string()});
         fs::write(handover.join(format!("{id}.done.json")), done.to_string()).expect("it left");

@@ -128,8 +128,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Takes the send `asked`, from the scratch this node shares:
-    /// what its sessions' harness left under this machine's hostname,
-    /// which names their handover.
+    /// what its sessions' harness left under the name this machine
+    /// goes by in the realm, which names their handover.
     async fn bulk_send(
         &self,
         asked: BulkAsked,
@@ -139,7 +139,7 @@ impl<S: Store> Shared<S> {
             return Err(unsent::shares_none(&self.machine));
         };
         let ground = Machine {
-            here: self.hostname.to_string(),
+            here: self.machine.clone(),
             scratch: shares.scratch,
             state: keeps.state,
         };
