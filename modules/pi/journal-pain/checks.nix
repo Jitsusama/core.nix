@@ -55,8 +55,8 @@ onLinux {
   # session lasts, in the background, begun again a minute after it ends,
   # given the count's script, journalctl, the table and the reading of a
   # line, only where the harness's count is installed; and a Mac gets none.
-  pi-has-a-journal-line-say-a-pain =
-    holds "pi-has-a-journal-line-say-a-pain"
+  pi-has-a-journal-entry-say-a-pain =
+    holds "pi-has-a-journal-entry-say-a-pain"
       "The unit that says the journal's pains into the harness's count isn't wanted by the account's session, runs outside background.slice, isn't begun again a minute after it ends, isn't given the count's script, journalctl, the table and the reading of a line, runs where the harness has no count, or a Mac is given one."
       (
         follower.Install.WantedBy == [ "default.target" ]
@@ -76,8 +76,8 @@ onLinux {
   # Each line the table reads as a pain is one the count takes and the
   # source it names still writes, so a line reworded in a program's
   # source fails here rather than being read by nothing from then on.
-  pi-reads-lines-their-programs-still-write =
-    holds "pi-reads-lines-their-programs-still-write"
+  pi-reads-words-their-programs-still-write =
+    holds "pi-reads-words-their-programs-still-write"
       "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words or for a brace or backslash, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
       (
         lib.all sound rows
