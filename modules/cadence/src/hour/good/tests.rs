@@ -251,6 +251,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::spent::KEY,
         measures::wifi::KEY,
         measures::BY_CLASS,
+        measures::idle_asked::KEY,
         measures::uncarried::OPEN_WORK,
         measures::uncarried::ASKS,
         measures::to_see::UNSAID,

@@ -43,8 +43,25 @@ const OLD = /\b(?:sub|side)?quests?\b/i;
 const QUOTED_PROSE =
 	/(["'`])(?:(?!\1).)*\b(?:sub|side)?quests?\b(?:(?!\1).)*\1/gi;
 
-/** Whether a line of code says the old word to a reader. */
-function codeSays(line: string): boolean {
+/**
+ * What a template puts in from code, with one level of braces inside
+ * it: a value named `quest` there is an identifier, never a word said.
+ */
+const PUT_IN = /\$\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/g;
+
+/**
+ * Names that hold the old word and are no prose: the package's own
+ * name, which is its log prefix and its config's, and a mesh group's.
+ */
+const NAMES = /quest-workflow|#quest\//g;
+
+/**
+ * Whether a line of code says the old word to a reader. What a
+ * template puts in and the names above are read as nothing first, so
+ * prose inside a template's own braces is not counted.
+ */
+function codeSays(told: string): boolean {
+	const line = told.replace(PUT_IN, "").replace(NAMES, "");
 	const trimmed = line.trimStart();
 	if (
 		trimmed.startsWith("*") ||
@@ -123,9 +140,13 @@ describe("quest, the word the mycelium replaced", () => {
 	});
 
 	it("counts prose a reader meets, and no identifier, path or comment", () => {
+		// What a template puts in, written apart so no linter reads one in
+		// the plain text of these lines.
+		const putIn = (name: string) => ["$", "{", name, "}"].join("");
 		const prose = [
 			'return refuse("Load a quest first.");',
 			"`Quest loaded: ` + id",
+			["return `", putIn("id"), " has open work on its quest`;"].join(""),
 		];
 		const code = [
 			'if (kind === "quest") return;',
@@ -133,6 +154,13 @@ describe("quest, the word the mycelium replaced", () => {
 			"// a quest's folder",
 			" * Load a quest first.",
 			'const dir = join(root, "quest-workflow");',
+			["return `", putIn("quest"), " draws on no budget.`;"].join(""),
+			[
+				"say(`[quest-workflow] a start waits on ",
+				putIn("state.questsRoot"),
+				"`);",
+			].join(""),
+			'"its hypha\'s (#quest/5gv2ah, hyphae under it too)"',
 		];
 
 		expect([...prose, ...code].filter(codeSays)).toEqual(prose);

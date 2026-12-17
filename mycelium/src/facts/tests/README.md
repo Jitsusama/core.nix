@@ -31,6 +31,13 @@ The tests of what a machine says of itself past those in
   says nothing. A record keeps a word heard in that shape, however
   old, and reads any other as none said, one whose time is no
   instant among them, which costs the record only itself.
+- `says_what_waited.rs`: what a machine says waited. A record keeps
+  the runs another node says it turned away for want of cores or
+  memory, their cores, since when and how many of them for memory,
+  through each reader a record is read by; none for memory is left
+  out; a word that counts no run, or in no shape known, reads as
+  none waiting and costs the record only itself; and a measure
+  alone says none.
 - `says_its_node.rs`: what a machine says its node of the realm
   itself takes of it. A measure for a realm makes the rates of the
   last ten minutes of the counts that node keeps beside its socket,

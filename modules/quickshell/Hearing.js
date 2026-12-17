@@ -222,6 +222,43 @@ function noted(what, by, from, to) {
     }
 }
 
+// What ran on the shell's thread of late, kept whether or not anything
+// listens: each daemon's line whose hearing took a millisecond or more
+// (heardWhole) and each refresh of a place that did (Launcher.qml), as
+// spans `{ name, from, to }` on KeyTimes' clock, the last LATELY_MOST of
+// them, written round and round. A key that waits to be heard waits
+// behind work begun before anything listened for it, so nothing noted
+// for an opening or a drawer names it: 18 of Joel's 38 drawers past the
+// bar on 16 Dec 2026 spent most of their time before they were followed,
+// and no line said what the thread ran then. `name` gives the span's
+// name and is asked only where the span is kept, and the one clock read
+// its end costs a line is far less than its parsing.
+const LATELY_MOST = 32;
+const lately = { spans: [], next: 0 };
+
+function ranLately(name, from, to) {
+    if (to - from >= 1) {
+        lately.spans[lately.next] = { name: name(), from, to };
+        lately.next = (lately.next + 1) % LATELY_MOST;
+    }
+}
+
+// The spans kept of late, in no order.
+function latelyRan() {
+    return lately.spans.slice();
+}
+
+// A line from the daemon `by` was heard whole from `began` to `now`:
+// noted and charged to the lines' share while something listens, and
+// kept of late either way.
+function heardWhole(by, began, now) {
+    if (listening()) {
+        linesTook(now - began, now);
+        noted("hearing", by, began, now);
+    }
+    ranLately(() => `hearing a line from ${by}`, began, now);
+}
+
 // Whose line is being told to who reads what it kept, and the clock its
 // readers are timed on: none but inside `telling`, while an opening
 // listens. And whether one is being told at all, with how many readers

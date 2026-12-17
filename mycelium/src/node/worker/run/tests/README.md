@@ -21,6 +21,12 @@ What `../tests.rs` keeps apart from itself:
   its session's presence says, needing that machine and nothing
   else, and kept in the record of runs. It is refused where no link
   here reaches that machine, and to a hold its node says is strict.
+- `stranger.rs`: a stranger's run a session asks, marked so by the
+  session itself. A machine beside is asked it, said a stranger's,
+  only where it says the words for one, as is the machine that made
+  this one where the run goes through it; where either says none
+  the run is refused with nothing asked. An act marked so is
+  refused before any machine is asked.
 - `through.rs`: a run naming a machine that is neither a worker
   beside this one nor the machine that made it. It is asked through
   the machine that made this one, needing the machine named and

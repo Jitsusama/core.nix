@@ -38010,15 +38010,8 @@ mod tests {
 
     /// The far end naming [`BEGUN`] among the quests it shares.
     fn names_begun() -> Frame {
-        Frame::Share(Say::Shares {
-            quests: vec![BEGUN.to_owned()],
-            scratch: BTreeMap::new(),
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-        })
+        let said = json!({"Shares": {"quests": [BEGUN]}});
+        Frame::Share(serde_json::from_value(said).expect("a word of what an end shares"))
     }
 
     // Council 000049: what crosses a made link the other way. A maker

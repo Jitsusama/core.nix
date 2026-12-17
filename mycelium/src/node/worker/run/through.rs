@@ -62,12 +62,16 @@ pub(super) fn machine<S: Store>(shared: &Shared<S>, named: &str) -> Option<Strin
 ///
 /// # Errors
 ///
-/// Where the link to that machine takes no run now, in its words.
+/// Where `asked` is a stranger's run and `maker` says no words for
+/// one, with nothing asked of it: a node there from before the word
+/// would hand the run on as the person's own. And where the link to
+/// that machine takes no run now, in its words.
 pub(super) async fn asked<S: Store>(
     node: &Shared<S>,
     (maker, named): (&str, &str),
     asked: Run,
 ) -> Result<(String, mpsc::Receiver<Ran>), String> {
+    node.strangers_go_to(&asked, maker)?;
     let now = jiff::Timestamp::now();
     let id = format!("{}.{}", node.machine, now.as_nanosecond());
     let session = node.vouched.as_ref().and_then(|one| one.charged.clone());

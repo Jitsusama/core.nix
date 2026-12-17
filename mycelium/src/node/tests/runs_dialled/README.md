@@ -40,3 +40,13 @@ and one kind of run any machine asks.
   file laid before the node is made and each hold a record laid by
   hand; no case begins five lanes, and none relays an arrival past
   the bound.
+- `strangers.rs`: a stranger's run, a command whose code is not the
+  person's own. It is fenced strictly whoever asks and goes through
+  the words its machine's strict fence declares for one; a machine
+  declaring none refuses it, and unfit words are refused naming
+  which were read. A run at a commit of a repository others push to
+  is one by its machine's word, refused before anything is laid
+  where no words are declared. It is handed on only to a machine
+  that says the words for one, an act said to be one is refused
+  whole, and a machine says its words only where its launcher takes
+  them. A command asks one only where a machine listed says them.

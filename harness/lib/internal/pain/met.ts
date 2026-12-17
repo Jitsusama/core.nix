@@ -4,11 +4,12 @@
  *
  * Until 16 December 2026 what slowed or blocked the sessions was found
  * by one watcher cell reading the laptop's logs every twenty minutes,
- * and by Joel. He ruled that out (16 December, 04:25Z): "I really
- * don't want to have to rely on dedicated cells that the system
- * maintains keeping the system in check either. those won't scale. the
- * system has to somehow know when it is lacking a need". So the
- * session that meets a pain reads it itself, as the call ends.
+ * and by Joel. He said (16 December, 04:25Z): "I really don't want
+ * to have to rely on dedicated cells that the system maintains
+ * keeping the system in check either. those won't scale. the system
+ * has to somehow know when it is lacking a need". Read as ruling
+ * such a watcher out, so the session that meets a pain reads it
+ * itself, as the call ends.
  *
  * Two kinds are read here:
  *
@@ -183,6 +184,24 @@ export function signatureWords(text: string): string {
 		words = again;
 	}
 	return words;
+}
+
+/**
+ * What is taken out of words a caller chose: a quote mark left with
+ * no pair, which would end the quoting a session is told them in, and
+ * the marks that are no width or turn a line about, which hide what a
+ * line says.
+ */
+const NO_WORD = /[«»`"\u200b-\u200f\u2028-\u202f\u2060-\u2069\ufeff]/gu;
+
+/**
+ * The six words kept of what a caller said in its own words, a
+ * program of its pain or a session of why a pain was its own doing:
+ * made alike again once the marks are out, as a line read back is
+ * held to.
+ */
+export function plainWords(said: string): string {
+	return signatureWords(signatureWords(said).replace(NO_WORD, ""));
 }
 
 /** The signature of a pain of `kind` from `tool` that opens with `words`. */

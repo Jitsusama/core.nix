@@ -14,11 +14,21 @@
  * met no pain and no oftener than {@link LOOK_EVERY_MS}, whether one
  * stands on the machine with nobody told, and is told of it.
  *
+ * A told session may say the pain was its own doing, by a bash call
+ * that only echoes the pain's signature, `mine:` and why
+ * (`telling.ts`). The word is read here from that call's
+ * `tool_result`, where the session's id is known and the harness
+ * itself writes, since a fenced command can write nothing where the
+ * count is kept; it is kept under this session alone, and what became
+ * of it is said under the echo's own answer.
+ *
  * A sore pain's moves are also kept as lines of the mesh's record of
  * strains (`strained.ts`), for a count of a day's strains to read.
  *
  * It hurts nothing: each event is answered at once and with nothing,
- * so no call waits on a file; no model is called and no entry written.
+ * so no call waits on a file, but for the one echo that is a session's
+ * word, which waits on its mark to say what became of it; no model is
+ * called and no entry written.
  * Whatever fails is dropped, and what is kept after it goes on being
  * kept. Only a session's end waits on what is still being kept, so a
  * process that goes just after a call leaves its line, and it waits no
@@ -37,12 +47,15 @@
 import type {
 	ExtensionAPI,
 	ExtensionContext,
+	ToolResultEvent,
 } from "@earendil-works/pi-coding-agent";
 import { type Pain, painsFolder } from "../../lib/internal/pain/kept.ts";
-import { painOf } from "../../lib/internal/pain/met.ts";
+import { painOf, plainWords } from "../../lib/internal/pain/met.ts";
 import {
 	countPain,
 	markKept,
+	type Owned,
+	painOwn,
 	painPut,
 	programPainFor,
 	type Sore,
@@ -54,13 +67,29 @@ import {
 	soreWhy,
 } from "../../lib/internal/pain/strained.ts";
 import { isRecord } from "../../lib/internal/record.ts";
-import { tellSore } from "./telling.ts";
+import { ownAnswer, tellSore } from "./telling.ts";
 
 /** The tool a session puts a need to the network with. */
 const SENDS = "mesh_send";
 
 /** The tools whose words can put a pain: a need sent, or a cell started. */
 const PUTS: ReadonlySet<string> = new Set([SENDS, "mesh_sprout"]);
+
+/** The tool a session says a pain was its own doing through. */
+const SAYS = "bash";
+
+/** A pain's signature and `mine:`, as a session's word opens. */
+const MINE = "(pain-[0-9a-f]{10}) mine:";
+
+/**
+ * A command that only echoes a pain's signature, `mine:` and why, in
+ * either quotes or bare, with nothing a shell would run in it: a
+ * session's word that the pain was its own doing.
+ */
+const OWN_WORD = new RegExp(
+	`^\\s*echo\\s+(?:"${MINE}([^"\\n$\`\\\\]*)"|'${MINE}([^'\\n]*)'|${MINE}([^"'\\n;&|<>$\`\\\\]*))\\s*$`,
+	"u",
+);
 
 /** A pain's signature, wherever a sent text holds one. */
 const SIGNS = /\bpain-[0-9a-f]{10}\b/gu;
@@ -154,6 +183,15 @@ function sentWords(input: unknown): string {
 		.join("\n");
 }
 
+/** The pain a command's call says was its session's own doing, and why. */
+function ownWord(input: unknown): { sign: string; why: string } | undefined {
+	if (!isRecord(input) || typeof input.command !== "string") return undefined;
+	const said = OWN_WORD.exec(input.command);
+	const sign = said?.[1] ?? said?.[3] ?? said?.[5];
+	const why = plainWords(said?.[2] ?? said?.[4] ?? said?.[6] ?? "");
+	return sign === undefined || why === "" ? undefined : { sign, why };
+}
+
 /** The peers a send says it reached, where it says. */
 function reachedBy(details: unknown): string[] {
 	if (!isRecord(details) || !Array.isArray(details.reached)) return [];
@@ -233,6 +271,26 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		});
 	};
 
+	/** Keep `session`'s word that the pain `sign` was its own doing. */
+	const ownKept = async (
+		sign: string,
+		why: string,
+		session: string,
+	): Promise<Owned> => {
+		const pain = told.get(sign) ?? (await markKept(painsFolder(), sign));
+		const at = new Date().toISOString();
+		const became = await painOwn(painsFolder(), sign, { at, session, why });
+		if (became !== "kept") return became;
+		told.delete(sign);
+		if (pain !== undefined) {
+			await keepPainMove(pain, {
+				moved: "unneeded",
+				why: "the session told of it said it was its own doing",
+			});
+		}
+		return became;
+	};
+
 	pi.on("tool_execution_end", async (event, ctx) => {
 		const met = painOf({
 			tool: event.toolName,
@@ -264,7 +322,30 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		return undefined;
 	});
 
+	/**
+	 * Where `event` is this session's word that a pain was its own
+	 * doing, keep it and answer what became of it under the echo's own
+	 * answer; nothing for any other command.
+	 */
+	const ownSaid = async (event: ToolResultEvent, ctx: ExtensionContext) => {
+		const word = event.isError ? undefined : ownWord(event.input);
+		const session = word === undefined ? undefined : sessionOf(ctx);
+		if (word === undefined || session === undefined) return undefined;
+		// After the calls before it are kept, so its own telling is there.
+		const became = await new Promise<Owned>((done) => {
+			then(() =>
+				ownKept(word.sign, word.why, session).then(done, () => done("unkept")),
+			);
+		});
+		const answer = {
+			type: "text" as const,
+			text: ownAnswer(word.sign, became),
+		};
+		return { content: [...event.content, answer] };
+	};
+
 	pi.on("tool_result", async (event, ctx) => {
+		if (event.toolName === SAYS) return ownSaid(event, ctx);
 		if (!PUTS.has(event.toolName) || event.isError) return undefined;
 		const signs = sentWords(event.input).match(SIGNS) ?? [];
 		const session = sessionOf(ctx);

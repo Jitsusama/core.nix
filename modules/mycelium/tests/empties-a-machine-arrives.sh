@@ -184,4 +184,19 @@ rows=$(cut -f6 "$WORK/state/stayed-needed.tsv")
 	fail "$case: the why it kept is «$rows»"
 closes "kestrel is not to be released: all of 1 session's scratch stayed there, of skiff" "$case"
 
+# Under a move comes when its arrival's file says the arrival ended,
+# so what passed between that and the move's own line, said as the
+# list had the session on the landing machine alone, is read off the
+# two.
+case="a move says when its arrival ended"
+fresh
+one=$(session skiff kestrel Q-ONE)
+listing "$one"
+run --all
+ends 0 "$case"
+ended=$(jq -r .at "$WORK/arrivals/Q-ONE/outbox.from-osprey/id-skiff.arrival.json")
+[[ -n "$ended" && "$ended" != null ]] || fail "$case: the arrival's file says no time"
+closes "skiff's arrival ended $ended by its file" "$case"
+before "moved skiff to osprey in" "skiff's arrival ended" "$case"
+
 echo "empties-a-machine-arrives: every case held"
