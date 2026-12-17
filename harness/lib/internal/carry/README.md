@@ -29,6 +29,9 @@ SHA-256), and `rolls-here.ts` for how the session's own pi says its
 log is rolled, asked only for a machine that says it lays a parent,
 `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-folders.ts` for the folders its walk reads, each through
+no link, and the trees a carry left there, `scratch-going.ts` for
+the entries that go and which stay where an archive's bytes run out,
 `scratch-parts.ts` for the parts a scratch past one archive's
 bounds goes in, as its done file names them (`scratch.parts`, each
 a name, its bytes and their SHA-256; they lie under

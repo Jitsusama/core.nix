@@ -57,6 +57,7 @@ import { errnoOf } from "../files/errno.ts";
 import { scratchPartsAwaitedSaid, scratchPartsSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
 import type { Going as GoingTo } from "./room-takes.ts";
+import { unread } from "./scratch-folders.ts";
 import {
 	BOUNDS,
 	type Bounds,
@@ -66,17 +67,14 @@ import {
 	saidOf,
 	WHY,
 } from "./scratch-goes.ts";
+import { blocksOf, type Going, saidAt } from "./scratch-going.ts";
 import {
-	blocksOf,
-	type Going,
 	liesAt,
 	packedBeside,
 	planned,
 	READ_AS_FILE,
 	type ScratchPacked,
-	saidAt,
 	scratchArchiveOf,
-	unread,
 } from "./scratch-packed.ts";
 import {
 	PART_BOUNDS,

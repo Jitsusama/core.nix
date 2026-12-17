@@ -43,11 +43,17 @@ import {
 	realpath,
 	rm,
 } from "node:fs/promises";
-import { basename, join, relative, sep } from "node:path";
+import { join, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
-import { cacheWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { messageOf } from "./message.ts";
 import { holdsOthers, WHY_OTHERS } from "./scratch-bulk.ts";
+import {
+	apartOf,
+	entriesOf,
+	leftIn,
+	unread,
+	whyNoFolder,
+} from "./scratch-folders.ts";
 import {
 	BOUNDS,
 	type Bounds,
@@ -61,6 +67,12 @@ import {
 	staysByName,
 	WHY,
 } from "./scratch-goes.ts";
+import {
+	type Apart,
+	type Going,
+	saidAt,
+	withinBytes,
+} from "./scratch-going.ts";
 import {
 	type Entry,
 	KEEP_NAME,
@@ -181,34 +193,6 @@ export function wentThenLeft(
 	return [pathsOf(true), pathsOf(false)];
 }
 
-/** One entry that goes, and where it lies on the disk. */
-export interface Going {
-	readonly path: string;
-	readonly at: string;
-	readonly folder: boolean;
-	readonly size: number;
-	readonly modified: number;
-	/** The quest's folder apart, where it was walked there. */
-	readonly apart?: Apart;
-	/** The session's list, as the walk read it: packed as it was read. */
-	readonly list?: Buffer;
-	/** Whether its session's list took it out of a folder left. */
-	readonly kept?: boolean;
-}
-
-/** The quest's folder apart from its scratch, with entries to walk. */
-interface Apart {
-	/** The folder, as the disk names it through no link. */
-	readonly root: string;
-	/** The folder as a record names it, which what stays is named under. */
-	readonly named: string;
-}
-
-/** `one` as a record names it where it stays. */
-export function saidAt(one: Going): string {
-	return one.apart ? `${one.apart.named}/${one.path}` : one.path;
-}
-
 /** The quest's temporary folder, and the cache the harness keeps in it. */
 const TMP = "tmp";
 const TMP_CACHE = "jiti";
@@ -326,38 +310,6 @@ function listGoing(scratch: string, read: NonNullable<Keep["read"]>): Going {
 	return { path: KEEP_NAME, at, folder: false, size, modified, list };
 }
 
-/**
- * Each tree of `packing.left` that stands in the scratch, as one that
- * stays and is needed: nothing of it went by a bundle, and the carry
- * didn't look whether anything in it was changed. The walk names none
- * of them, since it would name one only where it reached it and found
- * a `.git` there: it stops at a folder that stays by its name, as the
- * quest's temporary folder and build output do, counting that folder
- * as made again, and it packs a folder git reads no tree in. One
- * that is gone stays nowhere; one that can't be looked at is named.
- */
-async function leftIn(packing: Packing): Promise<Stayed[]> {
-	const within = join(packing.scratch, sep);
-	const stayed: Stayed[] = [];
-	for (const tree of packing.left ?? []) {
-		if (!tree.startsWith(within)) continue;
-		let folder = true;
-		try {
-			folder = (await lstat(tree)).isDirectory();
-		} catch (error) {
-			const code = errnoOf(error);
-			if (code === "ENOENT" || code === "ENOTDIR") continue;
-		}
-		const path = relative(packing.scratch, tree).split(sep).join("/");
-		stayed.push({
-			path: folder ? `${path}/` : path,
-			why: WHY.left,
-			needed: true,
-		});
-	}
-	return stayed;
-}
-
 /** What a walk of top entries adds to: what goes, what stays. */
 interface Plan {
 	readonly going: Going[];
@@ -428,34 +380,6 @@ async function gathered(
 }
 
 /**
- * The quest's folder under the cache's own workspaces, where the
- * scratch lies under another root, and its entries by name; or what
- * stays of it whole: the folder where it is a link to anywhere but
- * the scratch, since no link is followed, is no folder, or can't be
- * read. Nothing stays where it isn't there, holds nothing, or is the
- * scratch by another name.
- */
-async function apartOf(
-	packing: Packing,
-): Promise<(Apart & { readonly entries: readonly Dirent[] }) | Stayed[]> {
-	const { scratch } = packing;
-	const named = packing.apart ?? join(cacheWorkspacesRoot(), basename(scratch));
-	try {
-		const root = await realpath(named);
-		if (root === (await realpath(scratch).catch(() => scratch))) return [];
-		if ((await lstat(named)).isSymbolicLink()) {
-			return [{ path: named, why: WHY.link }];
-		}
-		const entries = await entriesOf(root);
-		if (entries === undefined) return [{ path: named, why: WHY.noFolder }];
-		return { root, named, entries };
-	} catch (error) {
-		if (errnoOf(error) === "ENOENT") return [];
-		return [{ path: `${named}/`, why: unread(error) }];
-	}
-}
-
-/**
  * Whether `entry` right in the scratch is the quest's temporary
  * folder holding nothing but the cache the harness compiles into:
  * every loaded quest has one, so it is named as staying only where a
@@ -465,35 +389,6 @@ async function isIdleTmp(scratch: string, entry: Dirent): Promise<boolean> {
 	if (entry.name !== TMP || !entry.isDirectory()) return false;
 	const held = await readdir(join(scratch, TMP)).catch(() => undefined);
 	return held?.every((name) => name === TMP_CACHE) ?? false;
-}
-
-/** The entries of `folder` by name, or nothing where it is no folder. */
-async function entriesOf(folder: string): Promise<Dirent[] | undefined> {
-	try {
-		const at = await lstat(folder);
-		if (!at.isDirectory()) return undefined;
-		const entries = await readdir(folder, { withFileTypes: true });
-		return entries.sort((a, b) => (a.name < b.name ? -1 : 1));
-	} catch (error) {
-		if (errnoOf(error) === "ENOENT") return undefined;
-		throw error;
-	}
-}
-
-/**
- * Why a scratch that is there and is no folder stays whole, a link
- * to one too, since no link is followed. Nothing where it isn't
- * there. Asked once its entries were asked for and none answered, so
- * a folder met here came since.
- */
-async function whyNoFolder(scratch: string): Promise<string | undefined> {
-	try {
-		const at = await lstat(scratch);
-		if (at.isSymbolicLink()) return WHY.link;
-		return at.isDirectory() ? WHY.moved : WHY.noFolder;
-	} catch (error) {
-		return errnoOf(error) === "ENOENT" ? undefined : unread(error);
-	}
 }
 
 /** `path` as a record names it: a folder's ends `/`. */
@@ -648,39 +543,6 @@ async function staysAs(
 	} catch (error) {
 		return unread(error);
 	}
-}
-
-/** Why a file or folder that couldn't be read stays. */
-export function unread(error: unknown): string {
-	return `it couldn't be read (${errnoOf(error) ?? messageOf(error)})`;
-}
-
-/** The bytes `going` takes of an archive: its header, and a file's blocks. */
-export function blocksOf(going: Going): number {
-	return BLOCK + going.size + paddingAfter(going.size);
-}
-
-/**
- * `going` less its largest files, the largest first, until what is
- * left fits the archive's bytes; each left out is named in `stayed`.
- */
-function withinBytes(
-	going: readonly Going[],
-	stayed: Stayed[],
-	bounds: Bounds,
-): Going[] {
-	let total = going.reduce((sum, one) => sum + blocksOf(one), 2 * BLOCK);
-	const largest = going
-		.filter((one) => !one.folder && one.list === undefined)
-		.sort((a, b) => b.size - a.size);
-	const out = new Set<Going>();
-	for (const one of largest) {
-		if (total <= bounds.archiveBytes) break;
-		out.add(one);
-		total -= blocksOf(one);
-		stayed.push({ path: saidAt(one), why: WHY.pastBytes(bounds) });
-	}
-	return going.filter((one) => !out.has(one));
 }
 
 /**
