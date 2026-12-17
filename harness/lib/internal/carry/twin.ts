@@ -9,6 +9,12 @@
  * trees already held nearly every object. So the twin is looked for beside where the
  * tree goes: among the folders in its parent, its grandparent and the
  * folder above that, and in each one's own folder of the tree's name.
+ * Where one of those holds more folders than are looked at, the ones
+ * named most like the tree are looked at first: the work tool names a
+ * repository's trees alike, so among a hundred trees of another
+ * repository the one tree of its own is still found, and so is the
+ * tree this arrival made just before it, which then lends the rest of
+ * a session's trees what the first took from origin.
  * Only a repository that is neither shallow nor partial, and borrows no
  * objects from another, is taken, since a clone of one would still lack
  * what it left out.
@@ -60,6 +66,22 @@ export function cloneMadeAt(name: string): number | undefined {
 
 /** How many folders in any one place are looked at, at most. */
 const MOST_BESIDE = 64;
+
+/** How many characters `one` and `other` begin with alike. */
+function alike(one: string, other: string): number {
+	let count = 0;
+	while (count < one.length && one[count] === other[count]) count += 1;
+	return count;
+}
+
+/**
+ * Orders names by how much of `name` each begins with, the most
+ * first, and by the name itself where two begin with as much.
+ */
+function nearest(name: string): (one: string, other: string) => number {
+	return (one, other) =>
+		alike(other, name) - alike(one, name) || (one < other ? -1 : 1);
+}
 
 /**
  * The git common folder of a repository here whose origin is `origin`,
@@ -151,7 +173,7 @@ function beside(folder: string, name: string): string[] {
 		entries = readdirSync(folder, { withFileTypes: true })
 			.filter((entry) => entry.isDirectory() && !isClone(entry.name))
 			.map((entry) => entry.name)
-			.sort()
+			.sort(nearest(name))
 			.slice(0, MOST_BESIDE);
 	} catch {
 		return [];

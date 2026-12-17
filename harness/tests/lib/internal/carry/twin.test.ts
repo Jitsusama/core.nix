@@ -74,6 +74,22 @@ describe("a carried tree's twin", () => {
 		);
 	});
 
+	it("is a sibling named most like it, past more folders than are looked at", async () => {
+		const origin = await bareOrigin(made);
+		const trees = join(folder(made, "home"), "trees");
+		// Seventy of another repository's, each sorting before the sibling.
+		for (let n = 0; n < 70; n++) {
+			mkdirSync(join(trees, `tree-app-${String(n).padStart(2, "0")}`), {
+				recursive: true,
+			});
+		}
+		const sibling = await cloneAt(origin, join(trees, "tree-notes-first"));
+
+		expect(await twinOf(exec, join(trees, "tree-notes-second"), origin)).toBe(
+			join(sibling, ".git"),
+		);
+	});
+
 	it("is none where every repository beside it has another origin", async () => {
 		const origin = await bareOrigin(made);
 		const other = await bareOrigin(made);
