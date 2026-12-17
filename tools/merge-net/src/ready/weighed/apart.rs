@@ -143,21 +143,21 @@ fn may_stand(head: &[String], main: &[String]) -> bool {
 }
 
 /// What is told of a head weighed again past main's move from `at`
-/// to `is` because its weighing judged nothing `of` something, said
-/// as [`met_line`] is, so the weighings this stop costs can be
+/// to `is` because the gate for `of` judged nothing in its weighing,
+/// said as [`met_line`] is, so the weighings this stop costs can be
 /// counted.
 fn leant_line(of: &str, (at, is): (&str, &str), last: bool) -> String {
     let then = if last {
         String::new()
     } else {
         format!(
-            "; so the head is weighed again at {}, where that is asked again",
+            "; so the head is weighed again at {}, that gate with it",
             short(is)
         )
     };
     format!(
-        "origin's main moved from {} to {} while this was weighed, and that weighing \
-         judged nothing of {of}{then}",
+        "origin's main moved from {} to {} while this was weighed, and in that weighing \
+         the gate for {of} judged nothing{then}",
         short(at),
         short(is)
     )
@@ -215,8 +215,8 @@ fn line((files, of_crate, gated): Moves, at: &str, is: &str) -> String {
     let on = short(at);
     format!(
         "origin's main moved from {on} to {} while this was weighed, and moved none of \
-         these: {own}, flake.nix, flake.lock{lock}{read}; git merges the two with no \
-         conflict, so the yes is said for {on}, the main that was weighed, and what the \
+         these: {own}, flake.nix, flake.lock{lock}{read}. Git merges the two with no \
+         conflict, so the yes stands, said for {on}, the main that was weighed; what the \
          two make together is the net's to judge after the merge",
         short(is),
     )
@@ -451,8 +451,8 @@ mod tests {
     pub(super) fn stands(own: &str, more: &str) -> Option<String> {
         Some(format!(
             "origin's main moved from AT to IS while this was weighed, and moved none of \
-             these: {own}, flake.nix, flake.lock{more}; git merges the two with no \
-             conflict, so the yes is said for AT, the main that was weighed, and what the \
+             these: {own}, flake.nix, flake.lock{more}. Git merges the two with no \
+             conflict, so the yes stands, said for AT, the main that was weighed; what the \
              two make together is the net's to judge after the merge"
         ))
     }
@@ -691,16 +691,15 @@ mod tests {
         begun(false);
         let begun_again = past.said(&at, &is, &|_| {});
         let _ = fs::remove_dir_all(&repo);
-        let judged = "origin's main moved from AT to IS while this was weighed, and that \
-                      weighing judged nothing of the counts";
+        let judged = "origin's main moved from AT to IS while this was weighed, and in \
+                      that weighing the gate for the counts judged nothing";
         assert_eq!(
             (leaning, begun_again.is_some()),
             (
                 (
                     None,
                     vec![format!(
-                        "{judged}; so the head is weighed again at IS, where that is asked \
-                         again"
+                        "{judged}; so the head is weighed again at IS, that gate with it"
                     )]
                 ),
                 true

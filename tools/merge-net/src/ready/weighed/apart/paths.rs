@@ -135,9 +135,9 @@ fn a_harness_head_whose_weighing_leant_is_weighed_again_and_told_what_went_unjud
         (
             None,
             vec![
-                "origin's main moved from AT to IS while this was weighed, and that \
-                 weighing judged nothing of the counts; so the head is weighed again at \
-                 IS, where that is asked again"
+                "origin's main moved from AT to IS while this was weighed, and in that \
+                 weighing the gate for the counts judged nothing; so the head is weighed \
+                 again at IS, that gate with it"
                     .to_owned()
             ]
         ),
