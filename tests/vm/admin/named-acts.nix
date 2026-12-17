@@ -4,7 +4,9 @@
 # says the account does it itself runs as that account, says what it
 # wrote to whoever asked and is ended once it outlasts its seconds, and
 # one of those that says it only reads writes no file that lasts and
-# sees no network. No node runs here: the account runs the declared words itself, as the node would. The
+# sees no network, and one that reaches a host is handed its one word,
+# sees of the account's home only what it names and is joined to that
+# host's port 443 and to nothing else. No node runs here: the account runs the declared words itself, as the node would. The
 # tests are named-acts-vm-test.py, which pytest runs inside the driver
 # (tests/lib/vm_pytest.py).
 { self, pkgs }:
@@ -62,8 +64,37 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
           command = [ "${pkgs.writeShellScript "tries-to-write" (builtins.readFile ./named-acts-tries.sh)}" ];
           says = "tries to write and names its networks";
         };
+        # Takes one word, reaches one host and sees one folder of the
+        # account's home, and tries for more of each.
+        reaches-one-host = {
+          as = "account";
+          takes.https = [ "pages.example" ];
+          reaches = [ "pages.example" ];
+          sees = [ "seen" ];
+          command = [
+            "${pkgs.writeShellScript "tries-to-reach" (builtins.readFile ./named-acts-reaches.sh)}"
+          ];
+          says = "says what it sees and which hosts it is joined to";
+        };
       };
     };
+    # The host the last act reaches and one it doesn't, both this
+    # machine, which answers on port 443 with one page, in plain words:
+    # the way out reads none of what it carries.
+    networking.hosts."127.0.0.1" = [
+      "pages.example"
+      "other.example"
+    ];
+    systemd.services.pages = {
+      wantedBy = [ "multi-user.target" ];
+      serviceConfig.ExecStart = "${pkgs.python3.interpreter} -m http.server 443 --bind 127.0.0.1 --directory ${pkgs.writeTextDir "said" "a page\n"}";
+    };
+    # What that act may see of the account's home, and what it may not.
+    systemd.tmpfiles.rules = [
+      "d /home/someone/seen 0755 someone users -"
+      "f /home/someone/seen/word 0644 someone users - kept\\n"
+      "f /home/someone/hidden 0644 someone users - unseen\\n"
+    ];
     # A unit no act names, which the account must not start.
     systemd.services.not-an-act.serviceConfig = {
       Type = "oneshot";
