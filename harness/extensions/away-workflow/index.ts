@@ -208,7 +208,7 @@ import {
 	freshSettleFirst,
 	SETTLE_FIRST_ENTRY,
 } from "./settle-first.ts";
-import { leftWhereItEnded, stopJudge, stoppedWhole } from "./stopped-whole.ts";
+import { stopJudge, stoppedWhole } from "./stopped-whole.ts";
 import { takeBackAsked, takeBackSubject } from "./take-back.ts";
 import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
@@ -471,7 +471,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 						restingLine(finished.lastText),
 					)
 				: undefined;
-		const sent = afterRun(
+		const verdict = (left ? stops.left : afterRun)(
 			finished,
 			{
 				since,
@@ -482,7 +482,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			},
 			memory,
 		);
-		const verdict = left ? leftWhereItEnded(sent, finished, memory) : sent;
 		if (latest) judgeAbsent(here, latest, verdict, asks);
 		if (wakers?.length === 0) {
 			const unwoken: Unwoken = {
@@ -889,16 +888,16 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		// Their absence judges this run, which answers any line of theirs:
 		// words from the launcher, since a line typed here ended it.
 		// Left where it ended: a run sent back may be one they stopped.
-		const left = whole && fromOutside;
-		const stopped = settledAborted(event) && !left;
-		const answers = here.passed(undefined, ran, stopped);
-		if (left) return stops.away(() => keepGoing(ran, answers, true));
+		if (whole && fromOutside)
+			return stops.away(ran, (answers) => keepGoing(ran, answers, true));
+		const answers = here.passed(undefined, ran, settledAborted(event));
 		if (settledAborted(event) || ran.aborted) {
 			// A steer stopped it, not the person: they are still away, and
 			// the run stays stopped, as the steer asked.
 			if (fromOutside) return;
-			// Escape is the person, here, saying stop.
+			// Escape is the person, here: back, and a whole reply is judged.
 			backHere(ctx, "stopped the run");
+			if (whole) stops.here(ctx, ran, true);
 			return;
 		}
 		const finished = answerJobWait(ctx, ran);

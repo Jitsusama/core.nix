@@ -18,9 +18,17 @@
  * back, and the question a line of theirs was written to is settled.
  * Whatever stopped it, since the reply is what the session said to
  * them: their own Escape in the instant after it was whole raises
- * what it asked. Nothing is sent back, with them here or away, since
- * a run sent back may be one they stopped. A run stopped before its
- * last reply was whole is judged as stopped, as it was.
+ * what it asked, and while they are away that Escape is their return
+ * first. Nothing is sent back, with them here or away, since a run
+ * sent back may be one they stopped: while they are away a run
+ * stopped from outside its window is left where it ended, and the
+ * log says where that kept a send-back unsent. A run stopped before
+ * its last reply was whole is judged as stopped, as it was.
+ *
+ * A line of theirs taken up after that reply, the run stopped before
+ * any word answered it, leaves the reply whole all the same: read as
+ * stopped, an ask it closed on would be said to nobody, which is the
+ * worse of the two wrongs.
  *
  * Each judging is said in the session's log, by kind alone, so how
  * often it happens is counted from its first hour.
@@ -36,6 +44,8 @@ import type { KeptKind } from "../../lib/internal/session/kept-wants.ts";
 import { type CarryOnMemory, takeBackSaid } from "./carry-on.ts";
 import type { HereWants } from "./here.ts";
 import {
+	type Absence,
+	afterRun,
 	type KeepGoingMemory,
 	type RunSummary,
 	restsQuiet,
@@ -61,12 +71,17 @@ export interface StoppedWhole {
 	readonly did: "raised" | "said blocked" | "took back" | "nothing";
 	/** Set where its person was away. */
 	readonly away?: true;
+	/**
+	 * Set where their absence would have sent the run back to work,
+	 * and it was left where it ended.
+	 */
+	readonly unsent?: true;
 }
 
 /**
  * Whether pi settled as stopped a run that had ended on a finished
- * reply: its last message the session's own, ended by itself, with
- * words in it.
+ * reply: the last the session said ended by itself, with words in
+ * it.
  */
 export function stoppedWhole(event: unknown, ran: RunSummary): boolean {
 	const whole = ran.repliedAt !== undefined && lastLineOf(ran.lastText) !== "";
@@ -75,24 +90,35 @@ export function stoppedWhole(event: unknown, ran: RunSummary): boolean {
 
 /**
  * The verdict on a run their absence judges that is left where it
- * ended: one that would be sent back rests instead, on its `Blocked:`
- * where it closed on one, and else quietly, the ask `memory` keeps
- * handed on to be listed. The nudge that was not sent is not counted.
+ * ended, and whether that kept a send-back unsent: as {@link afterRun}
+ * says, but for a run it would send back, which rests instead, on its
+ * `Blocked:` where it closed on one, and else quietly, the ask
+ * `memory` keeps handed on to be listed. What is counted or
+ * remembered only for a send-back is as it was before the run, since
+ * none was said: the nudges, the idle runs, and the one challenge a
+ * premature `Done:` or an unwoken `Blocked:` gets.
  */
-export function leftWhereItEnded(
-	verdict: Verdict,
+function afterLeft(
 	ran: RunSummary,
+	absence: Absence,
 	memory: KeepGoingMemory,
-): Verdict {
-	if (verdict.kind !== "nudge") return verdict;
-	memory.nudges -= 1;
-	return endingOf(ran.lastText) === "blocked"
-		? { kind: "rest", why: "blocked" }
-		: restsQuiet(memory);
+): { verdict: Verdict; unsent: boolean } {
+	const { nudges, idleRuns, doneChallenged, blockedChallenged } = memory;
+	const verdict = afterRun(ran, absence, memory);
+	if (verdict.kind !== "nudge") return { verdict, unsent: false };
+	Object.assign(memory, {
+		nudges,
+		idleRuns,
+		doneChallenged,
+		blockedChallenged,
+	});
+	const blocked = endingOf(ran.lastText) === "blocked";
+	const rests: Verdict = { kind: "rest", why: "blocked" };
+	return { verdict: blocked ? rests : restsQuiet(memory), unsent: true };
 }
 
 /** What a judge of stopped runs reads and writes through. */
-export interface StopJudgeBy {
+interface StopJudgeBy {
 	readonly pi: Pick<ExtensionAPI, "appendEntry">;
 	readonly here: Pick<HereWants, "passed" | "settled" | "unjudged">;
 	readonly wanting: Pick<KeptWants, "standing" | "takeBack">;
@@ -110,19 +136,29 @@ export interface StopJudge {
 	 */
 	here(ctx: ExtensionContext, ran: RunSummary, whole: boolean): void;
 	/**
-	 * With its person away, around `judge`, which judges a whole run
-	 * left where it ended: says in the log what that did.
+	 * With its person away, a whole run `ran` stopped from outside its
+	 * window: `judge` judges it as their absence does, told whether it
+	 * answers a line of theirs, and the log says what that did.
 	 */
-	away(judge: () => void): void;
+	away(ran: RunSummary, judge: (answers: boolean) => void): void;
+	/**
+	 * The verdict on the run {@link StopJudge.away} is judging, which
+	 * is left where it ended: as `afterRun`, sending nothing back.
+	 */
+	left(ran: RunSummary, absence: Absence, memory: KeepGoingMemory): Verdict;
 }
 
 /** A judge of stopped runs, over one session's wants. */
 export function stopJudge(by: StopJudgeBy): StopJudge {
 	const { pi, here, wanting } = by;
+	// A reply kept to be read is no ask of the session's: it counts as none.
 	const one = (kind: KeptKind) => {
 		const kept = wanting.standing(kind);
-		return kept === undefined ? undefined : `${kept.since} ${kept.said}`;
+		const asks = kept !== undefined && kept.answered !== true;
+		return asks ? `${kept.since} ${kept.said}` : undefined;
 	};
+	/** Whether the run being judged away had a send-back kept unsent. */
+	let unsent = false;
 	const stands = () => ({ question: one("question"), blocked: one("blocked") });
 	type Stood = ReturnType<typeof stands>;
 	/** What a judging did, by what stood `before` it and stands `now`. */
@@ -136,8 +172,12 @@ export function stopJudge(by: StopJudgeBy): StopJudge {
 		return went("question") || went("blocked") ? "took back" : "nothing";
 	};
 	const say = (before: Stood, away: boolean) => {
-		const did = didBy(before, stands());
-		const entry: StoppedWhole = { did, ...(away ? { away: true } : {}) };
+		const entry: StoppedWhole = {
+			did: didBy(before, stands()),
+			...(away ? { away: true } : {}),
+			...(unsent ? { unsent: true } : {}),
+		};
+		unsent = false;
 		pi.appendEntry(STOPPED_WHOLE_ENTRY, entry);
 	};
 	return {
@@ -153,10 +193,16 @@ export function stopJudge(by: StopJudgeBy): StopJudge {
 			else here.unjudged(ran);
 			say(before, false);
 		},
-		away(judge) {
+		away(ran, judge) {
 			const before = stands();
-			judge();
+			// Judged by its reply, which settles what a line of theirs marked.
+			judge(here.passed(undefined, ran, false));
 			say(before, true);
+		},
+		left(ran, absence, memory) {
+			const left = afterLeft(ran, absence, memory);
+			unsent = left.unsent;
+			return left.verdict;
 		},
 	};
 }

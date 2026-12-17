@@ -875,9 +875,10 @@ one a move waits for are left alone, and so, while you are away, is a
 `Done:`, `Blocked:` or `Waiting:` ending, which keep-going already
 rests on the job that will wake it. Anything you type withdraws a send-back not yet
 said and starts afresh; one already said is still answered by the run
-that reads it. `PI_JOB_WAIT=off` turns it off. A reply so sent back
-that ends `Needs you: nothing` takes its question back before it is,
-not when the answer comes.
+that reads it. `PI_JOB_WAIT=off` turns it off. With you here, a
+reply so sent back that ends `Needs you: nothing`, `Done:` or
+`Waiting:` takes its question back before it is, not when the answer
+comes; while you are away it is taken back as that answer is judged.
 
 ## When a Run Is Stopped After Its Last Reply
 
@@ -892,8 +893,8 @@ question it took back stood on its person's list for 15 min 38 s,
 until they typed to ask what it wanted; a reply that closed on an ask
 or a `Blocked:` at that instant raised no row.
 
-So a stopped settle whose run ended on a finished reply (its last
-message the session's own, ended by itself, with words in it) is
+So a stopped settle whose run ended on a finished reply (the last
+the session said ended by itself, with words in it) is
 judged by that reply, as any settled run is: its ask is listed, its
 `Blocked:` is listed, its `Needs you: nothing` takes the question
 back, and a question you wrote a line to is settled by it. That holds
@@ -905,12 +906,18 @@ run sent back may be one you stopped. While you are away the same
 holds for a run stopped from outside its window: what its reply
 closed on is listed as the session rests on it, and the run is left
 where it ended, where one that settled unstopped would be sent back
-to work. Your own Escape while away is your return, as before. A run
+to work; nothing counted or remembered for a send-back is spent on
+it. Your own Escape while away is your return first, and that reply
+is then judged as with you here. A line of yours taken up after the
+reply, the run stopped before any word answered it, leaves the reply
+whole: read as stopped, what it asked would reach nobody. A run
 stopped before its last reply was whole is judged as stopped.
 
 Each such judging leaves an `away-stopped-whole` entry in the
 session's log, saying by kind what it did: `raised`, `said blocked`,
-`took back` or `nothing`, with `away` where you were away.
+`took back` or `nothing`, with `away` where you were away and
+`unsent` where your absence would have sent the run back to work. A
+reply kept for you to read counts as no ask in it.
 
 ## Coming Back
 

@@ -13,13 +13,16 @@
 
 import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QUIET_MS } from "../../../extensions/away-workflow/carry-on.ts";
 import awayWorkflow from "../../../extensions/away-workflow/index.ts";
 import { machineAwayPath } from "../../../lib/internal/away/machine.ts";
 import {
 	isAway,
 	resetAway,
+	setProgressSource,
 	stoppingFromOutside,
 } from "../../../lib/internal/away/state.ts";
+import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import { keptWantsDir } from "../../../lib/internal/session/kept-wants.ts";
 import {
 	forgetWants,
@@ -40,6 +43,9 @@ const LINE = "say which of the two.";
 const NOTHING = "The draft is open.\n\nNeeds you: nothing, it was approved.";
 const BLOCKED = "The key is theirs alone.\n\nBlocked: the deploy key to turn.";
 const PLAIN = "Told the peer where its branch stands.";
+const DONE = "All of it is in.\n\nDone: the pieces are merged.";
+/** A plan with items still open, which a `Done:` is challenged over once. */
+const OPEN_PLAN = { document: "PLAN-9", done: 1, total: 4, next: "Docs" };
 
 /** A session at a desk: what its wants say, its log, what it was sent back with. */
 function desk() {
@@ -81,11 +87,20 @@ function desk() {
 		for (const handler of pi.recorded.handlers.get(name) ?? [])
 			await handler(event, ctx);
 	};
-	/** A reply the model finished, or one cut as `stopReason` says. */
-	const reply = (text: string, stopReason = "stop") => ({
+	/**
+	 * A reply the model finished, or one cut as `stopReason` says,
+	 * after the tool calls `calls` counts.
+	 */
+	const reply = (text: string, stopReason = "stop", calls = 0) => ({
 		role: "assistant",
 		stopReason,
-		content: [{ type: "text", text }],
+		content: [
+			...Array.from({ length: calls }, () => ({
+				type: "toolCall",
+				name: "bash",
+			})),
+			{ type: "text", text },
+		],
 	});
 	return {
 		fire,
@@ -97,11 +112,24 @@ function desk() {
 			await fire("agent_end", { messages: [reply(text)] });
 			await fire("agent_settled", {});
 		},
-		/** A run whose last message is `last` is settled by pi as stopped. */
-		async stopped(text: string, stopReason = "stop") {
-			await fire("agent_end", { messages: [reply(text, stopReason)] });
+		/**
+		 * A run whose last reply is `text`, ended as `stopReason` says
+		 * after `calls` tool calls and with `after` taken up behind it,
+		 * is settled by pi as stopped.
+		 */
+		async stopped(
+			text: string,
+			stopReason = "stop",
+			after: unknown[] = [],
+			calls = 0,
+		) {
+			const messages = [reply(text, stopReason, calls), ...after];
+			await fire("agent_end", { messages });
 			await fire("agent_settled", { aborted: true });
 		},
+		/** Their words from the launcher, written now, which end no absence. */
+		talks: () =>
+			pi.events.emit(PERSON_TALKED, { at: new Date().toISOString() }),
 		/** Each want that stands, as its kind and its line. */
 		stands() {
 			const last = new Map<string, string | null>();
@@ -147,6 +175,8 @@ beforeEach(async () => {
 afterEach(async () => {
 	await session.fire("session_shutdown");
 	session.off();
+	vi.useRealTimers();
+	setProgressSource(undefined);
 	vi.unstubAllEnvs();
 	resetAway();
 	rmSync(machineAwayPath(), { force: true });
@@ -206,12 +236,70 @@ describe("a run pi settles as stopped, its last reply whole, its person here", (
 		expect(session.did()).toEqual([{ did: "nothing" }]);
 	});
 
-	it("starts no wait to carry on, as after any stop", async () => {
+	it("sends no bare wait back, as after any stop", async () => {
 		session.running.push({ id: "j27", kind: "bash", label: "the eval tests" });
 
 		await session.stopped("Waiting on j27.");
 
 		expect(session.jobs, "nothing is sent back to a stopped run").toEqual([]);
+	});
+
+	it("waits out no quiet stretch to carry on with the plan", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		setProgressSource(() => OPEN_PLAN);
+
+		await session.stopped(PLAIN, "stop", [], 1);
+		vi.advanceTimersByTime(QUIET_MS);
+
+		expect(session.jobs, "a stopped run carries on with nothing").toEqual([]);
+		expect(session.did()).toEqual([{ did: "nothing" }]);
+	});
+
+	it("takes the question back where that reply ends the work", async () => {
+		await session.ends(ASK);
+
+		await session.stopped(DONE);
+
+		expect(session.stands()).toEqual([]);
+		expect(session.did()).toEqual([{ did: "took back" }]);
+	});
+
+	it("says once the ask an earlier reply of the settling closed on", async () => {
+		await session.fire("agent_end", {
+			messages: [
+				{
+					role: "assistant",
+					stopReason: "stop",
+					content: [{ type: "text", text: ASK }],
+				},
+			],
+		});
+
+		await session.stopped(PLAIN);
+
+		expect(session.stands()).toEqual([["question", LINE]]);
+		expect(session.did()).toEqual([{ did: "raised" }]);
+	});
+
+	// Read as stopped, the ask would be said to nobody: the worse wrong.
+	it("raises the ask though a line was taken up after it and cut before any word", async () => {
+		const line = {
+			role: "user",
+			content: [{ type: "text", text: "and then?" }],
+		};
+
+		await session.stopped(ASK, "stop", [line]);
+
+		expect(session.stands()).toEqual([["question", LINE]]);
+	});
+
+	it("says nothing more where pi settles as stopped again with no run between", async () => {
+		await session.stopped(ASK);
+
+		await session.fire("agent_settled", { aborted: true });
+
+		expect(session.stands()).toEqual([["question", LINE]]);
+		expect(session.did()).toEqual([{ did: "raised" }]);
 	});
 
 	it.each([
@@ -228,7 +316,16 @@ describe("a run pi settles as stopped, its last reply whole, its person here", (
 		},
 	);
 
-	it("judges nothing where the run said no words", async () => {
+	it("judges nothing where the run's last reply holds no words", async () => {
+		await session.ends(ASK);
+
+		await session.stopped(" \n");
+
+		expect(session.stands()).toEqual([["question", LINE]]);
+		expect(session.did()).toEqual([]);
+	});
+
+	it("judges nothing where the run said nothing at all", async () => {
 		await session.ends(ASK);
 
 		await session.fire("agent_end", { messages: [] });
@@ -252,11 +349,11 @@ describe("a run that ends naming a job still running and that nothing is left fo
 });
 
 describe("a run stopped from outside its window, its last reply whole, its person away", () => {
-	beforeEach(async () => {
-		await session.leaves();
-	});
+	/** What the log says of a run left where it would have been sent back. */
+	const left = (did: string) => [{ did, away: true, unsent: true }];
 
 	it("lists the ask that reply closed on, and sends the run back for nothing", async () => {
+		await session.leaves();
 		stoppingFromOutside();
 
 		await session.stopped(ASK);
@@ -264,20 +361,47 @@ describe("a run stopped from outside its window, its last reply whole, its perso
 		expect(isAway(), "a compaction's stop is not their return").toBe(true);
 		expect(session.stands()).toEqual([["question", LINE]]);
 		expect(session.jobs, "the run is left where it ended").toEqual([]);
-		expect(session.did()).toEqual([{ did: "raised", away: true }]);
+		expect(session.did()).toEqual(left("raised"));
 	});
 
 	it("says the Blocked: that reply closed on", async () => {
+		await session.leaves();
 		stoppingFromOutside();
 
 		await session.stopped(BLOCKED);
 
 		expect(session.stands()).toEqual([["blocked", "the deploy key to turn."]]);
 		expect(session.jobs).toEqual([]);
-		expect(session.did()).toEqual([{ did: "said blocked", away: true }]);
+		expect(session.did()).toEqual(left("said blocked"));
 	});
 
-	it("leaves a run that closed on no line where it ended", async () => {
+	it("takes the question back where that reply says nothing is left for them", async () => {
+		await session.ends(ASK);
+		await session.leaves();
+		stoppingFromOutside();
+
+		await session.stopped(NOTHING);
+
+		expect(session.stands()).toEqual([]);
+		expect(session.logged("away-ask-taken-back")).toHaveLength(1);
+		expect(session.did()).toEqual(left("took back"));
+	});
+
+	it("ends the question their words from the launcher were written to where that reply asks it no more", async () => {
+		await session.ends(ASK);
+		await session.leaves();
+		session.talks();
+		stoppingFromOutside();
+
+		await session.stopped(PLAIN);
+
+		expect(isAway(), "their words from the launcher end no absence").toBe(true);
+		expect(session.stands()).toEqual([]);
+		expect(session.did()).toEqual(left("took back"));
+	});
+
+	it("leaves a run that closed on no line where it ended, and says a send-back went unsent", async () => {
+		await session.leaves();
 		stoppingFromOutside();
 
 		await session.stopped(PLAIN);
@@ -286,13 +410,48 @@ describe("a run stopped from outside its window, its last reply whole, its perso
 			session.jobs,
 			"sending it back waits for a stop told from their key",
 		).toEqual([]);
+		expect(session.did()).toEqual(left("nothing"));
+	});
+
+	it("says no send-back went unsent where the run would have rested", async () => {
+		await session.leaves();
+		stoppingFromOutside();
+
+		await session.stopped(DONE);
+
 		expect(session.did()).toEqual([{ did: "nothing", away: true }]);
 	});
 
-	it("takes their own stop for their return, as before", async () => {
+	it("spends no challenge on a Done: it never sent back", async () => {
+		setProgressSource(() => OPEN_PLAN);
+		await session.leaves();
+		stoppingFromOutside();
+		await session.stopped(DONE);
+		expect(session.jobs, "left where it ended").toEqual([]);
+
+		await session.ends(DONE);
+
+		expect(session.jobs, "the next Done: is still challenged").toHaveLength(1);
+		expect(session.jobs[0]).toContain("still has 3 open items");
+	});
+
+	it("takes their own stop for their return, and lists what that reply asked", async () => {
+		await session.leaves();
+
 		await session.stopped(ASK);
 
 		expect(isAway(), "Escape is the person, here").toBe(false);
+		expect(session.stands()).toEqual([["question", LINE]]);
+		expect(session.did()).toEqual([{ did: "raised" }]);
+	});
+
+	it("takes their own stop of a reply cut short for their return alone", async () => {
+		await session.leaves();
+
+		await session.stopped("Two ways on.\n\nNeeds you: say whi", "aborted");
+
+		expect(isAway(), "Escape is the person, here").toBe(false);
+		expect(session.stands()).toEqual([]);
 		expect(session.did()).toEqual([]);
 	});
 });
