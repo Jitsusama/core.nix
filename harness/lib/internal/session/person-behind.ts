@@ -79,7 +79,9 @@ import {
 } from "../../mesh/started-own.ts";
 import { RESUMED_TEXT } from "../../mesh/steer.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
+import { namedToStarter } from "../quest/sessions/kept-seed.ts";
 import { isRecord } from "../record.ts";
+import type { NamedModel } from "./asked-models.ts";
 import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
 import { noPersonHere } from "./no-person.ts";
@@ -508,4 +510,57 @@ export async function personBehind(
 			...(surface === undefined ? {} : { surface }),
 		},
 	};
+}
+
+/** A session's log as a kept seed is read from it: its entries, and whose it is. */
+export interface SeedsLog {
+	readonly entries: readonly unknown[];
+	readonly id: string;
+}
+
+/**
+ * The log of `session` a kept seed is read from, or nothing where it
+ * has none to read: a context handed to a tool outside a session, as
+ * a fleet's own callers hand one, holds no session manager.
+ */
+export function seedsLogOf(session: {
+	readonly sessionManager?: {
+		readonly getEntries?: () => readonly unknown[];
+		readonly getSessionId?: () => string;
+	};
+}): SeedsLog | undefined {
+	const manager = session.sessionManager;
+	if (!(manager?.getEntries && manager.getSessionId)) return undefined;
+	return { entries: manager.getEntries(), id: manager.getSessionId() };
+}
+
+/** A log that holds no line, so only a node's word of the start is read. */
+const NO_LINES: readonly unknown[] = [];
+
+/**
+ * The models the person named to the session that asked `session`'s
+ * start, as the seed its `log` keeps says them, where its node says
+ * a person is behind that start: they asked it, or the cell that
+ * asked said they were behind it. A seed is whoever started pi's to
+ * write and a log its session's shell's, and a model gate is a gate
+ * on the person's money, so a seed alone names nothing: not in a
+ * session only a line in its log speaks for, since that line is no
+ * word of the start the seed came with, nor where its node was not
+ * asked or has not said, nor in one that runs for another's.
+ *
+ * The node's word is read as {@link personBehind} reads it, with
+ * every refusal of its own, over a log of no lines. The node is
+ * asked only where the seed names a model, and a session with no
+ * `log` to read keeps no seed.
+ */
+export async function namesStartCarried(
+	session: SessionRef,
+	log: SeedsLog | undefined,
+	reads: Pick<BehindReads, "env" | "ask"> = {},
+): Promise<readonly NamedModel[]> {
+	if (log === undefined) return [];
+	const named = namedToStarter(log.entries, log.id);
+	if (named.length === 0) return [];
+	const read = await personBehind(session, { ...reads, branch: NO_LINES });
+	return read.behind?.by === "start" ? named : [];
 }
