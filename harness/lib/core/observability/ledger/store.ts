@@ -152,7 +152,7 @@ const CARRIER = /^[a-z][a-z0-9_]{0,63}$/u;
 function carrier(via: string): InnerCallVia {
 	if (CARRIER.test(via)) return via;
 	throw new Error(
-		"An inner call says it went through something that isn't a tool's name.",
+		"An inner call says it went through something that isn't a tool's name: lower-case letters, digits and underscores, a letter first, 64 at most.",
 	);
 }
 

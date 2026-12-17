@@ -267,8 +267,11 @@ describe("the calls a tool made to other tools", () => {
 			},
 		]);
 		const asked = store.queryInnerCalls();
-		await expect(asked, "refused, not taken for a tool").rejects.toThrow(
-			"isn't a tool's name",
+		await expect(
+			asked,
+			"refused, saying the shape a name has and not the text it read",
+		).rejects.toThrow(
+			"An inner call says it went through something that isn't a tool's name: lower-case letters, digits and underscores, a letter first, 64 at most.",
 		);
 		await store.close();
 	});
