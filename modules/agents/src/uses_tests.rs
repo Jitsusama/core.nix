@@ -225,14 +225,27 @@ fn a_reading_is_as_old_as_when_its_node_first_said_it() {
     );
 }
 
+/// A held session with no reading: `s-2` here, or `s-3` on heron.
+fn held(here: bool) -> Value {
+    if here {
+        json!({"held": "h-2", "here": true, "machine": "harbour",
+            "presence": {"session": "s-2"}})
+    } else {
+        json!({"held": "h-3", "here": false, "machine": "heron",
+            "presence": {"session": "s-3"}})
+    }
+}
+
+/// A node's answer listing `records`, heard at `heard`.
+fn listed_at(records: &[&Value], heard: Instant) -> Answer {
+    Answer::of(Some(&json!({"Ok": {"Sessions": records}})), heard)
+}
+
 #[test]
 fn a_cell_with_no_reading_says_why_it_has_none() {
     let now = Instant::now();
     let of = |told: &Told, record: &Value, mac: bool| told.of(Session(record), || 3, || mac, now);
-    let here = json!({"held": "h-2", "here": true, "machine": "harbour",
-        "presence": {"session": "s-2"}});
-    let far = json!({"held": "h-3", "here": false, "machine": "heron",
-        "presence": {"session": "s-3"}});
+    let (here, far) = (held(true), held(false));
     let unheld = json!({"here": true, "presence": {"session": "s-4"}});
     let hosted = json!({"held": "h-5", "here": true, "host": "7f", "presence": {"session": "s-5"}});
     let by_presence = json!({"here": false,
@@ -248,7 +261,7 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
             "{record} runs in a pi host, wherever it is and whatever holds it"
         );
     }
-    let listing = |records: &[&Value]| Answer::of(Some(&json!({"Ok": {"Sessions": records}})), now);
+    let listing = |records: &[&Value]| listed_at(records, now);
     let mut silent = Told::default();
     silent.hear(Answer::of(None, now));
     assert_eq!(
@@ -284,6 +297,15 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
         Uses::Unread(Unread::Unanswered),
         "an answer from before the reader rested says nothing of now"
     );
+}
+
+#[test]
+fn a_cell_its_node_lists_with_no_reading_says_what_the_node_said_of_it() {
+    let now = Instant::now();
+    let lapsed = now + WANTED_FOR + PACE + Duration::from_secs(1);
+    let of = |told: &Told, record: &Value, mac: bool| told.of(Session(record), || 3, || mac, now);
+    let listing = |records: &[&Value]| listed_at(records, now);
+    let (here, far) = (held(true), held(false));
     let counted = record("s-1", &uses(0, [1, 0, 0]));
     let mut says = Told::default();
     says.hear(listing(&[&counted]));

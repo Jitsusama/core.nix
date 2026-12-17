@@ -400,7 +400,7 @@ mod tests {
             let listed = answer.as_object_mut().into_iter().flatten();
             listed.for_each(|(_, said)| *said = Value::Null);
         };
-        let cases = [
+        let cases = vec![
             (but(&json!({"held": "h-tide01"}), 0), far),
             (silent, unanswered),
             (
@@ -436,7 +436,7 @@ mod tests {
                 .flatten()
                 .for_each(bare);
         });
-        let groupless = [here_but(|answer| answer["s-tide01"] = Value::Null), mac];
+        let groupless = vec![here_but(|answer| answer["s-tide01"] = Value::Null), mac];
         for inputs in groupless {
             let unscoped = said(&inputs);
             assert_eq!(

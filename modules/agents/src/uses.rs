@@ -385,7 +385,7 @@ impl Told {
                     let near = (1..=SPAN_MOST_MS).contains(&apart)
                         && Self::lately(held.heard, heard)
                         && held.now.since == pair.now.since;
-                    pair.before = Some(held.now).filter(|_| near);
+                    pair.before = near.then_some(held.now);
                 }
             }
             self.readings.insert(id, pair);
