@@ -19,20 +19,20 @@ import type {
 	Bidding,
 } from "../../../../../lib/mesh/biddings.ts";
 
-const PAGE = "https://github.com/harbour/world/pull/7";
+const PAGE = "https://github.com/harbour/quay/pull/7";
 const AT = Date.parse("2026-12-17T10:00:00Z");
 
 const OF: SaidOf = {
 	page: PAGE,
 	host: "github.com",
-	repository: "harbour/world",
+	repository: "harbour/quay",
 	pull: {
 		open: true,
 		head: "0123456789abcdef0123456789abcdef01234567",
 		author: "robin",
 		signedIn: "ada",
 		asked: false,
-		repo: "github:harbour/world",
+		repo: "github:harbour/quay",
 		paths: async () => ["docs/guide.md"],
 		account: "41",
 	},
@@ -49,7 +49,7 @@ const bid = (mode: Bidding["mode"]): Bidding => ({
 const arrangement = (more: Partial<Arrangement> = {}): Arrangement => ({
 	host: "github.com",
 	author: "robin",
-	repository: "harbour/world",
+	repository: "harbour/quay",
 	paths: [],
 	mode: "post",
 	by: "press",
@@ -112,7 +112,7 @@ describe("the person's say at their own machine's node", () => {
 			{
 				host: "github.com",
 				author: "robin",
-				repository: "harbour/world",
+				repository: "harbour/quay",
 				account: "41",
 				numbered: true,
 			},
@@ -124,7 +124,7 @@ describe("the person's say at their own machine's node", () => {
 			await nodeSaid(node(undefined, arrangement({ mode: "show" })).reads, OF),
 		).toEqual({
 			says: "hold",
-			why: "the person arranged that each review of robin's requests in harbour/world is shown to them before it is posted",
+			why: "the person arranged that each review of robin's requests in harbour/quay is shown to them before it is posted",
 		});
 	});
 

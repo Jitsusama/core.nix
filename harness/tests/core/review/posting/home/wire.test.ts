@@ -104,7 +104,7 @@ describe("a draft as it crosses to the person's own machine", () => {
 describe("what the person's own machine answers", () => {
 	it("is read back as it was written, by the list or by an arrangement", () => {
 		const byList = {
-			url: "https://github.com/harbour/world/pull/7#pullrequestreview-1",
+			url: "https://github.com/harbour/quay/pull/7#pullrequestreview-1",
 			author: "robin",
 			on: { by: "list" },
 			inBody: 1,

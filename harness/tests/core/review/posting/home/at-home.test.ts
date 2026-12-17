@@ -30,20 +30,20 @@ import type { ListedAuthor } from "../../../../../lib/core/review/posting/postin
 import { claimGitHubReference } from "../../../../../lib/core/review/providers/github/claims.ts";
 import { createGitHubProvider } from "../../../../../lib/core/review/providers/github/index.ts";
 
-const PAGE = "https://github.com/harbour/world/pull/7";
+const PAGE = "https://github.com/harbour/quay/pull/7";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const HOSTS = ["--host", "github.com"];
 
 const DIFF = `diff --git a/lib/app.ts b/lib/app.ts
-index 83db48f..bf269f4 100644
+index 1f0c2aa..9b7d3e1 100644
 --- a/lib/app.ts
 +++ b/lib/app.ts
 @@ -1,3 +1,4 @@
- const one = 1;
--const two = 2;
-+const two = "two";
-+const three = 3;
- const four = 4;
+ const first = "one";
+-const second = 2;
++const second = "two";
++const third = "three";
+ const last = "four";
 `;
 
 const DRAFT: HomeDraft = {
@@ -68,7 +68,7 @@ describe("the words the program takes", () => {
 			page: PAGE,
 			host: "github.com",
 			owner: "harbour",
-			repo: "world",
+			repo: "quay",
 			number: "7",
 		});
 	});
@@ -81,10 +81,7 @@ describe("the words the program takes", () => {
 		["a page over plain http", [...HOSTS, PAGE.replace("https", "http")]],
 		["a page with a port", [...HOSTS, PAGE.replace(".com", ".com:8443")]],
 		["a page with a user", [...HOSTS, PAGE.replace("//", "//ada@")]],
-		[
-			"a page that is no pull's",
-			[...HOSTS, "https://github.com/harbour/world"],
-		],
+		["a page that is no pull's", [...HOSTS, "https://github.com/harbour/quay"]],
 		["a page with more after its number", [...HOSTS, `${PAGE}/files`]],
 		["a page with a query", [...HOSTS, `${PAGE}?a=1`]],
 		["a pull numbered nothing", [...HOSTS, PAGE.replace("/7", "/0")]],
@@ -289,7 +286,7 @@ describe("posting a review another machine sent", () => {
 			{
 				page: PAGE,
 				host: "github.com",
-				repository: "harbour/world",
+				repository: "harbour/quay",
 				pull: "41",
 			},
 		]);

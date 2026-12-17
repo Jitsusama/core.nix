@@ -26,7 +26,7 @@ import {
 } from "../../../../../lib/core/review/posting/home/wire.ts";
 import type { HomeRoad, Ran } from "../../../../../lib/core/web/at-home.ts";
 
-const PAGE = "https://github.com/harbour/world/pull/7";
+const PAGE = "https://github.com/harbour/quay/pull/7";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 
 const DRAFT: HomeDraft = {
@@ -42,6 +42,12 @@ const POSTED: HomePosted = {
 	on: { by: "list" },
 	inBody: 0,
 };
+
+const ran = (code: number, stdout = "", stderr = ""): Ran => ({
+	code,
+	stdout,
+	stderr,
+});
 
 /** A node standing in for the machine's own: it answers each ask in turn. */
 function standIn(...answers: Ran[]) {
@@ -61,12 +67,6 @@ function standIn(...answers: Ran[]) {
 	};
 	return { road, asked, paused };
 }
-
-const ran = (code: number, stdout = "", stderr = ""): Ran => ({
-	code,
-	stdout,
-	stderr,
-});
 
 const BUSY = ran(
 	255,
@@ -333,9 +333,9 @@ describe("a change bound to the person's own machine", () => {
 		};
 		const change = {
 			provider: "github",
-			repo: { key: "github:harbour/world" },
+			repo: { key: "github:harbour/quay" },
 			id: "7",
-			label: "harbour/world#7",
+			label: "harbour/quay#7",
 		};
 
 		expect(home.capabilities.conversation?.fileLevelComments).toBe("never");

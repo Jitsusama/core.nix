@@ -19,7 +19,7 @@ const API_SAID =
 
 /** What `git` writes of a fetch refused the same way. */
 const GIT_SAID =
-	"remote: The repository owner has an IP allow list enabled, and 192.0.2.7 is not permitted to access this repository.\nfatal: unable to access 'https://github.com/harbour/world/': The requested URL returned error: 403";
+	"remote: The repository owner has an IP allow list enabled, and 192.0.2.7 is not permitted to access this repository.\nfatal: unable to access 'https://github.com/harbour/quay/': The requested URL returned error: 403";
 
 describe("a host refusing this machine by its address", () => {
 	it("is read from what its API says of a refused call", () => {

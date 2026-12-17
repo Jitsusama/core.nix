@@ -41,7 +41,7 @@ export interface PullSaid {
 	readonly signedIn: string | undefined;
 	/** Whether the signed-in account is asked to review it now. */
 	readonly asked: boolean;
-	/** Its repository's key, such as `github:harbour/world`. */
+	/** Its repository's key, such as `github:harbour/quay`. */
 	readonly repo: string;
 	/** The paths it touches, both places of a file it moves. */
 	readonly paths: () => Promise<readonly string[]>;

@@ -20,7 +20,7 @@ import {
 	type HomeDraft,
 } from "../../../../../lib/core/review/posting/home/wire.ts";
 
-const PAGE = "https://github.com/harbour/world/pull/7";
+const PAGE = "https://github.com/harbour/quay/pull/7";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const MOVED = "89abcdef0123456789abcdef0123456789abcdef";
 
@@ -39,7 +39,7 @@ const pull = (more: Partial<PullSaid> = {}): PullSaid => ({
 	author: "robin",
 	signedIn: "ada",
 	asked: false,
-	repo: "github:harbour/world",
+	repo: "github:harbour/quay",
 	paths: async () => ["app/shop.rb"],
 	...more,
 });
