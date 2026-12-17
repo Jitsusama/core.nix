@@ -93,7 +93,7 @@ export function shownOf(realm: string, own: Own): Shown {
 			why:
 				hypha === undefined
 					? took
-					: `${took}, and its hypha's README doesn't say a starter chose that realm for it`,
+					: `${took}, nor does its hypha's README say one chose it`,
 		};
 	}
 	if (hypha === undefined) return { shown: true };
