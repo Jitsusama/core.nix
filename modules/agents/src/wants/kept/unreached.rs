@@ -148,7 +148,8 @@ impl Stood {
     /// another session began under its address, which the loop says
     /// of the address (`anew`) or the keep found (`Kept::begun`), it
     /// stands `BACK_FOR_MS` from then, kept as an unheard session's
-    /// is, and goes saying so.
+    /// is, and goes saying so. One that is with the node stands
+    /// until the node says how its handing went (`with_the_node`).
     pub(super) fn yes_unasked(&mut self, anew: bool, now_ms: i64) -> Option<String> {
         if anew {
             self.awaits_another(now_ms);
@@ -158,11 +159,22 @@ impl Stood {
                 self.unheard = true;
                 return None;
             }
+            _ if self.with_the_node(now_ms) => return None,
             Some(_) if self.askers.2 == Went::AsBegan => TOOK_BEGUN,
             Some(_) => BEGUN,
             None => NO_MORE,
         };
         Some(self.yes_let_go(how, now_ms) + &self.unborne())
+    }
+
+    /// Whether that yes is with the node at `now_ms`, how its
+    /// handing went not heard yet. A session that reads a yes
+    /// raises its gate no more, and what it says next can be heard
+    /// before the node says it took the handing: the yes is let go
+    /// by nothing its session says until the node's word is heard,
+    /// or the time given it to come has passed.
+    pub(super) fn with_the_node(&self, now_ms: i64) -> bool {
+        self.yes_for_reach() && self.flying(now_ms)
     }
 
     /// Since when that yes waits on another session that began

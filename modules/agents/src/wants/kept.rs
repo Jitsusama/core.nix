@@ -715,7 +715,8 @@ impl Stood {
     /// thing again or stands quiet without it (`Kept::heard`). A
     /// yes to a gate kept for reach is let go there, with its line:
     /// its session, or another begun under its address, is heard and
-    /// raises that gate no more (`yes_asked_else`).
+    /// raises that gate no more (`yes_asked_else`), unless the yes
+    /// is with the node, whose word of it is heard first.
     fn said_beside(
         &mut self,
         record: &Value,
@@ -730,7 +731,7 @@ impl Stood {
             .or_else(|| things.iter().find(alike))
             .or(named);
         let Some(thing) = found else {
-            if self.yes_for_reach() {
+            if self.yes_for_reach() && !self.with_the_node(now_ms) {
                 return (false, Some(self.yes_asked_else(now_ms)));
             }
             set_beside(&mut self.record);
