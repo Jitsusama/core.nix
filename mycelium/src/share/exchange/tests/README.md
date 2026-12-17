@@ -15,8 +15,14 @@ an area, each a module of that `tests` that shares its helpers:
   of that README stays on it; a quest a person stopped sharing is
   shared again by no worker that names it; and a quest that keeps
   its documents home, as the line was kept or since, or names
-  another realm, or any where the machine records none, ends what
-  is served above.
+  another realm, or none as the line was kept or since, ends what
+  is served above, as one that names a realm does where the
+  machine records none.
+- `beside_record.rs`: a quest two workers of one maker were both
+  given, crossing between them over their own link with the maker
+  silent: what the maker's word of who writes it lets a worker
+  take, what is turned away and said once, what waits for the
+  maker to settle, and what never crosses so.
 - `emptied_then_written.rs`: what stands of a record's file a
   worker's writer emptied and wrote after, the two ends talking
   between the two. Home lets the empty copy be, laying nothing

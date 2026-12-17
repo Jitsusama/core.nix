@@ -2368,6 +2368,29 @@ describe("a sprouted session's start, where its seed names its hypha's id", () =
 		expect(words).not.toMatch(/was not used/u);
 	});
 
+	it("makes its hypha under that id where its words run as long as a cell's brief", async () => {
+		// Past the 4,000 characters a seed once held, and at the 8,192
+		// bytes a worker's node takes of a sprout's words.
+		const id = minted("KESTR1");
+		const brief = `brew the tea\n${"and say how it went. ".repeat(389)}`.slice(
+			0,
+			8192,
+		);
+		const { state, words } = await start({
+			words: brief,
+			id: "S1",
+			quest_as: id,
+			from: "TERN02",
+		});
+		expect(state.questId, "the id went with a seed dropped whole").toBe(id);
+		expect(questIds()).toEqual([id]);
+		const said = startsWords(words);
+		expect(said).toContain(`hypha ${id} is germinated and extended`);
+		expect(said, "the whole brief is said").toContain(
+			JSON.stringify(brief.trim()),
+		);
+	});
+
 	it("makes nothing, and says so, where a cell answers to that tag", async () => {
 		const id = minted("KESTR1");
 		const { state, words } = await start(

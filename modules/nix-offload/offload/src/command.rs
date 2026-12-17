@@ -991,12 +991,6 @@ mod tests {
         assert!(!left.exists(), "what it started went on");
     }
 
-    /// A command that says `one` on each stream, waits, then says `two` on
-    /// each and ends 4.
-    fn says_twice() -> Asked {
-        says_twice_once("sleep 3")
-    }
-
     /// A command that says `one` on each stream, then `two` on each once
     /// `waits` has ended, and ends 4.
     fn says_twice_once(waits: &str) -> Asked {
@@ -1189,12 +1183,11 @@ mod tests {
         );
         started_then_lost(&asked, "apart", folder.path(), "1");
         let mark = folder.path().to_string_lossy().into_owned();
-        let deadline = Instant::now() + Duration::from_secs(45);
-        while !carrying(&mark).is_empty() && Instant::now() < deadline {
-            // A look every tenth of a second, for the watch that ends it.
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        assert_eq!(carrying(&mark), Vec::<u32>::new(), "timeout's group ran on");
+        assert_eq!(
+            carrying_on(&mark),
+            Vec::<u32>::new(),
+            "timeout's group ran on"
+        );
         assert!(!left.exists(), "timeout's group ran on");
     }
 
@@ -1207,15 +1200,32 @@ mod tests {
         let asked = shell(
             1,
             format!(
-                "timeout 120 sh -c 'sleep 4; touch {}' & sleep 60",
+                "timeout 120 sh -c 'sleep 60; touch {}' & sleep 60",
                 left.display()
             ),
         );
         let (status, _, stderr) = ran(&asked, folder.path());
         assert!(stderr.contains("ran past 1 s"), "{stderr}");
         assert_ne!(status, Some(0), "one cut off passed");
-        std::thread::sleep(Duration::from_secs(5));
+        let mark = folder.path().to_string_lossy().into_owned();
+        assert_eq!(
+            carrying_on(&mark),
+            Vec::<u32>::new(),
+            "timeout's group ran on"
+        );
         assert!(!left.exists(), "timeout's group ran on");
+    }
+
+    /// The processes whose words still hold `mark` once each has had 45 s
+    /// to end, looked for every tenth of a second: none where what ends
+    /// them reached them all, however long the host took over it.
+    #[cfg(target_os = "linux")]
+    fn carrying_on(mark: &str) -> Vec<u32> {
+        let deadline = Instant::now() + Duration::from_secs(45);
+        while !carrying(mark).is_empty() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        carrying(mark)
     }
 
     /// The processes whose words hold `mark`, this test's own aside.
@@ -1268,9 +1278,13 @@ mod tests {
         }
     }
 
-    /// ssh as a builder answers whose first link is lost 1.5 s in, once
-    /// what it ran has started: it ends what followed the run and exits
-    /// 255, leaving the run itself going. Every link after holds. Each
+    /// ssh as a builder answers whose first link is lost once the run it
+    /// started says it has reached its wait, by the file `reached` beside
+    /// this: it ends what followed the run, lets the run on by a line to
+    /// the pipe `held-back` and exits 255, so the run is still going as
+    /// its link is lost however busy the host. A run that never reaches
+    /// its wait loses its link a minute in all the same, so nothing is
+    /// left looking for ever. Every link after holds. Each
     /// runs in a session of its own, as sshd gives one, since what `far`
     /// wraps a command in ends its own group as it goes; and each is
     /// waited on, as sshd does, since a shell left a zombie still answers
@@ -1286,8 +1300,14 @@ echo "$last" >> "$here/sent"
 if [ ! -e "$here/lost-once" ]; then
   : > "$here/lost-once"
   setsid sh -c "$last" & follower=$!
-  sleep 1.5
+  looks=0
+  until [ -e "$here/reached" ] || [ "$looks" -ge 600 ]; do
+    sleep 0.1
+    looks=$((looks + 1))
+  done
   kill -KILL -"$follower"
+  wait "$follower" 2>/dev/null
+  echo go > "$here/held-back"
   exit 255
 fi
 setsid sh -c "$last"
@@ -1346,6 +1366,11 @@ exit $?
         // Copied in, since a test forking as this one wrote it would keep
         // it open for writing, and running it then is refused as busy.
         crate::testing::executable(&ssh, LOSES_FIRST_LINK);
+        // Held open here to the end, so the line that lets the run on is
+        // taken at once and kept for it.
+        let (_go, waits) = held_back(folder.path());
+        let reached = folder.path().join("reached");
+        let waits = format!(": > {}; {waits}", reached.display());
         let (out, err) = (Kept::default(), Kept::default());
         let (printed, mut erred) = (out.clone(), err.clone());
         let scratch = folder.path().join("scratch");
@@ -1366,7 +1391,7 @@ exit $?
                 pause: Duration::from_millis(100),
             };
             let sending = Sending {
-                command: command("", &says_twice(), "relinked"),
+                command: command("", &says_twice_once(&waits), "relinked"),
                 bundle: None,
             };
             let to_out = move || Box::new(printed.clone()) as Box<dyn Write + Send>;

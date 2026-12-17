@@ -8,9 +8,10 @@
 # narinfo names only at a later run, once its seconds have passed, and
 # never one a narinfo names again; asks the store nothing; and takes
 # nothing where names have been kept for less than its hours or never,
-# no main was handed on for within them, none names anything of the
-# folder, the command fails, what it keeps can't be read or another run
-# holds what was handed on.
+# no main was first handed on for within them, as none is where a keeper
+# has stopped and a gate hands on for an old base, none names anything
+# of the folder, the command fails, what it or a run that hands on keeps
+# can't be read or another run holds what was handed on.
 #
 #   bash share-built-bound-test.sh SHARE-BUILT
 set -euo pipefail
@@ -57,14 +58,14 @@ pack() {
 
 # Lays what the runs that hand on kept, and the folder, anew. They have
 # kept names for twenty-five hours, more than any run's. A run for a
-# main, now, named a package, a source, a deeper package and a check, as
-# what each path's name opens with; a run for another main, thirteen
-# hours ago, named one more. The folder holds, packed, the package, the
-# source and the deeper one; the older main's; one no main names; one no
-# main names whose nar is the package's own; a narinfo of the check's,
-# which the main names, whose nar is gone; a nar no narinfo names; and
-# what nix lays beside them, which is no narinfo or nar. No run before
-# it asked the store.
+# main, now, its first, named a package, a source, a deeper package and
+# a tool, as what each path's name opens with; a run for another main,
+# thirteen hours ago, named one more. The folder holds, packed, the
+# package, the source and the deeper one; the older main's; one no main
+# names; one no main names whose nar is the package's own; a narinfo of
+# the tool's, which the main names, whose nar is gone; a nar no narinfo
+# names; and what nix lays beside them, which is no narinfo or nar. No
+# run before it asked the store.
 lay() {
   local now
   [ ! -e at/asked ] || fail "a run that bounds asked the store, as the file at/asked holds"
@@ -73,7 +74,8 @@ lay() {
   now=$(date +%s)
   printf '%s\n' "$now a" "$now d" "$now e" "$now g" "$((now - 46800)) y" \
     > state/share-built/named
-  printf '%s\n' "$now $main" "$((now - 46800)) $past" > state/share-built/named-for
+  printf '%s\n' "$now $main $now" "$((now - 46800)) $past $((now - 46800))" \
+    > state/share-built/named-for
   printf '%s\n' "$((now - 90000))" > state/share-built/named-since
   pack a-package-out a1 3 '2026-12-16 17:00Z'
   pack e-source e1 1 '2026-12-16 17:00Z'
@@ -81,7 +83,7 @@ lay() {
   pack y-past-out y1 3 '2026-12-16 18:02Z'
   pack x-old-out x1 2 '2026-12-16 15:59:44Z'
   pack z-shares-out a1 3 '2026-12-16 16:30Z'
-  pack d-uses-out d1 1 '2026-12-16 16:30Z'
+  pack d-tool-out d1 1 '2026-12-16 16:30Z'
   rm folder/nar/d1.nar.xz
   truncate -s 1M folder/nar/o1.nar.xz
   printf 'StoreDir: %s\n' "$store" > folder/nix-cache-info
@@ -199,11 +201,28 @@ says 0 "took nothing: no run that hands on has kept here what a main names$" \
 [ "$stands" = "$whole" ] || fail "the folder changed though no names are kept: $stands"
 
 lay
-sed -i "s/^[0-9]* $main\$/1 $main/" state/share-built/named-for
+sed -i "s/^[0-9]* $main .*\$/1 $main 1/" state/share-built/named-for
 run --bound "$folder" -- take
-says 0 "took nothing: this handed on for no main in the last 12 h$" \
+says 0 "took nothing: this first handed on for no main in the last 12 h$" \
   "a store whose keeper has stopped was emptied rather than left"
 [ "$stands" = "$whole" ] || fail "the folder changed though no main was handed on for: $stands"
+
+# The keeper has stopped, and a gate handed on just now for its base, a
+# main this first handed on for long ago.
+lay
+sed -i "s/^\([0-9]*\) $main .*\$/\1 $main 1/" state/share-built/named-for
+run --bound "$folder" -- take
+says 0 "took nothing: this first handed on for no main in the last 12 h$" \
+  "a gate that handed on for an old base had a stopped keeper's store taken from"
+[ "$stands" = "$whole" ] || fail "the folder changed though no main was new: $stands"
+
+# A line a run of before first times kept holds the last alone, which
+# reads as the first as well.
+lay
+sed -i "s/^\([0-9]*\) $main .*\$/\1 $main/" state/share-built/named-for
+run --bound "$folder"
+says 0 "would take 4 narinfos and 3 nars of $folder, 6 MiB" \
+  "a main kept with its last time alone wasn't read as handed on for then"
 
 lay
 rm folder/[adeg].narinfo
@@ -221,6 +240,16 @@ says 0 "took nothing: a step of its own ended [0-9]* at line [0-9]*$" \
   "share-built didn't say a step of its own failed"
 [ "$stands" = "$whole" ] || fail "the folder changed though a step had failed: $stands"
 
+# Nor can what the runs that hand on kept, each in its turn.
+for kept in named named-for named-since; do
+  lay
+  rm "state/share-built/$kept"
+  mkdir "state/share-built/$kept"
+  run --bound "$folder" -- take
+  says 0 "took nothing: " "share-built didn't say it took nothing where $kept can't be read"
+  [ "$stands" = "$whole" ] || fail "the folder changed though $kept can't be read: $stands"
+done
+
 # This shell holds the lock a run that hands on holds, for as long as the
 # run that bounds waits for it.
 lay
@@ -228,8 +257,8 @@ exec 7> state/share-built/lock
 flock 7
 SHARE_BUILT_WITHIN=1 run --bound "$folder" -- take
 exec 7>&-
-says 0 "took nothing: another share-built hands this store's outputs on, and didn't end \
-within 1 s$" \
+says 0 "took nothing: another share-built hands on or bounds this store's outputs, and \
+didn't end within 1 s$" \
   "share-built took while another run held what was handed on"
 [ "$stands" = "$whole" ] || fail "the folder changed while another run held the lock: $stands"
 

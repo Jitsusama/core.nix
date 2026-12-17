@@ -106,6 +106,7 @@ import {
 import { askedReport, type CostDetails, HELD_ELSEWHERE } from "./reports.ts";
 import { noteLoad, recordTurn } from "./resources.ts";
 import { recordWhoServed } from "./served.ts";
+import { withShed } from "./shed-said.ts";
 import { settlingAfter } from "./unread.ts";
 
 /** Where each session's per-turn resource figures are kept. */
@@ -178,7 +179,11 @@ const QUERY_GUIDE =
 	"resume_ms); spend_elsewhere (one row per session and day on another " +
 	"machine, as it said on the mesh: machine, quest, model, turns, cost, " +
 	"last_heard; never in turn_facts). Tables: turns, tool_calls, " +
-	"dropped_calls, sessions. " +
+	"dropped_calls, sessions, calls_shed. Where a shedding has run, calls " +
+	"past 30 days are gone, calls_shed keeping how many of each tool a " +
+	"day held, and turns past 60 days stand as one row a day, session, " +
+	"model and kind whose rolled says how many it sums: count " +
+	"turns as SUM(COALESCE(rolled, 1)). " +
 	"SELECT name, sql FROM sqlite_master shows every definition. " +
 	"Timestamps are ISO 8601 strings, so compare them as text. Costs are " +
 	"at the prices pi put on each request. A query past 5,000 rows is " +
@@ -721,7 +726,9 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			if (reported) return reported;
 
 			const total = await opened.total();
-			const sections = [formatTotal(total)];
+			const sections = [
+				withShed(formatTotal(total), await opened.shedMarks(), "turns"),
+			];
 			let slices: readonly CostSlice[] = [];
 			const dimension = params.by === BUDGET ? undefined : params.by;
 			if (params.by === BUDGET) {

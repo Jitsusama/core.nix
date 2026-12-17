@@ -1532,6 +1532,58 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    /// A true read of a landing its session withdrew stays a read: his
+    /// record says what he did, and the withdrawal stands beside it,
+    /// whichever came first.
+    #[test]
+    fn a_landing_withdrawn_and_read_is_kept_as_both_in_either_order() {
+        let folder = std::env::temp_dir().join(format!("agents-both-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let mut read = Reading::default();
+        let held: HashSet<String> = ["withdrawn first", "read first"].map(str::to_owned).into();
+        let served: HashSet<&str> = ["withdrawn first", "read first"].into();
+        assert!(
+            read.withdraw(&[("withdrawn first".to_owned(), 7)], &held),
+            "a landing its session withdrew wasn't told as newly kept"
+        );
+        assert!(
+            read.mark(
+                &["withdrawn first".into(), "read first".into()],
+                9,
+                (&served, &held)
+            ),
+            "his read of a landing withdrawn before it wasn't told as a new read"
+        );
+        assert!(
+            read.withdraw(&[("read first".to_owned(), 11)], &held),
+            "a withdrawal of a landing he had read wasn't told as newly kept"
+        );
+        let both = (
+            BTreeMap::from([
+                ("read first".to_owned(), Some(9)),
+                ("withdrawn first".to_owned(), Some(9)),
+            ]),
+            BTreeMap::from([
+                ("read first".to_owned(), 11),
+                ("withdrawn first".to_owned(), 7),
+            ]),
+        );
+        assert_eq!(
+            (read.at.clone(), read.withdrawn.clone()),
+            both,
+            "a landing withdrawn and read isn't kept as both, each at its own time: his \
+             read took the withdrawal's place, or the withdrawal his read's"
+        );
+        let path = folder.join("agents").join("landed.json");
+        read.write(&path).expect("written");
+        assert_eq!(
+            Reading::read(&path),
+            Some(read),
+            "a landing kept as both isn't read back as both"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
     #[test]
     fn what_the_launcher_kept_of_joels_reading_is_taken_once() {
         let shells = std::env::temp_dir().join(format!("agents-shells-{}", std::process::id()));
