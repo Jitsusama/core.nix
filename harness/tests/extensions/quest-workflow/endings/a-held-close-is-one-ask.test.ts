@@ -137,8 +137,9 @@ describe("a close held on a row, tried again while the row stands", () => {
 		expect(row(), "its start, its words or its count moved").toEqual(was);
 		expect(held).toContain("The retire is held on a row in their launcher");
 		expect(held).toContain(
-			"It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it.",
+			"It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it. If it stops being wanted,",
 		);
+		expect(held).toContain('take it back with the away tool (withdraw: "');
 	});
 
 	it("keeps its row, its start and its first words where a conclude says another reason", async () => {
