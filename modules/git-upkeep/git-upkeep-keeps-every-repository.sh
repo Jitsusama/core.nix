@@ -46,13 +46,19 @@
 # at work too, within its minute, with none of that time run down by
 # a pause of the job, and once its
 # memory pressure passes 1.00, and still writes its line when a stop
-# ends what it runs beside git; and it refuses a wrong call. The last
+# ends what it runs beside git; and it refuses a wrong call. A program
+# it is given with --unless is asked before git starts in a repository,
+# and one that doesn't end 1, or not in its time, bars that repository
+# and the rest: the run says so and ends 75, with no mark laid or
+# lifted unless it failed as well. The last
 # cases run a stand-in for git, which waits until it is stopped.
 #
 # Long because its cases share one repository of 15,000 loose objects,
 # made once and copied for each, and the stand-ins for git.
 #
-# Usage: git-upkeep-keeps-every-repository.sh UPKEEP GIT
+# Usage: git-upkeep-keeps-every-repository.sh UPKEEP GIT [APART]
+# APART is a folder that may lie on another disk than the temporary
+# folder's, for the case that needs one.
 set -euo pipefail
 
 upkeep=$1
@@ -133,7 +139,9 @@ for number in {1..15000}; do
 done
 "${git}" -C "${template}" add .
 "${git}" -C "${template}" -c maintenance.auto=false -c gc.auto=0 commit -q -m "Fifteen thousand files"
-rm -f "${template}"/file-*
+# find and not rm with their names: fifteen thousand paths are more
+# than a Mac hands one program.
+find "${template}" -maxdepth 1 -name 'file-*' -delete
 cluttered() {
 	mkdir -p "${1%/*}"
 	cp -r "${template}" "$1"
@@ -563,6 +571,96 @@ holds "${root}/big/.git" "${untouched}" "on a disk short of room"
 says "without room on the disk: 1;" "a disk short of room"
 says "${root}/big/.git with 0 packs and 15002 loose, since its disk has " "a disk short of room"
 
+# A program given to --unless is asked just before git starts in a
+# repository and lets it only by ending 1. One that ends 0 bars that
+# repository and the rest, which aren't asked about: the run says so,
+# keeps its line, ends 75 and neither lays a failure's mark nor lifts
+# the old one that lies there.
+root=${here}/barred
+cluttered "${root}/a-third"
+cluttered "${root}/m-second"
+cluttered "${root}/z-first"
+cat >"${here}/free" <<EOF
+#!${BASH}
+echo asked >>"${here}/free-asked"
+pwd >"${here}/free-stood"
+exit 1
+EOF
+cat >"${here}/busy-at-the-second" <<EOF
+#!${BASH}
+echo asked >>"${here}/busy-asked"
+asked=\$(wc -l <"${here}/busy-asked")
+((asked < 2)) || exit 0
+exit 1
+EOF
+printf '#!%s\nexit 3\n' "${BASH}" >"${here}/cant-tell"
+printf '#!%s\nexec sleep infinity\n' "${BASH}" >"${here}/hung"
+printf '#!%s\necho began >"%s"\nexec sleep infinity\n' "${BASH}" "${here}/bar-began" >"${here}/slow-bar"
+chmod +x "${here}/free" "${here}/busy-at-the-second" "${here}/cant-tell" "${here}/hung" "${here}/slow-bar"
+touch -d '21 hours ago' "${state}/failed"
+run --unless "${here}/free" --unless "${here}/busy-at-the-second" "${git}" "${state}" --keep "${root}" 2
+ended 75 "a bar met at the second repository"
+# A bar is started from /, as git is, and not from the state folder.
+[[ $(<"${here}/free-stood") == / ]] || fail "a bar was started from $(<"${here}/free-stood"), not from /"
+holds "${root}/z-first/.git" "1 packs, 0 loose" "before a bar was met"
+holds "${root}/m-second/.git" "${untouched}" "where a bar was met"
+holds "${root}/a-third/.git" "${untouched}" "after a bar was met"
+says "barred by busy-at-the-second after 1 of them;" "a bar met at the second repository"
+says "${root}/m-second/.git with 0 packs and 15002 loose, since busy-at-the-second barred git from starting" "a bar met at the second repository"
+says_not "failed run:" "a bar met at the second repository"
+asked=$(wc -l <"${here}/free-asked")
+[[ ${asked} == 2 ]] || fail "the first of two bars was asked ${asked} times over two repositories git came to, not twice"
+asked=$(wc -l <"${here}/busy-asked")
+[[ ${asked} == 2 ]] || fail "the bar that was met was asked ${asked} times, not twice, so the rest were asked about"
+[[ -e ${state}/failed ]] || fail "a run a bar ended lifted a failure's mark, as only one that went well may"
+rm -f "${state}/failed"
+tail -n 1 "${state}/lines" | grep -qF "barred by busy-at-the-second after 1 of them;" || fail "a run a bar ended kept no line saying so"
+
+# One that can't tell bars as one that says so does, and so does one
+# that doesn't answer in its time.
+run --unless "${here}/cant-tell" "${git}" "${state}" --keep "${root}" 2
+ended 75 "a bar that can't tell"
+says "barred by cant-tell, which ended 3 after 0 of them;" "a bar that can't tell"
+UPKEEP_BAR_AT_MOST=1 run --unless "${here}/hung" "${git}" "${state}" --keep "${root}" 2
+ended 75 "a bar that doesn't answer"
+says "barred by hung, which didn't answer in 1 s after 0 of them;" "a bar that doesn't answer"
+holds "${root}/m-second/.git" "${untouched}" "behind a bar that doesn't answer"
+[[ ! -e ${state}/failed ]] || fail "a run a bar ended laid a failure's mark"
+
+# A look starts no git, so it asks none.
+rm -f "${here}/free-asked"
+run --look --unless "${here}/free" "${git}" "${state}" --keep "${root}" 2
+ended 0 "a look given a bar"
+[[ ! -e ${here}/free-asked ]] || fail "a look asked a bar, though it starts no git"
+
+# A stop while a bar is asked ends the program asked, and is said as
+# the stop it is, not as a bar.
+"${upkeep}" --unless "${here}/slow-bar" "${git}" "${state}" --keep "${root}" 2 >"${here}/said" 2>&1 &
+program=$!
+for _ in {1..600}; do
+	[[ ! -e ${here}/bar-began ]] || break
+	sleep 0.1
+done
+[[ -e ${here}/bar-began ]] || fail "the bar hadn't been asked a minute after the program started"
+kill -TERM "${program}"
+status=0
+wait "${program}" || status=$?
+ended 143 "a TERM while a bar is asked"
+says "stopped by TERM after 1 of them;" "a TERM while a bar is asked"
+says_not "barred by" "a TERM while a bar is asked"
+
+# A run a bar ended that failed in a repository before it fails, says
+# both and lays its mark.
+state_apart
+echo '[broken' >>"${root}/z-first/.git/config"
+rm -f "${here}/busy-asked"
+run --unless "${here}/busy-at-the-second" "${git}" "${state}" --keep "${root}" 2
+ended 1 "a bar met after a repository git failed in"
+says "git-upkeep: failed run: repositories found: 3 in " "a bar met after a repository git failed in"
+says "barred by busy-at-the-second after 1 of them;" "a bar met after a repository git failed in"
+grep -qF "failed in 1 (${root}/z-first/.git: git ended " "${state}/failed" || fail "a run a bar ended laid no mark for the repository git failed in before it"
+state=${here}/state
+
 # git failing in one repository fails the run, which still keeps the
 # next: the listing hands the last name over first, so the broken one
 # comes before the sound one.
@@ -788,11 +886,22 @@ state=${here}/state
 
 # A lock on another disk than the state folder's, where the probe
 # proves nothing of lsof, counts as held. The builder's shared memory
-# is such a disk; where there is none, the case is passed by and said.
-shared=$(stat -c %d /dev/shm 2>/dev/null) || shared=
+# is such a disk on Linux. A Mac has none, and its store is a volume of
+# its own: so there it is APART, a folder in the store, where the Mac
+# builds outside the store's volume, and its temporary folder where it
+# builds inside it. Where none is another disk than this test's, the
+# case fails.
 mine=$(stat -c %d "${here}")
-if [[ -n ${shared} && -w /dev/shm && ${shared} != "${mine}" ]]; then
-	apart=$(mktemp -d /dev/shm/git-upkeep-apart.XXXXXX)
+other_disk=
+for disk in /dev/shm "${3:-}" /private/tmp; do
+	[[ -n ${disk} && -d ${disk} && -w ${disk} ]] || continue
+	its=$(stat -c %d -- "${disk}" 2>/dev/null) || continue
+	[[ ${its} != "${mine}" ]] || continue
+	other_disk=${disk}
+	break
+done
+if [[ -n ${other_disk} ]]; then
+	apart=$(mktemp -d "${other_disk}/git-upkeep-apart.XXXXXX")
 	trap 'chmod -R u+rwx -- "${here}" 2>/dev/null || true; rm -rf -- "${here}" "${apart}" || true' EXIT
 	state=${apart}/state
 	root=${here}/another-disk
@@ -1172,6 +1281,12 @@ ended 64 "a setting that is no count"
 says "UPKEEP_SETTLES_IN is a whole number, not 'soon'" "a setting that is no count"
 run "${here}/no-git" "${state}" --keep "${here}" 2
 ended 66 "a git that isn't there"
+run --unless
+ended 64 "an --unless with no program"
+run --unless free "${git}" "${state}" --keep "${here}" 2
+ended 64 "a bar that is no whole path"
+run --unless "${here}/no-bar" "${git}" "${state}" --keep "${here}" 2
+ended 66 "a bar that isn't there"
 run --help
 ended 0 "--help"
-says "Usage: git-upkeep [--look] GIT STATE" "--help"
+says "Usage: git-upkeep [--look] [--unless PROGRAM]..." "--help"

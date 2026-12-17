@@ -282,6 +282,40 @@ inside the harness's fence writes both through its GitHub door, which
 carries that one status (`tools/merge-net/src/ready/stamped.rs`,
 `modules/pi/github-door/src/judge.rs`).
 
+A later ask of a head whose status is a yes that names its main reads
+that main back, and keeps the yes with nothing built or weighed where
+main has since moved no path the head moves, or only pages among them
+that git joins clean (`tools/merge-net/src/ready/pull/still.rs`). A page
+here ends in `.md`, still stands on main, is none of `AGENTS.md`,
+`AGENTS.override.md`, `CLAUDE.md` and `SKILL.md`, is not
+`docs/glossary.md`, lies under no folder named `tests`, and is named by
+no line of code in what the head and main make joined: a quoted path
+after `include_str`, `include_bytes` or `readFile` that leads to it from
+the naming file's folder, or a path written out from the tree's top,
+from a folder above the naming file, or from that file's folder by `./`
+or `..` (`tools/merge-net/src/ready/pull/still/page.rs`). A page in a
+crate or under `harness/` is one, where a yes that stands past a move of
+main within one ask takes neither. A path main holds as the head's merge
+base did is no move. The yes is said in one line with both mains and the
+pages, kept as any answer is, and the status is left naming the main the
+head was weighed at. It comes after the refusals that cost nothing: a
+head main holds, one that crosses main, a pull request held, a file on
+the person's side nobody read; and a critical finding a round left since
+still refuses. Anything else has the head weighed as before, told which
+path it was or what else.
+
+What that gives up: the status is taken at its word, and any login that
+may push can write one, so a yes written with no ask stands here too.
+The checks that judge the whole tree are not built, as they are at every
+merge a head is weighed for: a held count whose room other merges took
+since the yes is crossed by the head that stands on it, and the net says
+so after. A page a program reads by a path the search can't see, one
+built from parts or a folder read whole, lands joined and unread until
+main's own run, and one revert cures it. Main's other moves are asked
+nothing, a lock or the flake's own file among them. A yes of any age
+stands, and a pull request made a draft since the yes isn't marked ready
+again.
+
 A head that moves a file under `mycelium/` merges on its writers' gate as
 well: main's copy of `mycelium/scripts/writers-gate.sh`, run at the head
 with no tip on a machine lent for builds. `ready` reads the folder that run

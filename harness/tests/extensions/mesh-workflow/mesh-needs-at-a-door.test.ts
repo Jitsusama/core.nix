@@ -146,8 +146,11 @@ describe("sending to a need on a worker machine", () => {
 		);
 		const [door, ...args] = readFileSync(standIn.asked, "utf8").split("\n");
 		expect(door).toBe(join(fixture.root, "run", "mycelium", "work.sock"));
-		expect(args.slice(0, 4)).toEqual(["sprout", "-o", "json", "--"]);
-		expect(args[4]).toMatch(
+		expect(args.slice(0, 3)).toEqual(["sprout", "-o", "json"]);
+		// The id its hypha is made under, so its lane is handed its seed.
+		expect(args[3]).toMatch(/^--quest-as=QEST-\d{8}-[A-Z0-9]{6}$/);
+		expect(args[4]).toBe("--");
+		expect(args[5]).toMatch(
 			/^A need no live cell holds started this session \(need 7M6JKG\//,
 		);
 		expectSentToNobody();

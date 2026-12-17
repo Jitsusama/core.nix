@@ -299,18 +299,13 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
     if let Some(said) = ready::built::older_than(main) {
         return Ok(ready::handed::on(commit, main, &said));
     }
-    ready::stands::forewarn(commit);
-    if let Some(crosses) = ready::pull::crosses::crossing(Path::new("."), commit, main)? {
-        eprintln!("merge-net: {crosses}");
+    let stood = ready::stands::forewarn(commit);
+    if let Some(refused) = ready::pull::refused(Path::new("."), commit, main)? {
+        eprintln!("merge-net: {refused}");
         return Ok(ExitCode::FAILURE);
     }
-    if let Some(held) = ready::pull::held::told(commit, main)? {
-        eprintln!("merge-net: {held}");
-        return Ok(ExitCode::FAILURE);
-    }
-    if let Some(unread) = ready::pull::his_side::told(Path::new("."), commit, main)? {
-        eprintln!("merge-net: {unread}");
-        return Ok(ExitCode::FAILURE);
+    if let Some(still) = ready::pull::still::stands(commit, main, &stood) {
+        return Ok(still);
     }
     let on_main = |base: &str| holds(base, main);
     if !holds(main, commit) {
