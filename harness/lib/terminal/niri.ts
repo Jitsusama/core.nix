@@ -1,21 +1,20 @@
 /**
- * Opening a window on its orchestrator's workspace, in its order, under
- * niri.
+ * Opening a window on the workspace of a window it belongs with, in
+ * title order, under niri.
  *
  * niri puts a new window on the workspace that is focused, so a session
- * an orchestrator starts while Joel looks at another workspace opened
- * on his, not the orchestrator's (Joel, 7 November: "orchestrators
- * starting up sessions on their same computer ... can default to
- * targetting their own workspace"); and on 7 November he woke to 21
- * windows on another orchestrator's workspace, "giving me intense
- * anxiety" (P9R1KI [871f8a4f]).
+ * another starts while Joel looks at another workspace opened on his,
+ * not the starter's (Joel, 7 November, asked that one starting sessions
+ * on its own computer target its own workspace); and on 7 November he
+ * woke to 21 windows on a workspace they didn't belong on, "giving me
+ * intense anxiety" (P9R1KI [871f8a4f]).
  *
  * The workspace is the one holding a window the caller names by title,
- * the first of them found: the session's orchestrator's, then its own,
- * then the asker's. Only one window of a title counts, since two would
- * leave it a guess. Within it, the orchestrator's window stays first
- * and its sessions follow by title, so the new one is given the column
- * after the last that sorts before it.
+ * the first of them found: the session's own last window, then the
+ * asker's. Only one window of a title counts, since two would leave it
+ * a guess. Within it, windows stand by title, so the new one is given
+ * the column after the last that sorts before it. No window is kept
+ * first: until 16 December a marked hypha's session's was.
  *
  * Core's niri takes a one-shot ask, `OpenNextWindowOn`, naming an app
  * id, a workspace and a column: the next window of that app id opens
@@ -30,7 +29,7 @@
  * It never opens on the workspace Joel is looking at. When the window
  * it belongs with is there, or none is found, it opens on an empty
  * workspace instead, his screen's first: on 15 November at 21:03 a
- * spawn opened beside its orchestrator, on the workspace he was at
+ * spawn opened beside the session above it, on the workspace he was at
  * (WCJQSG [200a60a9]), and at 18:44 one with nothing to sit beside
  * opened on his Chrome workspace. Only when niri lists no empty one
  * away from him does it open where niri puts it.
@@ -199,18 +198,14 @@ export function workspaceTitled(
 
 /**
  * The column, from 1, a window titled `title` takes on `workspace`: the
- * one after the last column that comes before it, which is the window
- * titled `first` (its orchestrator's) and any whose title sorts before
- * its own. A column is known by the title of its first window. The
- * window titled `first` itself goes first.
+ * one after the last column whose title sorts before its own. A column
+ * is known by the title of its first window.
  */
 export function columnFor(
 	windows: readonly NiriWindow[],
 	workspace: number,
 	title: string,
-	first?: string,
 ): number {
-	if (title === first) return 1;
 	const titles = new Map<number, string>();
 	for (const one of windows) {
 		if (one.workspace !== workspace || one.column === undefined) continue;
@@ -218,8 +213,7 @@ export function columnFor(
 	}
 	let after = 0;
 	for (const [column, held] of titles) {
-		const before =
-			held === first || (held !== title && held.localeCompare(title) < 0);
+		const before = held !== title && held.localeCompare(title) < 0;
 		if (before && column > after) after = column;
 	}
 	return after + 1;
@@ -246,11 +240,9 @@ export function classOfItsOwn(pid = process.pid): string {
 export interface WindowPlace {
 	/**
 	 * Titles of windows whose workspace it opens on, the first found
-	 * alone deciding: its orchestrator's, then its own, then the asker's.
+	 * alone deciding: the session's own last, then the asker's.
 	 */
 	readonly beside: readonly string[];
-	/** The title of the window kept first there: its orchestrator's. */
-	readonly first?: string;
 	/** The title the new window will carry, which orders it. */
 	readonly title?: string;
 }
@@ -306,7 +298,7 @@ export async function placeWindow(
 	const moved = away !== undefined ? { away: true as const } : {};
 	const column =
 		place.title !== undefined && away === undefined
-			? columnFor(windows, workspace, place.title, place.first)
+			? columnFor(windows, workspace, place.title)
 			: undefined;
 	const ask = (at?: number) =>
 		niri({
