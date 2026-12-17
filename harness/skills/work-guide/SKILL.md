@@ -81,14 +81,17 @@ holds it rather than keeping a record of its own. The one thing
 it will not do there is `release`: the hypha gives its trees
 back with `hypha tree-release`.
 
-**Holding one tree means you can stop naming it.** Every action
-but `tree`, `snapshot` and `trees` works on a held tree, and
-when exactly one is held it is used without being asked for.
-Hold two and it becomes a question, naming both: these actions
-commit, push and replay, and there is no statement anywhere of
-which of the two you meant. An explicit `tree:` is never
-second-guessed, so a typo is reported rather than redirected to
-whatever else is open.
+**One worktree of your own means you can stop naming it.** Every
+action but `tree`, `snapshot` and `trees` works on a held tree,
+and when this session asked for exactly one worktree with
+`work tree` it is used without being named, whatever else the
+machine holds. Ask for two and it becomes a question, naming
+both: these actions commit, push and replay, and there is no
+statement anywhere of which of the two you meant. A snapshot, a
+carried tree, a hypha's tree and another session's are always
+named: none is acted on by saying nothing. An explicit `tree:`
+is never second-guessed, so a typo is reported rather than
+redirected to whatever else is open.
 
 **A repo it can only reach by remote is refused.** There has to
 be a checkout on disk, and if there is not, the refusal names the

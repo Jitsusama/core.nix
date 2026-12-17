@@ -3,7 +3,9 @@
 # beside them alone. Each runs the patched pi.
 {
   lib,
+  onLinux,
   pkgs,
+  self,
   ...
 }:
 let
@@ -18,6 +20,19 @@ let
       ./pi-windowed-forks-nothing-unattended.mjs
       ./pi-windowed-begins-only-where-named.mjs
     ];
+  };
+  # The harness built whole, for no commit, as its own check builds it.
+  harness = self.lib.harnessAt {
+    commit = null;
+    committed = null;
+  };
+  # pi as a session on a machine that takes the harness as a path runs it:
+  # the windowed build of the pi the harness was made ahead with, on the
+  # harness's node.
+  sessionPi = import ./. {
+    pkgs = pkgs // {
+      pi-coding-agent = harness.pi;
+    };
   };
 in
 {
@@ -67,6 +82,46 @@ in
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
           ${./pi-windowed-reads-left-out-entries-light.mjs} \
           ${windowedPi}/lib/node_modules/pi-monorepo
+        touch $out
+      '';
+
+  # A windowed pi evaluates each module a keyed package's extensions reach
+  # once for the package, as a host's does, and a reload reads every file
+  # afresh: the host's loader patches, which the windowed build takes as
+  # they stand, hold over the windowed patches too. The host's own two
+  # tests of them, run on the windowed build, with the helper they import
+  # beside them.
+  pi-windowed-shares-keyed-modules =
+    let
+      tests = lib.fileset.toSource {
+        root = ../tests;
+        fileset = lib.fileset.unions [
+          ../tests/hosted-keyed-packages.mjs
+          ../tests/pi-hosted-keyed-late-imports.mjs
+          ../tests/pi-hosted-shares-keyed-modules.mjs
+        ];
+      };
+    in
+    pkgs.runCommandLocal "pi-windowed-shares-keyed-modules" { } ''
+      HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+        ${tests}/pi-hosted-shares-keyed-modules.mjs ${windowedPi}/lib/node_modules/pi-monorepo
+      HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+        ${tests}/pi-hosted-keyed-late-imports.mjs ${windowedPi}/lib/node_modules/pi-monorepo
+      touch $out
+    '';
+}
+// onLinux {
+  # A session's pi takes what the harness's build made ahead for its
+  # loader: started on a copy of it dated long ago, it loads every
+  # extension and writes nothing there. The harness's build holds this of
+  # plain pi alone, and the loader a session runs is the host's patched
+  # one, so a patch that came to keep what it turns under another name
+  # would have every start turn the whole harness again, unsaid.
+  pi-windowed-takes-what-was-made-ahead =
+    pkgs.runCommandLocal "pi-windowed-takes-what-was-made-ahead" { }
+      ''
+        ${lib.getExe pkgs.bash} ${./pi-windowed-takes-what-was-made-ahead.sh} \
+          ${sessionPi}/bin/pi ${harness}
         touch $out
       '';
 }

@@ -82,7 +82,7 @@ import {
 } from "./room-store.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
-import { standSparse } from "./sparse.ts";
+import { openWhereStood, standSparse } from "./sparse.ts";
 import { standsAs } from "./stands-as.ts";
 import { markedFor, markFolder } from "./tree-mark.ts";
 import { topLaid } from "./tree-top.ts";
@@ -249,6 +249,11 @@ export async function roomTree(
 			: await standSparse(git.run, tree.sparse)) ??
 		(await settled(exec, git, tree, from, store, left, inTurn));
 	if (typeof settling === "string") return no(settling);
+	const shut =
+		tree.sparse?.cone === true
+			? await openWhereStood(git.run, git.said, making)
+			: undefined;
+	if (shut !== undefined) return no(shut);
 	// The folder judged the session's own to put aside, by the disk's
 	// number for it, looked at before it is read: only that one is moved.
 	let judged: string | undefined;

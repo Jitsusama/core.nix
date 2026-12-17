@@ -154,7 +154,7 @@ fn names_of(key: &str, line: &str) -> Vec<String> {
 
 /// Whether `word` reads as a cell's address: six to eight capitals and
 /// digits, at least one of them a capital.
-pub(super) fn address(word: &str) -> bool {
+pub(crate) fn address(word: &str) -> bool {
     (6..=8).contains(&word.len())
         && word
             .bytes()

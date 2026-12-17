@@ -398,7 +398,8 @@ it(
 			"pi-sweep: last bounded passes, as their stamps say: " +
 				"review rounds: began 2026-12-10T13:48:40Z, ended 13 s on, " +
 				"rounds removed 17, 3.0 MiB, stopped full; fleet runs: no stamp; " +
-				"tool results: no stamp; compiled code: no stamp; " +
+				"tool results: no stamp; page captures: no stamp; " +
+				"compiled code: no stamp; " +
 				"engine folders: no stamp",
 		);
 		expect(

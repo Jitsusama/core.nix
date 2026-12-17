@@ -40,7 +40,7 @@ import {
 import { type Room, roomTree } from "./room-tree.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
-import { standSparse } from "./sparse.ts";
+import { openWhereStood, standSparse } from "./sparse.ts";
 import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
 
 /**
@@ -233,7 +233,12 @@ export async function arriveTree(
 		made && tree.sparse !== undefined
 			? await standSparse(git.run, tree.sparse)
 			: undefined;
-	const why = unsparse ?? (await settleTree(git, tree, from, here.left));
+	const why =
+		unsparse ??
+		(await settleTree(git, tree, from, here.left)) ??
+		(made && tree.sparse?.cone === true
+			? await openWhereStood(git.run, git.said, path)
+			: undefined);
 	if (why === undefined) {
 		if (readied.kind === "cut") return { ...line, did: "cloned" };
 		return readied.kind === "cloned" && readied.unsure !== undefined
