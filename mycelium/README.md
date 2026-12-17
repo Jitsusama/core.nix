@@ -683,7 +683,22 @@ The harness mesh's messages and presence, carried between machines:
   first; one made beside the book only where the record the
   node keeps of it says this node made it, as for a stop. One
   that reads stopped and runs still, its link at rest or
-  holding the node off, is none to start. A start is one of its
+  holding the node off, is none to start. Nor is one, whoever
+  stopped it, that is cordoned outright, the mark `cordoned`
+  on it as a taint that says never: it would come up and take
+  no work. It reads so by the last record the machine said,
+  which stands while it is stopped: that mark lifts only once
+  a person starts the machine and the machine says itself
+  without the mark. It reads so by its maker's marks, for as
+  long as the make stands. And it reads so by a line of the
+  node's taints file (`--vias-taints`), which a person takes
+  out again while the machine is stopped, and which bars only
+  a machine whose record is there and declares something. The
+  node's own cordon only prefers not and bars no start, nor
+  does a taint of any other key, whatever it says. While the
+  taints file has not been read the node starts none, as it
+  makes none: it can't tell which machines the file sets
+  aside. A start is one of its
   askings: one at a time, and none of a machine inside twenty
   minutes of its last, so a machine just stopped isn't started
   nor one just started stopped; and after a start that ended
@@ -743,7 +758,13 @@ The harness mesh's messages and presence, carried between machines:
   started whatever its size; a machine a person stopped by hand
   and means to keep stopped is started all the same while the
   arming file names it, twenty minutes on at the soonest, so
-  its line is taken out of that file first; a machine whose way
+  it is cordoned outright first, which any session of the
+  node's account can undo in the record, or its line is taken
+  out of that file, which only root can put back; a machine
+  passed over as cordoned is passed in silence, no line
+  saying why a need starts nothing; one the node stopped whose
+  record is gone or declares nothing is started though the
+  taints file cordons it; a machine whose way
   in says nothing of its provider reads out of reach, not
   stopped, and is started only if the node stopped it itself;
   a machine a person started and
@@ -805,6 +826,50 @@ The harness mesh's messages and presence, carried between machines:
   nothing; and the program is told no file of the sessions the
   person typed to, so those are asked in no later turn than the
   rest.
+  A node that looks asks for its own machine to be stopped where
+  root armed it for that, by a file of its own at
+  `/etc/mycelium/stops-itself`, held as the arming file is. It
+  reads `stops-itself` on its first line and then a machine's
+  name a line, and arms the node only where a line is its own
+  machine's name, so one file may lie alike on many machines: the
+  word alone arms none, where there is no file it is off, and
+  anything else is a file not taken, which is off too. It arms no
+  node to stop another machine, and a node it arms says `"armed":
+  false` still. At a look whose `would` is to stop the node's own
+  machine, whether or not it `acts`, the node judges: it asks so
+  where its own record, measured then, and what it holds of its
+  machine say nothing is there, weighed as a stop another node
+  asks weighs a machine; where that record carries no taint that
+  says never; and where it saw no other machine of the realm go
+  down inside the last twenty minutes, taking work at one look and
+  not at the next, so one goes at a time. It keeps a line of the
+  day's file, as `{"at": "2026-12-16T09:00:00Z", "machine":
+  "skiff", "word": "stops-itself", "stops_itself": "asked"}`, and
+  then lays one request, `stops-itself/request` in its state
+  folder, in a folder it makes for its own user alone: one line,
+  `stops-itself MACHINE SECOND WHY`, the second that of the look
+  that decided, written beside it and put in its place whole. That
+  is all it does: it powers nothing off, root reads the request
+  and takes it away, and the node reads nothing root says back.
+  `stops_itself` is else `{"kept": NAMES}` with what keeps the
+  machine up, `{"waits": MACHINE}` with the one that went down, or
+  `{"unlaid": WHY}` where the request couldn't be laid, as where
+  its line isn't kept. A judging, however it ended, is made again
+  no sooner than twenty minutes on. The log says once, as it
+  changes, that root's file arms the node, that it doesn't name
+  this machine, why it isn't taken and that none arms it any more,
+  and a line at each judging. Known of it: whoever can write the
+  node's state folder can lay a request, so a machine that
+  sessions run on is not one to arm so; what runs on the machine
+  beside the node, as a timed job, is root's to weigh as it reads
+  the request, and the node weighs none of it; a machine out of
+  reach for one look holds every node that saw it from asking for
+  twenty minutes; two nodes that judge inside one minute see
+  neither go down, and both may ask; a node armed to stop the same
+  machine may ask its provider to stop it too; a node the arming
+  file arms to stop others reads past its own machine, so it
+  never asks for its own stop; and a machine so stopped comes
+  back only by a node armed to start it.
   A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.

@@ -21,7 +21,7 @@ let
 in
 onLinux {
   # A session is carried only once its quest is given to the landing
-  # machine, four carries are out at once at the most and one more is
+  # machine, four carries are out at once unless said and one more is
   # asked only once one came in, a carry not read back stops the run, a
   # session at work is asked as any other, one a terminal is joined to
   # is passed over and never asked, one the person spoke

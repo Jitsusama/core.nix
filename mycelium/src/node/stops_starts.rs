@@ -51,6 +51,12 @@
 //! file names, the one thing that kept the look from stopping it
 //! ([`whys`]), and of one that reads stopped the one thing that
 //! holds its start ([`unstarted`]).
+//!
+//! A node that looks asks for its own machine to be stopped where
+//! root armed it for that by another file, its look would stop its
+//! own machine and nothing is on it ([`stops_itself`]): it lays one
+//! request for root to read and powers nothing off, and says of
+//! itself still that it only looks.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -79,6 +85,7 @@ mod fills;
 mod needs;
 mod passes;
 mod starts;
+mod stops_itself;
 mod timed;
 mod unstarted;
 mod whys;
@@ -306,6 +313,7 @@ pub(super) struct Looking {
     looks: Looks,
     watch: Watch,
     stood: StoodBack,
+    went: stops_itself::Went,
 }
 
 impl Looking {
@@ -328,6 +336,7 @@ impl Looking {
             judged.extend(machines.iter().find(|one| one.name == own).cloned());
         }
         self.looks.see(&judged, now);
+        self.went.see(own, &judged, now);
         let read = self.looks.judged(own, now);
         let mut unknown = read.unknown;
         let said = self.stood.say(&unknown, now);
@@ -608,10 +617,15 @@ impl<S: Store> Shared<S> {
     /// was armed and the one to act, it reads the realm's balance
     /// each [`needs::READ_EVERY`] and starts what that says is
     /// wanted now ([`Self::reads_need`]). An armed node reads the
-    /// balance past the machines it may never let go, so none of
-    /// them holds back a stop of another ([`passes`]).
+    /// balance past the machines it may never stop, so none of
+    /// them holds back a stop of another ([`passes`]). Where root
+    /// armed it to ask for its own machine's stop, a look that would
+    /// stop that machine judges it and may lay the request
+    /// ([`Self::stops_itself_by`]): never a look of a node armed to
+    /// stop others too, which reads past its own machine.
     pub(super) async fn looks_to_stop_and_start(self, folder: PathBuf) {
         let (mut arming, mut hands) = (armed::Arming::default(), empties::Hands::default());
+        let mut asking = stops_itself::Asking::default();
         let mut looped = Looped::laying(self.stops_starts.clone());
         let mut every = super::ticking(LOOKS_EVERY);
         let mut between = super::ticking(needs::READ_EVERY);
@@ -638,6 +652,7 @@ impl<S: Store> Shared<S> {
             }
             let Some(looking) = looking else {
                 arming = armed::Arming::default();
+                asking = stops_itself::Asking::default();
                 acting = None;
                 self.acts_no_more(&hands);
                 continue;
@@ -661,6 +676,7 @@ impl<S: Store> Shared<S> {
             let weighing = whys::Weighing::of(&reading);
             let held = unstarted::Held::of(&reading, &hands, &self.others(), Instant::now());
             let (mut line, stood) = looking.look(&self.machine, &machines, reading, Instant::now());
+            let went = looking.went.lately(Instant::now()).map(str::to_owned);
             if let Some(stood) = stood {
                 said!("{stood}");
             }
@@ -678,6 +694,8 @@ impl<S: Store> Shared<S> {
                 acting = None;
                 self.acts_no_more(&hands);
             }
+            self.stops_itself_by(&line, went, &mut asking, &folder)
+                .await;
             let line = whys::Said::of(line, machines).past(passed, more);
             let into = folder.clone();
             let kept = tokio::task::spawn_blocking(move || line.keep(&into))

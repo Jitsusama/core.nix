@@ -60,7 +60,12 @@ What `../stops_starts.rs` keeps in files of their own:
   balance past, so that one it may never stop holds back no
   stop of another: its own and each root's file doesn't name;
   and what its kept line says of those its reading passed.
-- `tests/`: the cases of those eleven.
+- `stops_itself.rs`: how a node asks for its own machine to be
+  stopped: the file of root's that arms it by naming its machine,
+  which look has it judge, what keeps the machine up, that one
+  machine goes at a time, and the asking itself, a line of the
+  day's file and then one request for root to read.
+- `tests/`: the cases of those twelve.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

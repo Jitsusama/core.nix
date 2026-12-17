@@ -24,7 +24,7 @@ const OTHER: &str = "QEST-20261127-OTHER1";
 
 /// Has `machine` declare `declared` of itself, or nothing where it
 /// is none.
-fn declares(machine: &Shared<Memory>, declared: Option<&Declared>) {
+pub(super) fn declares(machine: &Shared<Memory>, declared: Option<&Declared>) {
     match declared {
         None => fs::remove_file(&machine.declared).expect("it is taken away"),
         Some(declared) => {
@@ -36,7 +36,7 @@ fn declares(machine: &Shared<Memory>, declared: Option<&Declared>) {
 
 /// What a session is told of `quest` on a machine that hangs from
 /// none, and `more` of the machines it asked.
-fn alone(quest: &str, more: &str) -> serde_json::Value {
+pub(super) fn alone(quest: &str, more: &str) -> serde_json::Value {
     json!({"Err": format!(
         "this node's index holds no {quest}, and it hangs from no machine{more}"
     )})

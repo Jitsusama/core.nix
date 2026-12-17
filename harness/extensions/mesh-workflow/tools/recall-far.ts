@@ -79,7 +79,7 @@ function machineSaid(one: ChemosenseMachine): string {
  * holds no word one takes.
  */
 export async function farOf(
-	at: Local,
+	at: Pick<Local, "chemosense">,
 	words: readonly string[],
 	most: number,
 	waitMs: number,

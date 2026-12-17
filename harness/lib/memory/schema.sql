@@ -11,6 +11,16 @@ CREATE TABLE IF NOT EXISTS facts (
 	last_recalled_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS facts_scope_status ON facts (scope, status);
+-- What a scope's facts once said and were amended away from. A fact
+-- invalidated keeps its row and its words; one amended keeps only its
+-- new words, so the old are kept here as a hash: enough to know
+-- another machine's copy of them by, and nothing to read them from,
+-- since words are amended to take something out of the store too.
+CREATE TABLE IF NOT EXISTS forgotten (
+	scope TEXT NOT NULL,
+	hash TEXT NOT NULL,
+	PRIMARY KEY (scope, hash)
+);
 -- The facts a look judged must not leave this machine, each with why,
 -- so the judgement outlives the look that made it and whatever file
 -- reported it.
