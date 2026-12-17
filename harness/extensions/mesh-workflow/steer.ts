@@ -59,6 +59,9 @@ import {
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
 import { earlierFrame, unshownFrame } from "./peer/steer-unshown.ts";
 
+/** What an answer's talk says the session made of it, said where talks are marked. */
+export { ANSWER_NOT_TAKEN, ANSWER_TAKEN } from "./talks.ts";
+
 /** What steering needs from the session it delivers to. */
 export interface SteeringHost {
 	/** The steer folders' root, one folder per address below it. */
