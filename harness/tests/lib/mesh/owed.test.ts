@@ -48,21 +48,17 @@ describe("whether a message owes its sender an answer", () => {
 		);
 	});
 
-	it.each(["mycelium@osprey", "MYCELIUM@room_7", "machine"])(
-		"doesn't as one its machine's node signed as %s, which no cell goes by",
-		(from) => {
-			expect(owesAnswer(question({ from })), from).toBe(false);
-		},
-	);
+	it("doesn't as one its machine's node vouched for as its own, which no cell answers", () => {
+		expect(
+			owesAnswer(question({ from: "mycelium@osprey", saidByNode: true })),
+			"the node's own question is owed an answer",
+		).toBe(false);
+	});
 
-	it.each([
-		"MACHIN",
-		"machines",
-		"xmycelium@osprey",
-		"mycelium@osprey and more",
-		"mycelium@",
-	])(
-		"does as one signed %s, a name that only holds or looks like the node's",
+	// HBZALA, 16 December: a name is only what its sender wrote, so one
+	// shaped as a node's says nothing of who asked.
+	it.each(["mycelium@osprey", "MYCELIUM@room_7", "machine"])(
+		"does as one merely signed %s, a node's name any sender can write",
 		(from) => {
 			expect(owesAnswer(question({ from })), from).toBe(true);
 		},
