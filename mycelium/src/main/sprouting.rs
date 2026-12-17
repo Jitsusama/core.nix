@@ -57,7 +57,7 @@ pub(super) struct Sprouting {
     /// The folder or place it works in, or `none`.
     ///
     /// The folder it works in, or a place by name, such as
-    /// `//system/reef` or `reef`; or `none`, for work with no
+    /// `//shoals/reef` or `reef`; or `none`, for work with no
     /// repository, which begins in a folder of its own on whichever
     /// machine placement chooses, where no folder or place is so named.
     /// Or a repository by its host, such as `example.com:owner/skiff`

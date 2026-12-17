@@ -8040,7 +8040,7 @@ where its work may begin.
 `folder` may instead name a place, as `"Places"` lists them: a zone by
 its path, `//<path>`, a checkout from `~`, as `~/src/skiff`, or one
 plain name that isn't a folder where the asker is, which is the last
-step of exactly one place's name, as `reef` names `//system/reef`.
+step of exactly one place's name, as `reef` names `//shoals/reef`.
 `folder` may be the word `none`, in any case, for work with no
 repository, where it is no folder where the asker is and names no
 place, either of which it means first. Such a sprout begins in a
@@ -8144,14 +8144,14 @@ says that it begins with none and asks its node for it by the word
 `none`, which such a node takes, where that word names no folder and
 no place from where it stands. A
 zone's path that no manifest lists begins as a zone does where zones
-lie under it, as `//areas/kit` holds `//areas/kit/wren`, or where a
+lie under it, as `//banks/kit` holds `//banks/kit/wren`, or where a
 folder stands at it in a checkout that names zones, and exactly one
 checkout has it: in that folder where one stands, and else at its
 checkout's top, as a zone not checked out begins. A path in a checkout
 that names no zone is no place, nor is one two checkouts have. Else a
 zone's path that names no place begins in the one place that ends in
-the most of its last steps, two at least, as `//system/tools/reef`
-begins in `//areas/tools/reef` where no other place ends in
+the most of its last steps, two at least, as `//shoals/tools/reef`
+begins in `//banks/tools/reef` where no other place ends in
 `tools/reef`; `mycelium sprout` says which place it took, and asks its
 node for that place by its own name. Where one place ends as it does in
 its last step alone, or several end so, it is refused as

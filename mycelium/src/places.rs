@@ -196,7 +196,7 @@ const LISTED_MOST: usize = 8;
 
 /// The one place in `places` that `name` names: a zone by its whole path,
 /// `//<path>`, or a zone or checkout by its last step, as `reef` names
-/// `//system/reef`. Where the same name is a zone of several checkouts,
+/// `//shoals/reef`. Where the same name is a zone of several checkouts,
 /// the first checkout's is meant, as they are sorted.
 ///
 /// # Errors
@@ -229,8 +229,8 @@ pub fn found<'a>(places: &'a [Place], name: &str) -> Result<&'a Place, Unfound> 
 }
 
 /// The place the zone's path `name` names though no manifest in
-/// `places` lists it: a path zones lie under, as `//areas/kit` holds
-/// `//areas/kit/wren`, or one a folder stands at on `disk` in a
+/// `places` lists it: a path zones lie under, as `//banks/kit` holds
+/// `//banks/kit/wren`, or one a folder stands at on `disk` in a
 /// checkout that names zones; where exactly one checkout has it, since
 /// which of two was meant can't be told. It is a zone in all but its
 /// manifest's word, not checked out where no folder stands at it; it
@@ -285,7 +285,7 @@ const SHORT_UNDER: usize = 5;
 /// The places in `places` nearest `name`, which names none of them,
 /// each by its whole name, sorted, the first eight: those whose names
 /// end in the most of its last steps, one at least, as
-/// `//system/tools/reef` ends as `//areas/tools/reef` does. Where
+/// `//shoals/tools/reef` ends as `//banks/tools/reef` does. Where
 /// none ends as it does, those whose last step is the fewest edits
 /// from its own, whatever the case of their letters: two edits at
 /// most, one where either has fewer than five letters, and any number
@@ -385,8 +385,8 @@ pub fn none_named(name: &str, near: &[String]) -> String {
 }
 
 /// How many of their last steps the place named `place` and the zone's
-/// path `name` share, counted from the end: two for `//areas/tools/reef`
-/// and `//system/tools/reef`, one for `~/src/reef` and `//areas/reef`.
+/// path `name` share, counted from the end: two for `//banks/tools/reef`
+/// and `//shoals/tools/reef`, one for `~/src/reef` and `//banks/reef`.
 #[must_use]
 pub fn ends_alike(place: &str, name: &str) -> usize {
     let place = place.trim_start_matches('/');
@@ -446,12 +446,12 @@ pub(crate) mod tests {
     const HOME: &str = "/home/kestrel";
     const BASIN: &str = "/home/kestrel/basin/trees/root/src";
     const CHECKS_OUT_WREN: &str =
-        "git -C /home/kestrel/basin/trees/root/src sparse-checkout add areas/tools/wren";
+        "git -C /home/kestrel/basin/trees/root/src sparse-checkout add banks/tools/wren";
 
     /// A home holding `~/src/skiff`, `~/src/example.org/owner/tern` and
     /// a bare repository at `~/basin/git` whose trunk's tree is `BASIN`,
-    /// naming the zones `//system/reef` (checked out), `//areas/reef`
-    /// and `//areas/tools/wren` (not).
+    /// naming the zones `//shoals/reef` (checked out), `//banks/reef`
+    /// and `//banks/tools/wren` (not).
     pub(crate) fn home() -> Held {
         Held::of(
             &[
@@ -466,7 +466,7 @@ pub(crate) mod tests {
                 "/home/kestrel/.cache/hidden",
                 BASIN,
                 "/home/kestrel/basin/trees/root/src/system",
-                "/home/kestrel/basin/trees/root/src/system/reef",
+                "/home/kestrel/basin/trees/root/src/shoals/reef",
             ],
             &[
                 "/home/kestrel/src/skiff",
@@ -478,8 +478,8 @@ pub(crate) mod tests {
         .bare("/home/kestrel/.cache/hidden", "/home/kestrel/elsewhere")
         .holding(
             "/home/kestrel/basin/trees/root/src/.meta/manifest.json",
-            r#"{"//system/reef": {"id": "W-1"}, "//areas/reef": {"id": "W-2"},
-                "//areas/tools/wren": {}, "//../etc": {}, "not a zone": {}}"#,
+            r#"{"//shoals/reef": {"id": "W-1"}, "//banks/reef": {"id": "W-2"},
+                "//banks/tools/wren": {}, "//../etc": {}, "not a zone": {}}"#,
         )
     }
 
@@ -494,16 +494,16 @@ pub(crate) mod tests {
             names(&places),
             [
                 "~/basin/trees/root/src",
-                "//areas/reef",
-                "//areas/tools/wren",
-                "//system/reef",
+                "//banks/reef",
+                "//banks/tools/wren",
+                "//shoals/reef",
                 "~/src/example.org/owner/tern",
                 "~/src/skiff",
             ],
             "a hidden folder's bare repository and a path walking out aren't"
         );
         let reef = &places[3];
-        assert_eq!(reef.folder, Path::new(BASIN).join("system/reef"));
+        assert_eq!(reef.folder, Path::new(BASIN).join("shoals/reef"));
         assert_eq!(
             (reef.kind, reef.out, &reef.check_out),
             (Kind::Zone, false, &None)
@@ -523,8 +523,8 @@ pub(crate) mod tests {
         assert_eq!(
             serde_json::to_value(&places[2]).expect("it writes"),
             serde_json::json!({
-                "folder": "/home/kestrel/basin/trees/root/src/areas/tools/wren",
-                "name": "//areas/tools/wren",
+                "folder": "/home/kestrel/basin/trees/root/src/banks/tools/wren",
+                "name": "//banks/tools/wren",
                 "kind": "zone",
                 "out": true,
                 "checkOut": CHECKS_OUT_WREN,
@@ -601,12 +601,12 @@ pub(crate) mod tests {
         let places = on(Path::new(HOME), &home());
         let folder = |name| found(&places, name).map(|place| place.folder.clone());
         assert_eq!(
-            folder("//system/reef"),
-            Ok(Path::new(BASIN).join("system/reef"))
+            folder("//shoals/reef"),
+            Ok(Path::new(BASIN).join("shoals/reef"))
         );
         assert_eq!(
             folder("wren"),
-            Ok(Path::new(BASIN).join("areas/tools/wren"))
+            Ok(Path::new(BASIN).join("banks/tools/wren"))
         );
         assert_eq!(
             folder("skiff"),
@@ -615,18 +615,18 @@ pub(crate) mod tests {
         assert_eq!(
             folder("reef"),
             Err(Unfound::Several(vec![
-                "//areas/reef".to_owned(),
-                "//system/reef".to_owned()
+                "//banks/reef".to_owned(),
+                "//shoals/reef".to_owned()
             ])),
             "a last step two zones share names neither"
         );
-        assert_eq!(folder("//system/gone"), Err(Unfound::None));
+        assert_eq!(folder("//shoals/gone"), Err(Unfound::None));
         assert_eq!(folder("gone"), Err(Unfound::None));
     }
 
     #[test]
     fn a_name_is_a_zones_path_or_one_plain_step() {
-        for name in ["//system/reef", "reef", "estuary-pi", "v2.1"] {
+        for name in ["//shoals/reef", "reef", "estuary-pi", "v2.1"] {
             assert!(is_name(name), "{name}");
         }
         for not in [
@@ -649,13 +649,13 @@ pub(crate) mod tests {
         let basin = Path::new(BASIN);
         assert_eq!(
             zone_of_link(&places, basin, &["tree", "main", "system", "reef", "src"]),
-            basin.join("system/reef")
+            basin.join("shoals/reef")
         );
         assert_eq!(
             zone_of_link(
                 &places,
                 basin,
-                &["blob", "main", "areas", "tools", "wren", "x.rs"]
+                &["blob", "main", "banks", "tools", "wren", "x.rs"]
             ),
             basin.to_owned(),
             "one in a zone not checked out begins at the top"
