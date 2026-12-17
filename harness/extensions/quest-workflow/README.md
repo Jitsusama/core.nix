@@ -1101,8 +1101,9 @@ while it waits its turn leaves without running.
   raises no row and is told they wrote. Their word still reaches
   it (`sessions/left-close.ts`): the first refusal has the
   session tell them a yes as their next line closes it, and their
-  next line once that run has ended, where a yes, takes it with
-  no row; and a close tried
+  next line once that run has ended on a reply, where a yes,
+  takes it with no row (after a run stopped or failed no yes is
+  awaited); and a close tried
   inside a run a line of theirs began puts the row that line
   lowered back as it was, with no bell, for their press. Each
   such line of theirs is written whole in the hypha's Journey.
