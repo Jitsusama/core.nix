@@ -83,6 +83,9 @@ struct Held {
     /// How often each hold said each refusal of its harness's today
     /// ([`unlike::Says`]).
     unlike_said: unlike::Says,
+    /// The sessions held no more whose presence stands for its last
+    /// word ([`restarts::LastWords`]).
+    last_words: restarts::LastWords,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -473,6 +476,7 @@ impl<S: Store> Present<'_, S> {
             .into_iter()
             .filter(|other| other.elsewhere.is_some() || !ours(&other.session))
             .filter(|other| other.lives || stands::holds_parked(other, &holding.session))
+            .filter(|other| !self.holdings.is_a_last_word(other))
             .find_map(|other| {
                 let name = names(&other.session, &other.body)
                     .into_iter()
@@ -556,7 +560,9 @@ impl<S: Store> Present<'_, S> {
         }
         // Woken and kept as its program says it, it is none kept for a
         // park: a mark spent before this left a park no node took up.
+        // Nor does it stand for a last word, whatever stood before.
         stands::unmark(wake.as_deref(), &session);
+        self.holdings.says_more(&session);
         // Kept in its hold as it begins, it is that hold's own from
         // here, so its naming itself again before a look marks none.
         if let Some(wake) = wake.as_deref().filter(|_| self.shared.starts_apart) {
