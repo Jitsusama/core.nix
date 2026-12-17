@@ -140,6 +140,9 @@ mod made_said;
 #[path = "main/worker_reads.rs"]
 mod worker_reads;
 use worker_reads::worker_socket_for_reads;
+#[path = "main/stands_asked.rs"]
+mod stands_asked;
+use stands_asked::StandsAsked;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
@@ -717,14 +720,16 @@ enum Action {
     /// node's answer, each id with how it `is`. It changes nothing.
     /// A session on a worker machine asks its node's worker socket, and
     /// what runs there in no session names that socket with `--socket`.
+    ///
+    /// `--on MACHINE` asks of that machine's sessions: this machine's
+    /// node asks it once over the link reaching it now, dialling
+    /// none, and each line opens with the machine, since what is
+    /// said is the word of the machine a link here reaches under
+    /// that name. A machine no link reaches, or one being asked
+    /// already, is refused, saying what to do. A node's own socket
+    /// takes it, and no worker socket.
     #[command(after_help = "Example:\n  mycelium stands 0199b7e4-5d6f-7a3c-9e21-4f0c8d2a6b1e")]
-    Stands {
-        /// Each session's id, 256 at most
-        #[arg(required = true)]
-        sessions: Vec<String>,
-        #[command(flatten)]
-        output: Output,
-    },
+    Stands(StandsAsked),
     /// Says which trees cut for sessions are still claimed.
     ///
     /// It reads each claim in FOLDER, a file of JSON a harness
@@ -3972,7 +3977,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             machine,
             lines: Lines,
         } => print_stood(reads, via_worker.is_some(), machine),
-        Action::Stands { sessions, output } => print_stands(reads, &sessions, output.json()),
+        Action::Stands(asked) => stands_asked::print(reads, &asked),
         Action::Claims {
             folder,
             grace,
@@ -11145,30 +11150,6 @@ fn print_stood(socket: &Path, held: bool, machine: String) -> io::Result<()> {
                  ({why})"
             )))
         }
-        Err(why) => Err(io::Error::other(why)),
-    }
-}
-
-/// Prints how each of `sessions` stands, as the node at `socket`
-/// answers it: a line each in the order asked, or, as `json`, its
-/// answer in one line. A node from before it knew the ask refuses
-/// it in its own words, which are said as they came.
-fn print_stands(socket: &Path, sessions: &[String], json: bool) -> io::Result<()> {
-    match Client::connect(socket)?.ask(&Request::Stands(sessions.to_vec()))? {
-        Ok(Response::Stands(stands)) if json => print_line(&stands),
-        Ok(Response::Stands(stands)) => {
-            let mut out = io::stdout().lock();
-            for session in sessions {
-                let stands = stands
-                    .get(session)
-                    .unwrap_or(&mycelium::wire::Stands::Unknown);
-                writeln!(out, "{} {stands}", session.escape_debug())?;
-            }
-            Ok(())
-        }
-        Ok(_) => Err(io::Error::other(
-            "the node answered something other than how sessions stand",
-        )),
         Err(why) => Err(io::Error::other(why)),
     }
 }
