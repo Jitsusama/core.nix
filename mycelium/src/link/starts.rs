@@ -1990,21 +1990,6 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
     }
 }
 
-/// Asks this machine's node at `node` how the take of the build
-/// `here` runs went, for the other end of a link, and answers as it
-/// does.
-pub(super) async fn stood(node: PathBuf, here: String) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        Client::connect(&node)?.ask(&Request::Stood { machine: here })
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!("its node couldn't be asked: {error}")),
-        Err(error) => Err(format!("the ask of its node stopped: {error}")),
-    }
-}
-
 /// Hands the carry `asked`, which a program on the machine that made
 /// this one asks of its seat ([`Request::CarryAsked`]), to this
 /// machine's node at `node`, which judges for itself who hands it,
