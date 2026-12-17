@@ -22,8 +22,14 @@
 # the read throws: its line for the clock claims no sound and stands
 # above the line that says it was held, and the third says none. Then
 # the knocks the notices daemon is told of, or not: one that sounds, one
-# held at a locked screen, his safe word's, one made while a call is
-# heard, and one once it is heard no more.
+# held at a locked screen, his safe word's, one a call held, the one
+# made as that call ends, and one once it is heard no more. Last a
+# call's own: two it held and the one knock at its end for those and a
+# third that chimed for nothing; two held, the first again, and the
+# knock for both, one read between left out; two held and none at the
+# end, both read; one
+# held and its end's knock held at a locked screen; and his safe word's
+# in a call.
 #
 # Usage: knocks-said.sh QS, QS being Quickshell's own program.
 set -euo pipefail
@@ -38,6 +44,7 @@ fi
 grep -a -o -E 'notices: (knocked for|held the knock for|couldn.t read) [^[:cntrl:]]*' heard \
   > said || true
 held="notices: held the knock for notice 7, which needs Joel, since"
+nine="notices: held the knock for notice 9, which needs Joel, since a call is on"
 knocked="notices: knocked for notice 7, which needs Joel"
 word="notices: knocked for Joel's safe word"
 taken="so this knock is inside no burst and begins none"
@@ -109,8 +116,21 @@ $held his screen is locked
 $knocked
 $held his screen is locked
 $word
+$held a call is on
 $knocked
 $knocked
+$held a call is on
+$nine
+notices: knocked for notices 7, 8, 9, which need Joel
+$held a call is on
+$nine
+$held a call is on
+notices: knocked for notices 7, 9, which need Joel
+$held a call is on
+$nine
+$held a call is on
+$held his screen is locked
+$word
 LINES
   echo "FAIL said the knock lines above marked <, meant those marked >, in that order" >&2
   cat heard

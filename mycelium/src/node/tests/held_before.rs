@@ -13,6 +13,9 @@
 use super::begins_again::{asked, begun, booted, judged, left_by_a_boot, line};
 use super::*;
 
+// And a starter's end asked by a hold its lane stood in before.
+mod ended_by;
+
 /// Has skiff's store hold `session` as one that ended here just
 /// now, by the presence its pi last wrote.
 fn ended_here(skiff: &Shared<Memory>, session: &str, address: &str) {

@@ -53,6 +53,18 @@ first: who carried a session begins no second run. Idle, or
 once a run has ended since the session started, it goes as any
 machine's word does.
 
+Another is handed over by somebody else where they ask: a
+node's word that it regrew the session (`"act": "regrown"`
+beside its words, from the machine). It is offered on the bus
+to whoever holds the session's own word of what was cut off,
+which says the two as one, the node's first
+([`lib/mesh/regrown-word.ts`](../../../lib/mesh/regrown-word.ts));
+taken by nobody, it goes as any machine's word does. `regrown`
+is no act of a steer's: it asks nothing, and a harness from
+before it reads the words alone. Once the first look at a
+start's inboxes has ended, that is said on the bus too, for
+whoever waited on it.
+
 A steer that also carries an `id` (letters, digits, `.`, `-`
 and `_`, at most 64) opens a talk: what became of it goes, one
 JSON line per change with its `at`, into

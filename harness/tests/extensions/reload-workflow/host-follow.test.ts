@@ -16,6 +16,7 @@ import {
 	type Follower,
 	follow,
 	MOVE_TOOK_HOSTS,
+	RESTS,
 	stopFollowing,
 } from "../../../extensions/reload-workflow/follow.ts";
 import {
@@ -33,6 +34,11 @@ import {
 	holdForCarry,
 } from "../../../lib/internal/carry/under-way.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
+import {
+	noteReload,
+	noteRun,
+	REST_MS,
+} from "../../../lib/internal/reload/rest.ts";
 import type { PackageSettings } from "../../../lib/internal/reload/settings.ts";
 import {
 	type ReloadLanded,
@@ -88,11 +94,17 @@ function settingsFor(root: string): PackageSettings {
 	};
 }
 
+/** The paces a case sets a conversation's follower. */
+interface Paces {
+	turnRetryMs?: number;
+	owedRetryMs?: number;
+	settleMs?: number;
+	restMs?: number;
+	loadedAt?: number;
+}
+
 /** Start conversation `id`'s follower, inside it, as its runtime's start does. */
-async function start(
-	id: string,
-	more: { turnRetryMs?: number; owedRetryMs?: number; settleMs?: number } = {},
-): Promise<Conversation> {
+async function start(id: string, more: Paces = {}): Promise<Conversation> {
 	const notices: string[] = [];
 	const prompted: string[] = [];
 	const entries: unknown[] = [];
@@ -129,7 +141,7 @@ async function followIn(
 	conversation: Conversation,
 	id: string,
 	events: ReturnType<typeof createEventBus>,
-	more: { turnRetryMs?: number; owedRetryMs?: number; settleMs?: number },
+	more: Paces,
 ): Promise<void> {
 	const { prompted, entries, ctx } = conversation;
 	const pi = {
@@ -150,6 +162,8 @@ async function followIn(
 				env: {},
 				quietMs: QUIET_MS,
 				spreadMs: 0,
+				// No rest: these cases are about a host's reload alone.
+				restMs: 0,
 				settleMs: 0,
 				turnRetryMs: 10,
 				...more,
@@ -195,6 +209,27 @@ afterEach(() => {
 	disposeRepo(install);
 	// A turn one case's reload took is not the next case's to wait on.
 	rmSync(stateDir("reload-turns"), { recursive: true, force: true });
+});
+
+it("rests each conversation by its own runs and its own last reload, though they share the code loaded", async () => {
+	// Both loaded this code a day ago. One made a run since; the other
+	// made one too, and reloaded in place after it.
+	const loadedAt = Date.now() - 24 * 60 * 60_000;
+	const rests = { restMs: REST_MS, loadedAt };
+	const [ran, reloaded] = [await start("a", rests), await start("b", rests)];
+	withSession("a", () => noteRun("a", loadedAt + 1_000));
+	withSession("b", () => {
+		noteRun("b", loadedAt + 1_000);
+		noteReload("b", loadedAt + 2_000);
+	});
+
+	await land("feat: something to try");
+
+	await until("the one that made a run asks", () => asked.length > 0);
+	await quietFor(QUIET_MS, 4);
+	expect(asked.map(([id]) => id)).toEqual(["a"]);
+	expect(ran.entries).toEqual([]);
+	expect(reloaded.entries).toMatchObject([{ reason: RESTS }]);
 });
 
 it("reloads each conversation through its host, saying the move was its own", async () => {

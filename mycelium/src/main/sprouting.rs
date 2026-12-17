@@ -1,7 +1,10 @@
 //! What `mycelium sprout` takes, what refuses it before a socket is
 //! asked, what of it a worker socket is named, and what it says of a
 //! node from before a sprout said nobody attends its session, what
-//! it tolerates, or that its session has no screen of pi's.
+//! it tolerates, or that its session has no screen of pi's. Each
+//! option opens on one line, which is all its short help says of it;
+//! the options only a cell's session says are left out of that help,
+//! and listed by the one asked at length.
 
 use std::io;
 use std::path::PathBuf;
@@ -13,6 +16,8 @@ use super::{Output, model, need};
 
 #[derive(clap::Args)]
 pub(super) struct Sprouting {
+    /// The machine it starts on; if none, placement chooses.
+    ///
     /// The machine it starts on, by name; if none, where placement
     /// chooses, where its folder is a repository's own checkout under
     /// `~/src` fetching from a remote or a bare repository's trunk (this
@@ -20,16 +25,20 @@ pub(super) struct Sprouting {
     /// one for work on what a checkout holds uncommitted. From a
     /// worker's session, a machine beside its own, with `--in` its zone,
     /// or `none` for no repository.
-    #[arg(long)]
+    #[arg(long, value_name = "MACHINE")]
     pub(super) on: Option<String>,
+    /// What that machine must be, such as `cloud`.
+    ///
     /// What the machine it starts on must be, as for `place`, such as
     /// `cloud`; given again for each. Where no `--on` names one, it
     /// starts on whichever meets them, made for the person if none does.
     /// From a worker's session they choose no machine: it starts below
     /// its own hold, or on the machine `--on` names, only where that
     /// machine is what they say, and none is made for it.
-    #[arg(long = "need", value_parser = need)]
+    #[arg(long = "need", value_name = "NEED", value_parser = need)]
     pub(super) needs: Vec<Need>,
+    /// A taint of that machine the work doesn't mind.
+    ///
     /// A taint of the machine it starts on that the work doesn't
     /// mind, by its key, such as `on-battery`, as for `place`; given
     /// again for each. A machine that takes only work tolerating a
@@ -38,11 +47,15 @@ pub(super) struct Sprouting {
     /// command says so.
     #[arg(long = "tolerate", value_name = "KEY")]
     pub(super) tolerates: Vec<String>,
+    /// The model its session runs on.
+    ///
     /// The model its session runs on, as pi names one, such as
     /// `anthropic/claude-fable-5-2`; if none, the one the machine it
     /// starts on chooses.
     #[arg(long, value_parser = model)]
     pub(super) model: Option<mycelium::wire::Model>,
+    /// The folder or place it works in, or `none`.
+    ///
     /// The folder it works in, or a place by name, such as
     /// `//system/reef` or `reef`; or `none`, for work with no
     /// repository, which begins in a folder of its own on whichever
@@ -56,26 +69,34 @@ pub(super) struct Sprouting {
     /// no tree.
     #[arg(long = "in")]
     pub(super) folder: Option<PathBuf>,
+    /// The cell it comes from.
+    ///
     /// The cell it comes from, by its address or its quest's id: one
     /// to forty letters, digits and dashes, opening with no dash. A
     /// seed names it by an address alone: a quest's id is left out
     /// of the seed, and the log of the node asked says so.
-    #[arg(long)]
+    #[arg(long, value_name = "CELL", hide_short_help = true)]
     pub(super) from: Option<String>,
+    /// Says a cell asks, not the person.
+    ///
     /// Says a cell asks, not the person: its words are weighed as a
     /// peer's. The cell by its address, with words and never a link
     /// alone, `--typed` or `--behind`; its session is told that cell
     /// sprouted it. The node proves nothing of it and trusts nothing
     /// by it. Not from a worker's session, whose node knows who
     /// asks. A node older than the option starts nothing for it.
-    #[arg(long, value_name = "ADDRESS")]
+    #[arg(long, value_name = "ADDRESS", hide_short_help = true)]
     pub(super) asker: Option<String>,
+    /// A name for this one start, from a worker's session.
+    ///
     /// From a worker's session: a name for this one start, given
     /// again when asking again after no answer came, so the lane
     /// already beginning is joined, not begun twice. With `--on` and
     /// none, it is asked under a fresh name, said where the ask fails.
-    #[arg(long)]
+    #[arg(long, value_name = "NAME", hide_short_help = true)]
     pub(super) once: Option<String>,
+    /// What the person typed, as a cell's session says it.
+    ///
     /// From a cell's session: what the person typed that this
     /// start is asked for, as that session says it, in JSON:
     /// `{"line": the SHA-256 of the typed line, "at": when it was
@@ -85,15 +106,19 @@ pub(super) struct Sprouting {
     /// one that could not be so is left out, as is one said by a
     /// command the session fenced or started through a shell, and
     /// the lane starts all the same.
-    #[arg(long)]
+    #[arg(long, value_name = "JSON", hide_short_help = true)]
     pub(super) typed: Option<String>,
+    /// Says the person is behind the cell's session that asks.
+    ///
     /// From a cell's session: the person is behind that session, as
     /// it says. The lane is told so as that session's word, beside
     /// how its hold stood then as the node read it; it is left out
     /// as `--typed` is where a command the session fenced or started
     /// through a shell says it, and the lane starts all the same.
-    #[arg(long)]
+    #[arg(long, hide_short_help = true)]
     pub(super) behind: bool,
+    /// The quest its session works, where one is made.
+    ///
     /// The quest its session works, by that quest's id, where one is
     /// already made for the work: its session is told to load that
     /// quest and make none, and where the load is refused there, to
@@ -105,6 +130,8 @@ pub(super) struct Sprouting {
     /// nothing for it, and this command says so.
     #[arg(long, value_name = "ID")]
     pub(super) quest: Option<String>,
+    /// Says nobody attends its session.
+    ///
     /// Nobody attends its session: it is started to work with nobody
     /// watching, so it is to put nothing to the person, and neither
     /// is any session it starts. The node's own --unattended says
@@ -115,6 +142,8 @@ pub(super) struct Sprouting {
     /// so.
     #[arg(long)]
     pub(super) unattended: bool,
+    /// Has pi draw nothing of its session.
+    ///
     /// Its session has no screen of pi's: pi draws nothing of it,
     /// since what asks draws it itself. `none` is the one value; left
     /// out, pi draws the session as it draws any. The person's alone
@@ -123,14 +152,18 @@ pub(super) struct Sprouting {
     /// command says so.
     #[arg(long, value_name = "none")]
     pub(super) screen: Option<mycelium::wire::Screen>,
+    /// Joins it from this terminal once it starts.
+    ///
     /// Joins it from this terminal once it starts, rather than leaving it
     /// running in no window for Go To to open when it is wanted.
     #[arg(long)]
     pub(super) join: bool,
     #[command(flatten)]
     pub(super) output: Output,
-    /// The work: a link alone, or words. Options go before them or among
-    /// them; words that open with a dash go after `--`.
+    /// The work: a link alone, or words.
+    ///
+    /// Options go before them or among them; words that open with a dash
+    /// go after `--`.
     #[arg(required = true)]
     pub(super) words: Vec<String>,
 }
@@ -156,6 +189,7 @@ impl Sprouting {
             once: None,
             surface: None,
             screen: self.screen.unwrap_or_default(),
+            quest_as: None,
         }
     }
 }

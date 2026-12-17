@@ -1,0 +1,7 @@
+{
+	"name": "RESTART_WAITS_MS",
+	"where": "lib/internal/cache/restart-probe.ts",
+	"number": 3,
+	"unit": "min",
+	"why": "How long one pi may take to load a tree and settle one turn when a lay's cost is weighed by restarting a session. A cold load of the whole package took 5 to 47 seconds on a cloud machine, by how busy it was, so a pi still unsettled past this is hung, and the check says so and decides nothing."
+}

@@ -209,6 +209,21 @@ describe("what an ordered carry leaves for the session's start where it lands", 
 		).toHaveLength(1);
 	});
 
+	// An order under way looks at the mark of the carry before it, which
+	// is the one that never left: what this one left goes with its copy.
+	it("is kept of an order under way that finds the carry before it never left", async () => {
+		const one = leaving({
+			stopping: () => [{ id: "j3", label: "sleep 600", waits: true }],
+			carry: async () => one.ordering.neverLeft(),
+		});
+
+		await one.ordering.order(ORDER);
+
+		expect(one.did, "its own record crosses untaken").not.toContain(
+			"take back",
+		);
+	});
+
 	it("is taken back where the note of what stops can't be written", async () => {
 		const one = leaving({
 			stopping: () => [{ id: "j3", label: "sleep 600", waits: true }],

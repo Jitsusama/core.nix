@@ -1733,8 +1733,17 @@ runs on `to`; `failed`, with `failed` naming the step, where this
 node carried it on, kept that it failed and sees its session on no
 other machine, nor back here after leaving; `carrying`
 once it is gone from here, by its presence ending or running somewhere
-else; and `ordered` until then. A session of its quest counts only
-when it was begun since the carry was kept, as its pi session's id, a
+else; and `ordered` until then. A carry is said `failed` only on a
+word: the refusal of the node it went to, the end of its arrival,
+or its own wait running out. One kept as failed at `answer` whose
+wait was cut short has had none, so while the node of `to`, asked
+after it (`"Unbegun"`), answers that the hold its arrival started
+in still runs there, it stands `carrying`, and `stuck` in time; by
+that node's newest answer alone, which a node started again has
+not until it has asked once. Whichever it stands, its session is
+started here again only on that node's yes that none began. A
+session of its quest counts only when it was begun since the carry
+was kept, as its pi session's id, a
 UUID of version 7 and of RFC 9562's variant, says, so a sibling
 already running on either side says nothing. Its begun time is its
 machine's clock and the carry's this one's, with no slack, since the
@@ -2518,7 +2527,11 @@ the look says of each, with the rest, `NAME's work disk is more than
 machine that says no `work_disk` is held by this to nothing: one
 whose home and work are one disk, which placement judges by its
 band, and one built before the key. A carry ordered to a machine by
-name is held by it to nothing either. One that refuses outright, by
+name is held by it to nothing either. Placement lays `disk-full`,
+as `never`, on a machine that says seven tenths of its work disk
+used or more (the-socket.md), so one at seven tenths to the byte is
+refused as the next sentence says, and so is a carry ordered there
+by name. One that refuses outright, by
 the cordon's key said as `never` or by any other, is refused in its
 own words, as any taint refuses, whatever it would rather not. And
 `no session runs on NAME`, said where the look has none to choose,

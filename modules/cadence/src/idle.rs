@@ -14,9 +14,10 @@
 //! it under way: each turn begins a spell, so on 6 December
 //! F0BKO3, asked at 16:12 of a step others held, answered at 23:18 that it
 //! held none, and its orchestrator was told at 01:22, the old ask cited,
-//! that it had sat idle two hours. One no orchestrator leads is asked
-//! itself a day past its last turn, and no one is told of it (see
-//! `UNLED_AFTER`), and again only a week on (`UNLED_AGAIN`); an
+//! that it had sat idle two hours. One no orchestrator leads is its own
+//! lead, asked itself twenty minutes past its last turn, or a day past
+//! it where a person drives it by hand (`UNLED_AFTER`), and again only
+//! a week on (`UNLED_AGAIN`), and no one is told of it; an
 //! orchestrator no one leads is neither, though a helper on its lead's
 //! quest, which reads as one, is its lead's (`Quiet::helping`). On 18
 //! November OX4WFV sat idle from
@@ -107,16 +108,21 @@ pub fn resting(priority: &str, status: &str) -> bool {
 
 /// How long a session with a next step may sit idle before it is woken:
 /// the hour's cells measure names one idle this long, by its
-/// orchestrator's overnight rule of 16 November.
+/// orchestrator's overnight rule of 16 November. One no orchestrator
+/// leads is asked itself as long past its last turn, unless a person
+/// drives it by hand (see `UNLED_AFTER`).
 pub const WAKE_AFTER: i64 = 20 * 60;
 
 /// How long a session may sit idle before its orchestrator hears of it.
 pub const IDLE_FOR: i64 = 2 * 3600;
 
 /// How long a session no orchestrator leads may sit idle before it is
-/// asked itself: a day. One Joel drives by hand waits on his next line,
+/// asked itself, where a person drives it by hand (`Quiet::by_hand`): a
+/// day. One Joel drives by hand waits on his next line,
 /// often for hours, and a question twenty minutes in would take a turn
-/// of it under him; a day on, a quest still marked moving is stale. On
+/// of it under him; a day on, a quest still marked moving is stale. One
+/// no person drives waits on no one's line and is its own lead, so it
+/// is asked at `WAKE_AFTER`, as one an orchestrator leads is. On
 /// 6 December seven listening sessions on driving quests had sat from
 /// fifteen to ninety-two hours naming no orchestrator, six of them
 /// naming no step, and none was asked or told of, since a wake went
@@ -283,6 +289,12 @@ pub struct Quiet {
     /// names it (see `Presence::named_wait`): it is left unwoken while
     /// that wait holds (see `wait_holds`).
     pub waits: Option<i64>,
+    /// Whether a person wrote in its log, as its presence says (see
+    /// `Presence::driven`); none where its harness doesn't say.
+    pub driven: Option<bool>,
+    /// When its person last wrote in it, in seconds, where its presence
+    /// names a time that reads (see `Presence::spoke`).
+    pub spoke: Option<i64>,
 }
 
 impl Quiet {
@@ -336,6 +348,8 @@ impl Quiet {
             handed: None,
             starts: None,
             waits: p.named_wait(),
+            driven: p.driven(),
+            spoke: p.spoke(),
         })
     }
 
@@ -398,6 +412,22 @@ impl Quiet {
     fn unled(&self) -> bool {
         let by = self.orchestrated_by.as_deref();
         self.reached() && !self.orchestrates && by.is_none_or(str::is_empty)
+    }
+
+    /// Whether a person drives it by hand at `now`, as its presence
+    /// says: one wrote in its log, and last did within a day before
+    /// `now` or at no time it names. One whose harness doesn't say is
+    /// taken as driven so, as every session no orchestrator leads once
+    /// was; one no person wrote in, or whose person last wrote over a
+    /// day ago, waits on no one's next line. So one a person wrote in is
+    /// left `UNLED_AFTER` only while their last line is no older than a
+    /// day, and past that is asked at `WAKE_AFTER`.
+    fn by_hand(&self, now: i64) -> bool {
+        match self.driven {
+            None => true,
+            Some(false) => false,
+            Some(true) => self.spoke.is_none_or(|at| now - at <= crate::DAY),
+        }
     }
 
     /// How its spell, begun at `since`, began, with `whose` for its own or
@@ -646,7 +676,8 @@ pub fn due(
 
 /// The sessions to wake now, the longest idle first, at most
 /// `WAKE_AT_MOST` of them: an orchestrator's at `WAKE_AFTER`, and one
-/// no orchestrator leads at `UNLED_AFTER`. A session is asked once of each step: one that
+/// no orchestrator leads at `WAKE_AFTER` too, or at `UNLED_AFTER` where
+/// a person drives it by hand. A session is asked once of each step: one that
 /// answers without moving it is its orchestrator's to hear of, at two
 /// hours, rather than asked again every twenty minutes all night. One
 /// woken to its quest whose answer began the spell it sits in, naming
@@ -664,11 +695,13 @@ fn wakes(
         .iter()
         .filter_map(|s| {
             let by = s.led();
-            // One no orchestrator leads is left a day, and no line of a
-            // lead's follows its answer for it to be left to.
+            // One no orchestrator leads is its own lead, asked as a led
+            // one is unless a person drives it by hand, and that one is
+            // left a day. No lead's line follows either's answer.
             let after = match by {
                 Some(_) => WAKE_AFTER,
-                None if s.unled() => UNLED_AFTER,
+                None if s.unled() && s.by_hand(now) => UNLED_AFTER,
+                None if s.unled() => WAKE_AFTER,
                 None => return None,
             };
             let since = spell(s, told)?;
@@ -719,7 +752,14 @@ fn wakes(
         tells.push(Tell {
             session: s.session.clone(),
             to: s.address.clone(),
-            text: words::wake_words(s, next, (now - since) / 60, &how, hears.as_deref()),
+            text: words::wake_words(
+                s,
+                next,
+                (now - since) / 60,
+                &how,
+                hears.as_deref(),
+                s.by_hand(now),
+            ),
             wakes: true,
             wrote: Wrote::Nothing,
         });

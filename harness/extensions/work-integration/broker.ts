@@ -59,6 +59,7 @@ import {
 } from "../../lib/internal/priority/queued-exec.ts";
 import { checkoutFolders } from "../../lib/internal/priority/told.ts";
 import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
+import type { SpacedOwner } from "../../lib/internal/process-ticks.ts";
 import { gitRules } from "../../lib/internal/sandbox/sandbox.ts";
 import type { Staging } from "../../lib/internal/sandbox/staged-back.ts";
 import {
@@ -246,6 +247,15 @@ export function treeExecOver(
  */
 interface BrokerState {
 	sessions: readonly string[];
+	/**
+	 * The conversation's own session among them, never the one that ran
+	 * it: a plain pi's rows on its trees' records say it, and by it a
+	 * session started anew in another fence knows the pi it ran in
+	 * before (`lib/core/work/holders.ts`).
+	 */
+	own?: string;
+	/** The rows already logged as that session's own earlier pi. */
+	aside?: Set<string>;
 	broker?: TreeBroker;
 	/**
 	 * What the session's asks made of its trees, kept through each
@@ -276,6 +286,7 @@ export async function treesHeldBySession(
 ): Promise<void> {
 	const ours = state(id);
 	ours.sessions = id === undefined ? [] : [id];
+	ours.own = id;
 	if (runId === undefined) return;
 	try {
 		const { runs } = await createFleetLedger(
@@ -288,6 +299,26 @@ export async function treesHeldBySession(
 		// A ledger that won't read leaves the trees naming this session
 		// alone, as they did before subagents' trees named their fleet's.
 	}
+}
+
+/**
+ * Log, once a row, that `row` on the tree at `path` was read as the
+ * earlier pi of `ours`' own session and no holder: the one judgement
+ * of who holds a tree made of a process nobody could see, so a tree
+ * that went on it can be traced to it.
+ */
+function logAside(ours: BrokerState, path: string, row: SpacedOwner): void {
+	const { pid, startedAt, pidSpace } = row;
+	const once = `${path}\n${pid}\n${startedAt}`;
+	ours.aside ??= new Set();
+	if (ours.aside.has(once)) return;
+	ours.aside.add(once);
+	logSweep({
+		ownEarlier: path,
+		row: { pid, startedAt, pidSpace },
+		session: ours.own,
+		why: "its row says it ran this session, in a pid namespace not seen from here, so it is read as ended",
+	});
 }
 
 /** The session's broker, built on first use. */
@@ -310,6 +341,8 @@ export function treeBroker(): TreeBroker {
 			// them either.
 			memory: createTreeMemory(treeRecordDir(), {
 				sessions: () => ours.sessions,
+				own: () => ours.own,
+				aside: (path, row) => logAside(ours, path, row),
 			}),
 			// Said where the sweep says what it took, so whoever reads why a
 			// snapshot moved finds both halves in one place. Worded for what

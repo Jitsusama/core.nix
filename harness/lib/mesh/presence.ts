@@ -34,7 +34,6 @@ import {
 	type Mirrored,
 	type MirroredFiles,
 } from "../internal/files/folder-mirror.ts";
-import { rereads } from "../internal/files/reread.ts";
 import {
 	readStamped,
 	type Stamped,
@@ -63,6 +62,7 @@ import { type Doing, isDoing } from "../internal/quest/sessions/doing.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { readmeFor } from "../internal/quest/workspace/above.ts";
 import { isRecord } from "../internal/record.ts";
+import { rereadsScrubbed } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
@@ -106,6 +106,7 @@ import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
 import { type Outgrown, outgrownSaid } from "./presence-outgrown.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
+import { type RealmChoice, realmChosenSaid } from "./presence-realm.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
@@ -154,7 +155,7 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles, Spoke, CarriesOn, Run {
+export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -1088,8 +1089,8 @@ function holdsNoPresence(text: string): boolean {
 /** A presence as its file's text says it, or nothing. */
 const parsed = (text: string) => presenceFrom(JSON.parse(text));
 
-/** A presence file's text read, handed what the file read as before (reread.ts). */
-const reread = rereads(parsed);
+/** A presence file's text read, handed what the file read as before (scrubbed-reread.ts). */
+const reread = rereadsScrubbed(parsed);
 
 function read(path: string, was?: Presence): Presence | undefined {
 	try {
@@ -1365,6 +1366,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			? { boot: one.boot }
 			: {}),
 		...runSaid(one),
+		...realmChosenSaid(one),
 		...(typeof one.repo === "string" ? { repo: one.repo } : {}),
 		...(standingFrom(one.wanting).length > 0
 			? { wanting: standingFrom(one.wanting) }

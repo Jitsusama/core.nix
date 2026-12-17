@@ -1,0 +1,10 @@
+USER: The nightly backup has failed twice this week. Find out why and fix it.
+
+ASSISTANT: I read the backup job's last three logs. Both failures stopped at the same step:
+the copy to the second disk ran out of room, since last month's snapshots were never pruned.
+
+TOOL (df): the second disk is 97% full; snapshots take 410 GB of its 500 GB.
+
+ASSISTANT: I pruned snapshots older than thirty days, which freed 280 GB, and ran the backup
+by hand: it finished in eleven minutes. The prune step was commented out of the job in March.
+I have not put it back, since that changes what the job deletes each night.

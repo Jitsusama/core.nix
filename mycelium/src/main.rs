@@ -165,12 +165,20 @@ use unit_said::{HOLDS_KEPT_SAID, started_with_what_its_unit_said};
 #[path = "main/harness_flags.rs"]
 mod harness_flags;
 use harness_flags::HarnessFlags;
+#[path = "main/held_own.rs"]
+mod held_own;
+use held_own::own_held;
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
+#[path = "main/node_awaited.rs"]
+mod node_awaited;
+use node_awaited::{REALM_AWAITED, unserved};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/bulk_landing.rs"]
+mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
 #[path = "main/reader.rs"]
@@ -3772,7 +3780,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     // A login that names no folder leaves the one every account shares,
     // so nothing is served there and nothing looked for.
     let node = matches!(action, Action::Node(_));
-    if let Some(why) = place::unplaced(&realm, node, named.is_some()) {
+    if let Some(why) = place::unplaced(&realm, node, named.as_deref()) {
         tell!("mycelium: {why}");
         return Ok(ExitCode::from(Exit::Refused.code()));
     }
@@ -5201,15 +5209,6 @@ fn kept_by_node(
     }
 }
 
-/// Whether `error` says no node serves at a socket yet: none stands
-/// there, or what stood there has gone.
-fn unserved(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-    )
-}
-
 /// Runs this machine's end of a link over this process's own input and
 /// output, as SSH carries it, handing the starts the other end asks of
 /// this machine to its node at `socket`, which runs in its person's login
@@ -5833,6 +5832,7 @@ fn run_as_asked(
             let keyed = Keyed::pinned(from, way, copies);
             run_link(here, realm, socket, &keyed, REALM_AWAITED, this).map(|()| ExitCode::SUCCESS)
         }
+        Ok(KeyAsked::Bulk) => bulk_landing::run(here, &socket, &from, this),
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }
@@ -6550,16 +6550,6 @@ fn copies_dialling_in<'told>(
     }
     Some(name)
 }
-
-/// How long a dialled link waits for this machine's node to settle its
-/// realm, and how often it looks: under the thirty seconds its dialler
-/// waits on a hello, which began before SSH connected, so a link that
-/// joins in time is heard.
-const REALM_AWAITED: (std::time::Duration, std::time::Duration) = (
-    std::time::Duration::from_secs(20),
-    std::time::Duration::from_millis(250),
-);
-const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_secs());
 
 /// Opens the realm's store for a dialled link. A link is let in under a
 /// key that pins its realm, so it joins only the realm this machine's node
@@ -10942,27 +10932,6 @@ fn own_hold_unasked(socket_named: bool, held: bool) -> Option<&'static str> {
     })
 }
 
-/// The record of the hold this process runs in, as the node at the
-/// worker socket `worker` answers `{"HeldOwn": {}}`, or why it gave
-/// none. It is read as the records of the folder of holds are, so it
-/// prints as they do.
-fn own_held(worker: &Path) -> io::Result<hold::Held> {
-    use std::io::BufRead as _;
-    let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
-    stream.write_all(b"{\"HeldOwn\":{}}\n")?;
-    let mut answer = String::new();
-    io::BufReader::new(&stream).read_line(&mut answer)?;
-    let mut answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
-    if let Some(why) = answer.get("Err").and_then(serde_json::Value::as_str) {
-        return Err(io::Error::other(why.to_owned()));
-    }
-    answer
-        .pointer_mut("/Ok/HeldOwn")
-        .map(serde_json::Value::take)
-        .and_then(|record| serde_json::from_value(record).ok())
-        .ok_or_else(|| io::Error::other("its worker socket answered no record"))
-}
-
 /// Names `command` as what the hold this command runs in starts with
 /// next, at once as its program next parks where `at_once`. Where a
 /// worker socket is named to it, as on a worker machine, the node there is
@@ -12922,6 +12891,9 @@ mod tests {
 
     // The cases of the flag a send is said for a program by.
     mod send_flags;
+
+    // The case of a session's own hold asked of a silent node.
+    mod held_own;
 
     #[test]
     fn an_asking_no_node_could_be_sent_is_said_unanswered() {

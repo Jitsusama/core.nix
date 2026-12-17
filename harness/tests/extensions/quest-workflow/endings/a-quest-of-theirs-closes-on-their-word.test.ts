@@ -22,16 +22,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { handle } from "../../../../extensions/quest-workflow/transitions.ts";
+import { clearReviewProviders } from "../../../../lib/core/review/index.ts";
+import { stateDir } from "../../../../lib/internal/paths.ts";
 import {
 	forgetNoPerson,
 	learnNoPerson,
 } from "../../../../lib/internal/session/no-person.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import {
+	keepProposed,
+	ownChangesBeside,
+} from "../../../../lib/mesh/looks/own-changes.ts";
+import {
 	addWaiting,
 	waitingFile,
 	waitingFolder,
 } from "../../../../lib/mesh/waiting.ts";
+import { registerDraftProvider } from "../../../support/stub-provider.ts";
 import { aHomeEachCase, doorIn } from "../../support/held-rows.ts";
 import { succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
@@ -44,6 +51,7 @@ aHomeEachCase("quest-word-");
 afterEach(() => {
 	forgetNoPerson();
 	vi.restoreAllMocks();
+	clearReviewProviders();
 });
 
 let root: string;
@@ -362,6 +370,24 @@ describe("a quest the person asked for, closed by its own session", () => {
 			row(),
 			"a conclude's row stood on over a quest retired",
 		).toBeUndefined();
+	});
+
+	it("says on the row that holds a retire how many drafts of theirs close with it", async () => {
+		const { state, retires, row } = await quest();
+		keepProposed(ownChangesBeside(stateDir("looks")), state.questId ?? "", [
+			"https://github.com/acme/widgets/pull/61",
+		]);
+		const closed = registerDraftProvider({ writer: "wren" });
+
+		refusal(await retires());
+
+		// The row's words are cut to its width, past the count.
+		expect(row()).toMatchObject({
+			said: expect.stringContaining(
+				"Held for your word: retiring the quest Calm Water, and closing 1 draft of yours that nobody else touched: no longer",
+			),
+		});
+		expect(closed, "a held retire closed a draft").toEqual([]);
 	});
 
 	it("is held on a row at a retire, whatever stands open", async () => {
