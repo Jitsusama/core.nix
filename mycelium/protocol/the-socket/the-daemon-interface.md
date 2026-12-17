@@ -1800,7 +1800,7 @@ it is so too where sessions run as the node's own account, and of a
 session not a minute old. A reader reads a log by its id alone,
 whatever realm wrote it, so an id this node keeps no session of is
 refused as `session ASKER reads none of session SESSION's entries:
-MACHINE's node keeps no session of that id; ask its quest for them`.
+MACHINE's node keeps no session of that id; ask its hypha for them`.
 A session judged strictly fenced, as one whose fence the node can't
 tell is, is answered the entries of a session it started, and of no
 other. One the record shows on no other machine
@@ -2202,7 +2202,7 @@ it is read the entries of a session this node keeps, whoever
 started it and whichever machine made which, by this machine's
 reader, and an id the node keeps no session of is refused as
 `session ASKER reads none of session SESSION's entries: MACHINE's
-node keeps no session of that id; ask its quest for them`. The
+node keeps no session of that id; ask its hypha for them`. The
 realm is the bound of such a read: a session a node keeps is of
 that node's realm, on a quest or on none, and is read by any
 session of that realm on any machine. Only a session whose quest
@@ -2311,7 +2311,7 @@ entries are being answered here already, the most at once: ask
 without following, and follow again once one has ended`.
 Every other ask is refused and runs no reader:
 `session ASKER reads none of session SESSION's entries: MACHINE's
-node saw it begin in no hold; ask its quest for them` where that
+node saw it begin in no hold; ask its hypha for them` where that
 record gives the session no hold, as on a machine that keeps none;
 the same line with `node reads it as a host's conversation, which
 no start began` where the session said last that a host runs it;

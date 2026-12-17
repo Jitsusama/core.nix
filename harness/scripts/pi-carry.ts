@@ -179,6 +179,8 @@ import {
 	processCwds,
 	settle,
 } from "../lib/internal/carry/settle.ts";
+import { shedsHere } from "../lib/internal/carry/settle-temp.ts";
+import { shedAsked } from "../lib/internal/carry/shed-ended.ts";
 import {
 	type Act,
 	keepTiming,
@@ -258,6 +260,7 @@ if (positionals[0] === "lays") {
 	const at = { workspaces: questWorkspacesRoot(), room: onRoom() };
 	laysAsked(positionals, values, at);
 }
+await shedAsked(positionals, values);
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;
@@ -341,6 +344,7 @@ if (settling) {
 		forget: (folder) => createTreeMemory(treeRecordDir()).forget(folder),
 		say,
 		room: roomShared(),
+		...shedsHere(workspaces),
 	});
 	process.exit(settled ? 0 : 1);
 }

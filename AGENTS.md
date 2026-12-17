@@ -130,8 +130,8 @@ reading the tree's text, no more of the flake than its checks' names, or
 the text of a locked input, which is fetched once after its lock moves,
 in seconds where the store holds code-health and minutes where it
 doesn't. For a head under `mycelium/` whose merged run is named and whose
-files main has moved since, it compiles the merged tree here as well, with
-cargo in that tree's own shell, for fifteen minutes at most (`docs/net.md`).
+files main has moved since, it lints the merged tree here as well, with clippy as
+main's check asks it, in that tree's own shell, for fifteen minutes at most (`docs/net.md`).
 The checks' build is stopped at fifteen minutes, or at thirty seconds for each
 check it builds where that is longer, up to an hour, however many nix build it at
 once, and a head whose

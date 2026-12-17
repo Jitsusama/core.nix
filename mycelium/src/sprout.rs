@@ -506,7 +506,7 @@ pub fn unhoused(seed: &Seed, home: &Path, disk: &impl Disk) -> Option<String> {
 
 /// The place `named` names, where it names one rather than a folder: a
 /// zone's path, `//<path>`, or one plain name that isn't a folder in
-/// `cwd`, as `reef` names the zone `//system/reef` from anywhere but a
+/// `cwd`, as `reef` names the zone `//shoals/reef` from anywhere but a
 /// folder holding a `reef`.
 #[must_use]
 pub fn place_named<'a>(named: &'a Path, cwd: &Path, disk: &impl Disk) -> Option<&'a str> {
@@ -2377,7 +2377,7 @@ pub(crate) mod tests {
     #[test]
     fn a_place_named_is_where_it_begins() {
         for (place, begins_in) in [
-            ("//system/reef", format!("{BASIN}/system/reef")),
+            ("//shoals/reef", format!("{BASIN}/shoals/reef")),
             ("skiff", "/home/kestrel/src/skiff".to_owned()),
             ("~/src/skiff", "/home/kestrel/src/skiff".to_owned()),
             (
@@ -2417,7 +2417,7 @@ pub(crate) mod tests {
         assert_eq!(begun.folder, PathBuf::from(BASIN));
         let note = begun.note.expect("it says why");
         assert!(
-            note.contains("//areas/tools/wren, which isn't checked out in"),
+            note.contains("//banks/tools/wren, which isn't checked out in"),
             "{note}"
         );
         assert!(note.contains("a tree of your own"), "{note}");
@@ -2439,7 +2439,7 @@ pub(crate) mod tests {
         );
         let told = sprouted.start.command.join(" ");
         assert!(
-            told.contains("Nobody else loads it. It was asked to begin in //areas/tools/wren"),
+            told.contains("Nobody else loads it. It was asked to begin in //banks/tools/wren"),
             "{told}"
         );
     }
@@ -2484,20 +2484,20 @@ pub(crate) mod tests {
         let (rules, disk) = basin_shared();
         for on in [Some("tern"), None] {
             let moved = wren_ruled(on, &rules, &disk);
-            let zone = Some(PathBuf::from("areas/tools/wren"));
+            let zone = Some(PathBuf::from("banks/tools/wren"));
             assert_eq!(moved.start.zone, zone, "{on:?}: the start carries its zone");
             assert_eq!(moved.cut, zone, "{on:?}: and its asker is told of it");
             assert_eq!(moved.start.folder, Some(PathBuf::from("basin/trees")));
             let told = moved.start.command.join(" ");
             assert!(
                 told.contains(
-                    "It was asked to begin in ~/basin/trees/root/src/areas/tools/wren, and \
+                    "It was asked to begin in ~/basin/trees/root/src/banks/tools/wren, and \
                      begins in ~/basin/trees instead"
                 ),
                 "{on:?}: told where it was asked to begin: {told}"
             );
             assert!(
-                told.contains("Within the tree you work in, work in areas/tools/wren, where"),
+                told.contains("Within the tree you work in, work in banks/tools/wren, where"),
                 "{on:?}: and where to work in its tree: {told}"
             );
             assert!(
@@ -2513,7 +2513,7 @@ pub(crate) mod tests {
         );
         let told = stays.start.command.join(" ");
         assert!(
-            told.contains("//areas/tools/wren, which isn't checked out in"),
+            told.contains("//banks/tools/wren, which isn't checked out in"),
             "and it is told why it begins at the top: {told}"
         );
     }
@@ -2525,11 +2525,11 @@ pub(crate) mod tests {
         assert!(
             several
                 .why
-                .ends_with("say which: //areas/reef, //system/reef"),
+                .ends_with("say which: //banks/reef, //shoals/reef"),
             "{}",
             several.why
         );
-        for gone in ["gone", "//system/gone"] {
+        for gone in ["gone", "//shoals/gone"] {
             let none = named(gone).err().expect("refused");
             assert_eq!(none.code, Code::NoSuchPlace, "{gone}");
             assert!(
@@ -2552,15 +2552,15 @@ pub(crate) mod tests {
         let home = places::tests::home();
         let wrens = places::tests::home().holding(
             "/home/kestrel/basin/trees/root/src/.meta/manifest.json",
-            r#"{"//areas/tools/wren": {}, "//system/wren": {}}"#,
+            r#"{"//banks/tools/wren": {}, "//shoals/wren": {}}"#,
         );
         let on = |disk: &Held, place: &str| {
             let cwd = Path::new("/home/kestrel");
             begins(asked(Some(Path::new(place)), cwd), &words("x"), disk)
         };
         for (disk, said, meant) in [
-            (&home, "//system/tools/wren", "//areas/tools/wren"),
-            (&wrens, "//gone/tools/wren", "//areas/tools/wren"),
+            (&home, "//shoals/tools/wren", "//banks/tools/wren"),
+            (&wrens, "//gone/tools/wren", "//banks/tools/wren"),
         ] {
             let taken = on(disk, said).unwrap_or_else(|refused| {
                 panic!("{said} begins in {meant}, the one place ending as it does: {refused:?}")
@@ -2578,9 +2578,9 @@ pub(crate) mod tests {
             let said = serde_json::to_value(&refused).expect("a refusal is JSON");
             (refused.why, said)
         };
-        let (one, said) = refused("//areas/skiff");
+        let (one, said) = refused("//banks/skiff");
         assert_eq!(
-            one, "no checkout or zone here is named //areas/skiff: the nearest is ~/src/skiff",
+            one, "no checkout or zone here is named //banks/skiff: the nearest is ~/src/skiff",
             "one place ends in its last step alone, any common name, so it isn't taken"
         );
         assert_eq!(
@@ -2592,15 +2592,15 @@ pub(crate) mod tests {
         assert_eq!(
             two,
             "no checkout or zone here is named //tools/reef, and several end as it does, so \
-             say which: //areas/reef, //system/reef",
+             say which: //banks/reef, //shoals/reef",
             "two zones end in its last step, so neither is taken"
         );
         assert_eq!(
             said["nearest"],
-            serde_json::json!(["//areas/reef", "//system/reef"]),
+            serde_json::json!(["//banks/reef", "//shoals/reef"]),
             "and each is listed for a program that reads no words: {said}"
         );
-        for none in ["//system/gone", "gone"] {
+        for none in ["//shoals/gone", "gone"] {
             let (why, said) = refused(none);
             assert_eq!(
                 why,
@@ -2637,8 +2637,8 @@ pub(crate) mod tests {
         let begun =
             |said: &str| folder(asked(None, Path::new("/home/kestrel")), &link(said), &disk);
         assert_eq!(
-            begun("https://mirror.example.org/owner/basin/tree/main/system/reef/src"),
-            Ok(PathBuf::from(BASIN).join("system/reef"))
+            begun("https://mirror.example.org/owner/basin/tree/main/shoals/reef/src"),
+            Ok(PathBuf::from(BASIN).join("shoals/reef"))
         );
         assert_eq!(
             begun("https://mirror.example.org/owner/basin/pull/7"),
@@ -2665,8 +2665,8 @@ pub(crate) mod tests {
             Ok(PathBuf::from(BASIN))
         );
         assert_eq!(
-            begun("look at https://mirror.example.org/owner/basin/tree/main/system/reef/src first"),
-            Ok(PathBuf::from(BASIN).join("system/reef")),
+            begun("look at https://mirror.example.org/owner/basin/tree/main/shoals/reef/src first"),
+            Ok(PathBuf::from(BASIN).join("shoals/reef")),
             "words around it change nothing of where the link points"
         );
     }
@@ -3000,7 +3000,7 @@ pub(crate) mod tests {
 
     #[test]
     fn new_work_in_a_declared_folder_would_rather_its_machines_and_begins_where_they_have_it() {
-        let start = preferring(placed_in("repo/trees/trunk/areas/rows"), "tidy", &shared());
+        let start = preferring(placed_in("repo/trees/trunk/banks/rows"), "tidy", &shared());
         assert_eq!(
             start.work.prefers,
             [Need::Machine("tern".to_owned()), Need::Cloud],
@@ -3014,7 +3014,7 @@ pub(crate) mod tests {
         let told = first_text(&start);
         assert!(
             told.contains(
-                "It was asked to begin in ~/repo/trees/trunk/areas/rows, and begins in \
+                "It was asked to begin in ~/repo/trees/trunk/banks/rows, and begins in \
                  ~/repo/trees instead"
             ),
             "its session is told where it was asked to begin: {told}"
@@ -3039,22 +3039,22 @@ pub(crate) mod tests {
     #[test]
     fn work_moved_out_of_a_zone_of_its_checkout_carries_that_zone() {
         let start = rather(
-            placed_in("repo/trees/trunk/areas/rows"),
+            placed_in("repo/trees/trunk/banks/rows"),
             "tidy",
             false,
             &shared(),
             &holding_the_trunk(),
         );
-        assert_eq!(start.zone, Some(PathBuf::from("areas/rows")), "its zone");
+        assert_eq!(start.zone, Some(PathBuf::from("banks/rows")), "its zone");
         for (folder, disk) in [
             ("repo/trees/trunk", holding_the_trunk()),
-            ("repo/trees/trunk/areas/rows", holding_trees()),
+            ("repo/trees/trunk/banks/rows", holding_trees()),
         ] {
             let start = rather(placed_in(folder), "tidy", false, &shared(), &disk);
             assert_eq!(start.zone, None, "{folder}: none");
         }
         let kept = rather(
-            placed_in("repo/trees/trunk/areas/rows"),
+            placed_in("repo/trees/trunk/banks/rows"),
             "tidy",
             false,
             &[],
@@ -3066,7 +3066,7 @@ pub(crate) mod tests {
     #[test]
     fn work_moved_out_of_a_zone_of_its_checkout_is_told_to_work_in_that_zone() {
         let start = rather(
-            placed_in("repo/trees/trunk/areas/rows"),
+            placed_in("repo/trees/trunk/banks/rows"),
             "tidy",
             false,
             &shared(),
@@ -3077,14 +3077,14 @@ pub(crate) mod tests {
         assert!(
             told.ends_with(
                 "Cut a tree of your own and push each commit. Within the tree you work \
-                 in, work in areas/rows, where you were asked to begin within the \
+                 in, work in banks/rows, where you were asked to begin within the \
                  checkout at ~/repo/trees/trunk. Tell the person in your first line \
                  which tree and zone you work in, or why you work in none."
             ),
             "after the rule's words, it is told the zone and to say where it works: {told}"
         );
         let from_no_checkout = rather(
-            placed_in("repo/trees/trunk/areas/rows"),
+            placed_in("repo/trees/trunk/banks/rows"),
             "tidy",
             false,
             &shared(),
@@ -3154,7 +3154,7 @@ pub(crate) mod tests {
         let whole = Held::of(&["/home/kestrel/repo/trees"], &["/srv/repo/trees/trunk"])
             .linking("/home/kestrel/repo", "/srv/repo");
         let start = rather(
-            placed_in("/srv/repo/trees/trunk/areas/rows"),
+            placed_in("/srv/repo/trees/trunk/banks/rows"),
             "tidy",
             false,
             &shared(),
@@ -3163,14 +3163,14 @@ pub(crate) mod tests {
         let told = first_text(&start);
         assert!(
             told.contains(
-                "work in areas/rows, where you were asked to begin within the checkout at \
+                "work in banks/rows, where you were asked to begin within the checkout at \
                  /srv/repo/trees/trunk."
             ),
             "a checkout named whole where the rule's folder leads is told: {told}"
         );
         let linked_home = holding_the_trunk().linking("/home/kestrel", "/real/kestrel");
         let start = rather(
-            placed_in("/real/kestrel/repo/trees/trunk/areas/rows"),
+            placed_in("/real/kestrel/repo/trees/trunk/banks/rows"),
             "tidy",
             false,
             &shared(),
@@ -3179,14 +3179,14 @@ pub(crate) mod tests {
         let told = first_text(&start);
         assert!(
             told.contains(
-                "work in areas/rows, where you were asked to begin within the checkout at \
+                "work in banks/rows, where you were asked to begin within the checkout at \
                  ~/repo/trees/trunk."
             ),
             "a checkout in home reached through home's link is told from home: {told}"
         );
         let elsewhere = holding_trees().fetching("/home/kestrel/src/other", "forge.example/other");
         let start = rather(
-            placed_in("src/other/areas"),
+            placed_in("src/other/banks"),
             "fix forge.example/repo",
             false,
             &shared(),
@@ -3201,7 +3201,7 @@ pub(crate) mod tests {
         let mut staying = shared();
         staying[0].begins_in = None;
         let start = rather(
-            placed_in("repo/trees/trunk/areas/rows"),
+            placed_in("repo/trees/trunk/banks/rows"),
             "tidy",
             false,
             &staying,
@@ -3215,12 +3215,12 @@ pub(crate) mod tests {
 
     #[test]
     fn the_asker_is_told_where_its_session_works_only_where_the_rule_began_it() {
-        let ruled = || Some((PathBuf::from("repo/trees"), PathBuf::from("areas/rows")));
+        let ruled = || Some((PathBuf::from("repo/trees"), PathBuf::from("banks/rows")));
         assert_eq!(
             begins_told(Path::new("/home/kestrel/repo/trees"), ruled()).as_deref(),
             Some(
                 "its session is asked to begin in /home/kestrel/repo/trees, and told to work \
-                 in areas/rows within the tree it works in"
+                 in banks/rows within the tree it works in"
             )
         );
         assert_eq!(
@@ -3615,7 +3615,7 @@ pub(crate) mod tests {
         );
         assert_eq!(named.work.prefers.len(), 2, "though it still would rather");
         let named = rather(
-            placed_in("repo/trees/trunk/areas"),
+            placed_in("repo/trees/trunk/banks"),
             "tidy",
             true,
             &shared(),
@@ -3663,7 +3663,7 @@ pub(crate) mod tests {
     fn work_kept_here_by_its_tree_is_set_free_where_a_rule_begins_it_elsewhere() {
         let (disk, rules) = a_tree_only_here();
         let home = Path::new("/home/kestrel");
-        let asked = sprouting("tidy the rows", Some("reef/trees/tidy/areas"), None);
+        let asked = sprouting("tidy the rows", Some("reef/trees/tidy/banks"), None);
         let judged = || starting(&asked, home, home, "osprey", &disk).expect("it starts");
         assert!(judged().kept_here, "kept here by its tree alone");
         let needs = needing("src", &Need::Reach("inner".to_owned()));
@@ -3677,7 +3677,7 @@ pub(crate) mod tests {
         assert_eq!(sprouted.start.folder, Some(PathBuf::from("reef/trees")));
         let said = said.expect("the move is said, for the node's log");
         assert!(
-            said.contains("~/reef/trees rather than ~/reef/trees/tidy/areas"),
+            said.contains("~/reef/trees rather than ~/reef/trees/tidy/banks"),
             "{said}"
         );
         let kept = [PrefersIn {
@@ -3701,7 +3701,7 @@ pub(crate) mod tests {
         );
         let on = sprouting(
             "tidy the rows",
-            Some("reef/trees/tidy/areas"),
+            Some("reef/trees/tidy/banks"),
             Some("osprey"),
         );
         let mut sprouted = starting(&on, home, home, "osprey", &disk).expect("it starts");
@@ -3728,7 +3728,7 @@ pub(crate) mod tests {
     fn work_kept_here_by_its_tree_stays_where_either_folder_declares_a_need() {
         let (disk, rules) = a_tree_only_here();
         let home = Path::new("/home/kestrel");
-        let asked = sprouting("tidy the rows", Some("reef/trees/tidy/areas"), None);
+        let asked = sprouting("tidy the rows", Some("reef/trees/tidy/banks"), None);
         let judged = || starting(&asked, home, home, "osprey", &disk).expect("it starts");
         let inner = Need::Reach("inner".to_owned());
         let elsewhere = [PrefersIn {
@@ -3768,7 +3768,7 @@ pub(crate) mod tests {
                 (sprouted.start.work.needs, sprouted.start.folder),
                 (
                     vec![Need::Machine("osprey".to_owned())],
-                    Some(PathBuf::from("reef/trees/tidy/areas"))
+                    Some(PathBuf::from("reef/trees/tidy/banks"))
                 ),
                 "kept here in its tree, as before any rule, where {why}"
             );
@@ -4434,12 +4434,12 @@ pub(crate) mod tests {
                 "/home/kestrel/notes",
                 "/srv/rows",
                 "/home/kestrel/reef",
-                "/home/kestrel/reef/trees/trunk/areas",
-                "/home/kestrel/reef/trees/tidy/areas",
+                "/home/kestrel/reef/trees/trunk/banks",
+                "/home/kestrel/reef/trees/tidy/banks",
                 "/home/kestrel/wild",
-                "/home/kestrel/wild/trees/trunk/areas",
+                "/home/kestrel/wild/trees/trunk/banks",
                 "/home/kestrel/far",
-                "/srv/far/trunk/areas",
+                "/srv/far/trunk/banks",
             ],
             &[
                 "/home/kestrel",
@@ -4500,7 +4500,7 @@ pub(crate) mod tests {
             "one kept under its host and owner too"
         );
         assert!(
-            needs("reef/trees/trunk/areas", None).is_empty(),
+            needs("reef/trees/trunk/banks", None).is_empty(),
             "so does a bare repository's trunk fetching from a remote"
         );
         for (folder, why) in [
@@ -4511,15 +4511,15 @@ pub(crate) mod tests {
             ("src/tidy", "a tree cut where checkouts are kept"),
             ("src/loose", "a checkout fetching from nowhere"),
             (
-                "reef/trees/tidy/areas",
+                "reef/trees/tidy/banks",
                 "another tree cut from a bare repository",
             ),
             (
-                "wild/trees/trunk/areas",
+                "wild/trees/trunk/banks",
                 "a bare repository's trunk fetching from nowhere",
             ),
             (
-                "/srv/far/trunk/areas",
+                "/srv/far/trunk/banks",
                 "a bare repository's trunk kept outside home",
             ),
             ("scratch/rows", "a clone each machine keeps its own"),
@@ -4736,21 +4736,21 @@ pub(crate) mod tests {
             serde_json::from_str(seed).expect("it's JSON")
         };
         let mut told = command("hello", Some(r#"{"v":1,"words":"hello"}"#));
-        let _ = tell_too(&mut told, "Work in areas/rows.");
+        let _ = tell_too(&mut told, "Work in banks/rows.");
         assert_eq!(
             seed_of(&told),
-            serde_json::json!({"v": 1, "words": "hello", "told": "Work in areas/rows."}),
+            serde_json::json!({"v": 1, "words": "hello", "told": "Work in banks/rows."}),
             "the seed is told what the first words are, its words as asked"
         );
         let _ = tell_too(&mut told, "And more.");
         assert_eq!(
             seed_of(&told)["told"],
-            "Work in areas/rows. And more.",
+            "Work in banks/rows. And more.",
             "and told more after"
         );
         assert!(
             told.iter()
-                .any(|word| word == "QUEST_WORKFLOW_FIRST_TEXT=hello Work in areas/rows. And more."),
+                .any(|word| word == "QUEST_WORKFLOW_FIRST_TEXT=hello Work in banks/rows. And more."),
             "as the first words are"
         );
         assert!(
@@ -4758,13 +4758,13 @@ pub(crate) mod tests {
             "and it is still a sprout's own command"
         );
         let mut unseeded = command("hello", None);
-        let _ = tell_too(&mut unseeded, "Work in areas/rows.");
+        let _ = tell_too(&mut unseeded, "Work in banks/rows.");
         assert_eq!(
             unseeded,
             [
                 &command("hello", None)[..5],
                 &[
-                    "QUEST_WORKFLOW_FIRST_TEXT=hello Work in areas/rows.".to_owned(),
+                    "QUEST_WORKFLOW_FIRST_TEXT=hello Work in banks/rows.".to_owned(),
                     "pi".to_owned()
                 ][..]
             ]
@@ -4892,10 +4892,10 @@ pub(crate) mod tests {
         let (disk, mut rules) = a_tree_only_here();
         rules[0].told = Some("t".repeat(SEED_MOST));
         let home = Path::new("/home/kestrel");
-        let asked = sprouting("tidy the rows", Some("reef/trees/tidy/areas"), None);
+        let asked = sprouting("tidy the rows", Some("reef/trees/tidy/banks"), None);
         let mut sprouted = start(
             None,
-            Some(PathBuf::from("reef/trees/tidy/areas")),
+            Some(PathBuf::from("reef/trees/tidy/banks")),
             &words("tidy the rows"),
             (Some("QEST-20261116-42P0R4"), None, None),
             ID,
@@ -4941,7 +4941,7 @@ pub(crate) mod tests {
                 .expect("its seed");
             serde_json::from_str(seed).expect("it's JSON")
         };
-        let note = "Work in a tree of your own that has //areas/tools/wren checked out.";
+        let note = "Work in a tree of your own that has //banks/tools/wren checked out.";
         let sprouted = start(
             None,
             Some(PathBuf::from("repo")),

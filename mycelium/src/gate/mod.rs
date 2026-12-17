@@ -214,8 +214,8 @@ impl fmt::Display for Refused {
         let why = match self {
             Self::Unlisted => "this machine answers no such ask for it",
             Self::Program => "it may ask only `nix-offload answer` or `nix-offload lend`",
-            Self::Arguments => "a gate takes a quest and a commit, a lend a quest and an id",
-            Self::Quest => "that names no quest",
+            Self::Arguments => "a gate takes a hypha and a commit, a lend a hypha and an id",
+            Self::Quest => "that names no hypha",
             Self::Commit => "a commit or a lend's id is forty lowercase hex digits",
             Self::Folder => "a gate runs in no folder of the asker's",
             Self::Carry => "a gate carries nothing",
@@ -227,7 +227,7 @@ impl fmt::Display for Refused {
             }
             Self::Unnamed => "this machine takes no outbox from it",
             Self::Many => "its outbox here holds as many files as it takes",
-            Self::NotGiven => "that quest wasn't given to it here",
+            Self::NotGiven => "that hypha wasn't given to it here",
             Self::Unasked => "the file wasn't asked for",
             Self::Exists => "the file is here already",
             Self::Large => "the file is larger than such a file may be",

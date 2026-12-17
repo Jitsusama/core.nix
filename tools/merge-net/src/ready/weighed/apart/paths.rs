@@ -8,7 +8,7 @@ use std::fs;
 use serde_json::json;
 
 use super::super::tests::put;
-use super::tests::{heard, moved, told};
+use super::tests::{ONE, heard, moved, stands, told};
 use super::*;
 use crate::tests::{commit, git_in, scratch};
 
@@ -149,6 +149,7 @@ fn a_page_both_moved_stops_no_yes_by_its_name_and_a_rules_file_or_a_harness_page
         [
             both("docs/net.md"),
             both("README.md"),
+            // By its name alone: its tree says it lies in a crate.
             both("mycelium/protocol/a.md"),
             pages_of_both(&["a.md".to_owned()], &["b".to_owned(), "a.md".to_owned()]) == ["a.md"],
         ],
@@ -166,27 +167,95 @@ fn a_page_both_moved_stops_no_yes_by_its_name_and_a_rules_file_or_a_harness_page
             both("docs/a.MD"),
             both("md"),
             both("c"),
+            // Council 000054, F2, F9, F15 and F19: the glossary is
+            // read as data by three checks, and the size's ceiling
+            // is held over these names in either case.
+            both("docs/glossary.md"),
+            both("CLAUDE.md"),
+            both("modules/a/AGENTS.override.md"),
+            both("modules/a/agents.md"),
         ],
-        [false; 8],
-        "a head under a main that moved a rules file, a page of the harness's or a \
-         file that is no page, each the head's own, is read as one that may stand"
+        [false; 12],
+        "a head under a main that moved a rules file, a page of the harness's, a note \
+         a check reads as data or a file that is no page, each the head's own, is \
+         read as one that may stand"
+    );
+}
+
+// Council 000054, F2, F15 and F20: a page in a crate is one its
+// build compiles in or its suite reads and counts, so two heads
+// that each pass alone can fail joined.
+#[test]
+fn a_page_both_moved_that_lies_in_a_crate_has_the_head_weighed_again() {
+    let shared = |name: &str, page: &str| {
+        let files = ["modules/net/Cargo.toml", page];
+        let (on_main, on_head) = (
+            |repo: &Path| above(repo, page),
+            |repo: &Path| below(repo, page),
+        );
+        crossed(name, &files, &on_main, &on_head)
+    };
+    let (inside, deep, beside) = (
+        shared("apart-crate-page", "modules/net/good.md"),
+        shared("apart-crate-deep", "modules/net/tests/a/calls.md"),
+        shared("apart-crate-beside", "modules/network/good.md"),
+    );
+    let stopped = || (true, (None, vec![]));
+    assert_eq!(
+        [inside, deep],
+        [stopped(), stopped()],
+        "the case's two don't merge, or a yes stood past a page both moved that lies \
+         under a crate's Cargo.toml"
+    );
+    let said = beside.1.0.unwrap_or_default();
+    assert!(
+        beside.0 && said.contains("it moved only the page modules/network/good.md"),
+        "a page both moved in a folder named like a crate's had the head weighed \
+         again: {said}"
+    );
+}
+
+// Council 000054, F4 and F17: main's file would land built from a
+// lock its checks never met, as the head's would the other way.
+#[test]
+fn a_head_that_moves_what_a_crate_is_built_from_is_weighed_again_past_that_crates_files() {
+    let past = |head: &str, main: &str| may_stand(&[head.to_owned()], &[main.to_owned()]);
+    assert_eq!(
+        [
+            past("modules/net/Cargo.lock", "modules/net/src/y.rs"),
+            past("modules/net/Cargo.toml", "modules/net/deep/a.rs"),
+            past("Cargo.lock", "docs/b.md"),
+            // Another crate's file, and one above the head's crate.
+            past("modules/net/Cargo.toml", "modules/network/x.rs"),
+            past("modules/net/deep/Cargo.toml", "modules/net/x.rs"),
+        ],
+        [false, false, false, true, true],
+        "a head that moves a Cargo.toml or Cargo.lock isn't weighed again past a main \
+         that moved a file under its folder, or is past one that moved another's"
+    );
+    let got = told("apart-builder", &["docs/b.md"], &["modules/net/Cargo.lock"]);
+    let them = "it, a file under the folder of a Cargo.toml or Cargo.lock the head moves";
+    assert_eq!(
+        got,
+        stands(ONE.0, them, ""),
+        "the yes of a head that moves a crate's lock doesn't say main moved no file \
+         under that lock's folder"
     );
 }
 
 /// What a file of [`crossed`]'s holds at its base, under its name.
 const LINES: &str = "1\n2\n3\n4\n5\n6\n7\n8\n";
 
-/// Whether git merges the two, and what is heard, of a head and a
-/// main's move in a repository whose main held `files`, each its
+/// A [`Case`] in a repository whose main held `files`, each its
 /// name above [`LINES`], and a list of judges that names itself:
 /// `on_main` moves main, and `on_head` makes the head on a branch
 /// cut before that, each giving its commit.
-fn crossed(
+fn cut(
     name: &str,
     files: &[&str],
     on_main: &dyn Fn(&Path) -> String,
     on_head: &dyn Fn(&Path) -> String,
-) -> (bool, (Option<String>, Vec<String>)) {
+) -> Case {
     let repo = scratch(name);
     let list = "harness/scripts/judged-by-main.txt";
     let listed = put(&repo, list, "harness/scripts/*.txt\n");
@@ -197,6 +266,18 @@ fn crossed(
     let is = on_main(&repo);
     git_in(&repo, &["checkout", "-q", "topic"]);
     let head = on_head(&repo);
+    (repo, at, is, head)
+}
+
+/// Whether git merges the two, and what is heard, of the head and
+/// the main's move of a [`cut`].
+fn crossed(
+    name: &str,
+    files: &[&str],
+    on_main: &dyn Fn(&Path) -> String,
+    on_head: &dyn Fn(&Path) -> String,
+) -> (bool, (Option<String>, Vec<String>)) {
+    let (repo, at, is, head) = cut(name, files, on_main, on_head);
     let merges = crate::earlier::merged_tree(&repo, &is, &head).is_some();
     let got = heard(&Past::of_in(&repo, &head), &at, &is);
     let _ = fs::remove_dir_all(&repo);
@@ -462,6 +543,36 @@ fn a_yes_that_stood_past_a_move_is_kept_as_a_line_and_a_no_is_not() {
         (&line["on"], &line["moved"]),
         (&json!("yes"), &json!("docs/b.md, e")),
         "the line doesn't say it was a yes that stood, or what main moved: {line}"
+    );
+}
+
+// Council 000054, F5 and F10: nothing read the joined page of such
+// a yes before the merge, so a page's check that is red on main is
+// laid beside these lines first.
+#[test]
+fn a_yes_that_stood_past_a_page_both_moved_is_kept_under_a_word_of_its_own() {
+    let page = "docs/a.md";
+    let on = |name: &str, own: &str| {
+        let on_head = |repo: &Path| {
+            put(repo, own, "the head's\n");
+            below(repo, page)
+        };
+        let case = cut(name, &[page], &|repo| above(repo, page), &on_head);
+        let yes = kept(&case, ExitCode::SUCCESS);
+        let _ = fs::remove_dir_all(&case.0);
+        (yes.0, yes.2.map(|line| line["on"].clone()))
+    };
+    assert_eq!(
+        [
+            on("apart-kept-page", "c"),
+            on("apart-kept-gated-page", "harness/b.ts"),
+        ],
+        [
+            (true, Some(json!("yes-page"))),
+            (true, Some(json!("yes-harness-page"))),
+        ],
+        "a yes that stood past a page both moved isn't kept under a word of its own, \
+         or a harness head's isn't under one that says both"
     );
 }
 

@@ -31,6 +31,7 @@ use std::path::Path;
 
 use crate_reach::Crates;
 
+use crate::archived::Apart;
 use crate::there;
 
 /// What a lent builder is asked, to list what its changed-checks keeps:
@@ -85,21 +86,31 @@ const MODULE_LISTS: [(&str, &str); 3] = [
 /// is checked where the module isn't listed as its own base lists it,
 /// and fails or passes for that alone. Until 17 December a list was
 /// lines of flake.nix, so any listing sent the change to its own base.
-/// `git` answers in the tree, and a diff it can't give is said.
+/// `git` answers in the tree, and a diff it can't give is said with
+/// the file and the commits it was of: a clone made without its files'
+/// contents can give none, and the reason has to say which to fetch
+/// (council, 17 December, F72).
 fn names_a_listing(
     git: impl Fn(&[&str]) -> Option<String>,
     moved: &[String],
     (onto, base, commit): (&str, &str, &str),
-) -> Result<Option<String>, &'static str> {
+) -> Result<Option<String>, String> {
     let is_name = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
     let lines = |from: &str, to: &str, file: Option<&str>| {
         // The patch is read as text, so no program or colour the tree's
         // config names may make it, and no attribute may have a list
         // told as binary, with no lines: a fenced session can write both.
         let mut asked = vec!["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
+        // Nor is a folder with a repository of its own read: where the
+        // config says `diff.submodule=diff`, a second git makes its patch
+        // inside it, by that repository's config (council, 17 December).
+        asked.push("--ignore-submodules=all");
         asked.extend(["--text", "--no-renames", "--unified=0", from, to]);
         asked.extend(file.into_iter().flat_map(|file| ["--", file]));
-        git(&asked).ok_or("git couldn't read the lines that moved")
+        git(&asked).ok_or_else(|| {
+            let of = file.unwrap_or("the change");
+            format!("git couldn't read the lines of {of} that moved from {from} to {to}")
+        })
     };
     let mut listed = Vec::new();
     for (file, output) in MODULE_LISTS {
@@ -378,9 +389,10 @@ pub fn replayed(
         return Err(why);
     }
     let commits = git(&["rev-list", "--reverse", &change]).unwrap_or_default();
+    let apart = Apart::new(top, scratch).map_err(|why| format!("the tree {why}"))?;
     let mut parent = onto.clone();
     for each in commits.lines() {
-        parent = applied(top, each, &parent, scratch)?;
+        parent = applied(&apart, each, &parent, scratch)?;
     }
     Ok(Some(Replayed {
         commit: parent,
@@ -389,10 +401,11 @@ pub fn replayed(
 }
 
 /// `commit` applied onto `parent` as a commit of its own, by the same
-/// people, at the same times, with the same message.
-fn applied(top: &Path, commit: &str, parent: &str, scratch: &Path) -> Result<String, String> {
-    let git =
-        |arguments: &[&str], vars: &[(&str, &str)]| there::git_with(top, arguments, None, vars);
+/// people, at the same times, with the same message. It's merged, read
+/// and made in `apart`, never in the tree's own repository, whose config
+/// and attributes name programs git would start for each.
+fn applied(apart: &Apart, commit: &str, parent: &str, scratch: &Path) -> Result<String, String> {
+    let git = |arguments: &[&str], vars: &[(&str, &str)]| apart.said(arguments, vars);
     let short = commit.get(..12).unwrap_or(commit);
     let merged_base = format!("{commit}^");
     let tree = git(

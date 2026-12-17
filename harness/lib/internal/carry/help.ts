@@ -57,12 +57,13 @@ Usage:
   pi-carry where QUEST --from MACHINE --session ID
   pi-carry fence QUEST --from MACHINE --session ID
   pi-carry settle QUEST --session ID
+  pi-carry shed HYPHA
   pi-carry begins --session ID
   pi-carry takes
   pi-carry left [--session ID]
   pi-carry brings FOLDER
-  pi-carry reads FOLDER
-  pi-carry packs FOLDER
+  pi-carry reads FOLDER [BEGAN]
+  pi-carry packs FOLDER [BEGAN]
   pi-carry lays --session ID
 
 Forms:
@@ -74,6 +75,9 @@ Forms:
   where    print the folder the arrived session starts in
   fence    print what PI_SANDBOX the arrived session starts under
   settle   let go of the trees a confirmed carry left here
+  shed     take an ended hypha's scratch away here, asked by a
+           node that couldn't empty it; a machine's first ask
+           lists it and takes nothing
   begins   print the folder a start made again begins a session a
            carry brought in, for a room's launcher to enter
   takes    print what this pi-carry's arrival takes here, the line
@@ -109,7 +113,9 @@ Forms:
   reads    for a session's own carry to run inside that session's
            fence, and nobody else: print as one JSON line what
            the carry would do with the checkout whose top is
-           FOLDER, read with git
+           FOLDER, read with git. BEGAN is when the session
+           began, in milliseconds or as unknown: a file never
+           added that is older stays, counted and not named
   packs    for the same carry, run the same way: print one JSON
            line, then the bytes of the checkout's bundle and of
            its patch, each as long as the line says

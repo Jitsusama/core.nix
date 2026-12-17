@@ -64,6 +64,7 @@ mod known_there;
 mod made_here;
 mod marking;
 mod on_its_word;
+mod own_word_record;
 mod passed_by;
 mod quest_looked;
 mod removed;
@@ -76,7 +77,7 @@ mod took_said;
 
 use above_kept::ABOVE;
 pub use asked_given::AskedGiven;
-pub use begun_listed::BegunListed;
+pub use begun_listed::{BegunListed, TookUp};
 use carry_named::names_read;
 pub use marking::Marking;
 pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
@@ -4827,11 +4828,10 @@ impl Exchange {
             self.untaken.above.clear();
             return;
         }
-        // What can't be listed leaves what the last look found, as a
-        // fault of the disk leaves served what it did.
-        if let Ok(above) = self.places.above_kept_for(&self.other) {
-            self.untaken.above = above;
-        }
+        // What can't be listed serves none: one the last look found
+        // may say no longer that it is the realm's.
+        let kept = self.places.above_kept_for(&self.other);
+        self.untaken.above = kept.unwrap_or_default();
     }
 
     /// Whether quest `id`, which this end shares, is withheld from the
@@ -5353,7 +5353,7 @@ impl Exchange {
             let said = given.len().max(reaches.len());
             if said > 0 && !std::mem::replace(&mut self.given_said.0, true) {
                 said!(
-                    "{} said which machines were given or reach {said} of its quests, and \
+                    "{} said which machines were given or reach {said} of its hyphae, and \
                      didn't make this machine, so that word is no record here",
                     self.other
                 );
@@ -5518,13 +5518,6 @@ impl Exchange {
     /// having made the other ([`Self::for_sibling`]).
     fn sibling(&self) -> bool {
         self.beside.is_some()
-    }
-
-    /// Whether quest `id`'s handover is taken from the other end for a
-    /// carry ([`Places::take_for_a_carry`]); not where the mark can't
-    /// be looked for.
-    fn takes_carry(&self, id: &str) -> bool {
-        self.places.takes_carry(&self.other, id).unwrap_or(false)
     }
 
     /// Whether file `key` of quest `id` is one the other end, a worker
@@ -10421,7 +10414,7 @@ impl Exchange {
             {
                 Ok(Vec::new())
             }
-            Say::Want { quest, .. } if !self.serves(&quest) => {
+            Say::Want { quest, .. } if !self.serves_an_ask(&quest) => {
                 said!("{}", unserved_want(&self.other, &quest));
                 Ok(Vec::new())
             }
@@ -14195,7 +14188,7 @@ impl Late {
 /// `id`, can't be read now, which `fault` says.
 fn owed_unread_by_a_keeper(other: &str, id: &str, key: &str, fault: &str) -> String {
     format!(
-        "{} of {} is owed to {other}, the machine that keeps copies of the quests this \
+        "{} of {} is owed to {other}, the machine that keeps copies of the hyphae this \
          machine shares, and can't be read now ({fault}), so it is tried again less and \
          less often, to once a minute, and said once it reads, as is any other such file, \
          of which no more is said on this link",
@@ -14211,9 +14204,9 @@ fn owed_unread_by_a_keeper(other: &str, id: &str, key: &str, fault: &str) -> Str
 #[must_use]
 pub fn kept_from_a_keeper(other: &str, id: &str, key: &str) -> String {
     format!(
-        "{} of {} stays home from {other}, the machine that keeps copies of the quests this \
+        "{} of {} stays home from {other}, the machine that keeps copies of the hyphae this \
          machine shares, as an open view would keep it: for what it holds, its length among \
-         that, or for its quest's README keeping its documents home; so its copy there lacks \
+         that, or for its hypha's README keeping its documents home; so its copy there lacks \
          it or holds it as it last crossed, as with any other such file, of which no more is \
          said on this link",
         opening_of(key),
@@ -14234,8 +14227,8 @@ fn opening_of(said: &str) -> String {
 /// opening ([`opening_of`]).
 fn untaken_of_a_keeper(other: &str, id: &str) -> String {
     format!(
-        "{other}, the machine that keeps copies of the quests this machine shares, spoke of \
-         {}, and nothing it says of a quest is taken: no file, no deletion and no quest it \
+        "{other}, the machine that keeps copies of the hyphae this machine shares, spoke of \
+         {}, and nothing it says of a hypha is taken: no file, no deletion and no hypha it \
          names, of which no more is said on this link",
         opening_of(id)
     )
@@ -14246,8 +14239,8 @@ fn untaken_of_a_keeper(other: &str, id: &str) -> String {
 /// here `key` of quest `id`, each by its opening ([`opening_of`]).
 fn unsent_to_a_keeper(other: &str, id: &str, key: &str) -> String {
     format!(
-        "{} of {}, asked for by {other}, the machine that keeps copies of the quests this \
-         machine shares, is not sent it, nor is any other file no open view of a quest \
+        "{} of {}, asked for by {other}, the machine that keeps copies of the hyphae this \
+         machine shares, is not sent it, nor is any other file no open view of a hypha \
          reads, of which no more is said on this link",
         opening_of(key),
         opening_of(id)
@@ -15538,6 +15531,7 @@ mod tests {
     mod laid_before;
     mod made_here;
     mod made_here_aside;
+    mod own_word_record;
     mod passed_by;
     mod passed_by_no_longer;
     mod readme_refused;
@@ -24400,8 +24394,8 @@ mod tests {
         assert_eq!(kept.len(), 1, "one line a link: {kept:?}");
         let wanted = format!(
             "record/plans/PLAN-20261116-PASSED.md of {QUEST} stays home from wren, the machine \
-             that keeps copies of the quests this machine shares, as an open view would keep \
-             it: for what it holds, its length among that, or for its quest's README keeping \
+             that keeps copies of the hyphae this machine shares, as an open view would keep \
+             it: for what it holds, its length among that, or for its hypha's README keeping \
              its documents home; so its copy there lacks it or holds it as it last crossed, \
              as with any other such file, of which no more is said on this link"
         );

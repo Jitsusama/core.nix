@@ -105,7 +105,7 @@ impl<S: Store> End<S> {
         if self.homed.apart() {
             if self.homed.keeps_back() {
                 said!(
-                    "{} isn't told this machine has handed over: no quest is shared with it, \
+                    "{} isn't told this machine has handed over: no hypha is shared with it, \
                      so it has been handed nothing, and would let the machine go",
                     self.other
                 );
@@ -163,7 +163,7 @@ impl<S: Store> End<S> {
         if self.homed.hands_nothing() {
             if self.homed.unheard_said() {
                 said!(
-                    "{} says it has handed over, but no quest is shared with it, so nothing it \
+                    "{} says it has handed over, but no hypha is shared with it, so nothing it \
                      holds was heard and it isn't let go",
                     self.other
                 );

@@ -19,9 +19,9 @@
  * written in a string, as the fence's pre-flight sends two to run
  * elsewhere, is named below with what its path is.
  *
- * It runs under a full `pnpm test` and the merge gate, which run
- * tests/package whole; `pnpm check` runs it only when a change reaches
- * it, as one to the name's own file does, imported for that.
+ * It runs under `pnpm check`, a full `pnpm test` and the merge gate,
+ * which run tests/package whole. The name's own file is imported so
+ * that a change to it reaches this file among its own tests too.
  */
 
 import { readFileSync } from "node:fs";

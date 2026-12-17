@@ -159,11 +159,11 @@ pub struct Opens {
     /// which key takes the keys from the cell, and so which chord the
     /// line names for it, one the terminal delivers.
     pub tells: bool,
-    /// Since when each cell that needs Joel has, where it was read
-    /// from the node before the window opened, as it is to pick the
-    /// cell a bare portal opens on; none where it's yet to be read,
-    /// which the window then asks as it opens.
-    pub waits: Option<Waits>,
+    /// Since when each cell that needs Joel has, and the looks read
+    /// with that which ask nothing of him, where the node was asked
+    /// before the window opened, as it is to pick the cell a bare portal
+    /// opens on; none where unread, which the window asks as it opens.
+    pub waits: Option<(Waits, Vec<crate::looks::Look>)>,
     /// Where the cell he was in last is kept, for the next bare
     /// portal to open on.
     pub last: Last,
@@ -521,8 +521,8 @@ impl<Out: Write> Window<Out> {
         let browses = opener::opening(pointed(&tell, Pointed::Page));
         let lowers = answer::telling(opens.reach.node.clone(), pointed(&tell, |told| told));
         let sprouting = reach::sprouting(opens.reach.clone(), answers(&tell));
-        let order = Order::of(&opens.held, opens.waits.clone());
-        let waiting = Waiting::opened(opens.waits.map(|_| cells::wants(&opens.held)));
+        let order = Order::of(&opens.held, opens.waits.as_ref().map(|read| read.0.clone()));
+        let waiting = Waiting::opened(&opens.held, opens.waits);
         let mut window = Self {
             out,
             aside,

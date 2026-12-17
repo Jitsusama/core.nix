@@ -100,7 +100,7 @@ async fn a_makers_word_of_a_make_under_the_copies_machines_name_moves_nothing_ke
     let (shared, mut dialled) = made_and_heard(dir.path(), &[("gull", "ASKER1")]);
     shared.unbook(&make_of("gull", "ASKER1"));
     shared.store.tell_copies(Some("gull"));
-    let copies = "gull is the name of the machine that keeps copies of the quests this machine \
+    let copies = "gull is the name of the machine that keeps copies of the hyphae this machine \
                   shares";
     assert_eq!(
         maker_says(&shared, ("gull-place", "stopped", BY), "").await,

@@ -1,0 +1,7 @@
+{
+	"name": "WRITTEN_SINCE_MS",
+	"where": "lib/core/work/folders-listed.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long after its record's last use a folder's newest write is before the listing of every folder under the trees says so on its line, where no session seen running holds the folder: long enough to outlast a build a session left running as it parked, and short enough that a tree something no record names builds in shows the same day."
+}

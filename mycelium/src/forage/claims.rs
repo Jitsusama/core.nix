@@ -238,7 +238,7 @@ fn says_too_long(file: &Path) {
     if said.insert((file.to_owned(), meta.len())) {
         said!(
             "mycelium: {} holds {} bytes, past the {LONGEST_BESIDE} a machine's list of its \
-             sessions of a quest is read to, so it lists nobody",
+             sessions of a hypha is read to, so it lists nobody",
             file.display(),
             meta.len()
         );

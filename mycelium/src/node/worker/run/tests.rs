@@ -415,8 +415,8 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
     machine.read_sessions();
     assert_eq!(
         refused(&machine, on("tern")).await,
-        "4UHC5Q in 5e551011 says no quest it works on, and a run asked of a room beside \
-         skiff names the quest its session works on, so it asks no run"
+        "4UHC5Q in 5e551011 says no hypha it works on, and a run asked of a room beside \
+         skiff names the hypha its session works on, so it asks no run"
     );
     let mut unfit = owned("01a1", "4UHC5Q");
     unfit["quest"] = json!("../QEST-20261106-KP0L6A");
@@ -424,7 +424,7 @@ async fn a_run_is_asked_only_by_the_one_session_in_its_hold_that_says_a_quest() 
     machine.read_sessions();
     assert_eq!(
         refused(&machine, on("tern")).await,
-        "4UHC5Q in 5e551011 says it works on what is no quest's id, so it asks no run"
+        "4UHC5Q in 5e551011 says it works on what is no hypha's id, so it asks no run"
     );
     machine
         .store

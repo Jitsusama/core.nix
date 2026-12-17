@@ -180,9 +180,17 @@ or ended: no `raised`, `stood`, `told`, `sent-back`,
 it, no return the session saw, and no later reply that ended or
 replaced it. While you are away it is listed as the session starts,
 from when its reply ended, and the session is told it rests with a
-question for you. Where you are back nothing is listed at a start:
-the ask waits for the session's next run and is judged as that run
-settles.
+question for you. Where you are back it is judged as at a return:
+the session is sent back once as it starts to weigh the ask, and
+the ask reaches you only as the run that answers still asks it. It
+waits on no next run, which a session at rest may never have. The
+log is read before the start follows the machine's word, since a
+return the start itself hears of is written there at once and
+would read as the ask judged. The send-back is a message and waits
+on no job host, which may not be up as a session starts; the log
+says `weighed-at-return`. It is listed as you return, `at-return`,
+only where it can't be sent back: settling first is off, a move
+waits for the session, or a question of its own stands.
 
 A session that a host is releasing, or that is moving to a terminal,
 is not sent back while the move waits for it. A move takes a session

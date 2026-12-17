@@ -964,9 +964,9 @@ process, the node's record of holds names the hold that process
 runs in, and the node lists one session in that hold. A hold that
 lists no session is refused `no
 session is listed in <hold>, so none is there to read a session's
-entries; ask that session's quest for them`, one that lists more
+entries; ask that session's hypha for them`, one that lists more
 than one `more than one session is listed in <hold>, so which of
-them reads can't be told; ask that session's quest for them`; a
+them reads can't be told; ask that session's hypha for them`; a
 process in no hold here is refused as every ask of an asker's own
 hold is. Where the node itself says it started the hold in the
 agent fence or in none, by the word it keeps of each hold it
@@ -985,7 +985,7 @@ of which session each hold is for must keep the session listed
 alone in its hold, since a presence says its own id, and one it
 doesn't is refused `this node's record doesn't say session <id>
 stands alone in <hold>, so it reads no session's entries here; ask
-that session's quest for them`. Either takes its turns as one that
+that session's hypha for them`. Either takes its turns as one that
 asks at the node's own socket. The node's log says `the session in
 <hold> asks for session <id>'s entries` of an ask that is begun,
 each line about once a minute. Of an ask refused it names the hold
@@ -1165,7 +1165,9 @@ and not the id. That machine reads a
 quest to a session its own book of starts started as it would to the
 same session there, whatever this machine was given, and it alone
 judges that ([A Link](../a-link.md#a-link)); both words go to it and
-to no machine beside this one, nor to one that keeps copies. Only a
+to each machine beside this one that is asked for the quest, below,
+which judges the same by its own book, and never to one that keeps
+copies, which is asked a view alone. Only a
 record under the quest's own
 key is taken. A hold is judged first, as above, so a strict hold asks no
 machine anything, and a node that can't read its own store asks none
@@ -1217,6 +1219,12 @@ machine's build, so neither is reworded without the other end's read.
 A node reads each, and the link's own refusal of an ask it is too old
 to carry, with `hypha` in the place of `quest` too, ahead of any end
 that writes it so.
+It says nothing of the quest either where it says it has no document
+of it to give, in a refusal that holds the words
+`it holds none of it, or the hypha keeps its documents home`
+([A Link](../a-link.md#a-link), `Hypha`), which that machine's build
+writes too: the realm bounds a read, and a machine beside may hold
+what the machine hung from doesn't.
 What that machine answers or refuses of the
 quest is taken where it comes before theirs, or by when theirs is
 looked at. Once they are asked, the first of them to answer the
@@ -1254,25 +1262,30 @@ it hangs from was asked nothing: no link reaches it, as while it sleeps,
 is held off, was never heard or redials; this machine's own link
 refused for it, since nothing proves that link is its, or the link or
 that machine's mycelium is too old for a quest's ask; or the node
-hangs from none. Only a machine that declares itself a worker does so,
-and none while the record of what a machine it links was given can't
-be looked at. Each machine a link here reaches but that one is tried
-in the order of their names: eight are out at once, the next asked as
-one of those answers or refuses, and thirty-two are asked at most, all
-within the ninety seconds that began as the machine hung from was
-asked. One that says nothing holds one of the eight until then, and
-eight that say nothing hold the read; where none answers, the refusal
-comes once each machine asked has answered or been waited on, so one
-that says nothing holds it until the ninety seconds end. A worker
+hangs from none. It asks them too where that machine says it has no
+document of the quest to give, in the words above: any other refusal
+of that machine's stands. None does so while the record of what a
+machine it links was given can't be looked at, and none but for a
+session that asked for the quest. Each machine a link here reaches
+but that one is tried in the order of their names: eight are out at
+once, the next asked as one of those answers or refuses, and
+thirty-two are asked at most, all within the ninety seconds that
+began as the machine hung from was asked. One that says nothing holds
+one of the eight until then, and eight that say nothing hold the
+read; where none answers, the refusal comes once each machine asked
+has answered or been waited on, so one that says nothing holds it
+until the ninety seconds end. A worker
 machine that hangs from none whose record does name machines a link here
 reaches for the quest asks those and no other, and it asks for as many
 quests at once as any node asks, a read past them refused
 `this node is asking the machines beside it for as many hyphae as it
-asks at once; ask again`. Each answers by its own record of what the
-machine that made it said this worker machine was given or reaches,
-as it answers any worker machine beside it, so a worker machine that
-never heard its maker, which keeps no record, reads what those beside it
-hold for it. What is read so rests on the word of the one that answers,
+asks at once; ask again`. Each is told the hold the asking session
+runs in and the session listed there, as the machine hung from is,
+and answers as it would the same session there, by its own book of
+starts ([A Link](../a-link.md#a-link), `Hypha`): any quest its node
+holds that doesn't keep its documents home. So a worker machine that
+never heard its maker, which keeps no record, reads what those beside
+it hold. What is read so rests on the word of the one that answers,
 where a record's naming it was their maker's: the first to answer the
 quest's own record is taken and named as above, and a worker machine a
 link proves that answers a quest it was never given is read as any
@@ -1298,12 +1311,45 @@ ends
 it: <n> asked`, naming none, and
 `, <m> of which said to ask again; ask again` after it where any of
 them can't answer now; where none was asked the refusal is as it was.
-A worker machine that hangs from no machine says
+A machine that hangs from no machine says
 `this node's index holds no <id>, and it hangs from no machine` ahead
 of those words, and where none was asked it answers as a node no link
 reaches does. Where the machine a worker machine hangs from answers,
-refuses, or takes the ask and says nothing, that stands, and no machine
-beside hears of the quest but one the record names.
+refuses in any other words, or takes the ask and says nothing, that
+stands, and no machine beside hears of the quest but one the record
+names.
+
+A round of the machines beside that ended with none of them answering
+the quest, and neither they nor the machine hung from saying to
+`ask again`, found none to hold it, and the node remembers that for a
+minute, in memory alone, of the last sixty-four such quests. An ask
+for the quest inside that minute asks the machine hung from alone, so
+an asker that asks over and over for an id nobody holds costs the
+machines beside one round a minute. Where that machine answers
+nothing then, the refusal ends
+`; and no machine beside it is asked for this hypha yet: none of those
+asked for it within the last minute held it. Ask again once that
+minute is out`, which is no word to ask again at once. A machine
+that hangs from none remembers a round so too, and inside the minute
+asks no machine: its refusal is
+`this node's index holds no <id>, and it hangs from no machine` and
+then those words, under 240 letters in all. Known wrongs: a machine
+beside that refused for a reason of its own, or took the ask and said
+nothing, counts as holding none for that minute; and an id typed
+wrong is asked of up to thirty-two machines once a minute for as
+long as it is asked for.
+
+A lasting machine asks as a worker machine does. Only machines of one
+realm link, and the realm bounds a read, so a session at home or on a
+person's own machine that asks for a quest its node's index lacks is
+read it from any machine a link there proves whose node holds it, a
+worker machine among them. Such a machine hangs from none and keeps
+no record, so each machine it links is asked, as above, and answers
+by its own book of starts for the hold the session runs in
+([A Link](../a-link.md#a-link), `Hypha`). The quest is read when it
+is asked for and laid on no disk, and the node asks of itself for
+none. Known wrong: a process in no hold on such a machine, as a
+person's own shell is, is read its node's own index alone.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as
@@ -1562,11 +1608,13 @@ why none is named.
 A worker machine's session reads the realm through the worker socket as
 well, since it has no node socket to ask. A connection opening with
 `"Sessions"`, `"Machines"`, `"Builders"`, `"HereMark"`,
-`{"Guarded": {}}`,
+`{"Guarded": {}}`, `{"TakenUp": {}}`,
 `{"Place": {...}}` or `{"Stood": {"machine"}}`, each the line the
 node's own socket takes, is answered as that socket answers it,
-`{"Ok": {"Sessions": [...]}}` and so on, and takes those seven again
-until it hangs up. Any other
+`{"Ok": {"Sessions": [...]}}` and so on, and takes those eight again
+until it hangs up. The hyphae taken up (`TakenUp`) are this
+machine's own node's, asked of no other, and take a turn as a read
+of the sessions does. Any other
 line on it is answered `{"Err": "not a read of the realm: ..."}`,
 which closes it. How a take went (`Stood`, Taking a Build) is the one
 word of a build asked here: a take, a stay mark and an update are no
@@ -2417,9 +2465,13 @@ one word, and a word whose part before the colon is no host and
 not `github` is judged as the folder it then is. The lane is a
 sprout of its asker's hold as one begun in that hold's tree is,
 kept, listed and ended with it, and is answered once its session
-is present with `tree` as `{"name", "zone", "repository"}`: the
-name its cut was given, the empty string, and the word the program
-was handed. A word past 160 bytes as the node spells it is no
+is present as any lane is, with no word of its tree: the session
+begins in the folder the program printed and is told nothing more
+of it. The start's own answer, a node's to a node, says the tree
+as `{"name", "zone", "repository"}`: the name its cut was given,
+the empty string, and the word the program was handed, which the
+node keeps with its hold's lines so that it begins the session
+again in that tree. A word past 160 bytes as the node spells it is no
 repository, and is judged as the folder it then is. It begins in
 the agent fence alone, from a hold the node itself says it started
 looser than strict and by a sprout that asks for no strict fence,

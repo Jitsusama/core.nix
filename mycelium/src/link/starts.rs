@@ -24,7 +24,7 @@ use crate::hold::end::Asker;
 use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
-pub use crate::link::hyphae::reader::{AskedFor, Reader};
+pub use crate::link::hyphae::reader::{AskedFor, NONE_HELD, Reader};
 use crate::link::node_away::no_node_there;
 use crate::placement::Need;
 use crate::run::fed::Pieces;
@@ -1238,12 +1238,12 @@ fn hypha_said(machine: &str, (quest, document): (&str, Option<&str>), said: Repl
                 )),
                 None if asked => Ok(Response::Hypha(answer)),
                 None => Err(format!(
-                    "{machine} answered another quest or document than was asked"
+                    "{machine} answered another hypha or document than was asked"
                 )),
             }
         }
         Ok(_) => Err(format!(
-            "{machine} answered a quest's ask as no quest is answered"
+            "{machine} answered a hypha's ask as no hypha is answered"
         )),
         Err(why) => Err(why),
     }

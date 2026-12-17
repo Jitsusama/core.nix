@@ -1819,8 +1819,12 @@ again until the machine next boots. One refused for anything else
 is asked again while the boot lasts, the fewest times refused
 first: no machine takes it now, as on a machine that holds as many
 sessions as it may; the hour's limits on agents' starts hold it; a
-start of it is still going; or the node couldn't start what holds
-it. It is asked at the first look that
+start of it is still going; the node couldn't start what holds
+it; or a folder on the way to the one it names is closed to the
+node's own account, which the node can't tell from a folder that is
+gone, so it is refused as closed, in the words a regrow so refused
+is (The Socket), naming the folder that stops it, and is begun at
+the look after that folder is opened. It is asked at the first look that
 finds what the machine declares or its own record says it lacks changed
 since the refusal (`"state"` is one word made of both), and else after a
 wait of a minute that doubles with each refusal (`"waits"` counts them)
@@ -1867,6 +1871,15 @@ run as may. Where it can't make it, or what stands there is another's or
 open to others, it keeps no line and says why, once, and keeps none in
 its state either: lines in two places would have a later boot begin
 sessions from both.
+
+Where the move stops. A node first told a folder while holds stand lays
+their lines there anew as it starts, and reads nothing of the folder it
+kept them in before, so the tree each such session ran in, kept beside its
+line as `<id>.tree`, stays behind. A line with no tree is begun in the
+folder its session last said it stood in, where that lies within its
+hold's folder, and else in its hold's folder, and in no tree. Each such
+file is its keeper's to copy beside the line, as the node's account
+and closed to every other, before the session is next begun.
 
 A node started with `--boot-begins-none`, or with
 `MYCELIUM_BOOT_BEGINS_NONE` in its unit's environment set to any

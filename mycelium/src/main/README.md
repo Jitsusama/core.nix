@@ -45,7 +45,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `keeper.rs`: the machine that keeps copies of the quests a node
   shares, as `--ssh-keeps-copies` names it.
 - `keeps.rs`: what a node keeps going for as long as it runs, beside
-  what it serves: its probing, its ways and its counting of itself.
+  what it serves: its probing, its ways, its counting of itself and,
+  built for x86_64 Linux with glibc, the allocator whose thread gives the
+  memory it frees back to its machine.
 - `laying.rs`: what `mycelium run --lay` and `mycelium ran` take,
   the laying and the ask each puts to its node's own socket or the
   worker socket it was told, and the holder a node starts for a
@@ -103,7 +105,12 @@ its path, since the crate's own modules sit beside `../main.rs`.
   and a table, in place of the line of JSON a pipe still gets, and the
   writing of that line; the table any other list draws for a
   person; and the person a list of several parts is set for, read
-  once, who draws each table and says each line beside them.
+  once, who draws each table and says each line beside them. And
+  what `mycelium business` and `mycelium taken-up` print, each the
+  answer of a node asked one thing, as one line whoever reads it:
+  what it has on each machine it links, or why none of it can be
+  told whole, and the hyphae it took up from the workers that began
+  them, the answer's own object.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.

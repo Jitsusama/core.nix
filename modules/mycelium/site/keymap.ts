@@ -82,6 +82,7 @@ function keysOf(doing: Doing): Actions {
     ),
     n: doing.nextNeeding,
     o: () => doing.way("o"),
+    t: () => doing.way("t"),
     // Its window's key on a cell that is open, as the drawing has it, so here g goes to no
     // first row as it does on an outline alone: Home does.
     g: () => doing.way("g"),
