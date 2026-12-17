@@ -1041,7 +1041,6 @@ impl Kept {
         });
         lines.extend(self.settled(now_ms));
         lines.extend(self.bounded());
-        self.words_aged(now_ms);
         self.unwritten |= self.asks != before;
         self.count_gone(&before, now_ms);
         lines.extend(self.gone.said(now_ms));

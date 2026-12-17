@@ -10,20 +10,15 @@
 //! and in what the service manager is handed sealed (`owed.rs`),
 //! never in the file, which says that he answered and never what: so
 //! past a log-out the ask says when and why, and he types anew. They
-//! go when he answers that ask again, when its session asks it no
-//! more, and twelve hours after he gave them.
+//! go when he answers that ask again and when its session asks it no
+//! more, and by no clock: an undelivered thing is not closed without
+//! his say (the person, 2026-12-17).
 
 use serde_json::Value;
-
-use super::Kept;
 
 /// The most of his words kept, in characters: what a row can lay
 /// before him to change, where a longer answer is one to write anew.
 const CUT_AT: usize = 600;
-
-/// How long his words stand from when he gave them: as long as a yes
-/// of his does, past which what he said then is asked of him afresh.
-const STAND_MS: i64 = 12 * 3_600_000;
 
 /// `words` as they are kept: cut at `CUT_AT` characters, and none
 /// where they say nothing.
@@ -35,21 +30,6 @@ pub(super) fn cut(words: &str) -> Option<String> {
 /// none of an answer by a choice, which the row offers him still.
 pub(super) fn of(answer: Option<&Value>) -> Option<String> {
     cut(answer?["other"].as_str()?)
-}
-
-impl Kept {
-    /// Lets go, at `now_ms`, the words of each answer he gave
-    /// `STAND_MS` ago or more. The manager is handed what is left at
-    /// the next write.
-    pub(super) fn words_aged(&mut self, now_ms: i64) {
-        for one in &mut self.asks {
-            let stands = one.lost_at.is_some_and(|at| now_ms - at < STAND_MS);
-            if one.lost_words.is_some() && !stands {
-                one.lost_words = None;
-                self.unwritten = true;
-            }
-        }
-    }
 }
 
 #[cfg(test)]
