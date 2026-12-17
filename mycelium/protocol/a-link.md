@@ -2734,7 +2734,7 @@ The lines are:
     is answered as a view as one never shared is, and a quest is
     kept from a view by keeping its documents home. An end asks a
     view only of one that said `views`, refusing the ask itself as
-    `<machine>'s mycelium is too old to answer a quest's view`, and
+    `<machine>'s mycelium is too old to answer a hypha's view`, and
     answers one only to an end that said `views`, refusing any other
     as `<machine>'s link is too old to read a hypha's view`.
     Where `document` is `cell` or `cells`, `quest` names no quest
@@ -3902,7 +3902,7 @@ The lines are:
     is too old to say a session's entries to the session that
     asks: no ask of a cell's lifts that, and that isn't the
     person's to do by hand: tell your orchestrator, as a finding,
-    naming OTHER; until then ask the quest of the session they are
+    naming OTHER; until then ask the hypha of the session they are
     of`. It
     hands its node each `Entered` as it comes, says `Taken` as it
     hands on each but the last, and says `Unentries` once its node

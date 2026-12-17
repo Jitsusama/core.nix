@@ -284,7 +284,7 @@ fn told_keeps_copies(
     }
     let why = crate::declared::controls_escaped(&format!(
         "the machine reached at {} by the dial held to the keys in {} said hello as {said}, \
-         and this node is told that the machine that keeps copies of the quests this machine \
+         and this node is told that the machine that keeps copies of the hyphae this machine \
          shares is {}",
         address.unwrap_or("an address unsaid"),
         held.keys.display(),
@@ -316,7 +316,7 @@ fn earlier_record_taken_away(store: &impl Store, held: &dial::Held) {
         Ok(false) => {}
         Ok(true) => said!(
             "the record an earlier link left of {name} is taken away: the dial held to \
-             the keys in {} reached {name} as the machine that keeps copies of the quests \
+             the keys in {} reached {name} as the machine that keeps copies of the hyphae \
              this machine shares, of which no record is kept, so no work is placed on it \
              and no session is carried to it",
             held.keys.display()
@@ -324,7 +324,7 @@ fn earlier_record_taken_away(store: &impl Store, held: &dial::Held) {
         Err(error) => said!(
             "the record an earlier link left of {name} can't be taken away ({error}), so \
              it reads as that link left it, though {name} is reached as the machine that \
-             keeps copies of the quests this machine shares"
+             keeps copies of the hyphae this machine shares"
         ),
     }
 }
@@ -337,10 +337,10 @@ fn earlier_record_taken_away(store: &impl Store, held: &dial::Held) {
 fn keeps_copies_said(machine: &str, address: Option<&str>, held: &dial::Held) -> String {
     let address = address.unwrap_or("an address unsaid");
     format!(
-        "{machine} is linked as the machine that keeps copies of the quests this machine \
+        "{machine} is linked as the machine that keeps copies of the hyphae this machine \
          shares, reached at {address} by a dial that reads no SSH configuration file and \
-         takes no key but one named in {}: it is sent what an open view of each quest reads \
-         and no more, nothing it says of a quest is taken, and it is refused all a worker is",
+         takes no key but one named in {}: it is sent what an open view of each hypha reads \
+         and no more, nothing it says of a hypha is taken, and it is refused all a worker is",
         held.said()
     )
 }
@@ -868,31 +868,31 @@ impl Homed {
         Some(match self.here {
             Here::Asking => format!(
                 "this machine's node has yet to say what it declares, so its end says nothing \
-                 of a quest to {other} until it does, {other} speaks of one, or a keep of {}s \
+                 of a hypha to {other} until it does, {other} speaks of one, or a keep of {}s \
                  has gone by",
                 KEEP_EVERY.as_secs()
             ),
             Here::Unsaid => format!(
                 "this machine's node has yet to say what it declares, so its end shares no \
-                 quest with {other}, which hasn't declared itself no worker, and is judged \
+                 hypha with {other}, which hasn't declared itself no worker, and is judged \
                  again as that node answers or {other} says what it declares"
             ),
             Here::Held => format!(
                 "{own} says it always reaches a network and {own}'s node has given no answer \
                  of the networks it guards, so {own}'s end is held to a worker's rules and \
-                 shares no quest with {other}, which {own} doesn't take for one of the \
+                 shares no hypha with {other}, which {own} doesn't take for one of the \
                  person's lasting machines, and is judged again by what {own} declares at \
                  the first keep of this link after an ask of that node reads an answer, or \
                  as {other} says what it declares"
             ),
             Here::Lasting => format!(
                 "{other} said its machine with nothing declared, as an end whose node has yet \
-                 to answer does, so no quest is shared with it until it declares itself or \
+                 to answer does, so no hypha is shared with it until it declares itself or \
                  speaks of one"
             ),
             _ => format!(
                 "this machine declares itself a worker, and {other} hasn't declared itself no \
-                 worker, so no quest is shared with it"
+                 worker, so no hypha is shared with it"
             ),
         })
     }
@@ -910,7 +910,7 @@ impl Homed {
             None => "with nobody",
         };
         format!(
-            "quests were shared with {other} {}, and would be shared {} now that this machine \
+            "hyphae were shared with {other} {}, and would be shared {} now that this machine \
              is {} and {other} is {}, so the link ends to begin again",
             carried(Some(began)),
             carried(self.now()),
@@ -934,50 +934,50 @@ impl Homed {
             _ if matches!(self.reached, Reached::KeepingCopies) => None,
             _ if not_lasting && matches!(self.reached, Reached::AsAWorker) => Some(format!(
                 "this machine reached {other} by a way in that makes it a worker, as the \
-                 machine that made it does, so this end, {here}, shares with it the quests \
+                 machine that made it does, so this end, {here}, shares with it the hyphae \
                  given to it, whatever either declares"
             )),
             (Here::Worker, ..) if self.made => Some(format!(
                 "{other} said in its hello that it releases this machine, as the end that \
-                 made it does, so this end, a worker's, shares its quests with it, whatever \
+                 made it does, so this end, a worker's, shares its hyphae with it, whatever \
                  either declares"
             )),
             (Here::Unsaid | Here::Held, There::Nothing, _) if self.made => Some(format!(
                 "{other} declares nothing and said in its hello that it releases this \
                  machine, as the end that made it does, so this end, {here}, shares its \
-                 quests with it"
+                 hyphae with it"
             )),
             (Here::Unsaid | Here::Held | Here::Worker, There::Lasting, _) => Some(format!(
-                "{other} declares itself no worker, so this end, {here}, shares its quests \
+                "{other} declares itself no worker, so this end, {here}, shares its hyphae \
                  with it"
             )),
             (_, There::Unsaid, Carrying::AsWorker) => Some(format!(
-                "{other} spoke of a quest having said nothing of what its machine declares, \
+                "{other} spoke of a hypha having said nothing of what its machine declares, \
                  as an end whose node doesn't answer does, so until that node answers it is \
-                 shared only the quests given to it, and of what it says of one only what \
-                 it was given to write is taken, as with a worker, though no quest it names \
+                 shared only the hyphae given to it, and of what it says of one only what \
+                 it was given to write is taken, as with a worker, though no hypha it names \
                  is taken up as one it began"
             )),
             (_, _, Carrying::AsHeld) => Some(format!(
                 "{other} says it always reaches a network and {own}'s node has given no \
                  answer of the networks it guards, so until {other} says what it declares \
-                 after an ask of that node has read an answer it is shared only the quests \
+                 after an ask of that node has read an answer it is shared only the hyphae \
                  given to it, and of what it says of one only what it was given to write is \
-                 taken, as with a worker, though no quest it names is taken up as one it \
+                 taken, as with a worker, though no hypha it names is taken up as one it \
                  began; the link ends to begin again where that answer makes it a worker or \
                  one of the person's own"
             )),
             (_, _, Carrying::AsWorker) => Some(format!(
-                "{other} declares itself a worker, so it is shared only the quests given to \
-                 it, with the README of each quest kept above one it writes, and of what it \
-                 says of one given it only what it was given to write is taken, a quest it \
+                "{other} declares itself a worker, so it is shared only the hyphae given to \
+                 it, with the README of each hypha kept above one it writes, and of what it \
+                 says of one given it only what it was given to write is taken, a hypha it \
                  began among them, and its own journal of a day of one given it only to read"
             )),
             (_, _, Carrying::ForCarries) => Some(format!(
                 "this machine and {other} each declare themselves a worker and neither \
                  made the other, so only a carry's handover crosses between them: of a \
-                 quest given to one, what stands under its own folder of the handover, \
-                 where the other takes the quest from it for a carry"
+                 hypha given to one, what stands under its own folder of the handover, \
+                 where the other takes the hypha from it for a carry"
             )),
             (_, _, Carrying::AsMade) => None,
         }
@@ -988,13 +988,13 @@ impl Homed {
 /// quest while this end carried none with it.
 fn unheard_share(other: &str, say: &Say) -> String {
     let what = match say {
-        Say::Shares { .. } => "said which quests it shares",
-        Say::Holds { .. } => "said what it holds of a quest",
+        Say::Shares { .. } => "said which hyphae it shares",
+        Say::Holds { .. } => "said what it holds of a hypha",
         Say::Want { .. } | Say::Name { .. } => "asked for a file",
         Say::Piece { .. } | Say::File { .. } => "sent a file",
     };
     format!(
-        "{other} {what}, which is let go with all it says of quests while none is shared \
+        "{other} {what}, which is let go with all it says of hyphae while none is shared \
          with it; a link that comes to share them ends to begin again, so each is said anew"
     )
 }
@@ -5654,7 +5654,7 @@ impl<S: Store> End<S> {
                 self.homed.began_said(carrying, &self.here, &self.other)
             }
             Some(Rehomed::Again) => Some(format!(
-                "{} may be shared quests with now, and what it said of them before was let \
+                "{} may be shared hyphae with now, and what it said of them before was let \
                  go, so the link ends to begin again and hear it",
                 self.other
             )),
@@ -6925,9 +6925,9 @@ impl<S: Store> End<S> {
         let opening = matches!(self.homed.there, There::Unheard);
         if !settled && !opening && !std::mem::replace(&mut self.told_home.logged, true) {
             said!(
-                "{}, no worker by its way in, is told each session on a quest kept home \
+                "{}, no worker by its way in, is told each session on a hypha kept home \
                  as a room is, without its title or its own words, since by what both \
-                 machines declare now this one would not share every quest with it: \
+                 machines declare now this one would not share every hypha with it: \
                  this one is {}, and it is {}",
                 self.other,
                 self.homed.here.word(),
@@ -17467,7 +17467,7 @@ mod tests {
 
         // Nothing says a look began, so a minute is let by until one
         // has been said of it: the first to pass while it runs.
-        let first = "the link with tern has spent 1 min looking at the quests shared";
+        let first = "the link with tern has spent 1 min looking at the hyphae shared";
         let mut said = None;
         for _ in 0..PATIENCE.as_secs() * 10 {
             tokio::time::advance(KEEP_EVERY).await;
@@ -17482,7 +17482,7 @@ mod tests {
             "with what waits on it: {said}"
         );
         tokio::time::advance(KEEP_EVERY).await;
-        let second = "the link with tern has spent 2 min looking at the quests shared";
+        let second = "the link with tern has spent 2 min looking at the hyphae shared";
         let again = said_in_turns(before, second, PATIENCE).await;
         assert!(again.is_some(), "and so is its second");
 
@@ -17493,7 +17493,7 @@ mod tests {
         let ended = said_in_turns(before, end, PATIENCE).await;
         let ended = ended.expect("the look's end is said");
         assert!(
-            ended.contains("looking at the quests shared")
+            ended.contains("looking at the hyphae shared")
                 && !ended.contains("spent 0 min")
                 && !ended.contains("spent 1 min"),
             "with how long it took, two minutes at the least: {ended}"
@@ -36114,7 +36114,7 @@ mod tests {
         );
         let said = said_holding("releases this machine").await;
         assert!(
-            said.contains("this end, a worker's, shares its quests with it, whatever"),
+            said.contains("this end, a worker's, shares its hyphae with it, whatever"),
             "the log says which way in began it, and what this end is: {said}"
         );
         // Nothing its maker comes to declare moves that, a worker again
@@ -42101,8 +42101,8 @@ mod tests {
                        and tolerating nothing";
         let unnamed = format!("it names no quest: {NO_MADE}tern asked skiff a run under no quest");
         let no_id = format!(
-            "the quest it names is no quest's id: {NO_MADE}tern asked skiff a run under what \
-             is no quest's id"
+            "the hypha it names is no hypha's id: {NO_MADE}tern asked skiff a run under what \
+             is no hypha's id"
         );
         let ungiven = format!(
             "skiff keeps no word of the machine that made it that tern was given \
@@ -42183,7 +42183,7 @@ mod tests {
             "skiff can't read what tern was given",
         );
         let unshared = (
-            "this link shares no quests, so skiff keeps no word of what tern was given",
+            "this link shares no hyphae, so skiff keeps no word of what tern was given",
             "skiff shares no quests over its link with tern",
         );
         for (word, reached, (why, told)) in [
@@ -42400,7 +42400,7 @@ mod tests {
                     "the quest it named goes on as said, for the node to keep as a name alone"
                 );
             }
-            let let_in = "run: let tern, a sibling room, run for no quest of skiff's, on its \
+            let let_in = "run: let tern, a sibling room, run for no hypha of skiff's, on its \
                           word that the machine that made skiff made it too: \"pick-made \
                           --cores 8 --name\"";
             let said = crate::lines::said();
@@ -44216,7 +44216,7 @@ mod tests {
         assert_eq!(cannot_carry(&asked(Some("open")), &newer), None);
         assert_eq!(
             cannot_carry(&asked(Some("open")), &older),
-            Some("answer a quest's view"),
+            Some("answer a hypha's view"),
             "an end that doesn't say it reads a view is asked none"
         );
         for document in [None, Some("README.md"), Some("open.md")] {
@@ -44570,7 +44570,7 @@ mod tests {
                 STOPPED,
                 "one both were given that skiff shares no longer",
             ),
-            (6, "../BOTH", "what is no quest's id"),
+            (6, "../BOTH", "what is no hypha's id"),
         ] {
             says(&mut far_writing, &[quest_asked(ask, quest)]).await;
             assert_eq!(
@@ -45784,7 +45784,7 @@ mod tests {
         let (readme, text) = (Some("README.md"), Some("another's"));
         // The other end chooses what it answers: only the quest asked
         // is taken, with a document where one was asked and only there.
-        let unasked = Err("tern answered another quest or document than was asked".to_owned());
+        let unasked = Err("tern answered another hypha or document than was asked".to_owned());
         let answers = [
             (readme, Ok(whole.clone()), Ok(whole.clone())),
             (None, Ok(alone.clone()), Ok(alone.clone())),
@@ -45796,7 +45796,7 @@ mod tests {
             (
                 None,
                 Ok(Response::Carrying),
-                Err("tern answered a quest's ask as no quest is answered".to_owned()),
+                Err("tern answered a hypha's ask as no hypha is answered".to_owned()),
             ),
             (None, Ok(of(other.clone(), None)), unasked.clone()),
             (readme, Ok(of(other, text)), unasked.clone()),
@@ -49026,7 +49026,7 @@ mod tests {
         assert_eq!(
             refused,
             [Err(
-                "skiff starts no arrival for tern: its quest's handover can't be marked here \
+                "skiff starts no arrival for tern: its hypha's handover can't be marked here \
                  as taken from tern for a carry: 16 arrivals tern asked already wait for \
                  their marks here, as many as this end keeps in hand, so the arrival of s17 in \
                  QEST-20261124-SKIFF1 is refused: carry it again once one has ended"
@@ -49042,7 +49042,7 @@ mod tests {
         let said = crate::lines::said();
         assert!(
             said.iter().any(|line| line.starts_with(
-                "carry: refused an arrival tern, a sibling room, asked: its quest's handover \
+                "carry: refused an arrival tern, a sibling room, asked: its hypha's handover \
                  can't be marked here as taken from tern for a carry: 16 arrivals tern asked"
             )),
             "and the log says so: {said:?}"
@@ -49533,7 +49533,7 @@ mod tests {
             .take_for_a_carry("tern", "plain")
             .expect_err("no quest's id");
         let unmarked = format!(
-            "its quest's handover can't be marked here as taken from tern for a carry: {unfit}"
+            "its hypha's handover can't be marked here as taken from tern for a carry: {unfit}"
         );
         let whole = || arrival("tern", "skiff", "s1");
         let mut unquested = whole();
@@ -49553,7 +49553,7 @@ mod tests {
             ),
             (
                 pathed,
-                "its quest or its session isn't an id's letters, 64 at most",
+                "its hypha or its session isn't an id's letters, 64 at most",
             ),
             (
                 arrival("wren", "skiff", "s1"),
@@ -49728,7 +49728,7 @@ mod tests {
         let let_in = format!(
             "carry: let tern, a sibling room, ask the arrival of s1 in QEST-20261124-SKIFF1, \
              its seat's own, which it says ORCH01 ordered, on the word of the machine that \
-             made this one that tern was given that quest; {UNTOLD}"
+             made this one that tern was given that hypha; {UNTOLD}"
         );
         assert!(
             said.contains(&let_in),
@@ -49799,7 +49799,7 @@ mod tests {
         let let_in = format!(
             "carry: let tern, a sibling room, ask the arrival of s1 in QEST-20261124-SKIFF1, \
              its seat's own, which it says node@tern ordered, on the word of the machine that \
-             made this one that tern was given that quest; {UNTOLD}"
+             made this one that tern was given that hypha; {UNTOLD}"
         );
         assert!(
             said.contains(&let_in),
@@ -50090,7 +50090,7 @@ mod tests {
         let let_in = format!(
             "carry: let tern, a sibling room, ask the arrival of s1 in QEST-20261124-SKIFF1, \
              its seat's own, which it says ORCH01 ordered, on the word of the machine that \
-             made this one that tern was given that quest; {missed}"
+             made this one that tern was given that hypha; {missed}"
         );
         assert!(
             said.contains(&let_in),
@@ -50400,7 +50400,7 @@ mod tests {
             (asked, unmarkable),
         )
         .await;
-        let unmarked = "nothing started: skiff starts no arrival for tern: its quest's handover \
+        let unmarked = "nothing started: skiff starts no arrival for tern: its hypha's handover \
                         can't be marked here as taken from tern for its seat's own: ";
         assert!(
             matches!(answers.as_slice(), [Err(why)] if why.starts_with(unmarked)),
@@ -50668,7 +50668,7 @@ mod tests {
             (
                 MadeBy::Unshared,
                 vec![kestrels(5)],
-                "this link shares no quests, so it reads no end as having made skiff",
+                "this link shares no hyphae, so it reads no end as having made skiff",
             ),
         ] {
             let asked = vec![arrival("tern", "skiff", "s1")];

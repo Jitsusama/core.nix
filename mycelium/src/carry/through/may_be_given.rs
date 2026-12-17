@@ -44,7 +44,7 @@ pub(super) fn a_session(shares: &Places, quest: &str) -> Result<Held, String> {
         return Err("a person stopped sharing it here".to_owned());
     }
     if held.ledger.above {
-        return Err("it is shared here only for the quests under it".to_owned());
+        return Err("it is shared here only for the hyphae under it".to_owned());
     }
     let handover = shares.scratch.join(quest).join("handover");
     match secrets::first_in(&handover) {

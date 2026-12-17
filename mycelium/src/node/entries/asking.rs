@@ -192,7 +192,7 @@ impl<S: Store> Shared<S> {
         let here = self.machine.as_str();
         Err(format!(
             "session {asker} reads none of session {session}'s entries: {here}'s node keeps \
-             no session of that id; ask its quest for them"
+             no session of that id; ask its hypha for them"
         ))
     }
 

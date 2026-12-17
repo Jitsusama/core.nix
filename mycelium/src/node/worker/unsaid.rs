@@ -521,7 +521,7 @@ impl<S: Store> Present<'_, S> {
         let spent = if cells.is_empty() {
             let web = if unsaid {
                 ", and this node reads no living session it started, that names it as its \
-                 orchestrator or of its quest"
+                 orchestrator or of its hypha"
             } else {
                 ""
             };

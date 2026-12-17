@@ -621,9 +621,9 @@ pub(crate) fn unnamed(
     let why = reasons(held, &titles);
     match titles.as_slice() {
         [] => format!("{nothing} {asked}"),
-        [title] => format!("{nothing} {asked}: {title}'s quest gives it that name, {why}; {ask}"),
+        [title] => format!("{nothing} {asked}: {title}'s hypha gives it that name, {why}; {ask}"),
         [many @ .., last] => format!(
-            "{nothing} {asked}: the quests of {} and {last} each give their team that name, \
+            "{nothing} {asked}: the hyphae of {} and {last} each give their team that name, \
              {why}; {ask}",
             many.join(", ")
         ),
@@ -945,7 +945,7 @@ mod tests {
         ];
         assert_eq!(
             refusal(&teams, "tern"),
-            "no team is named tern: the quests of Tern and Tern Watch each give their team \
+            "no team is named tern: the hyphae of Tern and Tern Watch each give their team \
              that name, held back for Tern as it's drawn as another team's name too, and for \
              Tern Watch as it can't be typed as it's drawn; ask for one by its address, TERNS1 \
              or TERNS2",

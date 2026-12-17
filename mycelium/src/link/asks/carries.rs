@@ -513,7 +513,7 @@ impl<S: Store> End<S> {
             format!(
                 "a carry of {quest} from {machine} that the end that made {here} told of is \
                  passed over: it was ordered at {ordered}, no later than {here} took that \
-                 quest back from {machine} at {at}, each by its own machine's clock (mycelium \
+                 hypha back from {machine} at {at}, each by its own machine's clock (mycelium \
                  unshare --from)"
             )
         });

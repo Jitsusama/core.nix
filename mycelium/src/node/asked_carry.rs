@@ -581,7 +581,7 @@ fn given<S: Store>(
         )),
         Ok(AskedGiven::Past(most)) => Err(format!(
             "{address} isn't carried: {here} keeps {most} machines as given {quest}, the \
-             most it keeps of one quest, and {to:?} is none of them, so its session is \
+             most it keeps of one hypha, and {to:?} is none of them, so its session is \
              carried to one of those or not at all"
         )),
         Err(error) => Err(node.given_unread((address, to), &error)),
