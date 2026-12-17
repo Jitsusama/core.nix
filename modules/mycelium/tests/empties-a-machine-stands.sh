@@ -14,31 +14,14 @@
 #
 # Usage: tests/empties-a-machine-stands.sh EMPTIES [NODE [KIT]]
 #
-# NODE is the stand-in mycelium, a-node-an-emptying-asks.sh beside this
-# unless said, and KIT what the cases stand on, empties-a-machine-kit.sh
-# beside this unless said.
+# NODE and KIT are as empties-a-machine-asks.sh takes them. The clock
+# a case puts ahead is the kit's.
 set -euo pipefail
 
 # The kit may be handed in by its store path; shellcheck reads it from here.
 # shellcheck source=SCRIPTDIR/empties-a-machine-kit.sh
 . "${3:-$(dirname "$0")/empties-a-machine-kit.sh}" "$1" \
 	"${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}"
-
-# A clock a case may put ahead: asked the second, it answers that of
-# the true clock and as many more as `ahead` holds; asked anything
-# else it is the true clock.
-clock=$(command -v date)
-printf '#!%s\n' "$BASH" >"$WORK/bin/date"
-cat >>"$WORK/bin/date" <<EOF
-if [[ "\$*" == "-u +%s" && -s "\$WORK/ahead" ]]; then
-	now=\$("$clock" -u +%s)
-	ahead=\$(cat "\$WORK/ahead")
-	echo \$((now + ahead))
-else
-	exec "$clock" "\$@"
-fi
-EOF
-chmod +x "$WORK/bin/date"
 
 one=$(session skiff kestrel Q-ONE)
 other=$(session tern kestrel Q-TWO)
