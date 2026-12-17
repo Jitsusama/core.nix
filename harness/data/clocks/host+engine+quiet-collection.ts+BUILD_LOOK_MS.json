@@ -1,0 +1,7 @@
+{
+	"name": "BUILD_LOOK_MS",
+	"where": "host/engine/quiet-collection.ts",
+	"number": 1,
+	"unit": "s",
+	"why": "How often a host of one conversation looks at its heap while a build runs, to collect beside the build once the heap passes what a build may use. A load that ran away grew 70 MB a second, and it holds the loop for seconds at a time, so a look comes late: looks this often found 1004 to 1058 MB past a 900 MB bound."
+}
