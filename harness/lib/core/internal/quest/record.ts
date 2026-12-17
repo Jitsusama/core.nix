@@ -78,6 +78,13 @@ export const SHARED_CHANGES_ATTACHMENT =
  * harness writes one for each machine a session of the quest says so
  * on, and no document need cite it: it is the quest's own account of
  * who holds what.
+ *
+ * It is lines appended one at a time, so its type is one a hand's
+ * attachment may not be: {@link attachmentProblem} takes it all the
+ * same, held to the limit of text. Until it did, every session whose
+ * hypha held one was told after a call to move it to the scratch
+ * folder, and the cells that did took the record from its readers
+ * (17 December, four cells in an hour).
  */
 export const OVERLAPS_ATTACHMENT =
 	/^attachments\/overlaps-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.jsonl$/;
@@ -346,12 +353,15 @@ export function isImageAttachment(rel: string): boolean {
 /**
  * Why a file cannot be an attachment, or undefined when it can. A folder
  * is fine, since it only holds attachments, unless it is a checkout's
- * `.git`.
+ * `.git`. The overlaps the harness keeps are taken whatever their type
+ * says; a hand's write of one is still judged by its name.
  */
 export function attachmentProblem(
 	file: AttachmentFile,
 ): AttachmentProblem | undefined {
-	const named = attachmentNameProblem(file.rel);
+	const named = OVERLAPS_ATTACHMENT.test(file.rel)
+		? undefined
+		: attachmentNameProblem(file.rel);
 	if (named) return named;
 	if (file.kind === "directory") return undefined;
 	if (file.kind !== "file") {

@@ -231,6 +231,17 @@ describe("attachmentProblem", () => {
 		});
 	});
 
+	it("takes the overlaps the harness keeps as lines, held to the limit of text", () => {
+		const kept = "attachments/overlaps-from-kestrel.jsonl";
+
+		expect(attachmentProblem(file(kept, 100))).toBeUndefined();
+		expect(attachmentProblem(file(kept, MiB + 1))?.reason).toBe("too-large");
+		expect(
+			attachmentNameProblem(kept)?.reason,
+			"a hand's write of it is still sent to the scratch folder",
+		).toBe("raw-data");
+	});
+
 	it("answers from the name alone what the name decides", () => {
 		expect(attachmentNameProblem("attachments/events.jsonl")?.reason).toBe(
 			"raw-data",

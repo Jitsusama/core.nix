@@ -93,6 +93,18 @@ describe("auditQuestRecord", () => {
 		]);
 	});
 
+	it("takes a machine's lines of the hypha's overlaps as no raw data and asks no document to cite them", () => {
+		put("attachments/overlaps-from-kestrel.jsonl", '{"kind":"told"}\n');
+		put("attachments/kept/overlaps-from-kestrel.jsonl", '{"kind":"told"}\n');
+
+		const audit = auditQuestRecord(questDir);
+
+		expect(audit.attachments.map((entry) => entry.rel)).toEqual([
+			"attachments/kept/overlaps-from-kestrel.jsonl",
+		]);
+		expect(audit.uncited).toEqual([]);
+	});
+
 	it("lists attachments no document cites", () => {
 		put("attachments/lonely.md");
 		expect(auditQuestRecord(questDir).uncited).toEqual([
