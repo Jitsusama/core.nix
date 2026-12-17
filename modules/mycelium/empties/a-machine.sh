@@ -67,7 +67,8 @@
 # with no place for a session's rows, 4,096 in all, asks no session
 # more and ends 69. As a run starts, a row that stands of a scratch
 # whole or of its archive, of any machine, is ended where its
-# session's arrival says its own pi laid it since (laid-late.sh).
+# session's arrival says its own pi laid it since, and one of a
+# session's whole log where that says it was laid (laid-late.sh).
 #
 # A session that says in its presence (`carry`) that it refused the
 # carry asked of it is waited for no longer: it is passed over with
