@@ -9,6 +9,7 @@
 
 use std::cell::Cell;
 
+use super::super::super::built;
 use super::*;
 
 /// The quest these cases keep home once its mark is turned.
@@ -167,4 +168,95 @@ async fn what_a_making_keeps_makes_the_stubs_a_making_with_nothing_kept_does() {
         "and stands no longer by the clock alone, nothing said anew"
     );
     made_as_afresh(&lanes, &mut before, later, home, "the last said again");
+}
+
+/// How many lanes of kestrel's the cases below tell tern of.
+const LANES: usize = 8;
+
+#[test]
+fn a_making_weighs_only_the_presence_that_came_or_said_something_new() {
+    // Proves a making asks what a stub was made of only of a presence
+    // that moved: of eight sessions told, one that says another title
+    // is weighed and the seven that stood are not, and a session gone
+    // from among them or come there leaves the others unweighed too.
+    let mut lanes: Vec<Presence> = (0..LANES).map(row).collect();
+    told_tern(&Reading::new(lanes.clone()));
+    assert_eq!(
+        built::taken("stub weighed"),
+        LANES,
+        "each of {LANES} sessions first told of is weighed"
+    );
+    told_tern(&Reading::new(lanes.clone()));
+    assert_eq!(
+        built::taken("stub weighed"),
+        0,
+        "none is weighed of a reading in which every session says what it said"
+    );
+
+    let moved = of(&mut lanes, "ROW-k1");
+    *moved = saying(moved, "title", json!("another lane"));
+    let told = told_tern(&Reading::new(lanes.clone()));
+    let title = told.stubs.get("ROW-k1").and_then(|stub| stub.get("title"));
+    assert_eq!(
+        (title.cloned(), built::taken("stub weighed")),
+        (Some(json!("another lane")), 1),
+        "the one that said something new is told by it, and it alone is weighed"
+    );
+
+    lanes.remove(3);
+    let told = told_tern(&Reading::new(lanes.clone()));
+    assert_eq!(
+        (told.stubs.len(), built::taken("stub weighed")),
+        (LANES - 1, 0),
+        "a session gone from among them leaves those after it unweighed"
+    );
+    lanes.insert(3, row(LANES));
+    let told = told_tern(&Reading::new(lanes.clone()));
+    assert_eq!(
+        (told.stubs.len(), built::taken("stub weighed")),
+        (LANES, 1),
+        "one come among them is weighed, and those after it are not"
+    );
+}
+
+#[test]
+fn a_session_whose_name_another_takes_is_weighed_though_it_said_nothing_new() {
+    // Proves what is kept of a presence stands only while who goes by
+    // what is counted as it was: a session that says the very body it
+    // said loses a name another session comes to go by, and has it
+    // back once that one is gone.
+    let mut lanes: Vec<Presence> = (0..LANES).map(row).collect();
+    told_tern(&Reading::new(lanes.clone()));
+    told_tern(&Reading::new(lanes.clone()));
+    built::taken("stub weighed");
+    let names = |told: &Told| {
+        let stub = told.stubs.get("ROW-k3");
+        stub.and_then(|stub| stub.get("addresses")).cloned()
+    };
+
+    lanes.push(lane("ROW-taker", "kestrel", &["K3ROW"]));
+    let told = told_tern(&Reading::new(lanes.clone()));
+    let weighed = built::taken("stub weighed");
+    assert_eq!(
+        names(&told),
+        Some(json!([])),
+        "a name another session came to go by is left off the stub"
+    );
+    assert!(
+        weighed >= 2,
+        "the session that lost the name is weighed with the one that took it, {weighed} in all"
+    );
+
+    lanes.pop();
+    let told = told_tern(&Reading::new(lanes.clone()));
+    let weighed = built::taken("stub weighed");
+    assert_eq!(
+        names(&told),
+        Some(json!(["K3ROW"])),
+        "and is told again once the other is gone"
+    );
+    assert!(
+        weighed >= 1,
+        "the session that has its name back is weighed again, {weighed} in all"
+    );
 }
