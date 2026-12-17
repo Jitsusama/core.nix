@@ -754,15 +754,14 @@ reader.
   it is asking giving way to what came of it, every word kept in its
   order, and the ending the same
 - `sprouted_fenced.rs`: `mycelium sprout --fence strict`, which asks
-  a worker's node for a lane declared strict whatever fence its
-  asker's session runs in. Said to a worker socket as its asker said
-  it, below its hold and on a machine beside, and only then; refused
-  by the command at the node's own socket, which takes no fence for
-  a sprout; refused for any fence but the strict one, the node
-  asked nothing either time; of a node from before the word, asked
-  once and nothing in its stead; and listed by the help asked at
-  length alone
-
+  a node for a lane declared strict whatever fence its asker's
+  session runs in. Said to a worker socket as its asker said it,
+  below its hold and on a machine beside, and to the node's own
+  socket, and only then; refused for any fence but the strict one,
+  the node asked nothing; of a node from before the word, at a
+  worker socket and at its own, the one that judges no sprout too,
+  asked once and nothing in its stead; and listed by the help asked
+  at length alone
 - `sprouted_made_as.rs`: `mycelium sprout --quest-as`, which names
   the id a sprouted session makes its hypha under. The id said to
   the node's own socket and to a worker socket alike, and no such
@@ -805,6 +804,11 @@ reader.
   failure with `-o json`; and one from before what was typed too
   asked once more for that alone at its own socket, and once at a
   worker's
+- `sprouted_repository.rs`: `mycelium sprout` from a worker's
+  session naming a repository by its host where it would name a
+  folder. The spelling sent to the worker socket as it was said, for
+  a lane in a tree its machine cuts of that repository, and a folder
+  so named where it is asked from sent whole, as any folder is
 - `sprouted_screenless.rs`: `mycelium sprout --screen none`, which
   asks for a session with no screen of pi's. Said to the node's own
   socket alone, and only where its asker said it; from a worker's

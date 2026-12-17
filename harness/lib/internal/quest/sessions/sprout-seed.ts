@@ -34,8 +34,18 @@ const SPROUT_ID = /^[A-Za-z0-9._-]{1,64}$/u;
  */
 const CARRIED_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/u;
 
-/** The most words read, past the map's 1000 and the launcher's line. */
-const MOST_WORDS = 4000;
+/**
+ * The most characters of words read, and of what the start tells: a
+ * cell's whole brief, past the 8,192 bytes a worker's node takes as a
+ * sprout's words (mycelium's node/worker/sprout/early.rs), so the id
+ * its hypha is made under never goes with a seed dropped for its
+ * length there. Twice at their most, words and told still fit what a
+ * session's log keeps of a seed (kept-seed.ts) and what a kernel hands
+ * a program in one variable. A node sends no seed past the most it
+ * holds a session to read (mycelium's sprout.rs), so this number rises
+ * before that one does, never after.
+ */
+const MOST_WORDS = 16_384;
 
 /** The longest link read, past any PR, issue or thread's own. */
 const MOST_LINK = 2000;

@@ -75,6 +75,43 @@ async fn a_machines_ask_of_what_hasnt_moved_is_held_until_it_moves() {
     );
 }
 
+// A worker's ask is held, and one of a change that lay unsensed is
+// told nothing as it comes. The saying that says the change again as
+// it was moves nothing, and is still the reading the worker waits on.
+#[tokio::test(start_paused = true)]
+async fn a_machines_held_ask_is_answered_as_a_change_that_lay_unsensed_is_said_again() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    let change = format!("{TERN}/12");
+    // A cell senses the change, it is read, and the cell goes.
+    tray.stand(&one(&[&change]), 1_000);
+    found(tray, &[line(12, json!({"draft": "no"}))], 2);
+    tray.stand(&BTreeMap::new(), 3_000);
+    let (mut answers, _asking, _served) = held_ask(&shared, &[&change], tray.seq()).await;
+    let early = tokio::time::timeout(Duration::from_secs(1), answers.next_line()).await;
+    assert!(
+        early.is_err(),
+        "what was read for the cell that went is told to no worker: {early:?}"
+    );
+    let again = found(tray, &[line(12, json!({"draft": "no"}))], 60);
+    assert_eq!((again.same, again.moved), (1, 0), "said as it was");
+    let answer = tokio::time::timeout(Duration::from_secs(1), answers.next_line())
+        .await
+        .expect("answered as the change is said again, not at the hold's next look")
+        .expect("read")
+        .expect("a line");
+    let answer: Value = serde_json::from_str(&answer).expect("an answer");
+    let told = answer["Ok"]
+        .as_object()
+        .and_then(|said| said.values().next());
+    assert_eq!(
+        told.map(|told| &told["lines"][0]["unit"]),
+        Some(&json!(change)),
+        "and told how the change stands: {answer}"
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn what_a_held_ask_kept_lapses_once_its_asker_hangs_up() {
     let dir = tempfile::tempdir().expect("a folder");

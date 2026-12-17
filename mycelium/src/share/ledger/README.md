@@ -20,7 +20,9 @@ What `../ledger.rs` keeps in files of their own:
   whole, kept as lines in a file beside it: what a keep writes,
   how a read takes the whole and its lines, and where the ledger
   is written whole again. `since/` holds what is said and kept of
-  lines a read passes over.
+  lines a read passes over, what moved under a map's keys, a
+  whole's number, and the journal a node may keep of every
+  ledger's lines, which this build reads.
 - `stamp.rs`: what tells one written ledger's file from another
   without reading it.
 - `workers.rs`: what a worker given a quest says it holds of this

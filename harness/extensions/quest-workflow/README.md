@@ -281,7 +281,21 @@ shipped and tested.
   `tree-release` from a session outside it, and `session-detach`
   for an attached record whose session is already gone. A
   `tree-release` reads every quest afresh, so on a host whose disk
-  is slow it is refused until the read answers. A conclude or a retire of the
+  is slow it is refused until the read answers. A `tree-release`
+  of a tree whose folder is already gone also clears the entry its
+  repository still keeps for it, that one alone, where the tree's
+  repository, the one the session stands in or that of another
+  tree of the quest lists it; its branch stays, and the quest need
+  hold no record of the tree (`verbs/tree-ended.ts`). An entry
+  locked by hand, or by a cut within the hour, stays. Short of
+  cutting a tree at the same path again, nothing else a session
+  may run clears one: a prune takes every gone tree's entry in the
+  repository and is refused. Gone is the folder not standing at
+  that path, as git judges it, so a tree moved by hand and never
+  repaired, or one on a disk not mounted, loses its entry and the
+  staged work that entry holds, as a prune would take it; an entry
+  at a commit on no branch has that commit said whole in the
+  answer, since the entry was its only name. A conclude or a retire of the
   loaded quest tells the provider of each tree it prunes that the
   tree's work has `ended`, and so does a `tree-release` with no
   force of a tree whose quest reads sealed (`verbs/tree-ended.ts`):
@@ -351,7 +365,17 @@ shipped and tested.
   a git tree the quest has no record of adopts it first, as
   `tree-adopt` would, refusing one another quest holds or a
   repository's main checkout, since adding a zone changes nothing
-  already checked out.
+  already checked out. Neither verb asks force for a main checkout
+  the session asked the work tool for, which is what that tool's
+  tree is wherever it is a clone of its own, as on a cloud machine:
+  nobody shares it, and the guard cost such sessions 5 refusals in
+  2 of them in a day, to 17 December. The working layer says whose
+  a tree is, over the bus (`own-tree.ts`), by the reading a
+  `work` call that names no tree chooses among; a snapshot, a
+  carried tree, another session's tree and any other main checkout
+  are refused unforced as before, and so is one another quest
+  holds. The write gate's own adoption does not ask, so a write
+  into such a tree the quest has not adopted goes ahead untracked.
 - **Terminal spawn**: `spawn`, `spawn-tab`, `spawn-pane`,
   `spawn-window`, and `reopen-sessions` with `force`. Each takes
   `terminal`, `layout` and `nesting` for the call and
@@ -925,7 +949,15 @@ while it waits its turn leaves without running.
   in `query` that no item reads list the lines holding them
   instead (`a|b` for either), each with its section and its
   number in the file for a `read` with an offset; a bare
-  number is only ever an item. With
+  number is an item wherever the document has any, and words
+  to find in one with none. A README's search reads its
+  hypha's Journey too, file by file under
+  `attachments/journey/` and the two whole files from
+  before, since a README's Journey section only points
+  there: each line found is listed under its file with its
+  number there, its entry's stamp and the part of the entry
+  that holds the words. A search of a plan that finds no
+  line names the call that searches the Journey. With
   neither an id nor either of those, `show` projects the
   quest as before. Plans grow past 400 KB, mostly as notes
   under done items, and sessions hunted them with grep and

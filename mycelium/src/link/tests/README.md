@@ -34,13 +34,16 @@ module:
 - `chemosense.rs`: a chemosense asked over a link. An end says in
   its hello that it answers one; a worker's ask that names a hold
   its node's book reads as here is handed to the node and answered
-  its node's own letters under this machine's name; one from a
-  machine that is no worker of this one, one naming no hold, one
+  its node's own letters under this machine's name, and so is a
+  worker beside this one whose link proved its name, but for a hold
+  the book started strict; one from a machine that is none of
+  those, one naming no hold, one
   whose word of a hold is taken for nothing and one past a bound are
-  refused before the node hears of them; a link that holds no places
-  of its quests answers one through its node; a link hands its node
-  thirty a minute; and an end that never said the word is answered
-  nothing.
+  refused before the node hears of them, the log saying why; one
+  asked while another is with the node waits for its turn; a link
+  that holds no places of its quests answers one through its node;
+  a link takes thirty a minute for its node; and an end that never
+  said the word is answered nothing.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its link proved to its
   own node for the machine at the other end, and says back what that
@@ -284,6 +287,9 @@ module:
   arrival, by the judging the arrival itself meets, makes no mark,
   hands its node nothing and starts nothing, refuses any other start
   unweighed, and says a few refusals a link in its log.
+  `weighed/on_its_word.rs` holds a session's own arrival let on the
+  asking machine's own word, where the machine that made both said
+  nothing of it.
 - `worker_runs.rs`: a run a worker asks of the machine that dialled
   it. Its end hands the run to its own node as a strictly fenced
   agent's, asked by no person and declaring no fence, and says so in

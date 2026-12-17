@@ -706,7 +706,7 @@ ask() {
     bad=$((bad + 1))
     if [ "${bad}" -lt 2 ]; then
       echo "${target} ${bad} ${EPOCHSECONDS}" >"${state}/refused" ||
-        unkept "${state}/refused" "the next look asks for ${target} as if for the first time"
+        unkept "${state}/refused" "${target} is asked for as if for the first time once it can be"
       switched "${began}" "${target}" "${rc}"
       [ "${unwritten}" -eq 0 ] || exit "${unwritten}"
       waits "ask ${rc}" \
@@ -722,7 +722,7 @@ ask() {
   # look after would give the commit up and tell it again: it is
   # said, the node a switch started is read, and the look ends.
   echo "${target} ${bad} ${EPOCHSECONDS}" >"${state}/refused" || {
-    unkept "${state}/refused" "${target} isn't given up and the next look asks for it again"
+    unkept "${state}/refused" "${target} isn't given up and is asked for again once it can be"
     switched "${began}" "${target}" "${rc}"
     exit "${unwritten}"
   }
@@ -833,8 +833,13 @@ if [[ ${passed:-} =~ ${commit} ]] && [ "${passed}" != "${asked:-}" ] &&
     say "the green is behind what passed here, so that pass is given up and asked for no more"
     once "set back" "the green is behind what passed here, so that pass is given up"
     subject=${green}
-    echo "none ${passed_at}" >"${state}/passed" ||
+    # One that can't be kept is told to nobody and ends the look, as
+    # an ask's giving up does: every look after would give the pass
+    # up and tell it again.
+    echo "none ${passed_at}" >"${state}/passed" || {
       unkept "${state}/passed" "that pass is given up again at the next look"
+      exit "${unwritten}"
+    }
     # Told once, as an ask given up is: a ref taken back is a green
     # found wrong, which whoever set it wants to know reached a Mac,
     # and one set out of order costs this Mac a build a pace on. The

@@ -30,6 +30,18 @@ function bus() {
 
 const session = "the-session";
 
+/** What a hearer heard of one drawn footer said with these parts on its left. */
+function heardOf(left: readonly unknown[]): FooterSaid[] {
+	const events = bus();
+	const heard: FooterSaid[] = [];
+	onFooter(events, (said) => heard.push(said));
+	events.emit(SESSION_FOOTER, {
+		session,
+		footer: { drawn: true, left, right: [] },
+	});
+	return heard;
+}
+
 describe("a footer said on the bus", () => {
 	it("is heard whole with its session, each side's parts in order", () => {
 		const events = bus();
@@ -116,6 +128,20 @@ describe("a footer said on the bus", () => {
 				{ text: "$1.23", rank: 240 },
 			],
 		});
+	});
+
+	it("hears that its person set a part by hand, only where the part says so", () => {
+		const heard = heardOf([
+			{ text: "opus", rank: 110, byHand: true },
+			{ text: "high", rank: 160, byHand: "yes" },
+			{ text: "~/work", rank: 0, byHand: false },
+		]);
+
+		expect(heard[0]?.footer.left).toEqual([
+			{ text: "opus", rank: 110, byHand: true },
+			{ text: "high", rank: 160 },
+			{ text: "~/work", rank: 0 },
+		]);
 	});
 
 	it("hears nothing that is no footer, or names no session", () => {

@@ -23,6 +23,12 @@
 //! works with a session of its own, as a worker does, and a viewer
 //! there shows such a session over the two machines' own link.
 //!
+//! An end that is no worker may name them as well. It reads every
+//! status line as said, so naming adds none; what it names is what
+//! the pace of a session nobody is joined to goes by
+//! ([`crate::link::paced`]): one named keeps the pace, and one left
+//! unnamed by an end that says its view waits as to a worker.
+//!
 //! [`Frame::Watched`]: crate::link::Frame::Watched
 //! [`interest::LAUNCHER`]: super::interest::LAUNCHER
 
@@ -74,12 +80,17 @@ impl<S: Store> End<S> {
     /// more without it. A name past [`NAME_LONGEST`] is left out.
     /// A frame naming more than [`WATCHED_MOST`], such names
     /// counted, is dropped whole, what was named before it stands,
-    /// and the log says so once a link.
+    /// and the log says so once a link. The pacing is told first
+    /// whether the frame is one taken, so that what this end's
+    /// viewers show is known ([`Pacing::says_its_view`]).
+    ///
+    /// [`Pacing::says_its_view`]: crate::link::paced::Pacing::says_its_view
     pub(in crate::link) async fn hear_watched(
         &mut self,
         sessions: Vec<String>,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        self.pacing.says_its_view(sessions.len() <= WATCHED_MOST);
         if sessions.len() > WATCHED_MOST {
             if std::mem::replace(&mut self.watched_past_most, PastMost::Said) == PastMost::Unsaid {
                 said!(

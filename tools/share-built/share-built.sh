@@ -37,10 +37,15 @@
 # store of their closures: no gate waits on it and none fails
 # by it. A path PUSH carried is kept in a file under the state folder
 # and never handed on twice; one it didn't carry goes again at a later
-# run. Every run keeps there as well, with the time, all that lies
-# beneath its main and every output of that, which is what its main
-# names, and the first to do so keeps since when: a run that bounds
-# reads both.
+# run. A run that holds what was handed on and finds what lies beneath
+# its main keeps there as well, with the time, all of that and every
+# output of it, which is what its main names, when it first and last ran
+# for that main and, the first to do so, since when: a run that bounds
+# reads them. It names what lies beneath the record's derivations that
+# stand when it runs, so what only a check the store has collected
+# builds on goes unnamed by that main. It isn't handed on for it either,
+# and one an earlier main handed on stays its hours from then, so the
+# worst is a path packed again.
 #
 #   bash tools/share-built/share-built.sh --bound FOLDER
 #   bash tools/share-built/share-built.sh --bound FOLDER -- TAKE [WORD...]
@@ -71,9 +76,12 @@
 # runs TAKE with the files that go as its last words, many at once, and
 # holds as gone those of a run that ended 0: rm -f -- where the folder
 # is its own, or a command that asks whoever may remove them. It takes
-# nothing where no main was handed on for within the hours, or where
-# none names anything in the folder, which reads as a keeper stopped or
-# another store's folder rather than a store to empty; and none, nor
+# nothing where it first handed on for no main within the hours, or
+# where none names anything in the folder, which reads as a keeper
+# stopped or another store's folder rather than a store to empty: a
+# gate that hands on for a base of days ago brings no main that is new,
+# and what that base names is not all a stopped keeper's store should
+# keep. And it takes none, nor
 # lists, until names have been kept for its hours, since what a main
 # named before they were is kept nowhere and reads as named by none.
 #
@@ -205,9 +213,11 @@ state=${XDG_STATE_HOME:-$home/.local/state}/share-built
 handed=$state/handed-on
 # What the runs that hand on keep for one that bounds: the last time a
 # main named each path, as that time and what the path's name opens
-# with, and the last time each main was handed on for, a line each; and
-# the time the first of those runs kept any, which a lost state folder
-# sets anew.
+# with, and the last time each main was handed on for, then the main
+# and the first time, a line each; and the time the first of those runs
+# kept any, which a lost state folder sets anew. Hours a keeper spends
+# on a script of before names leave no mark in these: whoever puts one
+# back removes named-since when it goes forward again.
 names=$state/named
 named_for=$state/named-for
 named_since=$state/named-since
@@ -223,8 +233,8 @@ if [ -n "$bounds" ]; then
   # taken, and no two runs bound at once.
   exec 9> "$state/lock"
   flock --timeout "$within" 9 ||
-    said "took nothing: another share-built hands this store's outputs on, and didn't" \
-      "end within $within s"
+    said "took nothing: another share-built hands on or bounds this store's outputs, and" \
+      "didn't end within $within s"
   now=$(date +%s)
   since=$((now - hours * 3600))
   # Names kept for less than the hours don't say what a main named
@@ -242,7 +252,12 @@ if [ -n "$bounds" ]; then
       "$hours h ago; a run from $whole_from reads $hours h of it"
   fi
   mains=$(awk -v since="$since" '$1 >= since' "$named_for" | grep -c . || true)
-  [ "$mains" -gt 0 ] || said "took nothing: this handed on for no main in the last $hours h"
+  # A keeper that runs meets a main it never handed on for; a gate that
+  # hands on for its base, a main of days ago, doesn't. A line a run of
+  # before first times kept holds the last alone, which is read as both.
+  new=$(awk -v since="$since" '(NF > 2 ? $3 : $1) >= since' "$named_for" | grep -c . || true)
+  [ "$new" -gt 0 ] ||
+    said "took nothing: this first handed on for no main in the last $hours h"
 
   # The folder's narinfos are listed before its nars, so one put there
   # between the two, its nar first as nix and PUSH put them, is seen
@@ -464,9 +479,12 @@ beneath=$(grep '\.drv$' <<< "$rested_on" | sort -u || true)
 # Each is kept once, at the last time named, and none of over a day ago,
 # which no bound's hours reach. The first run to keep any keeps when,
 # since a run that bounds can't take by names kept for less than its
-# hours.
+# hours. A main is kept with the last and the first time this ran for
+# it, for thirty days past the last, so a gate's base of days ago is
+# still known as a main that isn't new.
 now=$(date +%s)
 day=$((now - 86400))
+month=$((now - 2592000))
 touch "$names" "$named_for"
 makes=$(asked nix-store --query --outputs <<< "$beneath")
 {
@@ -476,8 +494,15 @@ makes=$(asked nix-store --query --outputs <<< "$beneath")
 mv "$names.next" "$names"
 {
   cat "$named_for"
-  printf '%s\n' "$now $main"
-} | sort -k 2,2 -k 1,1nr | awk -v day="$day" '$1 >= day && !seen[$2]++' > "$named_for.next"
+  printf '%s\n' "$now $main $now"
+} | awk -v month="$month" '
+  NF >= 2 && $1 ~ /^[0-9]+$/ {
+    first = (NF > 2 ? $3 : $1) + 0
+    if (!($2 in last) || $1 + 0 > last[$2]) last[$2] = $1 + 0
+    if (!($2 in began) || first < began[$2]) began[$2] = first
+  }
+  END { for (ran in last) if (last[ran] >= month) print last[ran], ran, began[ran] }' |
+  sort -k 2,2 > "$named_for.next"
 mv "$named_for.next" "$named_for"
 [ -s "$named_since" ] || printf '%s\n' "$now" > "$named_since"
 
