@@ -11,6 +11,7 @@ use crate::link::asks::regrows;
 use crate::link::asks::running::knows_no_run;
 use crate::link::asks::senses::Senses;
 use crate::link::runs::RunSaid;
+use crate::link::stands::sessions_here;
 use crate::link::starts::{Ask, Asked, Asking, Starting};
 use crate::link::tally::Counted;
 use crate::link::{
@@ -334,6 +335,7 @@ impl<S: Store> End<S> {
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },
             Asked::Stands { sessions } => stands::asks(id, sessions),
             Asked::Uses { sessions } => crate::link::asks::uses::asks(id, sessions),
+            Asked::Sessions => sessions_here::asks(id),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {

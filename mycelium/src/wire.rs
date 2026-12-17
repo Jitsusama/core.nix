@@ -94,6 +94,8 @@ mod run;
 pub use run::Run;
 mod saying;
 pub use saying::Saying;
+pub mod sessions_on;
+pub use sessions_on::{OwnSessions, SessionOn, SessionsOn};
 mod sprout;
 pub use sprout::{PersonsModel, Screen, Sprout};
 mod stands;
@@ -184,6 +186,11 @@ pub enum Request {
     /// What each session named uses on the machine named, asked of
     /// it as [`Request::StandsOn`] is, at a node's own socket alone.
     UsesOn(UsesOn),
+    /// The sessions of the machine named, as its own node says them
+    /// to another machine's, asked of it by this node over the link
+    /// that reaches it now, once ([`SessionsOn`]). A node takes it
+    /// at its own socket alone.
+    SessionsOn(SessionsOn),
     /// How each line the end of a link judged fared there, said by an
     /// end that runs apart from this node, as one another machine
     /// dialled does, whose notes of its far end the node can't read.
@@ -857,6 +864,12 @@ pub enum Request {
         /// a link that doesn't say is written none.
         #[serde(default)]
         machine_moved: bool,
+        /// Whether the link carries a node's ask of the own sessions
+        /// of the machine it reaches ([`SessionsOn`]), which one
+        /// older than that can't read; a link that doesn't say is
+        /// handed none.
+        #[serde(default)]
+        sessions: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1351,6 +1364,9 @@ pub enum Response {
     /// What each session asked of uses, by its id; one its machine
     /// says none of is left out ([`Request::UsesOn`]).
     Uses(BTreeMap<String, crate::hold::uses::Uses>),
+    /// A machine's own sessions, as its node says them to another
+    /// machine's ([`Request::SessionsOn`]).
+    SessionsOn(OwnSessions),
     /// What the node's providers offer.
     Offers(Offers),
     /// The places work can begin in ([`crate::places::on`]).
