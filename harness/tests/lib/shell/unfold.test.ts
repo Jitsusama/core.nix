@@ -15,11 +15,20 @@ describe("a command line unfolded", () => {
 		// A single-quoted word, an escaped dollar and a comment run nothing.
 		["echo '$(gh pr ready 1)'", ["echo '$(gh pr ready 1)'"], 0],
 		['echo "\\$(gh pr ready 1)"', ['echo "\\$(gh pr ready 1)"'], 0],
+		// A comment is left out, and what looks like a substitution in it
+		// is not counted.
+		["ls # don't $(gh pr ready 1)\npwd", ["ls \npwd"], 0],
+		// A `#` inside a word opens no comment.
+		["echo a#b $(pwd) $#", ["echo a#b $_ $#", "pwd"], 1],
+		// A comment in a substitution closes nothing and quotes nothing.
 		[
-			"ls # don't $(gh pr ready 1)\npwd",
-			["ls # don't $(gh pr ready 1)\npwd"],
-			0,
+			'x="$(echo a # don\'t 1)\ngh pr ready 1\n)"',
+			['x="$_"', "echo a \ngh pr ready 1\n"],
+			1,
 		],
+		// In a double-quoted word, backticks drop the backslash ahead of
+		// a double quote.
+		['x="`echo \\"a\\"`"', ['x="$_"', 'echo "a"'], 2],
 		// One within another, a line's own before those within it.
 		[
 			'echo "$(echo "$(gh pr ready 1)" | wc -l)" `pwd`',

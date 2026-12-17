@@ -64,14 +64,17 @@ in a double-quoted word as outside one, since the shell runs it
 either way. So `url="$(gh pr create --fill)"` and
 `gh pr view "$(gh pr ready 2)"` are refused by name, and
 `h=$(gh pr view 12 --json headRefOid -q .headRefOid); git log -1 $h`
-runs. A substitution may stand among the words of a `gh pr` that
-only reads, as `gh pr view $(git branch --show-current)`; among
-those of any other `gh pr` it is asked for in a simple form,
-since what it gives is split into words gh may read as flags.
-The words a heredoc's opening line holds after its delimiter are
-read as well. Not read: a substitution in a heredoc's body; one
-in a double-quoted word that holds a `case` whose pattern closes
-a bracket it never opened; and bash 5.3's `${ ...; }`.
+runs. A bare substitution may stand after the verb of a `gh pr`
+that only reads, as `gh pr view $(git branch --show-current)`;
+ahead of the verb, or among the words of any other `gh pr`, it
+is asked for in a simple form, since what it gives is split into
+words gh may read as the verb or as flags. The words a heredoc's
+opening line holds after its delimiter are read as well. Not
+read: a substitution in a heredoc's body; a double-quoted one
+that gives gh a flag, as `gh pr edit 12 "$(cat flag)"`; one in a
+double-quoted word that holds a `case` whose pattern closes a
+bracket it never opened, on a line in a simple form; and bash
+5.3's `${ ...; }`.
 
 The refusal of a line for its shape names this guard and says
 why it can't read `gh` there, quoting the command, so the `gh`

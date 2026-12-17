@@ -9,7 +9,10 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { councilFirstGuardian } from "../../../extensions/pr-guardian/council-first.ts";
+import {
+	councilFirstGuardian,
+	councilFirstRegistration,
+} from "../../../extensions/pr-guardian/council-first.ts";
 import prGuardianExtension from "../../../extensions/pr-guardian/index.ts";
 import { registerGuardian } from "../../../lib/guardian/index.ts";
 import {
@@ -41,11 +44,7 @@ function bash(command: string) {
 /** The council-first guard as pi runs it, headless. */
 function gate(): (command: string) => Promise<Verdict> {
 	const pi = fakePi();
-	registerGuardian(pi, councilFirstGuardian, {
-		declaration: GUARDS.councilFirst,
-		enforceWithoutUI: true,
-		readsSubstitutions: true,
-	});
+	registerGuardian(pi, councilFirstGuardian, councilFirstRegistration);
 	const [handler] = toolCalls(pi);
 	if (!handler) throw new Error("no tool_call handler registered");
 	return (command) => handler(bash(command), { hasUI: false });
@@ -133,9 +132,37 @@ describe("a shell gh pr that asks people to look", () => {
 			"gh pr ready",
 			"review_offer ready",
 		],
+		// A comment in a substitution closes nothing and quotes nothing.
+		[
+			'url="$(\n# don\'t draft it\ngh pr create --fill\n)"',
+			"without --draft",
+			"propose with draft",
+		],
+		[
+			'echo "$(echo # step 1)\ngh pr ready 12\n)"',
+			"gh pr ready",
+			"review_offer ready",
+		],
+		// Nor does a comment's quote hide the line after it.
+		[
+			"gh pr view 12 # don't mark it yet\ngh pr ready 12",
+			"gh pr ready",
+			"review_offer ready",
+		],
 		// The words after a heredoc's delimiter, on the line that opens it.
 		[
 			"cat <<EOF > /dev/null; gh pr ready 5\nbody\nEOF",
+			"gh pr ready",
+			"review_offer ready",
+		],
+		// What they hold opens no heredoc of its own.
+		[
+			"cat <<A # <<B\nx\nA\ngh pr ready 5\nB",
+			"gh pr ready",
+			"review_offer ready",
+		],
+		[
+			"cat <<A <<B; gh pr ready 5\nx\nA\ny\nB",
 			"gh pr ready",
 			"review_offer ready",
 		],
@@ -215,6 +242,8 @@ describe("a shell gh pr that asks nobody", () => {
 		'echo "state: $(gh pr view 12 --json state -q .state)"',
 		'url="$(gh pr create --draft --fill)"; echo "$url"',
 		"gh pr create --draft --title T \\\n  --body \"$(cat <<'EOF'\nIt's a body (gh pr ready).\nEOF\n)\"",
+		// A body built by a loop that names no gh is read as it was.
+		'gh pr create --draft --title T --body "$(git log --format=%s main..HEAD | while read l; do echo "- $l"; done)"',
 		// What only looks like a substitution runs nothing.
 		"echo 'run $(gh pr ready 5) yourself'",
 	];
@@ -340,6 +369,17 @@ describe("a shape the gate can't read whose every gh starts a command", () => {
 			'for n in 12 13; do gh pr view "`gh pr ready 2`"; done',
 			"review_offer ready",
 		],
+		// A comment's bracket in a quoted substitution closes nothing.
+		[
+			'for n in 12; do gh pr view $n; done; echo "$(echo # )\ngh pr ready 12\n)"',
+			"review_offer ready",
+		],
+		// In a double-quoted word, backticks drop a backslash ahead of a
+		// double quote, so the single quote after it opens no word.
+		[
+			'for n in 12; do gh pr view $n; done; x="`echo \\"\'\\"; gh pr ready 12; echo \\"\'\\"`"',
+			"review_offer ready",
+		],
 	];
 
 	for (const [command, instead] of asking) {
@@ -366,6 +406,17 @@ describe("a shape the gate can't read that may ask people", () => {
 		"git fetch; $(which gh) pr ready 12",
 		"git fetch; gh $(echo pr) ready 12",
 		"git fetch; gh pr $(echo ready) 12",
+		// One joined to gh's program or command, which gives nothing.
+		"git fetch; $()gh pr ready 12",
+		"git fetch; gh $()pr ready 12",
+		// One ahead of the verb, which what it gives may be.
+		"git fetch; gh pr -R $(cat repo) view 12",
+		"git fetch; gh pr --repo=$(cat repo) view",
+		// One among the words of a verb that is no read and no write.
+		"git fetch; gh pr ready --undo $(cat flags)",
+		// A quoted one cut short at a case pattern's bracket, the rest
+		// left as the word's data.
+		'for n in 1 2; do gh pr view $n; x="$(case $n in 1) gh pr ready $n;; esac)"; done',
 		// A gh in a substitution, behind what is no wrapper or a variable.
 		"git fetch; x=$(sudo gh pr view 12)",
 		"git fetch; x=$(GH_HOST=h gh pr view 12)",

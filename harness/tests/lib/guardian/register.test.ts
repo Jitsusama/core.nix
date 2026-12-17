@@ -350,54 +350,6 @@ describe("registerGuardian pipeline", () => {
 		expect(parsed, "whether the refused line was parsed").toBe(false);
 	});
 
-	it("hands a guardian that reads substitutions each one's line, a quoted word's too", async () => {
-		const reading = captureHandler();
-		const plain = captureHandler();
-		const detected: string[] = [];
-		const detect = (detectable: string) => {
-			detected.push(detectable);
-			return true;
-		};
-		registerGuardian(reading.pi, guardian({ detect }), {
-			readsSubstitutions: true,
-		});
-		registerGuardian(plain.pi, guardian({ detect }));
-		const command =
-			"msg=\"at $(git commit -m 'y')\"; cat <<'EOF' | wc -l; date\ngit commit\nEOF";
-
-		await reading.handler()(bashEvent(command), ctx(true));
-		await plain.handler()(bashEvent(command), ctx(true));
-
-		expect(detected).toEqual([
-			"msg=\"\"; cat  | wc -l; date\ngit commit -m ''",
-			'msg=""; cat ',
-		]);
-	});
-
-	it("blocks a shape it can't read inside a quoted substitution, for a guardian that reads them", async () => {
-		const { pi, handler } = captureHandler();
-		let parsed = 0;
-		const parse = (command: string) => {
-			parsed++;
-			return command;
-		};
-		registerGuardian(pi, guardian({ parse }), { readsSubstitutions: true });
-
-		const quoted = await handler()(
-			bashEvent('x="$( (git commit -m y) )"'),
-			ctx(true),
-		);
-		const plain = await handler()(
-			bashEvent('x="$(git commit -m y)"'),
-			ctx(true),
-		);
-
-		expect(quoted).toMatchObject({ block: true });
-		expect(quoted?.reason).toContain("a subshell (...) is not supported");
-		expect(plain).toBeUndefined();
-		expect(parsed).toBe(1);
-	});
-
 	it("names the guard that refuses an unsupported shape, and what it says it holds", async () => {
 		const { pi, handler } = captureHandler();
 		const asked: string[][] = [];

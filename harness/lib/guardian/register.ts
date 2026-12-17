@@ -133,14 +133,24 @@ export interface RegisterGuardianOptions {
 	 * each substitution's own line, with the words a heredoc's opening
 	 * line holds after its delimiter kept. So a command that stands only
 	 * in a quoted substitution is detected, and one there in a shape the
-	 * gate can't read is refused as it is outside one.
+	 * gate can't read is refused as it is outside one. Detect is asked
+	 * of the skeleton as written too, since a word a substitution is
+	 * joined to reads as another word once it is cut. Only a
+	 * substitution's line that detect fires on is held to a shape the
+	 * gate reads: one that names nothing the guardian holds runs what
+	 * it ran before.
 	 */
 	readsSubstitutions?: boolean;
 }
 
-/** A command as its guardian reads it: what detect is handed, and the substitutions' lines. */
+/**
+ * A command as its guardian reads it: what detect is handed, the
+ * skeleton as written where that is another, and the substitutions'
+ * lines.
+ */
 interface Read {
 	readonly detectable: string;
+	readonly asWritten?: string;
 	readonly within: readonly string[];
 }
 
@@ -157,6 +167,7 @@ function readAs(
 	const { lines } = unfold(withoutHeredocs(command));
 	return {
 		detectable: lines.map(stripShellData).join("\n"),
+		asWritten: stripShellData(stripHeredocBodies(command)),
 		within: lines.slice(1),
 	};
 }
@@ -228,7 +239,7 @@ export function registerGuardian<T>(
 					...(holds === undefined ? {} : { holds }),
 				};
 			},
-			within,
+			within.filter((line) => guardian.detect(stripShellData(line))),
 		);
 
 	/** One command through the pipeline: its refusal, or nothing. */
@@ -255,7 +266,10 @@ export function registerGuardian<T>(
 		const command = held.command;
 		const read = readAs(command, options);
 		const detectable = read.detectable;
-		if (!guardian.detect(detectable)) {
+		const detected =
+			guardian.detect(detectable) ||
+			(read.asWritten !== undefined && guardian.detect(read.asWritten));
+		if (!detected) {
 			if (trackedName)
 				record(trackedName, { kind: "skipped", why: "detect-miss" });
 			return;
