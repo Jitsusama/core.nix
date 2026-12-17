@@ -166,6 +166,8 @@ mod reclaim;
 mod replaced;
 #[cfg(target_os = "linux")]
 mod replaced_survey;
+#[cfg(target_os = "linux")]
+mod roster_unread;
 mod runs;
 mod runs_unread;
 mod sandbox;

@@ -522,9 +522,16 @@ name.
   the log say so, by the folder and why, as of records that won't
   list; the others keep with no line. A guard that finds no folder
   of hyphae beside a record unread so says, for that survey, that
-  the folder was lost, on an account that never made one too. Known
-  and left: a host's roster and a broker's record the same fault
-  keeps from being read still read as holding nothing. Known and left: the
+  the folder was lost, on an account that never made one too. A
+  host's roster the same fault keeps from being read says nothing
+  likewise, as does a folder of rosters that is there and won't
+  list: a conversation whose host restarted lives by its roster
+  alone, so no tree is idle or nobody's, any hypha may be worked
+  on, every hypha going is lived on, and each tree a broker's
+  record names is held, until the rosters read
+  (`workspaces::hosted_in`). Known and left: a broker's record the
+  same fault keeps from being read still names no tree, so none is
+  held by it. Known and left: the
   same fault at the folder's listing reads no marker at all, so the
   guard keeps what one that read none kept. What
   a marker holds
