@@ -140,10 +140,9 @@ import {
 	holdForCarry,
 } from "../../lib/internal/carry/under-way.ts";
 import {
-	checksStaying,
 	type StandsFrom,
 	standsAlong,
-	waitingAlong,
+	waitingStays,
 } from "../../lib/internal/carry/waiting-along.ts";
 import { neverLeft } from "../../lib/internal/carry/went.ts";
 import { woundDown } from "../../lib/internal/carry/wind-down.ts";
@@ -641,7 +640,7 @@ async function carriedOnceTold(
 	const { to } = going;
 	const { id, quest } = gathered;
 	await tellOfLeft(gathered.left, places.note);
-	const staying = checksStaying(waitingAlong(id, quest, places.waitingFrom));
+	const staying = waitingStays(id, quest, places.waitingFrom);
 	if (staying !== undefined) await places.note?.(staying);
 	await tellAboveLeft(gathered.aboveLeft, to, places.note);
 	// The repositories under its folders that none of the above names.

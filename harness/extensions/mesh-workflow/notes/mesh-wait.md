@@ -84,3 +84,37 @@ again. A session running on the quest takes up what an ended
 session left, and what names no owner, as it starts and every
 minute after, so Needs You sends the person to one that runs;
 an item another running session raised stays that session's.
+
+An item waits since `raisedAt`, and said again under its own name
+it keeps that. One that says again an ask another session raised,
+under a name of its own, names that item with `saysAgain` (its id,
+or its hypha's id, a colon and its id) and waits since that one was
+first raised (`tools/wait-first-raised.ts`): the named item's own
+time where it waits on a file of this machine, where a
+`firstRaisedAt` earlier than it is refused, and otherwise the time
+`firstRaisedAt` says, which is the session's word, held only to
+being a time that has come, and said back as that. Only a new item
+takes it: one that stands already keeps the time it bore, since the
+person's word on it at their side holds only while that time does,
+and keeps `saysAgain` beside it, and its session is told so. Known
+wrongs: such an item's age reads later than its ask's first raising
+until it is settled and raised anew; nothing checks that the two
+are one ask.
+
+An item whose session was carried to another machine is taken off
+this machine's file once the carry's done file names it at its
+saying or a later one and a presence of that session written since
+the carry is heard from another machine (`peer/waits-swept.ts`).
+Only an item of the hypha the carry was for goes so, among the
+sixteen a presence says: any other is said by no presence where it
+lands, so its copy stays here. It is moved, never deleted: each item
+is written first, exactly as it stood, to a file under
+`waiting-set-aside` in the harness's own state
+(`mesh-workflow/waiting-set-aside`, which a fence keeps read-only),
+with why it went, and where that can't be written the item stays and
+the sweep's mark says why. Nothing puts a set-aside file back by
+itself; its items are put back by adding them to the hypha's file,
+not by copying the file over it, which would drop what was raised
+since. Known wrong: an arrival that kept nothing of an item, as an
+older harness's does, leaves it on no list once its copy is set
+aside, until its session says it again.
