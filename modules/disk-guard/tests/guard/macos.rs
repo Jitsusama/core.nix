@@ -391,11 +391,15 @@ fn this_mac_s_walk_opens_no_root_under_a_mount_served_from_elsewhere() {
     );
     let said = "which is served from elsewhere, and the guard opens no such mount";
     let refused = |path: &Path| {
-        let asked = disk_guard::pool::unserved(path).and(disk_guard::pool::placed(path));
-        asked.is_err_and(|error| error.to_string().ends_with(said))
+        let as_away = |error: io::Error| error.to_string().ends_with(said);
+        let listed = disk_guard::pool::unserved(path).is_err_and(as_away);
+        listed && disk_guard::pool::placed(path).is_err_and(as_away)
     };
     let away = mounts.iter().filter(|(_, own)| !own);
     let away: Vec<_> = away.map(|(on, _)| on.join("anyone")).collect();
+    if away.is_empty() {
+        eprintln!("no mount of this Mac's is served from elsewhere: not run");
+    }
     assert_eq!(
         (away.iter().find(|path| !refused(path)), refused(&root)),
         (None, false),
@@ -408,9 +412,12 @@ fn this_mac_s_walk_opens_no_root_under_a_mount_served_from_elsewhere() {
     let state = tempfile::tempdir().unwrap();
     let counted = disk_guard::counting::of_any_kind(&root, &classes, &[], state.path(), &|| false);
     let counted = counted.unwrap().unwrap();
-    assert!(
-        away.is_empty() || counted.notes.iter().any(|note| note.contains(said)),
-        "a root under such a mount wasn't said as one the guard never opens: {:?}",
+    // What is served from elsewhere is no disk of this Mac's, so its
+    // root is left out without a word, as another disk's is.
+    assert_eq!(
+        (counted.subvolumes, counted.read),
+        (1, 1),
+        "a root under such a mount was counted among this disk's: {:?}",
         counted.notes
     );
 }

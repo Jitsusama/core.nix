@@ -95,7 +95,7 @@ mod tests {
     use super::{ELSEWHERE, here, told};
 
     #[test]
-    fn a_folder_kept_elsewhere_is_refused_once_opened_and_said_so() {
+    fn a_folder_kept_elsewhere_and_the_kernel_s_refusal_are_said_in_the_guard_s_words() {
         let dir = tempfile::tempdir().unwrap();
         let mut said = rustix::fs::stat(dir.path()).unwrap();
         let brought_down = here(&said).map_err(|error| error.to_string());

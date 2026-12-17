@@ -119,7 +119,9 @@ impl Folders for Here {
 /// whatever `path` has come to name since. A class with no root on
 /// this disk is another disk's, and a disk no class has a root on isn't
 /// counted: a walk of nothing learns nothing, and kept it would read as
-/// a count made.
+/// a count made. On a Mac the thread that asks is left fetching
+/// nothing for good, since a walk reads what it meets by name: a count
+/// is asked from a thread that does nothing else after.
 pub fn disk(
     on: &OwnedFd,
     path: &Path,

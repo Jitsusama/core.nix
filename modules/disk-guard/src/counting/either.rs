@@ -63,7 +63,8 @@ pub fn of_any_kind(
 /// says where it leads first. It is opened to be asked about and never
 /// read, so without waiting, where a pipe's open would wait for a
 /// writer; what is neither a file nor a folder is none to count a disk
-/// through.
+/// through. The thread that asks is left fetching nothing for good, as
+/// `crate::walked::disk` leaves it.
 #[cfg(target_os = "macos")]
 pub fn of_any_kind(
     path: &Path,

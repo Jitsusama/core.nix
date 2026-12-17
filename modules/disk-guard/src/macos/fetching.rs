@@ -28,8 +28,16 @@ fn set(policy: libc::c_int) -> io::Result<()> {
     // answers this thread.
     match unsafe { setiopolicy_np(FETCHING, THREAD, policy) } {
         0 => Ok(()),
-        _ => Err(io::Error::last_os_error()),
+        _ => Err(untold()),
     }
+}
+
+/// What the kernel failed with just now, as its refusal to say or
+/// take the policy.
+fn untold() -> io::Error {
+    let error = io::Error::last_os_error();
+    let said = "the kernel wouldn't say or take whether it fetches for this thread";
+    io::Error::new(error.kind(), format!("{said}: {error}"))
 }
 
 /// Has the kernel fetch nothing for this thread from here on.
@@ -51,7 +59,7 @@ pub fn without<T>(ask: impl FnOnce() -> T) -> io::Result<T> {
     // SAFETY: it takes two numbers and reads this thread's policy.
     let before = unsafe { getiopolicy_np(FETCHING, THREAD) };
     if before < 0 {
-        return Err(io::Error::last_os_error());
+        return Err(untold());
     }
     set(NEVER)?;
     let answered = ask();
@@ -68,5 +76,37 @@ pub fn told(error: rustix::io::Errno) -> io::Error {
         io::Error::other(ELSEWHERE)
     } else {
         error.into()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{FETCHING, NEVER, THREAD, getiopolicy_np, never, without};
+
+    // No cloud's folder can be made for a case, so what is held is the
+    // kernel's own word for the thread: 1 while a look asks, and what
+    // it was before once the look is done.
+    #[test]
+    fn a_look_fetches_nothing_while_it_asks_and_leaves_its_thread_as_it_was() {
+        // SAFETY: it takes two numbers and reads the calling thread's
+        // own policy.
+        let policy = || unsafe { getiopolicy_np(FETCHING, THREAD) };
+        let looked = move || (policy(), without(policy).unwrap(), policy());
+        let fresh = std::thread::spawn(looked).join().unwrap();
+        let counting = std::thread::spawn(move || {
+            never().unwrap();
+            looked()
+        });
+        assert_eq!(
+            (fresh.0 == NEVER, fresh.1, fresh.2 == fresh.0),
+            (false, NEVER, true),
+            "a fresh thread fetched nothing before its look, the look fetched, or the \
+             thread wasn't left as it was"
+        );
+        assert_eq!(
+            counting.join().unwrap(),
+            (NEVER, NEVER, NEVER),
+            "a thread that fetches nothing was left fetching by a look"
+        );
     }
 }

@@ -295,6 +295,7 @@ fn a_path_on_or_under_a_mount_served_from_elsewhere_is_found_by_its_mount() {
         mount("/Volumes/Share", false),
         mount("/System/Volumes/Data/home", false),
         mount("/nix", true),
+        mount("/Volumes/Café", false),
     ];
     let served = |path: &str| {
         let found = disk_guard::pool::served(&mounts, Path::new(path));
@@ -304,6 +305,11 @@ fn a_path_on_or_under_a_mount_served_from_elsewhere_is_found_by_its_mount() {
         "/Volumes/Share",
         "/volumes/share/deep/in",
         "/System/Volumes/Data/home/anyone",
+        "/home/anyone",
+        "/system/volumes/data/Volumes/Share/in",
+        "/Volumes/CAFé/in",
+        "/Volumes/CAFÉ/in",
+        "/System/Volumes/Data",
         "/Volumes/Shared",
         "/Volumes",
         "/nix/store",
@@ -315,14 +321,21 @@ fn a_path_on_or_under_a_mount_served_from_elsewhere_is_found_by_its_mount() {
             Some("/Volumes/Share"),
             Some("/Volumes/Share"),
             Some("/System/Volumes/Data/home"),
+            Some("/System/Volumes/Data/home"),
+            Some("/Volumes/Share"),
+            Some("/Volumes/Café"),
+            None,
+            None,
             None,
             None,
             None,
             None
         ],
         "the mount itself, a path under it in another case, a path under one mounted \
-         when opened; then a folder named alike, the folder above, the machine's own \
-         mount and its root's"
+         when opened, that folder by its name from the root, a share by its name on \
+         the data volume, and a name whose letters from A to Z are in another case; \
+         then one whose other letter is, the data volume itself, a folder named \
+         alike, the folder above, the machine's own mount and its root's"
     );
     let all = [mount("/", false)];
     assert_eq!(
