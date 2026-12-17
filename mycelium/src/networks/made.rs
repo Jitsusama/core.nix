@@ -11,17 +11,18 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::aside::{self, Held};
+use super::aside;
 use super::woven::{self, Woven};
 use super::{
-    Aside, Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape, Share,
-    Subjects, Tree, Usage, kept,
+    Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape, Share, Subjects, Tree,
+    Usage, kept,
 };
 use crate::receptor;
 use crate::swarm::{self, Standing};
 
 mod begun;
 mod led;
+mod of_record;
 mod of_session;
 mod read;
 mod receptor_cell;
@@ -30,6 +31,7 @@ mod session;
 mod titled;
 
 pub(crate) use begun::begun;
+pub(crate) use of_record::RecordOf;
 pub use of_session::OfSession;
 pub use read::{Reach, read, read_here, read_on_worker};
 
@@ -38,6 +40,7 @@ pub use said::LIVE;
 pub use titled::TitleBy;
 
 use led::led;
+use of_record::machine_cell;
 use titled::{reckoned, shared_title, titled_by_quests, titled_by_repos, titled_by_teams};
 
 impl Mycelium {
@@ -618,21 +621,6 @@ impl Sessions {
         }
         self.events.extend(made.events);
         self.cells.extend(made.cell);
-    }
-}
-
-/// A machine record as a cell, with how many sessions it holds by name.
-fn machine_cell(machine: &Value, held: &HashMap<&str, Held>) -> Cell {
-    let name = machine["name"].as_str().unwrap_or_default().to_owned();
-    let held = held.get(name.as_str()).copied().unwrap_or_default();
-    Cell {
-        title: machine["model_name"].as_str().map(str::to_owned),
-        state: machine["state"].as_str().map(str::to_owned),
-        busy: machine["room"]["pressure"]["cpu"].as_f64(),
-        runs: Some(held.runs),
-        aside: Aside::of_machine(held.unreachable),
-        networks: vec![MACHINES.to_owned()],
-        ..bare(name, Is::Machine)
     }
 }
 
