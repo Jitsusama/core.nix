@@ -144,7 +144,13 @@ import {
 	moveWaits,
 	sendOnHeldBack,
 } from "./held-back.ts";
-import { askJudge, hereWants, judgeAbsent, judgeEarlier } from "./here.ts";
+import {
+	absenceEnded,
+	askJudge,
+	hereWants,
+	judgeAbsent,
+	judgeEarlier,
+} from "./here.ts";
 import { afterJobWait, freshJobWait } from "./job-wait.ts";
 import {
 	afterRun,
@@ -354,9 +360,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		saveAway(pi, now);
 		showStatus(latest);
 		sayHeld(now);
-		// An ask the absence kept, its send-back unsaid: the session rests on it.
-		if (now.since === undefined && latest)
-			judgeAbsent(here, latest, restsQuiet(memory), asks);
 		if (now.since !== undefined) {
 			// Keep-going speaks for an absence; one voice is enough.
 			stopWaiting();
@@ -364,7 +367,9 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 				"held",
 				heldNotice(where(), now.since, now.held.length, reached),
 			);
-		}
+		} else if (latest)
+			// An ask the absence kept is judged as one made with them here.
+			run = absenceEnded(latest, restsQuiet(memory), run, askBefore, asks);
 	});
 
 	/** The person is here: end the absence and say what waited, and how. */
@@ -702,8 +707,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	const askBefore = (ctx: ExtensionContext, ran: RunSummary, weigh = true) =>
 		(ctx.hasUI || hosted()) &&
 		judgeEarlier(here, ctx, ran, {
+			...asks,
 			sendBack: (ask) => weigh && !ran.aborted && settlesFirst(ctx, ask, true),
-			log: asks.log,
 		});
 
 	/** A run settled with the person here: wait for them, then carry on. */

@@ -62,6 +62,11 @@ export interface EarlierAsk {
 	readonly lastText: string;
 	/** When that reply ended, in milliseconds. */
 	readonly endedAt: number;
+	/**
+	 * Set where it was written in an absence that ended before its
+	 * session rested on it: it is judged as their return's.
+	 */
+	readonly absent?: true;
 }
 
 /** What one run, from prompt to settling, did. */
@@ -250,8 +255,8 @@ function asking(ask: EarlierAsk | undefined): { ask?: EarlierAsk } {
 
 /**
  * The verdict on a session that is sent back no more, or whose
- * absence ends with a send-back unsaid: it rests, and the ask
- * `memory` keeps is handed on to be listed.
+ * absence ends: nothing is sent back, and the ask `memory` keeps is
+ * handed on, to be listed where the session rests on it.
  */
 export function restsQuiet(memory: KeepGoingMemory): Verdict {
 	return { kind: "quiet", ...asking(askKept(memory)) };

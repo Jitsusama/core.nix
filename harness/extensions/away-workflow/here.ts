@@ -135,6 +135,7 @@ import {
 import { askIn, askPartsIn, needsNothing } from "./asking.ts";
 import { choiceOnlyInQuestion } from "./folded.ts";
 import {
+	combine,
 	type EarlierAsk,
 	earlierAskOf,
 	earlierBlockedOf,
@@ -248,12 +249,15 @@ export interface EarlierAsked extends EarlierAsk {
 export interface EarlierJudge {
 	/** Send an ask back to be weighed first, answering whether it went. */
 	sendBack(ask: EarlierAsked): boolean;
+	/** A run settles: say whether it asks, where it answers a return's send-back. */
+	answered?(ran: RunSummary): void;
 	/** Say in the session's log what became of one. */
 	log(entry: CarriedAsk): void;
 }
 
 /** What an ask written in an absence says of itself, beside the log. */
-export interface AbsentJudge extends Pick<EarlierJudge, "log"> {
+export interface AbsentJudge
+	extends Required<Pick<EarlierJudge, "log" | "answered">> {
 	/** Tell the session `text`, starting no run. */
 	tell(text: string): void;
 }
@@ -266,8 +270,23 @@ export function askJudge(
 	pi: Pick<ExtensionAPI, "appendEntry" | "sendMessage">,
 	note: string,
 ): AbsentJudge {
+	// Whether a return's send-back waits on the run that answers it.
+	let weighing = false;
+	const log = (entry: CarriedAsk) => {
+		if (entry.did === "weighed-at-return") weighing = true;
+		pi.appendEntry(EARLIER_ASK_ENTRY, entry);
+	};
 	return {
-		log: (entry) => pi.appendEntry(EARLIER_ASK_ENTRY, entry),
+		log,
+		answered: (ran) => {
+			const answers = weighing;
+			weighing = false;
+			const lastText = earlierAskOf(ran)?.lastText ?? ran.lastText;
+			const asked = askIn(lastText);
+			if (!answers || asked === undefined) return;
+			const endedAt = ran.repliedAt ?? Date.now();
+			log(carriedAsk({ asked, endedAt, stood: false }, "asked-at-return"));
+		},
 		tell: (content) =>
 			pi.sendMessage(
 				{ customType: note, content, display: true },
@@ -276,30 +295,57 @@ export function askJudge(
 	};
 }
 
+/** Tell a session nobody reads that its `ask` reached nobody. */
+function tellUnread(ask: EarlierAsk, by: AbsentJudge): void {
+	const asked = askIn(ask.lastText) ?? "";
+	by.log(carriedAsk({ ...ask, asked, stood: false }, "told"));
+	by.tell(unreadAskText(asked));
+}
+
 /**
- * List the ask a reply ended on while its person was away, once the
- * session rests on it: when it is sent back no more, or its absence
- * ends with a send-back unsaid. As of when its reply ended and
- * unweighed, since the send-backs before it said what is the
- * session's to settle; not where a line of theirs came since, which
- * the reply to it settles. A session nobody reads lists nothing, and
- * is told so.
+ * List the ask a reply ended on while its person was away, as the
+ * session rests on it in their absence, sent back no more. As of
+ * when its reply ended and unweighed, since the send-backs before it
+ * said what is the session's to settle; not where a line of theirs
+ * came since, which the reply to it settles. A session nobody reads
+ * lists nothing, and is told so.
  */
 function raiseAbsent(
 	here: Pick<HereWants, "earlier" | "earlierBlocked" | "settled">,
 	ctx: ExtensionContext,
-	ask: EarlierAsk | undefined,
+	ask: EarlierAsk,
 	by: AbsentJudge,
 ): void {
-	if (ask === undefined) return;
-	if (ctx.hasUI || hosted()) {
-		const run = { ...NOTHING_RUN, earlierAsk: ask };
-		judgeEarlier(here, ctx, run, { sendBack: () => false, log: by.log });
-		return;
-	}
-	const asked = askIn(ask.lastText) ?? "";
-	by.log(carriedAsk({ ...ask, asked, stood: false }, "told"));
-	by.tell(unreadAskText(asked));
+	const run = { ...NOTHING_RUN, earlierAsk: ask };
+	if (!ctx.hasUI && !hosted()) tellUnread(ask, by);
+	else judgeEarlier(here, ctx, run, { sendBack: () => false, log: by.log });
+}
+
+/**
+ * Their absence ended with the ask `verdict` hands on still kept,
+ * its session not yet at rest on it. Nothing is listed for it then:
+ * a row raised as they return would ring for a question hours old
+ * (VV0WMB, 17 December 2026). It is judged as an earlier reply's ask
+ * is with them here: as the run under way settles, which may yet end
+ * it, and by `judge` at once where none is, so it is sent back once
+ * to be weighed and reaches them only as the answering run asks it.
+ * A session nobody reads is told. Answers `run`, the run under way,
+ * holding the ask where it waits for that run.
+ */
+export function absenceEnded(
+	ctx: ExtensionContext,
+	verdict: Verdict,
+	run: RunSummary,
+	judge: (ctx: ExtensionContext, ran: RunSummary) => unknown,
+	by: AbsentJudge,
+): RunSummary {
+	if (verdict.kind !== "quiet" || verdict.ask === undefined) return run;
+	const ask: EarlierAsk = { ...verdict.ask, absent: true };
+	const kept = { ...NOTHING_RUN, earlierAsk: ask };
+	if (!ctx.hasUI && !hosted()) tellUnread(ask, by);
+	else if (!rests(ctx)) return combine(kept, run);
+	else judge(ctx, kept);
+	return run;
 }
 
 /**
@@ -336,6 +382,7 @@ export function judgeEarlier(
 	ran: RunSummary,
 	by: EarlierJudge,
 ): boolean {
+	by.answered?.(ran);
 	const block = here.earlierBlocked(ran);
 	const ask = here.earlier(ran);
 	const says = (one: EarlierAsked) => {

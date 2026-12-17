@@ -48,7 +48,9 @@
  * An ask written while its person is away is not weighed here: the
  * absence sends its run back (keep-going.ts) in words that name it,
  * and it is listed once the session rests on it, or told to a
- * session nobody reads. The same entry says each.
+ * session nobody reads. Where the absence ends first it is weighed
+ * here after all, as an earlier reply's ask. The same entry says
+ * each.
  */
 
 /** The log entry that says an ask was sent back before it reached its person. */
@@ -88,24 +90,41 @@ export interface CarriedAsk {
 	 * anew; `sent-back` to be weighed as a first ask is; named in the
 	 * send-back of the absence that judges a run while its person is
 	 * `away`, to be raised once the session rests on it; or `told` to
-	 * a session nobody reads, which can list nothing.
+	 * a session nobody reads, which can list nothing. One kept
+	 * through an absence that ended before its session rested says
+	 * so, for the count of asks made as they return:
+	 * `weighed-at-return` for `sent-back`, `at-return` for `raised`,
+	 * and `asked-at-return` where the run that answered the
+	 * send-back ended on an ask, with that ask's line and end.
 	 */
-	readonly did: "raised" | "stood" | "sent-back" | "away" | "told";
+	readonly did:
+		| "raised"
+		| "stood"
+		| "sent-back"
+		| "away"
+		| "told"
+		| "weighed-at-return"
+		| "asked-at-return"
+		| "at-return";
 }
 
 /**
  * What the log says of an earlier reply's ask, by its `fate`: one
- * `judged` was raised, or stood already on its line.
+ * `judged` was raised, or stood already on its line. One `absent`,
+ * kept through an absence that has ended, says it was their return's.
  */
 export function carriedAsk(
-	ask: { readonly asked: string; endedAt: number; stood: boolean },
-	fate: "judged" | "sent-back" | "away" | "told",
+	ask: { asked: string; endedAt: number; stood: boolean; absent?: true },
+	fate: "judged" | "sent-back" | "away" | "told" | "asked-at-return",
 ): CarriedAsk {
-	const judged = ask.stood ? "stood" : "raised";
+	const raised = ask.absent ? "at-return" : "raised";
+	const judged = ask.stood ? "stood" : raised;
+	const back = ask.absent ? "weighed-at-return" : "sent-back";
+	const said = fate === "sent-back" ? back : fate;
 	return {
 		asked: ask.asked,
 		endedAt: new Date(ask.endedAt).toISOString(),
-		did: fate === "judged" ? judged : fate,
+		did: said === "judged" ? judged : said,
 	};
 }
 
