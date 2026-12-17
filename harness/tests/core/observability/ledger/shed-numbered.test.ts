@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	givesBack,
 	numberLedger,
 	openTurnStore,
 	shedLedger,
@@ -119,6 +120,29 @@ describe("shedding a ledger whose sessions are numbers", () => {
 		await fill(store);
 
 		expect(await rowsOf(path)).toEqual(before);
+	});
+
+	it("is reckoned to give back the same rows as the first shape, at what a numbered row takes", async () => {
+		await fill(store);
+		await fill(twin);
+		await numberLedger(path);
+
+		const gives = await givesBack(path, NOON);
+		const twinGives = await givesBack(twinPath, NOON);
+
+		expect(gives.rows).toEqual({
+			tool_calls: 2,
+			inner_calls: 1,
+			dropped_calls: 2,
+			turns: 3,
+		});
+		expect(twinGives.rows).toEqual(gives.rows);
+		expect(gives.bytes - gives.free).toBe(
+			2 * 298 + 1 * 197 + 2 * 107 + 3 * 400,
+		);
+		expect(twinGives.bytes - twinGives.free).toBe(
+			2 * 462 + 1 * 347 + 2 * 176 + 3 * 651,
+		);
 	});
 
 	it("takes a dropped call's mark with its call, however young the mark", async () => {
