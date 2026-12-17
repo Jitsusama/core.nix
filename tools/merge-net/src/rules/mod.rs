@@ -115,6 +115,43 @@ impl Needs {
         owed.dedup();
         owed
     }
+
+    /// Each area of `areas` marked `subtests` that the change touches,
+    /// with those of its tests owed, less each `said` another way: a
+    /// test that owns a file of the change is said as its owner, which
+    /// tells the writer more, and one that runs whole has no subtests
+    /// to pick. An area left no test is left out.
+    pub fn by_area<'a>(&'a self, areas: &[Area], said: &[String]) -> Vec<ByArea<'a>> {
+        let named = |(name, files): &'a (String, Vec<String>)| {
+            let area = areas
+                .iter()
+                .find(|area| area.subtests && &area.name == name)?;
+            let runs = |test: &&String| area.tests.iter().any(|pattern| matches(pattern, test));
+            let tests: Vec<&str> = self
+                .subtests
+                .iter()
+                .filter(|test| !said.contains(test))
+                .filter(runs)
+                .map(String::as_str)
+                .collect();
+            (!tests.is_empty()).then_some(ByArea {
+                area: name,
+                files,
+                tests,
+            })
+        };
+        self.touched.iter().filter_map(named).collect()
+    }
+}
+
+/// An area marked `subtests` that a change touches: its name, the
+/// `files` of the change that touch it and the `tests` it names for
+/// them, as `needs` says them together.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ByArea<'a> {
+    pub area: &'a str,
+    pub files: &'a [String],
+    pub tests: Vec<&'a str>,
 }
 
 /// Say which areas `files` touch, and which of `known`'s VM tests they run.
@@ -553,10 +590,11 @@ mod tests {
                      changed  vm-desktop-looks-rows\n";
         let source = "modules/agents/src/cell_page.rs modules/agents/src/lib.rs \
                       modules/agents/src/networks_place.rs modules/agents/src/rested.rs \
-                      modules/agents/src/started_by.rs modules/agents/src/watching.rs";
+                      modules/agents/src/started_by.rs modules/agents/src/watching.rs \
+                      modules/daemon-serve/src/serve/demand.rs";
         let beside = "check-descriptions/agents-makes-the-launchers-rows.nix \
                       modules/agents/contract/README.md modules/agents/contract/realm.json \
-                      modules/daemon-serve/checks.nix modules/daemon-serve/src/serve/demand.rs";
+                      modules/daemon-serve/checks.nix";
         let found = first(
             &areas(),
             &words(&format!("{beside} {source}")),
@@ -584,15 +622,32 @@ mod tests {
             None,
         );
         assert_eq!(found.subtests, words("vm-desktop-looks"));
-        // A head that moves no file of the source names neither by this
-        // line, whatever of the daemon's else it moves.
+        // The daemon is compiled from more than its own source, and a row
+        // reworded through its lock or a crate it reads is the same
+        // change by another door (the round on #13722).
+        for compiled in [
+            "modules/agents/Cargo.lock",
+            "modules/agents/Cargo.toml",
+            "modules/ready-rows/src/fuzzy.rs",
+            "modules/system/src/homes.rs",
+            "modules/terminal-kit/src/environment.rs",
+        ] {
+            let found = first(&areas(), &words(compiled), Some(moved), None);
+            assert_eq!(found.subtests, pinned, "{compiled} names neither");
+        }
+        // A head that moves nothing the daemon is compiled from names
+        // neither by this line, whatever of the daemon's else it moves.
         let found = first(
             &areas(),
-            &words(&format!("{beside} modules/agents/Cargo.toml")),
+            &words(&format!("{beside} modules/agents/package.nix")),
             Some(moved),
             None,
         );
         assert_eq!(found, Needs::default());
+        // The launcher's words, which it is built with, are left to the net.
+        let launchers = words("modules/quickshell/launcher/words/agents.json");
+        let found = first(&areas(), &launchers, Some(moved), None);
+        assert_eq!(found.subtests, Vec::<String>::new(), "its words name one");
     }
 
     #[test]
@@ -644,6 +699,21 @@ mod tests {
         assert_eq!(
             found.by_subtests(&words("vm-z vm-looks")),
             words("vm-looks vm-rows vm-z")
+        );
+        // Said with the area and files that named them, but for a test
+        // said another way; an area left none isn't said.
+        let source = words("rows/src/a.rs");
+        assert_eq!(
+            found.by_area(&areas, &words("vm-z vm-looks")),
+            [ByArea {
+                area: "rows",
+                files: &source,
+                tests: vec!["vm-rows"],
+            }]
+        );
+        assert_eq!(
+            found.by_area(&areas, &words("vm-looks vm-rows")),
+            Vec::<ByArea>::new()
         );
     }
 
