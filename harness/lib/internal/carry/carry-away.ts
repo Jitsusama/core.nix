@@ -41,8 +41,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { rmSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { bundleTree } from "../../core/work/carry.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
@@ -74,7 +73,7 @@ import {
 	refusedAsUnfinished,
 	refusedAsUnread,
 } from "./last-copy.ts";
-import { copyBeside, SHARE_TAKES, sized, ZIPPED } from "./log-copy.ts";
+import { copyBeside, SHARE_TAKES, ZIPPED } from "./log-copy.ts";
 import type { CarriedNote } from "./notes.ts";
 import { whyTopElsewhere } from "./own-top.ts";
 import {
@@ -107,6 +106,7 @@ import {
 	type StandingHandover,
 	standingSaid,
 } from "./waiting-along.ts";
+import { withinShare } from "./within-share.ts";
 
 /** What is carried, and where. */
 export interface Carrying extends StandingCarried {
@@ -404,36 +404,6 @@ function filesOf(trees: readonly TreeCarried[]): string[] {
 	return trees.flatMap((one) =>
 		one.kind === "carried" ? treeFiles(one.tree) : [],
 	);
-}
-
-/**
- * A carried tree whose bundle or patch the share would refuse, refused
- * here instead, with both taken out of the staging folder `into`, so
- * nothing closes for a carry the share then fails. The bundle of its
- * other branches never refuses it: that one is held to what the share
- * carries as it is made (branches-along.ts), and goes out with them.
- */
-function withinShare(
-	one: TreeCarried,
-	into: string,
-	largest: number,
-): TreeCarried {
-	if (one.kind !== "carried") return one;
-	for (const name of [one.tree.bundle, one.tree.patch]) {
-		if (name === undefined) continue;
-		const size = statSync(join(into, name)).size;
-		if (size > largest) {
-			for (const left of treeFiles(one.tree)) {
-				rmSync(join(into, left), { force: true });
-			}
-			return {
-				kind: "refused",
-				path: one.path,
-				why: `Its ${name} is ${sized(size)}, over the ${sized(largest)} the share carries.`,
-			};
-		}
-	}
-	return one;
 }
 
 /** What carrying a quest's own trees did: each tree, and its done file. */

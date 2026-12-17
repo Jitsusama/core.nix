@@ -19,6 +19,7 @@ its last session here and those it leaves, `stayed-said.ts` for
 how a carry that went says what it left,
 `branches-along.ts` for the other local branches of a checkout of
 its own, named and bundled beside the branch it is on,
+`within-share.ts` for a staged tree held to what the share carries,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
