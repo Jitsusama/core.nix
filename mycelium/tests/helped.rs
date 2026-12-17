@@ -483,7 +483,15 @@ fn a_short_help_says_each_option_in_a_line_and_leaves_a_cell_s_own_to_the_long_o
     ] {
         assert!(lists(&brief, option), "{option} is a person's: {brief}");
     }
-    for option in ["--from", "--asker", "--once", "--typed", "--behind"] {
+    let a_cells = [
+        "--from",
+        "--asker",
+        "--once",
+        "--typed",
+        "--behind",
+        "--persons-model",
+    ];
+    for option in a_cells {
         assert!(!lists(&brief, option), "{option} is a cell's: {brief}");
     }
     for brief in [brief, piped(&["sprout", "-h"])] {
