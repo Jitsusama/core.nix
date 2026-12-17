@@ -68,8 +68,17 @@ pub(super) fn roots<'a>(classes: &'a BTreeMap<String, Class>, placing: &Placing)
 
 /// Whether `root` lies where this machine's count reads, a night
 /// that `walks` reading a disk of another kind too.
+#[cfg(target_os = "linux")]
 pub(super) fn reads_there(root: &Path, walks: bool) -> bool {
     crate::linux::lies_where_counted(root, Path::new(crate::linux::BTRFS_SYSFS), walks)
+}
+
+/// Whether `root` lies where this machine's count reads: on a Mac,
+/// whose every disk is of a kind only a walk counts, wherever the
+/// night `walks`.
+#[cfg(target_os = "macos")]
+pub(super) fn reads_there(_root: &Path, walks: bool) -> bool {
+    walks
 }
 
 /// The first of the roots `placed` to count a disk through next:

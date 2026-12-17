@@ -4054,12 +4054,15 @@ disk of another kind, as ext4. There `sudo disk-guard account --count` walks eac
 a folder at a time and lays every file's bytes to the class whose root is nearest above it.
 `src/walked.rs` holds the walk and `src/walked/opened.rs` the machine's own folders, opened
 through no link. A Mac's reading of a folder is in `src/walked/bulk.rs`, parsed by
-`src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Where a Linux machine
-asks for it (`account.walks`), its guard walks such a disk by night too, as it counts a Btrfs
-one: `src/counting/either.rs` is the one count the command and the night then both ask.
-Unasked, and on a Mac, no guard counts such a disk by night, so it is counted only when asked;
-where the night counts a Btrfs disk beside it, a walked count is let go thirty days on, as any
-disk's not counted since is.
+`src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Where a machine asks
+for it (`account.walks`), its guard walks such a disk by night too, as a Linux machine's counts
+a Btrfs one: `src/counting/either.rs` is the one count the command and the night then both
+ask. Unasked, no guard counts such a disk by night, so it is counted only when asked; where the
+night counts a Btrfs disk beside it, a walked count is let go thirty days on, as any disk's not
+counted since is. A Mac's guard counts by night as a Linux machine's does, in the same hours,
+on the charger, under the same lock and holds, on a thread it lowers to the background band
+alone. It declares no classes of its own, so it counts nothing until its machine declares
+some and asks for the walk. No night has been run on a Mac: its count by hand is what has.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
   takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat

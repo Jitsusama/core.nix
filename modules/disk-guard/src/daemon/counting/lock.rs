@@ -3,7 +3,7 @@
 //! reads beside the other. It is the kernel's `flock`, which goes with
 //! the count's thread however that ends, a guard that died included.
 
-use rustix::fs::{Mode, OFlags, ResolveFlags};
+use rustix::fs::{Mode, OFlags};
 use std::fs::File;
 use std::io;
 use std::path::Path;
@@ -43,10 +43,7 @@ pub(super) struct Busy;
 /// the machine's guard would then hold against them. The guard makes
 /// nothing in an account's folder.
 pub(super) fn ask(path: &Path) -> Result<Under, Busy> {
-    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let no_link = ResolveFlags::NO_SYMLINKS;
-    let opened = rustix::fs::openat2(rustix::fs::CWD, path, flags, Mode::empty(), no_link);
-    let file = match opened {
+    let file = match unlinked(path) {
         Ok(file) => File::from(file),
         Err(rustix::io::Errno::NOENT) => return Ok(Under::Absent),
         Err(error) => return Ok(Under::Refused(error.into())),
@@ -61,6 +58,23 @@ pub(super) fn ask(path: &Path) -> Result<Under, Busy> {
         Err(rustix::io::Errno::WOULDBLOCK) => Err(Busy),
         Err(error) => Ok(Under::Refused(error.into())),
     }
+}
+
+/// Opens the file at `path` to read, through no link anywhere along
+/// its path and without waiting on it, as Linux refuses a link.
+#[cfg(target_os = "linux")]
+fn unlinked(path: &Path) -> rustix::io::Result<rustix::fd::OwnedFd> {
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let no_link = rustix::fs::ResolveFlags::NO_SYMLINKS;
+    rustix::fs::openat2(rustix::fs::CWD, path, flags, Mode::empty(), no_link)
+}
+
+/// Opens the file at `path` to read, through no link anywhere along
+/// its path and without waiting on it, as macOS refuses a link.
+#[cfg(target_os = "macos")]
+fn unlinked(path: &Path) -> rustix::io::Result<rustix::fd::OwnedFd> {
+    let flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC | OFlags::NOFOLLOW_ANY;
+    rustix::fs::open(path, flags, Mode::empty())
 }
 
 #[cfg(test)]

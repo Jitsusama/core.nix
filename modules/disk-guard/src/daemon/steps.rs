@@ -140,7 +140,6 @@ impl Guard {
             left: kept.left,
             measured: Arc::new(Mutex::new(kept.measured)),
             measuring: None,
-            #[cfg(target_os = "linux")]
             counts: super::counting::Counts::default(),
         })
     }

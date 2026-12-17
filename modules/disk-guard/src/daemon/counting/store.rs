@@ -110,7 +110,7 @@ impl Reads {
             .name("store".to_owned())
             .spawn(move || {
                 // At idle priority, as the count before it is.
-                crate::commands::idle();
+                super::by_night::lowered();
                 read(&asked, &state, &stops, hearing.as_ref())
             });
         match started {

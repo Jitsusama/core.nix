@@ -272,3 +272,84 @@ fn this_mac_s_walk_counts_a_root_spelled_otherwise_once() {
         counted.notes
     );
 }
+
+/// A folder made for a case, named as the disk spells it, with a root
+/// in it that holds one file and a link to that root beside it.
+fn rooted() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let real = fs::canonicalize(dir.path()).unwrap();
+    let (root, link) = (real.join("root"), real.join("link"));
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("file"), b"held").unwrap();
+    std::os::unix::fs::symlink(&root, &link).unwrap();
+    (dir, root, link)
+}
+
+// The one count the command and the night ask walks a Mac's disk, and
+// takes no path whoever owns a folder on the way could aim elsewhere.
+#[test]
+fn this_mac_s_one_count_walks_a_disk_and_takes_no_path_through_a_link() {
+    use disk_guard::counting::said::{Answer, answer};
+    let (_dir, root, link) = rooted();
+    let class = Class {
+        roots: vec![root.clone()],
+        ..Class::default()
+    };
+    let classes = BTreeMap::from([("all of it".to_owned(), class)]);
+    let state = tempfile::tempdir().unwrap();
+    let count = |path: &Path| {
+        disk_guard::counting::of_any_kind(path, &classes, &[], state.path(), &|| false)
+    };
+    let counted = count(&root).unwrap().unwrap();
+    assert_eq!(
+        (counted.walked_of.as_deref(), counted.subvolumes),
+        (Some(root.as_path()), 1),
+        "the disk wasn't walked through the root it was asked of: {:?}",
+        counted.notes
+    );
+    let (through, gone) = (link.join("file"), root.join("never made"));
+    let none = [&link, &through, &gone, Path::new("/dev/null")];
+    let answered = none.map(|path| answer(&count(path).unwrap_err()));
+    assert_eq!(
+        answered,
+        [Some(Answer::NoRoot); 4],
+        "a link, a path through one, one that isn't there and a device"
+    );
+}
+
+// A night places each root by one look that follows no link, so a link
+// in a root's place names no disk.
+#[test]
+fn this_mac_places_a_root_through_no_link() {
+    let (_dir, root, link) = rooted();
+    let placed = |path: &Path| disk_guard::pool::placed(path);
+    let here = disk_guard::pool::pool(&root).unwrap();
+    let found = (
+        placed(&root).ok(),
+        placed(&link).ok(),
+        placed(&root.join("never made")).is_err(),
+    );
+    assert_eq!(
+        found,
+        (Some(Some(here)), Some(None), true),
+        "a root on its disk, a link on none, and one that isn't there refused"
+    );
+}
+
+// macOS says 1 of a thread in the background band and 0 of one that
+// isn't. The night's count lowers its own thread and no other.
+#[test]
+fn a_thread_of_this_mac_s_guard_lowers_itself_alone() {
+    // SAFETY: it reads the calling thread's own band and nothing else.
+    let band = || unsafe { libc::getpriority(libc::PRIO_DARWIN_THREAD, 0) };
+    let lowers = std::thread::spawn(move || {
+        let before = band();
+        disk_guard::commands::idle_thread();
+        (before, band())
+    });
+    assert_eq!(
+        (lowers.join().unwrap(), band()),
+        ((0, 1), 0),
+        "the thread that asked wasn't lowered, or this one was with it"
+    );
+}

@@ -19,12 +19,12 @@
 //! or the subvolume comes to lie in another place, whose its files under
 //! no root of its own are.
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod either;
 mod reading;
 pub mod said;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use either::of_any_kind;
 
 use crate::places::{Entry, Mark, Placing, Subvolume, Trees};
