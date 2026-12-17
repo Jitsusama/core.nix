@@ -15468,8 +15468,8 @@ struct Untaken {
     /// be asked for only as each file next changed.
     read_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// Each quest above one the worker is given to write or as a
-    /// session, by this machine's word kept as that gift was made, as
-    /// the link's last look found them ([`Exchange::finds_above`]):
+    /// session, by what this machine's READMEs last named, as the
+    /// link's last look found them ([`Exchange::finds_above`]):
     /// its README alone is served the worker
     /// ([`Exchange::serves_above`]).
     above: BTreeSet<String>,
