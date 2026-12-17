@@ -43,7 +43,8 @@ QtObject {
         east: { left: 736, top: 32, width: 672 },
         under: { left: 32, top: 466, width: 672 },
         lone: { left: 384, top: 32, width: 672 },
-        third: { left: 502, top: 32, width: 436 }
+        third: { left: 502, top: 32, width: 436 },
+        low: { left: 1100, top: 300, width: 200 }
     })
     function laidOn(tile: string, x: real): var {
         return { seat: { x, y: 0 }, wide: 32, pixel: 1, across: 1440, corner: null, count: 3,
@@ -219,14 +220,6 @@ QtObject {
         const rows = { "1": row(1), "-1": row(-1) };
         return [Comes.seeks(rows, null), Comes.seeks(rows, row(1)), Comes.seeks(rows, row(-1))];
     }
-    // How far he jumps each gap of his way in on her left, she sat at the
-    // middle of her `column` with those of `glass` in sight.
-    function leapt(column: var, glass: var): var {
-        const at = { seat: { x: column.left + column.width / 2 - 16, y: 0 }, wide: 32, pixel: 1,
-            across: 1440, corner: null, count: 1, column };
-        const way = Comes.enters(Letters.laid(Object.assign({}, at, { side: -1 })), at, glass);
-        return way.legs[0].gaps.map(gap => gap.to - gap.from);
-    }
     function sides(expect) {
         const { west, east } = tiles;
         const mid = { left: 384, top: 32, width: 320 };
@@ -240,14 +233,12 @@ QtObject {
                 picked(west, [west, east]), picked(east, [west, east]), picked(far, [far])],
             [[1, -1], [1, 1], [1, 1], [1, -1], [1, 1], [1, 0]]);
         // What's seen of a column the glass cuts, as her screen says it.
-        const right = { left: 96, top: 32, width: 900 };
+        const right = { left: 96, top: 32, width: 800 };
         const cut = wide => ({ left: 0, top: 32, width: wide });
         expect("a top cut by the glass is ground to come in by as far as it's seen, from 64 "
-            + "of his pixels, a jump over the gap from it; and none at 63, where he bounds in "
-            + "from the edge over the whole of it",
-            [picked(right, [cut(64), right]), leapt(right, [cut(64), right]),
-                leapt(right, [cut(63), right])],
-            [[1, -1], [32], [96]]);
+            + "of his pixels; and none at 63, nor to bound over, a window in his way",
+            [picked(right, [cut(64), right]), picked(right, [cut(63), right])],
+            [[1, -1], [1, 0]]);
         // At rest her screen hears her own tile alone (2026-11-12), so
         // the others are asked for only where his way needs them.
         expect("his way is sought over other tops only where her own doesn't reach the "
@@ -312,29 +303,58 @@ QtObject {
             [336, 384, { puppy: { x: 720, faces: -1, lifted: 0, past: 1 },
                 legs: [{ runs: Mail.OVER, up: 0, gaps: [{ from: 336, to: 720 }] }], pace: 2,
                 bound: true },
-                { out: 720 + 32 + Trots.HURRIES, gaps: [{ from: 336, to: 720 }], pace: 2 }]);
+                { out: 720 + 32 + Trots.HURRIES, gaps: [{ from: 336, to: 720, falls: true }],
+                    pace: 2, bound: true }]);
+        expect("not past a window that stands between her top's end and the edge, whatever "
+            + "its height: it would be in his way",
+            [sought("lone", 704, ["lone", "low"]).way,
+                Comes.exits(lies, at, [tiles.lone, tiles.low])],
+            [null, null]);
+        // Each frame he's in the air: how far over her ground, and his drawing.
+        const flown = all => all.filter(on => /Leaping|Tucked|Reaching/.test(on.stands.puppy.pose))
+            .map(on => ({ x: on.stands.puppy.x, up: on.stands.puppy.lifted,
+                pose: on.stands.puppy.pose.replace(/^puppy(Posting|Bearing)/, "") }));
+        const held = (air, pose) => air.filter(on => on.pose === pose).length;
+        const ups = air => air.map(on => on.up);
         const came = brought("lone", ["lone"], { seat: 704, count: 1 });
-        const air = came.to.filter(on => on.stands.puppy.lifted > 0);
-        const paces = air.slice(1).map((on, nth) => air[nth].stands.puppy.x - on.stands.puppy.x);
-        expect("he's in the air at the edge from the first and at his gallop's pace all "
-            + "the way, 42 frames for it, rising no higher than his drawing clears under "
-            + "the screen's top, and never dropping from over it",
-            [came.to[0].stands.puppy.x > 700, came.to[0].stands.puppy.lifted > 0, air.length,
-                Math.max.apply(null, paces), Math.min.apply(null, paces),
-                Math.max.apply(null, air.map(on => on.stands.puppy.lifted)),
-                came.to.some(on => on.stands.puppy.pose.indexOf("Dropping") >= 0)],
-            [true, true, 42, 10, 9, Follows.LEAPS.clear, false]);
+        const air = flown(came.to);
+        const paces = air.slice(1).map((on, nth) => air[nth].x - on.x);
+        expect("right under the screen's top he doesn't fly flat: he's in the air at the edge "
+            + "from the first, 100 pixels under her top's level, and leaps up onto her top's "
+            + "end in one arc, 42 frames at his gallop's pace, its peak late and no higher "
+            + "than his drawing clears, over her top's level for his last twenty",
+            [air[0].x > 700, air.length, Math.max.apply(null, paces), Math.min.apply(null, paces),
+                air[0].up, Math.max.apply(null, ups(air)), ups(air).indexOf(11),
+                air.slice(-20).every(on => on.up > 0), air[air.length - 1].up,
+                came.to.some(on => on.stands.puppy.pose.includes("Dropping"))],
+            [true, 42, 10, 9, -100, Follows.LEAPS.clear, 30, true, 1, false]);
+        expect("his drawings follow the arc: leaping as he rises, tucked about its peak, "
+            + "reaching as he comes down",
+            [held(air, "Leaping"), held(air, "Tucked"), held(air, "Reaching")], [28, 8, 6]);
+        const ran = came.to.slice(air.length, air.length + 40).map(on => on.stands.puppy);
+        const strides = ran.slice(1).map((on, nth) => ran[nth].x - on.x);
+        expect("he lands into his gallop with no drawing held, and eases along her top from "
+            + "the pace he flew at: no frame a stop, none faster than the one before",
+            [ran.some(on => on.pose.includes("Landing")), ran[0].x < 304, strides[0],
+                strides.every(size => size > 0),
+                strides.every((size, nth) => nth === 0 || size <= strides[nth - 1])],
+            [false, true, 7, true, true]);
         const to = { slowdown: 1, ends: lies.ends, back: lies.back, closed: lies.closed,
             screen: lies.screen };
         const sat = Posts.shows(Mail.bare(), Ledge.want(1, false), to).done;
         const went = Ledge.drawn(Posts.shows(sat, Ledge.want(0, false), Object.assign(
             { chase: { exits: Comes.exits(lies, at, [tiles.lone]) } }, to)));
-        const aloft = went.filter(on => on.stands.puppy.lifted > 0);
-        expect("out he's off her top's end at his run and in the air at his gallop's pace as "
-            + "he came, 42 frames, never hung over the gap at his run's nor up to the screen's top",
-            [aloft.length, aloft[0].stands.puppy.x, aloft[aloft.length - 1].stands.puppy.x > 700,
+        const aloft = flown(went);
+        const before = went.filter(on => on.beat === "goes").map(on => on.stands.puppy.x)
+            .filter(x => x <= aloft[0].x);
+        expect("out is its mirror: at his bolt by her top's end, off it in a small rise, "
+            + "then falling away to go out over the edge 107 pixels under her top's level, "
+            + "43 frames from where his stride left him, never up to the screen's top",
+            [aloft.length, aloft[0].x - before[before.length - 2], ups(aloft).indexOf(11),
+                aloft[aloft.length - 1].up, aloft[aloft.length - 1].x > 700,
+                [held(aloft, "Leaping"), held(aloft, "Tucked"), held(aloft, "Reaching")],
                 went.some(on => on.stands.puppy.pose.includes("Springing"))],
-            [42, 314, true, false]);
+            [43, 10, 8, -107, true, [6, 8, 29], false]);
         const far = sought("third", 704, ["third"]);
         expect("within 500 pixels of the glass and 48 frames at his gallop: a third alone on "
             + "his laptop is 502 from the edge, and there he drops yet; his desk's half, 676 "

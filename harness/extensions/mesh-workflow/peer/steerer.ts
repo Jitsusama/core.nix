@@ -21,10 +21,7 @@ import {
 	askWithdrawn,
 	WITHDRAW,
 } from "../../../lib/internal/session/approvals.ts";
-import {
-	askingsOf,
-	type Earlier,
-} from "../../../lib/internal/session/askings.ts";
+import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { userTextOf } from "../../../lib/internal/session/driven.ts";
 import { raiseHeldAsks } from "../../../lib/internal/session/held-asks.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
@@ -64,6 +61,7 @@ import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
 import {
 	ANSWER_CARRIED,
+	ANSWER_UNNAMED_WHY,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
@@ -73,6 +71,7 @@ import {
 	steerDelivery,
 	steerText,
 	takenAtNextLook,
+	type WroteEarlier,
 } from "../steer.ts";
 import {
 	answerToDo,
@@ -85,6 +84,7 @@ import {
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
+import { counts, countUnnamed } from "./steer-counts.ts";
 import { steerVouches } from "./steer-vouched.ts";
 import { noteToSession } from "./waits.ts";
 
@@ -263,6 +263,12 @@ export function createSteerer(m: MeshState) {
 	};
 
 	/**
+	 * Whether the answer being given went on as the person's line: said
+	 * as their talk then, and taken by no look, whatever its want says.
+	 */
+	let asLine = false;
+
+	/**
 	 * Hand the session the `words` its person answered an ask of no
 	 * choices with, as their talk from the launcher is handed over: said
 	 * on the bus as their talk, with when they answered, so what the
@@ -274,29 +280,34 @@ export function createSteerer(m: MeshState) {
 		one: Steer,
 		words: string,
 		idle: boolean,
-		to?: Earlier,
+		to?: WroteEarlier["to"],
 	) => {
+		asLine = true;
 		const talk = { text: words, from: one.from, now: one.now };
 		const framed = { ...one, ...talk, act: undefined };
-		// Counted: which of the three it was, and for which asking. Their
-		// words are handed on whether or not the count can be written.
+		// Counted: which asking it was, and for which want. Their words
+		// are handed on whether or not the count can be written.
 		const counted = () => {
-			if (to === undefined) return;
 			const { want, raised } = one;
-			try {
-				m.pi.appendEntry(EARLIER_ENTRY, { ...to, want, raised });
-			} catch {
-				// A log that can't be written to costs a count, never the words.
-			}
+			const asking = held?.handedOn() ?? to?.asking;
+			if (to !== undefined)
+				counts(m.pi, EARLIER_ENTRY, { ...to, asking, want, raised });
 		};
 		// Words to an asking that gave way to another, or to none, answer
 		// nothing the session asks now: they lift no pause of the
 		// person's, and the frame they come under says what they were
 		// written to and what is asked now in its place.
 		const answers = to === undefined || to.asking === "again";
-		const stands = to && !answers ? m.wanting.get(to.kind) : undefined;
+		const gaveWay = to && !answers && to.asking !== "over";
+		const stands = gaveWay ? m.wanting.get(to.kind) : undefined;
 		const asks = stands?.ask === undefined ? undefined : stands.said;
-		const wrote = to === undefined ? undefined : { to, asks };
+		// What stands was said in the minute before words naming no ask.
+		const fresh = to?.asking === "unshown" && asks !== undefined && one.want;
+		const held = fresh
+			? askingsOf(m).unread(fresh, steerWrittenAt(one), one.page)
+			: undefined;
+		const before = held?.before;
+		const wrote = to === undefined ? undefined : { to, asks, before };
 		// A session they hold paused stays paused: handed over with no
 		// turn, to read once resumed, as another's words are, so no run
 		// starts only to be ended by the pause.
@@ -331,6 +342,7 @@ export function createSteerer(m: MeshState) {
 		// What his list says of an answer nothing took, where what it
 		// answers gave words of its own.
 		let why: string | undefined;
+		asLine = false;
 		// An act held on a row is an approval, and a session their pick
 		// woke may read its inbox before whoever keeps its rows has
 		// started: so what rests is raised now, and the answer finds it.
@@ -343,6 +355,8 @@ export function createSteerer(m: MeshState) {
 		const taken = answerTaken(one, (onHisList) => {
 			why = onHisList;
 		});
+		// Counted where it named no asking and no ask took it.
+		if (why === ANSWER_UNNAMED_WHY) countUnnamed(m.pi, one);
 		// Under its talk, when the node gave it one, so the person's list
 		// tells an answer taken from one lost (WCJQSG's b49dc87a).
 		if (one.id) {
@@ -355,7 +369,7 @@ export function createSteerer(m: MeshState) {
 		// their answer started runs. One that says no time answers
 		// nothing, since nothing says what it came after.
 		const at = steerWrittenAt(one);
-		if (taken && looked && isOwnAnswer(one) && at !== undefined) {
+		if (taken && looked && !asLine && isOwnAnswer(one) && at !== undefined) {
 			const words = one.given !== undefined && "other" in one.given;
 			m.pi.events?.emit(PERSON_ANSWERED, words ? { at, words } : { at });
 		}

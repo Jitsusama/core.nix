@@ -113,9 +113,18 @@ thirds 267. There it comes in one bound from past the screen's edge
 onto her top's end, in the air from its first drawing at its gallop's
 pace, 42 frames for the half and 30 for two thirds, and goes out by
 one off that end (`Comes.bounds`). It's the jump it makes between two
-tops with no cap on its frames, and as flat on a top-row window, since
-the screen's top is right over it and it never leaves by that. A side
-with ground all the way is taken before a bound. The bound is no
+tops with no cap on its frames. On a top-row window the screen's top
+is right over it and it never leaves by that, so its arc starts low
+rather than fly flat, which read as a thing fired along a wire: it
+comes over the edge 100 pixels under her top's level for the half, 31
+for two thirds, and leaps up onto her top's end, its peak late and no
+higher than its drawing clears; out is the same turned about, a small
+rise and then away down over the edge (`Trots.arcs`). It lands into
+its gallop with no drawing held and is at its bolt by her top's end
+going out (`Trots.banded`), so it neither brakes on her top nor surges
+off it. A side with ground all the way is taken before a bound, and no
+bound passes a window that stands between her top and that edge. The
+bound is no
 further than 500 pixels of the glass nor longer than 0.8 s: past that,
 a third alone on his laptop and on his desk, and beside a floating
 window, the pile is laid as before and it comes from above.

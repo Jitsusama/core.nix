@@ -136,6 +136,27 @@ describe("where a head stands against the remote's", () => {
 		expect(found?.clashes).toEqual([]);
 	});
 
+	it("names every branch that changes a path this one does, whether or not git joins them", async () => {
+		await land(theirs, "same-line", { "shared.txt": withLine(2, "theirs") });
+		await land(theirs, "far-line", { "shared.txt": withLine(11, "theirs") });
+		await land(theirs, "elsewhere", { "new.txt": "theirs\n" });
+		await land(mine, "mine", { "shared.txt": withLine(2, "mine") });
+
+		const found = await headsFound(exec, mine, "mine", [
+			other("same-line"),
+			other("far-line"),
+			other("elsewhere"),
+		]);
+
+		expect(
+			found?.shared.map((one) => [one.branch, one.paths, one.head.length]),
+		).toEqual([
+			["same-line", ["shared.txt"], 40],
+			["far-line", ["shared.txt"], 40],
+		]);
+		expect(found?.trunk).toMatch(/^[0-9a-f]{40}$/);
+	});
+
 	it("lays no clash on a branch for what main changed under it", async () => {
 		await land(theirs, "stale", { "moved.txt": "as theirs has it\n" });
 		await land(theirs, "main", { "moved.txt": "as main now has it\n" });
@@ -145,6 +166,49 @@ describe("where a head stands against the remote's", () => {
 
 		expect(found?.clashes).toEqual([]);
 		expect(found?.behind).toEqual([]);
+	});
+
+	// `shared.txt` as main has it once its line 2 moved, with line 11
+	// reading `text`: a branch cut from that main and changing line 11.
+	const onMovedMain = (text: string) =>
+		withLine(2, "main's").replace("line 11", text);
+
+	it("lays no clash on a path where the other head can't join main itself", async () => {
+		await land(theirs, "stale", { "shared.txt": withLine(2, "theirs") });
+		await land(theirs, "main", { "shared.txt": withLine(2, "main's") });
+		await land(mine, "mine", { "shared.txt": onMovedMain("mine") });
+
+		const found = await headsFound(exec, mine, "mine", [other("stale")]);
+
+		expect(found?.clashes).toEqual([]);
+		expect(found?.shared.map((one) => one.branch)).toEqual(["stale"]);
+	});
+
+	it("still finds a clash beside a path the other head can't join main on", async () => {
+		await land(theirs, "stale", {
+			"shared.txt": withLine(2, "theirs"),
+			"moved.txt": "as theirs has it\n",
+		});
+		await land(theirs, "main", { "moved.txt": "as main now has it\n" });
+		await land(mine, "mine", {
+			"shared.txt": withLine(2, "mine"),
+			"moved.txt": "as mine has it\n",
+		});
+
+		const found = await headsFound(exec, mine, "mine", [other("stale")]);
+
+		expect(found?.clashes.map((one) => one.paths)).toEqual([["shared.txt"]]);
+	});
+
+	it("lays no clash on a path where main moved under this head", async () => {
+		await land(mine, "mine", { "shared.txt": withLine(2, "mine") });
+		await land(theirs, "main", { "shared.txt": withLine(2, "main's") });
+		await land(theirs, "fresh", { "shared.txt": onMovedMain("theirs") });
+
+		const found = await headsFound(exec, mine, "mine", [other("fresh")]);
+
+		expect(found?.clashes).toEqual([]);
+		expect(found?.behind).toEqual(["shared.txt"]);
 	});
 
 	it("finds where main moved under the head, from the remote and not from what was last fetched", async () => {
@@ -212,6 +276,7 @@ describe("what a session is told of its head", () => {
 		head: "1".repeat(40),
 		behind: [],
 		clashes: [],
+		shared: [],
 		...over,
 	});
 

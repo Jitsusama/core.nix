@@ -166,9 +166,13 @@ function enters(lies, at, tiles) {
                 legs: [first].concat(found.legs.slice(1)), pace: Trots.hers(lies.pixel) };
         }
     }
-    // No top between her and the edge: in one bound from past it onto
-    // her own top's end, where that's within its bound (bounds()).
-    return bounds(lies) ? { puppy: { x: Math.round(edge), faces: -1, lifted: 0, past: 1 },
+    // No window between her top's end and the edge: in one bound from
+    // past it onto her own top's end, where that's within its bound
+    // (bounds()); it comes from under her top's level, where a window
+    // would be in its way.
+    const open = tiles.every(tile => ended(tile) <= lies.ends + 0.5);
+    return open && bounds(lies) ? {
+        puppy: { x: Math.round(edge), faces: -1, lifted: 0, past: 1 },
         legs: [{ runs: Mail.OVER, up: 0, gaps: [{ from: lies.ends, to: edge }] }],
         pace: Trots.hers(lies.pixel), bound: true } : null;
 }
@@ -270,13 +274,17 @@ function exits(lies, at, tiles) {
         ended = span.to;
     }
     const run = gaps.length > 0 && edge - ended <= Rounds.LEAPS + 0.5;
-    if (!(run || bounds(lies))) {
+    const open = tiles.every(tile =>
+        Math.max(out(tile.left), out(tile.left + tile.width)) <= lies.ends + 0.5);
+    if (!(run || (open && bounds(lies)))) {
         return null;
     }
     // No run of tops to the edge: one bound off her top's end to it.
-    const over = run ? gaps.concat([{ from: ended, to: edge }]) : [{ from: lies.ends, to: edge }];
-    return { out: Math.round(edge) + Letters.SQUARE + Trots.HURRIES,
-        gaps: over.filter(gap => gap.to - gap.from >= 1), pace: Trots.hers(lies.pixel) };
+    const over = run ? gaps.concat([{ from: ended, to: edge }])
+        : [{ from: lies.ends, to: edge, falls: true }];
+    return Object.assign({ out: Math.round(edge) + Letters.SQUARE + Trots.HURRIES,
+        gaps: over.filter(gap => gap.to - gap.from >= 1), pace: Trots.hers(lies.pixel) },
+    run ? {} : { bound: true });
 }
 
 // It goes out along the tops by its `way` (exits()), its bag on:
@@ -295,12 +303,14 @@ function departs(to, way) {
     const from = to.now.puppy.x;
     const flip = x => from + way.out - x - Letters.SQUARE;
     const flipped = run => run.map(step => Object.assign({}, step, { x: flip(step.x) }));
+    // Off her top's end in one bound, it's at its bolt by there.
+    const within = way.bound ? way.gaps[0].from - Letters.SQUARE - from : undefined;
     const paced = Object.assign(Rounds.gaited(bears, to), { stops: false, slowdown: to.slow,
-        turned, trails: { from: Trots.HURRIES, pace: way.pace } });
+        turned, trails: { from: Trots.HURRIES, pace: way.pace, within } });
     const shim = Object.assign({}, to, { now: Object.assign({}, to.now,
         { puppy: Object.assign({}, to.now.puppy, { x: flip(from) }) }) });
     const gaps = way.gaps.map(gap => ({ from: flip(gap.to) + Letters.SQUARE,
-        to: flip(gap.from) + Letters.SQUARE }));
+        to: flip(gap.from) + Letters.SQUARE, falls: gap.falls }));
     const steps = flipped(Follows.jumps(shim, flipped(Trots.way(from, way.out, paced)), gaps,
         bears));
     to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps, bears, past: 1,
@@ -322,7 +332,8 @@ function arrives(to, way, waited) {
     const first = way.legs[0];
     trial.now.held = waited ? Mail.jaws(way.puppy.x, Mail.CARRIED) : null;
     Rounds.stood(trial, way.puppy.x, -1);
-    Waits.strides(trial, way.puppy.lifted, first.runs, { gaps: first.gaps, lands: way.pace });
+    Waits.strides(trial, way.puppy.lifted, first.runs, { gaps: first.gaps, lands: way.pace,
+        within: way.bound ? first.gaps[0].from - Letters.SQUARE - first.runs : undefined });
     Waits.lifts(trial, 0, way.puppy.lifted);
     Waits.raised(trial.now, way.puppy.lifted);
     if (way.legs.length > 1) {

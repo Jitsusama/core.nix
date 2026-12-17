@@ -68,6 +68,7 @@ const run = (over: Parameters<typeof settleShed>[1] = {}) =>
 		room: ROOMY,
 		capBytes: CAP,
 		drivesWrote: () => 0,
+		drivesNamed: () => ["kestrel0"],
 		...over,
 	});
 
@@ -98,7 +99,7 @@ describe("the ledger's shedding, settled", () => {
 				turns: new Date(NOON - 60 * DAY_MS).toISOString(),
 			},
 			whole: true,
-			drives: { cap: CAP, wrote: 0 },
+			drives: { cap: CAP, wrote: 0, counted: ["kestrel0"] },
 		});
 		expect(said.tables).toEqual([
 			{ table: "tool_calls", shed: 3 },

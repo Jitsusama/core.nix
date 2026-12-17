@@ -83,6 +83,7 @@ use crate::clock;
 
 mod ended;
 mod left;
+mod let_by;
 mod let_go;
 mod let_words;
 mod owed;
@@ -91,6 +92,7 @@ mod unreached;
 
 pub use ended::Listed;
 pub use let_go::listed_near;
+pub(crate) use let_go::said_why;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
@@ -1244,7 +1246,8 @@ impl Kept {
     /// his own words (`own_words`). One of either whose answer went
     /// with a daemon, or was let go, says when he gave it
     /// (`answeredAt`, the name the file gives that moment) and, let
-    /// go, why it could not be given (`answerRefused`), so its row
+    /// go, why it could not be given (`answerRefused`, and the why's
+    /// kind in one word, `answerRefusedBy`), so its row
     /// tells him he answered and is asked again. Of either, each thing his answer is kept for is
     /// shown no more, at its first or beside it: one whose first he
     /// answered serves the first thing of it he has not, moved up, and
@@ -1624,6 +1627,8 @@ impl Kept {
         };
         if ends {
             let line = one.let_go(why, tried);
+            // The why is the node's own sentence, known so only here.
+            one.handing.ended_by_node();
             self.gone
                 .counted(one.lost_why.as_deref().unwrap_or(""), tried);
             self.unwritten = true;
@@ -1764,7 +1769,7 @@ fn own_words(record: &Value) -> Option<Value> {
 /// `text` as the words quote it: on one line, its own double quotes
 /// made single so none closes the quote it stands in, and cut at
 /// `QUOTED_AT_MOST` letters, said so.
-fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     let plain: String = text
         .chars()
         .map(|one| match one {
@@ -1894,10 +1899,20 @@ mod tests {
     }
 
     /// `record` as it stands again once his answer to it, given at
-    /// `at`, was let go for `why` (`let_go.rs`).
+    /// `at`, was let go for `why` (`let_go.rs`): the sentence, and
+    /// beside it the one word of its kind (`let_by.rs`), each kind's
+    /// sentence and word written out here so that neither moves
+    /// unseen under what reads the word.
     pub(super) fn let_go_at(mut record: Value, at: i64, why: &str) -> Value {
         record["answeredAt"] = json!(at);
         record["answerRefused"] = json!(why);
+        record["answerRefusedBy"] = json!(match why {
+            "what it asks changed after you answered" => "reworded",
+            "your yes was more than twelve hours old, so it is asked again" => "aged",
+            "it was raised again after your yes, so it is asked again" => "raised",
+            "its session ended" => "ended",
+            _ => "node",
+        });
         record
     }
 
@@ -2179,7 +2194,7 @@ mod tests {
 
     /// SKIFF's question of `sum` begun at `since`, as a record says it
     /// beside its first (`also`): what it asks alone, under no session.
-    fn beside(since: &str, sum: &str) -> Value {
+    pub(super) fn beside(since: &str, sum: &str) -> Value {
         let mut thing = asks("SKIFF", since, sum);
         for part in ["key", "kind", "address", "also"] {
             let _ = thing.as_object_mut().and_then(|said| said.remove(part));
@@ -3337,9 +3352,15 @@ mod tests {
         let stood = served(&mut read, &[], Heard::Unheard, NOON + 5);
         let first = stood.first().cloned().unwrap_or_default();
         assert_eq!(
-            (stood.len(), &first["answeredAt"], &first["unheard"]),
-            (1, &json!(NOON + 2), &json!(true)),
-            "the ask didn't come back saying when he answered it: {stood:?}"
+            (
+                stood.len(),
+                &first["answeredAt"],
+                &first["unheard"],
+                first.get("answerRefusedBy")
+            ),
+            (1, &json!(NOON + 2), &json!(true), None),
+            "the ask didn't come back saying when he answered it, or names a kind of \
+             refusal where none was made: {stood:?}"
         );
 
         // Started once more, it says so still, and the journal no more.

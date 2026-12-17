@@ -63,6 +63,7 @@ pub mod lost;
 pub mod relayed;
 mod reopened;
 pub mod sessions_held;
+pub mod signs;
 
 /// The kind of an ended session's records.
 pub const KIND: &str = "ended";
@@ -367,6 +368,10 @@ struct Sight {
     /// hands over as it leaves: where to look once that presence
     /// is gone.
     quest: Option<String>,
+    /// The latest look that didn't find it standing here before one
+    /// that found it standing again, kept until then as having left
+    /// ([`Ran::stood_again`]): what its signs are held to.
+    back: Option<jiff::Timestamp>,
 }
 
 /// When this node last saw each session running here at all, on a
@@ -446,6 +451,9 @@ struct Memo {
     dark: Option<jiff::Timestamp>,
     /// Its latest look.
     last: Option<jiff::Timestamp>,
+    /// Its latest look that read who stands here
+    /// ([`Ran::stood_again`]).
+    read: Option<jiff::Timestamp>,
 }
 
 impl Memo {
@@ -500,6 +508,12 @@ impl Ran {
                 kept.dark = kept.dark.max(Some(last.max(now)));
                 late = Some(Late { after, watched });
             }
+            // By a clock that went back, what is written from here
+            // on may be dated before a look that came ahead of it.
+            if after.is_negative() {
+                kept.read = None;
+                (kept.sights.values_mut()).for_each(|sight| sight.back = None);
+            }
         }
         kept.last = Some(now);
         for session in running {
@@ -508,6 +522,7 @@ impl Ran {
                 went: None,
                 unread: None,
                 quest: None,
+                back: None,
             };
             kept.sights.entry(session.to_owned()).or_insert(fresh).at = now;
         }
@@ -542,6 +557,40 @@ impl Ran {
         let mut kept = self.lock();
         kept.began.get_or_insert(now);
         kept.dark = kept.dark.max(Some(now));
+    }
+
+    /// Takes in that the look at `now` read who stands here, and
+    /// found each of `back` standing that the record of every end
+    /// kept as having left. Such a session came back since the
+    /// latest look before this one that read who stands here, which
+    /// didn't find it standing: nothing written before that look
+    /// says it left since, so that look's time is kept for it
+    /// ([`back`](Self::back)), and the leaving an earlier look
+    /// kept of it is let go. The time is that look's and never
+    /// this one's: a session back and ordered away again between
+    /// the two, still running at this one, wrote that order after
+    /// the earlier. None is kept where no earlier look read who
+    /// stands, as of a node started since, or where this look is
+    /// timed no later than that one; and a look by a clock that
+    /// went back lets each go ([`saw`](Self::saw)), since what is
+    /// written after it may be dated before the time kept.
+    pub fn stood_again<'a>(&self, back: impl Iterator<Item = &'a str>, now: jiff::Timestamp) {
+        let mut kept = self.lock();
+        let before = kept.read.replace(now).filter(|before| *before < now);
+        for session in back {
+            if let (Some(sight), Some(before)) = (kept.sights.get_mut(session), before) {
+                sight.back = sight.back.max(Some(before));
+                sight.went = None;
+            }
+        }
+    }
+
+    /// The latest look that didn't find `session` standing here
+    /// before one that found it back from a leaving
+    /// ([`stood_again`](Self::stood_again)), where one is kept.
+    #[must_use]
+    pub fn back(&self, session: &str) -> Option<jiff::Timestamp> {
+        self.lock().sights.get(session)?.back
     }
 
     /// When this node last saw `session` running here, where a

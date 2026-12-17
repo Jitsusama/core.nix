@@ -14,7 +14,8 @@ impl Turns {
     /// making them took, those that moved no record, those ahead of
     /// the floor, which source called for how many, what lifted the
     /// floor for those ahead of it and what the whole ones were made
-    /// for; what was heard of each source and how often it moved;
+    /// for; how many turns left what the sessions said to a watch's
+    /// pace; what was heard of each source and how often it moved;
     /// which fields of the sessions moved, and which of them say more
     /// than how a session does; which files landed and what watches
     /// asked of the places; the records that moved by kind; and what
@@ -61,13 +62,16 @@ impl Turns {
         part("called for by", pairs(&self.called, "ahead"));
         part("ahead by", plain(&self.lifts));
         part("whole for", plain(&self.whole_for));
-        part("heard", pairs(&self.heard, "moved"));
-        let waits = if self.waits > 0 {
-            format!("{}", self.waits)
-        } else {
-            String::new()
+        let some = |count: u32| {
+            if count > 0 {
+                format!("{count}")
+            } else {
+                String::new()
+            }
         };
-        part("waits ended", waits);
+        part("left to a watch's pace", some(self.left));
+        part("heard", pairs(&self.heard, "moved"));
+        part("waits ended", some(self.waits));
         part(
             "sessions moved by",
             singles(named(&self.fields), FIELDS_SAID),
@@ -91,5 +95,37 @@ impl Turns {
             format!("{after} after a making ({told} told), {alone} alone"),
         );
         line
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use crate::turns::{SAID_EVERY, Turns, Weighing};
+
+    // A turn that lets no making run is in no count of the makings,
+    // so a cut that leaves most turns to a watch's pace would show
+    // only as makings gone, with nothing to say they were spared.
+    #[test]
+    fn a_minute_says_how_many_turns_were_left_to_a_watchs_pace() {
+        let start = Instant::now();
+        let mut turns = Turns::from(start);
+        let footer = Weighing {
+            heard: vec![("sessions", true)],
+            fields: vec!["presence.footer.right".to_owned()],
+            left: true,
+            ..Weighing::default()
+        };
+        for second in [0, 1] {
+            let began = turns.turned(start + Duration::from_secs(second));
+            turns.weighed(&footer, began + Duration::from_millis(700));
+            turns.places_alone(false, began + Duration::from_millis(700));
+        }
+        let line = turns.said(start + SAID_EVERY).unwrap_or_default();
+        assert!(
+            line.contains("0 ahead of the floor; left to a watch's pace 2; heard sessions 2"),
+            "the two turns a footer moved are said left, after the makings: {line}"
+        );
     }
 }

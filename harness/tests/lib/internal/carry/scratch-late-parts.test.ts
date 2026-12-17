@@ -244,6 +244,66 @@ describe("a scratch's parts that land after its arrival came on", () => {
 		]);
 	});
 
+	it("are said as being laid to the run that begins while they are, once, and as laid to the run after", async () => {
+		const one = await cameOn();
+		let ends: () => void = () => undefined;
+		const ended = new Promise<void>((done) => {
+			ends = done;
+		});
+		const late = lateArchives({
+			workspaces: () => one.workspaces,
+			now: () => LANDED,
+			lays: async () => {
+				await ended;
+				one.lays();
+			},
+			heldMs: 5,
+		});
+		one.lands(1);
+		one.lands(2);
+
+		expect(
+			await late(SESSION, () => false),
+			"a run that isn't held for the laying is told its scratch isn't whole yet",
+		).toEqual({
+			said: `The 2 parts of this session's scratch have landed and are being laid into it now, which this run wasn't held for: until that ends, files there are missing or part written, so take nothing in that scratch as whole yet. Its arrival's record there (arrivals/${SESSION}.json) names a time once it has ended, as \`scratchLate\` where they were laid and \`scratchTried\` where they weren't, and the run that begins after is told what was laid.`,
+		});
+		expect(
+			await late(SESSION, () => false),
+			"said once, however many runs begin while it is laid",
+		).toBeUndefined();
+
+		ends();
+		const after = await late(SESSION, () => false);
+
+		expect(after?.at).toBe(iso(LANDED));
+		expect(after?.said).toContain(
+			`says the 2 parts of that scratch weren't laid as the session started here and were laid at ${iso(LANDED)}: 2 files, 12 bytes, `,
+		);
+	});
+
+	it("are said as laid at the second their laying ended, not the one it was asked at", async () => {
+		const one = await cameOn();
+		one.lands(1);
+		one.lands(2);
+		const ended = LANDED + 20_000;
+		const asking = {
+			workspaces: one.workspaces,
+			session: SESSION,
+			now: LANDED,
+			room: false,
+			ended: () => ended,
+		};
+
+		laysLate(asking);
+
+		const record = recorded(one.scratch);
+		expect(record.scratchLate).toBe(iso(ended));
+		expect(
+			laidLateSaid(SESSION, "kestrel", one.scratch, record)?.said,
+		).toContain(`were laid at ${iso(ended)}: 2 files, 12 bytes, `);
+	});
+
 	it("are laid by an arrival asked again once they have landed", async () => {
 		const one = await cameOn();
 		one.lands(1);

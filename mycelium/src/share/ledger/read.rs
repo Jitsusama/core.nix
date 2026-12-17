@@ -6,7 +6,7 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::ops::ControlFlow;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 
 use super::{Ledger, Stamp, apart, numbered, read_as, read_before, since};
@@ -90,22 +90,20 @@ fn kept_at(path: &Path, stamp: &Stamp) -> io::Result<Option<Arc<Ledger>>> {
 }
 
 impl super::Ledgers {
-    /// Whether a ledger kept here that `minded` says of its quest's
-    /// id is held back unwritten by this process
-    /// ([`super::Held::keep_soon`]): the disk then says less of
-    /// that quest than a look would find. One whose file names no
-    /// quest counts. Each is asked after once the table of them is
-    /// let go, since the asking may read the disk.
-    pub(in crate::share) fn any_unwritten(&self, minded: impl Fn(&str) -> bool) -> bool {
-        let held: Vec<PathBuf> = {
-            let unwritten = super::unwritten();
-            let here = unwritten.keys();
-            let here = here.filter(|path| path.starts_with(&self.folder));
-            here.cloned().collect()
-        };
-        held.iter().any(|path| {
-            let quest = path.file_stem().and_then(OsStr::to_str);
-            quest.is_none_or(&minded)
-        })
+    /// The quests whose ledgers kept here are held back unwritten
+    /// by this process ([`super::Held::keep_soon`]): the disk then
+    /// says less of each than a look would find. One whose file
+    /// names no quest is left out. The table of them is let go
+    /// before any is asked after, since the asking may read the
+    /// disk.
+    pub(in crate::share) fn unwritten_here(&self) -> Vec<String> {
+        let unwritten = super::unwritten();
+        let mut quests = Vec::new();
+        for path in unwritten.keys() {
+            let named = path.file_stem().and_then(OsStr::to_str);
+            let here = path.starts_with(&self.folder);
+            quests.extend(named.filter(|_| here).map(str::to_owned));
+        }
+        quests
     }
 }

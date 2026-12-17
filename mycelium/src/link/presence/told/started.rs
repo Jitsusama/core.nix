@@ -142,6 +142,18 @@ impl Starters {
             .collect()
     }
 
+    /// Whether [`Self::ask`] would ask at `now` of any of the ids
+    /// `held`: none is out, and one of them was never asked about
+    /// or was named no starter at least [`ASKED_AGAIN_AFTER`]
+    /// before.
+    pub(in crate::link) fn due_of(&self, held: &[String], now: Instant) -> bool {
+        let again = |asked: &Instant| now.duration_since(*asked) >= ASKED_AGAIN_AFTER;
+        let due = |held: &String| {
+            !self.named.contains_key(held) && self.unnamed.get(held).is_none_or(again)
+        };
+        !self.asking && held.iter().any(due)
+    }
+
     /// Asks the node on `node` who started the sessions held as `living`
     /// that are due an ask, in a task of its own, unless an ask is out
     /// already; its answer comes out where [`Self::new`] said.
@@ -249,6 +261,16 @@ pub(in crate::link) async fn answered<T>(
         .unwrap_or(Err(Unasked::Unanswered))
 }
 
+/// Whom a pass asked this machine's node of
+/// ([`End::ask_starters`]), due an ask or not.
+#[derive(Default)]
+pub(in crate::link) struct Asked {
+    /// The id each living session held here is held by.
+    held: Vec<String>,
+    /// Each such session the link tells of, with that id.
+    told: Vec<(String, String)>,
+}
+
 impl<S: Store> End<S> {
     /// Asks this machine's node, away from the link's loop, who started
     /// those of the `living` sessions held here that are due an ask,
@@ -262,25 +284,40 @@ impl<S: Store> End<S> {
     /// an untold session the other would forget, each minute anew.
     /// Then, whether or not a node's socket is known here, how the
     /// holds the other machine relayed ended
-    /// ([`Self::ask_ended`]).
+    /// ([`Self::ask_ended`]). What it answers is whom it asked each
+    /// of, due or not, for a pass that reads no session to know by
+    /// whether one is ([`Self::asks_due`]): none where no node's
+    /// socket is known.
     pub(in crate::link) fn ask_starters(
         &mut self,
         living: &BTreeMap<String, (Arc<Value>, Option<String>)>,
-    ) {
+    ) -> Asked {
+        let mut asked = Asked::default();
         if let Some(node) = self.node.as_deref() {
             let held: Vec<&str> = living
                 .values()
                 .filter_map(|(_, held)| held.as_deref())
                 .collect();
             self.starters.ask(node, &held);
+            asked.held = held.into_iter().map(str::to_owned).collect();
             let held: BTreeMap<&str, &str> = living
                 .iter()
                 .filter(|(session, _)| !self.untold.contains(*session))
                 .filter_map(|(session, (_, held))| Some((session.as_str(), held.as_deref()?)))
                 .collect();
             self.returns.ask(node, &held);
+            let owned = |(session, by): (&str, &str)| (session.to_owned(), by.to_owned());
+            asked.told = held.into_iter().map(owned).collect();
         }
         self.ask_ended();
+        asked
+    }
+
+    /// Whether [`Self::ask_starters`] would ask this machine's node
+    /// anything at `now` of those it last `asked` of, who lives
+    /// here and what holds each being as they were then.
+    pub(in crate::link) fn asks_due(&self, asked: &Asked, now: Instant) -> bool {
+        self.starters.due_of(&asked.held, now) || self.returns.due_of(&asked.told, now)
     }
 }
 

@@ -34,6 +34,7 @@ import {
 } from "../../lib/internal/quest/creation/id.ts";
 import type { Steer } from "../../lib/mesh/steer.ts";
 import {
+	isTalkId,
 	overTalks,
 	pruneTalks,
 	sayTalk,
@@ -80,7 +81,9 @@ export interface TalksHost {
 export interface Talks {
 	/**
 	 * A steer was delivered as this message: open its talk, when it
-	 * carries an id.
+	 * carries an id. One that bears an answer turned back says under
+	 * that answer's talk that it failed, and why, so the person's list
+	 * reads that what it answers still waits.
 	 */
 	opened(steer: Steer, inbox: string, message: string): void;
 	/**
@@ -218,6 +221,15 @@ export function createTalks(host: TalksHost): Talks {
 
 	return {
 		opened(steer, inbox, message) {
+			const back = steer.turnedBack;
+			if (back !== undefined && isTalkId(back.talk)) {
+				try {
+					const failed = { stage: "failed", why: back.why } as const;
+					sayTalk(inbox, back.talk, failed, new Date(now()));
+				} catch {
+					// Its mark only tells his list: the answer is untaken either way.
+				}
+			}
 			if (!steer.id) return;
 			try {
 				pruneTalks(inbox, now());
