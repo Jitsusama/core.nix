@@ -311,6 +311,36 @@ mod tests {
         }
     }
 
+    /// The line of a seen let go stays one line whatever its session
+    /// wrote as the look's start, as the line of an ask that left
+    /// does.
+    #[test]
+    fn the_line_of_a_seen_let_go_takes_no_lines_end_from_its_session() {
+        let since = format!("{AT}\nagents: forged");
+        let mut forged = look(1);
+        forged["since"] = json!(since);
+        forged["answers"]["want"] = json!(format!("approval@{since}"));
+        let mut kept = Kept::default();
+        let _ = served(
+            &mut kept,
+            std::slice::from_ref(&forged),
+            Heard::Unheard,
+            NOON,
+        );
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let seen = json!({"want": format!("approval@{since}"), "value": "seen"});
+        assert!(
+            kept.answered("SKIFF", &seen, NOON + 2),
+            "the seen wasn't kept"
+        );
+        let _ = kept.heard(&[], |_| Heard::Without, NOON + 10_000);
+        let lines = kept.heard(&[], |_| Heard::Without, NOON + 40_000);
+        assert!(
+            lines.len() == 1 && !lines[0].contains('\n'),
+            "the line of a seen let go took a line's end from its session: {lines:?}"
+        );
+    }
+
     /// Absence ends no seen: one whose session is unheard, in no
     /// listing, or says a presence that is not to be spoken to, as
     /// one out of reach does, is kept however long, and the thirty
