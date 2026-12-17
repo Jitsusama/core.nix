@@ -488,7 +488,9 @@ export async function recallForNeed(
  * key its own summary says, as the summary of a cell a need started
  * says its need: a journey that only speaks of the key, as a count's
  * own does of every pain, holds nothing. One a cell is on now comes
- * first. It reads as long as {@link recallForNeed} does.
+ * first. It ends on the record, and on the cell only for what the
+ * record lacks, since every machine that counts the pain reads it. It
+ * reads as long as {@link recallForNeed} does.
  */
 export async function heldByKey(
 	at: Local,
@@ -539,9 +541,10 @@ export async function heldByKey(
 			? ` (${cutWhole(plainQuotes(oneLine(holder.status)), 24)})`
 			: "";
 	const [first] = holder.on;
+	const shown = `hypha show with ${holder.hypha} reads how it stands`;
 	const stands =
 		first === undefined
-			? `no live cell is on it. hypha show with ${holder.hypha} reads how it stands.`
-			: `${holder.on.join(", ")} ${holder.on.length === 1 ? "is" : "are"} on it now. Ask ${first} by address how it stands.`;
+			? `no live cell is on it. ${shown}.`
+			: `${holder.on.join(", ")} ${holder.on.length === 1 ? "is" : "are"} on it now. ${shown}; ask ${first} by address only for what that lacks.`;
 	return `hypha ${tag}${title}${status} holds ${key} already, and ${stands}`;
 }
