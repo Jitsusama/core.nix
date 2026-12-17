@@ -66,7 +66,10 @@ GATE_LEFT_AFTER_MINUTES=180
 GATE_SAID_KEPT_DAYS=7
 
 # How many seconds origin may send nothing, asked for its branches,
-# before the ask is given up and no commit is taken as moved.
+# before the ask is given up and no commit is taken as moved. It is
+# git's own count and binds an origin reached over http or https; one
+# reached another way is asked with no bound of this gate's, as
+# gate_objects asks it for main a moment before.
 GATE_SAID_ASK_STALLED_SECONDS=30
 
 # The checkout and scratch of the run under way, for gate_here_clear.
@@ -129,7 +132,7 @@ gate_said_older() {
 # The line a run's file opens with: the origin the run was for, without
 # a sign-in an https address may hold. The gates of every checkout of an
 # account keep their files in one folder, and a net's kept run names a
-# stand-in of two branches as its origin (hgate-run.sh), so only the
+# bare copy of its own clone as its origin (hgate-run.sh), so only the
 # origin a file names can say its commit's branch has moved.
 gate_said_for() {
   local url=$1
@@ -178,20 +181,30 @@ gate_said_holds() { [[ $'\n'$1$'\n' == *$'\n'$2$'\n'* ]]; }
 # It is the gate's own next run that takes them, no timer: a room that
 # runs no more gates writes no more files. Whatever can't be told
 # keeps the file to its days: a file that names another origin or
-# none, as one written before this did, an origin that fails, stalls
-# or names no branch, and a list that couldn't be read.
+# none, as one written before this did, an origin that fails, names
+# no branch or, over http or https, stalls, and a list that couldn't
+# be read. Whose a file is goes by the file and not by its commit,
+# since one commit's files, a check each, may be of different origins'
+# runs; two origins' runs of one check share a file, which names the
+# later.
 #
 # Landed is read from the store, off the main this gate judges
 # against: the commits main gained in a day more than the days kept,
 # by their own dates. So a commit dated older than that, and one
 # landed by a merge that makes it anew, as a squash does, read as not
-# landed. That read of main names its commits and judges no head, so
-# judged-by-main.txt owes it no line. Origin is asked for its branches
-# once, as gate_objects asks it for main, where a file of its own is
-# old enough to go and not landed: on a busy room that is most runs.
+# landed. A commit main holds takes its file whatever origin the file
+# names: a net's run is for main's own commits under a stand-in's
+# name, and a file written before origins were named has no other way
+# out short of its days. That read of main names its commits and
+# judges no head, so judged-by-main.txt owes it no line.
+#
+# Origin is asked for its branches once, as gate_objects asks it for
+# main, where a file of its own is old enough to go and not landed: on
+# a busy room that is most runs.
 gate_said_sweep() {
-  local each id first url mine named tips="" landed="" on_main="" on_branch="" own=""
-  local aged=() ids=() owned=() doomed=() asks=0 days=$((GATE_SAID_KEPT_DAYS * 24 * 60))
+  local at each id first url mine named tips="" landed="" on_main="" on_branch=""
+  local aged=() ids=() owns=() owned=() doomed=() asks=0
+  local days=$((GATE_SAID_KEPT_DAYS * 24 * 60))
   local since="$((GATE_SAID_KEPT_DAYS + 1)).days.ago"
   gate_said_older "$days"
   gate_said_take "$days" ${gate_said_found[@]+"${gate_said_found[@]}"}
@@ -205,10 +218,13 @@ gate_said_sweep() {
     id=${id%%.*}
     ids+=("$id")
     first=""
-    IFS= read -r first < "$each" 2> /dev/null || true
-    [[ -n $url && $first == "$mine" ]] || continue
-    owned+=("$id")
-    own+=$id$'\n'
+    { IFS= read -r first < "$each"; } 2> /dev/null || true
+    if [[ -n $url && $first == "$mine" ]]; then
+      owns+=(1)
+      owned+=("$id")
+    else
+      owns+=(0)
+    fi
   done
   if [[ -n ${asked_main:-} ]]; then
     landed=$(stored rev-list --since="$since" "$asked_main" 2> /dev/null) || landed=""
@@ -225,13 +241,12 @@ gate_said_sweep() {
       tips=""
     [[ -z $tips ]] || on_branch=$(gate_said_among "$tips" "${owned[@]}") || tips=""
   fi
-  for each in "${aged[@]}"; do
-    id=${each##*/}
-    id=${id%%.*}
+  for at in "${!aged[@]}"; do
+    id=${ids[at]}
     if gate_said_holds "$on_main" "$id"; then
-      doomed+=("$each")
-    elif [[ -n $tips ]] && gate_said_holds "$own" "$id"; then
-      gate_said_holds "$on_branch" "$id" || doomed+=("$each")
+      doomed+=("${aged[at]}")
+    elif [[ -n $tips ]] && ((owns[at])); then
+      gate_said_holds "$on_branch" "$id" || doomed+=("${aged[at]}")
     fi
   done
   gate_said_take "$GATE_LEFT_AFTER_MINUTES" ${doomed[@]+"${doomed[@]}"}

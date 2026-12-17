@@ -19,7 +19,11 @@
  * asked said they were behind it. The node is asked at the quit, and
  * its answer must name the cell that asked: a node that can't be
  * asked, or names none, leaves the hypha standing, since a start
- * nobody vouches for may be theirs.
+ * nobody vouches for may be theirs. Nor where a close of it waits on
+ * their word: its session tried one that was held on a row for their
+ * yes, or they left it there to stay open (../verbs/seal-asked.ts).
+ * They were asked, so a quit answers nothing in their place, and no
+ * row is left standing over a hypha that is closed.
  *
  * Nothing written means all of: no tree, no session but this one, no
  * alias but the sprout's own marks and its seed's link, a Journey that
@@ -58,6 +62,7 @@ import { cellAloneStarted } from "../../../lib/mesh/started-own.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { logOf } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
+import { sealWaitsOnWord } from "../verbs/seal-asked.ts";
 import { sweepQuests } from "../verbs/sweep.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
 import { readRecord } from "./records.ts";
@@ -87,7 +92,7 @@ export async function retireUntouchedAtQuit(
 	session: string,
 ): Promise<string | undefined> {
 	try {
-		return await retired(state, logOf(ctx), session);
+		return await retired(state, ctx, session);
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
 		process.stderr.write(
@@ -100,14 +105,16 @@ export async function retireUntouchedAtQuit(
 /** {@link retireUntouchedAtQuit}, less its catch. */
 async function retired(
 	state: QuestState,
-	log: readonly unknown[],
+	ctx: ExtensionContext,
 	session: string,
 ): Promise<string | undefined> {
+	const log = logOf(ctx);
 	const seed = sproutSeedFrom(keptSeedIn(log, session));
 	if (!seed) return undefined;
 	const made = replayedQuest(state, seed).made;
 	if (!made?.dir || made.sealed) return undefined;
 	if (personSpokeIn(log)) return undefined;
+	if (sealWaitsOnWord(ctx, made.id)) return undefined;
 	if (writtenUnder(state, made.id, made.dir, session, seed)) return undefined;
 	const socket = workerSocket();
 	const cell = socket ? await cellAloneStarted(socket) : undefined;

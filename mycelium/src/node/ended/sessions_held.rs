@@ -92,6 +92,11 @@
 //! start asked of this node that names a session and runs another
 //! program than the one that session is. Each wants a start or a
 //! session minutes old, where a presence alone did before.
+//!
+//! The node sees a session in a hold at each look, a minute apart,
+//! and as it keeps a presence said on its worker socket
+//! ([`at_presence`]), so one that names itself again inside its
+//! first minute is its hold's own already.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -101,6 +106,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 
 use super::every::{LEFT_WITHIN, Leaving, Left, by};
+
+mod at_presence;
 
 /// How long after a session's id says it began the node may first
 /// see it in a hold and take it as begun there: a look comes each

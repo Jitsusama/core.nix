@@ -241,6 +241,10 @@ describe("a measure beside a pass holding the ledger", () => {
 				"\n## Counts a Run From Another Machine May Read\n",
 			);
 			expect(report).toContain("- runs-by-pair: written, ");
+			expect(report).toContain(
+				"\n## What the Judge Let Leave This Machine, on ",
+			);
+			expect(report).toContain("- judge-answers: ");
 			expect(readFileSync(week, "utf8")).not.toContain(
 				"Counts a Run From Another Machine May Read",
 			);

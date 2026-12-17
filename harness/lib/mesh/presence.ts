@@ -34,7 +34,6 @@ import {
 	type Mirrored,
 	type MirroredFiles,
 } from "../internal/files/folder-mirror.ts";
-import { rereads } from "../internal/files/reread.ts";
 import {
 	readStamped,
 	type Stamped,
@@ -63,6 +62,7 @@ import { type Doing, isDoing } from "../internal/quest/sessions/doing.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { readmeFor } from "../internal/quest/workspace/above.ts";
 import { isRecord } from "../internal/record.ts";
+import { rereadsScrubbed } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
@@ -106,13 +106,10 @@ import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
 import { type Outgrown, outgrownSaid } from "./presence-outgrown.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
+import { type RealmChoice, realmChosenSaid } from "./presence-realm.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
-import {
-	type QuestRead,
-	type RefusesSaid,
-	refusesReadIn,
-} from "./presence-rooms.ts";
+import { type QuestRead, refusesReadIn } from "./presence-rooms.ts";
 import { type Run, runSaid } from "./presence-run.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
@@ -158,7 +155,7 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles, Spoke, CarriesOn, Run, RefusesSaid {
+export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -258,6 +255,10 @@ export interface Presence extends Roles, Spoke, CarriesOn, Run, RefusesSaid {
 	 * Missing while it holds none.
 	 */
 	readonly trees?: readonly HeldTree[];
+	/** Why a carry would be refused for a tree among those (presence-rooms.ts). */
+	readonly refusesCarry?: string;
+	/** The same line under its older key, for a node that reads only that. */
+	readonly refusesRooms?: string;
 	/** The process holding it, when the machine would say. */
 	readonly owner?: TickedOwner;
 	/** A hosted conversation, independently live within its owner process. */
@@ -1086,8 +1087,8 @@ function holdsNoPresence(text: string): boolean {
 /** A presence as its file's text says it, or nothing. */
 const parsed = (text: string) => presenceFrom(JSON.parse(text));
 
-/** A presence file's text read, handed what the file read as before (reread.ts). */
-const reread = rereads(parsed);
+/** A presence file's text read, handed what the file read as before (scrubbed-reread.ts). */
+const reread = rereadsScrubbed(parsed);
 
 function read(path: string, was?: Presence): Presence | undefined {
 	try {
@@ -1363,6 +1364,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			? { boot: one.boot }
 			: {}),
 		...runSaid(one),
+		...realmChosenSaid(one),
 		...(typeof one.repo === "string" ? { repo: one.repo } : {}),
 		...(standingFrom(one.wanting).length > 0
 			? { wanting: standingFrom(one.wanting) }

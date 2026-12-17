@@ -20,7 +20,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SESSION_ONLY_VARIABLES } from "../../core/internal/terminal/drivers/shared.ts";
@@ -94,6 +94,20 @@ export interface PiToRun {
 	readonly entry: string;
 	/** `PI_PACKAGE_DIR`, when the parent pi was started with one. */
 	readonly packageDir?: string;
+}
+
+/**
+ * The pi a checkout's own install provides, run by this node: what a
+ * script weighs the checkout with where no pi is running to ask.
+ * Throws where the install holds none.
+ */
+export function checkoutPi(root: string): PiToRun {
+	const dir = join(root, "node_modules", "@earendil-works", "pi-coding-agent");
+	const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+	const bin =
+		typeof manifest.bin === "string" ? manifest.bin : manifest.bin?.pi;
+	if (typeof bin !== "string") throw new Error(`${dir} names no pi binary`);
+	return { node: process.execPath, entry: join(dir, bin) };
 }
 
 /** How long a load may take before it counts as hung. */
