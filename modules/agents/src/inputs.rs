@@ -1115,7 +1115,15 @@ impl Inputs {
             .records()
             .map(|(_, one)| Session(one))
             .collect();
-        let wants = wants::records(sessions, joel_can, (&self.put_off, now_ms));
+        // One asking from a machine out of reach past a redial asks as
+        // an unheard session does (sources.rs's `keep_wants`), so its
+        // own record isn't served beside the one kept of it.
+        let asking: Vec<Session> = sessions
+            .iter()
+            .copied()
+            .filter(|one| !self.beyond_reach(*one, joel_can.now()))
+            .collect();
+        let wants = wants::records(&asking, joel_can, (&self.put_off, now_ms));
         made.with_windows(windows::records(sessions, &self.windows, orchestrating))
             .with_cells(cells::records(&all))
             .with_wants(self.kept_wants.standing(wants))
