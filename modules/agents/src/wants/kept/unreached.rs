@@ -11,10 +11,29 @@
 //! ask it says no more it settled another way. His yes to its gate
 //! is then let go, and meets no later raising of that gate, and his
 //! answer to its question goes as words that say how it was kept.
+//!
+//! Not so where the session that asked ended and another began
+//! under its address (`Kept::begun`): that one says its presence
+//! before it raises again what it was asking, and settled nothing
+//! by being heard without the gate. His yes then stands for the
+//! time a session back without its ask is given, and goes only to
+//! the gate raised under the id and the raising his row showed, as
+//! a guard's held row raised again at a start is, its answers
+//! marked by the act it holds (the harness's lib/guardian/wanted.ts).
+//! No yes is taken on like words: a gate's sum is of what it shows
+//! and offers, never of the act it gates, so a gate in the same
+//! words raised afresh is asked of him again (VV0WMB, 2026-12-17).
+//!
+//! Long because more than two thirds of it is its cases: when a yes
+//! kept for reach stands, when it is let go and what is said of it
+//! then are one table, and each row of it has a case, which walks
+//! the keep through the makings that lead to that row.
+
+use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::{Kept, Reach, Stood, capitals, quoted, said_why};
+use super::{BACK_FOR_MS, Kept, Out, Reach, Stood, capitals, let_go, quoted, raised, said_why};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -22,6 +41,16 @@ pub(super) const NO_MORE: &str = "its session is heard again and raises that gat
 
 /// As `NO_MORE`, its session asking him something else.
 pub(super) const ELSE: &str = "its session asks something else now and raises that gate no more";
+
+/// How a yes kept for reach ended where another session began under
+/// its address than the one that asked, and raised no gate of that
+/// kind in the time it was given to.
+pub(super) const BEGUN: &str =
+    "another session began under its address and raises that gate no more";
+
+/// As `BEGUN`, that session asking him something else.
+pub(super) const BEGUN_ELSE: &str =
+    "another session began under its address and asks something else";
 
 /// How a yes kept for reach ended: its session raises the gate under
 /// another id, or another raising, than the one his row showed him.
@@ -72,9 +101,114 @@ impl Stood {
             quoted(self.record["since"].as_str().unwrap_or(""))
         )
     }
+
+    /// How that yes stands at `now_ms`, its address heard and asking
+    /// him nothing: the journal's line where it is let go, none
+    /// where it stands on. Its session heard again without the gate
+    /// settled it another way, and the yes goes at once. Where
+    /// another session began under its address, which the loop says
+    /// of the address (`anew`) or the keep found (`Kept::begun`), it
+    /// stands `BACK_FOR_MS` from then, kept as an unheard session's
+    /// is, and goes saying so.
+    pub(super) fn yes_unasked(&mut self, anew: bool, now_ms: i64) -> Option<String> {
+        if anew {
+            self.awaits_another(now_ms);
+        }
+        let how = match self.waits_another() {
+            Some(began) if now_ms - began < BACK_FOR_MS => {
+                self.unheard = true;
+                return None;
+            }
+            Some(_) => BEGUN,
+            None => NO_MORE,
+        };
+        Some(self.yes_let_go(how, now_ms) + &self.unborne())
+    }
+
+    /// Since when that yes waits on another session that began
+    /// under its address; none where it waits on none. The wait is
+    /// marked as it starts (`awaits_another`) and is that one for as
+    /// long as the time it set stands: an ask's time is set for a row
+    /// shown on while its session stood back without it too, and a
+    /// yes pressed on that row waits on nobody.
+    fn waits_another(&self) -> Option<i64> {
+        self.back_at.filter(|began| self.askers.1 == Some(*began))
+    }
+
+    /// Starts the wait of that yes at `now_ms`, where none goes:
+    /// another session began under its address. A handing made for
+    /// the session that ended is no more heard of, since what the
+    /// node says of it is none of the new one's, and the yes is due
+    /// the gate that one raises at once.
+    fn awaits_another(&mut self, now_ms: i64) -> bool {
+        if self.waits_another().is_some() {
+            return false;
+        }
+        self.askers.1 = Some(now_ms);
+        self.back_at = Some(now_ms);
+        self.tried_at = None;
+        self.out = Out::No;
+        true
+    }
+
+    /// The journal's line as that yes is let go at `now_ms`, its
+    /// address asking him something else: by its session, or by
+    /// another that began under its address.
+    pub(super) fn yes_asked_else(&self, now_ms: i64) -> String {
+        let how = if self.waits_another().is_some() {
+            BEGUN_ELSE
+        } else {
+            ELSE
+        };
+        self.yes_let_go(how, now_ms) + &self.unborne()
+    }
+}
+
+impl Stood {
+    /// Lets go his answer just kept for it, at `now_ms`, as one
+    /// pressed on another raising than it stands at now, which the
+    /// node wouldn't hand on for `why`: the ask stands saying when
+    /// he answered and that it was asked again since, his own words
+    /// on it where he typed (`let_go`). Gives the journal's line,
+    /// which ends on who asked, what, and what he chose: no session
+    /// is handed it, so the line and the row are all that say it.
+    fn asked_again(&mut self, why: &str, now_ms: i64) -> String {
+        let bore = self.unborne();
+        let _ = self.let_go(let_go::ASKED_AGAIN, now_ms);
+        format!(
+            "agents: the person's answer to {}, which the node wouldn't hand on ({why}), \
+             found nothing unanswered to be kept for: its session raises that ask anew, \
+             another raising than the one the person answered, so it is asked of them \
+             again{bore}",
+            self.address
+        )
+    }
 }
 
 impl Kept {
+    /// Takes the sessions that say a presence under each address at
+    /// `now_ms` (`saying`), each by its key in the node's listing,
+    /// before what they ask is heard, and starts the wait of each
+    /// yes kept for reach under an address where some do and none is
+    /// a session that asked its gate (`said_by`): that session ended
+    /// and another began there (`Stood::yes_unasked`). The loop says
+    /// as much only of an address that asked at the making before,
+    /// which one out of reach past a redial did not. A daemon
+    /// started since holds nobody as having asked, so it starts no
+    /// wait, and a session that asked, still listed, is still there.
+    pub fn begun(&mut self, saying: &HashMap<String, Vec<String>>, now_ms: i64) {
+        for one in &mut self.asks {
+            let askers = &one.askers.0;
+            let other = saying.get(&one.address).is_some_and(|now| {
+                let asked = askers.iter().any(|asker| now.contains(asker));
+                !now.is_empty() && !askers.is_empty() && !asked
+            });
+            if other && one.yes_for_reach() {
+                self.unwritten |= one.awaits_another(now_ms);
+            }
+        }
+    }
+
     /// Marks as kept for reach each ask kept under one of
     /// `addresses`: those whose sessions the node lists on a machine
     /// out of reach. The one writer of that mark, which the file
@@ -114,6 +248,16 @@ impl Kept {
     /// nowhere, what is kept standing as it did, and the line says
     /// so. Any other answer is kept as `answered` keeps it, with no
     /// line.
+    ///
+    /// Such an answer names the raising it was pressed on (`raised`,
+    /// wants.rs's `answer_told`), which is held nowhere once read:
+    /// what is kept says its ask's raising. The loop lays it a turn
+    /// after the press, and its session may have raised the ask
+    /// again between the two. It is then kept nowhere and handed
+    /// nobody, his answer being to the raising his row showed him,
+    /// and the ask stands saying so (`asked_again`). Before, it was
+    /// kept for the ask at whatever raising it stood by then (a
+    /// council on the kept answer, 2026-12-17).
     #[must_use = "its line is the journal's"]
     pub fn laid(&mut self, address: &str, answer: &Value, now_ms: i64) -> (bool, Option<String>) {
         let Some(why) = answer["unreached"].as_str() else {
@@ -121,9 +265,10 @@ impl Kept {
         };
         let address = capitals(address);
         let mut kept = answer.clone();
-        if let Some(fields) = kept.as_object_mut() {
+        let pressed = kept.as_object_mut().and_then(|fields| {
             fields.remove("unreached");
-        }
+            fields.remove("raised").filter(|on| !on.is_null())
+        });
         let first = |one: &Stood| one.address == address && !one.beside();
         let at = self.asks.iter().position(first);
         let heard = at.map(|at| std::mem::replace(&mut self.asks[at].unheard, true));
@@ -146,12 +291,20 @@ impl Kept {
             );
             return (false, Some(line));
         }
-        self.beyond(std::slice::from_ref(&address));
-        let given = |one: &&Stood| {
+        let given = |one: &Stood| {
             let at = one.answer.as_ref().map(|answer| &answer["at"]);
             one.address == address && at.is_some_and(|at| *at == now_ms)
         };
-        let thing = self.asks.iter().rev().find(given).map(|one| &one.record);
+        let to = self.asks.iter().rposition(given);
+        let other = |to: &usize| pressed.is_some_and(|on| on != *raised(&self.asks[*to].record));
+        if let Some(to) = to.filter(other) {
+            if let Some((at, heard)) = at.zip(heard) {
+                self.asks[at].unheard = heard;
+            }
+            return (false, Some(self.asks[to].asked_again(&why, now_ms)));
+        }
+        self.beyond(std::slice::from_ref(&address));
+        let thing = to.map(|to| &self.asks[to].record);
         let said = |field: &str| quoted(thing.and_then(|one| one[field].as_str()).unwrap_or(""));
         let line = format!(
             "agents: kept for a session out of reach: the person's answer to what {address} \
@@ -166,10 +319,12 @@ impl Kept {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use serde_json::json;
 
     use super::super::tests::{AT, NOON, asks, beside, let_go_at, served};
-    use super::super::{FILE, Gave, Heard};
+    use super::super::{FILE, Gave, Heard, let_go};
     use super::*;
 
     const OUT: &str = "skiff is out of reach, so SKIFF can't be told now";
@@ -274,6 +429,135 @@ mod tests {
         );
     }
 
+    /// SKIFF's ask at its second raising, named and worded as a
+    /// session's is, served as its session read heard.
+    fn raised_twice() -> (Kept, [Value; 1]) {
+        let mut made = [asks("SKIFF", AT, "aa")];
+        made[0]["answers"]["raised"] = json!(2);
+        made[0]["title"] = json!("Mend the keel");
+        made[0]["asked"] = json!("Which tide?");
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &made, Heard::Held, NOON);
+        (kept, made)
+    }
+
+    /// `answer`, refused by the node, as pressed on the raising
+    /// `raised` of its ask.
+    fn pressed_on(mut answer: Value, raised: u8) -> Value {
+        answer["raised"] = json!(raised);
+        answer
+    }
+
+    /// His press is on one raising. Where the ask kept stands at
+    /// another by the time his answer is laid, its session having
+    /// raised it again between the press and the loop's turn, the
+    /// answer is kept nowhere and handed nobody: the line says so,
+    /// with who asked, what, and what he chose, and the ask stands
+    /// saying when he answered and why it is asked again, never
+    /// bare. Pressed on the raising that stands, it is kept, the
+    /// mark gone, and goes to the node naming no raising, as any
+    /// answer kept does.
+    #[test]
+    fn an_answer_pressed_on_one_raising_is_kept_for_no_other() {
+        let (mut kept, made) = raised_twice();
+        let (laid, line) = kept.laid("SKIFF", &pressed_on(unreached(), 1), NOON + 1_000);
+        assert_eq!(
+            (laid, line.as_deref()),
+            (
+                false,
+                Some(
+                    "agents: the person's answer to SKIFF, which the node wouldn't hand on \
+                     (skiff is out of reach, so SKIFF can't be told now), found nothing \
+                     unanswered to be kept for: its session raises that ask anew, another \
+                     raising than the one the person answered, so it is asked of them \
+                     again. It was asked by \"Mend the keel\" (question) at \
+                     2026-12-15T12:00:00.000Z: \"Which tide?\". The person answered at \
+                     2026-12-15T12:00:01.000Z: chose \"Yes\""
+                )
+            ),
+            "an answer pressed on another raising than the one that stands was kept, or \
+             its line says otherwise"
+        );
+        let _ = kept.heard(&made, |_| Heard::Held, NOON + 1_500);
+        // This why has no word of its kind (`let_by.rs`), so the ask
+        // says none: his row then offers no key that sends his words
+        // to a raising nothing proves they were typed to.
+        let mut again = let_go_at(made[0].clone(), NOON + 1_000, let_go::ASKED_AGAIN);
+        let _ = again
+            .as_object_mut()
+            .and_then(|said| said.remove("answerRefusedBy"));
+        assert_eq!(
+            (
+                kept.to_give(NOON + 1_500).len(),
+                kept.standing(made.to_vec())
+            ),
+            (0, vec![again]),
+            "his answer was handed another raising, or that raising doesn't stand saying \
+             when he answered and why it is asked again, with no kind of why"
+        );
+        let (laid, _) = kept.laid("SKIFF", &pressed_on(unreached(), 2), NOON + 2_000);
+        assert!(
+            laid,
+            "an answer pressed on the raising that stands wasn't kept"
+        );
+        let _ = served(&mut kept, &made, Heard::Held, NOON + 3_000);
+        assert_eq!(
+            kept.to_give(NOON + 3_000)
+                .iter()
+                .map(|one| &one.ask)
+                .collect::<Vec<_>>(),
+            vec![&json!({"ask": "answer", "address": "SKIFF", "value": "yes",
+                "want": format!("question@{AT}")})],
+            "his answer wasn't handed the node bare as its session said the ask again"
+        );
+        let held = kept.asks.iter().find_map(|one| one.answer.as_ref());
+        assert_eq!(
+            held.map(|answer| &answer["raised"]),
+            Some(&Value::Null),
+            "the answer kept holds the raising it was pressed on, which the ask says"
+        );
+    }
+
+    /// The node's why is its own text in this line as in the others
+    /// (`said_why`): it opens no line of its own in the journal.
+    #[test]
+    fn the_nodes_why_stays_on_the_one_line_where_the_ask_is_asked_again() {
+        let (mut kept, _) = raised_twice();
+        let mut answer = pressed_on(unreached(), 1);
+        answer["unreached"] = json!("gone\nagents: forged");
+        let (_, line) = kept.laid("SKIFF", &answer, NOON + 1_000);
+        let line = line.unwrap_or_default();
+        assert!(
+            line.contains("wouldn't hand on (gone agents: forged), found nothing")
+                && !line.contains('\n'),
+            "the node's why began a line of its own where the ask is asked again: {line}"
+        );
+    }
+
+    /// What he typed to a raising that stands no more is his to send
+    /// again: the ask bears his words whole, and the journal says
+    /// only how many characters they were.
+    #[test]
+    fn words_pressed_on_a_raising_that_stands_no_more_lie_on_the_ask_whole() {
+        let (mut kept, made) = raised_twice();
+        let typed = json!({"want": format!("question@{AT}"), "other": "the neap tide",
+            "unreached": OUT});
+        let (laid, line) = kept.laid("SKIFF", &pressed_on(typed, 1), NOON + 1_000);
+        let line = line.unwrap_or_default();
+        assert!(
+            !laid && line.ends_with(": typed 13 characters") && !line.contains("neap"),
+            "words pressed on another raising were kept, or the journal says them: {line}"
+        );
+        let shown = kept.standing(made.to_vec());
+        assert_eq!(
+            shown
+                .first()
+                .map(|row| (&row["answerWords"], &row["answerWordsCut"])),
+            Some((&json!("the neap tide"), &json!(false))),
+            "the ask doesn't bear his words whole to send again: {shown:?}"
+        );
+    }
+
     /// The node's why and what a session says of its ask are their
     /// own text: each line stays one line, none of it closing a quote
     /// or opening a line of its own, and a why that says nothing is
@@ -365,14 +649,247 @@ mod tests {
     /// SKIFF's gate, served as its session read heard, and his yes to
     /// it kept as the node refused to hand it on, a second later.
     fn yes_kept_for_reach() -> (Kept, Value) {
+        yes_kept_by(&["session:a"])
+    }
+
+    /// The same, the gate asked by the sessions the node lists under
+    /// `askers`, none where no daemon holds who asked.
+    fn yes_kept_by(askers: &[&str]) -> (Kept, Value) {
         let mut gate = asks("SKIFF", AT, "aa");
         gate["wants"] = json!("approval");
         let mut kept = Kept::default();
         let _ = served(&mut kept, std::slice::from_ref(&gate), Heard::Held, NOON);
+        let keys: Vec<String> = askers.iter().map(|key| (*key).to_owned()).collect();
+        kept.said_by("SKIFF", &keys);
         let yes = json!({"want": format!("approval@{AT}"), "value": "yes", "unreached": OUT});
         let (laid, _) = kept.laid("SKIFF", &yes, NOON + 1_000);
         assert!(laid, "his yes the node refused to hand on wasn't kept");
         (kept, gate)
+    }
+
+    /// The sessions the node lists saying a presence under SKIFF's
+    /// address, by their `keys`.
+    fn under_skiff(keys: &[&str]) -> HashMap<String, Vec<String>> {
+        let keys = keys.iter().map(|key| (*key).to_owned()).collect();
+        HashMap::from([("SKIFF".to_owned(), keys)])
+    }
+
+    /// His yes kept, and another session than the one that asked
+    /// heard under SKIFF's address without the gate, three seconds
+    /// past noon; the keep told who says a presence there six
+    /// seconds on.
+    fn another_session_begun() -> (Kept, Value) {
+        let (mut kept, gate) = yes_kept_for_reach();
+        kept.begun(&under_skiff(&["session:b"]), NOON + 3_000);
+        let _ = kept.heard(&[], |_| Heard::Without, NOON + 3_000);
+        kept.begun(&under_skiff(&["session:b"]), NOON + 9_000);
+        (kept, gate)
+    }
+
+    /// The session that asked the gate ended and another began under
+    /// its address: one started again says its presence before it
+    /// raises again what it was asking, so heard without the gate it
+    /// settled nothing. His yes stands thirty seconds from when that
+    /// session was first heard, held or quiet alike, the rows due
+    /// again as they end, and is then let go, the line saying
+    /// another session began. Let go at once, the gate that session
+    /// raised seconds on was asked of him again (DM2UB0,
+    /// 2026-12-17). What the node says of a handing made for the
+    /// session that ended is none of the new one's: taken as the
+    /// yes read, it ended the keep with no line.
+    #[test]
+    fn a_yes_kept_for_reach_stands_thirty_seconds_once_another_session_begins() {
+        let (mut kept, gate) = yes_kept_for_reach();
+        let _ = served(
+            &mut kept,
+            std::slice::from_ref(&gate),
+            Heard::Held,
+            NOON + 2_000,
+        );
+        let began = NOON + 3_000;
+        let mut heard_at = |heard: Heard, now_ms: i64| {
+            kept.begun(&under_skiff(&["session:b"]), now_ms);
+            let lines = kept.heard(&[], |_| heard, now_ms);
+            let _ = kept.given("SKIFF", &Gave::Took);
+            (lines, kept.wait(now_ms), kept.standing(Vec::new()))
+        };
+        assert_eq!(
+            (
+                heard_at(Heard::Without, began),
+                heard_at(Heard::Held, began + 29_999)
+            ),
+            (
+                (Vec::new(), Some(Duration::from_secs(30)), Vec::new()),
+                (Vec::new(), Some(Duration::from_millis(1)), Vec::new())
+            ),
+            "his yes didn't stand, kept and unshown, the rows due as thirty seconds end, \
+             while another session under its address had yet to say what it asks"
+        );
+        assert_eq!(
+            heard_at(Heard::Without, began + 30_000).0,
+            vec![
+                "agents: the person's yes kept for SKIFF while its machine was out of reach \
+                 is let go, never given: another session began under its address and raises \
+                 that gate no more. It was to what it asked (approval) at \
+                 2026-12-15T12:00:00.000Z, and was kept 32 s. It was asked (approval) at \
+                 2026-12-15T12:00:00.000Z. The person answered at 2026-12-15T12:00:01.000Z: \
+                 chose \"Yes\""
+                    .to_owned()
+            ],
+            "his yes wasn't let go, with its line, thirty seconds after another session \
+             began under its address and raised the gate no more"
+        );
+    }
+
+    /// What the loop says of an address where another session began
+    /// (`Heard::Anew`) holds his yes the same, with no word of who
+    /// says a presence there.
+    #[test]
+    fn a_yes_kept_for_reach_stands_where_its_address_is_said_begun_anew() {
+        let (mut kept, _) = yes_kept_for_reach();
+        let first = kept.heard(&[], |_| Heard::Anew, NOON + 3_000);
+        let within = kept.heard(&[], |_| Heard::Without, NOON + 32_999);
+        let past = kept.heard(&[], |_| Heard::Without, NOON + 33_000);
+        assert_eq!(
+            (first, within, past.len()),
+            (Vec::new(), Vec::new(), 1),
+            "his yes didn't stand thirty seconds, and no longer, from when its address was \
+             said begun anew: {past:?}"
+        );
+        assert!(
+            past[0].contains("another session began under its address"),
+            "the line doesn't say another session began: {past:?}"
+        );
+    }
+
+    /// Only a session known to be another holds his yes. The one
+    /// that asked, heard without the gate, settled it another way,
+    /// alone or with another beside it; and a daemon started since
+    /// holds nobody as having asked, so it can't tell, and lets go
+    /// as it did.
+    #[test]
+    fn a_yes_kept_for_reach_is_held_for_no_session_but_one_known_to_be_another() {
+        let listings: [(&[&str], &[&str], &str); 3] = [
+            (&["session:a"], &["session:a"], "the session that asked"),
+            (
+                &["session:a"],
+                &["session:a", "session:b"],
+                "the session that asked beside another",
+            ),
+            (
+                &[],
+                &["session:b"],
+                "a session nobody is known to have asked before",
+            ),
+        ];
+        for (askers, now, what) in listings {
+            let (mut kept, _) = yes_kept_by(askers);
+            kept.begun(&under_skiff(now), NOON + 3_000);
+            let lines = kept.heard(&[], |_| Heard::Without, NOON + 3_000);
+            assert!(
+                lines.len() == 1
+                    && lines[0].contains("is heard again and raises that gate no more"),
+                "{what}, heard without the gate, didn't let his yes go at once: {lines:?}"
+            );
+        }
+    }
+
+    /// The wait for another session is its own. A yes pressed on a
+    /// row still shown while its session, back in reach, stood heard
+    /// without the gate is to a gate that session raises no more,
+    /// and no session began: the time that row is shown from is no
+    /// wait of the yes, which goes at once saying its session is
+    /// heard again, or asks something else, as it did. Read as the
+    /// wait, it held the yes to the end of the row's thirty seconds
+    /// and said another session began (MJ1XJC, 2026-12-17).
+    #[test]
+    fn a_yes_pressed_on_a_row_its_session_stood_back_from_waits_on_no_other_session() {
+        let pressed = || {
+            let mut gate = asks("SKIFF", AT, "aa");
+            gate["wants"] = json!("approval");
+            let mut kept = Kept::default();
+            let _ = served(&mut kept, std::slice::from_ref(&gate), Heard::Held, NOON);
+            kept.said_by("SKIFF", &["session:a".to_owned()]);
+            kept.beyond(&["SKIFF".to_owned()]);
+            let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1_000);
+            let _ = served(&mut kept, &[], Heard::Without, NOON + 60_000);
+            let yes = json!({"want": format!("approval@{AT}"), "value": "yes"});
+            assert!(
+                kept.answered("SKIFF", &yes, NOON + 70_000),
+                "his yes to the row shown still wasn't kept"
+            );
+            kept.begun(&under_skiff(&["session:a"]), NOON + 71_000);
+            kept
+        };
+        let quiet = pressed().heard(&[], |_| Heard::Without, NOON + 71_000);
+        let other = asks("SKIFF", "2026-12-15T12:30:00.000Z", "bb");
+        let asking = pressed().heard(std::slice::from_ref(&other), |_| Heard::Held, NOON + 71_000);
+        let says = |lines: &[String], how: &str| lines.len() == 1 && lines[0].contains(how);
+        assert!(
+            says(
+                &quiet,
+                "its session is heard again and raises that gate no more"
+            ) && says(&asking, "its session asks something else now"),
+            "his yes didn't go at once, saying what its session does, where no other \
+             session began: heard without the gate {quiet:?}; asking something else \
+             {asking:?}"
+        );
+    }
+
+    /// No yes is taken on like words. The session begun under the
+    /// address takes it only where it raises the gate under the id
+    /// and the raising his row showed, as a guard's held row raised
+    /// again from its session's file is, its answers marked by the
+    /// act it holds. A gate in the same words raised afresh is
+    /// another raising: the yes is let go and the gate asked again,
+    /// saying so. And where that session asks something else, the
+    /// line says another session began.
+    #[test]
+    fn a_yes_kept_for_reach_goes_to_another_session_only_under_the_raising_shown() {
+        let (mut same, gate) = another_session_begun();
+        let lines = same.heard(std::slice::from_ref(&gate), |_| Heard::Held, NOON + 9_000);
+        assert_eq!(
+            (
+                lines,
+                same.to_give(NOON + 9_000)
+                    .first()
+                    .map(|give| &give.ask["ask"])
+            ),
+            (Vec::new(), Some(&json!("answer"))),
+            "his yes wasn't handed the gate another session raised under the id and \
+             raising his row showed"
+        );
+        let (mut afresh, gate) = another_session_begun();
+        let mut like = gate;
+        like["since"] = json!("2026-12-15T12:00:08.000Z");
+        like["answers"]["want"] = json!("approval@2026-12-15T12:00:08.000Z");
+        let lines = afresh.heard(std::slice::from_ref(&like), |_| Heard::Held, NOON + 9_000);
+        assert!(
+            lines.len() == 1 && lines[0].contains("raises that gate anew"),
+            "his yes wasn't let go in one line as a gate in like words was raised afresh: \
+             {lines:?}"
+        );
+        assert_eq!(
+            (
+                afresh.to_give(NOON + 9_000).len(),
+                afresh.standing(vec![like.clone()])
+            ),
+            (0, vec![let_go_at(like, NOON + 1_000, let_go::RAISED_ANEW)]),
+            "his yes was taken on like words, or the gate raised afresh doesn't stand \
+             saying when he said yes and why it is asked again"
+        );
+        let (mut other, _) = another_session_begun();
+        let asked = asks("SKIFF", "2026-12-15T12:00:08.000Z", "bb");
+        let lines = other.heard(std::slice::from_ref(&asked), |_| Heard::Held, NOON + 9_000);
+        assert!(
+            lines.len() == 1
+                && lines[0].contains(
+                    "is let go, never given: another session began under its address and \
+                     asks something else. It was to what it asked (approval)"
+                ),
+            "his yes wasn't let go, saying another session began, as that session asked \
+             something else: {lines:?}"
+        );
     }
 
     /// His yes closes only what his row showed him. Its session heard
