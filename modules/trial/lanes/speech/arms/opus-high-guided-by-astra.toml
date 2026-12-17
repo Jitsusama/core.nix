@@ -1,0 +1,6 @@
+# GPT-6.3 Astra rewrites opus-high-guided's piece, holding that draft and the person's line alone.
+model = "astra"
+effort = "high"
+from = "opus-high-guided"
+instruction = "texts/rewrite.txt"
+rungs = ["status", "explain", "first"]

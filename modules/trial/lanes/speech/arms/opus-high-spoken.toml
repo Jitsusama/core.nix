@@ -1,0 +1,5 @@
+# Claude Opus 5.5 at high effort, under the candidate standing text spoken alone.
+model = "opus"
+effort = "high"
+ask_add = ["texts/standing.txt", "texts/guards/spoken.md"]
+rungs = ["status", "explain", "first"]

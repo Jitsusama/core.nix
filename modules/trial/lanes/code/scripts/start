@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Start one headless session for an arm of the code lane: `start STATE PROMPT`, run in the
+# fresh tree with TRIAL_MODEL and TRIAL_EFFORT set (../../../README.md, Sessions).
+#
+# How a session is dressed is the machine's own: which harness and extensions it loads,
+# what it may reach and where its state lies. So this hands on to `dress` in the machine's
+# material for the lane, and says so where there is none. dress-plain.sh beside this is one
+# to begin from: pi alone, with nothing of a machine's own.
+set -o errexit -o nounset -o pipefail
+data=${TRIAL_LANES_DATA:-${XDG_DATA_HOME:-${HOME}/.local/share}/trial/lanes}/code
+if [[ ! -x ${data}/dress ]]; then
+  echo "This machine has no ${data}/dress to start a session with." >&2
+  echo "Copy scripts/dress-plain.sh there as dress, and change it to how sessions here are run." >&2
+  exit 66
+fi
+exec "${data}/dress" "$@"

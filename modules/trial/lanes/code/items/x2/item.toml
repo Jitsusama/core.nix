@@ -1,0 +1,46 @@
+# Judge the Home's Own Config by the Fence's Links: pull request 11818 of this repository, as a session is asked for it.
+from = "Pull request 11818 of Jitsusama/core.nix, merged as 4659ad1b9c; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `harness/` (TypeScript). Its packages are installed: from `harness/`, `pnpm exec vitest run <paths>` runs tests and `pnpm typecheck` checks types.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Judge the Home's Own Config by the Fence's Links
+
+## Problem
+
+A review of the merged change that reads the change host and the key command from settings found four faults. The home folder's own config was trusted wherever its real path lay under the home's settings, which passes links the sandbox fence refuses for the same file. A host started before its machine named the key command failed every request until a second restart. A failed command's last line reached the request's failure whole, where it could repeat the command or run long. And the loader's words for a config that isn't JSON quote the file, and three readers hand them to a model.
+
+## Solution
+
+The fence's walk of the links on the way to the config moves to `lib/internal/workplace/config-links.ts`, and both readers judge by it. The own-config reader asks it before the read and again after, so a folder swapped for a link during the read tells nothing. A link that leads nowhere reads as strayed rather than as no file.
+
+- A host told no key command asks the home's own config again at each request until a command prints a key, then keeps that one, and says each command it is so told once in its journal. A host told one at its start never asks again.
+- A failed command's last line is carried, said as the command's, only where it is at most 200 characters, holds no control, format or separator character and doesn't say the command back whole; otherwise fixed words name the program alone. A line holding only some of the command's words is still carried.
+- A command stopped for running long says so.
+- The config loader says a file that isn't JSON by its path, line and column, never the parser's words, so `quest config`, quest spawn's note and the terminal's refusal quote nothing.
+
+Known and left: the program is still found along the host's PATH, and the words for a strayed link don't name which link.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `harness/tests/extensions/quest-workflow/spawn/spawn-host.test.ts`, `harness/tests/host/service/gateway-key-command.test.ts`, `harness/tests/host/service/settings.test.ts`, `harness/tests/lib/internal/config/loader.test.ts`, `harness/tests/lib/internal/fence/fence-hidden.test.ts`, `harness/tests/lib/internal/workplace/own-config.test.ts`, `harness/tests/scripts/void-owner.test.ts`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

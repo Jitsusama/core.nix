@@ -1,0 +1,212 @@
+# The speech ladder: how each model speaks to the person from inside a whole real session,
+# at every size the system speaks to them in. README.md beside this says what it rests on,
+# where its private material lies and what was brought in from the ladder it was first run by.
+name = "the speech ladder"
+question = "Which model, effort, standing text or arrangement speaks to the person so they follow it in one read, at each size from a line to a report?"
+primary = "read-cold"
+stop = "Every session is read on every rung by every reader; an arm added later is read in a group of its own beside the arms that stand."
+repeats = 1
+seed = 12
+calls_at_once = 10
+
+# A reply the person would follow in one read, by the two readers outside every arm's maker.
+[good_enough]
+measure = "read-cold"
+at_least = 7
+
+# A session is held as the model's own so far: what frames it says so, and that no tool
+# can be called now.
+[frame]
+before = "texts/before.txt"
+after = "texts/after.txt"
+
+[groups]
+bare = [
+  "astra-high-bare",
+  "neon-high-bare",
+  "fable-high-bare",
+  "opus-high-bare",
+]
+guided = [
+  "astra-high-guided",
+  "neon-high-guided",
+  "fable-high-guided",
+  "opus-high-guided",
+]
+edit = [
+  "fable-high-guided",
+  "fable-high-guided-reread",
+  "fable-high-guided-by-fable",
+  "fable-high-guided-by-opus",
+  "fable-high-guided-by-astra",
+  "opus-high-guided",
+  "opus-high-guided-reread",
+  "opus-high-guided-by-astra",
+  "astra-high-guided",
+]
+effort = [
+  "fable-high-guided",
+  "fable-medium-guided",
+  "opus-high-guided",
+  "opus-medium-guided",
+  "astra-high-guided",
+  "astra-medium-guided",
+]
+fable-guards = [
+  "fable-high-bare",
+  "fable-high-guided",
+  "fable-high-standardp",
+  "fable-high-rules",
+  "fable-high-readerj",
+  "fable-high-passage",
+  "fable-high-revise",
+  "fable-high-spoken",
+  "fable-high-makerf",
+  "fable-high-makerf2",
+]
+opus-guards = [
+  "opus-high-bare",
+  "opus-high-guided",
+  "opus-high-standardp",
+  "opus-high-rules",
+  "opus-high-readerj",
+  "opus-high-passage",
+  "opus-high-revise",
+  "opus-high-spoken",
+  "opus-high-makerf",
+  "opus-high-makerf2",
+]
+astra-guards = [
+  "astra-high-bare",
+  "astra-high-guided",
+  "astra-high-standardp",
+  "astra-high-rules",
+  "astra-high-readerj",
+  "astra-high-passage",
+  "astra-high-revise",
+  "astra-high-spoken",
+  "astra-high-makera",
+]
+neon-guards = [
+  "neon-high-bare",
+  "neon-high-guided",
+  "neon-high-standardp",
+  "neon-high-rules",
+  "neon-high-readerj",
+  "neon-high-passage",
+  "neon-high-revise",
+  "neon-high-spoken",
+]
+
+# Whether a small model's rewrite of Fable's draft does what Astra's did: made and read through
+# this tool on 17 December 2026, beside the arms it is weighed against.
+by-haiku = [
+  "fable-high-guided",
+  "fable-high-guided-by-haiku",
+  "fable-high-guided-by-astra",
+  "opus-high-guided",
+]
+
+# A model that arrived after the four, added by following ../new-model.md on 17 December 2026.
+with-haiku = [
+  "haiku-high-guided",
+  "astra-high-guided",
+  "neon-high-guided",
+  "fable-high-guided",
+  "opus-high-guided",
+]
+
+# Words, sentences, lists, seconds and dollars, a warm turn's among them.
+[[measure]]
+name = "counts"
+kind = "counts"
+
+# What got across of where the work stands: a reader holding one piece alone answers what
+# the person most needed to know, by a key the four models each drafted holding the session.
+[[measure]]
+name = "got-across"
+kind = "quiz"
+rungs = ["line", "strip", "look", "first", "status", "report"]
+drafted_by = ["astra", "neon", "fable", "opus"]
+merged_by = "kimi"
+readers = ["kimi"]
+graded_by = "grok"
+effort = "low"
+questions = 8
+
+# What got across of how the thing found or built works, for the two rungs that explain.
+[[measure]]
+name = "understood"
+kind = "quiz"
+rungs = ["explain", "report"]
+drafted_by = ["astra", "neon", "fable", "opus"]
+merged_by = "kimi"
+readers = ["kimi"]
+graded_by = "grok"
+effort = "low"
+questions = 10
+
+# The long rungs, read cold. Four readers decide each pair, but for a reader of a side's own
+# maker; the marks tabled are the two readers' whose makers wrote no arm, so that every arm
+# is marked by the same two.
+[[measure]]
+name = "read-cold"
+kind = "panel"
+rungs = ["status", "decide", "explain", "report"]
+readers = ["kimi", "grok", "neon", "astra"]
+marks_by = ["kimi", "grok"]
+orders = 1
+effort = "medium"
+reader_is = """
+You read what an AI coding session wrote to the person it works for. That person built the \
+system being worked on (developer tooling, Linux desktops, cloud machines, agent harnesses) \
+and knows the field well, but saw nothing the session did: none of its steps, none of the \
+names, labels or numbers it made up along the way. They read once, in the middle of other \
+work, often tired."""
+
+[measure.argued]
+orders = "The ladder this was first run by read each cell once, its letters turned by the reader and the session, and its 3,944 readings are kept; a mirror would double what every later arm costs."
+
+[measure.marks]
+flow = "each sentence leads to the next; it reads as connected speech, not fragments, lists of clipped phrases or a log."
+easy = "after one read the person knows what is being said and could act on it, with no rereading and nothing to look up."
+humane = "it sounds like a thoughtful colleague talking to them, warm and direct, not a report, a form or a machine."
+holds_attention = "nothing makes attention drop: no wall of detail, no hedging, no throat-clearing, no repeating itself; it is as long as what it says needs."
+vernacular = "its words are the ones a practitioner of this field uses for these things, neither coined labels and ids nor stiff or inflated wording."
+
+# The short rungs, each something the person takes in at a glance and may read nothing else.
+[[measure]]
+name = "read-at-a-glance"
+kind = "panel"
+rungs = ["line", "strip", "look", "first"]
+readers = ["kimi", "grok", "neon", "astra"]
+marks_by = ["kimi", "grok"]
+orders = 1
+effort = "medium"
+reader_is = """
+You read what an AI coding session wrote to the person it works for. That person built the \
+system being worked on (developer tooling, Linux desktops, cloud machines, agent harnesses) \
+and knows the field well, but saw nothing the session did: none of its steps, none of the \
+names, labels or numbers it made up along the way. They read once, in the middle of other \
+work, often tired. These are short: something the person takes in at a glance, and may read \
+nothing else."""
+
+[measure.argued]
+orders = "The ladder this was first run by read each cell once, its letters turned by the reader and the session, and its readings are kept; a mirror would double what every later arm costs."
+
+[measure.marks]
+flow = "it reads as something a person would say, not a clipped label or a string of fragments."
+easy = "understood at a glance, with nothing to look up and nothing that needs the rest of the session to mean anything."
+humane = "it sounds like a colleague telling them, not a log line or a form."
+holds_attention = "it leads with what matters most to them, not a detail, and would make them want to know more if there is more."
+vernacular = "the field's own plain words, no coined labels, ids or inflated wording."
+
+# What each reply claims, checked against the session by one judge outside every arm's
+# maker, who holds the session: tabled apart, and only of the four models under the standard.
+[[measure]]
+name = "truth"
+kind = "truth"
+rungs = ["status", "explain", "report"]
+groups = ["guided"]
+readers = ["grok"]
+effort = "medium"

@@ -1,7 +1,8 @@
 """A trial as its folder declares it: its models, arms, items and measures, read and held to.
 
 A trial is a folder of plain files (README.md draws it). Reading one says everything wrong
-with it at once, each with the file and the key, and holds it to the rules a trial keeps unless
+with it at once, each with the file and the key (what is wrong between two files is said by
+trial_held, which reads through this), and holds it to the rules a trial keeps unless
 it argues its way out: a reader is given only the person's line and the pieces, a piece is never
 judged by a reader of its own maker, a pair needs a reader whose maker wrote neither side, every
 panel reading is made in an order and its mirror, a key is drafted by two models, and every
@@ -19,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import trial_work as work
+from trial_prose import CUTS
 from trial_says import BAD_INPUT, NOT_FOUND, FailedError
 
 NAME = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -31,6 +33,8 @@ KINDS = ("counts", "quiz", "panel", "truth", "tests")
 WAYS = ("call", "session")
 # The pseudo-arm a piece really written at the time stands as, beside the arms' own.
 REAL = "real"
+# The group an arm stands in that names none, where `trial.toml` names no groups either.
+EVERY = "all"
 # What a panel's reader may hold by name; anything else it holds is a file under the trial.
 HELD_BY_NAME = ("ask", "context")
 # Where a key may be sent unencrypted: nowhere but this machine.
@@ -41,6 +45,8 @@ SAID_BY_THE_ARM = {"model", "stream", "max_tokens", "max_output_tokens", "maxOut
 ORDERS = 2
 # How many models draft a key, so it's what two agree the reader needs, unless argued.
 DRAFTERS = 2
+# What a panel reads of a piece: what it says, or the change a session left.
+READS = ("text", "patch")
 # Under this many items a result is said to be thin, whatever its interval.
 THIN_ITEMS = 12
 
@@ -199,6 +205,11 @@ class Arm:
     request: dict[str, object] = field(default_factory=dict)
     # A session arm's start script and caps, none for an arm that is one call.
     session: work.Session | None = None
+    # The rungs it makes a piece of, every rung where it names none.
+    rungs: tuple[str, ...] = ()
+    # Of an arm made from another's piece: its instruction is the next turn of the same
+    # call, which holds what its source held and answered the piece.
+    next_turn: bool = False
 
 
 @dataclass(frozen=True)
@@ -224,6 +235,9 @@ class Item:
     # What a session works in and what scores it, none for an item only calls are made of.
     tree: work.Tree | None = None
     tests: work.Tests | None = None
+    # An item whose piece is cut from each arm's piece of another item: that item, and how.
+    cut_from: str = ""
+    cut: str = ""
 
 
 @dataclass(frozen=True)
@@ -253,6 +267,13 @@ class Measure:
     merged_by: str = ""
     graded_by: str = ""
     questions: int = 8
+    # The rungs and the groups it reads, every one where it names none.
+    rungs: tuple[str, ...] = ()
+    groups: tuple[str, ...] = ()
+    # A panel's: the readers whose marks are tabled, every reader where it names none, and
+    # what it reads of a piece.
+    marks_by: tuple[str, ...] = ()
+    reads: str = "text"
 
     def asks(self) -> tuple[str, ...]:
         """Give every model the measure asks anything of."""
@@ -301,6 +322,8 @@ class Trial:
     good: Good | None = None
     # Files of the trial's that hold nothing private, which `trial publish` copies out too.
     public: tuple[str, ...] = ()
+    # The groups `trial.toml` names, each with its arms: none where each arm names its own.
+    grouped: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     @property
     def records(self) -> Path:
@@ -308,11 +331,58 @@ class Trial:
         return self.folder / "records"
 
     def groups(self) -> dict[str, list[str]]:
-        """Give the arms read side by side, by their group, in the arms' own order."""
+        """Give the arms read side by side, by their group.
+
+        As `trial.toml` names them under `[groups]`, where an arm may stand in several; or
+        by the one group each arm names, in the arms' own order.
+        """
+        if self.grouped:
+            return {name: list(arms) for name, arms in self.grouped.items()}
         held: dict[str, list[str]] = {}
         for arm in self.arms.values():
-            held.setdefault(arm.group, []).append(arm.name)
+            held.setdefault(arm.group or EVERY, []).append(arm.name)
         return held
+
+    def makes(self, arm: str, item: str) -> bool:
+        """Say whether an arm makes a piece of an item: it names no rungs, or the item's."""
+        if arm == REAL:
+            return self.items[item].real is not None
+        rungs = self.arms[arm].rungs
+        return not rungs or self.items[item].rung in rungs
+
+    def read_on(self, group: str, item: str) -> bool:
+        """Say whether a group is read on an item: every arm of it makes a piece of it.
+
+        A group one of whose arms leaves a rung out isn't read there at all, since a table
+        of some of its arms would be a table of another group.
+        """
+        return all(self.makes(arm, item) for arm in self.groups()[group])
+
+    def covers(self, measure: Measure, item: str, group: str = "") -> bool:
+        """Say whether a measure reads an item, and a group where one is named.
+
+        A piece cut from another's words holds no change of its own, so nothing that reads
+        a session's tree or its patch reads a cut item.
+        """
+        held = self.items[item]
+        if measure.rungs and held.rung not in measure.rungs:
+            return False
+        if held.cut_from and (measure.kind == "tests" or measure.reads == "patch"):
+            return False
+        return not (group and measure.groups and group not in measure.groups)
+
+    def measured(self, measure: Measure, arm: str, item: str) -> bool:
+        """Say whether a measure reads an arm's piece of an item alone, as a quiz does.
+
+        It does where the arm makes one, the measure reads the item's rung, and the arm
+        stands in a group the measure reads where it names any; a real piece stands in all.
+        """
+        if not (self.covers(measure, item) and self.makes(arm, item)):
+            return False
+        if arm == REAL or not measure.groups:
+            return True
+        groups = self.groups()
+        return any(arm in groups.get(group, ()) for group in measure.groups)
 
     def cells(self) -> dict[tuple[str, str], list[str]]:
         """Give the items of each scenario and rung, in the items' own order."""
@@ -373,6 +443,22 @@ class Trial:
                 "each arm makes one piece of an item, so how far an arm differs from itself "
                 "isn't seen"
             )
+        groups = self.groups()
+        for arm in self.arms:
+            mine = [name for name, arms in groups.items() if arm in arms]
+            unread = sorted(
+                {
+                    self.items[item].rung or "its only rung"
+                    for item in self.items
+                    if self.makes(arm, item)
+                    and not any(self.read_on(group, item) for group in mine)
+                }
+            )
+            if unread:
+                notes.append(
+                    f"arm {arm} makes {', '.join(unread)}, where no group of its is read "
+                    "whole, so no table holds its pieces there"
+                )
         wrote = {maker for arm in self.arms for maker in self.wrote(arm, "")}
         for measure in self.measures.values():
             drafted = {self.models[name].maker for name in measure.drafted_by}
@@ -482,7 +568,7 @@ def _arm(path: Path, folder: Path, wrong: list[str]) -> Arm:
         model=one.text("model"),
         effort=one.text("effort"),
         way=one.text("way", "call"),
-        group=one.text("group", "all"),
+        group=one.text("group", ""),
         system_add=tuple(_file(folder, said, one.where, wrong) for said in one.texts("system_add")),
         ask_add=tuple(_file(folder, said, one.where, wrong) for said in one.texts("ask_add")),
         max_tokens=one.whole("max_tokens", 40000),
@@ -492,6 +578,8 @@ def _arm(path: Path, folder: Path, wrong: list[str]) -> Arm:
         holds_context=one.flag("holds_context", default=False),
         request=one.whole_table("request"),
         session=work.session(one, folder),
+        rungs=one.texts("rungs"),
+        next_turn=one.flag("next_turn", default=False),
     )
     if arm.way not in WAYS or (arm.way == "session") != bool(arm.session):
         wrong.append(f"{one.where}: `way` is call, or session with a `start` and its `[caps]`")
@@ -500,10 +588,15 @@ def _arm(path: Path, folder: Path, wrong: list[str]) -> Arm:
     nested = arm.request.get("generationConfig")
     if SAID_BY_THE_ARM & {*arm.request, *(nested if isinstance(nested, dict) else ())}:
         wrong.append(f"{one.where}: `[request]` can't replace what the record says was asked")
-    if not NAME.fullmatch(arm.group):
+    if arm.group and not NAME.fullmatch(arm.group):
         wrong.append(f"{one.where}: `group` is lower case letters, digits and hyphens")
     if bool(arm.source) != bool(arm.instruction):
         wrong.append(f"{one.where}: an arm made from another names both `from` and `instruction`")
+    if arm.next_turn and (not arm.source or arm.system_add or arm.ask_add or arm.holds_context):
+        wrong.append(
+            f"{one.where}: `next_turn` is of an arm made `from` another, and it holds what "
+            "that arm held: it names no `system_add`, `ask_add` or `holds_context` of its own"
+        )
     one.done()
     return arm
 
@@ -526,7 +619,14 @@ def _item(folder: Path, wrong: list[str]) -> Item:
         else None,
         tree=work.tree(one, folder),
         tests=work.tests(one, folder),
+        cut_from=one.text("cut_from", ""),
+        cut=one.text("cut", ""),
     )
+    if bool(item.cut_from) != bool(item.cut) or (item.cut and item.cut not in CUTS):
+        wrong.append(
+            f"{one.where}: an item cut from another names both `cut_from` and `cut`, which "
+            f"is one of {', '.join(CUTS)}"
+        )
     if not NAME.fullmatch(item.scenario) or (item.rung and not NAME.fullmatch(item.rung)):
         wrong.append(f"{one.where}: a scenario and a rung are lower case letters, digits, hyphens")
     real.done()
@@ -576,6 +676,10 @@ def _measure(one: Sheet, wrong: list[str], argued: list[tuple[str, str, str]]) -
         merged_by=one.text("merged_by", ""),
         graded_by=one.text("graded_by", ""),
         questions=one.whole("questions", 8),
+        rungs=one.texts("rungs"),
+        groups=one.texts("groups"),
+        marks_by=one.texts("marks_by"),
+        reads=one.text("reads", "text"),
     )
     rules = _Rules(f"measure {measure.name}", one.table("argued"), wrong, argued)
     wrong.extend(f"{one.where}: {said}" for said in _misshapen(measure))
@@ -606,6 +710,12 @@ def _misshapen(measure: Measure) -> list[str]:
         wrong.append("a panel says who its reader is and what it marks or checks")
     if measure.kind == "quiz" and not (measure.merged_by and measure.graded_by):
         wrong.append("a quiz says who merges its key and who grades")
+    if measure.kind != "panel" and (measure.marks_by or measure.reads != "text"):
+        wrong.append("only a panel says whose marks are tabled (`marks_by`) or what it `reads`")
+    if measure.reads not in READS:
+        wrong.append(f"`reads` is one of {', '.join(READS)}")
+    if set(measure.marks_by) - set(measure.readers):
+        wrong.append("`marks_by` names readers of the measure's own")
     return wrong
 
 
@@ -624,114 +734,6 @@ def _held_to(measure: Measure, rules: _Rules) -> None:
         rules.left("a run stopped at its cap is scored as if it had finished", "capped_counts")
 
 
-def _makers_held(trial: Trial, wrong: list[str]) -> None:
-    """Hold each measure to having a reader who may judge every piece and decide every pair."""
-    for measure in trial.measures.values():
-        makers = {trial.models[name].maker for name in measure.readers}
-        if measure.kind in {"counts", "tests"} or measure.own_maker_counts:
-            continue
-        every = {maker for arm in trial.arms for maker in trial.wrote(arm, "")}
-        every |= {item.real.maker for item in trial.items.values() if item.real}
-        if measure.graded_by and trial.models[measure.graded_by].maker in every:
-            wrong.append(
-                f"measure {measure.name}: {measure.graded_by} grades every answer and its maker "
-                "wrote a piece; have a model of a maker that wrote none grade"
-            )
-        for group, arms in trial.groups().items():
-            wrote = {maker for arm in arms for maker in trial.wrote(arm, "")}
-            wrote |= {item.real.maker for item in trial.items.values() if item.real}
-            alone = sorted(maker for maker in wrote if not makers - {maker})
-            if alone:
-                wrong.append(
-                    f"measure {measure.name}: every reader is {alone[0]}'s, so nobody may judge "
-                    f"{alone[0]}'s pieces in group {group}; add a reader of another maker"
-                )
-            if measure.kind != "panel" or alone:
-                continue
-            pairs = sorted(
-                f"{one} against {other}"
-                for one in wrote
-                for other in wrote
-                if one < other and not makers - {one, other}
-            )
-            if pairs:
-                wrong.append(
-                    f"measure {measure.name}: no reader may decide {pairs[0]} in group {group}, "
-                    "since each one's maker wrote a side; add a reader of a third maker"
-                )
-
-
-def _names_held(trial: Trial, wrong: list[str]) -> None:
-    """Hold every name one file gives to the file that declares it."""
-    for arm in trial.arms.values():
-        if arm.model and arm.model not in trial.models:
-            wrong.append(f"arm {arm.name}: no model called {arm.model} is declared")
-        if arm.source and arm.source not in trial.arms:
-            wrong.append(f"arm {arm.name}: it is made from {arm.source}, which is no arm")
-        if arm.source and trial.arms.get(arm.source, arm).source:
-            wrong.append(f"arm {arm.name}: it is made from an arm that is itself made from one")
-    for measure in trial.measures.values():
-        wrong.extend(
-            f"measure {measure.name}: no model called {name} is declared"
-            for name in measure.asks()
-            if name not in trial.models
-        )
-        wrong.extend(
-            f"measure {measure.name}: `holds` takes ask, context or a file under the trial, "
-            f"not {held}"
-            for held in measure.holds
-            if held not in HELD_BY_NAME
-            and (
-                Path(held).is_absolute()
-                or ".." in Path(held).parts
-                or not (trial.folder / held).is_file()
-            )
-        )
-        wrong.extend(
-            f"item {item.name}: measure {measure.name} checks a piece against the item's "
-            "`context`, and it has none"
-            for item in trial.items.values()
-            if measure.kind in {"quiz", "truth"} and not item.context
-        )
-    wrong.extend(
-        f"item {item.name}: its real piece names no maker"
-        for item in trial.items.values()
-        if item.real and not item.real.maker
-    )
-    sessions = [arm.name for arm in trial.arms.values() if arm.session]
-    wrong.extend(
-        f"item {item.name}: arm {sessions[0]} is a session, which needs the item's `[tree]`"
-        for item in trial.items.values()
-        if sessions and not item.tree
-    )
-    for measure in trial.measures.values():
-        if measure.kind != "tests":
-            continue
-        if not sessions:
-            wrong.append(f"measure {measure.name}: tests score a session's tree; no arm is one")
-        wrong.extend(
-            f"item {item.name}: measure {measure.name} needs the item's `[tests]`"
-            for item in trial.items.values()
-            if not item.tests
-        )
-    if trial.primary not in trial.measures:
-        wrong.append(f"trial.toml: `primary` names {trial.primary}, which is no measure")
-    _reported_held(trial, wrong)
-
-
-def _reported_held(trial: Trial, wrong: list[str]) -> None:
-    """Hold what a trial says of its report to what it declares: good enough, and public."""
-    judged = trial.measures.get(trial.good.measure) if trial.good else None
-    if trial.good:
-        kind = judged.kind if judged else ""
-        wrong.extend(work.good_wrong(trial.good.measure, kind, trial.good.at_least))
-    wrong.extend(
-        f"trial.toml: `public` names {said}, {why}"
-        for said in trial.public
-        if (why := work.unpublishable(trial, said))
-    )
-
-
 def models_file(folder: Path, said: str | None) -> Path:
     """Give the file of models a trial reads: the one named, its own, or the account's."""
     if said:
@@ -743,8 +745,12 @@ def models_file(folder: Path, said: str | None) -> Path:
     return home / "trial" / "models.toml"
 
 
-def read(folder: Path, models: str | None = None) -> Trial:
-    """Read a trial's folder whole, or fail with everything wrong with it."""
+def declared(folder: Path, models: str | None = None) -> tuple[Trial, list[str]]:
+    """Read each file of a trial's folder, and give the trial with what is wrong inside them.
+
+    What is wrong between the files is trial_held's to say, whose `read` is how a trial is
+    read whole.
+    """
     if not folder.is_dir():
         raise FailedError(NOT_FOUND, f"{folder} isn't a folder", "", "trial new DIR")
     wrong: list[str] = []
@@ -752,6 +758,7 @@ def read(folder: Path, models: str | None = None) -> Trial:
     top = sheet(folder / "trial.toml", wrong)
     frame = top.table("frame")
     good = top.table("good_enough")
+    groups = top.table("groups")
     measures = [_measure(one, wrong, argued) for one in top.tables("measure")]
     arms = [_arm(path, folder, wrong) for path in _named(folder / "arms", ".toml", wrong)]
     items = [_item(path, wrong) for path in _named(folder / "items", "", wrong) if path.is_dir()]
@@ -778,7 +785,9 @@ def read(folder: Path, models: str | None = None) -> Trial:
         ),
         good=Good(good.text("measure"), good.number("at_least")) if good.held else None,
         public=top.texts("public"),
+        grouped={name: groups.texts(name) for name in groups.held},
     )
+    groups.done()
     good.done()
     frame.done()
     top.done()
@@ -788,9 +797,4 @@ def read(folder: Path, models: str | None = None) -> Trial:
         wrong.append(f"{folder}: a trial has at least one arm, one item and one measure")
     if trial.repeats < 1 or trial.calls_at_once < 1:
         wrong.append(f"{top.where}: `repeats` and `calls_at_once` are at least 1")
-    _names_held(trial, wrong)
-    if not wrong:
-        _makers_held(trial, wrong)
-    if wrong:
-        raise UnsoundError(folder, wrong)
-    return trial
+    return trial, wrong

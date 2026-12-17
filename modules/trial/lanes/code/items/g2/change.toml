@@ -1,0 +1,23 @@
+# What scripts/code_change.py reads of this change: where it starts and
+# ends, which of the merge's files are its tests, and how they are run.
+pr = 11787
+parent = "a3362875a8c98cd67d4c49899ba14c14b63ee60b"
+merge = "aa33160ddd2b1d1437e375151adca00cc3407862"
+area = "shell"
+# Whether the merge's tests lie in the tree a session starts in, or are kept from it.
+tests_given = true
+hidden = [
+  "modules/quickshell/tests",
+  "modules/quickshell/checks/sessions.nix",
+  ":(exclude)*.md",
+]
+
+[[scope]]
+kind = "nixcheck"
+cwd = "."
+checks = [
+  "go-to-brings-a-windowless-session-forward",
+  "go-to-ends-in-the-ostiole-used-last",
+  "a-session-is-known-by-its-own-record",
+  "the-launcher-paces-its-refreshes",
+]

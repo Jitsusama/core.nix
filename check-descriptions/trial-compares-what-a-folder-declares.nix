@@ -9,6 +9,12 @@
   caps, scored by hidden tests from its change alone and held back while the machine is
   loaded, sets aside a session that ended badly with what it spent, ends its sessions when
   told to stop, lays a blind set for the person and counts each reader against their picks,
-  says what a good-enough piece costs and who leads, and publishes the report and the
-  declaration with nothing private
+  says what a good-enough piece costs and who leads, publishes the report and the
+  declaration with nothing private, makes an arm's pieces only on its rungs and reads a group
+  only where it is whole, lets an arm stand in several groups the trial names, cuts an item
+  from another's piece by no model, puts a next turn to the call that wrote the piece, prices
+  a piece as a warm turn too, tables the marks of the readers a panel names, shows a panel
+  the change a session left, draws a blind set from the group, rung and arms named, adopts
+  records another program laid in the order they rest on each other, and has each lane say
+  what a machine that holds none of its material is missing, laying nothing
 ''

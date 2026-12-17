@@ -1,0 +1,43 @@
+# Tell a Pi Host Who Is Joined to a Conversation It Holds: pull request 11927 of this repository, as a session is asked for it.
+from = "Pull request 11927 of Jitsusama/core.nix, merged as 08b9c1a0fa; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `mycelium/` (Rust). From `mycelium/`, `cargo test --offline` works; the crate is large, so a first build takes three to six minutes, and `cargo test --offline --lib -- <module>::` or `--test <name>` runs a part.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Tell a Pi Host Who Is Joined to a Conversation It Holds
+
+## Problem
+
+A pi host begins each conversation at its own socket, so no node hears one begin and the book of starts keeps nothing of it. A host that asked who started its hold learned of the hold alone. A conversation therefore had nothing to read, past what its starter handed it, that says whether the person is at it. The node does know one thing of a hosted conversation: the joins said to it. Nothing let the host read that count.
+
+## Solution
+
+When a host names a `conversation` in `StartedOwn` at the worker socket, its node answers `joined`, how many joins of it stand, and `unjoined_since`, when the last left, with the hold the host runs in. Where the node can't count the joins, both keys are left out rather than said as 0. An ask that names none is answered as before, and a node from before this answers every such ask that way.
+
+Only the conversation's host is answered: a presence must say a host holds a session as that conversation, and the asker must prove as that session's host. That is the proof a host's word for its spawner is taken by, moved to one function for both rather than copied, because two copies would come to differ. Every other asker is refused, as is any host on a machine that can't tell a host from a command; those refusals end `; take no count as nobody proved there`.
+
+The proof is one of the node's bounded looks and reads only the sessions whose presence names that conversation. It writes nothing, and no command asks it yet.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `mycelium/src/node/asker/tests/spoken.rs`, `mycelium/src/node/worker/tests/park.rs`, `mycelium/src/node/worker/tests/park/hosted.rs`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0
