@@ -41,6 +41,15 @@
 //! any of the three commits, a count or a main that can't be read,
 //! another check failing at the merge, or the check failing any other
 //! way leaves the head refused as it was (`held.rs`).
+//!
+//! Such a head is told why its own rise wasn't weighed, in a line
+//! before its refusal. The refusal ends with the room origin's main
+//! has and how many lines to fold, which reads as a rise that fitted
+//! no room: a writer who folds, commits and gates again for a main
+//! nix couldn't read in time pays what the ruling was to spare. And
+//! where a build of the weighing was stopped, killed or never begun,
+//! nothing was learnt of the head, so its no is one that is written
+//! over no yes (`ready/stands.rs`).
 
 use std::path::Path;
 
@@ -64,6 +73,10 @@ const WEIGHS: &str = "the merge fails for a held count, so it is built there twi
 /// What is said after the rises of a head that merges over a figure.
 const AFTER: &str = "Main counts over a figure from this merge until a fold or the figure's \
                      keeper brings it back under";
+
+/// How the line opens that says why a head's own rise wasn't weighed.
+const UNWEIGHED: &str = "this head's own rise wasn't weighed against the room at the main its \
+                         gate was joined on";
 
 /// What the check of held counts said at a commit.
 pub(super) struct There<'a> {
@@ -102,9 +115,20 @@ pub(super) enum Judged {
     /// A rise fits no room: what its refusal goes on to say.
     Short(String),
     /// A count, a figure or a main couldn't be read, or the head
-    /// raises nothing: it is refused as it was.
-    Unread,
+    /// raises nothing: it is refused as it was, and this is why its
+    /// rise wasn't weighed.
+    Unread(String),
 }
+
+/// A rise in `name`, held at `figure` at the merge, not weighed by
+/// what the check said at `at`, which is `which` commit, as it is
+/// judged today: a stand-in that says nothing of why.
+fn uncounted(_name: &str, _figure: u64, _which: &str, _at: &str) -> Judged {
+    Judged::Unread(String::new())
+}
+
+/// What the main a head's gate was joined on is called.
+const ITS_JOIN: &str = "the main its gate was joined on";
 
 /// How a head stands whose merge the check fails for a count alone,
 /// saying `at_merge` there, by what the check said at origin's `main`
@@ -118,7 +142,7 @@ pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) 
             .counts(name, held)
             .filter(|(_, mains)| *mains == figure);
         let Some((at_main, _)) = at_main else {
-            return Judged::Unread;
+            return uncounted(name, figure, "origin's main", main.at);
         };
         // A count the head doesn't raise is main's own, over there too.
         let Some(by) = merged.checked_sub(at_main).filter(|by| *by > 0) else {
@@ -128,19 +152,19 @@ pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) 
         // lesser of the rooms at their two mains.
         let mut least: Option<(u64, u64, &str)> = None;
         for join in joins {
-            let Some((counted, joins_figure)) = join.counts(name, held) else {
-                return Judged::Unread;
+            let counts = join
+                .counts(name, held)
+                .filter(|(_, joins)| *joins == figure);
+            let Some((counted, _)) = counts else {
+                return uncounted(name, figure, ITS_JOIN, join.at);
             };
-            if joins_figure != figure {
-                return Judged::Unread;
-            }
             let room = figure.saturating_sub(counted);
             if least.is_none_or(|(least, ..)| room < least) {
                 least = Some((room, counted, join.at));
             }
         }
         let Some((room, counted, at)) = least else {
-            return Judged::Unread;
+            return Judged::Unread(String::new());
         };
         let rise = Rise {
             name,
@@ -153,7 +177,7 @@ pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) 
         if by <= room {
             fits.push(format!(
                 "{opens}, {} over the figure {figure}, and merges all the same: its rise \
-                 fits the room of {room} at {at}, the main its gate was joined on, the \
+                 fits the room of {room} at {at}, {ITS_JOIN}, the \
                  figure less the {counted} counted there",
                 merged.saturating_sub(figure)
             ));
@@ -171,7 +195,7 @@ pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) 
     match (fits.is_empty(), short_of.is_empty()) {
         (_, false) => Judged::Short(short_of.join("; ")),
         (false, true) => Judged::Fits(format!("{}. {AFTER}", fits.join("; "))),
-        (true, true) => Judged::Unread,
+        (true, true) => Judged::Unread(String::new()),
     }
 }
 
@@ -214,10 +238,12 @@ pub(super) struct Asks<'a> {
     pub logged: &'a dyn Fn(&str) -> Option<String>,
     /// The figure a commit's tree holds a count at.
     pub held: Held<'a>,
-    /// The mains the head's gates were joined on, where they are read.
-    pub joined: &'a dyn Fn() -> Option<Vec<String>>,
+    /// The mains the head's gates were joined on, or why none is read.
+    pub joined: &'a dyn Fn() -> Result<Vec<String>, String>,
     /// Says a line to whoever asked.
     pub say: &'a dyn Fn(&str),
+    /// Marks the no in hand as one that learnt nothing of the head.
+    pub unjudged: &'a dyn Fn(),
 }
 
 /// `refused`, the refusal of a head at `lands`, what it lands on
@@ -225,7 +251,8 @@ pub(super) struct Asks<'a> {
 /// what is said beside the yes, where the merge fails for a held
 /// count alone and each rise of the head's own fits the room at the
 /// main its gate was joined on; else ended as [`roomed`] ends it, or
-/// with the room at that main where it is the larger.
+/// with the room at that main where it is the larger. Where the rise
+/// couldn't be weighed against that room, why is said first.
 pub(super) fn fitted_by(
     refused: String,
     (lands, main): (&str, &str),
@@ -240,9 +267,12 @@ pub(super) fn fitted_by(
     let Some(at_main) = mains.as_deref() else {
         return Err(refused);
     };
-    // A head whose gate was joined on origin's main as it stands has
-    // that main's room, which the merge has just been found over.
-    let joins = (asks.joined)().filter(|joins| joins.iter().any(|join| join != main));
+    // As it is weighed today, a stand-in for what says why: nothing
+    // is said of why a rise wasn't weighed, and no no is marked.
+    let _ = (UNWEIGHED, asks.unjudged);
+    let joins = (asks.joined)()
+        .ok()
+        .filter(|joins| joins.iter().any(|join| join != main));
     let Some(joins) = joins else {
         return Err(as_it_was(refused));
     };
@@ -284,7 +314,7 @@ pub(super) fn fitted_by(
             Ok(())
         }
         Judged::Short(told) => Err(format!("{refused}; {told}")),
-        Judged::Unread => Err(as_it_was(refused)),
+        Judged::Unread(_) => Err(as_it_was(refused)),
     }
 }
 
