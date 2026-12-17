@@ -5745,6 +5745,32 @@ ShellRoot {
             heardUnmarked.side === "needs your answer \u00b7 2 choices"
                 && !heardUnmarked.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([heardUnmarked.side, heardUnmarked.drawer().facts]));
+        // One the daemon let go says why it could not be given, in the daemon's own
+        // line (wants/kept.rs's `answerRefused`), at its side and whole in its drawer,
+        // read as lost with a daemon, he would give the same answer to an ask that had
+        // changed under it. It says no "answer again": the row standing is the asking,
+        // and under a why such as its session having ended a press would come back the
+        // same. A line break in the why is said as a space.
+        agents.wants = { WANTB: { answers: twoWays, answeredAt: heardLostAt,
+            answerRefused: "what it asks changed\nafter you answered" } };
+        const heardRefused = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        const heardRefusedFacts = (heardRefused?.drawer().facts ?? [])
+            .map(one => [one.label, one.value]);
+        expect("a session heard again whose answer was let go says why it could not be given",
+            heardRefused !== heardLost
+                && heardRefused.side === "your answer could not be given: what it asks changed"
+                    + " after you answered"
+                && JSON.stringify(heardRefusedFacts.slice(-2)) === JSON.stringify([["Your Answer",
+                    `given ${heardLostSaid} \u00b7 could not be given: what it asks changed after`
+                        + " you answered"], ["Session", "Session B"]])
+                && JSON.stringify(actsOf(heardRefused)) === JSON.stringify(actsOf(heardAsking)),
+            JSON.stringify([heardRefused?.side, heardRefusedFacts, actsOf(heardRefused)]));
+        // A why that is no words is no why: the row reads as an answer lost.
+        agents.wants = { WANTB: { answers: twoWays, answeredAt: heardLostAt,
+            answerRefused: "  " } };
+        const heardWhyless = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        expect("a why of no words reads as an answer lost with its daemon",
+            heardWhyless.side === heardLost.side, String(heardWhyless.side));
         agents.wants = {};
         // Joel's own report: a plain ask's Put It Off names the ask the
         // row shows, and one asked anew makes the row again with it.
@@ -5981,6 +6007,33 @@ ShellRoot {
             valueless.side === "its session isn't heard just now"
                 && !valueless.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([valueless.side, valueless.drawer().facts]));
+        // One the daemon let go while its session is unheard says why it could not be
+        // given, as a heard session's row does, in place of that it was lost.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: lostAt,
+            answerRefused: "it was raised again after your yes, so it is asked again" })];
+        const refusedGone = goneRow();
+        const refusedFacts = (refusedGone?.drawer().facts ?? [])
+            .map(one => [one.label, one.value]);
+        expect("one whose answer was let go says why it could not be given",
+            refusedGone !== lostGone
+                && refusedGone.side === "your answer could not be given: it was raised again"
+                    + " after your yes, so it is asked again"
+                && JSON.stringify(refusedFacts.slice(-2)) === JSON.stringify([["Your Answer",
+                    `given ${lostSaid} \u00b7 could not be given: it was raised again after your`
+                        + " yes, so it is asked again"],
+                    ["Session", "its session isn't heard just now"]])
+                && JSON.stringify(actsOf(refusedGone)) === JSON.stringify(actsOf(gone)),
+            JSON.stringify([refusedGone?.side, refusedFacts, actsOf(refusedGone)]));
+        // A why with a mark that is no time still says why: the drawer says it as the
+        // side does, there being no moment to give.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: "soon",
+            answerRefused: "no reason was given" })];
+        const refusedUnmarked = goneRow();
+        expect("a why whose mark is no time is said all the same, with no moment",
+            refusedUnmarked.side === "your answer could not be given: no reason was given"
+                && refusedUnmarked.drawer().facts.some(one => one.label === "Your Answer"
+                    && one.value === refusedUnmarked.side),
+            JSON.stringify([refusedUnmarked.side, refusedUnmarked.drawer().facts]));
         // One its session holds for its wake says it is parked and that his answer
         // wakes it: at its side, in its drawer, on its words' prompt and on the foot
         // his answer leaves. On its way back it says it is waking. One whose record
