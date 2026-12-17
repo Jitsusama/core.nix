@@ -31,7 +31,9 @@ reader.
   whole, by each word of the command and whichever realm it is held
   in, saying whose the node is and who can ask it; a share, a carry
   and a run in a shape that socket doesn't take refused naming the
-  one call it takes; `said` refused saying where the person's
+  one call it takes, and so a send for a program, for another realm
+  or that only proposes, while a line under a session's name is
+  asked of that socket and refused nothing; `said` refused saying where the person's
   words are read, and `holds kept` where a node's kept holds are;
   each refusal ending 77 with nothing printed; and a session's
   entries asked of the worker socket it was told and printed, said
@@ -592,6 +594,13 @@ reader.
   says each thing a send may; one that names no sayer asking no node
   and ending as a line typed wrongly does; and a program's line,
   naming no sender, with its label as the one key more
+- `sent_on_worker.rs`: `mycelium send --from NAME` as a worker's
+  process with no node's socket, asking the worker socket once for
+  the line as a message the mesh would write, what it answers and
+  asks with it, and printing the node's answer; a node from before
+  it said as that, with who to tell; a refusal failing in the node's
+  words; and a line for a realm the process isn't held in asking
+  that socket nothing and saying why
 - `shared.rs`: a quest shared and waited for, printing one JSON line
   however the wait ends and failing unless the machine holds it
 - `shown.rs`: `mycelium shown` asking the node, by a word of its

@@ -2,6 +2,9 @@
 //! one that took its number since. An end of the hold it runs in, an
 //! end of a hold it names and a watch each refuse a process the node
 //! can't tell from another, as a presence and the socket's reads do.
+//! A line it says from a hold is said as the session a living
+//! connection presents in that hold, and judged as that session's own
+//! message is.
 
 use std::fs;
 use std::sync::Arc;
@@ -11,9 +14,10 @@ use serde_json::{Value, json};
 use super::super::super::Shared;
 use super::super::Holdings;
 use super::leases::refuses;
-use super::reads::{client_with, started, worker_machine};
+use super::reads::{client_with, started, worker_below, worker_machine};
 use super::{Client, presence, said_starting};
 use crate::node::asker::Processes;
+use crate::store::Store as _;
 use crate::store::memory::Memory;
 
 /// What a refusal says of a process that isn't the one that connected.
@@ -389,4 +393,143 @@ async fn a_process_that_took_an_askers_number_reads_no_cells_as_its_own() {
         ],
         "each said once, which way it was among its words, and no hold or number"
     );
+}
+
+/// A line from `from` to a peer by address, stamped now, saying
+/// `intent`, as the command writes one: its id names a process and
+/// a tail the node reads nothing of.
+fn line(from: &str, intent: &str) -> (String, Value) {
+    let now = jiff::Timestamp::now();
+    let id = format!("{}-{from}-4242-ab12cd", now.as_millisecond());
+    let said = json!({
+        "v": 1,
+        "id": id,
+        "at": format!("{now:.3}"),
+        "from": from,
+        "to": ["@P9R1KI"],
+        "text": "merged",
+        "intent": intent,
+        "pid": 4242,
+    });
+    (id, json!({"SendOwn": {"message": said}}))
+}
+
+// A command a session runs is another process than the one that
+// holds its presence, so it had no connection to say a message on,
+// and whatever told a cell its answer had to run where the node is
+// the asker's own. The hold is the kernel's word, as for an end or
+// a park of it, so a process below a hold's program says as the
+// session present in that hold, and as no more than that session
+// may say.
+#[tokio::test]
+async fn a_process_in_a_hold_says_a_line_as_its_holds_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_machine(dir.path(), None);
+    let holdings = Holdings::default();
+    let session = present(&machine, &holdings, "01c3").await;
+
+    // A question that answers one, as a road's line closes its
+    // asker's: what it answers is carried as the session's own is.
+    let answered = "1795000000000-P9R1KI-7-0c0ffee0";
+    let (id, mut saying) = line("7WRKR3", "question");
+    saying["SendOwn"]["message"]["re"] = json!(answered);
+    let (_, sent) = asked(client_with(&machine, &holdings), saying.clone()).await;
+    assert_eq!(
+        (&sent["Ok"]["Sent"]["id"], &sent["Ok"]["Sent"]["from"]),
+        (&json!(id), &json!("7WRKR3")),
+        "it is said as the session its hold presents: {sent}"
+    );
+    assert_eq!(
+        sent["Ok"]["Sent"]["pid"],
+        json!(std::process::id()),
+        "by the process the kernel names, not the id's 4242: {sent}"
+    );
+    let kept = machine.store.message(&id).expect("the line is kept");
+    assert_eq!(
+        (&kept["text"], &kept["to"], &kept["intent"], &kept["re"]),
+        (
+            &json!("merged"),
+            &json!(["@P9R1KI"]),
+            &json!("question"),
+            &json!(answered)
+        ),
+        "as it was said: {kept}"
+    );
+
+    // Judged as the session's own message is: said once, and nothing
+    // a worker's session may not say.
+    let (_, again) = asked(client_with(&machine, &holdings), saying).await;
+    assert!(refuses(&again, "said already"), "said twice: {again}");
+    let (held, holds) = line("7WRKR3", "hold");
+    let (_, refused) = asked(client_with(&machine, &holdings), holds).await;
+    assert!(
+        refuses(&refused, "a worker can't say a hold"),
+        "no more than its session says: {refused}"
+    );
+    assert!(machine.store.message(&held).is_none(), "and none is kept");
+
+    // Asked on the connection that holds the presence, which goes on.
+    let (own, saying) = line("7WRKR3", "fyi");
+    let (session, sent) = asked(session, saying).await;
+    assert_eq!(sent["Ok"]["Sent"]["id"], json!(own), "after a presence");
+    let (_, tidies) = asked(session, json!({"Tidies": {}})).await;
+    assert!(tidies["Ok"]["Tidies"].is_object(), "and goes on: {tidies}");
+}
+
+// The hold proves which session a process may say as, and a name
+// proves nothing: a line under a name the hold's session doesn't
+// answer to is refused, be it another session's here or nobody's.
+#[tokio::test]
+async fn a_line_from_a_hold_under_another_name_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_machine(dir.path(), None);
+    let holdings = Holdings::default();
+    let _session = present(&machine, &holdings, "01c3").await;
+    for another in ["OTHER1", "N0B0DY"] {
+        let (id, saying) = line(another, "fyi");
+        let (_, refused) = asked(client_with(&machine, &holdings), saying).await;
+        assert!(
+            refuses(
+                &refused,
+                &format!("{another} isn't a name of 01c3, present here")
+            ),
+            "said as {another}: {refused}"
+        );
+        assert!(machine.store.message(&id).is_none(), "and none is kept");
+    }
+}
+
+// A process below no hold's program is no session's, whatever name
+// its line bears and whoever is present.
+#[tokio::test]
+async fn a_process_in_no_hold_says_no_line_as_a_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_below(dir.path(), None, None);
+    let holdings = Holdings::default();
+    let _session = present(&machine, &holdings, "01c3").await;
+    let (id, saying) = line("7WRKR3", "fyi");
+    let (_, refused) = asked(client_with(&machine, &holdings), saying).await;
+    assert!(
+        refuses(&refused, "this process runs in no hold here"),
+        "below no hold: {refused}"
+    );
+    assert!(machine.store.message(&id).is_none(), "and none is kept");
+}
+
+// A hold whose session isn't present has nobody to say as: the
+// listing's word of who runs there is a presence kept from before,
+// which no living connection answers for.
+#[tokio::test]
+async fn a_hold_no_session_is_present_in_says_no_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_machine(dir.path(), None);
+    let (id, saying) = line("4UHC5Q", "fyi");
+    let (_, refused) = asked(client_with(&machine, &Holdings::default()), saying).await;
+    assert_eq!(
+        refused,
+        json!({"Err": "skiff holds no session present in 5e551011, so a line from a \
+                       process in it is nobody's: say it once that hold's session is present"}),
+        "nobody present there"
+    );
+    assert!(machine.store.message(&id).is_none(), "and none is kept");
 }

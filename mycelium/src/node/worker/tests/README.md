@@ -18,7 +18,12 @@ area, each a module of `tests.rs` that shares its helpers:
 - `asker.rs`: the process an ask is judged as. An end of the hold it
   runs in, an end of a hold it names and a watch each refuse a process
   the node can't tell from one that took the number of the one that
-  connected, as a presence and the socket's reads do.
+  connected, as a presence and the socket's reads do. A line it says
+  from a hold, on a connection of its own, is said as the session a
+  living connection presents in the hold the kernel shows it below,
+  what it answers carried, and as no more than that session may say;
+  a name that session doesn't answer to, a process in no hold and a
+  hold nobody is present in each say nothing.
 - `beside.rs`: a quest its node's store doesn't hold, read by a
   worker machine's session while the machine the node hangs from
   can't be asked. The node asks the machines beside it that its own
