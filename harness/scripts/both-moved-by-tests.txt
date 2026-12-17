@@ -1,0 +1,55 @@
+# The paths of the package that the tests that reach them speak for
+# where origin's main and a head both moved one and git joins the
+# two: one path a line, under the package (`tests/support/until.ts`,
+# never `harness/tests/support/until.ts`), as git reads a glob
+# pathspec (`*` within a folder, `**` across folders). A line opening
+# with `#` is a comment and a blank line is passed over. A line
+# opening with `/`, `:`, `!` or `^`, or holding `..` as a part, could
+# name a path outside the package: it leaves the whole list unread,
+# and every path both moved that the rules' list doesn't name ends
+# the run as if main kept no list here. The repository's own gate
+# reads this file the same way.
+#
+# A kept run told MERGED=1 (hgate-run.sh) ends 96 where main and a
+# head both moved a path that both-moved-by-rules.txt doesn't give to
+# the rules alone, and the head is gated again at a join. A file
+# among the tests is no path the rules speak for: a helper many tests
+# import, or a test itself, is judged by the tests that load it, and
+# the rules run none of those. So a head that renames one helper's
+# export across many test files stands stale at every landing that
+# writes to one of them. A path named here is passed over by that
+# stop: once main's rules have passed over the join, the run runs on
+# it every test that reaches such a path, the path itself where it is
+# a test (`vitest related`, in the unit and process lanes), and ends
+# as they do. Its result names each such path on a line opening
+# `by-tests `. It leaves no line where a test failed, and none where
+# the tests judged less than they were given: where they found no
+# test, where one they found ran no case (a host's, which such a run
+# has no runtime for), where such a path is itself a test they
+# didn't find (one of the browser's lane), and where both took every
+# such path away. That head is gated again at a join. The line it
+# does leave counts the test files that passed (`tests N rc=0`), and
+# its reader asks that count wherever a path both moved is named
+# here, so this list on a main whose run runs no test lets nothing
+# by.
+#
+# Two kinds of path stay as they were, whatever is named here. A path
+# both-moved-by-rules.txt names is the rules'. And tests/package is
+# given to no test: a rule both moved is a judge two changes wrote,
+# and the rules' list names singly each one it gives up.
+#
+# The list is main's copy, never a head's, and it is one of the judges
+# (judged-by-main.txt names it), so a landing that changes it voids
+# the passes made before it.
+#
+# What may stand here is a file among the tests that a test loads by
+# an import, so that vitest finds the tests it reaches. A file a test
+# reads by its path alone does not: a page, a recording, a list. Nor
+# does a file of the source, which the hosts' tests and the browser's
+# reach too, and a merged run runs neither: two changes to one stay a
+# head gated again at a join.
+
+# The tests, and the helpers and stand-ins they import.
+tests/**/*.ts
+tests/**/*.mts
+tests/**/*.mjs

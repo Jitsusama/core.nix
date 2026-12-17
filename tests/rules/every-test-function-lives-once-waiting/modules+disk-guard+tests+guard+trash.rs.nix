@@ -1,1 +1,1 @@
-{ "modules/disk-guard/tests/guard/trash.rs" = 2; }
+{ "modules/disk-guard/tests/guard/trash.rs" = 1; }

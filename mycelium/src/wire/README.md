@@ -24,6 +24,9 @@ What `../wire.rs` keeps apart from itself for its length:
   as it answers an ask for its business.
 - `by.rs`: who is behind an ask, as the node judges it: the person's
   own login, or an agent by how it is fenced.
+- `carry_asked.rs`: a carry of a machine's one session that a
+  program on the machine that made that one asks, and who asks it:
+  the unit the program runs in, why, and how long its order stands.
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
   its own records, and how long a title a row says.

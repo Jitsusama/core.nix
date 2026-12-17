@@ -10,6 +10,9 @@
 //! with what the file says of them laid over, and so reads late
 //! until the file is written; and a node that starts over what a
 //! killed one left reads the records as the file last said them.
+//! The file is held to a bound: past it the records it says most of
+//! are written whole, most first, where the store holds their
+//! machine's claim and a whole takes enough out of the file.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -21,7 +24,7 @@ use super::held::{MINUTE, kept, kept_sent, now};
 use crate::link::tally::Tally;
 use crate::store::Store;
 use crate::store::folders::Folders;
-use crate::store::folders::together::unwritten_for_here;
+use crate::store::folders::together::{holds_here, unwritten_for_here};
 
 /// A store that writes what moves in its claims together, over
 /// folders of its own, and its claims folder.
@@ -536,5 +539,154 @@ fn a_store_started_over_what_a_killed_one_left_reads_it_as_last_written_out() {
         (text(&claims, "tern.linked").as_str(), held(&started)),
         ("2000", ids),
         "the claim taken has what the file said written into the machine's records"
+    );
+}
+
+/// Has `store` keep `ids` as held back from `machine`, of the
+/// messages of the last hour.
+fn hold_from(store: &Folders, machine: &str, ids: &[String]) {
+    let ids: BTreeSet<String> = ids.iter().cloned().collect();
+    let kept = store.keep_held_back(machine, &ids, now() - 50 * MINUTE);
+    kept.expect("what is held back is kept");
+}
+
+// Each message let go is said in some forty bytes, so ninety of two
+// hundred come to more than three thousand: under what may be said
+// of one record since its whole, and over the thousand the file is
+// held to here. A mark and a tally are said whole each time they
+// move, so a whole of either takes nothing out of the file for
+// longer than a minute, and one message let go is said in less than
+// a whole costs: those stay said, whatever the bound.
+#[test]
+fn a_file_past_its_bound_has_the_record_it_says_most_of_written_whole() {
+    let (dir, store, claims) = together();
+    let _link = linked(&store, "tern");
+    let ids = sent(&store, 200);
+    hold(&store, &ids);
+    store.write_together().expect("written out");
+    let whole = text(&claims, "tern.held");
+    marked_twice(&store, &claims);
+    store.put_tally("tern", &tally(7)).expect("kept");
+    let first = text(&claims, "tern.sent");
+    store.put_tally("tern", &tally(8)).expect("kept again");
+    holds_here(1_000);
+    hold(&store, &ids[90..]);
+    store.write_together().expect("written out again");
+    let bound = text(&claims, "tern.held");
+    assert_ne!(
+        bound, whole,
+        "ninety let go take the file past its bound, so the record is written whole"
+    );
+    assert_eq!(
+        (
+            text(&claims, "tern.linked").as_str(),
+            text(&claims, "tern.sent")
+        ),
+        ("1000", first),
+        "the mark and the tally lie as they were"
+    );
+    let written = text(&claims, "moved.together");
+    assert!(
+        !written.contains("\"tern.held\"") && written.contains("\"tern.sent\""),
+        "so the file says those and nothing of what is held back: {written}"
+    );
+    holds_here(1);
+    hold(&store, &ids[91..]);
+    store.write_together().expect("written out a third time");
+    assert_eq!(
+        text(&claims, "tern.held"),
+        bound,
+        "one more let go is said in too little for a whole, whatever the bound"
+    );
+    let apart = apart(&dir);
+    assert_eq!(
+        (apart.linked_until("tern"), held(&apart)),
+        (Some(2_000), ids[91..].to_vec()),
+        "and a store apart reads the mark and what is held back as last kept"
+    );
+}
+
+// Of tern 190 are let go and of osprey 70: some seven thousand
+// bytes and under three thousand. The file is held to five
+// thousand, which tern's record written whole brings it within.
+#[test]
+fn a_file_past_its_bound_has_no_more_written_whole_than_brings_it_within() {
+    let (dir, store, claims) = together();
+    let _links = (linked(&store, "tern"), linked(&store, "osprey"));
+    let ids = sent(&store, 400);
+    hold(&store, &ids);
+    hold_from(&store, "osprey", &ids[..200]);
+    store.write_together().expect("written out");
+    let wholes = (text(&claims, "tern.held"), text(&claims, "osprey.held"));
+    holds_here(5_000);
+    hold(&store, &ids[190..]);
+    hold_from(&store, "osprey", &ids[70..200]);
+    store.write_together().expect("written out again");
+    assert_ne!(
+        text(&claims, "tern.held"),
+        wholes.0,
+        "the record the file says most of is written whole"
+    );
+    assert_eq!(
+        text(&claims, "osprey.held"),
+        wholes.1,
+        "and the one beside it lies as it was, the file being within its bound"
+    );
+    let written = text(&claims, "moved.together");
+    assert!(
+        written.contains("\"osprey.held\"") && !written.contains("\"tern.held\""),
+        "so the file says what moved of the one alone: {written}"
+    );
+    let apart = apart(&dir);
+    let theirs: Vec<String> = (apart.held_back("osprey", now() - 50 * MINUTE))
+        .into_iter()
+        .collect();
+    assert_eq!(
+        (held(&apart), theirs),
+        (ids[190..].to_vec(), ids[70..200].to_vec()),
+        "and a store apart reads both as last kept"
+    );
+}
+
+// A node that starts writes nothing of a machine until it takes that
+// machine's claim, since a node may stand beside it. The file the
+// one that starts here found says ninety let go of tern, whose claim
+// it holds none of, and it comes to say eighty let go of osprey,
+// which it links: past the bound osprey's record is written whole
+// and tern's stays said.
+#[test]
+fn a_file_past_its_bound_has_no_record_written_of_a_machine_the_store_holds_no_claim_of() {
+    let (dir, store, claims) = together();
+    let _link = linked(&store, "tern");
+    let ids = sent(&store, 200);
+    hold(&store, &ids);
+    store.write_together().expect("written out");
+    let whole = text(&claims, "tern.held");
+    hold(&store, &ids[90..]);
+    store.write_together().expect("written out again");
+    let after = killed(&dir);
+    let claims = after.path().join("claims");
+    let started = apart(&after).writing_together();
+    let _theirs = linked(&started, "osprey");
+    hold_from(&started, "osprey", &ids);
+    started.write_together().expect("written out by the one");
+    let theirs = text(&claims, "osprey.held");
+    holds_here(1_000);
+    hold_from(&started, "osprey", &ids[80..]);
+    started.write_together().expect("written out by it again");
+    assert_ne!(
+        text(&claims, "osprey.held"),
+        theirs,
+        "the record of the machine it links is written whole"
+    );
+    assert_eq!(
+        text(&claims, "tern.held"),
+        whole,
+        "and that of a machine whose claim it holds none of lies as it was"
+    );
+    let written = text(&claims, "moved.together");
+    assert!(
+        written.contains("\"tern.held\"") && !written.contains("\"osprey.held\""),
+        "so the file says of that one what it said: {written}"
     );
 }

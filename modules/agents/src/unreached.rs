@@ -122,6 +122,13 @@ pub fn said(asked: &Value, answered: Value) -> Value {
 /// `told` to keep it with the node's why beside it (`unreached`,
 /// which wants/kept.rs reads and keeps nowhere); else `answered`
 /// itself, said in the journal where it didn't go ([`said`]).
+///
+/// Where the node took it, the loop is told which want of which
+/// session he answered (`Heard::WantTaken`), so the keep says that
+/// want's leaving as answered and not as its session's taking back
+/// (wants/kept/left.rs). Only the node's taking tells it, never a
+/// send alone: one the node never answered may have gone, which is
+/// no word that it did.
 #[must_use]
 pub fn kept(
     wants: &Wants,
@@ -133,6 +140,13 @@ pub fn kept(
     let held =
         why(&answered).and_then(|why| Some((why.to_owned(), wants.answer_told(asked, now)?)));
     let Some((why, (address, mut answer))) = held else {
+        let took = answered.get("error").is_none();
+        let told_of = took.then(|| wants.answer_told(asked, now)).flatten();
+        if let Some((address, answer)) = told_of
+            && let Some(want) = answer["want"].as_str()
+        {
+            let _ = told.send(Heard::WantTaken(address, want.to_owned()));
+        }
         return said(asked, answered);
     };
     answer["unreached"] = json!(why);
@@ -329,6 +343,61 @@ mod tests {
         assert!(
             heard.try_recv().is_err(),
             "the loop was told to keep an answer to an ask nothing holds"
+        );
+    }
+
+    /// The node took a steer: the loop is told which want of which
+    /// session he answered, so the keep says that want's leaving as
+    /// answered and not as its session's taking back. Only the node's
+    /// taking tells it: one never answered may have gone, and one
+    /// refused went nowhere.
+    #[test]
+    fn only_a_steer_the_node_took_tells_the_loop_which_want_he_answered() {
+        let want = json!({"kind": crate::wants::KIND, "address": "SKIFF",
+            "answers": {"want": "which"}});
+        let wants = Wants::default();
+        let _ = wants.hold([&want].into_iter(), 0);
+        let asked = json!({"ask": "answer", "address": "SKIFF", "value": "this", "keyed": true});
+        let told_of = |answered: Value| {
+            let (told, heard) = mpsc::channel();
+            let _ = kept(&wants, &asked, answered, (0, None), &told);
+            let taken = heard.try_iter().filter_map(|said| match said {
+                Heard::WantTaken(address, want) => Some((address, want)),
+                _ => None,
+            });
+            taken.collect::<Vec<_>>()
+        };
+        assert_eq!(
+            told_of(json!({"steered": "SKIFF"})),
+            [("SKIFF".to_owned(), "which".to_owned())],
+            "the loop wasn't told, once, which want the node took his answer to"
+        );
+        for code in [
+            "unanswered",
+            "refused",
+            "unreached",
+            "not-a-steer",
+            "unsteered",
+            "not-an-ask",
+        ] {
+            assert_eq!(
+                told_of(refused(code, "why")),
+                [],
+                "an answer refused as {code} was told as one the node took"
+            );
+        }
+        let unheld = json!({"ask": "answer", "address": "BUOY", "value": "this", "keyed": true});
+        let (told, heard) = mpsc::channel();
+        let _ = kept(
+            &wants,
+            &unheld,
+            json!({"steered": "BUOY"}),
+            (0, None),
+            &told,
+        );
+        assert!(
+            heard.try_recv().is_err(),
+            "an answer to an ask nothing holds was told as one the node took"
         );
     }
 }

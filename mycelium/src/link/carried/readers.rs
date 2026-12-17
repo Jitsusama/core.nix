@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use tokio::sync::mpsc;
 use tokio::task::{AbortHandle, JoinSet};
 
-use super::{Handed, Pieces, RUN_AHEAD, ToLink};
+use super::{Handed, Pieces, RUN_AHEAD, ToLink, moved};
 use crate::lend::Lent;
 use crate::link::Piece;
 use crate::link::starts::Asked;
@@ -87,9 +87,10 @@ impl Readers {
     /// The ask the node handed as `said`, or none where it said of a
     /// lend, a run or a session's entries handed before that it is
     /// let go, which dropping its reader does there, that the asker
-    /// of a run or of entries took a piece, so one more is said, or
-    /// a piece of a fed run's input.
-    pub(super) fn told(&mut self, said: ToLink) -> Option<Handed> {
+    /// of a run or of entries took a piece, so one more is said, a
+    /// piece of a fed run's input, or that its machine moved, which
+    /// wakes the link's end through `woken`.
+    pub(super) fn told(&mut self, said: ToLink, woken: &moved::Woken) -> Option<Handed> {
         match said {
             ToLink::Handed(handed) => return Some(*handed),
             ToLink::Unlend { unlend } => {
@@ -105,6 +106,7 @@ impl Readers {
                 }
             }
             ToLink::Feed { feed, piece } => self.fed(feed, piece),
+            ToLink::MachineMoved { machine_moved } => moved::heard(woken, machine_moved),
         }
         None
     }

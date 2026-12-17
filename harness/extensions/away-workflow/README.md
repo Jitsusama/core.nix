@@ -659,6 +659,27 @@ looks, with how many of them are the session's own (`own`) and how
 many another session of its hypha laid (`others`), so the pairs left
 as two rows can be counted.
 
+A gate's go is one ask too. A call a guard gates lists an approval
+and rings; where that call runs in the background and a reply of its
+session closes on a `Needs you:` line while the approval stands, the
+line is not listed and nothing rings again: on 17 December one go
+rang twice, 96 seconds apart. The line is held: once the approval
+leaves your list, a session that rests, has no command under way and
+has ended no reply since lists it as a question of its own, since
+then, which rings. A reply ended since lets it go, and so does a run
+or a command under way, whose reply says what the session needs by
+then. It is held in the session's file too, listed nowhere, so a
+session that starts after its host ended lists it then. Each
+line left so is written to the session's log (`away-ask-folded`, with
+`go` saying since when the approval stood; `go-asked.ts`). Listed as
+before: a line while a question already stands by itself, a reply
+that answers a line of yours, a line beside a look or a call held for
+your return, and a line whose approval rose only after its reply
+ended. Nothing tells whether the line asks for that go, so a line
+asking something else is listed only once the approval leaves, and
+where a command is under way then, only if the reply of the run its
+end begins closes on it.
+
 On a machine whose launcher reads the look list, what the session
 keeps of its looks follows that list at each reading of it: a look
 gone from it, ended, laid again by another road or asking nothing

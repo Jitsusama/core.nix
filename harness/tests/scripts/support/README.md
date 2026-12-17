@@ -9,7 +9,9 @@ is sent (`gate-there.ts`), the gates' scripts with their word for
 the package's folder as a test needs it (`gate-folder.ts`), what
 merge-gate.sh judges a change against on a main, with the tools it
 looks for installed (`merge-gate-fixture.ts`), a machine kept
-for the gate run, with its stand-ins (`hgate-run.ts`), and a
+for the gate run, with its stand-ins (`hgate-run.ts`), a run of
+it told to weigh what git makes of main and a head
+(`merged-run.ts`), and a
 machine whose list and ref judged-main.sh writes
 (`judged-main.ts`). And the
 cases of pi-machine-ask, which run under each name the program
