@@ -47,15 +47,10 @@ import { GLYPH } from "../render.ts";
 import { type OriginsOwn, repoGate, unearnedStatus } from "../repo-gate.ts";
 import type { AwaitingAsk } from "../runs-yet.ts";
 import { endBranchOf } from "./offer-ends-branch.ts";
+import { gateReads, headMovedWhileGated } from "./offer-gate-reads.ts";
 import { cautioned, confirmWrite } from "./offer-gates.ts";
 import { handOver } from "./offer-handed.ts";
 import type { OfferParams } from "./offer-request.ts";
-import {
-	movedUnder,
-	type Standing,
-	standingYes,
-	yesNotTaken,
-} from "./offer-yes-stands.ts";
 import {
 	type Answer,
 	declined,
@@ -317,7 +312,11 @@ export interface MergeGating {
  * landing while the gate ran is refused here whether or not the backend
  * keeps the guard; but a base that still holds the one the gate read and
  * has moved no path the change moves goes on, said as `moved`, since a
- * busy base otherwise moves under every read (offer-yes-stands.ts). A push during the confirmation that follows is left to
+ * busy base otherwise moves under every read (offer-yes-stands.ts), a
+ * base that moved a path of the change's has the gate read the head
+ * again (offer-gate-reads.ts), and a move that couldn't be read says to
+ * merge again, not to rebase. A push
+ * during the confirmation that follows is left to
  * the backend's guard, which the head is handed to; the base, which no
  * backend guards, is handed back to be read once more after it. A gate
  * whose base is queued has its head read again alone, as `queuedGate`
@@ -402,70 +401,11 @@ async function gated(
 	if (gate.queued) {
 		return await queuedGate(gate, head, base, bound, change, gating, method);
 	}
-	const before = await baseTip(base, gating.cwd, gating.run);
-	if ("unread" in before) {
-		return {
-			refused: `Where ${change.label}'s base is on origin couldn't be read in ${gating.cwd} (${before.unread}), so a merge landing while the gate ran couldn't be told. Not merged; ${before.fix}.`,
-		};
-	}
-	// Read before the gate runs, so a head that already holds its yes
-	// costs no second run of the gate at all.
-	const yes: Standing =
-		own !== undefined
-			? await standingYes({
-					own,
-					command: gate.command,
-					head,
-					base: { name: base, at: before.at },
-					host: bound.provider.id,
-					statuses: bound.provider.changes?.statuses?.bind(
-						bound.provider.changes,
-						change,
-					),
-					run: gating.run,
-				})
-			: { kind: "unnamed" };
-	if (yes.kind === "stands") {
-		return {
-			passed: head,
-			base: { name: base, at: before.at },
-			stood: yes.said,
-		};
-	}
-	const refused = await gateRefusal(gate, head, gating.cwd, gating.run, method);
-	if (refused !== undefined) {
-		return {
-			refused:
-				yes.kind === "not" ? `${yesNotTaken(yes.why)}\n${refused}` : refused,
-		};
-	}
-	const moved = await headMovedWhileGated(head, bound, change);
-	if (moved !== undefined) return { refused: moved };
-	const passed = `The merge gate passed ${head.slice(0, 12)}`;
-	const after = await baseTip(base, gating.cwd, gating.run);
-	if ("unread" in after) {
-		return {
-			refused: `${passed}, but where ${change.label}'s base is on origin couldn't be read again (${after.unread}), so a merge landing while it ran couldn't be ruled out. Not merged; ${after.fix}.`,
-		};
-	}
-	const landsOn = { name: base, at: after.at };
-	if (after.at === before.at) return { passed: head, base: landsOn, ran: gate };
-	const move = `${base} moved on origin from ${before.at.slice(0, 12)} to ${after.at.slice(0, 12)} while the merge gate read ${head.slice(0, 12)}`;
-	const under = await movedUnder(
-		{ cwd: gating.cwd, head, base: landsOn, run: gating.run },
-		before.at,
+	return await gateReads(
+		{ gate, own, head, base, method, cwd: gating.cwd, run: gating.run },
+		bound,
+		change,
 	);
-	if (under !== undefined) {
-		return {
-			refused: `${move}, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`,
-		};
-	}
-	return {
-		passed: head,
-		base: landsOn,
-		ran: gate,
-		moved: `${move}, and moved no path the change moves, so the gate's read stands.`,
-	};
 }
 
 /**
@@ -496,31 +436,6 @@ async function queuedGate(
 }
 
 /**
- * Why the change's head, read again once its gate passed, is not the
- * one the gate read, or nothing when it still is.
- */
-async function headMovedWhileGated(
-	head: string,
-	bound: BoundTarget,
-	change: NonNullable<ReturnType<typeof hostedChange>>,
-): Promise<string | undefined> {
-	const passed = `The merge gate passed ${head.slice(0, 12)}`;
-	let now: string | undefined;
-	try {
-		now = (await bound.proposal())?.headCommit;
-	} catch (error) {
-		return `${passed}, but reading the head of ${change.label} again failed: ${error instanceof Error ? error.message : String(error)}. Not merged; merge again once it can be read.`;
-	}
-	if (!now) {
-		return `${passed}, but the head of ${change.label} couldn't be read again afterwards to show nothing landed while it ran. Not merged.`;
-	}
-	if (now !== head) {
-		return `${change.label} moved to ${now.slice(0, 12)} while its merge gate read ${head.slice(0, 12)}, so what would merge is not what the gate passed. Not merged; merge again to gate the new head.`;
-	}
-	return undefined;
-}
-
-/**
  * Why a merge the person approved is refused now, or nothing: the base
  * is read once more, since a merge landing while they were asked would
  * put a pair nothing built onto it, and no backend guards the base.
@@ -536,7 +451,7 @@ async function baseMovedWhileAsked(
 		return `Where ${change.label}'s base is on origin couldn't be read again after the merge was approved (${now.unread}), so a merge landing meanwhile couldn't be ruled out. Not merged; ${now.fix}.`;
 	}
 	if (now.at === base.at) return undefined;
-	return `${base.name} moved on origin from ${base.at.slice(0, 12)} to ${now.at.slice(0, 12)} while the merge was being approved, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`;
+	return `${base.name} moved on origin from ${base.at.slice(0, 12)} to ${now.at.slice(0, 12)} while the merge was being approved, so what would merge onto it is a pair nothing built. Not merged; merge again as it stands, and the gate reads it against ${base.name} as it stands then.`;
 }
 
 /**

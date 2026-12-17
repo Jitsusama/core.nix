@@ -55,6 +55,21 @@ const fn gated(why: gate::Refused) -> Option<Kind> {
 }
 
 impl<S: Store> End<S> {
+    /// The answer refusing a worker's `ask`: this machine `does` nothing
+    /// for it, such as "starts nothing for".
+    pub(in crate::link) fn refused(&self, ask: u64, does: &str) -> Refused {
+        Refused::Answered(Box::new(Frame::Started {
+            ask,
+            reply: Err(self.does_nothing(does)),
+        }))
+    }
+
+    /// What this machine `does` nothing of for the other end, said as
+    /// that end is refused ([`Self::refused_as`]).
+    pub(in crate::link) fn does_nothing(&self, does: &str) -> String {
+        format!("{} {does} {}", self.here, self.refused_as())
+    }
+
     /// `refused`, why the other end's `frame` isn't taken, as it was
     /// given: counted first where it is an ask this end answers no
     /// because the other is heard as a worker. One refused an end yet

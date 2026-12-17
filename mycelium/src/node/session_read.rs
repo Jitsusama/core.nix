@@ -1,11 +1,12 @@
 //! What the networks read of a session: its record made lean for
 //! them ([`lean`]), whether they read the same of two
-//! ([`reads_the_same`]), and each lean one kept while they do
-//! ([`Leans`]). A model of the cells and the networks is made of
-//! every session a node holds, at each word of any one that the
-//! networks read, and that word changes what they read of that
-//! session alone. So a model is handed what was read of the rest
-//! the last time, and only a session that moved is read anew.
+//! ([`reads_the_same`]), and what each lean one makes kept while
+//! they do ([`Leans`]). A model of the cells and the networks is
+//! made of every session a node holds, at each word of any one that
+//! the networks read, and that word changes what they read of that
+//! session alone. So a model is handed what the rest made the last
+//! time, their cells among it, and only a session that moved is
+//! read and made its cell anew.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -14,7 +15,7 @@ use serde_json::{Map, Value};
 
 use super::json_of;
 use crate::group::Group;
-use crate::networks;
+use crate::networks::{self, OfSession};
 use crate::record::{Doing, Mission, Session, State, Want};
 use crate::wire::Maker;
 
@@ -191,16 +192,17 @@ impl PartialEq for Presence<'_> {
     }
 }
 
-/// What the networks read of each session the last model was made
-/// of, by its id, kept for the next: a node holds each session
-/// shared, and one that says nothing new is the very one it held,
-/// so what was read of it stands with none of it read again. One
-/// lean record is kept for each session the node holds, and those
-/// of sessions no longer among them are let go at each ask.
+/// What each session the last model was made of makes for the
+/// networks ([`OfSession`]), by its id, kept for the next: a node
+/// holds each session shared, and one that says nothing new is the
+/// very one it held, so what was made of it stands with none of it
+/// read again. One is kept for each session the node holds, and
+/// those of sessions no longer among them are let go at each ask.
 #[derive(Default)]
 pub(super) struct Leans(Mutex<Kept>);
 
-/// The lean records kept, and how many times they were asked for.
+/// What the sessions made, kept, and how many times it was asked
+/// for.
 #[derive(Default)]
 struct Kept {
     /// How many times they were asked for.
@@ -209,31 +211,33 @@ struct Kept {
     each: HashMap<String, Lean>,
 }
 
-/// What the networks read of one session.
+/// What one session made for the networks.
 struct Lean {
     /// The session it was read of, as the node held it then.
     of: Arc<Session>,
     /// How it stood then.
     standing: Option<&'static str>,
-    /// What they read of it.
-    read: Arc<Value>,
+    /// What its lean record made: its cell, and what else the
+    /// networks take of it.
+    made: Arc<OfSession>,
     /// The ask it was last handed at.
     asked: u64,
 }
 
 impl Leans {
-    /// What the networks read of each of `sessions` in turn, each
+    /// What each of `sessions` makes for the networks in turn, each
     /// standing as `standing` says of it in the same turn, on the
-    /// node running on `machine` ([`lean`]): the very one read
+    /// node running on `machine` ([`lean`]): the very one made
     /// before of a session that stands as it did and is the very
     /// one held then, or one the networks read the same of
-    /// ([`reads_the_same`]), and one read now of any other.
+    /// ([`reads_the_same`]), and one read and made now of any
+    /// other.
     pub(super) fn of(
         &self,
         sessions: &[Arc<Session>],
         standing: &[Option<&'static str>],
         machine: &str,
-    ) -> Vec<Arc<Value>> {
+    ) -> Vec<Arc<OfSession>> {
         let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         kept.asks += 1;
         let Kept { asks, each } = &mut *kept;
@@ -245,17 +249,17 @@ impl Leans {
                 {
                     was.of = Arc::clone(session);
                     was.asked = *asks;
-                    return Arc::clone(&was.read);
+                    return Arc::clone(&was.made);
                 }
-                let read = Arc::new(lean(session, machine, *standing));
+                let made = Arc::new(OfSession::of(&lean(session, machine, *standing)));
                 let now = Lean {
                     of: Arc::clone(session),
                     standing: *standing,
-                    read: Arc::clone(&read),
+                    made: Arc::clone(&made),
                     asked: *asks,
                 };
                 each.insert(session.id.clone(), now);
-                read
+                made
             })
             .collect();
         each.retain(|_, was| was.asked == *asks);

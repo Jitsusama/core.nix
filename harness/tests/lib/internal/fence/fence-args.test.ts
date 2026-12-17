@@ -765,6 +765,9 @@ describe("the fence's arguments", () => {
 			// Above the Mac grants' hidden folder, still writable for
 			// nix-offload's own records.
 			"/home/someone/.local/state/nix-offload",
+			// Above the kept voices' hidden folder, still writable for the
+			// calls' daemon's own records.
+			"/home/someone/.local/state/call-transcripts",
 		]);
 	});
 
@@ -1400,6 +1403,85 @@ describe("the fence's arguments", () => {
 			fenceRefusesWrite(`${link}/x`, { ...place }),
 			"without a quest, the link's name is the runtime folder's too",
 		).toBe(true);
+	});
+
+	it("leads the TMPDIR link to the quest's temporary folder where those lie apart, kept as its scratch is", () => {
+		// As on a machine whose scratches another account's group writes:
+		// a temporary folder there is refused by what asks who may write it.
+		const scratch = {
+			root: "/store/quest-workspace",
+			own: "/store/quest-workspace/QEST-1",
+		};
+		const temp = {
+			root: "/home/someone/.cache/pi/quest-temp",
+			own: "/home/someone/.cache/pi/quest-temp/QEST-1",
+		};
+		const link = `${place.runtimeDir}/pi-quest-QEST-1`;
+		const at: Parameters<typeof fenceArgs>[0] & { temp: typeof temp } = {
+			...place,
+			scratch,
+			temp,
+		};
+		const given = fenceArgs(at, diskWith(place.home, [".cache"]));
+
+		const made = given.indexOf("--symlink");
+		expect(given.slice(made, made + 3)).toEqual(["--symlink", temp.own, link]);
+		expect(
+			given.filter((arg) => arg === "--symlink"),
+			"one link, and none into the scratch",
+		).toHaveLength(1);
+		const root = given.lastIndexOf(temp.root);
+		const own = given.lastIndexOf(temp.own);
+		expect(given[root - 2], "every quest's is read-only").toBe("--ro-bind");
+		expect(given[own - 2], "the session's own is written").toBe("--bind");
+		expect(
+			root > given.lastIndexOf("/home/someone/.cache"),
+			"bound over the cache's writable bind",
+		).toBe(true);
+		expect(own > root, "the session's own is bound back after").toBe(true);
+
+		expect(
+			fenceRefusesWrite(`${link}/x`, at),
+			"pi's file tools write through the link to the folder it leads to",
+		).toBe(false);
+		expect(
+			fenceRefusesWrite(`${temp.own}/x`, at),
+			"and in that folder by its own name",
+		).toBe(false);
+		expect(
+			fenceRefusesWrite(`${temp.root}/QEST-2/x`, at),
+			"another quest's temporary folder is read-only to them too",
+		).toBe(true);
+		expect(
+			fenceRefusesWrite(`${temp.root}/QEST-3`, at),
+			"and none is made there for a quest that has none",
+		).toBe(true);
+		expect(
+			fenceRefusesWrite(link, at),
+			"the link itself lies in the runtime folder, so it isn't replaced",
+		).toBe(true);
+	});
+
+	it("leads the TMPDIR link into the scratch where the quest has no temporary folder apart", () => {
+		const scratch = {
+			root: "/store/quest-workspace",
+			own: "/store/quest-workspace/QEST-1",
+		};
+		const temp = { root: "/home/someone/.cache/pi/quest-temp" };
+		const at: Parameters<typeof fenceArgs>[0] & { temp: typeof temp } = {
+			...place,
+			scratch,
+			temp,
+		};
+		const given = fenceArgs(at, diskWith(place.home, [".cache"]));
+
+		const made = given.indexOf("--symlink");
+		expect(given.slice(made, made + 3)).toEqual([
+			"--symlink",
+			`${scratch.own}/tmp`,
+			`${place.runtimeDir}/pi-quest-QEST-1`,
+		]);
+		expect(given[given.lastIndexOf(temp.root) - 2]).toBe("--ro-bind");
 	});
 
 	it("keeps every quest's shared folder read-only but the session's own, as its scratches are", () => {

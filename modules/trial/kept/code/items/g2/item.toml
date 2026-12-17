@@ -1,0 +1,47 @@
+# Guard Where His Keys Were at Every Go To: pull request 11787 of this repository, as a session is asked for it.
+from = "Pull request 11787 of Jitsusama/core.nix, merged as aa33160ddd; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/quickshell/` (the desktop shell: QML and JavaScript). Its cases run as flake checks: from the checkout, `ROOM_PLACE=here nix build --no-link -L "path:$PWD#checks.x86_64-linux.<check>"` builds one in about a minute and sees uncommitted files. The checks that run this change's cases are: `go-to-brings-a-windowless-session-forward`, `go-to-ends-in-the-ostiole-used-last`, `a-session-is-known-by-its-own-record`, `the-launcher-paces-its-refreshes`.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Guard Where His Keys Were at Every Go To
+
+## Problem
+
+Every Go To that opens a window focuses it once the compositor lists it, unless the focus moved since the press. Moved was read as the compositor's focused window, which is none while a layer has the keys. A press from the talk line so read the keys going back to the person's window as a move, and the window stayed behind. On an empty workspace that reading is none before and after. A launcher or talk line opened while a window was coming so read as nothing: the window was focused beneath it, and the keys landed there once the layer shut. A Go To through a running ostiole raised it unguarded. Three review rounds found these.
+
+## Solution
+
+The guards on a Go To's focus read where the person's keys were: at a woken session's answer, as the window is listed, and where a running ostiole answers. That is the window they were in, and which of the shell's own layers were taken since and are up still. The launcher's card and the talk line tell the sessions by name as they take the keys and as they leave, since the compositor says the same of a layer and an empty workspace.
+
+- A layer up since before the press, or one that came and went since, moved nothing, so a second press through the launcher brings its window forward.
+- One taken since the press and up still leaves the window where it opened.
+- An ostiole that answers after the keys went is left where it is, a new one opens unfocused, and a press again is the press judged by.
+- A hosted session's own viewer listed meanwhile is left too; one still coming is not guarded.
+- A layer the shell does not count, such as a password ask, is seen only over a window.
+
+Two report lines are new; no other word moves.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/quickshell/checks/sessions.nix`, `modules/quickshell/tests/go-to-cases.js`, `modules/quickshell/tests/pacing.qml`, `modules/quickshell/tests/sessions-go-to-focuses.qml`, `modules/quickshell/tests/sessions-go-to-ostiole.qml`, `modules/quickshell/tests/sessions.qml`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

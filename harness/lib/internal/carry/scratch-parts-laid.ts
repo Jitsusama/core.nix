@@ -3,9 +3,9 @@
  * its session lands, and takes each away once it is laid.
  *
  * A scratch past one archive's bounds comes in parts (scratch-parts.ts),
- * which the node brought to `bulk/<the machine left>/` right in the
- * scratch before it asked any start here, each held to the sum its
- * done file says. That is the node's word and the done file's, and a
+ * which the node brings to `bulk/<the machine left>/` right in the
+ * scratch once the session is started here, each held to the sum
+ * its done file says. That is the node's word and the done file's, and a
  * fenced command of the quest writes that folder too, so neither is
  * taken: each part is opened as a plain file through no link, in a
  * folder that is the scratch's own through no link, and its bytes

@@ -4,7 +4,7 @@
  *
  * The queue runs a heavy git as a `bash -c` line, which the guard lets
  * by as no git of its own, so a guard behind the queue never read a
- * queued push. A sandboxed command could then point a World tree's
+ * queued push. A sandboxed command could then point a Wharf tree's
  * `.git` at a folder of its own and have the push run its settings and
  * hooks outside the sandbox.
  */
@@ -29,8 +29,9 @@ import {
 import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { queueFolder } from "../../../lib/internal/priority/folder.ts";
 import { whatOf } from "../../../lib/internal/priority/queue.ts";
-import { BEFORE_TOLD } from "../../../lib/internal/priority/told-before.ts";
 import { queueHeavyWork } from "../../../lib/internal/priority/turn.ts";
+import { writeOutTells } from "../../../lib/internal/sandbox/index-gitlinks.ts";
+import { PLACE_TOLD } from "../../lib/internal/priority/place-told.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 import {
 	answeredDuring,
@@ -45,14 +46,14 @@ let undo: (() => void) | undefined;
 let savedHome: string | undefined;
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "tree-git-queued-"));
-	// The queue reads World's trees from home, so home is here.
+	// The queue reads Wharf's trees from home, so home is here.
 	savedHome = process.env.HOME;
 	process.env.HOME = root;
 	jobs = join(root, "jobs");
 	mkdirSync(jobs);
 	writeFileSync(join(jobs, "queue.json"), "{}\n");
-	// Named as World's trees are, so the queue takes a push of it.
-	tree = join(root, "world", "trees", "w-main", "src");
+	// Named as Wharf's trees are, so the queue takes a push of it.
+	tree = join(root, "wharf", "trees", "w-main", "src");
 	mkdirSync(tree, { recursive: true });
 	undo = queueHeavyWork({
 		folder: queueFolder(jobs, {
@@ -60,7 +61,7 @@ beforeEach(() => {
 			cgroupOf: () => undefined,
 		}),
 		session: "session-a",
-		told: () => BEFORE_TOLD,
+		told: () => PLACE_TOLD,
 		room: () => ({
 			availableGib: 40,
 			memoryPressure: 0,
@@ -154,42 +155,49 @@ describe("the work tool's git, when the queue takes it", () => {
 		);
 	});
 
-	it("reads a repository's index ahead of the guard's look, off pi's loop", async () => {
-		// Under ~/src, which the fence keeps, so the guard lists its index.
-		const template = await freshRepo("tree-git-queued");
-		mkdirSync(join(root, "src"));
-		const kept = join(realpathSync(join(root, "src")), "r");
-		cpSync(template, kept, { recursive: true });
-		disposeRepo(template);
-		swollenIndex(kept);
-		const slow = slowListing(root, 400);
-		const sandbox = process.env.PI_SANDBOX;
-		process.env.PI_SANDBOX = "fence";
-		try {
-			// Told by the loop itself, which a listing made on it holds for
-			// as long as the listing takes (council 000006 on #2675, F25).
-			const answers = await answeredDuring(
-				() =>
-					treeExecOver(recording().exec, recording().exec)("git", [
-						"-C",
-						kept,
-						"rev-parse",
-						"HEAD",
-					]),
-				slow.listing,
-			);
+	// A large index is read ahead only where a write-out tells, so on a
+	// temp folder that is a tmpfs the look lists it on the loop, as it
+	// is meant to: the test failed there by its folder alone (4VRX1C on
+	// a cloud room, 17 December).
+	it.skipIf(!writeOutTells(tmpdir()))(
+		"reads a repository's index ahead of the guard's look, off pi's loop",
+		async () => {
+			// Under ~/src, which the fence keeps, so the guard lists its index.
+			const template = await freshRepo("tree-git-queued");
+			mkdirSync(join(root, "src"));
+			const kept = join(realpathSync(join(root, "src")), "r");
+			cpSync(template, kept, { recursive: true });
+			disposeRepo(template);
+			swollenIndex(kept);
+			const slow = slowListing(root, 400);
+			const sandbox = process.env.PI_SANDBOX;
+			process.env.PI_SANDBOX = "fence";
+			try {
+				// Told by the loop itself, which a listing made on it holds for
+				// as long as the listing takes (council 000006 on #2675, F25).
+				const answers = await answeredDuring(
+					() =>
+						treeExecOver(recording().exec, recording().exec)("git", [
+							"-C",
+							kept,
+							"rev-parse",
+							"HEAD",
+						]),
+					slow.listing,
+				);
 
-			expect(slow.listings(), "listings made").toBe(1);
-			expect(
-				answers,
-				"times the loop answered while the listing was made",
-			).toBeGreaterThan(0);
-		} finally {
-			slow.restore();
-			if (sandbox === undefined) delete process.env.PI_SANDBOX;
-			else process.env.PI_SANDBOX = sandbox;
-		}
-	});
+				expect(slow.listings(), "listings made").toBe(1);
+				expect(
+					answers,
+					"times the loop answered while the listing was made",
+				).toBeGreaterThan(0);
+			} finally {
+				slow.restore();
+				if (sandbox === undefined) delete process.env.PI_SANDBOX;
+				else process.env.PI_SANDBOX = sandbox;
+			}
+		},
+	);
 
 	// ISXEG8's run on the desktop, 3 December: `work` record's add staged a
 	// repository a strict session had put in its tree.

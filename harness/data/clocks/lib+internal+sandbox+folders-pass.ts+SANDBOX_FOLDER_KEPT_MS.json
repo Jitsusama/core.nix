@@ -1,0 +1,7 @@
+{
+	"name": "SANDBOX_FOLDER_KEPT_MS",
+	"where": "lib/internal/sandbox/folders-pass.ts",
+	"number": 7,
+	"unit": "d",
+	"why": "How long a strict session's temporary folder, or its folder of gcloud's settings, stands after the last change anywhere in it before the hourly sweeper's pass may take it, where no roster holds the session, none of its name is on the mesh and no process stands in it. Seven days, as a host engine's folder and a stored result are kept, so a session resumed within a week finds its temporary files and a machine holds a week of them and no more."
+}

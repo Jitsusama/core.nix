@@ -102,6 +102,111 @@ async fn a_session_that_ran_in_a_cut_tree_is_begun_again_within_the_cut_by_its_k
     );
 }
 
+/// A repository as a start carries one, which a tree is cut of.
+const REPOSITORY: &str = "github.com:owner/skiff";
+
+/// Has `skiff` declare, beside its cut, that it cuts a tree of a
+/// repository by a program at `dir`'s `cut-of`, which is answered.
+fn cuts_repositories(skiff: &Shared<Memory>, dir: &Path) -> PathBuf {
+    let program = dir.join("cut-of");
+    let kept = fs::read(&skiff.declared).expect("what it declares");
+    let mut said: Value = serde_json::from_slice(&kept).expect("JSON");
+    said["trees"]["repository"] = json!(program);
+    fs::write(&skiff.declared, said.to_string()).expect("written");
+    program
+}
+
+// A session that ran in a tree cut of a repository is begun again in
+// that tree as one in a zone's is: its line keeps the name and the
+// repository, under a key of its own beside a zone that is the
+// empty path, and the start goes within the cut by that name and
+// the program the machine declares for a repository, never the one
+// that cuts a zone's.
+#[tokio::test]
+async fn a_session_that_ran_in_a_tree_cut_of_a_repository_is_begun_again_in_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    let cut = cuts_trees(&skiff, dir.path());
+    let program = cuts_repositories(&skiff, dir.path());
+    let as_cut = json!({"name": NAME, "zone": "", "repository": REPOSITORY});
+    let rows = json!({"ran": "fence", "tree": as_cut.clone()});
+    left_by_a_boot(&skiff, dir.path(), "t1", ("s-rows", "ROWS01"), &rows);
+
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    let within = within(&given[0]);
+    let at = within
+        .iter()
+        .position(|word| *word == program.display().to_string())
+        .unwrap_or_else(|| panic!("its start cuts its tree first: {:?}", given[0]));
+    assert_eq!(
+        (within[at + 1].as_str(), within[at + 2].as_str()),
+        (NAME, REPOSITORY),
+        "by the name and the repository its line keeps: {within:?}"
+    );
+    assert!(
+        !within.contains(&cut.display().to_string()),
+        "and not by the program that cuts a zone's: {within:?}"
+    );
+    let tree = format!("{}.tree", given_after(&given[0], "--id"));
+    let kept = dir.path().join("comes-back").join(&tree);
+    let said = fs::read_to_string(&kept).expect("the node keeps the tree with its lines");
+    assert_eq!(
+        serde_json::from_str::<Value>(&said).expect("it is JSON"),
+        as_cut,
+        "so the line of the hold it begins keeps the tree too, as its own said it"
+    );
+}
+
+// What a tree is cut of is given to a program too, so a line is
+// believed of it only as a node here says it: a repository said as
+// a zone, a zone said as a repository, a repository in any
+// spelling but the one a start carries, or one said beside a zone
+// that isn't empty, which is never read as the two joined, begins
+// its session nowhere.
+#[tokio::test]
+async fn a_line_whose_tree_is_cut_of_what_no_node_here_says_so_begins_its_session_nowhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    cuts_trees(&skiff, dir.path());
+    cuts_repositories(&skiff, dir.path());
+    for (id, of) in [
+        ("v1", json!({"zone": REPOSITORY})),
+        ("v2", json!({"zone": "", "repository": ZONE})),
+        (
+            "v3",
+            json!({"zone": "", "repository": "github:Owner/Skiff"}),
+        ),
+        (
+            "v4",
+            json!({"zone": "", "repository": "-x.example:owner/skiff"}),
+        ),
+        ("v5", json!({"zone": ZONE, "repository": REPOSITORY})),
+    ] {
+        let mut tree = of;
+        tree["name"] = json!(NAME);
+        let forged = json!({"ran": "fence", "tree": tree});
+        let session = (&*format!("s-{id}"), "FORG01");
+        left_by_a_boot(&skiff, dir.path(), id, session, &forged);
+    }
+
+    skiff.settle_carries();
+    for id in ["v1", "v2", "v3", "v4", "v5"] {
+        let again = asked(dir.path(), id).await;
+        let why = again["why"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{id} begins: {again}"));
+        assert!(
+            why.contains("a tree whose name, or what it was cut of, no node here gives one"),
+            "{id} is refused for the tree its line names: {why}"
+        );
+    }
+    assert!(
+        !dir.path().join("given").exists(),
+        "and none of them was begun"
+    );
+}
+
 // A kept name is given to a program as the session's account, so a
 // line is believed of its tree only where a node here could have
 // written it: a name not of a sprout's shape, or a zone that is
@@ -134,7 +239,7 @@ async fn a_line_whose_tree_no_node_here_names_begins_its_session_nowhere() {
             .as_str()
             .unwrap_or_else(|| panic!("{id} begins: {again}"));
         assert!(
-            why.contains("a tree whose name or zone no node here gives one"),
+            why.contains("a tree whose name, or what it was cut of, no node here gives one"),
             "{id} is refused for the tree its line names: {why}"
         );
     }
@@ -193,6 +298,77 @@ async fn a_line_marked_as_begun_with_no_tree_is_begun_in_its_folder_within_no_cu
         given[0]
     );
     assert_eq!(given_after(&given[0], "--session"), "s-stood");
+}
+
+// A carry's arrival on a room is cut no tree by this node: its
+// hold's folder is the worker's home and its session stands in a
+// tree its harness cut, so its line keeps none: a hold in the
+// worker's home whose session says a folder under another root.
+// Begun at home, pi finds its log under another
+// folder and asks, of a terminal nobody is at, whether to fork it.
+// Where sessions run as an account of their own the folder a start
+// names is only where that account's program begins, so such a
+// line is begun in the folder its session said.
+#[tokio::test]
+async fn a_line_that_keeps_no_tree_is_begun_where_its_session_stood_on_a_machine_apart() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    let stood = dir.path().join("trees").join("w-sprout-1").join("src");
+    fs::create_dir_all(&stood).expect("the tree it stood in");
+    let arrived = json!({"ran": "fence", "cwd": stood});
+    left_by_a_boot(&skiff, dir.path(), "a1", ("s-arrived", "ARRIV1"), &arrived);
+
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert!(
+        given[0].contains(&stood.display().to_string())
+            && !given[0].contains(&dir.path().join("harbour").display().to_string()),
+        "it is begun where it stood, not in its hold's folder: {:?}",
+        given[0]
+    );
+    assert_eq!(given_after(&given[0], "--session"), "s-arrived");
+}
+
+// And where that folder lies in a tree closed to this node's own
+// account, it is begun nowhere in its place: it waits as closed,
+// and is begun there at the ask after the tree is opened.
+#[tokio::test]
+async fn a_line_that_keeps_no_tree_waits_where_its_sessions_folder_is_closed_to_the_node() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    let top = dir.path().join("trees").join("w-sprout-2");
+    let stood = top.join("src");
+    fs::create_dir_all(&stood).expect("the tree it stood in");
+    let arrived = json!({"ran": "fence", "cwd": stood});
+    left_by_a_boot(&skiff, dir.path(), "a2", ("s-closed", "CLOSD1"), &arrived);
+
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o000)).expect("it is closed");
+    skiff.settle_carries();
+    let again = asked(dir.path(), "a2").await;
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o700)).expect("it is opened");
+    // The system's account enters every folder, so nothing is closed
+    // to a node that runs as it.
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let why = again["why"].as_str().expect("why nothing began is kept");
+    let closed = format!(
+        "skiff{}{}, since its node holds it as account ",
+        enters::CANT_BEGIN_IN,
+        stood.display()
+    );
+    assert!(why.starts_with(&closed), "it is closed to the node: {why}");
+    assert_eq!(again["waits"], json!(1), "it waits to be asked: {why}");
+    let started = dir.path().join("given").exists();
+    assert!(!started, "and nothing is started at home");
+    asked_ago(dir.path(), "a2", 2);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert!(
+        given[0].contains(&stood.display().to_string()),
+        "the look after its wait begins it where it stood: {:?}",
+        given[0]
+    );
 }
 
 // Where the machine cuts no tree now, as one whose declaration
@@ -585,10 +761,10 @@ async fn a_sprout_whose_hold_began_with_no_tree_answers_none_once_its_session_is
     let came = || Started {
         folder: dir.path().to_owned(),
         launched: true,
-        tree: Some(crate::wire::CutTree {
-            name: NAME.to_owned(),
-            zone: PathBuf::from(ZONE),
-        }),
+        tree: Some(crate::wire::CutTree::of_zone(
+            NAME.to_owned(),
+            PathBuf::from(ZONE),
+        )),
         ..Started::held_on(skiff.machine.clone(), "5e55".to_owned(), Vec::new())
     };
     let proved = |came: Started| async {

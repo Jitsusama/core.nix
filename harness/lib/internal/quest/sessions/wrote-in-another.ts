@@ -42,7 +42,7 @@ import {
 import type { QuestSession } from "../../../quest/types.ts";
 import { sessionsDir } from "../../paths.ts";
 import { isRecord } from "../../record.ts";
-import { personSpokeIn, START_HANDED } from "../../session/person-behind.ts";
+import { personWroteIn, START_HANDED } from "../../session/person-behind.ts";
 import { ROLLOVER_RECORD } from "../../session/rollover.ts";
 import { readSeatSessions } from "./seat-sessions.ts";
 import { indexSessionFiles } from "./session-liveness.ts";
@@ -212,7 +212,7 @@ function wroteIn(path: string): boolean | undefined {
 	// No words this process's start was handed are another session's.
 	// Where this session has a node to ask of a start, a log that keeps
 	// no start says nothing by its first line, as its own would not.
-	const wrote = personSpokeIn(entries, []);
+	const wrote = personWroteIn(entries, []);
 	READ.set(path, { bytes, wrote });
 	return wrote;
 }

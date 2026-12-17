@@ -1,0 +1,51 @@
+# Give a Late Fill a Turn of Its Own: pull request 11897 of this repository, as a session is asked for it.
+from = "Pull request 11897 of Jitsusama/core.nix, merged as 29d04fce5f; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/quickshell/` (the desktop shell: QML and JavaScript). Its cases run as flake checks: from the checkout, `ROOM_PLACE=here nix build --no-link -L "path:$PWD#checks.x86_64-linux.<check>"` builds one in about a minute and sees uncommitted files. The checks that run this change's cases are: `the-launcher-paces-its-refreshes`.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Give a Late Fill a Turn of Its Own
+
+## Problem
+
+A launcher opening is drawn from what it kept, then filled once its frame is presented. The fill ran in whatever turn of the shell's event loop brought the presentation.
+
+On 15 Dec a chord opening of its person's was usable only 57 ms in, past the 50 ms bar. Its journal shows why. A line from the node for sessions was heard for 11 ms and the fill ran straight behind it, one turn of 20 ms. The tick that reports the thread free came 37 ms after the one before.
+
+It looks like the line's fault; the line is already rationed. A line behind the opening's work waits, but the fill behind a line waited for nothing.
+
+## Solution
+
+When a frame brings the fill, the launcher now asks the loop's own clock how long the running turn has held the thread. Where it has held at all, 2 ms or more, the fill waits for the loop to turn once, on a timer of no interval. The tick and any key in hand are heard first. The turn the wait ends in is asked the same, and no fill waits past three turns. Where the turn is fresh, or Qt's loop isn't glib's, it runs at once.
+
+The wait is a turn rather than a time, because a time would slow every opening.
+
+- A key, a click or a share never asks: each fills at once itself, and the waiting turn then finds nothing due and says nothing.
+- The next opening lets no waiting turn over: `beginOpening` stops it.
+- A fill that waited says `launcher: the opening's fill waited` as it runs, with the turns, their cost in ms and what the first turn had held.
+
+A fill that alone takes 20 ms, as one into Notices did the same night, is not helped: that is the next change.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/quickshell/checks/core.nix`, `modules/quickshell/tests/loop-turns.qml`, `modules/quickshell/tests/pacing.qml`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

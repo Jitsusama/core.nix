@@ -19,6 +19,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { steerText } from "../../../../extensions/mesh-workflow/steer.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import { sessionsDir } from "../../../../lib/internal/paths.ts";
 import {
@@ -29,6 +30,8 @@ import {
 	ROLLOVER_RECORD,
 	sessionFileName,
 } from "../../../../lib/internal/session/rollover.ts";
+import { steerFrom } from "../../../../lib/mesh/steer.ts";
+import { steerJudged } from "../../../../lib/mesh/steer-vouch.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
@@ -43,6 +46,17 @@ const ANOTHER = "0e9a51c2-77aa-4c1d-9d3e-5b6f2a1c8e04";
 
 /** A line the person writes. */
 const THEIRS = "and mend the far gate too";
+
+/** The line `words` as a session is given it where the person's page said it. */
+function fromTheirPage(words: string): string {
+	const raw = JSON.stringify({ text: words, from: "joel" });
+	const steer = steerFrom(raw, "1-a.json");
+	if (steer === undefined) throw new Error("not a steer");
+	const vouch = { surface: "page", at: 1_797_442_000_000, typed: false };
+	return steerText(steerJudged(steer, { kind: "vouched", vouch }, raw), {
+		busy: false,
+	});
+}
 
 /** What the harness says to a session under its own header. */
 const HARNESS_SAID = automatedText("a peer answered", "the gate is green");
@@ -263,6 +277,20 @@ describe("a cell's hypha the person wrote in another session of", () => {
 
 		expect((await again.retire()).ok, "it was retired").toBe(false);
 		expect(again.row()?.asked).toContain("since you wrote in its session");
+	});
+
+	// A page proves no key of theirs, so its line lets nothing go in
+	// their name: but it may be theirs, and so it holds a close back.
+	it("is held by a line their page said in the other session, which may be theirs", async () => {
+		const { state, row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		logged([HARNESS_SAID, fromTheirPage(THEIRS)]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired over a page's line").toBe(false);
+		expect(state.questStatus).not.toBe("retired");
+		expect(row()?.asked).toContain("since you wrote in its session");
 	});
 });
 

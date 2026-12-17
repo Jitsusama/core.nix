@@ -530,8 +530,8 @@ fn a_ledger_written_whole_while_its_lines_are_read_is_read_again() {
     held.keep().expect("kept");
     drop(held);
     assert!(
-        file_of(dir.path()).with_extension("since").exists(),
-        "the control: the second keep's change stands as a line beside the whole"
+        fs::symlink_metadata(file_of(dir.path()).with_extension("since")).is_ok(),
+        "the control: the second keep's change stands as a line, and not in the whole"
     );
     // So this process parses the whole again.
     lay_anew(dir.path());

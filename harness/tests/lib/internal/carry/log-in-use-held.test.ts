@@ -8,6 +8,7 @@
 import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { currentBootToken } from "../../../../lib/internal/boot-token.ts";
 import {
 	type AskingHere,
 	HOSTED_HERE,
@@ -25,11 +26,9 @@ import {
 	closeRecord,
 	openRecord,
 } from "../../../../lib/internal/quest/sessions/session-registry.ts";
-import {
-	parkedPath,
-	writeParked,
-} from "../../../../lib/internal/session/park.ts";
+import { parkedPath } from "../../../../lib/internal/session/park.ts";
 import { folder, removeAll } from "./support/machines.ts";
+import { parkedHere } from "./support/parked-here.ts";
 
 const made: string[] = [];
 let savedStateHome: string | undefined;
@@ -539,15 +538,7 @@ describe("the looks a rename rests on", () => {
 
 	// A marker outlives the boot that wrote it, and its holder doesn't.
 	it("reads a park marker written before this boot as no park", () => {
-		writeParked({
-			session: SESSION,
-			sessionFile: "/store/its.jsonl",
-			cwd: "/work",
-			addresses: [],
-			parkedAt: NOW.toISOString(),
-			pid: 4242,
-			wake: "/state/wake",
-		});
+		parkedHere(SESSION, NOW);
 		utimesSync(parkedPath(SESSION), 1, 1);
 
 		const held = logInUseAmong(SESSION, [registryWith()], undefined, {
@@ -558,6 +549,26 @@ describe("the looks a rename rests on", () => {
 		expect(held?.why).toBe(
 			machineBooted() === undefined ? PARKED_HERE : undefined,
 		);
+	});
+
+	// A marker names its boot by a token no clock moves, and one that
+	// does is judged by it alone, never by its file's time.
+	it("reads a park marker by the boot it names, whatever its file's time", () => {
+		const now = currentBootToken();
+		const why = () =>
+			logInUseAmong(SESSION, [registryWith()], undefined, {
+				rosters: () => rostersKeep(),
+			})?.why;
+
+		// Another boot's, written this moment: no holder of this boot's,
+		// but where the machine has no token to judge it by.
+		parkedHere(SESSION, NOW, "the-boot-before-this-one");
+		expect(why()).toBe(now === undefined ? PARKED_HERE : undefined);
+
+		// This boot's, its file dated long before the boot began.
+		parkedHere(SESSION, NOW, now ?? "a-boot-none-can-judge");
+		utimesSync(parkedPath(SESSION), 1, 1);
+		expect(why()).toBe(PARKED_HERE);
 	});
 
 	// A record is another tool's to write, or a hand's: a boot that is

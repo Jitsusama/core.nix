@@ -180,10 +180,34 @@ can't read. A worker machine's session asks for a document
 of the worker socket, as `Hyphae` with a quest and a document, and
 is answered the same.
 
+A quest this node's index doesn't hold is asked of other machines at
+this socket for one asker alone: a session in a hold here, as a
+session is on a machine whose node serves no worker socket, a
+person's own machine among them. The ask names a quest, or a
+document of it, with no piece and nobody who asked; the node hangs
+from no machine and a link of its reaches one; and the process that
+asks is judged an agent in a fence looser than the strict one, as
+this socket judges any asker, and runs in one hold the node keeps,
+which it started in no strict fence. The machines its links reach
+are then asked as a worker socket's reader has them asked
+([The Worker Socket](the-worker-socket.md#the-worker-socket),
+`Hyphae`): the same round under the same bounds, remembered the same
+minute where none of them held the quest, and refused in the same
+words. The answer says which machine's copy it is,
+`{"Ok": {"Hypha": {"record", "document", "from"}}}`, `from` the
+machine's name as the link that answered knows it, and left out
+where this node's own index answered. A round may take its ninety
+seconds, so a reader of one quest waits on this socket as long as on
+a worker's. Every other asker is answered by this node's own store
+alone, as it was: a strict session, a process in no hold, the end of
+a link, which names who asked, and the person's own login. Known
+wrong: a person's own shell on such a machine is read its node's own
+index alone.
+
 | `document` | What it says |
 | --- | --- |
 | `{"Said": text}` | the document whole |
-| `{"Kept": "Home"}` | its quest keeps its documents home |
+| `{"Kept": "Home"}` | its hypha keeps its documents home |
 | `{"Kept": "Token"}` | it holds something shaped like a token |
 | `{"Kept": "Long"}` | it is longer than an answer may be |
 | `{"Piece": piece}` | one piece of it, to an ask for a piece |

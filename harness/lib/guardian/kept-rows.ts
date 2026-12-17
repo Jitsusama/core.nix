@@ -60,6 +60,10 @@ export interface KeptRow {
 	readonly typed: boolean;
 	/** Set once they left it on its row: it is kept, and no row stands. */
 	readonly left?: true;
+	/** Set with `left` where a line they typed left it, and no answer on its row. */
+	readonly line?: true;
+	/** What it asks, apart from why, where it is one ask however often tried. */
+	readonly asks?: string;
 	/** What its yes is called. */
 	readonly yes: string;
 	/** What else its yes covers, where it covers more. */
@@ -105,6 +109,7 @@ function rowFrom(data: unknown): KeptRow | undefined {
 	const more = text(data.more);
 	const leave = text(data.leave);
 	const since = text(data.since);
+	const asks = text(data.asks);
 	const { raised } = data;
 	return {
 		key,
@@ -113,6 +118,10 @@ function rowFrom(data: unknown): KeptRow | undefined {
 		// One that doesn't say is taken by a typed yes, as a row is.
 		typed: data.typed !== false,
 		...(data.left === true ? { left: true as const } : {}),
+		...(data.left === true && data.line === true
+			? { line: true as const }
+			: {}),
+		...(asks === undefined ? {} : { asks }),
 		yes,
 		...(more === undefined ? {} : { more }),
 		...(leave === undefined ? {} : { leave }),

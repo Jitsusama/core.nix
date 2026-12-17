@@ -15,7 +15,7 @@ const NOT_FROM_HERE: &str = "is kept here and skiff holds it as its own, so it i
                              from here";
 
 /// What tern's log says of each quest its walk shares, past its id.
-const WALKED: &str = "a quest made here that nothing had shared";
+const WALKED: &str = "a hypha made here that nothing had shared";
 
 /// Skiff's end of a link to tern, a worker skiff made, and tern's
 /// end of it, its walk of the quests made there due at its next

@@ -80,7 +80,7 @@ Singleton {
     property var held: []
     property var lately: []
     // The Meet calls followed, as Meet last said each: { code, granted,
-    // started, people: [{ name, joined, left }] } (src/meet.rs).
+    // started, people: [{ name, joined, left }], unnamed } (src/meet.rs).
     property var calls: []
     // When Google last answered, or null.
     property var heard: null

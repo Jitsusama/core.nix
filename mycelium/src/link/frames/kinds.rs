@@ -14,6 +14,7 @@ use crate::link::{before, path_read, ways};
 use crate::record::Returning;
 use crate::run::fed::Feed;
 use crate::share::exchange::Say;
+use crate::wire::relayed_ended::HoldEnded;
 use crate::wire::{Entered, Ran, Reply, Run, Start};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -73,8 +74,10 @@ pub enum Frame {
         held: Option<String>,
         /// What this end's node says it is stuck on, whole as that
         /// node said it, where it says so, and beside a stub what the
-        /// machine its session lives on said; never a word of the
-        /// session's own, which is why it is no part of `body`. The
+        /// machine its session lives on said. It is a node's word,
+        /// what that node found or what it read the session saying
+        /// of itself, which is why it is no part of `body`, whose
+        /// own key of that name no end reads. The
         /// end that hears it keeps it beside the presence, whole and
         /// unread, and lets it go at a presence that says none
         /// ([`stuck`]). A word of more than 1024 bytes as it is
@@ -194,6 +197,15 @@ pub enum Frame {
         /// refuses for itself.
         #[serde(deserialize_with = "crate::heard::word")]
         arrangement: Value,
+    },
+    /// How holds that the other end's machine's relayed starts began
+    /// on this end's machine ended, as this end's node's book of
+    /// starts says them, for the other end's node, which counted the
+    /// starts. It is owed only an end whose hello says `ended_here`
+    /// ([`Hello::ended_here`]).
+    EndedHere {
+        /// How each hold ended, 64 at the most.
+        ended: Vec<HoldEnded>,
     },
     /// Something said about shared quests.
     Share(Say),
@@ -355,6 +367,26 @@ pub enum Frame {
         /// asking node kept it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
+    },
+    /// Ask the other end's node to regrow a session its machine
+    /// keeps the line of ([`crate::wire::RegrowFor`]), answered once
+    /// by [`Frame::Started`]: the session regrown, or why none was,
+    /// in that node's words. Sent only to an end whose hello says
+    /// `regrows` ([`Hello::regrows`]), over the link between the two
+    /// machines and by no third. An end hands it to its node only
+    /// where something proved which machine the other end is, and
+    /// never for a worker of its own machine.
+    Regrow {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The session, by its id or the address it went by.
+        session: String,
+        /// Who asked this end's node, as that node judged them.
+        by: crate::wire::By,
+        /// The address of the cell that asked, where that node
+        /// proved one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asker: Option<String>,
     },
     /// Ask the other end whether it would let the arrival of a
     /// carried session, as this end's machine would ask it
@@ -541,7 +573,8 @@ pub enum Frame {
     /// the quest by this machine's own marks ([`hyphae::reaches`]), or
     /// is a machine beside this one that the machine that made this
     /// one said was given the quest or reaches it
-    /// ([`hyphae::reaches_beside`]).
+    /// ([`hyphae::reaches_beside`]), or one beside it whose ask names
+    /// a hold this machine's book of starts reads as a worker's.
     ///
     /// [`hyphae`]: crate::link::hyphae
     /// [`hyphae::reaches`]: crate::link::hyphae::reaches
@@ -583,16 +616,33 @@ pub enum Frame {
     },
     /// The sessions of the other end's machine that a viewer on this
     /// end's machine shows now, by their ids: whole each time, in
-    /// place of all this end said before, [`WATCHED_MOST`] at most.
-    /// Said by a worker's end alone, to its home and to a machine
-    /// beside it that it links alike, as its link comes up where
-    /// any is shown and as the set moves, and only to an end that
-    /// said it `watched`.
+    /// place of all this end said before. Said by an end whose node
+    /// a viewer's program told what it shows (`shows`), to each
+    /// machine a session shown runs on: as its link comes up, an
+    /// empty set too, and as the set moves; only to an end whose
+    /// hello says `watched_most`. An end takes as many names as its
+    /// hello says ([`WATCHED_MOST`]) and drops a longer frame whole,
+    /// which is how it is told that more are shown than it takes.
     ///
     /// [`WATCHED_MOST`]: crate::link::presence::told::watched::WATCHED_MOST
     Watched {
         /// The ids of the sessions shown.
         sessions: Vec<String>,
+    },
+    /// The ids of lines the sending end's machine, a worker, kept
+    /// that it heard over another link: its word of what it holds,
+    /// which proves nothing of what a line says. Sent to an end
+    /// that is no worker to it, [`GOT_MOST`] ids a frame at most
+    /// and never none, and only to an end that said it `got`. That
+    /// end sends no copy of a line so named ([`End::hear_got`]);
+    /// it passes over an id longer than 255 bytes and drops a
+    /// frame of more ids whole.
+    ///
+    /// [`GOT_MOST`]: crate::link::messages::sent::got::GOT_MOST
+    /// [`End::hear_got`]: crate::link::End::hear_got
+    Got {
+        /// The ids of the lines kept.
+        ids: Vec<String>,
     },
     /// What the sending end's machine, a room, wants told of an outside
     /// source the other end's machine reads: the units its own cells

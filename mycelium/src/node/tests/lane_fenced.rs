@@ -367,3 +367,53 @@ async fn a_lane_its_node_kept_parked_keeps_its_senses_while_its_hold_is_parked()
         "once the park went and no program presents it, nothing it said stands"
     );
 }
+
+/// Holds `began`, what `node` answered a start, to saying `word` as
+/// the fence its hold began in, the word the node said beside the
+/// hold.
+fn says_the_fence(node: &Shared<Memory>, began: Result<Response, String>, word: &str) {
+    let started = match began {
+        Ok(Response::Started(started)) => started,
+        other => panic!("wanted the start begun: {other:?}"),
+    };
+    let beside = hold::fenced_in(&node.held, &started.held);
+    let answered = serde_json::to_value(&started).expect("an answer writes");
+    assert_eq!(
+        (answered.get("fence"), json!(beside)),
+        (Some(&json!(word)), json!(word)),
+        "wanted the answer to say `{word}`, the fence its node said beside the hold: {answered}"
+    );
+}
+
+// What asks a start learned the fence its hold began in only from
+// what the start declared, which a machine may tighten or refuse. The
+// node that begins the hold says the fence beside it, and says the
+// same word in its answer. A hold begun in no fence says `none`: an
+// answer that leaves the key out is from a node before it, and never
+// says no fence.
+#[tokio::test]
+async fn a_starts_answer_says_the_fence_its_node_said_beside_the_hold() {
+    // In no fence, where sessions run as the node's own account.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut plain, _) = skiff_apart(dir.path(), true);
+    declares_agent_fence(&plain.declared, |_| {});
+    plain.starts_apart = false;
+    plain.launches_as = None;
+    plain.launches_home = None;
+    plain.held = dir.path().join("held");
+    fs::create_dir(&plain.held).expect("its folder of holds");
+    let unfenced = unfenced_pi(vec![Need::Machine("skiff".to_owned())], None);
+    let began = plain.relayed("tern", unfenced).await;
+    says_the_fence(&plain, began, "none");
+
+    // Over a link its key proved, in the agent fence the start
+    // declares; over one no key proved, strict.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut link, fenced) = a_machine_opening_nothing(dir.path());
+    link.held = dir.path().join("held");
+    fs::create_dir(&link.held).expect("its folder of holds");
+    for (proven, word) in [(true, "fence"), (false, "strict")] {
+        let began = link.relayed_over("tern", fenced.clone(), proven).await;
+        says_the_fence(&link, began, word);
+    }
+}

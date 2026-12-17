@@ -211,6 +211,25 @@ describe("the wake a parked session is given at its time", () => {
 		expect(takeWoken(flow, OSPREY, NOON), "no start is its time's").toBe(false);
 	});
 
+	// On a worker machine its node wakes it and writes no note here, so
+	// a start after the time its own will named is read as that wake.
+	it("reads a start on a worker machine after its will's time as its time's, once", () => {
+		keepWill(flow, will(OSPREY, 1));
+
+		expect(takeWoken(flow, OSPREY, NOON), "no note, and no node's").toBe(false);
+		expect(takeWoken(flow, OSPREY, NOON, true), "its node woke it").toBe(true);
+		expect(willOf(flow, OSPREY), "the will is spent").toBeUndefined();
+		expect(takeWoken(flow, OSPREY, NOON, true), "no start after").toBe(false);
+	});
+
+	it("reads a start on a worker machine before its will's time as no wake at its time", () => {
+		keepWill(flow, will(OSPREY, -1));
+
+		expect(takeWoken(flow, OSPREY, NOON, true), "something else woke it").toBe(
+			false,
+		);
+	});
+
 	it("takes no turn for a seat it can't wake, so a telling still has the pace", () => {
 		keepWill(flow, will(OSPREY, 1));
 		parked.set(OSPREY, parkedFor(2, ""));

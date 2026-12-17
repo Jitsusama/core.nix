@@ -19,7 +19,7 @@ use super::*;
 
 /// What a worker machine says of a session that says no quest by a
 /// quest's id.
-const NO_ID: &str = "skiff carries a seat to ease itself only by a quest's id, and this one says \
+const NO_ID: &str = "skiff carries a seat to ease itself only by a hypha's id, and this one says \
                      none, so it is carried nowhere";
 
 /// Skiff over with a session a look may choose

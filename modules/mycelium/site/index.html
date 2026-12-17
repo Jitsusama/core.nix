@@ -70,6 +70,10 @@
     <label class="from" id="sprout-from-line" hidden><input type="checkbox" id="sprout-from" checked><span id="sprout-from-words">From the open cell</span></label>
     <button type="submit" class="go">Start it in the launcher <kbd>Return</kbd></button>
   </form>
+  <form id="talking" class="asking" aria-label="Talk to the open cell" hidden>
+    <label><span class="sr">Your words for it</span><input id="talk" type="text" placeholder="Your words for it" autocomplete="off" enterkeyhint="send"></label>
+    <button type="submit" class="go"><span id="talk-to">Say it</span> <kbd>Return</kbd></button>
+  </form>
   <div id="web" class="web" data-map data-level="cell">
     <canvas id="lines" class="lines" data-lines aria-hidden="true"></canvas>
     <svg id="drawn" class="drawn" role="presentation">
@@ -118,7 +122,7 @@
     <section>
       <h3>On What Is Open</h3>
       <dl>
-        <div><dt><kbd>o</kbd></dt><dd>Talk to the cell in the launcher</dd></div>
+        <div><dt><kbd>t</kbd> <kbd>o</kbd></dt><dd>Talk here, or in the launcher</dd></div>
         <div><dt><kbd>g</kbd></dt><dd>Go to the cell's own window</dd></div>
         <div><dt><kbd>c</kbd></dt><dd>Open its repository in Code</dd></div>
         <div><dt><kbd>s</kbd></dt><dd>Start new work from it</dd></div>

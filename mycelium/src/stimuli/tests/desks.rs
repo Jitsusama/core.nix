@@ -85,7 +85,7 @@ fn a_desk_out_of_shape_leaves_every_source_silent_and_its_line_names_no_login() 
             r#"{"say": ["github"], "desks": [{"quest": "../QEST-20261118-KESTRL",
                     "reason": "review-asked", "by": ["osprey-dev"]}]}"#
                 .to_owned(),
-            "desk 1 names its quest by what is no quest's id".to_owned(),
+            "desk 1 names its hypha by what is no hypha's id".to_owned(),
         ),
         // Words of no quest id's shape, written where the quest
         // goes, which the line doesn't say back.
@@ -93,7 +93,7 @@ fn a_desk_out_of_shape_leaves_every_source_silent_and_its_line_names_no_login() 
             r#"{"say": ["github"], "desks": [{"quest": "osprey dev",
                     "reason": "review-asked", "by": ["wren"]}]}"#
                 .to_owned(),
-            "desk 1 names its quest by what is no quest's id".to_owned(),
+            "desk 1 names its hypha by what is no hypha's id".to_owned(),
         ),
     ] {
         assert_eq!(
@@ -181,7 +181,7 @@ fn a_desk_is_refused_in_the_nodes_own_words_and_never_in_what_it_wrote() {
             table(&format!(
                 r#"[{{"quest": ["wren"], {asked}, "by": ["osprey-dev"]}}]"#
             )),
-            &"desk 1 names its quest by what is no quest's id".to_owned(),
+            &"desk 1 names its hypha by what is no hypha's id".to_owned(),
         ),
     ] {
         assert_eq!(
@@ -240,7 +240,7 @@ fn a_desk_saying_a_field_twice_is_refused_and_a_refusal_says_the_desks_place() {
             table(&format!(
                 r#"{good}, {{"quest": "osprey dev", {asked}, "by": ["wren"]}}"#
             )),
-            "desk 2 names its quest by what is no quest's id",
+            "desk 2 names its hypha by what is no hypha's id",
         ),
     ] {
         assert_eq!(

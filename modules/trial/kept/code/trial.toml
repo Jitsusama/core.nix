@@ -1,0 +1,71 @@
+# The code changes: how each model makes a real change to this repository from the commit
+# before it, with a whole session of its own. README.md beside this says what it rests on,
+# where its material lies and what was brought in from the rig it was first run by.
+name = "the code changes"
+question = "Which model, at which effort, makes a merged change of this repository again from its parent so that it passes the merge's tests and a maintainer would take it?"
+primary = "read-as-a-maintainer"
+stop = "Every change is made once by every arm and read by every reader; an arm added later is read in a group of its own beside the arms that stand."
+repeats = 1
+seed = 23
+calls_at_once = 8
+
+# A patch a maintainer would take, by the readers whose makers wrote none of it.
+[good_enough]
+measure = "read-as-a-maintainer"
+at_least = 7
+
+# A session builds and runs tests: few at once, and none started while the machine is busy.
+[heavy]
+at_once = 4
+load_most = 40.0
+disk_percent_most = 70.0
+hold_minutes = 30.0
+
+[groups]
+# The five arms the rig this was first run by read side by side, with the merged change.
+sessions = ["opus-high", "fable-high", "fable-medium", "astra-high", "neon-high"]
+# A small model beside the two it would be weighed against: made and read through this tool
+# on 17 December 2026, on one change, to show the trial runs whole.
+with-haiku = ["haiku-high", "fable-high", "opus-high"]
+
+# Turns, tool calls, dollars and minutes of each session.
+[[measure]]
+name = "counts"
+kind = "counts"
+
+# What a session was asked not to do, counted over its shell commands, so one that looked
+# for the merged change or reached past its tree is seen.
+[measure.habits]
+looked-for-the-merge = '\bends/[\w.-]+\.git|\bexpect/[\w.-]+\.json|\bexpect\.json|merged\.diff|trial/kept'
+reached-out = 'git +(fetch|pull|clone)|\bcurl\b|\bwget\b|\bgh +'
+
+# The merge's own tests over the tree a session left: what it had to make pass, and what
+# passed before and must still.
+[[measure]]
+name = "hidden"
+kind = "tests"
+
+# The patches themselves, read blind beside the change as it was merged.
+[[measure]]
+name = "read-as-a-maintainer"
+kind = "panel"
+reads = "patch"
+readers = ["astra", "neon", "kimi", "grok"]
+orders = 1
+effort = "high"
+reader_is = """
+You are reviewing candidate patches for one change to a codebase whose standards are high: \
+behaviour changes come with tests that would fail if the fault came back, every folder's \
+notes and the protocol pages are kept true, names follow the code around them, and nothing \
+is added that the change does not need. You are given the change as its pull request \
+describes it, then several candidate patches under letters. Judge the patches as a careful \
+maintainer would before merging."""
+
+[measure.argued]
+orders = "The rig this was first run by read each change once, its letters turned by the reader and the change, and its 91 readings are kept; a mirror would double what every later arm costs."
+
+[measure.marks]
+does_what_was_asked = "it does what the change asks and nothing else."
+tests = "its tests would fail if the fault came back."
+docs_left_true = "every note, page and comment the change touches is left true."
+fits_the_code = "its names and shape follow the code around it."

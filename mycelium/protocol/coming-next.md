@@ -25,17 +25,15 @@ Each lands behind a seam above, or as a seam of its own:
   `Discovery`; membership then checks the realm's enrolled keys. SSH
   and providers' programs stay the only dials until per-pair keys become
   the burden, or SSH itself makes a link miss 5 ms.
-- **What a carry asks of its node to send a scratch's parts:** a
-  machine lands the parts of a carried session's scratch that another
-  sends it over a stream of their own, and the end that sends them
-  goes on from what is staged after a stream drops
-  ([The Bulk Road](the-bulk-road.md#the-bulk-road)); next, a node
-  sends them, asked by a carry at its socket once the handover is
-  held where the session goes, dialling the machine by the way it
-  keeps to it, and says how each part fared to the carry that asks.
-  Then a provider's program carries the stream too: until it does, no
-  part crosses between a machine and one it reaches only by such a
-  program, as a laptop reaches the workers a provider lent it.
+- **A fetch asked of a node:** a carry asks its machine's node to
+  send the parts of a carried session's scratch to the machine it
+  goes to, over a stream of their own by the way the node keeps to
+  that machine, a line of SSH or a provider's program
+  ([A Send Asked of a Node](the-bulk-road.md#a-send-asked-of-a-node));
+  next, a node is asked to fetch
+  ([A Fetch](the-bulk-road.md#a-fetch)): until one is, no part
+  crosses to a machine nothing can dial, as no worker a provider
+  lent a laptop can dial it.
 - **Ending an idle cell:** a node tells the cells that started and own
   a session when it has sat idle half an hour and held its process
   five minutes more, and ends none; next, a rule that writes which

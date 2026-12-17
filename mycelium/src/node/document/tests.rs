@@ -136,7 +136,7 @@ fn only_a_document_its_hypha_names_is_ever_opened() {
     ] {
         assert_eq!(
             asked(&documents, name),
-            Err("the quest's hypha names no such document".to_owned()),
+            Err("the hypha's record names no such document".to_owned()),
             "{name} is no document its hypha names"
         );
     }
@@ -148,14 +148,14 @@ fn only_a_document_its_hypha_names_is_ever_opened() {
     ] {
         assert_eq!(
             documents.got("tern", quest, "README.md"),
-            Err("this node holds no such quest".to_owned()),
+            Err("this node holds no such hypha".to_owned()),
             "{quest} is no quest this node holds"
         );
     }
     let sharing_none = Documents::of(None, Arc::new(Hyphae::at(None)));
     assert_eq!(
         sharing_none.got("tern", KESTRL, "README.md"),
-        Err("this node holds no such quest".to_owned()),
+        Err("this node holds no such hypha".to_owned()),
         "a node that shares no store holds none"
     );
 }
@@ -167,7 +167,7 @@ fn a_document_swapped_for_a_link_or_a_pipe_once_its_hypha_named_it_is_never_open
     let record = Some(&got.record);
     let quest = dir.path().join(KESTRL);
     let plans = quest.join("plans");
-    let gone = Err("the quest's hypha names no such document".to_owned());
+    let gone = Err("the hypha's record names no such document".to_owned());
     write(dir.path(), "elsewhere/PLAN-20261116-HOVERS.md", "elsewhere");
     // A quest in all but where it is, so a link followed to it would
     // be answered with what it holds.
@@ -208,7 +208,7 @@ fn a_document_swapped_for_a_link_or_a_pipe_once_its_hypha_named_it_is_never_open
     symlink(dir.path().join("elsewhere"), &quest).expect("a link");
     assert_eq!(
         found(dir.path(), record, "README.md"),
-        Err("this node holds no such quest".to_owned()),
+        Err("this node holds no such hypha".to_owned()),
         "a quest's folder swapped for a link is no quest"
     );
     // And each name is opened from the folder holding it, as what it is.
@@ -245,12 +245,12 @@ fn a_quest_the_store_holds_is_never_said_to_be_gone_where_the_node_cant_know() {
     // store holds it and the index has no record of it.
     assert_eq!(
         found(dir.path(), None, PLAN),
-        Err("this node's store holds that quest and its index doesn't; ask again".to_owned()),
+        Err("this node's store holds that hypha and its index doesn't; ask again".to_owned()),
         "a quest the index doesn't hold yet isn't said to be gone"
     );
     assert_eq!(
         found(&dir.path().join("nowhere"), None, PLAN),
-        Err("this node holds no such quest".to_owned()),
+        Err("this node holds no such hypha".to_owned()),
         "a store that isn't there holds none, which is a word on what it holds"
     );
     // A name that isn't there is absent, and one that can't be looked
@@ -263,13 +263,13 @@ fn a_quest_the_store_holds_is_never_said_to_be_gone_where_the_node_cant_know() {
     let long = format!("plans/{}.md", "a".repeat(300));
     assert_eq!(
         found(dir.path(), Some(&named(&long)), &long),
-        Err("the quest's hypha names no such document".to_owned()),
+        Err("the hypha's record names no such document".to_owned()),
         "a name too long to be a file's is absent"
     );
     let unasked = "plans/a\u{0}b.md";
     assert_eq!(
         found(dir.path(), Some(&named(unasked)), unasked),
-        Err("the quest store can't be read now; ask again".to_owned()),
+        Err("the store of hyphae can't be read now; ask again".to_owned()),
         "a failure that isn't absence is said as one"
     );
     // The store is there and is no folder, so nothing says what it holds.
@@ -279,13 +279,13 @@ fn a_quest_the_store_holds_is_never_said_to_be_gone_where_the_node_cant_know() {
     let unread = Documents::of(Some(store), index);
     assert_eq!(
         unread.got("tern", KESTRL, PLAN),
-        Err("the quest store can't be read now; ask again".to_owned()),
-        "a store that can't be read isn't said to hold no such quest"
+        Err("the store of hyphae can't be read now; ask again".to_owned()),
+        "a store that can't be read isn't said to hold no such hypha"
     );
     let said = crate::lines::said();
     assert!(
         said.last().is_some_and(|line| line.starts_with(
-            "mycelium: tern asked for a document while the quest store can't be read: "
+            "mycelium: tern asked for a document while the store of hyphae can't be read: "
         )),
         "and the log says why: {said:?}"
     );
@@ -647,7 +647,7 @@ fn the_log_says_who_asked_for_which_and_never_what_it_held_or_what_an_asker_made
             format!(
                 "mycelium: {tern} asked for a document of QEST-20261116-TERNS1, which keeps its documents home"
             ),
-            format!("mycelium: {tern} asked for a quest this node doesn't hold"),
+            format!("mycelium: {tern} asked for a hypha this node doesn't hold"),
         ],
         "each ask is one line of who and which, said once a minute"
     );

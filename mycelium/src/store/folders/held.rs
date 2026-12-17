@@ -133,6 +133,10 @@ impl Folders {
             Standing::Unlisted(stands) => {
                 let hour = serde_json::to_value(stands.naming(ids, since));
                 let hour = hour.map_err(io::Error::other)?;
+                // Whole, and nothing held of it in memory: it stands
+                // for the keep that can read it.
+                self.held_keeps.unmade(name);
+                self.together.unsay(&format!("{name}.held"));
                 return write_whole(&self.claims, &format!("{name}.held"), &hour);
             }
         };
@@ -162,6 +166,11 @@ impl Folders {
             );
         }
         let (hour, older) = Hour::of(at, &listed, ids, since);
+        if self.under_claim(name) {
+            self.keep_pair(name, hour, older);
+            self.write_due();
+            return Ok(());
+        }
         if self.held_keeps.moved(name, &older, since) {
             let file = format!("{name}{HELD_LONG}");
             write_whole(&self.claims, &file, &Value::from(older.clone()))?;
@@ -299,7 +308,7 @@ impl Folders {
     /// ([`fails_for_the_file`]), since only writing it again mends
     /// either.
     fn held_before_its_hour(&self, name: &str) -> io::Result<Vec<String>> {
-        match read_plain(&self.claims.join(format!("{name}{HELD_LONG}"))) {
+        match self.now_of(&format!("{name}{HELD_LONG}")) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
             Err(error) => Err(error),
             Ok(text) => serde_json::from_slice(&text).map_err(|error| {
@@ -313,7 +322,7 @@ impl Folders {
     /// since `since`, or why it wasn't read whole: none where none
     /// was written.
     fn held_record(&self, name: &str, since: i64) -> Result<BTreeSet<String>, Unread> {
-        let text = match read_plain(&self.claims.join(format!("{name}.held"))) {
+        let text = match self.now_of(&format!("{name}.held")) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
             Err(error) if fails_for_the_file(&error) => {
                 return Err(Unread::Record(error.to_string()));

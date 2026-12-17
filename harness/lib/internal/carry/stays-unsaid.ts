@@ -57,6 +57,7 @@ import {
 } from "./room-git.ts";
 import { headOf } from "./stays-here.ts";
 import {
+	type ScratchOf,
 	type ScratchThere,
 	type ScratchUnlisted,
 	scratchIn,
@@ -165,10 +166,11 @@ export interface Leaving {
 	readonly folder: string;
 	/** How many facts are remembered in a folder under no quest. */
 	readonly loose: (folder: string) => Promise<number>;
-	/** Its quest and that quest's scratch folder here, where it has one. */
-	readonly scratch?:
-		| { readonly quest: string; readonly folder: string }
-		| undefined;
+	/**
+	 * Its quest and that quest's scratch folder here, where it has one,
+	 * with its temporary folder where that lies apart.
+	 */
+	readonly scratch?: ScratchOf | undefined;
 }
 
 /** Why nothing git ignores is listed of a checkout only a run inside its session's fence reads. */
@@ -319,6 +321,7 @@ export async function whatStaysUnsaid(
 						leaving.scratch.folder,
 						leaving.scratch.quest,
 						leaving.trees,
+						leaving.scratch.temp,
 					),
 	});
 }
@@ -499,8 +502,23 @@ function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 					`${counted(scratch.tmp, "entry", "entries")} in its tmp/, the TMPDIR of its commands`,
 				]
 			: []),
+		...apartSaid(scratch.apart),
 	];
 	return [`- ${whose}, outside its handover: ${parts.join("; and ")}`];
+}
+
+/**
+ * What the quest's temporary folder holds where it lies apart from the
+ * scratch, named by where it is since the scratch's path doesn't say.
+ */
+function apartSaid(apart: ScratchThere["apart"]): string[] {
+	if (apart === undefined) return [];
+	const where = `${codesShown(apart.folder)}, the TMPDIR of its commands`;
+	return [
+		apart.held === undefined
+			? `what is in ${where}, which couldn't be listed`
+			: `${counted(apart.held, "entry", "entries")} in ${where}`,
+	];
 }
 
 /** The line for the facts under no quest, where any stay or went uncounted. */

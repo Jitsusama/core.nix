@@ -13,7 +13,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { wroteInAnother } from "../../../lib/internal/quest/sessions/wrote-in-another.ts";
-import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
+import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { logOf } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
 import { currentSessionId } from "../verbs/shared.ts";
@@ -27,7 +27,7 @@ import { currentSessionId } from "../verbs/shared.ts";
  * none holds a line of theirs. The other sessions' logs are read
  * only where its own holds none. Where `onIt` is false the session
  * is none of the hypha's own, as one that closes it by id is
- * (../endings/held-by-id.ts): its log is then no log of the hypha's
+ * (./held-by-id.ts): its log is then no log of the hypha's
  * and is read only where the hypha's record lists it, with the rest.
  */
 export function wroteOnHypha(
@@ -36,7 +36,7 @@ export function wroteOnHypha(
 	session: ExtensionContext,
 	onIt: boolean,
 ): "wrote" | "unread" | undefined {
-	if (onIt && personSpokeIn(logOf(session))) return "wrote";
+	if (onIt && personWroteIn(logOf(session))) return "wrote";
 	if (!state.questDir) return undefined;
 	const listed =
 		discoverQuests(state.questsRoot).index.quests.get(quest)?.doc.frontMatter

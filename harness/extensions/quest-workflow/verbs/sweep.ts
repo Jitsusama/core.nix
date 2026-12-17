@@ -3,7 +3,7 @@
  * seals the records, a conclude holds each to the record audit, and
  * each one's scratch goes, said in full since `undo` never brings it
  * back. A quest held for the person's word is left open, as a close
- * by its own session leaves it (../endings/held-by-id.ts).
+ * by its own session leaves it (../sessions/held-by-id.ts).
  */
 
 import { existsSync } from "node:fs";
@@ -17,9 +17,9 @@ import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scrat
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
-import type { HeldForWord } from "../endings/held-by-id.ts";
 import { wakeSealedQuestParks } from "../ends-with-quest.ts";
 import { recordBreakage } from "../record-watch.ts";
+import type { HeldForWord } from "../sessions/held-by-id.ts";
 import type { QuestState } from "../state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
 import { scratchLeftElsewhere, scratchRemoved } from "./scratch-removal.ts";
@@ -91,7 +91,7 @@ async function sweepRecords(
 	const sweeping = targets.filter((id) => !heldIds.has(id));
 	if (held.length > 0 && sweeping.length === 0) {
 		return refuse(
-			`No record in the batch is whole yet, so nothing was concluded. Put these right first:\n${describeHeld(held)}`,
+			`No record in the batch is whole yet, so nothing was autolysed. Put these right first:\n${describeHeld(held)}`,
 		);
 	}
 	const swept = bulkConcludeOrRetire(state, action, {

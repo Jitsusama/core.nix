@@ -1,0 +1,53 @@
+# Say a Disk No Guard Measures as Held: pull request 11938 of this repository, as a session is asked for it.
+from = "Pull request 11938 of Jitsusama/core.nix, merged as 2de8381a53; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/quickshell/` (the desktop shell: QML and JavaScript). Its cases run as flake checks: from the checkout, `ROOM_PLACE=here nix build --no-link -L "path:$PWD#checks.x86_64-linux.<check>"` builds one in about a minute and sees uncommitted files. The checks that run this change's cases are: `the-disk-piece-reads-the-guards`, `the-disk-piece-says-a-writer-as-the-guard-does`, `the-machine-answers-from-its-daemon`, `a-piece-says-all-it-knows`.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Say a Disk No Guard Measures as Held
+
+## Problem
+
+A disk guard that can't measure a disk keeps its figures as they were last measured. The bar's disk row knows this and says such a disk unmeasured.
+
+The launcher's Disk place did not ask the row. It read the guard's figures itself, so a disk unmeasured for two days showed its two-day-old room as free now, with what the guard was doing there, though a guard makes no pass on a disk it can't measure.
+
+Where one guard had gone quiet and the other couldn't measure, the quiet guard's last time to full showed too, in the place and in the row's drawer.
+
+Its person could read a full disk as having room.
+
+## Solution
+
+The Disk place now asks the bar's disk piece what to say of each disk, so the place and the row say one figure. For a disk a guard measures now, nothing reads differently.
+
+A disk the row says unmeasured reads `unmeasured, 8.59 GB free 2 days ago` beside it, or `unmeasured, last 8.59 GB free` where its own guard gives no time. The place's headline names the disk and says the same. It counts as unmeasured only once a guard's word of it is a minute old, the row's rule.
+
+- A disk no guard measures now, a quiet guard's included, says nothing of a pass or a time to full, in the place or the row's drawer.
+- Over a quiet guard's figures, the drawer's sentence is the guard's whose word holds the disk.
+- The place is asked again as the minute turns, so it turns with the row.
+
+Inside that first minute, and for a quiet guard with no word, the room still reads as it last stood.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/quickshell/tests/disk-words.qml`, `modules/quickshell/tests/disk.qml`, `modules/quickshell/tests/machine.qml`, `modules/quickshell/tests/piece-drawers.qml`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

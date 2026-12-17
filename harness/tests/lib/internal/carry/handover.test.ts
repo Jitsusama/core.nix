@@ -194,6 +194,7 @@ describe("a handover", () => {
 
 	it("trusts nothing in another machine's done file that could reach elsewhere", () => {
 		const tree = handover.trees[0];
+		const HEX = "1".repeat(40);
 		for (const [why, said] of [
 			["a path climbing out", { ...handover, cwd: "~/../etc" }],
 			["a relative path", { ...handover, cwd: "src/app" }],
@@ -213,6 +214,24 @@ describe("a handover", () => {
 				"a head that isn't a commit",
 				{ ...handover, trees: [{ ...tree, head: "HEAD~1" }] },
 			],
+			...(
+				[
+					["git reads as two", { branches: [{ branch: "a b", head: HEX }] }],
+					["climbs out", { branches: [{ branch: "a/../b", head: HEX }] }],
+					["holds a NUL", { branches: [{ branch: "a\u0000b", head: HEX }] }],
+					[
+						"stands at no commit",
+						{ branches: [{ branch: "b", head: "HEAD" }] },
+					],
+					["come in another folder", { branches: [], bundle: "../x.bundle" }],
+				] as const
+			).map(
+				([what, others]) =>
+					[
+						`other branches of which one ${what}`,
+						{ ...handover, trees: [{ ...tree, others }] },
+					] as const,
+			),
 			["no trees", { ...handover, trees: undefined }],
 			["a fence no harness names", { ...handover, fence: "loose" }],
 			["notes that aren't a list", { ...handover, notes: "remember" }],

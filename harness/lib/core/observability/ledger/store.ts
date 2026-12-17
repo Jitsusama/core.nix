@@ -33,6 +33,7 @@ import {
 	verifierOutcomes,
 } from "./reports.ts";
 import { FACT_COLUMNS, FILL_FACTS, INSERT_TURN, shapeLedger } from "./shape.ts";
+import { type ShedMarks, shedMarks } from "./shed.ts";
 import { type LedgerPages, LOG_BYTES } from "./shrink.ts";
 import type {
 	CallScope,
@@ -61,6 +62,13 @@ export {
 	openLedgerReader,
 } from "./reader.ts";
 export type { CostDimension, CostSlice, LedgerTotal } from "./reports.ts";
+export {
+	oldRows,
+	type ShedMarks,
+	type ShedTable,
+	type ShedTableName,
+	shedLedger,
+} from "./shed.ts";
 export {
 	type LedgerPages,
 	SHRINK_STOPPED,
@@ -138,6 +146,12 @@ export interface TurnStore {
 	 * back to the disk (shrink.ts).
 	 */
 	pages(): Promise<LedgerPages>;
+	/**
+	 * The times before which a shedding took rows (shed.ts): none
+	 * where nothing was shed. A report over calls or turns says them,
+	 * since it holds nothing older.
+	 */
+	shedMarks(): Promise<ShedMarks>;
 	close(): Promise<void>;
 }
 
@@ -663,6 +677,10 @@ class SqliteTurnStore implements TurnStore {
 					.catch(() => undefined);
 		}
 		return (await free()) - before;
+	}
+
+	async shedMarks(): Promise<ShedMarks> {
+		return await shedMarks(this.db);
 	}
 
 	async pages(): Promise<LedgerPages> {

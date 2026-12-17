@@ -96,7 +96,7 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
 mod by_rules;
-mod join;
+pub(in crate::ready) mod join;
 pub mod merged;
 pub mod met;
 mod stacked;
@@ -434,6 +434,23 @@ pub fn judged(
     }
 }
 
+/// The folder the environment `named` names by `word`: none where
+/// the word is unset or empty.
+fn folder_named(named: &dyn Fn(&str) -> Option<OsString>, word: &str) -> Option<PathBuf> {
+    named(word)
+        .filter(|folder| !folder.is_empty())
+        .map(PathBuf::from)
+}
+
+/// The folder the gate's pass lies in, as the environment `named`
+/// names it. The pass is read from it ([`here`]), and a yes that
+/// stands past a move of main asks it for a join's file
+/// (`weighed/apart.rs`): a check and a use, which one reading keeps
+/// on one folder.
+pub fn gate_named(named: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    folder_named(named, FOLDER)
+}
+
 /// [`judged`], of the folders this ask's environment, `named`, names
 /// by the pass's word and the merged run's, and what git reads of
 /// `main` in the repository at `repo`. An empty word names no folder.
@@ -447,12 +464,7 @@ pub fn here(
     files: &[String],
     named: &dyn Fn(&str) -> Option<OsString>,
 ) -> Result<Option<String>, String> {
-    let folder = |word: &str| {
-        named(word)
-            .filter(|folder| !folder.is_empty())
-            .map(PathBuf::from)
-    };
-    let gate = folder(FOLDER);
+    let gate = gate_named(named);
     let at = |commit: &str, join: Option<&join::Join>| {
         let itself = as_itself(commit);
         judged(
@@ -464,7 +476,10 @@ pub fn here(
                     uncut(repo, commit, main)
                         .map_err(|cut| join.map_or_else(|| cut.said(), |_| cut.joined()))
                 },
-                &|| merged::lets(repo, commit, main, folder(merged::FOLDER).as_deref()),
+                &|| {
+                    let folder = folder_named(named, merged::FOLDER);
+                    merged::lets(repo, commit, main, folder.as_deref())
+                },
             ),
             &|based, weighed| {
                 if let Some(join) = join {

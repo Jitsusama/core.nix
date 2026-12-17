@@ -35,7 +35,6 @@ import { quietFor, until } from "../../support/until.ts";
 import {
 	fixture,
 	fromElsewhere,
-	peer,
 	type Sent,
 	session,
 	startSession,
@@ -529,12 +528,5 @@ describe("a sender to the person's own window, where the plain line is wrong", (
 			"85PKB2 is the person's own window: this starts no turn there and is read with their next line.",
 		);
 		expect(answer).not.toContain("send it");
-	});
-
-	it("is told nothing where that presence says it orchestrates, so takes turns", async () => {
-		peer("session-q", ["5GV2AH"], []);
-		theirs({ orchestrates: "85PKB2" });
-
-		expect(await asks()).not.toContain("own window");
 	});
 });

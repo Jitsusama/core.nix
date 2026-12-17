@@ -292,7 +292,7 @@ describe("sweeping hyphae by id", () => {
 		const result = await sweep("conclude");
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) return;
-		expect(result.guidance).toContain("nothing was concluded");
+		expect(result.guidance).toContain("nothing was autolysed");
 		expect([0, 1].map(status)).toEqual(["active", "active"]);
 	});
 

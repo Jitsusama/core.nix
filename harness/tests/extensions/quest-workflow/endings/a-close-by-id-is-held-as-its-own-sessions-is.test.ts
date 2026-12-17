@@ -112,7 +112,8 @@ describe("a quest of the person's, closed by id from a session that put it down"
 		const held = refusal(await concludes());
 
 		expect(held).toContain("1 item of its plan unchecked");
-		expect(held).toContain("The conclude is held on a row in their launcher");
+		expect(held).toContain("The autolyse is held on a row in their launcher");
+		expect(held, "the mark for no is said once").toMatch(/^⊘ The person/);
 		expect(status()).toBe("active");
 		expect(row()?.said).toContain("autolysing the hypha Calm Water");
 	});
@@ -135,7 +136,7 @@ describe("a quest of the person's, closed by id from a session that put it down"
 
 		const held = refusal(await retires());
 
-		expect(held).toContain("The retire is held on a row in their launcher");
+		expect(held).toContain("The regress is held on a row in their launcher");
 		expect(status()).toBe("active");
 		expect(row()?.ask?.choices.map((one) => one.label)).toEqual([
 			"Regress It",

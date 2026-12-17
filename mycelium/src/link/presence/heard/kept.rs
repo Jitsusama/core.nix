@@ -24,6 +24,8 @@ impl<S: Store> End<S> {
     /// Keeps the presence the other end sent of `session`, with the leases
     /// it holds and the id the link holds it by, unless it is one more
     /// than a worker keeps of another worker's ([`Self::past_few`]).
+    /// One this machine's viewers show that this end has yet to name
+    /// to the other end is then named ([`Self::shown_heard`]).
     pub(in crate::link) fn hear_presence(
         &mut self,
         session: &str,
@@ -41,10 +43,11 @@ impl<S: Store> End<S> {
         let put = self.keep_presence(session, body, leases);
         (self.refusals).room_for(session, |told| self.unkept.contains_key(told));
         if self.refusals.first(session, &put) {
-            self.kept(session, put);
+            self.kept_or_counted(session, put);
         } else if put.is_err_and(|error| !store::waits_behind(&error)) {
             self.refusals.unsaid(&self.other);
         }
+        self.shown_heard(session);
     }
 
     /// `frame` listing, where it is a presence a worker sent, only the
@@ -156,10 +159,10 @@ impl<S: Store> End<S> {
     /// is held. The rows are read only for a worker's word of a hold
     /// that is an address, since each presence kept moves them and
     /// the next ask reads them anew. The session's own row is asked
-    /// first, and where every session lives is worked out only for
-    /// a word that row doesn't bear out: a working lane says its
-    /// presence again every few seconds, and that is built anew of
-    /// each reading.
+    /// first, and where every session lives is asked only for a
+    /// word that row doesn't bear out: a working lane says its
+    /// presence again every few seconds, and each asking walks the
+    /// reading that one moved.
     pub(in crate::link) fn starter_kept(
         &mut self,
         session: &str,
@@ -171,9 +174,12 @@ impl<S: Store> End<S> {
             return Some(by);
         }
         let reading = self.store.reading();
-        if names_already(&reading, session, &self.other, &by)
-            || !usable::known(&reading, now()).shown_off(&by, &self.other)
-        {
+        if names_already(&reading, session, &self.other, &by) {
+            return Some(by);
+        }
+        #[cfg(test)]
+        crate::link::built::one("starter_asked");
+        if !usable::known(&reading, now()).shown_off(&by, &self.other) {
             return Some(by);
         }
         let before = self.starters_unkept;

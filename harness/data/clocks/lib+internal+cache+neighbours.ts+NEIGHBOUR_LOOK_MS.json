@@ -1,0 +1,7 @@
+{
+	"name": "NEIGHBOUR_LOOK_MS",
+	"where": "lib/internal/cache/neighbours.ts",
+	"number": 45,
+	"unit": "s",
+	"why": "How often a live session looks for a parked neighbour's cache warm to send. A warm falls due 54 minutes after its entry was refreshed and is too late three minutes on, so a look every 45 seconds gives three or four tries inside that window, and each look is one folder listing and a file time for each parked carry."
+}

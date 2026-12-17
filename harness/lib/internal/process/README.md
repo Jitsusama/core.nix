@@ -15,6 +15,10 @@ One process's shared state and how its callers take turns.
   pid names it to nobody outside.
 - **`process-global.ts`**: singletons shared across an extension's
   module instances.
+- **`replace-in-place.ts`**: `replaceInPlace`, which replaces this
+  process with another program by `execve`, the same pid for
+  whatever holds it, checking first that the program can be run,
+  since a failed execve aborts Node; and `runnable`, that check.
 - **`single-flight.ts`**: one flight per key, which later callers
   join; work that coalesces, running once more after the run going
   for every call that came during it; and `loadOnce`, through which
