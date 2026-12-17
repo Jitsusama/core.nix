@@ -1052,6 +1052,7 @@ fn passes(
         Ok(false) => Some(true),
         Ok(true) => match attempt_together(world, state, commit, check) {
             Outcome::Passed | Outcome::Flaky => Some(true),
+            Outcome::Failed if over::as_before(state, commit, check, aimed) => Some(true),
             Outcome::Failed if failed_otherwise(state, commit, check, aimed) => {
                 state.say(&format!(
                     "{check} failed at {} only in {}, none of what it fails in at the head \
@@ -1112,6 +1113,7 @@ fn known(
                 .count()
                 >= FAILURES
                 && !failed_otherwise(state, &merges[index], check, aimed)
+                && !over::as_before(state, &merges[index], check, aimed)
         })
         .unwrap_or(last);
     Some((good, bad))
@@ -1157,6 +1159,7 @@ fn before(
     Ok(match attempt(world, state, &parent, check) {
         Outcome::Passed | Outcome::Flaky => Before::Passed,
         Outcome::Failed if failed_otherwise(state, &parent, check, aimed) => Before::Passed,
+        Outcome::Failed if over::as_before(state, &parent, check, aimed) => Before::Passed,
         Outcome::Failed => Before::Failed,
         Outcome::Unsent | Outcome::Stalled => Before::Unsent,
     })
@@ -2540,7 +2543,10 @@ fn search(
     if state.found("fixed-forward", test, head) {
         return Ok(None);
     }
-    if failed_at_base(world, state, base, test) {
+    // A base over a held figure alone, under a head that fails for
+    // more, didn't fail as the head does (`over.rs`).
+    let crossed = over::crossed_since(state, (base, head), test);
+    if crossed.is_none() && failed_at_base(world, state, base, test) {
         return Ok(Some(Found::Before {
             test: test.to_owned(),
             log: state.log(head, test, 2).display().to_string(),
@@ -2549,7 +2555,7 @@ fn search(
     let merges = to_search(world, state, base, head, test)?;
     let narrowed = narrowed_at(world, state, head, test);
     let listed = listed_subtests_of(world, test);
-    let aimed = aimed_at(state, head, test, &narrowed, &listed);
+    let aimed = crossed.unwrap_or_else(|| aimed_at(state, head, test, &narrowed, &listed));
     // Whether main's newest head fixed it is asked beside the search's first
     // step, and the search waits for the answer before its second. On
     // 7 November asking first took 16 minutes, two VM runs one after the
@@ -2858,7 +2864,9 @@ fn settle(
         return Ok(());
     }
     if fixed_forward(world, state, head, test, Some(commit))?
-        || over::told(state, &found, head, &|| same_drv(world, commit, head, test))?
+        || over::told(state, &found, (base, head), &|| {
+            same_drv(world, commit, head, test)
+        })?
     {
         return Ok(());
     }

@@ -31,6 +31,7 @@
 //! as they were. A file that can't be kept leaves the check held as
 //! any other, which is said.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -165,7 +166,7 @@ pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bo
 pub(super) fn told(
     state: &State,
     found: &Bad,
-    head: &str,
+    (_, head): (&str, &str),
     same: &dyn Fn() -> bool,
 ) -> Result<bool, String> {
     let test = &found.test;
@@ -265,4 +266,28 @@ pub fn beside(state: &State, head: &str, line: String) -> String {
         Some(over) => format!("{line}; {over}"),
         None => line,
     }
+}
+
+/// What a search for a test failing at a head looks for among the
+/// merges since its base, where the check failed at the base for a
+/// count over its figure alone: nothing, as it is searched today, a
+/// stand-in for what tells a second figure's merge.
+pub(super) fn crossed_since(
+    _state: &State,
+    (_, _): (&str, &str),
+    _test: &str,
+) -> Option<BTreeSet<String>> {
+    None
+}
+
+/// Whether a check fails at a commit for none of what a search is
+/// aimed at: never, as it is searched today, a stand-in.
+pub(super) fn as_before(_: &State, _: &str, _: &str, _: &BTreeSet<String>) -> bool {
+    false
+}
+
+/// `head` as `merge-net status` names it: short and bare, as it is
+/// today, a stand-in for what says the count it passed but for.
+pub fn in_status(_state: &State, head: &str) -> String {
+    short(head).to_owned()
 }
