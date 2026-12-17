@@ -1560,11 +1560,11 @@ async fn run_paced<S: Store>(
         opened = end.open(&mut writing) => opened,
         () = &mut superseded => Err(takeover::took_over(&other_machine)),
     };
-    // A link that fails as it opens leaves as one failing later does,
-    // keeping again what it took up of what waited, which it hasn't
-    // judged and the store no longer keeps.
+    // A link that fails as it opens leaves as one failing later does: it keeps what it
+    // holds back, and again what it took up of what waited, unjudged and in no store now.
     if let Err(error) = opened {
         end.keep_tally(&writing.tallied());
+        end.keep_held_back(true);
         let waited = end.leave_waiting();
         let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);
@@ -8031,6 +8031,7 @@ mod tests {
     mod started_keys;
     mod starts_of;
     mod starts_read;
+    mod stood_dialled;
     mod stops_kept;
     mod successor;
     mod successor_stands;
@@ -10881,8 +10882,8 @@ mod tests {
         until(&kestrel, carried("s-first")).await;
         until(&tern, carried("s-first")).await;
 
-        let (listed, parsed, moved) = (
-            skiff.presence_listings(),
+        let (looked, parsed, moved) = (
+            skiff.presence_looks(),
             skiff.facts_parsed(),
             skiff.presence_generation(),
         );
@@ -10891,14 +10892,14 @@ mod tests {
         until(&tern, carried("s-new")).await;
         // A loaded Mac's watch may hand over s-first's write, from before
         // it began, only now, which moves the folder's generation again;
-        // so each generation is listed once between the links, however
+        // so each generation is looked at once between the links, however
         // many the change took.
-        let listings = skiff.presence_listings() - listed;
+        let looks = skiff.presence_looks() - looked;
         let generations = skiff.presence_generation() - moved;
         assert!(
-            (1..=generations).contains(&listings),
-            "two links told of one change list the folder once a change \
-             between them: {listings} listings over {generations} changes"
+            (1..=generations).contains(&looks),
+            "two links told of one change look at the folder once a change \
+             between them: {looks} looks over {generations} changes"
         );
         assert_eq!(
             skiff.facts_parsed() - parsed,
@@ -11076,14 +11077,14 @@ mod tests {
             0,
             "no link works out where sessions live before it judges a message"
         );
-        let listed = skiff.presence_listings();
+        let looked = skiff.presence_looks();
         // For a peer known nowhere, which a link no worker's carries on.
         said(&unknown, "@NEWONE");
         for (_, lines, _) in &mut ends {
             heard_until(lines, |frame| message_of(frame, &unknown)).await;
         }
         let built = u64::try_from(built::taken("lives")).expect("a count");
-        let readings = 1 + skiff.presence_listings() - listed;
+        let readings = 1 + skiff.presence_looks() - looked;
         assert!(
             (1..=readings).contains(&built),
             "{} links judging one message worked out where sessions live {built} times \
@@ -21404,10 +21405,10 @@ mod tests {
             "whether a node stays silent isn't known as its link is let in"
         );
         let silent = |name: &str| {
-            format!(
-                "{name} is back in reach: who works there, and whether it keeps the fence an \
-                 arrival declares, go unsaid until its node says its machine again"
-            )
+            let said = "is back in reach: who works there, whether it keeps the fence an arrival \
+                        declares and whether its build reads a hypha's id go unsaid until its \
+                        node says its machine again";
+            format!("{name} {said}")
         };
         // Gull's link ends within its first minute, its node silent:
         // its record keeps no word for a later link to find dropped,
@@ -57583,8 +57584,7 @@ mod tests {
     // Joel, 00:34 EST that day: "all of them need to be able to do
     // all the things". So a room says how its take went to whichever
     // machine its link proved, by a key or by its own dial of a line,
-    // a room beside it as readily as the machine that made it, and to
-    // no end nothing proved.
+    // a room beside as readily as its maker, to none let in unproved.
     #[tokio::test]
     async fn how_a_take_went_is_asked_of_the_node_for_any_end_its_link_proved_and_no_other() {
         let answered: Value = serde_json::from_str(STOOD).expect("what its node answers");
@@ -58584,13 +58584,6 @@ mod tests {
     #[tokio::test]
     async fn how_a_take_went_is_asked_over_this_nodes_own_dial_only_where_it_held_the_name() {
         type Shaped = fn(Connection) -> Connection;
-        /// A provider's program's dial of the place named tern.
-        fn placed_at_tern(connection: Connection) -> Connection {
-            Connection {
-                way: Some("lender tern".to_owned()),
-                ..dialled_by_a_program(connection)
-            }
-        }
         /// One of a place that is a host's name, which tern's opens.
         fn placed_at_a_host(connection: Connection) -> Connection {
             Connection {
@@ -58662,7 +58655,8 @@ mod tests {
         // rooms reaches each: asked, and its answer handed on.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("worker");
-        let (mut lines, mut far, asks) = skiff_a_made_asking_tern(&kept, placed_at_tern).await;
+        let (mut lines, mut far, asks) =
+            skiff_a_made_asking_tern(&kept, stood_dialled::placed_at_tern).await;
         let asking = tokio::spawn(async move { asks.stood("tern").await });
         let crossed = tokio::time::timeout(PATIENCE, async {
             loop {

@@ -1,0 +1,24 @@
+# A trial of sessions, for trial-test.py: three arms work in a tree a script makes, and the
+# tree's own tests say what each solved. No model is asked: the start script stands in for a
+# session, printing the events one prints.
+name = "a fix in a tree"
+question = "Which arm leaves the tree answering, and breaks nothing?"
+primary = "hidden"
+stop = "Each arm works on each item once."
+
+[heavy]
+at_once = 2
+load_most = 100000.0
+disk_percent_most = 100.0
+hold_minutes = 0.0
+
+[[measure]]
+name = "counts"
+kind = "counts"
+
+[measure.habits]
+piped-to-tail = '\| *tail'
+
+[[measure]]
+name = "hidden"
+kind = "tests"

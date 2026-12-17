@@ -84,6 +84,8 @@ reader finds the file before reading any.
 
 - `link/`: two machines' stores kept as one, over any byte stream.
 - `ssh.rs`, `ssh/`: what another machine's link key may run here.
+- `bulk/`: a byte stream of its own between two machines, by which
+  the parts of a carried session's scratch cross at any size.
 - `gate/`: the one program a worker may have this machine run.
 - `lend/`: a model call one machine lends another.
 - `hidden.rs`: a secret handed on and never said.

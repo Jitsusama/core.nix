@@ -31,6 +31,7 @@ import {
 	overloadSaid,
 	putToEach,
 	type StrainLine,
+	soughtOf,
 	standsIn,
 	standsOverloaded,
 	strainFile,
@@ -190,6 +191,43 @@ describe("what a cell was put, weighed against the other cells", () => {
 			spread: 2 * MOST_FROM_ONE + 2,
 			by: 3,
 		});
+	});
+});
+
+describe("what asks something of a cell in an hour", () => {
+	const own = ["AAAAAA"];
+	const asks = (from: string, intent: string, more = {}) =>
+		sent(from, ["@AAAAAA"], { intent, ...more });
+
+	it("counts the questions and findings put to it by address, and the cells that put them", () => {
+		const hour = [
+			asks("BBBBBB", "question"),
+			asks("BBBBBB", "finding"),
+			asks("CCCCCC", "question"),
+		];
+
+		expect(soughtOf(hour, own, AT)).toEqual({ count: 3, by: 2 });
+	});
+
+	it("counts no news, none put to a group or to another, and none of its own or a node's", () => {
+		const hour = [
+			asks("BBBBBB", "fyi"),
+			sent("BBBBBB", ["#repo/core"], { intent: "question" }),
+			sent("BBBBBB", ["@CCCCCC"], { intent: "question" }),
+			asks("AAAAAA", "question"),
+			asks("mycelium@skiff", "question"),
+			asks("BBBBBB", "question", { fromRealm: "home" }),
+		];
+
+		expect(soughtOf(hour, own, AT)).toEqual({ count: 0, by: 0 });
+	});
+
+	it("counts none stamped over an hour before", () => {
+		const stamped = (at: number) =>
+			asks("BBBBBB", "question", { at: new Date(at).toISOString() });
+		const hour = [stamped(AT - 3_600_001), stamped(AT - 3_599_000)];
+
+		expect(soughtOf(hour, own, AT)).toEqual({ count: 1, by: 1 });
 	});
 });
 

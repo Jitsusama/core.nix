@@ -18,7 +18,7 @@ use daemon_serve::watch::Held;
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
-use crate::holder::{self, Holder};
+use crate::holder::Holder;
 use crate::order;
 use crate::quest::{self, Quest};
 use crate::words::Words;
@@ -29,12 +29,12 @@ pub const PLACE: &str = "quests";
 pub const SUMMARY: &str = "summary:quests";
 
 /// What every row is made from: the quests open and ended, by the node's
-/// key, the sessions, the folder at home and Quests' words. Never the
-/// clock: a day is sent as its moment, for the shell to word.
+/// key, the session holding each, the folder at home and Quests' words.
+/// Never the clock: a day is sent as its moment, for the shell to word.
 pub struct Inputs<'a> {
     pub open: &'a Held,
     pub ended: &'a Held,
-    pub sessions: &'a Held,
+    pub holders: &'a BTreeMap<String, Holder>,
     pub home: &'a str,
     pub words: &'a Words,
 }
@@ -125,20 +125,30 @@ pub struct Made {
 /// Every row in Quests' order, open before ended, and the summary's words.
 pub fn made(inputs: &Inputs) -> Made {
     let quests = every(inputs);
-    let holders = holder::holders(inputs.sessions.records().map(|(_, record)| record));
     let named: BTreeMap<&str, &str> = quests
         .iter()
         .map(|quest| (quest.id(), quest.name()))
         .collect();
     let (open, ended) = order::sorted(&quests)
         .into_iter()
-        .map(|quest| row(quest, holders.get(quest.id()), &named, inputs))
+        .map(|quest| row(quest, inputs.holders.get(quest.id()), &named, inputs))
         .partition(|row| row["unfinished"] == true);
     Made {
         open,
         ended,
         said: summary(&quests, inputs.words),
     }
+}
+
+/// One quest's row made alone, as [`made`] makes it and without its
+/// `order`, for a making in which only its holder moved: `parent` is the
+/// quest its record names as its parent, where there is one.
+pub fn row_alone(quest: Quest, parent: Option<Quest>, inputs: &Inputs) -> Value {
+    let named: BTreeMap<&str, &str> = parent
+        .map(|parent| (parent.id(), parent.name()))
+        .into_iter()
+        .collect();
+    row(quest, inputs.holders.get(quest.id()), &named, inputs)
 }
 
 /// The record saying how many quests are open, served beside the rows.
@@ -151,6 +161,7 @@ mod tests {
     use ready_rows::kept::Kept;
 
     use super::*;
+    use crate::holder;
 
     fn listed(records: &[Value]) -> Held {
         let mut held = Held::default();
@@ -175,14 +186,15 @@ mod tests {
     }
 
     fn made_of(open: &[Value], ended: &[Value], sessions: &[Value]) -> Made {
-        let (open, ended, sessions) = (listed(open), listed(ended), listed(sessions));
+        let (open, ended) = (listed(open), listed(ended));
+        let holders = holder::holders(sessions.iter());
         // The launcher's own words, so a case reads as Quests says it.
         let words = Words::from_vocabulary(include_str!("../../quickshell/launcher/words.json"))
             .expect("core's vocabulary reads");
         made(&Inputs {
             open: &open,
             ended: &ended,
-            sessions: &sessions,
+            holders: &holders,
             home: "/home/joel",
             words: &words,
         })

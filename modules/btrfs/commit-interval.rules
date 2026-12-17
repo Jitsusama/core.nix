@@ -1,0 +1,16 @@
+// The machine's administrators may start the btrfs module's units that set
+// how often the root filesystem commits, one for each interval of this
+// list, without a password, and nothing else of them:
+// modules/btrfs/nixos.nix says why, and keeps the same four. polkit's own
+// engine reads this, in the JavaScript it knows.
+polkit.addRule(function (action, subject) {
+  if (
+    action.id === "org.freedesktop.systemd1.manage-units" &&
+    /^(start|restart)$/.test(action.lookup("verb")) &&
+    /^btrfs-commit@(30|60|120|300)\.service$/.test(action.lookup("unit")) &&
+    subject.isInGroup("wheel")
+  ) {
+    return polkit.Result.YES;
+  }
+  return polkit.Result.NOT_HANDLED;
+});

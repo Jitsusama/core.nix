@@ -35,7 +35,18 @@ Programs run beside the repository rather than built into the command:
   judged is main as it would be. It runs main's `nix/counts.sh` over
   that commit, and refuses one whose lists of what waits hold a line
   or a count main's don't, each said by main's
-  `nix/counts.sh --name-raised`. It refuses as well one
+  `nix/counts.sh --name-raised`. That call counts as well, in the
+  head's tree and in main's, the comment lines of the Rust under
+  `src`, `tests` and `benches` that name a day, with no list between
+  them: the gate refuses a head that holds more than main, saying
+  both sums and each such line main's tree doesn't hold, by its file
+  and line, so a line moved or reworded is none added and a head
+  says a new one in the present, or puts the day in its commit. A
+  day that is a value the code reads, as a case's clock, is written
+  between backticks, which the rule reads as code. Either refusal
+  ends on the way out that call says under it, so the gate holds
+  neither's words and a head that raises a list is told of the list
+  first. It refuses as well one
   that lengthens a code file past 800 lines, or brings one, whether
   or not the file says why it is long or waits in a list: it writes
   main's tree out beside the head's, asks main's
@@ -545,6 +556,14 @@ Programs run beside the repository rather than built into the command:
   as `lib.threads`. A process a test started in a group of its own
   is not ended and stays on the machine. It is a fail-safe, and the
   cure is the test's own.
+  A step of tests runs with the folder for temporary files a link
+  to a folder, both made under the one the run was handed and gone
+  at the step's end, so a case that awaits a temporary folder's
+  path as it is named, where the code says it as it leads, is red
+  here and not first on a machine that hands its sessions a linked
+  one. The log says each step's link and where it leads, or that
+  none could be made, so a step that ran under none is seen. A
+  build, red-first and the format check keep the folder handed.
   A half whose build ended well and said no line of the crate
   compiled built nothing of this tree, so its tests are an earlier
   build's, of this tree or of another that built in the same target
@@ -752,7 +771,8 @@ Programs run beside the repository rather than built into the command:
   is judged by, its own gate's where that gate can say them, run
   beside them
 - `merge-gate-grows-test.sh`: the gate's cases for the files it lets
-  no head lengthen, a code file past 800 lines, run beside them
+  no head lengthen, a code file past 800 lines, and for the comments
+  naming a day it lets no head add, run beside them
 - `gate-test-kit.sh`: what the suites share, sourced by each: their folder,
   git's settings, the checks kept as passed and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`

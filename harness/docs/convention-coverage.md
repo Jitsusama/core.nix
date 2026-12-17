@@ -69,6 +69,15 @@ found.
 | A question for an act of his names the place it would be done | 🚫 | Replayed over the mesh store's 432 questions to an orchestrator, such a rule refused 30, every one sound |
 | Any other limit an orchestrator adds cites its source | 🚫 | Replayed over a day of one orchestrator's messages and every spawn note, 287 in all, such a rule refused 52, nearly all sound: hardware and network safety, owners' fences, descriptions |
 
+## Every Send's Gates
+
+This rule holds what any session sends on the mesh, and came from a
+miss the person found.
+
+| Rule | Status | Gate |
+| --- | --- | --- |
+| A message puts no work off to a day or an hour: a date stands only where the person passed it in, and what is open is done now, waits on a named thing that is not the clock, is handed on or is dropped | 📋 | `lib/mesh/put-off.ts`, on every `mesh_send` but a line the person typed and a message that replaces the sender's own: it goes, and its sender is told the words to mend. It reads the clock, so a time that has passed only reports, and leaves alone quoted words, a date said to be his and the bound that ends a wait |
+
 ## Open Gaps
 
 One closed by measurement rather than by a new gate. The tool path's
@@ -336,6 +345,7 @@ On-disk shape of a hypha's README and the documents under it.
 | ID format `PREFIX-YYYYMMDD-XXXXXX` (6-char base-36 upper) | Identifiers | 🟢 | `lib/internal/quest/creation/id.ts` `isId` validates; the discovery walk surfaces directory-name vs id mismatches as errors. |
 | Frontmatter required scalars (id, kind, parent, status, priority, rank, started, updated) | Frontmatter | 🟢 | `lib/internal/quest/documents/frontmatter.ts` returns undefined when any required scalar is missing; the discovery walk records the failure. |
 | `kind` enum (quest, subquest, sidequest) | Frontmatter | 🟢 | Same parser rejects unknown kinds. |
+| `due` and `eta` hold only a date the person passed in, never a day a session gives its own work | Frontmatter | ⚪ | Judgment: nothing in a date says who gave it. `tests/package/words/a-day-is-asked-only-as-he-gave-it.test.ts` holds the skill to the words. |
 | `status` enum (active, paused, blocked, concluded, retired) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | `priority` enum (driving, active, queued, bench, someday) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | Alias format `type:value` matching the refs registry | Frontmatter | 🚫 | The parser accepts any `type:value` pair; the refs registry decides at lookup time. Unregistered types simply have no URL. |

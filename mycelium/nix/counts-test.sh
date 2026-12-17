@@ -319,23 +319,41 @@ was_put() {
 now_put() {
   local path=$1
   shift
+  mkdir -p "$(dirname "${dir}/${path}")"
   printf '%s\n' "$@" > "${dir}/${path}"
 }
 # Whether --name-raised says exactly `meant` of the tree's lists against
-# those of the one as it was.
+# those of the one as it was, the way out it says after them left in
+# `way`, each line of it.
+way=""
 raised() {
   local meant=$1 why=$2 said code=0
   said=$(cd "${dir}" && GIT_DIR="${git_dir}" "${shell}" "${counts}" --name-raised "${was}" 2>&1) ||
     code=$?
+  way=$(sed -n 's/^way //p' <<< "${said}")
+  said=$(sed '/^way /d' <<< "${said}")
   if ((code != 0)) || [[ ${said} != "${meant}" ]]; then
     echo "FAIL ${why}: it exits ${code}, saying: ${said}" >&2
     failed=1
   fi
 }
+# Whether the last of those ended on the way out `meant`, for the gate
+# to say of the head, and on no other.
+led() {
+  if [[ ${way} != "$1" ]]; then
+    echo "FAIL $2: it ends on: ${way}" >&2
+    failed=1
+  fi
+}
+listed="raises a list that only shrinks, above main's: fix the code the line names rather"
+listed+=" than listing it."
+dated="adds a comment that names a day to the crate's Rust, above by its file and line: say"
+dated+=" it in the present, or put the day in the commit."
 long=nix/long-files-waiting.txt
 suppressed=nix/suppressions-waiting.txt
 trees
 raised "" "with no list in either tree, none is raised"
+led "" "and what raises nothing ends on no way out"
 trees
 now_put "${long}" "# Waiting." "" a.sh
 was_put "${long}" "# Waiting, as it was." a.sh b.sh
@@ -348,11 +366,13 @@ now_put "${long}" a.sh b.sh src/deep
 was_put "${long}" a.sh
 raised "$(printf '%s\n' "${long}: b.sh 1, main has 0" "${long}: src/deep 1, main has 0")" \
   "each line the long list gained is named, a file or a folder"
+led "${listed}" "and a raised list ends on its way out, once, for the gate to say of the head"
 trees
 now_put "${suppressed}" "a.rs 3" "b.rs 1"
 was_put "${suppressed}" "a.rs 2" "b.rs 1"
 raised "rise a.rs 2 3 ${suppressed}: a.rs 3, main has 2" \
   "a suppression count above what it was is said as a rise, both counts, then the gate's words"
+led "" "and a rise alone ends on no way out, being the gate's to judge"
 trees
 now_put "${suppressed}" "new.rs 1"
 raised "rise new.rs 0 1 ${suppressed}: new.rs 1, main has 0" \
@@ -436,6 +456,35 @@ now_put "${old_words}" "src/a.rs 1"
 raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "${risen}" \
   "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0")" \
   "the three lists are read, the old words last, and a list that wasn't there was empty"
+# The kinds of frame that bear a session's words past no judge of what
+# leaves a machine, a kind a line: the list only shrinks, so each line
+# main's lacks is said as a long file's is, and a kind gone is not.
+unjudged=tests/leaves-unjudged.txt
+trees
+mkdir "${dir}/tests"
+now_put "${unjudged}" "# Only shrinks." Message Run
+was_put "${unjudged}" "# Only shrinks, as it was." Message Presence Run
+raised "" "a kind gone from those that pass no judge, and none come, raises nothing"
+trees
+mkdir "${dir}/tests"
+now_put "${unjudged}" Message Told Run
+was_put "${unjudged}" Message Run
+raised "${unjudged}: Told 1, main has 0" \
+  "a kind laid among those that pass no judge is named, as a long file listed is"
+trees
+mkdir "${dir}/tests"
+now_put "${unjudged}" Message
+raised "${unjudged}: Message 1, main has 0" \
+  "a list of such kinds that wasn't there was empty, so its every line is named"
+trees
+mkdir "${dir}/tests"
+now_put "${long}" a.sh
+now_put "${old_words}" "src/a.rs 1"
+now_put "${unjudged}" Told
+raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" \
+  "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0" \
+  "${unjudged}: Told 1, main has 0")" \
+  "the four lists are read, the kinds that pass no judge last"
 trees
 now_put "${suppressed}" "a.rs" "b.rs 0" "c.rs 1 2" "d.rs two"
 was_put "${suppressed}" "a.rs 1" "b.rs 1" "c.rs 1" "d.rs 1"
@@ -455,6 +504,118 @@ trees
 now_put "${long}" "a.sh"
 was_put "${long}" " a.sh " "# b.sh"
 raised "" "a line that was listed with spaces about it was listed"
+# The comment lines of the crate's Rust that name a day, held as a sum
+# to main's tree itself, no figure kept in a list: a head that adds
+# one is told the sum both ways and each such line main's tree lacks,
+# by its file and line, and one that moves or rewords what main holds
+# is told nothing.
+day="comments that name a day"
+trees
+now_put src/a.rs "// It reads one file." "fn a() {}"
+was_put src/a.rs "// It reads one file." "fn a() {}"
+raised "" "Rust whose comments name no day raises nothing"
+trees
+now_put src/a.rs "fn a() {}" "    // KP0L6A ruled on 8 December 2026: one file."
+was_put src/a.rs "fn a() {}"
+raised "$(printf '%s\n' "${day}: 1 in all, main has 0" \
+  "src/a.rs:2: // KP0L6A ruled on 8 December 2026: one file.")" \
+  "a comment line naming a day that main lacks is said by its file and line, under both sums"
+led "${dated}" "and it ends on the way out of a dated comment, not a list's"
+trees
+now_put src/a.rs "// On 1 December 2026 it held."
+now_put "${long}" a.sh
+raised "${long}: a.sh 1, main has 0" "a tree that raises a list is told of the list alone"
+led "${listed}" "and ends on the list's way out, its dated comment left for the next ask"
+# A Rust file that can't be read is no file without a day in it: the
+# ask ends above 0 and says which reading failed, in either tree, so
+# the gate refuses on what went unsaid. An account that reads a file
+# shut to all, as root does, can't show it, and says so.
+unsaid="counts.sh: can't read the Rust"
+for shut in "the tree" "main's tree"; do
+  trees
+  now_put src/a.rs "fn a() {}"
+  was_put src/a.rs "fn a() {}"
+  unread="${dir}/src/shut.rs"
+  if [[ ${shut} == main* ]]; then unread="${was}/src/shut.rs"; fi
+  printf '%s\n' "// On 2 December 2026 it fell." > "${unread}"
+  chmod 000 "${unread}"
+  if [[ -r ${unread} ]]; then
+    echo "counts-test: the unread file case is skipped, since this account reads a file" \
+      "shut to all"
+  else
+    code=0
+    said=$(cd "${dir}" &&
+      GIT_DIR="${git_dir}" "${shell}" "${counts}" --name-raised "${was}" 2>&1) || code=$?
+    if ((code == 0)) || [[ ${said} != *"${unsaid}"*"comments that name a day"* ]]; then
+      echo "FAIL a Rust file in ${shut} that can't be read ends the ask above 0, saying" \
+        "so: it exits ${code}, saying: ${said}" >&2
+      failed=1
+    fi
+  fi
+  chmod 600 "${unread}"
+done
+# What names a day: a month's name with a day before it or a year
+# after it, the month whole or as its short form, and a date in
+# figures standing alone. What is code names none, in a string, between
+# backticks or as part of a longer word.
+trees
+now_put src/shapes.rs \
+  "//! Until 8 December a node read it twice." \
+  "/// A ruling of 10 Dec 2026, a term for a Mac." \
+  "    // On 3 March 2025 it stalled." \
+  "// December 2026 found it held." \
+  "// Our council (2026-12-07): a machine is kept off." \
+  "// Joel, Sun 22 Nov: spread the load." \
+  'let said = "on 8 December 2026";' \
+  "/// The day, as \`2026-12-16\`." \
+  "/// The instant, as 2026-12-12T14:00:00Z." \
+  "// Its lines said \`committed 1 Jan\` of a build." \
+  "// At most 3 may wait while 2 Marches pass." \
+  "// Of 12 Decoded lines, Decides 2026 reads none." \
+  "// A path as 2026-11-14T22-23-37-209Z_id.jsonl is one." \
+  "// Build 12026-12-07 and v2026-12-07 are no days."
+raised "$(printf '%s\n' "${day}: 6 in all, main has 0" \
+  "src/shapes.rs:1: //! Until 8 December a node read it twice." \
+  "src/shapes.rs:2: /// A ruling of 10 Dec 2026, a term for a Mac." \
+  "src/shapes.rs:3: // On 3 March 2025 it stalled." \
+  "src/shapes.rs:4: // December 2026 found it held." \
+  "src/shapes.rs:5: // Our council (2026-12-07): a machine is kept off." \
+  "src/shapes.rs:6: // Joel, Sun 22 Nov: spread the load.")" \
+  "a day is any month's, short or whole, with or without its year, or one in figures; code is none"
+trees
+now_put tests/a.rs "// On 1 December 2026 it held."
+now_put benches/deep/b.rs "// On 2 December 2026 it held."
+now_put scripts/c.rs "// On 3 December 2026 it held."
+now_put src/d.sh "// On 4 December 2026 it held."
+now_put src/README.md "// On 5 December 2026 it held."
+raised "$(printf '%s\n' "${day}: 2 in all, main has 0" \
+  "benches/deep/b.rs:1: // On 2 December 2026 it held." \
+  "tests/a.rs:1: // On 1 December 2026 it held.")" \
+  "only Rust under src, tests and benches is read, in the order of its paths"
+trees
+now_put src/a.rs "fn a() {}"
+now_put src/b.rs "fn b() {}" "        // On 1 December 2026 it held."
+was_put src/a.rs "// On 1 December 2026 it held." "fn a() {}"
+raised "" "a dated line moved to another file, at another depth, adds none"
+trees
+now_put src/a.rs "// On 1 December 2026 it held fast."
+was_put src/a.rs "// On 1 December 2026 it held." "// On 2 December 2026 it fell."
+raised "" "a dated line reworded where another goes leaves the sum under main's, and nothing is said"
+trees
+now_put src/a.rs "// On 2 December 2026 it held."
+now_put src/b.rs "// On 3 December 2026 it held."
+was_put src/a.rs "// On 1 December 2026 it held."
+raised "$(printf '%s\n' "${day}: 2 in all, main has 1" \
+  "src/a.rs:1: // On 2 December 2026 it held." \
+  "src/b.rs:1: // On 3 December 2026 it held.")" \
+  "where the sum rises, each dated line main's tree doesn't hold is named, a reworded one too"
+trees
+now_put src/a.rs "// On 1 December 2026 it held."
+now_put src/b.rs "// On 1 December 2026 it held."
+was_put src/a.rs "// On 1 December 2026 it held."
+raised "$(printf '%s\n' "${day}: 2 in all, main has 1" \
+  "src/b.rs:1: // On 1 December 2026 it held.")" \
+  "a dated line main holds once and the tree twice is one added, named where it comes second"
 for asked in --name-raised --against; do
   for wrongly in "" "${work}/no-such-folder"; do
     code=0
@@ -506,6 +667,17 @@ was_put "${old_words}" "src/a.rs 2"
 against fails "$(printf '%s\n' "${old_words}: 3 in all, main has 2" \
   "${old_words}: src/a.rs 3, main has 2" "${shrinks}: ${mend}")" \
   "old words whose sum is above main's are refused, with each line that rose"
+trees
+now_put src/a.rs "// On 1 December 2026 it held." "// On 2 December 2026 it fell."
+was_put src/a.rs "// On 1 December 2026 it held."
+expect passes "" "a comment that names a day passes the plain run, which reads nothing of main's"
+against fails "$(printf '%s\n' "comments that name a day: 2 in all, main has 1" \
+  "src/a.rs:2: // On 2 December 2026 it fell." "counts.sh: this tree ${dated}")" \
+  "a comment naming a day that main lacks is refused by its file and line, ending on the way"
+trees
+now_put src/b.rs "// On 1 December 2026 it held."
+was_put src/a.rs "// On 1 December 2026 it held."
+against passes "" "and one only moved passes, held to main's"
 # A suppression's count above main's: refused where the tree's reader
 # is main's own, as the gate refuses it, and where the tree brings no
 # reader; said and left to the gate where the tree brings another,

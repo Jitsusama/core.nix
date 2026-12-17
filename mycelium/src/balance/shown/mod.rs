@@ -110,8 +110,10 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
         })
         .count();
     let mut header = format!("  {:named$}  {:STANDS$}", "", "");
+    // A head is in capitals, as every table's is; the line naming what
+    // was left out is a sentence, and says each as it is named.
     for (column, wide) in COLUMNS.iter().zip(&wides).take(shown) {
-        let _ = write!(header, "  {column:>wide$}");
+        let _ = write!(header, "  {:>wide$}", column.to_ascii_uppercase());
     }
     // With no column fitting, the header would be a blank line.
     if shown > 0 {
@@ -448,8 +450,9 @@ fn packs(pack: &Pack) -> Option<String> {
 /// What machines say they hold unplaced, as it follows a verdict's
 /// figures: how many runs, of how many cores, and how long the one
 /// held longest has waited, with that it was last said too long ago
-/// to go by where it was. Nothing where none says it, or none is
-/// held and the word is fresh.
+/// to go by where it was, and what their placers' lists are short
+/// of where they say. Nothing where none says it, or none is held
+/// and the word is fresh.
 fn unplaced_of(pack: &Pack) -> String {
     let Some(held) = &pack.unplaced else {
         return String::new();
@@ -461,6 +464,15 @@ fn unplaced_of(pack: &Pack) -> String {
     } else {
         ""
     };
+    let listed = |short: u32| match short {
+        0 => ", their lists short of no machine".to_owned(),
+        1 => ", their lists short of 1 machine".to_owned(),
+        short => format!(", their lists short of {short} machines"),
+    };
+    let stale = format!(
+        "{stale}{}",
+        held.machines_short.map_or_else(String::new, listed)
+    );
     match held.runs {
         0 if held.stale => "; what is held unplaced was last said over ten minutes ago".to_owned(),
         0 => String::new(),

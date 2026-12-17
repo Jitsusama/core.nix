@@ -15,8 +15,10 @@ import { type FollowState, sayCode } from "../../lib/internal/session/code.ts";
  * When this code was loaded: the module's own evaluation. pi keeps an
  * extension's modules through a rollover or a resume and reads them
  * afresh only on a reload, so those leave it and a reload moves it.
+ * It is also when the session last reloaded, to what weighs a session
+ * at rest against a lay (lib/internal/reload/rest.ts).
  */
-const LOADED = Date.now();
+export const LOADED = Date.now();
 
 /** One session's saying of its code. */
 export interface CodeTeller {

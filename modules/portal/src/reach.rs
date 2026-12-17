@@ -31,6 +31,7 @@ use terminal_kit::{Exit, Failure};
 
 use crate::cells::{self, Asks, Cell, Waits, Wants};
 use crate::far::{self, Ask, Told};
+use crate::looks::{self, Look};
 use crate::node::{self, Node, Watched};
 use crate::places::{Kept, Places};
 use crate::shell::{self, Back};
@@ -79,16 +80,6 @@ impl Reach {
             answer(seen(&cell.session, None));
         }
         watched.ok()
-    }
-
-    /// Since when each of the cells that need Joel has, as the node's
-    /// sessions say it now.
-    ///
-    /// # Errors
-    ///
-    /// The node isn't answering, or refused to list its sessions.
-    pub fn waits(&self, wants: &Wants) -> Result<Waits, Failure> {
-        Ok(cells::waits(wants, &node::waits(&self.node)?))
     }
 
     /// The words that join a cell.
@@ -200,8 +191,9 @@ pub enum Answered {
     /// no word came: no answer about the cell, as `Words` is.
     Silent(Box<Cell>, Failure),
     /// Since when each of the cells asked of has needed Joel, or
-    /// nothing where the node didn't say.
-    Waited(Wants, Option<Waits>),
+    /// nothing where the node didn't say, and the looks among
+    /// their wants that ask nothing of him.
+    Waited(Wants, Option<Waits>, Vec<Look>),
     /// The node's sessions, each with the lines it keeps above its
     /// prompt, or nothing where the node didn't say.
     Lines(Option<Vec<Value>>),
@@ -479,6 +471,16 @@ fn settled<Asked>(asks: &Receiver<Asked>, still: Duration) -> Option<Asked> {
     }
 }
 
+/// The answer for `wants` read from the node's `sessions` as it
+/// lists them for their waits (`node::waits`): since when each has
+/// needed Joel, and the looks among their wants that ask nothing of
+/// him (looks/shows.rs). No time and no look where it listed none.
+pub fn waited(wants: Wants, sessions: Option<&[Value]>) -> Answered {
+    let since = sessions.map(|sessions| cells::waits(&wants, sessions));
+    let shows = sessions.map(|sessions| looks::shows::only(&wants, sessions));
+    Answered::Waited(wants, since, shows.unwrap_or_default())
+}
+
 fn answered(reach: &Reach, asked: Asked) -> Answered {
     match asked {
         Asked::Join(cell) => match reach.joins(&cell) {
@@ -488,8 +490,8 @@ fn answered(reach: &Reach, asked: Asked) -> Answered {
         // Waits the node can't give stay unread, which the window says
         // in words where it would say them.
         Asked::Waits(wants) => {
-            let since = reach.waits(&wants).ok();
-            Answered::Waited(wants, since)
+            let sessions = node::waits(&reach.node).ok();
+            waited(wants, sessions.as_deref())
         }
         Asked::Lines => Answered::Lines(node::lines(&reach.node)),
         Asked::States => Answered::States(node::states(&reach.node)),
@@ -673,7 +675,7 @@ mod tests {
                 }
                 Answered::Words(Box::new(cell), Ok(vec![]))
             }
-            Asked::Waits(wants) => Answered::Waited(wants, None),
+            Asked::Waits(wants) => Answered::Waited(wants, None, Vec::new()),
             Asked::Lines => Answered::Lines(None),
             Asked::States => Answered::States(None),
         };
