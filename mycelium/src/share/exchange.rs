@@ -15826,6 +15826,7 @@ mod tests {
     mod emptied_then_written;
     mod ended_owed;
     mod ended_unread;
+    mod failed_named;
     mod gift_named_next;
     mod given_read_once;
     mod laid_before;
