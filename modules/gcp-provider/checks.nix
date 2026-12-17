@@ -1,8 +1,8 @@
 # The checks of gcp-provider, which checks.nix gathers with every other
 # folder's; its opening comment says what each kind of check proves. Each
 # runs the provider as package.nix builds it, on made-up settings, against
-# stand-ins for gcloud, ssh and systemd-run put first on its path, so none
-# reaches a cloud.
+# stand-ins for gcloud, curl, ssh and systemd-run put first on its path,
+# so none reaches a cloud.
 {
   bareNixos,
   holds,
@@ -25,10 +25,21 @@ let
   standInSystemdRun = pkgs.writeShellScriptBin "systemd-run" ''
     exec ${lib.getExe pkgs.bash} ${./stand-in-systemd-run.sh} "$@"
   '';
+  # curl as stand-in-curl.sh answers it, Compute Engine's API from the
+  # stand-in cloud's own folder, which only a provider built with a
+  # token program asks; and that program, as stand-in-api-token.sh.
+  standInCurl = pkgs.writeShellScriptBin "curl" ''
+    STAND_IN_GCLOUD=${./stand-in-gcloud.sh} \
+      exec ${lib.getExe pkgs.bash} ${./stand-in-curl.sh} "$@"
+  '';
+  standInApiToken = pkgs.writeShellScriptBin "api-token" ''
+    exec ${lib.getExe pkgs.bash} ${./stand-in-api-token.sh} "$@"
+  '';
   standIns = pkgs.symlinkJoin {
     name = "gcp-provider-stand-ins";
     paths = [
       standInGcloud
+      standInCurl
       standInSsh
       standInSystemdRun
     ];
@@ -184,6 +195,14 @@ let
     ${lib.getExe pkgs.bash} ${./a-swapped-boot-disk-is-adopted-by-its-id.sh} \
       ${lib.getExe (provider script)}
   '';
+  # The check's commands for a start and a stop by Compute Engine's API,
+  # given the provider's script: a provider built with the stand-in
+  # token program, and `spot`'s own, which names none.
+  starts = script: ''
+    ${lib.getExe pkgs.bash} ${./a-start-reaches-the-cloud-by-its-api.sh} \
+      ${lib.getExe (providerOn false { apiToken = standInApiToken; } script)} \
+      ${lib.getExe (provider script)}
+  '';
   # The check's commands for a tunnel's kept file, given the provider's
   # script, whose text it reads the tunnel's bash from.
   tunnels = script: ''
@@ -291,6 +310,7 @@ let
     dataDisk = "kept";
     dataType = "pd-ssd";
     tunnelGcloud = standInGcloud;
+    apiToken = standInApiToken;
   };
   # An account given the module with every setting it takes, and the
   # realm its node is of.
@@ -489,6 +509,22 @@ onLinux {
     ${keeps ./keep.sh}
     touch $out
   '';
+
+  # A provider built with a program that says the agents' account's
+  # token starts and stops a place by Compute Engine's API and starts no
+  # gcloud: one token, the VM and its boot disk read by two GETs, the
+  # start asked by one POST and its operation waited out, each guard
+  # held on what the API said, how long after the ask the cloud heard
+  # written down; where no token is said or the API answers nothing it
+  # goes by gcloud as it stood and says why in `stops`, and a start or
+  # stop the cloud refused is never asked of gcloud
+  # (modules/gcp-provider/a-start-reaches-the-cloud-by-its-api.sh).
+  a-start-reaches-the-cloud-by-its-api =
+    pkgs.runCommandLocal "a-start-reaches-the-cloud-by-its-api" inputs
+      ''
+        ${starts ./provider.sh}
+        touch $out
+      '';
 
   # Each stop, start and release is said to the node by `mycelium made`
   # once, the provider and its asker named, a release written down in

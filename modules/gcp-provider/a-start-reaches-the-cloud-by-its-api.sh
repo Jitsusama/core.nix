@@ -1,0 +1,324 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2310,SC2312 # each is a test: a command that fails gives what fails its comparison.
+# The check a-start-reaches-the-cloud-by-its-api: a gcp-provider built
+# with a program that says the agents' account's token asks Compute
+# Engine's API, through stand-in-curl.sh and stand-in-api-token.sh,
+# and starts no gcloud where the API answers; stand-in-gcloud.sh is the
+# cloud behind both, and is asked itself only where the API road is
+# left.
+#
+# - A start asks for one token, reads the VM and its boot disk by two
+#   GETs, asks the start by one POST and waits its operation out, for
+#   as long as the cloud says it still runs: no gcloud is started, and
+#   nothing but the token and the two reads comes before the start. Its
+#   place is marked and its `start asked` written before the cloud
+#   hears, how long after the ask the cloud heard is written down, and
+#   the place keeps its end and the second it started.
+# - An answer said on many lines is read as one said on one.
+# - Each guard holds on what the API said: a VM running, one made again
+#   under the name, a boot disk of another id or detached since, and a
+#   swapped disk no record names are refused before any start is asked;
+#   a disk the place adopted starts, read by its own name, and is
+#   refused once attached again; at the most nothing is started.
+# - Where no token is said, what is said is no token, the API takes it
+#   for none, or the reads are answered 503, the start goes by gcloud
+#   as it stood, and a line in `stops` says why. So does one whose
+#   start the API never answered. A start the API refused, or whose
+#   operation ended with an error, is the cloud's refusal: gcloud isn't
+#   asked to start it, and it is written down as failed.
+# - A stop reads and stops by the API too, and lays the system's label
+#   once the VM has stopped; where the API won't take the label gcloud
+#   lays it, and where no token is said the stop goes by gcloud, its
+#   label laid first, with a line in `stops` saying why. A stop the
+#   cloud refused isn't asked of gcloud.
+# - A provider built with no token program says nothing of the API.
+#
+#   bash a-start-reaches-the-cloud-by-its-api.sh PROVIDER PLAIN-PROVIDER
+set -euo pipefail
+
+provider=$1
+plain=$2
+work=$(mktemp -d)
+export HOME=${work}/home XDG_STATE_HOME=${work}/state CLOUD=${work}/cloud ASKED=${work}/asked
+export LC_ALL=C
+mkdir -p "${HOME}" "${CLOUD}" "${CLOUD}-beside/disks"
+touch "${ASKED}" "${ASKED}.cloud"
+state=${XDG_STATE_HOME}/kept-apart/gcp-provider
+places=${state}/places
+stops=${state}/stops
+mkdir -p "${state}"
+printf '%s\n' '{"image":"made-gcp-machine-node-standin","id":"4485624313914713517"}' \
+  >"${state}/images.jsonl"
+touch "${stops}"
+
+fail() {
+  printf 'a-start-reaches-the-cloud-by-its-api: %s\n--- stops holds:\n' "$1" >&2
+  cat "${stops}" >&2
+  printf -- '--- the token program, curl, gcloud and ssh were asked:\n' >&2
+  cat "${ASKED}" >&2
+  exit 1
+}
+
+# Forgets what was asked, and counts the lines `stops` holds.
+lines=0
+afresh() {
+  : >"${ASKED}"
+  : >"${ASKED}.cloud"
+  lines=$(wc -l <"${stops}")
+}
+
+# What `stops` holds past the lines counted, its times left off.
+wrote() {
+  tail -n +"$((lines + 1))" "${stops}" | sed -E 's/^[0-9-]+T[0-9:]+Z //'
+}
+
+# Whether gcloud was asked for the words $1 after `compute instances`.
+by_gcloud() {
+  grep -q "^compute	instances	$1	" "${ASKED}"
+}
+
+# The lines of $ASKED that are a call of curl's, gcloud's or the token
+# program's, their kinds alone: what a stop's own run asks of ssh is
+# not the verb's.
+kinds() {
+  grep -E '^(token|curl|compute)	' "${ASKED}" | cut -f 1,2 | tr '\t' ' '
+}
+
+owner=Owner-1
+shape=c3-standard-4-spot
+said=$(MYCELIUM_ASKER=${owner} "${provider}" make "${shape}" --lasting 600) || fail "it made no place"
+place=$(jq -r .place <<<"${said}")
+zone=$(<"${places}/${place}/zone")
+at=https://compute.googleapis.com/compute/v1/projects/made-up-project/zones/${zone}
+account=maker@made-up-project.iam.gserviceaccount.com
+token_asked="token	auth	print-access-token	--impersonate-service-account=${account}"
+vm_read="curl	GET	${at}/instances/${place}?prettyPrint=false&fields=id,status,disks(source),scheduling/maxRunDuration,labels,labelFingerprint"
+disk_read="curl	GET	${at}/disks/${place}?prettyPrint=false&fields=id,lastAttachTimestamp,lastDetachTimestamp"
+start_asked="curl	POST	${at}/instances/${place}/start?prettyPrint=false"
+
+# A stop by the API: the VM and its disk read, the stop asked with its
+# local disks dropped and waited out, and the label laid after it.
+system=/nix/store/0123456789abcdfghijklmnpqrsvwxyz-nixos-system-stand-in-26.11
+afresh
+FAR_ANSWERS=${system} MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} by the API"
+[[ -e "${CLOUD}-beside/${place}.stopped" ]] || fail "its stop by the API left the VM running"
+[[ "$(sed -n 1,3p "${ASKED}")" = "${token_asked}
+${vm_read}
+${disk_read}" ]] || fail "its stop didn't open with one token and the two reads"
+! by_gcloud stop || fail "its stop by the API asked gcloud to stop the VM too"
+! by_gcloud add-labels || fail "its stop by the API asked gcloud to label the VM"
+stopped_at=$(grep -n "^curl	POST	${at}/instances/${place}/stop?discardLocalSsd=true&prettyPrint=false$" "${ASKED}" | cut -d : -f 1)
+labelled_at=$(grep -n "^curl	POST	${at}/instances/${place}/setLabels?prettyPrint=false$" "${ASKED}" | cut -d : -f 1)
+[[ -n "${stopped_at}" && -n "${labelled_at}" && "${stopped_at}" -lt "${labelled_at}" ]] ||
+  fail "its stop by the API didn't ask the stop, local disks dropped, and lay the label after it"
+grep -qx 'mycelium-stopped-system=0123456789abcdfghijklmnpqrsvwxyz' "${CLOUD}-beside/${place}.labels" ||
+  fail "its stop by the API laid no label of the system it read: $(tr '\n' ' ' <"${CLOUD}-beside/${place}.labels")"
+[[ "$(wrote)" = "${place} ${owner} stopped on ${system}" ]] ||
+  fail "its stop by the API wrote: $(wrote)"
+
+# A start by the API: one token, the two reads, the start and its
+# operation waited out twice, the cloud saying first that it still runs.
+afresh
+export OP_RUNS_ONCE=${work}/ran-once
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} by the API"
+unset OP_RUNS_ONCE
+[[ ! -e "${CLOUD}-beside/${place}.stopped" ]] || fail "its start by the API left the VM stopped"
+waited=$(tail -n 1 "${ASKED}")
+[[ "${waited}" = "curl	POST	${at}/operations/operation-start-"*"/wait?prettyPrint=false" ]] ||
+  fail "its start by the API didn't end on a wait for its operation"
+[[ "$(<"${ASKED}")" = "${token_asked}
+${vm_read}
+${disk_read}
+${start_asked}
+${waited}
+${waited}" ]] || fail "its start asked for more, or less, than one token, the two reads, the start and its operation's end, asked twice"
+[[ "$(sort -u "${ASKED}.cloud" | grep '^start of a place')" = "start of a place its start holds
+start of a place marked
+start of a place written down" ]] ||
+  fail "the cloud heard its start by the API before the place was marked, its mark held and its asking written down"
+[[ "$(wrote | sed -E 's/ -?[0-9]+\.[0-9]{3} s / N s /')" = "${place} ${owner} start asked
+${place} ${owner} start heard by the cloud N s after it was asked
+${place} ${owner} started" ]] || fail "its start by the API wrote: $(wrote)"
+started=$(<"${places}/${place}/started")
+[[ "$(<"${places}/${place}/ends")" = "$((started + 600))" ]] ||
+  fail "its start by the API kept $(<"${places}/${place}/ends") for its end, not the run the API said past ${started}"
+[[ ! -e "${places}/${place}/starting" && ! -e "${places}/${place}/stopped" ]] ||
+  fail "its start by the API left the place marked as being started, or as stopped"
+
+# An API that says every body on many lines, as it says its refusal of
+# a token, is read all the same.
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
+afresh
+API_PRETTY=1 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" ||
+  fail "it didn't start ${place} by an API saying its bodies on many lines"
+! grep -q '^compute	' "${ASKED}" || fail "it asked gcloud where the API said its bodies on many lines"
+
+# Each refusal asks for no start, of the API or of gcloud, and is
+# written down once as $1, the start asked with the words after it.
+refused() {
+  local why=$1
+  shift
+  afresh
+  if env "$@" MYCELIUM_ASKER="${owner}" "${provider}" start "${place}" 2>/dev/null; then
+    fail "it started ${place}, which it refuses: ${why}"
+  fi
+  ! grep -q "^curl	POST	" "${ASKED}" || fail "it asked the API for something though it refuses: ${why}"
+  ! by_gcloud start || fail "it asked gcloud for a start though it refuses: ${why}"
+  [[ "$(wrote)" = "${place} ${owner} start refused, ${why}" ]] ||
+    fail "its refusal (${why}) wrote: $(wrote)"
+  [[ ! -e "${places}/${place}/starting" ]] || fail "its refusal (${why}) left the place marked as being started"
+}
+# Running, it needs no start.
+refused RUNNING
+[[ "$(kinds)" = "token auth
+curl GET
+curl GET" ]] || fail "its refusal of a running VM asked more than a token and the two reads"
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
+refused "not the VM made here" INSTANCE_ID=1
+refused "not the VM made here" DISK_ID=77
+refused "not the VM made here" DETACHED_AT=2026-12-08T08:30:00.000-08:00
+[[ "$(kinds)" = "token auth
+curl GET
+curl GET" ]] || fail "its refusal of a disk detached since asked more than a token and the two reads"
+
+# A swapped disk no record names is refused; adopted, it starts, read
+# by its own name; attached again since, it is refused.
+image=4485624313914713517
+first_attach=2026-12-08T08:31:00.000-08:00
+new=${place}-b1
+plant() {
+  jq -n --arg id 5550001 --arg vm "${place}" --arg zone "${zone}" --arg image "${image}" \
+    --arg room "${place##*-}" --arg when "$1" \
+    '{id: $id, zone: "projects/p/zones/\($zone)", sourceImageId: $image,
+      users: ["projects/p/zones/\($zone)/instances/\($vm)"],
+      labels: {purpose: "boot-swap", room: $room}, lastAttachTimestamp: $when}' \
+    >"${CLOUD}-beside/disks/${new}"
+  printf '%s\n' "${new}" >"${CLOUD}-beside/${place}.boot"
+}
+plant "${first_attach}"
+refused "not the VM made here"
+MYCELIUM_ASKER=${owner} "${provider}" adopt-boot "${place}" 5550001 >/dev/null ||
+  fail "it refused the swapped disk its asker adopts"
+afresh
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} on the disk it adopted"
+[[ "$(sed -n 3p "${ASKED}")" = "curl	GET	${at}/disks/${new}?prettyPrint=false&fields=id,lastAttachTimestamp,lastDetachTimestamp" ]] ||
+  fail "its start on an adopted disk didn't read that disk by its own name"
+! grep -q '^compute	' "${ASKED}" || fail "its start on an adopted disk asked gcloud"
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} on its adopted disk"
+plant 2026-12-08T09:00:00.000-08:00
+refused "not the VM made here"
+plant "${first_attach}"
+
+# At the most nothing is started: 44 places short of their end beside
+# it, none of which the cloud lists as stopped.
+for n in $(seq 44); do
+  mkdir -p "${places}/made-gcp-machine-full-${n}"
+  printf '%s\n' "${zone}" >"${places}/made-gcp-machine-full-${n}/zone"
+  printf '%s\n' "$(($(date +%s) + 600))" >"${places}/made-gcp-machine-full-${n}/ends"
+  printf '%s\n' "${owner}" >"${places}/made-gcp-machine-full-${n}/asker"
+done
+refused "at the most"
+for n in $(seq 44); do
+  rm -rf "${places}/made-gcp-machine-full-${n}"
+done
+
+# Each start that leaves the API road goes by gcloud as it stood, and
+# says why in one line before its asking: $1 is why, the rest the words
+# it is asked with.
+by_gcloud_for() {
+  local why=$1
+  shift
+  afresh
+  env "$@" MYCELIUM_ASKER="${owner}" "${provider}" start "${place}" 2>/dev/null ||
+    fail "it didn't start ${place} by gcloud where ${why}"
+  by_gcloud start || fail "it asked gcloud for no start where ${why}"
+  [[ ! -e "${CLOUD}-beside/${place}.stopped" ]] || fail "its start by gcloud left the VM stopped where ${why}"
+  [[ "$(wrote)" = "${place} ${owner} start goes by gcloud, ${why}
+${place} ${owner} start asked
+${place} ${owner} started" ]] || fail "its start by gcloud (${why}) wrote: $(wrote)"
+  MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
+}
+unsaid="no token was said for the cloud's API (minting a token for ${account}: status 403 PERMISSION_DENIED: stand-in refusal)"
+by_gcloud_for "${unsaid}" TOKEN_REFUSED=1
+by_gcloud_for "what was said for the cloud's API is no token" 'TOKEN_SAID=no token at all'
+by_gcloud_for "the cloud's API answered 401 of the VM and 401 of its disk" TOKEN_SAID=another-token-than-the-agents-accounts
+by_gcloud_for "the cloud's API answered 503 of the VM and 200 of its disk" 'API_UNAVAILABLE=^GET instances/'
+by_gcloud_for "the cloud's API answered 000 of the VM and 000 of its disk" 'API_SILENT=^GET '
+
+# With no token said the API is asked nothing.
+afresh
+TOKEN_REFUSED=1 MYCELIUM_ASKER=${owner} "${provider}" start "${place}" 2>/dev/null ||
+  fail "it didn't start ${place} by gcloud with no token said"
+! grep -q '^curl	' "${ASKED}" || fail "it asked the API with no token said"
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
+
+# A start the API never answered is asked of gcloud, after its asking
+# was written down.
+afresh
+API_SILENT='^POST instances/.*/start$' MYCELIUM_ASKER=${owner} "${provider}" start "${place}" 2>/dev/null ||
+  fail "it didn't start ${place} by gcloud where the API never answered its start"
+by_gcloud start || fail "it asked gcloud for no start where the API never answered its start"
+! by_gcloud describe || fail "it asked gcloud to describe a VM the API had read"
+[[ "$(wrote)" = "${place} ${owner} start asked
+${place} ${owner} start goes by gcloud, the cloud's API answered 000 to the start of ${place}
+${place} ${owner} started" ]] || fail "its start the API never answered wrote: $(wrote)"
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
+
+# A start the cloud refused by its API, at the ask or as its operation
+# ends, isn't asked of gcloud, and is written down as failed.
+for refusal in 'API_REFUSES=^POST instances/.*/start$' START_REFUSED=1; do
+  afresh
+  if said=$(env "${refusal}" MYCELIUM_ASKER="${owner}" "${provider}" start "${place}" 2>&1); then
+    fail "it said it started ${place}, which the cloud refused (${refusal})"
+  fi
+  ! by_gcloud start || fail "it asked gcloud for a start the cloud refused by its API (${refusal})"
+  [[ "${said}" == *"stand-in refusal"* && "${said}" == *"the cloud didn't start ${place}"* ]] ||
+    fail "its refused start (${refusal}) said: ${said}"
+  [[ "$(wrote | sed -n '1p;$p')" = "${place} ${owner} start asked
+${place} ${owner} start failed" ]] || fail "its refused start (${refusal}) wrote: $(wrote)"
+  [[ ! -e "${places}/${place}/starting" ]] || fail "its refused start (${refusal}) left the place marked as being started"
+done
+
+# A stop the API won't label is labelled by gcloud, after its stop.
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} for its stops"
+afresh
+FAR_ANSWERS=${system} API_REFUSES='^POST instances/.*/setLabels$' MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" ||
+  fail "it didn't stop ${place} where the API took no label"
+! by_gcloud stop || fail "it asked gcloud for a stop the API took"
+stopped_at=$(grep -n "^curl	POST	${at}/instances/${place}/stop?" "${ASKED}" | cut -d : -f 1)
+labelled_at=$(grep -n "^compute	instances	add-labels	${place}	.*--labels=mycelium-stopped-system=0123456789abcdfghijklmnpqrsvwxyz" "${ASKED}" | cut -d : -f 1)
+[[ -n "${stopped_at}" && -n "${labelled_at}" && "${stopped_at}" -lt "${labelled_at}" ]] ||
+  fail "a stop the API took no label of wasn't labelled by gcloud after it"
+
+# A stop with no token said goes by gcloud, labelled before it stops.
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} for its stops"
+afresh
+FAR_ANSWERS=${system} TOKEN_REFUSED=1 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" 2>/dev/null ||
+  fail "it didn't stop ${place} by gcloud with no token said"
+! grep -q '^curl	' "${ASKED}" || fail "its stop asked the API with no token said"
+labelled_at=$(grep -n "^compute	instances	add-labels	${place}	" "${ASKED}" | cut -d : -f 1)
+stopped_at=$(grep -n "^compute	instances	stop	${place}	" "${ASKED}" | cut -d : -f 1)
+[[ -n "${stopped_at}" && -n "${labelled_at}" && "${labelled_at}" -lt "${stopped_at}" ]] ||
+  fail "its stop by gcloud didn't label the VM and then stop it"
+[[ "$(wrote)" = "${place} ${owner} stop goes by gcloud, ${unsaid}
+${place} ${owner} stopped on ${system}" ]] || fail "its stop by gcloud wrote: $(wrote)"
+
+# A stop the cloud refused by its API isn't asked of gcloud.
+MYCELIUM_ASKER=${owner} "${provider}" start "${place}" || fail "it didn't start ${place} for its stops"
+afresh
+if STOP_REFUSED=1 MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" 2>/dev/null; then
+  fail "it said it stopped ${place}, which the cloud refused"
+fi
+! by_gcloud stop || fail "it asked gcloud for a stop the cloud refused by its API"
+[[ "$(wrote)" = "${place} ${owner} stop failed" ]] || fail "its refused stop wrote: $(wrote)"
+MYCELIUM_ASKER=${owner} "${provider}" stop "${place}" || fail "it didn't stop ${place} again"
+
+# A provider with no token program asks gcloud and says nothing of it.
+afresh
+MYCELIUM_ASKER=${owner} "${plain}" start "${place}" || fail "a provider with no token program didn't start ${place}"
+by_gcloud start || fail "a provider with no token program asked gcloud for no start"
+! grep -qE '^(token|curl)	' "${ASKED}" || fail "a provider with no token program asked for a token, or the API"
+[[ "$(wrote)" = "${place} ${owner} start asked
+${place} ${owner} started" ]] || fail "a provider with no token program wrote: $(wrote)"
+
+rm -rf "${work}"
