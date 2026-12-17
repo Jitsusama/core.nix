@@ -8078,6 +8078,24 @@ mod tests {
         );
     }
 
+    /// A search for what broke vm-a between `s` and `h`, kept in `state` as
+    /// a restart leaves one, and a world at `h` where vm-a fails twice.
+    fn a_kept_search_where_vm_a_fails(state: &State) -> Stand {
+        state
+            .keep_settling(
+                "vm-a",
+                &json!({"kind": "search", "base": "s", "head": "h", "test": "vm-a"}),
+            )
+            .unwrap();
+        Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("h", "vm-a", &[1, 1])
+    }
+
     #[test]
     fn a_hold_an_older_build_left_mid_revert_is_settled_and_told_again() {
         // A build from before 7 December held a break while its revert
@@ -8089,19 +8107,7 @@ mod tests {
         state
             .set_hold(&json!({ "test": "vm-a", "bad": "h", "reverting": true }))
             .unwrap();
-        state
-            .keep_settling(
-                "vm-a",
-                &json!({"kind": "search", "base": "s", "head": "h", "test": "vm-a"}),
-            )
-            .unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
+        let world = a_kept_search_where_vm_a_fails(&state);
         assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
         assert_eq!(
             blamed(&state),
@@ -8122,19 +8128,7 @@ mod tests {
         state
             .set_hold(&json!({ "test": "vm-a", "bad": "h", "since": "s" }))
             .unwrap();
-        state
-            .keep_settling(
-                "vm-a",
-                &json!({"kind": "search", "base": "s", "head": "h", "test": "vm-a"}),
-            )
-            .unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
+        let world = a_kept_search_where_vm_a_fails(&state);
         assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
         assert_eq!(
             (world.built(), findings(&state)),
@@ -8148,19 +8142,7 @@ mod tests {
     fn a_search_cut_short_by_a_restart_is_taken_up_again() {
         let state = state("search-taken-up");
         state.set_heads("h", "h").unwrap();
-        state
-            .keep_settling(
-                "vm-a",
-                &json!({"kind": "search", "base": "s", "head": "h", "test": "vm-a"}),
-            )
-            .unwrap();
-        let world = Stand {
-            head: "h".into(),
-            merges: names("h"),
-            changed: changed("vm-a"),
-            ..Stand::default()
-        }
-        .exits("h", "vm-a", &[1, 1]);
+        let world = a_kept_search_where_vm_a_fails(&state);
         assert_eq!(round(&world, &state, "s").unwrap(), Round::Idle);
         assert_eq!(blamed(&state), names("h"));
         assert!(state.settling().is_empty(), "a job settled is still kept");
@@ -9012,18 +8994,7 @@ mod tests {
         // builds at the next round's head what it built at the round's
         // base, so no round runs it, and the look that ran it only
         // counted failures: the hold stood on a green main.
-        let state = state("quick-clears");
-        state.set_heads("h", "h").unwrap();
-        state.set_quick("q").unwrap();
-        state
-            .set_hold(&json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" }))
-            .unwrap();
-        let world = Stand {
-            head: "r".into(),
-            merges: names("m q r"),
-            changed: changed("check-c vm-b"),
-            ..Stand::default()
-        };
+        let (state, world) = check_c_held("quick-clears", "check-c vm-b");
         assert_eq!(quick(&world, &state), Some("r".into()));
         assert_eq!(
             held(&state),
@@ -9081,19 +9052,7 @@ mod tests {
 
     #[test]
     fn a_held_check_that_fails_at_a_quick_look_keeps_its_hold() {
-        let state = state("quick-still-red");
-        state.set_heads("h", "h").unwrap();
-        state.set_quick("q").unwrap();
-        state
-            .set_hold(&json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" }))
-            .unwrap();
-        let world = Stand {
-            head: "r".into(),
-            merges: names("m q r"),
-            changed: changed("check-c"),
-            ..Stand::default()
-        }
-        .exits("r", "check-c", &[1, 1]);
+        let (state, world) = check_c_held_fails_at_r("quick-still-red");
         assert_eq!(quick(&world, &state), Some("r".into()));
         assert_eq!(
             (held(&state), told(&state, "mended")),
@@ -9213,18 +9172,7 @@ mod tests {
         // A settle can hold the write through its runs, for half an hour
         // or more. The look leaves what it found unwritten and its head
         // unkept, so the next look finds it again.
-        let state = state("quick-busy");
-        state.set_heads("h", "h").unwrap();
-        state.set_quick("q").unwrap();
-        state
-            .set_hold(&json!({ "test": "check-c", "bad": "m", "since": "h", "failed_at": "q" }))
-            .unwrap();
-        let world = Stand {
-            head: "r".into(),
-            merges: names("m q r"),
-            changed: changed("check-c"),
-            ..Stand::default()
-        };
+        let (state, world) = check_c_held("quick-busy", "check-c");
         let settler = Settler::new(&world, &state);
         let looked = settler.write(|| quick_beside(&world, &state, &settler));
         assert_eq!(looked, Ok(None), "a look that couldn't write kept its head");
@@ -9241,8 +9189,8 @@ mod tests {
     }
 
     /// A hold on check-c made at q, a look last at q, and a world at r
-    /// where check-c fails twice.
-    fn check_c_held_fails_at_r(name: &str) -> (Scratch, Stand) {
+    /// whose merges moved `moved`.
+    fn check_c_held(name: &str, moved: &str) -> (Scratch, Stand) {
         let state = state(name);
         state.set_heads("h", "h").unwrap();
         state.set_quick("q").unwrap();
@@ -9252,11 +9200,17 @@ mod tests {
         let world = Stand {
             head: "r".into(),
             merges: names("m q r"),
-            changed: changed("check-c"),
+            changed: changed(moved),
             ..Stand::default()
-        }
-        .exits("r", "check-c", &[1, 1]);
+        };
         (state, world)
+    }
+
+    /// A hold on check-c made at q, a look last at q, and a world at r
+    /// where check-c fails twice.
+    fn check_c_held_fails_at_r(name: &str) -> (Scratch, Stand) {
+        let (state, world) = check_c_held(name, "check-c");
+        (state, world.exits("r", "check-c", &[1, 1]))
     }
 
     #[test]
