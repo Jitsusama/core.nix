@@ -170,7 +170,7 @@ read_back Documents/deep/letter.txt -full
 
 # A line in the list of what is kept that no run wrote reaches no shell.
 cp "${here}/state/kept.jsonl" "${here}/true-kept"
-echo '{"name":"x.tar.zst.age; touch laid-by-another","kind":"full","bytes":1,"sha256":"0","at":1}' >>"${here}/state/kept.jsonl"
+tail -n 1 "${here}/true-kept" | jq -c '.name = "x.tar.zst.age; touch laid-by-another"' >>"${here}/state/kept.jsonl"
 for asked in run status; do
   [[ $(ends "${asked}" "${settings}") == 1 ]] || fail "${asked} went on over a line of the list no run wrote: $(<"${here}/said")"
 done
