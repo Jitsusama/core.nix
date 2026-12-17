@@ -56,8 +56,8 @@ QtObject {
         Expect.same("a cell here that nothing lists has ended, and is held no more",
             StartsLeft.standing(leftTwo, [listed("EF34GH", "heron", true)])
                 .map(one => one.address), ["EF34GH"]);
-        Expect.same("a parked cell is listed as a running one is, so it stays, and while each "
-            + "still stands the list is the same one",
+        Expect.same("a cell listed stays, as one running or parked is, and while each still "
+            + "stands the list is the same one",
             StartsLeft.standing(leftTwo, [here, listed("EF34GH", "heron", true)]) === leftTwo,
             true);
         Expect.same("a far cell listed out of reach stays",
@@ -80,6 +80,21 @@ QtObject {
         Expect.same("a cell the window with the keys shows is one he reached himself",
             StartsLeft.shown(leftTwo, address => address === "EF34GH"), ["EF34GH"]);
         Expect.same("and none is while it shows none", StartsLeft.shown(leftTwo, () => false), []);
+
+        // Go To that finds nobody at a cell left says which of three ends it came to.
+        const machine = written().find(one => one.id === "agents:machine")?.said ?? {};
+        Expect.same("while the sessions aren't heard none is known gone; heard, one that "
+            + "can't be told ended is out of reach, and one that can is gone",
+            [StartsLeft.unfound(leftBar, [], false), StartsLeft.unfound(leftFar, [here], true),
+                StartsLeft.unfound(leftBar, [], true)], ["unheard", "unreached", "gone"]);
+        Expect.same("and Agents has words for each it stays at, and for its row's side",
+            ["unheard", "unreached", "away"].map(word => typeof machine[word]),
+            ["string", "string", "string"]);
+
+        // Cleared, his u puts one back as it was.
+        Expect.same("a cell cleared is put back the last, once",
+            [StartsLeft.putBack(StartsLeft.without(leftTwo, "Ab12Cd"), leftBar),
+                StartsLeft.putBack(leftTwo, leftBar) === leftTwo], [[leftFar, leftBar], true]);
 
         // A start is kept from his Return until it's seen through.
         const given = { asked: began, token: "t-1", key: "verb:agents:start-new-work:words",
@@ -105,26 +120,33 @@ QtObject {
         Expect.same("past twenty asked and unshown the oldest go, and what For You shows stays",
             [many.length, many[0], many[1].asked, many[20].asked],
             [21, leftBar, began + 5, began + 24]);
+        Expect.same("been to a cell that names none, no start is let go",
+            StartsLeft.without(askedOne, "") === askedOne, true);
+        Expect.same("a shell started alone watches its starts at once, and one loaded held "
+            + "beside another only once that one has surely gone",
+            [StartsLeft.watchesIn(undefined), StartsLeft.watchesIn(""),
+                StartsLeft.watchesIn("/run/user/1000/quickshell-held")], [0, 0, 90000]);
 
         // Started, it's watched until its session is up, by a shell started again too.
         const how = { started: true, machine: "heron", held: "h-7" };
         const coming = StartsLeft.answered(askedOne, began,
             told(how, "started on heron"), began + 4000);
         Expect.same("answered started with a hold, it's kept with where to find its session",
-            coming[1], Object.assign({}, given, { held: "h-7", machine: "heron",
-                since: began + 4000 }));
+            coming[1], Object.assign({}, given, { held: "h-7", machine: "heron" }));
         Expect.same("and For You still shows none of it",
             StartsLeft.held(coming).map(each => each.key), ["on:waiting:started:Ab12Cd"]);
-        const again = StartsLeft.read(JSON.stringify(coming));
+        const again = StartsLeft.read(JSON.stringify(coming), []);
         Expect.same("what's written is read back whole by the next shell", again, coming);
         Expect.same("which watches the one still coming up from then, never taking the keys, "
             + "its Return kept so its end is journalled",
-            StartsLeft.watched(again, began + 9 * minute),
+            StartsLeft.watched(again, began + 9 * minute, []),
             [{ key: given.key, held: "h-7", machine: "heron", since: began + 9 * minute,
                 asked: began, keys: -1, words: "count the buoys", on: "" }]);
-        Expect.same("a start still asked, or one that failed, is none to watch",
-            [StartsLeft.watched(askedOne, began), StartsLeft.watched(StartsLeft.answered(
-                coming, began, told({ lost: true }, "lost"), began), began)], [[], []]);
+        Expect.same("a start still asked, one that failed, or one watched by its Return "
+            + "already, is none to watch",
+            [StartsLeft.watched(askedOne, began, []), StartsLeft.watched(StartsLeft.answered(
+                coming, began, told({ lost: true }, "lost"), began), began, []),
+                StartsLeft.watched(again, began, [{ asked: began }])], [[], [], []]);
         Expect.same("its cell stood, and it's kept no more",
             StartsLeft.ended(coming, began), leftOne);
         Expect.same("ended where none is kept, the list is the same one",
@@ -155,8 +177,7 @@ QtObject {
             [unanswered[1].how, unanswered[1].failed], ["unanswered", "nothing answered"]);
         Expect.same("answered late as started, it failed no more and is watched",
             StartsLeft.answered(unanswered, began, told(how, ""), began + 2 * minute)[1],
-            Object.assign({}, given, { held: "h-7", machine: "heron",
-                since: began + 2 * minute }));
+            Object.assign({}, given, { held: "h-7", machine: "heron" }));
         Expect.same("answered late as refused, it says the refusal",
             StartsLeft.answered(unanswered, began, told({ started: false, why: "no" }, "no"),
                 began + 2 * minute)[1].how, "refused");
@@ -169,15 +190,49 @@ QtObject {
         Expect.same("cleared, or started again, it's kept no more",
             StartsLeft.ended(refused, began), leftOne);
         Expect.same("a failed start is read back whole by the next shell",
-            StartsLeft.read(JSON.stringify(refused)), refused);
+            StartsLeft.read(JSON.stringify(refused), []), refused);
+        Expect.same("a cell that ended takes no start with it, failed or not",
+            [StartsLeft.standing(refused, []), StartsLeft.standing(askedOne, [])],
+            [[refused[1]], [given]]);
+        Expect.same("past twenty asked and unshown, a start that failed stays, as For You "
+            + "shows it", Array.from({ length: 25 }, (_, at) => at).reduce((kept, at) =>
+                StartsLeft.asked(kept, Object.assign({}, given, { asked: began + 1 + at,
+                    words: `count ${at}` })), refused).slice(0, 2), refused);
+        Expect.same("asked again alike, by the same act, words and place, the one that "
+            + "failed gives way to it, and one for another place stays",
+            [StartsLeft.asked(refused, Object.assign({}, given, { asked: began + minute }))
+                .map(one => one.asked ?? one.address),
+                StartsLeft.asked(refused, Object.assign({}, given, { asked: began + minute,
+                    on: "cloud" })).length], [["Ab12Cd", began + minute], 3]);
+        Expect.same("cleared, his u puts it back once, and one out of shape never",
+            [StartsLeft.putBack(leftOne, refused[1]), StartsLeft.putBack(refused, refused[1])
+                === refused, StartsLeft.putBack(leftOne, { asked: began }) === leftOne],
+            [refused, true, true]);
+
+        // Start Again asks as the row says, and its Return never does nothing.
+        Expect.same("one that went unanswered may have started, so it isn't forgotten as "
+            + "made, and his first Return says when it was asked",
+            [refused[1], lost[1], unanswered[1]].map(one => StartsLeft.forgets(one)),
+            [true, true, false]);
+        Expect.same("asked, or heard as one under way, its row leaves and the foot says so; "
+            + "told when it was asked, the foot says that and it stays; refused, the "
+            + "refusal's own telling is all",
+            ["asked", "heard", "again", "busy", "refused", "outside"].map(did =>
+                StartsLeft.again(did)), [{ leaves: true, says: true },
+                { leaves: true, says: true }, { leaves: false, says: true },
+                { leaves: false, says: false }, { leaves: false, says: false },
+                { leaves: false, says: false }]);
 
         // What's read back is only what's whole.
-        Expect.same("a file that holds no list holds none",
-            [StartsLeft.read(""), StartsLeft.read("{"), StartsLeft.read("{\"address\":\"A\"}")],
-            [[], [], []]);
-        Expect.same("and one out of shape in a list is left out of it",
+        Expect.same("a file that holds no list holds none, or what the reader says of it",
+            [StartsLeft.read("", []), StartsLeft.read("{", []),
+                StartsLeft.read("{\"address\":\"A\"}", []), StartsLeft.read("", null)],
+            [[], [], [], null]);
+        Expect.same("and one out of shape in a list is left out of it, a start with no "
+            + "plain place to start in among them",
             StartsLeft.read(JSON.stringify([{ address: "QR90ST" }, leftBar, null, 4,
-                { asked: began, key: "" }, given])), [leftBar, given]);
+                { asked: began, key: "" }, Object.assign({}, given, { folder: ["/"] }),
+                Object.assign({}, given, { on: 4 }), given]), []), [leftBar, given]);
 
         // Each end says itself at the row's side, in words Agents has.
         const things = written();
@@ -186,6 +241,12 @@ QtObject {
             [refused[1], unanswered[1], lost[1], { how: "other" }]
                 .map(one => said[StartsLeft.sideWord(one)]),
             ["not started", "unanswered", "never came up", "not started"]);
+        Expect.same("then where Start Again starts it: its folder by its last part, and "
+            + "the place where that isn't here",
+            [refused[1], Object.assign({}, lost[1], { folder: "/home/joel/src/buoys/",
+                on: "cloud" }), Object.assign({}, unanswered[1], { on: "heron" })]
+                .map(one => StartsLeft.sideSaid(one, said)),
+            ["not started", "never came up \u00b7 buoys \u00b7 cloud", "unanswered \u00b7 heron"]);
         Expect.same("and Return on its row is named for what it does",
             things.find(one => one.id === "verb:agents:start-new-work:again")?.name,
             "Start Again");

@@ -6,7 +6,7 @@
 // A start, `{ asked, token, key, words, folder, on }`: the time of his
 // Return, which names it, the token the agents daemon keeps it by, the act
 // it was asked from and what he gave it. Answered started it gains `{ held,
-// machine, since }` and is watched until its session is up, by a shell
+// machine }` and is watched until its session is up, by a shell
 // started again too: one started a minute before an update was watched by
 // nobody after it, and came up untold. Ended with nothing begun, or with no
 // session up in the time watched, it gains `{ failed, how, at }`, what he was
@@ -23,7 +23,13 @@
 //
 // His words are kept only here, in the shell's own folder on the machine he
 // typed them on, and only until the start stands or he clears it: a row
-// that says what failed, and starts it again, has to say them.
+// that says what failed, and starts it again, has to say them. One whose end
+// no shell hears has no row to clear it by, and goes as UNSHOWN_AT_MOST says.
+//
+// A switch hands the shell over to a new one loaded beside it, for up to
+// HANDS_OVER_MS, and both hold this file: each follows what the other wrote
+// (StartsLeft.qml's followed), and the new one leaves the starts coming up
+// to the old one until that time is out (watchesIn), so none is told twice.
 // Kept apart from the QML so Qt's own engine holds it (tests/starts-left.qml).
 .pragma library
 
@@ -31,6 +37,22 @@
 // first, as the daemon keeps its own (starts.rs): one whose end no shell
 // ever hears would otherwise stay for good.
 const UNSHOWN_AT_MOST = 20;
+
+// How long a shell loaded held may stand beside the one it takes over from
+// (shell-hands-over.sh): ten seconds to load, ten to keep home, a minute for
+// his launcher to shut and a second for a chord unread, and room.
+const HANDS_OVER_MS = 90_000;
+
+// The slashes a folder's path ends on, which its last part is read without.
+const ENDS_ON_SLASHES = /\/+$/u;
+
+// How long a shell waits from its start to watch the starts kept coming up,
+// `beside` what it was started held by (QS_HELD), none for one started
+// alone: held, the shell it takes over from still watches them, and would
+// tell each as this one did.
+function watchesIn(beside) {
+    return String(beside ?? "") === "" ? 0 : HANDS_OVER_MS;
+}
 
 // An address as two are compared, since a session answers to its own in
 // either case (Sessions.qml's visit).
@@ -50,7 +72,7 @@ function whole(one) {
 function begun(one) {
     return one !== null && typeof one === "object" && one.address === undefined
         && Number.isFinite(one.asked) && typeof one.key === "string" && one.key !== ""
-        && typeof one.words === "string";
+        && [one.words, one.token, one.folder, one.on].every(each => typeof each === "string");
 }
 
 // Whether a start kept failed, which For You shows.
@@ -72,8 +94,29 @@ function left(kept, one) {
 // at every cell he goes to.
 function without(kept, address) {
     const gone = capitals(address);
-    return kept.some(one => capitals(one.address) === gone)
-        ? kept.filter(one => capitals(one.address) !== gone) : kept;
+    const there = one => whole(one) && capitals(one.address) === gone;
+    return kept.some(there) ? kept.filter(one => !there(one)) : kept;
+}
+
+// `kept` with `one`, cleared, back as it was (his u), the last of them. The
+// same list where it holds one by that name already, as a cell left again
+// or a start whose late answer came since, and for one out of shape.
+function putBack(kept, one) {
+    const cell = whole(one);
+    const same = each => (cell ? whole(each) && capitals(each.address) === capitals(one.address)
+        : begun(each) && each.asked === one.asked);
+    return (cell || begun(one)) && !kept.some(same) ? kept.concat([one]) : kept;
+}
+
+// What Go To on the cell left `one` comes to where nobody is found at its
+// address, by agents:machine's word for it: "unheard" while the sessions
+// aren't `heard`, since none is known gone before that; "unreached" where
+// it can't be told ended; else "gone".
+function unfound(one, sessions, heard) {
+    if (!heard) {
+        return "unheard";
+    }
+    return stands(one, sessions) ? "unreached" : "gone";
 }
 
 // Whether the cell left `one` can't be told ended among `sessions`, those
@@ -116,7 +159,9 @@ function shown(kept, shows) {
 
 // `kept` with the start `one` (`{ asked, token, key, words, folder, on }`)
 // asked too; the same list for one out of shape. The oldest unshown go
-// past UNSHOWN_AT_MOST.
+// past UNSHOWN_AT_MOST, and so does a start that failed asked alike, from
+// the same act with the same words for the same place: asked again its row
+// would start it a third time.
 function asked(kept, one) {
     const made = { asked: Number(one?.asked), token: String(one?.token ?? ""),
         key: String(one?.key ?? ""), words: String(one?.words ?? ""),
@@ -124,9 +169,11 @@ function asked(kept, one) {
     if (!begun(made)) {
         return kept;
     }
+    const alike = each => failed(each) && ["key", "words", "folder", "on"]
+        .every(part => each[part] === made[part]);
     const quiet = kept.filter(each => begun(each) && !failed(each));
     const spent = quiet.slice(0, Math.max(0, quiet.length + 1 - UNSHOWN_AT_MOST));
-    return kept.filter(each => !spent.includes(each)).concat([made]);
+    return kept.filter(each => !(spent.includes(each) || alike(each))).concat([made]);
 }
 
 // The start `kept` holds asked at `at`, or by the daemon's `token`, or null.
@@ -162,7 +209,7 @@ function answered(kept, at, end, now) {
         folder: one.folder, on: one.on };
     if (how?.started === true) {
         return how.held === "" ? rest : rest.concat([Object.assign(asking,
-            { held: String(how.held), machine: String(how.machine ?? ""), since: now })]);
+            { held: String(how.held), machine: String(how.machine ?? "") })]);
     }
     if (typeof said !== "string" || said === "") {
         return rest;
@@ -180,11 +227,14 @@ function ended(kept, at) {
 // The openings a shell started again watches for the starts `kept` holds
 // still coming up, each as Openings.watching makes one, from `now`: its
 // keys -1, so it never takes the keys, and the time watched begun again,
-// since the sessions aren't heard yet as a shell starts.
-function watched(kept, now) {
-    return kept.filter(one => begun(one) && !failed(one) && typeof one.held === "string"
-        && one.held !== "").map(one => ({ key: one.key, held: one.held, machine: one.machine,
-        since: now, asked: one.asked, keys: -1, words: one.words, on: one.on }));
+// since the sessions aren't heard yet as a shell starts. None for a start
+// among `watching`, the openings it watches already by their Returns.
+function watched(kept, now, watching) {
+    const coming = one => begun(one) && !failed(one) && typeof one.held === "string"
+        && one.held !== "" && !watching.some(each => each.asked === one.asked);
+    return kept.filter(coming).map(one => ({ key: one.key, held: one.held,
+        machine: one.machine, since: now, asked: one.asked, keys: -1, words: one.words,
+        on: one.on }));
 }
 
 // What For You holds of `kept`, the oldest first: each cell left and each
@@ -202,14 +252,41 @@ function sideWord(one) {
     return Object.keys(words).includes(one?.how) ? words[one.how] : "unstartedRefused";
 }
 
-// What the file `text` holds of them, none where it says no list, and
-// never one out of shape, as a file written by another shell may hold.
-function read(text) {
+// What a start that failed says at its row's side: which end it came to, in
+// `said`, Start New Work's words, then where Start Again starts it, since
+// his Return there asks for the folder and the place kept: the folder by
+// its last part, and the machine, or the cloud, where it isn't here.
+function sideSaid(one, said) {
+    const folder = String(one?.folder ?? "").replace(ENDS_ON_SLASHES, "").split("/").pop();
+    return [String(said?.[sideWord(one)] ?? ""), folder, String(one?.on ?? "")]
+        .filter(part => part !== "").join(" \u00b7 ");
+}
+
+// Whether Start Again forgets the start `one` as made before it asks, so his
+// Return starts it rather than says when it was asked: not one that went
+// unanswered, which may have started, so its first Return says when it was
+// asked and the next starts it, as Start New Work's own does (StartSaid.js).
+function forgets(one) {
+    return one?.how !== "unanswered";
+}
+
+// What Start Again's row does once his Return there `did` what sprout says
+// it did: whether it `leaves`, asked again or heard as one under way, and
+// whether the foot `says` the act's own words for it, which no start told
+// as it ended otherwise: a press must never do nothing he can see.
+function again(did) {
+    const leaves = did === "asked" || did === "heard";
+    return { leaves, says: leaves || did === "again" };
+}
+
+// What the file `text` holds of them, `otherwise` where it says no list,
+// and never one out of shape, as a file written by another program may hold.
+function read(text, otherwise) {
     let said = null;
     try {
         said = JSON.parse(text);
     } catch (_unread) {
         said = null;
     }
-    return Array.isArray(said) ? said.filter(one => whole(one) || begun(one)) : [];
+    return Array.isArray(said) ? said.filter(one => whole(one) || begun(one)) : otherwise;
 }

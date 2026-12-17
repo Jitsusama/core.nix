@@ -2573,6 +2573,8 @@ Provider {
     // it came of a line said there; left out, it is the launcher's own. `under` is
     // the id the void's program minted for the hypha of a cell that line starts
     // (TalkVoid.js's unheld), which the daemon says to the node as `quest_as`.
+    // Gives what it did, for a caller that must say so itself (startAgain): "asked",
+    // or which of its refusals it came to.
     function sprout(key, said, folder, on, door, under) {
         const elsewhere = String(on ?? "");
         const words = Words.of("agents:start-new-work").said ?? {};
@@ -2585,7 +2587,7 @@ Provider {
             // The walk is told, and it isn't Joel's, so only the journal
             // says it: a notice would let any program put one on his screen.
             console.info(`launcher: new work wasn't started: ${words.outside}`);
-            return;
+            return "outside";
         }
         const pressed = Date.now();
         // The same row's Return again while its own start is under way,
@@ -2600,7 +2602,7 @@ Provider {
         if (same !== null) {
             sproutHeardAgain(same);
             console.info("launcher: new work's Return was heard again while it starts");
-            return;
+            return "heard";
         }
         if (sprouting !== "") {
             // The start still asked says on as it comes up, over the busy words its
@@ -2611,7 +2613,7 @@ Provider {
             sproutSays(key, words.busy, "pending");
             sproutReaches({ started: false, why: words.busy });
             sproutEnded(pressed, { why: words.busy });
-            return;
+            return "busy";
         }
         // A walk's Return, refused above, stamps nothing, so no walk from
         // outside quiets a start still coming up. A link offer, which any
@@ -2627,7 +2629,7 @@ Provider {
                 again.answered ? "done" : "pending");
             console.info("launcher: new work wasn't started again: the same words were "
                 + `asked at ${StartSaid.clock(again)}`);
-            return;
+            return "again";
         }
         // A Return to the cloud with none offered asks again first
         // (Cloud.asksNow), in case what held them passed, and is then
@@ -2650,7 +2652,7 @@ Provider {
             sproutSays(key, why);
             sproutReaches({ started: false, why: why });
             sproutEnded(pressed, { why: why });
-            return;
+            return "refused";
         }
         sprouting = key;
         sproutSince = Date.now();
@@ -2714,6 +2716,7 @@ Provider {
                 heard);
         else
             sprouted(Sprouting.ended(null, sproutWords()));
+        return "asked";
     }
     // No answer at all is none (Sprouting.PATIENCE_MS).
     Timer {
@@ -2812,8 +2815,10 @@ Provider {
             // does: by its act and his Return, so its end is journalled and For You holds it.
             const mine = startsLeft.startBy(one.token);
             sproutReaches(how);
-            if (mine !== null)
+            if (mine !== null) {
+                sproutEnded(mine.asked, Openings.endOf(how, false));
                 startsLeft.answered(mine.asked, how, Sprouting.told(how, sproutWords()));
+            }
             watchFor(how, mine === null ? { key: `start:${one.token}` }
                 : { key: mine.key, asked: mine.asked });
         });
@@ -3271,26 +3276,30 @@ Provider {
         id: startsLeft
 
         agents: provider
-        Component.onCompleted: {
-            read();
-            provider.openings = provider.openings.concat(watched());
-        }
     }
     // Starts `one` again, a start that failed, from its row in For You (StartsLeft.qml's
-    // failedRow): forgotten as made, so his Return there starts it rather than says when
-    // it was asked, and its keys spent, since he waits on no act of it and its cell may
-    // open no window under him. Asked, the row leaves and the foot says so; refused
-    // before it's asked, as while another starts, it's told as any start is and stays.
+    // failedRow): forgotten as made unless it may have started (StartsLeft.forgets), so
+    // his Return there starts it rather than says when it was asked, and its keys spent,
+    // since he waits on no act of it and its cell may open no window under him. Asked,
+    // the row leaves and the foot says so. Not asked, it's made again as it was, so the
+    // same words on the act still say when they were asked; a refusal is told as any
+    // start's is and the row stays, and what only its act would say, the foot says
+    // (StartsLeft.again).
     function startAgain(one) {
-        const before = sprouts;
-        sproutsMade = StartSaid.forgot(sproutsMade, one);
-        sprout(one.key, one.words, one.folder, one.on);
-        if (sprouts === before)
-            return;
-        sproutGiven = Openings.spent(sproutGiven);
-        startsLeft.ended(one.asked);
-        provider.launcher?.tellOnOpen([[Words.name("agents:start-new-work"),
-            sproutSaid[one.key] ?? ""]], true);
+        const made = sproutsMade;
+        if (StartsLeft.forgets(one))
+            sproutsMade = StartSaid.forgot(sproutsMade, one);
+        const did = sprout(one.key, one.words, one.folder, one.on);
+        const does = StartsLeft.again(did);
+        if (did === "asked")
+            sproutGiven = Openings.spent(sproutGiven);
+        else if (StartsLeft.forgets(one))
+            sproutsMade = made;
+        if (does.leaves)
+            startsLeft.ended(one.asked);
+        if (does.says)
+            provider.launcher?.tellOnOpen([[Words.name("agents:start-new-work"),
+                sproutSaid[one.key] ?? ""]], true);
     }
     Component {
         id: upNotice
