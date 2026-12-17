@@ -228,6 +228,18 @@ impl Fills {
         kept.named = names;
     }
 
+    /// Lays the machines a look names to fill, `names`, where a file
+    /// that names some of them wasn't taken at this look.
+    pub(super) fn named_short(&self, names: Vec<String>) {
+        self.named(Some(names));
+    }
+
+    /// What the node's log is told of the file that names more
+    /// machines to fill where it isn't taken for `why`.
+    pub(super) fn untaken_too(&self, _why: Option<String>) -> Option<String> {
+        None
+    }
+
     /// The machines to read the let-ins of: those named, none while
     /// a turn is out or the node isn't the one to act.
     fn read(&self) -> Option<Vec<String>> {
@@ -335,7 +347,7 @@ impl<S: Store> Shared<S> {
     /// file names, `may`, and the makes this node's own book holds
     /// standing, its own machine never. A book that can't be read
     /// adds none.
-    pub(super) async fn to_fill(&self, may: &May) -> Vec<String> {
+    pub(super) async fn to_fill(&self, may: &May, _too: &[String]) -> Vec<String> {
         let book = self.book.clone();
         let standing = tokio::task::spawn_blocking(move || book.standing()).await;
         let made = standing.ok().and_then(Result::ok).unwrap_or_default().made;
@@ -359,7 +371,7 @@ impl<S: Store> Shared<S> {
             hands.filling.named(None);
             return;
         };
-        hands.filling.named(Some(self.to_fill(may).await));
+        hands.filling.named(Some(self.to_fill(may, &[]).await));
         self.fills_let_in(hands, folder);
     }
 
