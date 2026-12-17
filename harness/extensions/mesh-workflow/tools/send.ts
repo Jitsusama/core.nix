@@ -482,7 +482,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	const rest = stewarding ? personLeftOut(needed.to) : needed.to;
 	if (rest === undefined) {
 		return answer(
-			"Not sent: your quest is the person's steward, so `person` names nobody past you. Tell the person in your reply.",
+			"Not sent: your hypha is the person's steward, so `person` names nobody past you. Tell the person in your reply.",
 			{ sent: false } satisfies SendDetails,
 		);
 	}
@@ -515,7 +515,7 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	}
 	const said = [
 		rest !== needed.to
-			? "`person` was left out, since your quest is the person's steward: tell the person in your reply"
+			? "`person` was left out, since your hypha is the person's steward: tell the person in your reply"
 			: "",
 		steward !== undefined && asksPerson
 			? personRead(

@@ -188,7 +188,7 @@ export async function spawn(
 	if (!result.ok) {
 		return {
 			...result,
-			guidance: `${result.guidance} The quest was still named for budget ${said.budget.name}, which ${namedBy(said.budget)} says its folder's work draws on; \`quest budget\` names another.`,
+			guidance: `${result.guidance} The hypha was still named for budget ${said.budget.name}, which ${namedBy(said.budget)} says its folder's work draws on; \`hypha budget\` names another.`,
 		};
 	}
 	return {
@@ -335,8 +335,8 @@ function withLeftIdle(
 		? `\`cd ${leftIdle.cwd} && pi --session ${leftIdle.id}\``
 		: `\`pi --session ${leftIdle.id}\`, from the folder it ran in,`;
 	const left = planned
-		? `It would start fresh there, leaving the quest's idle session ${leftIdle.id} unreopened on ${here}`
-		: `It started fresh there, leaving the quest's idle session ${leftIdle.id} unreopened on ${here}`;
+		? `It would start fresh there, leaving the hypha's idle session ${leftIdle.id} unreopened on ${here}`
+		: `It started fresh there, leaving the hypha's idle session ${leftIdle.id} unreopened on ${here}`;
 	return {
 		...result,
 		message: `${result.message} ${left}; ${back} on ${here} reopens it.`,
@@ -383,11 +383,11 @@ async function spawnNaming(
 	// We resolve through discovery so a typo fails fast.
 	const targetId = params.id ?? state.questId ?? undefined;
 	if (!targetId) {
-		return refuse("Load a quest first, or pass an explicit `id`.");
+		return refuse("Extend a hypha first, or pass an explicit `id`.");
 	}
 	const entry = getQuestEntry(state, targetId);
 	if (!entry) {
-		return refuse(`No quest with id "${targetId}".`);
+		return refuse(`No hypha with id "${targetId}".`);
 	}
 	const questIdForSpawn = entry.doc.frontMatter.id;
 	const fm = entry.doc.frontMatter;
@@ -530,7 +530,7 @@ async function spawnNaming(
 				away: chosen,
 			}) === undefined
 				? undefined
-				: `the node chose ${chosen}, and from inside this session's sandbox a spawn gives another machine only the quest it was started on`,
+				: `the node chose ${chosen}, and from inside this session's sandbox a spawn gives another machine only the hypha it was started on`,
 	});
 	if (
 		placedByNode &&
@@ -982,7 +982,7 @@ async function spawnNaming(
 	if (forLauncher && (handed === "taken" || handed === "unanswered")) {
 		const what = forLauncher.fresh
 			? `a new session, ${forLauncher.id}, which loads ${questIdForSpawn} as it starts`
-			: `session ${forLauncher.id}, which brings back its own quest`;
+			: `session ${forLauncher.id}, which brings back its own hypha`;
 		// The launcher's window can die where one opened from here lives:
 		// from 11-10 04:27 its holder ran pi without the PATH the work's
 		// wrapper fetches its key by, and every session it started exited.

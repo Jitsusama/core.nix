@@ -197,6 +197,16 @@ approval want with its choices, or one saying it was seen, and so
 crosses in presence to Needs You ([`look-want.ts`](../look-want.ts)). His pick comes
 back as a steer answering the want, which is lowered, and the
 session is told what he picked; taking the look back lowers it.
+Where a launcher does read the list, no want is raised, and a look
+that asks is kept beside the session's wants all the same
+([`raised.ts`](../../../lib/mesh/looks/raised.ts)), so a line its run
+ends on asking the same thing is not a second row; it leaves as a
+raised look does, and what is kept is held to the list at a start
+and at each tick after, so one whose record is gone, ended or
+pointed at again by another road is let go.
+A look with choices that asks a decision says in `matters` which
+the session would choose and why: the question's own row, which
+would have said it, is not listed beside the look.
 A look laid again over the one it replaces, opening the same thing,
 its file reading the same and offering the same choices, is said on
 that raising in place: his launcher rings for a new raising, so it
@@ -237,11 +247,13 @@ file none of whose words go with it, unless it is a picture whose
 whole file is kept in the session's own quest. The file is read
 to judge it and nothing is written, but for a picture's copy,
 which is kept only where the look then stands. The refusal says
-why and what to lay instead: the thing the session reports (a
-page, a change, a file whose words go with it), or no look. A
-look with choices is never refused here, whatever it opens: its
-row is where he answers, which is how a session asks him
-something at its own window, and taking a look back is as it was.
+why and what to do instead: lay the thing the session reports (a
+page, a change, a file whose words go with it), or say it in its
+reply and lay no look, so what it reports still reaches him by a
+road that says something. A look with choices is never refused
+here, whatever it opens: its row is where he answers, which is
+how a session asks him something at its own window, and taking a
+look back is as it was.
 Of the 35 looks laid on one such machine in the day before, 15
 were these: 12 terminals and 3 files that were not there. Known
 wrong: the launcher's test is said twice, there and here, and

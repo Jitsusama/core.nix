@@ -22,11 +22,37 @@ describe("filling in what git already knows", () => {
 		expect("fill" in answer && answer.fill.base).toBe("main");
 	});
 
-	it("takes the title from the last commit's subject", () => {
+	it("takes the title from the last commit's subject, in Title Case", () => {
+		// As a title given as a sentence is put, so the guess reads as
+		// every other title does.
 		const answer = fillProposal({}, facts());
 
 		expect("fill" in answer && answer.fill.title).toBe(
-			"Close the handle on the error path",
+			"Close the Handle on the Error Path",
+		);
+	});
+
+	it("takes a conventional subject's type and scope off the title it guesses", () => {
+		// The title convention refuses conventional commit form, so a
+		// guess in that form would put up a title no caller may give.
+		const answer = fillProposal(
+			{},
+			facts({ subject: "fix(share): keep a room's link when it moves" }),
+		);
+
+		expect("fill" in answer && answer.fill.title).toBe(
+			"Keep a Room's Link When It Moves",
+		);
+	});
+
+	it("leaves a title the caller gave as given", () => {
+		const answer = fillProposal(
+			{ title: "fix(share): a title of the caller's" },
+			facts({ subject: "fix(share): keep a room's link when it moves" }),
+		);
+
+		expect("fill" in answer && answer.fill.title).toBe(
+			"fix(share): a title of the caller's",
 		);
 	});
 

@@ -186,6 +186,7 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
             eprintln!("merge-net: {red}");
         }
     })
+    .map_err(|refused| held::roomed(refused, &|| held::logged(&top, main)))
 }
 
 /// Nix, stopped where it isn't done within `seconds` and killed ten

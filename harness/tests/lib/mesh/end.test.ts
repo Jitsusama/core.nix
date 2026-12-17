@@ -83,7 +83,7 @@ describe("a session ending its own conversation", () => {
 	it("ends each refusal on the way that still works, with its hypha left open", () => {
 		for (const why of [refused([unowned]), refused([])]) {
 			expect(why).toMatch(
-				/nothing to close; its window or its holder ends it, or it ends itself once its hypha is concluded or retired, and, .* a pi of its own that a hold runs ends by `mycelium holds self end`$/,
+				/nothing to close; its window or its holder ends it, or it ends itself once its hypha is autolysed or regressed, and, .* a pi of its own that a hold runs ends by `mycelium holds self end`$/,
 			);
 			expect(
 				why.split("`").length,

@@ -2,15 +2,16 @@
 //! always pure and past nix's evaluation cache.
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::env;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 use crate::beside::Slots;
 use crate::checks::{self, Derivations};
 use crate::runs::{Evaluation, Run};
-use crate::{HERE, costs, gating, refusing, run};
+use crate::{HERE, ahead, costs, gating, refusing, run};
 
 /// Each evaluation goes past nix's evaluation cache. Evaluated through
 /// `--apply`, a result can't be kept there, so the cache saved nothing (one
@@ -105,23 +106,37 @@ pub fn evaluated(
     let at_once = checks::at_once_here(env::var_os(HERE).is_some());
     let shared = SHARED.with_borrow(Clone::clone);
     let shared = shared.as_ref().map(|(slots, first)| (&**slots, *first));
-    evaluated_sharing(flake, system, names, evaluation, (at_once, shared, None))
+    let sharing = (at_once, shared, None);
+    evaluated_sharing(flake, system, names, evaluation, sharing, None)
 }
 
-/// Evaluate as `evaluated` does, with each read of a built path refused
-/// unless the flake `base` holds one among the same checks, as a tree's
-/// checks are before a merge (`refusing.rs`).
-pub fn evaluated_refusing(
-    (flake, base): (&str, &str),
+/// The checks an evaluation takes first, and what is done with them
+/// once they are evaluated, while the rest still are (`ahead.rs`).
+pub struct Ahead<'a> {
+    /// How many of the evaluation's names they are, from its first.
+    pub count: usize,
+    /// What their derivations are handed to, once and only where each
+    /// of their chunks evaluated, on the thread whose chunk was last.
+    pub had: &'a (dyn Fn(Derivations) + Sync),
+}
+
+/// Evaluate these of a tree's checks as `evaluated` does, taking first
+/// those `ahead` counts, where it counts any. Where `base` names the
+/// base's flake, each read of a built path is refused unless that flake
+/// holds one among the same checks, as a tree's checks are before a
+/// merge (`refusing.rs`).
+pub fn evaluated_tree(
+    (flake, base): (&str, Option<&str>),
     system: &str,
     names: &[String],
     evaluation: &mut Evaluation,
+    ahead: Option<&Ahead>,
 ) -> Result<Derivations, String> {
     let at_once = checks::at_once_here(env::var_os(HERE).is_some());
     let shared = SHARED.with_borrow(Clone::clone);
     let shared = shared.as_ref().map(|(slots, first)| (&**slots, *first));
-    let sharing = (at_once, shared, Some(base));
-    evaluated_sharing(flake, system, names, evaluation, sharing)
+    let sharing = (at_once, shared, base);
+    evaluated_sharing(flake, system, names, evaluation, sharing, ahead)
 }
 
 /// Evaluate as `evaluated` does, `at_once` chunks at a time.
@@ -132,19 +147,29 @@ pub fn evaluated_by(
     evaluation: &mut Evaluation,
     at_once: usize,
 ) -> Result<Derivations, String> {
-    evaluated_sharing(flake, system, names, evaluation, (at_once, None, None))
+    evaluated_sharing(
+        flake,
+        system,
+        names,
+        evaluation,
+        (at_once, None, None),
+        None,
+    )
 }
 
 /// Evaluate as `evaluated_by` does, each chunk in one of the places
 /// `shared` holds where another side evaluates beside this one, and with
 /// each read of a built path refused where `refusing` names the base's
-/// flake, unless the base holds one among the chunk's checks too.
+/// flake, unless the base holds one among the chunk's checks too. The
+/// checks `ahead` counts are cut apart from the rest and begun before
+/// them (`ahead.rs`).
 fn evaluated_sharing(
     flake: &str,
     system: &str,
     names: &[String],
     evaluation: &mut Evaluation,
     (at_once, shared, refusing): (usize, Option<(&Slots, bool)>, Option<&str>),
+    ahead: Option<&Ahead>,
 ) -> Result<Derivations, String> {
     let checks = format!("{flake}#checks.{system}");
     // Cut by weight, and by what each check cost at its last evaluation
@@ -152,7 +177,21 @@ fn evaluated_sharing(
     let costing = costs::keeping(&crate::cache(), system);
     let known = costs::kept(&costing);
     let unkept = AtomicBool::new(false);
-    let chunks = costs::cut(names, &known);
+    let (first, rest) = names.split_at(ahead.map_or(0, |ahead| ahead.count.min(names.len())));
+    let mut chunks = ahead::cut(first, at_once);
+    let led = chunks.len();
+    chunks.extend(costs::cut(rest, &known));
+    let order: Vec<usize> = (0..led)
+        .chain(
+            costs::order(&chunks[led..], &known)
+                .into_iter()
+                .map(|at| led + at),
+        )
+        .collect();
+    // The first checks' derivations, until the last of their chunks has
+    // ended, and how many of those have yet to.
+    let leading: BTreeSet<&String> = first.iter().collect();
+    let gathered = Mutex::new((led, Derivations::new()));
     let side = shared.map(|(slots, first)| slots.side(first, chunks.len()));
     // Why this evaluation failed, once a chunk of it has: a worker takes
     // its chunk before it waits for a place, and one that waits as
@@ -163,12 +202,8 @@ fn evaluated_sharing(
     // stay in the names' order. A further chunk begins only while memory
     // isn't stalling: two at once while it was full stalled Joel's launcher
     // on 29 October.
-    let evaluated = checks::each_at_once_in(
-        &chunks,
-        &costs::order(&chunks, &known),
-        at_once,
-        gating::may_evaluate,
-        |chunk| {
+    let evaluated =
+        checks::each_at_once_in(&chunks, &order, at_once, gating::may_evaluate, |chunk| {
             // Said before the place is left, so none that waits takes it:
             // no chunk of this side's, and where this is the base's no
             // chunk of the tree's either (`Side::failed`).
@@ -224,9 +259,22 @@ fn evaluated_sharing(
             // and for the disk.
             drop(place);
             costs::take_in(&costing, &unkept, chunk, took);
+            if let Some(ahead) = ahead.filter(|_| chunk.iter().any(|name| leading.contains(name))) {
+                let all = {
+                    let mut gathered = gathered.lock().unwrap_or_else(PoisonError::into_inner);
+                    let theirs = derivations.iter().filter(|(name, _)| chunk.contains(name));
+                    gathered
+                        .1
+                        .extend(theirs.map(|(name, path)| (name.clone(), path.clone())));
+                    gathered.0 -= 1;
+                    (gathered.0 == 0).then(|| std::mem::take(&mut gathered.1))
+                };
+                if let Some(all) = all {
+                    (ahead.had)(all);
+                }
+            }
             Ok::<_, String>((chunk.len(), took, derivations))
-        },
-    )?;
+        })?;
     let mut found = Derivations::new();
     for (checks, took, derivations) in evaluated {
         evaluation.chunk(checks, took);

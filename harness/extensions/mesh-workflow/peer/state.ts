@@ -66,6 +66,7 @@ import {
 	folderTransport,
 	type Transport,
 } from "../../../lib/mesh/transport.ts";
+import { announceTypedSayer } from "../../../lib/mesh/typed-mark.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
 import {
 	heldAwayIn,
@@ -205,6 +206,8 @@ export function createState(
 		? watchHands(handsDir, linked.leasesChanged, () => m.peer?.session)
 		: undefined;
 	const unwatchLines = linked ? handLines.watch() : undefined;
+	// Whatever asks over the bus says a line typed on the link (lib/mesh/typed-mark.ts).
+	const untyped = linked && announceTypedSayer(pi.events, () => linked.typed);
 	const workerLink: WorkerLink | undefined =
 		linked && unwatchHands
 			? {
@@ -212,6 +215,7 @@ export function createState(
 					close() {
 						unwatchHands();
 						unwatchLines?.();
+						untyped?.();
 						linked.close();
 					},
 				}

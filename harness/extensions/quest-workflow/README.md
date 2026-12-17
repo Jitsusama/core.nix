@@ -90,8 +90,8 @@ shipped and tested.
   the loaded one, still carries from before 16 December. While
   one carries it, the session with that quest loaded
   orchestrates every quest below it, up to the next marked one;
-  those sessions join `#orchestration/<address>` and name it in
-  presence as `orchestratedBy`, with nothing else wired. Each
+  those sessions name it in presence as `orchestratedBy`, with
+  nothing else wired. Each
   of those sessions starts with the marked quest's Context
   section in its prompt, as its standing rules, and is told
   once when that section changes, unless its own quest names
@@ -1078,7 +1078,7 @@ while it waits its turn leaves without running.
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
   a later reason in place of an earlier, answered
-  Conclude It (or Retire It) or Keep It Open, and the session
+  Autolyse It (or Regress It) or Keep It Open, and the session
   is told the answer. The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
@@ -1095,7 +1095,7 @@ while it waits its turn leaves without running.
   conclude with nothing open seals on no
   word of theirs and lowers the row; where items of its plan
   left by an edit and not a tick since a conclude was refused,
-  its Journey line counts them ("Concluded the quest, with 2
+  its Journey line counts them ("Autolysed the hypha, with 2
   items of its plan reworded, not ticked."). A session's quest, and
   any quest where nothing shows the session's rows to the
   person, seals as before. A conclude held with nothing open
@@ -1120,6 +1120,14 @@ while it waits its turn leaves without running.
   another, is left running. Concluding or retiring a quest wakes each
   session parked with it loaded, which then ends itself the same way,
   and a session whose quest has ended may not park again first.
+  That wake is a file the session's marker names, which reaches
+  only one parked on this machine under a holder that watches it.
+  One parked on a worker machine, whose marker names no file, or
+  on another machine, is woken by its node for a message alone: the
+  call asks the mesh to send each such session its ending's ask
+  (`lib/internal/session/sealed-parks.ts`), and says after its
+  answer, and in the hypha's log, whom the mesh sent it and whom
+  nothing reached. Only a hypha the call itself sealed is asked of.
   Before it ends, the session is asked once to write its
   necromass line, `necromass: {"learnt": [...], "undone": [...]}`
   alone on a line of its reply, for the next cell on its quest,

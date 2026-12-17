@@ -614,7 +614,7 @@ function claimSaid(claim: NonNullable<AsideAsk["claim"]>): string {
 		.map((quest) => plainWords(quest));
 	const more = claim.quests.length - named.length;
 	const quests = [...named, ...(more > 0 ? [`${more} more`] : [])].join(", ");
-	return `A quest claimed it${quests === "" ? "" : ` (${quests})`}, and its work went aside because ${claim.by}.`;
+	return `A hypha claimed it${quests === "" ? "" : ` (${quests})`}, and its work went aside because ${claim.by}.`;
 }
 
 /** The record a put-aside commit carries as its message. */

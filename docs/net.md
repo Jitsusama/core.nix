@@ -159,6 +159,14 @@ as that build ends well. The log alone is still the pass. The checks left
 are built on what merged, by the set mycelium's keeper lays at each main,
 which is where what only an optimised or a static build shows is found.
 
+A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
+by no run before a merge, whatever the change moves; the line's second name
+is the twin a gate builds in its place (`docs/testing.md`). The net builds
+such a check as it builds any, at each main that moved it, and holds its
+failure as any check's. `ready` reads no list for it: it says again, with its
+yes, each line in which a run the head merges on said what it left
+(`tools/merge-net/src/ready/own/left.rs`).
+
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
 `mycelium` folder of the checkout it is asked in, on the commit the head lands
@@ -766,6 +774,16 @@ unknown, never as failing. What a build said is quoted with each control charact
 space, so an escape a check's log carries reaches no terminal as one;
 other marks, and lines that read as merge-net's own, pass as they are.
 
+A head refused for a held count is told its own rise and the room: how
+much higher the count is at the merge than at main, how far main's count
+stands under the figure, and how many lines the head folds to fit. Nix's
+words name the count at the merge and its figure alone, and on 16
+December a head that added 54 lines where main had room for three read
+only that the tree stood 51 over. Main's count is read from the log of
+main's own build of the check, which nix keeps or says again by building
+it once more, and where it says neither the refusal ends as it did
+(`tools/merge-net/src/ready/merged/held.rs`).
+
 Two heads asked of at the same main still pass each other, and the net after the
 merge is what sees those.
 
@@ -1173,9 +1191,13 @@ next head, as a held test does, since only a test's own output earns a hold.
 
 A run that ran nothing is no failure either: one no builder took, one whose
 builder couldn't fetch the commit's own source, or one the nix store on the
-net's machine wouldn't take a connection from is tried again two minutes on,
-fifteen times a round in all, then left for the next round, and the net's
-journal says when it was the store. Only what the run itself wrote to its log
+net's machine kept from building is tried again two minutes on, fifteen times
+a round in all, then left for the next round, and the net's journal says when
+it was the store. The store keeps a run from building where it wouldn't take
+the run's connection, or where it couldn't clear a path to make it again
+because something on the machine held the file (nix's `cannot unlink` with
+`Device or resource busy`); the journal names the path, since a held path
+stays the machine's to mend. Only what the run itself wrote to its log
 is read for that, and a line saying a build failed outranks it. A quarantine
 whose own checks no builder took, or that the store shut any build of out, says
 so in its finding, and its test is listed the next time it is found flaky. A

@@ -1,0 +1,7 @@
+{
+	"name": "CELLS_PATIENCE_MS",
+	"where": "scripts/void-line.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long the program that does a line said at the talk line gives the node to list its cells. The person is waiting on the line to say which cell has it, and the agents daemon gives the whole program 20 s; a node that hasn't answered by then leaves the program no live cell to check a claim against, so the line is answered as unclaimed rather than held up."
+}

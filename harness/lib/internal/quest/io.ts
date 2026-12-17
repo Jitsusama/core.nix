@@ -118,7 +118,7 @@ function runtimeLocks(): string | undefined {
 	const { folder, stands } = questLockFolder(run);
 	if (stands === "refused") {
 		throw new Error(
-			`Wrote no quest: the quest lock folder ${folder} is missing, a link, a file or another user's, and a lock anywhere else is one other writers never see. Outside the fence, remove what stands there and the next write makes the folder again; inside, the fence put an empty file there because the folder outside was like that.`,
+			`Wrote no hypha: the hypha lock folder ${folder} is missing, a link, a file or another user's, and a lock anywhere else is one other writers never see. Outside the fence, remove what stands there and the next write makes the folder again; inside, the fence put an empty file there because the folder outside was like that.`,
 		);
 	}
 	return stands === "ours" ? folder : undefined;
@@ -545,7 +545,7 @@ function clearAside(aside: string, moved: Stats): void {
 /** Why a writer gave up on a quest's lock, naming the quest, not just the lock. */
 function timedOut(questDir: string, lockPath: string): Error {
 	return new Error(
-		`Timed out acquiring the lock of quest ${questDir} at ${lockPath} after ${LOCK_TIMEOUT_MS}ms.`,
+		`Timed out acquiring the lock of hypha ${questDir} at ${lockPath} after ${LOCK_TIMEOUT_MS}ms.`,
 	);
 }
 
@@ -719,14 +719,14 @@ function releaseLock(
 export function withQuestLock<T>(
 	questDir: string,
 	fn: () => T,
-	folderIs: "a quest's" | "not a quest's" = "a quest's",
+	folderIs: "a hypha's" | "not a hypha's" = "a hypha's",
 ): T {
 	let folder: ReturnType<typeof statSync>;
 	try {
 		folder = statSync(questDir);
 	} catch {
 		// Gone, or never made: said as the caller's error below.
-		throw new Error(`Quest directory ${questDir} does not exist.`);
+		throw new Error(`Hypha directory ${questDir} does not exist.`);
 	}
 	const inWriting = join(questDir, WRITING, LOCK_NAME);
 	const runtime = runtimeLocks();
@@ -754,7 +754,7 @@ export function withQuestLock<T>(
 		if (runtime) awaitLegacyRelease(questDir, inWriting);
 		// Taking it waits out whoever holds it, as waiting alone did, and
 		// then keeps the other account's writer out until this one is done.
-		if (folderIs === "a quest's" && writtenByAnotherAccount(folder))
+		if (folderIs === "a hypha's" && writtenByAnotherAccount(folder))
 			seen = seenAcross(questDir, inFolder);
 		if (seen === undefined) awaitLegacyRelease(questDir, inFolder);
 		return fn();

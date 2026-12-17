@@ -236,6 +236,37 @@ other change has them built, with why said. `merge-net ready` holds such a
 change to its gate's pass (`docs/net.md`), and the checks are built on what
 merged (`tools/changed-checks/src/left.rs`).
 
+A run that builds and no VM test, as a gate before a merge, begins its
+build once the ordinary checks are evaluated and compared, and ends when
+its longest chain of builds does. The checks whose builds are long,
+which `tools/changed-checks/built-first.txt` names with what each took,
+are evaluated first where the change reaches them, and those of them
+that moved begin building at once, while the rest evaluate; what the
+rest moved is built by a second build, and the two are judged and noted
+as one. It says which it began so in a line opening `changed-checks:
+builds`. On 2026-12-16 a gate that moved mycelium's crate began its
+build 315 s in, and the lint, the type-check for a Mac and the package
+it then waited 300 to 370 s for had been evaluated minutes before. Only
+a run that has its base before it evaluates its tree builds so, since a
+check is built only where it moved from the base; the list judges
+nothing, and a tree without it builds as before
+(`tools/changed-checks/src/ahead.rs`).
+
+A run that builds leaves unbuilt, whatever the change moves, each check
+`tools/merge-net/left-to-the-net.txt` names first on a line at the change's
+merge base, and builds the line's second name, its twin, in its place where
+the change moved it. The first such check is the launcher's cases on niri
+over the mycelium a machine takes,
+`an-agents-return-does-its-harmless-act-on-niri-as-shipped`: a gate gives
+those cases a dev build of the same source, which is ready minutes sooner.
+The run says each it left in a line of what it prints, opening
+`changed-checks: left to the net at main:`, names it as `left`, and
+`merge-net ready` says the line again with its yes. A change that moves the
+list has each check it names built in its own gate. A run that only names
+leaves nothing, so the net builds the check at each main that moved it, which
+is where a fault only the release build's optimising shows in those cases is
+found, minutes after the merge (`tools/changed-checks/src/left/net.rs`).
+
 A build with `--apply` that runs here, as `run-subtests --there` does where
 no builder is lent, reads a git tree's folder as git tracks it, as `nix build
 FOLDER#x` does. So a flake's folder or a file git doesn't track isn't read:

@@ -518,6 +518,43 @@ fn a_ledger_written_as_its_file_is_sought_is_read_again() {
     reads_the_newer_pair(&AS_SOUGHT);
 }
 
+// A ledger's lines are read once its whole is parsed. A whole written
+// between the two is another whole than the lines follow: read as
+// one, the lines of the whole before it would be made in it.
+#[test]
+fn a_ledger_written_whole_while_its_lines_are_read_is_read_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = kept_with(dir.path(), |_| {});
+    let mut held = ledgers.hold(QUEST).expect("held");
+    held.ledger.files.insert(OLD.to_owned(), Entry::default());
+    held.keep().expect("kept");
+    drop(held);
+    assert!(
+        file_of(dir.path()).with_extension("since").exists(),
+        "the control: the second keep's change stands as a line beside the whole"
+    );
+    // So this process parses the whole again.
+    lay_anew(dir.path());
+    let at = dir.path().to_owned();
+    let mut written = false;
+    let _laid = lay_at(&AS_PARSED, move || {
+        if !written {
+            written = true;
+            lay_as(&at, |ledger| {
+                let before = ledger.get("whole").and_then(Value::as_u64);
+                ledger.insert("whole".to_owned(), json!(before.map_or(1, |was| was + 1)));
+                ledger.insert("journey".to_owned(), json!("anew"));
+            });
+        }
+    });
+    let read = ledgers.read(QUEST).expect("read");
+    assert_eq!(
+        (read.journey.as_deref(), read.files.get(OLD)),
+        (Some("anew"), None),
+        "the whole that stands, with no line of the whole before it made in it"
+    );
+}
+
 // One written under every read is read again four times and no more:
 // that read fails, saying so, and nothing is kept as read of it.
 #[test]

@@ -3,9 +3,9 @@
 **Orchestration:** a quest marked `orchestrator: true` (the
 quest tool's `orchestrate`) is played by the session with it
 loaded, which orchestrates every quest below it up to the
-next marked one. Those sessions are in
-`#orchestration/<address>`, and their presence names it as
-`orchestratedBy`. The mark reaches nobody by itself: until
+next marked one. The presence of those sessions names it
+as `orchestratedBy`, and they are put in no group for it.
+The mark reaches nobody by itself: until
 16 December `to: orchestrator` reached the marked session
 without its address, and on a hypha with no mark above it
 the live cell above that the sender talked with most, its
@@ -20,9 +20,9 @@ word is left out and said. `person` reaches the person's
 steward ([Steward](steward.md)) and nobody where none is
 live: it is never read as a cell above. The tree is walked
 on the quest side; the mesh reads only presence. Within a
-mission, an unaddressed message now usually goes to the
-orchestration's group, since another peer is nearly always
-in it: the same reach `#quest/<root>` had. The mesh tells
+mission, an unaddressed message goes to the narrowest
+group of the sender's own hypha that another peer is in,
+`#quest/<root>` at the widest. The mesh tells
 no cell above anything by itself. Until 16 December it
 told the marked session, or the hub from use, each hypha
 or document that was concluded or retired; that is on the

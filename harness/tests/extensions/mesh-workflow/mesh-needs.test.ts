@@ -70,7 +70,7 @@ describe("sending to a need", () => {
 		// the peer whose quest holds the work, and the answer says how to see.
 		expect(said).toContain(NEED_GRANTS_NOTHING);
 		expect(NEED_GRANTS_NOTHING).toContain(
-			"the person or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest)",
+			"the person or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha)",
 		);
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 		const [id] = transport.ids();
