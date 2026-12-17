@@ -115,7 +115,7 @@ import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
 import { terminalSaid } from "./presence-terminal.ts";
-import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
+import { type SaidToDo, toDosHeldSaid, toDosSaid } from "./presence-to-dos.ts";
 import { waitsSaid } from "./presence-waits.ts";
 import {
 	checkoutOf,
@@ -380,6 +380,15 @@ export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	 * it ended or of a quest kept home. Missing while none waits.
 	 */
 	readonly toDos?: readonly SaidToDo[];
+	/**
+	 * The to-dos its session still holds, each by its key,
+	 * `<quest>:<id>`: its own, of any quest, that its waiting folder
+	 * keeps unsettled, said once it has read that folder and afresh as
+	 * it ends, so a key the list lacks is settled (presence-to-dos.ts).
+	 * Empty where it holds none. Missing where it can't say: before
+	 * that read, the folder unread, or more held than it lists.
+	 */
+	readonly toDosHeld?: readonly string[];
 	/**
 	 * Its strip: what last landed, what it does now and what it waits
 	 * on, as it says them above its input, each with when it was said, so
@@ -1379,6 +1388,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...rolledFromSaid(one.rolled_from, one.session),
 		...looksSaid(one.looks),
 		...toDosSaid(one.toDos),
+		...toDosHeldSaid(one.toDosHeld),
 		...codeSaid(one.code),
 		...(movingFrom(one.moving) ? { moving: movingFrom(one.moving) } : {}),
 		...(moveOffFrom(one.moveOff) ? { moveOff: moveOffFrom(one.moveOff) } : {}),

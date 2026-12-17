@@ -97,7 +97,12 @@ import { beganKept, sameRun } from "./presence-run.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
-import { type SaidToDo, toDosNow, toDosToSay } from "./presence-to-dos.ts";
+import {
+	type SaidToDo,
+	toDosHeldBy,
+	toDosNow,
+	toDosToSay,
+} from "./presence-to-dos.ts";
 import { waitsToSay } from "./presence-waits.ts";
 import { heldTreesOf, sharedRepositories } from "./scope.ts";
 import { type Sense, sensesIn } from "./sense.ts";
@@ -105,7 +110,7 @@ import { type StepDetail, stepName } from "./step.ts";
 import type { Stop } from "./stop.ts";
 import { ownedPrefixes, subjectsOf } from "./subjects.ts";
 import { carriedUsage, type SessionUsage } from "./usage.ts";
-import type { WaitingItem } from "./waiting.ts";
+import { everyItemKnown, type WaitingItem } from "./waiting.ts";
 import {
 	shownFirst,
 	type Want,
@@ -308,8 +313,9 @@ export interface Peer {
 	unpark(): void;
 	/**
 	 * Say its session has ended for good, as its last word, so the
-	 * presence it leaves reads apart from a crashed session's. A parked
-	 * peer says nothing more: it is still there to wake.
+	 * presence it leaves reads apart from a crashed session's, and which
+	 * to-dos of its own it still holds, read afresh from its waiting
+	 * folder. A parked peer says nothing more: it is still there to wake.
 	 */
 	end(): void;
 	/**
@@ -379,7 +385,9 @@ export interface Peer {
 	setLooks(looks: readonly Look[]): void;
 	/**
 	 * Say what it has waiting on the person, as its quest's file
-	 * keeps them, at once (see Presence's `toDos`).
+	 * keeps them, at once (see Presence's `toDos`), and with them which
+	 * of its own its waiting folder still keeps, read then (see
+	 * Presence's `toDosHeld`).
 	 */
 	setToDos(items: readonly WaitingItem[]): void;
 	/**
@@ -479,6 +487,12 @@ export interface Surroundings {
 	 * led-areas.ts). Left out, it says none.
 	 */
 	readonly ledAreas?: (quest: string) => readonly string[];
+	/**
+	 * The folder of what waits on the person (waiting.ts), where it
+	 * reads which to-dos of its own it still holds. Left out, it says
+	 * nothing of them.
+	 */
+	readonly waiting?: string;
 	/**
 	 * Told the joined groups a refresh newly sets aside (`setAside`), as a
 	 * scope gained at a refresh no join is asked about, so the session
@@ -914,6 +928,15 @@ export function localPeer(at: Surroundings): Peer {
 	let looks: readonly SaidLook[] | undefined;
 	// Never carried either: whoever keeps what waits says it at a start.
 	let toDos: readonly SaidToDo[] = [];
+	// Never carried either, nor said before it has read its waiting
+	// folder: what a last presence held may have settled since.
+	let toDosHeld: readonly string[] | undefined;
+	const readToDosHeld = () => {
+		toDosHeld =
+			at.waiting === undefined
+				? undefined
+				: toDosHeldBy(everyItemKnown(at.waiting), at.session);
+	};
 	// Never carried either: the code that loads says what it is as the
 	// session starts (lib/internal/session/code.ts).
 	let code: Code | undefined;
@@ -1003,6 +1026,9 @@ export function localPeer(at: Surroundings): Peer {
 			),
 			// Its loaded quest's: none ended, none of a quest kept home.
 			...listed("toDos", toDosNow(toDos, quest, Boolean(ended) || home)),
+			// Said by an ended session too, and empty where it holds none: a
+			// reader lets go what it lacks, and keeps all where it is missing.
+			...(toDosHeld ? { toDosHeld } : {}),
 			// An ended session runs nothing, whatever it last said.
 			...(code && !ended ? { code } : {}),
 			...listed(
@@ -1375,6 +1401,7 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setToDos(next) {
 			toDos = toDosToSay(next);
+			readToDosHeld();
 			publish();
 		},
 		setCode(next) {
@@ -1527,6 +1554,8 @@ export function localPeer(at: Surroundings): Peer {
 			// A parked session is still there to wake, so it hasn't ended.
 			if (parked) return;
 			ended = new Date(now()).toISOString();
+			// Read afresh: another hand may have settled one since it last read.
+			readToDosHeld();
 			publish();
 		},
 		chooseEnd() {
