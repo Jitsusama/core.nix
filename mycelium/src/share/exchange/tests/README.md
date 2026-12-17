@@ -65,6 +65,10 @@ an area, each a module of that `tests` that shares its helpers:
   and once more as a machine or a quest is first given; a folder
   that can't be listed is tried at each ask. Two states keep apart,
   and a machine past the most kept empties the keeping.
+- `failed_named.rs`: a look's failure at a quest said with the
+  quest, a file the system refuses to take said with its name and
+  quest, and the line of a file withheld for its size naming each
+  file a done file may name.
 - `gift_named_next.rs`: a quest given or taken back on the machine
   that made a worker, between two looks of its link to that worker.
   It is named to the worker, or named no longer, on the first look

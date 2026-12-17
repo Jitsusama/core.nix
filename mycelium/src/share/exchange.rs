@@ -54,6 +54,7 @@ mod carry_named;
 mod emptied;
 mod ended_here;
 mod ended_owed;
+mod failed_named;
 mod gifts_moved;
 mod given_kept;
 mod kept_word;
@@ -7586,17 +7587,8 @@ impl Exchange {
         self.look_failed = looked.as_ref().err().map(ToString::to_string);
         turns.extend(self.ask_in_turn());
         turns.extend(self.outbox_again());
-        match looked {
-            Ok(mut says) => {
-                says.extend(turns);
-                Ok(self.outbound(says))
-            }
-            Err(error) if turns.is_empty() => Err(error),
-            Err(error) => {
-                said!("sharing quests with {}: {error}", self.other);
-                Ok(self.outbound(turns))
-            }
-        }
+        let says = self.with_more(looked, turns)?;
+        Ok(self.outbound(says))
     }
 
     /// Tells the log of each quest whose worker, the other end, is let
@@ -9807,8 +9799,8 @@ impl Exchange {
             said!(
                 "{file} of {of} is a scratch file of over {past} bytes that no done file \
                  beside it of a carry going to {other} or started on it names as its \
-                 session's file or a tree's bundle or patch, so {other}, a worker, isn't \
-                 sent it (withheld){}",
+                 session's file, its scratch's archive or a tree's bundle or patch, so \
+                 {other}, a worker, isn't sent it (withheld){}",
                 now.unread,
                 other = self.other,
             );
@@ -12605,6 +12597,7 @@ impl Exchange {
             self.readme_ended.remove(id);
         }
         let taken = self.take_whole(id, key, theirs, body, mode);
+        let taken = taken.map_err(|error| failed_named::taking(id, key, error));
         if taken.is_ok() {
             self.readme_taken(id, key);
         }
@@ -12627,17 +12620,7 @@ impl Exchange {
         }
         let mut next = self.ask_more(id);
         next.extend(again);
-        match taken {
-            Ok(mut says) => {
-                says.extend(next);
-                Ok(says)
-            }
-            Err(error) if next.is_empty() => Err(error),
-            Err(error) => {
-                said!("sharing quests with {}: {error}", self.other);
-                Ok(next)
-            }
-        }
+        self.with_more(taken, next)
     }
 
     /// Takes the other end's answer that it has no body of file `key`
@@ -15779,6 +15762,7 @@ mod tests {
     mod emptied_then_written;
     mod ended_owed;
     mod ended_unread;
+    mod failed_named;
     mod gift_named_next;
     mod given_read_once;
     mod known_there;

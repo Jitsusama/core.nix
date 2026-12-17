@@ -33,6 +33,9 @@ in its own `tests`, under `tests/`, and:
   the other end names live: what its word brings back, and, where it
   missed the end, the quest shared again as ended until that end has
   taken the README that ended it, eight such quests a link at once.
+- `failed_named.rs`: a look's or a take's failure said with what it
+  failed at, since the system's own error names no file, and what
+  an act that failed still says where it has more to say.
 - `gifts_moved.rs`: when this machine's gifts last moved, said in
   the time of the file they are held by, and which of a link's looks
   read the marks of who was given what: the first after a gift among
