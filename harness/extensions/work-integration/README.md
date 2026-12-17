@@ -2055,7 +2055,8 @@ nothing. So a read that makes those files, as a read-only open of
 a store with neither does, still reads as a write: read such a
 store immutable. The count below reads it the same way.
 
-At the same moments, and under the same look for a call, it passes
+At the same moments, and under a look for a call of its own, made
+as it comes to take, it passes
 over the strict sandbox's folders (`sweep-sandbox.ts`,
 `lib/internal/sandbox/folders-pass.ts`): each strict session's
 temporary folder and its folder of gcloud's settings, under
