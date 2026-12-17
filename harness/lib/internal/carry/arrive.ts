@@ -322,13 +322,13 @@ async function arriveTimed(
 					// only the records that changed since the last.
 					memory: arrivalMemory(records, handover.session),
 				};
-	// Trees made together ask the machine's store for a branch of
-	// origin in turn: two fetches of one name into it refuse.
-	const made = treesHere(arriving, handover.fence);
-	const here = { home, trees, inTurn: inTurnByName(), ...made };
 	// One record is written at a time, however many trees are made
 	// together: each writing opens the records the one before it wrote.
 	const written = oneAfterAnother();
+	// Trees made together ask the machine's store for a branch of
+	// origin in turn: two fetches of one name into it refuse.
+	const made = treesHere(arriving, handover.fence, holding, written);
+	const here = { home, trees, inTurn: inTurnByName(), ...made };
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {
 		// Timed since the step before it ended, as every step is: for
 		// trees made together that is the tree before, not its own start.

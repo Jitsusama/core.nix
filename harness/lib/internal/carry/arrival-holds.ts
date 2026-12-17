@@ -359,6 +359,46 @@ export async function holdArrived(
 }
 
 /**
+ * What names the arriving session on a folder its arrival made before
+ * any git writes there. A fence grants a session the trees the
+ * records name it on, and on a room no other, not even the one a
+ * command stands in (fence-broker-trees.ts): so a tree whose git runs
+ * inside the session's fence (fenced-git.ts) is written down first,
+ * under the name it is cloned at and again at its place.
+ */
+export interface Grants {
+	/** Writes the session down on the folder this arrival made at `path`; why not, or nothing. */
+	readonly hold: (path: string) => Promise<string | undefined>;
+	/** Forgets the record of a folder held so that is gone from `path`. */
+	readonly drop: (path: string) => Promise<void>;
+}
+
+/**
+ * The {@link Grants} of an arrival that writes its trees down as
+ * `holding` says, each writing in its turn as `written` orders
+ * them; nothing where it writes none down, as for a done file that
+ * names another session than the one asked to arrive.
+ */
+export function grantsOf(
+	holding: Holding | undefined,
+	written: <T>(work: () => Promise<T>) => Promise<T>,
+): Grants | undefined {
+	if (holding === undefined) return undefined;
+	return {
+		hold: (path) => written(() => holdArrived(holding, path, true)),
+		drop: (path) =>
+			written(async () => {
+				try {
+					memoryOf(holding).forget(path);
+				} catch {
+					// A record left of a folder that is gone grants nothing
+					// that stands, and the next arrival's name is another.
+				}
+			}),
+	};
+}
+
+/**
  * Whether the records name `session` on the tree at a path by now,
  * however they spell its folder; never where they can't be read.
  */

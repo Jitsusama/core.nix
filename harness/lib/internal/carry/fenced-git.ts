@@ -65,13 +65,25 @@ function lineFor(command: string, args: readonly string[]): string {
 	].join("; ");
 }
 
+/** How a command that wasn't run inside the fence opens what it says. */
+const UNRUN =
+	"fatal: it wasn't run, since it runs only inside this session's fence, ";
+
 /** A command that wasn't run inside the fence, as git would say a failure of its own. */
 function unanswered(why: string): ExecResult {
-	return {
-		code: EXIT_UNANSWERED,
-		stdout: "",
-		stderr: `fatal: it wasn't run, since it runs only inside this session's fence, ${why}`,
-	};
+	return { code: EXIT_UNANSWERED, stdout: "", stderr: `${UNRUN}${why}` };
+}
+
+/**
+ * Why `result` is no answer of its command's: it wasn't run inside
+ * the fence, or its answer wasn't whole. Nothing where the command
+ * answered, failed or not, so a caller that reads a failure as a fact
+ * of the tree can tell one from a fence that ran nothing.
+ */
+export function unrunInFence(result: ExecResult): string | undefined {
+	return result.code === EXIT_UNANSWERED && result.stderr.startsWith(UNRUN)
+		? result.stderr
+		: undefined;
 }
 
 /** What a run that ended 0 wrote down its pipe, taken apart; or that it wasn't whole. */
@@ -121,7 +133,7 @@ export function fencedExec(
 		return ran.code === 0
 			? answered(ran.said)
 			: unanswered(
-					`and its run there ended ${ran.code} before it answered: the fence refused it, or it was stopped.`,
+					`and its run there ended ${ran.code} before it answered: the fence refused it, as a strict one does every command in a plain clone, or it was stopped.`,
 				);
 	};
 }

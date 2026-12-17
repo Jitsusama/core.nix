@@ -22,7 +22,11 @@
  * stands as such a checkout or a worktree of one. What looks for
  * that checkout, and for a twin, stays the arrival's own as well: it
  * reads the settings of the repositories beside the tree's place and
- * gives git no address.
+ * gives git no address. A fence grants its session the trees the
+ * records name it on, so the folder such a tree is cloned in is
+ * written down for the session first ([`arrival-holds.ts`](arrival-holds.ts)),
+ * and a place among the checkouts a fence guards is refused where
+ * nothing stands: a clone there would be one a later arrival trusts.
  *
  * A tree placed in the trees a room's sessions share is made another
  * way, from the room's own store ([`room-tree.ts`](room-tree.ts)), and
@@ -36,10 +40,11 @@ import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { real, treeGit, within } from "../sandbox/tree-git.ts";
+import { type Grants, grantsOf, type Holding } from "./arrival-holds.ts";
 import { placeJudged, placeRefused } from "./arrival-place.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
-import { type FenceAt, fencedExec } from "./fenced-git.ts";
+import { type FenceAt, fencedExec, unrunInFence } from "./fenced-git.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
@@ -147,6 +152,12 @@ interface Here {
 	 */
 	readonly inFence?: FenceAt;
 	/**
+	 * What writes the session down on a folder made here before a
+	 * fence is laid in it (arrival-holds.ts); left out where the
+	 * arrival writes no tree down, and never asked where no fence is.
+	 */
+	readonly grants?: Grants;
+	/**
 	 * Why the tree the records name `named`, standing at `at` in a
 	 * room's shared trees, isn't the arriving session's own to put
 	 * aside, or nothing where it is; left out where no session arrives.
@@ -187,14 +198,19 @@ export interface TreesArriving {
  * Where `arriving`'s trees are made, for a done file naming the fence
  * `named`. The fence is laid for the session asked to arrive, never
  * the one the done file names: a fenced command can write that file.
+ * `holding` and `written` are how the arrival writes its trees down,
+ * which a tree made inside the fence is before git writes it.
  */
 export function treesHere(
 	arriving: TreesArriving,
 	named: FenceKind | undefined,
-): Pick<Here, "room" | "inFence"> {
+	holding: Holding | undefined,
+	written: <T>(work: () => Promise<T>) => Promise<T>,
+): Pick<Here, "room" | "inFence" | "grants"> {
 	return {
 		room: arriving.room,
 		inFence: arriving.fenceFor?.(arriving.session, named),
+		grants: grantsOf(holding, written),
 	};
 }
 
@@ -206,6 +222,10 @@ export function secondsLeft(
 	const ends = clock.now() + seconds * 1000;
 	return () => Math.ceil((ends - clock.now()) / 1000);
 }
+
+/** What a clone left at its tree's own place asks of whoever reads it. */
+const AT_PLACE =
+	"take it out before arriving again, since the next arrival finds it there";
 
 /** Why a call to origin isn't made: its tree's time ran out. */
 const OUT_OF_TIME = `the ${CATCHING_UP} seconds its tree had to reach origin all told ran out`;
@@ -288,7 +308,14 @@ export async function arriveTree(
 		);
 		return { ...line, ...made };
 	}
-	const readied = await readyTree(exec, tree, from, path, here);
+	const readied = await readyTree(
+		exec,
+		tree,
+		from,
+		path,
+		here,
+		placed.lies === "checkouts",
+	);
 	if (readied.kind === "refused") {
 		return { ...line, did: "refused", why: readied.why };
 	}
@@ -329,12 +356,10 @@ export async function arriveTree(
 	// A clone left at the tree's own place is what the next arrival finds
 	// there, whether it refuses it or takes it up: say to take it out first.
 	const atPlace =
-		readied.kind === "cloned"
-			? letGoOf(
-					path,
-					"take it out before arriving again, since the next arrival finds it there",
-				)
-			: undefined;
+		readied.kind === "cloned" ? letGoOf(path, AT_PLACE) : undefined;
+	// What was written down of it for a fence goes with it.
+	const fenced = readied.kind === "cloned" && here.inFence !== undefined;
+	if (fenced && atPlace === undefined) await here.grants?.drop(path);
 	return { ...line, did: "refused", why: andLeft(why, atPlace) };
 }
 
@@ -391,6 +416,7 @@ async function readyTree(
 	from: string,
 	path: string,
 	here: Here,
+	amongCheckouts: boolean,
 ): Promise<Readied> {
 	const no = (why: string): Readied => ({ kind: "refused", why });
 	const { inFence } = here;
@@ -427,6 +453,11 @@ async function readyTree(
 					: { kind: "cut", git: gitIn(exec, path), ...cut };
 			}
 		}
+		if (inside !== undefined && amongCheckouts) {
+			return no(
+				"Its place lies among the checkouts a fence guards, whose git an arrival runs as its own, so no checkout is made there from an address this session's done file names. Where that checkout is yours to have here, clone it there yourself and arrive again.",
+			);
+		}
 		const twin = await twinOf(exec, path, tree.origin);
 		if (twin === undefined && here.left() <= 0) {
 			return no(`It wasn't cloned, since ${OUT_OF_TIME}.`);
@@ -440,6 +471,17 @@ async function readyTree(
 		const cloning = cloningAt(path, Date.now());
 		const unclaimed = claimed(cloning);
 		if (unclaimed !== undefined) return no(unclaimed);
+		// A fence grants the session what the records name it on, so a
+		// clone made inside one is written down first, at each name.
+		const grants = inside === undefined ? undefined : here.grants;
+		// The clone taken out, and its record with it once it is gone.
+		const without = async (why: string): Promise<Readied> => {
+			const left = letGoOf(cloning);
+			if (left === undefined) await grants?.drop(cloning);
+			return no(andLeft(why, left));
+		};
+		const ungranted = await grants?.hold(cloning);
+		if (ungranted !== undefined) return without(ungranted);
 		// The folder is there now, so a fence can be laid standing in it.
 		const clones = inside?.(cloning) ?? exec;
 		const bare = inside === undefined ? [] : UNTEMPLATED;
@@ -447,30 +489,22 @@ async function readyTree(
 			twin === undefined
 				? await cloneOrigin(clones, tree, cloning, here.left(), bare)
 				: await cloneTwin(clones, twin, tree, cloning, bare);
-		if (cloned.kind === "refused") {
-			return no(andLeft(cloned.why, letGoOf(cloning)));
-		}
+		if (cloned.kind === "refused") return without(cloned.why);
 		if (existsSync(path)) {
-			return no(
-				andLeft(
-					"Something arrived there while it was cloned.",
-					letGoOf(cloning),
-				),
-			);
+			return without("Something arrived there while it was cloned.");
 		}
 		// Judged again, since a link above it may have moved while it cloned.
 		const astray = placeRefused(path, here.home, here.trees);
-		if (astray !== undefined) return no(andLeft(astray, letGoOf(cloning)));
+		if (astray !== undefined) return without(astray);
 		try {
 			renameSync(cloning, path);
 		} catch (error) {
-			return no(
-				andLeft(
-					`Its clone couldn't be put in place: ${messageOf(error)}`,
-					letGoOf(cloning),
-				),
-			);
+			return without(`Its clone couldn't be put in place: ${messageOf(error)}`);
 		}
+		const unheld = await grants?.hold(path);
+		await grants?.drop(cloning);
+		if (unheld !== undefined)
+			return no(andLeft(unheld, letGoOf(path, AT_PLACE)));
 		// Laid anew at the tree's place, which is there only now.
 		const git = gitIn(inside?.(path) ?? exec, path);
 		// git's own words may name the clone's folder, now at the tree's place.
@@ -488,7 +522,11 @@ async function readyTree(
 			: inside(path),
 		path,
 	);
-	const top = await git.said("rev-parse", "--show-toplevel");
+	const asked = await git.run("rev-parse", "--show-toplevel");
+	// A fence that ran nothing says nothing of what stands there.
+	const unrun = unrunInFence(asked);
+	if (unrun !== undefined) return no(`It couldn't be read: ${unrun}`);
+	const top = asked.code === 0 ? asked.stdout.trim() : undefined;
 	if (top === undefined || realpathSync(top) !== realpathSync(path)) {
 		return no("Something is already there that isn't a git tree of its own.");
 	}
