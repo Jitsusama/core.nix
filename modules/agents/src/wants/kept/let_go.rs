@@ -32,6 +32,10 @@ pub(super) const REWORDED: &str = "what it asks changed after you answered";
 /// its row says it to him.
 pub(super) const OLD_YES: &str = "your yes was more than twelve hours old, so it is asked again";
 
+/// What stands for a why the node left empty, so his row is never
+/// blank where it says why (VV0WMB, 2026-12-17).
+const NO_REASON: &str = "no reason was given";
+
 /// How long the node must go on refusing an answer, its session read
 /// in reach all the while, before the keep ends: twice the time the
 /// node gives a link before it says its machine is out of reach
@@ -570,6 +574,8 @@ mod tests {
 
         let mut laid = entry.clone();
         laid["lostWhy"] = json!("a line\nagents: of its own");
+        let mut blank = entry.clone();
+        blank["lostWhy"] = json!(" ");
         let mut untimed = entry;
         untimed["lostAt"] = Value::Null;
         for (entry, stands, what) in [
@@ -577,6 +583,11 @@ mod tests {
                 laid,
                 back(asked.clone(), "a line agents: of its own"),
                 "a why laid with a line's end wasn't served on one line",
+            ),
+            (
+                blank,
+                back(asked.clone(), NO_REASON),
+                "a why laid blank was served blank",
             ),
             (untimed, asked, "a why with no time was served"),
         ] {
@@ -591,6 +602,23 @@ mod tests {
                 served(&mut read, &said(), Heard::Held, NOON + 9),
                 vec![stands],
                 "{what}"
+            );
+        }
+    }
+
+    /// A why the node leaves empty is never a blank on his row: the
+    /// ask says no reason was given, as the journal's line does.
+    #[test]
+    fn an_answer_let_go_for_no_why_says_no_reason_was_given() {
+        for none in ["", " \n"] {
+            let mut kept = answered_unheard("aa");
+            assert!(handed(&mut kept, NOON + 3).0, "his answer wasn't handed");
+            let said = kept.given("SKIFF", &Gave::Refused(none.to_owned()));
+            let [asked] = self::said();
+            assert_eq!(
+                (said, handed(&mut kept, NOON + 3 + MINUTE).1),
+                (Some(line(NO_REASON)), vec![back(asked, NO_REASON)]),
+                "let go for the why {none:?}, the journal or the ask says a blank"
             );
         }
     }
