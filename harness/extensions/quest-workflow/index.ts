@@ -37,13 +37,14 @@ import { budgetEntryView, keepQuestBudget } from "./budget.ts";
 import { answerTreeClaims, forgetSweptTrees } from "./claims.ts";
 import { budgetWhenCappedSetting, questWorkflowNow } from "./config.ts";
 import { QUEST_CONTEXT, renderQuestContext } from "./context.ts";
-import { settleLaunchedSpawn } from "./launched-spawn.ts";
 import {
 	STANDING_RULES,
 	standingRules,
 } from "./orchestration/standing-rules.ts";
 import { questCommandEnvironment } from "./scratch.ts";
 import { answerSessionlessClaims } from "./sessions/sessionless-claims.ts";
+import { settleLaunchedSpawn } from "./starts/launched-spawn.ts";
+import { settleNoScreenStart } from "./starts/no-screen-start.ts";
 import { createQuestState } from "./state.ts";
 import { watchToolCalls } from "./wiring/calls.ts";
 import { registerQuestCommands } from "./wiring/commands.ts";
@@ -58,7 +59,11 @@ export default async function questWorkflow(pi: ExtensionAPI) {
 	// First, before pi draws: a plain spawn the launcher started goes to
 	// the host spawnHost names, whatever code its spawner ran, and this pi
 	// ends; one that stays says why once it is up.
-	const stayedBecause = await settleLaunchedSpawn();
+	const stayedBecause =
+		(await settleLaunchedSpawn()) ??
+		// And one started to run with no screen of pi's goes to its realm's
+		// host, leaving its tender in this process's place.
+		(await settleNoScreenStart());
 	declareGuards(
 		GUARDS.questRecord,
 		GUARDS.questOwnedFields,

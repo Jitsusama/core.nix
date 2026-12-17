@@ -489,8 +489,16 @@ standing so, while the tables head no column for it, and
 does), `doing`, `asks`, `asked` (the whole
 text its want asks in, where the session says one: its lines and
 paragraphs kept, nothing else that steers a terminal, cut past 4096
-characters to end in a space and `[...]`), and what a steer that
-answers what it asks names and gives, four keys said only of a
+characters to end in a space and `[...]`), `asks_since` (when what
+it asks began, the instant as its want says it: its `firstSince`,
+when its ask first stood, where that is an instant and its `since`
+is none or a later one, else its `since`; said of every want,
+whatever its kind and wherever its session stands, one out of reach
+too, and left out where neither is an instant; a cell's `since` is
+its session's start whatever it asks, so a reader that says how long
+a person has been asked reads this key, and of a node from before
+this, which says no such key, falls back as it did), and what a steer
+that answers what it asks names and gives, four keys said only of a
 session in reach whose want is a question or an approval that says
 when it began and offers a choice that says a value, but for an
 approval whose one choice is `seen` and that takes no words, which
@@ -1624,12 +1632,12 @@ the quest holding its turn of the pair this machine and `to` are.
 The reason is held as a worker machine
 holds it (The Socket, `"CarryAsked"`), with the unit's name and this
 machine's, before anything is asked. A quest is carried between a pair
-of worker machines one session at a time, and the pair carries four
+of worker machines one session at a time, and the pair carries sixteen
 quests' at once, whichever way round. A second ask of a quest whose
 carry is out is `refused`, saying that the quest holds the turn, since
-when, that it is held an hour at most and when to ask again; a fifth
+when, that it is held an hour at most and when to ask again; a seventeenth
 quest's is `refused`, saying which quest holds the oldest turn, since
-when, that four are a pair's most and when to ask again. Both open with
+when, that sixteen are a pair's most and when to ask again. Both open with
 the quest that holds the turn, are said before anything is waited for,
 and the log says that ask: at most one line for each ask refused,
 fewer where the words repeat inside the 256 lines the node keeps. It

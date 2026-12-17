@@ -430,6 +430,38 @@ by the session in that hold. It may open a connection, as
 `mycelium holds self end` asks, so a command the session runs ends the
 hold it runs in though it holds no presence, and it ends that
 connection either way. A session can't end another's hold by it.
+`{"SendOwn": {"message": {...}}}` says a message as the session
+present in whichever hold the kernel shows the connection's process
+below here, the message as `Send` takes one. It may open a
+connection, as `mycelium send --from NAME` asks where its process
+was told a worker socket for the realm it asks of, so a command a
+session runs says a line though it holds no presence, and it ends
+that connection either way; asked after a presence it is answered
+the same and the connection goes on. The hold is found as `EndOwn`
+finds it, and refused in its words where the process runs in no
+hold here or in more than one, or can't be told from one that took
+its number. The session is the one a living connection presents
+from that hold, never one its presence stands for past its
+connection's close, and where none does it is refused: `{"Err":
+"<machine> holds no session present in <hold>, so a line from a
+process in it is nobody's: say it once that hold's session is
+present"}`. Where more than one presents from that hold the message
+is judged as the one its `from` names, and as the first where it
+names none of them. It is then judged as that session's own `Send`
+is, field by field, and kept and answered as that is, `{"Ok":
+{"Sent": {...}}}`: its `from` one of that session's names, so a
+process says as no session but its hold's, with no intent, group or
+field a worker's session may not say, and its `pid` the connection's
+process as the kernel names it, which is not the process that holds
+the session's presence. What it answers, its `re`, is kept as the
+session's own is, so a line said so answers a question. The command
+asks it only for a line said under a name, for its own realm and as
+no proposal; a line for a program, for another realm or that only
+proposes is refused before anything is asked, naming the one send
+this socket takes. A node from before this answers `{"Err": "not an
+ask of the worker socket: ..."}`, which this one never answers to
+`{"SendOwn": {...}}`, and the command says that as a node from
+before it, with who to tell.
 `{"Leases": {"leases": [...]}}` says the leases the session holds,
 the whole of them, each as the mesh writes one, on the connection
 that holds its presence: after the presence that opens it, an empty
@@ -1348,8 +1380,12 @@ no record, so each machine it links is asked, as above, and answers
 by its own book of starts for the hold the session runs in
 ([A Link](../a-link.md#a-link), `Hypha`). The quest is read when it
 is asked for and laid on no disk, and the node asks of itself for
-none. Known wrong: a process in no hold on such a machine, as a
-person's own shell is, is read its node's own index alone.
+none. Where such a machine's node serves no worker socket, its
+sessions ask the node's own socket, which has the same machines
+asked for a session in a hold there
+([One Document of a Quest](hyphae.md#one-document-of-a-quest)). Known
+wrong: a process in no hold on such a machine, as a person's own
+shell is, is read its node's own index alone.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as
@@ -2166,8 +2202,8 @@ of whose quest it is, the asker's own named as any other; and the
 start counts toward the asking session and that session's quest, as
 one naming none does. An id that isn't one to 40 letters, digits and
 dashes with no dash first is refused before anything starts, ``"ID"
-isn't a quest's id, so nothing was started: the key quest takes one
-to 40 letters, digits and dashes with no dash first, as a quest's id
+isn't a hypha's id, so nothing was started: the key quest takes one
+to 40 letters, digits and dashes with no dash first, as a hypha's id
 is written: `mycelium --realm REALM hyphae list` lists them``, `ID`
 no more than the first 80 letters of what was said and `REALM` the
 node's own, so the call it ends on lists the quests that node holds
@@ -2211,14 +2247,14 @@ naming no id. Named beside `quest`, or written otherwise, it is
 refused before its asker's hold is read, in the two lines the
 node's own socket says, `MACHINE` this node's own, and the node's
 log says `a sprout is refused at a worker socket: the id it names
-for its quest to be made under isn't one it may name`. A seed
+for its hypha to be made under isn't one it may name`. A seed
 holds 16384 UTF-16 units of words and this socket takes 8 KiB of
 them, so no lane's seed is left out for its words, and what this
 node tells a lane after them, that it has no repository, is one
 sentence: so at this socket no id is lost with a seed left out for
 its words. Where the seed leaves out a cell that is no address,
 the node's log says `ADDRESS in HOLD sprouts a lane naming an id
-for its quest:` and why. A known wrong: on a machine whose pi lays
+for its hypha:` and why. A known wrong: on a machine whose pi lays
 its own
 fence, a bare `pi` begins told that fence and a sprout's own
 command begins within the launcher the machine declares for it, so
@@ -2978,7 +3014,7 @@ Gate](a-workers-gate.md#a-workers-gate)), as nix-offload asks where the node's o
 socket isn't there and `MYCELIUM_WORKER_SOCKET` is told. Any other
 field refuses it, so it names no machine, program or folder. It is
 refused where the node names no machine it borrows from
-(`--lends-from`), where the quest isn't a quest's id or the id isn't
+(`--lends-from`), where the hypha isn't a hypha's id or the id isn't
 forty lowercase hex digits, where the process runs in no hold here or
 in more than one or can't be told from one that took its number,
 where the node lists no session or more than one in
@@ -2990,8 +3026,8 @@ Otherwise the node asks the machine `--lends-from` names, over the
 link it dialled, to start exactly `nix-offload lend QUEST ID`, with
 no folder and no carry, and answers as it does, one line:
 `{"Ok": {"Started": {"machine", "held", "folder", "attach",
-"launched"?, "tree"?, "no_starter"?}}}`, the last three as the
-node's own socket says them of any start
+"launched"?, "tree"?, "no_starter"?, "fence"?}}}`, the last four as
+the node's own socket says them of any start
 ([The Socket](../the-socket.md#the-socket)), or
 `{"Err": "why"}`, a refusal there in its own words. That machine
 judges again whether it lends this worker a builder for that quest.

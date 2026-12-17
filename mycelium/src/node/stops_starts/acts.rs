@@ -74,7 +74,7 @@ const AHEAD_MOST: i64 = 60;
 pub(super) const OLD: &str = "old";
 
 /// Why a line isn't kept in a day's file that holds all it may.
-const FULL: &str = "its day's file is full";
+pub(super) const FULL: &str = "its day's file is full";
 
 /// What an armed node keeps of its askings, in memory alone: a node
 /// that starts again asks of nothing until its watch has held one

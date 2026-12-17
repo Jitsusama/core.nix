@@ -1499,7 +1499,8 @@ def test_a_wi_fi_network_is_joined_from_the_launcher_a_new_one_asking_its_passwo
     # wifid serves the join and words its refusal, which the shell journals by its code, never
     # the password (ReadyRows.qml's streamed, 2026-11-13), the field kept open to type again.
     refused = "journalctl --user -u quickshell --no-pager -o cat"
-    refused += " | grep -q 'launcher: verb:wifi-join refused: WrongPassword'"
+    said = 'launcher: "verb:wifi-join" refused: "WrongPassword"'
+    refused += f" | grep -q '{said}'"
     machine.wait_until_succeeds(desktop.in_session(refused), timeout=timedelta(seconds=60))
     desktop.launcher_until(lambda shown: shown["asking"])
     # wifid writes its journal after it answers, so the shell can hear the

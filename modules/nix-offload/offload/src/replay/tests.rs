@@ -3,6 +3,7 @@ use super::*;
 use std::process::Command;
 
 mod apart;
+mod listed;
 
 /// A git tree of the test's own, whose commits it makes by name.
 struct Tree {
@@ -485,97 +486,6 @@ fn a_change_isnt_replayed_back_over_a_crate_its_crate_reads() {
                  {replay:?}"
             );
         }
-    }
-}
-
-#[test]
-fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
-    // 17 December: a list of modules left flake.nix for a file of its
-    // own, so main listing a module no longer sends each change to its
-    // own base; one that names the module would fail on a main from
-    // before it was listed, for that alone.
-    let short = "{\n  one = ./modules/one/home.nix;\n}\n";
-    let long = "{\n  one = ./modules/one/home.nix;\n  two = ./modules/two/home.nix;\n}\n";
-    let dotted = "imports = [ self.homeModules.two ];\n";
-    // Each row: main's list before its move and after, the line the
-    // change adds, whether the kept main is the one before the move (a
-    // replay back) or the one after it, and whether it's refused.
-    for (first, then, line, back, named) in [
-        (short, long, dotted, true, true),
-        (
-            short,
-            long,
-            "imports = [ self.homeModules.two-fold self.nixosModules.two ];\n",
-            true,
-            false,
-        ),
-        // The spelling the lists hand one module to another by.
-        (
-            short,
-            long,
-            "three = moduleFrom ./three.nix { inherit (self.homeModules) one two; };\n",
-            true,
-            true,
-        ),
-        (
-            short,
-            long,
-            "three = moduleFrom ./three.nix { inherit (self.nixosModules) two; };\n",
-            true,
-            false,
-        ),
-        // Main took the module off: back where it's still listed, the
-        // change would pass as it can't on its own base.
-        (long, short, dotted, true, true),
-        // Forward, the change meets the listing its merge would.
-        (short, long, dotted, false, false),
-    ] {
-        let tree = Tree::new();
-        let scratch = tempfile::tempdir().expect("no scratch");
-        // The lines are read from a patch, which git would hand to a
-        // program the tree's config names unless told not to.
-        let ran = scratch.path().join("ran");
-        let planted = format!("touch {}; cat", ran.display());
-        tree.said(&["config", "diff.external", &planted]);
-        tree.said(&["config", "color.ui", "always"]);
-        tree.wrote("home-modules.nix", first, "start");
-        let older = tree.wrote("modules/two/home.nix", "{ }\n", "kept");
-        let (kept_head, base, head) = if back {
-            let base = tree.wrote("home-modules.nix", then, "main moves its list");
-            tree.said(&["checkout", "-q", "-b", "change"]);
-            let head = tree.wrote("roles/base/home.nix", line, "bring a module");
-            tree.said(&["checkout", "-q", "main"]);
-            (older, base, head)
-        } else {
-            tree.said(&["checkout", "-q", "-b", "change"]);
-            let head = tree.wrote("roles/base/home.nix", line, "bring a module");
-            tree.said(&["checkout", "-q", "main"]);
-            let newer = tree.wrote("home-modules.nix", then, "main moves its list");
-            (newer, older, head)
-        };
-        let replay = replayed(
-            tree.top(),
-            &base,
-            &head,
-            "main",
-            &kept(&[&kept_head]),
-            scratch.path(),
-        );
-        if named {
-            assert!(
-                replay
-                    .as_ref()
-                    .is_err_and(|why| why.contains("homeModules.two,")),
-                "replayed back before the module it names was listed: {replay:?}"
-            );
-        } else {
-            assert!(
-                replay.as_ref().is_ok_and(Option::is_some),
-                "not replayed over a listing of a module it doesn't name, or forward \
-                 (back: {back}): {replay:?}"
-            );
-        }
-        assert!(!ran.exists(), "a program the tree's config names ran");
     }
 }
 

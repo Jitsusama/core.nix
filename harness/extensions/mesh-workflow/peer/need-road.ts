@@ -11,9 +11,12 @@
  * the cell it is put to takes a turn for it once the mesh settles where
  * it is idle, reads it before its next step mid-run and is woken for it
  * where it parked (lib/mesh/attention.ts); any other finding waits for
- * the turn something else starts. Whatever the send answers, sent or refused, is handed
- * back as it was said, so the asker can tell its session where the
- * need went or why it went nowhere.
+ * the turn something else starts. What must be done with the line
+ * whether or not a turn reads it, as its hypha keeping it whole, is
+ * done from what the mesh says it hands (lib/mesh/handed.ts).
+ * Whatever the send answers, sent or refused, is handed back as it
+ * was said, so the asker can tell its session where the need went or
+ * why it went nowhere.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";

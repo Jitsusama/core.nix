@@ -176,8 +176,8 @@ const FOLDER_MOVED =
 const ONCE_CAUGHT_UP =
 	"so arrive again once the store has caught up with origin.";
 
-/** How long a clone may lie in the arrivals' folder before it counts as left. */
-const LEFT_AFTER_MS = 24 * 60 * 60 * 1000;
+/** How long a clone may lie where an arrival was making it before it counts as left. */
+export const LEFT_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The tree made at `path`, its place as its links lead, from the room's
@@ -640,8 +640,10 @@ async function settled(
 	}
 	const held = await heldByName(exec, git, tree, store);
 	if (typeof held === "string") return held;
+	// Each need is held whole by now, as the store said of it above.
+	const whole = tree.needs.map((need) => need.commit);
 	return (
-		(await takeBundle(git, tree, from)) ??
+		(await takeBundle(git, tree, from, whole)) ??
 		(await standOnBranch(git, tree, from)) ?? {
 			...held,
 			...(fetched.length === 0 ? {} : { asked: fetched.join(" ") }),

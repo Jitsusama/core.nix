@@ -1,0 +1,7 @@
+{
+	"name": "TOLD_AGAIN_FIRST_MS",
+	"where": "host/tender/tender.mjs",
+	"number": 1,
+	"unit": "s",
+	"why": "The first wait before a tender whose mycelium node closed its word, or wasn't there, tells it again. A node restarting is back in seconds, and until it is told the session's hold is unnamed, so the first telling comes soon; each wait after it is twice the last up to TOLD_AGAIN_MOST_MS."
+}

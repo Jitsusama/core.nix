@@ -68,7 +68,7 @@ keyed, and costs its ask that word alone.
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
-| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
+| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?, "fence"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as", "fence"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
@@ -2053,7 +2053,8 @@ Whether a session lives is its `state`, never anything in its
 presence.
 
 A machine is what its node measures of it when asked, the facts work is
-placed by: its `name`, `measured_at`, `state` (`ready` for a node answering
+placed by: its `name`, `measured_at`,
+`state` (`ready` for a node answering
 for itself or a machine a link carries, `unreachable` for one no link
 reaches now, as of when one last did, and in a node's `"Machines"`
 answer for one no link has spoken of since that node began, whatever
@@ -2257,7 +2258,8 @@ before, or last stood within ten minutes; each rate while
 `disk` until it is first sized, where the folder can't be read, and
 where it holds more than 2,000,000 entries. What a link another
 machine dialled takes is its own process's and is in none of these
-but `sent` and `received`. `node` itself is absent from a measure for no realm,
+but `sent` and `received`. `node` itself
+is absent from a measure for no realm,
 from a node built before the word, once that node's newest count is
 over 180 s from the clock that reads it, behind or ahead, and where
 a node hears a word in no shape it knows, a `processor` that is no
@@ -2288,7 +2290,8 @@ no answer to in time, and is worth asking again a minute on.
 Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
-macOS), and absent where none is kept, as after a reboot. It carries `at`,
+macOS), and absent where none is kept,
+as after a reboot. It carries `at`,
 when the update ended: the updater's own where it says one, else when it
 last wrote that file, to the second. Its `taken` is how the last signed
 build it took ended, as its node keeps it in `taken.json` in its state
@@ -2423,7 +2426,9 @@ the person is given, counted as each was refused: `day`, the UTC day counted, as
 of a day with none; `bar`, how many of one kind in a day is a strain,
 3; `kinds`, each kind refused that day under its name, absent where
 none was; and `before`, the `day` and `kinds` of the day before,
-absent where no count was kept then. A kind's name says where it is
+absent where no count was kept then. It counts too each take of a
+harness or of pi that the machine's own unit refused its node, as
+`take:harness` and `take:pi`. A kind's name says where it is
 refused and what, as `link:start`, `lend:model` or
 `socket:say-to-machine`: lower-case letters, digits and `:._-`, 64
 bytes at the most, and the list of them is the build's own
@@ -2437,9 +2442,20 @@ machine for itself reads the count then from the realm's file in
 mycelium's own state folder, `work.unlike.json` for the realm `work`:
 the nodes of a machine's realms share that folder and each keeps its
 own count. The node's worker socket, its lend and the end of a link
-that hears a worker add to the file as they refuse, so no clock keeps
+that hears a worker add to the file as they refuse, and the node as
+its machine's unit refuses it a take, so no clock keeps
 it. A machine that counts and refused nothing says `day` and `bar`
-alone. A refusal whose count can't be written within 20 tries of the
+alone. As a node answers what the realm's machines are, its own
+machine's `unlike` says too, under `left`, what each machine that has
+left last counted, by that machine's name: `at`, the second it left
+or, where its record says no leaving, the second it was last
+measured; and its `day`, `kinds` and `before` as they read on the day
+of the answer, each of the last two absent where empty. A machine is
+said there while it counted anything that day or the day before, 64
+machines at the most, those that left last. It is read as the node
+answers from the records it keeps, so it is what each machine's link
+last carried, and no link carries it onward. A refusal whose count
+can't be written within 20 tries of the
 file's lock, a millisecond apart, is refused all the same and left
 out, so the count is a floor. The refusal that makes a kind's count of
 the day 3 is said in the log, once that day: `mycelium: NAME was
@@ -3265,7 +3281,8 @@ needs, and a sprout naming one would be refused as it starts (below),
 in words naming no rule. The rest of the rule stands, so what else it
 needs still holds its work; a rule preferring nothing else then
 prefers nothing, and is left out as one that does.
-Only a sprout placement chooses for gains them; one naming a machine, asking
+Only a sprout placement chooses for
+gains them; one naming a machine, asking
 needs of its own or staying here is started as asked. A need met only
 by a probe is met as the probe last answered, so while no machine's
 probe answers, such work is refused, saying why each machine missed,
@@ -3329,8 +3346,8 @@ called `NAME`, a name the node makes afresh for the start and gives
 each run alike, with `ZONE` checked out, a path within the checkout
 and never a revision or an option, or takes up the one it cut
 before by that name, adding `ZONE`, and prints alone the whole folder
-to begin in; the command then begins there, where the folder ends, not by
-any link on the way. Where it ends non-zero or prints no folder it
+to begin in; the command then begins there, where the folder ends, not
+by any link on the way. Where it ends non-zero or prints no folder it
 enters, the session's error output says no tree was cut for the zone,
 and the command begins where it would have; but a start whose
 `strict` is set, or that the node judged an agent's, and that is in
@@ -3374,8 +3391,8 @@ So a `cut` finds its checkout by its
 own paths, never by the folder it runs in. What a start's fence needs
 of its folder it still needs: one within the strict fence never begins
 at home (below). A start no launcher runs,
-one pi fences itself among them, cuts none. A `trees` not in this shape, or
-whose `cut` is no whole path, is left out, and the machine cuts none.
+one pi fences itself among them, cuts none. A `trees` not in this shape,
+or whose `cut` is no whole path, is left out, and the machine cuts none.
 Beside `cut`, `trees` may give `own`, as `{"cut": "/bin/room-tree",
 "own": "/bin/room-own"}`: a whole path to the program that makes
 a sprout's own folder, for a machine whose launcher runs its sessions
@@ -3476,8 +3493,8 @@ worker that doesn't say so is refused (Carrying a Quest), and one of
 the person's own machines takes carries either way. A carry counts a
 machine in the cloud as one of the person's own, though it declares
 `costs_money`, where no provider's link lent it, it reaches no
-guarded network, and its `leaves_at`, or its make's end, is more than 30 days
-out (Carrying a Quest).
+guarded network, and its `leaves_at`, or its make's end, is more than 30
+days out (Carrying a Quest).
 Where true, `starts_carried` says a carried session starts on a
 machine a provider's link lent, a worker machine included: its launcher
 makes a carry's arrival a session, so whoever sets what the machine
@@ -7019,8 +7036,8 @@ The node weighs what a machine declares,
 so one running the start with no launcher still begins it where it
 would have. The start asked of the machine chosen doesn't carry that
 preference, and `"Place"` and `"PlaceToStart"`, which carry no zone,
-never weigh it, so they may answer otherwise than the start goes. A sprout
-carrying a zone waits three minutes longer for its session to be
+never weigh it, so they may answer otherwise than the start goes. A
+sprout carrying a zone waits three minutes longer for its session to be
 present, since a cold cut takes that long. A node older than `zone`
 passes over it, and begins the start where it would have.
 A zone that is the word `none` alone, in any case, is no zone: the
@@ -7469,7 +7486,7 @@ on the machine it went to.
 in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
 become the session's first words; `from` the cell it comes from, by
-its address or its quest's id: one to forty letters, digits and
+its address or its hypha's id: one to forty letters, digits and
 dashes, opening with no dash, so it is never a flag in a command
 that names it; `on` the machine; `needs`,
 a list of needs as a `"Start"`'s work says them, such as `"cloud"`,
@@ -7866,7 +7883,7 @@ and says so in the session.
 Named beside `quest` it is refused `not_a_cell`, ``MACHINE takes
 `quest` or `quest_as` on a sprout, never both, so nothing was
 started: leave one out``; written otherwise it is refused
-`not_a_cell` too, ``MACHINE makes no quest under "ID", so nothing
+`not_a_cell` too, ``MACHINE makes no hypha under "ID", so nothing
 was started: `quest_as` is one to 40 letters, digits and dashes, no
 dash first. Name one so written, or leave it out and the session
 mints its own``, `MACHINE` the node's own and `"ID"` the first
@@ -7928,13 +7945,14 @@ machine's own account, and can work in a repository as an agent's here
 does; anywhere else it starts strict, as before. With no `on`, a
 sprout with `needs` is placed
 by them, wherever its folder is, and is never placed again here. With
-no `on` or `needs`, a sprout whose folder is in a repository's own checkout
-where the person keeps them, `~/src/<repo>` or
+no `on` or `needs`, a sprout whose folder is in a repository's own
+checkout where the person keeps them, `~/src/<repo>` or
 `~/src/<host>/<owner>/<repo>`, or in the trunk's tree of a bare
 repository kept under home outside `~/src`, either fetching from its
 origin, names no
 machine, so placement chooses, as for any start, and new work goes
-where there is room. Every other names this one, since no other machine has its
+where there is room. Every other names
+this one, since no other machine has its
 folder as it is here: one in another tree cut from a repository kept
 elsewhere (its `.git` a file: a quest's tree, a zone's), a clone
 kept anywhere else, as a
@@ -8066,8 +8084,8 @@ any start is asked, is said by one line and no id,
 refusal's own words for the taints it names and for one that failed,
 as an agent's whose folders can't be read or whose machine's declared
 file has given no answer. For any other it is a clause that stands for
-the refusal, and no letter of what its asker named: `the quest it
-names isn't a quest's id` for a quest that is no id, and else the
+the refusal, and no letter of what its asker named: `the hypha it
+names isn't a hypha's id` for a hypha that is no id, and else the
 clause of the refusal's code,
 `the cell it says its work comes from isn't a cell`,
 `it says no work`, `the folder it names is a home folder`,
@@ -8181,7 +8199,7 @@ none, as one asked `none` does, in a folder of its own on whichever
 machine placement chooses, its session told that it has no
 repository, that it was asked to work in `<host>/<owner>/<repo>`, in
 small letters, which no checkout on the machine it was asked on is
-of, and to clone that into its quest's own folders first and work in
+of, and to clone that into its hypha's own folders first and work in
 the clone: said plainly, since its asker named the repository, and
 the node clones nothing. A node from before this refuses it as
 `no_such_place` where none is. `mycelium sprout` asks its node for
@@ -8223,7 +8241,7 @@ none begin as words do.
 What the judging refuses is answered `{"Refused": {"code", "why"}}`,
 as a crossing's refusal is, `why` saying it in words and `code` one of
 `no_work` (`say what the work is: a link or words`), `not_a_cell`
-(`"<from>" isn't a cell: give its address or its quest's id`, a
+(`"<from>" isn't a cell: give its address or its hypha's id`, a
 backtick in `<from>` said as its code point, `\u{60}`, as one in a
 quest's word is; or, of a `quest` that is no quest's id, the words
 above),
@@ -8420,6 +8438,20 @@ are not told: an ask under a name another ask began is answered as
 that first one was, whoever asks; and a carry's arrival, whose line
 says it left with no starter, is answered as any start a proved
 cell asked.
+
+A `"Started"` says `fence`: the fence its hold was begun in, in the
+word the node that began it says beside the hold, `none`, `fence`
+or `strict`. A hold begun in no fence says `none`. A node that says
+the key leaves it out only where it couldn't say the fence beside
+the hold, which its log says. Only the node that began the hold
+says the key: a node that hands another's answer on hands the key
+on as it came and never fills it in. An answer that leaves the key
+out says nothing of the fence, and never that there was none: a
+node from before the key leaves it out, and so does an answer
+handed on by one. A reader that doesn't know the word the key holds
+reads the key as not said and the rest of the answer as it is.
+`mycelium sprout -o json` and `mycelium start` print the key with
+the answer, and neither says more of it.
 
 `mycelium sprout` says on its error stream, before it asks, that
 the node answers once a session of it is present. Once answered it
@@ -9153,7 +9185,8 @@ whose own record says its program is parked, and is woken through it.
 So is one whose presence said parked but names no such file, where a
 park marker of this boot names a running holder, whatever its record
 says. One live in a pi of its own is never woken through a marker.
-A talk's file, `<ADDRESS>/replies/<id>.jsonl`, is opened on the asking machine
+A talk's file, `<ADDRESS>/replies/<id>.jsonl`,
+is opened on the asking machine
 first, and the lines its session writes are carried back to it, so a
 talk reads the same wherever its session runs. Where it can't be opened
 there, a steer for a session on that machine fails, saying so; one for a
@@ -10235,10 +10268,18 @@ first it takes that says one, never one that doesn't. A machine with
 no such profile never took a harness, so its first is held to its
 clock alone; one whose profile names a harness that can't be found
 takes none, since nothing says what a take would go back from, until
-the profile is mended by hand. The node reads a harness's revision
+the profile is mended by hand, but for one whose links end at a build
+the store holds no more, as one swept after its unit took it: that
+machine's next harness is held to its clock alone, and the node's log
+says what the profile named. The node reads a harness's revision
 only once nix has fetched the path and found it signed, the store
 holding it already or not, since until then the file is anyone's: the
-refusal comes after that and before the unit is asked. The node's
+refusal comes after that and before the unit is asked. Nix holds the
+fetched path against its collection by a root of the node's own,
+`node-harness.fetched` or `node-pi.fetched` beside the node's link,
+from the fetch until the node has read the unit's word of it. A build
+the unit says the store lacks is fetched and asked of the unit once
+more, and then refused as the unit said. The node's
 takes of a harness come one at a time, each waiting on its unit, so
 none moves the profile under another's floor. The unit itself holds
 no floor: it starts whatever the profile names, and a hand that moves

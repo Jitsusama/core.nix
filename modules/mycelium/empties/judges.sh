@@ -165,6 +165,9 @@ unfit() {
 # is its presence's own word, which only a newer build says. One
 # with something standing to the person is asked only where the
 # landing machine says a carry onto it lays that again (`to_wants`).
+# One that holds a to-do only the person can say is done is asked
+# onto no machine: it stays where the to-do was raised, so that
+# machine goes on telling the person of it.
 # What a presence says under `leases`
 # is what its harness leases, never a lease held, so it is no reason
 # here: a lease a session holds is in no list, and its carry is
@@ -194,6 +197,14 @@ judged() {
 			| if $listed != null or $one == null then $listed
 				elif ($one | type) != "object" then "unread"
 				else kinds[$one.kind | tostring] // "something" end;
+		# Whether a session holds a to-do only the person can say is done, as
+		# its presence lists them (`toDos`, each with how it will be
+		# known done): `unread` where that is no list or holds what is
+		# no object, since one of those may be theirs to say.
+		def holds: (try .presence.toDos catch null)
+			| if . == null then false
+				elif type != "array" or any(.[]; type != "object") then "unread"
+				else any(.[]; .done == "person") end;
 		# Whether a session is still there to carry: any but one that
 		# ended, and one that ended only where it waits parked for its
 		# holder to start it again. One ended for good is left where it
@@ -236,6 +247,9 @@ judged() {
 			elif .presence == null
 			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
 			elif .window != null then "a terminal is joined to it"
+			elif holds == "unread"
+			then "the to-dos it holds for the person can'"'"'t be read"
+			elif holds then "it holds a to-do only the person can say is done"
 			elif $wants == 0 and stands == "unread"
 			then "what it has standing to the person can'"'"'t be read"
 			elif $wants == 0 and stands != null

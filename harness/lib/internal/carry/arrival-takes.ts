@@ -26,7 +26,12 @@
  * machine a session leaves packs parts only where its node says of
  * its own road that it reaches here as well
  * ({@link scratchPartsSaid}, scratch-parts-packed.ts). A pi-carry
- * older than the key says none, and lays one archive. Whatever else the
+ * older than the key says none, and lays one archive. And
+ * `scratchPartsAwaited`, that an arrival here starts its session
+ * ahead of such parts and lays them once they have landed
+ * (scratch-late-parts.ts), as a node sends them: a pi-carry that
+ * says `scratchParts` alone reads its parts as it comes on, and
+ * would call ones still on their way missing. Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another number,
  * one that is no such line, and one longer than any pi-carry prints
@@ -68,6 +73,7 @@ export function takesSaid(disk?: Pick<RoomDisk, "isFolder">): string {
 		roomTrees: roomShared(disk) !== undefined,
 		wants: true,
 		scratchParts: true,
+		scratchPartsAwaited: true,
 	});
 }
 
@@ -107,9 +113,25 @@ export function roomTreesSaid(said: string): RoomTreesSaid {
  * one unread and a line from before the key all say it doesn't.
  */
 export function scratchPartsSaid(said: string | undefined): boolean {
+	return saysYes(said, "scratchParts");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival starts its session ahead of a scratch's parts and lays
+ * them once they have landed, as a node sends them: read as
+ * {@link scratchPartsSaid} reads its word, and no more vouched for.
+ */
+export function scratchPartsAwaitedSaid(said: string | undefined): boolean {
+	return saysYes(said, "scratchPartsAwaited");
+}
+
+/** Whether `said` is a line this reader reads whose `key` is true. */
+function saysYes(said: string | undefined, key: string): boolean {
 	const line = said === undefined ? undefined : lineIn(said);
 	return (
-		line !== undefined && "scratchParts" in line && line.scratchParts === true
+		line !== undefined &&
+		(line as Readonly<Record<string, unknown>>)[key] === true
 	);
 }
 

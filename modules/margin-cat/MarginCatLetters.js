@@ -389,6 +389,26 @@ function slid(rode, now) {
         : { moving: true });
 }
 
+// How long her screen may say no seat for her before the ledge takes it
+// that she has none, in ms. It hears a window's tile only while something
+// wants it, and as the keys go to another window hers is unheard for a
+// report or two, she sat where she sat (a real niri, 2026-12-17: nine of
+// eleven window changes). Taken at its word at once, the pile was gone
+// from under a cat that never left and the puppy came anew by the air
+// (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen,
+// he jumps up and down from the top"). A seat truly gone, her last
+// window closed, the overview up or the screen shared, is empty yet by
+// then, and the row goes six frames later than it did.
+const BLINKS = 100;
+
+// Whether her square at `place`, `wide`, is whole on the top of her seat
+// to be, `one`: at its height and within its tile.
+function landed(place, one, wide) {
+    return Boolean(place) && Math.abs(place.y - one.y) < 0.5
+        && place.x >= one.column.left - 0.5
+        && place.x + wide <= one.column.left + one.column.width + 0.5;
+}
+
 // Whether two places are one, to half a pixel. A place that's null is
 // nowhere, so nothing is there: her screen says no seat for her as her
 // last window closes or a workspace goes, and the puppy may be running
