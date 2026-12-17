@@ -51,6 +51,14 @@ turned back to be given at that window. Words you write to such an
 approval pick nothing: the session reads them as a line of yours and
 the approval still waits.
 
+A guard's panel on pi's screen that you leave unanswered says its
+row on your list with the same choices, Approve and each key the
+panel takes, and the panel whole. A pick there is taken as that key
+on the panel, on the same vouch of a window of your own. Where the
+row can't show all the panel does, a panel longer than a row carries
+or one holding what is said only scrubbed, it offers no choice and
+says to answer in the session's window.
+
 ## Defaults
 
 The rule behind the defaults is that a guard blocks only where a

@@ -29,6 +29,16 @@
  * An approval's is taken only on its node's vouch besides
  * (lib/guardian/approval-vouch.ts).
  *
+ * A gate on pi's screen is drawn, and its row on the person's list
+ * said the panel's title alone, so a press there was taken by nothing
+ * (XL4N3E, 17 December 2026). One its asker takes back in time says
+ * its row as an approval said with no screen is ({@link gateRow}):
+ * the same choices, the panel whole and in words, and a pick taken on
+ * the same vouch, which comes down as that key on the panel would. A
+ * yes from the list approves only what its row showed, so a panel
+ * the want can't carry whole, or would say only scrubbed, offers no
+ * choices and says to answer in its session's window.
+ *
  * Not said yet, so not answerable from away: a note beside a choice
  * or an action, and Escape. A turn that stops, a session that ends or a caller that
  * closes the prompt still brings it down answered as Escape would. A
@@ -38,8 +48,12 @@
  */
 
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
+import { scrubSecrets } from "../../internal/secrets/secrets.ts";
 import { givenAtWindow } from "../../internal/session/given-by.ts";
-import { panelSaid } from "../../internal/session/said-panel.ts";
+import {
+	panelSaid,
+	type SaidPanel,
+} from "../../internal/session/said-panel.ts";
 import { TAKEN, UNREAD, UNVOUCHED } from "../../internal/session/took.ts";
 import {
 	type GivenAnswer,
@@ -118,23 +132,89 @@ export function approvalSaid(
 	whole?: string,
 	wants: Wants = sessionWants(),
 ): Promise<PromptResult | null> {
-	const actions = config.actions ?? [];
 	return said(ctx, config, wants, {
 		kind: "approval",
+		...gateAsk(config),
+		asked: whole,
+	});
+}
+
+/**
+ * What a gate offers as an approval and what a pick of it answers:
+ * going ahead, as Enter on its panel, and each of its own actions by
+ * its key, taken only where given at a window of its person's own.
+ */
+function gateAsk(
+	config: SinglePromptConfig,
+): Pick<Saying, "ask" | "picked" | "vouched"> {
+	const actions = config.actions ?? [];
+	return {
 		ask: {
 			choices: [
 				{ value: APPROVE, label: "Approve" },
 				...actions.map(({ key, label }) => ({ value: key, label })),
 			],
 		},
-		asked: whole,
 		picked: (given) => {
 			if (!("value" in given)) return undefined;
 			const key = given.value === APPROVE ? ENTER_ACTION : given.value;
 			return { type: "action", key };
 		},
 		vouched: givenAtWindow,
-	});
+	};
+}
+
+/**
+ * What a gate's row says in place of its choices where it can't show
+ * all its panel does.
+ */
+export const ANSWERED_AT_WINDOW =
+	"This approval shows more than its row here can say whole and as written, so it offers no choice here: answer it in its session's window.";
+
+/** A prompt's row as a want says it: what it asks, and what a pick answers. */
+export interface PromptRow extends Pick<Saying, "ask" | "picked" | "vouched"> {
+	/** The whole of what it asks, in words. */
+	readonly asked: string | undefined;
+	/** Its panel whole, where its row says it. */
+	readonly panel?: SaidPanel;
+}
+
+/** A prompt's row that offers no choices: its words alone. */
+export interface WordsRow {
+	readonly asked: string | undefined;
+	readonly ask?: undefined;
+}
+
+/**
+ * The row of a gate drawn on pi's screen: its choices and its panel
+ * whole, with the panel's body as the whole of what it asks where its
+ * asker gave no words, or `asked` alone, saying where to answer,
+ * where the want would say less than the panel shows: a body past its
+ * bound, one a want says only scrubbed, or one that can't be laid
+ * away from its screen, which must not cost the panel its asking.
+ */
+export function gateRow(
+	ctx: ExtensionContext,
+	config: SinglePromptConfig,
+): PromptRow | WordsRow {
+	const panel = laidAway(ctx, config);
+	const shown = [panel?.title ?? "", ...(panel?.body ?? [])].join("\n");
+	if (!panel || panel.cut !== undefined || scrubSecrets(shown).text !== shown)
+		return { asked: ANSWERED_AT_WINDOW };
+	const asked = config.want?.asked ?? panel.body.join("\n");
+	return { ...gateAsk(config), asked, panel };
+}
+
+/** The panel `config` draws, laid to be said, or none where laying it throws. */
+function laidAway(
+	ctx: ExtensionContext,
+	config: SinglePromptConfig,
+): SaidPanel | undefined {
+	try {
+		return panelSaid(config.title, bodyOf(config, ctx.ui.theme));
+	} catch {
+		return undefined;
+	}
 }
 
 /** What a prompt is said as: its kind, its choices, its words and what a pick answers. */

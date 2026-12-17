@@ -21,7 +21,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
-import { UNVOUCHED } from "../../../../lib/internal/session/took.ts";
+import { GONE, UNVOUCHED } from "../../../../lib/internal/session/took.ts";
 import {
 	WANT_AFTER_MS,
 	type WantEvent,
@@ -114,7 +114,7 @@ describe("a guard's gate on pi's screen, left unanswered", () => {
 			title: "Send a message",
 			body: BODY.map((line) => line.trimEnd()),
 		});
-		expect(want.asked).toBe(BODY.join("\n").trim());
+		expect(want.asked).toBe(BODY.join("\n"));
 		panel.resolve(null);
 		await answer;
 	});
@@ -122,7 +122,7 @@ describe("a guard's gate on pi's screen, left unanswered", () => {
 	it("takes going ahead picked at a window of the person's own as Enter on its panel, and its record says where", async () => {
 		const answer = asked(gate());
 
-		expect(answerStanding(heard, { value: "approve" })).toBe(true);
+		expect(answerStanding(heard, { value: "approve" }), "taken").toBe(true);
 
 		expect(await answer).toEqual({ type: "action", key: "__enter__" });
 		expect(panel.verdict()).toBe("Picked, from outside this window");
@@ -132,7 +132,7 @@ describe("a guard's gate on pi's screen, left unanswered", () => {
 	it("takes one of its own actions picked there as that action's key", async () => {
 		const answer = asked(gate());
 
-		expect(answerStanding(heard, { value: "r" })).toBe(true);
+		expect(answerStanding(heard, { value: "r" }), "taken").toBe(true);
 
 		expect(await answer).toEqual({ type: "action", key: "r" });
 	});
@@ -141,32 +141,36 @@ describe("a guard's gate on pi's screen, left unanswered", () => {
 		["a terminal the node proved a login for", { asked: {} }],
 		["a page", { asked: { surface: "launcher" }, page: true as const }],
 		["nobody the node vouched for", {}],
-	])("takes no pick given by %s, and stands for a key or a pick at their window", async (_who, giver) => {
-		const answer = asked(gate());
+	])(
+		"takes no pick given by %s, and stands for a key or a pick at their window",
+		async (_who, giver) => {
+			const answer = asked(gate());
+			const pick = { value: "approve" };
 
-		expect(answerStanding(heard, { value: "approve" }, giver)).toBe(UNVOUCHED);
-		expect(standingWant(heard).ask?.choices).toHaveLength(2);
+			expect(answerStanding(heard, pick, giver)).toBe(UNVOUCHED);
+			expect(standingWant(heard).ask?.choices).toHaveLength(2);
 
-		expect(answerStanding(heard, { value: "approve" })).toBe(true);
-		expect(await answer).toEqual({ type: "action", key: "__enter__" });
-	});
+			expect(answerStanding(heard, pick), "vouched, taken").toBe(true);
+			expect(await answer).toEqual({ type: "action", key: "__enter__" });
+		},
+	);
 
 	it("takes no value it didn't name and no words, and a key on its panel answers it still", async () => {
 		const answer = asked(gate());
 
-		expect(answerStanding(heard, { value: "x" })).toBe(false);
-		expect(answerStanding(heard, { other: "go on then" })).toBe(false);
+		expect(answerStanding(heard, { value: "x" }), "a value").toBe(false);
+		expect(answerStanding(heard, { other: "go on" }), "words").toBe(false);
 
 		panel.resolve({ type: "action", key: "r" });
 		expect(await answer).toEqual({ type: "action", key: "r" });
 	});
 
-	it("takes no second pick once one was taken", async () => {
+	it("reads a second pick, given before its caller heard the first, as come for one that is over", async () => {
 		const answer = asked(gate());
 		const want = standingWant(heard);
 		answerStanding(heard, { value: "r" });
 
-		expect(answerStanding([want], { value: "approve" })).toBe(false);
+		expect(answerStanding([want], { value: "approve" })).toBe(GONE);
 		expect(await answer).toEqual({ type: "action", key: "r" });
 	});
 });
@@ -178,7 +182,10 @@ describe("a gate whose row can't show all its panel does", () => {
 
 	it("offers no choices where its body is past what a want carries, and says where to answer", async () => {
 		const line = "w".repeat(999);
-		const long = Array.from({ length: PANEL_BODY_CHARS / 1000 + 1 }, () => line);
+		const long = Array.from(
+			{ length: PANEL_BODY_CHARS / 1000 + 1 },
+			() => line,
+		);
 		const answer = asked(gate({ content: () => long }));
 
 		const want = standingWant(heard);
@@ -199,6 +206,24 @@ describe("a gate whose row can't show all its panel does", () => {
 		expect(JSON.stringify(want), "nor the secret").not.toContain("ghp_");
 		panel.resolve(null);
 		await answer;
+	});
+});
+
+describe("a gate whose panel can't be laid away from its screen", () => {
+	it("offers no choices, says where to answer, and asks on its panel all the same", async () => {
+		const answer = asked(
+			gate({
+				content: () => {
+					throw new Error("no screen to lay it on");
+				},
+			}),
+		);
+
+		const want = standingWant(heard);
+		expect(want.ask, "no choices").toBeUndefined();
+		expect(want.asked).toContain("answer it in its session's window");
+		panel.resolve({ type: "action", key: "__enter__" });
+		expect(await answer).toEqual({ type: "action", key: "__enter__" });
 	});
 });
 

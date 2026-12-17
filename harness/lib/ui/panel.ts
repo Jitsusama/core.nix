@@ -9,23 +9,29 @@
  * for the interactive implementations. Shared layout helpers live in
  * panel/panel-layout.ts. A single prompt that names its choices, in a
  * session whose pi draws nothing, is said rather than drawn, by
- * panel/panel-said.ts.
+ * panel/panel-said.ts, which says a drawn gate's row too.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import { drawsNothing } from "../internal/session/no-screen.ts";
-import { GONE, TAKEN, UNREAD } from "../internal/session/took.ts";
+import { GONE, TAKEN, UNREAD, UNVOUCHED } from "../internal/session/took.ts";
 import {
 	sessionWants,
 	WANT_AFTER_MS,
-	type WantAsk,
 	waitedOn,
 } from "../internal/session/wants.ts";
 import { holdsFocus, keysWatched, lastSeenAt } from "./dock.ts";
 import { chord, frameRule, frameTitle } from "./frame.ts";
 import { mountPanel, type PanelFactory } from "./mount.ts";
-import { pickedOf, promptSaid, UNTITLED_WANT } from "./panel/panel-said.ts";
+import {
+	gateRow,
+	type PromptRow,
+	pickedOf,
+	promptSaid,
+	UNTITLED_WANT,
+	type WordsRow,
+} from "./panel/panel-said.ts";
 import { standingBy } from "./panel/panel-standing.ts";
 import { elsewhereVerdict, showSinglePrompt } from "./prompt/prompt-single.ts";
 import { showTabbedPrompt } from "./prompt/prompt-tabbed.ts";
@@ -92,7 +98,10 @@ function wantAfter(): number {
  * cancelled, but where it is a question whose asker named its choices
  * and its session's host bound it with no screen: there it is said
  * whole with its want, and answered by the want's id
- * (`panel/panel-said.ts`). It is its call's: asked for a call already
+ * (`panel/panel-said.ts`). A gate its asker takes back in time, which
+ * names only the keys its panel takes, says its row with those as
+ * choices and its panel whole, and a pick the node vouched comes down
+ * as that key would. It is its call's: asked for a call already
  * stopped it asks nobody, and it comes down, answering as cancelled,
  * the second its call is stopped or its session takes it back
  * (`panel/panel-standing.ts`).
@@ -104,16 +113,21 @@ export async function promptSingle(
 	const standing = standingBy(asked);
 	if (!standing) return null;
 	try {
-		return await singleAsked(ctx, { ...asked, closer: standing.closer });
+		const config = { ...asked, closer: standing.closer };
+		return await singleAsked(ctx, config, asked.closer !== undefined);
 	} finally {
 		standing.leave();
 	}
 }
 
-/** A single prompt standing, shown or said as its session can. */
+/**
+ * A single prompt standing, shown or said as its session can: `timed`
+ * where its asker gave what takes it back, as a guard's gate does.
+ */
 async function singleAsked(
 	ctx: ExtensionContext,
 	config: SinglePromptConfig,
+	timed: boolean,
 ): Promise<PromptResult | null> {
 	const ask = config.want?.ask;
 	if (!ctx.hasUI) {
@@ -123,31 +137,39 @@ async function singleAsked(
 	const kind = config.want?.kind ?? "approval";
 	const said = config.want?.said ?? config.title ?? UNTITLED_WANT;
 	const asked = config.want?.asked;
-	if (!ask) {
-		return waitedOn(
-			kind,
-			said,
-			showSinglePrompt(ctx, config),
-			sessionWants(),
-			wantAfter(),
-			undefined,
-			asked,
-		);
+	if (ask) {
+		const picked: PromptRow["picked"] = (given) => pickedOf(config, given);
+		// A choice its asker named runs nothing by itself: taken by its name.
+		const row = { ask, asked, picked, vouched: () => true };
+		return askedElsewhereToo(ctx, config, kind, said, row);
 	}
-	return askedElsewhereToo(ctx, config, kind, said, ask);
+	const gate = timed && kind === "approval" && !config.options?.length;
+	const row: PromptRow | WordsRow = gate ? gateRow(ctx, config) : { asked };
+	if (row.ask) return askedElsewhereToo(ctx, config, kind, said, row);
+	return waitedOn(
+		kind,
+		said,
+		showSinglePrompt(ctx, config),
+		sessionWants(),
+		wantAfter(),
+		undefined,
+		row.asked,
+	);
 }
 
 /**
  * A single prompt whose want carries its choices, so an answer given
  * from outside the window, as the launcher gives one, is taken as if
- * picked here: the prompt comes down and its record says where.
+ * picked here: the prompt comes down and its record says where. One
+ * `row` reads as none of its own, or as given where it takes none,
+ * leaves the prompt standing.
  */
 async function askedElsewhereToo(
 	ctx: ExtensionContext,
 	config: SinglePromptConfig,
 	kind: "question" | "approval",
 	said: string,
-	ask: WantAsk,
+	{ ask, asked, panel, picked, vouched }: PromptRow,
 ): Promise<PromptResult | null> {
 	const away = new AbortController();
 	let given: PromptResult | undefined;
@@ -163,14 +185,18 @@ async function askedElsewhereToo(
 		wantAfter(),
 		{
 			...ask,
+			...(panel ? { panel } : {}),
 			take: (answer) => {
 				if (given) return GONE;
-				given = pickedOf(config, answer);
-				if (given) away.abort();
-				return given ? TAKEN : UNREAD;
+				const result = picked(answer);
+				if (!result) return UNREAD;
+				if (!vouched()) return UNVOUCHED;
+				given = result;
+				away.abort();
+				return TAKEN;
 			},
 		},
-		config.want?.asked,
+		asked,
 	);
 	return given ?? result;
 }
