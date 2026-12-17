@@ -12,13 +12,15 @@
 //! what they chose or typed (the person, 2026-12-17: "i just don't
 //! like undelivered things being closed without me having a say").
 
+use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
 
-use super::{AT_MOST, Kept, Stood, WORDS_AT_MOST, id, let_go, unwritten};
+use super::{AT_MOST, Kept, Stood, WORDS_AT_MOST, capitals, id, let_go, quoted, unwritten};
+use crate::clock;
 use crate::served::PLACE;
 
 /// The record kind each such answer is served as: never a want, and
@@ -97,17 +99,39 @@ impl One {
         format!("{KIND}:{PLACE}:{address}:{want}:{}", self.answered_at)
     }
 
-    /// The whole record served of it.
-    fn record(&self) -> Value {
-        let mut record = json!({
-            "kind": KIND,
-            "key": self.key(),
+    /// What the file keeps of it: who asked, what, when he answered,
+    /// why that reached nobody and when it was let go. Never what he
+    /// answered, which is written to no file (`kept.rs`).
+    fn entry(&self) -> Value {
+        json!({
             "address": self.address,
             "ask": self.ask,
             "answeredAt": self.answered_at,
             "answerRefused": self.why,
             "letGoAt": self.let_go_at,
-        });
+        })
+    }
+
+    /// One entry of the file, or none where it says no address, no
+    /// ask or no time: its why is read on one line, and it holds
+    /// nothing he answered, whatever the entry says of that.
+    fn of_entry(said: &Value) -> Option<Self> {
+        let address = said["address"].as_str().filter(|one| !one.is_empty())?;
+        Some(Self {
+            address: capitals(address),
+            ask: Value::Object(said["ask"].as_object()?.clone()),
+            answered_at: said["answeredAt"].as_i64()?,
+            why: let_go::said_why(said["answerRefused"].as_str().unwrap_or("")),
+            let_go_at: said["letGoAt"].as_i64()?,
+            said: None,
+        })
+    }
+
+    /// The whole record served of it.
+    fn record(&self) -> Value {
+        let mut record = self.entry();
+        record["kind"] = json!(KIND);
+        record["key"] = json!(self.key());
         match &self.said {
             Some(Said::Label(label)) => record["answerLabel"] = json!(label),
             Some(Said::Words(words)) => record["answerWords"] = json!(words),
@@ -158,15 +182,68 @@ impl Stood {
 #[derive(Debug, Default)]
 struct Records {
     all: Vec<One>,
+    /// The file they are kept in; none for a keep read from no file,
+    /// as a case's is.
+    path: Option<PathBuf>,
+    /// Whether the file lacks what stands, a write having failed.
+    unwritten: bool,
 }
 
 impl Records {
-    /// Keeps `made`, and gives the journal's line of one let go for
-    /// the count.
+    /// Keeps `made`, in place of one under its key, and gives the
+    /// journal's line where that is one past `STAND_AT_MOST`: the
+    /// oldest is then let go unread, which nothing else does, so the
+    /// line says whose it was, what it asked and why it had reached
+    /// nobody, for him to be told by hand (DM2UB0, 2026-12-17).
     fn made(&mut self, made: One) -> Option<String> {
         self.all.retain(|kept| kept.key() != made.key());
         self.all.push(made);
-        None
+        if self.all.len() <= STAND_AT_MOST {
+            return None;
+        }
+        let gone = self.all.remove(0);
+        let said = |field: &str| gone.ask[field].as_str().map_or("", str::trim);
+        let asked = Some(said("said")).filter(|said| !said.is_empty());
+        Some(format!(
+            "agents: an answer of the person's that reached nobody is let go unread, the \
+             oldest of more than {STAND_AT_MOST} standing: what {} asked ({}) at {}: \"{}\", \
+             answered at {}: \"{}\"",
+            gone.address,
+            said("wants"),
+            quoted(said("since")),
+            quoted(asked.unwrap_or_else(|| said("asked"))),
+            clock::text_of(gone.answered_at),
+            gone.why
+        ))
+    }
+
+    /// Writes the records to their file whole, renamed into place, so
+    /// a daemon stopped mid-write finds the last whole one: each as
+    /// `One::entry` has it, with nothing he answered.
+    fn write(&mut self) -> io::Result<()> {
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let answers: Vec<Value> = self.all.iter().map(One::entry).collect();
+        let writing = path.with_extension("json.new");
+        fs::write(&writing, json!({"v": 1, "answers": answers}).to_string())?;
+        fs::rename(&writing, path)?;
+        self.unwritten = false;
+        Ok(())
+    }
+
+    /// Writes them (`write`), and says where that can't be done: they
+    /// stand in memory all the same, and are written again at the
+    /// next change.
+    fn keep(&mut self) {
+        if let Err(why) = self.write() {
+            self.unwritten = true;
+            let file = self.path.as_deref().unwrap_or(Path::new(FILE)).display();
+            eprintln!("agents: can't keep {file}: {why}");
+        }
     }
 }
 
@@ -196,24 +273,91 @@ impl Ungiven {
     /// say so comes through here.
     pub(super) fn made(&self, one: &Stood, why: &str, now_ms: i64) {
         let made = one.ungiven(why, now_ms);
-        if let Some(line) = self.held().made(made) {
+        let mut records = self.held();
+        if let Some(line) = records.made(made) {
             eprintln!("{line}");
         }
+        records.keep();
     }
 
-    /// The records `path` keeps.
-    pub fn kept_at(_path: &Path) -> (Self, Vec<String>) {
-        (Self::default(), Vec::new())
+    /// The records `path` keeps, or none where it isn't there, with
+    /// the journal's line where a file that is there can't be read,
+    /// or holds entries that are no record as this daemon writes
+    /// one. Of more than `STAND_AT_MOST` the newest are read. None
+    /// says what he answered, whatever the file says: a program he
+    /// runs may write there, and the record would show it as his.
+    #[must_use = "its lines are the journal's"]
+    pub fn kept_at(path: &Path) -> (Self, Vec<String>) {
+        let file = path.display();
+        let unread = |why: String| {
+            format!(
+                "agents: can't read the answers of the person's that reached nobody, {file}, \
+                 so none stands: {why}"
+            )
+        };
+        let said = match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|why| unread(why.to_string())),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(Value::Null),
+            Err(why) => Err(unread(why.to_string())),
+        };
+        let (said, mut lines) = match said {
+            Ok(said) => (said, Vec::new()),
+            Err(line) => (Value::Null, vec![line]),
+        };
+        let entries = said["answers"].as_array().map_or(&[][..], Vec::as_slice);
+        let mut all: Vec<One> = entries.iter().filter_map(One::of_entry).collect();
+        let left = entries.len() - all.len();
+        if left > 0 {
+            lines.push(format!(
+                "agents: left out {left} of the {} entries in the answers of the person's \
+                 that reached nobody, {file}, each with no address, no ask or no time as \
+                 this daemon writes one",
+                entries.len()
+            ));
+        }
+        let over = all.len().saturating_sub(STAND_AT_MOST);
+        let _ = all.drain(..over);
+        let records = Records {
+            all,
+            path: Some(path.to_owned()),
+            unwritten: false,
+        };
+        let kept = Self {
+            records: Arc::new(Mutex::new(records)),
+        };
+        (kept, lines)
     }
 
-    /// Clears each of `keys` that stands, and gives how many did.
+    /// Clears each of `keys` that stands, he having read it, and
+    /// gives how many did: a key unknown, or cleared before, is none.
+    /// The file is written before this returns, so a daemon stopped
+    /// just after serves none of them again.
     ///
     /// # Errors
     ///
-    /// Why the file couldn't be written.
-    pub fn cleared(&self, _keys: &[String]) -> io::Result<usize> {
-        let _ = STAND_AT_MOST;
-        Ok(0)
+    /// Why the file couldn't be written, and then nothing is cleared:
+    /// the asker is told, and clears again.
+    pub fn cleared(&self, keys: &[String]) -> io::Result<usize> {
+        let mut records = self.held();
+        let stood = records.all.clone();
+        records.all.retain(|one| !keys.contains(&one.key()));
+        let cleared = stood.len() - records.all.len();
+        if cleared == 0 {
+            return Ok(0);
+        }
+        if let Err(why) = records.write() {
+            records.all = stood;
+            return Err(why);
+        }
+        Ok(cleared)
+    }
+
+    /// Writes the records again where a write of them failed.
+    pub(super) fn keep(&self) {
+        let mut records = self.held();
+        if records.unwritten {
+            records.keep();
+        }
     }
 
     /// Each answer standing, a whole record, the oldest first.

@@ -802,23 +802,32 @@ impl Kept {
     /// As `read`, with the `answers` handed back, or none.
     fn read_with(path: &Path, answers: Option<&Value>) -> (Self, Vec<String>) {
         let file = path.display();
+        // Read whatever becomes of the asks: an answer that reached
+        // nobody stands by its own file (ungiven.rs).
+        let (ungiven, mut lines) = ungiven::Ungiven::kept_at(&path.with_file_name(ungiven::FILE));
+        let none = |ungiven| Self {
+            ungiven,
+            ..Self::default()
+        };
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                return (Self::default(), Vec::new());
+                return (none(ungiven), lines);
             }
             Err(why) => {
-                let line =
-                    format!("agents: can't read the asks kept, {file}, so none stands: {why}");
-                return (Self::default(), vec![line]);
+                lines.push(format!(
+                    "agents: can't read the asks kept, {file}, so none stands: {why}"
+                ));
+                return (none(ungiven), lines);
             }
         };
         let said: Value = match serde_json::from_slice(&bytes) {
             Ok(said) => said,
             Err(why) => {
-                let line =
-                    format!("agents: can't read the asks kept, {file}, so none stands: {why}");
-                return (Self::default(), vec![line]);
+                lines.push(format!(
+                    "agents: can't read the asks kept, {file}, so none stands: {why}"
+                ));
+                return (none(ungiven), lines);
             }
         };
         let entries = said["asks"].as_array().map_or(&[][..], Vec::as_slice);
@@ -830,16 +839,13 @@ impl Kept {
         // node had taken his answer before a log-out, it has nothing
         // to say, and it is served as no ask.
         read.retain(|(one, _)| !one.beside() || one.lost_at.is_some() || one.answer.is_some());
-        let mut lines: Vec<String> = (left > 0)
-            .then(|| {
-                format!(
-                    "agents: left out {left} of the {} entries in the asks kept, {file}, each \
-                     with no address or no record as this daemon writes one",
-                    entries.len()
-                )
-            })
-            .into_iter()
-            .collect();
+        lines.extend((left > 0).then(|| {
+            format!(
+                "agents: left out {left} of the {} entries in the asks kept, {file}, each \
+                 with no address or no record as this daemon writes one",
+                entries.len()
+            )
+        }));
         // Each answer the daemon before this one held and gave no
         // session is said once, so a reader of the journal counts it;
         // written back as lost, it is said by no later start. What it
@@ -862,7 +868,7 @@ impl Kept {
             stored: owed::Store::holding(answers.filter(|_| unmatched.is_none())),
             gone: let_go::Gone::default(),
             ended: ended::Reading::default(),
-            ungiven: ungiven::Ungiven::default(),
+            ungiven,
         };
         lines.extend(unmatched);
         (kept, lines)
@@ -879,6 +885,7 @@ impl Kept {
     /// Why the file couldn't be written, or the manager not handed his
     /// answers; each is done again at the next move.
     pub fn write(&mut self, path: &Path) -> io::Result<()> {
+        self.ungiven.keep();
         if !self.unwritten {
             return Ok(());
         }
