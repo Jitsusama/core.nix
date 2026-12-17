@@ -10,7 +10,8 @@
 //! rebased head, whose tests never ran on what merged: such a pass
 //! counts only for a test nix builds at the head as the very
 //! derivation it is at that commit, the same build
-//! (`carried/before.rs`).
+//! (`carried/before.rs`), which asks this machine for each pass
+//! (`each_passed` there).
 //! A test named to run whole is passed by its whole check, built at a
 //! clean tree. One named for the subtests that reach the change is
 //! passed by that too, or by subtests of it sent with `run-subtests`,
@@ -52,8 +53,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::gated::{Heard, Named};
-use crate::state::{State, short};
+use crate::gated::Named;
+use crate::state::short;
 use crate::{SYSTEM, quarantine};
 
 /// Each line of `record`, nix-offload's for a commit, kept of the
@@ -208,28 +209,6 @@ pub fn held(
     })
 }
 
-/// The tests of those `needs` named that still want a pass at the
-/// head, given its own records: each but one whose pass at an earlier
-/// commit of the same change stands, or why that can't be said yet.
-type Before<'a> = &'a dyn Fn(&Named, &[String]) -> Result<Named, String>;
-
-/// What the tests the `heard` needs named came to at `commit`, or why
-/// it can't merge yet, by what `kept` gives of its passes and main's
-/// quarantine `list`. Needs may have been asked at an earlier commit
-/// of the same change, whose names stand; a pass there ran another
-/// tree, and counts only for a test `before` takes from those named.
-fn held_at(
-    commit: &str,
-    heard: &Heard,
-    (list, root): (&Value, &Path),
-    kept: &dyn Fn(&str) -> Vec<String>,
-    before: Before,
-) -> Result<Tests, String> {
-    let records = kept(commit);
-    let named = heard.named.as_ref().map(|named| before(named, &records));
-    held(commit, named.transpose()?.as_ref(), &records, list, root)
-}
-
 /// What the VM tests `needs` named for a head came to there.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tests {
@@ -240,27 +219,6 @@ pub enum Tests {
     Excused,
     /// A pass is owed, or `needs` named none a pass can be held against.
     Owed,
-}
-
-/// What the VM tests the `heard` needs named for `commit`, whose
-/// change on `main` is `files`, came to at it, here or brought from
-/// another machine, saying why where a pass is owed ([`held`]).
-pub fn each_passed(commit: &str, main: &str, files: &[String], heard: &Heard) -> Tests {
-    let root = State::from_env().root;
-    // Main's list, as `needs` reads it, so a branch can't excuse itself.
-    let list = quarantine::at(&crate::git, main).unwrap_or_else(|why| {
-        eprintln!("merge-net: main's quarantine list doesn't read, so none is excused: {why}");
-        Value::Null
-    });
-    // The commit's record holds what was brought beside this machine's own.
-    let kept = |commit: &str| vec![super::record(commit)];
-    let before = |named: &Named, records: &[String]| {
-        super::carried::before::left_at((commit, main, files), named, records, &list)
-    };
-    held_at(commit, heard, (&list, &root), &kept, &before).unwrap_or_else(|said| {
-        eprintln!("merge-net: {said}");
-        Tests::Owed
-    })
 }
 
 /// What `ready` says of `commit` while no pass is kept for what is
@@ -712,60 +670,6 @@ mod tests {
         assert!(
             said.contains("vm-brought") && !said.contains("vm-here"),
             "the refusal doesn't name the one unpassed test alone: {said}"
-        );
-    }
-
-    #[test]
-    fn a_pass_at_an_earlier_commit_counts_only_for_a_test_it_stands_for() {
-        let heard = Heard {
-            head: "earlier".to_owned(),
-            named: Some(Named {
-                whole: names(&["vm-a"]),
-                subtests: Vec::new(),
-            }),
-        };
-        let at = (&Value::Null, Path::new("/state"));
-        let merged = "0123456789abcdef";
-        // Round 2 of #8124: needs asked at an earlier commit of the
-        // change, the test passed there, then a rebase: the head merged
-        // on that pass.
-        let passed_before = |commit: &str| match commit {
-            "earlier" => vec![check("vm-a")],
-            _ => Vec::new(),
-        };
-        let none: Before = &|named, _| Ok(named.clone());
-        let said = held_at(merged, &heard, at, &passed_before, none)
-            .expect_err("a pass at the commit needs was asked at let a later head merge");
-        assert!(
-            said.contains("vm-a") && said.contains("0123456789ab "),
-            "the refusal doesn't name the test and the head it is owed at: {said}"
-        );
-        let passed_at_it = |commit: &str| match commit {
-            "0123456789abcdef" => vec![String::new(), check("vm-a")],
-            _ => Vec::new(),
-        };
-        assert_eq!(
-            held_at(merged, &heard, at, &passed_at_it, none),
-            Ok(Tests::Passed),
-            "a pass at the head, brought beside this machine's empty record, held it"
-        );
-        // One that stands is taken from those named, handed the head's
-        // own records; where that can't be said, why ends the ask.
-        let stands: Before = &|_, records| {
-            assert!(records.is_empty(), "another commit's records were read");
-            Ok(Named::default())
-        };
-        let unsaid: Before = &|_, _| Err("nix said nothing: ask again".to_owned());
-        assert_eq!(
-            [
-                held_at(merged, &heard, at, &passed_before, stands),
-                held_at(merged, &heard, at, &passed_before, unsaid),
-            ],
-            [
-                Ok(Tests::Passed),
-                Err("nix said nothing: ask again".to_owned())
-            ],
-            "a pass that stands at the head didn't hold it, or one nix said nothing of did"
         );
     }
 
