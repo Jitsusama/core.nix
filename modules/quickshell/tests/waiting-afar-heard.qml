@@ -73,7 +73,10 @@ ShellRoot {
     // The to-do its session raised as it ended with its work unfinished,
     // which that session asks him itself too while its want is served.
     readonly property var ends: far("ends-unfinished-KTT752", { minutes: 4 })
-    // One raised after that end hold rose, whose bell is the next heard.
+    // That end hold as its session raises it anew, under the same id,
+    // set as it is told.
+    property var anew: null
+    // One raised after those, whose bell is the last heard.
     readonly property var next: far("next", { minutes: 5 })
 
     // What the node serves: one to-do of the folder's own, of no quest,
@@ -306,15 +309,27 @@ ShellRoot {
                 + " counted and said as drawn, but for a notice: that ask was its one",
                 [ids(WaitingOnYou.now), notices.length, drawn[5]],
                 [["home", ends.item.id], 2, drawnOf(ends)]);
+            root.waiting = "the same end hold raised anew to be drawn again";
+            root.anew = far(ends.item.id, { minutes: 4, said: 4,
+                raisedAt: new Date(Date.now() + 60000).toISOString() });
+            tell(toDoWatch, [anew]);
+            return true;
+        },
+        "the same end hold raised anew to be drawn again": () => {
+            if (drawn.length < 7)
+                return false;
+            Expect.same("raised anew under the same id, it is said as drawn again",
+                drawn[6], drawnOf(anew));
             root.waiting = "the next one raised to ring";
             tell(toDoWatch, [next]);
             return true;
         },
         "the next one raised to ring": () => {
-            if (notices.length < 3)
+            if (!notices.includes("Do next"))
                 return false;
-            Expect.same("the next bell is the next to-do's, none having rung for the end hold",
-                notices.slice(2), ["Do next"]);
+            Expect.same("the end hold rang nothing as it rose, its session's ask being its one"
+                + " notice, and rang once its session raised it anew; then the next to-do rang",
+                notices.slice(2), [`Do ${ends.item.id}`, "Do next"]);
             root.waiting = "";
             console.info("every case holds");
             Qt.callLater(() => Qt.exit(0));
