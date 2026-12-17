@@ -65,7 +65,7 @@
 //! kernel shares between cache and programs. Where the kernel ranks
 //! pages by its older two lists, the active cache is counted with the
 //! inactive, here and for every group below (`src/lists.rs` says why,
-//! and which the kernel ranks by is read once, as the sorter starts).
+//! and which the kernel ranks by is read again at each look).
 //! Until 11 December every
 //! ask was the plain one: in the first forty minutes after a boot nine
 //! asks, 6,231 MiB in all, left 3.8 GiB of the slice's programs in
@@ -384,6 +384,9 @@
 //! on 8 November free memory sat at 70 MB for hours, and an ask every
 //! 5 s, 599 in six hours, kept the sorter reclaiming at a whole core and
 //! pushed agents' work into swap without clearing anything.
+//!
+//! A give-up is said besides into the count the agents' harness keeps of
+//! the machine's own pains, once and late, as `src/revive/watch.rs` says.
 
 mod asked;
 mod asks;

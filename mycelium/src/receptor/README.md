@@ -7,3 +7,6 @@ subject, each a module of it:
   for, beside `wanted`: how many cells sense its source, and how often
   a moved unit of it was passed to one. Neither is a receptor's own
   word, so a file saying either is malformed.
+- `placed.rs`: a file of the folder written whole, staged under a
+  dot-name and renamed into place, with what writers that are gone
+  left staged swept first.

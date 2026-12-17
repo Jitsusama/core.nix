@@ -23,6 +23,10 @@ in its own `tests`, under `tests/`, and:
   be, nothing laid beside it here and nothing over the worker's.
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
+- `ended_owed.rs`: a quest ended here and shared here no longer that
+  the other end names live: what its word brings back, and, where it
+  missed the end, the quest shared again as ended until that end has
+  taken the README that ended it, eight such quests a link at once.
 - `gifts_moved.rs`: when this machine's gifts last moved, said in
   the time of the file they are held by, and which of a link's looks
   read the marks of who was given what: the first after a gift among
@@ -44,6 +48,11 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `rests.rs`: a look that rests: one that finds nothing moved
+  since its link's last whole look, and nothing waiting on it,
+  asks nothing of the disk and says nothing; a whole look comes
+  a minute after the last all the same, and says in the log
+  once a link what a rest would have kept back.
 - `session_shared.rs`: how a quest stands once a session of its
   worker asked the worker's node to share it, and what that session
   is told of it.

@@ -5,6 +5,8 @@ use std::io;
 
 use super::{Connection, Dial, Program, Ssh};
 
+pub mod bulk;
+
 /// Any way a node dials, so one node links over SSH and programs at once.
 #[derive(Debug, Clone)]
 pub enum Way {

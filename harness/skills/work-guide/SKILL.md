@@ -42,6 +42,13 @@ work trees          # what this session holds
 work release tree:…  # give one back
 ```
 
+A branch another checkout holds, as the main checkout holds
+`main`, can't be checked out twice. Ask at it anyway: the tree
+is cut on a new branch of your own made from it, named by the
+purpose, and the answer's first line says which. To choose the
+name, give `branch` the new name and `from` the branch to start
+at.
+
 Never call `git worktree` yourself. A tree cut by hand is one
 nothing will clean up, and in the large repository at work the
 command is blocked outright.
@@ -252,6 +259,14 @@ It names the base it replays onto as it was given, such as
 `origin/main`, with the commit beside it once that ref has
 moved. Starting a second replay over a halted one is refused
 by name rather than making the state worse.
+
+Git replays a commit at a time, so a branch whose later
+commits change the same file may halt at each of them. A halt
+counts the commits still to replay that change a file now in
+conflict, and names them, so the first halt says how many more
+to expect. Settle each in turn: the edit that settles one and
+the `resume` after it go in one batch, which runs in the order
+written, and the answer is the next halt.
 
 ## Keeping a Stack
 

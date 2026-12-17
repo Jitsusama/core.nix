@@ -16,6 +16,7 @@ import {
 	MESH_CARRY,
 	opensWithStartWords,
 	type Seat,
+	spokenBeforeRoll,
 	turnsOwnWindow,
 } from "../../../lib/mesh/own-window.ts";
 
@@ -171,5 +172,30 @@ describe("a log that rolled over, its first words left in the old log", () => {
 	it("says nothing of a log that never rolled", () => {
 		expect(drivenBeforeRoll([user("fix the lock")]), "no roll").toBe(false);
 		expect(drivenBeforeRoll([]), "an empty log").toBe(false);
+	});
+
+	it("says when he last wrote in the old log where its roll said a time", () => {
+		const wrote = "2026-12-11T09:30:00.000Z";
+		const said = { session: "s-1", driven: true, spoken_at: wrote };
+
+		expect(spokenBeforeRoll([rolled(said)])).toBe(Date.parse(wrote));
+		expect(
+			spokenBeforeRoll([rolled({ ...said, spoken_at: "09:00" }), rolled(said)]),
+			"the latest roll's",
+		).toBe(Date.parse(wrote));
+	});
+
+	it.each([
+		["said no time", { session: "s-1", driven: true }],
+		["carried nothing across", undefined],
+		["said a time with no zone", { spoken_at: "2026-12-11T09:30:00" }],
+		["said a count for a time", { spoken_at: 1_797_000_000_000 }],
+	] as const)("says no time where its roll %s", (_what, mesh) => {
+		expect(spokenBeforeRoll([rolled(mesh)])).toBeUndefined();
+	});
+
+	it("says no time of a log that never rolled, whose own lines date it", () => {
+		expect(spokenBeforeRoll([user("fix the lock")])).toBeUndefined();
+		expect(spokenBeforeRoll([])).toBeUndefined();
 	});
 });

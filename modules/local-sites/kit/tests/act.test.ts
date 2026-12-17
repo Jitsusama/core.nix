@@ -76,6 +76,26 @@ it("an act is asked by its name and its address, and nothing else", () => {
   ]);
 });
 
+it("an answer is asked with the want, the choice and the raising it picks, where shown one", () => {
+  const { reaching, socket } = reached();
+  const picks = { want: "question@2026-12-16T20:00:00.000Z", raised: 2, value: "yes" };
+  act("node", { act: "answer", address: "SKIFF7", picks }, () => undefined, reaching);
+  socket().onopen?.();
+  const asked = { id: 2, ask: "act", act: "answer", address: "SKIFF7" };
+  assert.deepEqual(socket().sent[1], { ...asked, want: picks.want, value: "yes", raised: 2 });
+  const unraised = reached();
+  const unshown = { act: "answer", address: "SKIFF7", picks: { ...picks, raised: null } };
+  act("node", unshown, () => undefined, unraised.reaching);
+  unraised.socket().onopen?.();
+  assert.deepEqual(unraised.socket().sent[1], { ...asked, want: picks.want, value: "yes" });
+});
+
+it("an answer no session heard is told as kept, and one that went as done", () => {
+  const { socket, told } = paused();
+  socket().tell({ id: 2, acted: { act: "answer", address: "SKIFF7", kept: true } });
+  assert.deepEqual(told, [{ acted: true, machine: null, kept: true }]);
+});
+
 it("an act the node took is told done, with the machine it was put on", () => {
   const { socket, told } = paused();
   socket().tell({ id: 1, version: 1, domain: "local-sites" });

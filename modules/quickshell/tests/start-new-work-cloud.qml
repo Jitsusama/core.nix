@@ -129,26 +129,26 @@ QtObject {
         Expect.same("only places another machine knows by name, each once",
             Cloud.wheres([
                 { folder: checkout.folder, name: "~/src/core.nix", start: checkout.folder },
-                { folder: "/home/j/big/areas/system/pond", name: "//system/pond",
-                    start: "//system/pond" },
+                { folder: "/home/j/big/areas/system/pond", name: "//strait/pond",
+                    start: "//strait/pond" },
                 { folder: "/home/j/src/core.nix/modules", name: "~/src/core.nix/modules",
                     start: "/home/j/src/core.nix/modules" },
                 { folder: other.folder, name: "~/work/core.nix", start: other.folder },
                 { folder: "/home/j/src/-x", name: "~/src/-x", start: "/home/j/src/-x" }
             ], [checkout, other, { folder: "/home/j/src/-x", name: "-x", kind: "checkout" }]),
             [{ folder: checkout.folder, name: "~/src/core.nix", start: "core.nix" },
-                { folder: "/home/j/big/areas/system/pond", name: "//system/pond",
-                    start: "//system/pond" }]);
+                { folder: "/home/j/big/areas/system/pond", name: "//strait/pond",
+                    start: "//strait/pond" }]);
         Expect.same("a quest's folder the node doesn't call a checkout isn't named",
             Cloud.wheres([{ folder: "/home/j/notes", name: "~/notes",
                 start: "/home/j/notes" }], []), []);
 
         Expect.same("work for the cloud needs the cloud, at a place by its name",
             [Cloud.ask(" fix it ", "core.nix", "cloud", offered),
-                Cloud.ask("fix it", "//system/pond", "cloud", offered),
+                Cloud.ask("fix it", "//strait/pond", "cloud", offered),
                 Cloud.ask("https://github.com/o/r/issues/7", "", "cloud", offered)],
             [{ ask: "sprout", text: "fix it", needs: ["cloud"], folder: "core.nix" },
-                { ask: "sprout", text: "fix it", needs: ["cloud"], folder: "//system/pond" },
+                { ask: "sprout", text: "fix it", needs: ["cloud"], folder: "//strait/pond" },
                 { ask: "sprout", text: "https://github.com/o/r/issues/7", needs: ["cloud"] }]);
         Expect.same("a link's machine goes as its name",
             Cloud.ask("https://github.com/o/r/issues/7", "", "skiff"),

@@ -78,6 +78,16 @@ impl Steer {
         true
     }
 
+    /// What its line bears of who asked it, as the node's mark of it
+    /// says the same: the surface laid on it ([`Self::asked_by`]),
+    /// none where none was, and whether it bears [`TYPED`].
+    #[must_use]
+    pub fn asked_as(&self) -> (Option<String>, bool) {
+        let asked = self.body.get(ASKED).and_then(|asked| asked.get("surface"));
+        let surface = asked.and_then(Value::as_str).map(str::to_owned);
+        (surface, self.body.get(TYPED) == Some(&Value::Bool(true)))
+    }
+
     /// Keeps whether the node asked at its own socket `checked` that
     /// the person's own login asked, and lays [`TYPED`] where `said`
     /// says the person typed it and the node did see that.

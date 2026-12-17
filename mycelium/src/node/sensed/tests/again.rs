@@ -677,6 +677,9 @@ fn a_move_made_while_a_record_waited_through_a_second_start_is_told_its_cell() {
         &cells(&[beside, ("aaaaaa", cell("AAAAAA", &[&sense()]))]),
         63_000,
     );
+    // What rested is told to a sense newly taken once it is read.
+    let merged = found(&third, &[line(12, json!({"state": "merged"}))], 64);
+    assert_eq!((merged.same, merged.moved), (1, 0), "as it rested");
     let told = read(&third, count);
     assert_eq!(
         told.len(),

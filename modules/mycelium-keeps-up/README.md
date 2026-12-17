@@ -109,10 +109,24 @@ before its read, and one given up is told before it too, so a look
 stopped while it reads forgets no failure and leaves no giving up
 untold. That telling goes through a node the failed switch had only
 just started again, so where it didn't end well it is made once more
-after the read, which waited for the node, and no more: a giving up
-whose two tellings both failed is in the record and the log alone. A
-telling that ends 124 or 137, as one stopped at its limit does, is
-said as one that may have been sent. The look
+after the read, which waited for the node, and no more. It isn't made
+through a node the read found silent, unless the telling of that read
+ended well, which is the most a look knows of a node having taken one;
+a read that couldn't be run found no node silent. So a giving up whose two
+tellings both failed, or whose node stayed silent and took no telling,
+is in the record and the log alone, and so is one whose look was
+stopped while it read: every look after it says nothing of it. The
+second telling opens by saying that it is one, and its answer is kept
+apart from the first's, as `<commit>.again.tell.log`, which the
+commit's next giving up removes where it can. One that stays is said,
+and so is a put-off that can't be removed, and neither ends the look
+before the giving up is told. A telling whose answer can't be written,
+as where a folder lies at its name, is made all the same and its answer
+kept nowhere, which the look says. Whether a node that answers the read
+can yet deliver a telling is unread: the telling's own ending says. A
+telling that ends 124 or 137, as one
+stopped at its limit does, is said as one that may have been sent, and
+is made again all the same, so it may be told twice. The look
 says that it asks before it does, since an ask may take
 as long as a system's build and says nothing meanwhile.
 
@@ -202,11 +216,12 @@ green passed that didn't or lay a file there that git would run:
   twice or given up, with whether its last ask said a switch began
   (`switch_began`);
 - `logs/<commit>.<try>.log`, `logs/<commit>.ask.<try>.log`,
-  `logs/<commit>.tell.log`, `logs/<commit>.read.log` and
-  `logs/<commit>.read.tell.log`, the build's words, update-to-main's,
-  the telling's answer, what the last read of the node said, which
-  the commit's next read writes over, and the answer to what was told
-  of that read, for thirty days;
+  `logs/<commit>.tell.log`, `logs/<commit>.again.tell.log`,
+  `logs/<commit>.read.log` and `logs/<commit>.read.tell.log`, the
+  build's words, update-to-main's, the telling's answer, the answer
+  to a giving up told a second time, what the last read of the node
+  said, which the commit's next read writes over, and the answer to
+  what was told of that read, for thirty days;
 - `cache`, Nix's cache for the build alone: the account's own is one a
   fenced command writes, and a flake or an evaluation laid there could
   have another check read in this one's place. Nix removes nothing from

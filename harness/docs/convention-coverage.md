@@ -69,6 +69,15 @@ found.
 | A question for an act of his names the place it would be done | 🚫 | Replayed over the mesh store's 432 questions to an orchestrator, such a rule refused 30, every one sound |
 | Any other limit an orchestrator adds cites its source | 🚫 | Replayed over a day of one orchestrator's messages and every spawn note, 287 in all, such a rule refused 52, nearly all sound: hardware and network safety, owners' fences, descriptions |
 
+## Every Send's Gates
+
+This rule holds what any session sends on the mesh, and came from a
+miss the person found.
+
+| Rule | Status | Gate |
+| --- | --- | --- |
+| A message puts no work off to a day or an hour: a date stands only where the person passed it in, and what is open is done now, waits on a named thing that is not the clock, is handed on or is dropped | 📋 | `lib/mesh/put-off.ts`, on every `mesh_send` but a line the person typed and a message that replaces the sender's own: it goes, and its sender is told the words to mend. It reads the clock, so a time that has passed only reports, and leaves alone quoted words, a date said to be his and the bound that ends a wait |
+
 ## Open Gaps
 
 One closed by measurement rather than by a new gate. The tool path's
@@ -186,7 +195,7 @@ PR description structure and narrative.
 | Descriptive Title Case title (not conventional commit) | Title | 🟢 | core `title/detect.ts` flags the conventional-commit form; the gate runs in `pr-guardian` |
 | Title Case enforcement | Title (via `github-cli-convention`) | 🟢 | core `title/detect.ts` flags sentence case when lowercase major words number at least two and outnumber the capitalized ones; gated in `pr-guardian`, including title-only edits with no body. `review_offer` rewrites such a title with `toTitleCase` rather than refusing it, and its gate shows the result. A title made mostly of lowercase proper nouns can still false-positive, bounded by the gate relenting on the identical resubmission; over-capitalized minor words stay judgment, skill-only. |
 | Closed four-section body set (💡 TL;DR / 🧩 Problem / 🔧 Solution / 🔬 Validation) | Body Structure | 🟢 | core `sections/detect.ts` against `PR_SECTIONS`, bound to the skill by `tests/core/sections/sanctioned.test.ts`. On the tool path the sections are `review_offer` fields and the tool writes the headings, so no guard mode can let a wrong skeleton through |
-| TL;DR of at most 40 words and two sentences, with no code, links or bullets | Body Structure | 🟢 | core `sections/shape.ts` against `PR_SHAPE`, in the `pr-guardian` section gate and in `proposalComplaint`, which `review_offer` applies whatever the guard policy. `proposalComplaint` lets a count of words, sentences, code spans or a sentence's words through up to a quarter over its ceiling (2,576 refusals in the week to 6 December, none of which saved a reader anything) |
+| TL;DR of at most 40 words and two sentences, with no code, links or bullets | Body Structure | 🟢 | core `sections/shape.ts` against `PR_SHAPE`, in the `pr-guardian` section gate and in `proposalComplaint`, which `review_offer` applies whatever the guard policy. `proposalComplaint` lets a count of words, sentences, code spans or a sentence's words through up to a quarter over its ceiling (2,576 refusals in the week to 6 December, none of which saved a reader anything), and names the counts it let through after a refusal of the body made for something else, so the rewrite does not tip one into a second refusal |
 | Problem in prose, at most 120 words and 3 code spans | Body Structure | 🟢 | Same detector, `words`, `codeSpans` and `bullets` rules |
 | Solution at most 200 words, 8 code spans and 5 bullets, and never a list of artifacts (Docs:, Tests:, Files:) | Body Structure | 🟢 | Same detector, with `artifactLists` matching a bullet labelled Docs, Tests, Files, Changelog or README. A Dependency or Config label is allowed, since that is the must-act item the skill asks for |
 | Validation at most 100 words and 5 bullets | Body Structure | 🟢 | Same detector |
@@ -336,6 +345,7 @@ On-disk shape of a hypha's README and the documents under it.
 | ID format `PREFIX-YYYYMMDD-XXXXXX` (6-char base-36 upper) | Identifiers | 🟢 | `lib/internal/quest/creation/id.ts` `isId` validates; the discovery walk surfaces directory-name vs id mismatches as errors. |
 | Frontmatter required scalars (id, kind, parent, status, priority, rank, started, updated) | Frontmatter | 🟢 | `lib/internal/quest/documents/frontmatter.ts` returns undefined when any required scalar is missing; the discovery walk records the failure. |
 | `kind` enum (quest, subquest, sidequest) | Frontmatter | 🟢 | Same parser rejects unknown kinds. |
+| `due` and `eta` hold only a date the person passed in, never a day a session gives its own work | Frontmatter | ⚪ | Judgment: nothing in a date says who gave it. `tests/package/words/a-day-is-asked-only-as-he-gave-it.test.ts` holds the skill to the words. |
 | `status` enum (active, paused, blocked, concluded, retired) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | `priority` enum (driving, active, queued, bench, someday) | Frontmatter | 🟢 | Same parser rejects unknown values. |
 | Alias format `type:value` matching the refs registry | Frontmatter | 🚫 | The parser accepts any `type:value` pair; the refs registry decides at lookup time. Unregistered types simply have no URL. |
@@ -537,7 +547,7 @@ is followed by judgment, not by a regex.
   | Residual rule | Now covered by |
   | --- | --- |
   | `--delete-branch` permanently closes dependent PRs | 🟢 core `github-cli/index.ts` `detectDeleteBranchOnMerge`, plus the reasoning in `review-guide` |
-  | Post-merge cleanup: the merged branch on origin and in the checkout | 🟢 `review_offer merge` on GitHub, `lib/core/work/merged-ending.ts`, for a change a tool here proposed; what it leaves, `work-guide` as prose |
+  | Post-merge cleanup: the merged branch on origin and in the checkout | 🟢 `review_offer merge` where the provider says a merged branch is the merge's to end, `lib/core/work/merged-ending.ts`, for a change a tool here proposed, at the merge or as its queue lands it (`queued-ending.ts`); what it leaves, `work-guide` as prose |
 
   The `--delete-branch` rule is the one worth pausing on. It was
   stated in both skills, correct in both, and enforced by

@@ -12,7 +12,13 @@
 //! [`PRESENTS_WITHIN`] to say its presence, and one that says none
 //! is let go then. A node that never answers again ends nothing:
 //! its sessions stay out of reach until a link with the machine
-//! says which live. Over a link with the machine that keeps
+//! says which live. A Have that comes while the node is gone can
+//! say no session of it living or ended either, so it ends
+//! nothing: each session the store keeps through the machine that
+//! it leaves out is held as one named is ([`End::held_while_gone`]),
+//! which is what keeps the sessions of a link made anew while the
+//! node is gone, whose end says so ahead of its Have and knows
+//! none to name. Over a link with the machine that keeps
 //! copies neither comes this far: it is let go ahead of this as
 //! every kind that doesn't cross there is, by that link's own line
 //! (`lets_go_of_copies`).
@@ -62,6 +68,11 @@ pub(in crate::link) struct Apart {
     /// When the log was last told how the sessions its node's
     /// answer found unsaid fared.
     told_fared: Option<Instant>,
+    /// How many sessions a Have left out while its node was gone
+    /// that are held for that going, and not yet told the log.
+    left_out: usize,
+    /// When the log was last told of sessions held so.
+    told_left_out: Option<Instant>,
 }
 
 impl Apart {
@@ -126,17 +137,7 @@ impl<S: Store> End<S> {
             if said || self.apart.named.contains(&session) || !self.kept_through(&session) {
                 continue;
             }
-            let mark = (self.store).mark_unreachable(&session, &self.other, marked, seen, at);
-            if let Err(error) = mark {
-                said!(
-                    "couldn't mark {} out of reach: {error}",
-                    controls_escaped(&session)
-                );
-            }
-            if let Some(held) = self.ending.remove(&session) {
-                self.taken_back(held.why);
-            }
-            self.apart.named.insert(session);
+            self.hold_while_gone(session, (marked, seen, at));
         }
         self.apart.went.get_or_insert(since);
         // A hold taken back may have been the last of its kind, and
@@ -154,6 +155,66 @@ impl<S: Store> End<S> {
                 held = self.apart.named.len()
             );
         }
+    }
+
+    /// Holds `session`, which the store keeps through the other
+    /// end's machine, for that end's node being gone: marked out
+    /// of reach since `marked`, as this end saw at `seen` by its
+    /// clock `at`, an end held for its presence taken back, and
+    /// named until the other end says of it.
+    fn hold_while_gone(&mut self, session: String, (marked, seen, at): (i64, Option<i64>, i64)) {
+        let mark = (self.store).mark_unreachable(&session, &self.other, marked, seen, at);
+        if let Err(error) = mark {
+            said!(
+                "couldn't mark {} out of reach: {error}",
+                controls_escaped(&session)
+            );
+        }
+        if let Some(held) = self.ending.remove(&session) {
+            self.taken_back(held.why);
+        }
+        self.apart.named.insert(session);
+    }
+
+    /// Whether `session`, which the store keeps through the other
+    /// end's machine and its Have left out, is held for that end's
+    /// node being gone, which it is from here where that node is
+    /// gone still: such a Have can say no session of that node
+    /// living or ended, and its end may know none to name, as one
+    /// whose link is made anew while the node is gone does. One
+    /// whose end is held already is left to that hold, which while
+    /// the node is gone is the other end's own word that it ended.
+    pub(in crate::link) fn held_while_gone(&mut self, session: &str) -> bool {
+        if self.apart.named.contains(session) {
+            return true;
+        }
+        let Some(went) = self.apart.went else {
+            return false;
+        };
+        if self.ending.contains_key(session) {
+            return false;
+        }
+        let at = now();
+        let seen = (self.housed == Housed::InItsNode).then_some(at);
+        self.hold_while_gone(session.to_owned(), (went.min(at).max(0), seen, at));
+        self.apart.left_out += 1;
+        true
+    }
+
+    /// Tells the log, once a minute at the most, how many sessions
+    /// the Have just taken left out that are held for the other
+    /// end's node being gone ([`Self::held_while_gone`]).
+    pub(in crate::link) fn say_left_out_while_gone(&mut self) {
+        let held = std::mem::take(&mut self.apart.left_out);
+        if held == 0 || !due(&mut self.apart.told_left_out) {
+            return;
+        }
+        said!(
+            "{other}'s Have came while its node answers it nothing: the {held} sessions \
+             kept here through it that it leaves out are held out of reach as those that \
+             node kept, and no end of one is carried out until that node answers again",
+            other = self.other
+        );
     }
 
     /// Takes the other end's word that its node answers it again,
