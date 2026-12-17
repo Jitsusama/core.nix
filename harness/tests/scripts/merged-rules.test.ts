@@ -35,7 +35,7 @@ const WORDS = [
 	"lint",
 	"typecheck",
 	"knip",
-	"exec vitest run --project unit --project process tests/package",
+	"exec vitest run --project unit --project process tests/package tests/core/package",
 	"load-check",
 ];
 
@@ -78,7 +78,7 @@ describe("merged-rules.sh", () => {
 		expect(code).toBe(0);
 		expect(told.slice(1)).toEqual(WORDS.map((words) => `${words} (at once: )`));
 		expect(lines.at(-1)).toBe(
-			"merged-rules: passed: lint, the type check, knip, every test under tests/package, the load check",
+			"merged-rules: passed: lint, the type check, knip, every test under tests/package and tests/core/package, the load check",
 		);
 	});
 
@@ -90,7 +90,7 @@ describe("merged-rules.sh", () => {
 			expect.stringMatching(/^merged-rules: the type check rc=0 in \d+ s$/),
 			expect.stringMatching(/^merged-rules: knip rc=2 in \d+ s$/),
 			expect.stringMatching(
-				/^merged-rules: every test under tests\/package rc=0 in \d+ s$/,
+				/^merged-rules: every test under tests\/package and tests\/core\/package rc=0 in \d+ s$/,
 			),
 			expect.stringMatching(/^merged-rules: the load check rc=0 in \d+ s$/),
 		]);

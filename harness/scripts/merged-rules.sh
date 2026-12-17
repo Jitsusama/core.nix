@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The rules that read the package whole, run over a tree git made of
 # main and a head: lint, the type check, knip, every test under
-# tests/package and the load check.
+# tests/package and tests/core/package, and the load check.
 #
 #   cd PACKAGE && bash merged-rules.sh
 #
@@ -85,8 +85,8 @@ echo "merged-rules: the build of what is installed rc=$rc in $((SECONDS - began)
 rule lint pnpm lint
 rule "the type check" pnpm typecheck
 rule knip pnpm knip
-rule "every test under tests/package" env -u PI_HOST_WORKERS \
-  pnpm exec vitest run --project unit --project process tests/package
+rule "every test under tests/package and tests/core/package" env -u PI_HOST_WORKERS \
+  pnpm exec vitest run --project unit --project process tests/package tests/core/package
 rule "the load check" pnpm load-check
 
 if ((${#failed[@]} > 0)); then

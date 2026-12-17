@@ -3,7 +3,7 @@
 # out, on a lent builder, as scripts/lent-check-words.sh's words start it:
 # the type check, knip, the tests the change reaches since BASE, as
 # `pnpm check`'s `vitest run --changed` picks them, every test under
-# tests/package, and the load check. Those read rules across every file
+# tests/package and tests/core/package, and the load check. Those read rules across every file
 # and import none of them, so `--changed` reaches one only when it
 # changes itself, and merges checked that way let four of them go red
 # on main by 3 December.
@@ -299,8 +299,8 @@ judge_files() {
 }
 
 judge head --changed "$base"
-echo "lent-check-run: running every test under tests/package" >&2
-judge package tests/package
+echo "lent-check-run: running every test under tests/package and tests/core/package" >&2
+judge package tests/package tests/core/package
 pnpm load-check
 if [[ -d $at_base ]]; then
   echo "lent-check-run: what failed here was held against $base, whose own checkout was run" >&2
