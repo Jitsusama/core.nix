@@ -9,14 +9,12 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
-	realpathSync,
 	renameSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { QuestResult } from "../../../../../lib/core/quest/verbs/shared.ts";
 import {
@@ -29,19 +27,21 @@ import {
 	recordedTrees,
 	treeRecordDir,
 } from "../../../../../lib/internal/work-records.ts";
+import { folder, removeAll } from "../../carry/support/machines.ts";
 
 const ADDER = "the-session-that-added-it";
 
+const made: string[] = [];
 let root: string;
 let records: string;
 let tree: string;
 
 beforeEach(() => {
-	root = realpathSync(mkdtempSync(join(tmpdir(), "added-tree-")));
+	root = folder(made, "added-tree");
 	records = join(root, "added");
 	tree = mkdtempSync(join(root, "w-added-"));
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => removeAll(made));
 
 /** The record files there are. */
 const files = (): string[] =>
@@ -95,7 +95,7 @@ describe("a tree a hypha added is written down", () => {
 	});
 
 	it("beside the work tool's records and not among them, so nothing that reads those reads it", () => {
-		expect(dirname(addedTreeDir())).toBe(dirname(treeRecordDir()));
+		expect(join(addedTreeDir(), "..")).toBe(join(treeRecordDir(), ".."));
 		expect(addedTreeDir()).not.toBe(treeRecordDir());
 
 		holdAddedTree(tree, ADDER);

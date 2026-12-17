@@ -1,10 +1,5 @@
-import {
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -95,7 +90,7 @@ describe("tree-add writes the tree down", () => {
 
 		expect(tree?.path, "the tree it answered").toBeTypeOf("string");
 		expect(addedTreesRead()).toContainEqual({
-			path: realpathSync(tree?.path ?? ""),
+			path: await realpath(tree?.path ?? ""),
 			sessions: [id],
 		});
 		expect(await treesHeldByNow(id)).toEqual([]);
