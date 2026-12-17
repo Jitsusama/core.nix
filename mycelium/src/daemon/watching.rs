@@ -744,6 +744,7 @@ mod tests {
 
         fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
             (kind == self.0).then(|| {
+                // The time its making takes, which a build is to count.
                 std::thread::sleep(Duration::from_millis(1));
                 let one = Record::from(record(kind, "a", 1, json!({})));
                 BTreeMap::from([(format!("{kind}:a"), one)])
@@ -770,11 +771,8 @@ mod tests {
         for _ in 0..2 {
             held(&holds, "counted-unshared", 0).await.expect("built");
         }
-        assert!(
-            held(&holds, "counted-unshared-and-not-held", 0)
-                .await
-                .is_some()
-        );
+        let unheld = held(&holds, "counted-unshared-and-not-held", 0).await;
+        assert!(unheld.is_some(), "a kind it doesn't hold is answered empty");
         let unshared = Building::unshared_of_process().taken();
         let taken = unshared
             .get("counted-unshared")

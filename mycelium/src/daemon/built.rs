@@ -299,6 +299,7 @@ mod tests {
 
         fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
             (kind == self.0).then(|| {
+                // The time its making takes, which a build is to count.
                 std::thread::sleep(self.1);
                 let one = Record::from(record(kind, "a", 1, json!({})));
                 BTreeMap::from([(format!("{kind}:a"), one)])
@@ -363,7 +364,8 @@ mod tests {
             Some((4, 2)),
             "and the next change is built once more"
         );
-        assert!(built.records(&holds, "counted-and-not-held", 1).is_none());
+        let unheld = built.records(&holds, "counted-and-not-held", 1);
+        assert!(unheld.is_none(), "a kind it doesn't hold has no records");
         assert_eq!(
             asks_and_builds("counted-and-not-held"),
             None,
