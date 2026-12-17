@@ -1,20 +1,20 @@
 //! A wait for a quest to reach a worker where a quest kept above it
-//! has come to say it is none of this machine's realm.
+//! says no longer that it is this machine's realm's.
 
 use super::*;
 
 /// The quest above [`QUEST`], and the one above that.
 const ABOVE: [&str; 2] = ["QEST-20261013-4UHC5Q", "QEST-20261026-IZH11J"];
 
-/// A README under `parent`, a quest's id or `null`, with `more`
-/// lines of front matter before that one.
+/// A README that names the machine's realm, under `parent`, a
+/// quest's id or `null`, with `more` lines of front matter between.
 fn under(parent: &str, more: &str) -> String {
-    format!("---\n{more}parent: {parent}\n---\n# Under\n")
+    format!("---\nrealm: work\n{more}parent: {parent}\n---\n# Under\n")
 }
 
 // The link serves a worker the README of a quest kept above only as
-// far as the first that says now that it is none of this machine's
-// realm, so a wait that counted one past there would read behind
+// far as the first that doesn't say now that it is this machine's
+// realm's, so a wait that counted one past there would read behind
 // until its bound.
 #[test]
 fn a_wait_for_a_session_counts_no_readme_from_a_quest_above_marked_home_since() {
