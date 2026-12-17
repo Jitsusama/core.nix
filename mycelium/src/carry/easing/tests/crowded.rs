@@ -69,10 +69,10 @@ fn calm() -> [Machine; 2] {
 /// ago beside it, oldest first.
 fn lines(looks: &[(&[Machine], i64)]) -> Vec<Value> {
     let sessions = [carriable("s1", &json!({}))];
-    let fences = [(id(&sessions[0]).to_owned(), Kind::Fence)].into();
     let looked = Looked {
+        now: now(),
         sessions: &sessions,
-        fences: &fences,
+        fences: &[(id(&sessions[0]).to_owned(), Kind::Fence)].into(),
         holdings: &[],
         queued: &BTreeSet::new(),
         unparked: &BTreeSet::new(),
@@ -80,7 +80,6 @@ fn lines(looks: &[(&[Machine], i64)]) -> Vec<Value> {
         orchestrators: Some(&BTreeSet::new()),
         boot: None,
         began: None,
-        now: now(),
     };
     let cells = cells("skiff", &looked);
     let mut easing = Easing::after(&[], Vec::new(), ease::DAILY);
