@@ -74,6 +74,45 @@ fn a_file_a_worker_writes_reaches_the_worker_beside_it_with_their_maker_silent()
     );
 }
 
+// The gap HMP0QA found on a machine's own word, by the maker's:
+// skiff heard that tern was given the quest before tern heard that
+// skiff writes it, and said what it wrote to a tern that took
+// nothing from it yet. Tern let it go and skiff says nothing twice,
+// so the file waited for their link to be made again.
+#[test]
+fn a_file_said_before_the_worker_beside_heard_who_writes_the_quest_crosses_once_it_hears() {
+    let osprey = Machine::new("osprey");
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    shared(&osprey, QUEST, "# Shared\n");
+    for worker in ["skiff", "tern"] {
+        let given = osprey.places.give_to_write(worker, QUEST);
+        given.expect("given to write");
+    }
+    told_by(&osprey, &skiff);
+    skiff.write(NOTES, "written on skiff\n");
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    assert_eq!(
+        tern.read(NOTES),
+        None,
+        "the control: tern, told nothing yet, takes nothing skiff said"
+    );
+
+    told_by(&osprey, &tern);
+    assert_eq!(
+        (tern.read("README.md").as_deref(), tern.read(NOTES)),
+        (Some("# Shared\n"), None),
+        "the control: osprey gave tern the quest, and holds none of what skiff wrote"
+    );
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert_eq!(
+        tern.read(NOTES).as_deref(),
+        Some("written on skiff\n"),
+        "what skiff said before tern heard that it writes the quest crosses once tern has"
+    );
+}
+
 #[test]
 fn a_change_by_a_worker_its_maker_never_said_writes_is_turned_away_and_said_once() {
     let (_osprey, skiff, tern) = made_two(false);
