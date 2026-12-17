@@ -646,13 +646,13 @@ The harness mesh's messages and presence, carried between machines:
   that reads stopped and runs still, its link at rest or
   holding the node off, is none to start. Nor is one, whoever
   stopped it, that is cordoned outright, the mark `cordoned`
-  on it as a taint that says never: it would come up taking
-  none. It reads so by the last record the machine said, which
-  stands while it is stopped, or by a line of the node's taints
-  file (`--vias-taints`), which a hand takes out again with
-  the machine still down. The node's own cordon only prefers
-  not and bars no start, nor does any other taint. A start is
-  one of its
+  on it as a taint that says never: it would come up and take
+  no work. It reads so by the last record the machine said,
+  which stands while it is stopped, or by a line of the node's
+  taints file (`--vias-taints`), which a person takes out
+  again while the machine is stopped. The node's own cordon
+  only prefers not and bars no start, nor does a taint of any
+  other key, whatever it says. A start is one of its
   askings: one at a time, and none of a machine inside twenty
   minutes of its last, so a machine just stopped isn't started
   nor one just started stopped; and after a start that ended
