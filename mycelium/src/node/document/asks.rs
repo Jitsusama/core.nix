@@ -30,9 +30,10 @@ impl<S: Store> Shared<S> {
     ///
     /// An ask that says none, for a hypha this node's index doesn't
     /// hold, is asked of the machines a link here reaches where a
-    /// session in a hold here asks it and the node hangs from no
-    /// machine ([`worker::asked_beside`]): the answer then says
-    /// which machine's copy it is.
+    /// session here asks it, in a hold or proved the one that asks
+    /// in none, and the node hangs from no machine
+    /// ([`worker::asked_beside`]): the answer then says which
+    /// machine's copy it is.
     pub(in crate::node) async fn hypha(
         &self,
         quest: String,
@@ -68,18 +69,20 @@ impl<S: Store> Shared<S> {
     /// quest asked for.
     ///
     /// Where this node hangs from no machine and the asker is a
-    /// session in a hold it keeps ([`worker::own_asker`]), each
+    /// session in a hold it keeps, or the one session it proves
+    /// asks in none ([`worker::own_asker`]), each
     /// machine its links reach is asked the same words at the same
     /// time, and stands after this one in the answer
     /// ([`worker::beside_own`]): a record a worker alone keeps is no
     /// file here. Such an asker is answered as many a minute as a
-    /// hold is on the worker socket, counted with what it asks
-    /// there, since each ask costs every machine reached a reading.
+    /// hold is on the worker socket, a hold's counted with what it
+    /// asks there, since each ask costs every machine reached a
+    /// reading.
     /// Any other asker is answered of this machine alone, the end of
     /// a link among them, and counted as nothing.
     pub(in crate::node) async fn chemosense(&self, asked: Chemosense) -> Reply {
         asked.bounded()?;
-        let held = worker::own_asker(self, &asked).await?;
+        let session = worker::own_asker(self, &asked).await?;
         let procs = match self.processes.kernel() {
             Processes::Folder(procs) => Some(procs.as_path()),
             _ => None,
@@ -88,8 +91,8 @@ impl<S: Store> Shared<S> {
         let by = crate::take::told::Asker::of(client, procs, None).to_string();
         let own = Arc::clone(&self.documents).chemosensed(by, asked.clone());
         let far = async {
-            match &held {
-                Some(held) => worker::beside_own(self, held, asked).await,
+            match &session {
+                Some(session) => worker::beside_own(self, session, asked).await,
                 None => Vec::new(),
             }
         };

@@ -25608,8 +25608,8 @@ mod tests {
     const P7006: i32 = crate::stand_in::pid(7006);
     const P7009: i32 = crate::stand_in::pid(7009);
     const P7100: i32 = crate::stand_in::pid(7100);
-    const P7101: i32 = crate::stand_in::pid(7101);
-    const P7102: i32 = crate::stand_in::pid(7102);
+    pub(super) const P7101: i32 = crate::stand_in::pid(7101);
+    pub(super) const P7102: i32 = crate::stand_in::pid(7102);
     const P7999: i32 = crate::stand_in::pid(7999);
 
     // And those a hold's record names its program by, which the
@@ -30933,7 +30933,7 @@ esac
 
     /// Tells the stand-in for /proc beside `socket` that the client, this
     /// process, runs below process `parent`, a pi's.
-    fn asks_below(socket: &Path, parent: i32) {
+    pub(super) fn asks_below(socket: &Path, parent: i32) {
         crate::stand_in::no_process_has(parent);
         let procs = procs_of(socket);
         let client = procs.join(std::process::id().to_string());
@@ -30961,7 +30961,7 @@ esac
     /// each started after its parent, that the kernel lets a process be
     /// traced only by its forebears, and that the host's node shuts its
     /// inspector, as a host's unit starts it.
-    fn asks_below_spawner(socket: &Path, spawner: i32, host: i32) {
+    pub(super) fn asks_below_spawner(socket: &Path, spawner: i32, host: i32) {
         crate::stand_in::no_process_has(spawner);
         let procs = procs_of(socket);
         fs::write(
@@ -31044,7 +31044,7 @@ esac
     }
 
     /// When the test's pi `pid` started, in clock ticks since boot.
-    fn started_at(pid: i32) -> u64 {
+    pub(super) fn started_at(pid: i32) -> u64 {
         crate::stand_in::no_process_has(pid);
         u64::try_from(pid).expect("a pid") * 10
     }
@@ -31254,7 +31254,7 @@ esac
     /// Opens, for the test's pi `pid`, the log pi keeps of `session` in the
     /// logs beside `socket`, as a link in its `fd` folder in the stand-in
     /// for /proc.
-    fn holds_log(socket: &Path, pid: i32, session: &str) {
+    pub(super) fn holds_log(socket: &Path, pid: i32, session: &str) {
         crate::stand_in::no_process_has(pid);
         let log = socket
             .with_file_name("sessions")
@@ -31272,7 +31272,7 @@ esac
 
     /// Writes the record the pi host `pid` keeps, beside `socket`, of the
     /// `sessions` it holds.
-    fn hosts_sessions(socket: &Path, pid: i32, sessions: &[&str]) {
+    pub(super) fn hosts_sessions(socket: &Path, pid: i32, sessions: &[&str]) {
         let hosts = socket.with_file_name("hosts");
         fs::create_dir_all(&hosts).expect("its folder is made");
         let sessions: Vec<Value> = sessions.iter().map(|id| json!({"id": id})).collect();
