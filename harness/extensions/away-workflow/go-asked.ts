@@ -41,7 +41,7 @@ export interface GoAsked {
 	since(): number | undefined;
 	/** Hold a line left to the go: `rise` is called once, as the go leaves. */
 	holds(rise: () => void): void;
-	/** A reply of the session ended: a line held under an earlier one is let go. */
+	/** A run of the session ended, however it did: a line held is let go. */
 	passed(): void;
 	/** Whether `session` has a command under way, as the bus heard answers. */
 	underWay(session: string): boolean;

@@ -430,6 +430,7 @@ export function hereWants(
 	// run ends that is not judged here, by the rule a judged reply is
 	// held to.
 	const unjudged = (ran: Ran | undefined = undefined, now = Date.now()) => {
+		gate.passed();
 		ranOn(ran);
 		blockKept = false;
 		const marked = (kind: KeptKind) =>
@@ -711,6 +712,9 @@ export function hereWants(
 			ended = now;
 			resting = () => rests(ctx);
 			ranOn(ran);
+			// A line held under an earlier reply is let go before this one
+			// is judged, which holds its own afresh where it ends on one.
+			gate.passed();
 			judged(ctx, wordsOf(ran), now, since);
 			// A look that left in the run, which neither took its question
 			// back nor asked anew: the question asks by itself now.
@@ -764,7 +768,6 @@ export function hereWants(
 		},
 		passed(now = Date.now(), ran = undefined, stopped = false) {
 			ended = now;
-			gate.passed();
 			unjudged(stopped && ran ? { ...ran, aborted: true } : ran, now);
 			unasked();
 			return answersLine(answering, now);
