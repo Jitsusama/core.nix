@@ -52,17 +52,18 @@
 import type { Dirent } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import type { PassBudget } from "../../internal/files/pass.ts";
 import {
 	lastPass,
 	onePass,
 	PASS_MOST,
-	type PassBudget,
 	passFull,
 	passHeldOff,
 	stampPass,
 	treeWeight,
 } from "../../internal/files/pass.ts";
 import { removeTreeOff } from "../../internal/files/remove-tree.ts";
+import type { ResultAging } from "../result/aging.ts";
 
 /**
  * How long a capture is kept after anything was last written in it,
@@ -77,19 +78,12 @@ export const BUNDLE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** The least time between two passes over every session's captures. */
 export const BUNDLE_AGING_EVERY_MS = 24 * 60 * 60 * 1000;
 
-/** What a pass over the captures needs. */
-export interface BundleAging {
-	/** The folder every session's bundle folder stands in. */
-	root: string;
-	/** How long since its last write a capture is kept. */
-	olderThanMs: number;
-	/** The least time between two passes, whoever starts them. */
-	everyMs: number;
-	/** The most one pass takes before it stops; the product's unless said. */
-	most?: PassBudget;
-	/** The clock, for a test to move. */
-	now?: () => number;
-}
+/**
+ * What a pass over the captures needs: what the pass over stored
+ * results does, with the folder every session's bundle folder stands
+ * in as its root and a capture's last write as what it is dated by.
+ */
+export type BundleAging = ResultAging;
 
 /** What a pass took. */
 export interface AgedBundles {
