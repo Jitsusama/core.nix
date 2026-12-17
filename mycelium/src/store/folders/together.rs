@@ -91,6 +91,21 @@ pub(crate) fn unwritten_for_here(wait: Duration) {
     UNWRITTEN_FOR_HERE.set(Some(wait));
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The bound a test has its own thread hold the file to
+    /// ([`holds_here`]).
+    static HOLDS_HERE: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Has the thread that calls it hold the file to `most` bytes, so a
+/// test of that bound needs no file as large as a node's.
+#[cfg(test)]
+pub(crate) fn holds_here(most: usize) {
+    HOLDS_HERE.set(Some(most));
+}
+
 /// How long this thread leaves a word unwritten: [`UNWRITTEN_FOR`].
 #[cfg(not(test))]
 const fn unwritten_for() -> Duration {
