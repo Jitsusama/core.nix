@@ -51,10 +51,16 @@ fn a_reading_is_read_as_its_node_says_it_and_a_null_is_no_count() {
         (Some(7), Some(2_000_000_000), Some(3_500_000_000), Some(19))
     );
     assert_eq!((said.read, said.written), (Some(8), Some(9)));
-    assert_eq!(said.since, SINCE, "when its hold began, as the node says it");
+    assert_eq!(
+        said.since, SINCE,
+        "when its hold began, as the node says it"
+    );
     let mut older = uses(0, [7, 8, 9]);
     older["memory_peak_bytes"] = Value::Null;
-    older.as_object_mut().expect("an object").remove("read_bytes");
+    older
+        .as_object_mut()
+        .expect("an object")
+        .remove("read_bytes");
     let said = Used::said(&record("s-1", &older)).expect("a null is a reading still");
     assert_eq!(
         (said.peak, said.read, said.memory),
@@ -95,7 +101,11 @@ fn a_rate_is_made_of_two_readings_and_the_time_between_them() {
         uses(0, [1_000_000, 500, 900]),
         uses(5, [11_000_000, 1_000_500, 250_900]),
     ]);
-    assert_eq!(both.cores, Figure::Said(2.0), "ten seconds of processor in five");
+    assert_eq!(
+        both.cores,
+        Figure::Said(2.0),
+        "ten seconds of processor in five"
+    );
     assert_eq!(
         (both.read, both.written),
         (Figure::Said(12_000_000), Figure::Said(3_000_000)),
@@ -239,7 +249,8 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
 #[test]
 fn a_pi_hosts_sessions_are_counted_by_its_key_on_its_machine() {
     let hosted = |id: &str, machine: &str, host: &str| {
-        json!({"machine": machine, "host": host, "presence": {"session": id}})
+        let presence = json!({ "session": id });
+        json!({"machine": machine, "host": host, "presence": presence})
     };
     let records = [
         hosted("s-1", "harbour", "7f"),
@@ -249,7 +260,11 @@ fn a_pi_hosts_sessions_are_counted_by_its_key_on_its_machine() {
         json!({"machine": "harbour", "presence": {"session": "s-5"}}),
     ];
     let all = || records.iter().map(Session);
-    assert_eq!(sharing(Session(&records[0]), all()), 2, "itself and one more");
+    assert_eq!(
+        sharing(Session(&records[0]), all()),
+        2,
+        "itself and one more"
+    );
     assert_eq!(sharing(Session(&records[2]), all()), 1, "alone in its host");
     assert_eq!(
         sharing(Session(&records[4]), all()),
@@ -294,7 +309,10 @@ fn the_node_is_asked_for_its_sessions_once_a_place_shows_what_one_uses() {
     // Long enough for a reader that didn't wait to have asked; one
     // slow to start can only pass this, never fail it.
     let unwanted = hears.recv_timeout(Duration::from_millis(100));
-    assert!(unwanted.is_err(), "nothing is asked while no place shows one");
+    assert!(
+        unwanted.is_err(),
+        "nothing is asked while no place shows one"
+    );
     wanted.want(Instant::now());
     let answer = hears
         .recv_timeout(Duration::from_secs(30))
@@ -303,7 +321,9 @@ fn the_node_is_asked_for_its_sessions_once_a_place_shows_what_one_uses() {
     let said = answer.said.expect("the node answered");
     assert_eq!(said["s-1"].cpu_usec, Some(1), "each session's, by pi's id");
     assert_eq!(answer.machine, "", "said by this machine's own node");
-    reader.join().expect("the reader ends once its hearer has gone");
+    reader
+        .join()
+        .expect("the reader ends once its hearer has gone");
     let _ = std::fs::remove_file(socket);
 }
 

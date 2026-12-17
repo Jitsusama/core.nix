@@ -159,9 +159,9 @@ impl Worded {
         let span = self.span.as_ref();
         let span = span.map(|span| json!({"name": name("node-span"), "said": span}));
         let facts: Vec<Value> = cause.into_iter().chain(span).collect();
-        let since = self.since.map(
-            |at| json!({"name": name("since"), "said": "{time}", "at": at, "as": "moment"}),
-        );
+        let since = self
+            .since
+            .map(|at| json!({"name": name("since"), "said": "{time}", "at": at, "as": "moment"}));
         let counted = self.processes.as_ref();
         let counted = counted.map(|count| json!({"name": name("processes"), "said": count}));
         let nerd: Vec<Value> = counted.into_iter().chain(since).collect();
@@ -225,8 +225,13 @@ mod tests {
         let after = side.into_iter().flatten();
         let after = after.skip_while(|item| item["as"] != "lasted").skip(1);
         let money = |item: &&Value| item["said"].as_str().is_some_and(|said| said.contains('$'));
-        let row = after.filter(|item| !money(item)).map(|item| item["said"].clone());
-        let fold = page[DRAWN]["drawer"]["nerd"].as_array().into_iter().flatten();
+        let row = after
+            .filter(|item| !money(item))
+            .map(|item| item["said"].clone());
+        let fold = page[DRAWN]["drawer"]["nerd"]
+            .as_array()
+            .into_iter()
+            .flatten();
         let fold = fold.filter(|fact| fact["name"] == "Footprint" || fact["name"] == "Processes");
         [
             all(&part["side"], "said"),
@@ -245,8 +250,16 @@ mod tests {
             for (key, value) in record.as_object().into_iter().flatten() {
                 realm["session"]["s-tide01"][key] = value.clone();
             }
-            for answer in realm["uses"].as_array_mut().into_iter().flatten().skip(from) {
-                answer.as_object_mut().expect("an answer").remove("s-tide01");
+            for answer in realm["uses"]
+                .as_array_mut()
+                .into_iter()
+                .flatten()
+                .skip(from)
+            {
+                answer
+                    .as_object_mut()
+                    .expect("an answer")
+                    .remove("s-tide01");
             }
         })
     }
@@ -293,7 +306,10 @@ mod tests {
             ],
             "never nought for a rate two readings haven't made yet"
         );
-        assert_eq!(facts, [json!("a rate takes two readings, and this is the first")]);
+        assert_eq!(
+            facts,
+            [json!("a rate takes two readings, and this is the first")]
+        );
         assert_eq!(fold, [json!("\u{2026} \u{b7} 2.00 GB"), json!("19")]);
     }
 
@@ -302,17 +318,36 @@ mod tests {
         let unread = vec![json!("\u{2026}")];
         let far = "it runs on another machine, whose node isn't asked from here yet";
         let unanswered = "its machine's node hasn't answered yet";
+        // Held here, with a node that has said nothing at all yet.
+        let silent = contract::inputs_but(|realm| {
+            realm["session"]["s-tide01"]["held"] = json!("h-tide01");
+            realm["session"]["s-tide01"]["here"] = json!(true);
+            realm["uses"] = json!([]);
+        });
         let cases = [
-            (json!({"held": "h-tide01"}), far),
-            (json!({"held": "h-tide01", "here": true}), unanswered),
+            (but(&json!({"held": "h-tide01"}), 0), far),
+            (silent, unanswered),
         ];
-        for (record, why) in cases {
-            let [part, figures, facts, row, fold] = said(&but(&record, 0));
-            assert_eq!((&part, &row), (&unread, &unread), "{record}");
-            assert_eq!(figures, vec![json!(["\u{2026}"]); 4], "{record}");
-            assert_eq!(facts, [json!(why)], "{record}");
-            assert_eq!(fold, [json!(why)], "its drawer says why in the mark's place");
+        for (inputs, why) in cases {
+            let [part, figures, facts, row, fold] = said(&inputs);
+            assert_eq!((&part, &row), (&unread, &unread), "{why}");
+            assert_eq!(figures, vec![json!(["\u{2026}"]); 4], "{why}");
+            assert_eq!(facts, [json!(why)], "its part's drawer says why");
+            assert_eq!(
+                fold,
+                [json!(why)],
+                "its drawer says why in the mark's place"
+            );
         }
+        let unscoped = said(&but(&json!({"held": "h-tide01", "here": true}), 0));
+        assert_eq!(
+            (&unscoped[0], &unscoped[2]),
+            (
+                &vec![json!("not counted")],
+                &vec![json!("what holds it runs in no group of its own to count")]
+            ),
+            "a node that counts others here and not it has no group of its to count"
+        );
     }
 
     #[test]
@@ -321,11 +356,19 @@ mod tests {
         let shared = "it runs in one process with 1 more, which is counted as one";
         let cases = [
             (json!({"host": "7f"}), "counted with others", hosted),
-            (json!({}), "not counted", "it runs under nothing that counts it"),
+            (
+                json!({}),
+                "not counted",
+                "it runs under nothing that counts it",
+            ),
         ];
         for (record, words, why) in cases {
             let [part, figures, facts, row, fold] = said(&but(&record, 0));
-            assert_eq!((part, row), (vec![json!(words)], vec![json!(words)]), "{record}");
+            assert_eq!(
+                (part, row),
+                (vec![json!(words)], vec![json!(words)]),
+                "{record}"
+            );
             assert_eq!(figures, vec![json!([words]); 4], "{record}");
             assert_eq!(facts, [json!(why)], "{record}");
             assert_eq!(fold, [json!(why)], "{record}");
@@ -335,7 +378,10 @@ mod tests {
                 realm["session"][id]["host"] = json!("7f");
             }
             for answer in realm["uses"].as_array_mut().into_iter().flatten() {
-                answer.as_object_mut().expect("an answer").remove("s-tide01");
+                answer
+                    .as_object_mut()
+                    .expect("an answer")
+                    .remove("s-tide01");
             }
         });
         assert_eq!(said(&two)[2], [json!(shared)], "how many share its process");

@@ -77,7 +77,9 @@ impl Used {
             Some(count) => count.as_u64().map(Some),
         };
         Some(Self {
-            at: uses["at"].as_str().and_then(|_| clock::ms_of(&uses["at"]))?,
+            at: uses["at"]
+                .as_str()
+                .and_then(|_| clock::ms_of(&uses["at"]))?,
             since: uses["since"].as_str()?.to_owned(),
             cpu_usec: count("cpu_usec")?,
             memory: count("memory_bytes")?,
