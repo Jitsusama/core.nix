@@ -118,6 +118,7 @@ function unproven() {
       here: () => `${LIVE}/mycelium/#cell=SKIFF7`,
       go: (to) => assert.fail(`the page went to ${to}`),
       follow: (link) => done.followed.push(link),
+      talk: (address) => assert.fail(`a line was opened for ${address}`),
       now: () => at,
     },
     {

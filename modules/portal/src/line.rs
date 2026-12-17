@@ -284,12 +284,12 @@ pub(crate) fn marked(theme: &Theme, names: &[&str], role: &str) -> Option<Span> 
     (!mark.is_empty()).then(|| (format!("{mark} "), Style::inked(theme.ink(role))))
 }
 
-/// The mark a standing wears and the role it's drawn in: what needs Joel
-/// in the alert's, as everything waiting on him is, a stuck cell in the
-/// warning's, and one quiet, dormant or out of reach muted.
+/// The mark a standing wears and its role: what needs Joel in the alert's, a stuck cell in
+/// the warning's, and one that shows a look, is quiet, dormant or out of reach muted.
 pub(crate) fn standing_mark(standing: Standing) -> (&'static [&'static str], &'static str) {
     match standing {
         Standing::NeedsYou => (&["waitsOnJoel", "on"], "alert"),
+        Standing::Shows => (&["look"], "muted"),
         Standing::Stuck => (&["caution"], "warning"),
         Standing::Moving => (&["running"], "program"),
         Standing::Quiet | Standing::Unsaid => (&["pending"], "muted"),

@@ -82,9 +82,9 @@ impl<S: Store> End<S> {
         let open = matches!(asked, Asked::Hypha { document: Some(view), .. } if view == "open");
         match self.copies()? {
             copies::Side::Dialled => Some(format!(
-                "{} is the machine that keeps copies of the quests this machine shares, and \
+                "{} is the machine that keeps copies of the hyphae this machine shares, and \
                  is asked nothing: its link carries each end's hello, what each says of its \
-                 machine and what each says of a quest, and no more, {asked_none}",
+                 machine and what each says of a hypha, and no more, {asked_none}",
                 self.other
             )),
             copies::Side::DialledIn if open => None,

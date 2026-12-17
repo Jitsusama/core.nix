@@ -12,7 +12,7 @@ reader finds the file before reading any.
 - `wire.rs`, `wire/`: the requests and replies of the node's local
   socket.
 - `state.rs`, `state/`: what a node holds in memory for its clients.
-- `idle_bounds.rs`: seven numbers the page of ending an idle cell says
+- `idle_bounds.rs`: nine numbers the page of ending an idle cell says
   by hand, under one name for a test outside the crate.
 - `record.rs`, `record/`: messages and sessions as clients read them.
 - `client.rs`, `client/`: one ask of a node's socket, or a watch.
@@ -77,7 +77,8 @@ reader finds the file before reading any.
   again.
 - `viewed.rs`: a join of a pi host's conversation told to its node.
 - `carry/`: a quest and its sessions carried to another machine.
-- `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
+- `fork.rs`, `wake.rs`, `wake/`: a session forked, and a parked one
+  woken.
 - `steer.rs`, `steer/`, `words.rs`: what the person says to a session.
 - `starts_of.rs`, `stop_kept.rs`: agents' starts and the person's
   stops on a worker machine.

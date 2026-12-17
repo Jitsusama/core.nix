@@ -26,7 +26,7 @@
  * (tools/say.ts): what they asked for is the session's to read, as
  * it reads everything else they say, and no line of theirs is read
  * here for a phrase. Where nobody is, the session is held to the list
- * and told to say so to its orchestrator; it is never told to have
+ * and told to say so to the cell that asked for its work; it is never told to have
  * the person type. What goes is written down for them
  * (lib/core/review/posting/posted.ts).
  *
@@ -192,7 +192,7 @@ export interface Asking {
  * for good.
  */
 const TELL_ABOVE =
-	"So it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it.";
+	"So it posts only where the list allows. Ask the person for no word: tell the cell that asked for this work, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it.";
 
 /** What it adds where a line of the person's would let the post go. */
 const ONCE_THEY_SPEAK =

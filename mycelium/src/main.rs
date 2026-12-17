@@ -360,8 +360,8 @@ enum Action {
     },
     /// Prints every session the node knows of.
     ///
-    /// Each is a JSON line, as the node holds it.
-    #[command(after_help = "Example:\n  mycelium sessions")]
+    /// At a terminal, a table; anywhere else, one line of JSON.
+    #[command(alias = "session", after_help = "Example:\n  mycelium sessions")]
     Sessions(Lines),
     /// Prints the sessions machines told of on machines beside them.
     ///
@@ -411,6 +411,20 @@ enum Action {
     /// each fails, saying why.
     #[command(after_help = "Example:\n  mycelium rests")]
     Rests(Lines),
+    /// Prints the hyphae this node took up from workers.
+    ///
+    /// One JSON line: `made` is when the node answered, and `quests`
+    /// names each hypha a worker began that this node took up whole
+    /// with the worker (`began_on`), when it was taken up
+    /// (`taken_up`), when the node's ledger of it last moved
+    /// (`last_write`, null where it keeps none) and the address of
+    /// each session that names it and lives or is parked
+    /// (`named_by`). The node says these and judges no hypha left
+    /// behind. Nothing is moved by asking. In a session, it is this
+    /// machine's own node that answers. A node from before this word
+    /// refuses it, which fails saying nothing was read.
+    #[command(after_help = "Example:\n  mycelium taken-up")]
+    TakenUp(Lines),
     /// Prints the questions and holds the mesh waits on.
     ///
     /// Each question of the last two hours still waiting on a peer it
@@ -997,11 +1011,11 @@ enum Action {
     Bearing(bearing::BearingAsked),
     /// Prints the latest messages on the mesh.
     ///
-    /// Each is a JSON line, the newest last.
+    /// At a terminal, a list, the newest last; else one line of JSON.
+    #[command(alias = "message")]
     #[command(after_help = "Example:\n  mycelium messages quest.* --limit 5")]
     Messages {
-        /// Which groups, such as `quest.*`, or as the mesh writes them:
-        /// `@4UHC5Q`, `#quest/*`.
+        /// Which groups, such as `quest.*` or the mesh's `@4UHC5Q`, `#quest/*`.
         #[arg(default_value = ">", value_parser = Pattern::said)]
         groups: Pattern,
         /// At most this many.
@@ -3951,8 +3965,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         // reads alone, and this is none of them.
         Action::Shown(Lines) => print_read(&socket, &Request::Shown),
         // The node's own socket too: only the node knows its links.
-        Action::Business(Lines) => print_business(&socket),
+        Action::Business(Lines) => tabled::business(&socket),
         Action::Rests(Lines) => print_rests(&socket),
+        // Whichever socket reads: a worker's answers of its own node.
+        Action::TakenUp(Lines) => tabled::taken_up(reads),
         Action::Unanswered(output) => unanswered(reads, &output),
         Action::Vita(asked) => vita(reads, &realm, &asked),
         Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
@@ -7063,54 +7079,9 @@ fn print_read(socket: &Path, request: &Request) -> io::Result<()> {
     print_line(&read_reply(Client::connect(socket)?.ask(request)?)?)
 }
 
-/// Prints what the node at `socket` has on each machine it links
-/// ([`Request::Business`]), a line of JSON, or nothing where it
-/// answers none, which fails saying why. A node started before it
-/// took the word refuses it as no request, and this is run first on
-/// such a node, right after a build is taken: so that refusal says to
-/// restart the node, and ends as a failure a pipe can't read as an
-/// answer. A node of a later build may weigh what this one reads
-/// none of: printed through this build's words its rows would lose
-/// that, beside a `weighs` that still named it, so a machine with
-/// something on it would read as weighed and empty. That fails too,
-/// naming the words this build reads none of, as does an answer that
-/// names nothing it weighed, of which no row can be told whole.
-fn print_business(socket: &Path) -> io::Result<()> {
-    use mycelium::wire::Linked;
-    let unread = |said: &mycelium::wire::Business| -> Vec<String> {
-        let unknown = |one: &&String| !Linked::WEIGHS.contains(&one.as_str());
-        said.weighs.iter().filter(unknown).cloned().collect()
-    };
-    match Client::connect(socket)?.ask(&Request::Business)? {
-        Ok(Response::Business(said)) if said.weighs.is_empty() => Err(io::Error::other(
-            "the node here names nothing it weighed, so no row of its answer can be told \
-             whole: ask it with the build it runs",
-        )),
-        Ok(Response::Business(said)) if !unread(&said).is_empty() => {
-            Err(io::Error::other(format!(
-                "the node here weighs {}, more than this build of mycelium reads: it reads \
-                 none of {}, so ask the node with the build it runs",
-                said.weighs.join(", "),
-                unread(&said).join(", ")
-            )))
-        }
-        answer @ Ok(Response::Business(_)) => print_line(&answer),
-        Ok(_) => Err(io::Error::other(
-            "the node answered something other than what it has on its links",
-        )),
-        Err(why) if why.starts_with("not a request: unknown variant") => {
-            Err(io::Error::other(format!(
-                "the node here was started before it said what it has on its links: \
-                 restart it on this build ({why})"
-            )))
-        }
-        Err(why) => Err(io::Error::other(why)),
-    }
-}
-
 /// Prints which links the node at `socket` would let rest
 /// ([`Request::Rests`]), a line of JSON, failing as
-/// [`print_business`] does and for the same reasons: at a node
+/// [`tabled::business`] does and for the same reasons: at a node
 /// started before it took the word, saying to restart it; at an
 /// answer that names nothing it weighed; and at one that weighs what
 /// this build reads none of, naming those words, since a machine
@@ -7592,7 +7563,7 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         "--write sends a worker the scratch as well"
     } else {
         "--write sends a worker the scratch, and takes home what it writes of the \
-         quest's record"
+         hypha's record"
     };
     match worker {
         Some((true, _)) => tell!(
@@ -7603,7 +7574,7 @@ fn scratch_left(reached: &Reached, writing: Option<&str>, socket: &Path) {
         Some((false, true)) => {}
         _ => tell!(
             "mycelium: {to} is given {how}, and whether it is a worker \
-             isn't known here: a worker given a quest so is sent nothing of its scratch \
+             isn't known here: a worker given a hypha so is sent nothing of its scratch \
              unasked, so what the answer lists as shared would stay on this machine: \
              {folders}. {writes}"
         ),
@@ -7686,7 +7657,7 @@ fn shared_within(
                 format!(
                     "{quest} is shared with {to}, but the wait for {to} to hold it hadn't \
                  ended {} seconds past the {secs} it was given: it still waited on this \
-                 machine's node to answer a look, or on the quest's ledger",
+                 machine's node to answer a look, or on the hypha's ledger",
                     SHARE_SAYS_PAST.as_secs()
                 )
             } else {
@@ -7694,7 +7665,7 @@ fn shared_within(
                     "{quest} wasn't yet shared whole with {to} {} seconds past the {secs} \
                  it was given: it still waited on this machine, as it does while \
                  another here holds its ledger, which the node's link does while it \
-                 reads the quest's files. What was done of it stands",
+                 reads the hypha's files. What was done of it stands",
                     SHARE_SAYS_PAST.as_secs()
                 )
             };
@@ -8161,7 +8132,7 @@ fn refusing(output: &Output, refused: mycelium::flow::Refusal) -> io::Result<()>
 /// starts.
 const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was started: \
                             `mycelium sprout -- WORDS`, with no --quest, starts a lane that \
-                            makes a quest of its own";
+                            makes a hypha of its own";
 
 /// Whether `answer` is how a node from before a sprout named its
 /// quest refuses, at its own socket, the sprout that names one: as a
@@ -10892,7 +10863,7 @@ fn carry_own(worker: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<
 fn share_own(worker: &Path, sharing: &Sharing) -> io::Result<()> {
     if !sharing.scratch.is_empty() {
         return Err(io::Error::other(
-            "a seat's share of a quest made on its room names no folder of its scratch: \
+            "a seat's share of a hypha made on its room names no folder of its scratch: \
              its node shares the handover alone",
         ));
     }

@@ -39,6 +39,7 @@ import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
 import type { WantChoice } from "../../lib/internal/session/want-choice.ts";
 import {
 	type GivenAnswer,
+	isLay,
 	LOOK_PART_CHARS,
 	lookFrom,
 	SEEN,
@@ -633,6 +634,9 @@ function raisedAnew(
 			choices: choicesOf(look),
 			...(look.wants?.words === true ? { allowOther: true } : {}),
 			look: lookSaid(look, carried),
+			// Said as the look's record names it, and never made here: a look
+			// laid before looks carried one says the ask it always said.
+			...(isLay(look.lay) ? { lay: look.lay } : {}),
 			take(given) {
 				const now = asked();
 				// Told before it is lowered, so a pick that can't be told leaves

@@ -45,7 +45,7 @@ describe("a session nobody is behind, where its node's socket is the account's o
 		await nodeAtHome({ bidding: [] });
 		const { reviews, rows } = over(4302);
 
-		expect(await reviews()).toMatch(/tell your orchestrator/);
+		expect(await reviews()).toMatch(/tell the cell that asked for this work/);
 		expect(rows).toEqual([]);
 	});
 

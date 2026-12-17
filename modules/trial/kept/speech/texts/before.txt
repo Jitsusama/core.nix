@@ -1,0 +1,2 @@
+You are a coding assistant running inside pi, a coding agent harness. Below is your session so far, rendered as text: what the user and the harness said, what you said, each tool you called and what it answered.
+

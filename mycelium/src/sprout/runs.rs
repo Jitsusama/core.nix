@@ -77,7 +77,22 @@ pub(super) fn as_asked(command: &mut Vec<String>, asked: &Sprout) {
 /// What a sprout's command may set last before pi: the harness's
 /// variable and a sprout's one word for it, by which the session
 /// started says in its presence that a sprout chose its realm.
+/// A node says it of a sprout asked at its own socket by a session
+/// whose presence says a starter chose its realm ([`says_chosen`]).
 const CHOSEN: &str = "PI_REALM_CHOSEN_BY=sprout";
+
+/// Has `command`, a sprout's own as [`is_a_sprouts`] reads one and
+/// as the node asked for it makes it, say that a sprout chose its
+/// session's realm ([`CHOSEN`]): the word set last before pi, after
+/// the one that leaves it no screen and before any model. A command
+/// that is no sprout's own is left as it is.
+pub fn says_chosen(command: &mut Vec<String>) {
+    if is_a_sprouts(command) {
+        let words = less_its_model(command).map_or(command.len(), <[String]>::len);
+        // Pi is the last of its words, any model aside.
+        command.insert(words.saturating_sub(1), CHOSEN.to_owned());
+    }
+}
 
 /// `words` less what a sprout's command may set just before pi, where
 /// they end with it and then pi: the word that leaves a session no

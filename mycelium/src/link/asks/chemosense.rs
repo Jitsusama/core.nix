@@ -49,7 +49,10 @@ impl<S: Store> End<S> {
     /// the other said being weighed. Workers of one maker are of
     /// one realm, and one asks the others only while that maker
     /// says nothing. The machine that made this one is answered
-    /// none.
+    /// none, nor is any other end a link proves alone
+    /// ([`Beside::Proved`]): such an end is read a hypha whose README
+    /// names this machine's realm, and what a chemosense matches is
+    /// bounded by no README.
     ///
     /// [`Answering::chemosense`]: crate::link::hyphae::Answering::chemosense
     /// [`Sensing::untaken`]: crate::link::asks::senses::Sensing::untaken
@@ -61,7 +64,7 @@ impl<S: Store> End<S> {
         } else {
             Beside::Given
         };
-        let unanswered = if matches!(beside, Beside::Neither) {
+        let unanswered = if matches!(beside, Beside::Neither | Beside::Proved) {
             Some(format!(
                 "{here} answers a chemosense only for its workers, the machines it made and \
                  the workers beside it, and {other} is none of them"

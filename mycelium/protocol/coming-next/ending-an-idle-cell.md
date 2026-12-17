@@ -152,13 +152,17 @@ and whether its person was among them, over a day and over seven.
 it, and lets each go once the time its id is stamped with is a week
 behind the node's clock, tidied each hour where the node tidies it.
 While the newest it holds is itself over a week old, it lets none go.
-The node holds the newest fifty thousand in memory and reads them
-again from the folder when it starts, so where a week is more than
-that the memory is shorter than the folder, and nothing says so. It
-folds what is in memory into ties: a record for each pair of cells
-that talked in the last day, counting what each end sent. A tie
-doesn't say which of an end's messages answered one of the other's,
-and a message to named groups alone, answering nothing, ties nobody.
+The node holds in memory every message of the last day and, past
+those, the newest fifty thousand, a quarter of a million at most, and
+reads them again from the folder when it starts, so where a week is
+more than that the memory is shorter than the folder, and nothing
+says so. Where a day is more than a quarter of a million the memory
+is shorter than the day, which the node's log says once as it comes
+to it. It folds what is in memory into ties: a record for each pair
+of cells that talked in the last day, counting what each end sent.
+A tie doesn't say which of an end's messages answered one of the
+other's, and a message to named groups alone, answering nothing, ties
+nobody.
 The node's own notices and a receptor's signals are messages too,
 each under a name of its own (the node's opens `mycelium@`), and
 the fold ties such a name as it ties a cell's, so a count of peers

@@ -121,8 +121,10 @@ BYTE, RGB, RGBA = 8, 2, 6
 # How far out from her middle, in her drawing's pixels, the top letter of the pile begins, and
 # the nearest and furthest the puppy's drawing begins as it sits or lies at rest beside it
 # (modules/margin-cat/MarginCatLetters.js's FIRST and SEAT, MarginCatMail.js's LIES), and how
-# many of those pixels her drawing is across.
+# many of those pixels her drawing is across; and how much further out each letter under the
+# top one begins (MarginCatLetters.js's FAN).
 FIRST, SEAT, LAIN, SQUARE = 14, 76, 80, 32
+FAN = 5
 # How long the puppy may take to bring a letter or lay it out again where she now sits: the
 # keys' rest, her way there, its own after her and its unpacking, on a loaded builder.
 LAYS = timedelta(seconds=90)
@@ -2240,13 +2242,13 @@ def out_from_her(at: Json, x: float) -> float:
     return float((middle - x) / pixel - SQUARE)
 
 
-def laid_beside(shell: Shell, window: Json, since: int) -> None:
-    """Wait until she sits on this window, one letter laid beside her and the puppy at rest by it.
+def laid_beside(shell: Shell, window: Json, since: int, letters: int = 1) -> None:
+    """Wait until she sits on this window, the pile laid beside her and the puppy at rest by it.
 
-    Read from her own report (MarginCatLetters.js's said): the margin asks for one letter and
-    one lies, no gesture of the puppy's is under way, and it's there. The letter then begins
-    where the pile does and the puppy where it sits or lies, each within half of one of her
-    drawing's pixels.
+    Read from her own report (MarginCatLetters.js's said): the margin asks for this many
+    letters and as many lie, no gesture of the puppy's is under way, and it's there. The
+    letters then begin where the pile does, each a sliver further out than the one over it,
+    and the puppy where it sits or lies, each within half of one of her drawing's pixels.
     """
 
     def rests(said: str) -> bool:
@@ -2255,7 +2257,7 @@ def laid_beside(shell: Shell, window: Json, since: int) -> None:
             return False
         ledge = at["ledge"]
         return bool(
-            ledge["asked"] == ledge["letters"] == len(ledge["at"]) == 1
+            ledge["asked"] == ledge["letters"] == len(ledge["at"]) == letters
             and not ledge["beat"]
             and ledge["puppy"] is not None
         )
@@ -2265,12 +2267,25 @@ def laid_beside(shell: Shell, window: Json, since: int) -> None:
     sat = [report[len(SITS) :] for report in said if report.startswith(SITS)]
     at = placed(next(report for report in reversed(sat) if rests(report)))
     assert at is not None
-    lies = out_from_her(at, at["ledge"]["at"][0])
+    lie = [out_from_her(at, x) for x in at["ledge"]["at"]]
+    pile = [FIRST + FAN * under for under in range(letters)]
     sits = out_from_her(at, at["ledge"]["puppy"]["x"])
-    assert abs(lies - FIRST) <= FLUSH, f"the letter lies {lies} out from her, not {FIRST}: {at}"
+    assert all(abs(lies - place) <= FLUSH for lies, place in zip(lie, pile, strict=True)), (
+        f"the letters lie {lie} out from her, not {pile}: {at}"
+    )
     assert SEAT - FLUSH <= sits <= LAIN + FLUSH, (
         f"the puppy rests {sits} out from her, not {SEAT} to {LAIN}: {at}"
     )
+
+
+def asked_as_she_walks(letters: int) -> Callable[[str], bool]:
+    """Say whether a report is a step of a walk with the margin asking for this many letters."""
+
+    def asked(said: str) -> bool:
+        at = placed(said)
+        return at is not None and bool(at.get("walk")) and at["ledge"]["asked"] == letters
+
+    return asked
 
 
 def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
@@ -2280,10 +2295,12 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     (modules/margin-cat/tests/margin-cat-ledge-view.qml); here, only that what her real screen
     hands it on a real niri plays without a throw: its first coming, a walk between two tops,
     a ride down as her window joins a column, her climb up that stack and down it, and a move
-    down a workspace and back, each ending with the letter where the pile begins and the
-    puppy at rest at its seat. A TypeError on her seat gone null mid-run reached Joel's laptop
-    on 2026-12-16 (its shell's journal, 23:52Z), which no stand-in for her screen made; the
-    shell fixture fails this part on any such line.
+    down a workspace and back, each ending with the pile where it begins and the puppy at
+    rest at its seat. A second letter comes while she walks between the two tops, the pile
+    packed and the puppy on its way after her, and both lie at every seat from there on. A
+    TypeError on her seat gone null mid-run reached Joel's laptop on 2026-12-16 (its shell's
+    journal, 23:52Z), which no stand-in for her screen made; the shell fixture fails this
+    part on any such line.
     """
     since = shell.mark()
     first = shell.opened("a top the puppy follows her to")
@@ -2298,7 +2315,12 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     since = shell.mark()
     shell.as_account("niri msg action focus-column-left")
     heard(shell, walking, since)
-    laid_beside(shell, first, since)
+    # One more thing for him as she walks: a critical notice no card says is For You's to
+    # keep, a second letter, which the margin asks for while her walk is still under way.
+    with shell.told("held Sam"):
+        shell.as_account("notify-send --urgency=critical 'Sam' 'are you there?'")
+    heard(shell, asked_as_she_walks(2), since)
+    laid_beside(shell, first, since, letters=2)
     # A row put under that top: her seat on it is a ride down with her window, so her own
     # climb is up to the row left above, and down again.
     since = shell.mark()
@@ -2307,23 +2329,23 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     since = shell.mark()
     shell.as_account("niri msg action consume-or-expel-window-left")
     heard(shell, flush_on_a_lower_row(lower), since)
-    laid_beside(shell, lower, since)
+    laid_beside(shell, lower, since, letters=2)
     wake(shell)
     since = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {first['id']}")
-    laid_beside(shell, first, since)
+    laid_beside(shell, first, since, letters=2)
     wake(shell)
     since = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {lower['id']}")
     heard(shell, flush_on_a_lower_row(lower), since)
-    laid_beside(shell, lower, since)
+    laid_beside(shell, lower, since, letters=2)
     wake(shell)
     shell.as_account("niri msg action focus-workspace-down")
     since = shell.mark()
     below = shell.opened("a workspace the puppy follows her down to")
-    laid_beside(shell, below, since)
+    laid_beside(shell, below, since, letters=2)
     wake(shell)
     since = shell.mark()
     shell.as_account("niri msg action focus-workspace-up")
     heard(shell, moving, since)
-    laid_beside(shell, lower, since)
+    laid_beside(shell, lower, since, letters=2)

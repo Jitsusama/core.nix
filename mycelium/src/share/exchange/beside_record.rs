@@ -14,6 +14,11 @@
 //! never a deletion, and never a copy written apart from this
 //! machine's own, which waits for the maker to settle as it does
 //! today.
+//!
+//! Where the maker said nothing of the two and one carried a session
+//! of the quest to the other on its own word, the record crosses by
+//! what each keeps of that carry ([`super::own_word_record`]), as it
+//! does here, and the README with it as a first copy.
 
 use std::collections::BTreeMap;
 
@@ -77,18 +82,22 @@ impl Exchange {
     /// Whether this end says and sends quest `id`'s record to the
     /// worker beside it: the machine that made this one said that
     /// worker was given the quest, as last read
-    /// ([`Self::read_beside`]).
+    /// ([`Self::read_beside`]); or, that machine having said nothing
+    /// of the two, this one carried a session of the quest there on
+    /// its own word ([`Self::says_record_on_its_word`]).
     pub(super) fn says_record_beside(&self, id: &str) -> bool {
         let given = |beside: &Beside| beside.direct.contains_key(id);
-        self.beside.as_deref().is_some_and(given)
+        self.beside.as_deref().is_some_and(given) || self.says_record_on_its_word(id)
     }
 
     /// Whether this end takes what the worker beside it says of
     /// quest `id`'s record: the machine that made this one said that
-    /// worker writes the quest, as last read ([`Self::read_beside`]).
+    /// worker writes the quest, as last read ([`Self::read_beside`]);
+    /// or this machine holds the quest on that worker's own word
+    /// ([`Self::takes_record_on_its_word`]).
     pub(super) fn takes_record_beside(&self, id: &str) -> bool {
         let writes = |beside: &Beside| beside.direct.get(id) == Some(&true);
-        self.beside.as_deref().is_some_and(writes)
+        self.beside.as_deref().is_some_and(writes) || self.takes_record_on_its_word(id)
     }
 
     /// The quests whose record this end says to the worker beside it
@@ -99,15 +108,19 @@ impl Exchange {
     }
 
     /// Whether file `key` of quest `id` is one this end sends the
-    /// worker beside it of the quest's record.
+    /// worker beside it of the quest's record, its README among them
+    /// where it goes on this machine's own word
+    /// ([`Self::says_readme_on_its_word`]).
     pub(super) fn sends_beside(&self, id: &str, key: &str) -> bool {
-        self.says_record_beside(id) && record_beside(key)
+        self.says_record_beside(id) && record_beside(key) || self.says_readme_on_its_word(id, key)
     }
 
     /// Whether file `key` of quest `id` is one this end asks of, and
-    /// takes from, the worker beside it of the quest's record.
+    /// takes from, the worker beside it of the quest's record, its
+    /// README among them as a first copy on that worker's own word
+    /// ([`Self::asks_readme_on_its_word`]).
     pub(super) fn asks_beside(&self, id: &str, key: &str) -> bool {
-        self.takes_record_beside(id) && record_beside(key)
+        self.takes_record_beside(id) && record_beside(key) || self.asks_readme_on_its_word(id, key)
     }
 
     /// Takes out of `files`, what the worker beside this one says it
@@ -129,7 +142,8 @@ impl Exchange {
             .into_iter()
             .partition(|(key, _)| record(key));
         *files = rest;
-        let stands = |(key, state): &(String, State)| state.hash.is_some() && record_beside(key);
+        let crosses = |key: &str| record_beside(key) || self.asks_readme_on_its_word(id, key);
+        let stands = |(key, state): &(String, State)| state.hash.is_some() && crosses(key);
         let said: BTreeMap<String, State> = said.into_iter().filter(stands).collect();
         if self.takes_record_beside(id) {
             return said;
@@ -180,9 +194,12 @@ impl Exchange {
     /// Whether a file of quest `id`'s record that the worker beside
     /// this one sent, `key` holding `body`, may be written here: one
     /// this end takes of it ([`Self::asks_beside`]) that is no
-    /// deletion. A file of a handover is judged where it is heard.
+    /// deletion, and no README that says nothing a look reads
+    /// ([`Self::readme_lands`]). A file of a handover is judged where
+    /// it is heard.
     pub(super) fn beside_writes(&self, id: &str, key: &str, body: Option<&[u8]>) -> bool {
-        !key.starts_with("record/") || (body.is_some() && self.asks_beside(id, key))
+        let lands = |body: &[u8]| self.asks_beside(id, key) && self.readme_lands(id, key, body);
+        !key.starts_with("record/") || body.is_some_and(lands)
     }
 
     /// Whether file `key` of quest `id`, as this machine's ledger

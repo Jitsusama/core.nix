@@ -611,6 +611,7 @@ describe("a carried session's standing looks, where it lands", () => {
 			{ ...pointed(there, 10), raised: "2" },
 			{ ...pointed(there, 11), wants: { choices: [{ label: 7 }] } },
 			{ ...pointed(there, 12), expiresAt: "soon" },
+			{ ...pointed(there, 13), lay: "not a lay" },
 			kept,
 		]);
 		const left: string[] = [];
@@ -619,7 +620,7 @@ describe("a carried session's standing looks, where it lands", () => {
 
 		expect(standingIn(here)).toEqual([`${kept.id} waiting`]);
 		expect(left[0]).toContain(
-			"1 is kept here and 11 are not: 11 read as no standing look of its own that a list here could open.",
+			"1 is kept here and 12 are not: 12 read as no standing look of its own that a list here could open.",
 		);
 	});
 

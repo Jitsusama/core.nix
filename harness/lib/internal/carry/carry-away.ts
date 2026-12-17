@@ -81,11 +81,8 @@ import {
 	wholeOrNotRun,
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
-import {
-	packedBeside,
-	scratchArchiveOf,
-	wentThenLeft,
-} from "./scratch-packed.ts";
+import { scratchArchiveOf, wentThenLeft } from "./scratch-packed.ts";
+import { type PartsGo, packedWhole } from "./scratch-parts-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { packedAway } from "./start-fenced.ts";
@@ -107,7 +104,7 @@ import {
 } from "./waiting-along.ts";
 
 /** What is carried, and where. */
-export interface Carrying extends StandingCarried {
+export interface Carrying extends StandingCarried, PartsGo {
 	readonly exec: Exec;
 	/** The handover folder: `handover/<this machine>/` in the quest's scratch. */
 	readonly into: string;
@@ -164,7 +161,8 @@ export interface Carrying extends StandingCarried {
 	readonly harness?: RanBehind | undefined;
 	/**
 	 * Its quest's scratch folder, which goes in one archive beside its
-	 * done file (scratch-packed.ts); left out, nothing of one goes.
+	 * done file (scratch-packed.ts), or in parts where the carry may
+	 * pack them (scratch-parts-packed.ts); left out, nothing of one goes.
 	 */
 	readonly scratch?: string;
 	/** The largest file the share takes; `SHARE_TAKES` unless a test names one, which a log then goes gzipped past. */
@@ -307,7 +305,7 @@ async function carryAll(
 		carrying.scratch === undefined
 			? undefined
 			: await watch.step("scratch", () =>
-					packedBeside(carrying.scratch, stage.folder, session.id, ...tried),
+					packedWhole(carrying, stage.folder, tried),
 				);
 	const said: StandingHandover = {
 		session: session.id,

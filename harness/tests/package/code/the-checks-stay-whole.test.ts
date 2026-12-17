@@ -149,13 +149,7 @@ type Held = [is: string, ...holds: number[]];
  * the one it is about to have.
  */
 const HELD: Record<string, Held[]> = {
-	// The second is the config that takes a test naming itself
-	// (BY_NAME) into the process lane beside its list and out of the
-	// unit lane, and whose comment says the list is closed.
-	[CONFIG]: [
-		["805826811bd453c1ff1e3199e22ebd42", 5, 131],
-		["8d7cbb850aeb65f6ab9505b79fe308e6", 5, 140],
-	],
+	[CONFIG]: [["8d7cbb850aeb65f6ab9505b79fe308e6", 5, 140]],
 	"vitest.browser.config.ts": [["171255166b2a8c43bcbb02f8fadac2b0"]],
 	"tests/setup/scripts-as-text.ts": [["2d2139f2430a04d4a3ea5c1654558031"]],
 };

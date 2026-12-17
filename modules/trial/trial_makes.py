@@ -1,7 +1,9 @@
 """What a trial asks of models, and how each answer becomes a record or is set aside.
 
 An arm's piece is one call holding the item's context and the person's line, with what the arm
-adds; an arm made from another's is one call holding that arm's piece and its own instruction.
+adds; an arm made from another's is one call holding that arm's piece and its own instruction,
+or the next turn of that arm's own call, which is sent the instruction having answered the
+piece. An item cut from another has each arm's piece of that item cut down, and asks no model.
 A key is what two or more models, each holding the context, list as what the person most
 needs, merged to what at least two of them say. A quiz's reader holds one piece and the key's
 questions and nothing else, and a grader marks its answers against the key. A panel's reader
@@ -18,6 +20,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+import trial_prose as prose
 import trial_records as records
 from trial_ask import Answer, Call, ask
 from trial_folder import REAL
@@ -151,18 +154,34 @@ def held_text(trial: Trial, item: Item) -> str:
     return f"{trial.frame_before}{context}{trial.frame_after}" if context else ""
 
 
-def _sent(trial: Trial, item: Item, arm: Arm, repeat: int) -> tuple[str, str]:
-    """Give the system text and the line an arm is sent for an item."""
+Earlier = tuple[tuple[str, str], ...]
+# How an ask opens that no person wrote, which an arm's added text is never put before as
+# the person's line.
+HARNESS_ASKS = "[The harness asks"
+
+
+def _sent(trial: Trial, item: Item, arm: Arm, repeat: int) -> tuple[str, str, Earlier]:
+    """Give the system text and the line an arm is sent for an item, and the turns before it.
+
+    An ask that opens by saying the harness speaks is sent as it stands; any other is
+    headed as the person's where the arm puts a text before it.
+    """
     added = [path.read_text() for path in arm.ask_add]
-    line = "\n\n".join(added) + f"\n\n[The person writes]\n{item.ask}" if added else item.ask
+    asked = item.ask if item.ask.startswith(HARNESS_ASKS) else f"[The person writes]\n{item.ask}"
+    line = "\n\n".join([*added, asked]) if added else item.ask
     held = held_text(trial, item)
     if arm.source and arm.instruction:
         draft = piece_text(trial, item.name, arm.source, repeat) or ""
         said = arm.instruction.read_text().strip()
+        if arm.next_turn:
+            # The same call, a turn on: what its source was sent, the piece as what it
+            # answered, and the instruction as what is put to it next.
+            system, first, _ = _sent(trial, item, trial.arms[arm.source], repeat)
+            return system, said, ((first, draft),)
         line = f"{said}\n\nTHE PERSON WROTE: {line}\n\n===== THE DRAFT =====\n{draft}"
         held = held if arm.holds_context else ""
     system = "\n\n".join(part for part in (held, *(p.read_text() for p in arm.system_add)) if part)
-    return system, line
+    return system, line, ()
 
 
 def opening(trial: Trial, of: Of) -> dict[str, object]:
@@ -185,9 +204,18 @@ def piece(trial: Trial, of: Of) -> Made:
     """Make an arm's piece of an item by one call."""
     item, arm = trial.items[of.item], trial.arms[of.arm]
     model = trial.models[arm.model]
-    system, user = _sent(trial, item, arm, of.repeat)
+    system, user, earlier = _sent(trial, item, arm, of.repeat)
     answer = ask(
-        Call(model, system, user, arm.effort, arm.max_tokens, cache=arm.cache, request=arm.request)
+        Call(
+            model,
+            system,
+            user,
+            arm.effort,
+            arm.max_tokens,
+            cache=arm.cache,
+            request=arm.request,
+            earlier=earlier,
+        )
     )
     source = records.read(records.piece(trial.records, of.item, arm.source, of.repeat))
     files = (*arm.system_add, *arm.ask_add, *([arm.instruction] if arm.instruction else []))
@@ -199,6 +227,8 @@ def piece(trial: Trial, of: Of) -> Made:
             "system_chars": len(system),
             "ask_sha256": records.sha(user),
             "added": [str(path.relative_to(trial.folder)) for path in files],
+            # How many turns the call held: more than one where it is another's next turn.
+            "turns": len(earlier) + 1,
         },
         # What the piece it was made from cost, so both can be said alone and together.
         "from": {
@@ -215,6 +245,37 @@ def piece(trial: Trial, of: Of) -> Made:
     return _kept(record, answer, None if answer.text.strip() else "it answered nothing")
 
 
+def cut(trial: Trial, of: Of) -> Made:
+    """Cut an arm's piece of an item from its piece of the item that one is cut from.
+
+    No model is asked, so the piece costs nothing by itself; what the piece it was cut
+    from cost is kept beside it, as it is for an arm made from another's.
+    """
+    item = trial.items[of.item]
+    source = records.read(records.piece(trial.records, item.cut_from, of.arm, of.repeat)) or {}
+    before = records.table_in(source, "from")
+    text = prose.CUTS[item.cut](records.text_in(source, "text"))
+    record: dict[str, object] = {
+        **opening(trial, of),
+        "cut": {"from": item.cut_from, "as": item.cut},
+        "from": {
+            "arm": of.arm,
+            "item": item.cut_from,
+            "usd": (records.number_in(source, "usd") or 0.0)
+            + (records.number_in(before, "usd") or 0.0),
+            "model_seconds": (records.number_in(source, "model_seconds") or 0.0)
+            + (records.number_in(before, "model_seconds") or 0.0),
+        },
+        "text": text,
+        "capped": None,
+        "usage": dict.fromkeys(("input", "output", "cache_read", "cache_write", "reasoning"), 0),
+        "usd": 0.0,
+        "model_seconds": 0.0,
+        "at": records.now(),
+    }
+    return Made(record, None if text else f"its piece of {item.cut_from} holds no {item.cut}")
+
+
 def piece_text(trial: Trial, item: str, arm: str, repeat: int) -> str | None:
     """Give a piece's text: the real one from its file, an arm's from its record, if made."""
     if arm == REAL:
@@ -222,6 +283,18 @@ def piece_text(trial: Trial, item: str, arm: str, repeat: int) -> str | None:
         return real.piece.read_text() if real else None
     held = records.read(records.piece(trial.records, item, arm, repeat))
     return records.text_in(held, "text") if held else None
+
+
+def read_text(trial: Trial, measure: Measure, of: Of) -> str | None:
+    """Give what a panel reads of a piece: what it says, or the change a session left.
+
+    A real piece is read as its file holds it either way: for a panel of patches it is the
+    change really made at the time.
+    """
+    if measure.reads != "patch" or of.arm == REAL:
+        return piece_text(trial, of.item, of.arm, of.repeat)
+    held = records.read(records.piece(trial.records, of.item, of.arm, of.repeat))
+    return records.text_in(held, "patch") if held else None
 
 
 def draft(trial: Trial, measure: Measure, of: Of) -> Made:
@@ -442,7 +515,8 @@ def panel(trial: Trial, measure: Measure, of: Of) -> Made:
         [
             *(f"{name}: {text}" for name, text in held),
             *(
-                f"===== PIECE {letter} =====\n{piece_text(trial, of.item, arm, of.repeat)}"
+                f"===== PIECE {letter} =====\n"
+                f"{read_text(trial, measure, Of(of.item, arm, of.repeat))}"
                 for letter, arm in letters.items()
             ),
         ]

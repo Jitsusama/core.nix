@@ -227,14 +227,14 @@ fn asking<S: Store>(
     })?;
     let Some(quest) = session.quest.clone() else {
         return Err(format!(
-            "{} in {hold} says no quest it works on, and a run asked of a room beside {} \
-             names the quest its session works on, so it asks no run",
+            "{} in {hold} says no hypha it works on, and a run asked of a room beside {} \
+             names the hypha its session works on, so it asks no run",
             session.address, shared.machine
         ));
     };
     if !is_quest(&quest) {
         return Err(format!(
-            "{} in {hold} says it works on what is no quest's id, so it asks no run",
+            "{} in {hold} says it works on what is no hypha's id, so it asks no run",
             session.address
         ));
     }

@@ -1,0 +1,5 @@
+# Claude Opus 5.5 at medium effort, under the written standard for replies.
+model = "opus"
+effort = "medium"
+ask_add = ["texts/standing-agents.txt", "texts/standard.txt"]
+rungs = ["status", "explain", "first"]

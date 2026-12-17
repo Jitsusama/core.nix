@@ -26,6 +26,7 @@ use std::time::Duration;
 
 use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 
+use crate::act::ANSWERED_BY;
 use crate::config::{Config, Feed};
 use crate::door::Door;
 use crate::files::{self, Found};
@@ -290,6 +291,13 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
     };
     if let Ok(socket) = tungstenite::accept_hdr(asker.stream, admitted) {
         let acting = door.origin().filter(|_| elsewhere);
+        // The launcher's daemon's feed says what he said to each session
+        // and what it said back: a page that may not act reads none of
+        // it, nor does any where no browser is proven.
+        let unproving = matches!(server.proving, Proving::Unasked);
+        let hidden = name == ANSWERED_BY && (barred.is_some() || unproving);
+        let unread = hidden.then(|| feed.unread());
+        let feed = unread.as_ref().unwrap_or(feed);
         let opened = Opened {
             name,
             feed,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Holds readers/refs-git.sh to what the refs reader needs of it: each wanted
-# branch read by one `git ls-remote` of the repository and said with its
-# head, a branch the repository doesn't hold left unsaid, and a read that
+# ref read by one `git ls-remote` of the repository and said with its
+# head, one beside the branches that it doesn't hold left unsaid, and a read that
 # fails saying nothing, ending 75 and waiting twice the last wait before
 # the next, two minutes to ten, asking nothing while it waits, each
 # repository's wait its own; git given 45 s and no way to ask anybody
@@ -79,17 +79,20 @@ kept() {
 }
 
 # Two branches are read with one ls-remote, each said with its head.
-standin "$one	refs/heads/main
+# The repository's own HEAD is asked for beside them, as the witness
+# that it answered at all.
+standin "$one	HEAD
+$one	refs/heads/main
 $two	refs/heads/next
 " 0
-asked refs/library/main refs/library/next
+asked refs/library/main refs/library/heads/next
 [ "$ended" -eq 0 ] || fail "a read of two standing branches ended $ended"
-[ "$called" = "ls-remote -- $url refs/heads/main refs/heads/next" ] ||
+[ "$called" = "ls-remote -- $url HEAD refs/heads/main refs/heads/next" ] ||
 	fail "the repository wasn't asked once for both: $called"
 # The node holds a line of a source its table says to its unit and
 # fields alone, so a line saying more is refused whole.
 want="{\"unit\":\"refs/library/main\",\"fields\":{\"head\":\"$one\"}}
-{\"unit\":\"refs/library/next\",\"fields\":{\"head\":\"$two\"}}"
+{\"unit\":\"refs/library/heads/next\",\"fields\":{\"head\":\"$two\"}}"
 [ "$said" = "$want" ] || fail "the heads weren't said: $said"
 
 # git is asked with no way to ask anybody for a sign-in, whatever the
@@ -117,17 +120,18 @@ rm "$waits"
 standin "$one	refs/heads/main
 " 0
 asked refs/library
-[ "$called" = "ls-remote -- $url refs/heads/main" ] ||
+[ "$called" = "ls-remote -- $url HEAD refs/heads/main" ] ||
 	fail "the word alone wasn't read as its main: $called"
 [[ $said == *'"refs/library/main"'*"\"$one\""* ]] ||
 	fail "the word alone wasn't said as its main: $said"
 
-# A branch the repository doesn't hold is left unsaid, and never ended.
+# A ref beside the branches that the repository doesn't hold is left
+# unsaid, and never ended.
 standin "$one	refs/heads/main
 " 0
-asked refs/library/main refs/library/gone
-[ "$ended" -eq 0 ] || fail "a read with a branch missing ended $ended"
-[ "$saidLines" -eq 1 ] || fail "a missing branch was said: $said"
+asked refs/library/main refs/library/judged/gone
+[ "$ended" -eq 0 ] || fail "a read with a ref missing ended $ended"
+[ "$saidLines" -eq 1 ] || fail "a missing ref was said: $said"
 [[ $said == *'"refs/library/main"'* ]] || fail "the standing branch wasn't said"
 
 # A head that only ends like the branch's name is not taken for it.

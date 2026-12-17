@@ -9,12 +9,19 @@
  * trees already held nearly every object. So the twin is looked for beside where the
  * tree goes: among the folders in its parent, its grandparent and the
  * folder above that, and in each one's own folder of the tree's name.
+ * Of those, the one changed last is looked at first, and where a place
+ * holds more folders than are looked at by name, the few changed last
+ * are looked at too. A session's trees arrive one after another, so
+ * the tree made a moment before is the twin of the next: it lends the
+ * rest of a session's trees what the first took from origin, however
+ * many other trees share the folder, where an older twin would leave
+ * each to fetch again all that origin took since.
  * Only a repository that is neither shallow nor partial, and borrows no
  * objects from another, is taken, since a clone of one would still lack
  * what it left out.
  */
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
@@ -58,8 +65,24 @@ export function cloneMadeAt(name: string): number | undefined {
 	return at === undefined ? undefined : Number(at);
 }
 
-/** How many folders in any one place are looked at, at most. */
+/** How many folders in any one place are looked at by name, at most. */
 const MOST_BESIDE = 64;
+
+/** How many more are looked at there for being the last changed. */
+const MOST_NEW = 16;
+
+/**
+ * When the folder at `path` last had something put in it or taken
+ * out, which for a tree is about when it was made; the earliest there
+ * is where that can't be read.
+ */
+function changedAt(path: string): number {
+	try {
+		return statSync(path).mtimeMs;
+	} catch {
+		return 0;
+	}
+}
 
 /**
  * The git common folder of a repository here whose origin is `origin`,
@@ -143,16 +166,28 @@ function namedIn(home: string, origin: string): string[] {
 	];
 }
 
-/** The folders in `folder`, and each one's own folder named `name`. */
+/**
+ * The folders in `folder`, and each one's own folder named `name`:
+ * the first of them by name and the last changed of the rest, the
+ * last changed first.
+ */
 function beside(folder: string, name: string): string[] {
 	if (!existsSync(folder)) return [];
 	let entries: string[];
 	try {
-		entries = readdirSync(folder, { withFileTypes: true })
+		const names = readdirSync(folder, { withFileTypes: true })
 			.filter((entry) => entry.isDirectory() && !isClone(entry.name))
 			.map((entry) => entry.name)
-			.sort()
-			.slice(0, MOST_BESIDE);
+			.sort();
+		const changed = new Map(
+			names.map((one) => [one, changedAt(join(folder, one))]),
+		);
+		const lastFirst = (one: string, other: string) =>
+			(changed.get(other) ?? 0) - (changed.get(one) ?? 0);
+		entries = [
+			...names.slice(0, MOST_BESIDE),
+			...names.slice(MOST_BESIDE).sort(lastFirst).slice(0, MOST_NEW),
+		].sort(lastFirst);
 	} catch {
 		return [];
 	}

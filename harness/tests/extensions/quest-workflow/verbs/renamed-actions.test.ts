@@ -9,7 +9,7 @@ import {
 import {
 	withRenamedAction,
 	withTagsNamed,
-} from "../../../../extensions/quest-workflow/renames.ts";
+} from "../../../../extensions/quest-workflow/wiring/renames.ts";
 import { keptCall } from "../../../../extensions/quest-workflow/wiring/tool.ts";
 
 /** A call as the workflow runs it, from one said in older words. */
