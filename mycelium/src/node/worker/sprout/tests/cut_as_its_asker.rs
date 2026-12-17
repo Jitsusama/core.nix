@@ -12,8 +12,10 @@
 use super::super::super::super::Shared;
 use super::super::super::super::tree_again::Tree;
 use super::beside::{a_machine, fenced_by, sprouts};
+use super::cut_here::cuts_none;
 use super::repository::{cut_as, declares_one_here};
 use super::*;
+use crate::declared::Kind;
 
 /// The repository a hold's tree is cut of, as a start carries one.
 const CARRIED: &str = "github.com:owner/skiff";
@@ -121,4 +123,67 @@ async fn a_lane_the_placing_leaves_here_begins_in_a_tree_cut_for_its_askers_zone
     };
     assert_eq!(sprouted.machine, "skiff", "on the one machine");
     cut_afresh(&given, &cut, "areas/rows");
+}
+
+// A machine that declares no way to cut a tree can cut the lane
+// none, so it begins in its asker's hold's folder.
+#[tokio::test]
+async fn a_lane_naming_nothing_from_a_hold_cut_a_tree_begins_in_its_folder_where_none_is_cut() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, cut) = a_machine(dir.path(), "skiff");
+    cut_a_zone(&mut skiff, dir.path());
+    cuts_none(&skiff);
+    let sprouted = match sprouts(&skiff, naming_nothing()).await {
+        Ok(sprouted) => sprouted,
+        Err(why) => panic!("a lane begins in its asker's hold's folder: {why}"),
+    };
+    let folder = fs::canonicalize(dir.path()).expect("the hold's folder");
+    assert_eq!(
+        (sprouted.machine.as_str(), sprouted.folder.as_path()),
+        ("skiff", folder.as_path()),
+        "in its asker's hold's folder, on its asker's machine"
+    );
+    assert_eq!(cut_as(&given, &cut), None, "and no tree is cut");
+}
+
+// A machine that cuts a zone's tree and declares no program for a
+// repository cuts no tree of one, so the lane of a hold whose tree
+// is of a repository begins in its asker's hold's folder.
+#[tokio::test]
+async fn a_lane_of_a_hold_cut_a_repositorys_tree_begins_in_its_folder_where_none_is_cut_of_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, cut) = a_machine(dir.path(), "skiff");
+    cut_a_repository(&mut skiff, dir.path());
+    let sprouted = match sprouts(&skiff, naming_nothing()).await {
+        Ok(sprouted) => sprouted,
+        Err(why) => panic!("a lane begins in its asker's hold's folder: {why}"),
+    };
+    let folder = fs::canonicalize(dir.path()).expect("the hold's folder");
+    assert_eq!(
+        (sprouted.machine.as_str(), sprouted.folder.as_path()),
+        ("skiff", folder.as_path()),
+        "in its asker's hold's folder, on its asker's machine"
+    );
+    assert_eq!(cut_as(&given, &cut), None, "and no zone's tree is cut");
+}
+
+// A lane in a tree a machine cuts begins in the agent fence, and a
+// hold its node says runs strictly fenced sprouts none there. Its
+// lane that names nothing is not refused for the tree its hold was
+// cut: it begins strict below that hold, in its folder.
+#[tokio::test]
+async fn a_strict_holds_lane_naming_nothing_begins_below_it_though_its_hold_was_cut_a_tree() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, cut) = a_machine(dir.path(), "skiff");
+    cut_a_zone(&mut skiff, dir.path());
+    let said = skiff.held.join("5e551011.fenced");
+    fs::remove_file(said).expect("its fence is said no more");
+    crate::hold::say_fenced(&skiff.held, "5e551011", Kind::Strict).expect("said strict");
+    let sprouted = match sprouts(&skiff, naming_nothing()).await {
+        Ok(sprouted) => sprouted,
+        Err(why) => panic!("a strict hold's lane begins below it: {why}"),
+    };
+    assert_eq!(sprouted.machine, "skiff", "on its asker's machine");
+    assert_eq!(cut_as(&given, &cut), None, "and no tree is cut");
+    assert_eq!(fenced_by(&given), Some("FENCED=strict"), "strict");
 }
