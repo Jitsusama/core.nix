@@ -344,12 +344,11 @@ mod tests {
             ),
         ] {
             let (repo, _, head) = gated(name);
-            let at = match text {
-                Some(text) => lay(&repo, list, text),
-                None => {
-                    git_in(&repo, &["rm", "-q", list]);
-                    commit(&repo, "main keeps no list")
-                }
+            let at = if let Some(text) = text {
+                lay(&repo, list, text)
+            } else {
+                git_in(&repo, &["rm", "-q", list]);
+                commit(&repo, "main keeps no list")
             };
             let is = lay(&repo, "page.md", "another\n");
             let said = by_main(&repo, &head, (&at, &is), &["page.md".to_owned()], None);

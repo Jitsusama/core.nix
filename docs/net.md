@@ -107,8 +107,9 @@ counted as moved, no file either moved names a path the other took away,
 and git merges the two with no conflict. A page both moved stops no yes
 where git merges it: a file whose name ends in `.md`, none named `AGENTS.md`
 or `SKILL.md`, which a size's ceiling judges, and none under `harness/`,
-whose suite reads and counts its pages. The line of the yes names each such
-page, and the net's round after the merge reads them joined. Until 17 December
+whose suite reads and counts its pages; and not one either side renamed or
+took away. The line of the yes names each such page, and the net's round
+after the merge reads them joined. Until 17 December
 2026 it was by what reaches the change, and a head of `mycelium/` was weighed
 again at every move of that folder; that night main moved 70 times in an
 hour, a weighing took minutes, and #13662 was weighed whole and green seven

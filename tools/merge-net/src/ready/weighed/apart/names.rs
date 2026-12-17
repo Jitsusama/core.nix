@@ -105,7 +105,10 @@ pub(super) fn pages_of_both(head: &[String], main: &[String]) -> Vec<String> {
 /// main from `at` to `is`, which moved `main`. Git merges such a
 /// pair with no conflict and lands a name of nothing, which is the
 /// break `shared` in `ready/mod.rs` was written for. No file is
-/// read where neither side took a path away.
+/// read where neither side took a path away. A path both moved
+/// that one of them took away is answered the same: only a
+/// [`page`] comes this far, and git follows its rename, so the
+/// other's lines would land under a name the yes never said.
 pub(super) fn names_a_path_gone(
     repo: &Path,
     (base, commit): (&str, &str),
@@ -115,6 +118,10 @@ pub(super) fn names_a_path_gone(
     let (renamed, taken) = (gone_in(repo, base, commit)?, gone_in(repo, at, is)?);
     if renamed.is_empty() && taken.is_empty() {
         return Ok(false);
+    }
+    let of_both = |path: &String| head.contains(path) && main.contains(path);
+    if renamed.iter().chain(&taken).any(of_both) {
+        return Ok(true);
     }
     // A file a commit lacks holds nothing there. One git couldn't
     // show is no empty file: it is said, and the head weighed again.

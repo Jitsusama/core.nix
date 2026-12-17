@@ -315,7 +315,10 @@ fn a_file_that_would_land_in_the_harness_by_a_rename_has_the_head_weighed_again(
 }
 
 // Git follows the rename and merges the two with no conflict, so
-// only the names tell that main moved the file the head moves.
+// only the names tell that main moved the file the head moves. It
+// is a page, which both may move under a yes that stands; one that
+// either took away is none, since the head's lines would land
+// under a name its yes never said.
 #[test]
 fn a_path_main_renamed_under_a_head_that_moves_it_has_the_head_weighed_again() {
     let repo = scratch("apart-renamed");
