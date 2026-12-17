@@ -68,3 +68,170 @@ fn cores_stand_idle(loadavg: &str, stat: &str) -> bool {
     load.zip(cores)
         .is_some_and(|(load, cores)| load < ROOM_PROCESSOR * f64::from(cores))
 }
+
+#[cfg(test)]
+mod tests {
+    //! What a machine's own kernel says it is past where the memory its
+    //! sessions share is spent or isn't, with most of the machine's own
+    //! free.
+
+    use std::fs;
+    use std::path::Path;
+
+    use super::super::Limit;
+    use super::felt;
+    use crate::hold::start::Scope;
+
+    /// When each reading here is taken.
+    const AT: &str = "2026-11-17T23:50:00Z";
+
+    /// The group of the account whose sessions these are.
+    const ACCOUNT: &str = "user.slice/user-1000.slice";
+
+    /// The group of that account's service manager.
+    const MANAGER: &str = "user.slice/user-1000.slice/user@1000.service";
+
+    /// A ceiling of 127.7 GB, as one account's group is held to.
+    const CEILING: &str = "127700000000";
+
+    /// Past no limit.
+    const NONE: [Limit; 0] = [];
+
+    /// What a control group says of its memory.
+    struct Group {
+        /// Its name below where the groups are mounted.
+        name: String,
+        /// Its `memory.high`.
+        high: &'static str,
+        /// Its `memory.max`.
+        max: &'static str,
+        /// The bytes it uses.
+        used: u64,
+        /// The share of the last ten seconds in which all its work at
+        /// once stalled, in percent.
+        full: f64,
+    }
+
+    /// The group `name`, all its work stalled near half the time, using
+    /// 126 GB under a `memory.high` of [`CEILING`].
+    fn crowded(name: &str) -> Group {
+        Group {
+            name: name.to_owned(),
+            high: CEILING,
+            max: "max",
+            used: 126_000_000_000,
+            full: 47.85,
+        }
+    }
+
+    /// The slice a hold's scope is started in, as its command names it.
+    fn slice() -> String {
+        let started = Scope::Apart.command(Path::new("pi"), "held");
+        let named =
+            |word: &std::ffi::OsStr| Some(word.to_str()?.strip_prefix("--slice=")?.to_owned());
+        let slice = started.get_args().find_map(named);
+        slice.expect("a hold's scope is started in a slice")
+    }
+
+    /// The group a node runs in as a service of the account's manager,
+    /// in the slice its sessions are started in.
+    fn a_service() -> String {
+        format!("{MANAGER}/{}/mycelium.service", slice())
+    }
+
+    /// A pressure file where some work stalled `some` percent of the
+    /// last ten seconds, and all of it at once `full`.
+    fn pressed(some: f64, full: f64) -> String {
+        format!(
+            "some avg10={some:.2} avg60={some:.2} avg300={some:.2} total=599105047\n\
+             full avg10={full:.2} avg60={full:.2} avg300={full:.2} total=588734946\n"
+        )
+    }
+
+    /// What a machine of 377 GiB with 240 of it free is past, its memory
+    /// stalling some work half the time, where its node runs in `node`
+    /// and each of `groups` says its memory.
+    fn past(node: &str, groups: &[Group]) -> Vec<Limit> {
+        let procs = tempfile::tempdir().expect("a folder");
+        let (procs, root) = (procs.path(), procs.path().join("groups"));
+        let write = |name: &Path, said: String| {
+            fs::create_dir_all(name.parent().expect("a folder of its own")).expect("its folder");
+            fs::write(name, said).expect("written");
+        };
+        for (name, some) in [("cpu", 3.0), ("memory", 48.0), ("io", 3.0)] {
+            write(&procs.join("pressure").join(name), pressed(some, 0.0));
+        }
+        let meminfo = "MemTotal:       395313152 kB\nMemAvailable:   251658240 kB\n";
+        write(&procs.join("meminfo"), meminfo.to_owned());
+        write(&procs.join("self/cgroup"), format!("0::/{node}\n"));
+        let mounts = format!("cgroup2 {} cgroup2 rw,nosuid 0 0\n", root.display());
+        write(&procs.join("self/mounts"), mounts);
+        for group in groups {
+            let at = root.join(&group.name);
+            write(&at.join("memory.high"), format!("{}\n", group.high));
+            write(&at.join("memory.max"), format!("{}\n", group.max));
+            write(&at.join("memory.current"), format!("{}\n", group.used));
+            write(&at.join("memory.pressure"), pressed(group.full, group.full));
+        }
+        let read = felt(procs, AT).expect("a kernel that says its pressure and memory is read");
+        read.over.expect("a kernel says what it is past")
+    }
+
+    #[test]
+    fn a_lane_stalled_at_a_cap_of_its_own_leaves_its_machine_under_its_memory() {
+        let far_under = Group {
+            used: 40_000_000_000,
+            ..crowded(ACCOUNT)
+        };
+        assert_eq!(
+            past(&a_service(), &[far_under]),
+            NONE,
+            "a group stalled far under its ceiling is stalled by a cap below it, not crowded"
+        );
+    }
+
+    #[test]
+    fn sessions_at_their_ceiling_that_still_move_leave_their_machine_under_its_memory() {
+        let moving = Group {
+            full: 0.5,
+            ..crowded(ACCOUNT)
+        };
+        assert_eq!(
+            past(&a_service(), &[moving]),
+            NONE,
+            "a group kept at its ceiling by what it has read, its work moving, is not crowded"
+        );
+    }
+
+    #[test]
+    fn sessions_stalled_below_no_ceiling_leave_their_machine_under_its_memory() {
+        let unbounded = Group {
+            high: "max",
+            ..crowded(ACCOUNT)
+        };
+        assert_eq!(
+            past(&a_service(), &[unbounded]),
+            NONE,
+            "a group that says no ceiling is at none"
+        );
+    }
+
+    #[test]
+    fn a_node_of_no_accounts_manager_is_judged_by_its_machine_alone() {
+        assert_eq!(
+            past("system.slice/mycelium.service", &[crowded("system.slice")]),
+            NONE,
+            "a group no session of the node is started below says nothing of them"
+        );
+    }
+
+    #[test]
+    fn the_persons_own_programs_at_their_ceiling_leave_the_machine_under_its_memory() {
+        let beside = crowded(&format!("{MANAGER}/app.slice"));
+        assert_eq!(
+            past(&a_service(), &[beside]),
+            NONE,
+            "a slice no session is started in, at its ceiling, crowds none of them"
+        );
+    }
+}
