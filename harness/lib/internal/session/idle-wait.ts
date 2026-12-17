@@ -24,11 +24,18 @@
  * when holding the process buys nothing more. A session the switch
  * names still parks at its two minutes, and one its node asked to
  * ease parks at the usual wait: memory short outranks the cache.
+ *
+ * Nor does the clock wait where another live session here, on the
+ * same budget, warms its parked neighbours (lib/internal/cache/neighbours.ts):
+ * that one sends this session's warms once it is parked, so its
+ * process holds nothing its cache needs.
  */
 
 import { readFileSync } from "node:fs";
+import { budgetDrawnOn } from "../../budget/record.ts";
 import { hosted } from "../../core/session/index.ts";
 import { keptWarmUntil } from "../cache/kept-warm.ts";
+import { neighbourLooks } from "../cache/neighbours.ts";
 import { isEased, PARK_AFTER_MS, parkAfterMs, parkSwitch } from "./park.ts";
 
 /** The word that opens a line of the switch keeping one session awake. */
@@ -51,6 +58,8 @@ export interface IdleWaitFrom {
 	readonly warmUntil?: (now: number) => number | undefined;
 	/** Whether a pi host runs the session, and so warms its parked carry on. */
 	readonly hosted?: () => boolean;
+	/** Whether another live session here warms this one's carry once parked. */
+	readonly neighbours?: () => boolean;
 }
 
 /**
@@ -99,13 +108,17 @@ export function idleWait(session: string, from: IdleWaitFrom): IdleWait {
 	const now = from.now ?? Date.now;
 	const inHost = from.hosted ?? (() => hosted() !== undefined);
 	const warmUntil = from.warmUntil ?? keptWarmUntil;
+	const neighbours =
+		from.neighbours ??
+		(() => neighbourLooks(session, budgetDrawnOn(from.env ?? process.env)));
 	// Only the clock's own wait is held for the cache: a session the
 	// switch names parks at its two minutes, as whoever named it asked.
 	const warm = () =>
 		usual() === PARK_AFTER_MS &&
 		!inHost() &&
 		warmUntil(now()) !== undefined &&
-		!isEased(session, from.folder, now());
+		!isEased(session, from.folder, now()) &&
+		!neighbours();
 	const kept = () => {
 		if (usual() === undefined) return undefined;
 		if (keptAwake(session, from.switchPath ?? parkSwitch())) return KEPT_AWAKE;

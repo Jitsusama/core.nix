@@ -24,6 +24,11 @@
 //! passed over, a node keeping much else in its state, and a path
 //! it can't place counts as anything having moved.
 //!
+//! A folder of ledgers or of marks made after the watch began
+//! is heard made and watched from the next look that reads
+//! this. What was written in it before then told nothing, so
+//! that look is told nothing, and looks whole.
+//!
 //! No more than [`MOST`] are kept: a look that last read this
 //! before the oldest kept is told nothing, and looks whole.
 
@@ -182,15 +187,20 @@ impl Moved {
     /// Asks the watch for the state's folders that are there, and
     /// keeps whether it hears the state itself, with its ledgers'
     /// folder and every folder of marks that is there: a look rests
-    /// on nothing less. One not there yet is heard made by the
-    /// state's own watch, and the watch is asked again then.
+    /// on nothing less. The state is asked for first, so a folder
+    /// not there as the others are looked for is heard made by the
+    /// state's own watch, and the watch is asked again at the next
+    /// look ([`Self::since`]): one told made while this asks is not
+    /// forgotten here.
     fn watch(&self) {
         let mut watcher = self.watcher.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(watcher) = watcher.as_mut() else {
             return;
         };
         let [_, state] = &self.told.state;
-        let mut new = vec![(state.clone(), RecursiveMode::NonRecursive)];
+        let own = [(state.clone(), RecursiveMode::NonRecursive)];
+        let (first, unstarted) = watching::answer_why(watcher.as_mut(), &[], &own);
+        let mut new = Vec::new();
         let ledgers = state.join(LEDGERS);
         if ledgers.is_dir() {
             new.push((ledgers, RecursiveMode::NonRecursive));
@@ -201,12 +211,13 @@ impl Moved {
                 .filter(|folder| folder.is_dir())
                 .map(|folder| (folder, RecursiveMode::Recursive)),
         );
-        let (answers, unstarted) = watching::answer_why(watcher.as_mut(), &[], &new);
-        let heard = answers.iter().all(|answer| *answer == Answer::Watched);
+        let (answers, later) = watching::answer_why(watcher.as_mut(), &[], &new);
+        let unstarted = unstarted.or(later);
+        let mut answers = first.iter().chain(&answers);
+        let heard = answers.all(|answer| *answer == Answer::Watched);
         let runs = heard && unstarted.is_none();
         let mut kept = self.told.kept();
         kept.runs = runs;
-        kept.again = false;
         let said = std::mem::replace(&mut kept.deaf, !runs);
         drop(kept);
         if !runs && !said {
@@ -224,11 +235,15 @@ impl Moved {
 
     /// What moved since the count read `at`, the oldest first, and
     /// the count it then read, or none where that can't be told:
-    /// the watch doesn't hear every folder, or more moved since
-    /// than is kept.
+    /// the watch doesn't hear every folder, more moved since than
+    /// is kept, or a folder the watch should hear was made or
+    /// went. The watch is then asked again, and what such a
+    /// folder held before that told nothing, so the look that
+    /// asks is whole.
     pub(super) fn since(&self, at: u64) -> Option<(Vec<What>, u64)> {
-        if self.told.kept().again {
+        if std::mem::take(&mut self.told.kept().again) {
             self.watch();
+            return None;
         }
         let kept = self.told.kept();
         let since = usize::try_from(kept.count.checked_sub(at)?).ok()?;
@@ -361,5 +376,69 @@ impl notify::EventHandler for Hears {
             }
             Err(_) => self.0.tell(What::Anything),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::super::watch::HEARD_WITHIN;
+    use super::*;
+
+    /// A table that watches a state made empty under `dir`, and
+    /// that state.
+    fn watched(dir: &Path) -> (Arc<Moved>, PathBuf) {
+        let state = dir.join("state");
+        fs::create_dir(&state).expect("the state is made");
+        (Moved::apart(&state), state)
+    }
+
+    // A machine's first share makes the folder of its ledgers under
+    // a table that watches its state alone. What is written there
+    // before the watch is asked for the folder tells no table, so
+    // a look that then rested said a share up to a minute late.
+    #[test]
+    fn what_a_folder_held_before_its_watch_was_asked_makes_the_next_look_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (table, state) = watched(dir.path());
+        let ledgers = state.join(LEDGERS);
+        fs::create_dir(&ledgers).expect("the folder of ledgers is made");
+        let heard = table.waits_past(0, HEARD_WITHIN);
+        assert!(heard, "the folder is heard made");
+        let at = table.count();
+        let unheard = ledgers.join("QEST-20261217-UNHEARD.json");
+        fs::write(unheard, "{}").expect("a ledger is written");
+        assert_eq!(
+            table.since(at),
+            None,
+            "a ledger written before the watch was asked for its folder told nothing, \
+             and the look was told that nothing moved"
+        );
+        let after = table.count();
+        let trusted = table.since(after).is_some();
+        assert!(trusted, "the watch asked, what moved can be told again");
+        let later = ledgers.join("QEST-20261217-HEARD1.json");
+        fs::write(later, "{}").expect("another ledger is written");
+        let heard = table.waits_past(after, HEARD_WITHIN);
+        assert!(heard, "and a ledger written after the ask is heard");
+    }
+
+    // A folder made while the watch is being asked is told as it is
+    // made. An ask that then forgot it left the folder unwatched
+    // for as long as the process ran.
+    #[test]
+    fn a_folder_told_while_the_watch_is_asked_is_asked_for_at_the_next_look() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (table, state) = watched(dir.path());
+        // As the watch's handler tells it while an ask runs.
+        table.hear(&state.join(LEDGERS));
+        table.watch();
+        let at = table.count();
+        assert_eq!(
+            table.since(at),
+            None,
+            "the ask forgot the folder told while it ran, so no later ask watches it"
+        );
     }
 }

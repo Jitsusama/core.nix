@@ -300,6 +300,77 @@ async fn a_line_marked_as_begun_with_no_tree_is_begun_in_its_folder_within_no_cu
     assert_eq!(given_after(&given[0], "--session"), "s-stood");
 }
 
+// A carry's arrival on a room is cut no tree by this node: its
+// hold's folder is the worker's home and its session stands in a
+// tree its harness cut, so its line keeps none: a hold in the
+// worker's home whose session says a folder under another root.
+// Begun at home, pi finds its log under another
+// folder and asks, of a terminal nobody is at, whether to fork it.
+// Where sessions run as an account of their own the folder a start
+// names is only where that account's program begins, so such a
+// line is begun in the folder its session said.
+#[tokio::test]
+async fn a_line_that_keeps_no_tree_is_begun_where_its_session_stood_on_a_machine_apart() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    let stood = dir.path().join("trees").join("w-sprout-1").join("src");
+    fs::create_dir_all(&stood).expect("the tree it stood in");
+    let arrived = json!({"ran": "fence", "cwd": stood});
+    left_by_a_boot(&skiff, dir.path(), "a1", ("s-arrived", "ARRIV1"), &arrived);
+
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert!(
+        given[0].contains(&stood.display().to_string())
+            && !given[0].contains(&dir.path().join("harbour").display().to_string()),
+        "it is begun where it stood, not in its hold's folder: {:?}",
+        given[0]
+    );
+    assert_eq!(given_after(&given[0], "--session"), "s-arrived");
+}
+
+// And where that folder lies in a tree closed to this node's own
+// account, it is begun nowhere in its place: it waits as closed,
+// and is begun there at the ask after the tree is opened.
+#[tokio::test]
+async fn a_line_that_keeps_no_tree_waits_where_its_sessions_folder_is_closed_to_the_node() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    let top = dir.path().join("trees").join("w-sprout-2");
+    let stood = top.join("src");
+    fs::create_dir_all(&stood).expect("the tree it stood in");
+    let arrived = json!({"ran": "fence", "cwd": stood});
+    left_by_a_boot(&skiff, dir.path(), "a2", ("s-closed", "CLOSD1"), &arrived);
+
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o000)).expect("it is closed");
+    skiff.settle_carries();
+    let again = asked(dir.path(), "a2").await;
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o700)).expect("it is opened");
+    // The system's account enters every folder, so nothing is closed
+    // to a node that runs as it.
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let why = again["why"].as_str().expect("why nothing began is kept");
+    let closed = format!(
+        "skiff{}{}, since its node holds it as account ",
+        enters::CANT_BEGIN_IN,
+        stood.display()
+    );
+    assert!(why.starts_with(&closed), "it is closed to the node: {why}");
+    assert_eq!(again["waits"], json!(1), "it waits to be asked: {why}");
+    let started = dir.path().join("given").exists();
+    assert!(!started, "and nothing is started at home");
+    asked_ago(dir.path(), "a2", 2);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert!(
+        given[0].contains(&stood.display().to_string()),
+        "the look after its wait begins it where it stood: {:?}",
+        given[0]
+    );
+}
+
 // Where the machine cuts no tree now, as one whose declaration
 // can't be read yet, the start is refused and asked again as any
 // refusal that may pass is: begun where it stood, pi would ask

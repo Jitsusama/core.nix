@@ -2,7 +2,10 @@
  * Shedding, at a settle, the temporary folder of a hypha whose session
  * was carried away: the `tmp` right in its scratch, under each root
  * this machine keeps scratches in; and the machine's own record of
- * what its settles took.
+ * what its settles took. Where the machine keeps temporary folders
+ * apart from its scratches (workspace-root.ts), as a cloud room does,
+ * the hypha's own folder there is shed by the same terms, said as a
+ * line of its own kind.
  *
  * A carry never takes that folder and an arrival never lays it: it is
  * made again wherever a session of the hypha runs (scratch-goes.ts).
@@ -50,7 +53,7 @@ import {
 	realpathSync,
 } from "node:fs";
 import { lstat, opendir } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 import { removeNamedIn } from "../files/remove-tree.ts";
 import { thisMachine } from "../machine/machine.ts";
 import { sessionsDir, stateDir } from "../paths.ts";
@@ -61,7 +64,10 @@ import {
 	type SessionRecord,
 	wasLost,
 } from "../quest/sessions/session-registry.ts";
-import { cacheWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
+import {
+	cacheWorkspacesRoot,
+	questTempsRoot,
+} from "../quest/workspace/workspace-root.ts";
 import { isParked } from "../session/park.ts";
 import { writeWhole } from "../write-whole.ts";
 import {
@@ -87,7 +93,8 @@ const BARE = ["HEAD", "objects", "refs"] as const;
 
 /** One line a settle says of a hypha's temporary folder. */
 export interface TempLine {
-	readonly kind: "scratch";
+	/** `temp` of one that lies apart from its scratch. */
+	readonly kind: "scratch" | "temp";
 	/** The temporary folder, whole. */
 	readonly path: string;
 	/** `listed`: it would go, and the machine had named none before it. */
@@ -101,6 +108,8 @@ export interface TempLine {
 export interface TempShed {
 	/** The roots this machine keeps scratches under. */
 	readonly roots: readonly string[];
+	/** The folder temporary folders lie apart under, where they do. */
+	readonly temps?: string;
 	/** The folder of this machine's record of what its settles said and took. */
 	readonly state: string;
 	/** The clock, in milliseconds; this machine's unless a test names one. */
@@ -199,13 +208,22 @@ export function shedsHere(workspaces: string): {
 			);
 		},
 	};
+	const temps = questTempsRoot();
 	return {
 		seated: (hypha, but) => seatedIn(sessionRegistryDir(), hypha, but, seats),
 		temp: {
 			roots: [workspaces, cacheWorkspacesRoot()],
+			...(temps === undefined ? {} : { temps }),
 			state: stateDir("carry-settle"),
 		},
 	};
+}
+
+/** Where a temporary folder lies: the folder it is in, and its one name there. */
+interface Lies {
+	readonly folder: string;
+	readonly name: string;
+	readonly kind: TempLine["kind"];
 }
 
 /** One settle's shedding: the carry it settles, and how it is said. */
@@ -264,6 +282,34 @@ function scratchWithTemp(root: string, hypha: string): string | undefined {
 	if (under === undefined || scratch !== join(under, hypha)) return undefined;
 	const temp = lstatSync(join(scratch, TMP), { throwIfNoEntry: false });
 	return temp?.isDirectory() === true ? scratch : undefined;
+}
+
+/**
+ * The folder temporary folders lie apart under, `temps`, as the disk
+ * names the way to it; nothing where it isn't a folder itself. A link
+ * there is no folder of them, as for what makes one
+ * (sandbox/quest-folders.ts): it leads wherever a command pointed it.
+ */
+export function tempsFolder(temps: string): string | undefined {
+	const above = real(dirname(temps));
+	if (above === undefined) return undefined;
+	const folder = join(above, basename(temps));
+	const found = lstatSync(folder, { throwIfNoEntry: false });
+	return found?.isDirectory() === true ? folder : undefined;
+}
+
+/**
+ * The temporary folder of `hypha` that lies apart under `temps`, by
+ * the folder it lies in as the disk names it; nothing where it is a
+ * link or isn't there.
+ */
+function tempApart(temps: string, hypha: string): Lies | undefined {
+	const folder = tempsFolder(temps);
+	if (folder === undefined) return undefined;
+	const temp = lstatSync(join(folder, hypha), { throwIfNoEntry: false });
+	return temp?.isDirectory() === true
+		? { folder, name: hypha, kind: "temp" }
+		: undefined;
 }
 
 /**
@@ -394,20 +440,20 @@ function said(pass: Pass, hypha: string, line: TempLine | object): boolean {
 }
 
 /**
- * Sheds one temporary folder, or says why it stays; answers whether
+ * Sheds the one temporary folder that `lies`, or says why it stays; answers whether
  * it was named as the machine's first that would go. `kept` names a
  * tree the settle kept, with which it stays whatever else holds.
  */
 async function shedOne(
 	pass: Pass,
-	scratch: string,
+	lies: Lies,
 	kept: string | undefined,
 ): Promise<boolean> {
 	const { at, dones } = pass;
 	const [done] = dones;
 	if (done === undefined) return false;
-	const temp = join(scratch, TMP);
-	const line = { kind: "scratch", path: temp } as const;
+	const temp = join(lies.folder, lies.name);
+	const line = { kind: lies.kind, path: temp } as const;
 	const stays = (why: string): boolean => {
 		said(pass, done.quest, { ...line, did: "stays", why });
 		return false;
@@ -452,18 +498,18 @@ async function shedOne(
 		});
 		return true;
 	}
-	const held = heldFolder(scratch);
-	if (held === undefined) return stays(`${scratch} ${NOT_HELD}.`);
+	const held = heldFolder(lies.folder);
+	if (held === undefined) return stays(`${lies.folder} ${NOT_HELD}.`);
 	try {
 		if (!said(pass, done.quest, { path: temp, did: "going", ...looked })) {
 			return stays(
 				"It couldn't be written down in this machine's record before it goes, so it stays.",
 			);
 		}
-		removeNamedIn(held.at, TMP);
+		removeNamedIn(held.at, lies.name);
 	} catch (error) {
 		return stays(
-			`It wouldn't go whole, and part of it may be gone: ${saidOfHeld(held, scratch, error)}`,
+			`It wouldn't go whole, and part of it may be gone: ${saidOfHeld(held, lies.folder, error)}`,
 		);
 	} finally {
 		held.close();
@@ -496,8 +542,12 @@ export async function shedTemp(at: Shedding, kept?: string): Promise<void> {
 			const scratch = scratchWithTemp(root, done.quest);
 			if (scratch === undefined || seen.has(scratch)) continue;
 			seen.add(scratch);
-			if (await shedOne(pass, scratch, kept)) named = true;
+			const lies = { folder: scratch, name: TMP, kind: "scratch" } as const;
+			if (await shedOne(pass, lies, kept)) named = true;
 		}
+		const apart =
+			at.temps === undefined ? undefined : tempApart(at.temps, done.quest);
+		if (apart !== undefined && (await shedOne(pass, apart, kept))) named = true;
 		if (named) {
 			mkdirSync(at.state, { recursive: true });
 			writeWhole(listedMark(at.state), `${new Date(now()).toISOString()}\n`);

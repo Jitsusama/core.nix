@@ -483,6 +483,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-lays-a-commit" ../../modules/mycelium-repositories/lays-a-commit.sh
             { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
+        mycelium-tells-moved = script "mycelium-tells-moved" ../../modules/mycelium/tells/moved.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
         mycelium-tells-unlisted =
           script "mycelium-tells-unlisted" ../../modules/mycelium/tells/unlisted.sh
@@ -616,6 +617,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         google-rows = google;
         google-senses = google;
         guide = pkgs.callPackage ../../modules/guide/package.nix { };
+        hardware-report = pkgs.callPackage ../../modules/hardware-report/package.nix { };
         health = pkgs.callPackage ../../modules/health/package.nix { };
         hibernate-unlock = pkgs.callPackage ../../modules/hibernate/unlock/package.nix { };
         house-report = pkgs.callPackage ../../modules/house-report/package.nix { };

@@ -507,7 +507,7 @@ export function recordSince(
  * The realm this account's node settled its record for, as the node
  * keeps it beside the record, or undefined where it says none.
  */
-function nodesRealm(): string | undefined {
+export function nodesRealm(): string | undefined {
 	try {
 		const said = readFileSync(join(dirname(recordPath()), "realm"), "utf8");
 		return said.trim() || undefined;

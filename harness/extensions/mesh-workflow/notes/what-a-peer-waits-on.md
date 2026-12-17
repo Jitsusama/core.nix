@@ -110,12 +110,12 @@ which cell asked, by the address the spawning session signs with.
 Only the mesh knows that address, so the spawn asks for it
 (`session:signing-ask:v1`, see `lib/internal/session/signing.ts`)
 and the mesh says its peer's, read afresh, before the ask returns:
-its quest's while it holds it, and its own where another live
-session of the quest does.
+its hypha's while it holds it, and its own where another live
+session of the hypha does.
 
 What a session lands is its status, so presence keeps it
 rather than leaving it to be sent. Each change merged through
-`review_offer merge` and each plan item ticked with `quest tick`
+`review_offer merge` and each plan item ticked with `hypha tick`
 is said over the bus (`session:landed:v1`, see
 `lib/internal/session/landings.ts`), and presence carries the
 newest five from the last day as `landings`:
@@ -133,11 +133,7 @@ change's web page, since `ref` drops its owner. A ref landing again takes
 the earlier one's place, and an unticked plan item is taken back
 (`session:unlanded:v1`). Landings are read back from the
 session's own presence at start, and from the one it rolled over
-from, so they outlast a reload and a rollover. An fyi to the
-session heading an orchestration that names one of its sender's
-landings, by `#number`, `PR number` or the document's id, reaches
-it as a glance unless it answers that session: the orchestrator
-can read it in presence instead.
+from, so they outlast a reload and a rollover.
 
 A change merged is also told, once, by the mesh itself, to its
 repository's network: `agentic-harness.pi#920` goes to
@@ -151,3 +147,13 @@ rather than an orchestrator above them all; the person reads it
 in the launcher's Landed. A ref already in presence tells nobody
 again, a landing said before the peer starts is kept but not
 told, and a plan item ticked tells nobody.
+
+A quest that has spent past a bar with nothing of it on a machine
+the person works at is told too, once a bar, to the quest's own
+web: the one line the spend ledger's extension read
+(`lib/mesh/past-the-bar.ts`) goes as an fyi to the session's
+`#quest/` group, which reaches the sessions on that quest and the
+quests under it on any machine, and nobody wider. It says the mesh read it and
+the session did not write it, starts no turn, and goes neither to
+the person nor to an orchestrator. A session on no quest tells
+nobody.

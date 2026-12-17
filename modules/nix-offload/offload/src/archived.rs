@@ -22,8 +22,13 @@
 //! and a line refused is named by its number, never quoted, so a session
 //! can't have a file it can't read shown back to it.
 //!
-//! A replay's merge is made in such a repository too (`archived/apart.rs`),
-//! since a merge in the tree's own runs the merge driver the two pick.
+//! The tree's files are read through one (`archived/files.rs`), for each
+//! caller that asks what changed in them. A replay's merge is made in one
+//! of its own (`archived/apart.rs`), since a merge in the tree's own runs
+//! the merge driver the two pick; that one alone writes among the tree's
+//! objects, the merged tree and the commit made of it. `ask` fetches
+//! origin's main into one more (`archived/history.rs`), since a fetch in
+//! the tree's own reaches the remote by what its config names.
 //!
 //! Each run packs in a folder of its own in the scratch, made afresh and
 //! locked for as long as its process lives, so a run in another fence,
@@ -45,6 +50,10 @@ use crate::there;
 /// November), and a large repository's whole HEAD can be far past it,
 /// where the part a run reads was about 50 MB.
 pub const LARGEST: u64 = 1_000_000_000;
+
+/// The empty tree's name where a repository names its objects by SHA-256;
+/// [`there::EMPTY_TREE`] is its name by SHA-1.
+const EMPTY_TREE_SHA256: &str = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
 
 /// The largest sparse file read, far past any cone mode writes, so a
 /// session can't have a run read a large file in its place.
@@ -151,77 +160,7 @@ fn pack(
 /// info/attributes name, as the person, outside the fence of the session
 /// that wrote them.
 pub fn unchanged(top: &Path, head: &str, scratch: &Path) -> Result<bool, String> {
-    let run = Run::new(scratch)?;
-    let unchanged = diffed(top, head, &run);
-    run.gone();
-    unchanged
-}
-
-/// [`unchanged`], in `run`'s folder.
-fn diffed(top: &Path, head: &str, run: &Run) -> Result<bool, String> {
-    let borrowed =
-        Borrowed::new(top, run).ok_or("couldn't borrow its objects to read its changes")?;
-    let own = in_git_dir(top, None, "index")
-        .map_err(|error| format!("has no index to read its changes by: {error}"))?;
-    let index = run.dir.join("index");
-    copied(own, &index).map_err(|error| format!("couldn't copy its index: {error}"))?;
-    // A split index keeps most of its entries in a shared file beside it,
-    // which git looks for beside the index it's given too.
-    for shared in shared_indexes(top) {
-        in_git_dir(top, None, &shared)
-            .and_then(|file| copied(file, &run.dir.join(&shared)))
-            .map_err(|error| format!("couldn't copy its split index's {shared}: {error}"))?;
-    }
-    // Without the tree's cones and sparse settings, git expands a sparse
-    // index to every file of HEAD before it diffs, reading each tree
-    // outside the cones: in a large repository that's minutes and
-    // gigabytes. Cone mode's own file names folders alone, and nothing in
-    // it runs. Whether the index is kept sparse is the tree's own say,
-    // since git can't make a split index sparse.
-    let mut sparse: Vec<&str> = Vec::new();
-    if cones(top)?.is_some() {
-        let text =
-            sparse_file(top).map_err(|why| format!("is sparse, but its sparse file {why}"))?;
-        let info = borrowed.dir.join("info");
-        fs::create_dir_all(&info)
-            .and_then(|()| fs::write(info.join("sparse-checkout"), text))
-            .map_err(|error| format!("couldn't copy its sparse file: {error}"))?;
-        sparse = vec![
-            "-c",
-            "core.sparseCheckout=true",
-            "-c",
-            "core.sparseCheckoutCone=true",
-            "-c",
-            if setting(top, "index.sparse")? {
-                "index.sparse=true"
-            } else {
-                "index.sparse=false"
-            },
-        ];
-    }
-    let diffed = borrowed
-        .git()
-        .args(&sparse)
-        .current_dir(top)
-        .env("GIT_WORK_TREE", top)
-        .env("GIT_INDEX_FILE", &index)
-        .env("GIT_ATTR_SOURCE", there::EMPTY_TREE)
-        .args([
-            "-c",
-            "diff.ignoreSubmodules=all",
-            "diff",
-            "--quiet",
-            "--no-ext-diff",
-            "--no-textconv",
-            head,
-            "--",
-        ])
-        .status();
-    match diffed.map(|status| status.code()) {
-        Ok(Some(0)) => Ok(true),
-        Ok(Some(1)) => Ok(false),
-        _ => Err("couldn't tell whether it has changes".to_owned()),
-    }
+    Files::new(top, scratch)?.unchanged(head)
 }
 
 /// The file `name` in the git tree `top`'s own git folder, or in its
@@ -237,6 +176,12 @@ fn in_git_dir(top: &Path, within: Option<&str>, name: &str) -> io::Result<fs::Fi
         || PathBuf::from(&dir),
         |within| Path::new(&dir).join(within),
     );
+    opened(&dir, name)
+}
+
+/// The file `name` in the folder `dir`, opened without following a link
+/// at the last part of either.
+fn opened(dir: &Path, name: &str) -> io::Result<fs::File> {
     let dir = fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_DIRECTORY)
@@ -661,6 +606,9 @@ struct Borrowed {
     dir: PathBuf,
     /// The tree's own objects, which it borrows.
     objects: PathBuf,
+    /// The empty tree, as the tree's objects are named: given as where
+    /// git reads attributes from, it reads none.
+    empty: &'static str,
 }
 
 impl Borrowed {
@@ -684,7 +632,16 @@ impl Borrowed {
         let objects = Path::new(&common).join("objects");
         let borrows = fs::create_dir_all(&info)
             .and_then(|()| fs::write(info.join("alternates"), format!("{}\n", objects.display())));
-        let borrowed = Self { dir, objects };
+        let empty = if format == "sha256" {
+            EMPTY_TREE_SHA256
+        } else {
+            there::EMPTY_TREE
+        };
+        let borrowed = Self {
+            dir,
+            objects,
+            empty,
+        };
         borrows.is_ok().then_some(borrowed)
     }
 
@@ -726,6 +683,32 @@ impl Drop for Borrowed {
     }
 }
 
+/// A run's folder in the scratch and the repository in it that borrows
+/// a tree's objects; the folder is gone when this is dropped.
+struct Borrowing {
+    borrowed: Borrowed,
+    run: Run,
+}
+
+impl Borrowing {
+    /// One for the git tree `top`, in a folder of its own in `scratch`,
+    /// or why not, as the objects that couldn't be lent `to` something.
+    fn new(top: &Path, scratch: &Path, to: &str) -> Result<Self, String> {
+        let run = Run::new(scratch)?;
+        let Some(borrowed) = Borrowed::new(top, &run) else {
+            run.gone();
+            return Err(format!("couldn't lend its objects to {to}"));
+        };
+        Ok(Self { borrowed, run })
+    }
+}
+
+impl Drop for Borrowing {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.run.dir);
+    }
+}
+
 /// git told of no config, attributes, hook, replaced object or other
 /// repository but what it's given, whatever the caller's environment says.
 fn clean() -> Command {
@@ -757,7 +740,11 @@ fn clean() -> Command {
 }
 
 mod apart;
+mod files;
+mod history;
 pub use apart::Apart;
+pub use files::Files;
+pub use history::History;
 
 #[cfg(test)]
 mod tests;

@@ -227,7 +227,7 @@ impl Exchange {
         let kept = kept.map_or_else(String::new, |aside| aside.display().to_string());
         said!(
             "removed {} {files} of {id} here, under {}{more}, as {}, {}, removed {them} where \
-             a session of the quest lives and only workers given the quest ever changed \
+             a session of the hypha lives and only workers given the hypha ever changed \
              {them}; {each} kept under {kept}",
             gone.files,
             named.join(", "),
@@ -247,8 +247,8 @@ impl Exchange {
         said!(
             "left {} of {} here though {}, {}, removed it there: a worker's removal is taken \
              only of a file of the record, its README apart, that only workers given the \
-             quest ever changed, removed as this machine holds it, where a session of the \
-             quest lives; said once on this link of this quest",
+             hypha ever changed, removed as this machine holds it, where a session of the \
+             hypha lives; said once on this link of this hypha",
             crate::declared::controls_escaped(key),
             crate::declared::controls_escaped(id),
             self.other,

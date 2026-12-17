@@ -14,7 +14,7 @@ and `passes.ts`, which keeps each pass that session began, so a case
 waits for the pass to end. The tests of pausing share
 `pausing.ts`: a session on a host that records what pausing did to
 it and told it. The tests of a steered session's carry share
-`carrying.ts`: a session as its carry reads it, the quest it is
+`carrying.ts`: a session as its carry reads it, the hypha it is
 loaded on, and one holding a snapshot whose checkout is gone; and
 `carrying-start.ts`, for the checkout such a session was started in:
 its arrival on another machine, what must have come with it, and what
@@ -25,4 +25,7 @@ what a node bears out share `daemon.ts`: a node's daemon socket that
 lists the sessions and serves the messages a test gives it, and the
 name a test's machine goes by, as its node records it. The tests of
 `mesh_sprout`'s answer share `sprout.ts`: a runner that answers what a
-case gives it, what a node answers a start, and who asks.
+case gives it, what a node answers a start, and who asks. The tests
+of a carry a machine's node chose share `viewed.ts`: a session a
+window views, the inbox its steers are written into, and why it
+refused.

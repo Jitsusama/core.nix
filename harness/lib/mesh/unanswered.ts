@@ -48,10 +48,6 @@
  * named only while its last such line is under half an hour old, so
  * one that wrote a line and then hung is back among the silent, and
  * neither a proposal nor a line the mesh sent in its name is one.
- *
- * An orchestrator sees only those of its own orchestration
- * ({@link withinOrchestration}), since the rest of the mesh is not its
- * to unstick.
  */
 
 import { sessionAddress } from "./address.ts";
@@ -159,21 +155,6 @@ export function waitsInSilence(
 ): boolean {
 	return open.waitingOn.some(
 		(address) => present.has(address) && !open.written?.includes(address),
-	);
-}
-
-/**
- * The open questions that concern an orchestration: asked by one of its
- * sessions, or waiting on one. `members` holds every address they go by.
- */
-export function withinOrchestration(
-	open: readonly Open[],
-	members: ReadonlySet<string>,
-): Open[] {
-	return open.filter(
-		({ message, waitingOn }) =>
-			members.has(message.from) ||
-			waitingOn.some((address) => members.has(address)),
 	);
 }
 

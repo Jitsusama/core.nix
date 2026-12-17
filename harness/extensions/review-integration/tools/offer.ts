@@ -64,12 +64,12 @@ import {
 	whyKeptOn,
 } from "./change-size.ts";
 import {
+	checkoutEnds,
 	proposalSize,
 	proposingElsewhere,
-	withCheckoutEnds,
 } from "./offer-checkout.ts";
 import { endClosedBranchOf, restoreBranchOf } from "./offer-close.ts";
-import { edit } from "./offer-edit.ts";
+import { edit, judgedRevision } from "./offer-edit.ts";
 import {
 	cautioned,
 	closePanel,
@@ -291,13 +291,12 @@ async function offered(
 			}
 		}
 
-		bound = await boundFor(
-			pi,
+		const ends =
 			params.action === "propose"
-				? await withCheckoutEnds(params, sessionCwd(ctx))
-				: params,
-			sessionCwd(ctx),
-		);
+				? await checkoutEnds(params, sessionCwd(ctx))
+				: { params };
+		if (ends.unread !== undefined) return refuse(ends.unread);
+		bound = await boundFor(pi, ends.params, sessionCwd(ctx));
 		const authoring = bound.provider.authoring;
 
 		// Proposing takes its repo from the checkout whenever the call
@@ -458,8 +457,7 @@ async function offered(
 				}
 				const next = revised(current.body, revising);
 				if ("refusal" in next) return refuse(next.refusal);
-				const complaint = proposalComplaint(
-					undefined,
+				const judged = judgedRevision(
 					next.body,
 					usesDepth(next.body, PR_SHAPE)
 						? await hostedSize(
@@ -469,16 +467,18 @@ async function offered(
 							)
 						: undefined,
 				);
-				if (complaint) {
+				if ("complaint" in judged) {
+					const { complaint } = judged;
 					return refuse(
 						sayRefusal(sessionKeyOf(ctx), complaint, undefined, next.body),
 					);
 				}
+				if (judged.said !== undefined) mended.said = judged.said;
 				return edit(
 					ctx,
 					change,
 					authoring,
-					{ ...params, body: next.body },
+					{ ...params, body: judged.body },
 					caution,
 				);
 			}

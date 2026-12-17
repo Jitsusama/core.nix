@@ -67,6 +67,9 @@ pub(in crate::link) struct ForNode {
     /// ended: its asking of its own node, and what the other end
     /// tells.
     pub(in crate::link) ended: super::relayed_ends::Ends,
+    /// What this end holds of naming to the other end the sessions
+    /// this machine's viewers show.
+    pub(in crate::link) naming: crate::link::presence::told::shown::Naming,
 }
 
 /// What [`ForNode`] gives, as what hands it to the node reads it.
@@ -93,6 +96,7 @@ pub(in crate::link) fn for_node() -> (ForNode, FromEnd) {
         dialled: false,
         arranged,
         ended: super::relayed_ends::Ends::default(),
+        naming: crate::link::presence::told::shown::Naming::default(),
     };
     let from_end = FromEnd {
         hands: handed,

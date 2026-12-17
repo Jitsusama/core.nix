@@ -99,7 +99,7 @@ would miss what another binds over it.
   otherwise than the disk spells it, as a Mac's volume lets it be
   (`fence-hidden-rows.ts` holds a row against the disk), where a row
   is, or lies above, a place the fence lays itself (an entry it keeps
-  read-only, its commands' own folder, the quests' scratch and shared
+  read-only, its commands' own folder, the hyphae's scratch and shared
   folders or the work broker's trees), which the fence would empty
   after laying it (`fence-hidden-broad.ts`: by the names alone, past
   no link but the home's own), or where the
@@ -119,11 +119,11 @@ would miss what another binds over it.
   what a command made or moved meanwhile, and its rows are that
   command's own. The preflight's check of the hidden files says
   how many of the machine's rows it read and from which file, and
-  `quest config` says the same without a fence laid; each names by
+  `hypha config` says the same without a fence laid; each names by
   its number a row whose place holds nothing, since a row naming the
   wrong place is read and laid as any other and probed by nothing,
   and apart from those a row whose place couldn't be looked in
-  (`rowsFound` in `fence-hidden-rows.ts`). `quest config` says which
+  (`rowsFound` in `fence-hidden-rows.ts`). `hypha config` says which
   hold something to a session outside the fence alone, since the
   fence keeps that from a fenced one. A
   folder row's place not there yet is made before the fence where a
@@ -172,7 +172,7 @@ would miss what another binds over it.
   fence refused it something not git's: a pass kept, or a write
   outside what the session holds, each one counted.
 - **`fence-direnv.ts`**: direnv inside the fence, which trusts the
-  work trees and quests' scratch folders through settings of its own,
+  work trees and hyphae's scratch folders through settings of its own,
   never the person's allow list, and the route a refused `.envrc`
   is told.
 - **`fence-broker-trees.ts`**: the work tool's trees read-only
@@ -309,7 +309,8 @@ would miss what another binds over it.
   kept, not one another pi was started with.
 - **`fence-home-clones.ts`**: the clones programs keep in the home
   folder's state and data (`~/.local/state`, `~/.local/share`), found
-  by a walk three levels down each time a fence is laid, whose
+  by a walk three levels down each time a fence is laid, and Nix's
+  store of fetched sources by its name in the cache, whose
   settings, hooks and `info` the fence keeps read-only to commands and
   to pi's file tools, the tree and what a commit writes left writable:
   a unit of the person's runs git there later, outside every fence. A
@@ -344,19 +345,19 @@ would miss what another binds over it.
   never a link or a folder another account left taken for pi's own.
 - **`fence-npmrc.ts`**: the copy of `~/.npmrc` the fence binds over it,
   every line but its registry tokens'.
-- **`fence-quest-locks.ts`**: the quest lock folder bound back writable
+- **`fence-quest-locks.ts`**: the hypha lock folder bound back writable
   into the emptied runtime folder, only where it is a folder of the
   person's alone, so a fenced writer and one outside take one lock; an
-  empty file in its place otherwise, so a fenced writer writes no quest.
-- **`fence-quest-temp.ts`**: the session's own quest's `TMPDIR` link,
+  empty file in its place otherwise, so a fenced writer writes no hypha.
+- **`fence-quest-temp.ts`**: the session's own hypha's `TMPDIR` link,
   made alone in the emptied runtime folder, and a path through it read
   as the scratch it leads to when pi's file tools write, or as the
-  quest's temporary folder where those lie apart from the scratches.
+  hypha's temporary folder where those lie apart from the scratches.
 - **`fence-ssh.ts`**: the copy of the system's SSH settings the fence
   binds over them, each included file written in, since ssh inside
   refuses root's files as nobody's.
 - **`fence-stage.ts`**: which pis the fence takes by default in its
-  first stage (subagents, fresh `quest spawn` sessions and those listed
+  first stage (subagents, fresh `hypha inoculate` sessions and those listed
   by hand, under pi's state, `scripts/fence-stage.ts`, and once its
   `everyone-joins` file is written, every background host conversation
   too), and how
@@ -364,7 +365,7 @@ would miss what another binds over it.
   unknown value reads as the fence, saying so once.
 - **`fence-declaration.ts`**: the fence a spawned session tells
   mycelium's node it runs in: the spawn's own word, `fence` or
-  `strict`, then its quest's, with a word that names neither refused
+  `strict`, then its hypha's, with a word that names neither refused
   rather than read as a fence. The two tests a fence passes are said
   word for word. One nobody declared tells the node, from `default`,
   what it truly runs: strict under a strict parent, which its child

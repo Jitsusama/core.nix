@@ -2,6 +2,9 @@ use super::*;
 
 use std::process::Command;
 
+mod apart;
+mod listed;
+
 /// A git tree of the test's own, whose commits it makes by name.
 struct Tree {
     folder: tempfile::TempDir,
@@ -9,10 +12,16 @@ struct Tree {
 
 impl Tree {
     fn new() -> Self {
+        Self::of("sha1")
+    }
+
+    /// One whose objects are named by `format`'s hashes.
+    fn of(format: &str) -> Self {
         let tree = Self {
             folder: tempfile::tempdir().expect("no folder for a tree"),
         };
-        tree.said(&["init", "-q", "-b", "main"]);
+        let format = format!("--object-format={format}");
+        tree.said(&["init", "-q", "-b", "main", &format]);
         tree
     }
 
@@ -53,51 +62,6 @@ impl Tree {
         self.said(&["add", file]);
         self.said(&["commit", "-q", "-m", subject]);
         self.said(&["rev-parse", "HEAD"])
-    }
-
-    /// `commit` again with a signature in its header, as a forge signs
-    /// main's merges, and as a session can write one: its id.
-    fn signed(&self, commit: &str) -> String {
-        let whole = self.said(&["cat-file", "commit", commit]);
-        let (header, message) = whole.split_once("\n\n").expect("a commit with no message");
-        let file = self.top().join(".git/signed");
-        fs::write(
-            &file,
-            format!(
-                "{header}\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQEzBAABCAAdFiEE\n \
-                 -----END PGP SIGNATURE-----\n\n{message}\n"
-            ),
-        )
-        .expect("the signed commit wasn't written");
-        self.said(&["hash-object", "-t", "commit", "-w", ".git/signed"])
-    }
-
-    /// Have the tree's config and attributes, which a fenced session can
-    /// write, name a program that leaves `ran` for everything git starts
-    /// of a merge or of a commit it reads: a merge driver and a filter for
-    /// every file, by the attributes of its git folder and of its files,
-    /// and the program that checks a signature.
-    fn plants(&self, ran: &Path) {
-        let program = ran.with_extension("sh");
-        crate::testing::executable(&program, &format!("#!/bin/sh\ntouch {}\n", ran.display()));
-        let program = program.to_string_lossy();
-        for (key, value) in [
-            ("merge.planted.driver", &*program),
-            ("merge.renormalize", "true"),
-            ("filter.planted.clean", &*program),
-            ("filter.planted.smudge", &*program),
-            ("log.showSignature", "true"),
-            ("gpg.program", &*program),
-        ] {
-            self.said(&["config", key, value]);
-        }
-        for attributes in [".git/info/attributes", ".gitattributes"] {
-            fs::write(
-                self.top().join(attributes),
-                "* merge=planted filter=planted\n",
-            )
-            .expect("the attributes weren't written");
-        }
     }
 }
 
@@ -232,6 +196,21 @@ fn a_change_isnt_checked_where_main_moved_beside_it() {
             None,
             "main moved only what the change doesn't reach"
         );
+        // 17 December: a module listed on main, in a list of its own
+        // file, with the module's folder.
+        assert_eq!(
+            refusal(
+                &[
+                    "home-modules.nix".to_owned(),
+                    "modules/two/home.nix".to_owned()
+                ],
+                &change,
+                forward,
+                &none
+            ),
+            None,
+            "a module main listed, which the change doesn't touch, sent it to its own base"
+        );
     }
 }
 
@@ -263,6 +242,36 @@ fn a_change_is_checked_where_main_moved_its_own_files_as_ready_takes() {
             "refused over {file}, whose lines ready reads apart"
         );
     }
+    // A change listing a module of its own in each list, where main
+    // listed another in one: only a list the change touches is beside
+    // it, so each is asked of a change that touches it.
+    let lists = [
+        "darwin-modules.nix",
+        "home-modules.nix",
+        "nixos-modules.nix",
+    ];
+    let listing: Vec<String> = lists
+        .iter()
+        .chain(&["modules/one/home.nix"])
+        .map(|file| (*file).to_owned())
+        .collect();
+    for file in lists {
+        assert_eq!(
+            refusal(&[file.to_owned()], &listing, false, &none),
+            None,
+            "refused over {file}, a list of modules ready reads apart"
+        );
+    }
+    assert!(
+        refusal(
+            &["README.md".to_owned()],
+            &["README.md".to_owned()],
+            false,
+            &none
+        )
+        .is_some(),
+        "replayed back over a file at the top both moved, which ready reads whole"
+    );
     assert!(
         refusal(&["modules/one/a".to_owned()], &change, false, &none).is_some(),
         "replayed back over main moving its own code, where ready refuses the pass"
@@ -558,67 +567,4 @@ fn a_commit_that_doesnt_apply_isnt_replayed() {
     );
     let left = fs::read_dir(scratch.path()).expect("no scratch").count();
     assert_eq!(left, 0, "a replay that was refused left its repository");
-}
-
-// A fenced session can write its tree's config and attributes, and a gate
-// kept to the lent builders still replays its change. The merge git made
-// in the tree's own repository ran the merge driver they named for a file
-// both main and the change moved, and with `merge.renormalize` their
-// filters, as the person, outside the fence of the session that wrote
-// them.
-#[test]
-fn a_replay_runs_nothing_the_repository_says_of_a_merge() {
-    let tree = Tree::new();
-    let folder = tempfile::tempdir().expect("no folder");
-    let ran = folder.path().join("ran");
-    let lines = "1\n2\n3\n4\n5\n6\n7\n8\n";
-    let base = tree.wrote("modules/one/a", lines, "start");
-    tree.said(&["checkout", "-q", "-b", "change"]);
-    let head = tree.wrote("modules/one/a", &lines.replace('1', "one"), "change one");
-    let head = tree.signed(&head);
-    tree.said(&["checkout", "-q", "main"]);
-    let kept_head = tree.wrote("modules/one/a", &lines.replace('8', "eight"), "main moves");
-    tree.plants(&ran);
-    let replay = replayed(
-        tree.top(),
-        &base,
-        &head,
-        "main",
-        &kept(&[&kept_head]),
-        &folder.path().join("scratch"),
-    )
-    .expect("the replay was refused")
-    .expect("nothing was replayed");
-    assert!(!ran.exists(), "a program of the repository's ran");
-    assert_eq!(
-        tree.said(&[
-            "cat-file",
-            "-p",
-            &format!("{}:modules/one/a", replay.commit)
-        ]),
-        lines.replace('1', "one").replace('8', "eight").trim(),
-        "the file both moved isn't git's own merge of the two"
-    );
-}
-
-// git checks a commit's signature, as it shows or lists one, with the
-// program its config names, where that config asks every signature shown;
-// a forge signs main's merges, and a session can write a signed commit.
-#[test]
-fn reading_mains_commits_runs_nothing_the_repository_says() {
-    let tree = Tree::new();
-    let folder = tempfile::tempdir().expect("no folder");
-    let ran = folder.path().join("ran");
-    tree.wrote("modules/one/a", "one\n", "start");
-    let landed = tree.wrote("modules/two/b", "two\n", "landed");
-    let landed = tree.signed(&landed);
-    tree.said(&["update-ref", "refs/heads/main", &landed]);
-    let evaluated = tree.said(&["rev-parse", "HEAD^{tree}"]);
-    tree.plants(&ran);
-    assert_eq!(
-        kept_by_tree(tree.top(), &landed, "main", &kept(&[&evaluated])),
-        kept(&[&landed]),
-        "a signed commit of main's holding the kept tree wasn't found"
-    );
-    assert!(!ran.exists(), "a program of the repository's ran");
 }

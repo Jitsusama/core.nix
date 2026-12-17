@@ -1,0 +1,44 @@
+# Keep What He Types While a Session Is Waited For: pull request 12369 of this repository, as a session is asked for it.
+from = "Pull request 12369 of Jitsusama/core.nix, merged as a93e7993f5; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/portal/` (the portal: Joel's terminal window onto his sessions, in Rust). From `modules/portal/`, `cargo test --offline --lib` builds in about two minutes and runs the library's tests in under one; `cargo test --offline --lib -- window::tests::<module>` runs a part.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Keep What He Types While a Session Is Waited For
+
+## Problem
+
+A session that takes up newer tools is gone for seconds, and its window waits up to a minute for it to begin again. No join runs in that wait, so every key he typed to the session went nowhere: the line said `nothing sent`, and he typed it again once the session was back. It looks like a small loss; it is one he meets while his hands are on the keys, because a session reloads under him as he types to it. Nothing he types should be lost.
+
+## Solution
+
+When he types to the session shown while it is waited for unasked, the wait keeps the bytes, 1024 at most, and the line says `kept to send` before what it says of the wait. Once a join made again shows something they are sent in his order, at his next key or within a second. They are sent then rather than when the join is made, because a join that shows nothing may be a way that hung and would swallow them.
+
+- **Past 1024 bytes** a piece is said to go nowhere as before, and so is each piece after it until what was kept is sent, so nothing sent is missing its middle.
+- **A wait that ends with no such join** says `nothing kept was sent` on the line of the turn, and the journal is told how many bytes and never which.
+- **A wait he left for another buffer** is over with none sent, and only the journal is told.
+- **A session he asked for again** keeps nothing, and puts and pastes in a wait still go nowhere, each said as before.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/portal/src/window/tests/naming/lost.rs`, `modules/portal/src/window/tests/naming/lost/kept.rs`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

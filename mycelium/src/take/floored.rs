@@ -85,30 +85,69 @@ pub fn of(kind: super::Kind) -> &'static Floor {
 /// the harness at `path` is held against: none where there is no
 /// profile, as on a machine that never took a harness, which has none
 /// to go back from. Pi's profile is read alike, `thing` saying which a
-/// refusal names.
+/// refusal names. None too where its links end at an entry of `store`
+/// that is there no more ([`swept_from`]), which the log says: nix's
+/// collector swept a harness its unit had just taken, and a machine
+/// held to a build it can't read would take no other until a hand had
+/// the store fetch the lost one back.
 ///
 /// # Errors
 ///
-/// When there is a profile and what it names can't be found, so nothing
-/// says what the take would go back from.
-pub fn named_by(profile: &Path, path: &Path, thing: &str) -> Result<Option<PathBuf>, String> {
+/// When there is a profile and what it names can't be found any other
+/// way, so nothing says what the take would go back from.
+pub fn named_by(
+    profile: &Path,
+    store: &Path,
+    path: &Path,
+    thing: &str,
+) -> Result<Option<PathBuf>, String> {
     let absent = |error: &std::io::Error| error.kind() == ErrorKind::NotFound;
-    match std::fs::canonicalize(profile) {
-        Ok(named) => Ok(Some(named)),
+    let error = match std::fs::canonicalize(profile) {
+        Ok(named) => return Ok(Some(named)),
         Err(_)
             if profile
                 .symlink_metadata()
                 .is_err_and(|error| absent(&error)) =>
         {
+            return Ok(None);
+        }
+        Err(error) => error,
+    };
+    match swept_from(store, profile) {
+        Some(gone) => {
+            said!(
+                "mycelium: {} names {}, a build the store holds no more, so {} is held \
+                 against no {thing} before it",
+                profile.display(),
+                gone.display(),
+                path.display()
+            );
             Ok(None)
         }
-        Err(error) => Err(format!(
+        None => Err(format!(
             "{} names a {thing} that can't be found ({error}), so {} can't be held against \
              it and isn't taken",
             profile.display(),
             path.display()
         )),
     }
+}
+
+/// The entry of `store` that the links of `profile` end at, where it
+/// is there no more: none where they end anywhere else, as at a link
+/// of the profile's that is missing, or lead round to one already
+/// followed.
+fn swept_from(store: &Path, profile: &Path) -> Option<PathBuf> {
+    let (mut at, mut followed) = (profile.to_owned(), Vec::new());
+    while let Ok(names) = std::fs::read_link(&at) {
+        if followed.contains(&at) {
+            return None;
+        }
+        let next = at.parent()?.join(names);
+        followed.push(std::mem::replace(&mut at, next));
+    }
+    let gone = (at.symlink_metadata()).is_err_and(|error| error.kind() == ErrorKind::NotFound);
+    (gone && super::checked(store, &at).is_ok()).then_some(at)
 }
 
 /// The revision the build `given`'s node runs says of itself, which a

@@ -25,6 +25,7 @@ import { keepOfCommit } from "../../../lib/mesh/looks/trunk-held.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import {
 	type OwnRecordPlaces,
+	ownLeft,
 	ownMission,
 	ownRecordCounted,
 	putHereUnanswered,
@@ -393,6 +394,17 @@ describe("how far a quest's landings came", () => {
 		});
 	});
 
+	// The seal counts five kinds open, and what a session leaves as it
+	// ends unfinished is said by the same count.
+	it("says what a session ending unfinished leaves merged and on no machine held against, and nothing of it where none is held against", () => {
+		const id = landedTwice();
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON - 2 * HOUR, NOON);
+		const reach = { trunkHeld: held(), built: [machine("kestrel", KESTREL)] };
+
+		expect(ownLeft(places(), id, reach).open.undelivered).toBe(1);
+		expect(ownLeft(places(), id).open).not.toHaveProperty("undelivered");
+	});
+
 	it("counts every landing as not known, names no machine and counts none open, where nothing is held against or no machine says its build", () => {
 		const id = landedTwice();
 		keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);
@@ -442,6 +454,42 @@ describe("how far a quest's landings came", () => {
 			machines: { read: [], unknown: ["kestrel", "osprey"] },
 			open: 2,
 		});
+	});
+
+	// A session read its own change to the harness as «merged and not
+	// reached» while it ran that very change.
+	it("counts a change to the harness alone by the code a machine's living sessions run, and as not known where none says any", () => {
+		const id = quest("QEST-20261215-ABC123", { asker: "person" });
+		proposed(id, pull(1), {
+			state: "merged",
+			onTrunk: true,
+			base: "main",
+			mergedAt: NOON - HOUR,
+			moves: "code",
+		});
+		const code = "3".repeat(40);
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON - 4 * HOUR, NOON);
+		keepOfCommit(held(), code, WIDGETS, NOON, NOON);
+		const running = {
+			...machine("kestrel", KESTREL),
+			code: [{ commit: code, loaded: NOON }],
+		};
+
+		expect(
+			[against(id, running), against(id, machine("kestrel", KESTREL))],
+			"with a living session running it, and with none saying its code, which is open as the seal holds on it",
+		).toEqual([
+			{
+				landed: { reached: 1, mergedOnly: 0, unknown: 0 },
+				machines: { read: ["kestrel"], unknown: [] },
+				open: 0,
+			},
+			{
+				landed: { reached: 0, mergedOnly: 0, unknown: 1 },
+				machines: { read: [], unknown: ["kestrel"] },
+				open: 1,
+			},
+		]);
 	});
 
 	it("names no machine for a quest that has landed nothing", () => {

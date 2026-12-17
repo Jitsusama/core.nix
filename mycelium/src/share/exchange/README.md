@@ -33,6 +33,11 @@ in its own `tests`, under `tests/`, and:
   machine's kept word alone: what one says to the other, what it
   takes, what it turns away, and what it holds back from its
   maker until the maker says it.
+- `carried_beside.rs`: a session on a quest given to a worker on the
+  word of the worker beside it that carried one there, both made by
+  this machine: given only of a quest the worker that tells was
+  given here to write or as a session, never over a person's taking
+  back, and marked as a carry's own.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
   files: its session's file, each tree's bundle and patch, and the
@@ -40,6 +45,11 @@ in its own `tests`, under `tests/`, and:
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
+- `ended_given.rs`: a quest that ends here while a worker is given
+  it: its share stops on that worker's link once the worker's own
+  word says it ended there too or names it no more, a stop leaves
+  each other worker the quest for its end alone, and that worker's
+  link takes it back or shares the quest again, as ended.
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
 - `ended_owed.rs`: a quest ended here and shared here no longer that
@@ -68,13 +78,16 @@ in its own `tests`, under `tests/`, and:
   ever shared, which its node shares itself as its link to the
   machine that made it looks.
 - `marking.rs`: the mark an arrival judged let is made on, kept to
-  be made away from where it was judged, and what it keeps first
-  for one let on the asking machine's own word.
+  be made away from where it was judged, what it keeps first
+  for one let on the asking machine's own word, and that alone for
+  a start on that word that brings no handover.
 - `on_its_word.rs`: a quest this machine holds on the word of a
   worker machine beside it, the machine that made both having said
   nothing of it: the mark that says so, read as that maker's word by
   nothing; what holds a quest to that word (nothing of it held here
-  before); and how many are held on one machine's word and on all.
+  before); how many are held on one machine's word and on all; and
+  when one is held so no more with no person's command. Its tests
+  are under `on_its_word/tests/`.
 - `own_word_record.rs`: a quest's record crossing with a session
   that a worker carries to a worker beside it on its own word,
   their maker having said nothing of the two: when the machine left

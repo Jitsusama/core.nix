@@ -74,7 +74,7 @@ const AHEAD_MOST: i64 = 60;
 pub(super) const OLD: &str = "old";
 
 /// Why a line isn't kept in a day's file that holds all it may.
-const FULL: &str = "its day's file is full";
+pub(super) const FULL: &str = "its day's file is full";
 
 /// What an armed node keeps of its askings, in memory alone: a node
 /// that starts again asks of nothing until its watch has held one
@@ -108,6 +108,19 @@ impl Acting {
     pub(super) fn asks(&self, machine: &str) -> bool {
         let asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         asked.asking.as_deref() == Some(machine)
+    }
+
+    /// The machine whose asking is under way, and those whose last
+    /// asking ended inside [`ASKED_AGAIN_AFTER`] of `now`: what a
+    /// look reads to say what holds a start ([`super::unstarted`]).
+    pub(super) fn held(&self, now: Instant) -> (Option<String>, Vec<String>) {
+        let asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let lately = |ended: &Instant| now.saturating_duration_since(*ended) < ASKED_AGAIN_AFTER;
+        let ended = asked.ended.iter().filter(|(_, ended)| lately(ended));
+        (
+            asked.asking.clone(),
+            ended.map(|(machine, _)| machine.clone()).collect(),
+        )
     }
 
     /// Ends the asking of `machine` at `now`.

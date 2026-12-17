@@ -64,7 +64,7 @@ let
     inherit workspaces;
     runs = cfg.paths.runs;
     registry = cfg.paths.registry;
-    quests = cfg.paths.quests;
+    quests = cfg.paths.hyphae;
     state = cfg.paths.state;
     # The launcher's own words, so the rows the daemon serves ready say
     # what the launcher would (src/ready.rs).
@@ -144,6 +144,16 @@ let
     };
 in
 {
+  # The path to the hyphae's folder was named for quests, a word the
+  # glossary replaces; a machine that still sets the old name reaches the
+  # new one, told to rename it.
+  imports = [
+    (lib.mkRenamedOptionModule
+      [ "jitsusama" "spend-watch" "paths" "quests" ]
+      [ "jitsusama" "spend-watch" "paths" "hyphae" ]
+    )
+  ];
+
   options.jitsusama.spend-watch = {
     feeds = lib.mkOption {
       description = ''
@@ -326,8 +336,8 @@ in
       sessions = path "pi's session logs." "${home}/.pi/agent/sessions";
       runs = path "The harness's record of subagent runs." "${harness.state}/observability/runs.db";
       registry = path "Open sessions, to go to one." "${harness.state}/quest-workflow/sessions";
-      quests = path "The harness's quests." "${harness.data}/quest-workflow/quests";
-      workspaces = path "Each quest's workspace, named by its id." "${harness.cache}/quest-workspace";
+      hyphae = path "The harness's hyphae." "${harness.data}/quest-workflow/quests";
+      workspaces = path "Each hypha's workspace, named by its id." "${harness.cache}/quest-workspace";
       state = path "Where the history and the weekly reports are kept." "${stateHome}/spend-watch";
     };
 

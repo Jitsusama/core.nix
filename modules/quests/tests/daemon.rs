@@ -165,7 +165,7 @@ fn quests_rows_are_served_in_their_order_and_only_what_moved_is_told() {
     let b = &held["row:quests:QEST-B"]["row"];
     assert_eq!(
         b["side"],
-        json!([{"said": "subquest"}, {"said": "queued"}, {"said": "S"}])
+        json!([{"said": "ramus"}, {"said": "primordial"}, {"said": "S"}])
     );
     assert_eq!(b["held"]["folder"], "/home/joel");
     assert_eq!(
@@ -203,7 +203,7 @@ fn quests_rows_are_served_in_their_order_and_only_what_moved_is_told() {
     assert_eq!(said["changed"][1]["row"]["held"]["parent"]["name"], "Again");
     assert!(
         !held.contains_key("row:quests:QEST-E"),
-        "the ended quest served: {held:?}"
+        "the ended hypha served: {held:?}"
     );
 }
 

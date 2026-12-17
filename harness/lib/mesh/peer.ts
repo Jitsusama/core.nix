@@ -41,6 +41,7 @@ import { type Doing, readDoing } from "../internal/quest/sessions/doing.ts";
 import type { SaidCode } from "../internal/session/code.ts";
 import { recentEvents, type SessionEvent } from "../internal/session/events.ts";
 import type { SaidFooter } from "../internal/session/footer.ts";
+import { type HeldAsk, heldAsksFrom } from "../internal/session/held-asks.ts";
 import {
 	type Landing,
 	standing,
@@ -172,16 +173,6 @@ export interface Peer {
 	/** What it says of its window's focus; nothing while that is unknown. */
 	readonly screen: ScreenFocus | undefined;
 	/**
-	 * The address of the orchestrator its quest answers to, when one is
-	 * above it.
-	 */
-	readonly orchestratedBy: string | undefined;
-	/**
-	 * The address of the orchestration it heads, when its quest
-	 * orchestrates and this is the session playing the role.
-	 */
-	readonly orchestrates: string | undefined;
-	/**
 	 * The address of the person's steward above its quest, while a live
 	 * session other than this one answers to it: who carries what needs
 	 * the person, never work questions. A steward with nobody there
@@ -191,7 +182,7 @@ export interface Peer {
 	/**
 	 * The address of its own quest, when that quest is the person's
 	 * steward: this session ends the person's path, talking with the
-	 * person rather than through its orchestrator or another steward.
+	 * person rather than through another steward.
 	 */
 	readonly stewards?: string;
 	/**
@@ -205,11 +196,6 @@ export interface Peer {
 	 * say why nobody was told.
 	 */
 	readonly stewardClash?: readonly string[];
-	/**
-	 * The address of the orchestration its quest heads, whether this
-	 * session plays the role or another on the quest does.
-	 */
-	readonly questHeads?: string;
 	/**
 	 * The quest it has loaded, as its session's record names it, when it
 	 * has one; its presence says the same once published.
@@ -247,6 +233,14 @@ export interface Peer {
 	want(want: Want): void;
 	/** Say it no longer waits for this kind; answers whether it did. */
 	settle(kind: WantKind): boolean;
+	/**
+	 * Say which asks it holds for its person's word and says no more,
+	 * at once, in place of those it named before; none says it holds
+	 * none (see Presence's `heldAsks`). What its last presence named
+	 * stands until this is first said, so a session that wakes names
+	 * them until it has raised them again.
+	 */
+	holds(held: readonly HeldAsk[]): void;
 	/** What it wants word of from outside, oldest first (see sense.ts). */
 	readonly senses: readonly Sense[];
 	/** Say it wants word of this, in place of any sense of its id. */
@@ -786,7 +780,6 @@ export function localPeer(at: Surroundings): Peer {
 	let saidRoles: Roles = {};
 	// Kept beside the roles rather than in them, since the roles are said
 	// in the presence and this is for the peer's own sends.
-	let questHeads: string | undefined;
 	// Kept beside the roles too: whether its own quest is the person's
 	// steward, which ends the person's path here.
 	let stewards: string | undefined;
@@ -875,6 +868,11 @@ export function localPeer(at: Surroundings): Peer {
 	};
 	// Every want standing, the person's or not; presence says which.
 	const wanting = new Map<WantKind, Want>();
+	// The asks it holds and says no more, as its last presence named
+	// them: a session its person's pick woke holds its rows unraised
+	// until its start raises them, and a record that named none would
+	// read as the asks taken back. Whoever keeps the rows says them anew.
+	let heldAsks: readonly HeldAsk[] = heldAsksFrom(before?.heldAsks);
 	const forPerson = (want: Want) => wantsThePerson(want.kind);
 	const personal = () => [...wanting.values()].filter(forPerson);
 	// What it wants word of from outside, as its last presence said it,
@@ -1001,6 +999,8 @@ export function localPeer(at: Surroundings): Peer {
 						],
 					}
 				: {}),
+			// An ended session holds nothing for its person's word.
+			...(heldAsks.length > 0 && !ended ? { heldAsks } : {}),
 			...(usage ? { usage } : {}),
 			...(loadSaid ? { load: loadSaid } : {}),
 			// An ended session runs nothing, whatever its job host last said.
@@ -1188,22 +1188,11 @@ export function localPeer(at: Surroundings): Peer {
 			shared: sharedRepositories(work.owns, scopes),
 			...(work.hears ? { hears: work.hears } : {}),
 		};
-		// By the address it holds, so one signing as itself for a node's
-		// word still says it orchestrates what is put to that address.
 		({
 			said: saidRoles,
 			roles,
 			clash: stewardClash,
-		} = liveRoles(
-			work.orchestration,
-			heldBy({ session: at.session, addresses }),
-			live,
-			at.session,
-			counted !== undefined,
-		));
-		questHeads = work.orchestration.heads
-			? questAddress(work.orchestration.heads)
-			: undefined;
+		} = liveRoles(work.orchestration, live, at.session, counted !== undefined));
 		stewards = work.orchestration.stewards
 			? questAddress(work.orchestration.stewards)
 			: undefined;
@@ -1335,17 +1324,8 @@ export function localPeer(at: Surroundings): Peer {
 		get screen() {
 			return screen;
 		},
-		get orchestratedBy() {
-			return roles.orchestratedBy;
-		},
-		get orchestrates() {
-			return roles.orchestrates;
-		},
 		get stewardedBy() {
 			return roles.stewardedBy;
-		},
-		get questHeads() {
-			return questHeads;
 		},
 		get stewards() {
 			return stewards;
@@ -1493,6 +1473,10 @@ export function localPeer(at: Surroundings): Peer {
 			if (!wanting.delete(kind)) return false;
 			publish();
 			return true;
+		},
+		holds(held) {
+			heldAsks = heldAsksFrom(held);
+			publish();
 		},
 		sense(sense) {
 			senses.set(sense.id, sense);

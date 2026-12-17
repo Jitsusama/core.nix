@@ -136,14 +136,17 @@ export default function parkWorkflow(pi: ExtensionAPI) {
 		if (before !== undefined && watching) spoke(before);
 	});
 	// Words given as a user's that no extension sent: typed in its
-	// window, or handed to its host as the launcher opens it. The
-	// harness's own carry a header and a peer's steer its frame, which
-	// are not the person's, and neither are words pi's command line
-	// handed its start, which whoever started pi wrote: the log read at
-	// the next start leaves the same words out (spoke.ts).
-	pi.on("input", async (event) => {
+	// window, or said to its host from the launcher. The harness's own
+	// carry a header and a peer's steer its frame, which are not the
+	// person's, and neither are words pi's command line handed its
+	// start, or its host's open, which whoever started it wrote: the
+	// log read at the next start leaves the same words out (spoke.ts).
+	pi.on("input", async (event, ctx) => {
 		stirred();
-		if (event.source !== "extension" && personSpeaksNow(event.text)) {
+		if (
+			event.source !== "extension" &&
+			personSpeaksNow(event.text, undefined, ctx)
+		) {
 			spoke(Date.now());
 		}
 		return undefined;

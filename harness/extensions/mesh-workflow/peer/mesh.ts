@@ -14,6 +14,7 @@ import {
 import type { SaidCode } from "../../../lib/internal/session/code.ts";
 import type { SessionEvent } from "../../../lib/internal/session/events.ts";
 import type { SaidFooter } from "../../../lib/internal/session/footer.ts";
+import type { HeldAsk } from "../../../lib/internal/session/held-asks.ts";
 import type { Landing } from "../../../lib/internal/session/landings.ts";
 import type { NoModelEvent } from "../../../lib/internal/session/no-model.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
@@ -41,7 +42,7 @@ import type { Unread } from "../../../lib/mesh/message-file.ts";
 import type { NodeWord } from "../../../lib/mesh/node-word.ts";
 import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
-import type { createPresences, Presence } from "../../../lib/mesh/presence.ts";
+import type { createPresences } from "../../../lib/mesh/presence.ts";
 import type { createReadFront } from "../../../lib/mesh/reading.ts";
 import type { sweeper } from "../../../lib/mesh/retention.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -53,12 +54,12 @@ import type { createGlances } from "../glances.ts";
 import type { handOverOf } from "../in-place.ts";
 import type { createLeasing, HoldEnd, TakenCall } from "../leases.ts";
 import type { createMoving } from "../moving.ts";
-import type { createOrderedCarrying } from "../ordered-carry.ts";
 import type { createPausing } from "../pausing.ts";
 import type { ScreenSaying } from "../screen.ts";
 import type { Steering } from "../steer.ts";
 import type { createTalks } from "../talks.ts";
 import type { Waiting, watchSettling } from "../wait.ts";
+import type { OrderStanding } from "./order-stands.ts";
 import type { createStuckSaying } from "./stuck.ts";
 
 /**
@@ -75,17 +76,6 @@ export const MESH_CLASSIFIER_ENV = PROSE_CLASSIFIER_ENV;
  * start a turn on that plan's allowance.
  */
 export const MESH_ENV = "PI_MESH";
-
-/** Whether `sender` is a session `addresses` orchestrate, as its presence says. */
-export function ledBy(
-	sender: Pick<Presence, "orchestratedBy"> | undefined,
-	addresses: readonly string[],
-): boolean {
-	return (
-		sender?.orchestratedBy !== undefined &&
-		addresses.includes(sender.orchestratedBy)
-	);
-}
 
 /**
  * How often a peer waiting on another's hold asks whether its holder is
@@ -415,6 +405,13 @@ export interface MeshState {
 	 * few sessions, one more at each rollover, so none is dropped.
 	 */
 	codes?: Map<string, SaidCode>;
+	/**
+	 * The asks each session holds for its person's word and says no
+	 * more, as last said on the bus, by session: held until the peer is
+	 * made, which takes its own in place of what its last presence
+	 * named.
+	 */
+	heldAsks?: Map<string, readonly HeldAsk[]>;
 	readonly unlanded: Landing[];
 	readonly undone: SessionEvent[];
 	/** What this session proposed before its peer was made, kept once it is. */
@@ -423,7 +420,7 @@ export interface MeshState {
 	readonly talks: ReturnType<typeof createTalks>;
 	readonly pausing: ReturnType<typeof createPausing>;
 	readonly handOver: () => ReturnType<typeof handOverOf> | undefined;
-	readonly ordering: ReturnType<typeof createOrderedCarrying>;
+	readonly ordering: OrderStanding;
 	readonly moving: ReturnType<typeof createMoving>;
 	/** What says the session's own stuck word in its presence (stuck.ts). */
 	readonly stuck: ReturnType<typeof createStuckSaying>;

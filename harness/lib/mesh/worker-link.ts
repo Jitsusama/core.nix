@@ -53,7 +53,12 @@ import {
 	stampedAt,
 	writeAtomically,
 } from "./transport.ts";
-import { type TypedSayer, typedAnswered } from "./typed-mark.ts";
+import {
+	type StartedAsker,
+	type TypedSayer,
+	typedAnswered,
+	wasStartedAnswered,
+} from "./typed-mark.ts";
 import { givenUpText } from "./worker-given-up.ts";
 import { createLeaseSayer, type LeaseSayerOptions } from "./worker-leases.ts";
 import { lines } from "./worker-lines.ts";
@@ -201,6 +206,8 @@ export interface WorkerLink {
 	leasesTaken(): boolean;
 	/** Say a line of the held session's typed, on the presence's connection. */
 	readonly typed: TypedSayer;
+	/** Ask of the held session's start's first words, on the presence's connection. */
+	readonly started: StartedAsker;
 	/**
 	 * What the session was last told of groups the node doesn't count,
 	 * as its log says, so a reload tells it nothing it has been told:
@@ -346,17 +353,28 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	};
 	unlikeSaidBy(sayUnlike);
 
-	/** A line said typed: after the presence, and of its session alone. */
-	const sayTyped: TypedSayer = (said) =>
-		new Promise((answered) => {
-			const heard = (line?: string) => answered(typedAnswered(line));
-			if (closed || !holding || held === undefined) return heard();
-			if (said.session !== presence?.session) {
+	/**
+	 * One ask of a mark, answered its reply's line or none: after the
+	 * presence, and of its session alone.
+	 */
+	const askOfOwn = (
+		session: string,
+		request: unknown,
+	): Promise<string | undefined> =>
+		new Promise((heard) => {
+			if (closed || !holding || held === undefined) return heard(undefined);
+			if (session !== presence?.session) {
 				return heard('{"Err":"this link holds another session\'s presence"}');
 			}
 			awaited.push({ kind: "typed", heard });
-			write(held, { Typed: said });
+			write(held, request);
 		});
+	const sayTyped: TypedSayer = async (said) =>
+		typedAnswered(await askOfOwn(said.session, { Typed: said }));
+	const askStarted: StartedAsker = async ({ session, sha }) =>
+		wasStartedAnswered(
+			await askOfOwn(session, { WasStarted: { session, sha } }),
+		);
 
 	const sendOn = (socket: Socket, message: Message) => {
 		awaited.push({ kind: "send", message });
@@ -634,6 +652,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		leasesChanged: leases.changed,
 		leasesTaken: leases.takes,
 		typed: sayTyped,
+		started: askStarted,
 		relay(message) {
 			if (closed) {
 				refuse({

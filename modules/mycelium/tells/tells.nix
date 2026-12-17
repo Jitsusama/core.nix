@@ -25,6 +25,13 @@
 # them against its node's book (unlisted.sh): what that finds ends the
 # hour's line, and a machine two hours running on no list is told the
 # same groups as a finding, once.
+#
+# What the machines cost says nothing of how fast work moves between
+# them, which is what lets fewer stand. So the same groups are told
+# each hour's moves, each a session carried from one machine to another
+# (moved.sh): how many there were, how many of them software began, how
+# long they took and by which step, and how many landed whole, in a
+# line of its own, and nothing in an hour with none.
 {
   config,
   lib,
@@ -51,6 +58,11 @@ let
       saysNeeded
     ];
     text = builtins.readFile ./unneeded.sh;
+  };
+  tellsMoved = pkgs.writeShellApplication {
+    name = "mycelium-tells-moved";
+    runtimeInputs = [ pkgs.jq ];
+    text = builtins.readFile ./moved.sh;
   };
   tellsUnlisted = pkgs.writeShellApplication {
     name = "mycelium-tells-unlisted";
@@ -127,6 +139,17 @@ in
         in a line of its own, as a finding, once. It stops no machine.
         That unit is there wherever `providers` is set in a realm on
         Linux, and tells its finding to nobody where no group is named.
+
+        The same machine tells these groups each hour's moves, each a
+        session carried from one machine to another, in a line of its
+        own: how many there were, how many of them software began
+        rather than a cell or a hand, how long they took at the middle
+        and the slowest with its slowest step, and how many landed
+        whole, as `mycelium timings --moves --hours 1` says them first.
+        It reads the carries this machine's node kept and those each
+        machine it made laid for it, from its own folders, so it asks
+        no node and no other machine. An hour with no move sends
+        nothing.
       '';
     };
     tellsPaidAs = lib.mkOption {
@@ -172,6 +195,22 @@ in
           (lib.getExe tellsUnneeded)
           (lib.getExe package)
           (lib.getExe' pkgs.libnotify "notify-send")
+        ]
+        ++ asked
+      else
+        null;
+  };
+
+  # The unit and timer that tell the hour's moves, named apart from every
+  # realm as the first is, and its words, as the first's. Null where
+  # nothing is told.
+  moved = {
+    unit = "tells-moved-sessions";
+    start =
+      if told then
+        [
+          (lib.getExe tellsMoved)
+          (lib.getExe package)
         ]
         ++ asked
       else

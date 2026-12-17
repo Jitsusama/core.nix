@@ -5,7 +5,7 @@
  * a descriptive rewrite, not a guess.
  */
 
-import type { TitleViolation } from "./detect.ts";
+import { MAX_TITLE_LENGTH, type TitleViolation } from "./detect.ts";
 
 /** Format title violations into a block message, or "" if none. */
 export function formatTitleBlock(
@@ -50,8 +50,11 @@ export function formatTitleBlock(
 
 	const tooLong = violations.find((v) => v.issue === "over-length");
 	if (tooLong) {
+		// How many over is said, since a writer told only the length and
+		// the limit trims by eye, as the title was written.
+		const length = Number.parseInt(tooLong.found, 10);
 		lines.push(
-			`The title is ${tooLong.found.replace(" (limit ", ", over the limit of ").replace(")", "")}.`,
+			`The title is ${length} characters, ${length - MAX_TITLE_LENGTH} over the limit of ${MAX_TITLE_LENGTH}.`,
 			"Trim it to a tight Title Case summary. The lower bound the skill",
 			"suggests (50 characters) is guidance; the upper bound is",
 			"enforced because longer titles truncate in GitHub views and read",

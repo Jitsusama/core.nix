@@ -1,4 +1,5 @@
-//! Directories held open, so nothing beneath a root is reached any other way.
+//! Directories held open, so nothing beneath a root is reached any other
+//! way, and removal that never leaves its root.
 //!
 //! A root comes from the config. Everything beneath it is opened relative to
 //! an open directory, refusing a symlink, a `..` or another filesystem

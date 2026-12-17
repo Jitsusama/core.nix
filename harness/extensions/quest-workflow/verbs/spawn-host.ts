@@ -316,7 +316,7 @@ export interface HostSpawn {
 	readonly note?: string;
 	/**
 	 * The first words as a spawn already left them, in place of the note's,
-	 * for a launched spawn handing itself on (launched-spawn.ts).
+	 * for a launched spawn handing itself on (starts/launched-spawn.ts).
 	 */
 	readonly first?: string;
 	/**

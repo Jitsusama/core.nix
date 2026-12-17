@@ -1,4 +1,5 @@
 .pragma library
+.import "Presented.js" as Presented
 
 // What Start New Work says of a start waiting for its session to come up
 // (Agents.qml's openings), apart from Sprouting.js, which holds the start
@@ -179,26 +180,29 @@ function endOf(how, goesOn) {
 // whose cell stands, `how` OPENED or SAID; `{ machine, minutes }` for one started whose
 // cell didn't stand in the minutes watched; `{ machine, unheld }` for one started that
 // gave no hold to find its cell by; `{ unanswered }`; else `{ why }`, one not started,
-// in the node's words and never Joel's. Null where there is no end to say (endOf), or
-// no Return this shell heard to count from, as for a start kept that another asked.
+// in the node's words and never Joel's. Its machine's name and the node's why are
+// quoted, each a text the shell was handed, and its cell's address stands bare. Null
+// where there is no end to say (endOf), or no Return this shell heard to count from,
+// as for a start kept that another asked.
 function endLine(asked, now, end) {
     if (end === null || typeof asked !== "number") {
         return null;
     }
     const before = `new work asked ${Math.max(0, Math.round((now - asked) / SECOND_MS))} s before`;
+    const machine = Presented.quoted(String(end.machine));
     if (typeof end.address === "string") {
-        return `${before} is ${end.address} on ${end.machine}: ${end.how}`;
+        return `${before} is ${end.address} on ${machine}: ${end.how}`;
     }
     if (typeof end.minutes === "number") {
-        return `${before} started on ${end.machine}, but no cell stood in ${end.minutes} min`;
+        return `${before} started on ${machine}, but no cell stood in ${end.minutes} min`;
     }
     if (end.unheld === true) {
-        return `${before} started on ${end.machine}, with no hold to find its cell by`;
+        return `${before} started on ${machine}, with no hold to find its cell by`;
     }
     if (end.unanswered === true) {
         return `${before} went unanswered, and may yet start`;
     }
-    return `${before} wasn't started: ${end.why}`;
+    return `${before} wasn't started: ${Presented.quoted(String(end.why))}`;
 }
 
 // The word said of `one` come up and left for Go To: "upLater", naming

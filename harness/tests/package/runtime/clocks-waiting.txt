@@ -127,10 +127,6 @@ extensions/quest-workflow/first-turn-watch.ts FIRST_TURN_WATCH_MS
 extensions/quest-workflow/first-turn-watch.ts MOST_START_MS
 extensions/quest-workflow/lifecycle.ts PENDING_RETRY_MS
 extensions/quest-workflow/liveness.ts TERMINAL_PROBE_TIMEOUT_MS
-extensions/quest-workflow/orchestration/claim.ts CLAIM_END_WAIT_MS
-extensions/quest-workflow/orchestration/claim.ts CLAIM_LOOKED_AGAIN_MS
-extensions/quest-workflow/orchestration/claim.ts CLAIM_RETRIED_AFTER_START_MS
-extensions/quest-workflow/orchestration/claim.ts CLAIM_TICK_MS
 extensions/quest-workflow/session-registry.ts HEARTBEAT_INTERVAL_MS
 extensions/quest-workflow/sessions/reopen.ts REOPEN_CONFIRM_MS
 extensions/quest-workflow/sessions/reopen.ts REOPEN_PACE_MS
@@ -541,7 +537,6 @@ lib/internal/calls/watch.ts CALL_LOOK_EVERY_MS
 lib/internal/carry/arrival-from.ts AHEAD_MS
 lib/internal/carry/arrival-home.ts CLOCKS_DIFFER_MS
 lib/internal/carry/arrive.ts ARRIVAL_WAIT_MS
-lib/internal/carry/arrive.ts LOOK_MS
 lib/internal/carry/arrive.ts LOST_LOOK_MS
 lib/internal/carry/arrive.ts WAITING_SAID_MS
 lib/internal/carry/beside-record.ts AHEAD_MOST_MS
@@ -842,7 +837,6 @@ lib/mesh/node.ts PLACE_PATIENCE_MS
 lib/mesh/node.ts START_PATIENCE_MS
 lib/mesh/node.ts TIES_PATIENCE_MS
 lib/mesh/node.ts TIE_HALF_LIFE_MS
-lib/mesh/orchestrates.ts CLAIM_PATIENCE_MS
 lib/mesh/owed.ts ASK_AGAIN_MS
 lib/mesh/owed.ts OWED_FOR_MS
 lib/mesh/own-flow.ts PACE_MS

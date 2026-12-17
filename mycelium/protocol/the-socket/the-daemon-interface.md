@@ -14,6 +14,7 @@ in milliseconds.
 | `list` with `kind`, and `limit` and `fields` | `records`, every one of the kind |
 | `watch` with `kind`, and `keys`, `when` and `deep` | `records` whole, then `changed` and `gone` |
 | `unwatch` | nothing; the watch with that `id` ends |
+| `shows` with `keys` | `shows`, how many sessions it took of them |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
@@ -134,7 +135,7 @@ A session says six words of itself, in the `stuck` of its own
 presence, in the same four keys with `by` as `session`:
 `turn-failed`, a run of its ended on a model call that failed;
 `calls-refused`, a guard refused its calls in a row; `call-held`, a
-call of its is held for its person while they are away, and it
+call of its is held for the person while they are away, and it
 rests; `peer-silent`, a question it put to peers by name went
 unanswered, and it rests; `job-late`, a job of its own is past the
 limit it was given; and `step-silent`, a run of its is under way
@@ -272,11 +273,11 @@ without regard to case: the living sessions answering to it as
 its `title` as a served `quest` names it (else its lead's), the name it
 goes by in the swarm as `swarm` where that quest gives one, the team it
 sits `within` by its lead's orchestrator, and `counts` of its members
-as `needs-you` (wanting their person), `stuck` (parked by a hold
-while its record says it runs), `paused` (its person, or a cell for
+as `needs-you` (wanting the person), `stuck` (parked by a hold
+while its record says it runs), `paused` (the person, or a cell for
 them, paused it, as its presence says by a `state` of `paused`, or by
 `paused` true, which one that parked since says beside its `state` of
-`parked`), `moving` and `quiet`, one that runs and wants its person
+`parked`), `moving` and `quiet`, one that runs and wants the person
 counted `needs-you` though it is paused. A session that parked while
 paused stays a member, counted `paused`: on the node's own machine
 while a hold is left to wake it, on any other by its presence's word.
@@ -473,13 +474,13 @@ a list of cells drawn says `out of reach` on such a cell's line,
 while the tables head no column for it and `--standing` names no
 `unreachable`; a session in reach whose presence says it is paused,
 by either word a team reads, stands `paused`, one that runs and
-wants its person `needs-you` first, and one that parked while paused
+wants the person `needs-you` first, and one that parked while paused
 `paused` and not `dormant`; one standing `paused` says as its `doing`
 what it was at, where it says; however such a cell stands it says
 `paused`, true and said of no other cell, so a reader offers a
 resume by that key and not by `standing`; beside it the cell says
 `paused_by`, the address in upper case of the cell that paused it,
-left out where its person did and where its presence's `pausedBy` is
+left out where the person did and where its presence's `pausedBy` is
 no address or the node was told none, as of a session a link told it
 as a stub, and `parked`, true and said only of one that parked
 since; a list of cells drawn says `paused` on the line of a cell
@@ -489,8 +490,16 @@ standing so, while the tables head no column for it, and
 does), `doing`, `asks`, `asked` (the whole
 text its want asks in, where the session says one: its lines and
 paragraphs kept, nothing else that steers a terminal, cut past 4096
-characters to end in a space and `[...]`), and what a steer that
-answers what it asks names and gives, four keys said only of a
+characters to end in a space and `[...]`), `asks_since` (when what
+it asks began, the instant as its want says it: its `firstSince`,
+when its ask first stood, where that is an instant and its `since`
+is none or a later one, else its `since`; said of every want,
+whatever its kind and wherever its session stands, one out of reach
+too, and left out where neither is an instant; a cell's `since` is
+its session's start whatever it asks, so a reader that says how long
+a person has been asked reads this key, and of a node from before
+this, which says no such key, falls back as it did), and what a steer
+that answers what it asks names and gives, four keys said only of a
 session in reach whose want is a question or an approval that says
 when it began and offers a choice that says a value, but for an
 approval whose one choice is `seen` and that takes no words, which
@@ -896,11 +905,12 @@ two going by one address, the one begun last, as its `cell` record is.
 Its
 time grows with the ties, which the sessions a node holds do not cap: a
 message to `peer.<name>` makes a tie to that name whether or not any
-session answers to it, so the ties are bounded by the 50,000 messages a
-node holds and the peers each names. So a session can, by sending alone,
-come to carry the most of a network, which then bears its name and its
-title, and can add ties to names that are nobody's, which every weaving
-then weighs. Both are open. The first is wider than it was: a weaving
+session answers to it, so the ties are bounded by the messages of a
+day, a quarter of a million at most, and the peers each names. So a
+session can, by sending alone, come to carry the most of a network,
+which then bears its name and its title, and can add ties to names that
+are nobody's, which every weaving then weighs. Both are open. The first
+is wider than it was: a weaving
 that started from the last one's groups kept a network's name while
 most of its cells stayed, and said no title. And it is cheap. A
 message ties its sender to every peer it names whether or not any
@@ -1438,7 +1448,7 @@ is left out, as is one withdrawn (`supersedes`) or asked again by its
 asker in answer to it. A hold stands until its sender answers or
 withdraws it, or a message answering it carries `endsHold`, and says
 the `until` it lapses at, two hours after it was sent. The node keeps
-this as each message comes, never reading its 50,000 messages again,
+this as each message comes, never reading the messages it holds again,
 and changes it with the messages: a session taking another address,
 or a question passing two hours, shows with the next message. Ten
 thousand cells' two hours of messages are judged within 100 ms.
@@ -1558,8 +1568,29 @@ order, a watch starts over, its records whole. A
 node whose `hello` offers nothing `deep` says every change whole. An ask
 it can't answer gets `{"id", "error": {"code", "message"}}`, the code
 one of `unknown-ask`, `unknown-kind`, `not-an-ask`, `not-a-steer` for a
-steer that is none by what it says, or `refused` for an ask understood
-that it couldn't do, its message saying why.
+steer that is none by what it says, `unreached` for a steer handed
+nowhere because its session's machine is out of reach, or `refused`
+for an ask understood that it couldn't do, its message saying why.
+
+A `shows` says which sessions the client's viewers show now, each as
+its key, `session:<id>`: whole each time, in place of all this
+connection said before, an empty `keys` saying its viewers show none.
+A client says it once on each new connection and again only as its
+set moves; nothing asks it again, and an `unwatch` ends none of it.
+The node names each session so shown to the machine that runs it,
+over the link there (`Watched`, A Link), so that machine's node
+tells it what a viewer draws and paces the rest. It names what all
+its connections show together, takes a connection's set back as the
+connection ends, and writes nothing: a node no client said `shows`
+to names nothing, and each machine tells it as it did. The answer's
+`shows` counts the sessions taken, each once, one the node holds
+nothing of too; a key of another kind is dropped uncounted. An ask
+of more than 256 keys is `refused`, none of it taken and what the
+connection said before standing, in one line naming the machine,
+the 256 and how many it named; one with no `keys` list is
+`not-an-ask`; and a node from before the word, or one that keeps
+its links in another process, answers `unknown-ask`, which a client
+reads as not taken and says no more to that node.
 
 A `steer` puts what the person says, in the shape `Steer` takes, into
 the inbox of the session going by `address`, on the one machine running
@@ -1579,8 +1610,18 @@ nobody, and nothing is handed on. The code is this node's reading
 alone: a steer it takes that the far machine's node refuses for what
 it says is `refused`, that node's words crossing the link as words,
 and a node from before this code answers `refused` for all of them.
-So a caller takes `not-a-steer` as final, the steer never to be sent
-again as it stands, and `refused` as not known to be.
+A steer this node reads as one and hands nowhere, because the
+machine its session runs on is out of reach, is `unreached`, its
+words saying which: its session is listed only as out of reach, no
+link reaches its machine now, or the link dropped as the steer was
+put to it. Nothing of it was written anywhere, so a caller keeps the
+steer and sends it again as it stands. One put to a link that went
+unanswered stays `refused`, since it may lie in its session's inbox
+already, and a node from before this code answers `refused` for all
+of them.
+So a caller takes `not-a-steer` as final, `unreached` as nothing
+written and to be sent again, and `refused` as not known to be
+either.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.
@@ -1612,12 +1653,12 @@ the quest holding its turn of the pair this machine and `to` are.
 The reason is held as a worker machine
 holds it (The Socket, `"CarryAsked"`), with the unit's name and this
 machine's, before anything is asked. A quest is carried between a pair
-of worker machines one session at a time, and the pair carries four
+of worker machines one session at a time, and the pair carries sixteen
 quests' at once, whichever way round. A second ask of a quest whose
 carry is out is `refused`, saying that the quest holds the turn, since
-when, that it is held an hour at most and when to ask again; a fifth
+when, that it is held an hour at most and when to ask again; a seventeenth
 quest's is `refused`, saying which quest holds the oldest turn, since
-when, that four are a pair's most and when to ask again. Both open with
+when, that sixteen are a pair's most and when to ask again. Both open with
 the quest that holds the turn, are said before anything is waited for,
 and the log says that ask: at most one line for each ask refused,
 fewer where the words repeat inside the 256 lines the node keeps. It

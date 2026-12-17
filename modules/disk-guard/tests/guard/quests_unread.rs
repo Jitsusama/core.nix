@@ -151,7 +151,7 @@ fn a_daemon_says_once_that_a_quest_wont_read_and_once_that_all_read_again() {
     assert_eq!(wont_read(&said), 1, "said other than once: {said}");
     let again = said
         .lines()
-        .filter(|line| line.starts_with("disk-guard: every quest's README reads again"))
+        .filter(|line| line.starts_with("disk-guard: every hypha's README reads again"))
         .count();
     assert_eq!(again, 1, "said other than once that all read again: {said}");
 }

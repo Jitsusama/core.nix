@@ -79,13 +79,25 @@ export interface MemoryStore {
 	active(scope: Scope): Promise<Fact[]>;
 	/** Synthesize a short answer over the facts matching a scope. */
 	reflect(query: { scope: Scope; question: string }): Promise<string>;
-	/** Amend a fact's text or tags. Returns the updated fact, or null. */
+	/**
+	 * Amend a fact's text or tags. Returns the updated fact, or null.
+	 * Words amended away are remembered as forgotten, by a hash alone.
+	 */
 	edit(
 		id: number,
 		patch: { text?: string; tags?: readonly string[] },
 	): Promise<Fact | null>;
 	/** Retire a fact so it is never recalled again. */
 	invalidate(id: number): Promise<void>;
+	/**
+	 * Which of `texts`, in the order asked, a fact of exactly this
+	 * scope once said and none says now: one invalidated, or amended to
+	 * other words. For leaving out another machine's copy of what this
+	 * one forgot: a session that moved here brought its facts, and the
+	 * machine it left still says each as it was. Words a concluded
+	 * scope said are not among them.
+	 */
+	forgotten(scope: Scope, texts: readonly string[]): Promise<string[]>;
 	/**
 	 * Marks facts as held on this machine, each with why, answering the
 	 * ids newly marked. A fact marked before keeps its first reason, and
