@@ -442,14 +442,14 @@ PUR3W9 d9338c43 read it on a worker machine).
 2. HOW LONG. The end that asks a start says on its frame how many
    milliseconds more its asker waits for the answer (`within`), as
    the frame is written; an end another machine dialled is told it
-   by its own node, with the ask. The start is held no later than 10 s before
-   that (`BEFORE_ASKER`: what a node gives a holder to say it holds,
-   `HOLDS_WITHIN`) and 25 s at the most (`NAMED_HELD`), to the
+   by its own node, with the ask. The start is held no later than 10 s
+   before that (`BEFORE_ASKER`: what a node gives a holder to say it
+   holds, `HOLDS_WITHIN`) and 25 s at the most (`NAMED_HELD`), to the
    handing: whatever is not handed to the node by then is refused,
    and a start whose asker waits 10 s or less is refused at once. So
    a start is handed on or refused while its asker still waits,
    whether it names itself or not, and its asker is not told of the
-   hold. AN END BUILT BEFORE 10 DECEMBER 2026 SAYS NO WAIT. Of its
+   hold. AN END FROM BEFORE `within` SAYS NO WAIT. Of its
    starts, one that names itself (`once`) is held 25 s: most askers
    wait 30 s at the least (`RELAYED_ANSWERED_LEAST`), but one that
    asks past every machine's room waits what is left of its start's

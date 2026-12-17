@@ -146,9 +146,10 @@ to differ.
 The node keeps 4096 marks at most, of every kind together, and 256
 at most of one share: the typed lines of one session at its own
 socket, those of one hold at a worker socket, the steers of one
-address, and the starts the node began. A session's line said again under the same sum takes the
-place of its mark. Past a share's bound that share's oldest mark goes
-first, so no session, hold or address spends another's; past the
+address, and the starts the node began. A session's line said again
+under the same sum takes the place of its mark. Past a share's bound
+that share's oldest mark goes first, so no session, hold or address
+spends another's; past the
 whole bound the oldest of all goes first, whichever kind. Nothing
 else ends a typed line's mark but the node's own restart, and no
 clock does.

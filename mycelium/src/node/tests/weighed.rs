@@ -671,7 +671,7 @@ async fn skiff_unread(dir: &Path, store: &Memory, fault: &str) -> PlayedSession 
 
 /// Stops skiff, so a carry it made where it should have refused
 /// goes no further and a test of a refusal ends where it fails.
-fn stopped(machine: &Shared<Memory>) {
+pub(super) fn stopped(machine: &Shared<Memory>) {
     machine
         .stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);

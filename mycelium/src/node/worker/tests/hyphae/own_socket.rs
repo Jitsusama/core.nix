@@ -186,3 +186,21 @@ async fn a_hypha_the_nodes_own_index_holds_is_answered_at_its_own_socket_naming_
         "its own record is answered, read from no other machine: {answer}"
     );
 }
+
+// The hypha tool names a hypha by its tag, which is all a session
+// on a machine whose node serves no worker socket may know of a
+// hypha a worker keeps: such a session, asking by the tag, was told
+// the node held no such hypha, and no machine was asked.
+#[tokio::test]
+async fn a_tag_is_asked_of_the_machines_a_link_reaches_at_the_nodes_own_socket_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut tern) = a_machine_asked_at_its_own(dir.path(), Some("fence")).await;
+    let mut read = asking_its_own(&skiff, "LATER1", None);
+    answers(&mut tern, &mut read, record(LATER)).await;
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        read_of("tern", &record(LATER)),
+        "tern is asked by the tag, and the session reads the record tern answered it, \
+         which says the whole id"
+    );
+}

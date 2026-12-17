@@ -18,7 +18,7 @@ pub enum Platform {
     /// Slack, which writes a real mention as `<@ID>` whatever name it
     /// shows, so a display name typed as plain text is no tag.
     Slack,
-    /// A markdown host, GitHub or Delta, where a tag is `@login`.
+    /// A markdown host, as GitHub is, where a tag is `@login`.
     Markdown,
 }
 
@@ -29,9 +29,9 @@ pub enum Platform {
 pub struct Joel {
     /// His Slack user IDs, as a mention writes them.
     pub slack_ids: Vec<String>,
-    /// His logins on GitHub and Delta, without the `@`.
+    /// His logins on the markdown hosts, without the `@`.
     pub logins: Vec<String>,
-    /// Addresses a host names him by as an author, as Delta does.
+    /// Addresses a host names him by as an author, as some do.
     pub emails: Vec<String>,
 }
 

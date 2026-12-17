@@ -173,6 +173,11 @@ folder for each thing asked.
   end handed nothing on for, those that promise nothing started,
   told only to an end whose hello says it reads them. The refusals
   in `starting.rs` and `given.rs` open by it.
+- `uses.rs`: what sessions use on a machine, both halves. This
+  machine's node asks it of another over the link that reaches it
+  now, dialling nothing and waiting for no link; and an end hands
+  the other end's ask to its own node by its own machine's name,
+  only for an end something proved and within a node's bounds.
 
 The node's own half of a start, a run, a carry and a lend, and the
 asks that have a file of their own in the folder above, move in by

@@ -20,4 +20,10 @@ What `../stubs.rs` keeps apart from itself for its length:
   reach. Every link of a node reads both of a reading alike but for
   the machine at its own far end, so the reading is walked once, by
   the first link to ask, and each link after is answered from that.
+- `spared.rs`: what holds a stub back from a worker that would
+  refuse it. A machine the worker links itself is spared while no
+  more of its sessions are held here than the worker keeps of
+  another's, and for a while after it passes that. A link just
+  opened is told no stub until its far end says what it links,
+  or says anything else where that word goes, behind its Have.
 - `tests/`: modules of its tests kept apart.
