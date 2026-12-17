@@ -321,10 +321,41 @@ describe("a close typed in the shell that carries a comment", () => {
 	});
 });
 
-describe("a description written anew in the shell", () => {
+describe("a reopening typed in the shell that carries a comment", () => {
+	it("is refused on a change the person did not write, with the tool that reopens as the way", async () => {
+		const { types, refusals } = over([3585]);
+
+		const refused = await types("gh pr reopen 3585 --comment 'Once more.'");
+
+		expect(refused).toMatch(
+			/^Not run: morgan wrote Harbour\/world#3585, and no comment is posted on a change the person did not write, a reopening's among them/,
+		);
+		expect(refused).toContain("review_offer reopen");
+		expect(refused).toContain("nothing here waits on the person");
+		expect(refusals).toEqual([{ guard: "review-offer", kind: "refused" }]);
+	});
+
+	it("runs on the person's own change", async () => {
+		const { types } = over([3586], AS_MORGAN);
+
+		expect(await types("gh pr reopen 3586 -c 'Once more.'")).toBeUndefined();
+	});
+
+	it("runs with no comment, and whose the change is, is not asked", async () => {
+		const { types, stub } = over([3587]);
+
+		expect(await types("gh pr reopen 3587")).toBeUndefined();
+		expect(stub.commands).toEqual([]);
+	});
+});
+
+describe("an edit typed in the shell", () => {
 	it.each([
 		"gh pr edit 3591 --body 'Another account of it.'",
 		"gh pr edit 3591 --title 'A title' -F body.md",
+		"gh pr edit 3591 --title 'A title'",
+		"gh pr edit 3591 --add-label bug",
+		"gh pr edit 3591 --add-reviewer joel --base main",
 	])(
 		"is refused on a change the person did not write, with the tool that edits as the way: %s",
 		async (command) => {
@@ -333,9 +364,10 @@ describe("a description written anew in the shell", () => {
 			const refused = await types(command);
 
 			expect(refused).toMatch(
-				/^Not run: morgan wrote Harbour\/world#3591, and a description is not written anew from the shell on a change the person did not write/,
+				/^Not run: morgan wrote Harbour\/world#3591, and a change the person did not write is not edited from the shell/,
 			);
 			expect(refused).toContain("review_offer edit");
+			expect(refused).toContain("review_offer reviewers");
 			expect(refused).toContain("nothing here waits on the person");
 			expect(refusals).toEqual([{ guard: "review-offer", kind: "refused" }]);
 		},
@@ -349,11 +381,10 @@ describe("a description written anew in the shell", () => {
 		).toBeUndefined();
 	});
 
-	it("runs where it leaves the description alone, and whose the change is, is not asked", async () => {
-		const { types, stub } = over([3593]);
+	it("runs on the person's own change whatever it edits", async () => {
+		const { types } = over([3593], AS_MORGAN);
 
 		expect(await types("gh pr edit 3593 --add-label bug")).toBeUndefined();
-		expect(stub.commands).toEqual([]);
 	});
 });
 

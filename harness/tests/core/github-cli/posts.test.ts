@@ -7,7 +7,7 @@
  * what each names; whose the change is, is asked elsewhere. A post
  * is read however its verb is written, and under the other commands
  * that put words on a change: a comment said as an issue's, a close
- * that carries one, and a description written anew.
+ * or a reopening that carries one, and any edit of a change.
  */
 
 import { describe, expect, it } from "vitest";
@@ -157,8 +157,23 @@ describe("a close that carries a comment", () => {
 	});
 });
 
-describe("a description written anew", () => {
+describe("a reopening that carries a comment", () => {
 	it.each([
+		"gh pr reopen 12 --comment 'Once more.'",
+		"gh pr reopen 12 -c 'Once more.'",
+		"gh pr reopen -R Harbour/tide 12 --comment='Once more.'",
+	])("is read with the change it names: %s", (command) => {
+		expect(posts(command)).toMatchObject([{ kind: "reopen", change: "12" }]);
+	});
+});
+
+describe("an edit of a change", () => {
+	it.each([
+		"gh pr edit 12",
+		"gh pr edit 12 --title 'A title'",
+		"gh pr edit 12 --add-label bug --milestone soon",
+		"gh pr edit --add-reviewer morgan 12",
+		"gh pr edit --base main 12 --remove-assignee morgan",
 		"gh pr edit 12 --body 'Another account of it.'",
 		"gh pr edit 12 -b 'Another account of it.'",
 		"gh pr edit 12 --body-file body.md",
@@ -234,8 +249,7 @@ describe("a line that posts nothing", () => {
 	it.each([
 		"gh pr close 12",
 		"gh pr close 12 --delete-branch",
-		"gh pr edit 12 --title 'A title'",
-		"gh pr edit 12 --add-label bug --milestone soon",
+		"gh pr reopen 12",
 		"gh issue close 12 --comment 'Done.'",
 		"gh issue edit 12 --body x",
 	])("puts no words on a change: %s", (command) => {
