@@ -34,7 +34,11 @@ let
   # and a line closes them as its `ends` says. A line that names nothing
   # and whose source keeps its fixed parts apart is held to them as they
   # are kept: an array under the name the row gives, of the row's
-  # opening and then each of its words, a line each and nothing more.
+  # opening and then each of its words, a line each and nothing more;
+  # and to what the row says the source writes where it builds the line
+  # from them, each on a line of it, so a line built another way fails
+  # with the array untouched. Words a row says its line lacks are words
+  # the program prints, as those it looks for are.
   sound =
     row:
     let
@@ -56,8 +60,11 @@ let
         && says "${under}: &str = \"${lib.head row.holds}"
         && says "${ends}\";";
       parts = [ row.opens ] ++ row.holds;
+      built = row.written or [ ];
       kept =
         builtins.match "[A-Z][A-Z_]*" under != null
+        && built != [ ]
+        && lib.all says built
         && lib.hasInfix (lib.concatStringsSep "\n" (
           [ "const ${under}: [&str; ${toString (lib.length parts)}] = [" ]
           ++ map (part: "    \"${part}\",") parts
@@ -71,7 +78,8 @@ let
     && builtins.isBool counted
     && builtins.isBool named
     && (!(counted || named || under != "") || (row.opens or "") != "")
-    && lib.all printed ([ (row.opens or "") ] ++ row.holds)
+    && lib.all printed ([ (row.opens or "") ] ++ row.holds ++ (row.lacks or [ ]))
+    && lib.all (lacked: lacked != "") (row.lacks or [ ])
     && lib.elem row.kind [
       "failed"
       "refused"
@@ -91,6 +99,8 @@ let
   # second time: `counted` makes one line sore, so a row that gains or
   # loses the word fails until this says so too.
   countedWords = [ "was refused at its bar" ];
+  # The rows that name an array of their line's fixed parts.
+  arrayed = lib.filter (row: (row.under or "") != "" && !(row.named or false)) rows;
   # Whether the file a place names still says it, as a quoted word that
   # begins so: a slice alone is said without the stroke that ends it.
   stands = place: lib.hasInfix "\"${lib.removeSuffix "/" place.part}" (builtins.readFile place.said);
@@ -124,7 +134,7 @@ onLinux {
   # source fails here rather than being read by nothing from then on.
   pi-reads-words-their-programs-still-write =
     holds "pi-reads-words-their-programs-still-write"
-      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words or for a brace or backslash, says other than yes or no whether its program counted it or its line names what it is about, says either of a line with no opening, names what its line is about without its source saying the line whole so, is counted and not among the words checks.nix lists as counted, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
+      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words or for a brace or backslash, says other than yes or no whether its program counted it or its line names what it is about, says either of a line with no opening, names what its line is about without its source saying the line whole so, is counted and not among the words checks.nix lists as counted, names an array of its line's fixed parts that its source doesn't keep whole as the row's opening and words in their order, or builds the line from in the ways the row says, says its line lacks words that are empty or hold a brace or backslash, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
       (
         lib.all sound rows
         && map (row: row.words) (lib.filter (row: row.counted or false) rows) == countedWords
@@ -152,10 +162,27 @@ onLinux {
               opens = row.opens or "so ";
               named = false;
               under = row.under or "WORDS";
-              holds = lib.reverseList row.holds ++ [ "out of its order" ];
+              holds = row.holds ++ [ "a part too many" ];
             }
           )
-          && !sound (
+          && !sound (row // { lacks = [ "" ]; })
+          && !sound (row // { lacks = [ "{}" ]; })
+        ) rows
+        # The array's parts are held in their order, and the line to how
+        # the source builds it: shown on each row that names an array,
+        # there being one, by its words turned about, which are the same
+        # words and as many, and by a line of its building the source
+        # doesn't say.
+        && arrayed != [ ]
+        && lib.all (
+          row:
+          !sound (row // { holds = lib.reverseList row.holds; })
+          && !sound (row // { written = row.written ++ [ "built some other way" ]; })
+          && !sound (removeAttrs row [ "written" ])
+        ) arrayed
+        && lib.all (
+          row:
+          !sound (
             row
             // {
               opens = row.opens or "so ";

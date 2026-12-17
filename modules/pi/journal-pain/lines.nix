@@ -25,7 +25,11 @@
 # machine with no network at all. A row whose source keeps the line's
 # fixed parts apart, in an array under a name, gives that name as
 # `under`: the array is then held whole to the row's opening and words,
-# in their order.
+# in their order, and the row gives as `written` what the source says
+# where it builds the line from them, each held to a line of it. A row
+# may give `lacks`, words its line never holds: another line of the
+# program's that opens the same and goes on in words it was sent can
+# quote every word the row looks for, and is told apart by those.
 #
 # A row marked `counted` is a line its program writes only once it has
 # counted the thing to a bar of its own, so the one line is the pain and
@@ -92,11 +96,20 @@
   }
   {
     # A way stayed down five minutes while another link of the node's
-    # stood, said once a stretch for each way. It is met, not counted:
-    # a way named for good whose machine is gone says it once after
-    # each return to a network, with little wrong, so one alone tells
-    # nobody; five in a day, as a batch of links down together or one
-    # way that keeps falling, are sore.
+    # stood, said once a stretch for each way: once for as long as it
+    # stays down, and again only after its link stood or the node had
+    # no link at all. It is met, not counted, so five in a day are
+    # sore: a batch of links down together, or one way that keeps
+    # falling. The dial that failed opens the same and ends in the far
+    # end's words, so a line that holds its « failed: » is not this.
+    #
+    # Known wrong: one link that goes down and stays down says one line
+    # and is never sore, so it is told to nobody. It is not counted at
+    # its one line because every way is one pain here, which a first
+    # line would quiet for a week on a machine that dials fifty, and
+    # because the node counts the time a way was left undialled on
+    # purpose, so a machine stopped and started again can say the line
+    # at its first failed dial.
     program = "mycelium";
     comm = "mycelium";
     unit = "mycelium";
@@ -108,6 +121,11 @@
       " has stayed down "
       " while another link of this node's stood"
     ];
+    written = [
+      "let [over, down_for, while_another] = FIXED;"
+      "\"{over}{described}{down_for}{} minutes{while_another}: "
+    ];
+    lacks = [ " failed: " ];
     kind = "failed";
     words = "A link stayed down while another stood";
   }

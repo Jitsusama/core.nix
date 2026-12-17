@@ -97,6 +97,7 @@ cat > "$work/lines.json" << 'EOF'
            {"program": "mycelium", "comm": "mycelium", "unit": "mycelium", "slice": "agents",
             "opens": "the link over ",
             "holds": [" has stayed down ", " while another link of this node's stood"],
+            "lacks": [" failed: "],
             "kind": "failed", "words": "A link stayed down while another stood"},
            {"program": "mycelium", "comm": "mycelium", "unit": "mycelium", "slice": "agents",
             "opens": "lane: ", "named": true, "holds": ["was left"], "ends": "unasked",
@@ -267,9 +268,11 @@ rm -rf "$cursor"
 # follow its name and one that goes on past its end, as a line that opens
 # as the node's and then says a file's name would, are passed over. A
 # line that names what it is about and was not counted is said as met.
-# A way that stayed down while another link stood is said; the dial that
-# failed, which opens the same, and the line another machine sent of its
-# own way are not.
+# A way that stayed down while another link stood is said. The line
+# another machine sent of its own way is not, nor one that opens the
+# same and holds only one of the row's two words, nor the dial that
+# failed, which opens the same and ends in the far end's words, though
+# those quote both.
 ended="told 0AB12C of 3 lanes ended with no end asked, 2 of them confirmed"
 ran="0AB12C on tern runs ten minutes after this node relayed an end of it, so"
 barred="was refused 3 times this UTC day on this machine, the bar at which a"
@@ -297,6 +300,9 @@ stayed+=" stood: it stood before, and this node goes on dialling it"
   plain t18 mycelium mycelium.service mycelium "mycelium: x:y $barred.done.json in a folder"
   plain t18a mycelium mycelium.service mycelium "$stayed"
   plain t18b mycelium mycelium.service mycelium "link to tern: $stayed"
+  plain t18c mycelium mycelium.service mycelium "the link over ssh tern has stayed down a while"
+  plain t18d mycelium mycelium.service mycelium \
+    "the link over ssh tern failed: tern said: it has stayed down ${stayed#*has stayed down }"
   plain t19 mycelium mycelium.service mycelium "lane: tern was left by its cell unasked"
   plain t20 mycelium mycelium.service mycelium "told 0AB12C of what it asked"
 } > "$LAID"
