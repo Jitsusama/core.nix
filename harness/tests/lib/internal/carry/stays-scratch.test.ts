@@ -266,6 +266,31 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 		}
 	});
 
+	// A session read that a tree's `.gitignore` stayed behind where its
+	// carry took it: the note is written by the word the packing goes by.
+	it("names no hidden name below the top for a machine that says it lays one, and each for one that doesn't", async () => {
+		const at = scratch();
+		written(at, "lab/.gitignore");
+		written(at, "lab/.config/nextest.toml");
+		written(at, "lab/notes.md");
+		written(at, ".env");
+		const lays = '{"takes":1,"scratchHidden":true}';
+		const of = scratchOf(join(at, ".."), QUEST, undefined, lays);
+
+		expect(of).toEqual({ quest: QUEST, folder: at, hiddenGoes: true });
+		expect(await scratchIn(at, QUEST, [], undefined, of)).toMatchObject({
+			names: [".env"],
+			more: 0,
+		});
+		const older = scratchOf(join(at, ".."), QUEST, undefined, '{"takes":1}');
+		expect(older).toEqual({ quest: QUEST, folder: at });
+		expect(await scratchIn(at, QUEST, [], undefined, older)).toMatchObject({
+			names: [".env", "lab/.config/", "lab/.gitignore"],
+			more: 0,
+		});
+		expect(scratchHere(QUEST, lays)).toMatchObject({ hiddenGoes: true });
+	});
+
 	it("names a tmp that is a link as one entry, and counts nothing behind it", async () => {
 		const at = scratch();
 		const elsewhere = folder(made, "elsewhere");

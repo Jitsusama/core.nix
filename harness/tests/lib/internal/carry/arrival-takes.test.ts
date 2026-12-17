@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	roomTreesSaid,
+	scratchHiddenSaid,
 	sessionParentSaid,
 	takesKept,
 	takesSaid,
@@ -27,8 +28,25 @@ describe("what a pi-carry says its arrival takes", () => {
 	// reads only the older, and takes a line without it for no word.
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line, under its newer key and its older", () => {
 		expect(takesSaid(ROOM)).toBe(
-			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true}',
+			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHidden":true}',
 		);
+	});
+
+	// A pi-carry from before the key ends its laying at the first hidden
+	// name an archive brings, so a leaving side packs one only said so.
+	it("says an arrival lays a hidden name below a scratch's top, on any disk, which a leaving side reads only said so", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())];
+
+		expect(said.map(scratchHiddenSaid)).toEqual([true, true]);
+		const others = [
+			undefined,
+			"",
+			"unsaid",
+			'{"takes":1,"scratchParts":true,"sessionParent":true}',
+			'{"takes":1,"scratchHidden":"yes"}',
+			'{"takes":2,"scratchHidden":true}',
+		];
+		expect(others.map(scratchHiddenSaid)).toEqual(others.map(() => false));
 	});
 
 	it("says an arrival starts a session on a rolled log and lays the whole log that follows, on any disk, which a leaving side reads only said so", () => {
@@ -65,7 +83,7 @@ describe("what a pi-carry says its arrival takes", () => {
 
 	it("says it makes none where the disk is no room's", () => {
 		const none =
-			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true}';
+			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true,"scratchHidden":true}';
 		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(none);
 		expect(takesSaid(diskOf()), "neither mark").toBe(none);
 	});
