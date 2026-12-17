@@ -21,6 +21,7 @@ import {
 	withdrawLook,
 } from "../../../lib/mesh/looks/looks.ts";
 import type { Steer } from "../../../lib/mesh/steer.ts";
+import { isPageLine } from "../../../lib/mesh/steer-whose.ts";
 
 describe("a pick after its look left the list", () => {
 	let looks: string;
@@ -57,6 +58,26 @@ describe("a pick after its look left the list", () => {
 		look,
 		given: { value },
 		file: "f",
+	});
+
+	// A page proves no key of theirs, so its pick is told as a
+	// page's, which whatever reads who is behind the session leaves out.
+	it("is told as a page's where a page gave it, and as theirs otherwise", () => {
+		const said: string[] = [];
+		for (const page of [true, undefined] as const) {
+			const id = takenBack();
+			answerLookSteered(
+				{ ...answer(id, "Posted"), ...(page ? { page } : {}) },
+				looks,
+				{ session: "s1" },
+				(text) => said.push(text),
+				() => undefined,
+			);
+			if (page) rmSync(looks, { recursive: true, force: true });
+		}
+
+		expect(said.map(isPageLine)).toEqual([true, false]);
+		expect(said[0]).toMatch(/They picked: Posted\./);
 	});
 
 	it("is told to the agent once, and to no other quest", () => {
