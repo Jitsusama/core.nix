@@ -576,6 +576,20 @@ fn machines_in(reply: &Value) -> Vec<&str> {
         .collect()
 }
 
+/// What `read` is answered with `link` handed nothing. An ask
+/// passed on stands on that link unanswered for as long as a
+/// machine is waited on, so a line read from it fails at once.
+async fn unpassed(
+    link: &mut Lines<BufReader<OwnedReadHalf>>,
+    read: &mut tokio::task::JoinHandle<Value>,
+) -> Value {
+    tokio::select! {
+        biased;
+        handed = link.next_line() => panic!("the link was handed an ask: {handed:?}"),
+        answered = read => answered.expect("the asker's run"),
+    }
+}
+
 // A machine that hangs from none is sent what its workers share and
 // no more, so a record a worker alone keeps is no file there, and a
 // session there found it by no words. Its node asks each machine its
@@ -729,4 +743,55 @@ async fn a_hold_asking_the_nodes_own_socket_is_answered_twelve_chemosenses_a_min
             "ask {nth} of a process in no hold is answered: {reply}"
         );
     }
+}
+
+// An ask of the realm's quests is one a link's end puts for another
+// machine, and a machine asked passes an ask on to none. Nothing
+// but this keeps one a worker's session puts from costing each
+// machine reached a reading: the worker socket takes the key.
+#[tokio::test]
+async fn an_ask_of_the_realm_on_the_worker_socket_is_passed_on_to_no_machine() {
+    let (alone, below) = (
+        tempfile::tempdir().expect("a temporary folder"),
+        tempfile::tempdir().expect("a temporary folder"),
+    );
+    let none = sharing(
+        worker_machine(alone.path(), Some("\"fence\"")),
+        alone.path(),
+    );
+    let of_realm = json!({"Chemosense": {"words": ["night"], "most": 5, "of_realm": true}});
+    for (machine, link) in [
+        (none, beside("osprey")),
+        (hanging(below.path()), carry(true)),
+    ] {
+        let (mut osprey, _to_osprey) = dialled(&machine, &link).await;
+
+        let mut read = asking(&machine, of_realm.clone());
+        let reply = unpassed(&mut osprey, &mut read).await;
+
+        assert_eq!(
+            machines_in(&reply),
+            ["skiff"],
+            "it is answered of this machine alone: {reply}"
+        );
+    }
+}
+
+// A worker's own socket is the one a link's end asks for another
+// machine, so its node asks no machine from there, whoever asks: a
+// session in a hold it keeps is answered of this machine alone.
+#[tokio::test]
+async fn a_node_that_hangs_from_a_machine_asks_no_machine_from_its_own_socket() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = claimed(hanging(dir.path()), "fence");
+    let (mut osprey, _to_osprey) = dialled(&machine, &carry(true)).await;
+
+    let mut read = asking_own(&machine, json!({"words": ["night"], "most": 5}));
+    let reply = unpassed(&mut osprey, &mut read).await;
+
+    assert_eq!(
+        machines_in(&reply),
+        ["skiff"],
+        "its maker, which a link reaches, is asked nothing: {reply}"
+    );
 }

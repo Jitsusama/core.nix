@@ -153,7 +153,8 @@ times in seventy minutes with no yes.
 
 Some moves have the head weighed again whatever paths they are. A main that
 moved `flake.nix` or `flake.lock`, which every check is built from, a list
-of modules the flake reads, held as when it was the flake's lines, or
+of modules or the `lib` outputs the flake reads from a file beside it
+(`lib-outputs.nix`), held as when they were the flake's lines, or
 merge-net's own files, and a main that doesn't come after the one weighed,
 are never read as leaving a head alone. Nor is a move under a weighing one
 of whose gates judged nothing of the head, which the head is told. Any head
@@ -745,7 +746,8 @@ on main until one is fixed forward or reverted, and each yes said this
 way is kept as a line of `left.jsonl` in the net's state folder.
 
 A few such heads are weighed as they were before that day: one sharing
-`flake.nix`, one of the module lists it reads or `flake.lock` with
+`flake.nix`, one of the module lists or the `lib` outputs it reads or
+`flake.lock` with
 main's moves, or a list each change adds to beside another file; one
 whose change took a path away that what main moved still names once git
 has merged the two
@@ -1164,8 +1166,19 @@ builds itself (`modules/nix-offload/offload/src/changed.rs`).
 ## VM Tests Held Before the Merge
 
 Last, it refuses a head until each VM test `needs` named for it
-has a pass kept at the commit being merged: one kept at an earlier
-commit of the same change ran another tree, and doesn't count. A test
+has a pass kept at the commit being merged. One kept at an earlier
+commit of the same change ran another tree, and counts only for a test
+nix gives, at the head, the very derivation it has at that commit: the
+same build, so its pass there is one of what the head builds
+(`ready/carried/before.rs`). Only a test with no pass at the head is
+asked of, once, at the newest earlier commit that keeps its pass, among
+the commits a `needs` answer is carried from; another change's pass is
+never read. A pass by subtests stands on the whole check's derivation
+being one at both commits: the subtests' own derivation isn't asked.
+Where the derivations differ, or nix refuses to say, the
+test is owed at the head; where nix was stopped, killed or never ran,
+`ready` says to ask again. A machine that builds none of its own checks
+asks nix nothing, and counts no earlier pass. A test
 named to run whole is passed by
 its whole check alone, built at a clean tree with `nix-offload there --here`;
 one named for the subtests that reach the change is passed by that too,
@@ -1195,7 +1208,8 @@ other. Built alone it keeps no whole pass while those fail;
 failure in those alone as the net does, and keeps its pass. That run
 builds every VM test the change moved and keeps a pass only when all of
 it passes; one nix-offload replayed onto a main a lent builder keeps is
-kept under the replay's commit, which `ready` doesn't read.
+kept under the replay's commit, which counts as an earlier commit of
+the change does.
 
 Neither record is signed: they keep a lane from forgetting a test, not
 from lying about one.
@@ -1300,7 +1314,8 @@ shared, and formatting went red on main.
 runs alone, and its writer merges on its yes: nothing queues a head. A
 head that shares files with what main moved merges on its own pass where
 git merges the two with no conflict; one that shares `flake.nix`, one of
-the module lists it reads or `flake.lock` with it has the checks its pass
+the module lists or the `lib` outputs it reads or `flake.lock` with it has
+the checks its pass
 named built again at the merge, by `ready` itself; where that can't be
 done, or git can't merge the two, it takes main in, and on the head that makes `ready` starts the run
 again itself. Asked with `MERGE_NET_TAKES_MAIN_IN=1` set, `ready` makes
@@ -1537,16 +1552,20 @@ the run before it in its place. A start past the log's end is another
 log's, and that log is read from its last line that says nix builds
 the check, as one with no start kept is.
 
-A head whose check is read so for a count's name alone is said in the
-net's log as its round ends, with how a count is named and the log
-the name is in, never the name. `ready` reads the same log as a count
-over, so without the line a head it merged is held by the net with no
-word of why the two differ.
+A head whose check is read as failing another way for a count's name
+alone is said in the net's log as its round ends, with how a count is
+named and the log the name is in, never the name. `ready` reads the
+same log as a count over, so without the line a head it merged is
+read by the net as broken with no word of why the two differ.
 
-`ready` goes on saying yes over such a count: the names are
-code-health's own, and a case there holds each to that make, so a
-measure named any other way fails its change before a figure is held
-for it.
+The line sends its reader to the log and to nothing in it. The names
+are code-health's own, and a case there holds each to the make the
+net reads (`modules/code-health/src/held.rs`, which names the net's
+rule and is named beside it), so a measure named any other way fails
+its change before a figure is held for it and `ready` goes on saying
+yes. What is left to read so is a line the net read otherwise than
+the check wrote it, or one that isn't the check's: text to read as a
+log's, with no count to rename.
 
 The merge its search finds is told once: a finding of the kind
 `held-count-over` for its pull, naming each count over, its figure and
@@ -1624,7 +1643,11 @@ of time there, and each end of the check's second run waits for that
 turn. And where the merges told for a count, or those that raised
 one, aren't kept in `over.json` as the net keeps them, that part is
 written anew, which is said: a telling over such a file ended the
-thread that settles a search.
+thread that settles a search. The heads kept, the counts seen at a
+commit and the starts of runs are each said the same way where the
+file keeps something other than a list there, with what goes with
+it. Each is said as the file is opened for a change, so one that
+ends before its write says it again at the next.
 
 A head that passed but for such a count is never said to have passed,
 or to be green, bare. The round's line and the green's each end in the
@@ -1652,10 +1675,14 @@ folded it under while the check went on failing for another count,
 is told as one that crossed. The count is then from that merge at
 the heads its search ran over and at each head kept after them in the
 same stretch, whichever merge they carried, with none of the merges
-that raised it before the fold. Left as carried, the lines of those
-heads named the merge that crossed before the fold and said no word
-of the one told. A merge blamed with no count of its own is told of
-each count and changes no merge a head already names.
+that raised it before that merge: whichever of the head's round and
+the search ended first. Left as carried, the lines of those heads
+named the merge that crossed before the fold and said no word of the
+one told. Those heads then stand in a stretch of their own, so a
+merge told later for the heads before the fold is named at none of
+them, and a head before the fold that names no merge yet isn't given
+the one that crossed after it. A merge blamed with no count of its
+own is told of each count and changes no merge a head already names.
 
 A look's search and a round's search for the same check don't both
 run: the one handed second is dropped. So a telling keeps main's
@@ -1700,6 +1727,12 @@ fold that took main under its figure, the merge is told a rise from
 what the search's base counted, though it took the count over anew;
 and where it took the count no higher than that base counted, it is
 told nothing, since the head then fails as the base did.
+A merge blamed with no count of its own is still named at a head
+among its search's heads whose round ends after it is told, with
+none of the merges that raised the count before. And where main's
+merges from a merge told to its search's head couldn't be read, a
+merge between the two that raised the count goes from its heads'
+lines with those that raised it before the merge told.
 
 ## Flaky Tests and Quarantine
 

@@ -211,6 +211,13 @@ fn a_change_isnt_checked_where_main_moved_beside_it() {
             None,
             "a module main listed, which the change doesn't touch, sent it to its own base"
         );
+        // The same day: the `lib` outputs, in their own file, which
+        // every check still reads.
+        assert_eq!(
+            refusal(&["lib-outputs.nix".to_owned()], &change, forward, &none),
+            Some("main moved lib-outputs.nix, which every check reads".to_owned()),
+            "a lib output main moved, which every check reads, was replayed past"
+        );
     }
 }
 

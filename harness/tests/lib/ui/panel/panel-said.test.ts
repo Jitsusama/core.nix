@@ -19,6 +19,7 @@ import {
 	forgetNoScreen,
 } from "../../../../lib/internal/session/no-screen.ts";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
+import type { Took } from "../../../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	forgetWants,
@@ -83,7 +84,7 @@ function standing(): Extract<WantEvent, { since: string }> {
 }
 
 /** Answer the standing want as its reader would, naming the raising it read. */
-function answer(given: GivenAnswer): boolean | "line" {
+function answer(given: GivenAnswer): Took {
 	const want = standing();
 	return answerWant(
 		wantId(want.kind, want.since),

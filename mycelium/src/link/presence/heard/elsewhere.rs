@@ -2,8 +2,9 @@
 //! links itself: kept for the node's list alone where this end's
 //! node keeps such words, and let go where not.
 
+use crate::link::said_together::Kind;
 use crate::link::starts::Starting;
-use crate::link::{End, Refused, link_stands, shown, stubs};
+use crate::link::{End, Refused, link_stands, refusal_said, shown, stubs};
 use crate::store::{Reading, Store};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -97,13 +98,18 @@ impl<S: Store> End<S> {
             ));
         }
         // A link's opening tells of every session on the machines it
-        // links, so past a few in a while one held here is counted.
+        // links, so past a few in a while one held here is counted,
+        // and each said is said with the other links of this node.
         if held {
             let now = tokio::time::Instant::now();
             self.say_refusals_owed(now);
-            if !self.refusals.held_whole(&self.other, session, now) {
-                return Refused::Unsaid;
+            let ends = (self.other.as_str(), self.node.as_deref());
+            if self.refusals.held_whole(ends, session, now) {
+                let told = format!("{} told of {session} {why}", self.other);
+                let line = refusal_said(&told, "so it isn't taken");
+                self.say_together(Kind::Held, 1, line);
             }
+            return Refused::Unsaid;
         }
         dropped(&why)
     }

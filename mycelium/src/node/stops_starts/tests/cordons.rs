@@ -4,9 +4,11 @@
 //! hand, that one machine is cordoned at a time, what the node's
 //! record says of it, and that the cordon comes off where the
 //! verdict turns, the arming goes, the machine says it is kept,
-//! or it is stopped, and at nothing else.
+//! or it is stopped, and at nothing else; and that a machine a look
+//! would stop where it stands is cordoned three minutes first.
 
 use std::path::Path;
+use std::time::Duration;
 
 use jiff::Timestamp;
 use serde_json::json;
@@ -18,8 +20,9 @@ use super::read;
 use crate::balance::{Act, HELD_FROM, Verdict};
 use crate::facts;
 use crate::node::Shared;
-use crate::node::stops_starts::acts::Acting;
+use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting};
 use crate::node::stops_starts::armed::May;
+use crate::node::stops_starts::cordons::STANDS_FIRST;
 use crate::node::stops_starts::empties::{Hands, With};
 use crate::node::stops_starts::{LOOKS_EVERY, Line, Looking};
 use crate::store::Store as _;
@@ -305,6 +308,90 @@ async fn a_machine_not_the_nodes_to_stop_is_not_cordoned() {
         kept["empty"] == json!("osprey") && kept["ended"]["not_ours"].is_string(),
         "one line says it isn't the node's to stop, and no second a look later: {kept}"
     );
+    for look in ["first", "second"] {
+        let at = (folder.as_path(), Instant::now());
+        assert!(
+            !skiff.stood_aside("osprey", None, &hands, at).await,
+            "a machine not its to stop is asked stopped at the {look} look that would"
+        );
+        assert_eq!(skiff.demand.cordoned(), [""; 0], "at the {look} look");
+    }
+    let kept = kept_lines(&folder);
+    assert!(
+        kept.len() == 2 && kept[1]["stop"] == json!("osprey"),
+        "one line more says its stop isn't the node's to ask, and no third: {kept:?}"
+    );
+    assert!(
+        kept[1]["ended"]["not_ours"].is_string(),
+        "and why: {kept:?}"
+    );
+}
+
+// A machine a look would stop where it stands, nothing being on it,
+// is cordoned at that look and asked nothing: its stop is asked no
+// sooner than three minutes on, so the record the stop is judged by
+// was measured after every placer heard of the cordon, and a run
+// laid on it meanwhile keeps it up. It is not emptied meanwhile,
+// unless its watch comes to say so. Stopped and cordoned no more,
+// it is cordoned anew before it is stopped again.
+#[tokio::test]
+async fn a_machine_a_look_would_stop_is_cordoned_three_minutes_before_it_is_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_that_made_osprey(dir.path(), &says(0, 0), "exit 0");
+    let folder = looks(dir.path());
+    let with = program(dir.path(), "exit 0");
+    let hands = Hands::default();
+    let armed = may(&["osprey"]);
+    let began = Instant::now();
+    let short = STANDS_FIRST.saturating_sub(Duration::from_secs(1));
+    for (after, stood) in [
+        (Duration::ZERO, false),
+        (short, false),
+        (STANDS_FIRST, true),
+    ] {
+        let at = (folder.as_path(), began + after);
+        assert_eq!(
+            skiff.stood_aside("osprey", None, &hands, at).await,
+            stood,
+            "{after:?} after the look that first would stop it"
+        );
+        assert!(cordoned(&skiff), "new work is turned from it {after:?} on");
+    }
+    let kept = only_kept_line(&folder);
+    assert!(
+        kept["cordon"] == json!("osprey") && kept["began"] == json!(true),
+        "one line says the cordon began, and no other: {kept}"
+    );
+    assert_eq!(
+        super::acts::asked(dir.path()),
+        None,
+        "its provider is asked nothing by a cordon"
+    );
+    let held = (&armed, &with);
+    assert_eq!(
+        looked(&skiff, &nothing(false), held, &hands, &folder).await,
+        None,
+        "a machine cordoned to be stopped where it stands is emptied"
+    );
+    let empty = line(true, Act::Empty, Some("osprey"));
+    assert_eq!(
+        looked(&skiff, &empty, held, &hands, &folder).await,
+        Some(("osprey".to_owned(), Some("tern".to_owned()))),
+        "one its watch would empty since, a session come to it, isn't emptied"
+    );
+    let asked = ("osprey".to_owned(), None);
+    (skiff.clone())
+        .asks_stop(asked, hands.stopping.clone(), folder.clone())
+        .await;
+    assert!(!cordoned(&skiff), "stopped, it is cordoned still");
+    let later = began + ASKED_AGAIN_AFTER + STANDS_FIRST;
+    assert!(
+        !skiff
+            .stood_aside("osprey", None, &hands, (&folder, later))
+            .await,
+        "its stop is asked again on the cordon that came off as it was stopped"
+    );
+    assert!(cordoned(&skiff), "it is cordoned anew before its next stop");
 }
 
 // Nothing is cordoned by a node that isn't the one to act, by one

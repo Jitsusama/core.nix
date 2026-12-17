@@ -32,6 +32,31 @@ fn keeps_no_folder(record: &Path) {
     }
 }
 
+/// Skiff's node sharing from places under `dir`, HARBOR's session
+/// on it and no folder of its quest there: what keeps the node up,
+/// its socket and where the quest's folder goes.
+async fn harbour_with_no_folder(dir: &Path) -> (impl Sized, PathBuf, PathBuf) {
+    let socket = dir.join("skiff").join("work.sock");
+    let places = dir.join("places");
+    let sharing = Places {
+        quests: places.join("quests"),
+        scratch: places.join("scratch"),
+        home: places.join("home"),
+        state: places.join("state"),
+    };
+    let record = sharing.record("QEST-20261115-HARBOR");
+    let node = harbour_sharing(
+        &Memory::default(),
+        &socket,
+        (&orchestrations(), &[]),
+        ("strict", STRICT),
+        Some(sharing),
+    )
+    .await;
+    keeps_no_folder(&record);
+    (node, socket, record)
+}
+
 /// What the judge of every carry skiff's node makes says of its
 /// session's carry of itself to tern, asked as the hold it runs in.
 async fn judged(machine: &Shared<Memory>) -> Result<(), String> {
@@ -146,24 +171,7 @@ async fn the_judge_of_every_carry_refuses_one_whose_quest_has_no_folder_here_and
 #[tokio::test]
 async fn a_carry_asked_on_the_nodes_own_socket_is_refused_the_same_before_it_is_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let socket = dir.path().join("skiff").join("work.sock");
-    let places = dir.path().join("places");
-    let sharing = Places {
-        quests: places.join("quests"),
-        scratch: places.join("scratch"),
-        home: places.join("home"),
-        state: places.join("state"),
-    };
-    let record = sharing.record("QEST-20261115-HARBOR");
-    let (_stop, _node, _client) = harbour_sharing(
-        &Memory::default(),
-        &socket,
-        (&orchestrations(), &[]),
-        ("strict", STRICT),
-        Some(sharing),
-    )
-    .await;
-    keeps_no_folder(&record);
+    let (_node, socket, _record) = harbour_with_no_folder(dir.path()).await;
     let inbox = inboxes(&socket).join("HARBOR");
     let kept = socket.with_file_name("carries.jsonl");
     let itself = json!({"act": "self-carry", "to": "tern", "why": "skiff is short of memory"});
@@ -195,24 +203,7 @@ async fn a_carry_asked_on_the_nodes_own_socket_is_refused_the_same_before_it_is_
 #[tokio::test]
 async fn a_carry_the_person_asks_of_a_quest_with_no_folder_here_is_refused_before_it_is_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let socket = dir.path().join("skiff").join("work.sock");
-    let places = dir.path().join("places");
-    let sharing = Places {
-        quests: places.join("quests"),
-        scratch: places.join("scratch"),
-        home: places.join("home"),
-        state: places.join("state"),
-    };
-    let record = sharing.record("QEST-20261115-HARBOR");
-    let (_stop, _node, _client) = harbour_sharing(
-        &Memory::default(),
-        &socket,
-        (&orchestrations(), &[]),
-        ("strict", STRICT),
-        Some(sharing),
-    )
-    .await;
-    keeps_no_folder(&record);
+    let (_node, socket, record) = harbour_with_no_folder(dir.path()).await;
     let inbox = inboxes(&socket).join("HARBOR");
     let kept = socket.with_file_name("carries.jsonl");
     // Asked though its quest shows no realm, the person's own word,

@@ -60,8 +60,13 @@ use crate::store::{Presence, Reading};
 mod before;
 mod choice;
 mod reach;
+mod spared;
 
 use before::{Before, Row, Was};
+use spared::Opening;
+#[cfg(test)]
+pub use spared::SPARED_FOR;
+pub use spared::Spared;
 
 /// The field naming the machine a stub's session lives on, which only a
 /// home node writes.
@@ -458,101 +463,12 @@ pub struct Linked {
     pub kept: Option<Written>,
     /// The machines this end holds as ones the other links itself.
     pub spared: Spared,
+    /// Whether its stubs wait on the other end's first word of them.
+    pub opening: Opening,
     /// Whether the other end takes a word of who lives on the
     /// machines this end links itself
     /// ([`super::membership::Hello::lists`]).
     pub lists: bool,
-}
-
-/// How long a machine the other end of a link linked itself is held
-/// as one it links still ([`Spared`]): as long as a worker's home
-/// holds a session's end, and five times the four seconds that were
-/// the longest a link between two rooms was read to stay down on 7
-/// December 2026. Longer leaves an end that let a machine's own word
-/// go, as when that machine's node takes a build, knowing none of its
-/// sessions for as long. It is sized by those gaps and not by that
-/// hold of an end, which it equals: neither waits on the other. Nor
-/// does it cover a node slow to start again, whose sessions say
-/// their presence again 31 seconds after they went: an end that
-/// links it is told its sessions as they return and has them ended
-/// as it says it links their machine, once, as before there was a
-/// hold.
-pub const SPARED_FOR: Duration = Duration::from_secs(20);
-
-/// The machines a link's other end is told no stub of, as ones it
-/// links itself ([`chosen`]), each with when a choosing first found
-/// it one no longer, if one has.
-///
-/// A machine stops being one as the other end says it links it no
-/// longer, or as more of its sessions are held here than
-/// [`MOST_FROM`], and either may turn back a moment on: two rooms
-/// that dial each other lost their link and made it again every few
-/// seconds, each saying the other gone and back, and a machine at
-/// its most crosses it as a session starts or ends. Each turn told
-/// the other end every session of that machine, or ended each there
-/// again, some 240 of each a minute to one room. So one spared
-/// stays spared until every choosing for [`SPARED_FOR`] found it no
-/// such machine, and one found such again meanwhile cost nothing
-/// either way, its time starting over the next it is found none. One
-/// told is spared by the first choosing that finds
-/// it linked, as ever.
-///
-/// What that costs: an end that truly links a machine no longer is
-/// told its sessions that much later. Until then it knows them by
-/// that machine's own word, out of reach, which is what it knew
-/// before too, since a stub of a session it holds by its machine's
-/// own word waits there unkept; only where that word was let go
-/// meanwhile does it know nothing of them for as long as the hold.
-///
-/// Nothing else bounds the hold while its link stands: a machine
-/// found such again inside every [`SPARED_FOR`] is told of here for
-/// as long as that lasts by no stub, and no line of the log says
-/// so. It is kept with the link, in memory, so a link made again
-/// holds none and tells each stub until the end says what it
-/// links. Where the end says it links a machine by turns, the end
-/// hears of it by its own word at each. Where it crosses
-/// [`MOST_FROM`] and back so often, the end links it throughout and
-/// goes without those of its sessions that machine doesn't tell it
-/// itself: none where both say they tell `many`, each then telling
-/// the other [`MOST`], and those past [`MOST_FROM`] with an older
-/// end.
-#[derive(Debug, Default)]
-pub struct Spared(BTreeMap<String, Option<Instant>>);
-
-impl Spared {
-    /// The machines held at `now` as ones the other end links
-    /// itself: each the last choosing spared, and each one before it
-    /// did that none has found such since, for less than
-    /// [`SPARED_FOR`].
-    pub fn held(&self, now: Instant) -> BTreeSet<String> {
-        let stands = |since: &Option<Instant>| {
-            since.is_none_or(|since| now.duration_since(since) < SPARED_FOR)
-        };
-        (self.0.iter())
-            .filter(|(_, since)| stands(since))
-            .map(|(machine, _)| machine.clone())
-            .collect()
-    }
-
-    /// Keeps what a choosing made at `now` found: `linked`, the
-    /// machines it spared as ones the other end links itself. Each
-    /// spared before and found such no longer is held from when a
-    /// choosing first found it so, and let go once that is
-    /// [`SPARED_FOR`] past, which the choosing at `now` told it by
-    /// ([`Self::held`]).
-    pub fn keep(&mut self, linked: BTreeSet<String>, now: Instant) {
-        self.0.retain(|machine, since| {
-            linked.contains(machine) || now.duration_since(*since.get_or_insert(now)) < SPARED_FOR
-        });
-        self.0
-            .extend(linked.into_iter().map(|machine| (machine, None)));
-    }
-
-    /// Whether a machine held is due to be let go at `now`, its
-    /// sessions told: nothing moves in presence then, so a look asks.
-    pub fn due(&self, now: Instant) -> bool {
-        (self.0.values().flatten()).any(|since| now.duration_since(*since) >= SPARED_FOR)
-    }
 }
 
 /// A machine as an end last wrote it to the store, the machines it
@@ -753,6 +669,9 @@ pub struct There<'a> {
     /// is one by its way in, or isn't known to be a machine that
     /// reads all.
     pub bare: bool,
+    /// Whether it keeps of a worker it links what a worker that
+    /// tells `many` tells another ([`MOST`]), by its hello.
+    pub many: bool,
     /// The machines it said it links itself.
     pub links: &'a BTreeSet<String>,
     /// Those held as ones it links itself still ([`Spared::held`]).
@@ -849,6 +768,7 @@ pub fn told(
         name: there,
         worker,
         bare: worker,
+        many: false,
         links: &BTreeSet::new(),
         held: &BTreeSet::new(),
     };
@@ -963,8 +883,12 @@ fn chosen(
             *held.entry(machine).or_default() += 1;
         }
     }
+    // No more of its sessions than the machine tells that end
+    // itself, so a stub of each would say what the end holds by the
+    // machine's own word and refuses.
+    let most = if there.many { MOST } else { MOST_FROM };
     let links_itself = |machine: &str| {
-        there.links.contains(machine) && held.get(machine).is_some_and(|held| *held <= MOST_FROM)
+        there.links.contains(machine) && held.get(machine).is_some_and(|held| *held <= most)
     };
     let mut from: HashMap<&str, usize> = HashMap::new();
     for (_, of_worker, machine, presence, stub) in sorted {
@@ -1343,6 +1267,7 @@ mod tests {
                 name,
                 worker,
                 bare: worker,
+                many: false,
                 links: &unlinked,
                 held: &unlinked,
             };
@@ -1372,6 +1297,7 @@ mod tests {
                 name,
                 worker: true,
                 bare: true,
+                many: false,
                 links: &unlinked,
                 held: &unlinked,
             };
@@ -1388,6 +1314,7 @@ mod tests {
             name: "tern",
             worker: false,
             bare: false,
+            many: false,
             links: &BTreeSet::new(),
             held: &BTreeSet::new(),
         };
@@ -2202,6 +2129,7 @@ mod tests {
             name: "kestrel",
             worker: true,
             bare: true,
+            many: false,
             links: &links,
             held: &BTreeSet::new(),
         };
@@ -2336,6 +2264,7 @@ mod tests {
                 name: "kestrel",
                 worker: true,
                 bare: true,
+                many: false,
                 links,
                 held,
             };

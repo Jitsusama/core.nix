@@ -86,7 +86,7 @@ export type ChildEnd =
  * Run `text` with bash in `folder`, wiring its stdio to this process's,
  * and pass on each ending signal this process hears until the shell ends.
  * The text travels in a variable rather than as bash's argument, since it
- * can hold Delta's token, which `/proc` would show every user.
+ * can hold a host's token, which `/proc` would show every user.
  */
 export function runForwarding(text: string, folder: string): Promise<ChildEnd> {
 	const fromTerminal = isatty(0);

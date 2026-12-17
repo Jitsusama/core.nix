@@ -52,7 +52,9 @@ fn node_holding(
                     let Ok(line) = line else { return };
                     let answer = if line.contains(r#""ask":"hello""#) {
                         r#"{"id":0,"version":1,"kinds":{}}"#
-                    } else if line.contains(r#""ask":"carry""#) {
+                    } else if line.contains(r#""ask":"carry""#)
+                        || line.contains(r#""ask":"carry-withdrawn""#)
+                    {
                         carried
                     } else if line == r#""Sessions""# {
                         held.as_str()
@@ -327,6 +329,112 @@ fn a_carry_with_a_reason_that_no_session_asks_of_a_quest_here_asks_its_node_with
                      "handed": ["HARBOR"]})
         ),
         "and what the node answered is its last line: {printed:?}"
+    );
+}
+
+// A program that empties a machine says for how many seconds the
+// order of each carry stands through a refusal. Only a node waits
+// an order out, so said with `--stands` the carry is its node's to
+// ask whoever runs the command, a session among them, and the count
+// goes in the ask as typed.
+#[test]
+fn a_carry_said_with_how_long_its_order_stands_asks_its_node_with_the_count() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("work.sock");
+    let heard = node_holding(
+        &socket,
+        concat!(
+            r#"{"id":1,"carried":{"step":"handed","state":"done","machine":"wren","#,
+            r#""handed":["HARBOR"],"standsUntil":"2026-12-17T07:42:00.000Z"}}"#,
+        ),
+        ON_SKIFF,
+    );
+    let why = "skiff's sessions leave for the cloud";
+    let args = ["--to", "wren", "--why", why, "--stands", "1200"];
+    let (ran, printed) = carry_run_by(Some("s-harbour"), home.path(), &socket, &args);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "the node carried it: {said}");
+    assert_eq!(
+        carries_asked(&heard),
+        [
+            json!({"id": 0, "ask": "hello"}),
+            json!({"id": 1, "ask": "carry", "quest": QUEST, "to": "wren", "why": why,
+                   "stands": 1200}),
+        ],
+        "its node is asked the carry with its reason and the count, once"
+    );
+    assert_eq!(
+        printed.last().map(|last| &last["standsUntil"]),
+        Some(&json!("2026-12-17T07:42:00.000Z")),
+        "and the last line says until when the order stands, as the node answered: {printed:?}"
+    );
+}
+
+// The program takes back an order it left standing in an ask of its
+// own, which a node from before one answers as none it knows. Said
+// as a carry with no reason, such a node would carry the quest for
+// the person's login.
+#[test]
+fn a_carry_said_withdrawn_asks_its_node_a_taking_back_and_no_carry() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("work.sock");
+    let heard = node_holding(
+        &socket,
+        r#"{"id":1,"carried":{"step":"withdrawn","state":"done","machine":"wren","sessions":["HARBOR"]}}"#,
+        ON_SKIFF,
+    );
+    let (ran, printed) = carry(home.path(), &socket, &["--to", "wren", "--withdrawn"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "the node took it back: {said}");
+    assert_eq!(
+        carries_asked(&heard),
+        [
+            json!({"id": 0, "ask": "hello"}),
+            json!({"id": 1, "ask": "carry-withdrawn", "quest": QUEST, "to": "wren"}),
+        ],
+        "its node is asked the taking back, once, and nothing else"
+    );
+    assert_eq!(
+        printed.last(),
+        Some(
+            &json!({"step": "withdrawn", "state": "done", "machine": "wren",
+                     "sessions": ["HARBOR"]})
+        ),
+        "and what the node answered is its last line: {printed:?}"
+    );
+}
+
+// A count no session holds an order for, and each pairing of words
+// that says two things at once, is refused as the line is read,
+// with no node asked.
+#[test]
+fn a_carry_typed_with_a_count_or_a_pairing_no_order_takes_asks_no_node() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("work.sock");
+    let heard = node_holding(&socket, "", ON_SKIFF);
+    let why = ["--why", "wren has more room"];
+    let (range, both) = ("is not in 1..=3600", "cannot be used with");
+    let lines: [(&[&str], &str); 7] = [
+        (&[why[0], why[1], "--stands", "0"], range),
+        (&[why[0], why[1], "--stands", "3601"], range),
+        (&["--stands", "1200"], "--why <WHY>"),
+        (&[why[0], why[1], "--itself", "--stands", "1200"], both),
+        (&[why[0], why[1], "--withdrawn"], both),
+        (&[why[0], why[1], "--stands", "1200", "--withdrawn"], both),
+        (&["--though-unshown", "--withdrawn"], both),
+    ];
+    for (line, why) in lines {
+        let args = [&["--to", "wren"], line].concat();
+        let (ran, _) = carry(home.path(), &socket, &args);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            ran.status.code() == Some(64) && said.contains(why),
+            "{line:?} is refused as the line is read, saying {why:?}: {said}"
+        );
+    }
+    assert!(
+        heard.lock().expect("what it heard").is_empty(),
+        "and its node is asked nothing"
     );
 }
 

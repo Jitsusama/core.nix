@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
 	askTakenUp,
 	leftBehind,
+	marksIn,
 	takenUpFrom,
 } from "../../../../../lib/internal/quest/discovery/left-behind.ts";
 
@@ -118,5 +119,51 @@ describe("no answer of the node's", () => {
 
 		expect(leftBehind(taken, QUEST)).toBeUndefined();
 		expect(leftBehind(taken, "QEST-20260101-SECOND")?.on).toBe("osprey");
+	});
+});
+
+describe("the marks a written list holds", () => {
+	it("are read back by quest id, as they were written", () => {
+		const whole = {
+			on: "kestrel",
+			written: "2026-01-02T11:00:00Z",
+			takenUp: "2026-01-01T09:00:00Z",
+		};
+		const unwritten = { on: "osprey", takenUp: "2026-01-01T09:00:00Z" };
+
+		const marks = marksIn({
+			quests: [
+				{ id: QUEST, leftBehind: whole },
+				{ id: "QEST-20260101-SECOND", leftBehind: unwritten },
+				{ id: "QEST-20260101-NOMARK" },
+			],
+		});
+
+		expect([...marks], "each mark by its id, and no other").toEqual([
+			[QUEST, whole],
+			["QEST-20260101-SECOND", unwritten],
+		]);
+	});
+
+	it("are none where it is no list, and a mark out of shape is left out", () => {
+		expect(marksIn(undefined).size, "no list").toBe(0);
+		expect(marksIn({ quests: {} }).size, "quests that are no list").toBe(0);
+		expect(
+			marksIn({
+				quests: [
+					{ id: QUEST, leftBehind: { on: "kestrel" } },
+					{ leftBehind: { on: "kestrel", takenUp: "2026-01-01T09:00:00Z" } },
+					{
+						id: "QEST-20260101-SECOND",
+						leftBehind: {
+							on: "kestrel",
+							written: 3,
+							takenUp: "2026-01-01T09:00:00Z",
+						},
+					},
+				],
+			}).size,
+			"a mark with no day, an entry with no id, a write that is no text",
+		).toBe(0);
 	});
 });

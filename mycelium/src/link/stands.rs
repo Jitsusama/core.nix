@@ -9,11 +9,13 @@
 //! between machines, so the node that would tell of a lane couldn't
 //! read it first. It asks over its link
 //! ([`super::Frame::Stands`]), and this end hands the ask to its own
-//! node, which answers from what it holds.
+//! node, which answers from what it holds. And that ask as this
+//! machine's node makes it of another ([`Asks::stands`]).
 
+use super::starts::{ANSWERED_WITHIN, Asked, Asks, Unsent};
 use super::{End, Frame, starts};
 use crate::store::Store;
-use crate::wire::Stands;
+use crate::wire::{Reply, Stands};
 
 /// What a link whose other end never said it hands the ask on can't
 /// do, in the words that follow "too old to".
@@ -53,14 +55,44 @@ pub(super) fn asks(ask: u64, sessions: Vec<String>) -> Frame {
     Frame::Stands { ask, sessions }
 }
 
+impl Asks {
+    /// Asks `machine`, through the link reaching it, how each of
+    /// `sessions` stands there, by its id ([`Frame::Stands`]),
+    /// waiting [`ANSWERED_WITHIN`] for its answer:
+    /// [`crate::wire::Response::Stands`], its node's own reading, or
+    /// why that can't be said. Asked once: it is made of no second
+    /// link where the first dropped it, since its asker tells a
+    /// silence as one and asks of a lane no second time.
+    ///
+    /// # Errors
+    ///
+    /// When `machine` answered nothing, and whether it was asked
+    /// first.
+    pub async fn stands(&self, machine: &str, sessions: Vec<String>) -> Result<Reply, Unsent> {
+        let asked = Asked::Stands { sessions };
+        self.send(machine, asked, Some(ANSWERED_WITHIN)).await
+    }
+}
+
 impl<S: Store> End<S> {
-    /// Takes `frame`, an ask this end judges as it answers it: an
-    /// arrival to weigh ([`Self::weigh`]) or how sessions stand here
-    /// ([`Self::stands`]).
+    /// Takes `frame`, an ask this end judges as it answers it:
+    /// whether an arrival began no session ([`Self::unbegun`]) or an
+    /// arrival to weigh ([`Self::weigh`]).
     pub(super) fn answered_as_judged(&mut self, frame: Frame) {
         match frame {
+            Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
             Frame::Weigh { ask, start } => self.weigh(ask, &start),
+            _ => {}
+        }
+    }
+
+    /// Takes `frame`, an ask of this machine's sessions by their ids:
+    /// how they stand here ([`Self::stands`]) or what they use
+    /// ([`Self::uses`]).
+    pub(super) fn of_its_sessions(&mut self, frame: Frame) {
+        match frame {
             Frame::Stands { ask, sessions } => self.stands(ask, sessions),
+            Frame::Uses { ask, sessions } => self.uses(ask, sessions),
             _ => {}
         }
     }

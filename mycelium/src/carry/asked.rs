@@ -5,13 +5,76 @@
 //! is read by and the steer they become stand in one place: a word
 //! the person alone may say, as that a quest's sessions go though
 //! nothing shows them to be the realm's work, is said to the node
-//! by that steer and by nothing else a carry does.
+//! by that steer and by nothing else a carry does. And what a
+//! program's asking says of how long its order stands.
 
 use std::io;
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::ordered;
+
+/// What a program's asking of a carry says of its order: how many
+/// seconds it stands through its session's refusal, from its
+/// telling, or that the order asked before is taken back. One that
+/// says neither is spent by a refusal. An end of a link or a node
+/// from before this drops both words, so a taking back is said
+/// with no reason, which such a node refuses a carry for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Standing {
+    /// How many seconds the order stands, one to [`Self::MOST`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stands: Option<u64>,
+    /// Whether it takes the order back, which none that stands says.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub withdrawn: bool,
+}
+
+impl Standing {
+    /// The most seconds an order stands: the hour a session holds one
+    /// to at the most, whatever time it names.
+    pub const MOST: u64 = 60 * 60;
+
+    /// An order taken back.
+    pub const WITHDRAWN: Self = Self {
+        stands: None,
+        withdrawn: true,
+    };
+
+    /// What a `carry` asked over the daemon interface says of it, as
+    /// `stands`: a whole number, and anything else is passed over.
+    #[must_use]
+    pub fn said(ask: &Value) -> Self {
+        Self {
+            stands: ask.get("stands").and_then(Value::as_u64),
+            withdrawn: false,
+        }
+    }
+
+    /// Why `machine` takes no order that says this, if it takes
+    /// none: one that stands for no second, for more than
+    /// [`Self::MOST`], or that is taken back as well.
+    #[must_use]
+    pub fn refused(&self, machine: &str) -> Option<String> {
+        let most = Self::MOST;
+        match self.stands? {
+            _ if self.withdrawn => Some(format!(
+                "{machine} takes an order as one that stands or one taken back, and this \
+                 says both: ask with `--stands` or `--withdrawn` alone"
+            )),
+            0 => Some(format!(
+                "{machine} lets an order stand a second at least, and 0 is fewer: ask with \
+                 `--stands 1` or more"
+            )),
+            stands if stands > most => Some(format!(
+                "{machine} lets an order stand an hour at most, and {stands} seconds is \
+                 more: ask with `--stands {most}` or fewer"
+            )),
+            _ => None,
+        }
+    }
+}
 
 /// Who asks for a carry, which each session told hears it is from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

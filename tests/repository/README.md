@@ -2,7 +2,7 @@
 
 The checks that read core as a repository rather than as a machine: its docs,
 its folders, its names and its path patterns. Several are also given to other
-repositories built on core, through `core.lib` in `flake.nix`.
+repositories built on core, through `core.lib` in `lib-outputs.nix`.
 
 | File                                        | Holds                                        |
 | ------------------------------------------- | -------------------------------------------- |
