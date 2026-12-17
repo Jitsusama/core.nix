@@ -32,6 +32,8 @@ What proves the map, each in the cheapest tier that can show it.
 | `rooms.test.ts`            | a name's rooms, and the names that come closer with him    | `mycelium-site-holds`      |
 | `hairs.test.ts`            | a hair short, and across no name, hair or mark but its own | `mycelium-site-holds`      |
 | `grid.test.ts`             | each mark and line near a box given once, and few far off  | `mycelium-site-holds`      |
+| `dots.test.ts`             | a mark painted as its element is drawn: shape, ring, fade  | `mycelium-site-holds`      |
+| `pointed.test.ts`          | the painted mark a point is on, the topmost, none on none  | `mycelium-site-holds`      |
 | `fleet-names.test.ts`      | a fleet's long names, each clear of the web, and closer    | `mycelium-site-holds`      |
 | `marks-first.test.ts`      | a fleet's names few and light: no note, two words, a share | `mycelium-site-holds`      |
 | `lines.test.ts`            | a line knocked out round a name, and the lines as said     | `mycelium-site-holds`      |

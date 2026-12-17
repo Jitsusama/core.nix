@@ -30,11 +30,28 @@
  * It ends 3 where the ledger was not shed: refused, left to a pass
  * that holds it, or ended before the ledger changed, in which case it
  * wrote up to its cap for nothing and the next run begins anew.
+ *
+ * `--night` is the run nobody watches, as a machine's timer starts
+ * it: `node scripts/shed-ledger.ts --night [--minutes N] [--dir
+ * FOLDER]`. It takes no cap and reads no sums. It begins only where
+ * no try was begun in the twenty hours before, or twice as long for
+ * each try in a row that left the ledger as it was, the shedding is
+ * reckoned to give back 4 GiB or more, and its writes are reckoned to
+ * fit its cap, which is five and a half times what the ledger is
+ * reckoned to keep and 6 GB beside; it may take an hour unless told.
+ * It prints what it reckoned and what it did, and ends 0 where it
+ * shed the ledger or rightly began nothing, which a pass holding the
+ * lease is, 3 where it was refused or began and the ledger is as it
+ * was, and 1 where it threw, which says nothing of the ledger: its
+ * record does.
  */
 
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { LEDGER_NAME } from "../extensions/spend-workflow/keeper.ts";
 import {
+	type NightSettled,
+	nightHere,
 	type ShedSettled,
 	shedHere,
 } from "../extensions/spend-workflow/shed.ts";
@@ -47,17 +64,36 @@ import {
 import { stateDir } from "../lib/internal/paths.ts";
 
 const USAGE =
-	"Usage: node scripts/shed-ledger.ts --cap BYTES [--minutes N] [--dir FOLDER] [--agree]";
+	"Usage: node scripts/shed-ledger.ts --cap BYTES [--minutes N] [--dir FOLDER] [--agree]\n       node scripts/shed-ledger.ts --night [--minutes N] [--dir FOLDER]";
 
 /** How long a run may take unless told, in minutes. */
 const BY_HAND_MINUTES = 20;
+
+/** Whether an option's value is a number that bounds something: past nought, and not without end. */
+const bounds = (value: string | undefined): boolean =>
+	Number.isFinite(Number(value)) && Number(value) > 0;
 
 /** What a run by hand was asked, or what it can't take. */
 export function shedArguments(
 	args: readonly string[],
 ):
 	| { minutes: number; capBytes?: number; dir?: string; agree?: true }
+	| { night: true; minutes?: number; dir?: string }
 	| { stray: string } {
+	const night = args.includes("--night");
+	if (night) {
+		// A night's run reckons its own cap, and reads no sums nobody is
+		// there to read.
+		const barred = args.find((arg) => arg === "--cap" || arg === "--agree");
+		if (barred !== undefined) return { stray: barred };
+		const asked = shedArguments(args.filter((arg) => arg !== "--night"));
+		if ("stray" in asked || "night" in asked) return asked;
+		return {
+			night: true,
+			...(args.includes("--minutes") ? { minutes: asked.minutes } : {}),
+			...(asked.dir === undefined ? {} : { dir: asked.dir }),
+		};
+	}
 	let minutes = BY_HAND_MINUTES;
 	let capBytes: number | undefined;
 	let dir: string | undefined;
@@ -66,9 +102,9 @@ export function shedArguments(
 		const arg = args[i];
 		const next = args[i + 1];
 		if (arg === "--agree") agree = true;
-		else if (arg === "--minutes" && Number(next) > 0) {
+		else if (arg === "--minutes" && bounds(next)) {
 			minutes = Number(args[++i]);
-		} else if (arg === "--cap" && Number(next) > 0) {
+		} else if (arg === "--cap" && bounds(next)) {
 			capBytes = Number(args[++i]);
 		} else if (arg === "--dir" && next !== undefined) {
 			dir = args[++i];
@@ -169,9 +205,20 @@ export interface ShedAgreeing {
 	];
 }
 
+/** A ledger's sums and the rows old enough to take, as read at one moment. */
+interface Read {
+	readonly sums: Sums;
+	readonly old: Record<ShedTableName, number>;
+}
+
 /**
  * Shed the ledger in `dir` as {@link shedHere} does, reading its sums
- * and the rows old enough to take on either side, by one clock.
+ * and the rows old enough to take on either side, by one clock. Each
+ * side is read with the keepers' lease held, so no pass writes the
+ * ledger between a read and the shedding: a pass in either gap made
+ * sums differ though nothing was lost. Where the run never held the
+ * lease, since it was refused, a pass held it or no ledger stands,
+ * both sides are one read of the ledger as it stands once it ended.
  */
 export async function shedAgreeing(
 	asked: Parameters<typeof shedHere>[0],
@@ -179,15 +226,31 @@ export async function shedAgreeing(
 ): Promise<ShedAgreeing> {
 	const ledger = join(dir, LEDGER_NAME);
 	const now = Date.now();
-	const before = await sumsOf(dir);
-	const old = await oldRows(ledger, now);
-	const settled = await shedHere(asked, dir);
-	const after = await sumsOf(dir);
+	// Reading the sums opens the ledger, which makes one where none is.
+	const read = async (): Promise<Read> =>
+		existsSync(ledger)
+			? { sums: await sumsOf(dir), old: await oldRows(ledger, now) }
+			: {
+					sums: {},
+					old: { tool_calls: 0, inner_calls: 0, dropped_calls: 0, turns: 0 },
+				};
+	const sides: { before?: Read; after?: Read } = {};
+	const settled = await shedHere(
+		{
+			...asked,
+			held: async (when) => {
+				sides[when] = await read();
+			},
+		},
+		dir,
+	);
+	const after = sides.after ?? (await read());
+	const before = sides.before ?? after;
 	return {
 		settled,
-		apart: sumsApart(before, after),
-		whole: [before.whole?.all ?? [0, 0], after.whole?.all ?? [0, 0]],
-		old: [old, await oldRows(ledger, now)],
+		apart: sumsApart(before.sums, after.sums),
+		whole: [before.sums.whole?.all ?? [0, 0], after.sums.whole?.all ?? [0, 0]],
+		old: [before.old, after.old],
 	};
 }
 
@@ -195,11 +258,29 @@ export async function shedAgreeing(
 const shedWhole = (settled: ShedSettled): boolean =>
 	settled.kind === "shed" && settled.record.whole;
 
+/**
+ * What a night's run ends with: 0 where it shed the ledger or rightly
+ * began nothing, as where a pass held the lease and the next firing
+ * tries again; 3 where it was refused or began and the ledger is as
+ * it was.
+ */
+export function nightEndsWith(settled: NightSettled): 0 | 3 {
+	if (settled.kind !== "ran") return 0;
+	const { kind } = settled.settled;
+	if (kind === "held" || kind === "none") return 0;
+	return shedWhole(settled.settled) ? 0 : 3;
+}
+
 async function main(): Promise<void> {
 	const asked = shedArguments(process.argv.slice(2));
 	if ("stray" in asked) {
 		console.error(`Not an option this takes: ${asked.stray}\n${USAGE}`);
 		process.exit(2);
+	}
+	if ("night" in asked) {
+		const settled = await nightHere(asked, asked.dir);
+		console.log(JSON.stringify(settled, null, 2));
+		process.exit(nightEndsWith(settled));
 	}
 	const { dir, agree, ...how } = asked;
 	if (!agree) {

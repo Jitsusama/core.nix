@@ -421,7 +421,14 @@ Pieces, so a change to one piece touches that piece's note.
   room's checkout are each refused. The answer to that refusal
   says the node's words of the folder and then what to ask, the
   folder left out or a room beside named with the zone, in place
-  of mycelium's own command and of the same ask again. A call that
+  of mycelium's own command and of the same ask again. A start on
+  a cloud machine beside its own always names a folder, since
+  nothing of the asking session's is there: a zone, a repository by its
+  host, or `none` for work with no repository. The folder's words
+  say so, and the answer to a node's refusal of one that named a
+  machine and no folder says the node's words and then those
+  three, in place of the same ask again, and keeps a name the
+  call brought. A call that
   brings a name where none is taken starts nothing, since
   mycelium would drop it without a word and the start would read
   as safe to ask again. A call may ask for the strict fence

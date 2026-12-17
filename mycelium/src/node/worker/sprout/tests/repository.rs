@@ -158,7 +158,7 @@ async fn a_repository_spelled_past_the_most_bytes_is_no_repository_and_asks_no_m
     let past = json!({"words": ["hello"], "on": "tern", "zone": spelled(161)});
     let refused = sprouts(&skiff, past).await.expect_err("one byte past");
     assert!(
-        refused.contains("or a repository, as <host>:<owner>/<repo>, which tern cuts"),
+        refused.contains("a repository, as <host>:<owner>/<repo>, or no repository, as `none`"),
         "refused as naming neither a zone nor a repository: {refused}"
     );
     assert!(

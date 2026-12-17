@@ -5,7 +5,9 @@
   refuses a stale calendar, takes Chrome's and Slack's waits and time blocked from lag-watch's
   last hour, saying why when the kernel keeps none, sets
   the launcher's openings during the run against the same span before it, rests on battery
-  before its tick is asked of, keeping the hours unrested for cadence, writes the hour
+  before its tick is asked of, keeping the hours unrested for cadence, says the memory free
+  as a run begins and passes over one under the least its machine holds it to, starts its
+  display and its two Chromiums each once the one before is up, writes the hour
   in the shape cadence reads, and sums Joel's own calls' sending threads' waits for a CPU
   into a line the hour reads and no test run is taken for, and checks the camera once
   between 18 and 22 minutes before each meeting, never during one or the quarter hour

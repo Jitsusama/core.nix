@@ -46,9 +46,10 @@ onLinux {
   # ../tests/empties-a-machine-stands.sh (what it makes of an order
   # that stands),
   # ../tests/empties-a-machine-ended.sh (what it makes of a session
-  # whose quest ended) and
+  # whose quest ended),
   # ../tests/empties-a-machine-gives.sh (how it gives a quest before
-  # it asks its carry), whose stand-in mycelium
+  # it asks its carry) and ../tests/empties-a-machine-whole.sh (whose
+  # word it judges that machine's sessions by), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them. The

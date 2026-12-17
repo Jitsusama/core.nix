@@ -217,12 +217,8 @@ async fn the_carry_a_machine_says_it_carries_on_runs_here_to_its_end() {
         panic!("its node says it carries the carry on: {told:?}");
     }
     // Its session refuses: whole, beside its name, renamed into place.
-    let host = rustix::system::uname()
-        .nodename()
-        .to_string_lossy()
-        .into_owned();
     let scratch = dir.path().join("places").join("scratch");
-    let handover = through::handover(&scratch, QUEST, &host);
+    let handover = through::handover(&scratch, QUEST, "skiff");
     fs::create_dir_all(&handover).expect("its handover");
     let refusal = json!({"session": "01b2", "why": "it holds a lease",
                          "at": jiff::Timestamp::now().to_string()});

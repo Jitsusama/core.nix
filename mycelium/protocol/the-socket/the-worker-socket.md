@@ -2294,8 +2294,9 @@ before a session of it is up. The node keeps no id and judges
 nothing of whose it is. It lays the id in the seed the lane's
 command hands its session, as `quest_as` there, and nowhere else:
 the lane's start has no such key, and its session is told first
-what a lane naming none is. A lane is handed no seed otherwise, so
-one that names the id runs a sprout's own command, below its
+what a lane naming none is. Every lane that names no `quest` to
+work is handed a seed, whether it names the id or not, so each runs
+a sprout's own command, below its
 asker's hold as on a worker machine beside: `sh -c GUARD sprout env
 QUEST_WORKFLOW_FIRST_TEXT=WORDS QUEST_WORKFLOW_SPROUT=SEED pi`, a
 model named after it, which is the command a sprout at the node's
@@ -2304,8 +2305,10 @@ shape, `v` 1, and says its `words` as asked; `from`, the cell named
 as where its work comes from where that is an address, else the
 asking cell, and no cell where one named is no address; an `id` of
 the sprout's own; `told`, what the lane is told after its words, as
-that it has no repository; and `quest_as`. Its start's `asked` says
-the hash of that seed's words and link, where a lane handed no seed
+that it has no repository; and `quest_as` where it names the id.
+Its start's `asked` says
+the hash of that seed's words and link, where a lane handed no seed,
+one that names the `quest` it works,
 says the hash of its first words. Its fence, its folder, the
 launcher it runs within on a worker machine, the cell and quest it
 counts toward and what its asker is answered are those of the lane
@@ -2320,16 +2323,20 @@ node tells a lane after them, that it has no repository, is one
 sentence: so at this socket no id is lost with a seed left out for
 its words. Where the seed leaves out a cell that is no address,
 the node's log says `ADDRESS in HOLD sprouts a lane naming an id
-for its hypha:` and why. A lane whose asker's presence says a
+for its hypha:` and why, or, of a lane that names no id and whose
+asker named no models, `ADDRESS in HOLD sprouts a lane handed a
+seed:` and why.
+A lane whose asker's presence says a
 starter chose its realm runs a sprout's own command below its
-asker's hold too, handed no seed where it names no id, which sets
+asker's hold too, handed no seed where it names the `quest` it
+works, which sets
 `PI_REALM_CHOSEN_BY=sprout` last before `pi` (`"Sprout"`). A known
 wrong: on a machine whose pi lays its own fence, a bare `pi` begins
 told that fence and a sprout's own command begins within the
 launcher the machine declares for it, so there a lane that names
-the id, or one whose asker's realm a starter chose, runs within the
-strict fence's launcher where another lane naming none runs as a pi
-fencing itself.
+the `quest` it works, its asker's realm chosen by no starter, runs
+as a pi fencing itself where every other lane runs within the
+strict fence's launcher.
 No refusal comes of it: a machine that can run no such launcher is
 placed no lane, whichever it names. A node from
 before it took the key refuses a sprout that says it, as it does
@@ -2343,10 +2350,8 @@ words after `not an ask of the worker socket:`. The node keeps them
 where it keeps `typed` (below): of a hold that counts its
 terminals, from a process the asking session's pi started itself.
 Those kept it lays in the seed the lane's command hands its
-session, as `persons_model` there, and nowhere else. A lane is
-handed no seed otherwise, so one whose asker named models runs a
-sprout's own command, as one that names `quest_as` does, and one
-that names both is handed both in the one seed. Of any other
+session, as `persons_model` there, beside `quest_as` where the
+lane names that too, and nowhere else. Of any other
 process the node's log says `ADDRESS in HOLD said which models the
 person named, and none of it is kept:` and on as it says of what
 was typed, ending `its sprout goes on as one that said nothing of
@@ -2462,9 +2467,9 @@ its number, where the node lists no session or
 more than one in that hold, or where the folder, named from the
 hold's tree or whole and every link followed, isn't that tree or a
 folder within it; none names the tree. Otherwise the node starts a
-`pi` told those words as a peer's, bare but for a model named, or
-behind a sprout's own guard and handed a seed where it names
-`quest_as`, as above, on this machine, in the
+`pi` told those words as a peer's, behind a sprout's own guard and
+handed a seed, as above, or bare but for a model named where it
+names the `quest` it works, on this machine, in the
 strict fence or on a worker machine its agent fence, as below, through
 its own start as any agent's, counted toward the
 session in that hold and its quest, waiting for no room, so the

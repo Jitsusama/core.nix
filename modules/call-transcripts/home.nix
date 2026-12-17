@@ -127,6 +127,10 @@ let
   # The share of the idle cache a making is counted on to free, the
   # machine's too; told none, the summarizer counts on all of it.
   idleCounted = osConfig.jitsusama.call-transcripts.summarizerIdleCounted or null;
+  # What the memory free and the machine's inactive file cache must
+  # come to before a making begins, the machine's too; told none, the
+  # summarizer holds no making to it.
+  loadCovered = osConfig.jitsusama.call-transcripts.summarizerLoadCovered or null;
   # The program the daemon asks a summary's questions of, which runs in
   # a group of its own held to a soft bar (barred.nix says why).
   summarizer =
@@ -257,6 +261,7 @@ in
       ]
       ++ lib.optional (leastFree != null) "SUMMARIZER_LEAST_FREE=${toString leastFree}"
       ++ lib.optional (idleCounted != null) "SUMMARIZER_IDLE_COUNTED=${toString idleCounted}"
+      ++ lib.optional (loadCovered != null) "SUMMARIZER_LOAD_COVERED=${toString loadCovered}"
       ++ [
         "LD_LIBRARY_PATH=${lib.makeLibraryPath [ pkgs.level-zero ]}"
         "OPENVINO_TOKENIZERS_PATH_GENAI=${dictation.openvino-tokenizers}/lib/libopenvino_tokenizers.so"

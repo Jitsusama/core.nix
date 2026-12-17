@@ -18,10 +18,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
-import {
-	ANSWER_NOT_TAKEN,
-	ANSWER_TAKEN,
-} from "../../../extensions/mesh-workflow/steer.ts";
+import { ANSWER_TAKEN } from "../../../extensions/mesh-workflow/talks.ts";
+import { ANSWER_ASKED_ANEW } from "../../../lib/guardian/approval-vouch.ts";
 import {
 	forgetWants,
 	type GivenAnswer,
@@ -265,7 +263,8 @@ describe("an answer from away to an approval of the session's", () => {
 
 	// An answer to the look carries its look's id and goes by its
 	// record; one that names only the want the look stood under finds
-	// the row said there, and offers a value the row offers too.
+	// the row said there, and offers a value the row offers too. The
+	// row still waits, so their list is told to answer it as it shows.
 	it("is given to no row where it names the start the look stood under, and their list says nothing took it", () => {
 		const { answer, on, marked } = steered();
 		const took = wokenBesideLook(on);
@@ -273,7 +272,7 @@ describe("an answer from away to an approval of the session's", () => {
 		answer(`approval@${laid}`, { value: "yes:1" }, undefined, "said-2-cd");
 
 		expect(took, "an answer to another ask was taken").toEqual([]);
-		expect(marked("said-2-cd")).toEqual([ANSWER_NOT_TAKEN]);
+		expect(marked("said-2-cd")).toEqual([ANSWER_ASKED_ANEW]);
 	});
 
 	it("has the session's held rows raised first, so a pick that woke it is taken by its row", () => {

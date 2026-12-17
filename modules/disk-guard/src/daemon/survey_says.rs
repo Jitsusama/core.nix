@@ -38,7 +38,8 @@ pub(super) struct Said {
     /// Of what a pass left only for a session that lives, each change
     /// of how many on a disk and in which band.
     pub(super) sessions: SessionsKept,
-    /// Of the sessions' records that won't list, each change of them.
+    /// Of what says which sessions go on and won't read, each change
+    /// of it.
     pub(super) records: Unlisted,
     /// Of the quests a carry's marks hold, each change of what they
     /// come to.
@@ -48,8 +49,9 @@ pub(super) struct Said {
 impl Said {
     /// Keeps what a survey's reading of the quests' `trees` and of
     /// the trees `held` found to say: the quests unread, the entries
-    /// refused, and the sessions' records, the hosts' rosters and
-    /// the brokers' records that won't read whole.
+    /// refused, and the sessions' records, the hosts' rosters, the
+    /// markers of the parked and the brokers' records that won't
+    /// read whole.
     pub(super) fn surveyed(
         &mut self,
         trees: &super::quest_trees::Trees,
@@ -97,8 +99,9 @@ impl SessionsKept {
     }
 }
 
-/// Why each folder of sessions' records that won't list doesn't, in
-/// order: as last said, and as the last survey found them.
+/// Why each folder that says which sessions go on and won't read
+/// doesn't, in order: as last said, and as the last survey found
+/// them.
 #[derive(Default)]
 pub(super) struct Unlisted {
     said: Vec<String>,
@@ -114,26 +117,26 @@ impl Unlisted {
         self.found = whys;
     }
 
-    /// The line the guard's log wants of the sessions' records the
-    /// last survey found unlisted, and none while they are as last
-    /// said, a host's rosters and a broker's records among them. It
-    /// asks for a hand while any won't list, or holds a
-    /// record that won't open: until each
-    /// reads, every quest going keeps its trees' builds as a live
-    /// session's, and the line of what a pass left for sessions
-    /// counts builds no session may want. It says so once more when
-    /// all list again.
+    /// The line the guard's log wants of the folders the last
+    /// survey found unread, and none while they are as last said:
+    /// the sessions' records, a host's rosters, the markers of the
+    /// parked and a broker's records. It asks for a hand while any
+    /// won't list, or holds a file that won't open: until each
+    /// reads, builds are kept as a live session's, every quest
+    /// going's or, with a broker's records unread, every tree's, and
+    /// the line of what a pass left for sessions counts builds no
+    /// session may want. It says so once more when all read again.
     pub(super) fn changed(&mut self) -> Option<String> {
         if self.found == self.said {
             return None;
         }
         let line = match self.found.as_slice() {
-            [] => "disk-guard: the sessions' records read again, so only a hypha a session \
-                   lives on keeps its trees' builds as a live session's"
+            [] => "disk-guard: what says which sessions go on reads again, so a build is \
+                   kept as a live session's only where one lives"
                 .to_owned(),
             whys => format!(
-                "{WARNING_LEVEL}disk-guard: sessions' records won't read ({}), so every hypha \
-                 still going keeps its trees' builds as a live session's until they do",
+                "{WARNING_LEVEL}disk-guard: what says which sessions go on won't read ({}), \
+                 so builds are kept as a live session's until it does",
                 whys.join("; ")
             ),
         };
@@ -598,7 +601,7 @@ mod tests {
         assert!(said.changed().is_some(), "one fewer went unsaid");
         said.found(Vec::new());
         let line = said.changed().expect("listing again went unsaid");
-        assert!(line.contains("read again"), "{line}");
+        assert!(line.contains("reads again"), "{line}");
         assert_eq!(said.changed(), None, "listing again said twice");
     }
 }

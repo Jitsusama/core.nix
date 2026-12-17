@@ -921,6 +921,13 @@ QtObject {
         for (const [name, after, want] of cases)
             expect(`its window moved with no seat for the keys, ${name}`,
                 Carried.scrolledOff(sat, after), want);
+        // Told at the screen's foot, 800 here, its column is on its way into a stack.
+        expect("its column told at the screen's foot or under it holds it; elsewhere, none or"
+            + " on a screen going, it goes",
+            [[moved({ top: 800 }), 800], [moved({ top: 840 }), 800], [moved({ top: 799 }), 800],
+                [null, 800], [moved({ top: 800 }), undefined]]
+                .map(([column, down]) => Carried.footed(column, down)),
+            [true, true, false, false, false]);
         expect("its window moved with no seat for the keys, floating before, it leaves",
             Carried.scrolledOff(Object.assign({}, sat, { column: null }),
                 Object.assign({}, sat, { left: 1276, column: null })), null);

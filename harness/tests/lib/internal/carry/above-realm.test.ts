@@ -20,6 +20,7 @@ import {
 	NO_REALM_HERE,
 	NOT_SHOWN,
 	namesAnotherRealm,
+	realmChosenIn,
 	realmNamedIn,
 } from "../../../../lib/internal/carry/above-realm.ts";
 
@@ -164,6 +165,53 @@ describe("whether a README says a realm that is not a node's, read as the node r
 		];
 
 		expect(sayingAnother(each)).toEqual([]);
+	});
+});
+
+describe("the starter's word a README says chose its hypha's realm", () => {
+	const CAME = "realm-chosen-by: launcher\n";
+
+	it("is what follows the one line of its front matter that begins realm-chosen-by:", () => {
+		expect(realmChosenIn(of("tern", SEAT, CAME))).toBe("launcher");
+		expect(
+			realmChosenIn(readme(SEAT, "realm-chosen-by:\t re-open2 \r\n")),
+		).toBe("re-open2");
+	});
+
+	it("is none where the README says no such line, as one made before it", () => {
+		expect(realmChosenIn(of("tern", SEAT))).toBeUndefined();
+	});
+
+	it("is none where that can't be told for sure", () => {
+		const each = [
+			readme(SEAT, `${CAME}realm-chosen-by: sprout\n`),
+			readme(SEAT, ` ${CAME}`),
+			`---\n${CAME}`,
+			`\n${readme(SEAT, CAME)}`,
+			`${readme(SEAT, CAME)}\0`,
+			`${readme(SEAT)}${CAME}`,
+		];
+
+		expect(each.map(realmChosenIn)).toEqual(each.map(() => undefined));
+	});
+
+	it("is none where what follows is no starter's word", () => {
+		const each = ["", "Launcher", '"launcher"', "launcher # by hand", "a b"];
+
+		expect(
+			each.map((by) => realmChosenIn(readme(SEAT, `realm-chosen-by: ${by}\n`))),
+		).toEqual(each.map(() => undefined));
+	});
+
+	// The node reads a realm from the lines that begin `realm:` alone.
+	it("leaves the realm the README names as it was read", () => {
+		const both = of("tern", SEAT, CAME);
+
+		expect(realmNamedIn(both)).toBe("tern");
+		expect(
+			[both].filter((one) => namesAnotherRealm(one, "tern")),
+			"saying another realm",
+		).toEqual([]);
 	});
 });
 
