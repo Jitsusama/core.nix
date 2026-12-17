@@ -625,16 +625,8 @@ in
   the-launcher-opens-each-place-a-look-may-name =
     pkgs.runCommandLocal "the-launcher-opens-each-place-a-look-may-name" { }
       ''
-        sed -n '/^const LAUNCHER_PLACES = \[$/,/^\] as const;$/p' \
-          ${../../../harness/lib/mesh/looks/target.ts} | sed -n 's/^\t"\(.*\)",$/\1/p' > harness
-        if ! [ -s harness ]; then
-          echo "No place was read from the harness's LAUNCHER_PLACES."
-          exit 1
-        fi
-        if ! diff harness ${../mycelium-link/places.txt}; then
-          echo "The harness's places a look may name (<) aren't those mycelium-link lists (>)."
-          exit 1
-        fi
+        ${lib.getExe pkgs.bash} ${../tests/the-launcher-opens-each-place-a-look-may-name.sh} \
+          ${../../../harness/lib/mesh/looks/target.ts} ${../mycelium-link/places.txt}
         touch $out
       '';
 
