@@ -35,11 +35,33 @@ export const MADE_AS_FLAG = "--quest-as";
 /**
  * The most words a node hands a session a seed for, counted as a
  * string counts them, which is the most a session's reader takes
- * (quest/sessions/sprout-seed.ts). Past it the seed is left out and
- * the id with it, unsaid by any answer, so a start of longer words
- * names no id.
+ * (quest/sessions/sprout-seed.ts).
  */
-export const SEED_HOLDS = 4000;
+const SEED_HOLDS = 4000;
+
+/** The longest link that reader takes, as the URL it parses to. */
+const LINK_HOLDS = 2000;
+
+/** Words that are a link alone, which a seed carries as its link. */
+const LONE_LINK = /^https?:\/\/\S+$/u;
+
+/**
+ * Whether the seed a node makes of `words` reaches its session, and
+ * so an id laid in it. A node leaves out the seed of words past
+ * what one holds, and a session's reader drops a seed whose link
+ * runs past what it takes, the id going with either and no answer
+ * saying so: a start of such words names no id.
+ */
+export function seedReaches(words: string): boolean {
+	const said = words.trim();
+	if (!LONE_LINK.test(said)) return said.length <= SEED_HOLDS;
+	try {
+		return new URL(said).href.length <= LINK_HOLDS;
+	} catch {
+		// No URL at all, which the reader drops the seed for too.
+		return false;
+	}
+}
 
 /**
  * Each word a sprout is asked once more without: its key on the

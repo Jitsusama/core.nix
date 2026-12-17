@@ -171,13 +171,36 @@ describe("the address mesh_sprout says of the session it starts", () => {
 		expect(text).toContain(SAID);
 	});
 
+	// A link past what a session's reader takes drops its seed whole.
+	it("is neither minted nor said where the words are a link too long to be read", async () => {
+		const { text, asked } = await sprouting([started], {
+			words: `https://tern.example/${"a".repeat(1980)}`,
+			machine: "skiff",
+		});
+
+		expect(named(asked)).toEqual([false]);
+		expect(text).toContain(FOLLOWS);
+	});
+
+	it("follows in a finding of a lane whose node was asked once more without the id", async () => {
+		const { text, asked } = await sprouting(
+			[{ ...sprouted, stderr: NODE_BEFORE }],
+			{ words: "tea", machine: "skiff" },
+			worker,
+		);
+
+		expect(named(asked)).toEqual([true]);
+		expect(text.endsWith(FOLLOWS)).toBe(true);
+	});
+
 	it("is said of a lane begun beside a worker's machine", async () => {
-		const { text } = await sprouting(
+		const { text, asked } = await sprouting(
 			[sprouted],
 			{ words: "tea", machine: "skiff" },
 			worker,
 		);
 
+		expect(named(asked)).toEqual([true]);
 		expect(text).toMatch(
 			/^Sprouted on skiff, held there as 221afaaf: a lane of its own starts on the work, /u,
 		);

@@ -30,7 +30,7 @@ import {
 	shapedAsName,
 	sprout,
 } from "../../../lib/mesh/sprout.ts";
-import { SEED_HOLDS } from "../../../lib/mesh/sprout-left-out.ts";
+import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { type Answer, answer } from "./local.ts";
 
@@ -494,12 +494,12 @@ function addressSaid(stands: string | undefined): string {
  * The id the session `params` starts makes its hypha under, where
  * `seat` mints one and it can reach that session. An ask again under
  * a name mints none: the start it joins may have begun under the id
- * of the ask before. Neither do words past what a seed holds, since
- * a node leaves that seed out and the id with it.
+ * of the ask before. Neither do words whose seed never reaches the
+ * session, since the id goes with the seed.
  */
 function mintedFor(params: SproutParams, seat: Seat): string | undefined {
 	if (params.name?.trim()) return undefined;
-	if (params.words.trim().length > SEED_HOLDS) return undefined;
+	if (!seedReaches(params.words)) return undefined;
 	return seat.mints?.();
 }
 

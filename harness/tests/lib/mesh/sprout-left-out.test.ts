@@ -13,7 +13,7 @@
 import { describe, expect, it } from "vitest";
 import { sproutSeedFrom } from "../../../lib/internal/quest/sessions/sprout-seed.ts";
 import { type Ran, sprout, sproutArguments } from "../../../lib/mesh/sprout.ts";
-import { SEED_HOLDS } from "../../../lib/mesh/sprout-left-out.ts";
+import { seedReaches } from "../../../lib/mesh/sprout-left-out.ts";
 import { inTurn, STARTED } from "./support/sprout.ts";
 
 const ID = "QEST-20261217-0SPREY";
@@ -149,14 +149,65 @@ describe("the id a sprout names for its session's hypha", () => {
 		expect(answer).not.toHaveProperty("madeAsUnsaid");
 	});
 
-	// A start of words past it names no id, so the two must agree.
-	it("reaches a session whose words run to the most its seed's reader takes", () => {
-		const seed = (words: string) =>
-			sproutSeedFrom(JSON.stringify({ v: 1, words, quest_as: ID }));
+	it("goes after the cell that asks, which an older mycelium refuses first", () => {
+		const args = sproutArguments({ ...MINTED, asker: "42P0R4" });
 
-		expect(seed("w".repeat(SEED_HOLDS))?.under).toBe(ID);
-		expect(seed("w".repeat(SEED_HOLDS + 1))).toBeUndefined();
+		expect(args.indexOf("--asker=42P0R4")).toBeGreaterThan(0);
+		expect(args.indexOf(`--quest-as=${ID}`)).toBeGreaterThan(
+			args.indexOf("--asker=42P0R4"),
+		);
 	});
+
+	it("is asked again without each word whichever the parser refuses first", async () => {
+		const { run, asked } = inTurn([
+			{
+				code: 64,
+				stdout: "",
+				stderr: "\u2715 unexpected argument '--behind' found\n",
+			},
+			drawn,
+			started,
+		]);
+
+		const answer = await sprout({ ...MINTED, behind: true }, "/", run);
+
+		expect(answer).toMatchObject({
+			ok: true,
+			madeAsUnsaid: true,
+			behindUnsaid: true,
+		});
+		expect(named(asked)).toEqual([true, true, false]);
+	});
+
+	// A start names no id for words whose seed never reaches its
+	// session, so this and the session's reader must agree.
+	it.each([
+		["words to the most a seed holds", "w".repeat(4000), true],
+		["words past it", "w".repeat(4001), false],
+		["words to the most once trimmed", ` ${"w".repeat(4000)} `, true],
+		[
+			"a link to the longest read",
+			`https://tern.example/${"a".repeat(1979)}`,
+			true,
+		],
+		["a link past it", `https://tern.example/${"a".repeat(1980)}`, false],
+		[
+			"a link that grows past it as it is read",
+			`https://tern.example/${"\u00e9".repeat(400)}`,
+			false,
+		],
+	])(
+		"reaches its session in a seed of %s, or names none",
+		(_what, words, reaches) => {
+			const key = /^https?:\/\/\S+$/u.test(words.trim()) ? "link" : "words";
+			const seed = sproutSeedFrom(
+				JSON.stringify({ v: 1, [key]: words, quest_as: ID }),
+			);
+
+			expect(seedReaches(words)).toBe(reaches);
+			expect(seed?.under).toBe(reaches ? ID : undefined);
+		},
+	);
 
 	it("is not asked again where the node refused the start for another reason", async () => {
 		const { run, asked } = inTurn([
