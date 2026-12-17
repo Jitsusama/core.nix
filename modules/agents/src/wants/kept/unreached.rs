@@ -1100,6 +1100,49 @@ mod tests {
         );
     }
 
+    /// The hold reaches a yes let go for its age: one that is with
+    /// the node as it turns twelve hours old stands until the node
+    /// says how the handing went. Taken, it leaves as any taken yes
+    /// does; the node saying nothing, it is let go as one that may
+    /// have gone. Let go at once, a yes its session had read was
+    /// said never given.
+    #[test]
+    fn a_yes_twelve_hours_old_with_the_node_waits_the_nodes_word() {
+        let old = NOON + 1_000 + YES_STANDS_MS;
+        let handed = || {
+            let (mut kept, gate) = yes_kept_for_reach();
+            let made = std::slice::from_ref(&gate);
+            let _ = served(&mut kept, made, Heard::Held, old - 1_000);
+            let held = kept.heard(&[], |_| Heard::Without, old);
+            (kept, held)
+        };
+        let (mut took, held) = handed();
+        assert_eq!(
+            held,
+            Vec::<String>::new(),
+            "an old yes with the node was let go before the node said how it went"
+        );
+        let _ = took.given("SKIFF", &Gave::Took);
+        assert_eq!(
+            took.heard(&[], |_| Heard::Without, old + 500),
+            vec![format!(
+                "agents: SKIFF's approval at {AT} left: answered by the person and taken"
+            )],
+            "an old yes the node took didn't leave as one taken"
+        );
+        let (mut unsaid, _) = handed();
+        let lines = unsaid.heard(&[], |_| Heard::Without, old + 4_000);
+        assert!(
+            lines.len() == 1
+                && lines[0].contains(
+                    "while its machine was out of reach is let go, and may have gone: it \
+                     was more than twelve hours old. It was to"
+                ),
+            "an old yes the node said nothing of wasn't let go as one that may have gone: \
+             {lines:?}"
+        );
+    }
+
     /// The wait for another session is its own. A yes pressed on a
     /// row still shown while its session, back in reach, stood heard
     /// without the gate is to a gate that session raises no more,
