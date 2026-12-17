@@ -32,7 +32,7 @@ function machine(status: string) {
 	disk.mkdirSync(join(scratch, "tmp"), { recursive: true });
 	disk.writeFileSync(join(scratch, "tmp", "out.o"), "built\n");
 	const env = { ...one.env, PI_QUESTS_ROOT: records };
-	return { env, scratch, home: one.home };
+	return { env, scratch, home: one.home, cache };
 }
 
 /** Writes the machine's record of a session of the hypha, closed or not. */
@@ -150,6 +150,30 @@ describe("pi-carry shed", () => {
 		expect(lines.at(-1)).toEqual({ kind: "shed", hypha: HYPHA });
 		expect(code).toBe(0);
 		expect(disk.existsSync(one.scratch), "it is gone").toBe(false);
+	});
+
+	it("takes the temporary folder apart too, on a machine that names a store for its scratches", async () => {
+		const one = machine("concluded");
+		listedBefore(one.home);
+		const store = join(one.home, "store");
+		const scratch = join(store, HYPHA);
+		disk.mkdirSync(store);
+		disk.renameSync(one.scratch, scratch);
+		const pi = join(one.cache, "pi", "agentic-harness.pi");
+		const temp = join(pi, "quest-temp", HYPHA);
+		disk.mkdirSync(temp, { recursive: true });
+		disk.writeFileSync(join(temp, "core"), "dump");
+		const env = { ...one.env, PI_QUEST_WORKSPACES: store };
+
+		const { code, lines } = await piCarry(env, "shed", HYPHA);
+
+		expect(lines).toEqual([
+			{ kind: "temp", path: temp, did: "let go", bytes: 4 },
+			{ kind: "scratch", path: scratch, did: "let go", bytes: 6, aside: [] },
+			{ kind: "shed", hypha: HYPHA },
+		]);
+		expect(code).toBe(0);
+		expect(disk.existsSync(temp), "the temporary folder is gone").toBe(false);
 	});
 
 	it("exits 64 where it is asked with a path, a flag or more than one id", async () => {

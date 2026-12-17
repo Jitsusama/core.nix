@@ -68,7 +68,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	status: Type.Optional(
 		Type.String({
-			description: "find: active, paused, blocked, concluded or retired.",
+			description: "find: growing, paused, blocked, autolysed or regressed.",
 		}),
 	),
 	ref: Type.Optional(

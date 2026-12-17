@@ -17,6 +17,7 @@
  */
 
 import { wholeWait } from "../../../lib/internal/priority/only-waits.ts";
+import { waitProgramHere } from "../../../lib/internal/priority/wait-programs.ts";
 import type { LeftEnd } from "../../../lib/jobs/leaving.ts";
 
 /** A background job running as a carried session closes. */
@@ -39,13 +40,17 @@ export interface StoppingJob {
 	readonly again?: boolean;
 }
 
-/** Those of `running` that read as waits the close stops for good. */
+/**
+ * Those of `running` that read as waits the close stops for good, a
+ * program this machine names as one counted (wait-programs.ts).
+ */
 export function waitsAmong(
 	running: readonly StoppingJob[],
 ): readonly StoppingJob[] {
 	return running.filter(
 		(job) =>
-			job.waits === true || (job.waits === undefined && wholeWait(job.label)),
+			job.waits === true ||
+			(job.waits === undefined && wholeWait(job.label, waitProgramHere)),
 	);
 }
 

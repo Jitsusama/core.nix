@@ -18,9 +18,13 @@ pub(super) const GATED: &str = "harness/";
 /// moved a lock under it ([`locks`]) or a file its gate is made of.
 pub(super) const CRATE: &str = "mycelium/";
 
-/// The files at the top that each check's derivation is read from:
-/// any head is weighed again where main moved one.
-const FLAKE: [&str; 2] = ["flake.nix", "flake.lock"];
+/// The files at the top that each check's derivation is read from,
+/// and the lists of modules the flake reads, held as they were when
+/// they were its lines: any head is weighed again where main moved one.
+const FLAKE: [&str; 5] = {
+    let [darwin, home, nixos] = crate::apart::MODULE_LISTS;
+    ["flake.nix", "flake.lock", darwin, home, nixos]
+};
 
 /// The names of the files a crate is built from, in its folder.
 const BUILT_FROM: [&str; 2] = ["Cargo.toml", "Cargo.lock"];

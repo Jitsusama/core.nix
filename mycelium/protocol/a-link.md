@@ -5219,12 +5219,16 @@ Three seams shape a link:
   doubling to 60, or to 600 where no link over it has come up, which
   is what links a machine just started; so is one given by `--via`
   whose way in then says gone, since nothing names it afresh. A way
-  dialled so with no link standing says it once in the log, at the
-  first dial to fail 300 seconds or more after its last link stood
-  or, where none has, after the node began dialling it: `the link
-  over WAY has stayed down N minutes since it last stood, and this
-  node goes on dialling it`, or `and hasn't stood since this node
-  started` in the place of `since it last stood`. One a
+  dialled so with no link standing over it says it once in the log,
+  at the first dial to fail 300 seconds or more after its last link
+  stood or, where none has, after the node began dialling it: `the
+  link over WAY has stayed down N minutes while another link of
+  this node's stood: it stood before, and this node goes on
+  dialling it`, or `it hasn't stood since this node started` in the
+  place of `it stood before`. Those seconds are counted only while
+  another link this node dialled stands: a dial that fails with
+  none standing starts the count again and says nothing of it, so a
+  machine with no network says the line of no way. One a
   `--vias-file` line names, said gone, waits to be named afresh; one
   that turned this machine away waits for that to be withdrawn, or
   to lapse where the node was given `--refused-again-after`; and one
@@ -6156,19 +6160,30 @@ Three seams shape a link:
   folder of it under `siblings` for any machine, so no word of its
   maker's or a person's and no carry taken before. A quest it holds
   any of goes by its maker's word alone, as above. It keeps that it
-  took the quest so, an empty file
+  took the quest so, a file
   `siblings/<machine>/<quest>/on-its-word` beside the handover's
-  mark, made before that mark and holding this machine's gifts,
-  where what let the arrival is looked at again. While that file
+  mark that says when it was made, made before that mark and
+  holding this machine's gifts, where what let the arrival is
+  looked at again. While that file
   stands, that machine's next session of the quest is let by it and
   counted no more. A machine holds 32 quests on one machine's word
   and 64 on the words of all, and a quest past either is refused.
   Taking the quest back from that machine here (`mycelium unshare
   <quest> --from <machine>`) takes the file away with the
   handover's mark, and that machine's own word is taken for that
-  quest no more. Nothing else takes the file away, so a count once
-  full takes no new quest until a person takes one back. The file
-  is read as the maker's word by nothing: no run, no read by a
+  quest no more. Two things take the file away with no person's
+  word, so a count never waits on a command. The machine that made
+  this one takes it by saying that machine was given the quest, as
+  that word is kept: the quest goes by that word from then. And a
+  file made more than six hours ago, alone in its folder but for
+  the handover's mark, of a quest this machine holds no ledger,
+  stop, record or scratch of, is a word left behind: it counts no
+  more, it holds the quest to no machine's word, and the next file
+  made takes it and the handover's mark away, so that quest comes
+  again as any other does. Six hours are past the longest a carry
+  runs, so the file of an arrival whose handover is still crossing
+  is never read so, and neither is a file that says no time. The
+  file is read as the maker's word by nothing: no run, no read by a
   machine beside and no session's own that goes by the maker's
   word is let by it. An arrival weighed (`Weigh`) is answered as
   it would be let, and marks and counts nothing. So any session on

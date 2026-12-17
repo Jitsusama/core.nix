@@ -16,12 +16,12 @@ import {
 	type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AbsentJudge } from "../../../extensions/away-workflow/earlier-ask.ts";
 import {
 	forgottenAsk,
 	keptBeforeStart,
 	takeUpAtStart,
 } from "../../../extensions/away-workflow/forgotten-ask.ts";
-import type { AbsentJudge } from "../../../extensions/away-workflow/here.ts";
 import awayWorkflow from "../../../extensions/away-workflow/index.ts";
 import {
 	NOTHING_RUN,

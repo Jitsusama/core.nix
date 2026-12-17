@@ -2288,6 +2288,32 @@ def asked_as_she_walks(letters: int) -> Callable[[str], bool]:
     return asked
 
 
+def gone_with_no_going(shell: Shell, since: int) -> list[str]:
+    """Give each report since then where the puppy was gone from the glass with no going drawn.
+
+    The margin asks for letters yet and the report before had the puppy there: it may be gone
+    only by a way it's drawn leaving by, its spring off her top into the air (the ledge's
+    `goes`), or with the workspace she moves from, which takes the whole row. Anything else is
+    the pile and the puppy vanishing, to be brought again from the screen's top: her screen
+    says no seat for her for a report as the keys go to another window, and the ledge took
+    the ground for gone (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen,
+    he jumps up and down from the top"; nine of eleven window changes on a real niri,
+    2026-12-17).
+    """
+    said, _ = shell.said_since(since)
+    sat = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    seen = [at for at in sat if at is not None]
+    return [
+        f"after {before['ledge']}: {after}"
+        for before, after in itertools.pairwise(seen)
+        if before["ledge"]["puppy"] is not None
+        and after["ledge"]["puppy"] is None
+        and after["ledge"]["asked"] > 0
+        and before["ledge"]["beat"] != "goes"
+        and not (before.get("move") or after.get("move"))
+    ]
+
+
 def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     """With a letter lying, the puppy lays it beside her again wherever her own screen takes her.
 
@@ -2300,7 +2326,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     packed and the puppy on its way after her, and both lie at every seat from there on. A
     TypeError on her seat gone null mid-run reached Joel's laptop on 2026-12-16 (its shell's
     journal, 23:52Z), which no stand-in for her screen made; the shell fixture fails this
-    part on any such line.
+    part on any such line. And from the first letter lying to the end, the puppy is never
+    gone from the glass but by a way it's drawn leaving by (gone_with_no_going).
     """
     since = shell.mark()
     first = shell.opened("a top the puppy follows her to")
@@ -2311,6 +2338,7 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     with shell.told("held Pat"):
         shell.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
     laid_beside(shell, second, since)
+    lain = shell.mark()
     wake(shell)
     since = shell.mark()
     shell.as_account("niri msg action focus-column-left")
@@ -2349,3 +2377,5 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     shell.as_account("niri msg action focus-workspace-up")
     heard(shell, moving, since)
     laid_beside(shell, lower, since, letters=2)
+    gone = gone_with_no_going(shell, lain)
+    assert not gone, "the puppy was gone from beside her, never drawn going:\n" + "\n".join(gone)

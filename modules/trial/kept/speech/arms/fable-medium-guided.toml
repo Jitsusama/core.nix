@@ -1,0 +1,5 @@
+# Claude Fable 5.2 at medium effort, under the written standard for replies.
+model = "fable"
+effort = "medium"
+ask_add = ["texts/standing-agents.txt", "texts/standard.txt"]
+rungs = ["status", "explain", "first"]
