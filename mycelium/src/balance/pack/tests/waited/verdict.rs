@@ -93,6 +93,18 @@ fn a_run_turned_away_a_quarter_hour_asks_a_machine_where_none_has_space() {
     assert_eq!(more(900), (json!("one_more"), json!(1)), "a quarter hour");
 }
 
+// Where a machine has space the run was a placer's to place, and a
+// machine more would sit beside it idle: none is asked for.
+#[test]
+fn a_long_wait_asks_no_machine_while_one_has_space() {
+    let said = pack(&busy(vec![heron(900), short_of_none()]));
+    assert_eq!(
+        (&said["verdict"], &said["more"]),
+        (&json!("one_more"), &json!(0)),
+        "one more by the cores taken, and none asked: {said}"
+    );
+}
+
 #[test]
 fn the_sentence_says_the_runs_turned_away_keep_every_machine() {
     let line = sentence(&four(vec![heron(30)]));
