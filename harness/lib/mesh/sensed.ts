@@ -371,7 +371,7 @@ export function news(
 }
 
 /** Whether a record that stood as `mark` said anything, read as `markOf` writes it. */
-export function markSaidSomething(mark: string): boolean {
+function markSaidSomething(mark: string): boolean {
 	const [, state, told, unread] = mark.split("/");
 	return state !== "taken" || told !== "0" || unread !== "0";
 }
