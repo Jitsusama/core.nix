@@ -24,7 +24,8 @@ What follows from them:
 - **Measure in `em`, never `ch`.** In Fraunces, `1ch` holds about 1.39 letters,
   so `65ch` runs to about 90 characters a line. `30em` is about 66, `20em`
   about 45, `34.6em` about 75, and the kit's `--measure` of `36em` about
-  78. Monaspace is exact: `1ch` is one character.
+  79, as `base.css` says beside it. Monaspace is exact: `1ch` is one
+  character.
 - **Figures that are data are Monaspace.** `font-variant-numeric:
   tabular-nums` on Fraunces does nothing at all; a column of Fraunces figures
   never lines up. Fraunces keeps figures in running prose.
