@@ -74,8 +74,9 @@ pub(super) fn placed<S: Store>(shared: &Shared<S>, work: &Work) -> Result<Option
 ///
 /// # Errors
 ///
-/// Where it names this machine, or a folder of its asker's tree,
-/// which is here alone; where it asks for the strict fence or its
+/// Where it names this machine, a folder of its asker's tree, which
+/// is here alone, or a repository this machine would cut a tree of
+/// ([`super::repository`]); where it asks for the strict fence or its
 /// hold may sprout nothing looser, which no machine beside this one
 /// begins ([`Sprouting::looser`]); where which
 /// machine made this one can't be read ([`Known::of`]); and where no
@@ -89,17 +90,25 @@ pub(super) fn sent_on<S: Store>(
     let work = unnamed(asked);
     let emptied = declared::kept(&shared.declared)
         .is_some_and(|said| said.costs_money && placement::emptied_for(&said, &work));
+    let this = &shared.machine;
     let folder = match begins {
         Begins::Here(folder) if emptied => Some(folder),
         Begins::Own if emptied => None,
+        Begins::Beside { machine, zone } if emptied && machine == *this => {
+            return Err(format!(
+                "{this} is being emptied, so {hold} sprouts nothing in a tree cut on it for \
+                 {}: name a machine beside it with --on, or ask again once its session \
+                 has moved",
+                zone.display()
+            ));
+        }
         other => return Ok((other, false)),
     };
-    let this = &shared.machine;
     if asked.on.is_some() {
         return Err(format!(
             "{this} is being emptied, so {hold} sprouts nothing on it by name: name no \
              machine and no repository (--in none), or a machine beside it with a zone \
-             (--on MACHINE --zone ZONE)"
+             (--on MACHINE --in ZONE)"
         ));
     }
     if let Some(folder) = folder {

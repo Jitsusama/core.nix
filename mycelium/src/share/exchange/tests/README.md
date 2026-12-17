@@ -15,8 +15,14 @@ an area, each a module of that `tests` that shares its helpers:
   of that README stays on it; a quest a person stopped sharing is
   shared again by no worker that names it; and a quest that keeps
   its documents home, as the line was kept or since, or names
-  another realm, or any where the machine records none, ends what
-  is served above.
+  another realm, or none as the line was kept or since, ends what
+  is served above, as one that names a realm does where the
+  machine records none.
+- `beside_record.rs`: a quest two workers of one maker were both
+  given, crossing between them over their own link with the maker
+  silent: what the maker's word of who writes it lets a worker
+  take, what is turned away and said once, what waits for the
+  maker to settle, and what never crosses so.
 - `emptied_then_written.rs`: what stands of a record's file a
   worker's writer emptied and wrote after, the two ends talking
   between the two. Home lets the empty copy be, laying nothing
@@ -65,6 +71,10 @@ an area, each a module of that `tests` that shares its helpers:
   and once more as a machine or a quest is first given; a folder
   that can't be listed is tried at each ask. Two states keep apart,
   and a machine past the most kept empties the keeping.
+- `failed_named.rs`: a look's failure at a quest said with the
+  quest, a file the system refuses to take said with its name and
+  quest, and the line of a file withheld for its size naming each
+  file a done file may name.
 - `gift_named_next.rs`: a quest given or taken back on the machine
   that made a worker, between two looks of its link to that worker.
   It is named to the worker, or named no longer, on the first look
@@ -136,6 +146,17 @@ an area, each a module of that `tests` that shares its helpers:
   reason it was refused; another README is judged anew; and it is
   asked for once this machine holds one to put it beside, or its
   ledger keeps a state of one, where it may land beside.
+- `removed_there.rs`: a file of a quest's record that a worker given
+  the quest to write removes, where a session of the quest lives on
+  it. The machine that gave the quest lets go one that only workers
+  given the quest ever changed, removed as the giver holds it, keeps
+  the copy in its node's own folder and says so once; the worker a
+  session moved to removes what another wrote, and the worker left
+  takes the removal from the giver; one written again at that name
+  is taken as the file. A file the giver or another of the person's
+  machines changed, the README, one the giver's copy of has moved on
+  from, one removed where no session of the quest lives and one that
+  can't be kept first all stay, each said once a link a quest.
 - `reopened_files.rs`: the other files of a quest shared again where
   it ended, as it is taken up or by name. A file changed there since
   stands and crosses with no copy beside it, over a link made anew

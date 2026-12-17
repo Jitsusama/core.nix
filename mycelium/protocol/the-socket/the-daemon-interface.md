@@ -1527,8 +1527,9 @@ takes null for either. Asked again with another `deep`, in whatever
 order, a watch starts over, its records whole. A
 node whose `hello` offers nothing `deep` says every change whole. An ask
 it can't answer gets `{"id", "error": {"code", "message"}}`, the code
-one of `unknown-ask`, `unknown-kind` or `not-an-ask`, or `refused` for an
-ask understood that it couldn't do, its message saying why.
+one of `unknown-ask`, `unknown-kind`, `not-an-ask`, `not-a-steer` for a
+steer that is none by what it says, or `refused` for an ask understood
+that it couldn't do, its message saying why.
 
 A `steer` puts what the person says, in the shape `Steer` takes, into
 the inbox of the session going by `address`, on the one machine running
@@ -1537,6 +1538,19 @@ answered once that machine has it, and the connection's other asks are
 answered meanwhile, so a steer to a far machine holds up no watch. A
 session no machine runs, or one two do, is `refused`, saying which, as
 is a carry told by an address its session is not listed by.
+A steer this node reads as none by what it says alone is
+`not-a-steer`, its message the words `Steer` refuses it in: an act
+it doesn't know, a field out of shape, a field its act may not name,
+an address that is none, or `typed` said of anything but the person's
+bare words or other than as `true`. The node reads that before who
+asks and before it looks for the session, so it is answered at once
+and the same of a session here, of one on another machine and of
+nobody, and nothing is handed on. The code is this node's reading
+alone: a steer it takes that the far machine's node refuses for what
+it says is `refused`, that node's words crossing the link as words,
+and a node from before this code answers `refused` for all of them.
+So a caller takes `not-a-steer` as final, the steer never to be sent
+again as it stands, and `refused` as not known to be.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.

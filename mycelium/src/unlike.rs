@@ -375,6 +375,23 @@ fn write(file: &Path, kept: &Unlike) -> io::Result<()> {
 /// Whether this process has said that a count couldn't be kept.
 static UNKEPT_SAID: AtomicBool = AtomicBool::new(false);
 
+#[cfg(test)]
+thread_local! {
+    /// The name of each kind counted on this thread, in order. A test
+    /// runs on a thread of its own, as does each task its runtime
+    /// spawns on the current thread, so no test reads another's.
+    static COUNTED: std::cell::RefCell<Vec<&'static str>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The name of each kind counted on this thread so far, in order,
+/// for a case whose end keeps its count in a folder the case never
+/// holds.
+#[cfg(test)]
+pub fn counted_here() -> Vec<&'static str> {
+    COUNTED.with_borrow(Clone::clone)
+}
+
 /// Counts one refusal of `kind`, made now to the session `by` where
 /// the refusal knows its name, in the file `kept`, a realm's own in
 /// mycelium's folder ([`kept_in`]). `by` is a session's name alone,
@@ -390,7 +407,12 @@ pub fn count_in(kept: &Path, kind: Kind, by: Option<&str>) {
         return;
     }
     let now = jiff::Timestamp::now().as_second();
-    if let Err(error) = add(kept, kind, by, now)
+    let added = add(kept, kind, by, now);
+    #[cfg(test)]
+    if added.is_ok() {
+        COUNTED.with_borrow_mut(|counted| counted.push(kind.name()));
+    }
+    if let Err(error) = added
         && !UNKEPT_SAID.swap(true, Ordering::Relaxed)
     {
         said!(

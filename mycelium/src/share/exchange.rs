@@ -50,17 +50,23 @@ use crate::wire::Draft;
 mod above_kept;
 mod asked_given;
 mod begun_listed;
+mod beside_marks;
+mod beside_record;
 mod carry_named;
 mod emptied;
 mod ended_here;
 mod ended_owed;
+mod failed_named;
 mod gifts_moved;
 mod given_kept;
 mod kept_word;
 mod known_there;
 mod made_here;
+mod marking;
+mod on_its_word;
 mod passed_by;
 mod quest_looked;
+mod removed;
 mod rests;
 mod session_shared;
 mod spent;
@@ -71,6 +77,8 @@ use above_kept::ABOVE;
 pub use asked_given::AskedGiven;
 pub use begun_listed::BegunListed;
 use carry_named::names_read;
+pub use marking::Marking;
+pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
 use taken_up::{here_now, waits};
@@ -465,10 +473,12 @@ impl Places {
         // And which quests stood above it as it was given to write
         // or as a session ([`Self::keep_above`]), served no longer.
         let above = fs::remove_file(carry.join(ABOVE));
+        // And that the quest is held here on that machine's own word.
+        let word = fs::remove_file(carry.join(on_its_word::ON_ITS_WORD));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
-        [again, given, marked, home, listed, noted, above]
+        [again, given, marked, home, listed, noted, above, word]
             .into_iter()
             .find(|taken| {
                 taken
@@ -888,14 +898,7 @@ impl Places {
         judged: Option<jiff::Timestamp>,
         own: bool,
     ) -> Marking {
-        Marking {
-            places: self.clone(),
-            pair: (from.to_owned(), id.to_owned()),
-            judged,
-            own,
-            #[cfg(test)]
-            wait: gifts_wait(),
-        }
+        Marking::of(self, (from, id), judged, own)
     }
 
     /// Keeps that a person gave quest `id` to `to` by hand on this
@@ -1156,16 +1159,16 @@ impl Places {
     /// Gives quest `id` to worker `worker` to write as well as read, as
     /// [`Self::give`] gives it to read: what the worker writes of the
     /// quest's record comes home, each file only where built on this
-    /// machine's copy and otherwise put beside it, never its harness log
-    /// and never a deletion. It is given whole: the worker is sent the
-    /// quest's scratch and each attachment as well, which a carry's
-    /// session starts from, and a worker given a session
-    /// ([`Self::give_a_session`]) is given the rest so, which the log
-    /// says. Giving it again with
-    /// [`Self::give`] takes the writing back; sharing it again with
-    /// [`Self::offer_to`] doesn't. One a carry made and has yet to
-    /// say stands ([`Self::give_to_write_for_a_carry`]) stands from
-    /// this, whatever comes of that carry.
+    /// machine's copy and otherwise put beside it, never its harness
+    /// log, and a deletion only as [`Exchange::removed_by_worker`] says.
+    /// It is given whole: the worker is sent the quest's scratch and
+    /// each attachment as well, which a carry's session starts from, and
+    /// a worker given a session ([`Self::give_a_session`]) is given the
+    /// rest so, which the log says. Giving it again with [`Self::give`]
+    /// takes the writing back; sharing it again with [`Self::offer_to`]
+    /// doesn't. One a carry made and has yet to say stands
+    /// ([`Self::give_to_write_for_a_carry`]) stands from this, whatever
+    /// comes of that carry.
     ///
     /// # Errors
     ///
@@ -1886,111 +1889,6 @@ impl Places {
             .collect()
     }
 
-    /// Keeps `kept` and `reaching`, each a machine and a quest, as
-    /// all that the end that made this machine says of which other
-    /// machines it gave which quests, and of which reach a quest
-    /// without being given it: an empty file `given`, or `reaches`,
-    /// for each under
-    /// `siblings/<machine>/<quest>/`, so the record stands while that
-    /// end can't be reached, and the same file taken away for every
-    /// pair not among them, before any is written. Another word kept
-    /// in a pair's folder is let be, and the folder goes only once it
-    /// holds none. Each name must be one folder's, as
-    /// [`Exchange::keep_given`] holds them to. Only a folder is
-    /// looked into, read without following a link, so none leads out
-    /// of `siblings`. A mark that can't be taken away or written
-    /// stops no other: each pair is tried.
-    ///
-    /// # Errors
-    ///
-    /// When what is kept can't be listed, or a mark can't be taken
-    /// away or written, the first such fault: what stands then may
-    /// name a pair no longer said, which the log says. So that no
-    /// reader takes such a record for the maker's word
-    /// ([`Self::sibling_given`]), a file `siblings-unkept` is left
-    /// beside it until a keep next ends with no fault, where the disk
-    /// takes one; a disk that takes none leaves the record standing
-    /// as it was.
-    fn keep_siblings_given(
-        &self,
-        kept: &BTreeSet<(String, String)>,
-        reaching: &BTreeSet<(String, String)>,
-    ) -> io::Result<()> {
-        let words = [(SIBLING_GIVEN, kept), (SIBLING_REACHES, reaching)];
-        let siblings = self.state.join("siblings");
-        let gone = |error: &io::Error| {
-            let kind = error.kind();
-            kind == io::ErrorKind::NotFound || kind == io::ErrorKind::NotADirectory
-        };
-        let folders = |folder: &Path| -> io::Result<Vec<fs::DirEntry>> {
-            let entries = match fs::read_dir(folder) {
-                Ok(entries) => entries.collect::<io::Result<Vec<_>>>()?,
-                Err(error) if gone(&error) => Vec::new(),
-                Err(error) => return Err(error),
-            };
-            let mut folders = Vec::new();
-            for entry in entries {
-                if entry.file_type()?.is_dir() {
-                    folders.push(entry);
-                }
-            }
-            Ok(folders)
-        };
-        let mut fault = None;
-        for machine in folders(&siblings)? {
-            let quests = folders(&machine.path()).unwrap_or_else(|error| {
-                fault.get_or_insert(error);
-                Vec::new()
-            });
-            for quest in quests {
-                let pair = (
-                    machine.file_name().into_string(),
-                    quest.file_name().into_string(),
-                );
-                let pair = match pair {
-                    (Ok(machine), Ok(quest)) => Some((machine, quest)),
-                    _ => None,
-                };
-                for (word, said) in words {
-                    if pair.as_ref().is_some_and(|pair| said.contains(pair)) {
-                        continue;
-                    }
-                    match fs::remove_file(quest.path().join(word)) {
-                        Err(error) if !gone(&error) => drop(fault.get_or_insert(error)),
-                        _ => {}
-                    }
-                }
-                // Refused while another word is kept there, and let be.
-                let _ = fs::remove_dir(quest.path());
-            }
-            let _ = fs::remove_dir(machine.path());
-        }
-        for (word, said) in words {
-            for (machine, quest) in said {
-                let pair = siblings.join(machine).join(quest);
-                let mark = pair.join(word);
-                let written = || {
-                    fs::create_dir_all(&pair)?;
-                    fs::write(&mark, "")
-                };
-                if !mark.exists()
-                    && let Err(error) = written()
-                {
-                    fault.get_or_insert(error);
-                }
-            }
-        }
-        let unkept = self.state.join(SIBLINGS_UNKEPT);
-        if fault.is_some() {
-            let _ = fs::write(&unkept, "");
-        } else if let Err(error) = fs::remove_file(&unkept)
-            && !gone(&error)
-        {
-            fault = Some(error);
-        }
-        fault.map_or(Ok(()), Err)
-    }
-
     /// Whether the record of which machine made this one is there and
     /// names no machine ([`sibling_name`]), as the node never wrote
     /// it: one a hand or a failing disk left. It is no word that this
@@ -2000,168 +1898,6 @@ impl Places {
     #[must_use]
     pub fn maker_unfit(&self) -> bool {
         fs::read_to_string(self.state.join(MADE_BY)).is_ok_and(|maker| !sibling_name(maker.trim()))
-    }
-
-    /// Whether the end that made this machine said `machine` was
-    /// given `quest` ([`Self::keep_siblings_given`]): its mark is a
-    /// file there, in folders that are each a folder and no link, as
-    /// that keeps them. A name that is no machine's or no quest's was
-    /// never kept, and nor was any record where no machine is kept as
-    /// the one that made this ([`Self::made_by`]).
-    ///
-    /// # Errors
-    ///
-    /// When this machine can't say: the name of its maker can't be
-    /// read; the record was last kept with a fault, so it may name a
-    /// pair its maker no longer says; a folder on the way is a link;
-    /// or the mark can't be looked at, for any reason but that it, or
-    /// a folder it would lie in, isn't there. The error names what
-    /// couldn't be looked at, and the pair only where the pair's
-    /// folder is there, so no asker picks the name by the quest it
-    /// asks for.
-    pub fn sibling_given(&self, machine: &str, quest: &str) -> io::Result<bool> {
-        self.sibling_said(machine, quest, SIBLING_GIVEN)
-    }
-
-    /// Whether the end that made this machine said `machine` reaches
-    /// `quest` without being given it, as that end judges who
-    /// reaches a quest ([`Exchange::judged_by`]): its mark is kept
-    /// and read as that of a quest given is ([`Self::sibling_given`]).
-    ///
-    /// # Errors
-    ///
-    /// When this machine can't say, as [`Self::sibling_given`].
-    pub fn sibling_reaches(&self, machine: &str, quest: &str) -> io::Result<bool> {
-        self.sibling_said(machine, quest, SIBLING_REACHES)
-    }
-
-    /// Whether the end that made this machine said `machine` was
-    /// given a quest, or reaches one, whichever quest that is: a
-    /// machine beside this one by its maker's word, as a worker this
-    /// one's sessions may ask for a lane is told from any other. Each
-    /// quest's folder kept under the machine's name is read as
-    /// [`Self::sibling_given`] reads the one it is asked of, so a
-    /// name that is no quest's, a folder holding neither mark and
-    /// another word kept there name it not. The record is that end's
-    /// last word, of the quests this machine is served or reaches
-    /// alone: a machine it gave only others is kept under none.
-    ///
-    /// # Errors
-    ///
-    /// When this machine can't say, as [`Self::sibling_given`], and
-    /// when the quests kept under the machine's name can't be listed.
-    /// A record last kept with a fault is one such for every machine,
-    /// kept under a quest or not, until that end next says which
-    /// machines it gave its quests and the keep ends with no fault.
-    pub fn sibling_named(&self, machine: &str) -> io::Result<bool> {
-        if !sibling_name(machine) || !self.siblings_stand()? {
-            return Ok(false);
-        }
-        let of_machine = format!("siblings/{machine}");
-        let named =
-            |error: &io::Error| io::Error::new(error.kind(), format!("{of_machine}: {error}"));
-        let gone = |error: &io::Error| {
-            let kind = error.kind();
-            kind == io::ErrorKind::NotFound || kind == io::ErrorKind::NotADirectory
-        };
-        let quests = match fs::read_dir(self.state.join("siblings").join(machine)) {
-            Ok(quests) => quests,
-            Err(error) if gone(&error) => return Ok(false),
-            Err(error) => return Err(named(&error)),
-        };
-        for quest in quests {
-            let quest = quest.map_err(|error| named(&error))?.file_name();
-            let Some(quest) = quest.to_str().filter(|quest| is_quest(quest)) else {
-                continue;
-            };
-            for word in [SIBLING_GIVEN, SIBLING_REACHES] {
-                if self.sibling_marked(machine, quest, word)? {
-                    return Ok(true);
-                }
-            }
-        }
-        Ok(false)
-    }
-
-    /// Whether a record of the machines beside this one stands to be
-    /// read: one is kept as having made this machine, and what it
-    /// said was last kept with no fault.
-    ///
-    /// # Errors
-    ///
-    /// When that can't be told, as [`Self::sibling_given`] says of the
-    /// name of its maker and of a record last kept with a fault.
-    fn siblings_stand(&self) -> io::Result<bool> {
-        let named = |name: &str, error: &io::Error| {
-            io::Error::new(error.kind(), format!("{name}: {error}"))
-        };
-        let gone = |error: &io::Error| {
-            let kind = error.kind();
-            kind == io::ErrorKind::NotFound || kind == io::ErrorKind::NotADirectory
-        };
-        match fs::read_to_string(self.state.join(MADE_BY)) {
-            Ok(maker) if sibling_name(maker.trim()) => {}
-            // An empty record names none, as no record does
-            // ([`Self::maker`]).
-            Ok(maker) if maker.trim().is_empty() => return Ok(false),
-            Ok(_) => {
-                let unfit = format!("{MADE_BY}: names no machine");
-                return Err(io::Error::new(io::ErrorKind::InvalidData, unfit));
-            }
-            Err(error) if gone(&error) => return Ok(false),
-            Err(error) => return Err(named(MADE_BY, &error)),
-        }
-        match fs::symlink_metadata(self.state.join(SIBLINGS_UNKEPT)) {
-            Ok(_) => {
-                let unkept = format!("{SIBLINGS_UNKEPT}: the record wasn't kept as last said");
-                Err(io::Error::other(unkept))
-            }
-            Err(error) if gone(&error) => Ok(true),
-            Err(error) => Err(named(SIBLINGS_UNKEPT, &error)),
-        }
-    }
-
-    /// Whether the mark `word` is kept of `machine` and `quest`, each
-    /// a name the record keeps, in a record that stands
-    /// ([`Self::siblings_stand`]): a file there, in folders that are
-    /// each a folder and no link.
-    fn sibling_marked(&self, machine: &str, quest: &str, word: &str) -> io::Result<bool> {
-        let named = |name: &str, error: &io::Error| {
-            io::Error::new(error.kind(), format!("{name}: {error}"))
-        };
-        let gone = |error: &io::Error| {
-            let kind = error.kind();
-            kind == io::ErrorKind::NotFound || kind == io::ErrorKind::NotADirectory
-        };
-        // Each folder on the way, with the name of what is searched
-        // to find it: a fault looking one up is its parent's.
-        let siblings = self.state.join("siblings");
-        let folder = siblings.join(machine);
-        let pair = folder.join(quest);
-        let (of_all, of_machine) = ("siblings".to_owned(), format!("siblings/{machine}"));
-        let of_pair = format!("{of_machine}/{quest}");
-        let way = [
-            (&siblings, &of_all, &of_all),
-            (&folder, &of_all, &of_machine),
-            (&pair, &of_machine, &of_pair),
-        ];
-        for (path, above, name) in way {
-            match fs::symlink_metadata(path) {
-                Ok(found) if found.is_dir() => {}
-                Ok(found) if found.file_type().is_symlink() => {
-                    let linked = format!("{name}: is a link, where the record keeps a folder");
-                    return Err(io::Error::other(linked));
-                }
-                Ok(_) => return Ok(false),
-                Err(error) if gone(&error) => return Ok(false),
-                Err(error) => return Err(named(above, &error)),
-            }
-        }
-        match fs::symlink_metadata(pair.join(word)) {
-            Ok(mark) => Ok(mark.is_file()),
-            Err(error) if gone(&error) => Ok(false),
-            Err(error) => Err(named(&of_pair, &error)),
-        }
     }
 
     /// Which machine is kept as the one that made this one
@@ -3017,51 +2753,6 @@ impl Drop for Gifts {
     }
 }
 
-/// A mark an arrival judged let is made on ([`Places::marking`]),
-/// kept to be made away from where it was judged.
-#[derive(Debug)]
-pub struct Marking {
-    /// Where the mark is kept.
-    places: Places,
-    /// The machine the handover is taken from, and the quest.
-    pair: (String, String),
-    /// When that quest was last taken back from that machine, as
-    /// the judging read it.
-    judged: Option<jiff::Timestamp>,
-    /// Whether the arrival is a session's own.
-    own: bool,
-    /// How long the thread that judged waits for the gifts.
-    #[cfg(test)]
-    wait: Duration,
-}
-
-impl Marking {
-    /// Whether the mark is for a session's own arrival, which a person's
-    /// gift mends where it is refused, and not for a told carry,
-    /// which is carried again.
-    #[must_use]
-    pub const fn is_a_sessions_own(&self) -> bool {
-        self.own
-    }
-
-    /// Makes the mark, holding this machine's gifts and only where
-    /// the quest wasn't taken back since it was judged
-    /// ([`Places::take_for_a_carry_as_judged`],
-    /// [`Places::take_for_a_sessions_own_as_judged`]). It waits for the
-    /// gifts as long as a person's word does, so it is for a thread
-    /// that may block.
-    ///
-    /// # Errors
-    ///
-    /// As those two.
-    pub fn make(self) -> io::Result<()> {
-        #[cfg(test)]
-        gifts_wait_here(self.wait);
-        let (from, id) = &self.pair;
-        (self.places).take_as_judged(from, id, self.judged, self.own)
-    }
-}
-
 /// How long one that waits for this machine's gifts leaves between
 /// its looks at them.
 const GIFTS_LOOKED_AT: Duration = Duration::from_millis(10);
@@ -3391,6 +3082,11 @@ pub enum Say {
         /// ([`known_there`]); an end older than this names none.
         #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
         known: BTreeSet<String>,
+        /// Those of the other machines given each of the quests that
+        /// write it, given it to write or for a session of its own,
+        /// by the quest's id; an end older than this names none.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        writes: BTreeMap<String, BTreeSet<String>>,
     },
     /// What this end holds of some of a quest's files.
     Holds {
@@ -4682,6 +4378,12 @@ enum Stray {
     /// to hold, or that says another length than the file's first
     /// piece on the link did.
     Unfit,
+    /// It changed a file of a quest's record that the machine that
+    /// made both never said it writes.
+    Unwritten,
+    /// It sent a file of a quest's record that this end didn't ask
+    /// for, one too large, or a piece that doesn't fit its file.
+    Record,
 }
 
 /// How a worker beside this one went past what this end takes of a
@@ -4744,11 +4446,34 @@ struct Beside {
     /// The quests whose handover it went past what this end takes of
     /// one, each refused whole from then ([`Exchange::refuse_past`]).
     past: BTreeSet<String>,
+    /// The quests the machine that made both said it was given, of
+    /// those this machine shares, each with whether it writes it,
+    /// as last read ([`Exchange::read_beside`]).
+    direct: BTreeMap<String, bool>,
+    /// Whether the log was told that word can't be read.
+    unread: bool,
 }
 
 /// The start of the key of each file under `machine`'s own folder of a
 /// quest's handover, named by the machine's name up to its first dot as
 /// a leaving machine names it ([`crate::carry::through::handover`]).
+/// The `Shares` that names `quests` and, of each of them in
+/// `scratch`, its folders of scratch, and nothing else: all a
+/// `Shares` carries between two workers the same machine made.
+fn handovers_named(quests: Vec<String>, scratch: BTreeMap<String, BTreeSet<String>>) -> Say {
+    Say::Shares {
+        quests,
+        scratch,
+        clones: BTreeMap::new(),
+        ended: BTreeSet::new(),
+        above: BTreeSet::new(),
+        given: BTreeMap::new(),
+        reaches: BTreeMap::new(),
+        known: BTreeSet::new(),
+        writes: BTreeMap::new(),
+    }
+}
+
 fn handover_of(machine: &str) -> String {
     let folder = crate::carry::through::short_host(machine);
     format!("scratch/{HANDOVER}/{folder}/")
@@ -4802,6 +4527,8 @@ struct Told {
     /// The other machines that reach it without being given it,
     /// where this end made the other's.
     reaches: BTreeSet<String>,
+    /// Those of the machines given it that write it.
+    writes: BTreeSet<String>,
 }
 
 /// What a look tells of a shared quest whose ledger is `ledger` and
@@ -4829,6 +4556,7 @@ fn told_of(ledger: &Ledger, (readme_alone, reads): (bool, bool), ended: bool) ->
         above: ledger.above,
         given: BTreeSet::new(),
         reaches: BTreeSet::new(),
+        writes: BTreeSet::new(),
     }
 }
 
@@ -5387,6 +5115,7 @@ impl Exchange {
                 if let Some(before) = self.told.get(id) {
                     told.given.clone_from(&before.given);
                     told.reaches.clone_from(&before.reaches);
+                    told.writes.clone_from(&before.writes);
                 }
             }
             if self.cuts.found.is_empty() || self.cuts.by == linked {
@@ -5406,6 +5135,7 @@ impl Exchange {
                 names = self.cuts.keep((0, &id, &self.other), names, &linked);
             }
             if let Some(told) = shares.get_mut(&id) {
+                told.writes = self.places.writing(&id, &names);
                 told.given = names;
             }
         }
@@ -5433,7 +5163,10 @@ impl Exchange {
             let first = last.replace(*which) != Some(*which);
             let told = (self.cuts).cut((*which, id, &self.other), names, &linked, first);
             match (which, shares.get_mut(id)) {
-                (0, Some(quest)) => quest.given = told,
+                (0, Some(quest)) => {
+                    quest.writes.retain(|name| told.contains(name));
+                    quest.given = told;
+                }
                 (1, Some(quest)) => quest.reaches = told,
                 (2, _) => drop(reached.insert(id.clone(), told)),
                 _ => {}
@@ -5592,8 +5325,9 @@ impl Exchange {
     }
 
     /// Keeps which other machines the other end says in `given` were
-    /// given each quest, and in `reaches` reach each without being
-    /// given it, where it made this machine: whole as said, so a
+    /// given each quest, in `reaches` reach each without being given
+    /// it, and in `writes` write each, of those kept as given it,
+    /// where it made this machine: whole as said, so a
     /// name it leaves out is taken out, and none is kept where it
     /// names none, as an end older than either word does. Who was
     /// given a quest is kept of each of `quests`, the quests it says
@@ -5612,6 +5346,7 @@ impl Exchange {
         quests: &[String],
         given: BTreeMap<String, BTreeSet<String>>,
         reaches: BTreeMap<String, BTreeSet<String>>,
+        writes: BTreeMap<String, BTreeSet<String>>,
     ) {
         if self.made != Made::ByTheOther {
             let said = given.len().max(reaches.len());
@@ -5682,7 +5417,8 @@ impl Exchange {
                 others + over
             );
         }
-        if let Err(error) = self.places.keep_siblings_given(&kept, &reaching) {
+        let writing = beside_marks::kept_writing(writes, &kept);
+        if let Err(error) = self.places.keep_siblings_given(&kept, &reaching, &writing) {
             said!(
                 "which machines {} said were given its quests or reach them couldn't be \
                  kept as said, so what is kept may name one it no longer names: {error}",
@@ -5826,6 +5562,7 @@ impl Exchange {
         !(self.lent() || self.sibling())
             || self.places.given(&self.other, id)
             || self.serves_above(id)
+            || self.says_record_beside(id)
     }
 
     /// The quests this machine shares that are said and served to the
@@ -5848,6 +5585,7 @@ impl Exchange {
         // With each quest above one it writes, found from the gifts too.
         let listed = listed.map(|mut given| {
             given.extend(self.untaken.above.iter().cloned());
+            given.extend(self.named_beside());
             given
         });
         let Some(given) = listed else {
@@ -6349,7 +6087,7 @@ impl Exchange {
         // A worker beside this one says so only of a carry's handover,
         // which is taken on the mark alone.
         if self.sibling() {
-            return self.takes_carry(id);
+            return self.takes_carry(id) || self.takes_record_beside(id);
         }
         if let Some(keeper) = self.untaken.keeper.as_mut() {
             // Said once a link and of no quest after: this machine
@@ -7099,7 +6837,7 @@ impl Exchange {
         }
         match settle(&shared, &ledger.state_of(key), theirs) {
             Settled::Keep => false,
-            Settled::Merge(_) | Settled::Beside => self.settles(),
+            Settled::Merge(_) | Settled::Beside => self.settles(shared.place),
             Settled::Take => true,
         }
     }
@@ -7457,7 +7195,12 @@ impl Exchange {
     /// which the other end is told nothing, so the end that holds it
     /// no longer puts the other's copy beside for itself.
     fn yields(&self, held: &Held, key: &str) -> bool {
-        !self.settles() && !held.ledger.away.contains_key(key)
+        let place = if key.starts_with("record/") {
+            Place::Record
+        } else {
+            Place::Scratch
+        };
+        !self.settles(place) && !held.ledger.away.contains_key(key)
     }
 
     /// Whether a copy of the other end's put beside file `key` of quest
@@ -7537,10 +7280,15 @@ impl Exchange {
 
     /// Whether this end settles files written apart: always against a
     /// worker, whose own settling this end would take for newer, and
-    /// against a worker beside this one, whose file it takes over its
-    /// own whichever is named first ([`Self::settled`]).
-    fn settles(&self) -> bool {
-        self.worker || self.sibling() || self.machine < self.other
+    /// against a worker beside this one of a handover's file, which it
+    /// takes over its own whichever is named first
+    /// ([`Self::settled`]). Of a file in a quest's record, as its
+    /// `place` says, neither of two workers beside each other
+    /// settles: what both wrote waits for the machine that made
+    /// them.
+    fn settles(&self, place: Place) -> bool {
+        let (beside, record) = (self.sibling(), place == Place::Record);
+        self.worker || beside && !record || !beside && self.machine < self.other
     }
 
     /// Looks at every shared quest for changes, saying which quests are
@@ -7573,6 +7321,7 @@ impl Exchange {
         let mut turns = self.hear_ungiven_holds();
         turns.extend(self.hear_stopped_holds());
         self.says_let_go();
+        self.read_beside();
         turns.extend(self.hear_marked_since());
         self.tells_anew();
         // A quest made here that nothing shared is shared before
@@ -7586,17 +7335,8 @@ impl Exchange {
         self.look_failed = looked.as_ref().err().map(ToString::to_string);
         turns.extend(self.ask_in_turn());
         turns.extend(self.outbox_again());
-        match looked {
-            Ok(mut says) => {
-                says.extend(turns);
-                Ok(self.outbound(says))
-            }
-            Err(error) if turns.is_empty() => Err(error),
-            Err(error) => {
-                said!("sharing quests with {}: {error}", self.other);
-                Ok(self.outbound(turns))
-            }
-        }
+        let says = self.with_more(looked, turns)?;
+        Ok(self.outbound(says))
     }
 
     /// Tells the log of each quest whose worker, the other end, is let
@@ -8107,7 +7847,9 @@ impl Exchange {
     /// only to read, when the file is its own journal
     /// ([`Self::takes_own`]), the one file taken of such a worker.
     fn given_how(&self, id: &str) -> &'static str {
-        if self.writes(id) {
+        if self.sibling() {
+            "a worker beside this one"
+        } else if self.writes(id) {
             "a worker given it to write"
         } else {
             "a worker given it only to read, its own journal"
@@ -9121,10 +8863,11 @@ impl Exchange {
         key: &str,
         carries: &mut Carries,
     ) -> bool {
+        let reads = self.worker || self.sibling() && key.starts_with("record/");
         self.withheld_for_size(id, quest, ledger, key, carries)
             .is_some()
             || self.withheld_as_spent(id, quest, ledger, key, carries)
-            || self.worker && !self.sent_whole(id) && self.stays_home(id, quest, ledger, key)
+            || reads && !self.sent_whole(id) && self.stays_home(id, quest, ledger, key)
     }
 
     /// Keeps file `key` of quest `id`, asked for and sent nothing, with
@@ -9807,8 +9550,8 @@ impl Exchange {
             said!(
                 "{file} of {of} is a scratch file of over {past} bytes that no done file \
                  beside it of a carry going to {other} or started on it names as its \
-                 session's file or a tree's bundle or patch, so {other}, a worker, isn't \
-                 sent it (withheld){}",
+                 session's file, its scratch's archive or a tree's bundle or patch, so \
+                 {other}, a worker, isn't sent it (withheld){}",
                 now.unread,
                 other = self.other,
             );
@@ -9899,9 +9642,7 @@ impl Exchange {
                 self.held_alike(quest, files);
                 let mut wants = self.gates_wanted(quest, files);
                 if self.writes(quest) {
-                    // Its writing taken back again, it is told of anew.
-                    self.told_anew(quest);
-                    wants.extend(self.written_by_worker(quest, files));
+                    wants.extend(self.heard_of_writer(quest, files));
                 } else if !self.undeclared {
                     wants.extend(self.asks_own(quest, files));
                     let wrote = self.keeps_changed(quest, files);
@@ -10127,7 +9868,8 @@ impl Exchange {
                 }
                 Some(self.shares_of_sibling(true))
             }
-            Say::Holds { quest, files } => {
+            Say::Holds { quest, mut files } => {
+                let record = self.record_heard(&quest, &mut files);
                 let (taken, held): (BTreeMap<_, _>, BTreeMap<_, _>) = files
                     .into_iter()
                     .filter(|(_, state)| state.hash.is_some())
@@ -10140,7 +9882,7 @@ impl Exchange {
                     self.read_by_sibling(&quest, held);
                 }
                 if taken.is_empty() {
-                    return None;
+                    return beside_record::some_held(quest, record);
                 }
                 // Marked since its shares were last heard, it is kept
                 // for the look that hears them again, as one unmarked
@@ -10157,11 +9899,12 @@ impl Exchange {
                     let kept = self.beside.as_deref_mut().and_then(kept);
                     let mut files = kept.unwrap_or_default();
                     files.extend(taken);
-                    let files = self.names_within(&quest, files)?;
-                    return Some(Say::Holds { quest, files });
+                    let mut files = self.names_within(&quest, files).unwrap_or_default();
+                    files.extend(record);
+                    return beside_record::some_held(quest, files);
                 }
-                self.keep_of_sibling(quest, taken);
-                None
+                self.keep_of_sibling(quest.clone(), taken);
+                beside_record::some_held(quest, record)
             }
             Say::Piece {
                 ref quest,
@@ -10170,7 +9913,9 @@ impl Exchange {
                 len,
                 ref body,
                 ..
-            } if file.starts_with(&theirs) && self.takes_from_sibling(quest) => {
+            } if file.starts_with(&theirs) && self.takes_from_sibling(quest)
+                || self.asks_beside(quest, file) =>
+            {
                 let ends = at.saturating_add(piece_len(body));
                 self.sibling_sends(quest, file, (at, ends, len))
                     .then_some(say)
@@ -10180,7 +9925,9 @@ impl Exchange {
                 ref file,
                 body: Some(ref body),
                 ..
-            } if file.starts_with(&theirs) && self.takes_from_sibling(quest) => {
+            } if file.starts_with(&theirs) && self.takes_from_sibling(quest)
+                || self.asks_beside(quest, file) =>
+            {
                 let len = sent_len(Some(body.as_str()));
                 self.sibling_sends(quest, file, (0, len, len))
                     .then_some(say)
@@ -10190,7 +9937,8 @@ impl Exchange {
                 ref file,
                 ..
             } => {
-                if file.starts_with(&ours) && self.places.given(&self.other, quest) {
+                let handed = file.starts_with(&ours) && self.places.given(&self.other, quest);
+                if handed || self.sends_beside(quest, file) {
                     return Some(say);
                 }
                 self.refuse_stray(Stray::Asked, quest);
@@ -10211,6 +9959,9 @@ impl Exchange {
         let said = |beside: &Beside| beside.shares.clone();
         let (named, handed) = self.beside.as_deref().and_then(said).unwrap_or_default();
         let marked = |id: &String| {
+            if self.says_record_beside(id) {
+                return true;
+            }
             if says {
                 return self.takes_from_sibling(id);
             }
@@ -10220,22 +9971,13 @@ impl Exchange {
         let quests: Vec<String> = named.into_iter().filter(marked).collect();
         let scratch = quests
             .iter()
-            .filter(|id| handed.contains(*id))
+            .filter(|id| handed.contains(*id) && self.takes_carry(id))
             .map(|id| (id.clone(), BTreeSet::from([HANDOVER.to_owned()])))
             .collect();
         if let Some(beside) = self.beside.as_mut() {
             beside.taken = quests.iter().cloned().collect();
         }
-        Say::Shares {
-            quests,
-            scratch,
-            clones: BTreeMap::new(),
-            ended: BTreeSet::new(),
-            above: BTreeSet::new(),
-            given: BTreeMap::new(),
-            reaches: BTreeMap::new(),
-            known: BTreeSet::new(),
-        }
+        handovers_named(quests, scratch)
     }
 
     /// Keeps `files`, what the other end, a worker beside this one,
@@ -10297,9 +10039,10 @@ impl Exchange {
         };
         // One refused whole on this link ([`Self::refuse_past`]) is
         // heard no more on it, however its mark stands.
+        let carried = |id: &String| self.takes_carry(id) && !beside.past.contains(id);
         let marked: BTreeSet<String> = named
             .iter()
-            .filter(|id| self.takes_carry(id) && !beside.past.contains(*id))
+            .filter(|id| self.says_record_beside(id) || carried(id))
             .cloned()
             .collect();
         let kept = |id: &&String| beside.holds.contains_key(*id);
@@ -10388,6 +10131,16 @@ impl Exchange {
                  handover that ends past the length it says or says another than the \
                  file's first did, so it isn't staged"
             ),
+            Stray::Unwritten => said!(
+                "{other}, a worker beside this one, changed {quest}, which the machine \
+                 that made both never said it writes, so nothing is taken: no call \
+                 here gives it, a share to write made on that machine does"
+            ),
+            Stray::Record => said!(
+                "{other}, a worker as this machine is, sent a file of {quest}'s record \
+                 that this machine didn't ask for, or one past {WORKER_LARGEST} \
+                 bytes, or a piece that doesn't fit its file, so it isn't taken"
+            ),
         }
     }
 
@@ -10446,6 +10199,9 @@ impl Exchange {
     /// crosses sends such a piece, and says the file anew at its next
     /// look, so it is asked from its start and weighed again.
     fn sibling_sends(&mut self, id: &str, key: &str, (at, ends, len): (u64, u64, u64)) -> bool {
+        if key.starts_with("record/") {
+            return self.record_sent(id, key, (at, ends, len));
+        }
         let file = (id.to_owned(), key.to_owned());
         if !(self.wanted.contains_key(&file) || self.unanswered.contains(&file)) {
             self.refuse_stray(Stray::Unasked, id);
@@ -10570,22 +10326,14 @@ impl Exchange {
             Say::Shares {
                 quests, scratch, ..
             } => {
-                let quests: Vec<String> = quests.into_iter().filter(|id| given(id)).collect();
+                let named = |id: &String| given(id) || self.says_record_beside(id);
+                let quests: Vec<String> = quests.into_iter().filter(named).collect();
                 let scratch = scratch
                     .into_iter()
-                    .filter(|(id, folders)| quests.contains(id) && folders.contains(HANDOVER))
+                    .filter(|(id, folders)| given(id) && folders.contains(HANDOVER))
                     .map(|(id, _)| (id, BTreeSet::from([HANDOVER.to_owned()])))
                     .collect();
-                Some(Say::Shares {
-                    quests,
-                    scratch,
-                    clones: BTreeMap::new(),
-                    ended: BTreeSet::new(),
-                    above: BTreeSet::new(),
-                    given: BTreeMap::new(),
-                    reaches: BTreeMap::new(),
-                    known: BTreeSet::new(),
-                })
+                Some(handovers_named(quests, scratch))
             }
             Say::Holds { quest, files } => {
                 let (sent, taken) = (given(&quest), self.takes_carry(&quest));
@@ -10593,7 +10341,9 @@ impl Exchange {
                     .into_iter()
                     .filter(|(_, state)| state.hash.is_some())
                     .filter(|(key, _)| {
-                        sent && key.starts_with(&ours) || taken && key.starts_with(&theirs)
+                        sent && key.starts_with(&ours)
+                            || taken && key.starts_with(&theirs)
+                            || self.sends_beside(&quest, key)
                     })
                     .collect();
                 (!files.is_empty()).then_some(Say::Holds { quest, files })
@@ -10608,12 +10358,18 @@ impl Exchange {
                 ref file,
                 body: Some(_),
                 ..
-            } if file.starts_with(&ours) && given(quest) => Some(say),
+            } if file.starts_with(&ours) && given(quest) || self.sends_beside(quest, file) => {
+                Some(say)
+            }
             Say::Want {
                 ref quest,
                 ref file,
                 ..
-            } if file.starts_with(&theirs) && self.takes_carry(quest) => Some(say),
+            } if file.starts_with(&theirs) && self.takes_carry(quest)
+                || self.asks_beside(quest, file) =>
+            {
+                Some(say)
+            }
             Say::Piece { .. } | Say::File { .. } | Say::Want { .. } | Say::Name { .. } => None,
         };
         says.into_iter().filter_map(said).collect()
@@ -10644,8 +10400,9 @@ impl Exchange {
                 given,
                 reaches,
                 known,
+                writes,
             } => {
-                self.keep_given(&quests, given, reaches);
+                self.keep_given(&quests, given, reaches, writes);
                 let theirs = self.taken_of(quests, scratch, clones, ended, above);
                 self.unname(&theirs);
                 self.theirs = Some(theirs);
@@ -11534,7 +11291,7 @@ impl Exchange {
                 Settled::Keep => {
                     took.changed |= self.held_newer((id, &key), &mut held.ledger, &ours, &theirs);
                 }
-                Settled::Merge(_) | Settled::Beside if !self.settles() => {}
+                Settled::Merge(_) | Settled::Beside if !self.settles(shared.place) => {}
                 // One under what isn't a hash holds nothing any node
                 // writes, so it is passed over: never asked, nor waited on.
                 _ if theirs.hash.as_deref().is_some_and(|hash| !is_hash(hash)) => {}
@@ -12605,6 +12362,7 @@ impl Exchange {
             self.readme_ended.remove(id);
         }
         let taken = self.take_whole(id, key, theirs, body, mode);
+        let taken = taken.map_err(|error| failed_named::taking(id, key, error));
         if taken.is_ok() {
             self.readme_taken(id, key);
         }
@@ -12627,17 +12385,7 @@ impl Exchange {
         }
         let mut next = self.ask_more(id);
         next.extend(again);
-        match taken {
-            Ok(mut says) => {
-                says.extend(next);
-                Ok(says)
-            }
-            Err(error) if next.is_empty() => Err(error),
-            Err(error) => {
-                said!("sharing quests with {}: {error}", self.other);
-                Ok(next)
-            }
-        }
+        self.with_more(taken, next)
     }
 
     /// Takes the other end's answer that it has no body of file `key`
@@ -12780,9 +12528,10 @@ impl Exchange {
         body: Option<&[u8]>,
         base: Option<&str>,
     ) -> io::Result<Whole> {
+        let settles = self.settles(shared.place);
         let merge = match settled {
-            Settled::Merge(merge) if self.settles() => merge,
-            Settled::Beside if self.settles() => return Ok(appended(quest, shared, body)),
+            Settled::Merge(merge) if settles => merge,
+            Settled::Beside if settles => return Ok(appended(quest, shared, body)),
             _ => return Ok(Whole::As(settled)),
         };
         let ours = quest.read(shared)?.unwrap_or_default();
@@ -13103,7 +12852,9 @@ impl Exchange {
         held: &mut Held,
         body: Option<&[u8]>,
     ) {
-        self.counts(&mut held.ledger, quest, &shared.path);
+        if self.worker || shared.place == Place::Record {
+            self.counts(&mut held.ledger, quest, &shared.path);
+        }
         // The scratch's files are kept by the same paths, and none of
         // them crosses marked.
         if shared.place != Place::Record {
@@ -13207,7 +12958,7 @@ impl Exchange {
             Whole::As(Settled::Merge(_) | Settled::Beside) if self.yields(&held, key) => None,
             Whole::As(Settled::Take) => {
                 self.ends_by_worker((id, key), &mut held, body)?;
-                let written = self.take_over((id, key), (&quest, &shared), &held, (body, mode))?;
+                let wrote = self.take_over((id, key), (&quest, &shared), &mut held, body, mode)?;
                 self.lands((id, key), (&quest, &shared), &mut held, body);
                 if is_journey(&shared) {
                     let text = body.map(|body| String::from_utf8_lossy(body).into_owned());
@@ -13218,7 +12969,7 @@ impl Exchange {
                     version: joined,
                     // Kept only once it can be trusted, so a change made
                     // here just after is seen.
-                    seen: written.and_then(|written| lasting(written, clock())),
+                    seen: wrote.and_then(|written| lasting(written, clock())),
                 })
             }
             Whole::Merged(merge, merged) => {
@@ -13405,7 +13156,7 @@ impl Exchange {
         held: &mut Held,
         body: Option<&[u8]>,
     ) -> bool {
-        if !self.worker {
+        if !(self.worker || self.sibling() && shared.place == Place::Record) {
             return true;
         }
         let len = u64::try_from(body.map_or(0, <[u8]>::len)).unwrap_or(u64::MAX);
@@ -13517,7 +13268,7 @@ impl Exchange {
     /// One that can't be looked at keeps what it counted for, and what
     /// an end that is no worker writes isn't counted.
     fn counts(&self, ledger: &mut Ledger, quest: &Quest, path: &str) {
-        if !self.worker {
+        if !(self.worker || self.sibling()) {
             return;
         }
         let (place, at) = (Place::Record, path.to_owned());
@@ -13540,7 +13291,7 @@ impl Exchange {
     /// the quest with no word of whose end it is.
     fn may_write(&self, id: &str, shared: &Shared, body: Option<&[u8]>) -> bool {
         if !self.worker {
-            return true;
+            return !self.sibling() || self.beside_writes(id, &key_of(shared), body);
         }
         let readme = shared.place == Place::Record && shared.path == "README.md";
         let text = !readme || body.is_none_or(|body| std::str::from_utf8(body).is_ok());
@@ -13623,7 +13374,7 @@ impl Exchange {
         if ledger.forgotten_over(key, theirs).is_some() {
             return Settled::Keep;
         }
-        let hands = self.sibling();
+        let hands = self.sibling() && !key.starts_with("record/");
         match ledger.kept_unseen(key, theirs) {
             Some(Unseen::Behind) => return Settled::Keep,
             Some(Unseen::Apart) if !hands => return Settled::Beside,
@@ -15468,8 +15219,8 @@ struct Untaken {
     /// be asked for only as each file next changed.
     read_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// Each quest above one the worker is given to write or as a
-    /// session, by this machine's word kept as that gift was made, as
-    /// the link's last look found them ([`Exchange::finds_above`]):
+    /// session, by what this machine's READMEs last named, as the
+    /// link's last look found them ([`Exchange::finds_above`]):
     /// its README alone is served the worker
     /// ([`Exchange::serves_above`]).
     above: BTreeSet<String>,
@@ -15776,9 +15527,11 @@ mod tests {
     use rustix::io::Errno;
 
     mod above_named;
+    mod beside_record;
     mod emptied_then_written;
     mod ended_owed;
     mod ended_unread;
+    mod failed_named;
     mod gift_named_next;
     mod given_read_once;
     mod known_there;
@@ -15789,6 +15542,7 @@ mod tests {
     mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
+    mod removed_there;
     mod reopened_files;
     mod reopened_here;
     mod rests;
@@ -15837,6 +15591,7 @@ mod tests {
                 home: dir.path().join("home"),
                 state: dir.path().join("state"),
             };
+            crate::place::settle_realm(&places.state, "work").expect("its realm recorded");
             Self {
                 _dir: dir,
                 places,
@@ -18053,7 +17808,7 @@ mod tests {
     /// The README [`under_top`] puts in the quest above, which links to
     /// what is beside it.
     const TOP_README: &str =
-        "---\nparent: null\n---\n# Top\n\nSee [the map](attachments/map.png).\n";
+        "---\nrealm: work\nparent: null\n---\n# Top\n\nSee [the map](attachments/map.png).\n";
 
     /// The files of `top`'s record beside its README that [`under_top`]
     /// puts there.
@@ -18270,6 +18025,7 @@ mod tests {
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
             known: BTreeSet::new(),
+            writes: BTreeMap::new(),
         };
         // Skiff shares the parent only for those under it, or on its own
         // while withheld: neither moves kestrel's scratch or starts a clone.
@@ -19987,6 +19743,7 @@ mod tests {
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
             known: BTreeSet::new(),
+            writes: BTreeMap::new(),
         };
         let holds = |quest: String| Say::Holds {
             quest,
@@ -24595,6 +24352,7 @@ mod tests {
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
             known: BTreeSet::new(),
+            writes: BTreeMap::new(),
         };
         let looks = |near: &mut Exchange| {
             near.hear(shares()).expect("heard");
@@ -26874,7 +26632,7 @@ mod tests {
             &format!("{TWO_ABOVE}/attachments/map.png"),
             "a picture\n",
         );
-        let middle = format!("---\nparent: {TWO_ABOVE}\n---\n# Middle\n");
+        let middle = format!("---\nrealm: work\nparent: {TWO_ABOVE}\n---\n# Middle\n");
         put(quests, &format!("{ONE_ABOVE}/README.md"), &middle);
         let readme = format!("---\nparent: {ONE_ABOVE}\n---\n# Seated\n");
         put(quests, &format!("{QUEST}/README.md"), &readme);
@@ -26928,12 +26686,8 @@ mod tests {
             "each is said as a quest served, none as one above: {quests:?} {above:?}"
         );
 
-        let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
-        put(
-            &skiff.places.quests,
-            &format!("{TWO_ABOVE}/README.md"),
-            newer,
-        );
+        let newer = "---\nrealm: work\nparent: null\n---\n# Top, with a new rule\n";
+        written(&skiff, TWO_ABOVE, newer);
         talk(&mut near, &mut far);
         assert_eq!(
             there(&tern, TWO_ABOVE, "README.md").as_deref(),
@@ -26974,7 +26728,7 @@ mod tests {
             "the README two above is on the worker"
         );
         skiff.places.give("tern", QUEST).expect("only to read");
-        let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
+        let newer = "---\nrealm: work\nparent: null\n---\n# Top, with a new rule\n";
         put(
             &skiff.places.quests,
             &format!("{TWO_ABOVE}/README.md"),
@@ -26995,7 +26749,8 @@ mod tests {
     fn a_quest_given_a_new_parent_here_is_served_the_new_line_once_given_again() {
         let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         let other = "QEST-20261026-IZH11J";
-        shared(&skiff, other, "---\nparent: null\n---\n# The new line\n");
+        let line = "---\nrealm: work\nparent: null\n---\n# The new line\n";
+        shared(&skiff, other, line);
         let moved = format!("---\nparent: {other}\n---\n# Seated\n");
         put(&skiff.places.quests, &format!("{QUEST}/README.md"), &moved);
         talk(&mut near, &mut far);
@@ -27148,7 +26903,7 @@ mod tests {
             skiff.places.given_a_session("tern", QUEST),
             "the seat's mark stands"
         );
-        let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
+        let newer = "---\nrealm: work\nparent: null\n---\n# Top, with a new rule\n";
         put(
             &skiff.places.quests,
             &format!("{TWO_ABOVE}/README.md"),
@@ -27333,6 +27088,7 @@ mod tests {
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
             known: BTreeSet::new(),
+            writes: BTreeMap::new(),
         }
     }
 
@@ -30097,6 +29853,7 @@ mod tests {
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
             known: BTreeSet::new(),
+            writes: BTreeMap::new(),
         };
         let holds = |hash: Option<&str>| Say::Holds {
             quest: QUEST.to_owned(),
@@ -30475,6 +30232,7 @@ mod tests {
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
             known: BTreeSet::new(),
+            writes: BTreeMap::new(),
         })
         .expect("heard");
         far.hear(Say::Holds {
@@ -42391,10 +42149,9 @@ mod tests {
     // 10 December 2026: a worker held files of a quest at no bytes,
     // cut to nothing there after it had said it held home's copies of
     // them. Given the quest to write, so that what it said it changed
-    // would come home, 58 of its empties were taken over home's own,
-    // and each machine sharing the quest cut
-    // its own at home's word. A worker's deletion is never taken, and
-    // a file cut to nothing loses what a deleted one does.
+    // would come home, 58 of its empties were taken over home's own, and
+    // each machine sharing the quest cut its own at home's word. A file
+    // cut to nothing loses what a deleted one does.
     #[test]
     fn a_workers_copy_cut_to_nothing_is_never_taken_over_one_that_holds_something() {
         const NOTES: &str = "attachments/notes.md";
@@ -44719,6 +44476,7 @@ mod tests {
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
             known: BTreeSet::new(),
+            writes: BTreeMap::new(),
         }
     }
 
@@ -46395,6 +46153,7 @@ mod tests {
             given: BTreeMap::new(),
             reaches: BTreeMap::new(),
             known: BTreeSet::new(),
+            writes: BTreeMap::new(),
         };
         let keys = [
             README,

@@ -128,7 +128,7 @@ impl Reach {
         match self {
             Self::Given | Self::Held(_) | Self::Untaken(_) => unreached(here, other),
             Self::Beside => format!(
-                "{here} answers {other}, a machine beside it, for a quest {here} shares \
+                "{here} answers {other}, a machine beside it, for a hypha {here} shares \
                  still that the machine that made {here} said {other} was given too or \
                  reaches, and this is none. Ask the machine that gave it"
             ),
@@ -189,7 +189,7 @@ fn named_none(other: &str) -> String {
 /// no README of that it can read ([`kept_home`]).
 fn kept_from(here: &str) -> String {
     format!(
-        "its session reads as here but the quest keeps its documents home, or {here} holds no \
+        "its session reads as here but the hypha keeps its documents home, or {here} holds no \
          README of it that it can read"
     )
 }
@@ -282,9 +282,9 @@ fn reads_as_here(
 fn not_as_here(between: &Between, reason: &str, quest: &str) -> String {
     let Between { here, other } = between;
     format!(
-        "{here} reads a quest to a session of {other}'s as it would to the same session here, \
+        "{here} reads a hypha to a session of {other}'s as it would to the same session here, \
          by the fence {here}'s own book of starts wrote for its hold, and no hold of {other}'s \
-         in that book reads so: {reason}. A quest's open view is answered to any cell: \
+         in that book reads so: {reason}. A hypha's open view is answered to any cell: \
          `mycelium hyphae show {quest} --open`"
     )
 }

@@ -95,6 +95,18 @@ fn idle() {
     }
 }
 
+/// Puts the calling thread in the background band, and no other of
+/// the process's: what a thread of the guard's own that reads a disk
+/// whole lowers itself by, where `idle` lowers a command the guard is
+/// about to become.
+#[cfg(target_os = "macos")]
+pub fn idle_thread() {
+    // SAFETY: it acts on the calling thread alone, with valid arguments.
+    unsafe {
+        libc::setpriority(libc::PRIO_DARWIN_THREAD, 0, libc::PRIO_DARWIN_BG);
+    }
+}
+
 /// Whether a stop signal has come and waits, blocked, for the guard to take
 /// it between steps. systemd sends a unit's stop signal once, so a command
 /// started after it would run unasked until systemd kills the whole unit,

@@ -75,7 +75,7 @@ export function spawnedWords(
 	const told = spec?.trim();
 	return automatedText(
 		reopened
-			? `quest spawn resumed this session on ${questId}`
+			? `hypha inoculate resumed this session on ${questId}`
 			: spawnReason(questId),
 		told ? `${body}\n\nWhat it was started for:\n\n${told}` : body,
 	);

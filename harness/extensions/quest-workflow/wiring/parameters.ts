@@ -80,7 +80,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	query: Type.Optional(
 		Type.String({
 			description:
-				"find: text in titles, ids, bodies, aliases. locate: what to resolve without `id`. tick/untick/show: an item by its number, text or start; show also takes words no item reads, listing the lines that hold them (`a|b` for either).",
+				"find: text in titles, ids, bodies, aliases. locate: what to resolve without `id`. tick/untick/show: an item by its number, text or start; show also lists the lines holding words no item reads, a Journey's too (`a|b` for either).",
 		}),
 	),
 	since: Type.Optional(

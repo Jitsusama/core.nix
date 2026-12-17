@@ -62,8 +62,8 @@ const unused = (method: string) => async (): Promise<never> => {
 
 const proposal: Change = {
 	ref: {
-		provider: "meteorite",
-		repo: { key: "meteorite:quay/world" },
+		provider: "elsewhere",
+		repo: { key: "elsewhere:quay/world" },
 		id: "438",
 		label: "quay/world#438",
 	},
@@ -104,13 +104,13 @@ function backend(outcome: {
 	checkout?: string;
 }) {
 	return stubProvider({
-		id: "meteorite",
+		id: "elsewhere",
 		priority: 50,
-		claimRepo: () => ({ key: "meteorite:quay/world" }),
+		claimRepo: () => ({ key: "elsewhere:quay/world" }),
 		claimReference: (input) => ({
-			provider: "meteorite",
+			provider: "elsewhere",
 			repo: {
-				key: "meteorite:quay/world",
+				key: "elsewhere:quay/world",
 				...(outcome.checkout ? { localPath: outcome.checkout } : {}),
 			},
 			id: input,

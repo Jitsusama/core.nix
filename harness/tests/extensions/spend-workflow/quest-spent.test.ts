@@ -1,7 +1,8 @@
 /**
  * What one quest spent since a moment, read from a real ledger and
  * answered over the bus: its own turns in the window and no other
- * quest's, and nothing where the ledger can't be opened.
+ * quest's, and nothing where the ledger can't be opened or has not
+ * read a log of the quest's, as where a carry just brought one.
  */
 
 import { mkdtempSync } from "node:fs";
@@ -81,8 +82,48 @@ describe("what one quest spent since a moment", () => {
 		expect(spent).toEqual({ here: 3.75, said: 0 });
 	});
 
-	it("is nought for a quest the ledger holds no turn of", async () => {
-		const reader = await ledgerOf([turn(OTHER, 60_000, 40)]);
+	it("is not known, never nought, for a quest whose log the ledger has not read", async () => {
+		const reader = await ledgerOf([
+			turn(OTHER, 60_000, 40),
+			turn(QUEST, WEEK + 60_000, 100),
+		]);
+
+		const spent = await questSpentSince(
+			(sql) => reader.query(sql),
+			QUEST,
+			NOON - WEEK,
+		);
+		await reader.close();
+
+		expect(spent).toBeUndefined();
+	});
+
+	it("is what the log holds once a pass has read the one a carry brought", async () => {
+		const path = join(mkdtempSync(join(tmpdir(), "quest-spent-")), "ledger.db");
+		const store = await openTurnStore(path);
+		await store.recordTurns([turn(OTHER, 60_000, 40)]);
+		const reader = await openLedgerReader(path);
+		const asked = () =>
+			questSpentSince((sql) => reader.query(sql), QUEST, NOON - WEEK);
+
+		const before = await asked();
+		// The log that came with the session, read by the next pass: each
+		// turn under the time it was made on the machine left.
+		await store.recordTurns([
+			turn(QUEST, 3 * 24 * 60 * 60_000, 2000),
+			turn(QUEST, 60_000, 639.29),
+		]);
+		const after = await asked();
+		await store.close();
+		await reader.close();
+
+		expect(before).toBeUndefined();
+		expect(after?.here).toBeCloseTo(2639.29, 2);
+		expect(after?.said).toBe(0);
+	});
+
+	it("is nought of a quest whose turns since then cost nothing", async () => {
+		const reader = await ledgerOf([turn(QUEST, 60_000, 0)]);
 
 		const spent = await questSpentSince(
 			(sql) => reader.query(sql),
@@ -124,6 +165,17 @@ describe("what a quest spent, answered over the bus", () => {
 		await reader.close();
 
 		expect(spent).toEqual({ here: 1.25, said: 0 });
+	});
+
+	it("answers nothing where the ledger has read no log of the quest's", async () => {
+		const reader = await ledgerOf([turn(OTHER, 60_000, 40)]);
+		const heard = bus();
+		answerQuestSpent(heard, async () => reader);
+
+		const spent = await askQuestSpent(heard, QUEST, NOON - WEEK, 5000);
+		await reader.close();
+
+		expect(spent).toBeUndefined();
 	});
 
 	it("answers nothing where the ledger can't be opened", async () => {

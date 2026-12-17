@@ -164,7 +164,18 @@ does"). Once it's in, no laying takes over seven seconds.
 Then it goes to its seat in one arc: turned about, out past its seat,
 and turned to her as it sits, square on to him for one drawing of each
 turn and never held so (Joel, 2026-12-15: "he just starees at me"). It
+turns through a step and never on the spot (`Mail.TURNED`): turning
+away its body is none, one and two pixels on over the turn's three
+drawings and its trot is whole from the first stride; coming round it
+is one, two and two on, and down, where it used to pivot, creep, trot,
+creep and pivot. With a letter in its jaws it turns the same, and with
+its bag on as it turns from her to go and as it turns to run after her
+or along its top, wherever it sets off at once (`Rounds.about`); with
+her to watch first it turns where it stands. It
 sits side on, turned to her and the pile, wags, and looks up at her.
+Known wrong: its turn to her after a way in and its turn at the end of
+a trot to a column's end are on the spot yet, and its way out by the
+air after a turn sets off at a creep.
 
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
 a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
@@ -201,9 +212,11 @@ at a stop is kept for its hail beside her and for its waits; the
 fixed times of its round, a wait's sit-down and wags, a landing and a
 squat, are spread by a roll for each showing, a fifth either way or a
 frame; and a long shove of the pile is slower in its first drawing and
-over its last two pixels. Known wrong: holding a letter out its head
-doesn't go after her; sat with its bag on it has no blink or breath;
-and called from lying it gets to its feet through its old crouch.
+over its last two pixels. Called from lying it gets up as a dog does,
+back through its slide and on to its feet (`Mail.rises`): its chest
+up, its rump up, 26 frames. Known wrong: holding a letter out its head
+doesn't go after her; sat with its bag on it blinks as it waits
+(`Waits.blinks`) and has no breath.
 
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,
@@ -322,7 +335,8 @@ ledge is drawn there and it runs to her along that top
 it sits; with no way it goes by the air (`Leaps.quits`).
 
 - Down or up its own column it goes to the column's end that's the
-  shorter way round, turns to face the window, stands, squats and hops
+  shorter way round, turns to face the window and squats with no stand
+  between, up from its sit there in 19 frames, and hops
   back off the end, five pixels up; falls or springs beside the
   window's side facing it, in the margin there; and comes in forward on
   the next top's end. It never moves backward but in that one hop. It

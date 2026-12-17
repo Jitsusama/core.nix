@@ -21,6 +21,13 @@ a module of `tests.rs` that shares its helpers:
   is passed over and keeps none after it from resting. What the
   node's log says of how they went, and a wait open across the
   start, are tested in `../../sensing.rs`.
+- `again_moved.rs`: a record that rested and is newly taken, a unit
+  beneath its sense having moved or been first said while it waited
+  its turn, marks each field it tells of that unit as moved, so a
+  cell waiting for a word is told the move as one; a unit that never
+  moved is marked as nothing. On the helpers of `again.rs`. Not held
+  here: a record let go after its ten minutes, whose sense is told
+  afresh with nothing marked.
 - `asked.rs`: what a place that is no cell senses of the cells and
   machines the node lists, asked at its socket: how they stand, then
   each move of what it senses and nothing else, from the count it
@@ -95,7 +102,8 @@ a module of `tests.rs` that shares its helpers:
 - `fresh_lapsed.rs`: a sense taken of a change held for a worker
   machine alone, once that machine's ask lapsed, is told nothing
   read for that ask, and how the change stands once a receptor
-  says it again, on the helpers of `machines.rs`.
+  says it again, on the helpers of `machines.rs`. A worker that
+  asks again once its own ask lapsed is told nothing read before.
 - `fresh_machine.rs`: the finding of 16 December 2026. A worker
   machine that comes to ask of a change nothing here sensed since
   a receptor last said it is told nothing an earlier asker's
@@ -108,20 +116,26 @@ a module of `tests.rs` that shares its helpers:
   was told nothing of a change that rested is told nothing of it
   until a receptor says it, while the record that rested is taken
   up as it stood and told then only what moved, on the helpers of
-  `again.rs`.
+  `again.rs`. A record taken up so is told nothing, and its cell
+  not woken, by a change said again as it was that it was never
+  told of.
 - `fresh_same.rs`: a sense newly taken of a change nothing sensed
   since a receptor last said it, where the change holds what it
   held, is told how it stands as the receptor's next line says it
   again, with nothing marked as changed and by a saying that may
-  wake its cell; said once more, it is a word to nobody.
+  wake its cell; said once more, it is a word to nobody. Where a
+  lane says it again first, the node's own word after it wakes the
+  cell.
 - `fresh_taken.rs`: a sense newly taken of a change nothing sensed
   since a receptor last said it is told no head an earlier asker's
   reading held, and the head a receptor next reads, as of that
-  reading and as no change.
+  reading and as no change. Nor is a sense of the change told a
+  head only a sense of its repository kept.
 - `held.rs`: a room's ask as the node's socket serves it, on the
   helpers of `machines.rs`. One of what hasn't moved is held, and what
   it asks of kept for the room past five minutes while it is, until
-  something moves, which it is then told. Once its asker hangs up,
+  something moves, which it is then told, or until a change that
+  lay unsensed is said again as it was. Once its asker hangs up,
   what it asked of lapses, and one nothing moved for is told so
   within the hour. The machine's later ask of the source, of
   nothing, is answered at once and ends the held one, keeping
@@ -164,6 +178,9 @@ a module of `tests.rs` that shares its helpers:
   many wants of its own hold records it isn't shown, and why, in a
   line with no count, the same wherever it asks after; one proved
   alone is shown each and told nothing of the kind.
+- `older.rs`: a read of a change older than the one kept, by when the
+  change says it was last updated, which moves nothing and is told
+  to nobody; a read naming no such time, or the same, moves as ever.
 - `passed.rs`: what an answer that passes over a record says of
   it, on the helpers of `unread.rs` and `again.rs`. A count given by
   an answer made for an asker only named is no word that the cell's

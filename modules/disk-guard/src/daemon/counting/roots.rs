@@ -28,8 +28,8 @@ impl<'a> Roots<'a> {
 
     /// How many roots are on no disk, or are links, where a count
     /// reads, as `lost` has it: each may be all there is of a disk
-    /// to count. On a disk of another kind neither is, as the roots
-    /// a machine declares for folders it never made are.
+    /// to count. Where no count reads neither is, as the roots a
+    /// machine declares for folders it never made are.
     pub(super) fn lost(&self, lost: &Lost) -> usize {
         let unplaced = self.linked.iter().chain(&self.absent);
         unplaced.filter(|root| lost(root)).count()
@@ -66,6 +66,21 @@ pub(super) fn roots<'a>(classes: &'a BTreeMap<String, Class>, placing: &Placing)
     found
 }
 
+/// Whether `root` lies where this machine's count reads, a night
+/// that `walks` reading a disk of another kind too.
+#[cfg(target_os = "linux")]
+pub(super) fn reads_there(root: &Path, walks: bool) -> bool {
+    crate::linux::lies_where_counted(root, Path::new(crate::linux::BTRFS_SYSFS), walks)
+}
+
+/// Whether `root` lies where this machine's count reads: on a Mac,
+/// whose every disk is of a kind only a walk counts, wherever the
+/// night `walks`.
+#[cfg(target_os = "macos")]
+pub(super) fn reads_there(_root: &Path, walks: bool) -> bool {
+    walks
+}
+
 /// The first of the roots `placed` to count a disk through next:
 /// one that isn't `passed` over with its disk, as one whose disk
 /// is done or that was asked through this night is, so a root that
@@ -77,4 +92,22 @@ pub(super) fn untried<'a>(
 ) -> Option<(&'a PathBuf, u64)> {
     let mut left = placed.iter().copied();
     left.find(|(root, disk)| !passed(root, *disk))
+}
+
+// No case runs a night on a Mac, so its night is held only as far as
+// its own two answers go: this one, and the count's of a disk unasked.
+#[cfg(all(test, target_os = "macos"))]
+mod on_a_mac {
+    #[test]
+    fn a_mac_s_night_reads_a_root_only_where_it_walks() {
+        let root = std::path::Path::new("/never/made");
+        assert_eq!(
+            (
+                super::reads_there(root, true),
+                super::reads_there(root, false)
+            ),
+            (true, false),
+            "a root lies where a count reads on a Mac only as the night walks"
+        );
+    }
 }

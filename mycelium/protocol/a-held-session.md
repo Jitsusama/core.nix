@@ -674,9 +674,9 @@ dialled; but between two worker machines it goes over the link either
 dialled, where something proved the sibling (see what a worker is asked,
 above). A worker machine's session reaches no node's own socket, so
 there `mycelium holds <id> end` asks the worker socket
-`{"EndStarted": {"held"}}` (The Worker Socket), which ends only the
-lane that session's cell sprouted on a worker machine beside its own,
-from the hold it sprouted it from.
+`{"EndStarted": {"held"}}` (The Worker Socket), which ends only a
+lane that session's cell sprouted, asked from the hold it sprouted
+it from or from the one its node began its session again in since.
 
 A hold lasts no longer than its program, and a lane may: the node
 that holds it begins its session again in another hold where a
@@ -970,7 +970,14 @@ time. Its holder says `held` at once, records it `parked` with a
 `{"Turn": {"session"}}` or told while it waits (below),
 holding the connection open. The node answers `"Turn"` at once for a
 session no record names, which has nothing to resume, and otherwise
-once fewer than 4 resumed sessions are on their first turn. A turn
+once fewer than 4 resumed sessions are on their first turn. While
+a node run with `--eases` reads its machine past its memory limit,
+and until its readings have said for five minutes that it isn't,
+which is as long as what it asked to park stays asked (Carrying a
+Quest), it answers only once none is: one resumed session is on its
+first turn at a time, those already on theirs go on, and none that
+waits loses its place. A node not run so, or whose kernel says
+nothing of its memory, counts 4 whatever its memory. A turn
 ends when its session is heard idle or ended by its new process, one
 that was working only once heard working again or idle for 10
 seconds, or after 60 seconds.

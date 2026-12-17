@@ -184,7 +184,16 @@ async fn a_machine_is_told_each_unit_that_moved_after_its_count_lowest_first() {
         (vec![tells(13, json!({"draft": "yes"}), false)], tray.seq()),
         "only what moved since is told, whole as it now stands"
     );
-    let (lines, ..) = told(&shared, &[&format!("{TERN}/12"), &format!("{TERN}/14")], 0);
+    // Asked of by number, each is read by its number from then on,
+    // so it is told once a receptor says it so.
+    let single = [&format!("{TERN}/12")[..], &format!("{TERN}/14")];
+    told(&shared, &single, 0);
+    let again = [
+        line(12, json!({"draft": "no"})),
+        line(14, json!({"state": "merged"})),
+    ];
+    found(tray, &again, 6);
+    let (lines, ..) = told(&shared, &single, 0);
     assert_eq!(
         lines,
         [all[1].clone(), all[2].clone()],
@@ -736,6 +745,9 @@ async fn a_unit_a_machine_asks_of_stays_where_a_full_tray_lets_go_what_no_cell_s
         assert_eq!(found(tray, &lines, 2).moved, 1024, "the tray fills");
     }
     let kept = format!("{TERN}/7");
+    // Asked of by its number, it is told once a receptor says it so.
+    told(&shared, &[&kept], 0);
+    found(tray, &[line(7, json!({"draft": "no"}))], 2);
     assert_eq!(told(&shared, &[&kept], 0).0.len(), 1, "a room asks of one");
     // The cell turns to skiff, so no cell senses any change of tern.
     tray.stand(&one(&[SKIFF]), 3_000);

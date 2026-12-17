@@ -7,7 +7,7 @@ describe("treeSource", () => {
 		const repo: RepoLocator = {
 			key: "github:Harbour/world",
 			localPath: "/Users/someone/src/github.com/Harbour/world",
-			remoteUrl: "https://github.com/Harbour/world.git",
+			remoteUrl: "https://github.com/Harbour/wharf.git",
 		};
 
 		expect(treeSource(repo)).toEqual({
@@ -19,19 +19,19 @@ describe("treeSource", () => {
 	it("asks for a clone when only the remote is known", () => {
 		const repo: RepoLocator = {
 			key: "github:Harbour/world",
-			remoteUrl: "https://github.com/Harbour/world.git",
+			remoteUrl: "https://github.com/Harbour/wharf.git",
 		};
 
 		expect(treeSource(repo)).toEqual({
 			kind: "clone",
-			remoteUrl: "https://github.com/Harbour/world.git",
+			remoteUrl: "https://github.com/Harbour/wharf.git",
 		});
 	});
 
 	it("refuses rather than guessing when it knows neither", () => {
-		expect(treeSource({ key: "meteorite:quay/world" })).toEqual({
+		expect(treeSource({ key: "elsewhere:quay/world" })).toEqual({
 			kind: "unknown",
-			repoKey: "meteorite:quay/world",
+			repoKey: "elsewhere:quay/world",
 		});
 	});
 
@@ -43,7 +43,7 @@ describe("treeSource", () => {
 		// the answer carries no path at all rather than a plausible
 		// one. Echoing the repo's own key back is fine; deriving a
 		// directory from it is not.
-		const source = treeSource({ key: "meteorite:quay/world" });
+		const source = treeSource({ key: "elsewhere:quay/world" });
 
 		expect(source).not.toHaveProperty("path");
 		expect(JSON.stringify(source)).not.toContain("/src/");
@@ -52,9 +52,9 @@ describe("treeSource", () => {
 
 	it("prefers the checkout even when a remote is also known, since a local repo is the cheaper source", () => {
 		const repo: RepoLocator = {
-			key: "meteorite:quay/world",
+			key: "elsewhere:quay/world",
 			localPath: "/Users/someone/quay/trees/root/src",
-			remoteUrl: "https://longshore.example/quay/world.git",
+			remoteUrl: "https://longshore.example/quay/wharf.git",
 		};
 
 		expect(treeSource(repo)).toEqual({
@@ -67,12 +67,12 @@ describe("treeSource", () => {
 		const repo: RepoLocator = {
 			key: "github:Harbour/world",
 			localPath: "",
-			remoteUrl: "https://github.com/Harbour/world.git",
+			remoteUrl: "https://github.com/Harbour/wharf.git",
 		};
 
 		expect(treeSource(repo)).toEqual({
 			kind: "clone",
-			remoteUrl: "https://github.com/Harbour/world.git",
+			remoteUrl: "https://github.com/Harbour/wharf.git",
 		});
 	});
 

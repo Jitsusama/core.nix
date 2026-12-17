@@ -20,6 +20,7 @@ import {
 	REPLY_NOTE_TYPE,
 	replyNote,
 } from "../../../../lib/prose/reply-note.ts";
+import { REREAD_TYPE, rereadNote } from "../../../../lib/prose/reread.ts";
 
 const base = { parentId: null, timestamp: "2026-09-30T12:00:00.000Z" };
 
@@ -109,7 +110,7 @@ describe("reading a session's log as text", () => {
 		expect(texts.map((t) => t.id)).toEqual(["u1"]);
 	});
 
-	it("leaves out the reply note, which says the same at every run", () => {
+	it("leaves out the reply note and the ask to read a reply again, which say the same at every run", () => {
 		const note = (id: string) =>
 			({
 				...base,
@@ -123,6 +124,14 @@ describe("reading a session's log as text", () => {
 			note("n1"),
 			said("a1", "the two proposals in the review"),
 			note("n2"),
+			{
+				...base,
+				type: "custom_message",
+				id: "n3",
+				customType: REREAD_TYPE,
+				content: rereadNote("Ada"),
+				display: false,
+			} as unknown as SessionEntry,
 			{
 				...base,
 				type: "custom_message",

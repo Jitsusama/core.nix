@@ -125,6 +125,12 @@ impl Going {
     }
 }
 
+/// The seconds a laid run a machine beside asks may run, where it
+/// asks `asked`: no longer than such a run goes for at the most.
+pub(super) fn life(asked: u64) -> u64 {
+    asked.min(GOES_AT_MOST.as_secs())
+}
+
 /// What `run`, marked as one a room beside asked of the machine `here`,
 /// says that a link's end hands on of none ([`crate::link`] lets a run
 /// that names no folder and a quest, that the person didn't ask, that

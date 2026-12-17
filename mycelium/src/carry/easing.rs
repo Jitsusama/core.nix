@@ -1137,7 +1137,7 @@ impl Easing {
         now: Timestamp,
     ) -> Option<Value> {
         reading.held = Some(self.watch.take(&reading));
-        self.history.read(here.name, &reading);
+        self.history.looked(here, &reading, now);
         self.history
             .kept_eases(self.on_way_unread.clone().map_or(kept_eases, Err));
         // A session in a turn is awake, whatever it would have been put
@@ -1286,8 +1286,7 @@ mod tests {
     use std::os::unix::fs::MetadataExt;
 
     use super::*;
-    use crate::balance;
-    use crate::balance::Flag;
+    use crate::balance::{self, Flag};
     use crate::carry::chain;
     use crate::carry::ease::tests::{
         NOW, a_made, ago, cell, declaring, measured, now, realm, short_realm,
@@ -1295,6 +1294,7 @@ mod tests {
     use crate::placement::Loads;
     use crate::room::{Limit, Pressure, Takes};
 
+    mod crowded;
     mod empties;
     mod refused;
     mod unkept;

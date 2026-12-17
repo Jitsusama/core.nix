@@ -272,3 +272,95 @@ fn this_mac_s_walk_counts_a_root_spelled_otherwise_once() {
         counted.notes
     );
 }
+
+/// A folder made for a case, named as the disk spells it, with a root
+/// in it that holds one file and a link to that root beside it.
+fn rooted() -> (tempfile::TempDir, std::path::PathBuf, std::path::PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let real = fs::canonicalize(dir.path()).unwrap();
+    let (root, link) = (real.join("root"), real.join("link"));
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("file"), b"held").unwrap();
+    std::os::unix::fs::symlink(&root, &link).unwrap();
+    (dir, root, link)
+}
+
+// The one count the command and the night ask walks a Mac's disk, and
+// takes no path whoever owns a folder on the way could aim elsewhere.
+#[test]
+fn this_mac_s_one_count_walks_a_disk_and_takes_no_path_through_a_link() {
+    use disk_guard::counting::said::{Answer, answer};
+    let (_dir, root, link) = rooted();
+    let class = Class {
+        roots: vec![root.clone()],
+        ..Class::default()
+    };
+    let classes = BTreeMap::from([("all of it".to_owned(), class)]);
+    let state = tempfile::tempdir().unwrap();
+    let count = |path: &Path| {
+        disk_guard::counting::of_any_kind(path, &classes, &[], state.path(), &|| false)
+    };
+    let counted = count(&root).unwrap().unwrap();
+    assert_eq!(
+        (counted.walked_of.as_deref(), counted.subvolumes),
+        (Some(root.as_path()), 1),
+        "the disk wasn't walked through the root it was asked of: {:?}",
+        counted.notes
+    );
+    let (through, gone) = (link.join("file"), root.join("never made"));
+    // A pipe nobody writes: opened to read and waited on, it would
+    // never answer.
+    let pipe = link.with_file_name("pipe");
+    let named = CString::new(pipe.as_os_str().as_bytes()).unwrap();
+    // SAFETY: it reads a path that ends in a nought, and makes a pipe
+    // there.
+    assert_eq!(unsafe { libc::mkfifo(named.as_ptr(), 0o600) }, 0, "no pipe");
+    let none = [&link, &through, &gone, &pipe, Path::new("/dev/null")];
+    let answered = none.map(|path| answer(&count(path).unwrap_err()));
+    assert_eq!(
+        answered,
+        [Some(Answer::NoRoot); 5],
+        "a link, a path through one, one that isn't there, a pipe and a device"
+    );
+}
+
+// A night places each root by one look that follows no link, so a link
+// in a root's place names no disk.
+#[test]
+fn this_mac_places_a_root_through_no_link() {
+    let (_dir, root, link) = rooted();
+    let placed = |path: &Path| disk_guard::pool::placed(path);
+    let here = disk_guard::pool::pool(&root).unwrap();
+    let found = (
+        placed(&root).ok(),
+        placed(&link).ok(),
+        placed(&root.join("never made")).is_err(),
+    );
+    assert_eq!(
+        found,
+        (Some(Some(here)), Some(None), true),
+        "a root on its disk, a link on none, and one that isn't there refused"
+    );
+}
+
+// macOS says 1 of a thread in the background band and 0 of one that
+// isn't, and says the same of a process whole. The night's count
+// lowers its own thread, and the process is left as it was: lowered
+// whole, the guard's passes would slow with the count.
+#[test]
+fn a_thread_of_this_mac_s_guard_lowers_itself_alone() {
+    // SAFETY: each reads a band of the caller's own and nothing else.
+    let band = || unsafe { libc::getpriority(libc::PRIO_DARWIN_THREAD, 0) };
+    let whole = || unsafe { libc::getpriority(libc::PRIO_DARWIN_PROCESS, 0) };
+    let process = whole();
+    let lowers = std::thread::spawn(move || {
+        let before = band();
+        disk_guard::commands::idle_thread();
+        (before, band())
+    });
+    assert_eq!(
+        (lowers.join().unwrap(), whole() == process),
+        ((0, 1), true),
+        "the thread that asked wasn't lowered, or the process was with it"
+    );
+}

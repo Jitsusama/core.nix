@@ -127,7 +127,10 @@ export function treeMoved(
 		const branch = ON_A_BRANCH.exec(head.trimEnd())?.[1];
 		if (branch === KEPT_AS_A_TABLE) return unread;
 		if (branch === name) return undefined;
-		if (!launcherSays(CUT_TAKES_MOVED, env, saysAt)) {
+		// Read by its own name here, where a machine's root writer looks
+		// for the read before it takes a harness.
+		const began = { [CUT_TAKES_MOVED_ENV]: env[CUT_TAKES_MOVED_ENV] };
+		if (!launcherSays(CUT_TAKES_MOVED, began, saysAt)) {
 			return `its tree was cut as ${name} and stands on ${said(branch)}, ${untaken}`;
 		}
 		const holds = holdsBranch(kept, name);

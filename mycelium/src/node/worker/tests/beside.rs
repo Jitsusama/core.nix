@@ -25,6 +25,7 @@ use super::super::hyphae::machines::{Unanswered, far, hung_then_beside, unnamed}
 use super::far::{
     LATER, PLAN, asking, dialled, handed, hanging, hanging_to_wait, heard, read_of, record_of, said,
 };
+use super::hyphae::older::{ANSWERS_NONE, TOO_OLD_TO_CARRY};
 use crate::link::starts::Asks;
 use crate::share::exchange::Places;
 use crate::wire::{Hypha, Reply, Response};
@@ -49,7 +50,7 @@ const NONE: &str = "this is none. Ask the machine that gave it";
 /// What a refusal says after why the machine a node hangs from
 /// answered nothing, ahead of each machine beside and why it didn't.
 const NOR_BESIDE: &str = "; and none of the machines beside it that its record says were given \
-                          the quest too answered for it: ";
+                          the hypha too answered for it: ";
 
 /// Nine machines beside, in the order of their names.
 const NINE: [&str; 9] = [
@@ -173,7 +174,7 @@ async fn a_quest_is_asked_of_the_worker_machine_beside_that_the_makers_record_sa
         (&json!(0), &json!(WRENS)),
         "wren is asked only for the quest it was given: {asked}"
     );
-    let why = format!("wren answers skiff for no such quest, and {NONE}");
+    let why = format!("wren answers skiff for no such hypha, and {NONE}");
     said(&mut wrens, &json!({"ask": 0, "reply": {"Err": why}})).await;
     assert_eq!(
         read.await.expect("the reader's run"),
@@ -182,7 +183,7 @@ async fn a_quest_is_asked_of_the_worker_machine_beside_that_the_makers_record_sa
     );
     let log = crate::lines::said();
     let line =
-        format!("{BY} asked osprey and the machines beside it for a quest and none answered it");
+        format!("{BY} asked osprey and the machines beside it for a hypha and none answered it");
     assert!(log.contains(&line), "the log says {line:?}: {log:?}");
 
     // Nor was tern: the next it is handed is its own quest again.
@@ -289,7 +290,7 @@ async fn worker_machines_beside_are_waited_on_no_longer_than_the_machine_hung_fr
     assert_eq!(
         refused,
         format!(
-            "osprey didn't answer within {waited:?}{NOR_BESIDE}tern (tern answered another quest \
+            "osprey didn't answer within {waited:?}{NOR_BESIDE}tern (tern answered another hypha \
              than was asked), wren (wren didn't answer within {:?})",
             waited.saturating_sub(AFTER)
         ),
@@ -324,7 +325,7 @@ async fn worker_machines_beside_are_waited_on_no_longer_than_the_machine_hung_fr
     }
     (answers.remove(0))
         .send(Err(
-            "auk answers skiff 2 quests at a time; ask again".to_owned()
+            "auk answers skiff 2 hyphae at a time; ask again".to_owned()
         ))
         .expect("the node waits on it");
     let (_, _terns) = asked_of(&mut tern, &mut reading).await;
@@ -495,7 +496,7 @@ async fn a_worker_machine_beside_that_refuses_leaves_the_machine_hung_from_waite
     let mut reading = std::pin::pin!(reading);
     let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
     let (_, terns) = asked_of(&mut tern, &mut reading).await;
-    let said = Err(format!("tern answers skiff for no such quest, and {NONE}"));
+    let said = Err(format!("tern answers skiff for no such hypha, and {NONE}"));
     terns.send(said).expect("the node waits on it");
     let waiting = tokio::time::timeout(AFTER, &mut reading).await;
     assert!(waiting.is_err(), "osprey is waited on still: {waiting:?}");
@@ -522,7 +523,7 @@ async fn a_worker_machine_beside_is_asked_as_soon_as_the_machine_hung_from_cant_
     let mut reading = std::pin::pin!(reading);
     let (_, terns) = asked_of(&mut tern, &mut reading).await;
     assert_eq!(began.elapsed(), Duration::ZERO, "tern is asked at once");
-    let why = format!("tern answers skiff for no such quest, and {NONE}");
+    let why = format!("tern answers skiff for no such hypha, and {NONE}");
     terns.send(Err(why.clone())).expect("the node waits on it");
     assert_eq!(
         reading.await,
@@ -551,10 +552,10 @@ async fn a_worker_machine_beside_is_asked_as_soon_as_the_machine_hung_from_cant_
     assert_eq!(reading.await.expect("tern answered").0, "tern");
 
     // It says it can't answer now, or its link is too old to ask.
-    for cant in [
-        "osprey answers skiff 2 quests at a time; ask again",
-        "osprey's link here is too old to carry a quest's ask",
-    ] {
+    for cant in ["osprey answers skiff 2 hyphae at a time; ask again"]
+        .into_iter()
+        .chain(TOO_OLD_TO_CARRY)
+    {
         let began = tokio::time::Instant::now();
         let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
         let mut reading = std::pin::pin!(reading);
@@ -563,7 +564,7 @@ async fn a_worker_machine_beside_is_asked_as_soon_as_the_machine_hung_from_cant_
         ospreys.send(said).expect("the node waits on it");
         let (_, terns) = asked_of(&mut tern, &mut reading).await;
         assert_eq!(began.elapsed(), Duration::ZERO, "{cant}: tern is asked");
-        let why = "tern answers skiff 2 quests at a time; ask again".to_owned();
+        let why = "tern answers skiff 2 hyphae at a time; ask again".to_owned();
         terns.send(Err(why.clone())).expect("the node waits on it");
         assert_eq!(
             reading.await,
@@ -586,10 +587,7 @@ async fn a_worker_machine_beside_is_asked_where_the_machine_hung_from_answers_no
     let asks = Asks::default();
     let mut tern = asks.quests_asked_of("tern");
     let mut osprey = asks.quests_asked_of("osprey");
-    for cant in [
-        "osprey's mycelium is too old to answer a quest asked of it",
-        "osprey answers no quest over this link",
-    ] {
+    for cant in ANSWERS_NONE {
         let began = tokio::time::Instant::now();
         let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
         let mut reading = std::pin::pin!(reading);
@@ -610,7 +608,7 @@ async fn a_worker_machine_beside_is_asked_where_the_machine_hung_from_answers_no
         let said = Err(cant.to_owned());
         ospreys.send(said).expect("the node waits on it");
         let (_, terns) = asked_of(&mut tern, &mut reading).await;
-        let why = format!("tern answers skiff for no such quest, and {NONE}");
+        let why = format!("tern answers skiff for no such hypha, and {NONE}");
         terns.send(Err(why.clone())).expect("the node waits on it");
         assert_eq!(
             reading.await,
@@ -622,7 +620,7 @@ async fn a_worker_machine_beside_is_asked_where_the_machine_hung_from_answers_no
     // Words that only begin as those do are that machine's word on
     // the quest, which stands with no room beside asked (our
     // council 000077).
-    let stands = "osprey answers no quest for skiff until it says what it declares";
+    let stands = "osprey answers no hypha for skiff until it says what it declares";
     let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
     let mut reading = std::pin::pin!(reading);
     let (_, ospreys) = asked_of(&mut osprey, &mut reading).await;
@@ -659,7 +657,7 @@ async fn no_more_than_eight_machines_beside_are_asked_the_first_by_name() {
     for (machine, (lines, writing)) in NINE.iter().zip(&mut links).take(8) {
         let asked = handed(lines, &mut read).await;
         assert_eq!(asked["asked"]["Hypha"]["quest"], json!(BOTH), "{machine}");
-        let why = format!("{machine} answers skiff for no such quest, and {NONE}");
+        let why = format!("{machine} answers skiff for no such hypha, and {NONE}");
         said(
             writing,
             &json!({"ask": asked["ask"], "reply": {"Err": why}}),
@@ -688,7 +686,7 @@ async fn no_more_than_eight_machines_beside_are_asked_the_first_by_name() {
     let (mut osprey, mut ospreys) = dialled(&shared, &carry("osprey")).await;
     let mut read = asking(&shared, json!({"Hyphae": {"quest": WRENS}}));
     let asked = handed(&mut osprey, &mut read).await;
-    let cant = "osprey's node gave no answer for the quest; ask again";
+    let cant = "osprey's node gave no answer for the hypha; ask again";
     said(
         &mut ospreys,
         &json!({"ask": asked["ask"], "reply": {"Err": cant}}),
@@ -846,7 +844,7 @@ async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machine
     );
     let asked = handed(&mut wren, &mut read).await;
     assert_eq!(asked["asked"]["Hypha"]["quest"], json!(LATER), "and wren");
-    let why = format!("tern answers skiff for no such quest, and {NONE}");
+    let why = format!("tern answers skiff for no such hypha, and {NONE}");
     said(&mut terns, &json!({"ask": 0, "reply": {"Err": why}})).await;
     let answer = json!({"Ok": {"Hypha": {"record": record_of(LATER)}}});
     said(&mut wrens, &json!({"ask": 0, "reply": answer})).await;
@@ -864,7 +862,7 @@ async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machine
     until_reached(&machine, "osprey", true).await;
     let mut read = asking(&machine, json!({"Hyphae": {"quest": WRENS}}));
     let asked = handed(&mut osprey, &mut read).await;
-    let cant = "osprey answers skiff for no such quest";
+    let cant = "osprey answers skiff for no such hypha";
     said(
         &mut ospreys,
         &json!({"ask": asked["ask"], "reply": {"Err": cant}}),
@@ -949,8 +947,8 @@ async fn a_quest_no_worker_machine_beside_answers_is_refused_with_how_many_were_
         let why = match *machine {
             "gull" => unproven("gull"),
             // Coot can't answer now, and says so.
-            "coot" => "coot answers skiff 2 quests at a time; ask again".to_owned(),
-            _ => format!("{machine} answers skiff for no such quest, and {NONE}"),
+            "coot" => "coot answers skiff 2 hyphae at a time; ask again".to_owned(),
+            _ => format!("{machine} answers skiff for no such hypha, and {NONE}"),
         };
         said(writing, &json!({"ask": ask, "reply": {"Err": why}})).await;
     }
@@ -963,7 +961,7 @@ async fn a_quest_no_worker_machine_beside_answers_is_refused_with_how_many_were_
         (&json!(0), &json!(LATER)),
         "the ninth heard nothing of a quest one of the eight answered: {asked}"
     );
-    let why = format!("tern answers skiff for no such quest, and {NONE}");
+    let why = format!("tern answers skiff for no such hypha, and {NONE}");
     said(
         writing,
         &json!({"ask": asked["ask"], "reply": {"Err": why}}),
@@ -979,7 +977,7 @@ async fn a_quest_no_worker_machine_beside_answers_is_refused_with_how_many_were_
     );
     let log = crate::lines::said();
     let line =
-        format!("{BY} asked osprey and the machines beside it for a quest and none answered it");
+        format!("{BY} asked osprey and the machines beside it for a hypha and none answered it");
     assert!(log.contains(&line), "the log says {line:?}: {log:?}");
 }
 
@@ -991,7 +989,7 @@ async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut machine = a_machine(dir.path());
     machine.lends_from = None;
-    let none = json!({"Err": "this node's index holds no such quest"});
+    let none = json!({"Err": "this node's index holds no such hypha"});
     let read = asking(&machine, json!({"Hyphae": {"quest": LATER}}));
     assert_eq!(
         read.await.expect("the reader's run"),
@@ -1037,7 +1035,7 @@ async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those
 
     let mut read = asking(&machine, json!({"Hyphae": {"quest": WRENS}}));
     let asked = handed(&mut tern, &mut read).await;
-    let why = format!("tern answers skiff for no such quest, and {NONE}");
+    let why = format!("tern answers skiff for no such hypha, and {NONE}");
     said(
         &mut terns,
         &json!({"ask": asked["ask"], "reply": {"Err": why}}),
@@ -1051,7 +1049,7 @@ async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those
         "none answered, and one was asked"
     );
     let log = crate::lines::said();
-    let line = format!("{BY} asked the machines beside it for a quest and none answered it");
+    let line = format!("{BY} asked the machines beside it for a hypha and none answered it");
     assert!(log.contains(&line), "the log says {line:?}: {log:?}");
 
     // Where its one link asked tern nothing, no machine was asked,
@@ -1090,7 +1088,7 @@ async fn no_more_than_thirty_two_machines_no_record_names_are_asked() {
     links.reverse();
 
     let mut read = asking(&shared, json!({"Hyphae": {"quest": LATER}}));
-    let refused = format!("it answers skiff for no such quest, and {NONE}");
+    let refused = format!("it answers skiff for no such hypha, and {NONE}");
     // The first by name was asked nothing by its own link, so the
     // thirty-third is the thirty-second asked.
     let mut why = unproven("tern01");
@@ -1164,7 +1162,7 @@ async fn a_machine_asked_nothing_is_none_asked_and_a_record_unread_asks_none() {
         "no machine was asked, so none is counted"
     );
     let log = crate::lines::said();
-    let line = format!("{BY} asked osprey for a quest and was refused");
+    let line = format!("{BY} asked osprey for a hypha and was refused");
     assert!(log.contains(&line), "the log says {line:?}: {log:?}");
     let line =
         format!("{BY} found this machine's own links asked 4 of the machines beside it nothing");
@@ -1213,7 +1211,7 @@ async fn a_machine_beside_that_says_nothing_holds_one_ask_and_not_the_read() {
         asks.push(handed(lines, &mut read).await["ask"].clone());
     }
     // Auk, the first by name, says nothing; coot refuses.
-    let why = format!("coot answers skiff for no such quest, and {NONE}");
+    let why = format!("coot answers skiff for no such hypha, and {NONE}");
     let coots = &mut links[1].1;
     said(coots, &json!({"ask": asks[1], "reply": {"Err": why}})).await;
     let (terns, writing) = &mut links[8];
@@ -1309,7 +1307,7 @@ async fn a_machine_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() 
     };
     assert_eq!(
         refused.expect("the reader's run"),
-        json!({"Err": "this node holds no such quest"}),
+        json!({"Err": "this node holds no such hypha"}),
         "a document no record could name is refused as it always was"
     );
 
@@ -1323,7 +1321,7 @@ async fn a_machine_that_hangs_from_none_asks_none_by_a_record_it_cant_look_at() 
     };
     assert_eq!(
         refused.expect("the reader's run"),
-        json!({"Err": "this node's index holds no such quest"}),
+        json!({"Err": "this node's index holds no such hypha"}),
         "a record that can't be looked at has no machine asked"
     );
 }
@@ -1388,7 +1386,7 @@ async fn a_machine_that_hangs_from_none_asks_the_machines_beside_it_for_two_ques
     };
     assert_eq!(
         third.expect("the reader's run"),
-        json!({"Err": "this node is asking the machines beside it for as many quests as it \
+        json!({"Err": "this node is asking the machines beside it for as many hyphae as it \
                        asks at once; ask again"}),
         "a third that found no turn is told to ask again"
     );
@@ -1409,9 +1407,9 @@ async fn a_refusal_that_names_the_machines_beside_says_to_ask_again_where_any_ma
     let mut tern = asks.quests_asked_of("tern");
     let mut osprey = asks.quests_asked_of("osprey");
     let old = "osprey's link here is too old to carry a quest's ask";
-    let busy = "osprey answers skiff 2 quests at a time; ask again";
-    let firm = format!("tern answers skiff for no such quest, and {NONE}");
-    let again = "tern answers skiff 2 quests at a time; ask again".to_owned();
+    let busy = "osprey answers skiff 2 hyphae at a time; ask again";
+    let firm = format!("tern answers skiff for no such hypha, and {NONE}");
+    let again = "tern answers skiff 2 hyphae at a time; ask again".to_owned();
     let long = format!("tern waits on a way, {}", "w".repeat(260));
     let long_again = format!("{long}; ask again");
     let cut = |why: &str| why.chars().take(200).collect::<String>();
@@ -1468,9 +1466,9 @@ async fn the_word_to_ask_again_is_read_of_each_machine_named_and_at_a_whys_end_a
     let mut tern = asks.quests_asked_of("tern");
     let mut wren = asks.quests_asked_of("wren");
     let old = "osprey's link here is too old to carry a quest's ask";
-    let busy = "osprey answers skiff 2 quests at a time; ask again";
-    let again = |machine: &str| format!("{machine} answers skiff 2 quests at a time; ask again");
-    let firm = |machine: &str| format!("{machine} answers skiff for no such quest, and {NONE}");
+    let busy = "osprey answers skiff 2 hyphae at a time; ask again";
+    let again = |machine: &str| format!("{machine} answers skiff 2 hyphae at a time; ask again");
+    let firm = |machine: &str| format!("{machine} answers skiff for no such hypha, and {NONE}");
     let colon = "tern's way here is not proven yet: ask again".to_owned();
     let before = format!("tern said to ask again, and then that {NONE}");
     for (what, ospreys_word, terns_word, wrens_word, ends) in [
@@ -1578,7 +1576,7 @@ async fn a_session_reads_the_refusal_ending_with_the_word_to_ask_again() {
     let mut read = asking(&machine, json!({"Hyphae": {"quest": BOTH}}));
     let asked = handed(&mut tern, &mut read).await;
     assert_eq!(asked["asked"]["Hypha"]["quest"], json!(BOTH), "{asked}");
-    let why = "tern answers skiff 2 quests at a time; ask again";
+    let why = "tern answers skiff 2 hyphae at a time; ask again";
     said(&mut terns, &json!({"ask": 0, "reply": {"Err": why}})).await;
 
     assert_eq!(

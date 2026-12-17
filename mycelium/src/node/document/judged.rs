@@ -51,10 +51,10 @@ impl Shown {
     /// How the log says it.
     pub(super) const fn why(self) -> &'static str {
         match self {
-            Self::ByQuest => "its quest names this node's realm and sends its documents",
+            Self::ByQuest => "its hypha names this node's realm and sends its documents",
             Self::Chosen => "its presence says its realm was chosen at its start",
             Self::OfTheRealm => {
-                "this node keeps it and no quest of it says another realm or keeps home"
+                "this node keeps it and no hypha of it says another realm or keeps home"
             }
         }
     }

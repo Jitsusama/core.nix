@@ -54,7 +54,9 @@ import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
 import { logOf } from "./lifecycle.ts";
+import { ownTreeOf } from "./own-tree.ts";
 import { sealedNow, withFarParksAsked } from "./sessions/far-parks-asked.ts";
+import { lookAtHyphaState } from "./sessions/hypha-state.ts";
 import type { QuestState } from "./state.ts";
 import { tie, untie } from "./ties/tie.ts";
 import { addressOf } from "./verbs/address.ts";
@@ -199,6 +201,14 @@ export async function handle(
 					}
 					tellConcluded(pi, params, actedOn, result, kept);
 					tellLanded(pi, params, result);
+					// Not waited on: what the hyphae's state comes to is the
+					// machine's count, and no part of this call's answer.
+					if (LOOKS_AT_HYPHAE.has(params.action)) {
+						void lookAtHyphaState(
+							state.questsRoot,
+							currentSessionId(ctx, undefined),
+						);
+					}
 					if (!sealed) return result;
 					return withFarParksAsked(state, pi, params, actedOn, sealed, result);
 				},
@@ -216,6 +226,19 @@ export async function handle(
 		{ signal },
 	);
 }
+
+/**
+ * The actions that load a hypha or list them, after which the tool
+ * looks, an hour apart at the least, for hyphae left open with nobody
+ * alive (sessions/hypha-state.ts).
+ */
+const LOOKS_AT_HYPHAE: ReadonlySet<string> = new Set([
+	"load",
+	"list",
+	"tree",
+	"sessions",
+	"recent",
+]);
 
 /**
  * On a host, what an action reads decides what it writes, so it reads
@@ -620,12 +643,16 @@ async function dispatch(
 			// Whether a row stands for their word is read, not taken from the call.
 			keepAskedAtSeal(state, before, keptRowOf(row));
 			if (held) return held;
+			const session = currentSessionId(ctx, undefined);
 			const sealed = await concludeOrRetire(
 				state,
 				params.action,
 				params,
 				signal,
 				rewordedAtSeal(state, ctx, params.action, params),
+				// Where this session's commands start, so a carried tree's git
+				// runs where they do.
+				session ? { session, cwd: ctx.cwd } : undefined,
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
@@ -668,17 +695,18 @@ async function dispatch(
 				await treeAdd(state, { ...params, cwd: params.cwd ?? ctx.cwd }, signal),
 				ctx,
 			);
-		case "tree-adopt":
-			return withRepoRules(
-				treeAdopt(state, { ...params, cwd: params.cwd ?? ctx.cwd }),
-				ctx,
-			);
+		case "tree-adopt": {
+			const cwd = params.cwd ?? ctx.cwd;
+			const asks = state.questDir !== undefined && params.force !== true;
+			const own = asks && (await ownTreeOf(pi, ctx)(cwd));
+			return withRepoRules(treeAdopt(state, { ...params, cwd }, own), ctx);
+		}
 		case "tree-list":
 			return treeList(state);
 		case "tree-release":
 			return treeRelease(state, params, signal, ctx.cwd);
 		case "tree-expand":
-			return treeExpand(state, params);
+			return treeExpand(state, params, ownTreeOf(pi, ctx));
 		case "expand":
 			return expand(state, params);
 		case "session-attach":
