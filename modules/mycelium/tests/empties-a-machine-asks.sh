@@ -120,6 +120,12 @@ passed_over "to-dos that are no list" \
 	"the to-dos it holds for the person can't be read" "{\"presence\":{\"toDos\":$to_say}}"
 passed_over "to-dos that hold no object" \
 	"the to-dos it holds for the person can't be read" '{"presence":{"toDos":["person"]}}'
+# One whose to-dos are all known done by a check or a signal, or that
+# lists none, holds nothing for the person to say and is asked.
+by_signal='{"quest":"Q-ONE","id":"c","done":"signal:boot"}'
+asked_as_any "to-dos known done by a check or a signal" \
+	"{\"presence\":{\"toDos\":[$by_check,$by_signal]}}"
+asked_as_any "an empty list of to-dos" '{"presence":{"toDos":[]}}'
 fresh
 asking=$(session skiff kestrel Q-ONE \
 	'{"presence":{"wanting":[{"kind":"question","forPerson":true}]}}')
