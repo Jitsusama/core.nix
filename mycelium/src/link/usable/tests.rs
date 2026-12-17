@@ -3,8 +3,10 @@ use std::sync::Arc;
 use serde_json::json;
 
 use super::*;
+use crate::store::{Presence, Reading};
 
 mod held;
+mod moved;
 
 /// When each case judges, past every mark its presences carry.
 const NOW: i64 = 1_796_321_306_621;

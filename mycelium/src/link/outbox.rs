@@ -869,12 +869,7 @@ mod tests {
 
     /// A steer, which needs no file said before it either.
     fn steer(ask: u64) -> Frame {
-        Frame::Steer {
-            ask,
-            address: "heron".to_owned(),
-            steer: serde_json::json!({}),
-            checked: true,
-        }
+        Frame::steer(ask, "heron", serde_json::json!({}), true)
     }
 
     /// A start, which must find the files said before it written.
@@ -923,15 +918,8 @@ mod tests {
 
     /// The quests this end shares, these tests' two.
     fn shares() -> Frame {
-        Frame::Share(Say::Shares {
-            quests: vec![QUEST.to_owned(), LAGOON.to_owned()],
-            scratch: std::collections::BTreeMap::new(),
-            clones: std::collections::BTreeMap::new(),
-            ended: std::collections::BTreeSet::new(),
-            above: std::collections::BTreeSet::new(),
-            given: std::collections::BTreeMap::new(),
-            reaches: std::collections::BTreeMap::new(),
-        })
+        let said = serde_json::json!({"Shares": {"quests": [QUEST, LAGOON]}});
+        Frame::Share(serde_json::from_value(said).expect("a word of what an end shares"))
     }
 
     /// Another quest than these tests' files are of.

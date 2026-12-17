@@ -56,3 +56,13 @@ saying the second to ask again at. They bound what is asked through the
 node and nothing else of the account, and each realm's node on a machine
 keeps its own: a machine that joins two realms holds an act apart once
 for each.
+
+An act meant for the sessions of some hyphae alone names them by their
+ids (`hyphae`), which the declaration hands the node as they are. The
+node then refuses a session of any other hypha, and one it holds no
+hypha of, naming the machine and the first of those the act runs for.
+What it judges is the hypha the asking session's own node says of it:
+a filter that keeps an act from the sessions it wasn't meant for, and
+no proof against a node that says otherwise. Left empty, the word is
+left out and the act runs for any session the node answers; a node
+from before the word leaves the whole act out and runs it for no one.

@@ -314,4 +314,9 @@ fn a_quest_a_person_stopped_sharing_is_shared_again_for_no_end() {
         !shares(&skiff, &nth(0)),
         "and skiff shares it no more than before"
     );
+    assert_eq!(
+        crate::lines::said_holding("is shared again from here, as ended"),
+        [said_owed(&nth(1), "kestrel")],
+        "and skiff's log says it shares again the one no person stopped, alone"
+    );
 }

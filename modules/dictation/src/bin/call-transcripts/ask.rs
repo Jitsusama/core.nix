@@ -60,6 +60,23 @@
 //! still owed hours after its call, every look turned back for it, is
 //! the sign to weigh the figure again.
 //!
+//! And the idle cache is counted on for no more than the share the
+//! machine names (`SUMMARIZER_IDLE_COUNTED`, in hundredths, from the
+//! same module): a room is begun only where the memory free and that
+//! share of the idle cache come to the model. On 17 December 2026 a
+//! making begun with 1395 MiB free and 5761 MiB idle, 7156 where the
+//! model takes 6234, spent its asks 74 MiB short, loaded nothing,
+//! wrote 316 MiB to the swap and stalled Joel's programs 11,584
+//! millionths of a second: it could only have loaded had the groups
+//! given nearly all they were counted to hold. At four fifths it
+//! would have asked for nothing. The share is fitted to that one
+//! making and is no measure of what the asks free: of the other four
+//! whose lines are kept, the memory free rose by 98, 92, 80 and (the
+//! room made whole) 75 hundredths of the idle cache counted. So it's
+//! a margin, wrong if makings it turns back would have loaded and
+//! cost him little, which only a making by hand told a larger share
+//! can show, since one turned back never runs.
+//!
 //! On a machine that has root make the room (room.rs, named here by
 //! `SUMMARIZER_ROOM`, its socket), that is asked first, since the
 //! account's own groups hold too little on a full laptop however they
@@ -383,21 +400,43 @@ pub(crate) fn free_to_begin(free: u64, memory: &mut dyn Memory) -> Result<(), Un
 /// Whether the asks could make a model of `size` bytes its room out of
 /// `memory`, `free` bytes of it free now: short, having asked for
 /// nothing, where what's free and the idle cache above the floors come
-/// to less than the model. Idle cache that can't be read turns nothing
-/// back here: the room's making says why it asked for none, and the
-/// memory then free decides.
+/// to less than the model, the idle cache counted on for the share of
+/// it the machine names and said so where that isn't all. Idle cache
+/// that can't be read turns nothing back here: the room's making says
+/// why it asked for none, and the memory then free decides. A share
+/// that isn't read is short as well, as a least free that isn't is.
 pub(crate) fn within_reach(size: u64, free: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
-    match freed::within_reach(memory) {
-        Ok(idle) if free.saturating_add(idle) < size => Err(Unloaded::Short(format!(
-            "the summarizer waits for {} MiB free to load its model into, and {} MiB is, \
-             the {} MiB of idle cache above the floors too little to make it, so none \
-             is asked for",
-            mib(size),
-            mib(free),
-            mib(idle)
-        ))),
-        _ => Ok(()),
+    let hundredths = memory.idle_counted().map_err(|why| {
+        Unloaded::Short(format!(
+            "the summarizer makes no room, the share of the idle cache one is counted on \
+             to free not read: {why}"
+        ))
+    })?;
+    let Ok(idle) = freed::within_reach(memory) else {
+        return Ok(());
+    };
+    if free.saturating_add(share_of(idle, hundredths)) >= size {
+        return Ok(());
     }
+    let counted = if hundredths == 100 {
+        String::new()
+    } else {
+        format!(", counted on for {hundredths} hundredths of it,")
+    };
+    Err(Unloaded::Short(format!(
+        "the summarizer waits for {} MiB free to load its model into, and {} MiB is, \
+         the {} MiB of idle cache above the floors{counted} too little to make it, so \
+         none is asked for",
+        mib(size),
+        mib(free),
+        mib(idle)
+    )))
+}
+
+/// So many `hundredths` of `bytes`, rounded down.
+fn share_of(bytes: u64, hundredths: u64) -> u64 {
+    let share = u128::from(bytes) * u128::from(hundredths) / 100;
+    u64::try_from(share).unwrap_or(u64::MAX)
 }
 
 /// Why no model of `size` bytes loads with `free` bytes free once its
@@ -805,6 +844,73 @@ mod tests {
             ["available"],
             "a summary that waits for a room no ask can make took cache all the same"
         );
+    }
+
+    #[test]
+    fn a_room_is_begun_only_where_the_share_of_idle_cache_counted_on_reaches_it() {
+        // The making of 17 December 2026, a model of 6234 MiB: all the
+        // idle cache counted on, as a process told no share does, it
+        // is begun.
+        const MIB: u64 = 1 << 20;
+        let begun = |free: u64, idle: u64, hundredths: u64| {
+            let mut memory = Stood::with(free * MIB, idle * MIB);
+            memory.counted = Ok(hundredths);
+            let reach = within_reach(6234 * MIB, free * MIB, &mut memory);
+            assert_eq!(
+                memory.asked,
+                [] as [u64; 0],
+                "weighing a room asked for cache"
+            );
+            reach
+        };
+        assert_eq!(begun(1395, 5761, 100), Ok(()));
+        // At four fifths it's turned back, both figures said.
+        assert_eq!(
+            begun(1395, 5761, 80),
+            Err(Unloaded::Short(
+                "the summarizer waits for 6234 MiB free to load its model into, and 1395 \
+                 MiB is, the 5761 MiB of idle cache above the floors, counted on for 80 \
+                 hundredths of it, too little to make it, so none is asked for"
+                    .to_owned()
+            )),
+            "a room was begun that the groups had to give nearly all they were counted \
+             to hold for, or the turn back isn't the short one that costs no round"
+        );
+        // The one of 03:13Z that day, which loaded, is begun at four
+        // fifths too.
+        assert_eq!(begun(1931, 6408, 80), Ok(()));
+        // Through the load: nothing is asked for, and the wait is the
+        // short one.
+        let mut memory = Stood::with(10 * GIB, 7 * GIB);
+        memory.counted = Ok(80);
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer waits for 16384 MiB free to load its model into, and 10240 \
+                 MiB is, the 7168 MiB of idle cache above the floors, counted on for 80 \
+                 hundredths of it, too little to make it, so none is asked for"
+                    .to_owned()
+            ))
+        );
+        assert_eq!(did, ["available"], "cache was asked for all the same");
+        // A share that can't be read begins none.
+        let mut memory = Stood::with(10 * GIB, 20 * GIB);
+        memory.counted = Err("it says \"most\"".to_owned());
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer makes no room, the share of the idle cache one is counted \
+                 on to free not read: it says \"most\""
+                    .to_owned()
+            ))
+        );
+        assert_eq!(did, ["available"]);
+        // And a room free already is held to no share.
+        let mut memory = Stood::with(17 * GIB, 0);
+        memory.counted = Err("it says \"most\"".to_owned());
+        assert_eq!(loaded_into(&mut memory, Ok("the model")).0, Ok("the model"));
     }
 
     #[test]

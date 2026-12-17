@@ -2,6 +2,12 @@
 
 What `../comes_back.rs` keeps apart from itself:
 
+- `maker.rs`: who asked for a session's cell, on the line of its
+  hold. The line keeps the word this node's book says of that hold,
+  and where the book says none the one the line before said of the
+  same session; the start that begins the session again says it,
+  only where no other account could have written the line, so the
+  session's record names its maker in the hold it runs in again.
 - `past.rs`: the lines of holds this machine outlived, laid aside
   for a day. A line whose hold ended with nobody asking is kept
   under another name once the machine has outlived that end, where

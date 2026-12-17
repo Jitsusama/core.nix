@@ -4,7 +4,8 @@
 //! that it is answered, or that no ask of its asker's does it and
 //! whom its asker tells. And that an ask answered no because its
 //! asker is a worker is counted on this machine as it is refused,
-//! a start refused where gates are answered among them.
+//! a start refused where gates are answered among them, and a run
+//! refused a worker machine beside.
 //! And, in `refused_roads/`, a run one of the person's machines asks
 //! another: which links prove who asks, so that it goes to the node,
 //! and what its refusal over any other says would prove one.
@@ -696,6 +697,60 @@ async fn a_run_refused_a_worker_for_its_input_or_its_folder_is_counted() {
         counts,
         [("link:run".to_owned(), 2)],
         "and counted as a run this machine refused a worker"
+    );
+}
+
+// A run a worker machine beside this one asks is weighed as it is
+// answered, past where each ask a worker is refused whole is counted.
+// One that names a folder or no quest is refused where the machine
+// that made both is run it, so each is a worker's run refused, which
+// was counted nowhere. One an end nothing proved asks is refused
+// whoever it says it is, and one skiff's node refuses is the node's.
+#[tokio::test]
+async fn a_run_refused_a_machine_beside_is_counted_where_that_machine_is_proved() {
+    let placed = || Run {
+        folder: Some(PathBuf::from("work")),
+        ..packed(Some(GIVEN))
+    };
+    let runs = vec![placed(), packed(None), packed(Some(GIVEN))];
+
+    let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::ByKey, runs).await;
+
+    let no_folder = "skiff runs nothing for tern: it names a folder to run in: ask it again \
+                     naming none, and it runs where this machine's node puts it";
+    let unnamed = format!(
+        "skiff runs nothing for tern: it names no quest: {NO_MADE}tern asked skiff a run under \
+         no quest"
+    );
+    assert_eq!(
+        failed,
+        [no_folder, unnamed.as_str(), HANDED],
+        "each is refused in the same words, and the last by skiff's node"
+    );
+    assert_eq!(handed.len(), 1, "the last alone goes to the node");
+    assert_eq!(
+        crate::unlike::counted_here(),
+        ["link:run", "link:run"],
+        "the two this end refused are counted, and not the one its node did"
+    );
+
+    let (failed, _) = runs_asked_of_skiff(Word::Given, Reached::Unproven, vec![placed()]).await;
+    let unproved = format!(
+        "skiff runs nothing for tern: nothing proved it is tern, neither the key this link \
+         came in by nor this node's dial of a line of its SSH file: no ask of a made \
+         machine's lifts that, and that isn't the person's to do by hand: {}, that skiff \
+         holds nothing that proves tern",
+        crate::acts::TELLS
+    );
+    assert_eq!(
+        failed,
+        [unproved],
+        "an end nothing proved is refused for that"
+    );
+    assert_eq!(
+        crate::unlike::counted_here().len(),
+        2,
+        "which is refused whoever asks, and counted as nothing"
     );
 }
 

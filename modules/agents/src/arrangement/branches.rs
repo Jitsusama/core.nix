@@ -7,14 +7,22 @@
 //! homeOf). Nothing is worked out of an id's letters or of who a session
 //! says leads it: where the records don't say, no cell is named, the
 //! session goes back by its kept place alone, and the journal says why.
+//!
+//! A keep places anew only a session it finds in a window. One running
+//! on here in none, as a host runs it until it is joined, keeps the
+//! place an earlier keep left, so each keep says its cell there anew
+//! ([`Arrangement::with_cells`]): a hypha may branch elsewhere, or come
+//! to lead, while its session is drawn nowhere.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock, PoisonError};
 
 use daemon_serve::watch::Held;
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
+use super::{Arrangement, id_of};
 use crate::address::{capitals, shaped, spelt_to};
+use crate::session::{Lives, Session};
 
 /// The most of a hypha's id, or of an address out of its shape, a line
 /// shows: a `QEST-20261216-KUF9NA` whole, and no more of a longer word
@@ -108,6 +116,76 @@ impl<'a> Branches<'a> {
             eprintln!("{line}");
         }
         None
+    }
+}
+
+/// What a keep's places say of their sessions' hyphae: the cell each
+/// branches from, and which cells lead, having the hypha of a session
+/// running or parked branch from their own.
+pub struct Cells<'a> {
+    branches: Branches<'a>,
+    leaders: HashSet<String>,
+}
+
+impl<'a> Cells<'a> {
+    /// Those of `sessions`, as the node's `quests` say them.
+    pub fn of<'b>(sessions: impl Iterator<Item = Session<'b>>, quests: &'a Held) -> Self {
+        let branches = Branches::of(quests);
+        let leaders = sessions
+            .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
+            .filter_map(|one| branches.under(one.quest()).ok().flatten())
+            .collect();
+        Self { branches, leaders }
+    }
+
+    /// Says in `place`, the place of `one`, whether it leads and the cell
+    /// its hypha branches from, so Reopen Them All puts it back on that
+    /// one's workspace whatever number the workspace has after a boot
+    /// (Sessions.qml's opensOn, Places.js's homeOf). A cell the place
+    /// named before goes where the records name none now: a home nothing
+    /// says is no home.
+    pub fn said_in(&self, one: Session, place: &mut Map<String, Value>) {
+        let leads = one
+            .addresses()
+            .any(|address| self.leaders.contains(&capitals(address)));
+        place.insert("leads".into(), json!(leads));
+        match self.branches.under_or_said(one.quest()) {
+            Some(under) => place.insert("under".into(), json!(under)),
+            None => place.remove("under"),
+        };
+    }
+}
+
+impl Arrangement {
+    /// It with each of `boot`'s places whose session runs on here saying
+    /// its hypha's cell anew, as `quests` say it of `sessions`: where it
+    /// sits and how it is marked stay. A place of a session the node
+    /// lists no more, or parked, ended or elsewhere, keeps what it had,
+    /// as does every place while the node has said no quest record at
+    /// all, as before its records are heard, and a marker of a window
+    /// with no place stays one.
+    #[must_use]
+    pub fn with_cells<'a>(
+        mut self,
+        boot: &str,
+        sessions: impl Iterator<Item = Session<'a>> + Clone,
+        quests: &Held,
+    ) -> Self {
+        let cells = Cells::of(sessions.clone(), quests);
+        let places = self.boots.get_mut(boot).and_then(Value::as_object_mut);
+        let (Some(places), false) = (places, cells.branches.0.is_empty()) else {
+            return self;
+        };
+        for one in sessions.filter(|one| one.here() && one.lives() == Lives::Running) {
+            let place = id_of(one)
+                .and_then(|id| places.get_mut(&id))
+                .and_then(Value::as_object_mut)
+                .filter(|place| place.get("unplaced").is_none());
+            if let Some(place) = place {
+                cells.said_in(one, place);
+            }
+        }
+        self
     }
 }
 

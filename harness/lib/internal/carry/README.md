@@ -83,7 +83,9 @@ wrote off a pipe to a size, and `asked-to-read.ts`
 for the two forms of pi-carry that only read), arriving
 (`arrive.ts`, `arrive-tree.ts`,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
-`room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
+`room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
+`earlier-kept.ts` for the trees put aside listed as kept work, which
+a sweep takes thirty days on, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
 `tree-turns.ts` for the turns every arrival on a machine takes to
 make a tree, so their sum is bounded,
