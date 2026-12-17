@@ -140,8 +140,11 @@ fn prose_main_laid_lines_beside_is_named_file_by_file_and_rust_with_it_left_to_i
 fn a_line_main_laid_beside_a_heads_own_remakes_it_in_a_file_a_build_or_a_check_runs() {
     // A script, a manifest, the folder's checks and the note of its
     // scripts, which a check holds to them: no run reads any once
-    // the two are joined, so none is read by its own lines.
+    // the two are joined, so none is read by its own lines. Nor is
+    // the page of the calls, which the sources' program holds to
+    // the crate's code: Markdown a test reads is no prose.
     let files = [
+        ("which-ran-calls", "mycelium/tests/calls.md"),
         ("which-ran-script", "mycelium/nix/counts.sh"),
         ("which-ran-manifest", "mycelium/Cargo.toml"),
         ("which-ran-checks", "mycelium/nix/checks.nix"),
