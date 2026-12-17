@@ -351,8 +351,10 @@ describe("a cell's hypha with another session the person wrote nothing in", () =
 	});
 });
 
+// A maybe is no reason to ask them: a row for a log nobody here can
+// read rang the person for nothing (VV0WMB's ruling, 17 December).
 describe("a cell's hypha with a session whose log is not on this machine", () => {
-	it("is held for their word at a retire, which says they may have written in it", async () => {
+	it("stays open at a retire with no row, told they may have written in it", async () => {
 		const { state, row, readme, retire } = await aCellsHypha();
 		alsoOn(readme);
 
@@ -363,13 +365,13 @@ describe("a cell's hypha with a session whose log is not on this machine", () =>
 		const told = refused(held).guidance;
 		expect(told).toContain("The person may have written in a session of");
 		expect(told).not.toContain("The person wrote in the session of");
-		expect(row()?.said).toContain("Held for your word");
-		expect(row()?.asked).toContain(
-			"since you may have written in one of its sessions",
+		expect(told).toContain(
+			"So it stays open: no row is raised and nobody is rung, since a maybe is no reason to ask them. Ask a cell on the machine that keeps that session's log to regress it there, where the log can be read; where no such machine can be asked, say what is open to the cell that asked for this work, and rest.",
 		);
+		expect(row(), "a row was raised on a maybe").toBeUndefined();
 	});
 
-	it("is held where its log is there and can't be read as a log", async () => {
+	it("stays open with no row where its log is there and can't be read as a log", async () => {
 		const { row, readme, retire } = await aCellsHypha();
 		alsoOn(readme);
 		// In a folder of the store, where a log is found by its name alone.
@@ -379,11 +381,12 @@ describe("a cell's hypha with a session whose log is not on this machine", () =>
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("you may have written in one of its");
+		expect(refused(held).guidance).toContain("may have written in a session");
+		expect(row(), "a row was raised on a maybe").toBeUndefined();
 	});
 
 	// It may name a session they wrote in, and arrived cut short.
-	it("is held where a file another machine keeps its sessions in can't be read as one", async () => {
+	it("stays open with no row where a file another machine keeps its sessions in can't be read as one", async () => {
 		const { row, readme, retire } = await aCellsHypha();
 		const beside = join(dirname(readme), "attachments");
 		mkdirSync(beside, { recursive: true });
@@ -392,7 +395,8 @@ describe("a cell's hypha with a session whose log is not on this machine", () =>
 		const held = await retire();
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
-		expect(row()?.asked).toContain("you may have written in one of its");
+		expect(refused(held).guidance).toContain("may have written in a session");
+		expect(row(), "a row was raised on a maybe").toBeUndefined();
 	});
 
 	it("says they wrote in its session where another session's log holds a line of theirs", async () => {
@@ -443,7 +447,7 @@ describe("a cell's hypha closed by id from a session that is not on it", () => {
 		expect(row()?.asked).toContain("since you wrote in its session");
 	});
 
-	it("is held where a session its record lists has no log on this machine", async () => {
+	it("stays open with no row where a session its record lists has no log on this machine", async () => {
 		const { readme, retire, row, status } = await closedFromAfar();
 		alsoOn(readme);
 
@@ -451,9 +455,8 @@ describe("a cell's hypha closed by id from a session that is not on it", () => {
 
 		expect(held.ok, "it was retired on the session's word").toBe(false);
 		expect(status()).toBe("active");
-		expect(row()?.asked).toContain(
-			"since you may have written in one of its sessions",
-		);
+		expect(refused(held).guidance).toContain("may have written in a session");
+		expect(row(), "a row was raised on a maybe").toBeUndefined();
 	});
 
 	it("retires on the session's word where each session its record lists holds no line of theirs", async () => {

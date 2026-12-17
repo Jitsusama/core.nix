@@ -109,8 +109,10 @@
  * the session's word, and the log is read as it closes, as it was
  * as the hypha was made. So are the logs of its other sessions
  * (lib/internal/quest/sessions/wrote-in-another.ts): a line of theirs in any of them
- * holds it the same way, and so does one of them this machine can't
- * read, which says nothing either way. And one whose record names no asker, read
+ * holds it the same way. One of them this machine can't read says
+ * nothing either way, and a maybe is no reason to ask them: the hypha
+ * stays open with no row, and its session is told to have it closed
+ * where the log can be read. And one whose record names no asker, read
  * as a cell's by the cell its work split from, is held as theirs
  * where the session's node may say they asked its start
  * ({@link startAtSeal}). One whose record names nobody at all is
@@ -178,7 +180,11 @@ import {
 	cellSeededAtBirth,
 	personAskedAtSeal,
 } from "../sessions/cell-asked-at-birth.ts";
-import { HELD_AS_THEIRS } from "../sessions/held-as-theirs.ts";
+import {
+	HELD_AS_THEIRS,
+	maybeTheirs,
+	namesNobody,
+} from "../sessions/held-as-theirs.ts";
 import {
 	askedAnew,
 	backRefused,
@@ -278,21 +284,6 @@ function askedByPerson(questsRoot: string, id: string): boolean {
  * asked; nothing, where the record is read as it stands.
  */
 export type SealStart = "theirs" | "nobodys" | undefined;
-
-/**
- * How nobody's hypha is named to the session that would close it:
- * `named` stays open, with no row. With `onIt` false no node was asked.
- */
-function namesNobody(
-	named: string,
-	action: "conclude" | "retire",
-	onIt: boolean,
-): string {
-	const node = onIt
-		? "its node doesn't say they asked its start"
-		: "no node was asked whether they asked its start, since this session is none of its own";
-	return `Nothing shows who asked for ${named}: its record names nobody, the person wrote nothing in its sessions, and ${node}. So it stays open: no row is raised and nobody is rung. Where a cell asked for this work, write \`asker: ADDRESS\`, with that cell's address, in the front matter of its README with your edit tool, since no act of this tool writes it, and ${saidSeal(action)} again, which needs no word of theirs. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.`;
-}
 
 /**
  * Whether the hypha the call closes may be the person's by its
@@ -719,13 +710,16 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	if (why === undefined) {
-		// Nothing shows whose it is: it stays open and nothing rings. A
-		// row that stood from before goes, but for one they answered.
+	if (why === undefined || why === HELD_AS_THEIRS.unread) {
+		// Nothing shows whose it is, or only a log this machine can't
+		// read may: it stays open and nothing rings. A row that stood
+		// from before goes, but for one they answered.
 		for (const act of [key, other]) {
 			if (!leftOnItsRow(session, act)) dropWanted(session, act);
 		}
-		return refuse(namesNobody(named, action, onIt));
+		return refuse(
+			why ? maybeTheirs(named, action) : namesNobody(named, action, onIt),
+		);
 	}
 	const theirs = why.opens(named);
 	// Said to the session after what is open, never on the person's row.

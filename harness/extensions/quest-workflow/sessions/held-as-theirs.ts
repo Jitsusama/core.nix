@@ -4,8 +4,42 @@
  *
  * They sit beside the seal (`../verbs/seal-asked.ts`) and not in it:
  * that file reads who a hypha is whose and holds its close, and is
- * kept under the length a file may reach without saying why.
+ * kept under the length a file may reach without saying why. What
+ * a hypha that stays open with no row is told sits here too.
  */
+
+import { saidSeal } from "../../../lib/core/quest/said.ts";
+
+/**
+ * How nobody's hypha is named to the session that would close it:
+ * `named` stays open, with no row. With `onIt` false no node was asked.
+ */
+export function namesNobody(
+	named: string,
+	action: "conclude" | "retire",
+	onIt: boolean,
+): string {
+	const node = onIt
+		? "its node doesn't say they asked its start"
+		: "no node was asked whether they asked its start, since this session is none of its own";
+	return `Nothing shows who asked for ${named}: its record names nobody, the person wrote nothing in its sessions, and ${node}. So it stays open: no row is raised and nobody is rung. Where a cell asked for this work, write \`asker: ADDRESS\`, with that cell's address, in the front matter of its README with your edit tool, since no act of this tool writes it, and ${saidSeal(action)} again, which needs no word of theirs. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.`;
+}
+
+/**
+ * What the session that would close `named` is told where the person
+ * may have written in a session of it whose log this machine can't
+ * read: it stays open, with no row. On 17 December such a row had
+ * rung them for 1 of 85 open hyphae cells asked for on one worker
+ * machine, over a log nobody there could read, and a maybe is no
+ * reason to ask them (VV0WMB's ruling that day). The log's reader is
+ * the machine that keeps it, so the close is asked there.
+ */
+export function maybeTheirs(
+	named: string,
+	action: "conclude" | "retire",
+): string {
+	return `${HELD_AS_THEIRS.unread.opens(named)}. So it stays open: no row is raised and nobody is rung, since a maybe is no reason to ask them. Ask a cell on the machine that keeps that session's log to ${saidSeal(action)} it there, where the log can be read; where no such machine can be asked, say what is open to the cell that asked for this work, and rest.`;
+}
 
 /**
  * Why a hypha is held as the person's: how the refusal that holds
