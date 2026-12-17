@@ -10,6 +10,7 @@
 use super::super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::super::starter_said::ends_link_with;
 use super::*;
+use crate::wire::relayed_ended::HoldEnded;
 
 /// A start the person asked `ago` milliseconds before `now` that
 /// `from` relayed where it names one, as a book's file says a start
@@ -380,6 +381,117 @@ async fn a_telling_past_its_bounds_or_from_no_proved_end_is_refused_whole_and_ke
         ends_said(dir.path()),
         [json!(null); 0],
         "wanted no line of an end in the file"
+    );
+}
+
+// An end of a link the node keeps in its own process asks at no
+// socket: it reads the book its node handed its links. So a node
+// hands them its own book of starts as it is made, and that book
+// says of the holds a machine relayed what the node's socket says
+// to the end of its link with that machine.
+#[tokio::test]
+async fn a_node_hands_its_links_its_book_which_says_how_the_holds_a_machine_relayed_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let now = jiff::Timestamp::now().as_millisecond();
+    let lines = [
+        kept(
+            now,
+            3000,
+            Some(MAKER),
+            ("skiff", "aa000002"),
+            &json!({"ended": {"after_ms": 12, "signal": 9}}),
+        ),
+        kept(now, 2000, Some(MAKER), ("skiff", "aa000003"), &json!({})),
+        kept(
+            now,
+            800,
+            Some(BESIDE),
+            ("skiff", "aa000005"),
+            &json!({"ended": {"after_ms": 5, "exit": 5}}),
+        ),
+        kept(
+            now,
+            600,
+            Some(MAKER),
+            ("heron", "aa000007"),
+            &json!({"ended": {"after_ms": 7, "exit": 7}}),
+        ),
+    ];
+    let skiff = skiff_keeping(dir.path(), &lines, MAKER);
+
+    let handed = skiff.asks.ends_read();
+    let said = handed.map(|book| json!(book.relayed_ended(MAKER)));
+
+    let ended = json!([{"held": "aa000002", "after_ms": 12, "signal": 9}]);
+    let wanted = json!({"ended": ended, "unsettled": 1, "at": now - 2000});
+    assert_eq!(
+        said,
+        Some(wanted.clone()),
+        "wanted the node to have handed its links a book, and that book to say the one ended \
+         hold tern's starts began on skiff and the one that says no end; and none of a hold \
+         wren relayed or one on another machine"
+    );
+    assert_eq!(
+        says(&skiff, json!({"RelayedEnded": {"from": MAKER}})).await,
+        Ok(json!({"RelayedEnded": wanted})),
+        "wanted the node's socket to say the same to the end of its link with tern"
+    );
+}
+
+// And what the other end tells of the holds this node's starts began
+// there, an end the node keeps gives that book: it is the node's own,
+// so each end is kept by the start the node counted, as one told at
+// its socket is, and told there again writes no line more.
+#[tokio::test]
+async fn the_book_a_node_hands_its_links_keeps_an_end_told_by_the_start_the_node_counted() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let now = jiff::Timestamp::now().as_millisecond();
+    let lines = [
+        kept(now, 4000, None, (MAKER, "cc000001"), &json!({})),
+        kept(now, 1000, None, (BESIDE, "cc000001"), &json!({})),
+    ];
+    let skiff = skiff_keeping(dir.path(), &lines, MAKER);
+    let told = json!([left("cc000001", 900, 3), left("cc0000ff", 1, 1)]);
+    let ended: Vec<HoldEnded> = serde_json::from_value(told.clone()).expect("ends as a link says");
+
+    let handed = skiff.asks.ends_read();
+    let kept_of_them = handed.map(|book| book.ended_from(MAKER, &ended));
+
+    assert_eq!(
+        kept_of_them,
+        Some((1, 0)),
+        "wanted the node to have handed its links a book, and that book to keep the one end of \
+         a start it counted, its file taking the line"
+    );
+    let exit_3 = starts::Ended {
+        after_ms: 900,
+        exit: Some(3),
+        signal: None,
+    };
+    assert_eq!(
+        (
+            ended_as(&skiff, MAKER, "cc000001"),
+            ended_as(&skiff, BESIDE, "cc000001")
+        ),
+        (Some(exit_3), None),
+        "wanted the node's own start of the hold on tern to say the end told, and none on \
+         wren's hold of the same id"
+    );
+    let line = json!({"ended": {"machine": MAKER, "held": "cc000001", "after_ms": 900, "exit": 3}});
+    assert_eq!(
+        ends_said(dir.path()),
+        std::slice::from_ref(&line),
+        "wanted the node's book's file to say the one end kept, on a line of its own"
+    );
+    assert_eq!(
+        says(&skiff, json!({"EndedFrom": {"from": MAKER, "ended": told}})).await,
+        Ok(json!("Noted")),
+        "wanted the same ends told at the node's socket noted"
+    );
+    assert_eq!(
+        ends_said(dir.path()),
+        [line],
+        "wanted the socket's telling to write no line more: the book handed is the node's own"
     );
 }
 

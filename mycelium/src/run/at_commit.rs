@@ -265,7 +265,7 @@ pub fn refused(why: String) -> String {
 pub fn no_scratch(machine: &str) -> String {
     format!(
         "{machine} keeps no scratch to lay a commit in, so nothing was laid and nothing \
-         ran. What mends it is {machine}'s node being told where its quests' scratch is, \
+         ran. What mends it is {machine}'s node being told where its hyphae's scratch is, \
          which is for whoever keeps {machine} to bring about. No ask runs at a commit \
          there until then: {TELLS}"
     )

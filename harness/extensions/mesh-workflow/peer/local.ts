@@ -93,8 +93,6 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							m.peer?.addresses ?? [],
 						),
 					onARoom: workerSocket(m.env) !== undefined,
-					keptHub: (gone) => m.hub?.current(gone),
-					nodeAnswered: () => m.hub?.nodeAnswered(),
 					need: (asked, live, stopped) =>
 						needAt(nodeSocket(m.env), asked, {
 							live,

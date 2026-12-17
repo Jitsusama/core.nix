@@ -734,7 +734,7 @@ async fn a_node_that_reads_no_handover_says_no_leaving_of_an_end() {
     let store = Memory::default();
     let mut skiff = yet_to_look(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
-    assert!(skiff.scratch.is_none(), "it shares no quests");
+    assert!(skiff.scratch.is_none(), "it shares no hyphae");
     looked_through(&skiff, 60, 24);
     runs_here(&store, "0e85", &json!({}));
     looked_through(&skiff, 20, 16);

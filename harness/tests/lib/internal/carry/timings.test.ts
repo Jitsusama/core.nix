@@ -24,6 +24,7 @@ import {
 	type Reading,
 	stopwatch,
 	timedAct,
+	timedAs,
 } from "../../../../lib/internal/carry/timings.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
@@ -397,6 +398,54 @@ describe("timing an act of a carry", () => {
 		expect(() =>
 			appendTiming(ARRIVAL, { at: START, ms: 1, steps: [] }, env),
 		).not.toThrow();
+	});
+});
+
+describe("an act's time as a file of a carry says it", () => {
+	it("says how long it took and each step under the act's own word, in whole milliseconds", async () => {
+		const clock = fakeReading();
+		const watch = stopwatch(clock);
+		await watch.step("session", () => clock.by(31.4));
+		await watch.step("tree", () => clock.by(1204.6));
+
+		expect(timedAs("handover", watch.stop())).toEqual({
+			timed: {
+				handover: {
+					ms: 1236,
+					steps: [
+						{ step: "session", ms: 31 },
+						{ step: "tree", ms: 1205 },
+					],
+				},
+			},
+		});
+	});
+
+	it("names the step it failed at, where it failed", async () => {
+		const clock = fakeReading();
+		const watch = stopwatch(clock);
+		await watch.step("wait", () => clock.by(16));
+		watch.fail("tree");
+
+		expect(timedAs("arrive", watch.stop())).toEqual({
+			timed: {
+				arrive: { ms: 16, steps: [{ step: "wait", ms: 16 }], failed: "tree" },
+			},
+		});
+	});
+
+	it("says the first hundred steps and the time of the rest as one, so a file never grows by its trees", async () => {
+		const clock = fakeReading();
+		const watch = stopwatch(clock);
+		for (let tree = 0; tree < 103; tree++) {
+			await watch.step("tree", () => clock.by(2));
+		}
+
+		const said = timedAs("arrive", watch.stop()).timed.arrive;
+
+		expect(said?.ms).toBe(206);
+		expect(said?.steps).toHaveLength(101);
+		expect(said?.steps.at(-1)).toEqual({ step: "cut", ms: 6 });
 	});
 });
 

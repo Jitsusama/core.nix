@@ -48,7 +48,7 @@ pub use shape::Shape;
 
 pub(crate) use made::begun;
 pub use made::{FORMED, MOST_SUBJECTS, Reach, SUBJECT_MOST, read, read_here, read_on_worker};
-pub use made::{LIVE, LeadBy, TitleBy, subject_key, subjects};
+pub use made::{LIVE, LeadBy, OfSession, TitleBy, subject_key, subjects};
 pub use shown::{cell, cells, network, overview, receptors};
 pub use subjects::Subjects;
 pub use unpicked::read_asked;

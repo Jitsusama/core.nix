@@ -211,8 +211,8 @@ fn act(feed: &Feed, barred: Option<&str>, said: &Value) -> Result<Act, String> {
 const NO_COUNT: &str = "an answer's `raised` is the count its ask was shown by";
 
 /// Why a page's answer in the person's own words is taken from none.
-const OWN_WORDS: &str = "an answer from a page picks a choice, as `value`: his own words \
-                         are taken from no page yet, so answer it in the launcher";
+const OWN_WORDS: &str = "an answer from a page picks a choice, as `value`: one in his own \
+                         words is taken from no page yet, so answer it in the launcher";
 
 /// What the answer `said` asks answers and the value of the choice it
 /// picks, or why it is none: it names its want as `want`, the raising

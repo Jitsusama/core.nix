@@ -38,6 +38,7 @@
 //! A place of Agents opens as `qs ipc call launcher place` opens it, by
 //! what the link says after its scheme: a bare `mycelium:` is Agents
 //! itself, `mycelium:health` and `mycelium:footprint` those parts of it,
+//! `mycelium:footprint/node` the node's own cost under Footprint,
 //! `mycelium:cell/<ADDRESS>/page` that cell's page, and
 //! `mycelium:quest/<id>` and `mycelium:budget/<name>` that quest's or
 //! budget's own row, so a page can point at where a thing is read whole.
@@ -295,6 +296,9 @@ fn read(link: &str) -> Result<Link, Failure> {
         "sprout" => sprouted(query_of(rest)).map_err(|why| wrong(&why)),
         "" => Ok(Link::Place(TOP.to_owned())),
         "health" | "footprint" if name.is_empty() => Ok(Link::Place(kind.to_owned())),
+        "footprint" if name == "node" && steps.next().is_none() => {
+            Ok(Link::Place(format!("{kind}/{name}")))
+        }
         "quest" | "budget" if named(name) && steps.next().is_none() => {
             Ok(Link::Place(format!("{kind}/{name}")))
         }
@@ -697,6 +701,7 @@ mod tests {
             ("mycelium://", "/"),
             ("mycelium:health", "health"),
             ("mycelium:footprint/", "footprint"),
+            ("mycelium:footprint/node", "footprint/node"),
             ("mycelium:cell/TIDE01/page", "cell/TIDE01/page"),
             ("mycelium:cell/TIDE01@kestrel/page#work", "cell/TIDE01/page"),
             (
@@ -711,10 +716,13 @@ mod tests {
             Link::Place("cell/TIDE01/page".to_owned()).call(),
             ["place", "cell/TIDE01/page"]
         );
-        // A part with a step after it, a quest or a budget of no name, of a letter a
-        // name never holds or with more after it, and a part Agents has no page for.
+        // A part with a step after it that no link names or one past the node's cost, a
+        // quest or a budget of no name, of a letter a name never holds or with more
+        // after it, and a part Agents has no page for.
         for link in [
             "mycelium:health/cells",
+            "mycelium:footprint/disk",
+            "mycelium:footprint/node/machines",
             "mycelium:quest/",
             "mycelium:quest/-help",
             "mycelium:budget/pro;xy",
@@ -722,6 +730,30 @@ mod tests {
             "mycelium:spend",
         ] {
             assert!(read(link).is_err(), "{link} was followed");
+        }
+    }
+
+    // The places the harness lets a look name, a line each (../places.txt, held
+    // to the harness's own list by the check
+    // the-launcher-opens-each-place-a-look-may-name), a name standing in for
+    // each step that names which.
+    #[test]
+    fn every_place_a_look_may_name_is_said_to_the_launchers_place() {
+        let places: Vec<&str> = include_str!("../places.txt").lines().collect();
+        assert!(!places.is_empty(), "the places a look may name are read");
+        for place in places {
+            let steps = place.split('/').map(|step| match step {
+                "ADDRESS" => "TIDE01",
+                "ID" => "QEST-20261203-TIDE01",
+                "NAME" => "proxy",
+                written => written,
+            });
+            let link = steps.collect::<Vec<_>>().join("/");
+            assert!(
+                matches!(named_by(&link), Ok(Link::Place(_))),
+                "{link}, written from {place}, opens no place: {:?}",
+                named_by(&link)
+            );
         }
     }
 

@@ -1,6 +1,6 @@
 // What Joel can do to a session from the cell the map opens: the acts the
-// sites' server takes for one (modules/local-sites/src/act.rs), talk
-// aside, each with its word and its key, and which of them a cell is
+// sites' server takes for one (modules/local-sites/src/act.rs), each
+// with its word and its key, and which of them a cell is
 // offered by how it stands, among those the server lets this page ask.
 // A cell that asks him is offered its answers too, each choice a press.
 // Reckoned from the cell and that list alone, so it can be tried alone;
@@ -11,7 +11,7 @@ import type { Picked } from "../../local-sites/kit/act.ts";
 import { brief } from "./names.ts";
 import type { Cell } from "./words.ts";
 
-/** What the sites' server takes for a session (modules/local-sites/src/act.rs), talk aside. */
+/** What the sites' server takes for a session (modules/local-sites/src/act.rs). */
 type ActName = keyof typeof ACT_WORDS;
 
 /**
@@ -47,6 +47,7 @@ interface Act {
  * reads these names too.
  */
 const ACT_WORDS = {
+  talk: "Talk",
   pause: "Pause",
   resume: "Resume",
   park: "Park",
@@ -61,6 +62,7 @@ const ACT_WORDS = {
  * z wakes it. An answer's key is its choice's place, from 1.
  */
 const ACT_KEYS: Readonly<Record<Steer, string>> = {
+  talk: "t",
   pause: "p",
   resume: "p",
   park: "z",
@@ -87,20 +89,28 @@ function allow(acts: Iterable<string>): void {
   may = new Set(acts);
 }
 
+/** Whether this page may ask `act` now. */
+function allowed(act: ActName): boolean {
+  return may.has(act);
+}
+
 /**
  * What he can do to a session where it is, of what this page may ask.
  * One out of reach is offered nothing, since no steer reaches it; one
  * parked can be woken or closed, and has no turn to pause or stop; any
  * other can be paused, or resumed where it is paused, parked, stopped
- * and closed. One that asks him is offered its answers first.
+ * and closed. Each can be talked to first but one that asks him, which
+ * reads no talk while it asks: what it asks is answered, not talked over,
+ * and is offered its answers first.
  */
 function actsOf(cell: Cell): Act[] {
   if (cell.out !== undefined) {
     return [];
   }
   const hold: Steer = cell.paused === true ? "resume" : "pause";
-  const names: readonly Steer[] =
+  const held: readonly Steer[] =
     cell.standing === "dormant" ? ["wake", "close"] : [hold, "park", "stop", "close"];
+  const names: readonly Steer[] = cell.standing === "asks" ? held : ["talk", ...held];
   const steers = names
     .filter((act) => may.has(act))
     .map((act) => ({
@@ -135,4 +145,4 @@ function picksOf(cell: Cell): Act[] {
 }
 
 export type { Act, ActName, Pick };
-export { actsOf, allow };
+export { actsOf, allow, allowed };

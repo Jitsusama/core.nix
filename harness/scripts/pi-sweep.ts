@@ -146,6 +146,7 @@ import {
 } from "../extensions/work-integration/sweep-kept-work.ts";
 import { saySweepPain } from "../extensions/work-integration/sweep-pain.ts";
 import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
+import { sandboxPassLine } from "../extensions/work-integration/sweep-sandbox.ts";
 import {
 	enginePassLine,
 	storeLines,
@@ -773,22 +774,22 @@ if (import.meta.main) {
 	// and says what it took or why it took none; the rest reads dates
 	// and stamps, removes none, and stops at its half minute.
 	if (swept.end !== "skipped") {
-		tell(
-			await enginePassLine({
-				began,
-				env: process.env,
-				onCall: async () => {
-					// One look, and nothing where it couldn't ask: the
-					// pass's line then says it took unable to see a call.
-					let unasked = false;
-					const watch = sweepCallWatch(() => {
-						unasked = true;
-					});
-					const on = await watch.look();
-					return unasked ? undefined : on;
-				},
-			}),
-		);
+		// A look of its own for each pass, as it comes to take, and
+		// nothing where it couldn't ask: a pass's line then says it
+		// took unable to see a call. One look for the two would let
+		// the second remove through a call begun while the first ran.
+		const onCall = async () => {
+			let unasked = false;
+			const watch = sweepCallWatch(() => {
+				unasked = true;
+			});
+			const on = await watch.look();
+			return unasked ? undefined : on;
+		};
+		tell(await enginePassLine({ began, env: process.env, onCall }));
+		// The strict sandbox's folders of sessions gone, at the same
+		// moments and under a look of its own.
+		tell(await sandboxPassLine({ began, env: process.env, onCall }));
 		const until = Date.now() + 30_000;
 		for (const line of await storeLines(until, await questStatusesNow())) {
 			tell(line);

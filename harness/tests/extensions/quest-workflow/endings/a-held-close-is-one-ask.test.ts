@@ -77,7 +77,7 @@ const YES_NEXT =
 
 /** What a retire is told once its row is back for their press. */
 const BACK =
-	'The person wrote in this session, so the row that held this is back in their launcher as it was, with no bell, for their press. Tell them in one plain line that the entry is back and what each press does: "Regress It" retires the hypha Calm Water and "Keep It Open" leaves it open. Don\'t ask them to type anything, and don\'t retire it again: you are told their answer at once.';
+	'The person wrote in this session, so the row that held this is back in their launcher as it was, with no bell, for their press. Tell them in one plain line that the entry is back and what each press does: "Regress It" regresses the hypha Calm Water and "Keep It Open" leaves it open. Don\'t ask them to type anything, and don\'t regress it again: you are told their answer at once.';
 
 /**
  * A hypha of the person's, made and loaded in a session with a
@@ -135,7 +135,7 @@ describe("a close held on a row, tried again while the row stands", () => {
 
 		expect(was?.asked).toContain(`: ${WHY}.`);
 		expect(row(), "its start, its words or its count moved").toEqual(was);
-		expect(held).toContain("The retire is held on a row in their launcher");
+		expect(held).toContain("The regress is held on a row in their launcher");
 		expect(held).toContain(
 			"It is the row raised when this was first asked, and it keeps the words it had then: calling again changes nothing on it. If it stops being wanted,",
 		);
@@ -175,7 +175,7 @@ describe("a close held on a row, tried again while the row stands", () => {
 
 		const held = refusal(await retires());
 
-		expect(held).toContain("The retire is held on a row in their launcher");
+		expect(held).toContain("The regress is held on a row in their launcher");
 		expect(held).not.toContain("calling again");
 	});
 });
@@ -191,7 +191,7 @@ describe("a close held on a row, once a line they typed that was no yes ended it
 		expect(row(), "a second row rose for an ask they answered").toBeUndefined();
 		expect(held).toContain(THEY_WROTE);
 		expect(held).toContain(
-			"Don't retire it or ask them another way, and carry on with its work.",
+			"Don't regress it or ask them another way, and carry on with its work.",
 		);
 		expect(held, "a row was promised").not.toContain(
 			"on a row in their launcher",
@@ -227,7 +227,7 @@ describe("a close held on a row, once a line they typed that was no yes ended it
 		expect(row(), "a second row rose").toBeUndefined();
 		expect(held).toContain(THEY_WROTE);
 		expect(held).toContain(
-			"Once nothing of it is open it concludes on no word of theirs.",
+			"Once nothing of it is open it autolyses on no word of theirs.",
 		);
 	});
 
@@ -274,7 +274,7 @@ describe("a close held on a row, once a line they typed that was no yes ended it
 
 		const held = refusal(await retires());
 
-		expect(held).toContain("The retire is held on a row in their launcher");
+		expect(held).toContain("The regress is held on a row in their launcher");
 		expect(row()?.ask?.choices.map((one) => one.label)).toEqual([
 			"Regress It",
 			"Keep It Open",

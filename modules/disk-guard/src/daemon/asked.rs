@@ -193,7 +193,7 @@ impl Guard {
 
     /// Runs each producer whose watched files said something new, an hour
     /// or more after it last ran, saying whether there were any. Only they
-    /// are surveyed, so tec's cache moving on every 11 minutes no longer
+    /// are surveyed, so a build cache moving on every 11 minutes no longer
     /// walks every source, as it did with each move on 29 October.
     pub(super) fn produce(&mut self, tick: &Tick) -> io::Result<bool> {
         // What they said waits for the hold's end, kept as news.

@@ -20,8 +20,8 @@ comments not yet fixed away, `skips-waiting.txt`, each test file's skips
 not yet taken off (`tests-stay-on.test.ts`), `lint-rules-off.txt`, each
 lint rule Biome's config turns off or lowers beneath its preset's level
 (`lint-rules-stay-on.test.ts`), and `embedded-programs.txt`,
-the programs still written inside another file. Nothing imports the first
-four's rules for `pnpm check` to reach, so `scripts/merge-gate.sh` runs
+the programs still written inside another file. `pnpm check` runs the first
+four's rules as the head has them, so `scripts/merge-gate.sh` runs
 main's copy of them at every merge, with main's `package-files.ts`, which lists the
 package's files for them as code-health does. They judge the tree the
 merge would make, so a line main took off since a branch was cut stays

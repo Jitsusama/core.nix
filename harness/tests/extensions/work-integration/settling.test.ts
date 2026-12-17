@@ -62,6 +62,14 @@ describe("the lines a replay's settling is said in", () => {
 		expect(said).toContain("AGENTS.md:3 cites HISTORY §2");
 	});
 
+	it("names each file a resume took into the commit unasked", () => {
+		expect(settlingLines({ taken: ["src/uses.ts", "names.ts"] })).toEqual([
+			expect.stringContaining(
+				"src/uses.ts, names.ts: changed while the replay stood halted, so taken into the commit beside the settled files.",
+			),
+		]);
+	});
+
 	it("says nothing when nothing was settled", () => {
 		expect(settlingLines()).toEqual([]);
 	});

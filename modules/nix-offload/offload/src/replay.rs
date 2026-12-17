@@ -29,6 +29,7 @@ use std::path::Path;
 
 use crate_reach::Crates;
 
+use crate::archived::Apart;
 use crate::there;
 
 /// What a lent builder is asked, to list what its changed-checks keeps:
@@ -261,9 +262,10 @@ pub fn replayed(
         return Err(why);
     }
     let commits = git(&["rev-list", "--reverse", &change]).unwrap_or_default();
+    let apart = Apart::new(top, scratch).map_err(|why| format!("the tree {why}"))?;
     let mut parent = onto.clone();
     for each in commits.lines() {
-        parent = applied(top, each, &parent, scratch)?;
+        parent = applied(&apart, each, &parent, scratch)?;
     }
     Ok(Some(Replayed {
         commit: parent,
@@ -272,10 +274,11 @@ pub fn replayed(
 }
 
 /// `commit` applied onto `parent` as a commit of its own, by the same
-/// people, at the same times, with the same message.
-fn applied(top: &Path, commit: &str, parent: &str, scratch: &Path) -> Result<String, String> {
-    let git =
-        |arguments: &[&str], vars: &[(&str, &str)]| there::git_with(top, arguments, None, vars);
+/// people, at the same times, with the same message. It's merged, read
+/// and made in `apart`, never in the tree's own repository, whose config
+/// and attributes name programs git would start for each.
+fn applied(apart: &Apart, commit: &str, parent: &str, scratch: &Path) -> Result<String, String> {
+    let git = |arguments: &[&str], vars: &[(&str, &str)]| apart.said(arguments, vars);
     let short = commit.get(..12).unwrap_or(commit);
     let merged_base = format!("{commit}^");
     let tree = git(

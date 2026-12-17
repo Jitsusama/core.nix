@@ -24,7 +24,7 @@ pub(super) struct Sprouting {
     /// one where the machine chosen hasn't it), else this one. Name this
     /// one for work on what a checkout holds uncommitted. From a
     /// worker's session, a machine beside its own, with `--in` its zone,
-    /// or `none` for no repository.
+    /// a repository by its host, or `none` for no repository.
     #[arg(long, value_name = "MACHINE")]
     pub(super) on: Option<String>,
     /// What that machine must be, such as `cloud`.
@@ -57,7 +57,7 @@ pub(super) struct Sprouting {
     /// The folder or place it works in, or `none`.
     ///
     /// The folder it works in, or a place by name, such as
-    /// `//system/reef` or `reef`; or `none`, for work with no
+    /// `//shoals/reef` or `reef`; or `none`, for work with no
     /// repository, which begins in a folder of its own on whichever
     /// machine placement chooses, where no folder or place is so named.
     /// Or a repository by its host, such as `example.com:owner/skiff`
@@ -66,7 +66,10 @@ pub(super) struct Sprouting {
     /// told to clone it.
     /// A folder said from `~` is the one in this account's home. From
     /// a worker's session `none` begins it on its own machine, below
-    /// no tree.
+    /// no tree, and a repository by its host begins it in a tree its
+    /// machine cuts of its own checkout of that repository, at its
+    /// origin's trunk, and begins nothing where that machine holds
+    /// no checkout of it.
     #[arg(long = "in")]
     pub(super) folder: Option<PathBuf>,
     /// The cell it comes from.
@@ -447,6 +450,16 @@ pub(super) fn before_a_word(asked: &Sprouting, answer: &Answer) -> Option<io::Er
         return Some(io::Error::other(BEFORE_FENCE));
     }
     (!asked.tolerates.is_empty() && refused_before_tolerate(answer)).then(before_tolerate)
+}
+
+/// Whether `word`, as `--in` names it from a worker's session, goes
+/// to the node as said and not as a folder's whole path: the word
+/// that asks for no repository ([`mycelium::sprout::NONE`]), in any
+/// case and nothing more, or a repository as a tree's record spells
+/// one, `<host>:<owner>/<repo>` ([`mycelium::sprout::carried`]),
+/// which its machine cuts a tree of. The node judges each.
+pub(super) fn goes_as_said(word: &str) -> bool {
+    word.eq_ignore_ascii_case(mycelium::sprout::NONE) || mycelium::sprout::carried(word).is_some()
 }
 
 /// What a sprout through a worker socket says before it asks, after

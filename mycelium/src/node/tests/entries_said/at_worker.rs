@@ -304,13 +304,13 @@ async fn a_hold_that_lists_no_session_or_more_than_one_and_no_hold_are_read_no_e
     assert_eq!(
         none,
         json!({"Err": "no session is listed in 5e551011, so none is there to read a session's \
-                       entries; ask that session's quest for them"}),
+                       entries; ask that session's hypha for them"}),
         "wanted a hold that lists no session refused, naming the hold and whose quest to ask"
     );
     assert_eq!(
         several,
         json!({"Err": "more than one session is listed in 5e551011, so which of them reads \
-                       can't be told; ask that session's quest for them"}),
+                       can't be told; ask that session's hypha for them"}),
         "wanted a hold that lists two sessions refused, naming the hold and whose quest to ask"
     );
     assert_eq!(
@@ -345,7 +345,7 @@ async fn a_session_the_record_does_not_keep_alone_in_its_hold_is_read_no_entries
     seen_with(&here, &[("s-tern-02", false)], BEGAN_IN);
     let not_alone = json!({"Err": "this node's record doesn't say session 01b2 stands alone in \
                                    5e551011, so it reads no session's entries here; ask that \
-                                   session's quest for them"});
+                                   session's hypha for them"});
 
     let (unkept, ..) = asked_of_worker(&here, entries_of("s-tern-02")).await;
     seen_with(&here, &[(ASKER, false), ("01c3", false)], ASKS_IN);

@@ -23,8 +23,9 @@ cell asks the source itself. The reader each runs is sense-reader, in
 |               | repository's word                                          |
 | `refs-git.sh` | the program refs reads a repository by: one ls-remote a    |
 |               | round for every ref wanted, a named branch that isn't      |
-|               | there said with no commit, waiting longer after each       |
-|               | failure                                                    |
+|               | there said with no commit, a unit above the refs named     |
+|               | beside the branches read as each of them, waiting longer   |
+|               | after each failure and after an answer that lists nothing  |
 | `typed.nix`   | the typed reader: that the person typed a line to a        |
 |               | session of this machine, for the home realm's cells, under |
 |               | the word the machine gives itself                          |

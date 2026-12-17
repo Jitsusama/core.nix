@@ -43,6 +43,7 @@
   "Viewers.js"
   "WaitingOnYou.qml"
   "Waiting.js"
+  "WaitingAfar.js"
   "WantRaisings.js"
   "WantSums.js"
   "WantsLeft.js"

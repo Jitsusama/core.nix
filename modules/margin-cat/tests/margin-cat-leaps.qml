@@ -259,13 +259,18 @@ QtObject {
         const first = all.findIndex(on => on.up !== 434);
         const lands = all.findIndex(on => on.pose === "Landing");
         const air = all.slice(first, lands);
+        // His trot is whole into the turn, which carries him the rest
+        // of the way to the end: it crept its last two pixels there and
+        // he pivoted where he stood.
+        const turn = all.findIndex(on => on.pose === "Veering");
         expect("to the end, turned to face the window and straight down into his "
             + "squat, back off it and down",
             [told(all.slice(0, lands + 12)).filter(pose => !/^[A-D](On)?$/.test(pose)),
                 all.slice(first - 10, first - 6).every(on => on.pose === "Veering"),
-                all.slice(0, first).filter(on => on.pose === "Squatting").length],
+                all.slice(0, first).filter(on => on.pose === "Squatting").length,
+                [-3, -1, 0, 4, 9, 13].map(at => all[turn + at].x - all[turn - 4].x)],
             [["Veering", "About", "Veering", "Squatting", "DroppingA", "DroppingB", "Landing",
-                "Wag"], true, 6]);
+                "Wag"], true, 6, [2, 2, 4, 6, 7, 8]]);
         expect("he faces the window all the way down and never goes backward but off the edge",
             [air.every(on => on.faces === -1), air[0].x > all[first - 1].x,
                 Math.max(...air.map(on => on.x)), air[air.length - 1].x,

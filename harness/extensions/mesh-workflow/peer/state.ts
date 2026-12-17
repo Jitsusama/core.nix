@@ -94,7 +94,6 @@ import { createOrderedCarrying, refuseInHandover } from "../ordered-carry.ts";
 import { createPausing, NOTHING_WAKES, resumedBy } from "../pausing.ts";
 import { createScreenSaying } from "../screen.ts";
 import { createTalks, talkUnwritten } from "../talks.ts";
-import type { HubTiming } from "../tools/above.ts";
 import { type Waiting, watchSettling } from "../wait.ts";
 import { carryJobs, carryNoteBy, carryTells } from "./carry-tells.ts";
 import { handLinesSaid } from "./hand-lines.ts";
@@ -113,7 +112,6 @@ export function createState(
 	settling: Settling,
 	waitCheckMs: number,
 	lookAgainMs: number,
-	hubTiming: HubTiming = {},
 ): MeshState {
 	const messages = join(paths.mesh, "messages");
 	// What a node's socket tells is held as its word (node-word.ts).
@@ -645,7 +643,6 @@ export function createState(
 		settling,
 		waitCheckMs,
 		lookAgainMs,
-		hubTiming,
 		transport,
 		nodeWord,
 		unmovedSaid: new Set(),
@@ -708,13 +705,11 @@ export function createState(
 		settleClock: undefined,
 		onNoModelUntold: undefined,
 		toldOnNoModel: false,
-		endingsUntold: [],
 		classifier: undefined,
 		stopWatching: undefined,
 		caughtUpFrom: undefined,
 		front: createReadFront(),
 		lookClock: undefined,
-		hub: undefined,
 		looksClock: undefined,
 		steering: undefined,
 		steerRoot: undefined,

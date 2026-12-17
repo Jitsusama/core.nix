@@ -154,7 +154,19 @@ QtObject {
             [[["comes", "hails", "unloads", "unpacks", "crouches", "nudges", "sits", "wags",
                 "looks"], -1, 139, [14, 19, 24], 0, -1],
                 [["comes", "turns", "hails", "unloads", "unpacks", "crouches", "nudges", "sits",
-                    "wags", "looks"], 1, -330, [14, 19, 24], 0, -1]]);
+                    "wags", "looks"], 1, -328, [14, 19, 24], 0, -1]]);
+        // In by her other side his trot stopped short of his bag's place,
+        // crept its last two pixels, and he pivoted where he stood. It's
+        // whole into the turn, which carries him the rest (Mail.TURNED).
+        const inward = Posts.shows(packed, Ledge.want(3, false, { enters: -1 }), Ledge.pace);
+        const frames = on => Math.round(on.ms / Trots.TICK);
+        expect("in by her other side he trots into his turn to her: no creep, no pivot",
+            [inward.steps[0].way.slice(-3).map(on => [on.x, frames(on)]),
+                inward.steps.slice(1, 5).map(step => [step.stands.puppy.pose,
+                    step.stands.puppy.x, step.stands.puppy.faces, frames(step)])],
+            [[[36, 4], [38, 4], [40, 4]],
+                [[Mail.DRAWN.veers.bag, 42, 1, 4], [Mail.DRAWN.abouts, 44, 1, 5],
+                    [Mail.DRAWN.veers.bag, 45, -1, 4], [Mail.DRAWN.halts.bag, 46, -1, 6]]]);
         const tugged = Ledge.drawn(Posts.shows(packed, Ledge.want(3, false), Ledge.pace))
             .filter(on => on.beat === "unpacks");
         const out = tugged.map(on => on.stands.lie).filter(lie => lie.length > 0);
@@ -326,6 +338,15 @@ QtObject {
                     turned(-46, 1), turned(-246, -1)]],
             [["turns", "follows", "hails"], ["follows", "turns", "hails", "unloads"],
                 ["turns", "follows", "turns", "hails", "unloads"], [0, 1, 1, 2]]);
+        // Both turns through a step, his trot whole between them (Joel,
+        // 2026-12-16: "natural flow of what it does"): he pivoted, crept,
+        // trotted, crept and pivoted.
+        const round = trotted(-246, -1);
+        const trot = round.filter(on => on.beat === "follows").map(on => on.stands.puppy.x);
+        expect("round behind her he turns into his trot and out of it, each turn through a step",
+            [round.filter(on => on.beat === "turns").map(on => on.stands.puppy.x),
+                trot[0], trot.slice(-2)],
+            [[-247, -247, -247, 42, 44, 45], -246, [38, 40]]);
         // Round behind her from 246 on her other side, he's never further
         // out than he stood, nor past the bag's place.
         const reach = trotted(-246, -1).map(on => on.stands.puppy.x);
@@ -549,5 +570,20 @@ QtObject {
                 stood.done.puppy.set, Ledge.beats(Posts.shows(packs(1, false).done,
                     Ledge.want(1, false, { enters: 1 }), low))[0]],
             [["packs", "loads"], true, "laden", "comes"]);
+        // Her top ending by his bag's place, his last letter read: turned
+        // from her through a step he stood two pixels short of where he
+        // sprang from and crept them, a pixel a drawing, before his squat.
+        const springs = ends => {
+            const brink = Object.assign({}, at, { ends });
+            const out = Posts.shows(Posts.shows(Mail.bare(), Ledge.want(1, false), brink).done,
+                Ledge.want(0, false), brink);
+            return out.steps[out.steps.length - 1].way.slice(0, 3)
+                .map(on => [on.pose.replace("puppyPosting", ""), on.x, frames(on)]);
+        };
+        expect("turned from her to go by the air he springs from where his turn leaves him, "
+            + "and trots to his spring only where there's room for a trot",
+            [springs(60).slice(0, 2), springs(81).slice(0, 1), springs(82)],
+            [[["Squatting", 44, 5], ["Springing", 44, 1]], [["Squatting", 44, 5]],
+                [["D", 46, 4], ["DOn", 48, 4], ["A", 49, 4]]]);
     }
 }

@@ -170,6 +170,28 @@ only where it cannot be sent back: with `PI_SETTLE_FIRST=off`, or
 while a move waits for the session. A line you wrote after it
 leaves it to the reply to that line.
 
+The absence keeps such an ask in memory alone, and a start of the
+session holds none of it: a lay of the harness restarts every host,
+and lays go on while you are away. So a session somebody reads
+looks in its log as it starts (`forgotten-ask.ts`) for the newest
+ask a send-back named, an `away` entry, that nothing since judged
+or ended: no `raised`, `stood`, `told`, `sent-back`,
+`weighed-at-return` or `at-return` entry and no taking-back after
+it, no return the session saw, and no later reply that ended or
+replaced it. While you are away it is listed as the session starts,
+from when its reply ended, and the session is told it rests with a
+question for you. Where you are back it is judged as at a return:
+the session is sent back once as it starts to weigh the ask, and
+the ask reaches you only as the run that answers still asks it. It
+waits on no next run, which a session at rest may never have. The
+log is read before the start follows the machine's word, since a
+return the start itself hears of is written there at once and
+would read as the ask judged. The send-back is a message and waits
+on no job host, which may not be up as a session starts; the log
+says `weighed-at-return`. It is listed as you return, `at-return`,
+only where it can't be sent back: settling first is off, a move
+waits for the session, or a question of its own stands.
+
 A session that a host is releasing, or that is moving to a terminal,
 is not sent back while the move waits for it. A move takes a session
 only between runs, and each send-back started the next run as the
@@ -390,6 +412,29 @@ to a pick is not listed as answering you):
     either, the ask is new. A word of yours while nothing stands
     ends the memory, and so does any other question the session
     asks, or a roll onto a fresh log.
+  - A run that ends on another question while one stands, with
+    no line of yours between, asks anew: the want keeps its start
+    and its age and is never ended between the two, but the
+    question is said under a count of its own (`ask.raised`). A
+    launcher knows an asking by that count, so words you wrote to
+    the first question, sent with the count you were shown, are
+    given to nothing rather than taken as answering the second;
+    an answer that names no count still goes to whichever stands.
+    The second reaches you as a new ask does, whatever you put
+    off of the first, and like any first ask it is sent back to
+    its session once to be weighed before it does. "Another" is
+    by the rule above: the same ask reworded, or said with other
+    parts under it, keeps its count and rings nothing, so a
+    question changed in substance past a shared opening keeps it
+    too. Each such change is written to the session's log as an
+    `away-ask-asked-again` entry that says `changed`, with the
+    line that gave way, so how often a session changes what it
+    asks can be counted. A session reloaded in place onto this
+    keeps saying another question under the old count until it
+    starts again, though its log says `changed`; a `Blocked:`
+    line said over another keeps its count; and a question
+    raised anew is said over a look's ask raised since, which
+    is said again once the question ends.
   - A line of yours ends no question the session itself asked.
     It marks the question as written to (`writtenTo`, when your
     line came, said on the want and kept in the session's file),

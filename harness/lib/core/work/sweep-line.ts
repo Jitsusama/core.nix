@@ -107,6 +107,7 @@ function did(outcome: SweepOutcome, run: SweepRun): string {
 	const most = run.keptMostFor;
 	return [
 		`took ${count(outcome.taken.length, "tree")}`,
+		...setAsideWhole(outcome),
 		`kept ${outcome.kept.length}${most === undefined ? "" : ` (${most[1]} because ${reason(most[0])})`}`,
 		...(outcome.refused.length === 0
 			? []
@@ -118,6 +119,26 @@ function did(outcome: SweepOutcome, run: SweepRun): string {
 		...heldOnNoWord(outcome),
 		...stopped(outcome),
 	].join(", ");
+}
+
+/**
+ * The ended trees git couldn't read that the run set aside whole, each
+ * kind counted apart, or nothing where it set none aside.
+ */
+function setAsideWhole(outcome: SweepOutcome): string[] {
+	const kinds = [
+		...(outcome.goneAside === undefined
+			? []
+			: [`${outcome.goneAside.length} aside whole whose repository is gone`]),
+		...(outcome.gitWouldntRunAside === undefined
+			? []
+			: [
+					`${outcome.gitWouldntRunAside.length}${outcome.goneAside === undefined ? " aside whole" : ""} that pi won't run git in`,
+				]),
+	];
+	return kinds.length === 0
+		? []
+		: [`set ${kinds.join(" and ")}, which frees no room yet`];
 }
 
 /** One sweep in one line: how it ended, in how long, and what it did. */

@@ -321,11 +321,21 @@ def looks(folder: Path) -> dict[str, object]:
     return {"socket": str(folder / TO_DO), "kinds": json.loads(os.environ["TO_DO_KINDS"])}
 
 
+# The agents daemon's socket in a case's folder: there only where a case stands one in.
+AGENTS = "agents.sock"
+
+
+def talks(folder: Path) -> dict[str, object]:
+    """Give the agents daemon's feed as home.nix declares it, its socket in `folder` or away."""
+    return {"socket": str(folder / AGENTS), "kinds": json.loads(os.environ["AGENTS_KINDS"])}
+
+
 def serve(folder: Path, node: StandIn) -> Iterator[Served]:
     """Serve the map through the real server beside `node`, its feeds as home.nix declares."""
     feeds = {
         "node": {"socket": str(node.path), "kinds": json.loads(os.environ["NODE_KINDS"])},
         "to-do": looks(folder),
+        "agents": talks(folder),
     }
     with serving(folder, {"mycelium": os.environ["MYCELIUM_SITE"]}, feeds) as served:
         yield served
@@ -365,8 +375,9 @@ def serve_acting(folder: Path, node: StandIn, agents: StandIn) -> Iterator[Serve
     """Serve the map beside `node` as a machine does: its acts, in a proven browser alone.
 
     The feed takes the acts home.nix names, from a page on the acting name in a browser
-    proven as his, by a word the server keeps in a folder of this case's own. An answer
-    is asked of `agents`, which stands in for the launcher's daemon and feeds no page.
+    proven as his, by a word the server keeps in a folder of this case's own. A talk and
+    an answer are asked of `agents`, which stands in for the launcher's daemon and feeds
+    the page his talks as home.nix declares them.
     """
     feed = {
         "socket": str(node.path),
@@ -378,7 +389,7 @@ def serve_acting(folder: Path, node: StandIn, agents: StandIn) -> Iterator[Serve
     opener.write_text(OPENER)
     opener.chmod(0o755)
     proving = {"proof": str(folder / "proof"), "opener": str(opener)}
-    asked = {"socket": str(agents.path), "kinds": {}}
+    asked = {"socket": str(agents.path), "kinds": json.loads(os.environ["AGENTS_KINDS"])}
     feeds = {"node": feed, "to-do": looks(folder), "agents": asked}
     with serving(folder, mounts, feeds, acting=ACTING, proving=proving) as served:
         yield served
@@ -428,8 +439,8 @@ def served(tmp_path: Path, node: StandIn) -> Iterator[Served]:
 
 @pytest.fixture
 def agents(tmp_path: Path) -> Iterator[StandIn]:
-    """Stand in for the launcher's daemon, which is asked each answer and holds no record."""
-    stand_in = StandIn(tmp_path / "agents.sock", "agents", {}).start()
+    """Stand in for the launcher's daemon, asked each talk and answer, which has told no talk."""
+    stand_in = StandIn(tmp_path / AGENTS, "agents", {"talks": []}).start()
     yield stand_in
     stand_in.leave()
 
