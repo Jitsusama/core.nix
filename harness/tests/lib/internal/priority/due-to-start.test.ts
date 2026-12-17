@@ -10,6 +10,7 @@ import {
 	QUICK_OUTRUN_MS,
 	VM_SETTLE_MS,
 } from "../../../../lib/internal/priority/queue.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { job, NOW } from "./queue-line.ts";
 
 /** A build asked at {@link NOW}. */
@@ -128,11 +129,11 @@ describe("when a queued job is due to start", () => {
 			"vm-check": VM_SETTLE_MS,
 			benchmark: PASS_AFTER_MS,
 			build: PASS_AFTER_MS,
-			"world-walk": JOINS_FOR_MS,
+			[WALK]: JOINS_FOR_MS,
 			stamp: PASS_AFTER_MS,
 			"timed-run": PASS_AFTER_MS,
 		});
-		const walk = { ...asked, kind: "world-walk" as const };
+		const walk = { ...asked, kind: WALK };
 		expect(dueBy(walk)).toBe(NOW + JOINS_FOR_MS);
 		const quick = { ...asked, quick: true as const };
 		expect(dueBy(quick)).toBe(NOW + QUICK_OUTRUN_MS);

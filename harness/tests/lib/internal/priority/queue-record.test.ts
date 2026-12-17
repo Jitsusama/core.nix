@@ -139,9 +139,7 @@ describe("the machine's queue folder", () => {
 		// A run sent whole to a builder elsewhere and a fetch another's
 		// walk answers carry nothing on this machine.
 		queue.ask(job("away", { started: ran, sent: true }));
-		queue.ask(
-			job("fetched", { kind: "world-walk", started: ran, answered: true }),
-		);
+		queue.ask(job("fetched", { kind: WALK, started: ran, answered: true }));
 		// One sent that still waits its turn will carry nothing either.
 		queue.ask(job("leaving", { sent: true }));
 		const shells = ["one", "two", "vm", "held", "away", "fetched", "leaving"];
@@ -219,7 +217,7 @@ describe("the machine's queue folder", () => {
 
 	it("says the class each walk of World's objects waits by, and none for other work", () => {
 		// A reader of queue.json sees why a walk asked later goes first.
-		const walk = { kind: "world-walk" as const, what: "git fetch origin main" };
+		const walk = { kind: WALK, what: "git fetch origin main" };
 		const queue = folder();
 		queue.ask(
 			job("unclassed", { ...walk, since: new Date(NOW - 9_000).toISOString() }),

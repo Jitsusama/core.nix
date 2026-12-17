@@ -26,6 +26,7 @@ import {
 } from "../../../../lib/internal/priority/queued-exec.ts";
 import { queueHeavyWork } from "../../../../lib/internal/priority/turn.ts";
 import "../../../../lib/internal/priority/unrooted-git.sh";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { heldGit } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { at } from "../../../support/at.ts";
 import { PLACE_TOLD } from "./place-told.ts";
@@ -119,7 +120,7 @@ describe("a tool's git put through the machine's queue", () => {
 		expect(args[0]).toBe("-c");
 		const shell = args[1] ?? "";
 		const [job] = jobs();
-		expect(job).toMatchObject({ kind: "world-walk", walk: "push" });
+		expect(job).toMatchObject({ kind: WALK, walk: "push" });
 		expect(shell).toContain(`__job='${job.id}'`);
 		expect(shell).toContain("core.hooksPath");
 		expect(shell).toContain("--slice=");

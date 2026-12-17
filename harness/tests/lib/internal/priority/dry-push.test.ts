@@ -8,6 +8,7 @@ import {
 	kindOf,
 	skipsPushHooks,
 } from "../../../../lib/internal/priority/queue.ts";
+import { WALK } from "../../../../lib/internal/priority/walk-kind.ts";
 import { onlyPushesDry } from "../../../../lib/internal/priority/walk-steps.ts";
 import { PLACE_TOLD } from "./place-told.ts";
 
@@ -38,7 +39,7 @@ describe("publish's dry push", () => {
 			"git push --dry-run -- origin x",
 			"git push --dry-run --no-verify --verify -- origin x",
 		]) {
-			expect(kindOf(sends, inWharf), sends).toBe("world-walk");
+			expect(kindOf(sends, inWharf), sends).toBe(WALK);
 			expect(
 				skipsPushHooks(sends, inWharf),
 				`${sends} keeps its hooks, so it is no skip`,
@@ -72,7 +73,7 @@ describe("publish's dry push", () => {
 			// After `--`, every word is a remote or a refspec.
 			"git push --no-verify -- origin --dry-run",
 		]) {
-			expect(kindOf(sends, inWharf), sends).toBe("world-walk");
+			expect(kindOf(sends, inWharf), sends).toBe(WALK);
 			// The refusal guards Wharf's hooks apart from the walk's turn.
 			expect(
 				skipsPushHooks(sends, inWharf),
