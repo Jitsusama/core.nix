@@ -4,8 +4,9 @@ The tests of `lib/internal/room`: a cloud machine's layout as a
 machine reads it, and where its sessions keep the work tool's trees.
 
 - **`layout.test.ts`**: the layout is what the home folder's own
-  config tells, the one held before where it tells none or can't be
-  read, and read once for a home folder.
+  config tells, the one held before where it tells none, can't be
+  read or is a home folder a suite holds, and read once for a home
+  folder.
 - **`layout-told-before.test.ts`**: the layout held before a config
   could tell one, written out, and in the shape a config may tell. It
   goes with the file it pins.

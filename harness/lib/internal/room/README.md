@@ -14,6 +14,9 @@ machines' config.
   its `workplace` section (`../workplace/room.ts`), else the one held
   before a config could, with the folders the package names itself
   under the root.
+- **`layout-held.ts`**: the one home folder a test suite has read
+  as the layout held before whatever the machine's config tells, kept
+  apart so the suite's setup loads nothing a config is read with.
 - **`layout-told-before.ts`**: the one layout the package held in its
   own code before a config could tell one, read where a machine's
   config tells none or can't be read, so such a machine is still known

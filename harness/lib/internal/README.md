@@ -222,8 +222,8 @@ no caller reads by.
   counts by name: those that run another tool by name and those
   that retrieve (`ledger-tools.ts`). The package holds no place's
   names, so a machine told nothing does without. The host, how its
-  token is asked, the command and the programs are read from the
-  home folder's own
+  token is asked, the command, the programs and how a cloud machine
+  is laid out (`room.ts`) are read from the home folder's own
   config alone
   (`own-config.ts`), and only where no link on the way to that file
   strays from the home's settings, since a fenced command must move

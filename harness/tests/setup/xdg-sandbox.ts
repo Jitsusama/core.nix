@@ -34,8 +34,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { useSecretStore } from "../../lib/core/internal/keyring/secrets.ts";
 import { useLauncherFileForTests } from "../../lib/internal/reload/launcher-says.ts";
-import { useRoomLayoutForTests } from "../../lib/internal/room/layout.ts";
-import { ROOM_BEFORE } from "../../lib/internal/room/layout-told-before.ts";
+import { holdRoomLayoutForTests } from "../../lib/internal/room/layout-held.ts";
 import { memorySecretStore } from "../support/memory-secret-store.ts";
 import { dropHeldSession } from "./held-session.ts";
 
@@ -100,4 +99,4 @@ useLauncherFileForTests(join(sandbox, "launcher-says"));
 // what the config of the machine it runs on tells: it reads the one
 // the package held before a config could, on every machine. A case
 // about a told layout names a home folder of its own.
-useRoomLayoutForTests(ROOM_BEFORE);
+holdRoomLayoutForTests();

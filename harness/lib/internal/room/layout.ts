@@ -12,7 +12,9 @@
  *
  * A config that tells a layout out of shape, or can't be read at all,
  * is read as the one held before too, and the reading keeps how it
- * failed so what reports the key can say so. That is what a machine
+ * failed so what reports the key can say so. A home folder a test
+ * suite holds (`layout-held.ts`) is read as the one held before with
+ * no config read. That is what a machine
  * did before a config could tell, so nothing is looser for it; it is
  * no answer for a place laid out otherwise, whose machine would then
  * read as no cloud machine. Refusing there instead comes with the
@@ -26,6 +28,7 @@ import { processGlobal } from "../process/process-global.ts";
 import { ownConfig } from "../workplace/own-config.ts";
 import { type RoomTold, settledRoom } from "../workplace/room.ts";
 import type { KeyUnread } from "../workplace/workplace.ts";
+import { roomLayoutHeld } from "./layout-held.ts";
 import { ROOM_BEFORE } from "./layout-told-before.ts";
 
 /** A cloud machine's layout. */
@@ -50,6 +53,7 @@ const readings = (): Map<string, RoomReading> =>
 export function roomReading(home: string = homedir()): RoomReading {
 	const known = readings().get(home);
 	if (known !== undefined) return known;
+	if (roomLayoutHeld(home)) return { layout: ROOM_BEFORE };
 	const settled = settledRoom(ownConfig(home));
 	const reading: RoomReading =
 		settled.unread === undefined
@@ -62,16 +66,6 @@ export function roomReading(home: string = homedir()): RoomReading {
 /** The layout the config under `home` was read as. */
 export function roomLayout(home: string = homedir()): RoomLayout {
 	return roomReading(home).layout;
-}
-
-/**
- * Has the suite's own home folder read as `layout`, whatever the
- * machine the tests run on tells in its config, so a case that leaves
- * the layout unsaid is the same case on every machine. A case that
- * tells a layout names a home folder of its own.
- */
-export function useRoomLayoutForTests(layout: RoomLayout): void {
-	readings().set(homedir(), { layout });
 }
 
 /** Where a cloud machine keeps each repository's own checkout. */

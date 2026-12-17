@@ -19,6 +19,10 @@ import {
 	roomTrees,
 	roomWork,
 } from "../../../../lib/internal/room/layout.ts";
+import {
+	holdRoomLayoutForTests,
+	roomLayoutHeld,
+} from "../../../../lib/internal/room/layout-held.ts";
 import { ROOM_BEFORE } from "../../../../lib/internal/room/layout-told-before.ts";
 import { ownConfigPath } from "../../../../lib/internal/workplace/own-config.ts";
 
@@ -83,6 +87,27 @@ describe("the layout a machine reads for its cloud machines", () => {
 			layout: ROOM_BEFORE,
 			unread: "config",
 		});
+	});
+
+	// The suite's setup holds its own home folder, so a case that says
+	// no layout is the same on a machine whose config tells one.
+	it("is the one held before for a home folder a suite holds, whatever its config tells", () => {
+		const home = homeWith(
+			"held",
+			telling({ root: "/atoll", store: "reef.git" }),
+		);
+		const own = process.env.HOME;
+		process.env.HOME = home;
+		try {
+			holdRoomLayoutForTests();
+			expect(roomLayoutHeld(home), "the folder held").toBe(true);
+			expect(roomReading(home)).toEqual({ layout: ROOM_BEFORE });
+		} finally {
+			process.env.HOME = own;
+			holdRoomLayoutForTests();
+		}
+		expect(roomLayoutHeld(home), "held no longer").toBe(false);
+		expect(roomLayout(home).root).toBe("/atoll");
 	});
 
 	it("says nothing went unread where the config tells one, or tells none", () => {
