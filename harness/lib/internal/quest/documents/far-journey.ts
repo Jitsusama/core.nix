@@ -1,6 +1,6 @@
 /**
  * The Journey of a hypha another machine keeps, searched through this
- * room's node.
+ * machine's node.
  *
  * A hypha's history is in its Journey, a file for each day and machine
  * under its attachments, and `show` with words no item reads searched
@@ -44,7 +44,7 @@ export interface JourneyRead {
 }
 
 /** Where an answer says a hypha read this way is kept. */
-export const KEPT_ELSEWHERE =
+const KEPT_ELSEWHERE =
 	"kept on another machine and read through this room's node";
 
 /** The name a node lists a hypha's attachments under. */
