@@ -561,6 +561,7 @@ ShellRoot {
         bellLeavesWhatCameUpFromBeneath(live, bells);
         bellLeavesWhatAStartSaysAgain(live, bells);
         bellLeavesWhatAParkHeld(live, bells);
+        aWantIsNoticedWhereItHadItsBell();
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
@@ -1496,6 +1497,56 @@ ShellRoot {
             + "under a new count; and for nothing as a session wakes whose ask a shell "
             + "begun while it was parked heard only as kept",
             JSON.stringify(heard) === "[1,1,1,1,1,1,1,1]", JSON.stringify(heard));
+    }
+
+    // For You holds back the to-do a session on another machine raised as
+    // it ended unfinished while that session asks him itself, and lets it
+    // rise with no notice of its own only where that ask had its bell
+    // here (VV0WMB and DM2UB0, 2026-12-17: "where the session's ask rang
+    // for it, that was the bell"; "a want served is not a want that
+    // rang"). An ask that stood before the shell began rang for nothing
+    // and left nothing that says it ever rang; one that came since went
+    // by the bell, rung or shown before him; and one he put off he has
+    // had, whenever it came, by the daemon's word of it or by his
+    // press here, which is held as asked of the daemon already so
+    // that the shell asks it nothing (the forgetting stage counts
+    // what the daemon was asked).
+    function aWantIsNoticedWhereItHadItsBell() {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const leftWas = Sessions.wantsLeft;
+        const againWas = Sessions.wantsAgain;
+        const ask = (pile, since) => ({
+            known: `LIVE01 approval@${pile} raised:7`, wants: "approval", since: since,
+            rings: true, putOff: false, said: `Allow ${pile}?`, also: [],
+            answers: { want: `approval@${pile}`, own: false, raised: 7, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } });
+        const told = leads => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [Object.assign({}, first, leads)] }));
+        const noticed = address => String(Sessions.wantsNoticed ?? "").split(" ")
+            .includes(address);
+        const stood = ask("stood", "2000-01-06T00:00:00.000Z");
+        told(stood);
+        const heard = [noticed("LIVE01")];
+        told(Object.assign({}, stood, { putOff: true, rings: false }));
+        heard.push(noticed("LIVE01"));
+        told(stood);
+        heard.push(noticed("LIVE01"));
+        Sessions.wantsAgain = Object.assign({}, againWas, { [stood.known]: "LIVE01" });
+        Sessions.wantsLeave({ LIVE01: stood.known });
+        heard.push(noticed("LIVE01"));
+        Sessions.wantsLeave({});
+        told(ask("since", new Date().toISOString()));
+        heard.push(noticed("LIVE01"), noticed("NOSUCH"));
+        told({});
+        Sessions.rung = rungWas;
+        Sessions.wantsLeave(leftWas);
+        Sessions.wantsAgain = againWas;
+        expect("a session's ask is noticed where it went by the bell since the shell began, "
+            + "where the daemon says he put it off or he put it off here, and not where it "
+            + "stood before the shell or no session asks",
+            JSON.stringify(heard) === "[false,true,false,true,true,false]",
+            JSON.stringify(heard));
     }
 
     // What the bell keeps of asks is bounded: the names and raisings it

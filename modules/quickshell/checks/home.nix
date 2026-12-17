@@ -42,6 +42,7 @@ let
         property var parked: []
         property var wants: ({})
         readonly property var wantsKind: ({ answered: true })
+        property string wantsNoticed: ""
         function wakeToGo(resting, session) { return true; }
       '';
       "Words.qml" = singleton "Words.qml" ''
@@ -502,9 +503,10 @@ in
       ${said "first" "the person's done on a to-do of the session KTT752 was written at their side"}
       ${said "first" "the person's done on a to-do of the session KTT752 was kept by the to-do daemon"}
       ${said "first" "refused the person's put-off on a to-do of the session KTT752 as bad-act, which no"}
-      ${said "first" "serves 4 to-dos said on other machines, and For You draws 1 of them, 0 now and 1 later"}
+      ${said "first" "serves 5 to-dos said on other machines, and For You draws 1 of them, 0 now and 1 later"}
       ${said "first" "of the session KTT752, an end left unfinished, is held back from For You while"}
       ${said "first" "ask stood, is drawn in For You now with no notice of its own: the ask was that"}
+      ${said "first" "of the session REEF22, held back while that session's ask stood, is drawn in For"}
       ${said "first" "a to-do the session KTT752 said on another machine left For You with no word of"}
       ${ran "again"}
       ${said "again" "the person's put-off on a to-do of the session KTT752 was kept by the to-do daemon"}

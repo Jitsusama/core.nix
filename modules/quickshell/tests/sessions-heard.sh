@@ -141,8 +141,9 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # and rings no second time. And two about a start of its session's
 # harness: a new ask, which that start then says again for nothing, and
 # one worded the same that the same start raises after it. And one more
-# that rings before its session parks.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and fourteen piled" 18 \
+# that rings before its session parks. And the one, raised since the
+# shell began, that For You is told he has had.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and fifteen piled" 19 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -258,9 +259,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the thirty-three bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 34 "sessions: as it rang "
-heard "no window having the keys as it rang" 31 "sessions: as it rang no window had the keys"
+# Under the thirty-four bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 35 "sessions: as it rang "
+heard "no window having the keys as it rang" 32 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \
