@@ -12,7 +12,10 @@
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Local } from "../../../extensions/mesh-workflow/tools/local.ts";
-import { needRead } from "../../../extensions/mesh-workflow/tools/need.ts";
+import {
+	type NeedRead,
+	needRead,
+} from "../../../extensions/mesh-workflow/tools/need.ts";
 import type {
 	NeedStartAsked,
 	NeedStarted,
@@ -308,19 +311,20 @@ describe("a need lost past a cell at rest", () => {
 		...over,
 	});
 
-	/** What the need was answered beside `present`, routing answering `found`. */
-	async function answered(
+	/** The need as read beside `present`, routing answering `found`. */
+	function readBeside(
 		found: NeedRecord,
 		present: Presence[],
 		start: (asked: NeedStartAsked) => Promise<NeedStarted>,
-	): Promise<string> {
+		turned: readonly string[] = [],
+	): Promise<NeedRead> {
 		const at = {
 			peer: { session: "session-8XK2PQ", addresses: ["8XK2PQ"] },
 			presences: { all: () => [presence("8XK2PQ"), ...present] },
 			need: vi.fn().mockResolvedValue(found),
 			startForNeed: start,
 		} as unknown as Local;
-		const read = await needRead(
+		return needRead(
 			at,
 			{
 				to: "need",
@@ -329,9 +333,53 @@ describe("a need lost past a cell at rest", () => {
 				about: "tether",
 			},
 			AT,
+			turned.length > 0 ? { need: "8XK2PQ/1", passed: turned } : undefined,
 		);
+	}
+
+	/** What the need was answered beside `present`, routing answering `found`. */
+	async function answered(
+		found: NeedRecord,
+		present: Presence[],
+		start: (asked: NeedStartAsked) => Promise<NeedStarted>,
+	): Promise<string> {
+		const read = await readBeside(found, present, start);
 		return "refused" in read ? (read.refused.content[0]?.text ?? "") : "";
 	}
+
+	const parkedOnItsHypha = presence(RESTED, {
+		state: "parked",
+		quest: `QEST-20261110-${RESTED}`,
+	});
+	const toldOfIt = {
+		atRest: [{ address: RESTED, hypha: `QEST-20261110-${RESTED}` }],
+	};
+
+	it("tells a cell started once three live cells turned it away of the cell at rest too", async () => {
+		const start = vi.fn().mockResolvedValue(STARTED);
+
+		await readBeside(
+			lost({ ended: [RESTED] }),
+			[parkedOnItsHypha, presence(LIVE)],
+			start,
+			[LIVE, "W4S0N3", "K3M9PD"],
+		);
+
+		expect(start).toHaveBeenCalledWith(expect.objectContaining(toldOfIt));
+	});
+
+	it("says which cells at rest it passed on its way to a live one, for a caller that starts a cell beside that one", async () => {
+		const start = vi.fn().mockResolvedValue(STARTED);
+
+		const read = await readBeside(
+			lost({ fit: LIVE, path: [LIVE], by: ["tether"], ended: [RESTED] }),
+			[parkedOnItsHypha, presence(LIVE)],
+			start,
+		);
+
+		expect(read).toMatchObject({ to: LIVE, ...toldOfIt });
+		expect(start).not.toHaveBeenCalled();
+	});
 
 	it("starts a cell of its own where only cells passed by work on it", async () => {
 		const start = vi.fn().mockResolvedValue(STARTED);

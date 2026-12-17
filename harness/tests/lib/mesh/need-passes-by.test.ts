@@ -65,13 +65,32 @@ describe("the cells at rest among those present", () => {
 describe("the cells at rest a started cell is told", () => {
 	it("are each said once, by the first address passed, with the hypha its presence names", () => {
 		const present = [
-			{ addresses: ["PARKED", "0000BEEF"], quest: "QEST-20261110-PARKED" },
-			{ addresses: ["SEALED"] },
+			{
+				addresses: ["PARKED", "0000BEEF"],
+				quest: "QEST-20261110-PARKED",
+				state: "parked" as const,
+			},
+			{ addresses: ["SEALED"], state: "parked" as const },
 		];
 
 		expect(restedCells(["0000BEEF", "SEALED", "PARKED"], present)).toEqual([
 			{ address: "0000BEEF", hypha: "QEST-20261110-PARKED" },
 			{ address: "SEALED" },
+		]);
+	});
+
+	it("take no hypha from a live cell that answers to the same address", () => {
+		const present = [
+			{ addresses: ["PARKED"], quest: "QEST-20261201-LIVE00" },
+			{
+				addresses: ["0000BEEF", "PARKED"],
+				quest: "QEST-20261110-PARKED",
+				state: "parked" as const,
+			},
+		];
+
+		expect(restedCells(["PARKED", "0000BEEF"], present)).toEqual([
+			{ address: "PARKED", hypha: "QEST-20261110-PARKED" },
 		]);
 	});
 });

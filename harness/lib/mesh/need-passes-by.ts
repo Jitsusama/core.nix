@@ -82,14 +82,22 @@ export function atRest(
  * Each cell at rest among `passed`, once, with the hypha its presence
  * among `present` names: what a cell started past them is told
  * (need-start.ts), so it reads their record and wakes none of them.
+ * Only a presence that is itself at rest says a hypha, so a live cell
+ * that answers to the same address lends it none of its own.
  */
 export function restedCells(
 	passed: readonly string[],
-	present: readonly Pick<Presence, "addresses" | "quest">[],
+	present: readonly Pick<
+		Presence,
+		"addresses" | "quest" | "state" | "questInfo"
+	>[],
 ): RestedCell[] {
+	const resting = present.filter(
+		(one) => saysParked(one) || isSealedStatus(one.questInfo?.status),
+	);
 	const told = new Set<unknown>();
 	return passed.flatMap((address) => {
-		const cell = present.find((one) => one.addresses.includes(address));
+		const cell = resting.find((one) => one.addresses.includes(address));
 		if (told.has(cell ?? address)) return [];
 		told.add(cell ?? address);
 		return [
