@@ -283,7 +283,7 @@ describe("what a session is told of the sessions on its quest", () => {
 		const said = overlapSaid(QUEST, questStanding(self, [tern], []));
 
 		expect(said).toBe(
-			`Another live session is on this session's quest ${QUEST}: TERN0001 on tern. Sessions on one quest overlap until each has said what it holds of it, and this session has not. None of them has said what it holds. ${SETTLING_RULE}`,
+			`Another live session is on this session's hypha ${QUEST}: TERN0001 on tern. Sessions on one hypha overlap until each has said what it holds of it, and this session has not. None of them has said what it holds. ${SETTLING_RULE}`,
 		);
 	});
 
@@ -296,7 +296,7 @@ describe("what a session is told of the sessions on its quest", () => {
 		const said = overlapSaid(QUEST, questStanding(self, many, []));
 
 		expect(said).toContain(
-			`6 other live sessions are on this session's quest ${QUEST}: A0000001, B0000001, C0000001, D0000001 and 2 more.`,
+			`6 other live sessions are on this session's hypha ${QUEST}: A0000001, B0000001, C0000001, D0000001 and 2 more.`,
 		);
 	});
 
@@ -336,7 +336,7 @@ describe("what a session is told of the sessions on its quest", () => {
 		);
 
 		expect(said).toBe(
-			`Not settled on ${QUEST}: this session said it holds the whole of the quest, and so does TERN0001 on tern. ${SETTLING_RULE}`,
+			`Not settled on ${QUEST}: this session said it holds the whole of the hypha, and so does TERN0001 on tern. ${SETTLING_RULE}`,
 		);
 	});
 
