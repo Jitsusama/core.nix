@@ -256,9 +256,14 @@ impl FilesystemStatus {
                         // The two hours its fill is said again for
                         // run from the same failure: left at the
                         // first, a row unmeasured for seconds lost
-                        // its fill as one unmeasured for hours.
+                        // its fill as one unmeasured for hours. Only
+                        // where the beats' row says a fill still:
+                        // one a beat dropped as too old is no newer
+                        // for this failure, and dated anew it was
+                        // said again by the next beat to read.
                         (mine.since, mine.began) = (mine.last.wall, mine.last);
-                        if let Some(aside) = mine.aside.as_mut() {
+                        let says = beaten.fill_per_hour.is_some();
+                        if let Some(aside) = mine.aside.as_mut().filter(|_| says) {
                             aside.made = mine.since;
                         }
                     }

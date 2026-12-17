@@ -892,9 +892,15 @@ PanelWindow {
     // Those tiles whatever she does, sat too, where `bound` is null, and never null: her
     // puppy's first coming goes along the tops from the screen's edge (Joel, 2026-12-16
     // 19:24Z: "the puppy is not racing across the screen, he jumps up and down from the
-    // top"). A binding of its own, so it's worked out as a tile moves and not as she does.
-    readonly property var glass: Shown.glass(Paths.columns(tilesOf(space?.id), 0),
-        modelData?.width ?? 0)
+    // top"). A binding of its own, so it's worked out as a tile moves and not as she does;
+    // niri's windows change in place, so it's `Niri.revision` that says one did (as `seatedOn`
+    // reads it): without it these were the tiles of her workspace as she came to it, and a way
+    // by a window opened, moved or resized since was none (the first real pictures of it,
+    // 2026-12-17: a first coming dropped and a going sprang beside a top that reached the edge).
+    readonly property var glass: {
+        void Niri.revision;
+        return Shown.glass(Paths.columns(tilesOf(space?.id), 0), modelData?.width ?? 0);
+    }
     function binds(): void {
         const walks = moving === null;
         const said = !walks ? (movingTo === null ? null

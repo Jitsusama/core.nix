@@ -1291,6 +1291,46 @@ following where it said any. A worker socket takes no such line.
 line opening with the machine, or with `-o json` the answer in one
 line.
 
+What sessions use on another machine is asked the same way, by
+`{"UsesOn": {"machine", "sessions"}}`, 256 ids at most and each
+within 128 bytes, and answered `{"Uses": {session: uses}}`, each
+`uses` the object a list of the sessions says of a session of the
+node's own machine (`uses`, The Socket): `at` is by the clock of the
+machine that read it, and a rate is made of two answers with
+different `at` and the same `since`. An id the machine says no
+`uses` of is left out, which is not nought: one of no session
+there, of another machine's, of a session no hold of its own keeps
+or one a pi host runs, and every session of a Mac's. Named its own
+machine, the node answers from its own holds. Of another it asks
+that machine once over the link that reaches it now (`Uses`, A
+Link), waiting thirty seconds, and passes on what came back of the
+ids asked alone, whole or not at all: a time longer than 128 bytes
+or one a log line would escape, and an answer to anything else, each
+pass on nothing. Those figures are the word of the machine a link
+here reaches under that name, and nothing a node does goes by them.
+The node dials nothing for it, a machine whose link it let rest no
+more than one no link reaches, and keeps one such ask out to a
+machine at a time, apart from the asks how sessions stand, a second
+refused while it is. Nothing is asked of a machine but when an asker
+here asks, so a reader that draws these figures asks only while
+something shows them; and the machine asked keeps a reading five
+seconds, so asking oftener brings the same reading again. Every
+refusal is
+in words that open with the machine's name and end on what to do,
+and a reader tells them apart by how they go on after the name,
+words that stay as they are. After the name and a space:
+`is reached by no link here now`;
+`is being asked what sessions use there for another ask`;
+`is asked what` of more ids than an ask carries; and `answered`
+where it answered nothing that can be passed on, in time or at
+all, its own words following where it said any. Straight after
+the name: `'s link here is too old to carry an ask what sessions
+use` and `'s mycelium is too old to say what a session uses
+there` of a build from before this. The
+crate keeps them in `src/wire/uses.rs` alone, and a reader that
+matches them keeps a check that holds its copy to that file. A
+worker socket takes no such line, and no command asks it.
+
 `mycelium claims FOLDER --socket SOCKET` is such a reader, and removes
 nothing: it says which trees may go, and what removes one is the harness
 that cut it. A claim is a file of JSON in FOLDER whose name ends

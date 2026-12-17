@@ -14,8 +14,14 @@
  *   that named nobody, that record now names a cell as who asked
  *   for the work, and neither its log nor its node says the work may
  *   be theirs: it was then never theirs. On a worker machine nothing
- *   confirms the row is at their side, so the session is told so and
- *   is held on nobody, and nothing ends;
+ *   confirms the row is at their side until their machine's to-do
+ *   daemon says the word `laid` for it (lib/mesh/waiting-laid.ts):
+ *   unmarked, the
+ *   session is told so and is held on nobody, and nothing ends;
+ *   marked, it holds the session as a row at home does. And there a
+ *   record that names nobody, where nothing shows they asked for the
+ *   work, has no row written at all: the session is told to name who
+ *   asked, or to say what is open to the cell that started it;
  * - its remains go as one question to the cells live on its mission,
  *   three at most, and it waits on one answer: a cell takes them up,
  *   or says it should carry on, which the session then says here;
@@ -107,6 +113,15 @@ export interface OwnEnding {
 	 * names, as a clause ({@link theirsBy}); nothing where nothing does.
 	 */
 	mayBeTheirs(): Promise<string | undefined>;
+	/**
+	 * Whether nothing shows the person asked for work whose record
+	 * names nobody, so that no row is written for it: only on a worker
+	 * machine, where a row rang them over work a cell's need began, and
+	 * only where they wrote no line in its session and its node doesn't
+	 * say they asked its start or stood behind it, as the seal of such a
+	 * hypha reads it (quest-workflow's verbs/seal-asked.ts).
+	 */
+	showsNoAsk(): Promise<boolean>;
 	/** What it asks the person now, which leaves their list as it ends. */
 	readonly asks?: readonly PersonAsk[];
 	/** The folder of the machine's fallow record. */
@@ -119,12 +134,18 @@ export interface OwnEnding {
 	/** The one row the person has their say from. */
 	readonly row: {
 		/**
-		 * Whether a row laid here is known to stand where the person
-		 * reads it. Not on a worker machine, where it is written and said
-		 * in the session's presence and nothing confirms it is at their
-		 * side: such a row holds the session on nobody, and nothing ends.
+		 * Where the row stands at the person's side, as it is now. `laid`,
+		 * where it is known to stand where they read it: at home always,
+		 * and on a worker machine, where it is written and said in the
+		 * session's presence, only once their machine's to-do daemon has
+		 * said the word `laid` for the saying it was last written under
+		 * (lib/mesh/waiting-laid.ts). Until then it holds the session on
+		 * nobody and nothing ends: `awaited`, where the session was not
+		 * yet told the word has not come and the row is only not
+		 * confirmed yet; `asked`, once it was told so at the bound and
+		 * asked them by its own road.
 		 */
-		readonly confirmed: boolean;
+		readonly side: "laid" | "awaited" | "asked";
 		/**
 		 * Where the row laid at `since` stands at `now`: it waits, also
 		 * where the rows can't be read; the session was told within the
@@ -134,7 +155,7 @@ export interface OwnEnding {
 		state(since: number, now: number): "waits" | "settled" | "gone";
 		/**
 		 * Lay it, saying what is `undelivered`; whether it was written,
-		 * and what to tell. Written is kept only where it is `confirmed`.
+		 * and what to tell. Written is kept only where its side is `laid`.
 		 */
 		lay(
 			undelivered: string,
@@ -300,9 +321,12 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
  * that such a row held them, one for 75 minutes, on a line to the
  * person's steward, and no row stood at the person's side. Kept is
  * said only of what is confirmed there, so the session is told it is
- * held on nobody and given the road that is its own: an ask in its
- * reply. Nothing ends: an end would take its presence and the row with
- * it, and close what the person asked for with no say of theirs.
+ * held on nobody. Nothing ends: an end would take its presence and the
+ * row with it, and close what the person asked for with no say of
+ * theirs. What it does then is said after this, by whether it was
+ * told at the bound that the word `laid` has not come for the row: it
+ * rests, or it asks them by the road that is its own, an ask in its
+ * reply.
  *
  * The ask offers only what an answer to it can do today. Their say is
  * kept from their own answer to the row alone (wait.ts), so a word to
@@ -313,13 +337,38 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
 const UNCONFIRMED =
 	"Nothing confirms it is at the person's side, so this session is not held on it as if they were reading it; nothing ends either, since nothing of theirs is closed without their say, and their say is taken only from their own answer to the row.";
 
-/** What a session does about such a row as it is first written. */
-const UNCONFIRMED_ASK = `${UNCONFIRMED} Put it to them by this session's own road: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, offering that this session carry on or stay resting, and saying plainly that it cannot end on a word typed there: an end waits until the row can be answered at their side. Then end the turn and rest: call mesh_end again only once this session is told the row was answered or taken back, or with carryOn: true if they say to carry on, which takes its own row back.`;
+/**
+ * What a session does about such a row as it is first written: it
+ * rests, and writes no ask. Their machine's to-do daemon says `laid`
+ * for the row once it stands at their side, and an ask in the
+ * session's reply would then be a second row for one hold. Where the
+ * word has not come at the bound, the session is told to write the
+ * ask after all (lib/mesh/waiting-laid.ts).
+ */
+const UNLAID_FIRST = `${UNCONFIRMED} Their machine's to-do daemon says the word \`laid\` to this session once the row stands at their side, and the next call of mesh_end reads whether it has. Write no \`Needs you:\` line for it now: once the row stands at their side, such a line would be a second row for one hold. This session is told if the word has not come two minutes on. End the turn and rest: call mesh_end again once this session is told the row was answered or taken back, or with carryOn: true if it carries on, which takes its own row back.`;
 
 /**
- * What a session does about such a row at a later call. The ask it
- * wrote stands: said anew, in other words, it would be a second ask
- * and a second notice for one hold.
+ * What a session does about such a row at a later call, before it is
+ * told at the bound that the word `laid` has not come: the word may
+ * yet come, so it waits and asks nothing.
+ */
+const UNLAID_AWAITED = `${UNCONFIRMED} Their machine's to-do daemon has not said the word \`laid\` for this row, so it is not confirmed at their side yet. Write no \`Needs you:\` line for it now: this session is told if the word has not come two minutes after the row was written. Rest, and call mesh_end again only once this session is told the row was answered or taken back, or with carryOn: true if it carries on, which takes its own row back.`;
+
+/**
+ * What a session is told where its hypha's record names nobody and
+ * nothing shows the person asked for its work, on a worker machine:
+ * no row is written and nothing ends, as where such a hypha would be
+ * closed (quest-workflow's verbs/seal-asked.ts).
+ */
+const NAMES_NOBODY =
+	"Nothing ended, and no row is written: nothing shows who asked for this hypha's work. Its record names nobody, the person wrote nothing in this session, and its node doesn't say they asked its start, so nobody is rung. Where a cell asked for this work, write `asker: ADDRESS`, with that cell's address, in the front matter of the hypha's README with your edit tool, and call mesh_end again, which then goes by the cell's road. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.";
+
+/**
+ * What a session does about such a row at a later call, once it was
+ * told at the bound that the word `laid` has not come. The ask it
+ * wrote stands: said anew, in
+ * other words, it would be a second ask and a second notice for one
+ * hold.
  */
 const UNCONFIRMED_STANDS = `${UNCONFIRMED} The ask this session already wrote for it stands: end this reply on that \`Needs you:\` line word for word, never in other words. Only a session that never wrote one writes it, once: what is undelivered, what ending now would leave undone, the offer to carry on or stay resting, and that it cannot end on a word typed there. If they say to carry on, call mesh_end with carryOn: true, which takes its own row back; an end waits until the row can be answered at their side. Rest, and call mesh_end again only once this session is told the row was answered or taken back.`;
 
@@ -341,6 +390,15 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	if (laid === undefined && !hisSayFirst(own.reading, own.web.length)) {
 		return { had: false };
 	}
+	// A record that names nobody raises nothing where nothing shows they
+	// asked; a row laid before stays theirs to settle.
+	if (
+		laid === undefined &&
+		own.reading.asker.by === "nobody" &&
+		(await own.showsNoAsk())
+	) {
+		return { waits: NAMES_NOBODY };
+	}
 	let why =
 		"this hypha's record says the person asked for its work, and nothing it holds is known to have reached them, so they have their say first, once, from one row.";
 	if (laid !== undefined) {
@@ -359,9 +417,10 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 				theirs === undefined
 					? ""
 					: ` Its record names a cell as who asked for its work, but ${theirs}, so the work may be theirs and the row stays theirs to settle.`;
-			if (!own.row.confirmed) {
+			const { side } = own.row;
+			if (side !== "laid") {
 				return {
-					waits: `Nothing ended: the row written for the person's say is still unanswered.${held} ${UNCONFIRMED_STANDS}`,
+					waits: `Nothing ended: the row written for the person's say is still unanswered.${held} ${side === "awaited" ? UNLAID_AWAITED : UNCONFIRMED_STANDS}`,
 				};
 			}
 			return {
@@ -386,9 +445,9 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 			waits: `Nothing ended: the row for the person's say is laid, but that it is could not be kept on this machine, so a later call could not tell it from one never laid. ${row.said}`,
 		};
 	}
-	if (!own.row.confirmed) {
+	if (own.row.side !== "laid") {
 		return {
-			waits: `Nothing ended: the person has their say first. ${row.said} ${UNCONFIRMED_ASK}`,
+			waits: `Nothing ended: the person has their say first. ${row.said} ${UNLAID_FIRST}`,
 		};
 	}
 	return {
