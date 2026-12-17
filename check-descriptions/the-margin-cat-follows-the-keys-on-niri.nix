@@ -12,5 +12,6 @@
   it leans it toward the pointer's side until it goes, a pointer it walks back under leaves it
   sitting, and a click beside it reaches the window there; and with a letter lying, the puppy
   lays it beside her again after its first coming, her walk to another window, her climb up a
-  stack and down it and a move between workspaces, the shell logging no error of theirs
+  stack and down it and a move between workspaces, a second letter come as she walks lying
+  under the first from there on, the shell logging no error of theirs
 ''

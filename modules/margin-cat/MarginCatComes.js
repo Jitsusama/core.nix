@@ -184,3 +184,51 @@ function arrives(to, way, waited) {
     Object.assign(to.now, trial.now);
     return true;
 }
+
+// Stood with its bag on away from the bag's place, as it is once her seat
+// has moved along the top it stands on (Letters.onward), it trots there
+// along the top, never out behind an end and in again: turned about first
+// where that's behind it, and turned to her at the end where its way was
+// out from her, each turn through a step where there's the ground for
+// it (Mail.TURNED), so its trot is whole between them. It stands there a
+// moment, where the script may stop, so a seat that moves again as it
+// trots is followed from there, the bag on yet; and the letter it bears
+// in its jaws goes with it all the way.
+function follows(to) {
+    const before = to.steps.length;
+    const bears = to.now.held !== null;
+    const paced = Object.assign(Rounds.gaited(bears, to),
+        { starts: true, stops: true, slowdown: to.slow });
+    const trots = (out, how) => {
+        const steps = Trots.way(to.now.puppy.x, out, Object.assign({}, paced, how));
+        if (steps.length === 0) {
+            return;
+        }
+        Rounds.stood(to, out, steps[0].facing);
+        to.steps.push({ ms: Trots.lasts(steps), beat: "follows", way: steps, bears,
+            stands: Mail.copied(to.now), rest: false });
+    };
+    const { x, faces } = to.now.puppy;
+    const [, , off] = Mail.TURNED.away;
+    const [, , on] = Mail.TURNED.round;
+    if (faces > 0 ? x <= Mail.OVER - Mail.TURNS : x < Mail.OVER) {
+        const turned = Mail.OVER - x >= (faces < 0 ? on - off : Mail.TURNS + on);
+        if (faces < 0) {
+            Rounds.about(to, turned ? Mail.TURNED.away : Mail.TURNED.spot);
+        }
+        trots(Mail.OVER - Mail.TURNS - (turned ? on : 0),
+            { turned: turned && faces < 0, rounds: turned });
+        Rounds.about(to, turned ? Mail.TURNED.round : Mail.TURNED.spot);
+    } else if (x !== Mail.OVER || faces > 0) {
+        const turned = faces > 0 && x - off >= Mail.OVER;
+        if (faces > 0) {
+            Rounds.about(to, turned ? Mail.TURNED.away : Mail.TURNED.spot);
+        }
+        trots(Mail.OVER, { turned });
+    }
+    if (to.steps.length > before) {
+        Rounds.stood(to, Mail.OVER, -1);
+        Rests.halts(to, "hails", {});
+        to.steps[to.steps.length - 1].rest = true;
+    }
+}
