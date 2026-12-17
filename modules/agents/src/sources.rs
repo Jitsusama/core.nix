@@ -583,14 +583,7 @@ impl Inputs {
             .collect();
         let whole = self.answered.sessions;
         let unlisted = |address: &str| whole && !named.iter().any(|one| one == address);
-        let mut saying: HashMap<String, Vec<String>> = HashMap::new();
-        for (key, one) in self.sessions.records() {
-            let one = Session(one);
-            if one.presence().is_some() {
-                let said = saying.entry(capitals(one.address())).or_default();
-                said.push(key.to_owned());
-            }
-        }
+        let mut saying = listed_saying(&self.sessions);
         let asking: Vec<String> = made
             .iter()
             .filter_map(|record| record["address"].as_str())
@@ -1256,6 +1249,25 @@ fn near_listed(sessions: &Held) -> Vec<String> {
     let all = sessions.records().map(|(_, one)| Session(one));
     let live: Vec<Session<'_>> = all.filter(|one| ended_at(*one).is_none()).collect();
     wants::kept::listed_near(&live)
+}
+
+/// The sessions the node's listing has saying a presence under each
+/// address, each by its key in the listing, one that ended and is
+/// listed with its presence still among them: who asked what an
+/// address asks now (the keep's `said_by`), and whether another
+/// session than those is under it (its `begun`). Read apart from
+/// `keep_wants`, which stands at the length clippy lets a function
+/// run to.
+fn listed_saying(sessions: &Held) -> HashMap<String, Vec<String>> {
+    let mut saying: HashMap<String, Vec<String>> = HashMap::new();
+    for (key, one) in sessions.records() {
+        let one = Session(one);
+        if one.presence().is_some() {
+            let said = saying.entry(capitals(one.address())).or_default();
+            said.push(key.to_owned());
+        }
+    }
+    saying
 }
 
 /// Whether the session of a record says its end was chosen
