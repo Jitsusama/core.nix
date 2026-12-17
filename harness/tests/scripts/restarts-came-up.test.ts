@@ -73,13 +73,19 @@ it("counts a folder's starts for each harness and names those that failed", asyn
 });
 
 it("says the same as one line of data for a program", async () => {
-	const folder = logs({ "t_one.jsonl": [asking(0), mark(0)] });
+	const marked = logs({ "t_one.jsonl": [asking(0), mark(0)] });
+	const unmarked = logs({ "t_one.jsonl": [asking(0)] });
 
-	const [line] = await said(folder, "--json");
+	const [line] = await said(marked, "--json");
+	const [none] = await said(unmarked, "--json");
 
 	expect(JSON.parse(line ?? "")).toMatchObject({
 		logs: 1,
-		laid: [{ laid: "57b8dfe4", begun: 1, "came-up": 1, never: 0 }],
+		laid: [{ laid: "57b8dfe4", read: true, begun: 1, "came-up": 1, never: 0 }],
+		wrong: [],
+	});
+	expect(JSON.parse(none ?? "")).toMatchObject({
+		laid: [{ laid: "57b8dfe4", read: false, begun: 1 }],
 		wrong: [],
 	});
 });

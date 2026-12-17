@@ -17,8 +17,8 @@
  * one this account's sessions keep their logs in. It prints a line for
  * each harness, then each start that went wrong by its session and
  * time; with `--json` it prints both as one line of JSON, for a
- * program. A harness no pi wrote a mark on is said as not read: one
- * from before the mark writes none. Exits 2 where it was asked
+ * program. A harness no pi wrote a mark on is said as not read, and
+ * as `read` false in the data: one from before the mark writes none. Exits 2 where it was asked
  * wrongly, and 0 otherwise: starts that failed are a count, not a
  * failure of this program.
  */
@@ -52,7 +52,11 @@ export interface Counted {
 	readonly since: string;
 	/** How many logs were read. */
 	readonly logs: number;
-	readonly laid: readonly LaidCount[];
+	/**
+	 * Each harness's count, with whether it is `read`: where no pi that
+	 * came up on it wrote its mark, its other numbers say nothing.
+	 */
+	readonly laid: readonly (LaidCount & { readonly read: boolean })[];
 	/** Each start on a harness that is read that didn't come up on it. */
 	readonly wrong: readonly Wrong[];
 }
@@ -113,10 +117,11 @@ export async function countFolder(
 			if (Date.parse(restart.asked) >= since) all.push({ ...restart, session });
 		}
 	}
-	const laid = countByLaid(all);
-	const read = new Set(
-		laid.filter((one) => one["came-up"] > 0).map((one) => one.laid),
-	);
+	const laid = countByLaid(all).map((one) => ({
+		...one,
+		read: one["came-up"] > 0,
+	}));
+	const read = new Set(laid.filter((one) => one.read).map((one) => one.laid));
 	const wrong = all
 		.filter((one) => read.has(one.laid))
 		.filter((one) => one.became !== "came-up" && one.became !== "coming")
