@@ -30,7 +30,6 @@ use std::time::{Duration, Instant};
 use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
 
-use crate::address::capitals;
 use crate::file;
 use crate::served::PLACE;
 use crate::session::{Lives, Session};
@@ -38,7 +37,7 @@ use crate::windows::UNTOLD;
 
 mod branches;
 
-use branches::Branches;
+use branches::Cells;
 
 /// The kind it's served as.
 pub const KIND: &str = "arrangement";
@@ -159,12 +158,7 @@ pub fn now<'a>(
     paired: &[Value],
     desk: &Desk<'_>,
 ) -> Map<String, Value> {
-    let branches = Branches::of(quests);
-    let leaders: HashSet<String> = sessions
-        .clone()
-        .filter(|one| matches!(one.lives(), Lives::Running | Lives::Parked))
-        .filter_map(|one| branches.under(one.quest()).ok().flatten())
-        .collect();
+    let cells = Cells::of(sessions.clone(), quests);
     let windows: HashMap<&str, &str> = paired
         .iter()
         .filter_map(|one| Some((one["address"].as_str()?, one["window"].as_str()?)))
@@ -182,19 +176,10 @@ pub fn now<'a>(
                     .contains(one.address())
                     .then(|| (id.to_owned(), unplaced()));
             };
-            let leads = one
-                .addresses()
-                .any(|address| leaders.contains(&capitals(address)));
             let Some(mut place) = desk.at(window, Map::new()) else {
                 return Some((id.to_owned(), unplaced()));
             };
-            place.insert("leads".into(), json!(leads));
-            // The cell its hypha branches from, so Reopen Them All puts it
-            // back on that one's workspace whatever number the workspace
-            // has after a boot (Sessions.qml's opensOn, Places.js's homeOf).
-            if let Some(under) = branches.under_or_said(one.quest()) {
-                place.insert("under".into(), json!(under));
-            }
+            cells.said_in(one, &mut place);
             Some((id.to_owned(), Value::Object(place)))
         })
         .collect()

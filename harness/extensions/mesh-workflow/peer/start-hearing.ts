@@ -55,6 +55,7 @@ export function hearAfresh(
 	// A peer reads afresh: what another session took is not this one's,
 	// and what this one handed over before a reload its entries say.
 	m.seen.clear();
+	m.stuck.started();
 	m.left.clear();
 	for (const id of handedIn(branch)) m.seen.add(id);
 	// Watching before looking, so what lands between the two is heard

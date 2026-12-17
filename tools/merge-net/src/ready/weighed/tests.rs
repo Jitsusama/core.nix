@@ -739,6 +739,22 @@ fn a_weighing_heard_through_a_landing_builds_what_it_lacked_and_is_kept_as_it_wa
 }
 
 #[test]
+fn a_line_that_couldnt_be_kept_is_named_as_the_kind_it_was() {
+    assert_eq!(
+        ["weighing", "pass", "yes", "met-folder", "met-join"].map(kept_as),
+        [
+            "a weighing heard through what main moved",
+            "a weighing heard through what main moved",
+            "a yes that stood past a move of main",
+            "a move of main that met the harness's gate",
+            "a move of main that met the harness's gate",
+        ],
+        "a yes that stood, or a move that met the harness's gate, is named as a \
+         weighing heard through where its line couldn't be kept"
+    );
+}
+
+#[test]
 fn each_weighing_heard_through_a_landing_is_a_line_that_can_be_counted() {
     let root = scratch("through");
     heard_through(&root, ("0123", "b2"), ("a1", "weighing"), "m, n", 1000);

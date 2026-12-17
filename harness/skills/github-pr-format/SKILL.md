@@ -469,7 +469,7 @@ numbers.
 Every PR must have an assignee. `review_offer propose` takes
 `assignees` when it opens the change, and `review_offer edit` sets
 them afterwards. The backends name people differently (GitHub by
-login, Meteorite by email), so `@me` is a `gh` convenience rather
+login, some others by email), so `@me` is a `gh` convenience rather
 than something to send through the tool. Through the CLI, run
 `gh pr edit NUMBER --add-assignee @me` straight after
 `gh pr create`.

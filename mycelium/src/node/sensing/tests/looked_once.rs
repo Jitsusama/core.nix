@@ -12,7 +12,7 @@ use super::*;
 
 /// The pi that owns the session these cases look at, by its id and
 /// when it started.
-const PI: (i32, u64) = (58, 500);
+pub(super) const PI: (i32, u64) = (58, 500);
 
 /// A node looking at `dir`, where the pi [`PI`] owns the session
 /// `aaaaaa` and began in no fence, with its table of open units.
@@ -59,7 +59,7 @@ async fn a_session_at_rest_that_says_nothing_new_is_not_looked_below_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, open) = looking(dir.path());
     let tern = format!("{TERN}/12");
-    says(&shared, Some("idle"), &[&tern]);
+    says(&shared, Some("listening"), &[&tern]);
     shared.gather_senses_once(&open).await;
     assert_eq!(seen_in(&shared), Kind::None, "it shows no fence");
 
@@ -72,12 +72,63 @@ async fn a_session_at_rest_that_says_nothing_new_is_not_looked_below_again() {
     );
 
     let (twelve, seven) = (tern.as_str(), format!("{TERN}/7"));
-    says(&shared, Some("idle"), &[twelve, &seven]);
+    says(&shared, Some("listening"), &[twelve, &seven]);
     shared.gather_senses_once(&open).await;
     assert_eq!(
         seen_in(&shared),
         Kind::Fence,
         "the first look after its presence moved looks below it again"
+    );
+}
+
+/// Looks twice at the session `aaaaaa` while its presence says it
+/// is in `state`, a fenced command showing below its pi between the
+/// two, and tells the strictest fence the node then saw it in: none
+/// where the second look answered it as it was looked at.
+async fn seen_at_the_look_after(state: &str) -> Kind {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, open) = looking(dir.path());
+    let tern = format!("{TERN}/12");
+    says(&shared, Some(state), &[&tern]);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(seen_in(&shared), Kind::None, "it shows no fence");
+
+    fences_a_command(dir.path());
+    shared.gather_senses_once(&open).await;
+    seen_in(&shared)
+}
+
+// A pi between runs says it is listening: that is the word of a
+// session at rest on every machine, and the one the look keeps most
+// of its sessions by.
+#[tokio::test]
+async fn a_session_that_says_it_listens_rests() {
+    assert_eq!(
+        seen_at_the_look_after("listening").await,
+        Kind::None,
+        "it listens and said nothing new, so it is answered as it was looked at"
+    );
+}
+
+// A pi between runs with something standing for its person says it
+// is waiting: it runs nothing while it waits.
+#[tokio::test]
+async fn a_session_that_says_it_waits_rests() {
+    assert_eq!(
+        seen_at_the_look_after("waiting").await,
+        Kind::None,
+        "it waits and said nothing new, so it is answered as it was looked at"
+    );
+}
+
+// A pi its person paused says so, and one paused in no run runs
+// nothing until the pause is lifted, which its presence then says.
+#[tokio::test]
+async fn a_session_that_says_it_is_paused_rests() {
+    assert_eq!(
+        seen_at_the_look_after("paused").await,
+        Kind::None,
+        "it is paused and said nothing new, so it is answered as it was looked at"
     );
 }
 
@@ -89,7 +140,7 @@ async fn a_session_answered_as_it_was_looked_at_senses_as_it_did() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, open) = looking(dir.path());
     let skiff = format!("{SKIFF}/3");
-    says(&shared, Some("idle"), &[&skiff]);
+    says(&shared, Some("listening"), &[&skiff]);
     shared.gather_senses_once(&open).await;
     let held = [format!("wanted:{skiff}")];
     assert_eq!(

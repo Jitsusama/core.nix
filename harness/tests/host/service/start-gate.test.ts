@@ -147,4 +147,47 @@ describe("a start gate", () => {
 			"r1",
 		]);
 	});
+
+	it("lets one through at a time while its machine is short of memory, and as many as it holds once it isn't", async () => {
+		let short = true;
+		const gate = startGate(2, () => short);
+		const { order, backs } = settling({
+			a: gate.turn(ask(false)),
+			b: gate.turn(ask(false)),
+			c: gate.turn(ask(false)),
+			d: gate.turn(ask(false)),
+		});
+		await flushed();
+		expect(order, "short, the first alone").toEqual(["a"]);
+		backs.a?.();
+		await flushed();
+		expect(order, "short still, the next alone").toEqual(["a", "b"]);
+		short = false;
+		backs.b?.();
+		await flushed();
+		expect(order, "no longer short, two at once, none dropped").toEqual([
+			"a",
+			"b",
+			"c",
+			"d",
+		]);
+	});
+
+	it("lets no second through as its machine runs short while two run", async () => {
+		let short = false;
+		const gate = startGate(2, () => short);
+		const { order, backs } = settling({
+			a: gate.turn(ask(false)),
+			b: gate.turn(ask(false)),
+			c: gate.turn(ask(false)),
+		});
+		await flushed();
+		short = true;
+		backs.a?.();
+		await flushed();
+		expect(order, "one still runs, so the third waits").toEqual(["a", "b"]);
+		backs.b?.();
+		await flushed();
+		expect(order).toEqual(["a", "b", "c"]);
+	});
 });

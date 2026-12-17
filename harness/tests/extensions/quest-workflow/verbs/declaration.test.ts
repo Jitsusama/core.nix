@@ -41,6 +41,16 @@ describe("the quest tool's declaration", () => {
 		);
 	});
 
+	// A cell that read the declaration to add a section to a README read
+	// only «the heading to replace or add», gave a heading of its own and
+	// learned the four a README gains by being refused, on 17 December
+	// 2026.
+	it("says which headings a README gains", () => {
+		expect(said("title")).toContain(
+			"a README adds only Milestones, Spirit, Outcomes, Context.",
+		);
+	});
+
 	it("says what a spawn, a forced release and a conclude risk", () => {
 		expect(said("command")).toContain("past every guard");
 		expect(said("force")).toContain(

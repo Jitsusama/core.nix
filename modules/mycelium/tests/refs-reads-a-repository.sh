@@ -2,8 +2,10 @@
 # Holds the program a machine's refs reader is told for a word to
 # reading that word's repository with the real git: a repository made
 # here, at the path the machine named for it, is said with the commit
-# its main branch holds. And it is told to read half a round short of
-# its minute.
+# its main branch holds, a branch asked by its name with that branch's,
+# a ref kept beside the branches with its own, and a named branch the
+# repository doesn't hold with no commit. And it is told to read half a
+# round short of its minute.
 #
 # Usage: tests/refs-reads-a-repository.sh EXECSTART
 #
@@ -24,8 +26,14 @@ export HOME
 git init -q -b main work
 git -C work -c user.name=someone -c user.email=someone@git.example \
 	commit -q --allow-empty -m first
-git clone -q --bare work library.git
 head=$(git -C work rev-parse HEAD)
+git -C work checkout -q -b someone/a-branch
+git -C work -c user.name=someone -c user.email=someone@git.example \
+	commit -q --allow-empty -m second
+branch=$(git -C work rev-parse HEAD)
+git -C work update-ref refs/judged/main "$head"
+git clone -q --bare work library.git
+git -C library.git fetch -q ../work refs/judged/main:refs/judged/main
 
 read -ra words <<<"$reader"
 told=""
@@ -45,3 +53,16 @@ said=$(echo '{"unit":"refs/library/main","fields":{}}' |
 want=$(jq -cn --arg head "$head" \
 	'{unit: "refs/library/main", fields: {head: $head}}')
 [[ $said == "$want" ]] || fail "the word's program said: $said"
+
+# A branch by its name, one the repository doesn't hold and a ref beside
+# the branches, read by git's own matching of each ref's whole name.
+said=$(printf '{"unit":"refs/library/%s","fields":{}}\n' \
+	heads/someone/a-branch heads/a-branch heads/someone judged/main |
+	STATE_DIRECTORY=$PWD/state "$program" read)
+none=0000000000000000000000000000000000000000
+want=$(jq -cn --arg branch "$branch" --arg none "$none" --arg head "$head" '
+	{unit: "refs/library/heads/someone/a-branch", fields: {head: $branch}},
+	{unit: "refs/library/heads/a-branch", fields: {head: $none}},
+	{unit: "refs/library/heads/someone", fields: {head: $none}},
+	{unit: "refs/library/judged/main", fields: {head: $head}}')
+[[ $said == "$want" ]] || fail "asked for a named branch, the word's program said: $said"

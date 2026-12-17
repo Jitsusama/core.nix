@@ -55,7 +55,8 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   names at the stamp found by the next whole listing, is counted, and
   the log says the first, the tenth and each ten times as many. Looks
   beside each other are numbered, and the later look's word of a file
-  stands. Its cases are in `tests/moved.rs`.
+  stands; a look by name looks too at the files a look under way
+  beside it took. Its cases are in `tests/moved.rs`.
 - `plain.rs`: the plain files of a folder that are read by their
   path, and the names a folder holds: how a file is opened, and what
   each file and each folder last held, kept between asks by its

@@ -192,6 +192,7 @@ STANDS = [
     "presence.unreachableSince",
     "returning",
     "presence.worksOn",
+    "presence.began",
     "address",
 ]
 # The one cell whose session's log is on another machine, where a reader the

@@ -174,21 +174,23 @@ pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), St
     judged.map_err(|why| why.unwrap_or_else(unlisted))
 }
 
-/// Whether origin's main moved, from `at` to `is` in the repository
-/// at `repo`, a path the list `is` keeps names: none where it keeps
-/// no list or its list names no path, since the list's own move is
-/// one of the harness's folder, asked beside this (`met.rs`).
-pub(super) fn moved_a_judge(repo: &Path, at: &str, is: &str) -> Result<bool, String> {
+/// The first path origin's main moved, from `at` to `is` in the
+/// repository at `repo`, that the list `is` keeps names: none where
+/// it keeps no list or its list names no path, since the list's own
+/// move is one of the harness's folder, asked beside this (`met.rs`).
+pub(super) fn moved_a_judge(repo: &Path, at: &str, is: &str) -> Result<Option<String>, String> {
     let Some(list) = merged::kept_at(repo, is, LIST)? else {
-        return Ok(false);
+        return Ok(None);
     };
     let text = crate::said_at(repo, &["cat-file", "blob", &list])?;
     let globs: Vec<String> = listed(&text).into_iter().map(as_glob).collect();
     // Asked of no path, git would name every file main moved.
     if globs.is_empty() {
-        return Ok(false);
+        return Ok(None);
     }
-    Ok(!differing(repo, (at, is), globs.into_iter())?.is_empty())
+    Ok(differing(repo, (at, is), globs.into_iter())?
+        .into_iter()
+        .next())
 }
 
 /// How a pass over `based`, a base whose `harness` main no longer has,

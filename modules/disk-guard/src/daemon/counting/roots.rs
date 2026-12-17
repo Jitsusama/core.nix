@@ -28,8 +28,8 @@ impl<'a> Roots<'a> {
 
     /// How many roots are on no disk, or are links, where a count
     /// reads, as `lost` has it: each may be all there is of a disk
-    /// to count. On a disk of another kind neither is, as the roots
-    /// a machine declares for folders it never made are.
+    /// to count. Where no count reads neither is, as the roots a
+    /// machine declares for folders it never made are.
     pub(super) fn lost(&self, lost: &Lost) -> usize {
         let unplaced = self.linked.iter().chain(&self.absent);
         unplaced.filter(|root| lost(root)).count()
@@ -64,6 +64,12 @@ pub(super) fn roots<'a>(classes: &'a BTreeMap<String, Class>, placing: &Placing)
         }
     }
     found
+}
+
+/// Whether `root` lies where this machine's count reads, a night
+/// that `walks` reading a disk of another kind too.
+pub(super) fn reads_there(root: &Path, walks: bool) -> bool {
+    crate::linux::lies_where_counted(root, Path::new(crate::linux::BTRFS_SYSFS), walks)
 }
 
 /// The first of the roots `placed` to count a disk through next:

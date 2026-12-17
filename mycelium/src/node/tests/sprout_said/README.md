@@ -23,8 +23,11 @@ each a module of it:
   a sprout that names none or has its word dropped, and the word
   beside who asked for one whose surface was proved. And the one
   word `command`, which the `mycelium sprout` command says: said
-  proved of the person's own process in whatever unit and program
-  it runs, on a machine that declares nothing as proving a surface
-  and where the kernel names no unit; kept on its start's line
-  beside who asked; and dropped of a process that took the asker's
-  number, of an agent's process and where nothing names the asker.
+  proved of the person's own process in a terminal's unit and in a
+  service the machine declares, whatever program it runs, on a
+  machine that declares nothing as proving a surface and where the
+  kernel names no unit; kept on its start's line beside who asked;
+  and dropped of a process that took the asker's number, of an
+  agent's process, where nothing names the asker, and of a process
+  in a service a command started, its unit named and nothing of it
+  kept on the start's line.
