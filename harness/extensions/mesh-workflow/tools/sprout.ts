@@ -13,8 +13,13 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
 import { STRICT, sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
+	modelsNamedIn,
+	type NamedModel,
+} from "../../../lib/internal/session/asked-models.ts";
+import {
 	handsOn,
 	personBehind,
+	personsTypedLines,
 } from "../../../lib/internal/session/person-behind.ts";
 import { mintedAt } from "../../../lib/internal/void-line/minted.ts";
 import type { NodeStarted } from "../../../lib/mesh/node.ts";
@@ -69,6 +74,15 @@ export interface Seat {
 	 */
 	readonly behind?: true;
 	/**
+	 * The models the person named in lines they typed to the session,
+	 * of those it can run, each with when they typed it
+	 * (lib/internal/session/asked-models.ts): read from its log as the
+	 * call is made, never from the call. A naming its own starter said
+	 * to it is no line of theirs here, so it goes one start and no
+	 * further, and a strict session says none.
+	 */
+	readonly personsModel?: readonly NamedModel[];
+	/**
 	 * The session runs strict, so each start it makes says nothing of
 	 * who is behind it, whatever else its seat says, and the answer
 	 * says so: its model reads the tool's promise as any session's
@@ -84,19 +98,39 @@ export interface Seat {
 	readonly mints?: () => string;
 }
 
+/** What of a session a seat is read from: its log, and its models where it has them. */
+type Sitting = Pick<ExtensionContext, "sessionManager"> &
+	Partial<Pick<ExtensionContext, "model" | "modelRegistry">>;
+
+/** A model as a fleet or a round names one: its provider, then its id. */
+const written = (model: { provider: string; id: string }): string =>
+	`${model.provider}/${model.id}`;
+
+/**
+ * The models the person named in the lines of theirs `session`'s log
+ * holds, of those it can run, beside the one it runs on.
+ */
+function namedTo(session: Sitting): NamedModel[] {
+	const known = session.modelRegistry?.getAvailable().map(written) ?? [];
+	if (known.length === 0) return [];
+	return modelsNamedIn(
+		personsTypedLines(session.sessionManager.getEntries()),
+		known,
+		session.model ? written(session.model) : undefined,
+	);
+}
+
 /**
  * Where `session` sits as it makes the tool call `call`: whether it
- * reaches its node through the worker socket, and whether the person
- * is behind it, each read as the call is made, and the name its
+ * reaches its node through the worker socket, whether the person is
+ * behind it and which models they named to it, each read as the
+ * call is made, and the name its
  * start goes under, drawn from the call's own id so the same call
  * made twice joins the start it began. It mints a hypha's id as the
  * void's line does, dated in UTC, which is the only one the session
  * started makes its hypha under (quest/sessions/seeded-id.ts).
  */
-export async function seatOf(
-	session: Pick<ExtensionContext, "sessionManager">,
-	call: string,
-): Promise<Seat> {
+export async function seatOf(session: Sitting, call: string): Promise<Seat> {
 	const worker = workerSocket() !== undefined;
 	const name = (again = "") =>
 		callsName(session.sessionManager.getSessionId(), `${call}${again}`);
@@ -106,7 +140,9 @@ export async function seatOf(
 		branch: session.sessionManager.getEntries(),
 	});
 	const said = handsOn(behind) ? { behind: true as const } : {};
-	return { worker, name, mints, ...said };
+	const models = namedTo(session);
+	const named = models.length > 0 ? { personsModel: models } : {};
+	return { worker, name, mints, ...said, ...named };
 }
 
 /** A person's own machine, whose sessions ask the node itself. */
@@ -144,7 +180,7 @@ export function sproutTool(strict = sandboxName() === STRICT) {
 /** What the tool says of itself and takes. */
 const SPROUT_SAYS = {
 	description:
-		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level hypha, which records that it split from this cell; or it joins a live hypha already holding the work beside whoever works there, which doesn't. It takes no hypha to work on: for a session on a hypha that already exists, use hypha inoculate with that hypha's id and a machine or needs, which shares the hypha with that machine before the session starts. From a cloud room, where hypha inoculate starts nothing, sprout all the same and name the hypha in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this hypha's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it. The answer says the address the new session will stand as, or that none is known yet. Where the node sends it, a finding follows once that session stands, opening with the address it stands as. A start the person asked for is told to them with its address in the first reply that reads one.",
+		"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level hypha, which records that it split from this cell; or it joins a live hypha already holding the work beside whoever works there, which doesn't. It takes no hypha to work on: for a session on a hypha that already exists, use hypha inoculate with that hypha's id and a machine or needs, which shares the hypha with that machine before the session starts. From a cloud room, where hypha inoculate starts nothing, sprout all the same and name the hypha in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. A model the person named in a line they typed to this session goes with the start as well, with when they typed it: the tool reads it from this session's log, never from this call, and the session it starts may then name that model for a fleet or a review round as this one may, where its node says a person is behind its start. That goes one start and no further too, a strict session's start says none, and the answer says where this machine's mycelium or its node takes none. Use it by your own judgement, asking nobody, when the work in hand holds a piece with an outcome of its own that is not this hypha's, as when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it. The answer says the address the new session will stand as, or that none is known yet. Where the node sends it, a finding follows once that session stands, opening with the address it stands as. A start the person asked for is told to them with its address in the first reply that reads one.",
 	parameters: Type.Object({
 		words: Type.String({
 			description:
@@ -214,6 +250,9 @@ export async function sproutFrom(
 		once: name,
 		...(seat.worker ? { worker: true } : {}),
 		...(seat.behind && !seat.strict ? { behind: true } : {}),
+		...(seat.personsModel?.length && !seat.strict
+			? { personsModel: seat.personsModel }
+			: {}),
 		...(params.fence === "strict" ? { fence: "strict" } : {}),
 		...(madeAs ? { madeAs } : {}),
 	};
@@ -255,7 +294,10 @@ export async function sproutFrom(
 	// holds the session it started.
 	const whole = (said: Answer): Answer => {
 		if (seat.strict) return saying(said, STRICT_UNSAID);
-		return answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
+		const behind = answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
+		return answered.personsModelUnsaid
+			? saying(behind, PERSONS_MODEL_UNSAID)
+			: behind;
 	};
 	const asked = params.fence === "strict";
 	// The id's tag is the cell's address only where the id went with
@@ -324,6 +366,10 @@ const STRICT_UNSAID =
 /** What a start says whose word that the person is behind its asker went nowhere. */
 const BEHIND_UNSAID =
 	"This machine's mycelium or its node is from before a start could say the person is behind the session that asks, so that went unsaid: the session this starts posts in their name only where their list allows, and what it would post past that it tells this session, to post from here.";
+
+/** What a start says whose list of the models the person named went nowhere. */
+const PERSONS_MODEL_UNSAID =
+	"This machine's mycelium or its node is from before a start could say a model the person named, so a model the person named to this session went unsaid: the session this starts runs its fleets and review rounds on its usual model, unless they name another to it there.";
 
 /** What tells the name of a call's second ask, as plain work, from its first. */
 const PLAIN = "\nplain";

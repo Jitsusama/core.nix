@@ -1,7 +1,8 @@
 /**
  * The words a sprout is asked once more without, and what its answer
- * says of each that never left: what a session says of its person,
- * and the id it minted for the hypha the start's session makes.
+ * says of each that never left: what a session says of its person
+ * and of the models they named to it, and the id it minted for the
+ * hypha the start's session makes.
  *
  * Each is left out at one of two places. This machine's mycelium
  * refuses a flag it is from before, in its parser and so before any
@@ -27,6 +28,12 @@ export interface LeftOut {
 	 * address its cell stands as.
 	 */
 	readonly madeAsUnsaid?: true;
+	/**
+	 * The models the person named to its asker, since this machine's
+	 * mycelium or its node takes none: the session it starts is told
+	 * of none, and names another model only where they name it there.
+	 */
+	readonly personsModelUnsaid?: true;
 }
 
 /** The flag mycelium takes the id a start's hypha is made under by. */
@@ -89,6 +96,12 @@ export const ASKED_WITHOUT = [
 		left: "madeAsUnsaid",
 		node: /^mycelium sprout: the node here is from before a sprout said the id its hypha is made under, /mu,
 	},
+	{
+		key: "personsModel",
+		flag: "--persons-model",
+		left: "personsModelUnsaid",
+		node: /^mycelium sprout: the node here is from before a sprout said which models the person named, /mu,
+	},
 ] as const;
 
 /**
@@ -98,7 +111,11 @@ export const ASKED_WITHOUT = [
  * never left out, whatever a line says.
  */
 export function leftByNode(
-	asked: { readonly behind?: true; readonly madeAs?: string },
+	asked: {
+		readonly behind?: true;
+		readonly madeAs?: string;
+		readonly personsModel?: readonly unknown[];
+	},
 	stderr: string,
 ): LeftOut {
 	const left: { -readonly [Key in keyof LeftOut]: true } = {};
