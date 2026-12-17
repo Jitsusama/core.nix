@@ -159,7 +159,7 @@ impl Exchange {
 
     /// Whether a look made at the time `at` may rest: the last whole
     /// look stood and said nothing, nothing was heard since, nothing
-    /// waits ([`Self::awaits`]), no ledger of this process is held
+    /// waits ([`Self::awaits`]), no ledger this link minds is held
     /// back unwritten, the watch of the quests' files is quiet
     /// ([`super::super::watch::Watch::quiet`]), this node's links
     /// reach the machines they did, and the table tells of nothing
@@ -169,7 +169,8 @@ impl Exchange {
         let Some(stood) = self.rest.stood else {
             return false;
         };
-        if self.rest.stirred || self.awaits(at) || self.places.ledgers().any_unwritten() {
+        let minded = |id: &str| self.minds(&What::Ledger(id.to_owned()));
+        if self.rest.stirred || self.awaits(at) || self.places.ledgers().any_unwritten(minded) {
             return false;
         }
         let linked = self.linked.as_ref().map(|linked| linked());
