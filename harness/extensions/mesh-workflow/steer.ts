@@ -18,6 +18,7 @@ import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import type { Earlier } from "../../lib/internal/session/askings.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
+import { UNTOLD } from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	HOME_ASK_WANT,
@@ -410,11 +411,16 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * asked again or asked something else, and words written to what it
  * asked before are still theirs to it (askings.ts). A pick, and
  * anyone else's words, are taken by nothing as before.
+ *
+ * An ask that read the answer and could tell its session nothing of
+ * it stands as it was (`lib/internal/session/took.ts`): the answer
+ * is not taken, and `tell` is given the why their list says, since
+ * what it answers still waits.
  */
 export function answerSteered(
 	steer: Steer,
 	session: string | undefined,
-	tell: (text: string) => void,
+	tell: (text: string, onTheirList?: string) => void,
 	line?: (words: string, to?: Earlier) => void,
 	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
 ): boolean {
@@ -430,9 +436,24 @@ export function answerSteered(
 	const words = took === LINE || to !== undefined ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
-	if (!taken) tell(ANSWER_GONE);
+	if (took === UNTOLD) tell(HELD_UNTOLD, ANSWER_UNTOLD);
+	else if (!taken) tell(ANSWER_GONE);
 	return taken;
 }
+
+/**
+ * What the window says of an answer its ask read and could tell the
+ * session nothing of: the ask stands as it was.
+ */
+export const HELD_UNTOLD =
+	"An answer from outside this window came for something this session holds for the person's word before it could be told of an answer, so nothing was answered and it still waits.";
+
+/**
+ * Why such an answer's talk says it failed: what it answers still
+ * stands, and the person's list must not say it was taken.
+ */
+export const ANSWER_UNTOLD =
+	"this session could not yet be told of an answer to what it holds for the person's word, so nothing took the answer: it still waits, so answer it again in a moment";
 
 /** What the window says of an answer that came for a look now gone. */
 export const LOOK_GONE =

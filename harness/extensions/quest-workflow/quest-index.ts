@@ -38,7 +38,7 @@
  * one again only when it changed.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { currentBootToken } from "../../lib/internal/boot-token.ts";
@@ -51,6 +51,7 @@ import {
 	askTakenUp,
 	type LeftBehind,
 	leftBehind,
+	marksIn,
 	type TakenUp,
 } from "../../lib/internal/quest/discovery/left-behind.ts";
 import { extractSectionParagraph } from "../../lib/internal/quest/documents/quest-doc.ts";
@@ -187,7 +188,8 @@ let again = false;
  * written leaves the last one standing: no quest action waits on it or
  * fails for it. Each pass asks the node once which quests it took up
  * from worker machines, so the open list says which of them were left
- * behind.
+ * behind; a pass the node gives no answer to keeps the marks the list
+ * holds, since another session's pass may have been answered.
  */
 export function keepDesktopListsCurrent(
 	questsRoot: string,
@@ -227,6 +229,7 @@ export function keepDesktopListsCurrent(
 						lastQuests(records),
 						(session) => presences.of(session)?.at,
 						taken,
+						taken ? undefined : marksHeld(),
 					),
 				});
 				writeWhenChanged(endedQuestsPath(), {
@@ -247,6 +250,16 @@ export function keepDesktopListsCurrent(
 	return running;
 }
 
+/** The marks the written open list holds, or none where it can't be read. */
+function marksHeld(): ReadonlyMap<string, LeftBehind> {
+	try {
+		return marksIn(JSON.parse(readFileSync(questIndexPath(), "utf8")));
+	} catch {
+		// No list yet, or one cut short: nothing is carried.
+		return new Map();
+	}
+}
+
 /**
  * Every open quest in tree order, parents before children and siblings
  * by rank, given what is known of their sessions.
@@ -262,6 +275,11 @@ export function questsIn(
 	presentAt: (sessionId: string) => string | undefined = () => undefined,
 	/** What the node says of the quests it took up from worker machines. */
 	taken?: TakenUp,
+	/**
+	 * The marks the list held, for a pass the node gave no answer to: each
+	 * stands, except on a quest a session runs on here.
+	 */
+	held?: ReadonlyMap<string, LeftBehind>,
 ): QuestIndexEntry[] {
 	const found: QuestIndexEntry[] = [];
 	const seen = new Set<string>();
@@ -307,7 +325,11 @@ export function questsIn(
 						: lastLive;
 				const resume = reopened && { ...reopened, ...(at ? { at } : {}) };
 				const swarm = fm.aliases.find((alias) => alias.type === "swarm")?.value;
-				const left = leftBehind(taken, id);
+				const left = taken
+					? leftBehind(taken, id)
+					: running.length === 0
+						? held?.get(id)
+						: undefined;
 				found.push({
 					id,
 					address: questAddress(id),

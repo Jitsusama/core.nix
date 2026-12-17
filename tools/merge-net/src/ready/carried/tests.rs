@@ -6,6 +6,7 @@ use std::process::Command;
 
 use super::*;
 
+mod before;
 mod parted;
 mod stood;
 
@@ -110,7 +111,7 @@ fn what_nix_doesnt_say_plainly_carries_nothing() {
     let two = &["vm-a", "vm-b"][..];
     let both = r#"echo '["/nix/store/a-vm-a.drv","/nix/store/b-vm-b.drv"]'"#;
     assert_eq!(
-        drvs(&stand_in(both), "/a", "c1", two),
+        drvs(&stand_in(both), ("/a", "c1"), two, OR),
         Ok(vec![
             "/nix/store/a-vm-a.drv".to_owned(),
             "/nix/store/b-vm-b.drv".to_owned()
@@ -189,7 +190,7 @@ fn what_nix_doesnt_say_plainly_carries_nothing() {
     // made again: of any other, main taken in is the cure.
     let again = ["stopped", "killed-late", "unrun", "killed"];
     for (name, script, tests, why) in unsaid {
-        let said = drvs(&stand_in(script), "/a", "c1", tests);
+        let said = drvs(&stand_in(script), ("/a", "c1"), tests, OR);
         assert!(
             said.as_ref().is_err_and(|said| said.why.contains(why)),
             "{name}: an answer nix didn't give plainly was read, or not said: {said:?}"
@@ -200,7 +201,7 @@ fn what_nix_doesnt_say_plainly_carries_nothing() {
             "{name}: whether the ask is made again was misread"
         );
     }
-    let unstarted = drvs(&|_| Command::new("/no/such/timeout"), "/a", "c1", two);
+    let unstarted = drvs(&|_| Command::new("/no/such/timeout"), ("/a", "c1"), two, OR);
     assert!(
         unstarted
             .as_ref()

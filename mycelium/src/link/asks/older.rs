@@ -84,6 +84,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::Regrow { .. } => (said.regrows, regrows::CANNOT),
         Asked::Weigh { .. } => (said.weighs, weigh::CANNOT),
         Asked::Stands { .. } => (said.stands, stands::CANNOT),
+        Asked::Uses { .. } => (said.uses, crate::wire::uses::AN_OLDER_END_CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -191,6 +192,7 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::Regrow { .. }
         | Asked::Weigh { .. }
         | Asked::Stands { .. }
+        | Asked::Uses { .. }
         | Asked::Take(_)
         | Asked::Passed(_)
         | Asked::Senses { .. }

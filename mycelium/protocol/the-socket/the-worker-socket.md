@@ -1066,6 +1066,29 @@ naming anything else, a document with no quest, or a quest beside
 `after` is refused, as is one asked after a presence. Nothing asked
 so starts, ends or steers anything.
 
+A quest is asked for by its whole id or by its tag, the six letters
+or digits that id ends in, the letters capitals, which is all a
+session may know of a quest another machine keeps:
+`{"Hyphae": {"quest": "KESTRL"}}` reads what
+`{"Hyphae": {"quest": "QEST-20261116-KESTRL"}}` does, a document and
+a view of it too, and the record answered says the whole id. A tag
+names a quest where one id this node's index holds ends in `-` and
+the tag. Where more than one does, a folder the last look left out
+counted among them, nothing says which was meant and none is
+answered: `<machine> holds 2 hyphae whose ids end in -KESTRL:
+QEST-20261116-KESTRL, QEST-20261201-KESTRL. Ask for the one meant by
+its whole id`, which names four ids at most and then `and <count>
+more`. Where none does, the tag is asked of each machine an id would be
+asked of, below, as the ask's own word. That machine answers by its
+own index, only a record whose id ends in the tag is taken, and what
+was read is listed under that id. A round of the machines beside that
+found none is remembered its minute for the tag and for each id that
+ends in it alike, so the two words buy one round between them. A node
+from before a tag holds no quest by one. Known wrong: two machines
+may each hold a different quest whose id ends in one tag, and a round
+takes the first that answers, so what a tag read from another machine
+is the record's whole id says.
+
 `{"Chemosense": {"words", "most"}}`, a connection's first and only
 ask, asks which of those quests say a need's words, and is answered
 as the node's own socket answers it, to a hold that reads the quests
@@ -1207,7 +1230,8 @@ key is taken. A hold is judged first, as above, so a strict hold asks no
 machine anything, and a node that can't read its own store asks none
 either, nor does one for a quest whose folder its last look left out.
 Only what that machine could answer is asked for: a quest by an id
-shaped as one (`QEST-`, a date and six letters or digits), and a
+shaped as one (`QEST-`, a date and six letters or digits) or by a
+tag shaped as those six, and a
 document as `README.md`, `JOURNEY.md` or a plainly named `.md` file in a
 folder of documents, or a quest's attachments as `attachments` or a
 name their list could give

@@ -3,6 +3,8 @@
 //! that hold says of the window it is in and the terminals joined to
 //! it; and, on a list of the sessions, what that hold's scope uses.
 
+use std::collections::BTreeMap;
+
 use super::Shared;
 use super::asker::Processes;
 use crate::record::Session;
@@ -25,6 +27,23 @@ impl<S: Store> Shared<S> {
             hold::uses::lay(&mut sessions, &self.machine, &self.held, &held, procs);
         }
         sessions
+    }
+
+    /// What each session `named` uses, by its id, as a list of the
+    /// sessions says it ([`Self::sessions_listed`]): of this
+    /// machine's that a hold of its own keeps alone, so a session
+    /// that list says no `uses` of, one of another machine's among
+    /// them, is left out. Only the holds of the sessions named are
+    /// read.
+    pub(super) fn uses_of(&self, named: &[String]) -> BTreeMap<String, hold::uses::Uses> {
+        let mut sessions = self.lock().state.sessions();
+        sessions.retain(|session| named.contains(&session.id));
+        if let Processes::Folder(procs) = self.processes.kernel() {
+            let held = hold::kept::held(&self.held);
+            hold::uses::lay(&mut sessions, &self.machine, &self.held, &held, procs);
+        }
+        let used = |session: Session| Some((session.id, *session.uses?));
+        sessions.into_iter().filter_map(used).collect()
     }
 }
 

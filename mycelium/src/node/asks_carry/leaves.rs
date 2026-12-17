@@ -25,11 +25,12 @@
 use serde_json::Value;
 
 use super::super::asked_carry::{OnWay, reason};
+use super::super::carried::order_stands::{self, Why};
 use super::super::carried::together::{Going, Partly, carries, told_as};
 use super::super::weighed::Owing;
 use super::super::{ForWhom, Shared, carries_whole};
 use super::{Turns, refusals};
-use crate::carry::easing;
+use crate::carry::{Standing, easing};
 use crate::declared::Kind;
 use crate::record::Session;
 use crate::share::exchange::Places;
@@ -108,15 +109,22 @@ impl<S: Store> Shared<S> {
     /// judged, let go at a refusal, and held otherwise until the
     /// session is seen where it went or again here, or says it
     /// refused ([`Self::turn_until_seen`]). The log says each ask
-    /// and how it ended, a refusal once for the same words.
+    /// and how it ended, a refusal once for the same words. An
+    /// asking that says how long its order stands, or takes one
+    /// back, is taken as a worker machine's node takes it
+    /// ([`order_stands`]); a taking back holds no turn.
     pub(super) async fn carry_off_here(
         &self,
-        (unit, why): (&str, &str),
+        (unit, why, standing): (&str, &str, Standing),
         (quest, to): (&str, &str),
         sessions: &[Session],
     ) -> Reply {
         let here = self.machine.as_str();
+        if standing.withdrawn {
+            return self.order_taken_back((quest, to), (here, unit));
+        }
         let whole = reason(unit, here, why)?;
+        let until = order_stands::until(standing, jiff::Timestamp::now());
         let asks = format!(
             "{} asks a carry of {} off {here} to {}",
             unit.escape_debug(),
@@ -129,7 +137,10 @@ impl<S: Store> Shared<S> {
         let pair = Turns::pair(here, to);
         let taking = self.turns.take(&pair, quest).inspect_err(unmade)?;
         let before = refusals(sessions, (quest, here, to));
-        match self.leaves_asked((quest, to), (unit, &whole)).await {
+        match self
+            .leaves_asked((quest, to), (unit, (&whole, until)))
+            .await
+        {
             Ok(addresses) => {
                 said!(
                     "{} the carry of {} off {here} to {} that {} asks, and this node {}",
@@ -140,10 +151,14 @@ impl<S: Store> Shared<S> {
                     carries(&addresses)
                 );
                 self.turn_until_seen(pair, taking, (quest, here, to), before);
-                Ok(Response::Carried(serde_json::json!({
+                let mut answer = serde_json::json!({
                     "step": "handed", "state": "done", "machine": to,
                     "sessions": [], "handed": addresses,
-                })))
+                });
+                if let Some(until) = until {
+                    answer[order_stands::UNTIL] = order_stands::said(until).into();
+                }
+                Ok(Response::Carried(answer))
             }
             // Some were told before one was not: those go, so the
             // turn is held for them as for a carry made whole.
@@ -166,7 +181,7 @@ impl<S: Store> Shared<S> {
     async fn leaves_asked(
         &self,
         quest_to: (&str, &str),
-        unit_why: (&str, &str),
+        unit_why: (&str, Why<'_>),
     ) -> Result<Vec<String>, Partly> {
         let mut first = Owing::default();
         let came = self.leaves_judged(quest_to, unit_why, &mut first).await;
@@ -200,7 +215,7 @@ impl<S: Store> Shared<S> {
     async fn leaves_judged(
         &self,
         (quest, to): (&str, &str),
-        (unit, why): (&str, &str),
+        (unit, why): (&str, Why<'_>),
         first: &mut Owing,
     ) -> Result<Vec<String>, Partly> {
         let none = |why: String| Partly { told: 0, why };
