@@ -35,7 +35,7 @@ let
 in
 runCommandLocal name { } ''
   ${lib.getExe bash} ${./every-script-finds-what-it-imports.sh} \
-    ${lib.getExe python3} ${./every-script-finds-what-it-imports.py} ${bare}/bin/mypy ${src} \
+    ${lib.getExe python3} ${./every-script-finds-what-it-imports.py} ${bare}/bin/mypy ${import ../lib/as-stored.nix src} \
     ${lib.escapeShellArgs (
       selected
       ++ [

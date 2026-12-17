@@ -18,6 +18,6 @@
   name ? "programs-live-in-their-own-files",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe python3} ${./programs-live-in-their-own-files.py} ${src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${./programs-live-in-their-own-files.py} ${import ../lib/as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''

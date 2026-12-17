@@ -17,6 +17,6 @@
   name ? "every-long-file-says-why",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe python3} ${./every-long-file-says-why.py} ${src} ${writeText "waiting" (lib.concatLines waiting)}
+  ${lib.getExe python3} ${./every-long-file-says-why.py} ${import ../lib/as-stored.nix src} ${writeText "waiting" (lib.concatLines waiting)}
   touch $out
 ''

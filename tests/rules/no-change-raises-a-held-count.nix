@@ -25,7 +25,7 @@ let
   given = lib.mapAttrsToList (measure: figure: "${measure}=${toString figure}") held;
 in
 runCommandLocal name { nativeBuildInputs = [ codeHealth ]; } ''
-  HOME=$TMPDIR ${lib.getExe bash} ${./no-change-raises-a-held-count.sh} ${src} \
+  HOME=$TMPDIR ${lib.getExe bash} ${./no-change-raises-a-held-count.sh} ${import ../lib/as-stored.nix src} \
     ${lib.escapeShellArgs given}
   touch $out
 ''

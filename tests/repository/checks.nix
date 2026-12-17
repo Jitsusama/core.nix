@@ -111,7 +111,7 @@
       pattern = lib.concatStringsSep "|" (colours ++ [ "\\b(${lib.concatStringsSep "|" faces})\\b" ]);
     in
     pkgs.runCommandLocal "nothing-names-its-own-look" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
-      ${lib.getExe pkgs.bash} ${./nothing-names-its-own-look.sh} ${../..} \
+      ${lib.getExe pkgs.bash} ${./nothing-names-its-own-look.sh} ${import ../lib/as-stored.nix ../..} \
         ${lib.escapeShellArg pattern}
       touch $out
     '';
@@ -126,7 +126,7 @@
   nothing-spells-a-mark =
     pkgs.runCommandLocal "nothing-spells-a-mark" { nativeBuildInputs = [ pkgs.ripgrep ]; }
       ''
-        ${lib.getExe pkgs.bash} ${./nothing-spells-a-mark.sh} ${../..}
+        ${lib.getExe pkgs.bash} ${./nothing-spells-a-mark.sh} ${import ../lib/as-stored.nix ../..}
         touch $out
       '';
 
@@ -139,7 +139,7 @@
   the-desktop-speaks-its-javascript =
     pkgs.runCommandLocal "the-desktop-speaks-its-javascript" { nativeBuildInputs = [ pkgs.ripgrep ]; }
       ''
-        ${lib.getExe pkgs.bash} ${./the-desktop-speaks-its-javascript.sh} ${../..}
+        ${lib.getExe pkgs.bash} ${./the-desktop-speaks-its-javascript.sh} ${import ../lib/as-stored.nix ../..}
         touch $out
       '';
 
@@ -262,7 +262,7 @@
     in
     pkgs.runCommandLocal "every-hardware-address-is-made-up" { nativeBuildInputs = [ pkgs.ripgrep ]; }
       ''
-        ${script} ${../..} ${kept}
+        ${script} ${import ../lib/as-stored.nix ../..} ${kept}
         ${test} ${./every-hardware-address-is-made-up.sh} ${madeUp.said}
         touch $out
       '';
@@ -313,7 +313,7 @@
       ];
     in
     pkgs.runCommandLocal "every-module-meets-the-others" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
-      ${script} ${../..} ${pkgs.writeText "outputs" (lib.concatLines outputs)}
+      ${script} ${import ../lib/as-stored.nix ../..} ${pkgs.writeText "outputs" (lib.concatLines outputs)}
       mkdir -p made-up/roles made-up/hardware made-up/examples made-up/modules/foo
       touch made-up/flake.nix; echo '"../foo/a.nix" "../bar/a.nix"' >made-up/modules/foo/b.nix
       echo 'core.nixosModules.baz' >made-up/examples/a.nix
