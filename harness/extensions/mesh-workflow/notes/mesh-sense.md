@@ -147,13 +147,15 @@ December that he found it "very hard to tell cells to setup
 receptors": a search for "monitor a PR" had loaded another tool.
 The review skill names it too, so a session handed a change loads
 it by reading the skill. Every want the node refuses, a change's or
-Slack's, ends at `want` and at `read` on the way to have it
-watched all the same: ask the person's steward, once, as a question
-to its address carrying the want's line, to hold the watch and pass
-each move on, and read the unit itself until it does. The steward
-is named by address since a question to `person` is kept as an ask
-that waits on the person. A session with no steward above it, the
-steward's own among them, is told to read the unit itself and to
-say that its machine's node doesn't sense it. A wait runs with no
-peer to name the steward by, so its word of a refusal ends on
-saying that `read` says the way on.
+Slack's, ends at `want` and at `read` on where a unit is opened: the
+table of senses a machine's node starts with, a cloud machine's as
+the person's own. The session is told to check the unit's spelling,
+to say once to the network, as a need, that the realm's cells should
+be told of it, so whoever keeps the table opens it, and to read the
+unit itself until then. It once sent the session to the person's
+steward to hold the watch in its place, which made one session the
+road for every refused unit; Joel, 17 December, of a cloud session
+refused his mail and sent there: "how many times do I need to say
+that cloud machines need the same level of access?!". A wait's word
+is kept short, so its word of a refusal ends on saying that `read`
+says the way on.

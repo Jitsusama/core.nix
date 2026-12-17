@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	roomTreesSaid,
+	sessionParentSaid,
 	takesKept,
 	takesSaid,
 	UNREAD,
@@ -26,8 +27,24 @@ describe("what a pi-carry says its arrival takes", () => {
 	// reads only the older, and takes a line without it for no word.
 	it("says on a room's disk that it makes a tree in the room's shared trees, on one line, under its newer key and its older", () => {
 		expect(takesSaid(ROOM)).toBe(
-			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true}',
+			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true}',
 		);
+	});
+
+	it("says an arrival starts a session on a rolled log and lays the whole log that follows, on any disk, which a leaving side reads only said so", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())];
+
+		expect(said.map(sessionParentSaid)).toEqual([true, true]);
+		const older = '{"takes":1,"scratchParts":true,"scratchPartsAwaited":true}';
+		const others = [
+			undefined,
+			"",
+			"unsaid",
+			older,
+			'{"takes":1,"sessionParent":"yes"}',
+			'{"takes":2,"sessionParent":true}',
+		];
+		expect(others.map(sessionParentSaid)).toEqual(others.map(() => false));
 	});
 
 	it("says an arrival lays a scratch's parts that land after its session started, on any disk", () => {
@@ -48,7 +65,7 @@ describe("what a pi-carry says its arrival takes", () => {
 
 	it("says it makes none where the disk is no room's", () => {
 		const none =
-			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true}';
+			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true,"sessionParent":true}';
 		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(none);
 		expect(takesSaid(diskOf()), "neither mark").toBe(none);
 	});

@@ -245,7 +245,12 @@ shipped and tested.
   `tree-release`, `tree-expand`. `tree-add` scaffolds a fresh
   worktree the hypha owns and auto-prunes on conclude; `tree-adopt`
   registers an existing tree the hypha only references and never
-  auto-prunes. A session's record that is detached blocks neither
+  auto-prunes. `tree-add` names its tree by `name`, else for the
+  hypha; where the hypha's own-named tree stands here and another
+  session added it, a call naming none is cut a tree beside it,
+  named for the hypha and the asking session, and one that can't
+  be is told to pass `name`.
+  A session's record that is detached blocks neither
   a prune nor a `tree-release`, unless a pi on this machine still
   runs that session or may, as one does whose session loaded
   another hypha, was swapped for another or is held parked (asked
@@ -1060,6 +1065,14 @@ while it waits its turn leaves without running.
   and the id always stay.
 - Auto-load on session start when the cwd is inside a
   hypha's directory tree.
+- A hypha says in its front matter the realm it was made in, its
+  parent's where that names one, else its session's, and beside
+  it, as `realm-chosen-by`, the word of the starter that chose that
+  realm: its parent's own line, or what its session's presence on
+  disk says where a starter chose that same realm for it
+  (`sessions/realm-at-birth.ts`). A hypha whose maker only took
+  the realm its machine starts in says no such line, and nothing
+  writes one after.
 - The first hypha a session makes on a machine with a worker
   socket, with no hypha loaded, says in its front matter's
   `split-from` the cell its node counted the session's start

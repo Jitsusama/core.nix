@@ -750,6 +750,18 @@ Singleton {
     function realmDrawn(among) {
         return StartRealm.drawn(holds ? realmsLinked : 0, among || realm);
     }
+    // The realm a line typed to no session speaks to, which the talk line's
+    // foot says (TalkVoid.js's hearer): this machine's, wherever its record
+    // names one, however many are linked. A start's row draws its realm
+    // only where it is a choice (realmDrawn); this is a disclosure, so that
+    // nothing that isn't the realm's is said there by surprise, which
+    // matters most on a machine that links one (Y2YBTS, 2026-12-17
+    // [4c2abebf]). The record names the node the agents daemon passes such
+    // a line to and starts a cell for it through, since the account's
+    // modules give the daemon the socket of the realm whose node keeps the
+    // record (modules/agents/home.nix, modules/mycelium/home.nix); nothing
+    // reads that at run time.
+    readonly property string realmSpokenTo: holds ? realm : ""
     // What a hosted session's viewer runs: the node's words, kept by the
     // realm's holder as a start is, so the node knows the window it's in
     // and its host can let the conversation go into plain pi in the same
