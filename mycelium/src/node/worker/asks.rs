@@ -67,7 +67,7 @@ pub(super) enum Asked {
     /// The asker's own hold marked parked by the node ([`own::park`]).
     ParkOwn {
         /// When its node wakes the parked hold, where nothing woke
-        /// it before ([`super::timed`]): an RFC 3339 time, acted on
+        /// it before (`own/timed.rs`): an RFC 3339 time, acted on
         /// no sooner than an hour after the park. Left out, no time
         /// wakes it. One that can't be read is passed over and said
         /// in the node's log, and the park goes on.

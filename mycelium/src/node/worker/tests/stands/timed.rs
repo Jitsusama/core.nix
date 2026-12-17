@@ -1,5 +1,5 @@
 //! A parked session woken by its node at the time it named as it
-//! parked (`crate::node::worker::timed`): once, the earliest
+//! parked (`src/node/worker/own/timed.rs`): once, the earliest
 //! first, no sooner than an hour after its park, one in five minutes
 //! and no more in a day than the machine's most.
 

@@ -5,14 +5,14 @@
 //! then and its harness tells it that nothing flows to it. On a
 //! worker machine only its node wakes a hold: the folder of holds is
 //! the node's alone, so no session writes a wake file there. So the
-//! ask that marks the hold parked ([`super::own::park`]) may name
+//! ask that marks the hold parked ([`super::park`]) may name
 //! that time, and the node keeps it beside the hold ([`keep`]): the
 //! time named, then when the park was taken, a line each. Each park
 //! writes it anew, and one that names none takes it away, so what
 //! stands is of the hold's newest park.
 //!
 //! The look a worker machine's node already makes for the lines its
-//! sessions are owed ([`super::rouse`]) wakes for it too
+//! sessions are owed (`rouse.rs`, beside `own.rs`) wakes for it too
 //! ([`Shared::wake_timed`]): the one parked hold whose time came
 //! first, by its own wake file, saying [`ITS_TIME`] where a line's
 //! id stands in a wake for a line. The time is taken away as the
@@ -37,8 +37,8 @@ use rustix::fs::{Mode, OFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::super::Shared;
-use super::stands;
+use super::super::stands;
+use crate::node::Shared;
 use crate::store::Store;
 use crate::wake::Parked;
 
@@ -180,7 +180,7 @@ impl<S: Store> Shared<S> {
     /// runs keeps its own until it parks again. A wake that can't be
     /// written is said in the log and takes the turn, so it is tried
     /// again no sooner than [`APART`] on.
-    pub(super) fn wake_timed(&self, now: jiff::Timestamp) {
+    pub(in crate::node::worker) fn wake_timed(&self, now: jiff::Timestamp) {
         let held = &self.held;
         let today = now.to_string().chars().take(10).collect::<String>();
         let now = now.as_millisecond();

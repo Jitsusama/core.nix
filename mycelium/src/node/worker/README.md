@@ -57,10 +57,6 @@ What a session does with the hold it runs in:
   in its record and told once to its own web.
 - `rouse.rs`, `rouse/`: a room's parked seat woken for a line that
   lands on its room.
-- `timed.rs`: a parked hold woken at the time its session named as
-  it asked the hold marked parked, kept beside the hold: once, the
-  earliest first, an hour after its park at the soonest, one in
-  five minutes and 24 in a day on a machine.
 
 What a session reads where it can't open the node's own socket:
 
