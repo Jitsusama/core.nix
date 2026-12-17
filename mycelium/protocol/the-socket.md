@@ -2899,10 +2899,10 @@ That start, or a carried session's arrival word for word, starts with
 `PI_SANDBOX` set to its fence, beside the fence `PI_FENCE_DECLARED=1`,
 so pi fences its commands so. On a machine whose `declared` says
 `pi_fences_itself`, a sprout's own command, word for word, starts so
-too, as the `pi` it runs: within that machine's launcher its login
-shell reads no profile of the home and finds no `pi`. On every other
-machine a sprout's own command starts within the launcher. Where the
-node's sessions run as an
+too, as the `pi` it runs: within that machine's launcher the command's
+login shell reads no profile of the home and finds no `pi`. On every
+other machine a sprout's own command starts within the launcher. Where
+the node's sessions run as an
 account of its own (`--worker-uid`, The Worker Socket), as a worker
 machine's do, pi fencing itself would run as the node's account, which
 opens the node's socket; so there every start held in a fence its
