@@ -15324,6 +15324,7 @@ mod tests {
     mod reopened_files;
     mod reopened_here;
     mod rests;
+    mod said_over;
     mod scratch_named;
     mod session_sent;
     mod shed_asked;
