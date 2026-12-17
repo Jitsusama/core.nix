@@ -141,12 +141,12 @@ pub struct Inputs {
     /// Each source's settled hours: [first, through).
     settled: HashMap<String, (i64, i64)>,
     /// Sessions a log here knows.
-    logged: HashSet<String>,
+    logged: HashSet<String, crate::folded::Fold>,
     /// The machine each session ran on, by its id, for those that ran on
     /// another than this one.
-    machines: HashMap<String, Name>,
+    machines: HashMap<String, Name, crate::folded::Fold>,
     /// A subagent's session, by id, to the run it was part of.
-    subagents: HashMap<Name, Known>,
+    subagents: HashMap<Name, Known, crate::folded::Fold>,
     /// The quest each session spent most on in each hour of the window
     /// it spent in, for what its own log names no quest for: a run it
     /// started, and its bill in an hour it has no turn in.
@@ -318,8 +318,8 @@ impl Hours {
     /// rather than from the turns: on 21 November the 28,016 sessions runs
     /// named took 399 seconds and 412 MB of scattered reads from 41 million
     /// turns once the history fell out of memory.
-    fn cost_by_session(&self) -> HashMap<Name, f64> {
-        let mut costs: HashMap<Name, f64> = HashMap::new();
+    fn cost_by_session(&self) -> HashMap<Name, f64, crate::folded::Fold> {
+        let mut costs: HashMap<Name, f64, crate::folded::Fold> = HashMap::default();
         for row in self.rows.values().flatten() {
             *costs.entry(row.session.clone()).or_default() += row.cost;
         }
@@ -335,16 +335,16 @@ impl Hours {
 }
 
 /// Each session's repo, by its id.
-type Repos = HashMap<String, Name>;
+type Repos = HashMap<String, Name, crate::folded::Fold>;
 /// An agent's session's kind and name, by its id: the kind as a run's
 /// piece says it, `subagent:<kind>`.
-type Agents = HashMap<String, (Name, Name)>;
+type Agents = HashMap<String, (Name, Name), crate::folded::Fold>;
 /// The quest a session served in each hour it spent in, by the session:
 /// the named one it spent most on that hour, the one whose id sorts
 /// last where two tie, as an hour's rows are read in their ids' order,
 /// and none only where the hour named none. The hours don't say which
 /// it had loaded at an instant.
-type Served = HashMap<Name, BTreeMap<i64, Option<Name>>>;
+type Served = HashMap<Name, BTreeMap<i64, Option<Name>>, crate::folded::Fold>;
 
 /// The quest a session spent most on in an hour, as its rows are read.
 /// An hour's rows come by quest, so each quest's are one run of them,
@@ -390,7 +390,7 @@ impl Most {
 
 /// What each session's log said it drew on in each hour it spent, by the
 /// session: the costliest word of the hour, beside its cost.
-type LoggedAt = HashMap<Name, BTreeMap<i64, (f64, Option<Name>)>>;
+type LoggedAt = HashMap<Name, BTreeMap<i64, (f64, Option<Name>)>, crate::folded::Fold>;
 
 impl Inputs {
     /// The window from hour `from` to before `to`, with every hour read
@@ -422,10 +422,10 @@ impl Inputs {
             known: BTreeMap::new(),
             billed: BTreeMap::new(),
             settled: HashMap::new(),
-            logged: HashSet::new(),
-            machines: HashMap::new(),
-            subagents: HashMap::new(),
-            served: Served::new(),
+            logged: HashSet::default(),
+            machines: HashMap::default(),
+            subagents: HashMap::default(),
+            served: Served::default(),
             names: Names::default(),
             fed: false,
             fed_budgets: HashSet::new(),
@@ -458,8 +458,8 @@ impl Inputs {
     /// Every session a log here knows, with its repo, an agent's kind and
     /// name, by where its log was found, and the machine it ran on.
     fn read_sessions(&mut self, db: &Connection) -> Result<(Repos, Agents), String> {
-        let mut repos = Repos::new();
-        let mut agents = Agents::new();
+        let mut repos = Repos::default();
+        let mut agents = Agents::default();
         let mut statement = db
             .prepare("SELECT id, repo, kind, name, machine FROM sessions")
             .map_err(fail)?;
@@ -495,8 +495,8 @@ impl Inputs {
     /// The quest a session served and the budget its log said in each
     /// hour of the window, for its subagents.
     fn said(hours: &Hours, from: i64, to: i64) -> (Served, LoggedAt) {
-        let mut most: HashMap<Name, BTreeMap<i64, Most>> = HashMap::new();
-        let mut logged_at = LoggedAt::new();
+        let mut most: HashMap<Name, BTreeMap<i64, Most>, crate::folded::Fold> = HashMap::default();
+        let mut logged_at = LoggedAt::default();
         for (hour, row) in hours.between(from, to) {
             let spent = most.entry(row.session.clone()).or_default();
             spent
@@ -1265,7 +1265,7 @@ mod tests {
                  "whose": "employer", "default": true},
                 {"name": "claude", "label": "Claude Pro", "kind": "plan",
                  "whose": "own", "providers": ["claude-code"]},
-                {"name": "delta", "label": "Delta team token", "kind": "team", "whose": "team"},
+                {"name": "delta", "label": "Ridge team token", "kind": "team", "whose": "team"},
             ],
         }))
         .unwrap();
@@ -1447,7 +1447,7 @@ mod tests {
             "budgets": [
                 {"name": "proxy", "label": "Your proxy cap", "kind": "cap",
                  "whose": "employer", "default": true},
-                {"name": "delta", "label": "Delta team token", "kind": "team", "whose": "team"},
+                {"name": "delta", "label": "Ridge team token", "kind": "team", "whose": "team"},
             ],
             "feeds": [{"name": "proxy", "label": "the AI proxy", "command": ["f"]}],
         }))

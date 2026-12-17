@@ -14,9 +14,7 @@
 //! WINDOWS --spend SPEND --orchestrators ORCHESTRATORS --restore RESTORE
 //! --kept KEPT --landed LANDED --steer STEER --shells SHELLS [--switched
 //! SWITCHED --clone CLONE] [--harness HARNESS] [--switches SWITCHES]
-//! [--quests QUESTS]
-//! --socket SOCKET`, where
-//! WORDS is the launcher's
+//! [--quests QUESTS] --socket SOCKET`, where WORDS is the launcher's
 //! words.json, NODE the mycelium node's socket, TODO the to-do daemon's,
 //! WINDOWS the windows daemon's, SPEND spend-watch's collection (its
 //! budgets.json and its status.json, for the heartbeat that says the
@@ -34,14 +32,14 @@
 //! switch before To Try holds it (carried.rs; the core is kept beside
 //! KEPT, in carried.json), and with neither nothing waits; HARNESS is
 //! where pi-packages installs the harness, which says the same of its
-//! landings; SWITCHES the
-//! integration's record of switches, a line each, which says when each
-//! of core's merges reached the machine; QUESTS the folder of the quests'
-//! own, where a quest kept home is read for its title (`kept_titles`).
-//! A machine with no realm runs no node,
-//! so it's started with none, and serves the sessions to reopen alone.
-//! Its help, its failures and its exits take the terminal kit's shape
-//! (`help()`).
+//! landings; SWITCHES the integration's record of switches, a line each,
+//! which says when each of core's merges reached the machine; QUESTS the
+//! folder of the quests' own, where a quest kept home is read for its
+//! title (`kept_titles`). A machine with no realm runs no node, so it's
+//! started with none, and serves the sessions to reopen alone. A check
+//! whose shell runs outside its unit adds `--reads-from-any` (read.rs),
+//! which the unit never gives. Its help,
+//! its failures and its exits take the terminal kit's shape (`help()`).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -63,19 +61,21 @@ use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
 use agents::peered::{Answers, Presses, sprouts_for_the_shell};
+use agents::read::{self, Reads};
 use agents::reopen::Kept;
 use agents::row::Words;
 use agents::seen::Seen;
-use agents::served::Served;
-use agents::session::Session;
+use agents::served::{Served, Tier};
 use agents::sources::{self, Heard, Paths};
 use agents::starts::{self, Keeping};
 use agents::starts_stopped;
 use agents::tell::{self, Routes};
 use agents::turns::{Part, Turns};
+use agents::unreached;
 use agents::wants::kept::Gave;
 use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
 use agents::watching;
+use agents::windows;
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
 use serde_json::{Value, json};
@@ -144,9 +144,11 @@ fn help() -> Help {
         .option("--switches FILE", "the switches made, with --clone")
         .option(
             "--quests FOLDER",
-            "the quests' own folders, where kept here",
+            "the hyphae's own folders, where kept here",
         )
         .option("--map URL", "the realm's map, where the machine serves one")
+        .option("--void-with WORDS", "what does a line said into the void")
+        .option(read::FROM_ANY, "a check's alone: any program says he read")
         .option("--socket FILE", "where it serves the rows")
         .exit(Exit::Failed, "it couldn't serve or hear its sources")
         .exit(Exit::Config, "the vocabulary couldn't be read")
@@ -181,6 +183,8 @@ struct Args {
     switches: Option<PathBuf>,
     quests: Option<PathBuf>,
     map: Option<String>,
+    void: Option<Vec<String>>,
+    reads_from_any: bool,
     socket: PathBuf,
 }
 
@@ -218,6 +222,8 @@ fn args(args: &[String]) -> Result<Args, Failure> {
         switches: named("--switches"),
         quests: named("--quests"),
         map: said("--map"),
+        void: agents::void::words_of(said("--void-with").as_deref()),
+        reads_from_any: args.iter().any(|one| one == read::FROM_ANY),
         socket: needed("--socket")?,
     })
 }
@@ -293,21 +299,8 @@ fn own(
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_millis());
-        // Joel reads landings, by their keys, as he opens one or its drawer.
-        if said["ask"] == "read" {
-            let Some(keys) = said["keys"].as_array() else {
-                return Some(json!({"error": {"code": "not-an-ask",
-                    "message": "a read names no `keys`"}}));
-            };
-            let keys: Vec<String> = keys
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect();
-            let count = keys.len();
-            let _ = told.send(Heard::Read(keys, i64::try_from(now).unwrap_or(0)));
-            return Some(json!({"read": count}));
-        }
+        // That he read a landing is answered by the connection it came
+        // on, since only the launcher may say so (read.rs).
         if let Some(answer) = by_address(said, i64::try_from(now).unwrap_or(0), &told) {
             return Some(answer);
         }
@@ -359,14 +352,16 @@ fn own(
                     let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
                     json!({"kept": address})
                 }
-                Err(refused) => refused,
+                Err(refused) => unreached::said(said, refused),
             });
         }
         if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
             if node_took(&answered) {
                 let _ = told.send(Heard::Asked);
             }
-            return Some(answered);
+            // One the node wouldn't hand on is kept, never refused him.
+            let on = (now, pressed);
+            return Some(unreached::kept(&wants, said, answered, on, &told));
         }
         acts::steer_for(said, (&landings, &routes), now).map(|steer| {
             let _ = told.send(Heard::Asked);
@@ -411,15 +406,7 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
             let now = u128::try_from(ms).unwrap_or(0);
             let gave = match kept_steer(&give, now) {
                 Err(why) => Gave::Refused(why),
-                Ok(steer) => {
-                    let answer = acts::done_by(Ok(steer), &node, None);
-                    let why = || answer["error"]["message"].as_str().unwrap_or("").to_owned();
-                    if node_took(&answer) {
-                        Gave::Took
-                    } else {
-                        Gave::Missed(why())
-                    }
-                }
+                Ok(steer) => unreached::gave(&acts::done_by(Ok(steer), &node, give.surface)),
             };
             let _ = to.send(Heard::WantGiven(give.address, gave));
         });
@@ -461,7 +448,7 @@ fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
 /// to say (Steady.js's making).
 fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
     shared.on_unpaced(Box::new(move || {
-        let _ = told.send(Heard::Asked);
+        let _ = told.send(Heard::Unpaced);
     }));
 }
 
@@ -660,7 +647,6 @@ fn serve(args: Args) -> Result<(), Failure> {
     // What the poll and Let Them Start last told of agents' starts, so
     // each tells only what moved since either.
     let starts_told = Arc::new(starts_stopped::Told::new(to.clone()));
-    let starts_said = words.starts.clone();
     let routes = Routes::default();
     let landings = Landings::default();
     let wants = Wants::default();
@@ -682,9 +668,10 @@ fn serve(args: Args) -> Result<(), Failure> {
         &shared,
         args.node.clone(),
         keeping.clone(),
-        to.clone(),
-        (Arc::clone(&starts_told), starts_said),
+        (to.clone(), Reads::of(landings.clone(), args.reads_from_any)),
+        (Arc::clone(&starts_told), words.starts.clone()),
         Presses::by_the_shell(pressed),
+        args.void.clone(),
     );
     openings_for_the_shell(&shared, to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
@@ -724,9 +711,8 @@ fn serve(args: Args) -> Result<(), Failure> {
     let inputs = mycelium.holding(inputs);
     let mut served = Served::default();
     let mut held_landed = Arc::clone(served.landed());
-    let mut still = Still::default();
+    let (mut still, mut floor) = (Still::default(), Floor::default());
     let mut turns = Turns::from(Instant::now());
-    let mut floor = Floor::default();
     while let Ok(said) = hear(&heard, (&still, &floor, &mycelium), &inputs) {
         // The rows are made again only once something they read may have
         // moved, or a time came due, as a want put off needs Joel again:
@@ -735,22 +721,31 @@ fn serve(args: Args) -> Result<(), Failure> {
         // of a core (perf, 2026-12-02).
         let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
         let began = turns.turned(Instant::now());
-        // What the fleet says of itself is made at most once a second;
-        // what Joel asks, and all that's heard just after, at once.
-        let heard = (&mut still, &mut floor);
+        // What the fleet says of itself is made at most once a second,
+        // how its sessions do whole only as a watch is next told of it,
+        // a row they bring with the rows alone until then; what Joel
+        // asks, and all that's heard just after, at once.
+        let heard = (&mut still, floor.paced_by(&shared));
         // What was heard is weighed with the inputs held for writing, the
         // one time a search waits on the loop: it makes none of the rows.
         // All that follows reads them, beside whatever search is asked.
         let (made, inputs) = mycelium.weighed_in(&inputs, said, heard, &paths, (began, ms));
         give_kept(&inputs, args.node.as_deref(), &to, ms);
         turns.weighed(&inputs.weighing, Instant::now());
+        // A drawer is made only while a watch names it, so one first
+        // named is drawn here, before any making (served_drawn.rs).
+        served.draw_named(&shared, |keys| inputs.drawers_of(keys, clock::now_ms()));
         let Some(ahead) = made else {
-            // A place's own rows are owed as its watch begins, all the same.
-            turns.places_alone(mycelium.serve_moved(&shared, &inputs), Instant::now());
+            // A place's own rows are owed as its watch begins, all the
+            // same; what sessions said that is left to a watch's pace
+            // is made for the places as after the making it once had.
+            let places = inputs.weighing.left && mycelium.serve(&shared, &inputs)
+                || !inputs.weighing.left && mycelium.serve_moved(&shared, &inputs);
+            turns.places_alone(places, Instant::now());
             continue;
         };
-        let moved = served.take(turns.timed(Part::Making, || inputs.made()));
-        turns.made(&moved, ahead, Instant::now());
+        let moved = served.take(turns.timed(Part::Making, || inputs.made_by(&mut floor, &served)));
+        turns.made(&moved, (ahead, floor.last()), Instant::now());
         // The landings are read again only once they were made again, and
         // only what moved is told: 4,997 of them, read and cloned at every
         // move, kept the daemon at 49% of a core (perf, 2026-11-16). Made
@@ -763,6 +758,7 @@ fn serve(args: Args) -> Result<(), Failure> {
                 landings.hold(held_landed.iter());
             }
         }
+        let windows = moved.holds(windows::KIND);
         if !moved.is_empty() {
             // Each thing asked that is new here says so, with how long
             // after it began it came (wants.rs's reached).
@@ -772,13 +768,13 @@ fn serve(args: Args) -> Result<(), Failure> {
             shared.mend(moved.changed, &moved.gone, json!({}));
         }
         turns.lap(Part::Telling, Instant::now());
-        // A quest can change whom a line reaches with no row moving. No
-        // window's record is among Landed's, so those aren't read.
-        routes.hold(
-            inputs.sessions.records().map(|(_, one)| Session(one)),
-            inputs.quests.records().map(|(_, one)| one),
-            served.but_landed(),
-        );
+        // A quest can change whom a line reaches with no row moving. A
+        // light making is made for how sessions held do alone, which
+        // decides whom none reaches (tell.rs), so only a window's
+        // record it moved has them held again.
+        if floor.tier() != Tier::Light || windows {
+            inputs.routed(&routes, &served);
+        }
         turns.lap(Part::Routes, Instant::now());
         turns.places(mycelium.serve(&shared, &inputs), Instant::now());
     }

@@ -38,6 +38,9 @@ pub(super) struct Looks {
     /// When this machine's gifts last moved, as its last look found
     /// it: none where it found no time.
     moved: Option<SystemTime>,
+    /// Whether the look now made was woken ahead of the link's pace
+    /// ([`Self::woken`]).
+    woken: bool,
 }
 
 impl Looks {
@@ -48,14 +51,39 @@ impl Looks {
     /// [`GIVEN_LOOKED_EVERY`] after. The time is read here, before
     /// the marks are, so a gift that ends while they are read is
     /// found by the next look. Another time and not a later one: a
-    /// clock set back costs one reading and loses no gift.
+    /// clock set back costs one reading and loses no gift. A look
+    /// woken ahead of the link's pace that reads no mark is counted
+    /// as none since: the pace counts a second a look, and woken
+    /// looks counted too would have the marks read oftener.
     pub(super) fn next(&mut self, anew: bool, places: &Places) -> u32 {
         let moved = places.gifts_moved();
         let read = anew || moved != self.moved;
         let look = if read { 0 } else { self.taken };
         self.moved = moved;
-        self.taken = (look + 1) % GIVEN_LOOKED_EVERY;
+        if look == 0 || !self.woken {
+            self.taken = (look + 1) % GIVEN_LOOKED_EVERY;
+        }
         look
+    }
+
+    /// Keeps whether the look now made was `woken` ahead of the
+    /// link's pace, for the count [`Self::next`] keeps.
+    pub(super) fn woken(&mut self, woken: bool) {
+        self.woken = woken;
+    }
+
+    /// Counts a look that rested, which read nothing: one that was
+    /// to read the marks leaves that to the next look that looks.
+    pub(super) fn rested(&mut self) {
+        if self.taken != 0 {
+            self.taken = (self.taken + 1) % GIVEN_LOOKED_EVERY;
+        }
+    }
+
+    /// Whether the next look reads the marks whatever it finds.
+    #[cfg(test)]
+    pub(super) fn reads_next(&self) -> bool {
+        self.taken == 0
     }
 }
 

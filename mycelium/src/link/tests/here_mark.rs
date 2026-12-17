@@ -13,6 +13,7 @@
 //! a link a key proved, and refuses the steer whole from any other.
 
 use super::*;
+use makers::greeted;
 
 /// `far`'s machine under the model `tag`, saying `mark` of whether
 /// the person is at it, as the word crosses.
@@ -170,7 +171,7 @@ async fn a_mark_this_build_doesnt_read_is_told_once_of_the_machine_that_said_it(
     );
     let line = format!(
         "{} said `here_mark` in a way skiff's build doesn't read, so each is read as none said, \
-         or without what isn't read; update whichever holds the older build",
+         or without what isn't read; where the two builds differ, update the older",
         HOME.machine
     );
     assert_eq!(
@@ -277,31 +278,13 @@ async fn kept_link_watching(
         }
     });
     tokio::spawn(here_watch::keep(file.to_owned(), asks));
-    let (near, far) = tokio::io::duplex(1 << 16);
-    let (reading, writing) = tokio::io::split(near);
-    tokio::spawn(async move {
-        let made = connection(reading, writing);
-        run(
-            Memory::default(),
-            &realm("skiff"),
-            made,
-            None,
-            Some(starting),
-        )
-        .await
-    });
-    let (far_reading, mut far_writing) = tokio::io::split(far);
     let hello = Hello {
         facts,
         ..realm("tern").hello()
     };
-    let have = Frame::Have {
-        messages: Vec::new(),
-        living: Some(Vec::new()),
-    };
-    says(&mut far_writing, &[Frame::Hello(hello), have]).await;
     // The far end's writing half is let go: it says no more.
-    (count, woken, BufReader::new(far_reading).lines())
+    let (lines, _) = greeted("skiff", starting, hello).await;
+    (count, woken, lines)
 }
 
 /// Writes the word `file` holds, here, again until the node has
@@ -434,12 +417,7 @@ fn typed_to_holds(kept: &std::path::Path) -> Vec<Value> {
 // a worker beside is refused as every steer of a worker's is.
 #[tokio::test]
 async fn a_line_the_person_typed_crosses_only_from_the_machine_that_made_this_one() {
-    let steer = |checked| Frame::Steer {
-        ask: 7,
-        address: TYPED_TO.to_owned(),
-        steer: typed_line(),
-        checked,
-    };
+    let steer = |checked| Frame::steer(7, TYPED_TO, typed_line(), checked);
     let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
     let (_end, mut lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), HOME).await;
     says(&mut writing, &[steer(true)]).await;

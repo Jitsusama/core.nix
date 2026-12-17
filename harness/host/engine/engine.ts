@@ -59,7 +59,7 @@ import type {
 	HostEngine,
 } from "./contract.ts";
 import { conversationBuilds, type Live } from "./conversation-build.ts";
-import { leaveToStart, restGivenUp } from "./given-up.ts";
+import { leaveToStart, restGivenUp, restsOn } from "./given-up.ts";
 import type { StandingOpen } from "./gone-folder.ts";
 import { type HarnessRequest, launchSettings } from "./harness-settings.ts";
 import { heldLogs } from "./held-logs.ts";
@@ -216,12 +216,11 @@ export async function createEngine(
 	// V8 keeps the pages its collections free until a memory-reducing one, so the host collects once it goes quiet.
 	const quiet: QuietCollection =
 		options.collectWhenQuiet === false
-			? { stirred() {}, parked() {}, viewed() {}, stop() {} }
+			? { stirred() {}, building() {}, parked() {}, viewed() {}, stop() {} }
 			: quietCollection({
 					reading: quietReading,
 					report,
-					// A child's long pause holds only its own quiet conversation.
-					forgetsPaces: kept !== undefined,
+					oneConversation: kept !== undefined,
 				});
 	const builds = conversationBuilds({
 		parts: {
@@ -259,6 +258,7 @@ export async function createEngine(
 	): Promise<T> {
 		let counted = true;
 		buildsRunning++;
+		quiet.building();
 		const countOut = (): void => {
 			if (!counted) return;
 			counted = false;
@@ -469,7 +469,8 @@ export async function createEngine(
 			const screens = screensOf(record);
 			if (record.parking && screens?.parked)
 				await screens.parked(sessionId, () => parked.wake(sessionId, false));
-			else await screens?.closed(sessionId, why);
+			// Its viewers are told it closed only where it ended for good.
+			else await screens?.closed(sessionId, why, !leavesItsRun(record.ending));
 		}
 		const agent = record.conversation?.agent;
 		if (leavesItsRun(record.ending)) agent?.park();
@@ -739,8 +740,7 @@ export async function createEngine(
 		restsParked(entry) {
 			const { sessionId } = entry;
 			if (host.holds(sessionId) !== undefined) return false;
-			if (readParked(sessionId)?.wake !== parked.wakeFile(sessionId))
-				return false;
+			if (!restsOn(sessionId, parked.wakeFile(sessionId))) return false;
 			takeOnResting(entry);
 			return true;
 		},
@@ -792,9 +792,11 @@ export async function createEngine(
 			warming.stop(sessionId);
 			logs.release(sessionId);
 			requests.forget(sessionId);
-			parked.closed(sessionId, !released.delete(sessionId));
+			// Handed on, to plain pi or a hold of its own, it hasn't ended.
+			const forGood = !released.delete(sessionId);
+			parked.closed(sessionId, forGood);
 			await stopping.dropped(sessionId);
-			await options.screens?.closed(sessionId, why);
+			await options.screens?.closed(sessionId, why, forGood);
 		},
 
 		async abort(sessionId) {

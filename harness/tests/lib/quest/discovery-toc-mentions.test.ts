@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { scaffoldQuestReadme } from "../../../lib/internal/quest/creation/scaffold.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
+import { takenUpFrom } from "../../../lib/internal/quest/discovery/left-behind.ts";
 import { buildMentionIndex } from "../../../lib/internal/quest/discovery/mentions.ts";
 import { QUEST_STATUS_MARK } from "../../../lib/internal/quest/discovery/quest-marks.ts";
 import { renderToc } from "../../../lib/internal/quest/discovery/toc.ts";
@@ -105,7 +106,7 @@ describe("discoverQuests", () => {
 		expect([...index.quests.keys()]).toContain("QEST-20260603-AAA111");
 		expect([...index.quests.keys()]).not.toContain("QEST-20260603-BBB222");
 		expect(errors.map((e) => e.message)).toContainEqual(
-			expect.stringContaining('Nested quest "QEST-20260603-BBB222"'),
+			expect.stringContaining('Nested hypha "QEST-20260603-BBB222"'),
 		);
 	});
 
@@ -124,7 +125,7 @@ describe("discoverQuests", () => {
 		expect(index.quests.size).toBe(1);
 		expect(index.quests.get("QEST-20260603-AAA111")?.documents.length).toBe(0);
 		expect(errors.map((e) => e.message)).toContainEqual(
-			expect.stringContaining("sits at the quest-dir root"),
+			expect.stringContaining("sits at its hypha's folder root"),
 		);
 	});
 
@@ -303,14 +304,56 @@ describe("renderToc", () => {
 		});
 		const { index } = discoverQuests(root);
 		const toc = renderToc(index);
-		const drivingIdx = toc.indexOf("Driving");
-		const queuedIdx = toc.indexOf("Queued");
+		const drivingIdx = toc.indexOf("## 🚀 Apical");
+		const queuedIdx = toc.indexOf("## 📋 Primordial");
 		expect(drivingIdx).toBeGreaterThan(-1);
 		expect(queuedIdx).toBeGreaterThan(drivingIdx);
 		const firstIdx = toc.indexOf("Driving first");
 		const secondIdx = toc.indexOf("Driving second");
 		expect(firstIdx).toBeGreaterThan(-1);
 		expect(secondIdx).toBeGreaterThan(firstIdx);
+	});
+
+	it("draws a quest a worker machine left behind under a heading of its own below Primordial", () => {
+		const left = "QEST-20260603-AAA111";
+		writeQuest({ id: left, parent: null, priority: "driving", title: "Left" });
+		writeQuest({
+			id: "QEST-20260603-BBB222",
+			parent: null,
+			priority: "queued",
+			title: "Waiting its turn",
+		});
+		writeQuest({
+			id: "QEST-20260603-CCC333",
+			parent: null,
+			priority: "bench",
+			title: "Benched",
+		});
+		const taken = takenUpFrom({
+			made: "2026-06-05T12:00:00Z",
+			quests: {
+				[left]: {
+					began_on: "kestrel",
+					taken_up: "2026-06-03T09:00:00Z",
+					last_write: "2026-06-04T11:00:00Z",
+					named_by: [],
+				},
+			},
+		});
+
+		const toc = renderToc(discoverQuests(root).index, taken);
+
+		expect(toc).not.toContain("Apical");
+		expect(toc).toContain(
+			`## 🧳 Left Behind\n\n- \u25c6 ${QUEST_STATUS_MARK.active} \`${left}\` Left (found on kestrel, last written 2026-06-04)\n`,
+		);
+		expect(toc.indexOf("Left Behind")).toBeGreaterThan(
+			toc.indexOf("## 📋 Primordial"),
+		);
+		expect(toc.indexOf("Left Behind")).toBeLessThan(
+			toc.indexOf("## 🪑 Sclerotial"),
+		);
+		expect(renderToc(discoverQuests(root).index)).not.toContain("Left Behind");
 	});
 
 	it("marks each status as the quest board does", () => {
@@ -351,8 +394,8 @@ describe("renderToc", () => {
 		});
 		const { index } = discoverQuests(root);
 		const toc = renderToc(index);
-		expect(toc).toContain("Concluded and Retired");
-		expect(toc.indexOf("Concluded and Retired")).toBeGreaterThan(
+		expect(toc).toContain("Autolysed and Regressed");
+		expect(toc.indexOf("Autolysed and Regressed")).toBeGreaterThan(
 			toc.indexOf("Live"),
 		);
 	});

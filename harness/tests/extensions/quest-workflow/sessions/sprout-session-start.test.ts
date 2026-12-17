@@ -129,7 +129,7 @@ it("says the sprout's words once, never the node's prose, and leaves the session
 	expect(pi.recorded.sentAsUser, "said once").toHaveLength(1);
 	const said = String(pi.recorded.sentAsUser[0]);
 	expect(startWordsOf(said), "sent as its start's words").toMatch(
-		/is made and loaded for it/u,
+		/is germinated and extended for it/u,
 	);
 	expect(said).not.toContain("the node's prose");
 	const made = state.questId;
@@ -212,25 +212,12 @@ it("keeps the person's ask its node says, taken by the very words it sends", asy
 	});
 });
 
-it("keeps its seed in its log, and a start made again with none asks its node of that one", async () => {
+it("keeps its seed in its log, which a start made again writes only where its log lacks it", async () => {
 	const raw = JSON.stringify({ v: 1, words: "the work", id: "S92" });
 	const keeps = {
 		customType: KEPT_SEED,
 		data: { session: SESSION, seed: raw },
 	};
-	const asks: unknown[] = [];
-	const socket = join(tmpRoot, "worker.sock");
-	const serving = createServer((client) => {
-		client.setEncoding("utf8");
-		client.on("data", (line: string) => {
-			asks.push(JSON.parse(line));
-			client.write(`${JSON.stringify({ Ok: { StartedOwn: {} } })}\n`);
-		});
-	});
-	node = serving;
-	await new Promise<void>((listening) =>
-		serving.listen(socketName(socket), listening),
-	);
 	const budgets = { keep: async () => undefined, forget: () => undefined };
 	/** One pi's start on the session, its log holding `entries`. */
 	const starts = async (entries: readonly unknown[]) => {
@@ -256,15 +243,9 @@ it("keeps its seed in its log, and a start made again with none asks its node of
 	];
 	process.env[SEED] = raw;
 	const handed = await starts(begun.slice(1));
-	process.env.MYCELIUM_WORKER_SOCKET = socket;
 	const again = await starts(begun);
-	await vi.waitFor(() => expect(asks).toHaveLength(1));
-	delete process.env.MYCELIUM_WORKER_SOCKET;
 
 	expect(first, "the start handed the seed keeps it").toEqual([keeps]);
 	expect(handed, "a start made again keeps one its log lacks").toEqual([keeps]);
 	expect(again, "a start handed none writes none").toEqual([]);
-	expect(asks, "what the node was asked, of the log's seed").toEqual([
-		{ StartedOwn: {} },
-	]);
 });

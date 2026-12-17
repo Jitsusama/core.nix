@@ -47,6 +47,18 @@ export interface Landing {
 	/** What it means to the session's person, in one line, when said. */
 	readonly person?: string;
 	/**
+	 * That its merge said the one word for a change that alters
+	 * nothing the person meets (landing-line.ts), so no `person` is
+	 * kept. A merge that gave no line at all carries neither, and the
+	 * two were read alike: the note to a repository's network
+	 * (extensions/mesh-workflow/landing-notes.ts) said nothing for the
+	 * person of either, and a count of merges that gave them nothing
+	 * read both as merges nobody had spoken for (B619F2B9, 16 December
+	 * 2026). The note says it by this mark; the person's list, which
+	 * reads `person`, still shows no line.
+	 */
+	readonly nothingForPerson?: true;
+	/**
 	 * Which of the person's kinds of notice its session says it is
 	 * (notice-kind.ts). None on a landing its session marked nothing
 	 * on, which a reader takes as no reaction, and on an approval or a
@@ -142,12 +154,23 @@ export interface Post {
 	readonly verdict?: "comment" | "request-changes" | "approve";
 	/**
 	 * What let it go: the change being their own, a line of theirs,
-	 * their ask of the start, or their list.
+	 * their ask of the start, their list, or what they arranged with
+	 * its author at their node.
 	 */
-	readonly on: "own" | "line" | "start" | "list";
+	readonly on: (typeof POSTED_ON)[number];
 	/** How many posts the session has made on the change, this one counted. */
 	readonly posts: number;
 }
+
+/** Each word a post's landing says for what let it go. */
+const POSTED_ON = [
+	"own",
+	"line",
+	"start",
+	"list",
+	"bidding",
+	"arrangement",
+] as const;
 
 /** Whether a landing's `posted` is one, as this version says it. */
 function isPost(data: unknown): data is Post {
@@ -162,7 +185,7 @@ function isPost(data: unknown): data is Post {
 			verdict === "comment" ||
 			verdict === "request-changes" ||
 			verdict === "approve") &&
-		(on === "own" || on === "line" || on === "start" || on === "list") &&
+		POSTED_ON.some((one) => one === on) &&
 		typeof posts === "number" &&
 		Number.isInteger(posts) &&
 		posts >= 1
@@ -225,6 +248,7 @@ export function isLanding(data: unknown): data is Landing {
 		ref,
 		what,
 		person,
+		nothingForPerson,
 		noticeKind,
 		undo,
 		untold,
@@ -243,6 +267,7 @@ export function isLanding(data: unknown): data is Landing {
 		ref !== "" &&
 		typeof what === "string" &&
 		(person === undefined || typeof person === "string") &&
+		(nothingForPerson === undefined || nothingForPerson === true) &&
 		// Whatever word it holds: a record a later harness wrote with a
 		// kind this one doesn't know would otherwise fall out of every
 		// count of what landed.
@@ -287,14 +312,15 @@ export interface LandingSaid {
  * (lib/mesh/looks/left-quests.ts). A line that is the one word saying
  * its change alters nothing the person meets (landing-line.ts) is
  * kept as no line, by whichever road it came: a merge, a queue's
- * note or a keeper's loop.
+ * note or a keeper's loop, and the landing is marked as one whose
+ * merge said so.
  */
 export function landingFrom(
 	landed: LandingSaid,
 	now: number = Date.now(),
 ): Landing {
-	const person =
-		landed.person && !saysNothing(landed.person) ? oneLine(landed.person) : "";
+	const nothing = saysNothing(landed.person);
+	const person = landed.person && !nothing ? oneLine(landed.person) : "";
 	const undo = landed.undo ? oneLine(landed.undo) : "";
 	const url = landed.url?.trim() ?? "";
 	const said = landed.commit?.trim().toLowerCase() ?? "";
@@ -307,6 +333,7 @@ export function landingFrom(
 		ref: landed.ref,
 		what: oneLine(landed.what),
 		...(person ? { person } : {}),
+		...(nothing ? { nothingForPerson: true } : {}),
 		...(landed.noticeKind ? { noticeKind: landed.noticeKind } : {}),
 		...(undo ? { undo } : {}),
 		...(landed.untold ? { untold: true } : {}),

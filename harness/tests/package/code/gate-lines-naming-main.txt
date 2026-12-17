@@ -11,6 +11,7 @@ gate-objects.sh: asked_main=$main_id
 gate-objects.sh: at_cut=$(stored rev-parse --verify --quiet "$main_id^^{tree}") || return 1
 gate-objects.sh: base=$began_on
 gate-objects.sh: cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
+gate-objects.sh: gate_named "$main_id"
 gate-objects.sh: gate_next "$asked_id $main_id $asked_main" "$@"
 gate-objects.sh: gate_own() { echo "$asked_main..$asked_id"; }
 gate-objects.sh: if ! cut=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id"); then
@@ -65,7 +66,7 @@ hgate-run.sh: if [[ -n $MAIN_SHA && $worst == 0 ]]; then
 hgate-run.sh: if [[ -n $MAIN_SHA ]] && ! git cat-file -e "$HEAD_SHA^{commit}" 2> /dev/null; then
 hgate-run.sh: if [[ -n $MAIN_SHA ]]; then
 hgate-run.sh: if [[ -n $MAIN_SHA ]]; then
-hgate-run.sh: if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$weighed" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
+hgate-run.sh: if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\n%src=0\n' "$weighed" "$main" "$judging" "$ruled_by" "$counted" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
 hgate-run.sh: if [[ -n $new ]] && printf 'main %s\nhead %s\ntree %s\n' "$MAIN_SHA" "$HEAD_SHA" "$join_tree" > "$new" && mv -fT "$new" "$joined" && [[ -f $joined && ! -L $joined ]]; then
 hgate-run.sh: if [[ -z $MERGED && $MAIN_SHA != "$main" ]]; then
 hgate-run.sh: if text=$(git cat-file blob "$main:$list" 2>> ../out/clone.log); then
@@ -80,9 +81,9 @@ hgate-run.sh: past=$(git rev-list --first-parent --reverse "$MAIN_SHA..refs/remo
 hgate-run.sh: refused "MAIN_SHA is '$MAIN_SHA', no full commit id, so nothing judged $HEAD_SHA."
 hgate-run.sh: ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log) || {
 hgate-run.sh: stands=$(bare commit-tree --no-gpg-sign "$join_tree" -p "$MAIN_SHA" -p "$HEAD_SHA" \
-hgate-run.sh: text=$(git cat-file blob "$laying:scripts/both-moved-by-rules.txt" 2>> ../out/clone.log) || return 0
+hgate-run.sh: text=$(git cat-file blob "$laying:$list" 2>> ../out/clone.log) || return 0
 hgate-run.sh: theirs=$(package_tree "$main") || theirs=
-hgate-run.sh: { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/of-neither" && apart "$T/of-neither" "$T/by-rules" "$T/neither"; } || unread
+hgate-run.sh: { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/of-neither" && apart "$T/of-neither" "$T/spoken" "$T/neither"; } || unread
 hgate-run.sh: { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/head" && alike "$T/main" "$T/head" "$T/both"; } || unread
 host-gate.sh: base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
 host-gate.sh: if [[ -n $began_beside && $began_beside != "$main_id" ]]; then walks+=("$began_beside"); fi

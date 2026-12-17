@@ -4,12 +4,11 @@
 // the shell's own clocks, the two a desktop runs, and the rest at a time
 // the cases say (`time`, and `ahead` for the wall's clock), so a burst
 // is the cases' two seconds and never the builder's: it sounds where
-// nothing holds, asking the calls
-// program first; held notices, his away mark, his locked screen and his keys an
-// hour still each hold it, as they hold the want bell, where held
+// nothing holds, the calls program unasked; held notices, his away
+// mark, his locked screen and his keys an hour still each hold it, as they hold the want bell, where held
 // notices alone did and it sounded at his desk with him away
-// (2026-12-12); the safe word knocks at a locked screen, the calls
-// program unasked; a burst knocks once, two at one moment too, and one
+// (2026-12-12); the safe word knocks at a locked screen; a burst
+// knocks once, two at one moment too, and one
 // two seconds on knocks again, and one held says one line, each kind
 // keeping its own burst, so a knock held takes no sound from the safe
 // word or from a message after the hold lifts, and says its line inside
@@ -29,7 +28,11 @@
 // throws says that line and then its own; and a knock that sounds tells
 // the notices daemon which notices it sounded for, where one inside a
 // burst, one held, his safe word's and one made while a call is heard
-// tell it nothing.
+// tell it nothing; and a call heard on this machine holds a knock, said
+// as held by it, and as it ends one knock is made for what came in it
+// that is still unread and chimed or is of his kind needs, told to the
+// daemon with those notices' numbers, held then as any knock is, and
+// never made twice.
 // The `the-knock-is-held-as-the-bell-is` check reads the lines this
 // shell says after it, in the order the cases make them
 // (knocks-said.sh).
@@ -49,11 +52,12 @@ ShellRoot {
     // and it is set, back as well as on.
     property real ahead: 1700000000000
 
-    readonly property string played: 'exec "$2" --volume=0.4 "$3"'
-    readonly property var knock: ["sh", "-c", `"$1" || ${root.played}`, "chime",
-        "on-a-call", "play", "knock.oga"]
-    readonly property var alarm: ["sh", "-c", root.played, "chime", "on-a-call", "play",
-        "knock.oga"]
+    // The one sound a knock is, a message's and his safe word's alike:
+    // the journal's lines tell the two apart (knocks-said.sh). A
+    // message's asked the calls program first and played only where
+    // that said no call, so the shell never knew whether one sounded.
+    readonly property var knock: ["play", "--volume=0.4", "knock.oga"]
+    readonly property var alarm: root.knock
 
     // What the notices daemon was told sounded by `run`'s knocks, each
     // telling a list of its notices' numbers (Notices.qml, stood in).
@@ -69,8 +73,8 @@ ShellRoot {
     // kept a run of messages silent that he never heard. So only a knock
     // whose player was started tells it, with the numbers the journal's
     // line names; his safe word's marks nothing; and one made while a
-    // call is heard tells nothing, the calls program withholding its
-    // sound though it is still asked.
+    // call is heard on this machine makes no sound and tells nothing,
+    // until the call ends and one knock is made for it.
     function tells() {
         Knocks.last = ({});
         Expect.same("a knock that sounds tells the notices daemon which notices it "
@@ -86,12 +90,86 @@ ShellRoot {
         CallHeard.on = true;
         const inCall = [];
         const toldInCall = toldBy(() => inCall.push(chimed(true, false)));
-        CallHeard.on = false;
-        Expect.same("a knock made while a call is heard still asks the calls program, and "
-            + "tells the notices daemon nothing",
-            [inCall, toldInCall], [[[root.knock]], []]);
+        Expect.same("a knock made while a call is heard makes no sound, and tells the "
+            + "notices daemon nothing",
+            [inCall, toldInCall], [[[]], []]);
+        Expect.same("as the call ends one knock is made for the notice it held, which the "
+            + "notices daemon is told of",
+            ended(), [[root.knock], [[7]]]);
         Expect.same("once the call is heard no more, a knock that sounds tells it again",
             toldBy(() => chimed(true, false)), [[7]]);
+    }
+
+    // What a call's end spawned and told the notices daemon, two
+    // seconds after the knock before it.
+    function ended() {
+        const before = Niri.spawns.length;
+        root.time += 2000;
+        const told = toldBy(() => { CallHeard.on = false; });
+        return [Niri.spawns.slice(before), told];
+    }
+
+    // What a call that hears `come` and then ends spawned and told the
+    // notices daemon: what was spawned while it was on, then at its
+    // end. Each of `come` is the notices that chime and those of his
+    // kind needs that came with them, two seconds apart.
+    function call(come, read) {
+        Notices.read = [];
+        CallHeard.on = true;
+        const before = Niri.spawns.length;
+        const told = toldBy(() => {
+            for (const [chimes, needing] of come) {
+                root.time += 2000;
+                Knocks.chime(false, chimes, needing);
+            }
+        });
+        const during = [Niri.spawns.slice(before), told];
+        Notices.read = read;
+        return [during, ended()];
+    }
+
+    // A call holds the knock of what comes in it, as it holds its card
+    // (Joel, 2026-12-15: "silence the bell in calls for sure"), and
+    // nothing told him of those once it ended: the daemon keeps a
+    // conversation to one knock while its letter lies unread, so the
+    // lines behind a first one held made no sound after the call
+    // either. One knock as it ends is for all that came in it and
+    // still lies unread: what chimed, and what is of his kind needs,
+    // which a conversation knocked for before the call no longer
+    // chimes for.
+    function callEnds() {
+        const knock = root.knock;
+        const quiet = [[], []];
+        Knocks.last = ({});
+        Expect.same("three that came in a call, two that chimed and one of his kind "
+            + "needs that didn't, make no sound in it and one knock as it ends, which "
+            + "the notices daemon is told of with all three",
+            call([[[7], []], [[], [8]], [[9], []]], []), [quiet, [[knock], [[7, 8, 9]]]]);
+        Expect.same("one he read before the call ended is no part of that knock, one said "
+            + "again in the call is in it once, and with all of them read none is made",
+            [call([[[7], []], [[9], [8]], [[7], []]], [8]),
+                call([[[7], []], [[9], []]], [7, 9])],
+            [[quiet, [[knock], [[7, 9]]]], [quiet, quiet]]);
+        Expect.same("a call that ends with nothing come in it, the one before it knocked "
+            + "for, makes no knock",
+            call([], []), [quiet, quiet]);
+        Sessions.behindTheLock = true;
+        const locked = call([[[7], []]], []);
+        Sessions.behindTheLock = false;
+        root.time += 2000;
+        Expect.same("a call that ends at a locked screen holds its knock as any is held, "
+            + "and none is made for it once the lock lifts or as a later call ends",
+            [locked, call([], [])], [[quiet, quiet], [quiet, quiet]]);
+        CallHeard.on = true;
+        const word = chimed(true, true);
+        Expect.same("his safe word knocks in a call, and a message heard with it is his "
+            + "safe word's knock, with none made for it as the call ends",
+            [word, ended()], [[knock], quiet]);
+        root.time += 2000;
+        Knocks.chime(false, [], [8]);
+        Expect.same("one of his kind needs that comes with no call on is knocked for at "
+            + "no call's end",
+            call([], []), [quiet, quiet]);
     }
 
     // What one chime spawned, `after` the one before it by that many
@@ -305,7 +383,7 @@ ShellRoot {
         const knock = root.knock;
         const alarm = root.alarm;
         const began = chimed(true, false);
-        Expect.same("a message whose read throws knocks, the calls program asked, and one "
+        Expect.same("a message whose read throws knocks as any does, and one "
             + "a moment behind it is inside the burst the message before both began",
             [began, on(root.failing, 1, true), chimed(true, false, 1)], [[knock], [knock], []]);
         Knocks.last = ({});
@@ -334,7 +412,7 @@ ShellRoot {
     function cases() {
         const knock = root.knock;
         const alarm = root.alarm;
-        Expect.same("a message to him knocks, unless the calls program says a call",
+        Expect.same("a message to him knocks where no call is heard here",
             chimed(true, false), [knock]);
         Expect.same("one at the very moment of it and one inside two seconds of it make no "
             + "sound, and one two seconds on from the first knocks again, those between "
@@ -356,8 +434,8 @@ ShellRoot {
         // (knocks-said.sh) tells it from one that waited on the sound's
         // burst and said nothing.
         Sessions.behindTheLock = true;
-        Expect.same("behind a message held at a locked screen, his safe word knocks, the "
-            + "calls program unasked, a burst of either makes one, and a message behind "
+        Expect.same("behind a message held at a locked screen, his safe word knocks, a "
+            + "burst of either makes one, and a message behind "
             + "that knock is held as any is",
             [chimed(true, false), chimed(true, false, 1), chimed(false, true, 1),
                 chimed(false, true, 1), chimed(true, false, 1998)],
@@ -427,7 +505,7 @@ ShellRoot {
     // burst either spent would take its knock.
     function soundless(sound) {
         const sounds = Options.sounds;
-        Options.sounds = { addressed: sound, calls: "on-a-call", player: "play" };
+        Options.sounds = { addressed: sound, player: "play" };
         const made = [chimed(true, false), chimed(false, true, 1)];
         Options.sounds = sounds;
         return made.concat([chimed(true, false, 1)]);
@@ -445,6 +523,7 @@ ShellRoot {
             bursts();
             clocks();
             tells();
+            callEnds();
             Qt.callLater(Qt.exit, 0);
         } catch (error) {
             Expect.fail(Expect.thrown(error));

@@ -47,14 +47,22 @@ import { socketName } from "../internal/socket-name.ts";
 import type { Message } from "./message.ts";
 import { oneLine } from "./one-line.ts";
 import type { Presence } from "./presence.ts";
+import { type AsksOnLink, vouchingFrom } from "./steer-vouch.ts";
 import {
 	folderTransport,
 	senderOf,
 	stampedAt,
 	writeAtomically,
 } from "./transport.ts";
+import {
+	type StartedAsker,
+	type TypedSayer,
+	typedAnswered,
+	wasStartedAnswered,
+} from "./typed-mark.ts";
 import { givenUpText } from "./worker-given-up.ts";
 import { createLeaseSayer, type LeaseSayerOptions } from "./worker-leases.ts";
+import { lines } from "./worker-lines.ts";
 import { eventFrom, isBareId, replyFrom, saidAlready } from "./worker-said.ts";
 import { type TidyKind, tidiesIn } from "./worker-tidies.ts";
 import { uncountedIn, uncountedText } from "./worker-uncounted.ts";
@@ -135,6 +143,8 @@ export interface WorkerLinkOptions {
 	readonly socket: string;
 	/** Keep a message the watch heard where the session reads messages. */
 	readonly keep: (message: Message) => void;
+	/** Hear what the watch told, as said and before it is kept (node-word.ts). */
+	readonly told?: (message: Message) => void;
 	/**
 	 * The last message a session was handed under `address`, if any: its
 	 * own marker, which outlives a reload and a successor's start.
@@ -195,6 +205,12 @@ export interface WorkerLink {
 	leasesChanged(): void;
 	/** Whether the node takes the session's leases, as far as it has answered. */
 	leasesTaken(): boolean;
+	/** Say a line of the held session's typed, on the presence's connection. */
+	readonly typed: TypedSayer;
+	/** Ask of the held session's start's first words, on the presence's connection. */
+	readonly started: StartedAsker;
+	/** Ask of a steer sent to an address the held session goes by, on the presence's connection. */
+	readonly steered: AsksOnLink;
 	/**
 	 * What the session was last told of groups the node doesn't count,
 	 * as its log says, so a reload tells it nothing it has been told:
@@ -214,6 +230,7 @@ type Awaited =
 	| { readonly kind: "leases" }
 	| { readonly kind: "tidies" }
 	| { readonly kind: "unlike"; readonly said: UnlikeKind }
+	| { readonly kind: "typed"; readonly heard: (line?: string) => void }
 	| { readonly kind: "send"; readonly message: Message };
 
 /** Opens a session's link to its node's worker socket. */
@@ -339,6 +356,45 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	};
 	unlikeSaidBy(sayUnlike);
 
+	/** Whether the node holds a presence on a connection to ask it on. */
+	const asks = () => !closed && holding && held !== undefined;
+
+	/** One ask on the presence's connection, answered its reply's line or none. */
+	const askHeld = (request: unknown): Promise<string | undefined> =>
+		new Promise((heard) => {
+			if (!asks() || held === undefined) return heard(undefined);
+			awaited.push({ kind: "typed", heard });
+			write(held, request);
+		});
+
+	/**
+	 * One ask of a mark, answered its reply's line or none: after the
+	 * presence, and of its session alone.
+	 */
+	const askOfOwn = async (
+		session: string,
+		request: unknown,
+	): Promise<string | undefined> => {
+		if (!asks()) return undefined;
+		if (session !== presence?.session) {
+			return '{"Err":"this link holds another session\'s presence"}';
+		}
+		return askHeld(request);
+	};
+	// Whose address a steer was sent to is the node's to judge, by the
+	// presence it holds here; an ask it never got dropped no mark.
+	const askSteered: AsksOnLink = async (asked) => {
+		if (!asks()) return undefined;
+		const line = await askHeld({ WasSteered: asked });
+		return line === undefined ? { kind: "unreached" } : vouchingFrom(line);
+	};
+	const sayTyped: TypedSayer = async (said) =>
+		typedAnswered(await askOfOwn(said.session, { Typed: said }));
+	const askStarted: StartedAsker = async ({ session, sha }) =>
+		wasStartedAnswered(
+			await askOfOwn(session, { WasStarted: { session, sha } }),
+		);
+
 	const sendOn = (socket: Socket, message: Message) => {
 		awaited.push({ kind: "send", message });
 		write(socket, { Send: { message } });
@@ -372,6 +428,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			return tell(() => options.tidies?.(kinds));
 		}
 		if (asked.kind === "unlike") return unlike.answered(asked.said, line);
+		if (asked.kind === "typed") return asked.heard(line);
 		if (asked.kind === "presence") {
 			if (reply.ok) {
 				retries.hold = firstRetry;
@@ -475,6 +532,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			leases.dropped();
 			unlike.dropped();
 			watching?.destroy();
+			for (const one of awaited) if (one.kind === "typed") one.heard();
 			const unanswered = awaited
 				.splice(0)
 				.flatMap((one) => (one.kind === "send" ? [one.message] : []));
@@ -509,6 +567,11 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		retries.watch = firstRetry;
 		taken("watch");
 		const own = presence?.addresses ?? [];
+		// A node's own line is in the folder already, by the node's hand,
+		// so it is only said to whoever tells the node's word by it.
+		for (const message of said.unkept ?? []) {
+			tell(() => options.told?.(message));
+		}
 		for (const message of said.messages) {
 			// Heard from elsewhere, its pid names a process on another
 			// machine, so it is kept as a hosted one, read by address alone:
@@ -516,6 +579,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			// A receptor's signal heard so reads as misshapen (receptor.ts wants
 			// no hosted mark), which holds while a worker can't have the node
 			// vouch for one; a link that vouches must mark these another way.
+			tell(() => options.told?.(message));
 			try {
 				options.keep({ ...message, hosted: true });
 			} catch (error) {
@@ -606,6 +670,9 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		},
 		leasesChanged: leases.changed,
 		leasesTaken: leases.takes,
+		typed: sayTyped,
+		started: askStarted,
+		steered: askSteered,
 		relay(message) {
 			if (closed) {
 				refuse({
@@ -700,93 +767,4 @@ export function refusalText(refusal: Refused): string {
 		default:
 			return `The node refused something: ${refusal.why}`;
 	}
-}
-
-/**
- * Calls back with each whole line a socket's text holds, as it comes.
- * A line that throws is told through `refuse`, as of the connection
- * `what` names, and the next read: a throw out of a socket's listener is
- * an uncaught exception, which ends pi. A line past `most`, its end
- * come or not, is told and held no longer, so a node gone wrong can't
- * fill pi's memory, and no tail of it is read as a line. The presence's
- * connection hangs up, since a tail there would answer the wrong request,
- * and opens again as after any drop, what went unanswered going again.
- * The watch (`skipsOverlong`) drops that one line through its end and
- * reads on: hung up, it would ask again from where it took up and hear
- * the same line, again and again, and nothing after it.
- *
- * A line comes in pieces, each searched for its end alone and all
- * joined once: joined and searched whole at every piece, a line near
- * the most would cost the square of its length (`hearAt`, node.ts).
- */
-function lines(
-	socket: Socket,
-	each: (line: string) => void,
-	refuse: (refusal: Refused) => void,
-	reads: {
-		readonly what: "presence" | "watch";
-		readonly most: number;
-		readonly skipsOverlong?: boolean;
-	},
-): (chunk: string) => void {
-	const { what, most } = reads;
-	// The line that hasn't ended yet, as it came, and how long it is.
-	let pieces: string[] = [];
-	let length = 0;
-	// Whether what comes until the next end of line belongs to one dropped.
-	let skipping = false;
-	const forget = () => {
-		pieces = [];
-		length = 0;
-	};
-	/** Tells a line past the most, answering whether the reading goes on. */
-	const overlong = (): boolean => {
-		forget();
-		if (reads.skipsOverlong === true) {
-			refuse({
-				what: "unkept",
-				why: `the node said it in a line over ${most} characters, which was dropped`,
-			});
-			return true;
-		}
-		refuse({ what, why: `it said a line over ${most} characters` });
-		socket.destroy();
-		return false;
-	};
-	const hear = (line: string) => {
-		if (line.trim() === "") return;
-		try {
-			each(line);
-		} catch (error) {
-			refuse({ what, why: `a line it heard failed: ${String(error)}` });
-		}
-	};
-	return (chunk) => {
-		if (socket.destroyed) return;
-		let from = 0;
-		for (
-			let end = chunk.indexOf("\n");
-			end >= 0;
-			end = chunk.indexOf("\n", from)
-		) {
-			const ended = length + end - from;
-			pieces.push(chunk.slice(from, end));
-			from = end + 1;
-			if (skipping) {
-				skipping = false;
-				forget();
-			} else if (ended > most) {
-				if (!overlong()) return;
-			} else {
-				const line = pieces.join("");
-				forget();
-				hear(line);
-			}
-		}
-		if (skipping || from >= chunk.length) return;
-		pieces.push(chunk.slice(from));
-		length += chunk.length - from;
-		// Past the most with no end yet: held no longer, its tail no line.
-		if (length > most) skipping = overlong();
-	};
 }

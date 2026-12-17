@@ -211,7 +211,7 @@ async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = booted(dir.path());
     let told = feels_its_room(&mut skiff, dir.path());
-    room_lacks(&told, "delta");
+    room_lacks(&told, "atoll");
     let none = json!({"ran": "none"});
     for held in 0..30 {
         let (id, session) = (format!("t{held:02}"), format!("s-{held:02}"));
@@ -571,6 +571,56 @@ async fn a_return_this_node_could_not_start_is_asked_again_while_the_boot_lasts(
     );
 }
 
+// A session's folder may lie in a tree only its sessions' account
+// can enter while its line keeps no tree, as where its hold's was
+// left behind when the node was told another folder for its lines.
+// Its return then names the folder itself, which the node's own
+// account can't look at, and until this was refused as a folder the
+// machine hasn't, for the whole boot. A folder closed to the node
+// is there to be opened: its return waits as closed, and is begun
+// at the ask after it is opened.
+#[tokio::test]
+async fn a_return_to_a_folder_closed_to_the_node_waits_and_is_begun_once_it_is_opened() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let top = dir.path().join("shut");
+    let within = top.join("in");
+    fs::create_dir_all(&within).expect("its folder");
+    let shut = json!({"ran": "none", "folder": dir.path(), "cwd": within});
+    left_by_a_boot(&skiff, dir.path(), "c1", ("s-shut", "SHUT01"), &shut);
+
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o000)).expect("it is closed");
+    skiff.settle_carries();
+    let again = asked(dir.path(), "c1").await;
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o700)).expect("it is opened");
+    // The system's account enters every folder, so nothing is closed
+    // to a node that runs as it.
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let why = again["why"].as_str().expect("why nothing began is kept");
+    let closed = format!(
+        "skiff{}{}, since its node holds it as account ",
+        enters::CANT_BEGIN_IN,
+        within.display()
+    );
+    assert!(why.starts_with(&closed), "it is closed to the node: {why}");
+    assert_eq!(again["waits"], json!(1), "it waits to be asked: {why}");
+    asked_ago(dir.path(), "c1", 61);
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    assert_eq!(
+        given_after(&given[0], "--session"),
+        "s-shut",
+        "the look after its wait begins it"
+    );
+    assert!(
+        given[0].contains(&within.display().to_string()),
+        "in the folder its line names: {:?}",
+        given[0]
+    );
+}
+
 // A waiting line whose mark couldn't be written was asked no more by
 // that run of the node, so a disk refusing one write cost a session
 // its return. The node paces such a line from its own memory: it is
@@ -632,5 +682,43 @@ async fn a_return_no_machine_takes_now_asks_no_provider_for_an_offer() {
     assert!(
         !run.exists(),
         "and no provider's program was run for it: {why}"
+    );
+}
+
+// A machine whose home's disk is critically full could run no
+// session now, a returning one neither: what it writes would fail.
+// So a return tolerates no full disk its guard says, whatever its
+// work disk reads.
+#[test]
+fn a_return_tolerates_no_full_disk_its_guard_says() {
+    let mut skiff = placement::tests::machine("skiff", "linux", 30, &[]);
+    skiff.disk_band = Some(crate::disk::Band::CriticallyFull);
+    skiff.work_disk = Some(facts::WorkDisk {
+        size: 1000 << 30,
+        free: 300 << 30,
+    });
+    assert_eq!(
+        crate::node::begins_again::marks(&skiff),
+        Vec::<String>::new(),
+        "it declares nothing, so its return tolerates nothing"
+    );
+}
+
+// A machine whose work disk is 70% used takes no new work, by a key
+// no declaration of its own lays. A return is no new session, and
+// such a disk still takes what a session writes: where the work disk
+// alone lays the key, a return tolerates it, so a boot there costs
+// no session its place.
+#[test]
+fn a_return_tolerates_a_work_disk_that_takes_no_new_work() {
+    let mut skiff = placement::tests::machine("skiff", "linux", 30, &[]);
+    skiff.work_disk = Some(facts::WorkDisk {
+        size: 1000 << 30,
+        free: 300 << 30,
+    });
+    assert_eq!(
+        crate::node::begins_again::marks(&skiff),
+        ["disk-full"],
+        "the one key its work disk lays to refuse"
     );
 }

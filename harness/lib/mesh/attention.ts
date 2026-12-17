@@ -52,6 +52,19 @@
  * still waits, as do a finding, which no hour or cap holds, and one from
  * any other peer.
  *
+ * One finding does take a turn: a line the person typed, carried as a
+ * need to this peer by its address ({@link Heed.carried}). It is his
+ * ask, not a peer's news, and it went to this cell alone, so no turn
+ * another starts will read it sooner: on 17 December such a line reached
+ * the idle cell that works on it as a note, "sent to this peer", and
+ * started nothing. It acts where the peer is idle and is a note mid-run.
+ * Only the harness's own road says a message bears one, never a model's
+ * send (see `bears` in message.ts), and that road sends a line once, to
+ * one cell, eight an hour a session at most. Known wrong: this peer
+ * holds such turns to no hour of its own (damping.ts), so lines from
+ * several sessions cost it a turn for each batch the mesh settles. Each
+ * is counted by its why in the delivery that started the turn.
+ *
  * What a message is worth is held to what the peer can afford by
  * damping (see damping.ts), which this module knows nothing of.
  *
@@ -78,11 +91,30 @@
  * repository's name: so none was beside a cell's work, none was cut
  * for a cell with no room left (load.ts), and a cell heard 124 in an
  * hour.
+ *
+ * So news that went to repositories' groups and no other, and names
+ * nothing the peer holds, is a glance from the first, room or no room
+ * ({@link REPOSITORY_NEWS}): nobody chose that group's members, and
+ * its sender chose none of them. Marked beside and cut only once an
+ * hour was full, it was still most of what cells read: on 17 December,
+ * from 00:00Z to 15:00Z on one machine, 7,791 of the 15,137 messages
+ * cells were handed whole bore on nothing they held, 3,563 of them
+ * news a cell wrote to a repository's group alone, 9.0 million
+ * characters of it. A finding there is still noted, as is news that
+ * also went to a group the peer joined, and news put to the peer by
+ * address is read whole as ever, which is how a sender has a cell
+ * read it.
  */
 
 import type { ClassifierContext } from "@earendil-works/pi-ai";
+import { isRepositoryGroup } from "./group.ts";
 import { MOST_HOLD_MS } from "./lease.ts";
-import { isHomeTo, isPutTo, type Message } from "./message.ts";
+import {
+	BEARS_TYPED_LINE,
+	isHomeTo,
+	isPutTo,
+	type Message,
+} from "./message.ts";
 import type { Presence } from "./presence.ts";
 import { readsAsReceptor } from "./receptor.ts";
 
@@ -104,7 +136,7 @@ export type Receiver = Pick<Presence, "addresses" | "worksOn" | "owns"> & {
 	readonly shared?: readonly string[];
 	/**
 	 * Its quest hears only what is put to it: what is sent to its address,
-	 * answers it, names it, holds or is its orchestrator's pivot. The rest
+	 * answers it, names it or holds. The rest
 	 * is a glance, however it is judged.
 	 */
 	readonly hears?: "addressed";
@@ -131,24 +163,6 @@ export interface Standing {
 	readonly askedEach?: boolean;
 	/** The time it is handed over, for judging an fyi or a hold past its time. */
 	readonly now?: number;
-	/**
-	 * Every address the orchestrator above this peer's quest goes by, when
-	 * one is: a session signs as its quest or as itself, so a pivot may
-	 * come under either.
-	 */
-	readonly orchestrator?: readonly string[];
-	/**
-	 * This peer orchestrates, and the message is an fyi naming something
-	 * its sender's presence already says it landed: status this peer can
-	 * read there (see internal/session/landings.ts).
-	 */
-	readonly restates?: boolean;
-	/**
-	 * This peer orchestrates, and the message comes from a session it
-	 * leads: what those sessions find is the orchestrator's work, so it is
-	 * not left for a turn something else starts.
-	 */
-	readonly led?: boolean;
 }
 
 /** The attention a message gets, and why, for the screen and the tests. */
@@ -193,9 +207,17 @@ export interface Heed {
 	 * noting what did not matter costs a little context, which holds only
 	 * while the peer has context to spare: news so marked is the first a
 	 * peer past what its hour takes is spared (damping.ts), and the count
-	 * of it is what the mesh hands over that it need not (load.ts).
+	 * of it is what the mesh hands over that it need not (load.ts). News
+	 * to a repository's group alone is never so marked: it is a glance
+	 * from the first ({@link REPOSITORY_NEWS}).
 	 */
 	readonly beside?: boolean;
+	/**
+	 * A line the person typed, carried as a need to this peer by its
+	 * address. Nobody else was handed it, so an idle peer acts on it and a
+	 * parked one is woken for it (parked.ts).
+	 */
+	readonly carried?: boolean;
 }
 
 /**
@@ -211,6 +233,32 @@ export const OTHER_AT_LEAST = 0.6;
  * what it told has moved on; Skynet's register gives fyis an hour.
  */
 export const FYI_MS = 60 * 60 * 1000;
+
+/**
+ * Why a line the person typed starts a turn, as each delivery's details
+ * keep it: the turns it costs are the deliveries that started one for
+ * this why.
+ */
+const CARRIED_LINE = "a line the person typed, carried as a need";
+
+/**
+ * Why news to a repository's group is a glance: every peer working in
+ * the repository hears that group, so what names nothing of this
+ * peer's was sent to nobody in particular.
+ */
+export const REPOSITORY_NEWS =
+	"news to a repository's group, naming nothing this peer holds";
+
+/**
+ * Whether a message went to repositories' groups and no other group,
+ * whatever addresses it names: such news reaches a peer for working in
+ * the repository alone, where a group it joined or a hypha's would say
+ * more of whom it is for.
+ */
+export function toRepositoriesAlone(message: Pick<Message, "to">): boolean {
+	const groups = message.to.filter((group) => group.startsWith("#"));
+	return groups.length > 0 && groups.every(isRepositoryGroup);
+}
 
 /** The attention one message gets from a peer standing like this. */
 export function attend(message: Message, at: Standing): Heed {
@@ -249,38 +297,15 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 	) {
 		return { attention: "glance", why: "a hold past the longest one stands" };
 	}
-	// On 7 November three orchestrators sat on their sessions' findings and
-	// landings, noted with no turn, until they parked, and Joel woke each
-	// and typed "." to have them read. Passing what its sessions land and
-	// find on to the person is an orchestrator's work, so an idle one acts
-	// on it: held until the mesh settles, so a burst costs one turn.
-	// An fyi that only answers what the orchestrator sent, a pivot taken
-	// or a checkpoint on it, is noted for its next turn instead: from 10:00
-	// to 22:00 on 17 November 532 of 1,097 led fyis to four orchestrators
-	// answered them, 322 of those a pivot, and one pivot woke WM4KSZ for 29
-	// at 14:41. Sessions now take a pivot up unanswered, since who has it
-	// shows beside the pivot by read marker, and one that can't take it up
-	// asks its orchestrator a question re the pivot. That is heard below as
-	// any question answering it is: a turn, steered into a run under way
-	// when sent to its address, and never damped. An fyi answering a pivot
-	// stays a note, so sessions still on the old ask, which ack every pivot
-	// until they reload, wake no idle orchestrator; a parked one still wakes
-	// on any news from a session it leads (parked.ts), since it can't tell a
-	// landing from an ack. A landing that answers one still acts, and an
-	// answer to its question still takes a turn above.
-	const answerOnly =
-		message.intent === "fyi" && at.answers === true && !at.restates;
+	// His ask, sent to this cell alone: it waits on no turn another starts.
+	// Mid-run it is noted below as anything sent to this peer is.
 	if (
-		at.led &&
 		at.idle &&
-		(message.intent === "finding" || message.intent === "fyi") &&
-		!answerOnly &&
-		isHomeTo(message, at.receiver.addresses)
+		message.intent === "finding" &&
+		message.bears === BEARS_TYPED_LINE &&
+		isPutTo(message, at.receiver.addresses)
 	) {
-		return {
-			attention: "act",
-			why: `${message.intent === "fyi" ? "news" : "a finding"} from a session it leads`,
-		};
+		return { attention: "act", why: CARRIED_LINE, carried: true };
 	}
 	// A peer resting blocked on the sender waits on its next word, which on
 	// 23 November came as an fyi to it with no thread, and J6OCG0 sat idle
@@ -288,17 +313,13 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 	// to its hour above and to the damper's cap on one sender's news: a
 	// finding is held to neither, so two cells blocked on each other could
 	// wake each other by findings turn for turn, and it waits for the next
-	// turn as any finding does. An orchestrator's pivot acks stay notes:
-	// they answer what it sent, and say nothing of what it waits on. A
-	// landing its sender's presence shows is still woken for, since that
-	// may be what it waits on. A question or hold is heard below as one put
-	// to the peer, owed an answer however it ends. Each run that ends
+	// turn as any finding does. A question or hold is heard below as one
+	// put to the peer, owed an answer however it ends. Each run that ends
 	// blocked is woken once.
 	if (
 		at.awaits &&
 		at.idle &&
 		message.intent === "fyi" &&
-		!(at.led && answerOnly) &&
 		(at.answers || isHomeTo(message, at.receiver.addresses))
 	) {
 		return {
@@ -307,29 +328,15 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 			unblocks: true,
 		};
 	}
-	// Status an orchestrator reads from its sender's presence costs it
-	// nothing more as one line, while it is busy, by address or not: a
-	// led session's status is sent by address. An fyi that answers it is
-	// still heard.
-	if (message.intent === "fyi" && at.restates && !at.answers) {
-		return {
-			attention: "glance",
-			why: "status its sender's presence already carries",
-		};
-	}
-	// A pivot carries its orchestrator's authority, so it is steered into
-	// a run under way like a hold. From anyone else it is only news.
+	// No session sends a pivot, and none answers to another: one an
+	// older harness still sends is news from a peer, whoever sent it.
 	if (message.intent === "pivot") {
-		return at.orchestrator?.includes(message.from)
-			? {
-					attention: "turn",
-					why: "a pivot from this peer's orchestrator",
-					addressed: true,
-				}
-			: (overheard(at.receiver) ?? {
-					attention: "note",
-					why: "a pivot from another orchestrator",
-				});
+		return (
+			overheard(at.receiver) ?? {
+				attention: "note",
+				why: "a pivot an older harness sent, read as a peer's news",
+			}
+		);
 	}
 	const home = isHomeTo(message, at.receiver.addresses);
 	if (at.answers || home || at.askedEach) {
@@ -371,6 +378,13 @@ function judged(message: Message, at: Standing, put: boolean): Heed {
 	// missed is the one mistake here that costs someone else.
 	if (concern === "other" && message.intent !== "hold") {
 		return { attention: "glance", why: "about another peer's own work" };
+	}
+	if (
+		concern === undefined &&
+		message.intent === "fyi" &&
+		toRepositoriesAlone(message)
+	) {
+		return { attention: "glance", why: REPOSITORY_NEWS };
 	}
 	const acts =
 		at.idle && concern === "receiver" && message.intent === "question";
@@ -463,7 +477,7 @@ function names(
 /** The glance a peer hearing only what is put to it gives the rest. */
 function overheard(receiver: Receiver): Heed | undefined {
 	return receiver.hears === "addressed"
-		? { attention: "glance", why: "its quest hears only what is put to it" }
+		? { attention: "glance", why: "its hypha hears only what is put to it" }
 		: undefined;
 }
 

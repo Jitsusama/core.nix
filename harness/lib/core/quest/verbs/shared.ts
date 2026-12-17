@@ -93,6 +93,15 @@ export function refuse(guidance: string): QuestResult {
 const REFUSED = "⊘";
 
 /**
+ * What the refusal `guidance` says under its mark: for a refusal said
+ * again within another answer, which carries a mark of its own.
+ */
+export function unmarked(guidance: string): string {
+	const mark = `${REFUSED} `;
+	return guidance.startsWith(mark) ? guidance.slice(mark.length) : guidance;
+}
+
+/**
  * The entries of a comma-separated batch, each trimmed, blank ones
  * dropped: how every verb taking several ids or aliases reads them.
  */

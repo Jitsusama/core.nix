@@ -3,7 +3,8 @@
 // with it, and since when; its ways out, each a word with its key; what it
 // is for, in its quest's own words; a row for each plan it keeps, with how
 // many of its steps are ticked; and last, said aside, a line each for who
-// made it, who it talks with and where it works, then how it stands, where
+// made it, who it talks with, who it owes an answer and waits on for one,
+// and where it works, then how it stands, where
 // it asks nothing, and one line of facts. A receptor opens to the cells
 // that took what it heard, with who listens to it said aside, and a husk
 // to the cells it made, since the node holds nothing else of one. Decided
@@ -14,13 +15,15 @@ import { type Act, actsOf } from "./acts.ts";
 import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
 import type { Look } from "./looks.ts";
+import type { Talk } from "./talks.ts";
 import { brief, cut, repoName } from "./names.ts";
+import { waitAsides } from "./waits.ts";
 import { type Drawn, type Mark, type Pair, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
 import { type Cell, NUMBER, plural, STANDING_WORD, turnedWords } from "./words.ts";
 
 /** What a row is of, which its mark draws. */
-type RowKind = "look" | "document" | "more" | "cell";
+type RowKind = "talk" | "look" | "document" | "more" | "cell";
 
 /** A row inside an opened cell: what it names, what it says of it, and where it leads. */
 interface Row {
@@ -59,7 +62,7 @@ interface Named {
  */
 interface Aside {
   /** What it is of, which its mark draws. */
-  readonly kind: "made" | "talk" | "heard" | "place";
+  readonly kind: "made" | "talk" | "wait" | "heard" | "place";
   readonly lead: string;
   readonly named: readonly Named[];
   readonly rest: string;
@@ -370,6 +373,16 @@ function keptRows(documents: readonly Document[]): Row[] {
 }
 
 /**
+ * A row for the newest thing he said to the cell: his words, and how they
+ * stand or what the session said back. It leads nowhere.
+ */
+function talkRows(talk: Talk | undefined): Row[] {
+  return talk === undefined
+    ? []
+    : [{ kind: "talk", what: talk.words, says: talk.stands, quoted: true, href: null }];
+}
+
+/**
  * A row for each look the cell pointed him at that still waits: its title and
  * what it says happened, a session's words. It leads nowhere: his launcher
  * opens a look, never this page.
@@ -545,13 +558,21 @@ function openedOf(web: Web, id: string): Opened | undefined {
     since: tone === "" ? "" : sinceOf(cell, web.at),
     when: age(cell.usage?.last_turn ?? cell.since, web.at),
     purpose: forage?.purpose ?? "",
-    rows: [...lookRows(web.looks.get(id) ?? []), ...keptRows(forage?.documents ?? [])],
-    asides: [...talkAsides(web, id), ...placeAside(cell)],
+    rows: [
+      ...talkRows(web.talks.get(id)),
+      ...lookRows(web.looks.get(id) ?? []),
+      ...keptRows(forage?.documents ?? []),
+    ],
+    asides: [
+      ...talkAsides(web, id),
+      ...waitAsides(web.waits, id, { at: web.at, named: (other) => namedOf(web, other) }),
+      ...placeAside(cell),
+    ],
     facts: factsOf(cell),
     ways: waysOf(cell),
     acts: actsOf(cell),
   };
 }
 
-export type { Aside, Opened, Row, RowKind, Way };
+export type { Aside, Named, Opened, Row, RowKind, Way };
 export { cellAddress, codeAddress, openedOf, saysBriefly, saysOf };

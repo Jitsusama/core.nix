@@ -180,13 +180,55 @@ can't read. A worker machine's session asks for a document
 of the worker socket, as `Hyphae` with a quest and a document, and
 is answered the same.
 
+A quest this node's index doesn't hold is asked of other machines at
+this socket for one asker alone: a session in a hold here, as a
+session is on a machine whose node serves no worker socket, a
+person's own machine among them. The ask names a quest, or a
+document of it, with no piece and nobody who asked; the node hangs
+from no machine and a link of its reaches one; and the process that
+asks is judged an agent in a fence looser than the strict one, as
+this socket judges any asker, and runs in one hold the node keeps,
+which it started in no strict fence. The machines its links reach
+are then asked as a worker socket's reader has them asked
+([The Worker Socket](the-worker-socket.md#the-worker-socket),
+`Hyphae`): the same round under the same bounds, remembered the same
+minute where none of them held the quest, and refused in the same
+words. The answer says which machine's copy it is,
+`{"Ok": {"Hypha": {"record", "document", "from"}}}`, `from` the
+machine's name as the link that answered knows it, and left out
+where this node's own index answered. A round may take its ninety
+seconds, so a reader of one quest waits on this socket as long as on
+a worker's. Every other asker is answered by this node's own store
+alone, as it was: a strict session, a process in no hold, the end of
+a link, which names who asked, and the person's own login. Known
+wrong: a person's own shell on such a machine is read its node's own
+index alone.
+
 | `document` | What it says |
 | --- | --- |
 | `{"Said": text}` | the document whole |
-| `{"Kept": "Home"}` | its quest keeps its documents home |
+| `{"Kept": "Home"}` | its hypha keeps its documents home |
 | `{"Kept": "Token"}` | it holds something shaped like a token |
 | `{"Kept": "Long"}` | it is longer than an answer may be |
 | `{"Piece": piece}` | one piece of it, to an ask for a piece |
+
+`quest` is the quest's whole id or its tag, the six letters or
+digits that id ends in, the letters capitals:
+`{"Hypha": {"quest": "KESTRL"}}` is answered as the ask by the id
+is where one id this node's index holds ends in `-KESTRL`, its
+record saying the whole id, and each document and view of it is read
+by the tag as by the id. An id is one lookup of the index; a tag is
+a look at each key it holds, which only an ask by a tag pays. Where
+more than one id ends in the tag, a folder the last look left out
+counted among them, nothing says which was meant and the ask is
+refused in words that name the machine and them:
+`<machine> holds 2 hyphae whose ids end in -KESTRL:
+QEST-20261116-KESTRL, QEST-20261201-KESTRL. Ask for the one meant by
+its whole id`, four ids at most and then `and <count> more`. The log
+says of it only
+`<asker> asked for a hypha by a tag that 2 of the ids held here end
+in`, the count and no id. Where none does, the tag stands as an id
+the index doesn't hold does.
 
 A kept document stays where it is, and the record says it is there,
 for its reader to ask whoever owns the quest. A later node may keep
@@ -220,7 +262,14 @@ one is asked for:
   or not, is answered `{"Kept": "Home"}` with its record, and its
   record asked alone is answered as any quest's is. Over a link
   such a quest is answered only to an end it was given ([A
-  Link](../a-link.md#a-link)). The
+  Link](../a-link.md#a-link)). A quest whose README says a realm
+  that is not its node's keeps them as one so marked does, whatever
+  it says of the mark, in its node's own answers and in what the
+  node's links and its share read of the store: what follows
+  `realm:` on any line that begins so, in a front matter that opens
+  on the README's first line, closed or not, is read to the letter,
+  and a README that says the key on no such line, or names its
+  node's realm on each, is read by its mark alone. For the mark, the
   front matter is found where a person reading the README sees one:
   it opens at the first line that isn't blank where that line is
   `---`, each read with what can't be seen taken off it: a control
@@ -627,7 +676,8 @@ every way one is asked:
   with each mark that turns it taken out, so none hides a token
   written around it.
 - A quest that keeps its documents home (`documents: home` in its
-  README's front matter) has none of them opened or named: its view
+  README's front matter, or a realm said there that is not its
+  node's) has none of them opened or named: its view
   says `home` and nothing else, naming no holder, and the record
   beside it says the quest's id alone, with the `key` and `kind`
   that say no more than the id does: no title, status, priority or

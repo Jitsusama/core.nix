@@ -47,6 +47,14 @@ stands=$(git rev-parse HEAD 2> /dev/null) || stands=nowhere
 left=$(git status --short 2> /dev/null | grep -c .) || left=0
 echo "${stands} left=${left} $*" >> "${STUB}/cargo-at"
 echo "${CARGO_TARGET_DIR:-none} $*" >> "${STUB}/cargo-kept"
+# The folder for temporary files as each asking was handed it: one
+# the run was handed itself, or a link that leads to a folder, said
+# with where it leads.
+if [[ -L ${TMPDIR-} && -d ${TMPDIR}/ ]]; then
+  echo "linked ${TMPDIR} $(readlink "${TMPDIR}") $*" >> "${STUB}/cargo-tmp"
+else
+  echo "handed ${TMPDIR-} $*" >> "${STUB}/cargo-tmp"
+fi
 # Whether the last run's `rc` still stood as a step of this one ran.
 [[ ! -e ${STUB%/*}/out/rc ]] || echo "rc stood" > "${STUB}/stale"
 # An order laid in the target folder a step is asked on is that

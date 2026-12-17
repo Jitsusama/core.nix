@@ -780,13 +780,13 @@ QtObject {
                     { cut: true, bytes: 90000, copy: copyNamed })))],
             [true, `whole:${sum}`, false, false, true]);
         const leads = more => onQuest(Object.assign({}, shot, more));
-        expect("one of no words leads to its session where it isn't said to be no text, names "
-            + "no copy or one of another quest, or its copy is no picture by its name",
+        expect("one of no words is no look where it isn't said to be no text, names no copy "
+            + "or one of another quest, or its copy is no picture by its name: nothing here "
+            + "opens it, and it asks nothing",
             [leads({ binary: undefined }), leads({ copy: undefined }),
                 leads({ copy: Object.assign({}, shot.copy, { quest: "QEST-20261023-Y2YBTS" }) }),
-                leads({ copy: Object.assign({}, shot.copy, { path: "attachments/x.pdf" }) })]
-                .map(one => [one.kind, one.whole]),
-            [["terminal", null], ["terminal", null], ["terminal", null], ["terminal", null]]);
+                leads({ copy: Object.assign({}, shot.copy, { path: "attachments/x.pdf" }) })],
+            [null, null, null, null]);
         const wholeOf = more => LookCopies.whole(Object.assign({}, copyNamed, more), quest);
         expect("a copy is held to its shape before any of it is joined to a path: its quest an "
             + "id and its session's own, its sum SHA-256 in small hex, and its path steps "
@@ -862,8 +862,8 @@ QtObject {
             [shippedOn.opensWhole, shippedOn.opensPicture, shippedOn.wholeAway,
                 shippedOn.wholeUnopened, shippedOn.startAway, shippedOn.startUnopened,
                 shippedOn.wholeOpening],
-            ["its whole file once its quest has brought it here, else its start",
-                "its picture, once its quest has brought it here",
+            ["its whole file once its hypha has brought it here, else its start",
+                "its picture, once its hypha has brought it here",
                 "its file isn't on this machine yet; its session is told, and Open tries again",
                 "its file couldn't be opened here; its session is told why",
                 "only its start opened, since its whole file isn't on this machine yet",
@@ -890,8 +890,10 @@ QtObject {
             + " while the same words are",
             [otherNow([revised], keptTexts, {}), otherNow([posting], keptTexts, {})],
             [[texts.id], []]);
-        // One that asks nothing back is a thing to read wherever it points: what nothing here
-        // opens leads to its session, where it can be read, and opening it answers it as seen.
+        // One that asks nothing back is a thing to read where something here opens it. What
+        // nothing here opens was a look that led to its session, whose window said nothing
+        // of why he was there (Joel, 2026-12-16, of four such rows in an hour: "my look
+        // list sent me here, what is up?"): it is no look, and no row of its session's.
         const showing = (look, ask) => {
             const one = raised("2026-11-08T13:20:00.000Z");
             one.presence.wants.ask = Object.assign({ look: look,
@@ -902,19 +904,20 @@ QtObject {
         const worded = raised("2026-11-08T13:20:00.000Z");
         worded.presence.wants.asked = "It is on the room.\nOpen: /home/room/hull.md";
         const hull = { kind: "file", title: "Hull", target: "/h" };
-        const there = shown({ kind: "file", title: "Hull", target: "/home/room/hull.md" });
-        expect("a room's file that asks nothing back is a look that leads to its session",
-            [there.title, there.kind, there.target, there.cell, there.asks,
-                LookWants.openAnswers(there)],
-            ["Hull", "terminal", "F8BA0979", "F8BA0979", false, "seen"]);
+        const roomsOwn = [{ kind: "file", title: "Hull", target: "/home/room/hull.md" },
+            { kind: "terminal", title: "Hull", target: "01a2-its-session" },
+            { kind: "diff", title: "Hull", target: "/home/room/hull.diff" },
+            { kind: "page", title: "Hull", target: "http://e.com" }];
+        expect("a room's file whose words didn't come with it, its own window, a diff and a "
+            + "page off the web, each asking nothing back, are no looks: nothing here opens "
+            + "them, and none leads to its session",
+            roomsOwn.map(look => shown(look)), [null, null, null, null]);
         expect("where its want carries its words it is a look of a file, seen as its copy opens",
             [shown(file).kind, shown(file).asks, LookWants.openAnswers(shown(file)),
                 LookWants.looks([showing(file)]).reading.map(one => one.kind)],
             ["file", false, "seen", ["file"]]);
-        expect("as is a page off the web, and one of no look, titled by its words",
-            [shown({ kind: "page", title: "Hull", target: "http://e.com" }).kind,
-                LookWants.look(worded).title, LookWants.look(worded).kind],
-            ["terminal", "Probe 7 Look", "terminal"]);
+        expect("nor is one of no look whose words name nothing that opens here",
+            LookWants.look(worded), null);
         expect("never one taking his words beside no choice of its own, or one untitled",
             [shown(hull, { allowOther: true }),
                 shown({ kind: "file", title: " ", target: "/h" })],
@@ -974,14 +977,17 @@ QtObject {
                 .map(one => one?.kind ?? null),
             ["terminal", "terminal", "terminal", "terminal", null, null, null, null, null, null,
                 null]);
-        expect("so its session is none that asks, and it is listed to read",
-            [LookWants.asking([showing(hull)]).length,
-                LookWants.looks([showing(hull)]).reading.map(one => one.kind)],
-            [0, ["terminal"]]);
-        expect("and it says whether its session's machine is out of reach, as its row does",
-            [LookWants.look(showing(hull)).unreached,
-                LookWants.look(Object.assign(showing(hull), { reachable: false })).unreached,
-                LookWants.look(Object.assign(showing(hull), { reachable: true })).unreached],
+        const split0 = LookWants.looks([showing(hull)]);
+        expect("so its session is none that asks, and nothing of it is listed, to read or "
+            + "to look at",
+            [LookWants.asking([showing(hull)]).length, split0.reading.length,
+                split0.waiting.length, split0.addresses],
+            [0, 0, 0, []]);
+        expect("one that is a look says whether its session's machine is out of reach, as "
+            + "its row does",
+            [LookWants.look(showing(file)).unreached,
+                LookWants.look(Object.assign(showing(file), { reachable: false })).unreached,
+                LookWants.look(Object.assign(showing(file), { reachable: true })).unreached],
             [false, true, false]);
         const older = raised("2026-11-08T12:30:00.000Z");
         older.address = "OLDER1";
@@ -1022,7 +1028,7 @@ QtObject {
     function stands(expect, now) {
         const said = more => Object.assign({ id: "5ae5c14b2d1778af", title: "World's branches",
             at: "2026-11-08T12:00:00.000Z", state: "waiting", asks: true, kind: "file",
-            target: "/world/trees/fold/night.md", thread: "first-night", raised: 2,
+            target: "/wharf/trees/fold/night.md", thread: "first-night", raised: 2,
             happened: "7,595 became\n6,595 overnight", matters: "Names you may want",
             copy: { quest: "QEST-20261201-2AF2DH", path: "attachments/looks/night.md",
                 sha256: "0".repeat(64) },
@@ -1181,6 +1187,29 @@ QtObject {
                 LookStands.readsWhole(firstOf({ choices: [{ value: "yes", label: "Yes" }] })),
                 LookStands.readsWhole(firstOf({ words: true }))],
             [true, true, true, false, false, false, false, false, false, false, false, false]);
+        // And it is on neither of his lists: a row that asks nothing opens the thing it
+        // reports or is no row (WCJQSG, 2026-12-16, on his words of that day and of
+        // 2026-12-11: "the iteeem tells me nothing about what they are wanting to let me
+        // know"). What he was shown stays in History as it was.
+        const openable = LookStands.openable ?? (split => split);
+        const stoodAs = more => {
+            const all = openable(listed([seat("ROOM01", [said(Object.assign({ kind: "terminal",
+                target: "s-ROOM01", choices: [], asks: false, copy: null }, more))])]));
+            return [all.waiting.length + all.reading.length, all.history.length];
+        };
+        const past = openable({ waiting: [], reading: [],
+            history: [Object.assign({}, firstOf({}), { state: "opened" })] });
+        expect("a look that asks nothing and would open only its session's window, a room's "
+            + "file or diff that leads there among them, is on neither list, where one "
+            + "that asks, names a page or a copy that opens here, offers a choice or takes "
+            + "his words stays, and one he opened stays in History",
+            [stoodAs({}), stoodAs({ kind: "diff" }),
+                stoodAs({ kind: "file", target: "/room/a.md" }), stoodAs({ asks: true }),
+                stoodAs({ kind: "page", target: `${site}/disk/` }),
+                stoodAs({ kind: "file", copy: copyOf({}) }),
+                stoodAs({ choices: [{ value: "yes", label: "Yes" }] }),
+                stoodAs({ words: true }), past.history.length],
+            [[0, 0], [0, 0], [0, 0], [1, 0], [1, 0], [1, 0], [1, 0], [1, 0], 1]);
         // A want's look that its session's presence says too: read, both leave.
         const aWant = (title, address) => ({ title: title, want: { address: address } });
         const newsTwin = listed([seat("2AF2DH", [said({ id: "news", kind: "terminal",

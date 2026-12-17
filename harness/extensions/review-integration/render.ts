@@ -148,7 +148,7 @@ export interface GatePayload {
  * gate in the surface reads the same way.
  */
 export interface GatePanel {
-	/** The change and its provider: "quay/world#2000980 · meteorite". */
+	/** The change and its provider: "quay/basin#2000980 · gitea". */
 	destination: string;
 	/** Where it hangs: "policy.go:166 · open · 3 replies". */
 	where?: string;
@@ -430,7 +430,7 @@ function queueNote(proposal: Change): string {
  *
  * Worth printing at all because it is the first thing anybody wants to know
  * about a change they have not read, and because the contract carried these
- * three for a while without a single reader. Meteorite reads the API rather
+ * three for a while without a single reader. One provider reads an API rather
  * than the CLI largely to get them, so they were fetched on every change and
  * dropped on the floor.
  */

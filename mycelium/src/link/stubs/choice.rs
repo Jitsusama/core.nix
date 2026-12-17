@@ -32,8 +32,8 @@ use crate::store::Reading;
 /// The most makings back a link's choice may be and still take what
 /// moved since: one further back is chosen anew. A making is a
 /// reading in which a stub was made anew: one in which a session
-/// said a word, and every reading while one session is held on two
-/// machines, one of whose stubs is made anew at each. A link asks
+/// said a word, or one of the stubs of a session held on two
+/// machines was made anew. A link asks
 /// at each it is woken for, so one this far behind was held up, and
 /// what is kept for it is bounded by this and not by how long that
 /// lasts.
@@ -157,10 +157,14 @@ pub fn chosen_for(
     let (made, number) = made(reading, now, home);
     if let Some(choice) = &mut kept.0
         && choice.stands(there, &is_worker, now)
-        && choice.reaches(number)
+        && let Some(moved) = choice.reaches(number)
     {
+        if let Some(since) = &mut kept.1 {
+            since.extend(moved);
+        }
         return Arc::clone(&choice.told);
     }
+    kept.1 = None;
     #[cfg(test)]
     super::super::built::one("chosen");
     let asked: RefCell<HashMap<String, bool>> = RefCell::default();
@@ -206,11 +210,23 @@ pub fn tells(told: Option<&Told>, session: &str) -> bool {
 /// what stubs say ([`Choice::reaches`]). Which sessions the link was
 /// told of before is the one thing not kept here: the link forgets
 /// what was chosen as it begins or stops telling of a session
-/// ([`Self::forget`]).
+/// ([`Self::forget`]). With them, the sessions whose stub it took
+/// as made since the link last asked which had
+/// ([`Self::moved_since`]).
 #[derive(Default)]
-pub struct Chosen(Option<Choice>);
+pub struct Chosen(Option<Choice>, Option<Vec<String>>);
 
 impl Chosen {
+    /// Each session whose stub, as the link is told it, is another
+    /// than when this was last asked, where all asked for since
+    /// ([`chosen_for`]) stood: all that moved in what the link is
+    /// told, a session more than once where its stub moved more than
+    /// once. None where any was chosen anew, which may have moved
+    /// any of it, and at the first asking.
+    pub fn moved_since(&mut self) -> Option<Vec<String>> {
+        self.1.replace(Vec::new())
+    }
+
     /// Forgets what was chosen, so the next asked for is chosen anew:
     /// as the link is told of a session it wasn't, or of one no more,
     /// which a stub out of reach and the order at a cap are chosen by.
@@ -273,26 +289,32 @@ impl Choice {
     /// as last made. One is taken only where the link is told the
     /// very stub that moved: of two presences of one session, on two
     /// machines, a link is told one's, and the other's saying
-    /// something moves nothing it is told.
-    fn reaches(&mut self, number: u64) -> bool {
+    /// something moves nothing it is told. Where they are, the
+    /// sessions whose stub the link is told as another than before
+    /// are answered: a worker's, cut the same as it was, is the one
+    /// it was.
+    fn reaches(&mut self, number: u64) -> Option<Vec<String>> {
         if self.made == number {
-            return true;
+            return Some(Vec::new());
         }
-        let Some(moved) = KEPT.with_borrow(|kept| kept.moved.between(self.made, number)) else {
-            return false;
-        };
+        let moved = KEPT.with_borrow(|kept| kept.moved.between(self.made, number))?;
         #[cfg(test)]
         super::super::built::one("taken");
         let told = Arc::make_mut(&mut self.told);
+        let mut anew = Vec::new();
         for word in moved.iter().flat_map(|words| words.iter()) {
             let Some(stub) = told.stubs.get_mut(&word.session) else {
                 continue;
             };
             if Arc::ptr_eq(stub, word.was.told(self.bare)) {
-                *stub = Arc::clone(word.now.told(self.bare));
+                let now = word.now.told(self.bare);
+                if !Arc::ptr_eq(stub, now) {
+                    anew.push(word.session.clone());
+                }
+                *stub = Arc::clone(now);
             }
         }
         self.made = number;
-        true
+        Some(anew)
     }
 }

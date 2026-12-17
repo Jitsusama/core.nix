@@ -3,7 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::AcceleratorKind;
+use super::{AcceleratorKind, Sources};
+use crate::{declared, within};
 
 /// A machine's processor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,4 +37,24 @@ pub struct Power {
     pub on_battery: bool,
     /// How full its battery is, in percent, or unknown where it has none.
     pub charge: Option<u8>,
+}
+
+/// What this machine runs on, read alone and as [`super::measure`] reads
+/// it: a machine within another has that one's power while that one's word
+/// stands. Not cheap where it is read: a laptop's battery is read from its
+/// embedded controller, and each read blocks until it answers, so the node
+/// asks once a minute, never as each session changes, and Linux reads its
+/// supplies once in half a minute where their listing is whole.
+#[must_use]
+pub fn power(sources: &Sources) -> Option<Power> {
+    let around = sources
+        .declared
+        .as_deref()
+        .and_then(declared::kept)
+        .and_then(|declared| declared.within)
+        .and_then(|within| within::told(&within.file, jiff::Timestamp::now()));
+    match around {
+        Some(around) => around.power,
+        None => super::here::power(),
+    }
 }

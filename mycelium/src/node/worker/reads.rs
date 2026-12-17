@@ -89,6 +89,11 @@ pub(super) enum Wire {
     /// The networks its node was started to guard, which a seat's
     /// command judges a machine by as one beside the node does.
     Guarded {},
+    /// The hyphae its node took up from the workers that began them
+    /// ([`Shared::taken_up`]), which a session's harness tells a
+    /// hypha left behind on a worker by: this machine's own node's,
+    /// asked of no other.
+    TakenUp {},
     /// The latest messages this node holds to the groups `groups`
     /// hears, oldest first, as `mycelium messages` asks them: every
     /// seat's, whole, but those a receptor said ([`fed::latest`]),
@@ -116,6 +121,7 @@ impl Wire {
             Self::HereMark => Some("whether the person is at the machine that made this one"),
             Self::Builders => Some("the realm's builders"),
             Self::Guarded {} => Some("the networks its node guards"),
+            Self::TakenUp {} => Some("the hyphae its node took up"),
             Self::Place(_) => Some("where work would go"),
             Self::Messages { .. } => Some("the latest messages its node holds"),
             Self::Stood { .. } => None,
@@ -610,6 +616,9 @@ pub(super) async fn keep<S: Store>(
             Wire::Builders => Some(as_line(&node.answer(Request::Builders))),
             Wire::HereMark => Some(as_line(&node.answer(Request::HereMark))),
             Wire::Guarded {} => Some(as_line(&node.answer(Request::Guarded {}))),
+            Wire::TakenUp {} => {
+                in_turn(&node, Request::TakenUp {}, &mut lines, &writing, &mut next).await
+            }
             Wire::Place(work) => Some(as_line(&node.place_asked(&work, Counts::Never).await)),
             Wire::Stood { machine } => {
                 let reads = (held.as_str(), kind);
@@ -730,13 +739,17 @@ impl<S: Store> daemon::Holds for Listed<S> {
 const READS_ALONE: &str = "the worker socket reads the realm and steers, updates and carries \
                            nothing";
 
+/// A worker's session says nothing of what a viewer shows here: the
+/// ask is one this socket doesn't know.
+impl<S: Store> daemon::Shows for Listed<S> {}
+
 impl<S: Store> daemon::Steers for Listed<S> {
     fn steer(
         &self,
         _address: &str,
         _said: &Value,
-    ) -> impl Future<Output = Result<String, String>> + Send {
-        std::future::ready(Err(READS_ALONE.to_owned()))
+    ) -> impl Future<Output = Result<String, daemon::Refusal>> + Send {
+        std::future::ready(Err(daemon::Refusal::Refused(READS_ALONE.to_owned())))
     }
 
     fn update(&self, _machine: &str) -> impl Future<Output = Result<Value, String>> + Send {
@@ -748,6 +761,7 @@ impl<S: Store> daemon::Steers for Listed<S> {
         _quest: &str,
         _to: &str,
         _why: Option<&str>,
+        _: crate::carry::Standing,
     ) -> impl Future<Output = Result<Value, String>> + Send {
         std::future::ready(Err(READS_ALONE.to_owned()))
     }

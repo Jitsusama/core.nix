@@ -11,6 +11,10 @@ use tokio::sync::watch;
 
 use super::*;
 
+mod cut;
+pub(super) mod held_back;
+mod paced;
+
 /// How long a test waits for what it needs before failing, far past
 /// anything a machine under load takes.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -92,9 +96,11 @@ impl Holds for Held {
     }
 }
 
+impl Shows for Held {}
+
 impl Steers for Held {
-    fn steer(&self, _: &str, _: &Value) -> impl Future<Output = Result<String, String>> + Send {
-        std::future::ready(Err("not here".to_owned()))
+    fn steer(&self, _: &str, _: &Value) -> impl Future<Output = Result<String, Refusal>> + Send {
+        std::future::ready(Err(Refusal::Refused("not here".to_owned())))
     }
 
     fn update(&self, _: &str) -> impl Future<Output = Result<Value, String>> + Send {
@@ -106,6 +112,7 @@ impl Steers for Held {
         _: &str,
         _: &str,
         _: Option<&str>,
+        _: crate::carry::Standing,
     ) -> impl Future<Output = Result<Value, String>> + Send {
         std::future::ready(Err("not here".to_owned()))
     }
@@ -390,5 +397,44 @@ async fn a_daemon_that_recalls_nothing_refuses_a_recall_as_an_ask_it_knows() {
         of(2).map(|error| error["code"].clone()),
         Some(json!("unknown-ask")),
         "and a word no daemon knows is still unknown: {first} {second}"
+    );
+}
+
+// What a viewer's program shows is a machine's node's to take: a
+// daemon that is none says it doesn't know the word, which a client
+// reads as not taken and says no more. One that names no keys is
+// no ask at all, whichever daemon is asked.
+#[tokio::test]
+async fn a_shows_is_read_as_an_ask_and_one_naming_no_keys_is_none() {
+    let (reading, mut writing) = tokio::io::split(connected(&Arc::default()));
+    writing
+        .write_all(
+            concat!(
+                r#"{"id":1,"ask":"shows","keys":["session:s-a"]}"#,
+                "\n",
+                r#"{"id":2,"ask":"shows"}"#,
+                "\n",
+            )
+            .as_bytes(),
+        )
+        .await
+        .expect("asked");
+    let mut lines = BufReader::new(reading).lines();
+    assert_eq!(next(&mut lines).await["id"], json!(0), "the hello first");
+    let (first, second) = (next(&mut lines).await, next(&mut lines).await);
+    assert_eq!(
+        (&first["id"], &first["error"]["code"]),
+        (&json!(1), &json!("unknown-ask")),
+        "a daemon that is no machine's node knows no `shows`: {first}"
+    );
+    let message = second["error"]["message"].as_str().unwrap_or_default();
+    assert_eq!(
+        (
+            &second["id"],
+            &second["error"]["code"],
+            message.contains("`keys`")
+        ),
+        (&json!(2), &json!("not-an-ask"), true),
+        "one naming no keys is no ask, and its answer says what it lacks: {second}"
     );
 }

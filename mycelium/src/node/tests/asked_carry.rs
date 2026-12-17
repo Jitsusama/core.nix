@@ -9,9 +9,13 @@ use super::carried_beside::as_its_links_end;
 use super::carries_itself::skiff_given_a_session_alone;
 use super::carries_itself::told_its_session;
 use super::run_whole::QUEST;
-use super::weighed::{WEIGHED, handed, skiff_given_a_session, weighs_beside};
+use super::weighed::on_its_word::quest_reads;
+use super::weighed::{WEIGHED, handed, skiff_given_a_session, stopped as stops, weighs_beside};
 use super::*;
 use crate::share::exchange::AskedGiven;
+
+mod order_stands;
+mod taken_back_by;
 
 /// The unit the program that asks runs in, on kestrel.
 const UNIT: &str = "mover.service";
@@ -300,7 +304,7 @@ async fn a_makers_ask_keeps_no_more_machines_a_quest_than_its_word_of_them_does(
         }
         let most = format!(
             "7WRKR1 isn't carried: skiff keeps 32 machines as given {QUEST}, the most it keeps \
-             of one quest, and \"tern\" is none of them, so its session is carried to one of \
+             of one hypha, and \"tern\" is none of them, so its session is carried to one of \
              those or not at all"
         );
         assert_eq!(refused(&told), most, "a 33rd machine is kept by no asking");
@@ -455,11 +459,220 @@ async fn a_programs_carry_gives_nothing_again_that_a_person_took_back() {
     let shares = machine.shares.clone().expect("skiff shares quests");
     shares.take_back("tern", QUEST).expect("taken back by hand");
     let told = answered(&end, Ok(asks("tern"))).await;
-    let why = format!("{QUEST} was taken back from tern here at ");
+    let why = format!("{QUEST} was taken back from tern on skiff at ");
     assert!(
         refused(&told).contains(&why)
-            && refused(&told).contains("isn't carried there at a program's asking"),
+            && refused(&told).contains("isn't carried to tern at a program's asking"),
         "what a person took back stays back: {told:?}"
     );
     assert!(untold(dir.path()), "and its seat is told nothing");
+}
+
+// A person's stop of a whole quest keeps no time for any machine, and
+// a carry's share step shares the quest by name, which lifts it. So
+// a program's carry of a session of that quest is refused before the
+// session is told, in words that name the machine the stop was made
+// on.
+#[tokio::test]
+async fn a_programs_carry_shares_nothing_again_that_a_person_stopped_sharing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let shares = machine.shares.clone().expect("skiff shares quests");
+    shares.ledgers().stop(QUEST).expect("a person stopped it");
+
+    let told = answered(&end, Ok(asks("tern"))).await;
+
+    assert_eq!(
+        refused(&told),
+        format!(
+            "a person stopped sharing {QUEST} on skiff and nobody shared it by name since, so \
+             7WRKR1 isn't carried at a program's asking"
+        ),
+        "wanted the carry refused for the person's stop, naming the machine it was made on"
+    );
+    assert!(untold(dir.path()), "wanted its session told nothing");
+}
+
+// Where what a taking back kept can't be read, a program's carry is
+// refused rather than give the quest again on a guess: its asker is
+// told the machine whose record can't be read and that its node's
+// log says why.
+#[tokio::test]
+async fn a_programs_carry_is_refused_where_a_taking_back_cant_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let shares = machine.shares.clone().expect("skiff shares quests");
+    shares.take_back("tern", QUEST).expect("taken back by hand");
+    let kept = said_given(dir.path()).join("tern").join(QUEST);
+    fs::write(kept.join("taken-back"), "no time").expect("written over");
+
+    let told = answered(&end, Ok(asks("tern"))).await;
+
+    assert_eq!(
+        refused(&told),
+        format!(
+            "whether {QUEST} was taken back from tern on skiff can't be read now, as this \
+             node's log says why, so 7WRKR1 isn't carried to tern at a program's asking"
+        ),
+        "wanted the carry refused for a taking back that can't be read, naming both machines"
+    );
+    assert!(untold(dir.path()), "wanted its session told nothing");
+}
+
+// A carry its node carries on is timed by that node alone, in a log
+// its maker reads none of. So the line says each session it carried,
+// and a machine another made lays it where its maker takes files
+// home.
+#[tokio::test]
+async fn a_programs_carry_is_kept_naming_its_session_and_laid_for_the_machines_maker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let scratch = dir.path().join("places").join("scratch");
+    fs::create_dir_all(&scratch).expect("the quests' scratch");
+    let before = jiff::Timestamp::now();
+    let told = answered(&end, Ok(asks("tern"))).await;
+    // Stopped, so the carry it carries on fails, and is kept as it
+    // ends.
+    machine
+        .stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(matches!(told, Answer::Ok(Response::Carried(_))), "{told:?}");
+    comes_of_looking("its carry ends", || {
+        carry_timed(&dir.path().join("work.sock"))
+    })
+    .await;
+    let lines = |folder: PathBuf| -> Vec<Value> {
+        let files = fs::read_dir(folder).into_iter().flatten().flatten();
+        let held: String =
+            (files.filter_map(|file| fs::read_to_string(file.path()).ok())).collect();
+        (held.lines())
+            .map(|line| serde_json::from_str(line).expect("a JSON line"))
+            .collect()
+    };
+    let kept = lines(dir.path().join("timings"));
+    let [line] = kept.as_slice() else {
+        panic!("the carry is kept as one line: {kept:?}");
+    };
+    let sessions = line["sessions"].as_array().map(Vec::as_slice);
+    let Some([said]) = sessions else {
+        panic!("its line says the one session it carried: {line}");
+    };
+    let asked = said["asked"].as_str().and_then(|asked| asked.parse().ok());
+    assert_eq!(
+        (&line["act"], &line["subject"], &said["session"]),
+        (&json!("carry"), &json!(QUEST), &json!("01b2")),
+        "by its id, beside the carry's own record: {line}"
+    );
+    assert_eq!(
+        line["by"], "node@skiff",
+        "ordered by its node under its own name, as a program's asking is: {line}"
+    );
+    assert!(
+        asked.is_some_and(|asked: jiff::Timestamp| asked
+            >= before - jiff::SignedDuration::from_secs(1)
+            && asked <= jiff::Timestamp::now()),
+        "with when its carry was asked, before it was told: {said}"
+    );
+    assert_eq!(
+        said.as_object().map(serde_json::Map::len),
+        Some(2),
+        "and nothing of a handover no done file says: {said}"
+    );
+    assert_eq!(
+        lines(scratch.join(QUEST).join("handover").join("outbox")),
+        kept,
+        "and kestrel made skiff, so the same line is laid in the quest's outbox for it"
+    );
+}
+
+// A session whose quest had ended on the machine it rested on
+// could be neither carried off it nor ended, so a machine holding
+// one could not be emptied. The machine that made the two gives a
+// quest that ended to no machine, so its asking is no word of a
+// gift: kept as one, the machine left read the machine beside as
+// given a quest its maker gives to none.
+#[tokio::test]
+async fn a_programs_carry_of_a_session_whose_quest_ended_goes_on_its_machines_own_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
+    quest_reads(
+        dir.path(),
+        "---\nrealm: work\nstatus: concluded\n---\n# Carried\n",
+    );
+    let shares = machine.shares.clone().expect("skiff shares quests");
+    assert!(shares.ended(QUEST), "the control: the quest ended on skiff");
+    let mut weighed = weighs_beside(&machine, "heron", Some(WEIGHED)).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let before = crate::lines::said().len();
+    let told = answered(&end, Ok(asks("heron"))).await;
+    // Stopped, so the carry it carries on goes no further.
+    machine
+        .stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert!(
+        matches!(&told, Answer::Ok(Response::Carried(_))),
+        "the carry is made, kestrel having given heron nothing of the quest: {told:?}"
+    );
+    assert!(
+        handed(&mut weighed).await.is_some(),
+        "heron is asked first whether it lets the arrival on skiff's word"
+    );
+    assert_eq!(
+        told_its_session(dir.path()).len(),
+        1,
+        "its session told once"
+    );
+    assert!(
+        !(shares.sibling_given("heron", QUEST)).expect("the record reads"),
+        "and skiff keeps no word that kestrel gave heron a quest that ended"
+    );
+    let on_its_word = format!(
+        "skiff carries 7WRKR1 to heron on its own word at a program's asking: {QUEST} ended \
+         here, and the machine that made skiff gives a hypha that ended to no machine"
+    );
+    assert!(
+        crate::lines::said()[before..].contains(&on_its_word),
+        "its log says on whose word the carry goes, and why"
+    );
+}
+
+// One realm: an ended quest goes on this machine's own word only as
+// a session's own carry would, so one not shown to be the realm's
+// stays, with its session told nothing and heron asked nothing.
+#[tokio::test]
+async fn a_programs_carry_of_an_ended_quest_not_shown_to_be_its_realms_tells_its_session_nothing() {
+    let stays = "skiff doesn't carry 7WRKR1: its node finds it on no hypha its realm shares, so \
+                 nothing shows its words may leave: start a new session on heron instead";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
+    quest_reads(dir.path(), "---\nstatus: concluded\n---\n# Carried\n");
+    let shares = machine.shares.clone().expect("skiff shares quests");
+    let mut weighed = weighs_beside(&machine, "heron", Some(WEIGHED)).await;
+    let end = as_its_links_end(dir.path(), &machine);
+    let told = answered(&end, Ok(asks("heron"))).await;
+    machine
+        .stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(
+        refused(&told),
+        stays,
+        "refused in the one line a carry on a machine's own word is"
+    );
+    assert!(
+        weighed.try_recv().is_err(),
+        "heron is asked nothing of a quest that stays"
+    );
+    assert!(untold(dir.path()), "its session is told nothing");
+    assert!(
+        !(shares.sibling_given("heron", QUEST)).expect("the record reads"),
+        "and skiff keeps no word that kestrel gave heron the quest"
+    );
 }

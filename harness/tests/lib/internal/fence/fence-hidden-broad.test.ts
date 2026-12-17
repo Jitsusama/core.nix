@@ -25,6 +25,7 @@ import {
 } from "../../../../lib/internal/fence/fence-read-only.ts";
 import {
 	questSharesRoot,
+	questTempsRoot,
 	questWorkspacesRoot,
 } from "../../../../lib/internal/quest/workspace/workspace-root.ts";
 import { cutTreeDir } from "../../../../lib/internal/work-records.ts";
@@ -45,11 +46,11 @@ const mendedOr = (set: string) =>
 
 const KEPT = "an entry the fence keeps read-only and lays itself";
 const SCRATCH: Omit<OwnPlace, "at"> = {
-	what: "where the quests' scratch folders lie",
+	what: "where the hyphae's scratch folders lie",
 	set: "PI_QUEST_WORKSPACES or XDG_CACHE_HOME",
 };
 const SHARES: Omit<OwnPlace, "at"> = {
-	what: "where the quests' shared folders lie",
+	what: "where the hyphae's shared folders lie",
 	set: "XDG_CACHE_HOME",
 };
 const TREES: Omit<OwnPlace, "at"> = {
@@ -115,15 +116,15 @@ describe("a machine's rows held against what the fence itself lays", () => {
 			MENDED,
 		],
 		[
-			"a folder above the quests' scratch folders",
+			"a folder above the hyphae's scratch folders",
 			".cache/pi/",
-			`lies above ${HOME}/.cache/pi/shoal/quest-workspace, where the quests' scratch folders lie`,
+			`lies above ${HOME}/.cache/pi/shoal/quest-workspace, where the hyphae's scratch folders lie`,
 			mendedOr("PI_QUEST_WORKSPACES or XDG_CACHE_HOME"),
 		],
 		[
-			"the quests' shared folders alone",
+			"the hyphae's shared folders alone",
 			".cache/pi/shoal/quest-shares/",
-			`names ${HOME}/.cache/pi/shoal/quest-shares, where the quests' shared folders lie`,
+			`names ${HOME}/.cache/pi/shoal/quest-shares, where the hyphae's shared folders lie`,
 			mendedOr("XDG_CACHE_HOME"),
 		],
 		[
@@ -268,7 +269,7 @@ describe("what the fence itself lays under a home", () => {
 		vi.stubEnv("PI_WORK_ROOT", `${HOME}/.local/state/pi/shoal/work`);
 	};
 
-	it("is each entry it keeps read-only, its own folder, the quests' folders and the work trees, each said as a refusal says it", () => {
+	it("is each entry it keeps read-only, its own folder, the hyphae's folders and the work trees, each said as a refusal says it", () => {
 		expect(fencesOwn(HOME)).toEqual([
 			...READ_ONLY.map((entry) => ({ at: join(HOME, entry), what: KEPT })),
 			{
@@ -279,6 +280,28 @@ describe("what the fence itself lays under a home", () => {
 			{ at: questSharesRoot(), ...SHARES },
 			{ at: cutTreeDir(), ...TREES },
 		]);
+	});
+
+	// A room names a store for its quests' scratches, so their temporary
+	// folders lie apart, under the cache: a row over that folder would
+	// empty every quest's TMPDIR, so it is held as the scratches' is.
+	it("holds the hyphae's temporary folders too, where a store is named for the scratches", () => {
+		underHome();
+		vi.stubEnv("PI_QUEST_WORKSPACES", "/store/quest-workspace");
+		const temps = questTempsRoot();
+
+		expect(temps?.startsWith(`${HOME}/.cache/`), temps).toBe(true);
+		expect(fencesOwn(HOME)).toContainEqual({
+			at: temps,
+			what: "where the hyphae's temporary folders lie",
+			set: "XDG_CACHE_HOME",
+		});
+		expect(machineHidden(HOME, naming([{ home: ".cache/pi/" }]))).toEqual({
+			refused: expect.stringContaining(
+				`lies above ${temps}, where the hyphae's temporary folders lie`,
+			),
+			read: [{ home: ".cache/pi/" }],
+		});
 	});
 
 	// Asked of the list as it is, with no laying handed: a machine's row
@@ -295,7 +318,7 @@ describe("what the fence itself lays under a home", () => {
 		});
 		expect(machineHidden(HOME, naming(cache))).toEqual({
 			refused: expect.stringContaining(
-				`lies above ${questWorkspacesRoot()}, where the quests' scratch folders lie`,
+				`lies above ${questWorkspacesRoot()}, where the hyphae's scratch folders lie`,
 			),
 			read: cache,
 		});

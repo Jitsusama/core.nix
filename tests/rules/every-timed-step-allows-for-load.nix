@@ -142,6 +142,6 @@ runCommandLocal name { } ''
     exit 1
   fi
   diff ${said} heard
-  ${lib.getExe python3} ${./every-timed-step-allows-for-load.py} ${src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${./every-timed-step-allows-for-load.py} ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''

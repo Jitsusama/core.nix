@@ -128,7 +128,7 @@ landed_at() {
 must_say_it_waits() {
   local since
   since=$(landed_at '+%a %H:%M')
-  [[ ${line} == *--urgency=normal*"The quest backup waits for you to be away"* ]] || fail "$1"
+  [[ ${line} == *--urgency=normal*"The hypha backup waits for you to be away"* ]] || fail "$1"
   [[ ${line} == *"Nothing has backed up since ${since}: a bundle too heavy for your day waits. quest-backup back-up --now sends it."* ]] \
     || fail "$1"
 }
@@ -138,7 +138,7 @@ must_say_it_waits() {
 must_say_another_runs() {
   local since
   since=$(landed_at '+%a %H:%M')
-  [[ ${line} == *--urgency=normal*"The quest backup waits for another backup"* ]] || fail "$1"
+  [[ ${line} == *--urgency=normal*"The hypha backup waits for another backup"* ]] || fail "$1"
   [[ ${line} == *"Nothing has backed up since ${since}: another quest-backup is running, sending by hand or left at a prompt."* ]] \
     || fail "$1"
 }
@@ -149,7 +149,7 @@ must_say_another_runs() {
 must_say_it_still_waits() {
   local since
   since=$(landed_at '+%a %H:%M')
-  [[ ${line} == *--urgency=normal*"The quest backup still waits"* ]] || fail "$1"
+  [[ ${line} == *--urgency=normal*"The hypha backup still waits"* ]] || fail "$1"
   [[ ${line} == *"Nothing has backed up since ${since}: a bundle too heavy for your day waits, and at times another quest-backup has held the hour. quest-backup back-up --now sends it."* ]] \
     || fail "$1"
 }
@@ -214,11 +214,11 @@ backed_up failed
 
 landed_ago $((2 * 60 * 60))
 backed_up failed
-[[ ${line} == *--urgency=critical*"The quest backup failed"*"2 hours"*" =>101" ]] \
+[[ ${line} == *--urgency=critical*"The hypha backup failed"*"2 hours"*" =>101" ]] \
   || fail "a failure with nothing landed for two hours didn't say so"
 
 backed_up failed
-[[ ${count} -eq 2 && ${line} == *--replace-id=101*"The quest backup failed"*" =>101" ]] \
+[[ ${count} -eq 2 && ${line} == *--replace-id=101*"The hypha backup failed"*" =>101" ]] \
   || fail "a second failure didn't replace the first one's notice"
 
 ended_as success signal TERM
@@ -261,7 +261,7 @@ backed_up failed
 
 reached_ago $((2 * 60 * 60))
 backed_up failed
-[[ ${count} -eq 4 && ${line} == *--replace-id=101*--urgency=critical*"The quest backup failed"* ]] \
+[[ ${count} -eq 4 && ${line} == *--replace-id=101*--urgency=critical*"The hypha backup failed"* ]] \
   || fail "two hours of failing after a wait didn't say so over what waited"
 
 # The failure's notice took the waiting one's place and its id, so the
@@ -286,7 +286,7 @@ backed_up failed
 
 landed_ago $((4 * 60 * 60))
 backed_up failed
-[[ ${line} == *"The quest backup failed"*" =>102" && ${line} != *--replace-id* ]] \
+[[ ${line} == *"The hypha backup failed"*" =>102" && ${line} != *--replace-id* ]] \
   || fail "a failure after a success replaced the old notice rather than showing a new one"
 
 # A failed run that pushed some bundles before the rest dropped landed
@@ -297,7 +297,7 @@ lands 3
 backed_up failed
 [[ ${count} -eq 8 && ${line} == *--replace-id=102*--urgency=normal* ]] \
   || fail "a failed run that landed some bundles left the failure's notice in front"
-[[ ${line} == *"The quest backup landed bundles"* && ${line} != *"works again"* ]] \
+[[ ${line} == *"The hypha backup landed bundles"* && ${line} != *"works again"* ]] \
   || fail "a failed run that landed some bundles didn't say they landed"
 must_say_when_it_last_backed_up "this hour's run failed, and journalctl --user -u quest-backup says why." \
   "a failed run that landed some bundles didn't say when it last backed up, or that it failed"
@@ -327,7 +327,7 @@ lands 4
 ended_as success exited 77
 [[ ${count} -eq 10 && ${landed_moved} == yes ]] \
   || fail "a run that waits and landed some bundles didn't move when a backup last landed"
-[[ ${line} == *--replace-id=103*"The quest backup landed bundles"* && ${line} != *"works again"* ]] \
+[[ ${line} == *--replace-id=103*"The hypha backup landed bundles"* && ${line} != *"works again"* ]] \
   || fail "a run that waits and landed some bundles left the time before them in front"
 must_say_when_it_last_backed_up "a bundle too heavy for your day waits until you are away." \
   "a run that waits and landed some bundles didn't say when it last backed up"
@@ -339,7 +339,7 @@ ended_as success exited 77
 [[ ${count} -eq 11 && ${line} == *" =>104" && ${line} != *--replace-id* ]] \
   || fail "a bundle that waits two hours after its light bundles landed didn't say so afresh"
 ended_as success exited 0
-[[ ${count} -eq 12 && ${line} == *--replace-id=104*"The quest backup works again"* ]] \
+[[ ${count} -eq 12 && ${line} == *--replace-id=104*"The hypha backup works again"* ]] \
   || fail "a success after a wait didn't say so over what waited"
 landed_ago $((2 * 60 * 60))
 ended_as success exited 77
@@ -376,7 +376,7 @@ kept=$(< "${state}/landed")
 landed_ago $((2 * 60 * 60))
 reached_ago $((-24 * 60 * 60))
 backed_up failed
-[[ ${count} -eq 14 && ${line} == *--urgency=critical*"The quest backup failed"* ]] \
+[[ ${count} -eq 14 && ${line} == *--urgency=critical*"The hypha backup failed"* ]] \
   || fail "a remote kept as reached tomorrow kept a failure quiet"
 
 # A run that left the hour to another backup still running exits 75. It
@@ -396,7 +396,7 @@ backed_up failed
 # nothing has landed for two: one left at a prompt holds every hour's run,
 # and the desktop said nothing.
 ended_as success exited 0
-[[ ${count} -eq 15 && ${line} == *"The quest backup works again"* ]] \
+[[ ${count} -eq 15 && ${line} == *"The hypha backup works again"* ]] \
   || fail "a success after a failure left the failure in front"
 landed_ago $((2 * 60 * 60 - 60))
 ended_as success exited 75
@@ -430,7 +430,7 @@ lands 5
 ended_as success exited 75
 [[ ${count} -eq 18 && ${landed_moved} == yes ]] \
   || fail "bundles another backup landed didn't move when a backup last landed"
-[[ ${line} == *--replace-id=106*--urgency=normal*"The quest backup landed bundles"* ]] \
+[[ ${line} == *--replace-id=106*--urgency=normal*"The hypha backup landed bundles"* ]] \
   || fail "bundles another backup landed left the time before them in front"
 must_say_when_it_last_backed_up "this hour's run left the hour to another quest-backup." \
   "bundles another backup landed didn't say when it last backed up"
@@ -447,7 +447,7 @@ backed_up failed
   || fail "a failure with nothing landed for two hours didn't say so"
 lands 6
 ended_as success exited 75
-[[ ${count} -eq 20 && ${line} == *--replace-id=107*--urgency=normal*"The quest backup landed bundles"* ]] \
+[[ ${count} -eq 20 && ${line} == *--replace-id=107*--urgency=normal*"The hypha backup landed bundles"* ]] \
   || fail "bundles another backup landed left a failure's notice in front"
 [[ ! -e ${state}/failed-notice ]] || fail "a notice that passes was kept as one in front"
 
@@ -470,7 +470,7 @@ ended_as success exited 77
 # so that stands under hours of either kind after it, and the failure's
 # own still waits its two hours.
 ended_as success exited 0
-[[ ${count} -eq 23 && ${line} == *--replace-id=108*"The quest backup works again"* ]] \
+[[ ${count} -eq 23 && ${line} == *--replace-id=108*"The hypha backup works again"* ]] \
   || fail "a success after the notice of both didn't say so over it"
 landed_ago $((2 * 60 * 60))
 ended_as success exited 75
@@ -479,7 +479,7 @@ ended_as success exited 75
 backed_up failed
 [[ ${count} -eq 25 && ${line} == *--replace-id=109*--urgency=normal* ]] \
   || fail "a failure after hours left to another backup left their notice in front"
-[[ ${line} == *"The quest backup waited, then failed"* ]] \
+[[ ${line} == *"The hypha backup waited, then failed"* ]] \
   || fail "a failure after hours left to another backup didn't say it waited and then failed"
 since=$(landed_at '+%a %H:%M')
 [[ ${line} == *"Nothing has backed up since ${since}: another quest-backup held the hour at times, and a run since failed; journalctl --user -u quest-backup says why."* ]] \
@@ -494,7 +494,7 @@ ended_as success exited 75
 [[ ${count} -eq 25 ]] || fail "a second hour left to another backup, after the notice of waiting and failing, said so again"
 reached_ago $((2 * 60 * 60))
 backed_up failed
-[[ ${count} -eq 26 && ${line} == *--replace-id=109*--urgency=critical*"The quest backup failed"* ]] \
+[[ ${count} -eq 26 && ${line} == *--replace-id=109*--urgency=critical*"The hypha backup failed"* ]] \
   || fail "two hours of failing after hours left to another backup didn't say so"
 
 # A success takes the notice away and what was kept of it, so the next to
@@ -519,7 +519,7 @@ must_say_another_runs "two hours left to another backup after a wait and a succe
 # backed up.
 lands 7
 ended_as success exited 77
-[[ ${count} -eq 31 && ${line} == *--replace-id=111*"The quest backup landed bundles"* ]] \
+[[ ${count} -eq 31 && ${line} == *--replace-id=111*"The hypha backup landed bundles"* ]] \
   || fail "a run that waits after another backup landed its bundles left its notice in front"
 
 # What is kept of the notice in front is read as the times are: a time
@@ -558,7 +558,7 @@ ended_as success exited 77
 [[ ${count} -eq 37 && ${line} == *" =>114" ]] || fail "a bundle that has waited two hours didn't say so"
 lands 8
 backed_up failed
-[[ ${count} -eq 38 && ${line} == *--replace-id=114*--urgency=normal*"The quest backup landed bundles"* ]] \
+[[ ${count} -eq 38 && ${line} == *--replace-id=114*--urgency=normal*"The hypha backup landed bundles"* ]] \
   || fail "a failed run that landed some bundles left the time before them in front"
 must_say_when_it_last_backed_up "this hour's run failed, and journalctl --user -u quest-backup says why." \
   "a failed run that landed some bundles didn't say when it last backed up, or that it failed"
@@ -573,7 +573,7 @@ ended_as success exited 77
 [[ ${count} -eq 39 && ${line} == *" =>115" ]] || fail "a bundle that has waited four hours didn't say so"
 landed_ago $((30 * 60))
 ended_as success exited 75
-[[ ${count} -eq 40 && ${line} == *--replace-id=115*"The quest backup landed bundles"* ]] \
+[[ ${count} -eq 40 && ${line} == *--replace-id=115*"The hypha backup landed bundles"* ]] \
   || fail "an hour left to another backup left a time before bundles landed in front"
 must_say_when_it_last_backed_up "this hour's run left the hour to another quest-backup." \
   "an hour left to another backup didn't say when bundles landed"
@@ -634,7 +634,7 @@ landed_ago $((30 * 60))
 ended_as success exited 77
 [[ ${count} -eq 46 && ${line} == *--replace-id=117*--urgency=normal* ]] \
   || fail "a run that waits after some bundles landed left the failure in front"
-[[ ${line} == *"The quest backup reaches its remote again"* && ${line} != *"works again"* ]] \
+[[ ${line} == *"The hypha backup reaches its remote again"* && ${line} != *"works again"* ]] \
   || fail "a run that waits after some bundles landed didn't say it reaches its remote again"
 must_say_when_it_last_backed_up "a bundle too heavy for your day waits until you are away." \
   "a run that waits after some bundles landed didn't say when it last backed up"
@@ -647,7 +647,7 @@ ended_as success exited 75
 rm "${state}/landed"
 lands 9
 ended_as success exited 75
-[[ ${count} -eq 48 && ${line} == *--replace-id=118*"The quest backup landed bundles"* ]] \
+[[ ${count} -eq 48 && ${line} == *--replace-id=118*"The hypha backup landed bundles"* ]] \
   || fail "bundles found pushed, with no clock kept, left a time before them in front"
 must_say_when_it_last_backed_up "this hour's run left the hour to another quest-backup." \
   "bundles found pushed, with no clock kept, didn't say when"
@@ -659,11 +659,11 @@ landed_ago $((2 * 60 * 60))
 ended_as success exited 75
 [[ ${count} -eq 49 && ${line} == *" =>119" ]] || fail "two hours left to another backup didn't say so"
 backed_up failed
-[[ ${count} -eq 50 && ${line} == *"The quest backup waited, then failed"* ]] \
+[[ ${count} -eq 50 && ${line} == *"The hypha backup waited, then failed"* ]] \
   || fail "a failure after hours left to another backup didn't say it waited and then failed"
 lands 10
 ended_as success exited 77
-[[ ${count} -eq 51 && ${line} == *--replace-id=119*"The quest backup landed bundles"* ]] \
+[[ ${count} -eq 51 && ${line} == *--replace-id=119*"The hypha backup landed bundles"* ]] \
   || fail "bundles landed under the notice of waiting and failing were said as a failure's remote reached again"
 
 # Bundles that landed over two hours ago are none to say have landed,
@@ -701,7 +701,7 @@ landed_ago $((2 * 60 * 60))
 ended_as success exited 75
 [[ ${count} -eq 53 && ${line} == *" =>120" ]] || fail "two hours left to another backup didn't say so"
 backed_up failed
-[[ ${count} -eq 54 && ${line} == *"The quest backup waited, then failed"* ]] \
+[[ ${count} -eq 54 && ${line} == *"The hypha backup waited, then failed"* ]] \
   || fail "a failure after hours left to another backup didn't say it waited and then failed"
 ended_as success exited 77
 [[ ${count} -eq 55 && ${line} == *--replace-id=120* ]] \
@@ -722,7 +722,7 @@ ended_as success exited 75
 [[ ${count} -eq 58 && ${line} == *" =>121" ]] || fail "two hours left to another backup didn't say so"
 lands 11
 backed_up failed
-[[ ${count} -eq 59 && ${line} == *--replace-id=121*"The quest backup landed bundles"* ]] \
+[[ ${count} -eq 59 && ${line} == *--replace-id=121*"The hypha backup landed bundles"* ]] \
   || fail "a failed run that landed bundles, after hours left to another backup, didn't say they landed"
 must_say_when_it_last_backed_up "this hour's run failed, and journalctl --user -u quest-backup says why." \
   "a failed run that landed bundles, after hours left to another backup, didn't say when"
@@ -734,7 +734,7 @@ ended_as success exited 75
 [[ ${count} -eq 60 && ${line} == *" =>122" ]] || fail "two hours left to another backup didn't say so"
 rm "${state}/landed"
 backed_up failed
-[[ ${count} -eq 61 && ${line} == *--replace-id=122*"The quest backup waited, then failed"* ]] \
+[[ ${count} -eq 61 && ${line} == *--replace-id=122*"The hypha backup waited, then failed"* ]] \
   || fail "a failure with no clock kept, after hours left to another backup, didn't say it waited and then failed"
 since=$(landed_at '+%a %H:%M')
 [[ ${line} == *"Nothing has backed up since ${since}: another quest-backup held the hour at times"* ]] \

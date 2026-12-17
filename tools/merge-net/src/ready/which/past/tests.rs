@@ -104,9 +104,10 @@ fn a_run_main_moved_past_far_from_the_heads_lines_stands_by_each_term() {
             "; (2) passed: in the 1 file both moved since, no line main changed lies 10 lines \
              or fewer from one the head changed, in the merged file; (3) passed: none of the \
              0 names and 0 quoted strings the head takes out under mycelium/ is in one of \
-             the 1 line main added there since; (4) passed: `cargo check --all-targets \
-             --locked` ended 0 in 7 s in mycelium/ on that tree, in the tree's own shell; \
-             so a green run of the library \
+             the 1 line main added there since; (4) passed: \
+             `lints-as-mycelium-passes-clippy --locked`, clippy over every target as \
+             main's check asks it, ended 0 in 7 s in mycelium/ on that tree, in the \
+             tree's own shell; so a green run of the library \
              whole made on that merge's tree stands, and the head may land on it: the \
              library's tests are laid whole on the landed merge at once, their counts said \
              with the landing, and a red there is its writer's revert inside ten minutes"

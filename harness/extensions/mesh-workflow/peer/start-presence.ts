@@ -8,11 +8,13 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	hosted,
 	sessionCwd,
+	sessionEnv,
 	type sessionOwner,
 } from "../../../lib/core/session/index.ts";
 import { arrivedFrom } from "../../../lib/internal/carry/arrival-from.ts";
 import { CARRY_FAILED_STEPS } from "../../../lib/internal/carry/carry-failed.ts";
 import { fenceKindOf } from "../../../lib/internal/carry/fence.ts";
+import { CARRY_LEAVES } from "../../../lib/internal/carry/older-files.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import {
@@ -36,6 +38,7 @@ import {
 	type Presences,
 	windowTitle,
 } from "../../../lib/mesh/presence.ts";
+import { takeRealmChosen } from "../../../lib/mesh/presence-realm.ts";
 import type { Sense } from "../../../lib/mesh/sense.ts";
 import {
 	carriedSaid,
@@ -63,6 +66,39 @@ export const SENSES_CARRIED = "mesh-senses-carried";
 
 /** What a session is told of the groups and stops its log kept, and which it took up. */
 export const HEARD_CARRIED = "mesh-heard-carried";
+
+/** What a session's log notes of a starter's word that was out of shape. */
+export const REALM_CHOSEN_MISSHAPEN = "mesh-realm-chosen-misshapen";
+
+/**
+ * The word the starter of this run left that it chose the session's
+ * realm, taken out of the environment the session's own children get:
+ * a host's conversation environment, and the one this extension reads.
+ * One out of shape is noted in its log, once, and reads as none.
+ */
+function realmChosenAtStart(
+	m: MeshState,
+	started: ExtensionContext,
+): { realmChosenBy?: string } {
+	const held = hosted() ? sessionEnv(started) : undefined;
+	const word = takeRealmChosen(
+		{
+			get: (name) => (held ? held.get(name) : m.env[name]),
+			delete: (name) => {
+				held?.delete(name);
+				delete m.env[name];
+			},
+		},
+		(said) => {
+			try {
+				m.pi.appendEntry(REALM_CHOSEN_MISSHAPEN, { said });
+			} catch {
+				// With no log to write to, only the note is lost.
+			}
+		},
+	);
+	return word === undefined ? {} : { realmChosenBy: word };
+}
 
 /** What a session is told when its work sets joined groups aside. */
 export const SET_ASIDE = "mesh-set-aside";
@@ -108,6 +144,11 @@ export function presenceAtStart(
 	at: Starting,
 ): Peer {
 	const { branch, session, owner, previous } = at;
+	// pi starts a session again with no shutdown between, as when one
+	// already bound is given a screen. The peer that stood tells what
+	// it still held and says no more: its timer would otherwise write
+	// its presence over this one's (lib/mesh/presence-pace.ts).
+	m.peer?.dispose();
 	const host = hosted();
 	m.hostKey = host?.key;
 	// When the host opened this conversation, or reloaded it: a hosted
@@ -211,9 +252,15 @@ export function presenceAtStart(
 		}),
 		// Which mycelium matches against the machine it carries to.
 		fence: fenceKindOf(m.env),
+		// Which starter chose its realm, where one did (presence-realm.ts).
+		...realmChosenAtStart(m, started),
 		// Which steps a node may write in a word that a carry of this
 		// session failed, since this harness believes no other.
 		carryFailedSteps: CARRY_FAILED_STEPS,
+		// What this harness's carry leaves where it lies, for whoever
+		// moves the session: it is carried by this harness, whichever is
+		// laid beside the mover.
+		carryLeaves: CARRY_LEAVES,
 		// Its background commands hold heavy leases (leases/heavy-calls.ts),
 		// so a node can tell an idle session from one an older harness runs.
 		leases: { background: true },
@@ -222,6 +269,8 @@ export function presenceAtStart(
 		owners: () => ownerLinesAt(ownersFile(m.env)),
 		// The areas its quest led in the machine's landings, kept beside them.
 		ledAreas: (quest) => ledAreasAt(m.paths.mesh, quest),
+		// Where it reads which to-dos of its own it still holds.
+		...(m.waiting ? { waiting: m.waiting.folder } : {}),
 		...(carried && takesSensesUp(carried)
 			? { carriedSenses: carried.senses }
 			: {}),

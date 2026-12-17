@@ -39,7 +39,7 @@ mutation directly. See `lib/guardian/` for the public contract
 
 ## Guard Policy
 
-Every guard in the package, guardian, interceptor, quest gate or
+Every guard in the package, guardian, interceptor, hypha gate or
 tool confirmation, declares a class (approval, form or safety)
 and runs under a mode: off, redirect or block. Block is a panel
 for an approval and a refusal, every time, for anything else.
@@ -58,7 +58,7 @@ The defaults follow one rule: block where a mistake reaches
 somebody else, cannot be undone, or has one right form, and
 redirect everywhere else. So the commit, PR, issue and review
 approvals redirect, Slack and Google block, the PR, issue and
-commit form guards block, the quest's write gates redirect, and
+commit form guards block, the hypha's write gates redirect, and
 safety blocks only the irrecoverable.
 
 Each extension declares its own guards when it loads, from the
@@ -105,11 +105,17 @@ each prompt, and it does not filter or rewrite earlier messages
 from a `context` hook. State that changes is said as a new
 message (`before_agent_start` can return one), and context that
 has gone stale is superseded by a message saying so, never
-removed. For state the model should always know, register a
+removed. Nor does it place a message from a `context` hook: pi
+answers any list changed there by folding the prompt and every
+tool change since into one leading system message, so the
+request's head moves at the next tool a session loads. Words
+placed in what a request sends go in from `context_with_system`,
+which leaves each system message where it stood (`sendsBehind`
+in `lib/internal/session/said-behind.ts`). For state the model should always know, register a
 standing context (`registerStandingContext` in `lib/prompt`,
 exported as `agentic-harness.pi/prompt`): it freezes the text
 into the system prompt once per session and says each change
-as a message. Over a month the two patterns this replaced, a quest
+as a message. Over a month the two patterns this replaced, a hypha
 line re-rendered into the system prompt and TDD reminders
 filtered out once a loop ended, cost about $600 at list in
 rewrites that told the model nothing new. There is no exception:

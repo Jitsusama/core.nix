@@ -7,7 +7,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{ASKED, FAILED, HELD, Kept, PACED, TOLD, WHY, carries, lines_kept};
+use super::lines::lines_kept;
+use super::{ASKED, FAILED, HELD, Kept, PACED, TOLD, WHY, carries};
 
 /// A carry this machine's node kept as failed, with why, and never
 /// said it told of.
@@ -48,6 +49,28 @@ pub struct Untold {
 /// When the file is there but can't be read.
 pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
     let lines = lines_kept(file)?;
+    let owed = owed(&lines);
+    Ok(carries(lines, since)
+        .into_iter()
+        .filter_map(|carry| {
+            let failed = owed.get(&carry.id)?.clone();
+            Some(Untold {
+                carry,
+                said: failed.said,
+                why: failed.why,
+                asked: failed.asked,
+                held: failed.held,
+                paced: failed.paced,
+            })
+        })
+        .collect())
+}
+
+/// By a carry's id, what the node's own lines among `lines` keep of
+/// each failure no line says it told of since, and of each told of
+/// and then kept as owed a start here: what [`untold`] reads its
+/// carries by, and what a trim keeps a carry for.
+pub(super) fn owed(lines: &[Value]) -> HashMap<String, Failed> {
     let own = |line: &&Value| line.get("session").is_none();
     // In the file's order: a failure kept after a telling is owed one
     // of its own, as when the machine a carry went to answers later
@@ -96,26 +119,13 @@ pub fn untold(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Untold>> {
             owed.insert(id.to_owned(), failed);
         }
     }
-    Ok(carries(lines, since)
-        .into_iter()
-        .filter_map(|carry| {
-            let failed = owed.get(&carry.id)?.clone();
-            Some(Untold {
-                carry,
-                said: failed.said,
-                why: failed.why,
-                asked: failed.asked,
-                held: failed.held,
-                paced: failed.paced,
-            })
-        })
-        .collect())
+    owed
 }
 
 /// What a failure's line keeps for [`untold`], with what a line kept
 /// since says of the start it is owed.
 #[derive(Clone)]
-struct Failed {
+pub(super) struct Failed {
     /// When the node said it kept the failure.
     said: String,
     /// Why the step failed.

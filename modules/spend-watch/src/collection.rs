@@ -464,8 +464,12 @@ fn cut_line(id: &str, cut: Cut, report: &Report) -> Option<Line> {
     if count < 2 {
         return None;
     }
-    let plural = cut.words().get(1).copied().unwrap_or(cut.id());
-    let mut made = line(id, format!("By {}", cut.id()), format!("{count} {plural}"));
+    let plural = cut.words().get(1).copied().unwrap_or(cut.said());
+    let mut made = line(
+        id,
+        format!("By {}", cut.said()),
+        format!("{count} {plural}"),
+    );
     made.note = if cut == Cut::Day {
         format!("the most on {}", top.name)
     } else {
@@ -830,18 +834,15 @@ fn reports(
         let made = shown(&id, words, &report);
         reports.insert(id, (report, made));
     };
-    for period in Period::ALL {
-        for cut in Cut::ALL {
-            let id = format!("{}/{}", period.id(), cut.id());
-            let (tally, rows) = report::tally_of(picture, period, cut);
-            of.push((id.clone(), rows));
-            keep(
-                id.clone(),
-                &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
-                tally.report(period, cut, TOP),
-            );
-            tallies.insert(id, tally);
-        }
+    for (period, cut, tally, rows) in report::tallies(picture) {
+        let id = format!("{}/{}", period.id(), cut.id());
+        of.push((id.clone(), rows));
+        keep(
+            id.clone(),
+            &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
+            tally.report(period, cut, TOP),
+        );
+        tallies.insert(id, tally);
     }
     keep(
         "summary".into(),
@@ -861,7 +862,7 @@ fn reports(
     );
     keep(
         "quests".into(),
-        "quests outcomes pull requests",
+        "hyphae quests outcomes pull requests",
         report::quests(picture, Period::Days30),
     );
     keep(
@@ -1266,7 +1267,7 @@ pub fn collection(
             })
             .collect(),
         examples: [
-            "spend last week by quest",
+            "spend last week by hypha",
             "spend today by model",
             "spend this month by agent",
             "spend waste",
@@ -1389,7 +1390,7 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::history::History;
     use crate::time::HOUR;
@@ -1425,7 +1426,7 @@ mod tests {
         );
     }
 
-    pub(super) fn config() -> crate::config::Config {
+    pub(crate) fn config() -> crate::config::Config {
         serde_json::from_value(serde_json::json!({
             "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
             "state": "/none", "zone": "UTC",

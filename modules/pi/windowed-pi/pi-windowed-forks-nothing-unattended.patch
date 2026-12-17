@@ -25,7 +25,24 @@ nothing pi starts inherits it. Without the word pi asks as it always did, and
 nothing else pi does at a start is changed: its picker (--resume) still waits
 for a key, and a short id still opens the first record whose id begins so.
 
-What a launcher that says the word still owes, since pi can't:
+A launcher that fences a session's commands to the folder pi works in can't
+let a record choose that folder: a pi told nobody watches begins where its
+session's record says, and a record is a file a session's own commands may
+have written. So a launcher may name the one folder this start may begin in
+(PI_BEGINS_ONLY_IN, an absolute path). A pi so told ends with 65 and one line
+that names both folders and ends on a way, before it loads an extension,
+where the session it would go on with works in another folder: the one its
+record names, or the one pi was begun in for a start that names no session.
+The launcher's folder is read as the disk names it, links followed; the
+session's is held as it is written, since pi works in it by that name and a
+link in it could be turned elsewhere once judged. A word that names no
+absolute folder, or none that stands, lets the start begin nowhere. The word
+is held with or without the first and taken out of the environment as the
+first is, and pi keeps what it said for as long as it runs: a session resumed
+or imported from inside pi later is held as the first is, and pi ends there
+the same way, having put the session it had down.
+
+What a launcher that says the first word still owes, since pi can't:
 
 - Its own guard. No pi begun before this patch reads the word, a holder keeps
   the pi of the day it began, and a pi that doesn't read it asks as before.
@@ -33,22 +50,23 @@ What a launcher that says the word still owes, since pi can't:
   nobody watches, and to nothing else.
 - Its own refusals. pi takes the folder a record names as the one to work in;
   a launcher that began elsewhere because it refuses that folder ends without
-  starting pi.
+  starting pi, or names the one folder it lets the start begin in.
 
 Apply only to the pi a windowed session runs; a host opens its conversations
 through its own runtime and never by this road.
 
 --- a/packages/coding-agent/src/main.ts
 +++ b/packages/coding-agent/src/main.ts
-@@ -5,6 +5,7 @@
+@@ -5,6 +5,8 @@
   * createAgentSession() options. The SDK does the heavy lifting.
   */
  
-+import { accessSync, constants, statSync } from "node:fs";
++import { accessSync, constants, realpathSync, statSync } from "node:fs";
++import { isAbsolute } from "node:path";
  import { createInterface } from "node:readline";
  import { type ImageContent, modelsAreEqual } from "@earendil-works/pi-ai";
  import { setCapabilityOverrides } from "@earendil-works/pi-tui";
-@@ -343,6 +344,82 @@ async function promptConfirm(message: string): Promise<boolean> {
+@@ -343,6 +345,126 @@ async function promptConfirm(message: string): Promise<boolean> {
  	});
  }
  
@@ -66,6 +84,20 @@ through its own runtime and never by this road.
 + * ends the same case with, which a holder reads as an end and never as a park or a quit to begin again from.
 + */
 +const UNATTENDED_EXIT = 65;
++
++/**
++ * Set by a launcher to the one folder this start may begin in, an absolute path. A pi so told works in no
++ * other for as long as it runs: a session's commands may be fenced to the folder pi works in, so the
++ * folder a record names, which its launcher never judged, must not choose it. The word is of this start
++ * alone, as {@link STARTS_UNATTENDED_ENV} is, and is held with or without that one.
++ */
++const BEGINS_ONLY_IN_ENV = "PI_BEGINS_ONLY_IN";
++
++/**
++ * What {@link BEGINS_ONLY_IN_ENV} said as this pi began, kept here since {@link main} takes the word out
++ * of the environment: a session this pi switches to later is held to the folder as its first one is.
++ */
++const beginsOnlyIn = process.env[BEGINS_ONLY_IN_ENV];
 +
 +function startsUnattended(): boolean {
 +	return process.env[STARTS_UNATTENDED_ENV] === "1";
@@ -93,6 +125,34 @@ through its own runtime and never by this road.
 +	return sessionManager.getSessionId().slice(0, 8);
 +}
 +
++/** A folder as the disk names it, its links followed, or nothing where no folder stands there to name. */
++function asTheDiskNames(folder: string): string | undefined {
++	try {
++		return realpathSync(folder);
++	} catch {
++		return undefined;
++	}
++}
++
++/**
++ * Ends pi, with one line and {@link UNATTENDED_EXIT}, where the session it would work on works in another
++ * folder than the one its launcher said it may begin in ({@link BEGINS_ONLY_IN_ENV}): pi would work, and
++ * lay its commands' fence, where a record alone sent it. The launcher's folder is read as the disk names
++ * it, since a launcher may reach it by a link; the session's is held as written, since pi works in it by
++ * that name and a link in it could be turned elsewhere once judged. So a word that names no absolute
++ * folder, or one that doesn't stand, lets it begin nowhere. Nothing where the launcher said no such word.
++ */
++function endOutsideItsOneFolder(sessionManager: SessionManager): void {
++	const only = beginsOnlyIn;
++	if (only === undefined) return;
++	const folder = sessionManager.getCwd();
++	if (isAbsolute(only) && folder === asTheDiskNames(only)) return;
++	console.error(
++		`pi: session ${shortId(sessionManager)} works in ${onOneLine(folder)}, and this start may begin only in ${onOneLine(only)} (${BEGINS_ONLY_IN_ENV}): it ends here. Start it again in the first folder, or start a new session in the second.`,
++	);
++	process.exit(UNATTENDED_EXIT);
++}
++
 +/**
 + * Ends an unattended start, with one line and {@link UNATTENDED_EXIT}, whose session was made in a folder
 + * that doesn't stand as one it can enter: attended, pi asks its terminal whether to go on where it was
@@ -118,6 +178,8 @@ through its own runtime and never by this road.
 + */
 +function openWhereMade(path: string, startedIn: string, sessionDir: string | undefined): SessionManager {
 +	const sessionManager = openSessionOrExit(path, sessionDir);
++	// Before the line below, which would say it begins where it may not.
++	endOutsideItsOneFolder(sessionManager);
 +	endUnattendedWithoutItsFolder(sessionManager);
 +	const madeIn = sessionManager.getCwd();
 +	if (madeIn !== startedIn) {
@@ -131,7 +193,7 @@ through its own runtime and never by this road.
  function validateForkFlags(parsed: Args): void {
  	if (!parsed.fork) return;
  
-@@ -444,6 +521,8 @@ export async function createSessionManager(
+@@ -444,6 +566,8 @@ export async function createSessionManager(
  				return openSessionOrExit(resolved.path, sessionDir);
  
  			case "global": {
@@ -140,13 +202,25 @@ through its own runtime and never by this road.
  				console.log(chalk.yellow(`Session found in different project: ${resolved.cwd}`));
  				const shouldFork = await promptConfirm("Fork this session into current directory?");
  				if (!shouldFork) {
-@@ -742,6 +821,9 @@ export async function main(args: string[], options?: MainOptions) {
+@@ -742,6 +866,11 @@ export async function main(args: string[], options?: MainOptions) {
  		(envSessionDir ? expandTildePath(envSessionDir) : undefined) ??
  		startupSettingsManager.getSessionDir();
  	let sessionManager = await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager);
-+	// Before the question below, which an unattended start has nobody to answer.
++	// Before the question below, which an unattended start has nobody to answer, and which may move it.
++	endOutsideItsOneFolder(sessionManager);
 +	endUnattendedWithoutItsFolder(sessionManager);
 +	delete process.env[STARTS_UNATTENDED_ENV];
++	delete process.env[BEGINS_ONLY_IN_ENV];
  	const missingSessionCwdIssue = getMissingSessionCwdIssue(sessionManager, cwd);
  	if (missingSessionCwdIssue) {
  		if (appMode === "interactive") {
+@@ -797,6 +926,9 @@ export async function main(args: string[], options?: MainOptions) {
+ 		sessionStartEvent,
+ 		projectTrustContext,
+ 	}) => {
++		// Of every session this pi works on, before anything of its folder is read: the first, which an
++		// answer at the terminal may have moved, and each one resumed or imported from inside pi later.
++		endOutsideItsOneFolder(sessionManager);
+ 		const isInitialRuntime = sessionStartEvent === undefined;
+ 		const projectTrustDiagnostics: AgentSessionRuntimeDiagnostic[] = [];
+ 		const cachedProjectTrust = projectTrustByCwd.get(cwd);

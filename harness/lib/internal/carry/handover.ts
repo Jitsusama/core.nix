@@ -30,6 +30,28 @@ import { RecordUnread } from "./unread.ts";
 /** The folder of a quest's scratch a handover is put in. */
 export const HANDOVER = "handover";
 
+/** One other local branch of a carried checkout, and the commit it stood at. */
+export interface OtherBranch {
+	readonly branch: string;
+	readonly head: string;
+}
+
+/**
+ * The local branches of a checkout of its own beside the one it was
+ * on, as its carry took them (branches-along.ts).
+ */
+export interface OtherBranches {
+	/**
+	 * The bundle of what they hold that the tree's own branch and no
+	 * remote does, beside the done file; absent when that is nothing.
+	 */
+	readonly bundle?: string;
+	/** Each an arrival makes where no branch of its name stands. */
+	readonly branches: readonly OtherBranch[];
+	/** Which stayed on the machine it left, and why; absent when none did. */
+	readonly stayed?: string;
+}
+
 /** One tree in a handover, as the other machine takes it up. */
 export interface HandedTree {
 	/** Where it is, within home: `~/src/...`. */
@@ -38,7 +60,8 @@ export interface HandedTree {
 	 * Where its origin is, which the other machine clones or fetches. Read
 	 * whatever it says; arrival refuses only this tree where it begins
 	 * with a dash, or a part of its branch or a need's does, as
-	 * {@link flagIn} tells it, so git is never given one.
+	 * {@link flagIn} tells it, so git is never given one, or where
+	 * it names a program for git to start ({@link helperIn}).
 	 */
 	readonly origin: string;
 	/** The branch it was on. */
@@ -53,6 +76,8 @@ export interface HandedTree {
 	readonly patch?: string;
 	/** The sparse checkout it stood in; absent when it had none, or an older harness carried it. */
 	readonly sparse?: Sparse;
+	/** Its other local branches; absent where it had none, it is no checkout of its own, or an older harness carried it. */
+	readonly others?: OtherBranches;
 	/**
 	 * Set where it is a checkout of the session's own, carried by its
 	 * folder (start-placed.ts): an arrival makes it apart from a
@@ -131,6 +156,15 @@ export interface Handover {
 	 * the machine it lands on reads it through `treesLeftIn`.
 	 */
 	readonly treesLeft?: unknown;
+	/**
+	 * How long packing it took up to this file's writing, step by step,
+	 * under `handover` (timings.ts's `timedAs`), for the node that
+	 * ordered the carry to say in its one line of the move; absent from
+	 * older harnesses. Nothing here reads it, and it is not judged with
+	 * the rest, so one that doesn't hold up never turns the done file
+	 * away.
+	 */
+	readonly timed?: unknown;
 }
 
 /**
@@ -284,7 +318,8 @@ function isHandover(value: unknown): value is Handover {
 	);
 }
 
-function isHandedTree(value: unknown): value is HandedTree {
+/** Whether `value` holds up as one tree of a done file: each name in the shape it may have, climbing nowhere. */
+export function isHandedTree(value: unknown): value is HandedTree {
 	if (typeof value !== "object" || value === null) return false;
 	const tree = value as Record<string, unknown>;
 	return (
@@ -297,9 +332,36 @@ function isHandedTree(value: unknown): value is HandedTree {
 		(tree.bundle === undefined || isPlain(tree.bundle)) &&
 		(tree.patch === undefined || isPlain(tree.patch)) &&
 		(tree.sparse === undefined || isSparse(tree.sparse)) &&
+		(tree.others === undefined || isOthers(tree.others)) &&
 		(tree.own === undefined || tree.own === true) &&
 		Array.isArray(tree.needs) &&
 		tree.needs.every(isNeeded)
+	);
+}
+
+/** Whether `value` holds up as a tree's other branches: each name one a ref may have, each commit one. */
+function isOthers(value: unknown): value is OtherBranches {
+	if (typeof value !== "object" || value === null) return false;
+	const others = value as Record<string, unknown>;
+	return (
+		(others.bundle === undefined || isPlain(others.bundle)) &&
+		(others.stayed === undefined || typeof others.stayed === "string") &&
+		Array.isArray(others.branches) &&
+		others.branches.every(
+			(one: Record<string, unknown> | null) =>
+				typeof one === "object" &&
+				one !== null &&
+				isBranch(one.branch) &&
+				typeof one.head === "string" &&
+				COMMIT.test(one.head),
+		)
+	);
+}
+
+/** Each file `tree` names beside its done file: its bundle, its patch and its other branches' bundle. */
+export function treeFiles(tree: HandedTree): string[] {
+	return [tree.bundle, tree.patch, tree.others?.bundle].filter(
+		(name): name is string => name !== undefined,
 	);
 }
 
@@ -331,13 +393,13 @@ export function isPlace(value: unknown): value is string {
 	return !value.split("/").includes("..");
 }
 
-/** A branch's name, as git could take it, climbing nowhere. */
-function isBranch(value: unknown): value is string {
+/** A branch's name, as git could take it, climbing nowhere and holding no control character. */
+export function isBranch(value: unknown): value is string {
 	return (
 		typeof value === "string" &&
 		value !== "" &&
 		!value.split("/").includes("..") &&
-		!/[\s~^:?*[\\]/.test(value)
+		!/[\s~^:?*[\\\p{Cc}]/u.test(value)
 	);
 }
 
@@ -355,4 +417,54 @@ export function flagIn(tree: HandedTree): string | undefined {
 	if (flagLike(tree.branch)) return tree.branch;
 	return tree.needs.find((need) => need.on !== undefined && flagLike(need.on))
 		?.on;
+}
+
+/** The schemes git reaches itself, or by a program of its own that runs nothing an address names. */
+const GITS_OWN = new Set([
+	"file",
+	"ftp",
+	"ftps",
+	"git",
+	"git+ssh",
+	"http",
+	"https",
+	"ssh",
+	"ssh+git",
+]);
+
+/** Why a tree whose origin names a program stays where it is, as a carry says it before it leaves. */
+export const HELPER_ORIGIN =
+	"Its origin names a program for git to start, which no machine takes from a done file, so it isn't carried: point its origin at an address git reaches itself first.";
+
+/** The longest name of a program an origin gives that is said on. */
+const HELPER_SAID = 40;
+
+/**
+ * The program `tree`'s origin would have git start, by the name
+ * the origin gives it, or none. Git hands an origin written
+ * `<name>::<address>` to a program named `git-remote-<name>`, a
+ * digit taken as a name's first character too, and the one named
+ * `ext` runs its address as a command; an origin written
+ * `<name>://` with a scheme git doesn't reach itself goes to the
+ * program of that name the same way. Git refuses `ext` unless the
+ * person's settings allow it, and tells it by its letters as
+ * written, where a Mac's disk finds the same program by `EXT`; so
+ * no name is weighed here and every origin so written is told. An
+ * origin is a stranger's word where its checkout was packed inside
+ * a session's fence (start-fenced.ts), and where a done file was
+ * written by anything but a carry. Its cost: a tree whose origin is
+ * reached through such a program, as a Mercurial bridge, is not
+ * carried, and is refused where it would leave, so its work is
+ * never found stranded where it arrives.
+ *
+ * Not held: an origin names what the arriving machine clones as the
+ * person, with the person's credentials, and nothing here weighs
+ * whether its session could reach that repository itself.
+ */
+export function helperIn(tree: Pick<HandedTree, "origin">): string | undefined {
+	const named = /^([A-Za-z0-9][A-Za-z0-9+.-]*):(:|\/\/)/.exec(tree.origin);
+	if (named?.[1] === undefined) return undefined;
+	const name = named[1];
+	if (named[2] === "//" && GITS_OWN.has(name.toLowerCase())) return undefined;
+	return name.slice(0, HELPER_SAID);
 }

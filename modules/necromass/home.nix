@@ -25,7 +25,13 @@
 # hundred bytes. The same step writes the line into that machine's own
 # humus, where the next cell on its quest there reads it. It gathers as it
 # starts and once a day besides, so an end the node never told is still
-# found, and `omni necromass gather` does it when asked.
+# found, and `omni necromass gather` does it when asked. A machine the
+# node lists as taking work again, after it was stopped or out of reach,
+# is gathered as it comes back, once an hour at most, since no pass could
+# read it meanwhile. The node lists no machine it finds stopped, so one the
+# watch hasn't met is come back where a line or a pass of it is kept here,
+# and first met where nothing is, which is passed the once too; what each machine's last pass came to is kept in
+# counts beside what is kept of its logs, for whoever would let it go.
 #
 # What it asks of such a machine is held to numbers (gather.py names
 # each): one ask reads one log, at the lowest priority there, stopped
@@ -40,17 +46,25 @@
 # longer than is left of them, so a busy machine or a long log costs it
 # that pass and never its end, and ends itself, 70,
 # where one machine's part of a pass took over sixty seconds of asks or
-# answered over a mebibyte, where a run was refused, and where the node
-# refuses the watch, saying which; it is then started no more until
+# answered over a mebibyte, where a run was refused for anything but
+# what its machine minds, which is asked again as tolerating it, and
+# where the node refuses the watch, saying which; it is then started no more until
 # someone has read why and starts it. Each pass is said there as it begins,
 # by what began it: the watch starting, a day gone, a pass that failed,
-# or so many ends the node told of, with which of an end's three passes
-# this is; so every pass in the journal can be held to its cause, and a
+# or so many ends the node told of and machines come back or first met, with which of
+# an end's three passes this is; so every pass in the journal can be held to its cause, and a
 # node that stops answering is said once, and once more when it answers,
 # with the tries between. The one program a machine must hold is
 # necromass, on its login's path, as its image lays it: one without it is
 # named once and asked nothing more, and none of its logs is brought here
 # in that program's place.
+#
+# Three things the watch says into the machine's count of its own pains
+# too, by the harness's command for one (its scripts/own-pain.ts), which
+# has a session of that realm told of one that recurs: a node that doesn't
+# hear the watch, a pass of every machine that reached none, and its
+# ending itself. So none of them waits on whoever reads its journal. A
+# machine with no harness installed says none.
 #
 # Whatever lets such a machine go for good runs the realm's gatherer
 # first, by `jitsusama.necromass.gathers`, since the logs go with the
@@ -86,6 +100,12 @@ let
         "%t/mycelium/${realm}.sock"
         "--mycelium"
         node
+        # What runs the machine's count of its own pains, and the count,
+        # where pi-packages keeps the harness's current version. It keeps
+        # a line under the realm this unit's environment names.
+        "--says-pain"
+        (lib.getExe config.jitsusama.pi-packages.node)
+        "${config.jitsusama.pi-packages.harness.install}/current/scripts/own-pain.ts"
       ];
       Environment = [ "MYCELIUM_REALM=${realm}" ];
       Slice = "background.slice";
@@ -146,7 +166,10 @@ let
     '';
 in
 {
-  imports = [ omni ];
+  imports = [
+    omni
+    ../pi-packages/home.nix
+  ];
 
   options.jitsusama.necromass.gathers = lib.mkOption {
     type = lib.types.attrsOf lib.types.package;

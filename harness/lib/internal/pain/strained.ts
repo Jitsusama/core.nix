@@ -7,7 +7,9 @@
  * its own signature: `strain/refused/pain-0123456789`. Its moves are
  * three of the record's own: `stands` as it is found sore, `needed`
  * once a send put it, with the cell the send reached, and `unneeded`
- * where a told session's run ended with nothing put. A session told
+ * where a told session's run ended with nothing put, where it said
+ * the pain was its own doing, or, marked as held back, where the mesh
+ * answered that a hypha holds the pain already. A session told
  * to put it is no `putting` line: the record reads that as a need
  * being sent, and a told session may send none.
  *
@@ -47,6 +49,9 @@ export function painStrain(pain: Strained): string {
 /** What `sore` is, in the few words a `stands` line says why in. */
 export function soreWhy(sore: Sore): string {
 	const times = `${sore.met} times in a day`;
+	if (sore.counted === true) {
+		return `the program ${sore.tool.slice(PROGRAM_NAMED.length)} counted one pain of its own to its own bar`;
+	}
 	return sore.program === true
 		? `the program ${sore.tool.slice(PROGRAM_NAMED.length)} said one pain of its own ${times}`
 		: `${sore.tool} ${sore.kind} the same way ${times}, in ${sore.sessions} sessions`;
@@ -58,7 +63,7 @@ export function soreWhy(sore: Sore): string {
  */
 export async function keepPainMove(
 	pain: Strained,
-	move: Pick<StrainLine, "moved" | "why" | "took">,
+	move: Pick<StrainLine, "moved" | "why" | "took" | "held">,
 	now: number = Date.now(),
 	dir: string = stateDir("mesh-workflow"),
 ): Promise<void> {
@@ -69,6 +74,7 @@ export async function keepPainMove(
 			moved: move.moved,
 			...(move.took !== undefined && { took: move.took }),
 			...(move.why !== undefined && { why: strainWhy(move.why) }),
+			...(move.held === true && { held: move.held }),
 		});
 	} catch {
 		// A mesh folder that isn't there or won't take a write: the line is

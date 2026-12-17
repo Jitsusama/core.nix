@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { heapOf, retainersOf } from "./retainers.ts";
+import { heapOf, reached, retainersOf } from "./retainers.ts";
 
 const NODE_TYPES = ["synthetic", "object", "closure", "code", "string"];
 const EDGE_TYPES = ["element", "property", "internal", "weak"];
@@ -150,6 +150,10 @@ describe("the scripts a heap snapshot names with a mark", () => {
 
 	it("counts every script named with it, held or not", () => {
 		expect(two.named).toBe(7);
+	});
+
+	it("counts as reached only those the walk from the roots got to", () => {
+		expect(reached(two)).toBe(5);
 	});
 
 	it("takes one only node's cache of loaded modules holds as node's own", () => {

@@ -49,6 +49,11 @@ import { carriedTrust } from "../../lib/internal/session/carried-trust.ts";
 import { treeRecordDir } from "../../lib/internal/work-records.ts";
 import { nodeClaims } from "../../lib/mesh/gone-elsewhere.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
+import {
+	REALM_BEARING,
+	realmBearingPlaces,
+	realmBearingReader,
+} from "../../lib/mesh/realm-bearing.ts";
 import { steerRoot } from "../../lib/mesh/steer-root.ts";
 import { waitingFolder } from "../../lib/mesh/waiting.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
@@ -70,13 +75,18 @@ import { watchHeavyWork } from "./peer/heavy.ts";
 import { registerLocal } from "./peer/local.ts";
 import { LOOK_AGAIN_MS, type MeshPaths, WAIT_CHECK_MS } from "./peer/mesh.ts";
 import { boundNeedCells } from "./peer/need-cell.ts";
+import { createHeads, HEADS_STAND } from "./peer/overlap/heads.ts";
+import {
+	createNeighbours,
+	NEIGHBOURS_STAND,
+} from "./peer/overlap/neighbours.ts";
+import { createOverlaps, OVERLAP_STANDS } from "./peer/overlap/overlaps.ts";
 import { onRuns } from "./peer/runs.ts";
 import { announceSensing } from "./peer/sensing.ts";
 import { onSessionStart } from "./peer/start.ts";
 import { createState } from "./peer/state.ts";
 import { createSteerer } from "./peer/steerer.ts";
 import { createWaits } from "./peer/waits.ts";
-import { type HubTiming, keptAbove } from "./tools/above.ts";
 
 export {
 	isEphemeral,
@@ -135,7 +145,6 @@ export function meshWorkflow(
 	settling: Settling = SETTLING,
 	waitCheckMs: number = WAIT_CHECK_MS,
 	lookAgainMs: number = LOOK_AGAIN_MS,
-	hubTiming: HubTiming = {},
 ) {
 	return (pi: ExtensionAPI) => {
 		// A conversation its host let go with its folder untrusted stays so
@@ -165,27 +174,40 @@ export function meshWorkflow(
 		declareGuards(GUARDS.meshEndHold, GUARDS.needCellSpend);
 		// A cell a need started is held to its spend bound (peer/need-cell.ts).
 		boundNeedCells(pi);
-		const m = createState(
-			pi,
-			paths,
-			env,
-			settling,
-			waitCheckMs,
-			lookAgainMs,
-			hubTiming,
-		);
+		const m = createState(pi, paths, env, settling, waitCheckMs, lookAgainMs);
 		// What to do with a delivery, said once rather than after each, and
 		// only to a peer: a session off the mesh gets no deliveries (round
 		// 000015 on #2668, C).
 		registerStandingContext(pi, MESH_ADVISORY, () =>
 			m.peer === undefined
 				? null
-				: advisory(
-						keptAbove(m.peer.orchestratedBy, m.hub),
-						personsPath(m.peer),
-						workerSocket(env) !== undefined,
-					),
+				: advisory(personsPath(m.peer), workerSocket(env) !== undefined),
 		);
+		// The person's standing words to every session of the realm, from
+		// the one document its node keeps, whatever hypha a session extends
+		// or none (lib/mesh/realm-bearing.ts).
+		registerStandingContext(
+			pi,
+			REALM_BEARING,
+			realmBearingReader(realmBearingPlaces(env)),
+		);
+		// Who else is on this session's quest, read before each run and
+		// ahead of the note that says it: pi runs a run's handlers in the
+		// order they were made, each to its end.
+		const overlaps = createOverlaps(m);
+		pi.on("before_agent_start", () => overlaps.refresh());
+		registerStandingContext(pi, OVERLAP_STANDS, () => overlaps.said());
+		// Where this session's unmerged head clashes with another cell's,
+		// asked beside a run and as one ends, and said at the next prompt.
+		const heads = createHeads(m);
+		pi.on("before_agent_start", () => heads.look());
+		m.atRunEnd.push(() => heads.look());
+		registerStandingContext(pi, HEADS_STAND, () => heads.said());
+		// A new hypha's session is told once of the live cells whose
+		// work reads closest to its own, before it builds.
+		const neighbours = createNeighbours(m);
+		pi.on("before_agent_start", () => neighbours.refresh());
+		registerStandingContext(pi, NEIGHBOURS_STAND, () => neighbours.said());
 		const handing = createHanding(m);
 		const waits = createWaits(m);
 		m.atRunEnd.push(() => void waits.judgeOwn());

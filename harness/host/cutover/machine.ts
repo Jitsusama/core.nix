@@ -17,15 +17,8 @@ import {
 	tickedStanding,
 	tickFacts,
 } from "../../lib/internal/process-ticks.ts";
-import {
-	discoverQuests,
-	type QuestIndex,
-} from "../../lib/internal/quest/discovery/discovery.ts";
+import { discoverQuests } from "../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../lib/internal/quest/documents/append-journey.ts";
-import {
-	orchestrationOf,
-	windowWorkspaceOf,
-} from "../../lib/internal/quest/fields/orchestration.ts";
 import {
 	type HandedSession,
 	handOver,
@@ -39,13 +32,13 @@ import {
 	giveBackMoveNote,
 	type MoveNote,
 	moveFolder,
+	noteState,
 	readMoveNote,
 	readMoveNotes,
 	removeMoveNote,
 	restoreStrandedClaims,
 } from "../../lib/internal/session/move.ts";
 import { askWake } from "../../lib/internal/session/park.ts";
-import { questAddress } from "../../lib/mesh/address.ts";
 import { census } from "../../lib/mesh/liveness.ts";
 import type { MoveOff } from "../../lib/mesh/moving.ts";
 import { createPresences, type Presence } from "../../lib/mesh/presence.ts";
@@ -199,31 +192,16 @@ export interface ReleasePlaces {
 }
 
 /**
- * Where the launcher opens a released session's window: its
- * orchestrator's and its workspace, as Reopen Them All places it
- * (quest-workflow window-place.ts).
+ * The session a move note hands the launcher, back where its window
+ * was: it takes its own place, and names no session above it and no
+ * workspace, as no hand-over does (hand-over.ts).
  */
-function releasedPlace(
-	quest: string,
-	index: QuestIndex,
-): Pick<HandedSession, "orchestratedBy" | "workspace"> {
-	const read = (id: string) => index.quests.get(id)?.doc.frontMatter;
-	const by = orchestrationOf(quest, read).by;
-	const workspace = windowWorkspaceOf(quest, read);
-	return {
-		...(by ? { orchestratedBy: questAddress(by) } : {}),
-		...(workspace ? { workspace: questAddress(workspace) } : {}),
-	};
-}
-
-/** The session a move note hands the launcher, back where its window was. */
-function releasedSession(note: MoveNote, index: QuestIndex): HandedSession {
+function releasedSession(note: MoveNote): HandedSession {
 	return {
 		id: note.session,
 		cwd: note.cwd,
 		...(note.quest ? { quest: note.quest } : {}),
 		...(note.env ? { env: note.env } : {}),
-		...(note.quest ? releasedPlace(note.quest, index) : {}),
 		// The session's name, which its window's title reads.
 		...(note.title ? { title: note.title } : {}),
 		replaces: note.session,
@@ -277,7 +255,7 @@ export function releaseFacts(places: ReleasePlaces): ReleaseFacts {
 				);
 				return false;
 			}
-			const session = releasedSession(note, discoverQuests(quests).index);
+			const session = releasedSession(note);
 			if (!launcherTakes(session)) return false;
 			const taken = await handOver([session], places.launcher);
 			return taken !== undefined && taken > 0;
@@ -388,6 +366,7 @@ export function machineFacts(places: CutoverPlaces): CutoverFacts & MoveFacts {
 		removeNote: (session) => removeMoveNote(session, moves),
 		claim: (session) => claimMoveNote(session, claimer(), moves),
 		giveBack: (session) => giveBackMoveNote(session, claimer(), moves),
+		noted: (session) => noteState(session, moves),
 		kept: async (session, to) =>
 			rosterHolds(places.rosters).get(session) === hostKey(places.realm, to),
 		running: async (note: MoveNote) => {

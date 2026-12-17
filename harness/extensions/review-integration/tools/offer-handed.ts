@@ -49,6 +49,35 @@ function withoutHandedBlock(body: string): string[] {
 }
 
 /**
+ * A description as its writer's words alone, each line of a landing's
+ * line emptied, and `whole`, which puts those lines back into a text
+ * of as many lines. The block is this tool's writing and whoever
+ * merges the change copies it letter for letter, so no judge of a
+ * description's prose reads it and no mend of one rewrites it.
+ */
+export function handedApart(body: string): {
+	own: string;
+	whole: (own: string) => string;
+} {
+	const lines = body.split("\n");
+	const left = new Map<number, string>();
+	let within = false;
+	for (const [at, line] of lines.entries()) {
+		if (isHandedBlock(line)) within = true;
+		else if (within && !line.startsWith(">")) within = false;
+		if (within) left.set(at, line);
+	}
+	return {
+		own: lines.map((line, at) => (left.has(at) ? "" : line)).join("\n"),
+		whole: (own) =>
+			own
+				.split("\n")
+				.map((line, at) => left.get(at) ?? line)
+				.join("\n"),
+	};
+}
+
+/**
  * A description with `block` as its landing's line, in place of any it
  * carried. One that is the four sections and nothing else, as this
  * tool writes every description, takes it under its TL;DR, where a
@@ -69,13 +98,17 @@ export function withHandedBlock(body: string, block: string): string {
 	return `${withoutHandedBlock(body).join("\n").trimEnd()}\n\n${block}\n`;
 }
 
-/** Leave `line` on a change another merges, merging nothing. */
+/**
+ * Leave `line` on a change another merges, merging nothing. It is
+ * noted with `checkout`, where its branch is ended once it lands.
+ */
 export async function handOver(
 	ctx: Parameters<Parameters<ExtensionAPI["registerTool"]>[0]["execute"]>[4],
 	bound: BoundTarget,
 	change: NonNullable<ReturnType<typeof hostedChange>>,
 	authoring: NonNullable<BoundTarget["provider"]["authoring"]>,
 	line: HandedLine,
+	checkout?: string,
 ): Promise<Answer> {
 	const current = await bound.provider.changes?.fetch(change);
 	if (current === undefined) {
@@ -109,7 +142,10 @@ export async function handOver(
 	// note that can't be written fails the call, saying the line is on
 	// the change all the same: asking again tries the note once more.
 	try {
-		noteQueued(change, line);
+		noteQueued(change, {
+			...line,
+			...(checkout === undefined ? {} : { checkout }),
+		});
 	} catch (cause) {
 		throw new Error(
 			`${change.label} carries your line under its description, but it couldn't be noted here, so this session won't say its landing: whoever finds it merged says it with your line.`,

@@ -72,7 +72,7 @@ second, so the wait was on something only a real session reaches.
 - Says who asked a pi to quit: `pi: quitting session S, asked by X`
   in the system's log. The session's log gets nothing, so a hosted
   conversation's record keeps plain pi's shape. The
-  asker is whatever named itself just before (a mesh close, the quest
+  asker is whatever named itself just before (a mesh close, the hypha
   ending, a park, a restart onto fresh code, one-writer), the
   person's exit key, second clear key or `/quit` as they bound them,
   or the TERM or HUP the watch heard first. An ask lasts 30 seconds,
@@ -93,14 +93,19 @@ second, so the wait was on something only a real session reaches.
   Where its holder runs it itself, it writes the file the holder
   names. On a worker machine it asks its node on the worker socket,
   no sooner than a wake or an end nobody asked for, and only where
-  the hold's own record shows its command names this session: a
-  naming of any other marks the hold for good. So a sprout's first
-  pi, whose hold's command names no session, is named nothing until
-  it is started again on its record, and neither is a pi that runs
-  strictly fenced, one whose wake would not come back as itself, or
-  one whose machine keeps no record across a start. Each says why
+  the hold's own record shows its command names this session, or
+  its node says beside that record that the hold's own session is
+  this one (`own_session`): a naming of any other marks the hold for
+  good. So a sprout's first pi, whose hold's command names no
+  session, is named once its node says so, and is named nothing
+  while its node says no such session, as a node from before that
+  word never does, or says another; it asks again ten minutes on, at
+  a run's end. Neither is a pi named that runs strictly fenced, one
+  whose wake would not come back as itself, or one whose machine
+  keeps no record across a start. Each says why
   once in the system's log: `pi: session S is named no command to
-  carry its record on`, with `, a first pi` for the first of those.
+  carry its record on`, with `, a first pi` for one whose node says
+  no session its hold's own.
   A start made again for a laid harness and a park each take a naming
   back where they then stay, and say so on the bus, and it is named
   again. See `carries-on.ts` and

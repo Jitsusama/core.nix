@@ -8,10 +8,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
+use tokio::io::{BufReader, Lines};
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::super::far::{asking, dialled, handed, said};
 use super::super::presence;
 use super::super::reads::{client_of, worker_below, worker_machine};
+use crate::node::tests::P4242;
 use crate::node::{Shared, document, hyphae};
 use crate::store::memory::Memory;
 
@@ -205,6 +208,14 @@ fn carry(carries: bool) -> Value {
     }})
 }
 
+/// What a link a worker beside skiff dialled says as it connects,
+/// `machine` its name, carrying a chemosense.
+fn beside(machine: &str) -> Value {
+    json!({"Carry": {
+        "machine": machine, "reopens": true, "hyphae": true, "chemosense": true,
+    }})
+}
+
 /// What skiff's node says of its own records to night and repack.
 fn skiffs() -> Value {
     json!({
@@ -395,5 +406,392 @@ async fn a_maker_that_answers_no_chemosense_is_said_silent_beside_this_machines_
         refused,
         silent(&shown),
         "its refusal is said on one line of 200 letters at the most"
+    );
+}
+
+/// Asks skiff's node night and repack, and has osprey, whose link
+/// `osprey` and `to_osprey` are the far end of, refuse it as asleep:
+/// the asker's run, and what osprey's link was handed.
+async fn asked_of_a_maker_asleep(
+    machine: &Shared<Memory>,
+    (osprey, to_osprey): (&mut Lines<BufReader<OwnedReadHalf>>, &mut OwnedWriteHalf),
+) -> (tokio::task::JoinHandle<Value>, Value) {
+    let mut read = asking(machine, chemosense(&["night", "repack"], 5));
+    let asked = handed(osprey, &mut read).await;
+    let asleep = json!({"ask": asked["ask"], "reply": {"Err": "osprey is asleep"}});
+    said(to_osprey, &asleep).await;
+    (read, asked)
+}
+
+// The maker holds every worker's records, and it sleeps: a cell on
+// a worker would then find no record another worker keeps. So where
+// the maker says nothing, the workers beside this one are asked the
+// same words, each of its own records.
+#[tokio::test]
+async fn a_worker_whose_maker_is_silent_asks_the_workers_beside_it_the_same_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut osprey, mut to_osprey) = dialled(&machine, &carry(true)).await;
+    let (mut tern, mut to_tern) = dialled(&machine, &beside("tern")).await;
+    let (mut kestrel, mut to_kestrel) = dialled(&machine, &beside("kestrel")).await;
+
+    let osprey = (&mut osprey, &mut to_osprey);
+    let (mut read, asked) = asked_of_a_maker_asleep(&machine, osprey).await;
+    let of_kestrel = handed(&mut kestrel, &mut read).await;
+    let of_tern = handed(&mut tern, &mut read).await;
+    let busy = "kestrel answers skiff one chemosense at a time; ask again";
+    let refused = json!({"ask": of_kestrel["ask"], "reply": {"Err": busy}});
+    said(&mut to_kestrel, &refused).await;
+    let answered = json!({"ask": of_tern["ask"], "reply": answer_of("tern", &ospreys())});
+    said(&mut to_tern, &answered).await;
+
+    assert_eq!(
+        (&of_kestrel["asked"], &of_tern["asked"]),
+        (&asked["asked"], &asked["asked"]),
+        "each is asked what the maker was: the words, the bound and the hold"
+    );
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()},
+            {"machine": "osprey", "silent": "osprey is asleep"},
+            {"machine": "tern", "said": ospreys()},
+            {"machine": "kestrel", "silent": busy},
+        ]}}}),
+        "its own, its maker's silence, then the worker that named a quest ahead of the one \
+         that said nothing"
+    );
+}
+
+// A maker that answers holds what the workers beside hold, so asking
+// them too would cost each a reading for nothing.
+#[tokio::test]
+async fn a_worker_whose_maker_answers_asks_no_worker_beside_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut osprey, mut to_osprey) = dialled(&machine, &carry(true)).await;
+    let (mut tern, mut to_tern) = dialled(&machine, &beside("tern")).await;
+
+    let mut read = asking(&machine, chemosense(&["night", "repack"], 5));
+    let asked = handed(&mut osprey, &mut read).await;
+    let answered = json!({"ask": asked["ask"], "reply": answer_of("osprey", &ospreys())});
+    said(&mut to_osprey, &answered).await;
+
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()},
+            {"machine": "osprey", "said": ospreys()},
+        ]}}}),
+        "its own and its maker's, and no other machine's"
+    );
+
+    // The first ask tern's link is ever handed is the one after,
+    // which the maker refuses: the one it answered reached tern not
+    // at all.
+    let osprey = (&mut osprey, &mut to_osprey);
+    let (mut read, _) = asked_of_a_maker_asleep(&machine, osprey).await;
+    let first = handed(&mut tern, &mut read).await;
+    assert_eq!(first["ask"], json!(0), "tern's link was handed none before");
+    let refused = json!({"ask": 0, "reply": {"Err": "tern is asleep too"}});
+    said(&mut to_tern, &refused).await;
+    read.await.expect("the asker's run");
+}
+
+// A session reads eight machines of an answer at the most, so the
+// answer names six beside its own and its maker: those that named a
+// quest first, then those that named none, then the silent.
+#[tokio::test]
+async fn an_answer_names_six_workers_beside_at_the_most_those_that_named_a_quest_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut osprey, mut to_osprey) = dialled(&machine, &carry(true)).await;
+    let names = [
+        "avocet", "bittern", "curlew", "dunlin", "egret", "fulmar", "godwit", "heron",
+    ];
+    let mut links = Vec::new();
+    for name in names {
+        links.push(dialled(&machine, &beside(name)).await);
+    }
+    let none = json!({"rows": [], "kept_home": 0, "unread": 0, "quests": 3, "saying": [0, 0]});
+
+    let osprey = (&mut osprey, &mut to_osprey);
+    let (mut read, _) = asked_of_a_maker_asleep(&machine, osprey).await;
+    for (name, (lines, writing)) in names.iter().zip(&mut links) {
+        let asked = handed(lines, &mut read).await;
+        let reply = match *name {
+            "avocet" => json!({"Err": "avocet is asleep"}),
+            "bittern" => answer_of(name, &none),
+            _ => answer_of(name, &ospreys()),
+        };
+        said(writing, &json!({"ask": asked["ask"], "reply": reply})).await;
+    }
+
+    let reply = read.await.expect("the asker's run");
+    let answered: Vec<&str> = (reply["Ok"]["Chemosense"]["machines"].as_array())
+        .expect("its machines")
+        .iter()
+        .filter_map(|one| one["machine"].as_str())
+        .collect();
+    assert_eq!(
+        answered,
+        [
+            "skiff", "osprey", "curlew", "dunlin", "egret", "fulmar", "godwit", "heron"
+        ],
+        "the six that named a quest, by name; the one that named none and the silent one \
+         are left out: {reply}"
+    );
+}
+
+/// `machine`, where a session that says the fence `fence` claims
+/// the program of the hold 5e551011: the node's own socket judges
+/// who asks it by the sessions that claim the asker.
+fn claimed(machine: Shared<Memory>, fence: &str) -> Shared<Memory> {
+    let mut says = presence("0c0c", "HELD01");
+    says["owner"] = json!({"pid": P4242});
+    says["fence"] = json!(fence);
+    machine.store.start_here("0c0c", says, true);
+    machine.read_sessions();
+    machine
+}
+
+/// What `machine`'s node answers `ask` on its own socket, where the
+/// kernel names this process as the one that asks.
+fn asking_own(machine: &Shared<Memory>, ask: Value) -> tokio::task::JoinHandle<Value> {
+    let mut node = machine.clone();
+    node.client = i32::try_from(std::process::id()).ok();
+    node.client_started = crate::node::started_at(node.client, &node.processes);
+    let asked = serde_json::from_value(ask).expect("a chemosense");
+    tokio::spawn(async move {
+        serde_json::to_value(node.chemosense(asked).await).expect("an answer is JSON")
+    })
+}
+
+/// The machines `reply` names, in its order.
+fn machines_in(reply: &Value) -> Vec<&str> {
+    (reply["Ok"]["Chemosense"]["machines"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one["machine"].as_str())
+        .collect()
+}
+
+/// What `read` is answered with `link` handed nothing. An ask
+/// passed on stands on that link unanswered for as long as a
+/// machine is waited on, so a line read from it fails at once.
+async fn unpassed(
+    link: &mut Lines<BufReader<OwnedReadHalf>>,
+    read: &mut tokio::task::JoinHandle<Value>,
+) -> Value {
+    tokio::select! {
+        biased;
+        handed = link.next_line() => panic!("the link was handed an ask: {handed:?}"),
+        answered = read => answered.expect("the asker's run"),
+    }
+}
+
+// A machine that hangs from none is sent what its workers share and
+// no more, so a record a worker alone keeps is no file there, and a
+// session there found it by no words. Its node asks each machine its
+// links reach the same words, at the same time as it reads its own.
+#[tokio::test]
+async fn a_node_that_hangs_from_no_machine_asks_each_machine_its_links_reach_the_same_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = sharing(worker_machine(dir.path(), Some("\"fence\"")), dir.path());
+    let (mut osprey, mut to_osprey) = dialled(&machine, &beside("osprey")).await;
+    let (mut tern, mut to_tern) = dialled(&machine, &beside("tern")).await;
+
+    let mut read = asking(&machine, chemosense(&["night", "repack"], 5));
+    let of_osprey = handed(&mut osprey, &mut read).await;
+    let of_tern = handed(&mut tern, &mut read).await;
+    let answered = json!({"ask": of_osprey["ask"], "reply": answer_of("osprey", &ospreys())});
+    said(&mut to_osprey, &answered).await;
+    let asleep = json!({"ask": of_tern["ask"], "reply": {"Err": "tern is asleep"}});
+    said(&mut to_tern, &asleep).await;
+
+    assert_eq!(
+        of_osprey["asked"],
+        json!({"Chemosense": {
+            "asked": {"words": ["night", "repack"], "most": 5},
+            "by": "the worker's session in 5e551011", "held": "5e551011",
+        }}),
+        "the words and the bound as they were asked, and which hold of the machine asked"
+    );
+    assert_eq!(
+        of_tern["asked"], of_osprey["asked"],
+        "each is asked the same"
+    );
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()},
+            {"machine": "osprey", "said": ospreys()},
+            {"machine": "tern", "silent": "tern is asleep"},
+        ]}}}),
+        "its own records first, then the machine that named a quest, then the silent one"
+    );
+}
+
+// Where sessions run as the node's own account they ask its own
+// socket, which asked no machine: a session there read its own
+// machine's records and no worker's. A session in a hold the node
+// keeps is one, so its ask goes to each machine reached. The end of
+// a link asks on that socket too, for another machine, and runs in
+// no hold: it is answered of this machine alone, as is a strict
+// session and an ask of the realm's quests, which a link's end
+// puts.
+#[tokio::test]
+async fn a_session_in_a_hold_asking_the_nodes_own_socket_has_each_machine_reached_asked_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = sharing(worker_machine(dir.path(), Some("\"fence\"")), dir.path());
+    let machine = claimed(machine, "fence");
+    let (mut osprey, mut to_osprey) = dialled(&machine, &beside("osprey")).await;
+    let plain = json!({"words": ["night", "repack"], "most": 5});
+
+    let mut read = asking_own(&machine, plain.clone());
+    let asked = handed(&mut osprey, &mut read).await;
+    let answered = json!({"ask": asked["ask"], "reply": answer_of("osprey", &ospreys())});
+    said(&mut to_osprey, &answered).await;
+
+    assert_eq!(
+        asked["asked"],
+        json!({"Chemosense": {
+            "asked": plain, "by": "the session in 5e551011", "held": "5e551011",
+            "session": "0c0c",
+        }}),
+        "the words and the bound as they were asked, and which hold and session asked"
+    );
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()},
+            {"machine": "osprey", "said": ospreys()},
+        ]}}}),
+        "its own records first, then what the machine reached says of its own"
+    );
+
+    let of_realm = json!({"words": ["night", "repack"], "most": 5, "of_realm": true});
+    let alone = asking_own(&machine, of_realm)
+        .await
+        .expect("the asker's run");
+    assert_eq!(
+        machines_in(&alone),
+        ["skiff"],
+        "an ask of the realm's quests is passed on to no machine: {alone}"
+    );
+    let (unheld, strict) = (
+        tempfile::tempdir().expect("a temporary folder"),
+        tempfile::tempdir().expect("a temporary folder"),
+    );
+    for (fence, program, at) in [
+        ("fence", None, unheld.path()),
+        ("strict", Some(P4242), strict.path()),
+    ] {
+        let said = format!("\"{fence}\"");
+        let machine = sharing(worker_below(at, Some(said.as_str()), program), at);
+        let machine = claimed(machine, fence);
+        let _link = dialled(&machine, &beside("osprey")).await;
+        let alone = asking_own(&machine, plain.clone())
+            .await
+            .expect("the asker's run");
+        assert_eq!(
+            machines_in(&alone),
+            ["skiff"],
+            "a process in no hold, and a strict session, is answered of this machine \
+             alone: {alone}"
+        );
+    }
+}
+
+// Each ask a session puts costs every machine reached a reading, and
+// the node's own socket counted none. A session in a hold is
+// answered there as many a minute as on the worker socket, and a
+// process in no hold, which asks no machine, is counted as nothing.
+#[tokio::test]
+async fn a_hold_asking_the_nodes_own_socket_is_answered_twelve_chemosenses_a_minute() {
+    let (held, unheld) = (
+        tempfile::tempdir().expect("a temporary folder"),
+        tempfile::tempdir().expect("a temporary folder"),
+    );
+    let machine = sharing(worker_machine(held.path(), Some("\"fence\"")), held.path());
+    let machine = claimed(machine, "fence");
+    let one = json!({"words": ["night"], "most": 1});
+    for nth in 1..=12 {
+        let reply = asking_own(&machine, one.clone()).await.expect("its run");
+        assert!(reply.get("Ok").is_some(), "ask {nth} is answered: {reply}");
+    }
+
+    let refused = asking_own(&machine, one.clone()).await.expect("its run");
+
+    let why = refused["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.starts_with(
+            "this node answers one asker 12 chemosenses a minute, and this is one more; ask \
+             again in "
+        ) && why.ends_with(" s"),
+        "the thirteenth within the minute is refused, saying when to ask again: {refused}"
+    );
+    let at = unheld.path();
+    let machine = claimed(
+        sharing(worker_below(at, Some("\"fence\""), None), at),
+        "fence",
+    );
+    for nth in 1..=13 {
+        let reply = asking_own(&machine, one.clone()).await.expect("its run");
+        assert!(
+            reply.get("Ok").is_some(),
+            "ask {nth} of a process in no hold is answered: {reply}"
+        );
+    }
+}
+
+// An ask of the realm's quests is one a link's end puts for another
+// machine, and a machine asked passes an ask on to none. Nothing
+// but this keeps one a worker's session puts from costing each
+// machine reached a reading: the worker socket takes the key.
+#[tokio::test]
+async fn an_ask_of_the_realm_on_the_worker_socket_is_passed_on_to_no_machine() {
+    let (alone, below) = (
+        tempfile::tempdir().expect("a temporary folder"),
+        tempfile::tempdir().expect("a temporary folder"),
+    );
+    let none = sharing(
+        worker_machine(alone.path(), Some("\"fence\"")),
+        alone.path(),
+    );
+    let of_realm = json!({"Chemosense": {"words": ["night"], "most": 5, "of_realm": true}});
+    for (machine, link) in [
+        (none, beside("osprey")),
+        (hanging(below.path()), carry(true)),
+    ] {
+        let (mut osprey, _to_osprey) = dialled(&machine, &link).await;
+
+        let mut read = asking(&machine, of_realm.clone());
+        let reply = unpassed(&mut osprey, &mut read).await;
+
+        assert_eq!(
+            machines_in(&reply),
+            ["skiff"],
+            "it is answered of this machine alone: {reply}"
+        );
+    }
+}
+
+// A worker's own socket is the one a link's end asks for another
+// machine, so its node asks no machine from there, whoever asks: a
+// session in a hold it keeps is answered of this machine alone.
+#[tokio::test]
+async fn a_node_that_hangs_from_a_machine_asks_no_machine_from_its_own_socket() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = claimed(hanging(dir.path()), "fence");
+    let (mut osprey, _to_osprey) = dialled(&machine, &carry(true)).await;
+
+    let mut read = asking_own(&machine, json!({"words": ["night"], "most": 5}));
+    let reply = unpassed(&mut osprey, &mut read).await;
+
+    assert_eq!(
+        machines_in(&reply),
+        ["skiff"],
+        "its maker, which a link reaches, is asked nothing: {reply}"
     );
 }

@@ -69,7 +69,7 @@ beforeEach(async () => {
 	root = mkdtempSync(join(tmpdir(), "shared-notes-"));
 	questDir = join(root, QUEST);
 	mkdirSync(questDir);
-	writeFileSync(join(questDir, "README.md"), "# A Quest\n");
+	writeFileSync(join(questDir, "README.md"), "# A Hypha\n");
 	home = await openMemoryStore(":memory:");
 	room = await openMemoryStore(":memory:");
 });
@@ -167,7 +167,12 @@ function taken(
 	texts: readonly string[],
 	held: readonly number[] = [],
 ): MachineNotes {
-	return { ...written(machine, texts, held), heldHere: 0 };
+	return {
+		...written(machine, texts, held),
+		heldHere: 0,
+		forgotHere: 0,
+		alike: 0,
+	};
 }
 
 /** A file that says only that its machine's notes are too much for it. */
@@ -175,8 +180,8 @@ function withheld(machine: string): SharedNotes {
 	return { ...written(machine, []), withheld: "too-much" };
 }
 
-describe("a machine's notes, written beside a quest's record", () => {
-	it("are the quest's own facts with their tags and source, in the machine's own file, and nothing of another scope", async () => {
+describe("a machine's notes, written beside a hypha's record", () => {
+	it("are the hypha's own facts with their tags and source, in the machine's own file, and nothing of another scope", async () => {
 		await home.retain({
 			scope: SCOPE,
 			text: "the gate is host-gate.sh",
@@ -216,7 +221,7 @@ describe("a machine's notes, written beside a quest's record", () => {
 		});
 	});
 
-	it("are left as they are while the quest's facts are the same, and written anew once one goes", async () => {
+	it("are left as they are while the hypha's facts are the same, and written anew once one goes", async () => {
 		const kept = await home.retain({ scope: SCOPE, text: "stays" });
 		const gone = await home.retain({ scope: SCOPE, text: "goes" });
 		await share();
@@ -248,12 +253,12 @@ describe("a machine's notes, written beside a quest's record", () => {
 		expect(fileOf().notes).toEqual([{ text: "tagged later", tags: ["found"] }]);
 	});
 
-	it("write nothing for a quest that keeps nothing", async () => {
+	it("write nothing for a hypha that keeps nothing", async () => {
 		expect(await share()).toEqual({ kind: "nothing" });
 		expect(fileText()).toBeUndefined();
 	});
 
-	it("are emptied once the quest's last fact is forgotten, so no reader keeps what was", async () => {
+	it("are emptied once the hypha's last fact is forgotten, so no reader keeps what was", async () => {
 		const last = await home.retain({ scope: SCOPE, text: "the only one" });
 		await share();
 
@@ -421,7 +426,7 @@ describe("a machine's notes, written beside a quest's record", () => {
 
 		expect(shared).toEqual({
 			kind: "too-much",
-			why: `the quest keeps ${SHARED_NOTES_MOST + 1} facts, past the ${SHARED_NOTES_MOST} a file may hold`,
+			why: `the hypha keeps ${SHARED_NOTES_MOST + 1} facts, past the ${SHARED_NOTES_MOST} a file may hold`,
 		});
 		expect(fileOf(), "the file says only that").toEqual(withheld("osprey"));
 	});
@@ -479,7 +484,7 @@ describe("a machine's notes, written beside a quest's record", () => {
 		expect(shared.kind).toBe("too-much");
 		expect(fileOf()).toEqual(withheld("osprey"));
 		expect((await read()).from).toEqual([
-			{ ...withheld("osprey"), heldHere: 0 },
+			{ ...withheld("osprey"), heldHere: 0, forgotHere: 0, alike: 0 },
 		]);
 		expect((await share()).kind, "and it says so at each look").toBe(
 			"too-much",
@@ -507,7 +512,7 @@ describe("a machine's notes, written beside a quest's record", () => {
 		expect(fileOf()).toEqual(withheld("osprey"));
 	});
 
-	it("say a quest with no record here has nowhere to write", async () => {
+	it("say a hypha with no record here has nowhere to write", async () => {
 		rmSync(join(questDir, "README.md"));
 		await home.retain({ scope: SCOPE, text: "kept" });
 
@@ -737,7 +742,7 @@ describe("a machine's notes, written beside a quest's record", () => {
 	});
 });
 
-describe("what a quest's other machines keep", () => {
+describe("what a hypha's other machines keep", () => {
 	it("is read from each machine's file but this one's, and nothing of it enters the store", async () => {
 		plant("osprey", written("osprey", ["the home's first", "its second"]));
 		plant("kestrel", written("kestrel", ["the Mac's"]));
@@ -780,7 +785,7 @@ describe("what a quest's other machines keep", () => {
 		const view = await read(room, "room-4", door);
 
 		expect(view).toEqual({
-			from: [{ ...written("osprey", ["clean"]), heldHere: 3 }],
+			from: [{ ...taken("osprey", ["clean"]), heldHere: 3 }],
 			dropped: [],
 			more: [],
 			holds: [
@@ -813,6 +818,88 @@ describe("what a quest's other machines keep", () => {
 		const view = await read();
 
 		expect(view.from).toEqual([taken("osprey", ["kept at home"])]);
+	});
+
+	it("leaves out a note this machine forgot or amended to other words, and counts it", async () => {
+		// A session that came here from osprey brought its facts, and
+		// forgot one and amended another since; osprey's file, which
+		// nothing writes again, says both as they were.
+		const wrong = await room.retain({ scope: SCOPE, text: "wrong" });
+		const old = await room.retain({ scope: SCOPE, text: "old words" });
+		await room.invalidate(wrong.id);
+		await room.edit(old.id, { text: "new words" });
+		plant("osprey", written("osprey", ["wrong", "old words", "its own"]));
+
+		const view = await read();
+
+		expect(view.from).toEqual([
+			{ ...taken("osprey", ["its own"]), forgotHere: 2 },
+		]);
+	});
+
+	it("holds a note the drop rule holds though this machine forgot it, as any other", async () => {
+		const fact = await room.retain({
+			scope: SCOPE,
+			text: "the owner is user_id 90210",
+		});
+		await room.invalidate(fact.id);
+		plant("osprey", written("osprey", ["the owner is user_id 90210"]));
+
+		const view = await read();
+
+		expect(view.from).toEqual([{ ...taken("osprey", []), heldHere: 1 }]);
+		expect(view.holds).toHaveLength(1);
+	});
+
+	it("shows a note several machines' files hold in the same words once, under the file written last", async () => {
+		// A session that moved machines took its facts with it, so the
+		// machine it left and the one it reached each wrote them.
+		plant("osprey", {
+			...written("osprey", ["carried", "kept at home alone"]),
+			written: "2026-12-01T09:00:00.000Z",
+		});
+		plant("kestrel", written("kestrel", ["carried", "the Mac's own"]));
+
+		const view = await read();
+
+		expect(view.from).toEqual([
+			taken("kestrel", ["carried", "the Mac's own"]),
+			{
+				...taken("osprey", ["kept at home alone"]),
+				written: "2026-12-01T09:00:00.000Z",
+				alike: 1,
+			},
+		]);
+	});
+
+	it("shows a note one file holds twice once, and counts the other", async () => {
+		plant("osprey", written("osprey", ["said twice", "said twice"]));
+
+		expect((await read()).from).toEqual([
+			{ ...taken("osprey", ["said twice"]), alike: 1 },
+		]);
+	});
+
+	it("folds no note into one the drop rule held back", async () => {
+		// Held where it was written last, it is shown nowhere above, so
+		// the older file's copy is judged for itself and held too.
+		plant("osprey", {
+			...written("osprey", ["the owner is user_id 90210", "clean"]),
+			written: "2026-12-01T09:00:00.000Z",
+		});
+		plant("kestrel", written("kestrel", ["the owner is user_id 90210"]));
+
+		const view = await read();
+
+		expect(view.from).toEqual([
+			{ ...taken("kestrel", []), heldHere: 1 },
+			{
+				...taken("osprey", ["clean"]),
+				written: "2026-12-01T09:00:00.000Z",
+				heldHere: 1,
+			},
+		]);
+		expect(view.holds).toHaveLength(2);
 	});
 
 	it("says which facts a machine holds back, with none of its notes", async () => {
@@ -864,9 +951,9 @@ describe("what a quest's other machines keep", () => {
 		["isn't JSON", "{ half a file", "it isn't JSON"],
 		["is a list", [good], "it isn't an object"],
 		[
-			"names another quest",
+			"names another hypha",
 			{ ...good, quest: OTHER },
-			"it names another quest, or none",
+			"it names another hypha, or none",
 		],
 		[
 			"names another machine than its own name does",
@@ -946,7 +1033,7 @@ describe("what a quest's other machines keep", () => {
 			`one of its notes carries more than the ${SHARED_TAGS_MOST} tags a note may`,
 		],
 		[
-			"names more held facts than a quest may keep",
+			"names more held facts than a hypha may keep",
 			{
 				...written("osprey", []),
 				held: Array.from({ length: SHARED_NOTES_MOST + 1 }, (_, at) => at),
@@ -1020,7 +1107,7 @@ describe("what a quest's other machines keep", () => {
 		});
 	});
 
-	it("reads no more machines' files than a quest may have", async () => {
+	it("reads no more machines' files than a hypha may have", async () => {
 		for (let at = 0; at <= SHARED_FILES_MOST; at++) {
 			const machine = `room-${String(at).padStart(2, "0")}`;
 			plant(machine, written(machine, [`from ${machine}`]));

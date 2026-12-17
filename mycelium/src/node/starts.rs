@@ -39,16 +39,19 @@ use crate::record::{Session, State};
 use crate::wire::{ArrivalKept, By};
 
 mod asked;
+mod fed;
+mod landed;
 mod lives;
 mod named;
 mod new_pi;
 mod told;
 
+pub use fed::Fed;
 pub(super) use lives::Stood;
 pub use lives::{Began, Ended, FirstSession, KIND, LIVE};
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Starters};
-pub use new_pi::opens_a_new_pi;
+pub use new_pi::{opens_a_new_pi, persons_pi};
 pub use told::tells_what_it_opens;
 
 #[cfg(test)]
@@ -56,11 +59,6 @@ pub(super) use lives::PAST_MOST;
 
 /// The program whose sessions a start may bring back.
 const PI: &str = "pi";
-
-/// Where a pi named by its path is the person's own: folders only the
-/// system's own build points, so no agent can put a program of its own
-/// there named `pi`. The store is not one, since anyone may build into it.
-const PIS_FOLDERS: [&str; 2] = ["/run/current-system/sw/bin/", "/etc/profiles/per-user/"];
 
 /// The word before the session pi is to bring back. Never
 /// `--session-id`, with which pi, finding no session of that id, begins
@@ -410,6 +408,14 @@ pub struct Kept {
     /// again, reads as a session somebody attends.
     #[serde(default, skip_serializing_if = "crate::wire::Unattended::unsaid")]
     pub unattended: crate::wire::Unattended,
+    /// What the node was fed that it asked this start for by itself,
+    /// a cell for a desk that had none ([`Fed`]): no ask can say it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "Fed::or_none"
+    )]
+    pub fed: Option<Fed>,
     /// The sessions that named the hold it landed as, by their
     /// ids, newest first and eight at the most, as the node's
     /// judgements told the book ([`lives`]). A start's ask names
@@ -551,8 +557,8 @@ impl Kept {
 /// `-` and `_`, never first `-`, which pi would read as a flag, since a
 /// presence's id is its writer's word. Only pi itself is read, named
 /// bare, as the person's login finds it, or by a path in
-/// [`PIS_FOLDERS`], so no shell, nor a program an agent wrote and named
-/// `pi` elsewhere, hides other work behind the words; and only an ended
+/// [`new_pi::PIS_FOLDERS`], so no shell, nor a program an agent wrote and
+/// named `pi` elsewhere, hides other work behind the words; and only an ended
 /// session, so one running, or on a machine out of reach, where it may
 /// still run, is never brought back uncounted. A bare `pi` is fenced by
 /// habit alone, since the login finds it on a path an agent may write:
@@ -598,16 +604,6 @@ pub fn begins_another(session: &Session, sessions: &[Session]) -> bool {
             && other.id != session.id
             && other.id.starts_with(&session.id)
     })
-}
-
-/// Whether `program` is the person's pi: named bare, as the person's
-/// login finds it, or by a path in [`PIS_FOLDERS`].
-#[must_use]
-pub fn persons_pi(program: &str) -> bool {
-    let persons = program == PI
-        || (PIS_FOLDERS.iter().any(|folder| program.starts_with(folder))
-            && !program.contains("/../"));
-    new_pi::named_pi(program) && persons
 }
 
 /// The session `command` reopens and does nothing more: the person's pi,
@@ -667,11 +663,13 @@ pub struct Starts {
     file: PathBuf,
     stopped: PathBuf,
     book: Mutex<Book>,
+    /// What was last read of the book's lines ([`landed`]).
+    read: landed::Read,
 }
 
 #[derive(Debug, Default)]
 struct Book {
-    kept: VecDeque<Kept>,
+    kept: landed::Stamped<VecDeque<Kept>>,
     going: Vec<(u64, Kept)>,
     next: u64,
     /// The bytes its file has grown by since it was last written whole.
@@ -787,6 +785,7 @@ impl Starts {
             stopped: file.with_file_name("starts.stopped"),
             file,
             book: Mutex::new(book),
+            read: landed::Read::default(),
         }
     }
 
@@ -1214,77 +1213,6 @@ impl Starts {
         Ok(text.len() as u64)
     }
 
-    /// The cell that started each session this node started for one, as
-    /// its book says, by the machine and held id it landed as: the newest
-    /// line for each, read under one hold of the book, so a node judging
-    /// every session holds back no start while it does.
-    #[must_use]
-    pub fn starters(&self) -> Starters {
-        let mut starters = BTreeMap::new();
-        for one in self.lock().lines() {
-            let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
-                continue;
-            };
-            let landed = (machine.clone(), held.clone());
-            // Only an agent's start names its starter, so no cell ends a
-            // start booked as the person's, whatever its line says of
-            // who asked. A carry's arrival names the cell its line keeps
-            // as its session's starter where it left: alone where the
-            // start is the person's, and before the cell that asked it
-            // where an agent's, which gains no end by carrying. So
-            // does the node's own resume of a session whose carry
-            // failed, where that carry's line keeps one. Where the
-            // carry's line keeps none, either start's line says so
-            // and names nobody, whichever cell it counts toward,
-            // and so takes away what an older line named for the
-            // same machine and hold. So does the line of an agent's
-            // start shaped as the arrival of a session this node
-            // carried that matched no carry it kept.
-            let left = one.left_started_by.as_ref();
-            let starter = match one.by {
-                By::Agent(_) => left.or(one.started_by.as_ref()),
-                By::Person => left,
-            };
-            let starter = starter.filter(|_| !one.says_no_starter());
-            match starter {
-                Some(by) => starters.insert(landed, by.clone()),
-                None => starters.remove(&landed),
-            };
-        }
-        Starters(starters)
-    }
-
-    /// What each session this node started was named, as its book says,
-    /// by the machine and held id it landed as: the newest line for
-    /// each, as [`Self::starters`] reads them, so a start again under the
-    /// same hold that names no title leaves it its window's name.
-    #[must_use]
-    pub fn named(&self) -> Named {
-        let mut named = BTreeMap::new();
-        for one in self.lock().lines() {
-            let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
-                continue;
-            };
-            // The quest a line keeps is the asking cell's, which a
-            // carry's arrival names the starter only where it is the
-            // cell its session left with, and which a line that says
-            // its session left with no starter, or that its arrival
-            // matched no carry, names nobody's.
-            let left = one.left_started_by.as_ref();
-            let asked = left.is_none_or(|left| Some(left) == one.started_by.as_ref())
-                && !one.says_no_starter();
-            let naming = Naming {
-                title: one.title.clone(),
-                owner: one.owner.clone(),
-                quest: one.quest.clone().filter(|_| asked),
-                made_by: one.made_by.clone(),
-                asked_by: one.asked_by(),
-            };
-            named.insert((machine.clone(), held.clone()), naming);
-        }
-        Named(named)
-    }
-
     /// Each hold on `machine` the book keeps as sprouted below another,
     /// by its held id, with the hold it sprouted from: the newest line
     /// for each held id, as [`Self::named`] reads them, so a hold started
@@ -1292,20 +1220,7 @@ impl Starts {
     /// A refused start held nothing, so it says nothing.
     #[must_use]
     pub fn sprouted(&self, machine: &str) -> BTreeMap<String, String> {
-        let mut sprouted = BTreeMap::new();
-        for one in self.lock().lines() {
-            let Some(held) = one.held.as_ref().filter(|_| one.refused.is_none()) else {
-                continue;
-            };
-            if one.machine.as_deref() != Some(machine) {
-                continue;
-            }
-            match &one.sprouted_from {
-                Some(parent) => sprouted.insert(held.clone(), parent.clone()),
-                None => sprouted.remove(held),
-            };
-        }
-        sprouted
+        named::sprouted_on(&self.lock(), machine)
     }
 
     /// The machine that relayed the newest start the book keeps as `held`
@@ -1444,6 +1359,8 @@ impl Starts {
     }
 
     fn lock(&self) -> MutexGuard<'_, Book> {
+        #[cfg(test)]
+        named::BOOK_HELD.set(named::BOOK_HELD.get() + 1);
         // A panic while holding the lock leaves the book as it was before
         // it, so carrying on with it is sound.
         self.book.lock().unwrap_or_else(PoisonError::into_inner)
@@ -1502,12 +1419,15 @@ fn failure(why: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    mod read_anew;
+    mod read_once;
+
     use super::*;
     use crate::declared::Kind;
 
     const NOW: i64 = 1_800_000_000_000;
 
-    /// The person's pi by a path in [`PIS_FOLDERS`].
+    /// The person's pi by a path in [`new_pi::PIS_FOLDERS`].
     const PERSONS_PI: &str = "/run/current-system/sw/bin/pi";
 
     // The login finds a bare pi on its path, and on a room the first
@@ -1757,12 +1677,12 @@ mod tests {
         let booked = |machine: &str, held: &str| {
             ((machine.to_owned(), held.to_owned()), "OAR001".to_owned())
         };
-        let starters = Starters(BTreeMap::from([
+        let booked = [
             booked("kestrel", "h-1"),
             booked("kestrel", "h-2"),
             booked("skiff", "h-1"),
-        ]))
-        .but_shared([
+        ];
+        let starters = Starters(BTreeMap::from(booked).into()).but_shared([
             ("kestrel", "h-1"),
             ("kestrel", "h-1"),
             ("kestrel", "h-2"),
@@ -1855,6 +1775,7 @@ mod tests {
             made_by: None,
             asked: None,
             unattended: crate::wire::Unattended::Unsaid,
+            fed: None,
             session: Vec::new(),
             ended: None,
             first_session: None,

@@ -54,7 +54,7 @@ later. One that grows a north star becomes a hypha with
 to a ramus needs a leading hypha to rank within, so
 `rebranch` it under one first if it has none.
 
-## Growth and Rank
+## Growth
 
 A hypha's growth says how near the growing front it is,
 front to rest: `apical`, `vegetative`, `primordial`,
@@ -74,17 +74,43 @@ rest, one step, or straight to the growth `priority` names:
 `feed` with `priority: apical` puts it at the tip, `starve`
 with `priority: sclerotial` rests it.
 
-The rank acts (`top`, `bottom`, `bump`, `sink`, `before`,
-`after`, `renumber`) order within one growth and one
-sibling set: hyphae rank among all hyphae at the top; rami
-rank within their leading hypha; anastomoses rank among
-all.
+A hypha keeps a growth and no place in a queue: a mycelium
+grows where there is something to grow toward, and is no
+list worked from the top. The tool offers no act that puts
+one hypha above another. A record still keeps a `rank`,
+which germinating a hypha and moving one to a new growth
+set by themselves, and which orders a listing within one
+growth; never set it by hand. The listing sorts growing
+hyphae ahead of ended ones whatever their growth, so an
+ended hypha never stands above live work.
 
-You never set rank by hand. Germinating a hypha, and
-moving one to a new growth, appends it at the next free
-rank in its sibling set, so ranks stay distinct. The
-listing sorts growing hyphae ahead of ended ones whatever
-their growth, so an ended hypha never outranks live work.
+## Ties
+
+A mycelium is a web. Where two hyphae meet they fuse, and
+what one part absorbs is moved to the part that grows. A
+hypha says what it is joined to with `tie`, each tie by
+its cause in `ref`, as `cause:ID`:
+
+- **fuses**: it came up beside that hypha and the two now
+  share what they hold, as hyphae that meet fuse
+  (anastomosis).
+- **nourishes**: what it lands goes to that hypha's work,
+  as a mycelium moves what one part absorbed to another.
+- **draws**: its work lives on what that hypha lands.
+
+`tie` with `ref: nourishes:F0BKO3` writes the tie on the
+hypha this session extends, or the one `id` names, and
+`untie` takes it off. A tie is the claim of the hypha that
+keeps it: the hypha named is told nothing and owes nothing
+by it. `tie` with no `ref` reads the web around a hypha
+from both ends: the hypha it branched from, the ties it
+keeps, and the ties every other hypha here keeps to it.
+`show` says a hypha's own ties under how it stands.
+
+Tie when a reader of one hypha would be lost without the
+other: work that feeds a larger effort, work that waits on
+another's landing, two threads found to be one. Do not tie
+for a passing mention; the Journey holds those.
 
 ## Status and Journey
 
@@ -202,7 +228,9 @@ is wrong and names where it belongs instead:
   the hypha should be regressed;
 - anything else in a hypha's folder outside
   `attachments/`, which belongs in the scratch folder;
-- an attachment whose name says raw data.
+- an attachment whose name says raw data, unless the name
+  is one the harness itself keeps there (hypha-format
+  lists them).
 
 A script, a build or a clone can make files no command
 names, so after each call that could touch a hypha's
@@ -218,10 +246,11 @@ treats the scratch folder and devices as first-class so
 ad-hoc work is never cornered. Writes to a `/dev` node
 (the discard sink, the standard streams) always flow.
 While a session extends a hypha, commands run with
-`TMPDIR` pointing at its scratch folder's `tmp/`, and with
-Go's caches in the scratch folder too. Use `$TMPDIR` or
-`mktemp`, never a path you name in `/tmp`, which is
-refused with that remedy. `autolyse` and `regress` remove
+`TMPDIR` pointing at its scratch folder's `tmp/`, or on a
+cloud room at a folder of its own that no group can write,
+and with Go's caches in the scratch folder too. Use
+`$TMPDIR` or `mktemp`, never a path you name in `/tmp`,
+which is refused with that remedy. `autolyse` and `regress` remove
 the whole scratch folder, so move what's worth keeping
 into `attachments/` first. A write to any hypha's scratch
 folder flows, so a note left in another's flows too. While
@@ -261,7 +290,11 @@ the answer names the `work release` that gives it back. A
 legacy, unmarked tree may be a shared checkout, so its
 `tree-release` refuses unless you pass `force: true` after
 confirming with the person, and `force` deletes the folder
-of either. Once its hypha has ended, an adopted tree is no
+of either. A tree whose folder is already gone, tracked by
+the hypha or not, is released by naming its path:
+`tree-release` then clears the one entry git still keeps
+for it, the entry that holds its branch as checked out,
+and the branch stays. Once its hypha has ended, an adopted tree is no
 longer the hypha's to hold: `work tidy` and `work reclaim`
 judge it as any tree nothing holds, taking it only when it
 is clean and trunk holds its branch. Name the tree to
@@ -280,7 +313,9 @@ checkout adopted by several hyphae cannot say which you
 meant; extend such a hypha by id. For the same reason
 `tree-adopt` warns and requires `force: true` before tying
 a hypha to a repository's main checkout or to a path
-another hypha already tracks. Adoption stays first-class:
+another hypha already tracks. A main checkout this session
+asked the work tool for is shared with nobody, so it is
+adopted, and expanded, without force. Adoption stays first-class:
 it is the deliberate way to account for a shared checkout,
 and the guard only stops it happening by accident.
 
@@ -516,8 +551,8 @@ own", is answered without fuzzy matching.
 
 Unresolved subjects fall back by the fallback setting:
 `silent` keeps the bare name, `warn` records it and flags
-the gap in tool results, `ask` raises it for the agent to
-ask the person. The default is `warn`.
+the gap in tool results, and the third, ask, raises it for
+the agent to ask the person. The default is `warn`.
 
 ## Migration from the Old Substrate
 

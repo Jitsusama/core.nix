@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { GLANCE } from "../../../extensions/mesh-workflow/delivery.ts";
+import { REPOSITORY_NEWS } from "../../../lib/mesh/attention.ts";
 import { NO_ROOM } from "../../../lib/mesh/damping.ts";
 import {
 	type LoadMark,
@@ -54,6 +55,7 @@ function cell(
 	address: string,
 	worksOn: string,
 	marks: readonly LoadMark[] = [],
+	groups: readonly string[] = ["#harness"],
 ): void {
 	const load = marks.reduce<ReturnType<typeof saidWith> | undefined>(
 		saidWith,
@@ -62,7 +64,7 @@ function cell(
 	createPresences(join(fixture.paths.mesh, "presence")).publish({
 		session,
 		addresses: [address],
-		groups: ["#harness"],
+		groups: [...groups],
 		worksOn,
 		owns: [],
 		busy: true,
@@ -112,6 +114,35 @@ describe("a session's load", () => {
 		expect(sent[3]?.message.details).not.toHaveProperty("beside");
 	});
 
+	it("lays no presence again for a message heard that crosses nothing", async () => {
+		const { sent, fire } = await startSession({}, { isIdle: () => false });
+		// Its first word of a load is said at once.
+		await news(2, sent);
+		await vi.waitFor(() => expect(ownPresence()?.load).toBeDefined());
+		const laid = ownPresence()?.at;
+
+		for (const from of SENDERS.slice(2)) {
+			const before = sent.length;
+			fromElsewhere({ from, text: `main moved for ${from}` });
+			await vi.waitFor(() => expect(sent).toHaveLength(before + 1));
+		}
+		fromElsewhere({ to: ["@7M6JKG"], text: "the list you need" });
+		await vi.waitFor(() => expect(sent).toHaveLength(5));
+
+		expect(ownPresence()).toMatchObject({
+			at: laid,
+			load: { now: { heard: 1 } },
+		});
+		// Laid for another reason, the record says the count as last told,
+		// so a step or a footer moves no load in it.
+		await fire("agent_start");
+		expect(ownPresence()?.at).not.toBe(laid);
+		expect(ownPresence()?.load?.now.heard).toBe(1);
+		// A run's end says it as it stands, in the record that end lays.
+		await fire("agent_end");
+		expect(ownPresence()?.load?.now.heard).toBe(5);
+	});
+
 	it("glances at news that bears on nothing it holds once its hour has no room", async () => {
 		const { sent, entries } = await startSession({}, { isIdle: () => false });
 		await news(MOST_UNASKED_AN_HOUR, sent);
@@ -138,7 +169,7 @@ describe("a session's load", () => {
 		);
 	});
 
-	it("glances at a landing's note to its repository's network once its hour has no room", async () => {
+	it("glances at news to its repository's group that names nothing it holds, with room to spare", async () => {
 		// Its folder is a checkout of widgets, so it owns the name and hears the network.
 		mkdirSync(join(fixture.root, ".git"));
 		writeFileSync(
@@ -147,12 +178,11 @@ describe("a session's load", () => {
 		);
 		const { sent, entries } = await startSession({}, { isIdle: () => false });
 		expect(ownPresence()?.owns).toContain("widgets");
-		await news(MOST_UNASKED_AN_HOUR, sent);
 
 		const landed = fromElsewhere({
 			from: "J6OCG0",
 			to: ["#repo/widgets"],
-			text: "J6OCG0 landed widgets#12, Count the Widgets Twice. https://example.com/acme/widgets/pull/12 Said by the mesh; feedback to J6OCG0.",
+			text: "widgets#12 is on main now, Count the Widgets Twice: rebase over it.",
 		});
 		const mine = fromElsewhere({
 			from: "LUQ49E",
@@ -163,10 +193,23 @@ describe("a session's load", () => {
 		await vi.waitFor(() =>
 			expect(sent.at(-1)?.message.content).toContain(mine.text),
 		);
-		expect(sent).toHaveLength(MOST_UNASKED_AN_HOUR + 1);
-		expect(entries.find((entry) => entry.type === SHED)?.data).toEqual({
-			shed: [landed.id],
+		// One line from the first, so nothing is shed for want of room.
+		expect(sent).toHaveLength(1);
+		expect(entries.find((entry) => entry.type === GLANCE)?.data).toMatchObject({
+			message: { id: landed.id },
+			why: REPOSITORY_NEWS,
 		});
+		expect(
+			entries.some((entry) => entry.type === SHED),
+			"a line for want of room",
+		).toBe(false);
+		await vi.waitFor(() =>
+			expect(ownPresence()?.load?.now).toMatchObject({
+				heard: 1,
+				beside: 0,
+				glanced: 1,
+			}),
+		);
 	});
 
 	it("says in its presence at once that its hour is over a bar", async () => {
@@ -200,6 +243,26 @@ describe("a sender of news", () => {
 		);
 		expect(answer).toContain("mesh_send to: need");
 		expect(answer).not.toContain("OSPREY is past");
+	});
+
+	it("is told that news to a repository's group alone is one line to each cell it names nothing of", async () => {
+		const { tools } = await startSession();
+		cell("s-kestrel", "KESTRL", "the gate's queue", full(), ["#repo/widgets"]);
+		cell("s-osprey", "OSPREY", "a room's disk", [], ["#repo/widgets"]);
+		cell("s-skiff", "SKIFFA", "the widgets' count", [], ["#repo/widgets"]);
+
+		const answer = await send(
+			tools,
+			"#repo/widgets, SKIFFA",
+			"fyi",
+			"widgets#12 is on main now",
+		);
+
+		expect(answer).toContain(
+			`It goes to a repository's group and no other, so the 2 peers it reaches there read it as one line unless its words bear on what they hold. Put it by address to those whose work it changes, at most ${PUT_TO_MOST}, and they read it whole`,
+		);
+		// Said once: a full cell among them is a line as the rest are.
+		expect(answer).not.toContain("past what its hour takes");
 	});
 
 	it("is told nothing of room for what it puts to a cell by address", async () => {

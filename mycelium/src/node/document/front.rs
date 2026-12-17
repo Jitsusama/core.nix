@@ -3,19 +3,86 @@
 //! it, read as an answer reads one opened and as the share reads one
 //! that would land here, and what is made of a README that can't be
 //! read to the end of its front matter.
+//!
+//! A README that names a realm other than that of the node keeping
+//! its store keeps the quest's documents home as the mark does
+//! ([`names_another`]): what is of another realm is answered to
+//! nobody by this one's node, whatever its mark. The realm is the
+//! one the node said it keeps the store in ([`kept_in`]), so a store
+//! no node of this process keeps is read by its marks alone.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Read as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use super::{Missing, README_READ, opened};
 use crate::forage;
 
-/// Whether `readme`, as [`opened`], keeps its quest's documents home.
-pub(super) fn marked_home(readme: fs::File) -> Result<bool, Missing> {
+/// The realm of the node that keeps each store this process holds
+/// ([`kept_in`]). A process runs one node to a store: a second that
+/// says another realm of the same store takes the first's place.
+static REALMS: Mutex<BTreeMap<PathBuf, String>> = Mutex::new(BTreeMap::new());
+
+/// Says that the node keeping `store` is of `realm`, so every
+/// reading of that store keeps home what names another
+/// ([`marked_home`]): the node's own answers, and those of its links
+/// and its share, which are handed the store and no realm.
+pub(super) fn kept_in(store: &Path, realm: &str) {
+    let mut realms = REALMS.lock().unwrap_or_else(PoisonError::into_inner);
+    realms.insert(store.to_owned(), realm.to_owned());
+}
+
+/// The realm of the node that keeps `store`, or none where no node
+/// of this process said it keeps it ([`kept_in`]).
+pub(super) fn realm_of(store: &Path) -> Option<String> {
+    let realms = REALMS.lock().unwrap_or_else(PoisonError::into_inner);
+    realms.get(store).cloned()
+}
+
+/// Whether `readme`, as [`opened`] from `store`, keeps its quest's
+/// documents home: by its mark, or by naming a realm that isn't the
+/// one the node keeping `store` is of.
+pub(super) fn marked_home(store: &Path, readme: fs::File) -> Result<bool, Missing> {
     let mut front = Vec::new();
     readme.take(README_READ).read_to_end(&mut front)?;
-    Ok(keeps_home(&front))
+    let anothers = || realm_of(store).is_some_and(|realm| names_another(&front, &realm));
+    Ok(keeps_home(&front) || anothers())
+}
+
+/// Whether a README of which `front` is the beginning says a realm
+/// that is not `realm`: any line of its front matter that begins
+/// `realm:` is followed by something other than `realm` to the
+/// letter, a word quoted, one with a note after it and nothing at
+/// all among them, whether or not the front matter closes within
+/// what is read. One that says the key on no such line, and one
+/// that isn't text or opens with no front matter, says none.
+pub(super) fn names_another(front: &[u8], realm: &str) -> bool {
+    realms_in(front).is_some_and(|(said, _)| said.iter().any(|one| one != realm))
+}
+
+/// What follows `realm:` on each line of the front matter of a
+/// README of which `front` is the beginning, less the space around
+/// it, and whether that front matter closes within it. None of one
+/// that isn't text or has no front matter on its first line.
+pub(super) fn realms_in(front: &[u8]) -> Option<(Vec<String>, bool)> {
+    const KEY: &str = "realm:";
+    let text = std::str::from_utf8(front).ok()?;
+    let mut lines = text.split('\n');
+    if text.contains('\0') || lines.next()?.trim_end() != "---" {
+        return None;
+    }
+    let mut said = Vec::new();
+    let closed = lines.any(|line| {
+        let closes = line.trim_end() == "---";
+        said.extend(line.strip_prefix(KEY).filter(|_| !closes));
+        closes
+    });
+    Some((
+        said.into_iter().map(|one| one.trim().to_owned()).collect(),
+        closed,
+    ))
 }
 
 /// Whether a README that would land on this machine's disk holding
@@ -103,11 +170,12 @@ pub(crate) fn readme_says_home(store: &Path, quest: &str) -> std::io::Result<OnD
 /// Whether the quest `quest` in `store` keeps its documents home, for
 /// a link answering a quest to an end it wasn't given, whose record
 /// names them: asked before any node is, by the reading this node's
-/// own answer takes ([`marked_home`]). What can't be read keeps them:
-/// an id that is no quest's, a quest or a store that isn't there, a
-/// README that is a link or won't open.
+/// own answer takes ([`marked_home`]), so one that names another
+/// realm than its node's keeps them too. What can't be read keeps
+/// them: an id that is no quest's, a quest or a store that isn't
+/// there, a README that is a link or won't open.
 pub(crate) fn kept_home(store: &Path, quest: &str) -> bool {
-    let marked = || marked_home(opened(store, quest)?.1);
+    let marked = || marked_home(store, opened(store, quest)?.1);
     !forage::is_quest_id(quest) || marked().unwrap_or(true)
 }
 

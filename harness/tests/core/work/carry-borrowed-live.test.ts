@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { bundleTree } from "../../../lib/core/work/carry.ts";
 import { git } from "../../support/git-fixture.ts";
 import {
+	asksWhatStandsAt,
 	borrowing,
 	commit,
 	endingAt,
@@ -24,6 +25,7 @@ import {
 	repository,
 	STOPPED,
 	storeEndingAt,
+	storeNamingAs,
 	viewedBy,
 } from "./support/borrowed-tree.ts";
 
@@ -46,7 +48,7 @@ async function mergingPast(view: string, base?: string) {
 	await git(tree, "merge", "-q", "--no-edit", main);
 	const into = folder("handover");
 	const stopped = { ...STOPPED, stderr: "Terminated" };
-	const through = storeEndingAt("--contains=", stopped);
+	const through = storeNamingAs(stopped);
 	const outcome = await bundleTree(through, tree, into, "topic-tree", store);
 	return { store, main, second, side, into, outcome };
 }
@@ -408,7 +410,7 @@ describe("bundling a tree that borrows its history and views a remote", () => {
 		const into = folder("handover");
 
 		const outcome = await bundleTree(
-			storeEndingAt("--contains=", STOPPED),
+			storeNamingAs(STOPPED),
 			tree,
 			into,
 			"topic-tree",
@@ -439,7 +441,8 @@ describe("bundling a tree that borrows its history and views a remote", () => {
 			let counts = 0;
 			const neither = (command: string, args: readonly string[]) => {
 				if (args[0] === "-C" && args.includes("--count")) counts += 1;
-				return args.some((arg) => /^--(contains|points-at)/.test(arg))
+				return asksWhatStandsAt(args) ||
+					args.some((arg) => /^--(contains|points-at)/.test(arg))
 					? Promise.resolve({ ...STOPPED, stderr: "Terminated" })
 					: exec(command, args);
 			};
@@ -684,7 +687,7 @@ describe("bundling a tree that views no remote, of a store git didn't finish rea
 
 	it("refuses one whose store couldn't say which branch holds what it leaves out", async () => {
 		const { store, main, outcome, written } = await refusedFor(
-			storeEndingAt("--contains=", { ...STOPPED, stderr: "Terminated" }),
+			storeNamingAs({ ...STOPPED, stderr: "Terminated" }),
 		);
 
 		expect(outcome, "a need under no name can't be fetched").toEqual({
@@ -697,7 +700,7 @@ describe("bundling a tree that views no remote, of a store git didn't finish rea
 	// The store answered, and no branch it was asked of holds the commit.
 	it("refuses one whose store named no branch holding what it leaves out", async () => {
 		const { store, main, outcome, written } = await refusedFor(
-			storeEndingAt("--contains=", { code: 0, stdout: "", stderr: "" }),
+			storeNamingAs({ code: 0, stdout: "", stderr: "" }),
 		);
 
 		expect(outcome, "a need under no name can't be fetched").toEqual({
@@ -709,7 +712,7 @@ describe("bundling a tree that views no remote, of a store git didn't finish rea
 
 	it("refuses one with nothing to bundle whose store couldn't say which branch holds its head", async () => {
 		const { store, main, outcome } = await refusedFor(
-			storeEndingAt("--contains=", STOPPED),
+			storeNamingAs(STOPPED),
 			true,
 		);
 

@@ -84,7 +84,7 @@ export function loadable(
  *
  * A namespace of more than `MOST_NAMED` tools is said as the areas its
  * names cover, since `tool_search` finds the one wanted. Naming every
- * tool of the Tool Gateway's MCP server, 306 of them, ran to 17,430
+ * tool of one place's MCP server, 306 of them, ran to 17,430
  * characters on every turn.
  *
  * The line says no count and keeps its areas in order, because the index
@@ -130,7 +130,7 @@ export function loadableIndex(
 	return [
 		"## Tools That Load on Demand",
 		"",
-		"These tools are not declared until a session needs them. Load one with `tool_search` before calling it; reading a skill that names one loads it too.",
+		"These tools are not declared until a session needs them. Load one with `tool_search` before calling it, by its name to load it alone; reading a skill that names one loads it too.",
 		"",
 		...lines,
 	].join("\n");

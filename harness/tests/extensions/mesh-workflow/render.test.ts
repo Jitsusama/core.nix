@@ -24,7 +24,7 @@ const plain = (line: string) => line.replace(/<\/?[a-z]+>/g, "");
  * them, or the owner, whose quest can be checked.
  */
 const grants = (person: string) =>
-	`Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${person}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address.`;
+	`Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${person}, or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha), named by address.`;
 
 const message = (over: Partial<Message> = {}): Message => ({
 	v: 1,
@@ -52,7 +52,7 @@ const THE_SENDERS =
 
 /** How a room's session with somebody above it tells the person. */
 const TOLD_FROM_A_ROOM =
-	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
+	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person (load it with tool_search) and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target, which is taken only with choices; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
 
 describe("glances in a digest", () => {
 	const OTHERS =
@@ -138,11 +138,11 @@ describe("the mesh on screen", () => {
 	// a hub from use was told to ask that cell who owns a question
 	// nobody was found for, and the cell above heard them all.
 	it("tells the session that a question about work goes to its owner or to need, and never to ask a cell above it", () => {
-		for (const above of [
-			{ address: "WCJQSG", by: "mark" },
-			{ address: "5GV2AH", by: "use" },
+		for (const person of [
+			{ steward: "WCJQSG" },
+			{ stewards: "WCJQSG" },
 		] as const) {
-			const content = advisory(above);
+			const content = advisory(person);
 			// It follows who tells the person, with no sentence between.
 			expect(content).toContain(
 				`${THE_SENDERS} A question about work goes to its owner by address, or to need (mesh_send to: need, about: what it is about); only when neither finds an owner, find the owner in mesh_groups and ask it by address.`,
@@ -166,20 +166,12 @@ describe("the mesh on screen", () => {
 	});
 
 	// Joel, 10 December: "we should have those cells speaking to us
-	// instead of you". A session under a steward or an orchestrator
-	// sent what needed the person up to it, and the person was told by
-	// one cell for all.
-	it("has a session under a steward or an orchestrator tell the person itself", () => {
-		for (const [above, person] of [
-			[{ address: "5GV2AH", by: "mark" } as const, { steward: "WCJQSG" }],
-			[undefined, { steward: "WCJQSG" }],
-			[{ address: "5GV2AH", by: "mark" } as const, undefined],
-			[{ address: "5GV2AH", by: "use" } as const, undefined],
-		] as const) {
-			const content = advisory(above, person);
-			expect(content).toContain(`${TOLD_HERE}, saying what happened`);
-			expect(content).not.toContain("as a question (mesh_send to:");
-		}
+	// instead of you". A session under a steward sent what needed the
+	// person up to it, and the person was told by one cell for all.
+	it("has a session under a steward tell the person itself", () => {
+		const content = advisory({ steward: "WCJQSG" });
+		expect(content).toContain(`${TOLD_HERE}, saying what happened`);
+		expect(content).not.toContain("as a question (mesh_send to:");
 	});
 
 	// A room's session asked whoever was above it where its run carried
@@ -189,36 +181,25 @@ describe("the mesh on screen", () => {
 	// from a room as a want in the session's own presence, so it says
 	// that; mesh_wait keeps its item in a folder no launcher reads, so
 	// it still isn't named there.
-	it("has a room's session ask the person itself by a look, never through whoever is above", () => {
-		const mark = { address: "5GV2AH", by: "mark" } as const;
-		for (const [above, person] of [
-			[mark, { steward: "WCJQSG" }],
-			[undefined, { steward: "WCJQSG" }],
-			[mark, undefined],
-			[{ address: "5GV2AH", by: "use" } as const, undefined],
-		] as const) {
-			const content = advisory(above, person, true);
-			expect(content).toContain(`${TOLD_FROM_A_ROOM}, saying what happened`);
-			expect(content).not.toContain("as a question (mesh_send to:");
-			expect(content).not.toContain("mesh_wait");
-		}
+	it("has a room's session ask the person itself by a look, never through the steward", () => {
+		const content = advisory({ steward: "WCJQSG" }, true);
+		expect(content).toContain(`${TOLD_FROM_A_ROOM}, saying what happened`);
+		expect(content).not.toContain("as a question (mesh_send to:");
+		expect(content).not.toContain("mesh_wait");
 	});
 
-	it("tells a room's session with nobody above, and the steward's own, what it tells any", () => {
-		expect(advisory(undefined, undefined, true)).toBe(advisory());
-		const own = [
-			{ address: "5GV2AH", by: "mark" },
-			{ stewards: "WCJQSG" },
-		] as const;
-		expect(advisory(...own, true)).toBe(advisory(...own));
+	it("tells a room's session with no steward, and the steward's own, what it tells any", () => {
+		expect(advisory(undefined, true)).toBe(advisory());
+		const own = { stewards: "WCJQSG" } as const;
+		expect(advisory(own, true)).toBe(advisory(own));
 	});
 
-	// A steward is set in a quest's own field, as a mark is, so it passes
-	// on the person's yes. It carries nothing else, so with nobody else
-	// above, who owns a question is found in mesh_groups, never asked of
-	// it, nor of the person in a reply it does not carry.
+	// A steward is set in a hypha's own field, so it passes on the
+	// person's yes. It carries nothing else: who owns a question is
+	// found in mesh_groups, never asked of it, nor of the person in a
+	// reply it does not carry.
 	it("has the steward pass on the person's yes, and never be asked who owns a question", () => {
-		const alone = advisory(undefined, { steward: "WCJQSG" });
+		const alone = advisory({ steward: "WCJQSG" });
 		expect(alone).toContain(
 			`${THE_SENDERS} A question about work goes to its owner by address, or to need (mesh_send to: need, about: what it is about); only when neither finds an owner, find the owner in mesh_groups and ask it by address.`,
 		);
@@ -227,19 +208,6 @@ describe("the mesh on screen", () => {
 		expect(alone).toContain(
 			grants("the person, said to you or passed on by WCJQSG"),
 		);
-
-		const marked = advisory(
-			{ address: "5GV2AH", by: "mark" },
-			{ steward: "WCJQSG" },
-		);
-		expect(marked).toContain(
-			"find the owner in mesh_groups and ask it by address.",
-		);
-		expect(marked).not.toContain("ask 5GV2AH");
-		expect(marked).toContain(
-			grants("the person, said to you or passed on by WCJQSG"),
-		);
-		expect(marked).not.toContain("passed on by 5GV2AH");
 	});
 
 	// One fallen to is named by other sessions' word, not by a quest's
@@ -251,36 +219,39 @@ describe("the mesh on screen", () => {
 		]).toEqual([{ steward: "WCJQSG" }, undefined]);
 	});
 
-	// The steward's own session ends the person's path: a mark above it
-	// neither carries the person's path, passes on a yes, nor is asked
-	// who owns work.
+	// The steward's own session ends the person's path: nobody passes
+	// on a yes to it, and it asks nobody above who owns work.
 	it("has the steward's own session tell the person in its reply", () => {
-		const own = advisory(
-			{ address: "5GV2AH", by: "mark" },
-			{ stewards: "WCJQSG" },
-		);
+		const own = advisory({ stewards: "WCJQSG" });
 		expect(own).toContain(
-			"otherwise in your next reply, since your quest is the person's steward",
+			"otherwise in your next reply, since your hypha is the person's steward",
 		);
 		expect(own).toContain(
 			"find the owner in mesh_groups and ask it by address.",
 		);
-		expect(own).not.toContain("ask 5GV2AH");
 		expect(own).not.toContain("otherwise to your orchestrator");
 		expect(own).toContain(grants("the person, said to you"));
 		expect(own).not.toContain("passed on by");
 	});
 
-	// A hub from use is chosen by how much it talks, which any cell above
-	// can grow, so only the mark's orchestrator passes on the person's yes,
-	// and never some other peer telling it.
-	it("takes the person's yes as passed on by the mark's orchestrator alone", () => {
-		expect(advisory({ address: "WCJQSG", by: "mark" })).toContain(
-			grants("the person, said to you or passed on by WCJQSG"),
-		);
-		const used = advisory({ address: "5GV2AH", by: "use" });
-		expect(used).toContain(grants("the person, said to you"));
-		expect(used).not.toContain("passed on by");
+	// Until 16 December a mark on a hypha above named an orchestrator
+	// that passed on the person's yes, and a hypha with no mark had a hub
+	// from use. No cell stands above another now, so with no steward the
+	// yes is the person's own word to this session, and the note names
+	// no orchestrator at all.
+	it("takes the person's yes as said to the session alone where no steward is set, and names no orchestrator", () => {
+		const alone = advisory();
+		expect(alone).toContain(grants("the person, said to you"));
+		expect(alone).not.toContain("passed on by");
+		for (const person of [
+			undefined,
+			{ steward: "WCJQSG" },
+			{ stewards: "WCJQSG" },
+		] as const) {
+			for (const onARoom of [false, true]) {
+				expect(advisory(person, onARoom)).not.toMatch(/orchestrat/i);
+			}
+		}
 	});
 
 	it("leaves a session with nobody above free to ask the person about its own work, and to ask them who owns a question nobody found an owner for", () => {
@@ -294,15 +265,11 @@ describe("the mesh on screen", () => {
 	});
 
 	it("asks that what a session tells the person of its own work says what happened, why it matters and the one thing to do", () => {
-		for (const [above, path] of [
-			[{ address: "WCJQSG", by: "mark" } as const, TOLD_HERE],
-			[{ address: "5GV2AH", by: "use" } as const, TOLD_HERE],
-			[
-				undefined,
-				"otherwise in your next reply, since no orchestrator is above your quest",
-			],
+		for (const [person, path] of [
+			[{ steward: "WCJQSG" }, TOLD_HERE],
+			[undefined, "otherwise in your next reply"],
 		] as const) {
-			expect(advisory(above)).toContain(
+			expect(advisory(person)).toContain(
 				`If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${path}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS}`,
 			);
 		}
@@ -316,19 +283,14 @@ describe("the mesh on screen", () => {
 	// had a session tell the person whatever a message held for them,
 	// "saying who it came from", so whichever session heard a cell said
 	// that cell's ask for it.
-	it("has no session say to the person what is the sender's to tell them, whoever is above it and the steward's own too", () => {
-		const mark = { address: "5GV2AH", by: "mark" } as const;
-		const use = { address: "5GV2AH", by: "use" } as const;
-		for (const [above, person, onARoom] of [
-			[undefined, undefined, false],
-			[mark, undefined, false],
-			[use, undefined, false],
-			[undefined, { steward: "WCJQSG" }, false],
-			[mark, { steward: "WCJQSG" }, true],
-			[undefined, { stewards: "WCJQSG" }, false],
-			[mark, { stewards: "WCJQSG" }, false],
+	it("has no session say to the person what is the sender's to tell them, steward or none and the steward's own too", () => {
+		for (const [person, onARoom] of [
+			[undefined, false],
+			[{ steward: "WCJQSG" }, false],
+			[{ steward: "WCJQSG" }, true],
+			[{ stewards: "WCJQSG" }, false],
 		] as const) {
-			const content = advisory(above, person, onARoom);
+			const content = advisory(person, onARoom);
 			expect(content).toContain(` the one thing to do. ${THE_SENDERS} `);
 			// It tells the person of another's work only for a sender that
 			// can't, so who it came from is said there and nowhere else.
@@ -345,40 +307,22 @@ describe("the mesh on screen", () => {
 	// would reach nobody.
 	it("still has the hearer tell the person an ask its sender was refused, as one to end a machine's sessions", () => {
 		for (const person of [{ stewards: "WCJQSG" }, undefined] as const) {
-			expect(advisory(undefined, person)).toContain(
+			expect(advisory(person)).toContain(
 				"Only where the sender can't (a receptor, the node, a session that has ended, or one whose ask was refused it, as an ask to end a machine's sessions is) tell them yourself, saying who it came from.",
 			);
 		}
 	});
 
-	// A hub from use grants nothing and is asked nothing by the note, so
-	// the note names it neither by role nor by address.
-	it("names no hub from use, by role or by its address", () => {
-		const used = advisory({ address: "5GV2AH", by: "use" });
-		expect(used).not.toContain("5GV2AH");
-		expect(used).not.toContain("hub");
-	});
-
-	it("sends what a pivoted session is stuck on to its owner or to need, and has it say itself what waits on the person", () => {
-		// Only an orchestrator pivots, so one is always above; what a
-		// pivoted session can't take up it says to the pivot's sender.
-		const content = `${noted([message({ intent: "pivot" })])}\n\n${advisory({
-			address: "WCJQSG",
-			by: "mark",
-		})}`;
+	// Until 16 December a pivot was an orchestrator's order, told as one.
+	// No session sends one; an older harness's reads as a peer's news.
+	it("tells a session a pivot is a peer's news, to answer nothing and put nothing down", () => {
+		const content = noted([message({ intent: "pivot" })]);
 
 		expect(content).toContain(
-			"Anything waiting on the person you tell them yourself, as your standing note on mesh messages says. Anything stuck goes to the owner of what it waits on, by address, or to need (mesh_send to: need, about: what it is about).",
+			"A pivot: only a session on a harness from before orchestrators left still sends one, and no session changes what another does, so read it as news from a peer. No reply and no action.",
 		);
-		expect(content).toContain(
-			"Send no answer: on its machine your orchestrator sees that you have it, and on another it reads you as unknown, which asks nothing of you.",
-		);
-		expect(content).toContain(
-			"Only when you can't take it up, ask its sender by address with mesh_send (intent: question, re set to its id), saying why and what you need.",
-		);
-		expect(content).not.toContain("to: orchestrator");
-		expect(content).not.toMatch(/ask \S+ who owns it/);
-		expect(content).not.toMatch(/stuck or waiting on the person/);
+		expect(content).not.toContain("your orchestrator");
+		expect(content).not.toContain("Put down what it names");
 	});
 
 	it("shows everything the model read once expanded", () => {

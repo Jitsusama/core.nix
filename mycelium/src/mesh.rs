@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use crate::group::Group;
 use crate::hold::Held;
+use crate::hyphae::begins_id;
 use crate::record::{
     Doing, Event, Intent, Landing, Message, Returning, Session, State, Want, Window,
 };
@@ -456,7 +457,7 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         orchestrated_by: said.orchestrated_by,
         quest: said
             .quest
-            .or_else(|| said.owns.into_iter().find(|owned| owned.starts_with(QUEST))),
+            .or_else(|| said.owns.into_iter().find(|owned| begins_id(owned))),
         wants: said.wants,
         landings: landings(&said.landings),
         doing: doing(&said.doing),
@@ -498,12 +499,12 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         held_before: far
             .map(|_| held_before_as(&presence.body))
             .unwrap_or_default(),
-        // This machine's holders count the terminals joined to what
-        // they hold; a link writes what another machine's holder
-        // counts into its presence, beside the held id and only with
-        // one; one naming this machine, held by none, is counted by none.
+        // This machine's holders count the terminals joined to what they hold; a link writes what
+        // another machine's holder counts into its presence, beside the held id and only with one;
+        // one naming this machine, held by none, is counted by none.
         joined: there.as_ref().map(|there| there.0),
         unjoined_since: there.and_then(|there| there.1),
+        uses: None,
         attach: None,
         host,
         conversation,
@@ -690,10 +691,6 @@ pub fn viewed_by(presence: &Value) -> Option<Vec<String>> {
         .collect();
     view.filter(|view| !view.is_empty())
 }
-
-/// How a quest's id begins, which an older presence names among what it
-/// owns, before presences said their quest.
-const QUEST: &str = "QEST-";
 
 #[derive(Deserialize)]
 struct Sent {

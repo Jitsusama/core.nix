@@ -299,17 +299,85 @@ fn a_main_origins_main_took_in_by_a_side_is_none_of_its_first_parents() {
     );
 }
 
-#[test]
-fn two_that_moved_one_file_apart_are_joined_as_git_joins_them() {
-    let repo = scratch("join-one-file");
+/// Nine lines of a file, the first and the last as given.
+fn lines(first: &str, last: &str) -> String {
+    format!("{first}\n2\n3\n4\n5\n6\n7\n8\n{last}\n")
+}
+
+/// A repository named for `name` whose head and main each moved
+/// another line of the one file `harness/both.ts`: the repository,
+/// the head and main.
+fn one_file(name: &str) -> (PathBuf, [String; 2]) {
+    let repo = scratch(name);
     fs::write(repo.join("w"), "").unwrap();
     git_in(&repo, &["add", "w"]);
-    let lines = |first: &str, last: &str| format!("{first}\n2\n3\n4\n5\n6\n7\n8\n{last}\n");
     laid(&repo, "harness/both.ts", &lines("1", "9"));
     git_in(&repo, &["checkout", "-q", "-b", "topic"]);
     let head = laid(&repo, "harness/both.ts", &lines("1", "head"));
     git_in(&repo, &["checkout", "-q", "main"]);
     let main = laid(&repo, "harness/both.ts", &lines("main", "9"));
+    (repo, [head, main])
+}
+
+// Council 000071, B (F2, F15): the join is merged by the run's own
+// words, which leave the repository's own config and its list of
+// attributes read. A clone that marks a file there for a driver its
+// config names, or names a driver for every file nothing marks, had
+// that program started by `ready`, with no limit of time, before
+// either plain merge after it refused.
+#[test]
+fn a_join_is_made_in_no_repository_whose_own_git_would_start_a_program_for_it() {
+    let rows: [(&str, &[&str], &str, &str); 2] = [
+        (
+            "join-marked",
+            &["merge.probe.driver"],
+            "* merge=probe\n",
+            "info/attributes",
+        ),
+        (
+            "join-defaulted",
+            &["merge.probe.driver", "merge.default"],
+            "",
+            "(merge.default)",
+        ),
+    ];
+    for (name, keys, marks, names) in rows {
+        let (repo, [head, main]) = one_file(name);
+        let text = word(&main, &head, &tree_of(&repo, &main, &head));
+        let trace = repo.with_extension("started");
+        let program = format!("touch '{}'", trace.display());
+        for &key in keys {
+            let set = if key.ends_with("driver") {
+                program.as_str()
+            } else {
+                "probe"
+            };
+            git_in(&repo, &["config", key, set]);
+        }
+        fs::create_dir_all(repo.join(".git/info")).unwrap();
+        fs::write(repo.join(".git/info/attributes"), marks).unwrap();
+        let said = asked(name, &repo, Some(&text), &head, &main);
+        let started = trace.exists();
+        let _ = fs::remove_file(&trace);
+        fs::remove_dir_all(&repo).unwrap();
+        let unheld = "its join.txt wasn't held to git here: this tree's repository ";
+        assert_eq!(
+            (
+                started,
+                said.as_ref()
+                    .is_err_and(|why| why.starts_with(unheld) && why.contains(names)),
+            ),
+            (false, true),
+            "{name}: a join was merged in a repository whose own git names a program \
+             for it, so the program was started, or its writer wasn't told what names \
+             it: {said:?}"
+        );
+    }
+}
+
+#[test]
+fn two_that_moved_one_file_apart_are_joined_as_git_joins_them() {
+    let (repo, [head, main]) = one_file("join-one-file");
     let tree = tree_of(&repo, &main, &head);
     let said = asked(
         "one-file",

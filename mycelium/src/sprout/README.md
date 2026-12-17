@@ -21,7 +21,21 @@ What `../sprout.rs` keeps apart from itself for its length:
   those words where it names none, which of the two a session is
   told first, the clause that names the cell
   its work comes from, and the shape of the seed that names it.
+  And the id a sprout names for its session's quest to be made
+  under: what holds it, what it may not be named with, and how it
+  is laid in the seed of a start and said where that seed is left
+  out; and the command of a lane a worker's session sprouts naming
+  that id, which is the one a sprout naming that cell as its asker
+  starts. And the models a sprout's asker said the person named,
+  laid in a seed beside that id, and said where the seed is left
+  out.
 - `runs.rs`: the command a sprout runs. How it is made, the model it
   may end with, what its first words must read as, and how a
   command is told to be a sprout's own, word for word.
+- `spelled.rs`: a repository named as a tree's record spells one,
+  `<host>:<owner>/<repo>`. The parts such a word names, and the one
+  way a start carries it to the machine that cuts a tree of it: its
+  host whole and every letter small, within the most bytes one may
+  be, so no asker's letters reach the program that cuts but as
+  plain parts behind a host.
 - `tests/`: its tests kept out of that file, one file to an area.

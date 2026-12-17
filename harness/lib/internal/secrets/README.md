@@ -16,15 +16,19 @@ scrubber, the stored results and the secret-run tool.
   the answer it writes beside it; only
   pi asks, from outside the fence, and an ask the daemon would refuse is
   refused before it's written.
-- **`room-ask.ts`**: a secret ask sent from another machine, filed
+- **`machine-ask.ts`**: a secret ask sent from another machine, filed
   here for Joel as that machine's own, and what is refused before he
   sees it.
-- **`room-ask-bounds.ts`**: the two bounds home holds a machine to:
+- **`machine-ask-bounds.ts`**: the two bounds home holds a machine to:
   one ask waiting at a time, and none again within the hour of Joel's
   no.
 - **`saved-output.ts`**: the file pi or pi-durable saved a long
   command's whole output to, scrubbed as its answer is, by the
   secret-scrub extension and by a host's tool round alike.
+- **`scrubbed-reread.ts`**: a reader that keeps what a file read as,
+  for a parse that scrubs: what it kept is answered only while the
+  credentials known are those it was scrubbed by; and how a folder's
+  mirror reads such files, with what says so once for all it keeps.
 - **`secrets.ts`**: the shapes a credential takes in a tool's output,
   and how one is replaced by a mark naming its kind, for the answers,
   the saved output and the stored results that hold them; and one

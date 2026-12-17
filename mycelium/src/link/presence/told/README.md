@@ -5,9 +5,16 @@ its own machine, a file for each part of it.
 
 - `built.rs`: counts, in tests alone, the work a link does as
   presence wakes it, so a test holds a wake to what moved.
+- `going.rs`: what an end that runs apart from its node says as
+  that node goes and as it answers again: the sessions the node
+  kept are named in an `Away` where a moment's wait finds the node
+  gone, and said ended where it stands; a `Back` follows the
+  node's answer; and an end whose node is gone as its link opens
+  says so ahead of its Have.
 - `held_once.rs`: the holds each session has taken, read once for
   each reading of presence and not once by each link that reads it,
-  as the folder's kept listing has them.
+  as the folder's kept listing has them, and what one counts of
+  the terminals joined to it, as it goes with a presence.
 - `interest.rs`: what of this machine's sessions a worker reads, so
   a worker's link sends only that. The fields only the person's
   launcher reads, which go to no worker; which sessions a worker or
@@ -18,6 +25,11 @@ its own machine, a file for each part of it.
 - `left_out.rs`: what a link's log says of the sessions living
   elsewhere that its other end is left untold of: they are counted,
   and one line says how many and why.
+- `moved_alone.rs`: the pass a change of presence wakes, which weighs
+  only the sessions that moved where nothing else a link tells by
+  has, and every one where anything has; what a whole pass keeps
+  for it to stand on; and the weighing and saying of one session,
+  which both passes make.
 - `parks.rs`: how a link reads a word of this machine's own that
   says its session parked or ended, and which parks naming no wake
   its node says ended, as the holds they parked in have.
@@ -27,8 +39,14 @@ its own machine, a file for each part of it.
 - `returns.rs`: what this machine's node says of each held
   session's return after a boot and of the holds it stood in
   before, asked of the node and said beside the presences.
+- `shown.rs`: the sessions this machine's viewers show, as the
+  programs on its node's socket say them, and the naming of each to
+  the machine that runs it, in a `Watched` frame over the link this
+  node dialled there.
 - `started.rs`: who started each of this machine's held sessions,
-  as the node's book of starts says, asked of the node the same way.
+  as the node's book of starts says, asked of the node the same way,
+  and the asking of both as an end says its presences and at each
+  keep.
 - `stuck.rs`: what a node says a session is stuck on, told beside
   its presence: read from the store's reading for a session of this
   machine and for a stub of one it relays, due at once as it moves,
@@ -36,8 +54,9 @@ its own machine, a file for each part of it.
   node's records and said into that end's own store. That watch's
   connection asks too what the node's judge of what leaves a
   machine answered of each message, for `messages/sent/leaves.rs`.
-- `watched.rs`: the sessions a worker's viewers show, as its end
-  names them: the bound a frame of them is held to, and the telling
+- `watched.rs`: the sessions another machine's viewers show, as its
+  end names them: the bound a frame of them is held to, which this
+  end's hello says, and the telling
   of each whose naming moved, with its status line while it is
   named.
 

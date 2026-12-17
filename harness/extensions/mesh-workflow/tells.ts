@@ -1,20 +1,19 @@
 /**
- * What the mesh tells a session's orchestrator by itself, with no model
- * involved: that a quest or document it runs was concluded or retired,
- * or that the session is on no model and so can't answer.
+ * What the mesh tells another session by itself, with no model
+ * involved: the person's steward, that this session is on no model and
+ * so can't answer; the asker of a review round, that its start failed;
+ * and whoever ordered a carry, what the carry says as it begins.
  *
- * An orchestrator learned a plan was done only when the session that
- * did it remembered to say so, and the summaries it kept for Joel fell
- * behind. The quest workflow says each ending on pi's bus
- * (lib/internal/quest/fields/concluded.ts); this sends it on, one line, to the
- * orchestrator's home group, as an fyi.
- *
- * Where the quest carries no mark, the one told is its hub from use
- * (tools/above.ts), the cell above it its own talk has chosen, so a
- * quest needs no orchestration for its endings to be heard.
+ * Until 16 December it also told each ending of a hypha or a document,
+ * and the session on no model, to the session a mark on a hypha above
+ * named, or with no mark to the cell above this one talked with most:
+ * a report up that no model chose to send. No session answers to one
+ * above it. An ending is on its hypha's own record, which any cell
+ * reads, so it is told to nobody; and only the person can choose a
+ * model, so a session on none is told to the cell that carries what
+ * needs them.
  */
 
-import type { ConcludedEvent } from "../../lib/internal/quest/fields/concluded.ts";
 import type { LineNotice } from "../../lib/internal/session/line-notice.ts";
 import type { NoModelEvent } from "../../lib/internal/session/no-model.ts";
 import { isAddress, sessionAddress } from "../../lib/mesh/address.ts";
@@ -34,36 +33,15 @@ import { SAID_BY_THE_MESH } from "../../lib/mesh/unanswered.ts";
 const SAID_CHARS = 240;
 
 /**
- * Tell `above`, this peer's orchestrator or its hub from use, that
- * something ended, and answer the message sent; nothing, when nobody is
- * above its quest or the one above has stopped this peer, since a stop
- * is absolute.
- */
-export function tellOrchestrator(
-	peer: Peer | undefined,
-	above: string | undefined,
-	transport: Transport,
-	event: ConcludedEvent,
-	everyone: readonly Presence[],
-): Message | undefined {
-	return told(
-		peer,
-		above,
-		transport,
-		everyone,
-		"fyi",
-		`${event.ids.join(", ") || "its quest"} ${event.how}. ${quoted(event.said)}`,
-	);
-}
-
-/**
- * Tell `above`, as a finding, that this peer's session is on no model
- * and so answers nothing it is sent, until someone chooses one in its
- * window or starts it again; nothing, as `tellOrchestrator`.
+ * Tell the person's `steward`, as a finding, that this peer's session
+ * is on no model and so answers nothing it is sent, until someone
+ * chooses one in its window or starts it again, and answer the message
+ * sent; nothing, when this peer isn't made yet, no steward is live or
+ * the steward has stopped this peer, since a stop is absolute.
  */
 export function tellOnNoModel(
 	peer: Peer | undefined,
-	above: string | undefined,
+	steward: string | undefined,
 	transport: Transport,
 	event: NoModelEvent,
 	everyone: readonly Presence[],
@@ -73,7 +51,7 @@ export function tellOnNoModel(
 		: "";
 	return told(
 		peer,
-		above,
+		steward,
 		transport,
 		everyone,
 		"finding",
@@ -84,7 +62,7 @@ export function tellOnNoModel(
 /**
  * Tell the session a review round was owed to that its start failed or
  * went past its promised time, as an fyi answering the question that
- * asked for it; nothing, as `tellOrchestrator`, when this peer isn't
+ * asked for it; nothing, as `tellOnNoModel`, when this peer isn't
  * made yet or the asker has stopped it.
  *
  * The question is named as its asker wrote it, most often by the eight
@@ -119,7 +97,7 @@ export type OrderedBy = Pick<OrderedCarry, "by" | "to" | "itself">;
  * Tell the peer that ordered this session's carry what the carry says
  * as it begins, whole, in the lines the session itself is told, so
  * the words claim nothing of a carry that is refused after;
- * nothing, as `tellOrchestrator`. Nothing too for a carry no peer
+ * nothing, as `tellOnNoModel`. Nothing too for a carry no peer
  * ordered: one the session asked of itself, one a machine's node
  * chose, or one whose `by` is no peer's address.
  */
@@ -150,7 +128,8 @@ export function tellOrderer(
  * where its ask stands, in the words `said`
  * (lib/internal/reload/begin-again.ts): a finding where the session
  * `refused`, since that is the asker's to mend, and else an fyi;
- * nothing, as `tellOrchestrator`.
+ * nothing, when this peer isn't made yet or the asker has stopped
+ * this peer, since a stop is absolute.
  */
 export function tellAgainAsker(
 	peer: Peer | undefined,
@@ -185,21 +164,21 @@ function questionNamed(
 
 function told(
 	peer: Peer | undefined,
-	orchestrator: string | undefined,
+	to: string | undefined,
 	transport: Transport,
 	everyone: readonly Presence[],
 	intent: "fyi" | "finding",
 	said: string,
 	re?: string,
 ): Message | undefined {
-	if (!peer || !orchestrator) return undefined;
+	if (!peer || !to) return undefined;
 	const stopped = stoppedBy(peer, everyone).some(({ stopper }) =>
-		stopper.addresses.includes(orchestrator),
+		stopper.addresses.includes(to),
 	);
 	if (stopped) return undefined;
 	return transport.send({
 		from: peer.signature,
-		to: [homeOf(orchestrator)],
+		to: [homeOf(to)],
 		intent,
 		text: `${peer.signature}${SAID_BY_THE_MESH}${said}`,
 		...(re === undefined ? {} : { re }),

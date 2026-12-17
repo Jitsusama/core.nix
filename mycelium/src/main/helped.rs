@@ -51,17 +51,21 @@ const HEADINGS: &[(&str, &[&str])] = &[
     ),
     (
         "Messages",
-        &["messages", "send", "unanswered", "web", "flows"],
+        &["messages", "send", "unanswered", "web", "flows", "bearing"],
     ),
     (
         "Networks",
         &["networks", "cells", "forage", "receptors", "sensed"],
     ),
-    ("Hyphae", &["hyphae", "share", "unshare", "carry", "claims"]),
+    (
+        "Hyphae",
+        &["hyphae", "share", "unshare", "carry", "claims", "taken-up"],
+    ),
     (
         "Work",
         &[
             "run",
+            "ran",
             "act",
             "lend",
             "forge",
@@ -154,9 +158,11 @@ pub(super) fn every_help_laid(root: clap::Command) -> clap::Command {
 /// options, and a closing line. What its help says at length past the
 /// first line, which clap sets ahead of the line to type, stands under
 /// its options where `--help` asks for it whole, every word as it is
-/// declared. The options every command takes are left out of it, since
-/// the root lists them once and the closing line names where. The
-/// commands under it are laid the same.
+/// declared. Where it declares options its short help leaves out, that
+/// help closes by naming the one that lists them. The options every
+/// command takes are left out of it, since the root lists them once
+/// and the closing line names where. The commands under it are laid
+/// the same.
 fn below(command: clap::Command) -> clap::Command {
     // clap's own `help`, which a command that lists commands is given.
     if command.get_name() == "help" {
@@ -185,6 +191,17 @@ fn below(command: clap::Command) -> clap::Command {
     } else {
         CLOSING_BELOW.to_owned()
     };
+    // A short help that leaves options to the one asked at length
+    // closes on that one, the next to run.
+    let brief = if command
+        .get_arguments()
+        .any(clap::Arg::is_hide_short_help_set)
+    {
+        let typed = command.get_bin_name().unwrap_or_else(|| command.get_name());
+        format!("Run '{typed} --help' for every option.")
+    } else {
+        closing.clone()
+    };
     // Its first line as `--help` says it, full stop and all, and the
     // rest of what it says at length.
     let at_length = command
@@ -205,11 +222,11 @@ fn below(command: clap::Command) -> clap::Command {
             command = command.long_about(first);
             format!("{rest}\n\n{closing}")
         }
-        None => closing.clone(),
+        None => closing,
     };
     command
         .help_template(template)
-        .after_help(closing)
+        .after_help(brief)
         .after_long_help(whole)
         .mut_args(|option| {
             if option.is_global_set() {

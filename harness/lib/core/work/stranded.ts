@@ -34,9 +34,10 @@ import { cutRunning, lockState } from "./tree-entries.ts";
 /**
  * What becomes of a tree set aside whole, said wherever one is: reclaim
  * and release tell whoever set it aside, who until 16 December was told
- * it stayed until somebody deleted it (`set-aside/taken.ts`).
+ * it stayed until somebody deleted it (`set-aside/taken.ts`), and how
+ * long what is kept aside of it then stands (`kept-work/goes.ts`).
  */
-export const SET_ASIDE_GOES = `after ${SWEEP_NUMBERS.setAsideDays} days with nothing written in it a sweep may take it back, keeping aside in ${KEPT_OUT}, beside where it was set aside, every file its checkout didn't write`;
+export const SET_ASIDE_GOES = `after ${SWEEP_NUMBERS.setAsideDays} days with nothing written in it a sweep may take it back, keeping aside in ${KEPT_OUT}, beside where it was set aside, every file its checkout didn't write for ${SWEEP_NUMBERS.keptWorkDays} days more`;
 
 /** A tree nothing can use, and why git can't read it. */
 export interface StrandedTree {
@@ -71,7 +72,7 @@ const GOING = ".going-";
 /**
  * How long after its `.git` file is written a tree is left alone. A cut
  * writes that file first and its record last, after checking out every
- * file, and a World checkout takes minutes; ten covers the slowest seen.
+ * file, and a heavy checkout takes minutes; ten covers the slowest seen.
  */
 export const CUT_GRACE_MS = 10 * 60 * 1000;
 

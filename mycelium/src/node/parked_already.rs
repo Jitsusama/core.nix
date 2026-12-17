@@ -25,13 +25,16 @@ impl<S: Store> Shared<S> {
     /// never reaches [`Self::steer_here`], which reads the clock for
     /// itself before it wakes: a clock set back between the two
     /// readings could otherwise wake a session for a park put nowhere.
+    /// A steer that wakes none and yet tells its session something
+    /// ([`Steer::tells_one_asleep`]) is written as any other is.
     pub(super) fn steer_here_or_nowhere(
         &self,
         steer: &mut Steer,
         sessions: &[Session],
         asked: Option<String>,
     ) -> Result<Option<String>, String> {
-        if steer.leaves_asleep() && self.all_rest_parked(&steer.address) {
+        let asks_what_is_so = steer.leaves_asleep() && !steer.tells_one_asleep();
+        if asks_what_is_so && self.all_rest_parked(&steer.address) {
             return Ok(None);
         }
         let at = jiff::Timestamp::now().as_millisecond();

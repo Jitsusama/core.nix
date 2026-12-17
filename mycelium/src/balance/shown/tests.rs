@@ -258,7 +258,7 @@ fn at_eighty_columns_the_table_keeps_whole_columns_and_names_the_rest() {
     assert_eq!(
         lines[2..5],
         [
-            "                      load  memory  processors  stall  busy  idle  per core",
+            "                      LOAD  MEMORY  PROCESSORS  STALL  BUSY  IDLE  PER CORE",
             "  kestrel  no room     90%     50%         90%    10%    28     3      1.75",
             "  osprey   no room     40%     50%         40%    10%    13     3      1.08",
         ],
@@ -277,7 +277,7 @@ fn a_column_is_kept_while_it_reaches_the_edge_and_no_further() {
         at(82)
             .lines()
             .nth(2)
-            .is_some_and(|line| line.ends_with("per core  facts"))
+            .is_some_and(|line| line.ends_with("PER CORE  FACTS"))
             && !at(82).contains("left out"),
         "at 82 the facts reach the edge, so they stay:\n{}",
         at(82)
@@ -421,7 +421,7 @@ fn drawn_whole_every_column_is_there_and_none_is_said_left_out() {
         shown
             .lines()
             .nth(2)
-            .is_some_and(|line| line.ends_with("per core  facts"))
+            .is_some_and(|line| line.ends_with("PER CORE  FACTS"))
             && shown
                 .lines()
                 .nth(3)
@@ -509,7 +509,7 @@ fn a_wide_name_keeps_the_columns_in_line_and_within_the_edge() {
     assert!(
         shown
             .lines()
-            .any(|line| line.trim_end().ends_with(" stall  busy"))
+            .any(|line| line.trim_end().ends_with(" STALL  BUSY"))
             && shown
                 .lines()
                 .any(|line| line == "  left out to fit: idle, per core, facts"),
@@ -601,9 +601,9 @@ fn a_figure_wider_than_its_header_widens_its_column() {
         false,
     );
     let lines: Vec<&str> = shown.lines().collect();
-    let busy = |line: &str| line.find("busy").map(|at| at + "busy".len());
+    let busy = |line: &str| line.find("BUSY").map(|at| at + "BUSY".len());
     assert!(
-        lines[2].contains(" busy  idle")
+        lines[2].contains(" BUSY  IDLE")
             && lines[3].contains("12345     7")
             && lines[4].contains("   13     3")
             && busy(lines[2]) == lines[3].find("12345").map(|at| at + 5),
@@ -1094,29 +1094,29 @@ fn a_machine_that_lacks_a_thing_is_said_to_take_runs_and_refuse_sessions() {
     ];
     let shown = whole(vec![hot, lacking("osprey")], flags);
     for sentence in [
-        "refuses: osprey takes runs, and of sessions only those that tolerate `lacks-delta`, \
-         since its own record says a session there would lack delta (key lacks-delta); no run is \
+        "refuses: osprey takes runs, and of sessions only those that tolerate `lacks-atoll`, \
+         since its own record says a session there would lack atoll (key lacks-atoll); no run is \
          kept off\n",
         "hot while cool: kestrel is over while osprey has room, but osprey takes runs, and of \
-         sessions only those that tolerate `lacks-delta`\n",
+         sessions only those that tolerate `lacks-atoll`\n",
         "place weighs headroom, which would lean new work to osprey, but it takes runs, and \
-         of sessions only those that tolerate `lacks-delta`\n",
+         of sessions only those that tolerate `lacks-atoll`\n",
     ] {
         assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
     }
     // Two that take runs are said together.
     let shown = whole(vec![lacking("osprey"), lacking("tern")], vec![]);
     let both = "refuses: osprey and tern take runs, and of sessions only those that tolerate \
-                `lacks-delta`, since";
+                `lacks-atoll`, since";
     assert!(shown.contains(both), "{shown}");
 }
 
 /// A machine with room whose room says a session there would lack
-/// Delta's token, as a line kept of it says it: runs still go there.
+/// Atoll's token, as a line kept of it says it: runs still go there.
 fn lacking(name: &str) -> Load {
-    let why = "its own record says a session there would lack delta (key lacks-delta); no run is \
+    let why = "its own record says a session there would lack atoll (key lacks-atoll); no run is \
                kept off";
-    let mut one = refusing_by(&cool(name, 0.4), "lacks-delta", why);
+    let mut one = refusing_by(&cool(name, 0.4), "lacks-atoll", why);
     one.takes_runs = Runs::Still;
     one
 }
@@ -1127,12 +1127,12 @@ fn lacking(name: &str) -> Load {
 // the room's own row and its other sentences said it does.
 #[test]
 fn a_machine_that_takes_runs_is_said_apart_from_one_under_its_key_that_takes_none() {
-    let declares = refusing_by(&cool("wren", 0.4), "lacks-delta", "its keeper's word");
+    let declares = refusing_by(&cool("wren", 0.4), "lacks-atoll", "its keeper's word");
     let shown = whole(vec![lacking("osprey"), declares, lacking("tern")], vec![]);
     for sentence in [
         "refuses: osprey and tern take runs, and of sessions only those that tolerate \
-         `lacks-delta`, since its own record says",
-        "refuses: wren takes only work that tolerates `lacks-delta`, since its keeper's word\n",
+         `lacks-atoll`, since its own record says",
+        "refuses: wren takes only work that tolerates `lacks-atoll`, since its keeper's word\n",
     ] {
         assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
     }
@@ -1694,6 +1694,7 @@ fn three_packing() -> Pack {
             sessions: 2,
             cores: 96,
             cores_taken: 4.0,
+            in_hand: Some(0),
         }),
         verdict: Some(Verdict::OneFewer),
         ..Pack::default()
@@ -1725,7 +1726,7 @@ const THOSE: &str = "the 3 machines that cost money and take work";
 // reading a line of JSON.
 #[test]
 fn the_machines_that_cost_money_say_whether_they_pack() {
-    use super::super::{Emptiest, Pack, Verdict};
+    use super::super::{Pack, Verdict};
     let three = three_packing();
     let shown = packing(three.clone());
     let fewer = format!(
@@ -1752,12 +1753,8 @@ fn the_machines_that_cost_money_say_whether_they_pack() {
     // One session is one, and a name that couldn't be a machine's is
     // said in quotes, with nothing a terminal would act on.
     let mut one_held = three.clone();
-    one_held.emptiest = Some(Emptiest {
-        machine: "te\x1b[31mrn".to_owned(),
-        sessions: 1,
-        cores: 96,
-        cores_taken: 4.2,
-    });
+    let tern = one_held.emptiest.as_mut().expect("an emptiest");
+    (tern.machine, tern.sessions, tern.cores_taken) = ("te\x1b[31mrn".to_owned(), 1, 4.2);
     let shown = packing(one_held);
     assert!(
         shown.contains(r#", "te\u{1b}[31mrn" going first with its 1 session;"#)
@@ -2673,9 +2670,8 @@ fn a_move_with_nowhere_to_go_names_each_machine_with_room_passed_over_and_why() 
     let said_of = shown(&json!({}), vec![aged("kestrel", None), full()]);
     assert!(
         said_of.contains(
-            "would move: nothing off osprey: none of its sessions is idle and leads no \
-             other, and a session would go to no machine with room: kestrel says no fresh \
-             facts\n"
+            "would move: nothing off osprey: none of its sessions is idle, and a session \
+             would go to no machine with room: kestrel says no fresh facts\n"
         ),
         "{said_of}"
     );
@@ -2752,12 +2748,12 @@ fn a_machine_over_says_what_it_would_move_and_that_nothing_carries_it() {
         (
             json!({"to": "kestrel"}),
             "would move: nothing off osprey, though kestrel has room: none of its sessions \
-             is idle and leads no other\n",
+             is idle\n",
         ),
         (
             json!({}),
-            "would move: nothing off osprey: none of its sessions is idle and leads no \
-             other, and no machine has room\n",
+            "would move: nothing off osprey: none of its sessions is idle, and no machine \
+             has room\n",
         ),
         (
             json!({"session": "C\u{1b}[31m", "to": "kestrel"}),

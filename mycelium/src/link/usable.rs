@@ -37,26 +37,16 @@
 //! message for a group always goes there. An address is judged over
 //! every link, since a peer known at all is known on a direct link.
 
-use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use serde_json::Value;
 
-use super::presence::heard::names::{long_gone, names_lapse};
-use super::stubs;
+use self::known::Members;
+pub use self::known::{Known, known};
 use crate::forage;
-use crate::mesh::within;
-use crate::store::{Presence, Reading};
 
-/// The addresses and groups of some machine's sessions, as presences name
-/// them: addresses upper case and groups as the mesh reads them
-/// ([`group_written`]), as targets are matched.
-#[derive(Debug, Default)]
-struct Members {
-    addresses: HashSet<String>,
-    groups: HashSet<String>,
-}
+mod known;
 
 /// The addresses a session a link's far end sent says messages reach it
 /// by: those its presence is judged by, its own id, and the address it
@@ -97,40 +87,6 @@ impl Reached {
     }
 }
 
-impl Members {
-    /// Adds the addresses and groups `body`, a presence's, names. An
-    /// address's case is folded as ASCII alone, as names are compared
-    /// everywhere else, so no spelling folds by Unicode into another
-    /// session's address.
-    fn add(&mut self, body: &Value) {
-        self.addresses.extend(addresses_of(body));
-        self.groups.extend(names(body, "groups").map(group_written));
-    }
-
-    /// Whether `target`, a message's, names one of these.
-    fn named(&self, target: &Target) -> bool {
-        match target {
-            Target::Address(address) => self.addresses.contains(address),
-            Target::Group(group) => self.groups.iter().any(|member| within(member, group)),
-        }
-    }
-}
-
-/// The words `body`, a presence's, lists as its `field`.
-fn names<'a>(body: &'a Value, field: &str) -> impl Iterator<Item = &'a str> {
-    body.get(field)
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-}
-
-/// The addresses `body`, a presence's, names, upper case as they are
-/// matched ([`Members::add`]).
-fn addresses_of(body: &Value) -> impl Iterator<Item = String> + '_ {
-    names(body, "addresses").map(str::to_ascii_uppercase)
-}
-
 /// A group `said` in a presence or as a message's target, as it is
 /// matched: lower case, with `/` between its parts. The mesh reads
 /// `.` and `/` alike there and writes a group in lower case as
@@ -149,7 +105,7 @@ fn addresses_of(body: &Value) -> impl Iterator<Item = String> + '_ {
 /// ([`Target::peers_own`]). So two words that
 /// matched by their letters in lower case, as every group once was
 /// matched, still do: alike, one under the other, or a quest down
-/// another's chain ([`within`]). The quest groups a worker's stub is
+/// another's chain ([`crate::mesh::within`]). The quest groups a worker's stub is
 /// cut by are read so too ([`super::interest`]).
 ///
 /// Each `.` is made a `/` before the case is lowered, and the order
@@ -366,191 +322,6 @@ impl Aim {
 /// carried on.
 pub const UNREACHED_STILL_COUNTS: i64 = 10 * 60 * 1000;
 
-/// Where the sessions of every machine known live, as one reading of
-/// presence holds them at one moment: all of what a message is judged
-/// by that is the same over every link. On 7 December 2026 each of a
-/// node's forty-six links built it of every presence at each pass
-/// that judged a message, 18.4% of its busiest thread; it is built
-/// once for a reading ([`known`]) and each link judges by it.
-#[derive(Debug, Default)]
-pub struct Known {
-    /// Those of every presence this machine holds, its own included.
-    anywhere: Members,
-    /// Those of the presences each other machine sent, by its name.
-    sent_by: HashMap<String, Members>,
-    /// Those of a machine that sent none.
-    nobody: Members,
-    /// The addresses of this machine's own sessions that live. One
-    /// that has ended shows its address nowhere: a cell that ran here
-    /// and runs on another machine now left such a row behind.
-    here: HashSet<String>,
-    /// The addresses of the sessions of each other machine out of
-    /// reach too long to count above, by its name: a message goes by
-    /// none of them, and each is still a session of that machine's
-    /// and of no other ([`Self::shown_off`]).
-    beyond: HashMap<String, HashSet<String>>,
-    /// The machines of the sessions that hold each address, upper
-    /// case, against a worker's word, none for this machine
-    /// ([`Self::held_elsewhere`]).
-    holders: HashMap<String, HashSet<Option<Arc<str>>>>,
-    /// Whether the reading it was built of came up short
-    /// ([`Self::read`]), so none read holding an address is not none
-    /// there.
-    short: bool,
-    /// When it was built.
-    from: i64,
-    /// When the first presence it counts, of a machine out of reach,
-    /// counts no more ([`UNREACHED_STILL_COUNTS`]), or the first
-    /// session that holds an address on one holds it no longer
-    /// ([`names_lapse`]), so one built then would differ.
-    until: i64,
-}
-
-impl Known {
-    /// Where the sessions of `presences` live at `now`. A presence from
-    /// a machine no link has reached for [`UNREACHED_STILL_COUNTS`] counts
-    /// nowhere, since it says only where its peer was, so a message for
-    /// that peer goes as though no presence named it and a far end that
-    /// can carry it on gets it, which a worker can't. One out of reach for
-    /// less counts where it was, as its machine is likely only linking
-    /// again.
-    #[must_use]
-    pub fn of(presences: &[Presence], now: i64) -> Self {
-        #[cfg(test)]
-        super::built::one("lives");
-        let mut known = Self {
-            from: now,
-            until: i64::MAX,
-            ..Self::default()
-        };
-        if let Some(lapses) = names_lapse(presences, now) {
-            known.until = lapses;
-        }
-        for presence in presences {
-            known.holds(presence, now);
-            if let Some(since) = presence.unreachable_since {
-                if now.saturating_sub(since) >= UNREACHED_STILL_COUNTS {
-                    if let Some(machine) = &presence.elsewhere {
-                        let shown = known.beyond.entry(machine.clone()).or_default();
-                        shown.extend(addresses_of(&presence.body));
-                    }
-                    continue;
-                }
-                known.until = (known.until).min(since.saturating_add(UNREACHED_STILL_COUNTS));
-            }
-            if let Some(machine) = &presence.elsewhere {
-                let sent = known.sent_by.entry(machine.clone()).or_default();
-                sent.add(&presence.body);
-            } else if presence.lives {
-                known.here.extend(addresses_of(&presence.body));
-            }
-            known.anywhere.add(&presence.body);
-        }
-        known
-    }
-
-    /// Whether a session going by `address` is shown on a machine
-    /// other than `there`: this one, where it lives, or another whose
-    /// presences this machine holds, however long that machine has
-    /// been out of reach. It is what a lent machine's word of who
-    /// started a hold of its own is judged by ([`super`]): `there`
-    /// may speak for its own sessions, and for an address shown
-    /// nowhere, and for no other machine's. An address is compared as
-    /// every address is, upper case by ASCII alone.
-    #[must_use]
-    pub fn shown_off(&self, address: &str, there: &str) -> bool {
-        let address = address.to_ascii_uppercase();
-        let off = |machine: &String| machine != there;
-        self.here.contains(&address)
-            || (self.sent_by.iter())
-                .any(|(machine, sent)| off(machine) && sent.addresses.contains(&address))
-            || (self.beyond.iter()).any(|(machine, shown)| off(machine) && shown.contains(&address))
-    }
-
-    /// Whether a session on a machine other than `there` holds
-    /// `address`, upper case, as a name is held against a worker's
-    /// word ([`holds_name`]): one that stands, here or on a machine
-    /// this node hasn't seen out of reach ten minutes. One parked
-    /// here stands, and one whose word says it ended doesn't. One a
-    /// machine long out of reach showed holds nothing, so a session
-    /// carried from a machine that stopped before it said the
-    /// session ended is held up by the row it left no longer than a
-    /// name is. It is so too where the reading came up short, which
-    /// may have left out the session that holds it, as no name is
-    /// given back of one ([`Reading::whole`]); a file read as no
-    /// presence leaves a reading whole, and its session holds
-    /// nothing.
-    ///
-    /// [`holds_name`]: crate::link::presence::heard::names::holds_name
-    fn held_elsewhere(&self, address: &str, there: &str) -> bool {
-        let held = self.holders.get(address);
-        self.short || held.is_some_and(|by| by.iter().any(|on| on.as_deref() != Some(there)))
-    }
-
-    /// Counts `presence` as holding each address it is judged by
-    /// ([`forage::judged_by`]), where its session holds a name
-    /// against a worker's word at `now`, for the machine it lives
-    /// on: for a stub another node told of it, the machine that node
-    /// named ([`stubs::RELAYED_FROM`]).
-    fn holds(&mut self, presence: &Presence, now: i64) {
-        if !super::stands(presence) || long_gone(presence, now) {
-            return;
-        }
-        let told = (presence.body.get(stubs::RELAYED_FROM)).and_then(Value::as_str);
-        let on = (presence.elsewhere.as_deref()).map(|sent| Arc::from(told.unwrap_or(sent)));
-        let listed = presence.body.get("addresses").unwrap_or(&Value::Null);
-        for address in forage::judged_by(&presence.session, listed) {
-            let held = self.holders.entry(address.to_ascii_uppercase());
-            held.or_default().insert(on.clone());
-        }
-    }
-
-    /// [`Self::of`] the presences of `reading`, which holds every
-    /// answer from following where it came up short
-    /// ([`Self::held_elsewhere`]).
-    fn read(reading: &Reading, now: i64) -> Self {
-        Self {
-            short: !reading.whole,
-            ..Self::of(&reading.presences, now)
-        }
-    }
-
-    /// Whether one built of the same presences at `now` would hold what
-    /// this does: no presence it counts has since been out of reach too
-    /// long to count, and the clock hasn't gone back past its building.
-    const fn stands_at(&self, now: i64) -> bool {
-        self.from <= now && now < self.until
-    }
-}
-
-thread_local! {
-    /// What this thread last built of a reading, and that reading's id.
-    /// A node's links share one thread, so they share this; a reading's
-    /// id is never another's in its process.
-    static BUILT: RefCell<Option<(u64, Arc<Known>)>> = const { RefCell::new(None) };
-}
-
-/// Where the sessions of `reading` live at `now` ([`Known::of`]), built
-/// by the first on this thread to ask it of that reading and shared
-/// with each that asks after, until the store reads presence anew or a
-/// machine out of reach has been so too long to count. A reading that
-/// came up short may have left out the session that holds an address
-/// ([`Known::held_elsewhere`]).
-#[must_use]
-pub fn known(reading: &Reading, now: i64) -> Arc<Known> {
-    BUILT.with_borrow_mut(|built| {
-        if let Some((id, known)) = built
-            && *id == reading.id
-            && known.stands_at(now)
-        {
-            return Arc::clone(known);
-        }
-        let known = Arc::new(Known::read(reading, now));
-        *built = Some((reading.id, Arc::clone(&known)));
-        known
-    })
-}
-
 /// Where the sessions a link's far end and every machine known live.
 #[derive(Debug)]
 pub struct Lives {
@@ -591,11 +362,14 @@ impl Lives {
     /// road a message sent to a session takes to the worker it moved
     /// to: the presences such a far end sent are its own sessions',
     /// it takes what this end sends unjudged, and this end passes it
-    /// each word it can use. Over any other link the far end's
+    /// each word it can use. And where both ends are workers and
+    /// the link proved the far one: a worker tells of no session but
+    /// its own, and that end takes an answer of a session this one
+    /// carried to it. Over any other link the far end's
     /// presences may be another machine's that it only told of, where
     /// an answer sent after them went back the way it came, and a
-    /// worker beside a worker refuses a word signed with a name a
-    /// session elsewhere answers to.
+    /// worker beside a worker refuses each other word signed with a
+    /// name a session elsewhere answers to.
     #[must_use]
     pub const fn following(mut self, follows: bool) -> Self {
         self.follows = follows;
@@ -611,12 +385,18 @@ impl Lives {
     /// it still, and that holder's answers are its own. Never where
     /// an answer follows no sender ([`Self::following`]).
     fn followed(&self, sender: Option<&String>) -> bool {
-        let named = |from: &String| self.there().addresses.contains(from);
-        let said = |from: &String| {
-            self.said.contains(from) && !self.known.anywhere.addresses.contains(from)
-        };
+        let named = |from: &String| self.there().lists(from);
+        let said = |from: &String| self.said.contains(from) && !self.known.anywhere().lists(from);
         let held = |from: &String| self.known.held_elsewhere(from, &self.there);
         self.follows && sender.is_some_and(|from| (named(from) || said(from)) && !held(from))
+    }
+
+    /// Whether `body` is an answer whose own sender lives at the far
+    /// end, as an answer that follows its sender is judged
+    /// ([`Self::following`]), whoever else it is for.
+    #[must_use]
+    pub fn follows_its_sender(&self, body: &Value) -> bool {
+        self.followed(Aim::whole(body).sender.as_ref())
     }
 
     /// Whether the far end can use `body` for nothing but that its
@@ -642,8 +422,7 @@ impl Lives {
 
     /// Those whose presences the link's far end sent.
     fn there(&self) -> &Members {
-        let sent = self.known.sent_by.get(&self.there);
-        sent.unwrap_or(&self.known.nobody)
+        self.known.sent(&self.there)
     }
 
     /// Counts what each of `said`, the sessions the far end sent over
@@ -696,7 +475,7 @@ impl Lives {
         if to.is_empty() {
             return true;
         }
-        let (there, anywhere) = (self.there(), &self.known.anywhere);
+        let (there, anywhere) = (self.there(), self.known.anywhere());
         for target in to {
             let Some(target) = target else {
                 return true;
@@ -709,8 +488,8 @@ impl Lives {
             // until a session the worker sent says the address while
             // no presence names it.
             if let Some(peer) = target.peers_own() {
-                let known = anywhere.addresses.contains(&peer);
-                if there.addresses.contains(&peer) || (!known && self.said.contains(&peer)) {
+                let known = anywhere.lists(&peer);
+                if there.lists(&peer) || (!known && self.said.contains(&peer)) {
                     return true;
                 }
                 continue;
@@ -743,11 +522,11 @@ impl Lives {
             let from = from.map(str::to_ascii_uppercase);
             if from.as_ref().is_some_and(|from| from.len() > MOST_FROM) {
                 // Too long to keep: judged by it this once.
-                return from.is_some_and(|from| there.addresses.contains(&from));
+                return from.is_some_and(|from| there.lists(&from));
             }
             aim.answers = Answers::From(from);
         }
-        matches!(&aim.answers, Answers::From(Some(from)) if there.addresses.contains(from))
+        matches!(&aim.answers, Answers::From(Some(from)) if there.lists(from))
     }
 }
 

@@ -19,7 +19,7 @@ import { existsSync, lstatSync, readdirSync, readlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { COUNTS_IN_HOME } from "../counts-folder.ts";
 import { workerSocketRule } from "../fence/fence-worker-socket.ts";
-import { roomWorkFolder } from "../paths.ts";
+import { roomWorkFolder } from "../room/place.ts";
 import { aroundGits, gitFolderAt, isBareGit, namedBare } from "./git-under.ts";
 import type { MachineGrants } from "./machine-grants.ts";
 import { questScratch } from "./quest-folders.ts";
@@ -102,17 +102,28 @@ export function temporaryFolders(home: string): string {
 function temporaryFolder(home: string, env: NodeJS.ProcessEnv): string {
 	const every = temporaryFolders(home);
 	const inherited = env.TMPDIR;
-	if (
-		inherited !== undefined &&
-		dirname(inherited) === every &&
-		FOLDER_NAME.test(basename(inherited)) &&
-		env[STRICT_TMPDIR] === inherited
-	) {
+	if (inherited !== undefined && strictCommand(home, env)) {
 		// Spelt anew, since one ending in a slash would have the link
 		// check follow a link put in its place.
 		return join(every, basename(inherited));
 	}
 	return join(every, sessionFolderName(env));
+}
+
+/**
+ * Whether the process `env` is of is itself a strict command, as a pi
+ * started inside a strict session's command or inside pi-fence's
+ * strict run is: its `TMPDIR` is one of the sandbox's own for the home
+ * folder `home`, and the strict rules marked it ({@link STRICT_TMPDIR}).
+ */
+export function strictCommand(home: string, env: NodeJS.ProcessEnv): boolean {
+	const inherited = env.TMPDIR;
+	return (
+		inherited !== undefined &&
+		dirname(inherited) === temporaryFolders(home) &&
+		FOLDER_NAME.test(basename(inherited)) &&
+		env[STRICT_TMPDIR] === inherited
+	);
 }
 
 /**
@@ -290,7 +301,7 @@ export function writesOnRoom(
 	const given = place.grants?.write ?? [];
 	if (work === undefined) return given;
 	// What lies beside the work folder first, so a repository there, as
-	// `/world` holds `world.git`, is split as one granted outright is,
+	// a cloud machine's root holds its bare one, is split as one granted is,
 	// named by the machine or not (rounds 000022 and 000003 on #2660, A).
 	// Read as it really is, since Landlock grants where a link leads (C).
 	const granted = given.flatMap((path) =>
@@ -362,7 +373,7 @@ export function standingOnRoom(
 	);
 }
 
-/** Whether `path` is a bare repository's own folder, as `world.git` is. */
+/** Whether `path` is a bare repository's own folder, by what it holds. */
 function isBare(path: string): boolean {
 	return gitFolderAt(path) === path && isBareGit(path);
 }

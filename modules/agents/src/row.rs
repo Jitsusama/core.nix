@@ -8,6 +8,8 @@
 //! (its words, mark, folding and acts) is built by the same helpers from
 //! a session's record, so the cases stay beside what they check.
 
+use std::collections::HashSet;
+
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -615,9 +617,13 @@ fn carries_home(session: Session, home: Option<&str>) -> Option<(String, String)
 
 /// Whether `id` is shaped as a quest's id, whole or bare, as the shell
 /// holds one to (modules/quickshell/QuestId.js's shaped): six capitals
-/// or digits, after `QEST-`, eight digits and a hyphen or after nothing.
+/// or digits, after `QEST-` or `HYPH-`, eight digits and a hyphen, or after
+/// nothing.
 fn quest_shaped(id: &str) -> bool {
-    let short = id.strip_prefix("QEST-").map_or(Some(id), |dated| {
+    let long = id
+        .strip_prefix("QEST-")
+        .or_else(|| id.strip_prefix("HYPH-"));
+    let short = long.map_or(Some(id), |dated| {
         let (date, short) = dated.split_at_checked(9)?;
         let dated = date.ends_with('-') && date.bytes().take(8).all(|one| one.is_ascii_digit());
         dated.then_some(short)
@@ -658,7 +664,7 @@ fn on_map(map: Option<&str>, address: &str) -> Option<String> {
 /// nothing above it until the hour is up.
 fn worn(session: Session, known: &Known, warns: bool) -> (Stands, Option<Stands>, &'static str) {
     let wears = session.stands_to_joel(known.joel_can, known.jobs);
-    let unwanted = unwanted(session, known, wears);
+    let unwanted = unwanted(session, known.put_off, known.jobs, wears);
     (
         wears,
         unwanted,
@@ -667,10 +673,83 @@ fn worn(session: Session, known: &Known, warns: bool) -> (Stands, Option<Stands>
 }
 
 /// How a session wearing `wears` would stand wanting nothing, when it
-/// wants Joel and he put that off; else nothing.
-fn unwanted(session: Session, known: &Known, wears: Stands) -> Option<Stands> {
-    (wears == Stands::Needs && (known.put_off)(session))
-        .then(|| session.stands_wanting_nothing(known.jobs))
+/// wants Joel and he put that off, as `put_off` says, the machine's
+/// queue holding `jobs`; else nothing.
+fn unwanted(
+    session: Session,
+    put_off: &dyn Fn(Session) -> bool,
+    jobs: &[Value],
+    wears: Stands,
+) -> Option<Stands> {
+    (wears == Stands::Needs && put_off(session)).then(|| session.stands_wanting_nothing(jobs))
+}
+
+/// What the rows are laid by, the part of [`Known`] that says how each
+/// session stands and which the harness lists as an orchestrator.
+pub struct Laying<'a> {
+    pub joel_can: &'a JoelCan,
+    pub jobs: &'a [Value],
+    pub put_off: &'a dyn Fn(Session) -> bool,
+    pub listed: &'a dyn Fn(&str) -> bool,
+}
+
+/// Each session as the tree reads it, standing as its row would.
+fn members<'a>(sessions: &[Session<'a>], by: &Laying) -> Vec<Member<'a>> {
+    let stands = |session: Session| {
+        let wears = session.stands_to_joel(by.joel_can, by.jobs);
+        unwanted(session, by.put_off, by.jobs, wears).unwrap_or(wears)
+    };
+    sessions
+        .iter()
+        .map(|session| Member {
+            address: session.address(),
+            under: session.under(),
+            stands: stands(*session),
+            at_top: session.at_top().is_some(),
+        })
+        .collect()
+}
+
+/// The key of each row [`rows`] lays for `sessions`, a fold's too, and
+/// the addresses of those it lays as orchestrating others, with no row
+/// made. A making that makes none of the rows (inputs.rs's light one)
+/// finds by the keys a row that is to come, a fold as its first
+/// member begins to wait, which a watch is told of at once; and makes
+/// each session's window knowing who orchestrates.
+pub fn laid<'a>(sessions: &[Session<'a>], by: &Laying) -> (Vec<String>, HashSet<&'a str>) {
+    let mut found = (Vec::new(), HashSet::new());
+    keyed(
+        &tree::tree(&members(sessions, by), true),
+        sessions,
+        by,
+        &mut found,
+    );
+    found
+}
+
+fn keyed<'a>(
+    laid: &[Laid],
+    sessions: &[Session<'a>],
+    by: &Laying,
+    found: &mut (Vec<String>, HashSet<&'a str>),
+) {
+    for one in laid {
+        match one {
+            Laid::Row {
+                at, orchestrates, ..
+            } => {
+                let address = sessions[*at].address();
+                found.0.push(format!("agent:{address}"));
+                if *orchestrates || (by.listed)(address) {
+                    found.1.insert(address);
+                }
+            }
+            Laid::Fold { under, members, .. } => {
+                found.0.push(format!("agents:fold:{under}"));
+                keyed(members, sessions, by, found);
+            }
+        }
+    }
 }
 
 /// What Close leaves of a session here: its worktree, where it works in a
@@ -715,19 +794,19 @@ pub fn fold_name(counts: &[(Stands, usize)], words: &Words) -> String {
 /// whose want Joel put off sorts and folds as it would wanting nothing,
 /// as it counts, lifting nothing above it for its hour.
 pub fn rows(sessions: &[Session], known: &Known, words: &Words) -> Vec<Shown> {
-    let members: Vec<Member> = sessions
-        .iter()
-        .map(|session| {
-            let wears = session.stands_to_joel(known.joel_can, known.jobs);
-            Member {
-                address: session.address(),
-                under: session.under(),
-                stands: unwanted(*session, known, wears).unwrap_or(wears),
-                at_top: session.at_top().is_some(),
-            }
-        })
-        .collect();
-    shown(&tree::tree(&members, true), sessions, known, words)
+    let listed = |address: &str| (known.listed)(address).is_some();
+    let by = Laying {
+        joel_can: known.joel_can,
+        jobs: known.jobs,
+        put_off: known.put_off,
+        listed: &listed,
+    };
+    shown(
+        &tree::tree(&members(sessions, &by), true),
+        sessions,
+        known,
+        words,
+    )
 }
 
 fn shown(laid: &[Laid], sessions: &[Session], known: &Known, words: &Words) -> Vec<Shown> {
@@ -819,6 +898,35 @@ mod tests {
             home: given.home,
         };
         row(Session(record), place, &known, &words())
+    }
+
+    /// The rows of `sessions` where nothing is spent, listed, shared or
+    /// waited on, each has a window when `windowed`, and Joel put off what
+    /// those `put_off` picks want.
+    fn rows_of(
+        sessions: &[Session],
+        given: &Given,
+        windowed: bool,
+        put_off: &dyn Fn(Session) -> bool,
+    ) -> Vec<Shown> {
+        let none = |_: &str| None::<String>;
+        let unlisted = |_: &str| None::<(String, String)>;
+        let windowed = |_: Session| windowed;
+        let known = Known {
+            joel_can: &given.joel_can,
+            jobs: &given.jobs,
+            spent: &none,
+            family: &none,
+            listed: &unlisted,
+            windowed: &windowed,
+            sharing: false,
+            needs: &|_| 0,
+            shape: &|_| None,
+            put_off,
+            map: None,
+            home: None,
+        };
+        rows(sessions, &known, &words())
     }
 
     fn working() -> Value {
@@ -1699,24 +1807,7 @@ mod tests {
         ];
         let sessions: Vec<_> = records.iter().map(Session).collect();
         let given = given();
-        let none = |_: &str| None::<String>;
-        let unlisted = |_: &str| None::<(String, String)>;
-        let windowed = |_: Session| false;
-        let known = Known {
-            joel_can: &given.joel_can,
-            jobs: &given.jobs,
-            spent: &none,
-            family: &none,
-            listed: &unlisted,
-            windowed: &windowed,
-            sharing: false,
-            needs: &|_| 0,
-            shape: &|_| None,
-            put_off: &|_| false,
-            map: None,
-            home: None,
-        };
-        let shown = rows(&sessions, &known, &words());
+        let shown = rows_of(&sessions, &given, false, &|_| false);
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
         assert_eq!(keys, ["agent:O", "agent:X", "agents:fold:O"]);
         let Shown::Fold(fold) = &shown[2] else {
@@ -1728,6 +1819,25 @@ mod tests {
         );
         let held: Vec<_> = fold.held.iter().map(Shown::key).collect();
         assert_eq!(held, ["agent:A", "agent:B"]);
+        // Laid with no row made, as a light making lays them (inputs.rs).
+        let by = Laying {
+            joel_can: &given.joel_can,
+            jobs: &given.jobs,
+            put_off: &|_| false,
+            listed: &|address| address == "X",
+        };
+        let (keys, orchestrating) = laid(&sessions, &by);
+        let mut orchestrating: Vec<_> = orchestrating.into_iter().collect();
+        orchestrating.sort_unstable();
+        assert_eq!(
+            (keys.join(" ").as_str(), orchestrating),
+            (
+                "agent:O agent:X agents:fold:O agent:A agent:B",
+                vec!["O", "X"]
+            ),
+            "the same rows and fold, its members after it; and orchestrating, the one \
+             with rows under it and one the harness lists though none is"
+        );
     }
 
     #[test]
@@ -1741,24 +1851,7 @@ mod tests {
         ];
         let sessions: Vec<_> = records.iter().map(Session).collect();
         let given = given();
-        let none = |_: &str| None::<String>;
-        let unlisted = |_: &str| None::<(String, String)>;
-        let windowed = |_: Session| false;
-        let known = Known {
-            joel_can: &given.joel_can,
-            jobs: &given.jobs,
-            spent: &none,
-            family: &none,
-            listed: &unlisted,
-            windowed: &windowed,
-            sharing: false,
-            needs: &|_| 0,
-            shape: &|_| None,
-            put_off: &|_| false,
-            map: None,
-            home: None,
-        };
-        let shown = rows(&sessions, &known, &words());
+        let shown = rows_of(&sessions, &given, false, &|_| false);
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
         assert_eq!(
             keys,
@@ -1790,25 +1883,7 @@ mod tests {
                 "session": "s-1", "wants": {"kind": "approval", "said": "May I push?"}}}),
         ];
         let sessions: Vec<_> = records.iter().map(Session).collect();
-        let given = given();
-        let none = |_: &str| None::<String>;
-        let unlisted = |_: &str| None::<(String, String)>;
-        let windowed = |_: Session| false;
-        let known = Known {
-            joel_can: &given.joel_can,
-            jobs: &given.jobs,
-            spent: &none,
-            family: &none,
-            listed: &unlisted,
-            windowed: &windowed,
-            sharing: false,
-            needs: &|_| 0,
-            shape: &|_| None,
-            put_off: &|one| one.address() == "A",
-            map: None,
-            home: None,
-        };
-        let shown = rows(&sessions, &known, &words());
+        let shown = rows_of(&sessions, &given(), false, &|one| one.address() == "A");
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
         assert_eq!(
             keys,
@@ -1834,25 +1909,7 @@ mod tests {
                 "questInfo": {"title": "Say It Once"}, "standsAtTop": top}}),
         ];
         let sessions: Vec<_> = records.iter().map(Session).collect();
-        let given = given();
-        let none = |_: &str| None::<String>;
-        let unlisted = |_: &str| None::<(String, String)>;
-        let windowed = |_: Session| true;
-        let known = Known {
-            joel_can: &given.joel_can,
-            jobs: &given.jobs,
-            spent: &none,
-            family: &none,
-            listed: &unlisted,
-            windowed: &windowed,
-            sharing: false,
-            needs: &|_| 0,
-            shape: &|_| None,
-            put_off: &|_| false,
-            map: None,
-            home: None,
-        };
-        let shown = rows(&sessions, &known, &words());
+        let shown = rows_of(&sessions, &given(), true, &|_| false);
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
         assert_eq!(
             keys,

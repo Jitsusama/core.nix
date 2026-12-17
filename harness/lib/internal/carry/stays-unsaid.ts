@@ -57,6 +57,7 @@ import {
 } from "./room-git.ts";
 import { headOf } from "./stays-here.ts";
 import {
+	type ScratchOf,
 	type ScratchThere,
 	type ScratchUnlisted,
 	scratchIn,
@@ -152,15 +153,29 @@ export interface Leaving {
 	readonly room?: RoomTrees | undefined;
 	readonly to: string;
 	readonly here: string;
+	/**
+	 * The checkout its session was started in, where its carry takes
+	 * it: one read only by runs inside the session's fence (`fenced`)
+	 * has no git started in it here, since a fenced command can write
+	 * its settings, and is said as one git listed nothing of.
+	 */
+	readonly start?:
+		| { readonly folder: string; readonly fenced?: unknown }
+		| undefined;
 	/** The folder its session works in. */
 	readonly folder: string;
 	/** How many facts are remembered in a folder under no quest. */
 	readonly loose: (folder: string) => Promise<number>;
-	/** Its quest and that quest's scratch folder here, where it has one. */
-	readonly scratch?:
-		| { readonly quest: string; readonly folder: string }
-		| undefined;
+	/**
+	 * Its quest and that quest's scratch folder here, where it has one,
+	 * with its temporary folder where that lies apart.
+	 */
+	readonly scratch?: ScratchOf | undefined;
 }
+
+/** Why nothing git ignores is listed of a checkout only a run inside its session's fence reads. */
+const FENCED_UNLISTED =
+	"a sandboxed command can write its git settings, so no git of the carry's own is started in it; what git ignores there stays, unlisted";
 
 /** How a carry writes a note into its session's conversation. */
 type Note = (text: string) => void | Promise<void>;
@@ -280,7 +295,13 @@ export async function whatStaysUnsaid(
 	const exec = ownSettingsAsideOnRoom(leaving.exec, leaving.room);
 	const ignored: (IgnoredThere | Unlisted)[] = [];
 	const offBranch: OffBranch[] = [];
+	const fenced =
+		leaving.start?.fenced === undefined ? undefined : leaving.start.folder;
 	for (const tree of leaving.trees) {
+		if (tree === fenced) {
+			ignored.push({ tree, unread: FENCED_UNLISTED });
+			continue;
+		}
 		const head = await headOf(exec, tree);
 		if (head.kind === "none") offBranch.push({ tree, commit: head.commit });
 		if (head.kind !== "branch") continue;
@@ -300,6 +321,7 @@ export async function whatStaysUnsaid(
 						leaving.scratch.folder,
 						leaving.scratch.quest,
 						leaving.trees,
+						leaving.scratch.temp,
 					),
 	});
 }
@@ -397,7 +419,7 @@ export function saidOfWhatStays(stays: StaysUnsaid): string | undefined {
 	if (lines.length === 0) return undefined;
 	const here = oneLine(stays.here);
 	return [
-		`A carry to ${to} takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on ${here}:`,
+		`A carry to ${to} takes what git tracks or would add in each tree, the hypha's facts and its scratch folder but for what is named here. These stay on ${here}:`,
 		...lines,
 		`Make again on ${to} whatever of these is needed, or have it copied from ${here} while that machine stands.`,
 	].join("\n");
@@ -456,8 +478,9 @@ function reasonSaid(reason: string): string {
 
 /**
  * The line for the quest's scratch folder, where it holds what stays
- * or couldn't be listed: the paths its archive leaves out, then how
- * many entries its `tmp` holds. A quest's name and a folder's are written as
+ * or couldn't be listed: the paths its archive leaves out, those it
+ * leaves out only for their size, which a carry in parts takes, then
+ * how many entries its `tmp` holds. A quest's name and a folder's are written as
  * a tree's is, so neither starts a line of its own.
  */
 function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
@@ -475,13 +498,46 @@ function scratchLine(scratch: StaysUnsaid["scratch"]): string[] {
 					`${counted(entries, "entry", "entries")} a carry takes none of: ${named}${rest}`,
 				]
 			: []),
+		...sizedSaid(scratch.sized),
 		...(scratch.tmp > 0
 			? [
 					`${counted(scratch.tmp, "entry", "entries")} in its tmp/, the TMPDIR of its commands`,
 				]
 			: []),
+		...apartSaid(scratch.apart),
 	];
 	return [`- ${whose}, outside its handover: ${parts.join("; and ")}`];
+}
+
+/**
+ * The paths of a scratch that stay only for their size: said as
+ * going or staying by how the carry sends the scratch, which isn't
+ * known as the note is written, and which its arrival says.
+ */
+function sizedSaid(sized: ScratchThere["sized"]): string[] {
+	if (sized === undefined) return [];
+	const entries = sized.names.length + sized.more;
+	if (entries === 0) return [];
+	const one = entries === 1;
+	const named = sized.names.map(nameSaid).join(", ");
+	const rest = sized.more > 0 ? ` and ${sized.more} more` : "";
+	return [
+		`${counted(entries, "entry", "entries")} past what one archive takes, which ${one ? "goes" : "go"} where the carry sends the scratch in parts and ${one ? "stays" : "stay"} where it doesn't, as the session is told where it arrives: ${named}${rest}`,
+	];
+}
+
+/**
+ * What the quest's temporary folder holds where it lies apart from the
+ * scratch, named by where it is since the scratch's path doesn't say.
+ */
+function apartSaid(apart: ScratchThere["apart"]): string[] {
+	if (apart === undefined) return [];
+	const where = `${codesShown(apart.folder)}, the TMPDIR of its commands`;
+	return [
+		apart.held === undefined
+			? `what is in ${where}, which couldn't be listed`
+			: `${counted(apart.held, "entry", "entries")} in ${where}`,
+	];
 }
 
 /** The line for the facts under no quest, where any stay or went uncounted. */
@@ -490,12 +546,12 @@ function looseLine(loose: StaysUnsaid["loose"]): string[] {
 	const folder = codesShown(loose.folder);
 	if ("unread" in loose) {
 		return [
-			`- the facts remembered in ${folder} while no quest was loaded couldn't be counted: ${reasonSaid(loose.unread)}`,
+			`- the facts remembered in ${folder} while the session extended no hypha couldn't be counted: ${reasonSaid(loose.unread)}`,
 		];
 	}
 	return loose.facts > 0
 		? [
-				`- ${counted(loose.facts, "fact")} remembered in ${folder} while no quest was loaded`,
+				`- ${counted(loose.facts, "fact")} remembered in ${folder} while the session extended no hypha`,
 			]
 		: [];
 }

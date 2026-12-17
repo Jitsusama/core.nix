@@ -14,7 +14,7 @@ use serde_json::json;
 use tungstenite::WebSocket;
 
 use super::acting::{LIVE, live_origin};
-use super::acts::{EVERY, act, hello, live_page};
+use super::acts::{TAKEN, act, hello, live_page};
 use super::stand_in::MACHINE;
 use super::{Served, asked, header, own_page, sent, serving, told};
 
@@ -83,6 +83,15 @@ fn cookie(served: &Served, path: &str) -> String {
         assert!(set.contains(part), "the cookie doesn't say {part}: {set}");
     }
     set.split(';').next().expect("the cookie's pair").to_owned()
+}
+
+/// A server that keeps a word and a page of `feed` the acting name
+/// served, in a browser proven as the person's.
+pub fn proven(name: &str, feed: &str) -> (Served, WebSocket<TcpStream>) {
+    let served = proving(name);
+    let cookie = cookie(&served, &proved(&served));
+    let page = page_with(&served, feed, &cookie);
+    (served, page)
 }
 
 /// A page the acting name served, in a browser that sends `cookie`.
@@ -154,7 +163,7 @@ fn the_prover_opens_a_ticket_that_proves_a_browser_once() {
     let said = hello(&mut page);
     assert_eq!(
         said["acts"],
-        json!(EVERY),
+        json!(TAKEN),
         "a proven browser is offered no act"
     );
     assert_eq!(
@@ -227,7 +236,7 @@ fn a_browser_is_proven_on_the_acting_name_alone() {
 
 #[test]
 fn a_server_told_to_keep_no_word_proves_no_browser_and_asks_for_none() {
-    let served = super::served("unasked");
+    let served = super::served("wordless");
     let (status, _) = got(&served, "/proven", "theme=dark");
     assert_eq!(
         status, "HTTP/1.1 404 Not Found",
@@ -238,6 +247,75 @@ fn a_server_told_to_keep_no_word_proves_no_browser_and_asks_for_none() {
         said.get("prove"),
         None,
         "it asks for a proving it can't make"
+    );
+}
+
+#[test]
+fn the_launchers_daemons_feed_is_read_by_none_but_a_page_that_may_act() {
+    let (served, mut proven) = proven("talks-read", "agents");
+    assert_eq!(
+        hello(&mut proven)["kinds"],
+        json!(["session"]),
+        "a page that may act wasn't told the kind the launcher's daemon's feed names"
+    );
+    let unproven = live_page(&served, "agents");
+    let plain = super::own_page(&served, "agents");
+    let unproving = super::served("talks-unread");
+    let unasked = live_page(&unproving, "agents");
+    let barred = [
+        (
+            unproven,
+            "a page of the acting name in a browser not proven",
+        ),
+        (
+            plain,
+            "a page of a plain name, where a session's document is served",
+        ),
+        (unasked, "a page of a server that proves no browser"),
+    ];
+    for (mut page, which) in barred {
+        assert_eq!(
+            hello(&mut page)["kinds"],
+            json!([]),
+            "{which} was told a kind of the launcher's daemon's feed"
+        );
+        super::ask(
+            &mut page,
+            &json!({"id": 2, "ask": "watch", "kind": "session"}),
+        );
+        assert_eq!(
+            super::told(&mut page)["error"]["message"],
+            json!("this feed shows no session"),
+            "{which} read what he said to a session"
+        );
+    }
+}
+
+#[test]
+fn a_server_that_keeps_no_word_takes_no_act_that_speaks_as_the_person() {
+    let served = super::served("unspoken");
+    let mut page = live_page(&served, "acts");
+    let spoken = [
+        ("talk", json!({"text": "hello"})),
+        ("answer", json!({"want": "question@t", "value": "yes"})),
+    ];
+    for (id, (name, says)) in (1..).zip(spoken) {
+        let mut asked = json!({"id": id, "ask": "act", "act": name, "address": "SKIFF7"});
+        for (field, value) in says.as_object().into_iter().flatten() {
+            asked[field.as_str()] = value.clone();
+        }
+        super::ask(&mut page, &asked);
+        let refused = format!("this feed takes no {name}");
+        assert_eq!(
+            super::told(&mut page),
+            json!({"id": id, "error": {"code": "refused", "message": refused}}),
+            "{name} from a page whose browser nothing proves"
+        );
+    }
+    assert_eq!(
+        served.stand_in.steers(),
+        [json!(null); 0],
+        "words said as the person reached the node with no browser proven"
     );
 }
 

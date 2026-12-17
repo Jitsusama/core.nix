@@ -74,8 +74,10 @@
 //! its branch's own options say how it goes forward; one that names
 //! another strategy first for a merge of two heads; and one whose
 //! branch sets merge options other than how a merge is told and
-//! whether it may fast-forward (`heeded`). A hook the tree runs after
-//! a merge runs as after one by hand.
+//! whether it may fast-forward (`heeded`); and one set, or marking
+//! a file the merge makes of both, to merge another way (`unheeded`
+//! in `way.rs`; one no plain merge is made in is weighed by none).
+//! A hook the tree runs after a merge runs as after one by hand.
 //!
 //! Git refuses the move whole or makes it whole: no merge is ever
 //! left under way, so none is taken back. A tree whose commit git
@@ -104,7 +106,7 @@ use crate::state::short;
 mod unasked;
 mod way;
 
-use way::{clear, in_the_way, stands_here, stands_too, weighed};
+use way::{clashing, clear, in_the_way, stands_here, stands_too, unheeded, weighed};
 
 /// Git as this asks it, in the asking tree.
 type Git<'a> = dyn Fn(&[&str]) -> Result<String, String> + 'a;
@@ -264,7 +266,8 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
     };
     let merge = match weighed(asked.folder, asked.commit, asked.main) {
         Ok(merge) => merge,
-        Err(why) => return Brought::Left(Some(why)),
+        // The way went unread with the merge, and is said as that.
+        Err(why) => return Brought::Left(Some(format!("{why}; {UNKNOWN}"))),
     };
     let way = match clear(&git, asked.folder, &merge.writes) {
         Ok(way) => way,
@@ -279,10 +282,12 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
         return Brought::Left(Some(why));
     }
     if let Some(clash) = merge.clash {
-        return Brought::Left(Some(format!(
-            "merge-net takes origin's main in itself only where git merges it with no \
-             clash, and merging it here clashes{clash}"
-        )));
+        let said = clashing(&clash, &git, asked.commit, asked.main);
+        return Brought::Left(Some(said));
+    }
+    // After the clash, whose files its writer needs for the merge by hand.
+    if let Some(why) = unheeded(&git, asked.commit, asked.main) {
+        return Brought::Left(Some(why));
     }
     // Last, so only an asker whose tree would have been moved is told.
     if !asked.takes {
@@ -291,6 +296,9 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
     let merges = || merged(asked, branch, &merge.tree, &crate::gits::git);
     moved(&git, asked, branch, &merges, run)
 }
+
+/// What is said of a tree whose merge couldn't be weighed, after why.
+const UNKNOWN: &str = "so whether a merge by hand writes over a file here isn't known";
 
 /// A tree `ready` doesn't move, for `why`, where its writer is told.
 /// They are then told to take main in by hand, and git writes over a
@@ -320,10 +328,7 @@ fn left(asked: &Asked, head: &str, why: Option<String>) -> Brought {
         Ok(way) if way.is_empty() => Brought::Left(Some(why)),
         Ok(way) if head == asked.commit => Brought::Stuck(format!("{why}; {}", stands_too(&way))),
         Ok(way) => Brought::Left(Some(format!("{why}; {}", stands_here(&way, asked.commit)))),
-        Err(unread) => Brought::Left(Some(format!(
-            "{why}; {}, so whether a merge by hand writes over a file here isn't known",
-            plainly(&unread)
-        ))),
+        Err(unread) => Brought::Left(Some(format!("{why}; {}, {UNKNOWN}", plainly(&unread)))),
     }
 }
 

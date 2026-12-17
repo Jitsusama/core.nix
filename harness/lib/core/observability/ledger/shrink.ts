@@ -40,8 +40,8 @@ export const SHRINK_STOPPED = "The ledger's shrink was told to stop.";
  */
 export const LOG_BYTES = 64 * 1024 * 1024;
 
-/** How long a shrink waits on another connection's lock. */
-const WAITS_MS = 5000;
+/** How long a shrink, or a shedding putting its new file in, waits on another connection's lock. */
+export const WAITS_MS = 5000;
 
 /**
  * How often a shrink told to stop asks again: a stop that lands

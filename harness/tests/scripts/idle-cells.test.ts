@@ -148,6 +148,31 @@ describe("what a log says of a day's rests and wakes", () => {
 		]);
 	});
 
+	it("takes news the mesh gave a turn, from the peer the cell rests blocked on, as meant for it", () => {
+		const day = counted([
+			call("10:00:00"),
+			delivered("10:10:00", [
+				{
+					intent: "fyi",
+					to: ["@TERN", "@OSPREY"],
+					why: "from the peer this peer rests blocked on",
+				},
+			]),
+			call("10:10:01"),
+			delivered("10:20:00", [
+				{ intent: "fyi", to: ["@TERN", "@OSPREY"], why: "sent to this peer" },
+			]),
+			call("10:20:01"),
+		]);
+		expect(
+			day.wakes.slice(1).map((wake) => [wake.kind, wake.reach, wake.meant]),
+			"news to several the mesh woke the cell for, then news it only noted",
+		).toEqual([
+			["fyi", "several", true],
+			["fyi", "several", false],
+		]);
+	});
+
 	it("takes a message that starts a turn over a note that waits for one", () => {
 		const note = (clock: string) =>
 			JSON.stringify({
@@ -325,6 +350,46 @@ describe("what a log says of a day's rests and wakes", () => {
 		).toEqual([
 			["mesh", true, 21_000],
 			["job", undefined, 5000],
+		]);
+	});
+
+	it("times a parked cell's wake from the question that woke it, not from context that waited before it", () => {
+		const day = counted([
+			call("10:00:00"),
+			parkWoke("12:30:18", 2 * HOUR_MS),
+			// Context put to the cell alone a quarter of an hour before woke
+			// nothing; the question did, and both reach the log together.
+			delivered("12:30:19", [
+				{ intent: "fyi", to: ["@TERN"], sent: "12:15:00" },
+				// A landing line that answers its sender's own earlier one.
+				{
+					intent: "fyi",
+					to: ["#harbour"],
+					re: "c3c7df8b",
+					why: "about this peer's work",
+					sent: "12:20:00",
+				},
+				{ intent: "question", to: ["@TERN"], sent: "12:30:00" },
+			]),
+			call("12:30:21", { tools: [{ name: "bash" }] }),
+			// An answer to a question the cell sent wakes it as a question
+			// does, though it is sent as context.
+			said("13:00:00", JOB),
+			call("13:00:01"),
+			parkWoke("15:00:18", HOUR_MS),
+			delivered("15:00:19", [
+				{ intent: "fyi", to: ["@TERN"], sent: "14:40:00" },
+				{ intent: "fyi", to: ["@TERN"], re: "2f95756a", sent: "15:00:00" },
+			]),
+			call("15:00:22"),
+		]);
+		const parked = day.wakes.filter((wake) => wake.parked === true);
+		expect(
+			parked.map((wake) => [wake.kind, wake.meant, wake.actMs]),
+			"twenty-one seconds from the question, twenty-two from the answer",
+		).toEqual([
+			["question", true, 21_000],
+			["fyi", true, 22_000],
 		]);
 	});
 

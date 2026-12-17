@@ -25,7 +25,7 @@ fn share(taken: u32, cores: u32) -> f64 {
 /// a case that gives it runs of so many cores means so many taken,
 /// and one of 48 or more has no room either, as a machine so busy
 /// has none. [`using`] gives it runs that use less than they said.
-pub(super) fn machine(name: &str, said: u32, busy: f64, used: u64, holds: u32) -> Machine {
+pub(crate) fn machine(name: &str, said: u32, busy: f64, used: u64, holds: u32) -> Machine {
     let mut machine = facts::measure(name, &Sources::nowhere());
     machine.state = Readiness::Ready;
     machine.measured_at = NOW.to_owned();
@@ -80,6 +80,19 @@ pub(super) fn machine(name: &str, said: u32, busy: f64, used: u64, holds: u32) -
 pub(super) fn using(mut machine: Machine, busy: u32) -> Machine {
     let cores = machine.cpu.cores.unwrap_or(CORES);
     machine.cpu.busy = Some(if busy > 0 { share(busy, cores) } else { 0.0 });
+    machine
+}
+
+/// `machine` saying this many heavy runs `running` and `waiting`,
+/// each waiting one having said a core.
+pub(super) fn in_hand(mut machine: Machine, running: u32, waiting: u32) -> Machine {
+    let room = machine.room.as_mut().expect("a room");
+    let runs = room.in_hand.as_mut().expect("runs in hand");
+    (runs.running, runs.waiting) = (running, waiting);
+    runs.waiting_cores = Some(Cores {
+        said: waiting,
+        unsaid: 0,
+    });
     machine
 }
 

@@ -21,18 +21,21 @@ use crate::share::exchange::Say;
 /// [`asked`] refuses any ask not named here, so one added to [`Asked`]
 /// is never served unlisted: it is refused until it is named here, and
 /// naming it lists it in [`acts`].
-pub const ASKS: [&str; 4] = ["link", "attach", "attach-hosted", "attach-on"];
+pub const ASKS: [&str; 5] = ["link", "attach", "attach-hosted", "attach-on", "bulk"];
 
 /// Each kind of act a pinned key reaches on this machine, a line each:
-/// each ask it may make as `ask NAME`, and each kind of frame its link may
+/// each ask it may make as `ask NAME`, each kind of line it may say on
+/// a bulk stream as `bulk NAME`, and each kind of frame its link may
 /// carry as `frame NAME` and each kind of word of a quest shared over it
 /// as `share NAME`, as the wire names them. What a frame or word carries
-/// (a steer's act, a run's flags) isn't listed. The kinds of frame and
-/// word are read from their own types, so one added there is listed here
-/// unasked.
+/// (a steer's act, a run's flags) isn't listed. The kinds of line, frame
+/// and word are read from their own types, so one added there is listed
+/// here unasked.
 #[must_use]
 pub fn acts() -> Vec<String> {
     let asks = ASKS.iter().map(|name| format!("ask {name}"));
+    let lines = variants::<crate::bulk::lines::Sent>();
+    let asks = asks.chain(lines.iter().map(|name| format!("bulk {name}")));
     let frames = variants::<Frame>()
         .iter()
         .map(|name| format!("frame {name}"));
@@ -98,6 +101,10 @@ pub enum Asked {
         /// Its hold's id there, shaped as a hold's.
         id: String,
     },
+    /// This machine's end of a bulk stream, in the realm: the parts
+    /// of a carried session's scratch, landed where this machine
+    /// keeps them ([`crate::bulk`]).
+    Bulk,
 }
 
 impl Asked {
@@ -109,6 +116,7 @@ impl Asked {
             Self::Attach(_) => "attach",
             Self::AttachHosted { .. } => "attach-hosted",
             Self::AttachOn { .. } => "attach-on",
+            Self::Bulk => "bulk",
         }
     }
 }
@@ -123,8 +131,9 @@ impl Asked {
 /// `--by agent` ([`by`]), each word plain,
 /// since those are all that a node dials with, and a person's `mycelium
 /// attach --through` asks `attach --on MACHINE ID`, a session held on
-/// another machine joined through this one; any other words are
-/// refused, whatever program the first names.
+/// another machine joined through this one; and a node asks `mycelium
+/// bulk --realm REALM` for a bulk stream, as it asks a link. Any
+/// other words are refused, whatever program the first names.
 ///
 /// An attach of a held session, in either spelling or with `--on`,
 /// may end in `--viewers NAMES`, the features the asker's viewer
@@ -160,6 +169,9 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
     match words.as_slice() {
         [program, "link", "--realm", asked] if is_mycelium(program) => {
             realm_is(asked).map(|()| Asked::Link)
+        }
+        [program, "bulk", "--realm", asked] if is_mycelium(program) => {
+            realm_is(asked).map(|()| Asked::Bulk)
         }
         // Ahead of an attach here, whose id would else read `--on`.
         [
@@ -207,7 +219,7 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
                 })
         }
         _ => Err(format!(
-            "{original:?} isn't a link or an attach, all a link key may ask"
+            "{original:?} isn't a link, an attach or a bulk stream, all a link key may ask"
         )),
     }
     .and_then(|ask| listed(ask, &ASKS))

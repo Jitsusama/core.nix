@@ -238,11 +238,11 @@ ShellRoot {
                 root.toldWaits = null;
                 root.settleThen(then);
             }
-            if (root.waiting === "heard shut" && theQuests.counted() === "4 open, 1 driving")
+            if (root.waiting === "heard shut" && theQuests.counted() === "4 open, 1 apical")
                 Qt.callLater(root.heardShut);
             if (root.waiting === "only those heard"
                 && !rows().some(row => row.key === "quest:QEST-20261020-NEWONE")
-                && theQuests.counted() === "3 open, 1 driving")
+                && theQuests.counted() === "3 open, 1 apical")
                 Qt.callLater(root.onlyThoseHeard);
         }
 
@@ -333,7 +333,7 @@ ShellRoot {
     onMachinesHeardChanged: read()
     function read() {
         if (root.waiting === "the first reading" && theQuests.all.length === 3 && machinesHeard
-            && theQuests.counted() === "3 open, 1 driving")
+            && theQuests.counted() === "3 open, 1 apical")
             Qt.callLater(root.first);
     }
 
@@ -455,8 +455,8 @@ ShellRoot {
             expect("the open quests, driving first",
                 names(open) === "Bootstrap the laptop, Retune the prompt, Wait on the stick", names(open));
             const [laptop, prompt, stick] = open;
-            expect("a quest says its priority", laptop.side === "driving", laptop.side);
-            expect("a subquest says its kind too", prompt.side === "subquest \u00b7 queued", prompt.side);
+            expect("a quest says its priority", laptop.side === "apical", laptop.side);
+            expect("a subquest says its kind too", prompt.side === "ramus \u00b7 primordial", prompt.side);
             expect("a blocked one wears waiting's mark", stick.glyph === Theme.glyph.pending, stick.glyph);
             expect("an active one wears its own", laptop.glyph === Theme.glyph.active, laptop.glyph);
             expect("one reads its summary's first paragraph",
@@ -476,7 +476,7 @@ ShellRoot {
                 expect("and read as an open one is",
                     banner[0].reads === "What Tune the banner is about.", banner[0].reads);
                 expect("its acts an open one's", names(banner[0].verbs()).startsWith(
-                    "Start Here, Orchestrate, ID, Status, Last Touched, Folder"),
+                    "Start Here, ID, Status, Last Touched, Folder"),
                     names(banner[0].verbs()));
                 expect("answered, a search waits no more", !theQuests.awaits("banner"),
                     "it waits");
@@ -684,6 +684,38 @@ ShellRoot {
         root.acts(laptop, prompt);
     }
 
+    // With two realms linked each row that starts a session says first the
+    // realm it starts in, as Sessions gives it to draw, and hands the start
+    // what it showed as his Return took it, by which the start says he
+    // chose that realm (Sessions.qml's chose). A machine that can't take
+    // one starts none and draws none, and the quest's own row, its words
+    // the daemon's, hands none. With one linked, as the cases around this
+    // one stand, no note changes.
+    function realmsDrawn(prompt) {
+        Sessions.drawn = "harbour";
+        const start = prompt.verbs()[0];
+        const [here, away, other, , , anywhere] = start.verbs();
+        const notes = [start, here, away, other, anywhere].map(row => row.note).join(" | ");
+        expect("with two realms linked Start Here, each machine that can take a session and"
+            + " Wherever It Fits say the realm first, and one that can't says none",
+            notes === "harbour \u00b7 this machine | harbour \u00b7 this machine | out of reach | "
+            + "harbour \u00b7 ready \u00b7 on battery 40% | harbour \u00b7 on alpha", notes);
+        const press = { noted: "harbour \u00b7 this machine" };
+        const handed = [start, here, other, anywhere, prompt].map(row => {
+            Sessions.pressed = null;
+            row.run(press);
+            return Sessions.pressed === press;
+        });
+        expect("Start Here, a machine and Wherever It Fits each hand the start the press they"
+            + " were run with, and the quest's own row hands none",
+            handed.join() === "true,true,true,true,false", handed.join());
+        Sessions.places = [];
+        const alone = prompt.verbs()[0];
+        expect("with this machine alone Start Here says the realm alone",
+            alone.note === "harbour" && alone.verbs === null, alone.note);
+        Sessions.drawn = "";
+    }
+
     // How many answers Quests had said dropped once the cases above had read theirs.
     property int droppedByThen: 0
 
@@ -706,25 +738,12 @@ ShellRoot {
             const facts = prompt.verbs();
             // Each fact named first, as every part is, then what it says.
             expect("stepping in", names(facts)
-                === "Start Here, Orchestrate, ID, Status, Last Touched, Part Of, Folder",
+                === "Start Here, ID, Status, Last Touched, Part Of, Folder",
                 names(facts));
             // Return says the act that leads, so stepping in never lifts a
             // second one before it (Catalogue.js's leading).
             expect("Return says Start Here's verb", prompt.verb === facts[0].verb,
                 `${prompt.verb} and ${facts[0].verb}`);
-            // Orchestrate starts one that orchestrates it, where Start Here
-            // would start.
-            facts[1].run();
-            expect("orchestrating it from where it would start",
-                JSON.stringify(Sessions.started) === JSON.stringify(
-                    ["QEST-20261003-PROMPT", `${root.here}/session`, "orchestrating"]),
-                JSON.stringify(Sessions.started));
-            // One the harness lists as orchestrating already reopens on its
-            // own row in Agents, so it isn't offered again.
-            theLauncher.sources = [{ settings: { name: "orchestrators" },
-                listed: [{ quest: "QEST-20261003-PROMPT", address: "PROMPT" }] }];
-            expect("no Orchestrate where it orchestrates already",
-                !names(prompt.verbs()).includes("Orchestrate"), names(prompt.verbs()));
             // The doors into Agents, stood in to say what a quest hands them
             // for Its Cell: one with no session hands no address, so the
             // doors make no act of it.
@@ -739,18 +758,18 @@ ShellRoot {
                 JSON.stringify(handed) === JSON.stringify([[null, "Retune the prompt", null]]),
                 JSON.stringify(handed));
             theLauncher.sources = [];
-            const sides = facts.slice(2).map(row => row.side).join(", ");
+            const sides = facts.slice(1).map(row => row.side).join(", ");
             expect("what each says", sides
-                === `QEST-20261003-PROMPT, active \u00b7 queued, ${touched}, `
+                === `QEST-20261003-PROMPT, growing \u00b7 primordial, ${touched}, `
                 + "Bootstrap the laptop, ~/session", sides);
             const folder = facts[facts.length - 1];
             expect("its folder copied whole", folder.copy === `${root.here}/session`, folder.copy);
-            expect("a fact copies itself", facts[2].verb === "copy", facts[2].verb);
+            expect("a fact copies itself", facts[1].verb === "copy", facts[1].verb);
             // What y takes is what its first fact copies, made without its
             // facts, since y over hundreds asks every row.
             const taken = typeof prompt.operands === "function" ? prompt.operands() : [];
             expect("y takes its id, as its first fact copies it", taken.length === 1
-                && taken[0].verb === "copy" && taken[0].copies === facts[2].copies(),
+                && taken[0].verb === "copy" && taken[0].copies === facts[1].copies(),
                 JSON.stringify(taken.map(one => one.copies)));
             expect("with this machine alone, Start Here holds no step",
                 facts[0].verbs === null && facts[0].note === "", facts[0].note);
@@ -803,6 +822,7 @@ ShellRoot {
                     ["delta", "QEST-20261003-PROMPT", ""],
                     ["epsilon", "QEST-20261003-PROMPT", tree],
                     ["", "QEST-20261003-PROMPT", tree]]), JSON.stringify(asked));
+            root.realmsDrawn(prompt);
             Sessions.places = [];
 
             // A session with it loaded, as the node tells its sessions and
@@ -842,7 +862,7 @@ ShellRoot {
                 `${root.changes - root.changesBefore} told, ${lines} lines`);
             const held = theQuests.everything()[1];
             expect("a loaded one names its session",
-                held.side === "subquest \u00b7 queued \u00b7 WCJQSG" && held.verb === "go to", held.side);
+                held.side === "ramus \u00b7 primordial \u00b7 WCJQSG" && held.verb === "go to", held.side);
             expect("a loaded one is its session's window", held.is === "window:7", held.is);
             held.run();
             expect("going to its session", JSON.stringify(Niri.acted) === '{"FocusWindow":{"id":7}}',
@@ -1469,7 +1489,7 @@ ShellRoot {
             expect("one row made, for the one retired found",
                 theQuests.tally.rows - root.counted === 1,
                 `${theQuests.tally.rows - root.counted} rows`);
-            expect("counted again", theQuests.counted() === "3 open, 1 driving",
+            expect("counted again", theQuests.counted() === "3 open, 1 apical",
                 theQuests.counted());
             // A terminal's find is followed by no closing, so the launcher
             // tells each collection to let go itself (searchRests): the

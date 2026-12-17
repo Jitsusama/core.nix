@@ -24,9 +24,9 @@ no caller reads by.
 - **`calls/`**: asking `a-call-is-on` whether the person is on a
   call, one way for the queue and a cache's warm, and telling each
   caller why when it can't be asked.
-- **`carry/`**: carrying a quest's work to another of the person's
+- **`carry/`**: carrying a hypha's work to another of the person's
   machines: a session's trees, as bundles and patches, its file, its
-  fence and its quest's remembered facts put in the quest's handover
+  fence and its hypha's remembered facts put in the hypha's handover
   with a done file saying so, what `pi-carry` carries of the rest
   and what its help says,
   arriving with it on the other machine, and letting the old place
@@ -93,7 +93,7 @@ no caller reads by.
 - **`process/`**: one process's shared state and how its callers
   take turns: singletons across module instances, a FIFO mutex and
   one flight per key.
-- **`quest/`**: everything behind the quest tool: discovery, the
+- **`quest/`**: everything behind the hypha tool: discovery, the
   documents' fields and edits, sessions and trees, in folders by what
   changes together, its own note naming each.
 - **`refs/`**: the built-in reference types: GitHub issues, pull
@@ -106,15 +106,24 @@ no caller reads by.
   process started, which only a new process loads afresh; and, on a
   room, where its node's harness link leads and the asks that have
   the node start a seat's hold again, at once or at its next wake,
-  or end it (`laid.ts`), what an ask from outside to begin again
+  or end it (`laid.ts`), when a seat's follower saw the first lay
+  it lacks land, which places it against the bar a carry goes
+  inside (`lacked.ts`), what an ask from outside to begin again
   is answered (`begin-again.ts`), the asking of the room's own program
   where a carried seat's start begins (`begins-asked.ts`), and
   whether the tree a sprout's seat runs in is still the one that
-  start would take (`sprout-tree.ts`). The package may be its own
+  start would take (`sprout-tree.ts`). What a worker machine's
+  launcher says of such a start is read as it is asked, from the
+  file the machine lays (`launcher-says.ts`). The package may be its own
   checkout or one folder of a larger one (`head.ts` `repositoryOf`),
   and a version of an install may hold the package's files alone:
   its folder's name then says its commit, and the install's mirror
   its history (`loaded.ts` `mirrorOf`, `version-order.ts`).
+- **`room/`**: a cloud machine's layout as its config tells it
+  (its root, the bare repository that marks it and the further folders
+  whose repositories pi's git accepts there), the one layout held
+  before a config could, and where a room's sessions keep the work
+  tool's trees by it.
 - **`sandbox/`**: which sandbox a session asked for and what both
   sandboxes build on: the shell text, which tree a fenced command
   stands in and where pi may run git outside it, the programs that
@@ -154,7 +163,9 @@ no caller reads by.
   (`stays-running.ts`);
   and, for a park under niri, which of a parked pi's windows may
   close (`park-window.ts`) and the calls to niri, kitty and the
-  launcher that close them (`park-desktop.ts`); and an extension's
+  launcher that close them (`park-desktop.ts`), and a park's
+  marker, what it says and which boot it was made in, by the token
+  it names (`park-marker.ts`); and an extension's
   state, kept as entries in the session's log and restored from the
   last one (`state.ts`); and, for a window whose folder was removed
   and made again under it, the folder at its path for what comes
@@ -193,6 +204,11 @@ no caller reads by.
   pi-verbs' words ask, read before it looks for its socket.
 - **`verification/`**: a process-global check another extension can
   ask whether the code is failing.
+- **`void-line/`**: what becomes of a line the person says at the
+  launcher's talk line, decided by a program with no model's turn:
+  written down, sent to the live cell that claims it or answered as
+  held by none so a cell starts for it, and kept in the void's own
+  record with how long they waited, for `scripts/void-line.ts`.
 - **`web/`**: the token a page is lent as the package's config
   names its host, for a read and for a browser sent there, and what
   each says of one that went unsent.
@@ -200,10 +216,17 @@ no caller reads by.
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
   queue times, the build tools and the large repositories whose work
-  the queue orders (`heavy.ts`), the host its changes live on and the
-  launcher's command that prints a host's key. The package holds no place's
-  names, so a machine told nothing does without. The host and the
-  command are read from the home folder's own config alone
+  the queue orders (`heavy.ts`), the host its changes live on, how
+  that host's token is asked for and handed to a fenced command
+  (`change-host-token.ts`), the
+  launcher's command that prints a host's key, the programs a
+  fence's nest runs outside its Landlock, and the tools the ledger
+  counts by name: those that run another tool by name and those
+  that retrieve (`ledger-tools.ts`). The package holds no place's
+  names, so a machine told nothing does without. The host, how its
+  token is asked, the command, the programs and how a cloud machine
+  is laid out (`room.ts`) are read from the home folder's own
+  config alone
   (`own-config.ts`), and only where no link on the way to that file
   strays from the home's settings, since a fenced command must move
   neither; the fence's reader of the same file holds to the same
@@ -214,9 +237,9 @@ no caller reads by.
 - **`automated.ts`**: the turns the harness starts itself, through
   pi's prompt path.
 - **`boot-token.ts`**: the token a machine mints as it boots, which
-  quest liveness and the machine queue judge an earlier boot's
-  leftovers by, since a clock that steps moves a boot worked out
-  from uptime.
+  hypha liveness, the machine queue and a park's marker judge an
+  earlier boot's leftovers by, since a clock that steps moves a boot
+  worked out from uptime.
 - **`gateway-key-variables.ts`**: the variables the model gateway's
   key goes under: the harness's own two, and the reading of those a
   machine's config tells of a launcher. Kept here, not in the host,
@@ -228,9 +251,10 @@ no caller reads by.
   reads it.
 - **`nearest.ts`**: the known word nearest one typed wrongly, by
   edit distance, which a command or tool says back when it doesn't
-  know a word: the quest tool's actions, pi-verbs' commands.
+  know a word: the hypha tool's actions, pi-verbs' commands.
 - **`paths.ts`**: the package's configuration, data, state and cache
-  paths, by the XDG base directories.
+  paths, by the XDG base directories, and the quest store a machine
+  shares with its node.
 - **`process-ticks.ts`**: a process's start in the kernel's ticks
   since boot, which no suspend or clock change moves, and the one
   judgement of whether a recorded process (a mesh presence, a
@@ -255,6 +279,10 @@ no caller reads by.
   back for node to refuse, and `noSocketName` says why. Every bind
   and connect to a path goes through it, as
   `tests/package/code/sockets-go-by-their-name.test.ts` holds.
+- **`started-here.mjs`**: whether node was started on a file or only
+  loaded it, asked by a file that is both a program and a module. It
+  holds through the link every program of this package is given its
+  path by, where comparing the path as given ran nothing and ended 0.
 - **`stripped-source.mjs`**, **`stripped-source-start.mjs`**,
   **`stripped-source-sweep.mjs`** and
   **`stripped-source-comments.mjs`**: what
@@ -271,8 +299,9 @@ no caller reads by.
   relays from mycelium.
 - **`void-owner.ts`**: who owns a line Joel says into the void, read
   from what he attached (a pi session, a pull request, a page, a
-  window) and from the quests that claim it, for
-  `scripts/void-owner.ts`.
+  window) and from the hyphae that claim it, for
+  `scripts/void-owner.ts`, and which of those places a hypha itself
+  claims, for `void-line/`.
 - **`work-records.ts`**: where the work broker writes down the trees
   it cut, and which trees each session holds, for the work extension
   and for carrying a session's work.

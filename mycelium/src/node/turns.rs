@@ -20,7 +20,15 @@ use tokio::time::{Duration, Instant};
 
 use crate::record::{Session, State};
 
-/// How many resumed sessions run their first turn at once. Four first
+mod asked;
+mod short;
+
+/// What says an ask for a turn is answered apart from every ask
+/// answered without waiting.
+pub(super) const ANSWERED_BY: &str = "a turn is answered by `take_turn`";
+
+/// How many resumed sessions run their first turn at once on a machine
+/// not short of memory ([`Turns::short`]). Four first
 /// requests of about half a megabyte go up in about three seconds of a
 /// 6.4 Mbit/s upload, leaving the line to the person between them, and
 /// four sessions working at once still bring a machine's 100 back within
@@ -105,6 +113,9 @@ pub struct Turns {
     next: u64,
     /// When the turns were last looked at.
     looked: Option<Instant>,
+    /// Whether the node's look to ease its machine last held it short
+    /// of memory ([`Turns::short`]).
+    short: bool,
 }
 
 #[derive(Debug)]
@@ -181,10 +192,6 @@ impl Turns {
         !self.waiting.is_empty()
     }
 
-    /// Ends each turn its session is done with, as `sessions` say each
-    /// stands at `now`, then lets the next through while fewer than
-    /// [`AT_ONCE`] run: those waiting on their person first, then those
-    /// that were working, then the rest, each kind in the order it asked.
     /// Whether the turns are due a look at `now`: not within
     /// [`LOOKS_EVERY`] of the last, however many holders ask.
     #[must_use]
@@ -193,11 +200,17 @@ impl Turns {
             .is_none_or(|looked| now.duration_since(looked) >= LOOKS_EVERY)
     }
 
+    /// Ends each turn its session is done with, as `sessions` say each
+    /// stands at `now`, then lets the next through while fewer than
+    /// [`AT_ONCE`] run, or while none does on a machine short of memory
+    /// ([`Turns::short`]): those waiting on their person first, then
+    /// those that were working, then the rest, each kind in the order
+    /// it asked.
     pub fn pass(&mut self, sessions: &[Session], now: Instant) {
         self.looked = Some(now);
         self.running
             .retain_mut(|running| !running.done(sessions, now));
-        while self.running.len() < AT_ONCE {
+        while self.running.len() < self.at_once() {
             let Some(next) = self
                 .waiting
                 .iter()
@@ -303,6 +316,7 @@ mod tests {
             held_before: Vec::new(),
             joined: None,
             unjoined_since: None,
+            uses: None,
             attach: None,
             host: None,
             conversation: None,

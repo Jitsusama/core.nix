@@ -2,10 +2,14 @@
 //! standing is said by where a row or a line says it.
 
 /// How a cell stands, in the node's own words (mycelium's PROTOCOL.md,
-/// the `cell` kind).
+/// the `cell` kind), but for one a list reads for itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Standing {
     NeedsYou,
+    /// The node says it needs him, and it wants him only to have
+    /// seen a look that asks nothing of him: a list's own reading
+    /// (looks/shows.rs), which the node never says.
+    Shows,
     Stuck,
     Moving,
     Quiet,
@@ -35,6 +39,7 @@ impl Standing {
     pub fn word(self) -> &'static str {
         match self {
             Self::NeedsYou => "needs you",
+            Self::Shows => "shows you a look",
             Self::Stuck => "stuck",
             Self::Moving => "moving",
             Self::Quiet => "quiet",

@@ -35,8 +35,9 @@
 //! a line that names no file main holds: a judge mistyped or since
 //! renamed would else go unread.
 //!
-//! A pass read beside a merged run (`merged.rs`) is over an older
-//! main too, and is held to the same list ([`judged_alike`]).
+//! A merged run (`merged.rs`) is made with an older main too, and is
+//! held to the same list since that main ([`judged_alike`]); the pass
+//! read beside it is then held to no more than a base main holds.
 
 use std::path::Path;
 
@@ -59,9 +60,6 @@ pub(super) fn listed(text: &str) -> Vec<&str> {
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .collect()
 }
-
-/// The tree that holds nothing, which git knows in every repository.
-const NOTHING: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 /// How a line of the list is asked of git: a glob from the tree's top.
 fn as_glob(path: &str) -> String {
@@ -86,16 +84,31 @@ fn differing(
     Ok(moved)
 }
 
-/// The first of `paths`, the lines of main's list, that names no file
-/// origin's `main` holds in the repository at `repo`.
+/// Whether `line`, one of main's list, lies under the harness's
+/// folder. One that steps up a folder is read as outside it: it
+/// opens on the folder's name and may name any file of the tree.
+fn in_folder(line: &str) -> bool {
+    super::top(line) == super::JUDGED && line.split('/').all(|part| part != "..")
+}
+
+/// A line of `paths`, main's list, that names no file origin's
+/// `main` holds in the repository at `repo`: the first that lies
+/// outside the harness's folder, which may mean any file, or the
+/// first of all where each lies under it. A line under the folder
+/// set above one outside it would else hide that one.
 fn unnamed<'a>(repo: &Path, main: &str, paths: &[&'a str]) -> Result<Option<&'a str>, String> {
+    let mut first = None;
     for path in paths {
-        let held = differing(repo, (NOTHING, main), [as_glob(path)].into_iter())?;
-        if held.is_empty() {
+        let empty = crate::gits::NO_FILE;
+        let held = differing(repo, (empty, main), [as_glob(path)].into_iter())?;
+        if held.is_empty() && !in_folder(path) {
             return Ok(Some(path));
         }
+        if held.is_empty() {
+            first = first.or(Some(*path));
+        }
     }
-    Ok(None)
+    Ok(first)
 }
 
 /// What stands in the way of reading main's list, `what` it was.
@@ -157,7 +170,7 @@ fn judges_moved(repo: &Path, base: &str, main: &str, paths: &[&str]) -> Result<(
     }
 }
 
-/// Whether a pass over `base`, read beside a merged run, was judged
+/// Whether a merged run made with `base`, an older main, was judged
 /// as origin's `main` judges in the repository at `repo`: why not
 /// where main keeps no list, or has moved what it names since.
 pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), String> {
@@ -171,6 +184,92 @@ pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), St
     let judged =
         list_of(repo, main).and_then(|text| judges_moved(repo, base, main, &listed(&text)));
     judged.map_err(|why| why.unwrap_or_else(unlisted))
+}
+
+/// Why main's list can't say whether main moved what its gate
+/// judges by.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unlisted {
+    /// Main keeps no list.
+    Unkept,
+    /// Its list names no path.
+    Pathless,
+    /// This line of its list names no file main holds.
+    Stale(String),
+}
+
+impl Unlisted {
+    /// The word a line of `through.jsonl` keeps for it: each is
+    /// another mend of main's list, so each is counted apart.
+    pub(super) fn word(&self) -> &'static str {
+        match self {
+            Self::Unkept => "met-unkept",
+            Self::Pathless => "met-pathless",
+            Self::Stale(_) => "met-stale",
+        }
+    }
+
+    /// Whether its stale line lies outside the harness's folder, and
+    /// so may mean any file.
+    pub(super) fn astray(&self) -> bool {
+        matches!(self, Self::Stale(line) if !in_folder(line))
+    }
+
+    /// Whether it may hide a judge among `moved`, the files main
+    /// moved: one of them lies under the harness's folder, as each
+    /// line of the list does, or its stale line lies outside it. A
+    /// main that moved a page alone moved no judge such a list could
+    /// name, and one stale line had every head of the harness's
+    /// weighed again at every move of main, the head that mends the
+    /// list among them.
+    pub(super) fn may_hide(&self, moved: &[String]) -> bool {
+        self.astray() || super::asked_of(moved).is_some()
+    }
+
+    /// How a head is told of it.
+    pub(super) fn said(&self) -> String {
+        let untold = "so what its gate judges by, and whether main moved it, can't be told";
+        match self {
+            Self::Unkept => format!("main keeps no {LIST}, {untold}"),
+            Self::Pathless => format!("main's {LIST} names no path, {untold}"),
+            Self::Stale(line) => format!(
+                "main's {LIST} holds the line {}, which names no file main holds, so a \
+                 file its gate judges by may have moved unread",
+                super::super::plainly(line)
+            ),
+        }
+    }
+}
+
+/// The first path origin's main moved, from `at` to `is` in the
+/// repository at `repo`, that the list `is` keeps names, or why that
+/// list can't say: main keeps none, it names no path, or a line of
+/// it names no file main holds. A stacked pass is refused for each
+/// ([`judges_moved`]), and a head that stands by its paths is met
+/// by each where it may hide a judge among what main moved
+/// ([`Unlisted::may_hide`]), since a list that reads nothing would
+/// else pass every judge by unread. The list's own move is asked
+/// beside this by its name (`met.rs`).
+pub(super) fn moved_a_judge(
+    repo: &Path,
+    at: &str,
+    is: &str,
+) -> Result<Result<Option<String>, Unlisted>, String> {
+    let Some(list) = merged::kept_at(repo, is, LIST)? else {
+        return Ok(Err(Unlisted::Unkept));
+    };
+    let text = crate::said_at(repo, &["cat-file", "blob", &list])?;
+    let paths = listed(&text);
+    // Asked of no path, git would name every file main moved.
+    if paths.is_empty() {
+        return Ok(Err(Unlisted::Pathless));
+    }
+    let globs = paths.iter().map(|path| as_glob(path));
+    if let Some(file) = differing(repo, (at, is), globs)?.into_iter().next() {
+        return Ok(Ok(Some(file)));
+    }
+    let stale = unnamed(repo, is, &paths)?;
+    Ok(stale.map_or(Ok(None), |line| Err(Unlisted::Stale(line.to_owned()))))
 }
 
 /// How a pass over `based`, a base whose `harness` main no longer has,
@@ -244,7 +343,7 @@ fn within(repo: &Path, old: &str, new: &str) -> Result<bool, String> {
 
 /// Whether `base` is a commit origin's `main` was at past `fork` in
 /// the repository at `repo`: one of main's own line, by first parents.
-fn on_line(repo: &Path, base: &str, (fork, main): (&str, &str)) -> Result<bool, String> {
+pub(super) fn on_line(repo: &Path, base: &str, (fork, main): (&str, &str)) -> Result<bool, String> {
     let whole = crate::git_at(
         repo,
         &["rev-parse", "--verify", &format!("{base}^{{commit}}")],

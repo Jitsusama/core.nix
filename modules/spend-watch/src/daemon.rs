@@ -1,15 +1,17 @@
 //! The daemon: one per account, held by a lock on its state directory. It
-//! reads pi's logs as they grow, told by inotify, and the harness's runs
-//! and quests every few minutes; it runs each feed, hands its records to
-//! the history and restarts it when it stops; and after anything new, at
-//! most every thirty seconds and at least every five minutes, it works
-//! out how things stand, settles its findings, writes the shell's files
-//! and gives notices. A heartbeat thirty seconds after the status was
-//! last written says it still runs, between passes and inside one, as
-//! it begins and as a step of it ends (`beats`). A socket in the
-//! runtime directory answers `refresh`, and tells the shell the
-//! collection as it changes (`interface`), taking its acts on it
-//! (`acts`).
+//! reads the harness's runs and quests every few minutes; it runs each
+//! feed, hands its records to the history and restarts it when it stops;
+//! and five minutes after its last pass ended, whether pi's logs grow or
+//! not, or as soon as its socket is asked to `refresh`, it reads what
+//! pi's logs have grown by, in the folders inotify or its poll said
+//! moved, works out how things stand, settles its findings, writes the
+//! shell's files and gives notices. The first pass after a start comes at
+//! once, and a pass that failed is tried again half a minute on. A
+//! heartbeat thirty seconds after the status was last written says it
+//! still runs, between passes and inside one, as it begins and as a step
+//! of it ends (`beats`). A socket in the runtime directory answers
+//! `refresh`, and tells the shell the collection as it changes
+//! (`interface`), taking its acts on it (`acts`).
 
 use crate::acts::{self, Act, Doer};
 use crate::config::{Config, FeedConfig};
@@ -35,6 +37,13 @@ use std::time::{Duration, Instant};
 mod beats;
 use beats::{Beat, Lapse, said_again, until_next};
 
+#[path = "daemon_pace.rs"]
+mod pace;
+
+#[cfg(target_os = "linux")]
+#[path = "daemon_folders.rs"]
+mod folders;
+
 /// What wakes the loop.
 enum Wake {
     Line(String, String),
@@ -48,27 +57,37 @@ enum Wake {
     Tick,
 }
 
-/// The fewest seconds between passes, while things keep changing.
-const BUSY: Duration = Duration::from_secs(30);
-/// How many times as long as a pass took the next one waits, at the
-/// least. A pass reads its hours from the history, and once the machine has
-/// dropped them from memory, as it did within 30 seconds on 24 November,
-/// each pass reads them from the disk again: about 60 MB, in passes of 8 to
-/// 40 seconds 30 seconds apart, reading 1.3 to 3.6 MB a second. Waiting four times as
-/// long keeps the daemon reading for a fifth of the time while a pass takes
-/// 7.5 to 30 seconds, and a quicker pass keeps the 30 seconds.
-const PACE: u32 = 4;
-/// The most a pass waits while things keep changing, however slow the last
-/// was. Warnings are told only in a pass, so this bounds how late one comes
-/// once a pass ends. `budgets.json` is stamped as a pass starts, so before
-/// the next replaces it, it ages by both passes and the wait between: for
-/// passes up to this long, inside the `FAILING` the command line trusts it
-/// for while the daemon listens.
-const BUSIEST: Duration = Duration::from_secs(120);
-/// The most, while nothing does: the clocks and the day move regardless.
-const IDLE: Duration = Duration::from_secs(300);
+/// How long after a pass ends the next is due, whether pi's logs grow or
+/// not: the clocks and the day move regardless, and a pass makes its
+/// whole picture again however little moved. While the logs grew a pass
+/// once came four times the last one's length after it, 30 seconds at the
+/// least, and with some ninety sessions writing they always grow: on 16
+/// December a laptop's watch used 128.1 s of processor time in the 2,729 s
+/// since its start, 4.7% of a core, and in one minute read 128 MB of its
+/// own history. Warnings are told only in a pass, so they, and the figures
+/// the shell draws, come up to this and a pass's length late.
+const BETWEEN: Duration = Duration::from_secs(300);
+/// How long a pass is given: one that takes longer is said in the journal.
+/// `budgets.json` is stamped as a pass starts, so before the next replaces
+/// it, it ages by both passes and the wait between: nine minutes for
+/// passes this long, inside the `FAILING` the command line trusts it for
+/// while the daemon listens. With a minute to spare for the loop's own
+/// work between passes, it stays inside for passes up to two and a half
+/// minutes.
+const SLOW: Duration = Duration::from_secs(120);
+/// How long after a pass that failed the next is due. A pass that worked
+/// leaves `budgets.json` to last a whole wait and the pass after it; one
+/// that fails may replace nothing, and tried again only `BETWEEN` later
+/// would leave the file past `FAILING`, where every session that asks
+/// for the budgets makes a pass of its own over the whole history. Tried
+/// again this soon, one failed pass is outlasted for passes up to a
+/// minute and a half, with the same minute to spare. It is the least
+/// wait a pass had while pi's logs grew.
+const RETRY: Duration = Duration::from_secs(30);
 const HEARTBEAT: Duration = Duration::from_secs(30);
-/// Activity in pi's logs within this long counts as working.
+/// Activity in pi's logs within this long counts as working. Only a pass
+/// reads the logs, so the pace a feed is told follows pi by up to
+/// `BETWEEN` and a pass.
 const ACTIVE: f64 = 600.0;
 const HARNESS: Duration = Duration::from_secs(300);
 /// How long a refresh waits for each feed to say something back.
@@ -362,7 +381,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
         std::thread::spawn(move || poll(&config, &wake));
         return None;
     }
-    let roots: Vec<PathBuf> = std::iter::once(config.sessions.clone())
+    let roots = std::iter::once(config.sessions.clone())
         .chain(config.machines.iter().map(|machine| {
             // Unmade, it's found by the passes as it appears, a little
             // later than a watch would.
@@ -370,6 +389,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
             machine.sessions.clone()
         }))
         .collect();
+    let mut projects = folders::Projects::under(roots);
     let watches = match inotify::init(CreateFlags::CLOEXEC) {
         Ok(fd) => Some(Watches::new(fd)),
         Err(error) => {
@@ -378,7 +398,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
         }
     };
     if let Some(watches) = &watches {
-        watches.follow(projects(&roots));
+        watches.follow(projects.all());
     }
     // A sessions folder that couldn't be watched: polling notices its
     // logs, and the passes are handed no watch to feed.
@@ -396,7 +416,7 @@ fn watch(config: Config, wake: Sender<Wake>) -> Option<Arc<Watches>> {
                 shared.give_up();
                 return poll(&config, &wake);
             };
-            shared.follow(projects(&roots));
+            projects.heard(&touched, &shared);
             if wake.send(Wake::Touched(touched)).is_err() {
                 return;
             }
@@ -415,25 +435,6 @@ fn private_folder(path: &Path) -> std::io::Result<()> {
         .recursive(true)
         .mode(0o700)
         .create(path)
-}
-
-/// The roots and each project folder in them, looked at again after each
-/// batch heard, so a new project's first log is read at once.
-#[cfg(target_os = "linux")]
-fn projects(roots: &[PathBuf]) -> Vec<PathBuf> {
-    roots
-        .iter()
-        .flat_map(|root| {
-            std::iter::once(root.clone()).chain(
-                std::fs::read_dir(root)
-                    .into_iter()
-                    .flatten()
-                    .flatten()
-                    .map(|entry| entry.path())
-                    .filter(|path| path.is_dir()),
-            )
-        })
-        .collect()
 }
 
 /// What the watch has heard since it last asked: each watched folder
@@ -569,22 +570,16 @@ pub fn ask(socket: &Path, what: &str) -> Result<String, String> {
     Ok(said.trim().to_owned())
 }
 
-/// Reads the harness's runs and quests into the history.
-pub fn harness(history: &History, config: &Config) {
-    match crate::runs::read(&config.runs) {
-        Ok(runs) => {
-            // Brought up to date in one transaction, so a report never
-            // sees them half changed.
-            if let Err(error) = history.within(|| crate::runs::store(history, &runs)) {
-                eprintln!("keeping runs: {error}");
-            }
-        }
-        Err(error) => eprintln!("reading runs: {error}"),
+/// Reads the harness's runs and quests into the history: the runs only
+/// where `runs` finds they moved since it last brought them.
+pub fn harness(history: &History, config: &Config, runs: &mut crate::runs::Kept) {
+    if let Err(error) = runs.bring(history, &config.runs) {
+        eprintln!("{error}");
     }
     match crate::quests::read(&config.quests) {
         Ok(quests) => {
             if let Err(error) = history.within(|| crate::quests::store(history, &quests)) {
-                eprintln!("keeping quests: {error}");
+                eprintln!("keeping hyphae: {error}");
             }
         }
         Err(error) => eprintln!("{error}"),
@@ -1208,7 +1203,8 @@ pub fn run(config: &Config) -> Result<(), String> {
     listen(&config.socket(), wake.clone(), Arc::clone(&hub))?;
     let watches = watch(config.clone(), wake.clone());
     tick(wake.clone());
-    harness(&history, config);
+    let mut runs = crate::runs::Kept::default();
+    harness(&history, config, &mut runs);
     start.ended("setup");
     let journal = |line: &str| eprintln!("{line}");
     let (mut walks, start) = walked(&history, config, watches.as_deref(), start, journal);
@@ -1217,15 +1213,9 @@ pub fn run(config: &Config) -> Result<(), String> {
     let mut desk = Buses::default();
     let mut kept = crate::picture::Kept::default();
     let mut feeds = feeds(config);
-    let mut pace = Pace::Idle;
-    // The first pass is due at once, as though the last were an idle wait
-    // ago. The monotonic clock reaches far enough back that it always is.
-    let mut last_pass = Instant::now()
-        .checked_sub(IDLE)
-        .unwrap_or_else(Instant::now);
+    let (mut pace, mut logs) = (Pace::Idle, pace::Logs::default());
+    let mut next = NextPass::at_once(Instant::now(), time::now());
     let mut last_harness = Instant::now();
-    let mut took = Duration::ZERO;
-    let mut dirty = true;
     let mut refresh = Refresh {
         waiting: Vec::new(),
         owed: Vec::new(),
@@ -1236,17 +1226,13 @@ pub fn run(config: &Config) -> Result<(), String> {
     let mut last_status: Option<(status::Status, Instant, Instant)> = None;
     loop {
         let now = time::now();
-        pace = repace(&history, &mut feeds, pace, now);
+        pace = logs.repace(&history, &mut feeds, pace, now);
         start_due(&history, &mut feeds, &wake, pace);
         if last_harness.elapsed() >= HARNESS {
-            harness(&history, config);
+            harness(&history, config, &mut runs);
             last_harness = Instant::now();
-            dirty = true;
         }
-        let answered = refresh.owed.is_empty() || Instant::now() >= refresh.until;
-        let due = until_pass(dirty, took, last_pass.elapsed()).is_zero()
-            || (!refresh.waiting.is_empty() && answered);
-        if due {
+        if due(&refresh, next.left(Instant::now(), now), Instant::now()) {
             let mut steps = Steps::begun_beating(config, last_status.as_ref(), Mark::now(), lapse);
             let followed = watches.as_deref();
             read_stamped(&history, config, &mut walks, followed, &mut kept, time::now);
@@ -1257,10 +1243,11 @@ pub fn run(config: &Config) -> Result<(), String> {
                 hub: &hub,
             };
             let came = pass(&history, config, told, &mut kept, now, &mut steps);
+            let worked = came.is_ok();
+            logs.passed();
             let opening = ended(came, &mut steps, &mut last_status, &mut start, &mut lapse);
-            last_pass = Instant::now();
-            took = journalled(&steps, opening.as_ref());
-            dirty = false;
+            next = NextPass::after(worked, Instant::now(), time::now());
+            journalled(&steps, opening.as_ref());
             refresh.owed.clear();
             for reply in refresh.waiting.drain(..) {
                 let _ = reply.send("done".into());
@@ -1272,7 +1259,8 @@ pub fn run(config: &Config) -> Result<(), String> {
             *at = Instant::now();
         }
         let owed = until_next(last_status.as_ref(), Instant::now());
-        let timeout = wait_for(&feeds, &refresh, dirty, last_pass, took, owed);
+        let left = next.left(Instant::now(), time::now());
+        let timeout = wait_for(&feeds, &refresh, left, owed);
         let first = match inbox.recv_timeout(timeout) {
             Ok(first) => Some(first),
             Err(mpsc::RecvTimeoutError::Timeout) => None,
@@ -1284,18 +1272,16 @@ pub fn run(config: &Config) -> Result<(), String> {
         let mut arrived: Vec<Wake> = first.into_iter().collect();
         arrived.extend(inbox.try_iter());
         let stored_at = time::now();
-        let began = history.begin().is_ok();
+        let began = arrived.iter().any(Wake::stores) && history.begin().is_ok();
         for wake in arrived {
-            if take(
+            take(
                 wake,
                 &history,
                 &mut feeds,
                 &mut refresh,
                 &mut walks,
                 stored_at,
-            ) {
-                dirty = true;
-            }
+            );
         }
         if began && let Err(error) = history.commit() {
             eprintln!("keeping what the feeds said: {error}");
@@ -1354,27 +1340,6 @@ struct Refresh {
     waiting: Vec<Sender<String>>,
     owed: Vec<String>,
     until: Instant,
-}
-
-/// The pace pi's logs set, working while they moved lately, told to every
-/// feed when it changes.
-fn repace(history: &History, feeds: &mut [Feed], pace: Pace, now: f64) -> Pace {
-    let logs_at: Option<f64> = history
-        .db
-        .query_row("SELECT MAX(at) FROM turns", [], |row| row.get(0))
-        .ok()
-        .flatten();
-    let paced = if logs_at.is_some_and(|at| now - at < ACTIVE) {
-        Pace::Active
-    } else {
-        Pace::Idle
-    };
-    if paced != pace {
-        for feed in feeds {
-            feed.say(&feed::pace_line(paced));
-        }
-    }
-    paced
 }
 
 /// The history, had in this start's turn: its lock waited for and, while
@@ -1446,14 +1411,11 @@ fn ended_by<T>(
     opening
 }
 
-/// How long the pass `steps` followed took, with what `timed` says of it
-/// put in the journal.
-fn journalled(steps: &Steps, start: Option<&Steps>) -> Duration {
-    let (took, line) = timed(steps, start, Instant::now());
-    if let Some(line) = line {
+/// Puts in the journal what `timed` says of the pass `steps` followed.
+fn journalled(steps: &Steps, start: Option<&Steps>) {
+    if let Some(line) = timed(steps, start, Instant::now()) {
         eprintln!("{line}");
     }
-    took
 }
 
 /// A start's walk of every log, as its step `walk`, then what the
@@ -1492,14 +1454,14 @@ fn start_line(start: &Steps) -> String {
     )
 }
 
-/// How long the pass `steps` followed had taken at `now`, and what the
-/// journal is told of it, as `pass_line` says. `start` is what the daemon
+/// What the journal is told of the pass `steps` followed, which ended at
+/// `now`, as `pass_line` says. `start` is what the daemon
 /// did before its first pass, where this is the first to work: how long
 /// ago that began, and what lay between its last step and this pass's
 /// beginning, which is in no step of either: the feeds laid out and
 /// started, the pace read from the history, and every pass that failed
 /// with the wait after it.
-fn timed(steps: &Steps, start: Option<&Steps>, now: Instant) -> (Duration, Option<String>) {
+fn timed(steps: &Steps, start: Option<&Steps>, now: Instant) -> Option<String> {
     let took = now.saturating_duration_since(steps.began.at);
     let first = start.map(|start| {
         let between = Spent {
@@ -1512,17 +1474,17 @@ fn timed(steps: &Steps, start: Option<&Steps>, now: Instant) -> (Duration, Optio
             between.said(),
         )
     });
-    (took, pass_line(took, first, || steps.said(now)))
+    pass_line(took, first, || steps.said(now))
 }
 
 /// What the journal is told of a pass that took `took`, with what each
-/// of its `steps` cost: nothing of most. A pass that ran past the busiest
-/// wait is said, that being the most the pacing promises a warning is
-/// late by. So is the first pass to work after a start, however quick,
-/// `first` being how long after the start began it ended and what lay
-/// between the start's last step and it: until that pass has written the
-/// status a daemon that keeps the history says nothing of itself but
-/// `start_line`. On 12 December three reads of a start at home could
+/// of its `steps` cost: nothing of most. A pass that took longer than
+/// `SLOW` is said, that and the wait before it being what the pacing
+/// gives a warning to come in. So is the first pass to work after a
+/// start, however quick, `first` being how long after the start began it
+/// ended and what lay between the start's last step and it: until that
+/// pass has written the status a daemon that keeps the history says
+/// nothing of itself but `start_line`. On 12 December three reads of a start at home could
 /// say only that its first pass took under two minutes, the journal
 /// holding nothing of it. The time is the daemon's own clock's, which
 /// stands still while the machine sleeps, so a start slept through reads
@@ -1532,7 +1494,7 @@ fn pass_line(
     first: Option<(Duration, String)>,
     steps: impl FnOnce() -> String,
 ) -> Option<String> {
-    let late = took > BUSIEST;
+    let late = took > SLOW;
     let (mut said, before) = match first {
         Some((since, between)) => (
             format!(
@@ -1551,8 +1513,10 @@ fn pass_line(
     if late {
         let _ = write!(
             said,
-            ", past the {} s a busy wait is capped at, so its warnings came late",
-            BUSIEST.as_secs()
+            ", past the {} s a pass is given after the {} s between passes, so its warnings \
+             came late",
+            SLOW.as_secs(),
+            BETWEEN.as_secs()
         );
     }
     let _ = write!(said, ": {before}{}", steps());
@@ -1843,51 +1807,84 @@ fn major_faults(stat: &str) -> Option<u64> {
 /// Where the major faults sit among the fields after a process's name.
 const MAJOR_FAULTS: usize = 9;
 
-/// How long until the next pass is due, `since` the last one ended after
-/// taking `took`: while the logs grow, the busy pace or `PACE` times as
-/// long as it took, at most `BUSIEST`; while they don't, the idle wait.
-/// The loop asks this both to start a pass and to sleep until one, so the
-/// two can't disagree and spin.
-fn until_pass(dirty: bool, took: Duration, since: Duration) -> Duration {
-    let between = if dirty {
-        took.saturating_mul(PACE).clamp(BUSY, BUSIEST)
-    } else {
-        IDLE
-    };
-    between.saturating_sub(since)
+/// When the next pass is due: `wait` after the last one ended, by the
+/// daemon's own clock or by the wall's, whichever says more has gone by.
+/// The daemon's own stands still while the machine sleeps, so by it alone
+/// a laptop woken from a night's sleep would draw last night's figures,
+/// and leave `budgets.json` past `FAILING`, for five minutes more; by the
+/// wall's alone a clock set back would put a pass off.
+#[derive(Clone, Copy)]
+struct NextPass {
+    ended: Instant,
+    wall: f64,
+    wait: Duration,
 }
 
-/// How long to wait for something, but never past when a pass, a feed
-/// or a beat is `owed`, or a refresh has waited long enough.
-fn wait_for(
-    feeds: &[Feed],
-    refresh: &Refresh,
-    dirty: bool,
-    last_pass: Instant,
-    took: Duration,
-    owed: Duration,
-) -> Duration {
-    let until_pass = until_pass(dirty, took, last_pass.elapsed());
+impl NextPass {
+    /// A start has made no pass, and its first is due at once.
+    fn at_once(now: Instant, wall: f64) -> Self {
+        Self {
+            ended: now,
+            wall,
+            wait: Duration::ZERO,
+        }
+    }
+
+    /// The pass after one that ended at `now`, by the wall's clock at
+    /// `wall`: `BETWEEN` on where it `worked`, whatever it took and
+    /// whether pi's logs grow or not, and `RETRY` on where it failed.
+    fn after(worked: bool, now: Instant, wall: f64) -> Self {
+        Self {
+            ended: now,
+            wall,
+            wait: if worked { BETWEEN } else { RETRY },
+        }
+    }
+
+    /// How long until it is due, at `now` and the wall's `wall`. The loop
+    /// asks this both to start a pass and to sleep until one, so the two
+    /// can't disagree and spin.
+    fn left(&self, now: Instant, wall: f64) -> Duration {
+        let own = now.saturating_duration_since(self.ended);
+        let walls = Duration::try_from_secs_f64(wall - self.wall).unwrap_or_default();
+        self.wait.saturating_sub(own.max(walls))
+    }
+}
+
+/// Whether a pass is due with `left` of its wait to go: once that has
+/// run out, or sooner for a `refresh` somebody waits on, once each feed
+/// it asked has said something back or it has waited long enough at `now`.
+/// Nothing else brings one sooner: not pi's logs moving, a feed's record
+/// or the harness's runs and quests read again.
+fn due(refresh: &Refresh, left: Duration, now: Instant) -> bool {
+    let answered = refresh.owed.is_empty() || now >= refresh.until;
+    left.is_zero() || (!refresh.waiting.is_empty() && answered)
+}
+
+/// How long to wait for something, but never past when a pass is due,
+/// `left` from now, a feed may start again, a beat is `owed` or a
+/// refresh has waited long enough.
+fn wait_for(feeds: &[Feed], refresh: &Refresh, left: Duration, owed: Duration) -> Duration {
     let until_feed = feeds
         .iter()
         .filter(|feed| feed.child.is_none())
         .map(|feed| feed.next.saturating_duration_since(Instant::now()))
         .min()
-        .unwrap_or(IDLE);
+        .unwrap_or(BETWEEN);
     let until_answered = if refresh.waiting.is_empty() || refresh.owed.is_empty() {
-        IDLE
+        BETWEEN
     } else {
         refresh.until.saturating_duration_since(Instant::now())
     };
-    until_pass
-        .min(until_feed)
+    left.min(until_feed)
         .min(until_answered)
         .min(owed)
         .max(Duration::from_millis(100))
 }
 
-/// Takes one thing that woke the loop, saying whether it changes what the
-/// next pass shows: a feed's record, or pi's logs moving.
+/// Takes one thing that woke the loop: a feed's record is kept, pi's
+/// logs moving marks the folders the next pass walks again, and an ask
+/// is answered or, a `refresh`, kept for the pass it brings.
 fn take(
     wake: Wake,
     history: &History,
@@ -1895,7 +1892,7 @@ fn take(
     refresh: &mut Refresh,
     walks: &mut Walks,
     stored_at: f64,
-) -> bool {
+) {
     match wake {
         Wake::Line(name, line) => {
             refresh.owed.retain(|owing| *owing != name);
@@ -1904,14 +1901,12 @@ fn take(
                     if let Err(error) = feed::store(history, &name, &record, stored_at) {
                         eprintln!("feed {name}: keeping a record: {error}");
                     }
-                    true
                 }
                 Err(error) => {
                     eprintln!(
                         "feed {name}: {error}: {}",
                         line.chars().take(200).collect::<String>()
                     );
-                    false
                 }
             }
         }
@@ -1920,44 +1915,36 @@ fn take(
                 eprintln!("feed {name} stopped; starting it again in a while");
                 feed.stopped();
             }
-            false
         }
         // Polling can't say where, and walks every folder itself anyway.
-        Wake::Moved => {
-            walks.touched(Path::new("/"));
-            true
-        }
+        Wake::Moved => walks.touched(Path::new("/")),
         #[cfg(target_os = "linux")]
         Wake::Touched(folders) => {
             for folder in &folders {
                 walks.touched(folder);
             }
-            true
         }
-        Wake::Asked(what, reply) => {
-            match what.as_str() {
-                "refresh" => {
-                    // Answered once each running feed has said something
-                    // back, or a little while has passed.
-                    for feed in feeds {
-                        if feed.child.is_some() {
-                            feed.say(&feed::refresh_line());
-                            refresh.owed.push(feed.config.name.clone());
-                        }
+        Wake::Asked(what, reply) => match what.as_str() {
+            "refresh" => {
+                // Answered once each running feed has said something
+                // back, or a little while has passed.
+                for feed in feeds {
+                    if feed.child.is_some() {
+                        feed.say(&feed::refresh_line());
+                        refresh.owed.push(feed.config.name.clone());
                     }
-                    refresh.until = Instant::now() + REFRESH;
-                    refresh.waiting.push(reply);
                 }
-                "ping" => {
-                    let _ = reply.send("here".into());
-                }
-                other => {
-                    let _ = reply.send(format!("not something spend-watch is asked: {other}"));
-                }
+                refresh.until = Instant::now() + REFRESH;
+                refresh.waiting.push(reply);
             }
-            false
-        }
-        Wake::Tick => false,
+            "ping" => {
+                let _ = reply.send("here".into());
+            }
+            other => {
+                let _ = reply.send(format!("not something spend-watch is asked: {other}"));
+            }
+        },
+        Wake::Tick => {}
     }
 }
 
@@ -2223,10 +2210,7 @@ mod tests {
         let pattern = "/r/*/s/*.jsonl";
         let mut walks = Walks::settled_at(pattern, &["/r/a", "/r/b"]);
         let heard = Wake::Touched(vec![PathBuf::from("/r/b/s")]);
-        assert!(
-            take(heard, &history, &mut [], &mut refresh, &mut walks, 0.0),
-            "a heard write didn't mark the logs"
-        );
+        take(heard, &history, &mut [], &mut refresh, &mut walks, 0.0);
         assert_eq!(
             walks.settled_tops(),
             [PathBuf::from("/r/a")],
@@ -2251,16 +2235,13 @@ mod tests {
             until: Instant::now(),
         };
         let mut walks = Walks::settled_at("/r/*/s/*.jsonl", &["/r/a", "/r/b"]);
-        assert!(
-            take(
-                Wake::Moved,
-                &history,
-                &mut [],
-                &mut refresh,
-                &mut walks,
-                0.0
-            ),
-            "a poll's change didn't mark the logs"
+        take(
+            Wake::Moved,
+            &history,
+            &mut [],
+            &mut refresh,
+            &mut walks,
+            0.0,
         );
         assert!(
             walks.settled_tops().is_empty(),
@@ -2375,64 +2356,44 @@ mod tests {
         assert_eq!(heard(&findings, None)[1].severity, Severity::Warning);
     }
 
-    // A quick pass keeps the busy pace, a slow one waits four times as
-    // long as it took, none waits past two minutes while the logs grow,
-    // and a quiet spell waits the idle five whatever the last pass took.
-    #[test]
-    fn a_slow_pass_waits_longer_before_the_next() {
-        let after = |took: f64| until_pass(true, Duration::from_secs_f64(took), Duration::ZERO);
-        assert_eq!(after(0.0), BUSY, "the first pass waited past the busy pace");
-        assert_eq!(after(7.0), BUSY, "a pass under the pace's edge moved it");
-        assert_eq!(
-            after(8.0),
-            Duration::from_secs(32),
-            "a pass over the pace's edge kept the busy pace"
-        );
-        assert_eq!(
-            after(16.0),
-            Duration::from_secs(64),
-            "a slow pass didn't wait four times as long"
-        );
-        assert_eq!(
-            after(29.0),
-            Duration::from_secs(116),
-            "a pass under the cap's edge was capped"
-        );
-        assert_eq!(after(31.0), BUSIEST, "a pass over the cap's edge missed it");
-        assert_eq!(
-            after(600.0),
-            BUSIEST,
-            "a very slow pass waited past the cap"
-        );
-        assert_eq!(
-            until_pass(true, Duration::MAX, Duration::ZERO),
-            BUSIEST,
-            "the longest pass there can be didn't saturate to the cap"
-        );
-        assert_eq!(
-            until_pass(false, Duration::from_secs(600), Duration::ZERO),
-            IDLE,
-            "a quiet spell didn't wait the idle pace"
-        );
-    }
-
     // `budgets.json` is stamped as a pass starts, so it ages by that pass,
-    // the wait and the pass that replaces it. For every pass up to the cap,
-    // busy or quiet, that stays inside the time the command line trusts it,
-    // with a minute to spare for the loop's own work between passes.
+    // the wait and the pass that replaces it. For every pass the journal
+    // doesn't call slow that stays inside the time the command line trusts
+    // it, with a minute to spare for the loop's own work between passes;
+    // and so it does up to two and a half minutes, as `SLOW` says, and no
+    // further. A pass that fails between the two adds itself and the wait
+    // after it, which the file outlasts for passes up to a minute and a
+    // half, as `RETRY` says.
     #[test]
     fn the_budgets_last_from_one_pass_to_the_next() {
         let spare = Duration::from_mins(1);
-        for seconds in 0..=BUSIEST.as_secs() {
-            let took = Duration::from_secs(seconds);
-            for dirty in [true, false] {
-                let oldest = took * 2 + until_pass(dirty, took, Duration::ZERO) + spare;
-                assert!(
-                    oldest.as_secs_f64() <= crate::cli::WRITTEN_LASTS,
-                    "passes of {seconds} s left budgets.json {oldest:?} old, busy: {dirty}"
-                );
-            }
+        let now = Instant::now();
+        let wait = |worked: bool| NextPass::after(worked, now, 0.0).left(now, 0.0);
+        let oldest = |seconds: u64| Duration::from_secs(seconds) * 2 + wait(true) + spare;
+        let lasts = |seconds: u64| oldest(seconds).as_secs_f64() <= crate::cli::WRITTEN_LASTS;
+        let failed = |seconds: u64| oldest(seconds) + Duration::from_secs(seconds) + wait(false);
+        assert!(
+            failed(90).as_secs_f64() <= crate::cli::WRITTEN_LASTS
+                && failed(91).as_secs_f64() > crate::cli::WRITTEN_LASTS,
+            "budgets.json no longer outlasts one failed pass for passes up to a minute and a \
+             half and no longer: passes of 90 s leave it {:?} old and of 91 s {:?}",
+            failed(90),
+            failed(91)
+        );
+        for seconds in 0..=SLOW.as_secs() {
+            assert!(
+                lasts(seconds),
+                "passes of {seconds} s left budgets.json {:?} old",
+                oldest(seconds)
+            );
         }
+        assert!(
+            lasts(150) && !lasts(151),
+            "budgets.json no longer lasts for passes up to two and a half minutes and no \
+             longer: passes of 150 s leave it {:?} old and of 151 s {:?}",
+            oldest(150),
+            oldest(151)
+        );
     }
 
     // A watch starting while a reader holds the history's lock, as one

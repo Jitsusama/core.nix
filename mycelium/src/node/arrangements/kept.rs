@@ -29,6 +29,13 @@
 //! the machine that told it, in the file as in memory, and is handed
 //! to no link: a node tells the machines it reaches only what was
 //! made at it, an ended one as any ([`Arrangements::telling`]).
+//!
+//! What root's list declares is kept as made here as the node starts
+//! ([`Arrangements::declaring`]), over nothing a press made.
+//!
+//! The realm's bearing is kept beside them ([`bearing::Kept`]) and
+//! told with them, whoever laid it, since the links that tell a
+//! machine what was arranged are the ones that tell it the bearing.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -40,9 +47,11 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 use tokio::sync::watch;
 
+mod declares;
 mod started;
 
 use super::super::own_file;
+use super::bearing;
 use crate::daemon;
 use crate::record::arrangement::{Arrangement, Key, State};
 
@@ -108,7 +117,7 @@ impl std::fmt::Display for Unkept {
 }
 
 /// What is handed every arrangement made here that the node keeps,
-/// as a file lays each out.
+/// as a file lays each out, and after them the bearing it keeps.
 type Tell = Box<dyn Fn(Arc<Vec<Value>>) + Send + Sync>;
 
 /// How a refusal names the file a node keeps its arrangements in.
@@ -139,6 +148,10 @@ pub struct Arrangements {
     /// here that is kept each time those change: none where the node
     /// keeps no link.
     tell: Option<Tell>,
+    /// The realm's bearing, kept in a file of its own beside this
+    /// one's. Locked only by what holds no lock on `held`, or after
+    /// it.
+    bearing: bearing::Kept,
 }
 
 impl Arrangements {
@@ -146,7 +159,10 @@ impl Arrangements {
     /// [`Arrangements::at`] reads it: one realm's node never reads
     /// another's.
     pub fn beside(file: &Path, realm: &str) -> Self {
-        Self::at(file.with_file_name(format!("arrangements-{realm}.json")))
+        Self {
+            bearing: bearing::Kept::beside(file, realm),
+            ..Self::at(file.with_file_name(format!("arrangements-{realm}.json")))
+        }
     }
 
     /// What `file` says was arranged, nothing where it doesn't exist
@@ -154,6 +170,8 @@ impl Arrangements {
     /// opened, or moved aside, is left where it is and never written,
     /// and every arrangement is then refused. An entry that reads as no
     /// arrangement is left out by itself, the log saying how many were.
+    /// No bearing is kept beside a file named whole
+    /// ([`bearing::Kept::nowhere`]).
     pub fn at(file: PathBuf) -> Self {
         let (said, keeps) = own_file::read::<Box<RawValue>>(&file, &WORDS);
         let (held, left) = started::read(&file, &said);
@@ -164,18 +182,44 @@ impl Arrangements {
             held: Mutex::new(held),
             said: watch::Sender::new(0),
             tell: None,
+            bearing: bearing::Kept::nowhere(),
         }
     }
 
+    /// The realm's bearing as this node keeps it.
+    pub fn bearing(&self) -> &bearing::Kept {
+        &self.bearing
+    }
+
+    /// Hands what tells the node's links what they tell again, once
+    /// the bearing kept is another: under the lock on what is held,
+    /// so the latest handed is the latest kept.
+    pub fn bearing_moved(&self) {
+        let held = self.lock();
+        if let Some(tell) = &self.tell {
+            tell(self.handed(&held));
+        }
+    }
+
+    /// What the node's links tell the machines they reach: each
+    /// arrangement of `held` made at this node, ended ones among them,
+    /// as the file lays one out, in the order of its key, and after
+    /// them the bearing kept, whoever laid it.
+    fn handed(&self, held: &BTreeMap<Key, Arrangement>) -> Arc<Vec<Value>> {
+        let made = here(held).filter_map(|one| serde_json::to_value(one).ok());
+        Arc::new(made.chain(self.bearing.told()).collect())
+    }
+
     /// These arrangements with `tell` handed every one made here that
-    /// is kept, ended ones among them, at once and again each time
-    /// those change, in the order kept: how the node's links learn
+    /// is kept, ended ones among them, and the bearing kept, at once
+    /// and again each time those change, in the order kept: how the
+    /// node's links learn
     /// what to tell the machines they reach. One a link brought is
     /// handed to nobody, and keeping one hands on nothing unless it
     /// takes the place of one made here.
     #[must_use]
     pub fn telling(mut self, tell: impl Fn(Arc<Vec<Value>>) + Send + Sync + 'static) -> Self {
-        tell(made_here(&self.lock()));
+        tell(self.handed(&self.lock()));
         self.tell = Some(Box::new(tell));
         self
     }
@@ -296,7 +340,7 @@ impl Arrangements {
         *held = next;
         if moved && let Some(tell) = &self.tell {
             // Handed under the lock, as a bidding is: the latest handed is the latest kept.
-            tell(made_here(&held));
+            tell(self.handed(&held));
         }
         drop(held);
         self.said.send_modify(|said| *said += 1);
@@ -371,13 +415,6 @@ impl Arrangements {
 /// key: none a link brought.
 fn here(held: &BTreeMap<Key, Arrangement>) -> impl Iterator<Item = &Arrangement> {
     held.values().filter(|one| one.from.is_none())
-}
-
-/// Each arrangement of `held` made at this node, ended ones among
-/// them, as the file lays one out, in the order of its key.
-fn made_here(held: &BTreeMap<Key, Arrangement>) -> Arc<Vec<Value>> {
-    let made = here(held).filter_map(|one| serde_json::to_value(one).ok());
-    Arc::new(made.collect())
 }
 
 /// The key of the arrangement in `kept` that ended longest ago, the

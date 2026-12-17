@@ -1,10 +1,12 @@
 import { execFile } from "node:child_process";
 import {
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	realpathSync,
 	rmSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -140,12 +142,47 @@ describe("tree-adopt", () => {
 		// takes it, the machine by name, and what the quest's carry needs.
 		const here = thisMachine();
 		expect(adopted.message).toBe(
-			`Adopted tree at ${realpathSync(wt)}; it will not be auto-pruned. Adopting wrote no tree record, and a session's carry takes a tree only by one: unless a tree record on ${here} names this session on it, count on it staying on ${here} when this session is carried to another machine, so push its branch first. What stays goes only with a carry of the whole quest (\`mycelium carry ${state.questId} --to <machine>\`), after the quest's sessions have left ${here}, and only where it is on a branch and has an origin.`,
+			`Adopted tree at ${realpathSync(wt)}; it will not be auto-pruned. Adopting wrote no tree record, and a session's carry takes a tree only by one: unless a tree record on ${here} names this session on it, count on it staying on ${here} when this session is carried to another machine, so push its branch first. What stays goes only with a carry of the whole hypha (\`mycelium carry ${state.questId} --to <machine>\`), after the hypha's sessions have left ${here}, and only where it is on a branch and has an origin.`,
 		);
 		if (!again.ok) throw new Error(again.guidance);
 		expect(again.message, "said at the adoption alone").toBe(
-			`Tree at ${realpathSync(wt)} is already tracked on this quest.`,
+			`Tree at ${realpathSync(wt)} is already tracked on this hypha.`,
 		);
+	});
+
+	// A lane a cell sprouts in another repository begins in a tree its
+	// machine cuts of that repository's checkout, `r-<sprout>/src` on a
+	// branch of the sprout's name, with the repository named beside it.
+	// Its hypha takes that tree as it takes a zone's, at its first write
+	// into it, which adopts by this verb and no force (guard.ts).
+	it("adopts the tree a machine cut of a repository for a sprout, unforced", async () => {
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const created = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "create",
+			title: "Work in Another Repository",
+		});
+		if (!created.ok) throw new Error(created.guidance);
+		const name = "sprout-1796760210339-73680d05";
+		const lane = join(tmpRoot, `r-${name}`);
+		const wt = join(lane, "src");
+		mkdirSync(lane);
+		writeFileSync(join(lane, ".cut-of"), "github.com:owner/skiff\n");
+		await execFileAsync(
+			"git",
+			["worktree", "add", "--no-track", "-b", name, wt],
+			{ cwd: repoRoot },
+		);
+
+		const adopted = await handle(state, fakePi(), fakeCtx(wt), {
+			action: "tree-adopt",
+			cwd: join(wt, "docs"),
+		});
+
+		if (!adopted.ok) throw new Error(adopted.guidance);
+		expect(adopted.details?.tree).toMatchObject({
+			path: realpathSync(wt),
+			origin: "adopted",
+		});
 	});
 
 	it("refuses a path another quest already tracks without force", async () => {

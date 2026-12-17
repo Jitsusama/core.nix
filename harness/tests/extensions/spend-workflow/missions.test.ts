@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	dayCounted,
 	formatMissions,
 	MISSION_WINDOW_MS,
 	type MissionRow,
@@ -74,7 +75,7 @@ const merged = (at: number, title?: string): Omit<Stands, "readAt"> => ({
 	...(title === undefined ? {} : { title }),
 });
 
-/** What the ledger answers each of the three queries with. */
+/** What the ledger answers each of its queries with. */
 interface Spent {
 	readonly here?: Readonly<Record<string, number>>;
 	readonly said?: Readonly<Record<string, number>>;
@@ -82,6 +83,10 @@ interface Spent {
 	readonly saidBy?: Readonly<Record<string, Readonly<Record<string, number>>>>;
 	readonly offers?: Readonly<Record<string, number>>;
 	readonly unnamed?: number;
+	/** Spent in this machine's logs on the day counted. */
+	readonly day?: Readonly<Record<string, number>>;
+	/** Said from other machines of the day counted. */
+	readonly daySaid?: Readonly<Record<string, number>>;
 }
 
 /** A ledger that answers each query by the view it reads. */
@@ -89,6 +94,8 @@ const ledger = (spent: Spent) => async (sql: string) => {
 	const rows = (by: Readonly<Record<string, number>> = {}, column = "cost") =>
 		Object.entries(by).map(([quest, amount]) => ({ quest, [column]: amount }));
 	if (sql.includes("tool_calls")) return rows(spent.offers, "offers");
+	if (sql.includes("WHERE day =")) return rows(spent.daySaid);
+	if (sql.includes("AND timestamp <")) return rows(spent.day);
 	if (sql.includes("spend_elsewhere")) {
 		return [
 			...rows(spent.said),
@@ -217,6 +224,40 @@ describe("a mission's row", () => {
 		]);
 	});
 
+	it("leaves a machine built from another repository out of «live», and names it in the head", async () => {
+		standing(SHIPS, pull(1), merged(NOW - DAY));
+		const other = COMMIT.replace(/^./, (first) => (first === "a" ? "b" : "a"));
+		const oneHolds = async (args: readonly string[]) =>
+			args.some((arg) => arg.endsWith(COMMIT))
+				? gh(args)
+				: JSON.stringify({ message: "Not Found", status: "404" });
+
+		const input = await gatherMissions(
+			ledger({ here: { [SHIPS]: 5 } }),
+			sources({
+				gh: oneHolds,
+				built: [
+					{ machine: "kestrel", commit: COMMIT, since: NOW - 4 * HOUR },
+					{ machine: "tern", commit: other, since: NOW - 4 * HOUR },
+				],
+			}),
+		);
+
+		expect([
+			input.rows.map(read),
+			input.reach,
+			formatMissions(input, 5).split("\n").slice(1, 4),
+		]).toEqual([
+			[{ quest: SHIPS, live: 1, merged: 0, unknown: 0, open: 0, whole: true }],
+			{ read: ["kestrel"], unknown: ["tern"] },
+			[
+				"  live: merged onto trunk no later than the trunk held by kestrel (commit d3049eb4, run since 16 Dec 02:00Z)",
+				"  trunk held: widgets as of 16 Dec 01:00Z; a change in any other repository is not known",
+				"  Reach is read on kestrel; not known on tern.",
+			],
+		]);
+	});
+
 	it("reads from its host a change this machine has not read, and keeps what it said", async () => {
 		const changes = join(dir, "own-changes");
 		keepProposed(changes, SHIPS, [pull(7)]);
@@ -234,6 +275,8 @@ describe("a mission's row", () => {
 							baseRefName: "main",
 							headRefName: "tide",
 							title: "Draw the tide",
+							changedFiles: 1,
+							files: { nodes: [{ path: "sails/tide.txt" }] },
 						},
 					},
 				},
@@ -285,7 +328,7 @@ describe("a mission whose sessions ran on other machines", () => {
 	/** The folder kestrel holds `quest` in. */
 	const held = (quest: string) => questHeld(join(dir, "quests"), quest);
 
-	it("names what they merged there, from the file that machine wrote beside the quest", async () => {
+	it("names what they merged there, from the file that machine wrote beside the hypha", async () => {
 		fileFrom(
 			held(AWAY),
 			AWAY,
@@ -375,7 +418,7 @@ describe("a mission whose sessions ran on other machines", () => {
 		]);
 	});
 
-	it("says what this machine keeps beside each quest that spent here, for the others", async () => {
+	it("says what this machine keeps beside each hypha that spent here, for the others", async () => {
 		standing(SHIPS, pull(1), merged(NOW - DAY));
 		const ships = held(SHIPS);
 		const talks = held(TALKS);
@@ -419,6 +462,8 @@ describe("the missions report", () => {
 				here: { [SHIPS]: 900, [MERGES]: 50.5, [TALKS]: 250 },
 				said: { [MERGES]: 1200 },
 				unnamed: 7,
+				day: { [SHIPS]: 100, [MERGES]: 20.5 },
+				daySaid: { [MERGES]: 30 },
 			}),
 			sources({ titleOf: (quest) => (quest === SHIPS ? "Ships" : undefined) }),
 		);
@@ -428,10 +473,12 @@ describe("the missions report", () => {
 				"Missions with spend from 9 Dec 06:00Z to 16 Dec 06:00Z, against what each landed that is live",
 				"  live: merged onto trunk no later than the trunk held by kestrel (commit d3049eb4, run since 16 Dec 02:00Z)",
 				"  trunk held: widgets as of 16 Dec 01:00Z; a change in any other repository is not known",
+				"  Reach is read on kestrel.",
 				"  3 missions spent $2,401: $1,201 in this machine's logs, $1,200 as sessions on other machines said it",
 				"  nothing live: 2 missions, $1,501",
-				"  rows this machine's record is the whole of: 2 of 3, with what each quest's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says",
+				"  rows this machine's record is the whole of: 2 of 3, with what each hypha's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says",
 				"  spend whose session named no mission: $7.00",
+				"  on 15 Dec (UTC): 2 missions spent $151; this machine's record is the whole of 1 of them; nothing live in seven days: 1 of them, $50.50",
 				"",
 				"Nothing live",
 				`  ${MERGES}`,
@@ -446,6 +493,72 @@ describe("the missions report", () => {
 				"      live, merged 15 Dec: «Draw the tide»",
 			].join("\n"),
 		);
+	});
+
+	// On 16 December a change to the harness alone ran in every session
+	// on the laptop, and its mission's row read «merged, not live».
+	it("reads a change to the harness alone as live once a living session runs it, and says which code", async () => {
+		const code = "2222222222222222222222222222222222222222";
+		standing(SHIPS, pull(1), {
+			...merged(NOW - 2 * HOUR, "Draw the tide"),
+			moves: "code",
+		});
+		standing(MERGES, pull(2), {
+			...merged(NOW - 2 * HOUR, "Count the gulls"),
+			moves: "system",
+		});
+		const held = async (args: readonly string[]) =>
+			args.some((arg) => arg.endsWith(code))
+				? JSON.stringify({ made: new Date(NOW - HOUR).toISOString() })
+				: gh(args);
+
+		const input = await gatherMissions(
+			ledger({ here: { [SHIPS]: 9, [MERGES]: 5 } }),
+			sources({
+				gh: held,
+				built: [
+					{
+						machine: "kestrel",
+						commit: COMMIT,
+						since: NOW - 4 * HOUR,
+						code: [{ commit: code, loaded: NOW - 30 * 60_000 }],
+					},
+				],
+			}),
+		);
+
+		expect(
+			[input.rows.map(read), formatMissions(input, 12).split("\n").slice(1, 5)],
+			"each mission's row, and what the head says live is held against",
+		).toEqual([
+			[
+				{ quest: SHIPS, live: 1, merged: 0, unknown: 0, open: 0, whole: true },
+				{ quest: MERGES, live: 0, merged: 1, unknown: 0, open: 0, whole: true },
+			],
+			[
+				"  live: merged onto trunk no later than the trunk held by kestrel (commit d3049eb4, run since 16 Dec 02:00Z)",
+				"  trunk held: widgets as of 16 Dec 01:00Z; a change in any other repository is not known",
+				"  harness: a change to the harness alone is live once a living session runs it, on kestrel (commit 22222222, loaded since 16 Dec 05:30Z, widgets as of 16 Dec 05:00Z); one that also moved the system is live when both hold it",
+				"  Reach is read on kestrel.",
+			],
+		]);
+	});
+
+	it("says that no living session says its code, where a change to the harness is held against it", async () => {
+		standing(SHIPS, pull(1), { ...merged(NOW - 2 * HOUR), moves: "code" });
+
+		const input = await gatherMissions(
+			ledger({ here: { [SHIPS]: 9 } }),
+			sources(),
+		);
+
+		expect(
+			[input.rows.map(read), formatMissions(input, 12).split("\n")[3]],
+			"the mission's row, and the head's line of the harness",
+		).toEqual([
+			[{ quest: SHIPS, live: 0, merged: 0, unknown: 1, open: 0, whole: true }],
+			"  harness: no living session on those machines says the code it runs, so whether a change to the harness is live is not known",
+		]);
 	});
 
 	it("shows as many rows as asked and says how many are left", async () => {
@@ -465,17 +578,57 @@ describe("the missions report", () => {
 		standing(SHIPS, pull(1), merged(NOW - DAY));
 
 		const input = await gatherMissions(
-			ledger({ here: { [SHIPS]: 10, [TALKS]: 30 }, said: { [TALKS]: 5 } }),
+			ledger({
+				here: { [SHIPS]: 10, [TALKS]: 30 },
+				said: { [TALKS]: 5 },
+				day: { [SHIPS]: 4, [TALKS]: 5 },
+				daySaid: { [TALKS]: 1 },
+			}),
 			sources(),
 		);
 
-		expect(missionsCounted(input.rows)).toEqual({
+		expect(missionsCounted(input.rows, NOW)).toEqual({
 			missions: 2,
 			here: 40,
 			said: 5,
 			nothingLive: { missions: 1, spent: 35 },
 			whole: 1,
+			day: {
+				on: "2026-12-15",
+				missions: 2,
+				spent: 10,
+				whole: 1,
+				nothingLive: { missions: 1, spent: 6 },
+			},
 		});
+	});
+
+	it("counts the whole UTC day before the reading, and says so where no mission spent on it", async () => {
+		const asked: string[] = [];
+		const spent = ledger({ here: { [SHIPS]: 10 } });
+
+		const input = await gatherMissions(async (sql) => {
+			asked.push(sql);
+			return spent(sql);
+		}, sources());
+		const bounds = dayCounted(NOW);
+
+		expect([
+			[bounds.from, bounds.to].map((at) => new Date(at).toISOString()),
+			dayCounted(bounds.to - 1),
+			asked.some(
+				(sql) =>
+					sql.includes("AND timestamp <") &&
+					sql.includes(String(bounds.from)) &&
+					sql.includes(String(bounds.to)),
+			),
+			formatMissions(input, 0).split("\n").at(-3),
+		]).toEqual([
+			["2026-12-15T00:00:00.000Z", "2026-12-16T00:00:00.000Z"],
+			{ from: bounds.from - DAY, to: bounds.from },
+			true,
+			"  on 15 Dec (UTC): no mission spent",
+		]);
 	});
 });
 

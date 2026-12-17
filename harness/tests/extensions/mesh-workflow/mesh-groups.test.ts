@@ -475,12 +475,7 @@ describe("groups", () => {
 			"---\nid: QEST-20261021-5GV2AH\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\norchestrator: true\n---\n# QEST-20261021-5GV2AH\n",
 		);
 		const presences = createPresences(join(fixture.paths.mesh, "presence"));
-		const publish = (
-			session: string,
-			address: string,
-			busy: boolean,
-			orchestratedBy?: string,
-		) =>
+		const publish = (session: string, address: string, busy: boolean) =>
 			presences.publish({
 				session,
 				addresses: [address],
@@ -488,13 +483,11 @@ describe("groups", () => {
 				worksOn: "",
 				owns: [],
 				busy,
-				...(orchestratedBy ? { orchestratedBy } : {}),
 				at: new Date().toISOString(),
 			});
 		publish("session-i", "Q1IDLE", false);
 		publish("session-b", "Q2BUSY", true);
 		publish("session-o", "5GV2AH", false);
-		publish("session-l", "Q3LEDX", false, "7M6JKG");
 		const { tools } = await startSession();
 		const idle = "is idle, and an fyi starts no turn";
 
@@ -504,15 +497,13 @@ describe("groups", () => {
 		expect(await send(tools, "Q1IDLE", "finding", "Broken.")).toContain(
 			"Q1IDLE is idle, and a finding starts no turn",
 		);
-		expect(await send(tools, "Q3LEDX", "fyi", "Go on.")).toContain(
-			"Q3LEDX is idle, and an fyi starts no turn, so it reads this only when something else starts its next. Send a question if it should act on it now.",
-		);
 		expect(await send(tools, "Q1IDLE", "question", "Which?")).not.toContain(
 			"starts no turn",
 		);
 		expect(await send(tools, "Q2BUSY", "fyi", "Merged.")).not.toContain(idle);
-		// The orchestrator above this peer acts on what it sends, idle or not.
-		expect(await send(tools, "5GV2AH", "fyi", "Landed.")).not.toContain(idle);
+		// A session on a hypha above still marked an orchestrator is a peer
+		// as any other: idle, it takes no turn for what this one sends.
+		expect(await send(tools, "5GV2AH", "fyi", "Landed.")).toContain(idle);
 		// An answer to the peer's own question starts its turn, however sent.
 		const asked = fromElsewhere({
 			from: "Q1IDLE",
@@ -600,8 +591,8 @@ describe("groups", () => {
 		const text = listed?.content[0]?.text ?? "";
 		const lines = text.split("\nPeers:\n")[1]?.split("\n") ?? [];
 		expect([...lines].sort()).toEqual([
-			"JOINER, quest QEST-20261021-OTHER1, idle: something else",
-			"OWNERQ, quest QEST-20261021-OWNERQ, idle: the carry",
+			"JOINER, hypha QEST-20261021-OTHER1, idle: something else",
+			"OWNERQ, hypha QEST-20261021-OWNERQ, idle: the carry",
 		]);
 	});
 
@@ -1581,7 +1572,7 @@ describe("what a listing is handed", () => {
 		);
 
 		expect(text).toBe(
-			"\nPeers:\nPLANNR, idle: a bid\nQUESTR, quest QEST-20261021-AAAAAA, idle: a bid",
+			"\nPeers:\nPLANNR, idle: a bid\nQUESTR, hypha QEST-20261021-AAAAAA, idle: a bid",
 		);
 	});
 

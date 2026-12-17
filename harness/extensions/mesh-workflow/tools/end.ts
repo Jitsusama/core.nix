@@ -20,16 +20,19 @@ import {
 	endConversation,
 } from "../../../lib/core/session/owner.ts";
 import { tickedStanding } from "../../../lib/internal/process-ticks.ts";
+import { personWroteIn } from "../../../lib/internal/session/person-behind.ts";
 import { OWN_END_OTHERWISE, selfEndTarget } from "../../../lib/mesh/end.ts";
 import { groupNamed } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
+import { holdTold } from "../../../lib/mesh/typed-say.ts";
+import { endingOf } from "./end-own.ts";
 import {
 	carriedOn,
-	endingOf,
 	type OwnEnding,
 	type OwnEndParams,
 	ownEnd,
 } from "./end-self.ts";
+import { typedSayOf } from "./end-typed.ts";
 import { type Answer, answer, type EndProcess, type Local } from "./local.ts";
 
 /**
@@ -43,10 +46,12 @@ export type AfterTurn = (run: () => Promise<unknown>) => void;
 export type EndParams = { readonly peer: string } & OwnEndParams;
 
 /**
- * What a session's own end needs of its pi context: its close, and
- * whether words wait to be read or a line is being typed to it.
+ * What a session's own end needs of its pi context: its close, its
+ * log, and whether words wait to be read or a line is being typed to
+ * it.
  */
 export type OwnContext = Ending & {
+	readonly sessionManager: { getEntries?(): readonly unknown[] };
 	hasPendingMessages?(): boolean;
 	readonly hasUI?: boolean;
 	readonly ui?: { getEditorText?(): string };
@@ -62,6 +67,29 @@ export async function end(
 	const address = home?.startsWith("@") ? home.slice(1) : params.peer.trim();
 	if (!isSelf(at, address)) return answer(notItsOwn(address));
 	return endSelf(at, address, params, afterTurn, ctx);
+}
+
+/** What is said of a session's log that can't be read. */
+const LOG_UNREAD =
+	"this session's log could not be read, which may hold words of theirs";
+
+/**
+ * What the log of the session `ctx` runs says of the person having
+ * written in it, as a clause, read as the seal of a hypha reads it
+ * (quest-workflow's verbs/seal-asked.ts): that they wrote a line of
+ * their own there, one a page said among them, or nothing where they
+ * wrote none. A log that can't
+ * be read may hold their words and is said as that: the doubt falls
+ * to the row laid for their say, never to an end without it.
+ */
+function wroteIn(ctx: OwnContext | undefined): string | undefined {
+	try {
+		const log = ctx?.sessionManager.getEntries?.();
+		if (log === undefined) return LOG_UNREAD;
+		return personWroteIn(log) ? "the person wrote in this session" : undefined;
+	} catch {
+		return LOG_UNREAD;
+	}
 }
 
 /** What a session is told when it asks to end any session but itself. */
@@ -130,6 +158,11 @@ async function endSelf(
 			}
 		});
 	ending.own = await endingOf(at, {
+		wrote: wroteIn(ctx),
+		// Their typed yes is awaited only where a window stands to type it in.
+		...(ctx?.hasUI
+			? { typed: (since: string) => holdTold(typedSayOf(ctx), since) }
+			: {}),
 		close,
 		// A no-op in the close's place takes it back.
 		stay: () => afterTurn(async () => undefined),
@@ -140,7 +173,7 @@ async function endSelf(
 /** mesh_end's words and what it takes, as tools.ts registers them. */
 export const END_TOOL = {
 	description:
-		"End this session by its own address. Any session ends itself with its work unfinished, as when its flow reading says nothing flows to it: nothing is signalled and it closes once the turn ends, but first the person has their say from one row where the work was theirs and is undelivered, and what it holds goes as one question to the cells live on its mission, or to the network as a need where there are none; it ends once one answers, so call it again then. A session whose quest is concluded or retired ends itself without this. On another's address it ends nothing: a session ends only itself, so ask that session by its address to end itself.",
+		"End this session by its own address. Any session ends itself with its work unfinished, as when its flow reading says nothing flows to it: nothing is signalled and it closes once the turn ends, but first the person has their say from one row where the work was theirs and is undelivered, and what it holds goes as one question to the cells live on its mission, or to the network as a need where there are none; it ends once one answers, so call it again then. A session whose hypha is autolysed or regressed ends itself without this. On another's address it ends nothing: a session ends only itself, so ask that session by its address to end itself.",
 	parameters: Type.Object({
 		peer: Type.String({
 			description:

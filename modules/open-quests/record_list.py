@@ -63,10 +63,14 @@ QUEST = re.compile(r"(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}")
 PART = re.compile(r"open-quests-(?:left-|lines-)?[ab]-\d\d+\.json")
 # A cell's address as the node takes one, which it compares without regard to case.
 ADDRESS = re.compile(r"[0-9A-Za-z]{1,32}")
+# A session's id, as open-quests.py passes one on and a node says one of a cell.
+SESSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{3,63}")
 STAMP = "%Y-%m-%dT%H:%MZ"
 # How a node says a cell stands that is up to take a turn: five of the seven words
 # mycelium/src/swarm/standing.rs counts a standing by.
 UP = {"moving", "quiet", "needs-you", "stuck", "paused"}
+# How a node says a cell stands that parked within its reach: an ended session is no cell.
+DORMANT = "dormant"
 FAR = "unreachable"
 HIDDEN = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 SPACE = re.compile(r"\s+")
@@ -95,7 +99,12 @@ class Cell:
     standing: str
     machine: str
     quest: str
+    # Its session's id, by which a hypha's own record names the sessions attached to it.
+    session: str
     up: bool
+    # Whether it parked where its node can wake it: it takes no turn until a message meant
+    # for it comes, so what it leaves open is neither held nor nobody's.
+    dormant: bool
     # Whether its node sees it now, however it stands there.
     reached: bool
 
@@ -233,6 +242,17 @@ def marked(quest: Json) -> str:
     return priority if priority in MARKS else "unmarked"
 
 
+def seated(quest: Json) -> set[str]:
+    """Give the sessions a hypha's own record calls active, as its list names them."""
+    seats = quest.get("seats")
+    named = (
+        [seat.get("id") for seat in seats if isinstance(seat, dict)]
+        if isinstance(seats, list)
+        else []
+    )
+    return {one for one in named if isinstance(one, str) and SESSION.fullmatch(one)}
+
+
 def growth(quest: Json) -> str:
     """Give a hypha's mark as the hypha tool says it, or `unmarked` for one unknown."""
     mark = marked(quest)
@@ -296,6 +316,7 @@ def its_session(line: object) -> TypeIs[Json]:
 def cell(line: Json, now: dt.datetime) -> Cell | None:
     """Read a session's line as a cell, or as nothing where it says no standing."""
     name, standing, quest = line.get("name"), line.get("standing"), line.get("quest")
+    session = line.get("id")
     if not isinstance(standing, str):
         return None
     # A session holds its quest by how it stands alone. Its address and its machine are
@@ -310,7 +331,9 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         standing=plain(standing)[:MOST_OF_A_LINE] + (" and parked" if parked else ""),
         machine=plain(line.get("machine"))[:MOST_OF_A_LINE],
         quest=quest if its_quest(quest) else "",
+        session=session if isinstance(session, str) and SESSION.fullmatch(session) else "",
         up=not parked and (standing in UP or far),
+        dormant=not parked and standing == DORMANT,
         reached=standing != FAR,
     )
 

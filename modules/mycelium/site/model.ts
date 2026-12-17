@@ -19,6 +19,8 @@
 // plans it keeps, which an opened cell says (forage.ts). A network (its
 // `network` kind) is read only for the one an address opens the map on:
 // its name, its title, its cells and the one that leads it (network.ts).
+// A question one cell put to another and still waiting (its `unanswered`
+// kind) is read for who asked, who owes and since when (waits.ts).
 
 import {
   type Fields,
@@ -32,7 +34,9 @@ import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } fr
 import { type Forage, foragesOf } from "./forage.ts";
 import { type Made, madeOf } from "./lineage.ts";
 import { type Look, looksOf } from "./looks.ts";
+import { type Talk, talksOf } from "./talks.ts";
 import { type Network, networksOf } from "./network.ts";
+import { type Wait, waitsOf } from "./waits.ts";
 import type { Builder } from "./words.ts";
 
 /**
@@ -78,6 +82,8 @@ interface Heard {
   readonly forage?: Held | undefined;
   readonly network?: Held | undefined;
   readonly look?: Held | undefined;
+  readonly talks?: Held | undefined;
+  readonly unanswered?: Held | undefined;
 }
 
 /** A receptor feeding a cell: the receptor's address, the cell's, and when it was fed. */
@@ -120,6 +126,10 @@ interface Now {
   readonly networks?: readonly Network[] | null;
   /** Each look that waits on him, under the cell that pointed him at it (looks.ts). */
   readonly looks?: readonly Look[];
+  /** The newest thing he said to each session of this machine, and how it stands (talks.ts). */
+  readonly talks?: readonly Talk[];
+  /** Each question waiting between two cells (waits.ts); none while the node hasn't told them. */
+  readonly waits?: readonly Wait[] | null;
 }
 
 /**
@@ -404,6 +414,8 @@ function nowOf(heard: Heard, at: number): Now {
       .map(({ cell, purpose, documents }) => ({ cell, purpose, documents })),
     networks: networksOf(heard.network),
     looks: looksOf(heard.look, at),
+    talks: talksOf(heard.talks),
+    waits: waitsOf(heard.unanswered),
   };
   // Every field is untyped JSON from the node, and plain keeps its shape.
   return plain(now) as Now;

@@ -12,6 +12,16 @@
  * restarting takes words written before the person left. They answer
  * what the session asked, as a typed line does.
  *
+ * Their words written to an asking that gave way before they arrived
+ * are handed on by the mesh too, saying what became of that asking
+ * (lib/internal/session/askings.ts). Written to the same ask, said
+ * again since, they are a typed line as any. Written to another ask,
+ * or to none, or to what this harness can't read, they answer nothing
+ * the session asks now: no typed line, so they say nothing of where
+ * the person is, and nothing asked of them is taken back. The frame
+ * they come under tells the session what they were written to
+ * (mesh-workflow's steer.ts).
+ *
  * An answer of their own to a look of the session's comes as an
  * extension's message too, and the mesh says that on the bus as
  * well. It answers what the session asked from when it was given, as
@@ -31,6 +41,7 @@ import {
 	PERSON_TALKED,
 	talkedAt,
 } from "../../lib/internal/priority/typed.ts";
+import { earlierIn } from "../../lib/internal/session/askings.ts";
 import type { HereWants } from "./here.ts";
 import type { NoticeKind } from "./notices.ts";
 
@@ -60,14 +71,17 @@ export function hearFromAway(bus: Bus, away: FromAway): () => void {
 		const session = away.session();
 		const at = talkedAt(said);
 		if (!(session && at)) return;
+		const to = typed ? earlierIn(said) : undefined;
+		const answers = to === undefined || to.asking === "again";
 		withSession(sessionKeyOf(session), () => {
-			if (typed) away.typed(at);
+			if (typed && answers) away.typed(at);
 			// Only what their words answered: a notice for a want that
 			// first stood after they were written stays with it.
 			const ended = away.here.wrote(
 				at.getTime(),
 				typed || inOwnWords(said),
 				!typed,
+				to,
 			);
 			away.withdraw(
 				ended.map((kind) => (kind === "question" ? "asked" : "blocked")),

@@ -9,6 +9,7 @@
 //! strictly fenced or whose fence can't be read, and one whose
 //! quest a person took back from the machine it would go to.
 
+use super::super::shown::shares_in;
 use super::super::told_ordered::refuses;
 use super::*;
 
@@ -41,16 +42,6 @@ fn declares(socket: &Path, leaves_by: Option<&str>) {
     }
     fs::write(socket.with_file_name("declared.json"), said.to_string())
         .expect("what skiff declares is written");
-}
-
-/// Where skiff keeps the quests it shares, under `places`.
-fn shares_in(places: &Path) -> Places {
-    Places {
-        quests: places.join("quests"),
-        scratch: places.join("scratch"),
-        home: places.join("home"),
-        state: places.join("state"),
-    }
 }
 
 /// Skiff's node sharing HARBOR's quest from `dir`, HARBOR's session
@@ -484,7 +475,7 @@ async fn no_other_unit_moves_a_session_off_and_none_where_no_unit_is_declared() 
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (socket, places, _held) = skiff_left_by_its_unit(dir.path(), &store, NONE).await;
-    let persons = "this asks from mover.service, an agent's, so it can't carry a quest: only \
+    let persons = "this asks from mover.service, an agent's, so it can't carry a hypha: only \
                    the person's own login does";
     declares(&socket, Some("another.service"));
     let another = asks_carried(&socket, "tern").await;
@@ -545,7 +536,7 @@ async fn the_declared_unit_moves_no_session_onto_its_machine() {
     let answered = tern.client.next().await;
     assert_eq!(
         message(&answered),
-        "this asks from mover.service, an agent's, so it can't carry a quest: only the \
+        "this asks from mover.service, an agent's, so it can't carry a hypha: only the \
          person's own login does",
         "a session on tern is carried onto skiff by no program: {answered}"
     );
@@ -778,9 +769,9 @@ async fn a_carry_off_gives_nothing_again_that_a_person_took_back() {
     let answered = asks_carried(&socket, "tern").await;
     let refused = message(&answered);
     assert!(
-        refused.starts_with(&format!("{QUEST} was taken back from tern here at "))
+        refused.starts_with(&format!("{QUEST} was taken back from tern on skiff at "))
             && refused.ends_with(
-                ", and no person gave it there by hand since, so HARBOR isn't carried there \
+                ", and no person gave it back by hand since, so HARBOR isn't carried to tern \
                  at a program's asking"
             ),
         "what a person took back stays back: {answered}"

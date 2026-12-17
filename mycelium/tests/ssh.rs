@@ -34,14 +34,20 @@ fn the_acts_a_pinned_key_reaches_are_listed_a_line_each() {
     assert!(listed.status.success(), "it lists: {listed:?}");
     let lines: Vec<&str> = said.lines().collect();
     assert_eq!(
-        lines[..4],
+        lines[..5],
         [
             "ask link",
             "ask attach",
             "ask attach-hosted",
-            "ask attach-on"
+            "ask attach-on",
+            "ask bulk"
         ],
         "the asks first: {said}"
+    );
+    assert_eq!(
+        lines[5..8],
+        ["bulk part", "bulk chunk", "bulk fetch"],
+        "then what a key says on a bulk stream: {said}"
     );
     assert!(
         lines.contains(&"frame Run") && lines.contains(&"share Piece"),
@@ -78,7 +84,8 @@ fn a_key_asking_anything_but_a_link_or_an_attach_is_refused_and_kept() {
     assert!(!refused.status.success(), "it is refused");
     assert_eq!(
         String::from_utf8_lossy(&refused.stderr),
-        "mycelium: \"sh -c id\" isn't a link or an attach, all a link key may ask\n",
+        "mycelium: \"sh -c id\" isn't a link, an attach or a bulk stream, all a link key may \
+         ask\n",
         "saying why, to the one who asked"
     );
     let kept = std::fs::read_to_string(dir.path().join("refused-keys.jsonl"))

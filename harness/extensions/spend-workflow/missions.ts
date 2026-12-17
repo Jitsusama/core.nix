@@ -32,9 +32,20 @@
  * gone wrote no file, so its missions stay in part. And live is a
  * merge held by the commit a machine is built from: a change in a
  * repository no machine here is built from stays not known, never
- * not live.
+ * not live. A machine whose build could not be held against any
+ * landing is left out of «live», and the head names it in the words a
+ * session's own reading does (lib/mesh/looks/reach-read.ts), so
+ * «live» is never read as true of it.
+ *
+ * One line of the head is the day's count, of the whole UTC day before
+ * the reading: of the missions that spent on it, how many rows this
+ * machine's record is the whole of, and what those with nothing live
+ * in the window spent on it. It is what is read each day to tell
+ * whether the rows are becoming readable and the spend on nothing
+ * live is falling; the window's own figures move too slowly to say.
  */
 
+import { isCodeGround } from "../../lib/mesh/looks/grounds.ts";
 import {
 	type OwnChange,
 	repositoryOf,
@@ -44,6 +55,11 @@ import {
 	landingsReached,
 	type TrunkHeld,
 } from "../../lib/mesh/looks/reach.ts";
+import {
+	type CodeHeld,
+	type ReachRead,
+	reachReadSaid,
+} from "../../lib/mesh/looks/reach-read.ts";
 
 /** How long the window a row counts runs. */
 export const MISSION_WINDOW_MS = 7 * 24 * 60 * 60_000;
@@ -69,6 +85,28 @@ export interface MissionSpend {
 	readonly saidBy: readonly string[];
 	/** How many times its sessions called the proposing tool in logs here. */
 	readonly offers: number;
+	/** Dollars of it, here and said, spent on the day counted ({@link dayCounted}). */
+	readonly day: number;
+}
+
+/**
+ * The day a reading at `now` counts: the whole UTC day before the one
+ * `now` falls on, from its first moment up to the next day's.
+ */
+export function dayCounted(now: number): {
+	readonly from: number;
+	readonly to: number;
+} {
+	const at = new Date(now);
+	const [year, month, date] = [
+		at.getUTCFullYear(),
+		at.getUTCMonth(),
+		at.getUTCDate(),
+	];
+	return {
+		from: Date.UTC(year, month, date - 1),
+		to: Date.UTC(year, month, date),
+	};
 }
 
 /** What a machine can read of the changes a quest proposed. */
@@ -106,6 +144,8 @@ export interface MissionRow {
 	readonly title?: string;
 	readonly here: number;
 	readonly said: number;
+	/** Dollars of them spent on the day counted ({@link dayCounted}). */
+	readonly day: number;
 	/** Landings in the window that a machine the person works at holds. */
 	readonly live: readonly Delivered[];
 	/** Landings in the window known to be merged and no further. */
@@ -148,6 +188,18 @@ export interface MissionsInput {
 	readonly built: readonly BuiltSaid[] | undefined;
 	/** What their builds hold of each repository's trunk. */
 	readonly held: readonly TrunkHeld[];
+	/**
+	 * The machines the landings were held against and those they could
+	 * not be; nothing where there is no landing or no machine.
+	 */
+	readonly reach?: ReachRead;
+	/**
+	 * The harness code each machine's living sessions run, where a
+	 * landing is held against it: empty where no living session says
+	 * any, and left out where no landing is held against the harness's
+	 * code.
+	 */
+	readonly running?: readonly (CodeHeld & { readonly machine: string })[];
 }
 
 /** A landing as a row names it. */
@@ -220,6 +272,7 @@ export function missionRow(
 		...(title === undefined ? {} : { title }),
 		here: spend.here,
 		said: spend.said,
+		day: spend.day,
 		live: of("reached"),
 		merged: of("merged-only"),
 		unknown: of("unknown"),
@@ -253,14 +306,45 @@ export interface MissionsCount {
 	readonly nothingLive: { readonly missions: number; readonly spent: number };
 	/** The rows this machine's record is the whole of. */
 	readonly whole: number;
+	/**
+	 * The day's count: of the missions that spent on the UTC day `on`,
+	 * how many there are, what they spent on it, how many rows this
+	 * machine's record is the whole of, and those with no landing live
+	 * in the window with what they spent on it.
+	 */
+	readonly day: {
+		readonly on: string;
+		readonly missions: number;
+		readonly spent: number;
+		readonly whole: number;
+		readonly nothingLive: {
+			readonly missions: number;
+			readonly spent: number;
+		};
+	};
 }
 
-/** The count of `rows`. */
-export function missionsCounted(rows: readonly MissionRow[]): MissionsCount {
+/** The count of `rows`, read at `now`. */
+export function missionsCounted(
+	rows: readonly MissionRow[],
+	now: number,
+): MissionsCount {
 	const dry = rows.filter((row) => row.live.length === 0);
-	const sum = (of: readonly MissionRow[], key: "here" | "said") =>
+	const sum = (of: readonly MissionRow[], key: "here" | "said" | "day") =>
 		of.reduce((total, row) => total + row[key], 0);
+	const onDay = rows.filter((row) => row.day > 0);
+	const dryOnDay = onDay.filter((row) => row.live.length === 0);
 	return {
+		day: {
+			on: new Date(dayCounted(now).from).toISOString().slice(0, 10),
+			missions: onDay.length,
+			spent: sum(onDay, "day"),
+			whole: onDay.filter((row) => row.whole).length,
+			nothingLive: {
+				missions: dryOnDay.length,
+				spent: sum(dryOnDay, "day"),
+			},
+		},
 		missions: rows.length,
 		here: sum(rows, "here"),
 		said: sum(rows, "said"),
@@ -332,18 +416,54 @@ function heldSaid(input: MissionsInput): string[] {
 			"  no machine says what it is built from, so every landing is not known",
 		];
 	}
-	const machines = input.built.map(
+	// Where every landing is held against the harness's code and no
+	// machine says any, none is read on, and the builds still stand.
+	const read = input.reach?.read.length ? input.reach.read : undefined;
+	const machines = input.built
+		.filter((one) => read === undefined || read.includes(one.machine))
+		.map(
+			(one) =>
+				`${one.machine} (commit ${one.commit.slice(0, 8)}, run since ${minuteOf(one.since)})`,
+		);
+	const points = input.held
+		.filter((one) => !isCodeGround(one.repository))
+		.map(
+			(one) =>
+				`${one.repository.split("/").at(-1)} as of ${minuteOf(one.made)}`,
+		);
+	const reach = reachReadSaid(input.reach, true);
+	return [
+		...(points.length > 0 && machines.length > 0
+			? [
+					`  live: merged onto trunk no later than the trunk held by ${machines.join(" and ")}`,
+					`  trunk held: ${points.join(", ")}; a change in any other repository is not known`,
+				]
+			: [
+					"  the host of no landing here knows the commit a machine is built from, or it couldn't be asked: every landing is not known",
+				]),
+		...runningSaid(input.running),
+		...(reach === "" ? [] : [`  ${reach}`]),
+	];
+}
+
+/**
+ * What a change to the harness is held against, as the head says it:
+ * the code each machine's living sessions run, or that none says
+ * any. Nothing where no landing is held against the harness's code.
+ */
+function runningSaid(running: MissionsInput["running"]): string[] {
+	if (running === undefined) return [];
+	if (running.length === 0) {
+		return [
+			"  harness: no living session on those machines says the code it runs, so whether a change to the harness is live is not known",
+		];
+	}
+	const code = running.map(
 		(one) =>
-			`${one.machine} (commit ${one.commit.slice(0, 8)}, run since ${minuteOf(one.since)})`,
-	);
-	const points = input.held.map(
-		(one) => `${one.repository.split("/").at(-1)} as of ${minuteOf(one.made)}`,
+			`${one.machine} (commit ${one.commit.slice(0, 8)}, loaded since ${minuteOf(one.loaded)}, ${one.repository.split("/").at(-1)} as of ${minuteOf(one.made)})`,
 	);
 	return [
-		`  live: merged onto trunk no later than the trunk held by ${machines.join(" and ")}`,
-		points.length > 0
-			? `  trunk held: ${points.join(", ")}; a change in any other repository is not known`
-			: "  the host of no landing here knows that commit, or it couldn't be asked: every landing is not known",
+		`  harness: a change to the harness alone is live once a living session runs it, on ${code.join(" and ")}; one that also moved the system is live when both hold it`,
 	];
 }
 
@@ -395,17 +515,22 @@ function rowSaid(row: MissionRow): string[] {
  */
 export function formatMissions(input: MissionsInput, limit: number): string {
 	const rows = missionsOrdered(input.rows);
-	const count = missionsCounted(rows);
+	const count = missionsCounted(rows, input.now);
 	const from = input.now - MISSION_WINDOW_MS;
+	const { day } = count;
+	const on = `  on ${dayOf(dayCounted(input.now).from)} (UTC)`;
 	const head = [
 		`Missions with spend from ${minuteOf(from)} to ${minuteOf(input.now)}, against what each landed that is live`,
 		...heldSaid(input),
 		`  ${count.missions} missions spent ${money(count.here + count.said)}: ${money(count.here)} in this machine's logs, ${money(count.said)} as sessions on other machines said it`,
 		`  nothing live: ${count.nothingLive.missions} missions, ${money(count.nothingLive.spent)}`,
-		`  rows this machine's record is the whole of: ${count.whole} of ${count.missions}, with what each quest's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says`,
+		`  rows this machine's record is the whole of: ${count.whole} of ${count.missions}, with what each hypha's other machines wrote beside it; a row «in part» says why, as sessions on a machine that is gone, and may have landed more than it says`,
 		...(input.unnamed > 0
 			? [`  spend whose session named no mission: ${money(input.unnamed)}`]
 			: []),
+		day.missions === 0
+			? `${on}: no mission spent`
+			: `${on}: ${day.missions} missions spent ${money(day.spent)}; this machine's record is the whole of ${day.whole} of them; nothing live in seven days: ${day.nothingLive.missions} of them, ${money(day.nothingLive.spent)}`,
 	];
 	const shown = rows.slice(0, Math.max(0, limit));
 	const dry = shown.filter((row) => row.live.length === 0);

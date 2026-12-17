@@ -140,7 +140,7 @@ describe("the level a pi starts at on a cloud room", () => {
 		);
 		expect(outcome.ok, "it is refused").toBe(false);
 		expect(!outcome.ok && outcome.refusal).toContain(
-			`Nothing was started: ${ROOM} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its quest with need-add.`,
+			`Nothing was started: ${ROOM} is a cloud room, which starts every session at its own fence level and none strict: handed strict, it either ends the session as it begins, though its start still answers as started, or starts it at fence all the same. This one would start strict: it was declared so, or nothing was declared and its spawner is strict. Declare fence: "fence" on the spawn, or on its hypha with need-add.`,
 		);
 		expect(
 			!outcome.ok && outcome.refusal,
@@ -617,7 +617,7 @@ describe("the quest a room's lane is given", () => {
 		expect(seated).toEqual([false]);
 	});
 
-	it("says so when a mycelium from before share --seat gave it to read alone", async () => {
+	it("says so when a mycelium that knows neither word for a session's own share gave it to read alone", async () => {
 		const { start } = room();
 		const outcome = await spawnHeld(
 			lane({ sandbox: "fence" }),
@@ -627,7 +627,7 @@ describe("the quest a room's lane is given", () => {
 			making().make,
 		);
 		expect(outcome.ok && outcome.message).toContain(
-			`Its quest was shared there to read only, since this machine's mycelium has no share --seat, so what the session writes of its record stays on ${ROOM}.`,
+			`Its hypha was shared there to read only, since this machine's mycelium has neither share --for-a-session nor its older --seat, so what the session writes of its record stays on ${ROOM}.`,
 		);
 	});
 
@@ -643,7 +643,7 @@ describe("the quest a room's lane is given", () => {
 			making().make,
 		);
 		expect(asked[0]?.command).toContain(
-			`${FIRST_TEXT_VARIABLE}=Say hello.\n\nYour quest is shared with this room to read only, since the machine that started you has a mycelium from before share --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.`,
+			`${FIRST_TEXT_VARIABLE}=Say hello.\n\nYour hypha is shared with this room to read only, since the machine that started you has a mycelium that knows neither share --for-a-session nor its older --seat. What you write of its record here, a tick or a journal line, stays on this room and reaches no other machine.`,
 		);
 	});
 
@@ -675,7 +675,7 @@ describe("the quest a room's lane is given", () => {
 		).toEqual([]);
 	});
 
-	it("names the bare share to run where a mycelium without --seat couldn't share it at all", async () => {
+	it("names the bare share to run where a mycelium with no word for a session's own couldn't share it at all", async () => {
 		const { start } = room();
 		const unshared = await spawnHeld(
 			lane({ sandbox: "fence" }),
@@ -690,7 +690,7 @@ describe("the quest a room's lane is given", () => {
 		);
 	});
 
-	it("is named with --seat by a plan, and by what a failed share says to run", async () => {
+	it("is named with --for-a-session by a plan, which names the older word beside it, and by what a failed share says to run, which names the older word where that was the one asked", async () => {
 		const { start } = room();
 		const planned = await spawnHeld(
 			lane({ sandbox: "fence", dryRun: true }),
@@ -700,7 +700,7 @@ describe("the quest a room's lane is given", () => {
 			making().make,
 		);
 		expect(planned.ok && planned.message).toContain(
-			`run mycelium share ${QUEST} --to ${ROOM} --seat, then `,
+			`run mycelium share ${QUEST} --to ${ROOM} --for-a-session (--seat where its mycelium knows only that), then `,
 		);
 		const unshared = await spawnHeld(
 			lane({ sandbox: "fence" }),
@@ -710,6 +710,17 @@ describe("the quest a room's lane is given", () => {
 			making().make,
 		);
 		expect(unshared.ok && unshared.message).toContain(
+			`run mycelium share ${QUEST} --to ${ROOM} --wait --for-a-session to give it one.`,
+		);
+		const older = await spawnHeld(
+			lane({ sandbox: "fence" }),
+			start,
+			sharing({ ok: false, reason: "no link reaches it", word: "--seat" })
+				.share,
+			named(),
+			making().make,
+		);
+		expect(older.ok && older.message).toContain(
 			`run mycelium share ${QUEST} --to ${ROOM} --wait --seat to give it one.`,
 		);
 	});

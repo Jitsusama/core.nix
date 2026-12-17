@@ -10,10 +10,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	absentSaid,
 	followedFor,
 	sentFrom,
 	waitsUntil,
 } from "../../../../lib/internal/carry/crossing.ts";
+import {
+	doneFileOf,
+	handoverOf,
+	readHandover,
+} from "../../../../lib/internal/carry/handover.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
 const made: string[] = [];
@@ -108,6 +114,81 @@ describe("when an arrival gives up on the files its done file names", () => {
 			until: (5 + 4096) * MINUTE,
 			longest: false,
 		});
+	});
+
+	// By its bytes a 448 MiB archive had seven and a half hours, its
+	// session whole beside the done file from the first look.
+	it("gives the archive of a scratch a minute, whatever its size, where it is all that is lacked and no other file was seen to come", () => {
+		const lacked = {
+			start: 0,
+			came: 7 * MINUTE,
+			least: 10 * MINUTE,
+			owed: 448 * MIB,
+			most: 448 * MIB,
+		};
+
+		expect(waitsUntil({ ...lacked, alone: true })).toEqual({
+			until: 8 * MINUTE,
+			longest: false,
+		});
+		expect(waitsUntil({ ...lacked, most: 500 * MIB, alone: false })).toEqual({
+			until: 460 * MINUTE,
+			longest: false,
+		});
+	});
+
+	// A share sends files side by side, so a log seen to come slowly
+	// says its archive is not across a minute later.
+	it("gives that archive twice what its bytes take at the pace the other files were seen to come at, where that is longer", () => {
+		const slow = {
+			start: 0,
+			came: 4 * MINUTE,
+			least: 10 * MINUTE,
+			owed: 100 * MIB,
+			most: 120 * MIB,
+			alone: true,
+		};
+
+		expect(waitsUntil(slow), "20 MiB in four minutes").toEqual({
+			until: 44 * MINUTE,
+			longest: false,
+		});
+		expect(
+			waitsUntil({ ...slow, known: 3 * MINUTE }),
+			"20 MiB in the minute since its done file read",
+		).toEqual({ until: 14 * MINUTE, longest: false });
+		expect(
+			waitsUntil({ ...slow, came: 2000, most: 148 * MIB + 100 * MIB }),
+			"148 MiB in two seconds",
+		).toEqual({ until: 2000 + MINUTE, longest: false });
+		expect(
+			waitsUntil({ ...slow, came: 240 * MINUTE, most: 101 * MIB }),
+			"no longer than its bytes are given at the slowest",
+		).toEqual({ until: 340 * MINUTE, longest: false });
+	});
+
+	it("says of an archive that never came the size its done file gives it, in MiB from one up, or that it gives none", () => {
+		const workspaces = folder(made, "workspaces");
+		const said = (sizes?: Record<string, unknown>) => {
+			done(workspaces, QUEST, sizes);
+			const file = doneFileOf(handoverOf(workspaces, QUEST, HERE), SESSION);
+			const handover = readHandover(file);
+			return handover === undefined ? undefined : absentSaid(handover, LOG);
+		};
+
+		const later = "and where it lands later `pi-carry lays` lays it";
+		expect(said({ [LOG]: 448 * MIB + MIB / 2 })).toBe(
+			`the archive isn't here, 448.5 MiB by its done file, ${later}`,
+		);
+		expect(said({ [LOG]: MIB })).toBe(
+			`the archive isn't here, 1.0 MiB by its done file, ${later}`,
+		);
+		expect(said({ [LOG]: MIB - 1 })).toBe(
+			`the archive isn't here, 1048575 bytes by its done file, ${later}`,
+		);
+		const unsized = `the archive isn't here, of a size its done file doesn't say, ${later}`;
+		expect(said({ [LOG]: "large" })).toBe(unsized);
+		expect(said()).toBe(unsized);
 	});
 });
 

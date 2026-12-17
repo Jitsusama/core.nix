@@ -46,15 +46,25 @@
 //! them from when he wrote them. Where it says the line no more they
 //! go under the header, as an answer to a question does.
 //!
-//! His answer is held in this daemon's memory alone, never in the
-//! file: a program he runs may write there, and an answer read from
-//! it would be handed to a session as his with no press of his. So a
-//! daemon started again holds each ask and no answer, and one he had
-//! answered whose session is still unheard is his to answer again.
-//! That is no silent loss: the file says that he answered and when,
-//! never what, so the ask comes back saying when he answered it, and
-//! the journal says the loss once. A mark laid there by another hand
-//! makes a row say he answered before, and grants nothing.
+//! His answer is never in the file: a program he runs may write
+//! there, and an answer read from it would be handed to a session as
+//! his with no press of his. It is held in this daemon's memory, and
+//! handed at each change to the service manager, sealed, which hands
+//! it back to the daemon it starts next (`owed`): so a start of the
+//! daemon inside his login leaves an ask he answered as it was, off
+//! his list and owed its session. The manager's store ends with his
+//! login. Past a log-out or a reboot the daemon holds each ask and no
+//! answer, and one he had answered whose session is still unheard is
+//! his to answer again. That is no silent loss: the file says that
+//! he answered and when, never what, so the ask comes back saying
+//! when he answered it, and the journal says the loss once. An answer
+//! let go, never given, while its ask stands leaves the same mark and
+//! why (`let_go.rs`), and where he gave it in words the ask bears
+//! them back, from memory alone (`let_words.rs`). A mark laid there
+//! by another hand makes a row say he answered before, and grants
+//! nothing. The page an answer in his words was pressed on is held
+//! with it, in memory and in what the manager is handed, so the
+//! answer is handed as a page's past a start too (`by_page.rs`).
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -68,7 +78,22 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::by_page;
 use crate::clock;
+
+mod ended;
+mod left;
+mod let_by;
+mod let_go;
+mod let_words;
+mod owed;
+mod seen;
+mod unborne;
+mod unreached;
+
+pub use ended::Listed;
+pub use let_go::listed_near;
+pub(crate) use let_go::said_why;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
@@ -77,6 +102,11 @@ pub const FILE: &str = "wants-kept.json";
 /// The key an entry of the file bears where its ask was held through
 /// a park of its session, and no entry else.
 const PARKED: &str = "heldThroughPark";
+
+/// The key an entry of the file bears where its ask was kept for
+/// reach (`Kept::beyond`), and no entry else: that it was, never
+/// what he answered it.
+const BEYOND: &str = "keptForReach";
 
 /// How long an ask whose session was unheard still stands once that
 /// session is heard again without it: a session started again says its
@@ -99,6 +129,11 @@ pub const UNLISTED_AFTER_MS: i64 = 15 * 60_000;
 /// no second try meets the first. Nothing wakes for it: the rows are
 /// made as the node next says its sessions.
 pub const GIVEN_AGAIN_MS: i64 = 5_000;
+
+/// How long an answer the node missed waits before it is handed
+/// again: a machine out of reach stays so for minutes, and each
+/// handing is a thread and five seconds of the node's.
+pub const MISSED_AGAIN_MS: i64 = 60_000;
 
 /// How long after his answer was handed to the node as words it may
 /// be handed again where the node never had it: a minute, so a node
@@ -175,6 +210,12 @@ struct Stood {
     record: Value,
     /// Whether its session was unheard when last weighed.
     unheard: bool,
+    /// Whether it was kept for reach: its session stood in the node's
+    /// listing on a machine out of reach, as he answered it or as it
+    /// was weighed (`Kept::beyond`, kept/unreached.rs), where an ask
+    /// only `unheard` may be one no session says any more. Once so,
+    /// it is so for as long as it is kept.
+    reach: Reach,
     /// Since when its session, unheard before, is heard without it.
     back_at: Option<i64>,
     /// His answer, owed its session or taken for it by the node:
@@ -187,10 +228,18 @@ struct Stood {
     tried_at: Option<i64>,
     /// Whether a line said the node missed it, so it is said once.
     missed: bool,
-    /// When he gave an answer that went with the daemon holding it,
-    /// before its session got it: the ask says so until he answers
-    /// again or it says otherwise.
+    /// When he gave an answer that reached no session: one that went
+    /// with the daemon holding it, or one let go, never given
+    /// (`let_go.rs`). The ask says so until he answers again.
     lost_at: Option<i64>,
+    /// Why that answer was let go, on one line; none for one that
+    /// went with a daemon, and none without `lost_at`.
+    lost_why: Option<String>,
+    /// His own words of that answer, for the ask to lay before him
+    /// again (`let_words.rs`); none where he answered by a choice.
+    lost_words: Option<let_words::Words>,
+    /// How handing his answer again stands.
+    handing: let_go::Handing,
     /// Which way that answer is in the node's hands, how it went not
     /// heard yet.
     out: Out,
@@ -211,11 +260,15 @@ struct Stood {
     askers: Askers,
 }
 
-/// The sessions known to have asked an ask kept. Held in memory
-/// alone, so it is no part of whether two asks kept are the same:
-/// one read from the file is the one that was written.
+/// The sessions known to have asked an ask kept, and when another
+/// than they was found under its address and the person's yes kept
+/// for reach set to wait on that one (kept/unreached.rs's
+/// `awaits_another`, its one writer), and whether the node said it
+/// took that yes, owed again since (`unreached::Went`). Held in
+/// memory alone, so it is no part of whether two asks kept are the
+/// same: one read from the file is the one that was written.
 #[derive(Clone, Debug, Default)]
-struct Askers(Vec<String>);
+struct Askers(Vec<String>, Option<i64>, unreached::Went);
 
 impl PartialEq for Askers {
     fn eq(&self, _: &Self) -> bool {
@@ -234,6 +287,15 @@ enum Listing {
         since: i64,
         long: bool,
     },
+}
+
+/// Whether an ask kept was kept for reach (`Kept::beyond`): marked
+/// so once, or never marked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Reach {
+    #[default]
+    Unmarked,
+    Beyond,
 }
 
 /// How an ask stands by a park of its session: never held through
@@ -276,16 +338,21 @@ pub enum Gave {
     Refused(String),
     /// The node was never handed it, and why.
     Missed(String),
+    /// The node wouldn't hand it on and said nothing of reach, and
+    /// why.
+    Unhanded(String),
 }
 
 /// An answer to hand the node now: the session's address, the ask the
-/// daemon's socket takes of an answer (wants.rs's `answer_of`), and
-/// the record it answers.
+/// daemon's socket takes of an answer (wants.rs's `answer_of`), the
+/// record it answers, and the surface it was pressed on where that
+/// was kept with it (`by_page.rs`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Give {
     pub address: String,
     pub ask: Value,
     pub record: Value,
+    pub surface: Option<&'static str>,
 }
 
 /// The asks kept, each by its session's address and its want's id.
@@ -294,6 +361,15 @@ pub struct Kept {
     asks: Vec<Stood>,
     /// Whether what the file should hold moved since it was written.
     unwritten: bool,
+    /// What the service manager was last handed of his answers, which
+    /// it keeps past a start of the daemon (owed.rs).
+    stored: owed::Store,
+    /// The answers let go since the journal last counted them.
+    gone: let_go::Gone,
+    /// Since when each address reads as ended (ended.rs).
+    ended: ended::Reading,
+    /// His answers the node took as they were steered (left.rs).
+    steered: left::Steered,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -457,7 +533,17 @@ fn raised(record: &Value) -> &Value {
 /// Whether two records of one session are one raising of one ask:
 /// the same id, saying the same, raised the same time.
 fn same(kept: &Value, made: &Value) -> bool {
-    id(kept) == id(made) && kept["sum"] == made["sum"] && raised(kept) == raised(made)
+    id(kept) == id(made) && sums_alike(kept, made) && raised(kept) == raised(made)
+}
+
+/// Whether the record `made` now sums as `kept` did: by the sum it
+/// has, or by the one it says it had (`sumWas`, wants/summed.rs),
+/// which is what was kept of an ask before the daemon summed it
+/// otherwise. Held to the sum it has alone, such an ask read as
+/// worded anew at the update that changed the summing, and an answer
+/// of his still owed it was let go.
+fn sums_alike(kept: &Value, made: &Value) -> bool {
+    kept["sum"] == made["sum"] || (made["sumWas"].is_string() && kept["sum"] == made["sumWas"])
 }
 
 /// Whether two records of one ask show him the same: its kind, its
@@ -507,12 +593,16 @@ impl Stood {
             address,
             record,
             unheard: false,
+            reach: Reach::Unmarked,
             back_at: None,
             answer: None,
             taken: false,
             tried_at: None,
             missed: false,
             lost_at: None,
+            lost_why: None,
+            lost_words: None,
+            handing: let_go::Handing::default(),
             out: Out::No,
             words: 0,
             park: Park::Never,
@@ -537,21 +627,31 @@ impl Stood {
     /// `GIVEN_AGAIN_MS` or the node holds something for its address
     /// that isn't heard of yet (`busy`, which marking this one sets):
     /// as an answer, or, to a line that offers none, as his words
-    /// alone. One whose answer was lost with a daemon says so on,
-    /// having no answer to hand. It is let go instead, with a line,
-    /// where the ask under that id says otherwise now, or shows him
-    /// otherwise than what was kept did (`shows_alike`), his words
-    /// being to the other, and where it is a yes past
-    /// `YES_STANDS_MS`. Where the node took his answer and this is
-    /// another raising, or says otherwise, it is another ask and the
-    /// answer is let go unsaid.
+    /// alone; a minute on where the node missed the last handing
+    /// (`Handing::wait`). One whose answer reached no session says
+    /// so on, having no answer to hand, and says that it changed
+    /// where it says otherwise now. It is let go instead, with a
+    /// line and saying so from then (`let_go`), where the ask under
+    /// that id says otherwise now, or shows him otherwise than what
+    /// was kept did (`shows_alike`), his words being to the other,
+    /// and where it is a yes past `YES_STANDS_MS`. Where the node
+    /// took his answer and this is another raising, or says
+    /// otherwise, it is another ask and the answer is let go unsaid.
+    /// A yes to a gate kept for reach is to the raising his row
+    /// showed him alone: where this is another raising, or goes by
+    /// another id, it is let go with its line (kept/unreached.rs)
+    /// and the gate is asked of him again, saying so.
     fn said_again(&mut self, record: &Value, busy: &mut bool, now_ms: i64) -> Option<String> {
-        let id = id(record);
-        let reworded = self.record["sum"] != record["sum"] || !shows_alike(&self.record, record);
-        if reworded {
-            self.lost_at = None;
+        let reworded = !sums_alike(&self.record, record) || !shows_alike(&self.record, record);
+        if reworded && self.lost_at.is_some() {
+            // He answered what it said before, and nobody got that: it
+            // never stands bare for saying otherwise now.
+            self.lost_why = Some(let_go::REWORDED.to_owned());
         }
         let another = reworded || raised(&self.record) != raised(record);
+        let anew = !reworded && (another || id(&self.record) != id(record));
+        let raised_anew =
+            (anew && self.yes_for_reach()).then(|| self.yes_let_go(unreached::ANEW, now_ms));
         self.record = record.clone();
         self.unheard = false;
         self.back_at = None;
@@ -578,19 +678,21 @@ impl Stood {
         if !self.owed() {
             return None;
         }
+        if raised_anew.is_some() {
+            // The journal's line is the yes kept for reach's own; the
+            // gate says from now that he said yes, and why it asks.
+            let _ = self.let_go(let_go::RAISED_ANEW, now_ms);
+            return raised_anew;
+        }
         let why = if reworded {
-            format!("what it asks under {id} says otherwise now than when he answered")
+            let_go::REWORDED
         } else if self.yes_is_old(now_ms) {
-            format!(
-                "his yes to what it asks under {id} is twelve hours old or more, so it is \
-                 asked of him again"
-            )
+            let_go::OLD_YES
         } else {
             // What the node holds for this address is heard of first, so
             // how one handing went is never read as how another did.
-            let due = self
-                .tried_at
-                .is_none_or(|tried| now_ms - tried >= GIVEN_AGAIN_MS);
+            let wait = self.handing.wait();
+            let due = self.tried_at.is_none_or(|tried| now_ms - tried >= wait);
             if due && !*busy {
                 self.tried_at = Some(now_ms);
                 let alone = self.said_alone().is_some();
@@ -599,13 +701,7 @@ impl Stood {
             }
             return None;
         };
-        self.tried_at = None;
-        self.out = Out::No;
-        self.answer = None;
-        Some(format!(
-            "agents: his answer kept for {} wasn't given: {why}",
-            self.address
-        ))
+        Some(self.let_go(why, now_ms))
     }
 
     /// Takes what its session's `record` says at `now_ms`, for one
@@ -613,31 +709,47 @@ impl Stood {
     /// stands on, with the journal's line where his answer is let go.
     ///
     /// Where the record says its thing beside its first, found under
-    /// its id saying the same, else by what it says (its `sum`), since
-    /// a session moved or started again names what it asks anew, else
+    /// its id saying the same, else by what it says (its `sum`, or the
+    /// one it says it had, `sums_alike`), since a session moved or
+    /// started again names what it asks anew, else
     /// under its id saying otherwise, it is kept as that thing
     /// (`beside_of`) and ends as an answer to a first does
     /// (`said_again`): it stands while an answer of his is owed it,
     /// taken for that raising or lost with a daemon. Where the record
     /// says no such thing, it stands only while his answer is owed,
     /// marked beside (`set_beside`), for when its session says the
-    /// thing again or stands quiet without it (`Kept::heard`).
+    /// thing again or stands quiet without it (`Kept::heard`), and
+    /// one that goes there says so (left.rs). A
+    /// yes to a gate kept for reach is let go there, with its line:
+    /// its session, or another begun under its address, is heard and
+    /// raises that gate no more (`yes_asked_else`), unless the yes
+    /// is with the node, whose word of it is heard first.
     fn said_beside(
         &mut self,
         record: &Value,
         busy: &mut bool,
-        now_ms: i64,
+        (answered, now_ms): (bool, i64),
     ) -> (bool, Option<String>) {
         let things = record["also"].as_array().map_or(&[][..], Vec::as_slice);
-        let alike = |thing: &&Value| thing["sum"] == self.record["sum"];
+        let alike = |thing: &&Value| sums_alike(&self.record, thing);
         let named = things.iter().find(|thing| id(thing) == id(&self.record));
         let found = named
             .filter(alike)
             .or_else(|| things.iter().find(alike))
             .or(named);
         let Some(thing) = found else {
+            if self.yes_for_reach() && !self.with_the_node(now_ms) {
+                return (false, Some(self.yes_asked_else(now_ms)));
+            }
+            if self.seen_owed() {
+                // Its session is heard, by what it asks, and shows the
+                // look no more (kept/seen.rs).
+                return (false, Some(self.seen_let_go()));
+            }
             set_beside(&mut self.record);
-            return (self.owed(), None);
+            let taken = self.taken || answered;
+            let how = if taken { left::TAKEN } else { left::ELSE };
+            return (self.owed(), (!self.owed()).then(|| self.left(how)));
         };
         let line = self.said_again(&beside_of(record, thing), busy, now_ms);
         (self.answer.is_some() || self.lost_at.is_some(), line)
@@ -683,7 +795,7 @@ impl Stood {
             .answer
             .as_ref()
             .and_then(|answer| answer["at"].as_i64());
-        self.record["wants"] == "approval" && at.is_some_and(|at| now_ms - at >= YES_STANDS_MS)
+        self.gate() && at.is_some_and(|at| now_ms - at >= YES_STANDS_MS)
     }
 }
 
@@ -691,8 +803,19 @@ impl Kept {
     /// What `path` keeps, or none where it isn't there, with the
     /// journal's line where a file that is there can't be read, or
     /// holds entries that are no ask, so each says why none stands.
+    /// Each ask is read with the answer of his the service manager
+    /// hands this daemon back for it (owed.rs), as it stood before
+    /// the start.
     #[must_use = "its lines are the journal's"]
     pub fn read(path: &Path) -> (Self, Vec<String>) {
+        let (answers, mut lines) = owed::handed();
+        let (kept, read) = Self::read_with(path, answers.as_ref());
+        lines.extend(read);
+        (kept, lines)
+    }
+
+    /// As `read`, with the `answers` handed back, or none.
+    fn read_with(path: &Path, answers: Option<&Value>) -> (Self, Vec<String>) {
         let file = path.display();
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
@@ -716,10 +839,12 @@ impl Kept {
         let entries = said["asks"].as_array().map_or(&[][..], Vec::as_slice);
         let mut read: Vec<(Stood, bool)> = entries.iter().filter_map(entry).collect();
         let left = entries.len() - read.len();
+        let unmatched = owed::given_back(&mut read, answers);
         // One kept beside a first says only that he answered a thing:
-        // with no such mark, as where the node had taken his answer,
-        // it has nothing to say, and it is served as no ask.
-        read.retain(|(one, _)| !one.beside() || one.lost_at.is_some());
+        // with no such mark and no answer handed back, as where the
+        // node had taken his answer before a log-out, it has nothing
+        // to say, and it is served as no ask.
+        read.retain(|(one, _)| !one.beside() || one.lost_at.is_some() || one.answer.is_some());
         let mut lines: Vec<String> = (left > 0)
             .then(|| {
                 format!(
@@ -744,24 +869,40 @@ impl Kept {
                 quoted(one.record["since"].as_str().unwrap_or(""))
             )
         }));
+        // An answer dropped is still in the manager's hands until the
+        // answers are handed it again, so they are at the next write.
         let kept = Self {
-            unwritten: read.iter().any(|(_, anew)| *anew),
+            unwritten: read.iter().any(|(_, anew)| *anew) || unmatched.is_some(),
             asks: read.into_iter().map(|(one, _)| one).collect(),
+            stored: owed::Store::holding(answers.filter(|_| unmatched.is_none())),
+            gone: let_go::Gone::default(),
+            ended: ended::Reading::default(),
+            steered: left::Steered::default(),
         };
+        lines.extend(unmatched);
         (kept, lines)
     }
 
     /// Writes the asks to `path` whole, renamed into place, where what
-    /// it should hold moved since it was last written.
+    /// it should hold moved since it was last written, his answers
+    /// handed to the service manager first (owed.rs): a daemon stopped
+    /// between the two is handed an answer the file doesn't mark,
+    /// which it takes, and never a mark with no answer behind it.
     ///
     /// # Errors
     ///
-    /// Why the file couldn't be written; it is written again at the
-    /// next move.
+    /// Why the file couldn't be written, or the manager not handed his
+    /// answers; each is done again at the next move.
     pub fn write(&mut self, path: &Path) -> io::Result<()> {
         if !self.unwritten {
             return Ok(());
         }
+        let said = self.answers_said();
+        let stored = self.stored.keep(&said).map_err(|why| {
+            io::Error::other(format!(
+                "his answers aren't kept past a start of this daemon: {why}"
+            ))
+        });
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
         }
@@ -781,8 +922,14 @@ impl Kept {
                     "answeredAt": owed.and_then(|answer| answer["at"].as_i64()),
                     "lostAt": one.lost_at,
                 });
+                if let Some(why) = &one.lost_why {
+                    entry["lostWhy"] = json!(why);
+                }
                 if one.park != Park::Never {
                     entry[PARKED] = json!(true);
+                }
+                if one.reach == Reach::Beyond {
+                    entry[BEYOND] = json!(true);
                 }
                 if let Listing::Unnamed { since, .. } = one.listing {
                     entry["unlistedAt"] = json!(since);
@@ -794,12 +941,13 @@ impl Kept {
         fs::write(&writing, json!({"v": 1, "asks": asks}).to_string())?;
         fs::rename(&writing, path)?;
         self.unwritten = false;
-        Ok(())
+        stored
     }
 
     /// Takes what the sessions ask now, `made` (wants.rs's `records`),
     /// at `now_ms`, with how each address that asks nothing stands
-    /// (`heard`), and gives the journal's lines of what that ended.
+    /// (`heard`), and gives the journal's lines of what that ended,
+    /// one for each ask that leaves (left.rs).
     ///
     /// Each record made is kept, in place of the one kept of its ask.
     /// One kept that no record is made of stands on where its session
@@ -813,7 +961,12 @@ impl Kept {
     /// once that session has stood `Heard::Without` for `BACK_FOR_MS`
     /// (`settled`), and one to a gate stays owed. One whose answer the
     /// node took is let go, its session having read it, and where that
-    /// session went unheard instead, the answer is owed again.
+    /// session went unheard instead, the answer is owed again. A yes
+    /// to a gate kept for reach (kept/unreached.rs) is let go the
+    /// moment its session is heard without the gate, and said: it
+    /// settled that gate another way, and his yes meets no later one.
+    /// Where another session began under its address it stands
+    /// `BACK_FOR_MS` first, as an ask does (`Stood::yes_unasked`).
     #[must_use = "its lines are the journal's"]
     pub fn heard(
         &mut self,
@@ -870,43 +1023,50 @@ impl Kept {
             ) {
                 one.unheard = true;
                 one.back_at = None;
-                one.taken = false;
+                one.owed_again();
                 return true;
             }
             if stands == Heard::Anew {
                 one.unheard = true;
-                one.taken = false;
+                one.owed_again();
             }
             match (one.unheard, one.answer.is_some()) {
-                (_, true) if one.taken => false,
-                (_, true) if one.yes_is_old(now_ms) => {
-                    lines.push(format!(
-                        "agents: his answer kept for {} is let go, never given: his yes to \
-                         what it asked at {} is twelve hours old or more, and it raises \
-                         that no more",
-                        one.address,
-                        one.record["since"].as_str().unwrap_or("")
-                    ));
+                (_, true) if one.taken => one.leaves(left::TAKEN, &mut lines),
+                // One with the node stands until the node's word of it.
+                (_, true) if one.yes_is_old(now_ms) && !one.flying(now_ms) => {
+                    // Never given is said only of one that never went.
+                    lines.push(one.old_yes_gone(now_ms).unwrap_or_else(|| {
+                        format!(
+                            "agents: his answer kept for {} is let go, never given: his yes \
+                             to what it asked at {} is twelve hours old or more, and it \
+                             raises that no more{}",
+                            one.address,
+                            one.record["since"].as_str().unwrap_or(""),
+                            one.unborne()
+                        )
+                    }));
                     false
                 }
-                (_, true) => {
-                    if stands == Heard::Without && one.wordable() {
-                        one.back_at.get_or_insert(now_ms);
-                    } else {
-                        one.back_at = None;
-                    }
-                    true
+                (_, true) if one.yes_for_reach() => {
+                    let gone = one.yes_unasked(stands == Heard::Anew, now_ms);
+                    let kept = gone.is_none();
+                    lines.extend(gone);
+                    kept
                 }
-                (false, false) => false,
+                (_, true) => one.owed_on(stands, now_ms, &mut lines),
+                (false, false) => one.leaves(self.steered.how(one, left::NO_MORE), &mut lines),
                 (true, false) => {
                     let back = *one.back_at.get_or_insert(now_ms);
-                    now_ms - back < BACK_FOR_MS
+                    let how = self.steered.how(one, left::BACK);
+                    now_ms - back < BACK_FOR_MS || one.leaves(how, &mut lines)
                 }
             }
         });
         lines.extend(self.settled(now_ms));
         lines.extend(self.bounded());
         self.unwritten |= self.asks != before;
+        self.count_gone(&before, now_ms);
+        lines.extend(self.gone.said(now_ms));
         lines
     }
 
@@ -936,8 +1096,9 @@ impl Kept {
             if one.words >= WORDS_AT_MOST {
                 lines.push(format!(
                     "agents: his answer kept for {} wasn't given as words and is let go: \
-                     the node was handed it {WORDS_AT_MOST} times and took it none",
-                    one.address
+                     the node was handed it {WORDS_AT_MOST} times and took it none{}",
+                    one.address,
+                    one.unborne()
                 ));
                 return false;
             }
@@ -972,7 +1133,7 @@ impl Kept {
         let owed = self.asks.iter().find(|one| {
             one.address == address
                 && (one.owed() || one.lost_at.is_some())
-                && one.record["sum"] == record["sum"]
+                && sums_alike(&one.record, record)
         });
         let kept = owed.map_or_else(|| id.clone(), |one| self::id(&one.record));
         let mut busy = self
@@ -997,10 +1158,12 @@ impl Kept {
             if one.address != address || at == first + 1 {
                 return true;
             }
-            let (stands, line) = one.said_beside(record, &mut busy, now_ms);
+            let answered = self.steered.holds(one);
+            let (stands, line) = one.said_beside(record, &mut busy, (answered, now_ms));
             lines.extend(line);
             stands
         });
+        self.steered.kept(&self.asks);
         lines
     }
 
@@ -1013,14 +1176,16 @@ impl Kept {
             .any(|one| one.answer.is_some() && one.address == address && same(&one.record, thing))
     }
 
-    /// When he gave an answer to that very raising of a `thing` the
-    /// session at `address` asks which went with the daemon holding
-    /// it, so its row says he answered before.
-    fn lost(&self, address: &str, thing: &Value) -> Option<i64> {
+    /// The ask kept of that very raising of a `thing` the session at
+    /// `address` asks, where he gave an answer to it that reached no
+    /// session, so its row says he answered before
+    /// (`Stood::says_lost`).
+    fn lost(&self, address: &str, thing: &Value) -> Option<&Stood> {
         let stood = |one: &&Stood| {
             one.answer.is_none() && one.address == address && same(&one.record, thing)
         };
-        self.asks.iter().filter(stood).find_map(|one| one.lost_at)
+        let mut kept = self.asks.iter().filter(stood);
+        kept.find(|one| one.lost_at.is_some())
     }
 
     /// The first thing `one` asks that he has not answered, its first
@@ -1067,15 +1232,20 @@ impl Kept {
                 continue;
             }
             let answered = gone.answer.is_some().then(|| since(&gone.record));
+            // His answer goes with it, and no ask is left to say so.
             let costs = [
-                (answered, "his answer to it never given"),
-                (unmet, "unanswered, and off his list from now"),
+                (answered, "his answer to it never given", gone.unborne()),
+                (
+                    unmet,
+                    "unanswered, and off his list from now",
+                    String::new(),
+                ),
             ];
-            for (since, how) in costs {
+            for (since, how, bore) in costs {
                 lines.extend(since.map(|since| {
                     format!(
                         "agents: let go what {} asked at {since}, {how}: the oldest of the \
-                         asks kept, past the {AT_MOST} kept at most",
+                         asks kept, past the {AT_MOST} kept at most{bore}",
                         gone.address
                     )
                 }));
@@ -1093,9 +1263,11 @@ impl Kept {
     /// for nothing, as what stands beside it does (`also`), the oldest
     /// ask first as the records come, one that offers no answers taking
     /// his own words (`own_words`). One of either whose answer went
-    /// with a daemon says when he gave it (`answeredAt`, the name the
-    /// file gives that moment), so its row tells him he answered and
-    /// is asked again. Of either, each thing his answer is kept for is
+    /// with a daemon, or was let go, says when he gave it
+    /// (`answeredAt`, the name the file gives that moment) and, let
+    /// go, why it could not be given (`answerRefused`, and the why's
+    /// kind in one word, `answerRefusedBy`), so its row
+    /// tells him he answered and is asked again. Of either, each thing his answer is kept for is
     /// shown no more, at its first or beside it: one whose first he
     /// answered serves the first thing of it he has not, moved up, and
     /// one he answered whole serves nothing. One kept beside a first
@@ -1116,8 +1288,8 @@ impl Kept {
                 moved_up(&record, |thing| self.answer_held(&at, thing))
             })
             .map(|mut record| {
-                if let Some(at) = self.lost(&address(&record), &record) {
-                    record["answeredAt"] = json!(at);
+                if let Some(lost) = self.lost(&address(&record), &record) {
+                    lost.says_lost(&mut record);
                 }
                 if quiet(&record) {
                     record["rings"] = json!(false);
@@ -1137,14 +1309,19 @@ impl Kept {
                 record["unheard"] = json!(true);
                 // Whether its session is parked now, where a presence
                 // names it held: the record says it as it was made.
+                // Where none does no wake is coming, and what the record
+                // said of its session as it was made is said no more: the
+                // launcher reads either as a session held for its wake.
                 if let Park::Held { parked } = one.park {
                     record["parked"] = json!(parked);
+                } else if let Some(said) = record.as_object_mut() {
+                    let _ = said.remove("parked");
                 }
                 if let Some(own) = own_words(&record) {
                     record["answers"] = own;
                 }
-                if let Some(at) = lost {
-                    record["answeredAt"] = json!(at);
+                if let Some(lost) = lost {
+                    lost.says_lost(&mut record);
                 }
                 if let Listing::Unnamed { since, long: true } = one.listing {
                     record["unlistedSince"] = json!(clock::text_of(since));
@@ -1213,6 +1390,8 @@ impl Kept {
         one.answer = Some(kept);
         one.taken = false;
         one.lost_at = None;
+        one.lost_why = None;
+        one.lost_words = None;
         one.unheard = true;
         self.unwritten = true;
         true
@@ -1276,7 +1455,7 @@ impl Kept {
         let address = capitals(address);
         let made = |one: &&mut Stood| one.address == address && !one.unheard;
         for one in self.asks.iter_mut().filter(made) {
-            one.askers = Askers(keys.to_vec());
+            one.askers = Askers(keys.to_vec(), None, unreached::Went::Never);
         }
     }
 
@@ -1313,7 +1492,7 @@ impl Kept {
                 format!(
                     "agents: let go what {address} asked ({}) at {}: its session ended and \
                      took it back",
-                    thing["wants"].as_str().unwrap_or(""),
+                    left::kind(thing),
                     thing["since"].as_str().unwrap_or("")
                 )
             };
@@ -1404,7 +1583,7 @@ impl Kept {
                     }
                 }
                 if one.out == Out::Words {
-                    let text = worded(&one.record, answer);
+                    let text = worded(&one.record, answer, one.reach == Reach::Beyond);
                     ask = json!({"ask": "talk", "address": one.address, "text": text});
                 }
                 if let Some(own) = one.said_alone().filter(|_| one.out == Out::Said) {
@@ -1417,6 +1596,7 @@ impl Kept {
                     address: one.address.clone(),
                     ask,
                     record: one.record.clone(),
+                    surface: by_page::kept_on(answer),
                 })
             })
             .collect()
@@ -1428,8 +1608,11 @@ impl Kept {
     /// no more and is kept as taken, so the ask stays out of what is
     /// served while its session says that raising (`standing`).
     /// Refused, it is let go, being no answer to what stands, which is
-    /// served again. Missed, it stays owed and is handed again
-    /// (`asked`), which is said once. His words alone go as an answer
+    /// served again saying so (`Stood::let_go`). Missed, it stays owed
+    /// however long and is handed again a minute on (`asked`), which
+    /// is said once. Unhanded, it is missed too, until its session
+    /// has read in reach through refusals enough that the keep ends
+    /// as one refused does (`Handing::refused`). His words alone go as an answer
     /// does, so a line whose words the node took is shown no more
     /// while its session says that raising, whatever the harness then
     /// makes of them. Handed as words (`settled`), it ends as
@@ -1444,30 +1627,41 @@ impl Kept {
             return self.worded_to(at, gave);
         }
         let one = &mut self.asks[at];
-        match gave {
-            Gave::Took | Gave::Refused(_) => {
-                one.taken = matches!(gave, Gave::Took);
-                if !one.taken {
-                    one.answer = None;
-                }
+        let tried = one.tried_at.unwrap_or(0);
+        let (ends, why) = match gave {
+            Gave::Took => {
+                // Taken as another session began under its address, a
+                // yes kept for reach is owed that session still.
+                one.taken = !one.took_as_begun();
                 one.tried_at = None;
                 one.missed = false;
+                one.handing.settled();
                 self.unwritten = true;
+                return None;
             }
-            Gave::Missed(_) if one.missed => return None,
-            Gave::Missed(_) => one.missed = true,
+            Gave::Refused(why) => (true, why),
+            Gave::Unhanded(why) => (one.handing.refused(tried), why),
+            Gave::Missed(why) => {
+                one.handing.missed();
+                (false, why)
+            }
+        };
+        if ends {
+            let line = one.let_go(why, tried);
+            // The why is the node's own sentence, known so only here.
+            one.handing.ended_by_node();
+            self.gone
+                .counted(one.lost_why.as_deref().unwrap_or(""), tried);
+            self.unwritten = true;
+            return Some(line);
         }
-        match gave {
-            Gave::Took => None,
-            Gave::Refused(why) => Some(format!(
-                "agents: his answer kept for {address} wasn't given, so what it asks stands \
-                 again: {why}"
-            )),
-            Gave::Missed(why) => Some(format!(
-                "agents: couldn't hand the node his answer kept for {address}, so it is \
-                 handed again as the rows are next made: {why}"
-            )),
+        if std::mem::replace(&mut one.missed, true) {
+            return None;
         }
+        Some(format!(
+            "agents: couldn't hand the node the person's answer kept for {address}, so it \
+             is handed again a minute on, or once its session reads in reach: {why}"
+        ))
     }
 
     /// Takes how handing the node his answer as words went, for the
@@ -1476,14 +1670,21 @@ impl Kept {
     /// it takes, it is owed no more and what was kept of its ask is
     /// let go, a session that asks nothing having nothing to hide.
     /// Missed, the node never had it: it stays owed and is handed
-    /// again `WORDS_AGAIN_MS` on (`settled`), which is said once.
+    /// again `WORDS_AGAIN_MS` on (`settled`), which is said once, and
+    /// however often, a miss being for reach or a node not there.
+    /// Unhanded, it is handed again the same, `WORDS_AT_MOST` times.
     fn worded_to(&mut self, at: usize, gave: &Gave) -> Option<String> {
         let one = &mut self.asks[at];
         let address = one.address.clone();
         let why = match gave {
-            Gave::Missed(_) if one.missed => return None,
-            Gave::Missed(why) => {
-                one.missed = true;
+            Gave::Missed(why) | Gave::Unhanded(why) => {
+                if matches!(gave, Gave::Missed(_)) && one.words > 1 {
+                    // Not counted: one stays, so the miss is said once.
+                    one.words -= 1;
+                }
+                if std::mem::replace(&mut one.missed, true) {
+                    return None;
+                }
                 return Some(format!(
                     "agents: couldn't hand the node his answer kept for {address} as words, \
                      so it is handed again in a minute: {why}"
@@ -1493,15 +1694,19 @@ impl Kept {
             Gave::Refused(why) => Some(why),
         };
         let gave_at = one.answer.as_ref().and_then(|answer| answer["at"].as_i64());
+        let beyond = one.reach == Reach::Beyond;
         let after = one
             .tried_at
             .zip(gave_at)
             .map_or(0, |(told, gave)| told - gave)
             / 1_000;
-        self.asks.remove(at);
+        let bore = self.asks.remove(at).unborne();
         self.unwritten = true;
         Some(why.map_or_else(
             || {
+                if beyond {
+                    return unreached::went_as_words(&address, after);
+                }
                 format!(
                     "agents: his answer kept for {address} went to the node for it as \
                      words, {after} s after he gave it: it is heard and asks that no more"
@@ -1510,7 +1715,7 @@ impl Kept {
             |why| {
                 format!(
                     "agents: his answer kept for {address} wasn't given as words and is let \
-                     go: {why}"
+                     go: {why}{bore}"
                 )
             },
         ))
@@ -1554,7 +1759,9 @@ impl Stood {
             return woke.or(again).or_else(|| self.owed().then_some(now_ms));
         }
         let back = self.back_at? + BACK_FOR_MS;
-        let again = self.tried_at.filter(|_| self.owed());
+        // A yes to a gate never goes as words, so a handing of it the
+        // node missed puts off nothing that is due.
+        let again = self.tried_at.filter(|_| self.owed() && self.wordable());
         Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
     }
 }
@@ -1585,7 +1792,7 @@ fn own_words(record: &Value) -> Option<Value> {
 /// `text` as the words quote it: on one line, its own double quotes
 /// made single so none closes the quote it stands in, and cut at
 /// `QUOTED_AT_MOST` letters, said so.
-fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     let plain: String = text
         .chars()
         .map(|one| match one {
@@ -1607,9 +1814,11 @@ fn quoted(text: &str) -> String {
 /// harness's header, what was asked and when, where the record's
 /// start is a time, in its own line, what he answered, a choice by
 /// its label, and when, and what the words are for: what he chose
-/// then, to be asked again where it still matters.
+/// then, to be asked again where it still matters. One kept for
+/// reach (`beyond`) says so, in place of that no session was heard:
+/// its session was listed all the while, on a machine out of reach.
 /// What a session or he wrote is quoted as `quoted` has it.
-fn worded(record: &Value, answer: &Value) -> String {
+fn worded(record: &Value, answer: &Value, beyond: bool) -> String {
     let line = |field: &str| {
         record[field]
             .as_str()
@@ -1632,12 +1841,16 @@ fn worded(record: &Value, answer: &Value) -> String {
             || "earlier".to_owned(),
             |ms| format!("at {}", clock::text_of(ms)),
         );
+    let (opens, kept_while) = if beyond {
+        unreached::WORDS
+    } else {
+        (HANDED_ON, "no session was heard at this address")
+    };
     format!(
-        "{HANDED_ON}The person answered what was asked of them from this address {since} \
-         (\"{}\"): \"{}\". They answered at {}, while no session was heard at this \
-         address. No session at this address says that ask now, so their answer is handed \
-         on in these words: take it as what they chose then, and ask again if it still \
-         matters.",
+        "{opens}The person answered what was asked of them from this address {since} \
+         (\"{}\"): \"{}\". They answered at {}, while {kept_while}. No session at this \
+         address says that ask now, so their answer is handed on in these words: take it \
+         as what they chose then, and ask again if it still matters.",
         quoted(asked),
         quoted(said),
         clock::text_of(answer["at"].as_i64().unwrap_or(0)),
@@ -1650,15 +1863,26 @@ fn worded(record: &Value, answer: &Value) -> String {
 /// What it says is when he answered, so that the ask says an answer
 /// was lost, and with it whether that loss is new: of an answer the
 /// daemon that wrote the file still held, rather than one said lost
-/// already. A time that is no number is none.
+/// already, or let go, whose why it says too, read on one line. A
+/// time that is no number is none.
 fn entry(said: &Value) -> Option<(Stood, bool)> {
     let address = said["address"].as_str().filter(|one| !one.is_empty())?;
     let record = said["record"].as_object()?;
     let held = said["answeredAt"].as_i64();
+    let gone = said["lostAt"].as_i64();
     let stood = Stood {
         unheard: said["unheard"] == true,
+        reach: if said[BEYOND] == true {
+            Reach::Beyond
+        } else {
+            Reach::Unmarked
+        },
         back_at: said["backAt"].as_i64(),
-        lost_at: held.or_else(|| said["lostAt"].as_i64()),
+        lost_at: held.or(gone),
+        lost_why: said["lostWhy"]
+            .as_str()
+            .filter(|_| held.is_none() && gone.is_some())
+            .map(let_go::said_why),
         park: if said[PARKED] == true {
             Park::Past
         } else {
@@ -1681,7 +1905,7 @@ mod tests {
 
     /// The record wants.rs makes of a question `address` asks, begun
     /// at `since` and summing as `sum`.
-    fn asks(address: &str, since: &str, sum: &str) -> Value {
+    pub(super) fn asks(address: &str, since: &str, sum: &str) -> Value {
         json!({
             "key": format!("want:agents:{address}"),
             "kind": "want",
@@ -1697,12 +1921,30 @@ mod tests {
         })
     }
 
-    const NOON: i64 = 1_797_336_000_000;
-    const AT: &str = "2026-12-15T12:00:00.000Z";
+    /// `record` as it stands again once his answer to it, given at
+    /// `at`, was let go for `why` (`let_go.rs`): the sentence, and
+    /// beside it the one word of its kind (`let_by.rs`), each kind's
+    /// sentence and word written out here so that neither moves
+    /// unseen under what reads the word.
+    pub(super) fn let_go_at(mut record: Value, at: i64, why: &str) -> Value {
+        record["answeredAt"] = json!(at);
+        record["answerRefused"] = json!(why);
+        record["answerRefusedBy"] = json!(match why {
+            "what it asks changed after you answered" => "reworded",
+            "your yes was more than twelve hours old, so it is asked again" => "aged",
+            "it was raised again after your yes, so it is asked again" => "raised",
+            "its session ended" => "ended",
+            _ => "node",
+        });
+        record
+    }
+
+    pub(super) const NOON: i64 = 1_797_336_000_000;
+    pub(super) const AT: &str = "2026-12-15T12:00:00.000Z";
 
     /// What is served of `made` once `kept` has heard it at `now_ms`
     /// with every other address standing as `heard` says.
-    fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
+    pub(super) fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
         let _ = kept.heard(made, |_| heard, now_ms);
         kept.standing(made.to_vec())
     }
@@ -1781,7 +2023,7 @@ mod tests {
 
     /// SKIFF's ask of `sum` kept, its session gone unheard a millisecond
     /// past noon and his yes to it kept a millisecond after that.
-    fn answered_unheard(sum: &str) -> Kept {
+    pub(super) fn answered_unheard(sum: &str) -> Kept {
         let mut kept = Kept::default();
         let _ = served(&mut kept, &[asks("SKIFF", AT, sum)], Heard::Unheard, NOON);
         let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
@@ -1975,7 +2217,7 @@ mod tests {
 
     /// SKIFF's question of `sum` begun at `since`, as a record says it
     /// beside its first (`also`): what it asks alone, under no session.
-    fn beside(since: &str, sum: &str) -> Value {
+    pub(super) fn beside(since: &str, sum: &str) -> Value {
         let mut thing = asks("SKIFF", since, sum);
         for part in ["key", "kind", "address", "also"] {
             let _ = thing.as_object_mut().and_then(|said| said.remove(part));
@@ -2058,7 +2300,7 @@ mod tests {
         // As read from the file, no session is known to have asked.
         let unasked = kept.taken_back("skiff", &word);
         for one in &mut kept.asks {
-            one.askers = Askers(vec!["session:a".to_owned()]);
+            one.askers = Askers(vec!["session:a".to_owned()], None, unreached::Went::Never);
         }
         let lines = kept.taken_back("skiff", &word);
         let after = served(&mut kept, &[], Heard::Unheard, NOON + 21_000);
@@ -2328,12 +2570,11 @@ mod tests {
                 said.contains("asked at 2026-12-15T12:00:05.000Z")
             ),
             (
-                vec![
-                    "agents: his answer kept for SKIFF wasn't given: what it asks under \
-                     question@2026-12-15T12:00:05.000Z says otherwise now than when he \
-                     answered"
-                        .to_owned()
-                ],
+                vec![format!(
+                    "agents: the person's answer kept for SKIFF is let go, never given, and \
+                     what it asks stands again saying so: \"{}\"",
+                    let_go::REWORDED
+                )],
                 0,
                 true
             ),
@@ -2342,6 +2583,40 @@ mod tests {
              session is back without it, whether its words go once that session stood \
              quiet half a minute): {said}"
         );
+    }
+
+    /// A thing beside the first whose sum moved with the daemon's own
+    /// summing says the sum it had (`sumWas`), as a first does, and
+    /// his answer kept under that sum is its answer still: under the
+    /// name it was kept by, and under a name its session gives it
+    /// anew, where it is found by the sum it had. Each is handed after
+    /// the first's, with no line of a loss.
+    #[test]
+    fn an_answer_kept_under_the_sum_a_thing_beside_had_is_given_to_it() {
+        let (kept, second, third) = two_of_three_answered();
+        let mut moved = second.clone();
+        moved["sum"] = json!("zz");
+        moved["sumWas"] = second["sum"].clone();
+        let mut named_anew = moved.clone();
+        named_anew["since"] = json!("2026-12-15T12:00:06.000Z");
+        for (how, thing) in [("the name it had", &moved), ("a name anew", &named_anew)] {
+            let mut kept = kept.clone();
+            let asked = skiff_back(&[thing, &third]);
+            let mut lines = Vec::new();
+            let mut handed = Vec::new();
+            for at in [NOON + 5_000, NOON + 6_000, NOON + 7_000] {
+                lines.extend(kept.heard(&asked, |_| Heard::Unheard, at));
+                handed.push(kept.to_give(at).len());
+                let _ = kept.given("SKIFF", &Gave::Took);
+            }
+            assert_eq!(
+                (lines.len(), handed),
+                (0, vec![1, 1, 0]),
+                "a thing beside the first that sums anew under {how} and says the sum it \
+                 had, his answer kept under that sum, over three makings, as (the lines \
+                 said of an answer let go, how many answers are handed at each): {lines:?}"
+            );
+        }
     }
 
     /// A daemon started again holds no answer: each one he gave an
@@ -2460,7 +2735,10 @@ mod tests {
                 [true, true],
                 vec![
                     "agents: let go what SKIFF asked at 2026-12-15T12:00:05.000Z, his answer \
-                     to it never given: the oldest of the asks kept, past the 64 kept at most"
+                     to it never given: the oldest of the asks kept, past the 64 kept at \
+                     most. It was asked (question) at 2026-12-15T12:00:05.000Z: \"asked at \
+                     2026-12-15T12:00:05.000Z\". The person answered at \
+                     2026-12-15T12:00:00.003Z: chose \"Yes\""
                         .to_owned()
                 ],
                 Some(&second["known"]),
@@ -2663,9 +2941,10 @@ mod tests {
             line.is_some_and(|line| line.contains("no node")),
             "a miss wasn't said with why"
         );
-        let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 5_005);
+        let again = NOON + 6 + MISSED_AGAIN_MS;
+        let _ = served(&mut kept, &asked, Heard::Unheard, again);
         assert_eq!(
-            kept.to_give(NOON + 5_005).len(),
+            kept.to_give(again).len(),
             1,
             "one the node didn't take wasn't given again"
         );
@@ -2674,9 +2953,10 @@ mod tests {
             None,
             "a second miss was said again"
         );
-        let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 10_010);
+        let third = again + MISSED_AGAIN_MS;
+        let _ = served(&mut kept, &asked, Heard::Unheard, third);
         assert_eq!(
-            kept.to_give(NOON + 10_010).len(),
+            kept.to_give(third).len(),
             1,
             "a second miss ended the giving"
         );
@@ -2685,17 +2965,17 @@ mod tests {
             None,
             "an answer taken was said as a fault"
         );
-        let taken = served(&mut kept, &asked, Heard::Unheard, NOON + 10_011);
+        let taken = served(&mut kept, &asked, Heard::Unheard, third + 1);
         assert!(
             taken.is_empty(),
             "an ask whose answer the node took was shown again: {taken:?}"
         );
         assert!(
-            kept.to_give(NOON + 10_011).is_empty(),
+            kept.to_give(third + 1).is_empty(),
             "an answer the node took was given again"
         );
-        let _ = served(&mut kept, &[], Heard::Without, NOON + 10_012);
-        let anew = served(&mut kept, &asked, Heard::Without, NOON + 10_013);
+        let _ = served(&mut kept, &[], Heard::Without, third + 2);
+        let anew = served(&mut kept, &asked, Heard::Without, third + 3);
         assert_eq!(
             anew,
             asked.to_vec(),
@@ -2750,14 +3030,19 @@ mod tests {
         );
         assert!(
             line.as_deref()
-                .is_some_and(|line| line.ends_with("SKIFF asks something else now")),
+                .is_some_and(|line| line.ends_with("\"SKIFF asks something else now\"")),
             "a refusal wasn't said with why: {line:?}"
         );
+        let [asked_again] = asked.clone();
         let after = served(&mut kept, &asked, Heard::Unheard, NOON + 6_000);
         assert_eq!(
             after,
-            asked.to_vec(),
-            "an ask whose answer was refused stayed hidden"
+            vec![let_go_at(
+                asked_again,
+                NOON + 2,
+                "SKIFF asks something else now"
+            )],
+            "an ask whose answer was refused stayed hidden, or stands again bare"
         );
         assert!(
             kept.to_give(NOON + 6_000).is_empty(),
@@ -2777,7 +3062,7 @@ mod tests {
             lines.len()
         );
         assert!(
-            lines[0].contains("wasn't given"),
+            lines[0].contains("is let go, never given"),
             "the line didn't say so: {}",
             lines[0]
         );
@@ -2785,10 +3070,46 @@ mod tests {
             reworded.to_give(NOON + 3).is_empty(),
             "his answer went to an ask worded anew"
         );
+        let [anew] = other.clone();
         assert_eq!(
             reworded.standing(other.to_vec()),
-            other.to_vec(),
-            "the ask worded anew was hidden"
+            vec![let_go_at(anew, NOON + 2, let_go::REWORDED)],
+            "the ask worded anew was hidden, or stands again bare"
+        );
+    }
+
+    /// An ask whose sum moved with the daemon's own summing, and not
+    /// with what it says, is served the sum it had beside the one it
+    /// has (`sumWas`, wants/summed.rs). His answer kept under the sum
+    /// it had is its answer still: given as its session says it again,
+    /// with no line of a loss, and the ask stays off his list. One that
+    /// had another sum than the one kept is worded anew, as ever.
+    #[test]
+    fn an_answer_kept_under_the_sum_an_ask_had_is_given_to_it() {
+        let anew = |was: &str| {
+            let mut made = asks("SKIFF", AT, "bb");
+            made["sumWas"] = json!(was);
+            [made]
+        };
+        let mut kept = answered_unheard("aa");
+        let lines = kept.heard(&anew("aa"), |_| Heard::Unheard, NOON + 3);
+        assert_eq!(
+            (lines.len(), kept.to_give(NOON + 3).len()),
+            (0, 1),
+            "the lines said of an answer let go, and the answers to give, once the ask it \
+             was kept for sums anew and says the sum it had: {lines:?}"
+        );
+        assert!(
+            kept.standing(anew("aa").to_vec()).is_empty(),
+            "an ask he answered stood on his list again once it summed anew"
+        );
+        let mut other = answered_unheard("aa");
+        let lines = other.heard(&anew("cc"), |_| Heard::Unheard, NOON + 3);
+        assert_eq!(
+            (lines.len(), other.to_give(NOON + 3).len()),
+            (1, 0),
+            "the lines said of an answer let go, and the answers to give, once its ask \
+             sums anew and had another sum than the one kept: {lines:?}"
         );
     }
 
@@ -2836,8 +3157,8 @@ mod tests {
         );
         assert_eq!(
             late.standing(vec![yes.clone()]),
-            vec![yes],
-            "the gate his old yes was to wasn't shown to him again"
+            vec![let_go_at(yes, NOON + 2, let_go::OLD_YES)],
+            "the gate his old yes was to wasn't shown to him again, saying so"
         );
     }
 
@@ -2959,7 +3280,7 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
-    /// His answer lives in the daemon's memory alone. The file is one a
+    /// His answer is never read from the file. The file is one a
     /// program he runs may write, so an answer found in it is no press
     /// of his: none is written there and none is taken from there, and
     /// an ask read with one stands unanswered (HBZALA's read of
@@ -3014,7 +3335,7 @@ mod tests {
     /// What `kept` writes to a file of its own under `name`, read back
     /// as a daemon started again reads it: what it holds, the journal's
     /// lines, and the first entry as written.
-    fn started_again(kept: &mut Kept, name: &str) -> (Kept, Vec<String>, Value) {
+    pub(super) fn started_again(kept: &mut Kept, name: &str) -> (Kept, Vec<String>, Value) {
         let folder = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
         let path = folder.join(FILE);
         kept.unwritten = true;
@@ -3054,9 +3375,15 @@ mod tests {
         let stood = served(&mut read, &[], Heard::Unheard, NOON + 5);
         let first = stood.first().cloned().unwrap_or_default();
         assert_eq!(
-            (stood.len(), &first["answeredAt"], &first["unheard"]),
-            (1, &json!(NOON + 2), &json!(true)),
-            "the ask didn't come back saying when he answered it: {stood:?}"
+            (
+                stood.len(),
+                &first["answeredAt"],
+                &first["unheard"],
+                first.get("answerRefusedBy")
+            ),
+            (1, &json!(NOON + 2), &json!(true), None),
+            "the ask didn't come back saying when he answered it, or names a kind of \
+             refusal where none was made: {stood:?}"
         );
 
         // Started once more, it says so still, and the journal no more.
@@ -3080,12 +3407,18 @@ mod tests {
             twice.to_give(NOON + 9).is_empty(),
             "a mark that he answered was handed the node as an answer"
         );
-        // Saying otherwise, it is another ask, which he never answered.
-        let other = [asks("SKIFF", "2026-12-15T12:05:00.000Z", "bb")];
+        // Saying otherwise, it says he answered still, and that it
+        // changed since: he believes he answered.
+        let other = asks("SKIFF", "2026-12-15T12:05:00.000Z", "bb");
         assert_eq!(
-            served(&mut twice, &other, Heard::Unheard, NOON + 10),
-            other.to_vec(),
-            "an ask that says otherwise was said answered before"
+            served(
+                &mut twice,
+                std::slice::from_ref(&other),
+                Heard::Unheard,
+                NOON + 10
+            ),
+            vec![let_go_at(other, NOON + 2, let_go::REWORDED)],
+            "an ask that says otherwise stands bare, he having answered what it said"
         );
     }
 
@@ -3545,13 +3878,14 @@ mod tests {
         );
     }
 
-    /// Words the node never takes are handed it five times, a minute
-    /// apart, and then let go and said: nothing is owed for good.
+    /// Words the node goes on refusing, saying nothing of reach, are
+    /// handed it five times, a minute apart, and then let go and
+    /// said.
     #[test]
     fn words_the_node_never_takes_are_let_go_after_five_handings_and_said() {
         let mut kept = answered_in_a_line();
         let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
-        let missed = Gave::Missed("no node".to_owned());
+        let missed = Gave::Unhanded("no session goes by SKIFF".to_owned());
         for handing in 0..5 {
             let at = NOON + 31_000 + handing * WORDS_AGAIN_MS;
             let _ = served(&mut kept, &[], Heard::Without, at);
@@ -3759,8 +4093,17 @@ mod tests {
             line.contains("SKIFF") && line.contains("no session takes it"),
             "the journal doesn't say whose words went nowhere and why: {line}"
         );
+        let [line] = said.clone();
         let on = served(&mut kept, &said, Heard::Without, NOON + 2_000);
-        assert_eq!(on, said.to_vec(), "the line doesn't stand again");
+        let mut back = let_go_at(line, NOON + 2, "no session takes it");
+        back["answerWords"] = json!("the blue key");
+        back["answerWordsCut"] = json!(false);
+        assert_eq!(
+            on,
+            vec![back],
+            "the line doesn't stand again, saying his words reached nobody and bearing \
+             them for him to send again"
+        );
     }
 
     /// His words to a line its session, back, says no more go under
@@ -3839,15 +4182,22 @@ mod tests {
         let said = [line_of("question")];
         let lines = kept.heard(&said, |_| Heard::Without, NOON + 1_000);
         let back = kept.standing(said.to_vec());
+        let [real] = said;
+        // His words come back on his own list alone (`let_words.rs`),
+        // under what its session really asks, his to send or not.
+        let mut marked = let_go_at(real, NOON + 2, let_go::REWORDED);
+        marked["answerWords"] = json!("the blue key");
+        marked["answerWordsCut"] = json!(false);
         assert_eq!(
-            (kept.to_give(NOON + 1_000).len(), back == said.to_vec()),
-            (0, true),
-            "words he gave to other words than its session says were handed, or its line hidden"
+            (kept.to_give(NOON + 1_000).len(), back),
+            (0, vec![marked]),
+            "words he gave to other words than its session says were handed, or its line \
+             hidden, or bare"
         );
         assert!(
             lines
                 .iter()
-                .any(|line| line.contains("SKIFF") && line.contains("says otherwise")),
+                .any(|line| line.contains("SKIFF") && line.contains(let_go::REWORDED)),
             "the journal doesn't say his words were let go, and why: {lines:?}"
         );
     }
@@ -3877,7 +4227,7 @@ mod tests {
             "words typed where its session offered none of his own were handed to it"
         );
         assert!(
-            lines.iter().any(|line| line.contains("says otherwise")),
+            lines.iter().any(|line| line.contains(let_go::REWORDED)),
             "the journal doesn't say why his words were let go: {lines:?}"
         );
     }

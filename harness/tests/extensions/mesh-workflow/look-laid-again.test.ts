@@ -150,6 +150,58 @@ describe("a look laid again that keeps its raising", () => {
 		});
 	});
 
+	// A thread only folds a session's looks: the person is shown none of
+	// it, so the same look laid with one, without one or on another is
+	// the look they already have.
+	const threads: [string, Partial<Look>, Partial<Look>][] = [
+		["gains a thread", {}, { thread: "t" }],
+		["loses its thread", { thread: "t" }, {}],
+		["moves to another thread", { thread: "t" }, { thread: "u" }],
+	];
+	it.each(threads)("rings for none that only %s", (_how, before, after) => {
+		const { heard, wants, tell } = bound();
+		raiseLook(lookAt("https://example.test/b3", before), tell, wants);
+		const first = standing(heard);
+
+		raiseLook(lookAt("https://example.test/b3", after), tell, wants);
+
+		const now = standing(heard);
+		expect(first.raised).toEqual(expect.any(Number));
+		expect(
+			{ id: now.id, raised: now.raised },
+			"the same look under another thread rang again",
+		).toEqual({ id: first.id, raised: first.raised });
+		expect(
+			heard.filter((said) => said.said === null),
+			"its want ended between the two",
+		).toEqual([]);
+		expect(raisedOn(wants).map((one) => one.thread)).toEqual([after.thread]);
+		expect(now.look?.thread, "the thread its want says").toBe(after.thread);
+	});
+
+	// The thread it was last laid with is the one it folds on: a look
+	// that opens something else takes its place only on that one.
+	it("folds on the thread it was last laid with", () => {
+		const { heard, wants, tell } = bound();
+		raiseLook(lookAt("https://example.test/b4", { thread: "t" }), tell, wants);
+		raiseLook(lookAt("https://example.test/b4", { thread: "u" }), tell, wants);
+
+		raiseLook(lookAt("https://example.test/b5", { thread: "t" }), tell, wants);
+		expect(
+			raisedOn(wants).map((one) => one.target),
+			"a look on the thread it left took its place",
+		).toEqual(["https://example.test/b4", "https://example.test/b5"]);
+
+		raiseLook(lookAt("https://example.test/b6", { thread: "u" }), tell, wants);
+		expect(
+			raisedOn(wants).map((one) => one.target),
+			"a look on its thread stood beside it",
+		).toEqual(["https://example.test/b5", "https://example.test/b6"]);
+		expect(standing(heard).look).toMatchObject({
+			target: "https://example.test/b6",
+		});
+	});
+
 	it("comes up saying its new words once the look over it is answered", () => {
 		const { heard, wants, tell } = bound();
 		raiseLook(lookAt("https://example.test/b1"), tell, wants);
@@ -167,7 +219,8 @@ describe("a look laid again that keeps its raising", () => {
 			wants,
 		);
 
-		wants.answer?.(standing(heard).id, { value: "Go Ahead" });
+		const over = standing(heard);
+		wants.answer?.(over.id, { value: "Go Ahead" }, over.raised);
 
 		const said = heard.at(-1);
 		expect(said).toMatchObject({

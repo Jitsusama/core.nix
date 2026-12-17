@@ -152,9 +152,10 @@ fn which(also: &[String]) -> &'static str {
     }
 }
 
-/// Refuses `commit` where a check judging the whole tree, or one of
-/// `also`, which an earlier pass of its change named, doesn't pass at
-/// what it lands on `main` as, saying what nix said.
+/// Refuses the head at `commit` where a check judging the whole tree, or one of `also`,
+/// which an earlier pass of its change named, doesn't pass at what it lands on `main` as,
+/// saying what nix said, and of a held count it raises its own rise and main's room
+/// (`held.rs`).
 pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> {
     use std::env::consts::{ARCH, OS};
     if let Some(unweighed) = built_elsewhere(OS, ARCH) {
@@ -165,7 +166,7 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
         return Ok(());
     }
     let top = git(&["rev-parse", "--show-toplevel"])?;
-    weighed_by(Path::new("."), commit, main, also, &|lands, checks| {
+    let built = weighed_by(Path::new("."), commit, main, also, &|lands, checks| {
         match checks {
             [alone] => eprintln!(
                 "merge-net: building {} alone at {}, here",
@@ -180,12 +181,8 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
             ),
         }
         built(&bounded, &top, lands, checks)
-    })
-    .map(|red| {
-        if let Some(red) = red {
-            eprintln!("merge-net: {red}");
-        }
-    })
+    });
+    held::answered(built, &top, main)
 }
 
 /// Nix, stopped where it isn't done within `seconds` and killed ten
@@ -464,7 +461,7 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
         |_| repo.to_path_buf(),
         std::path::PathBuf::from,
     );
-    let merged = ran(crate::gits::git().arg("-C").arg(top).args([
+    let merged = ran(crate::gits::plain(&top)?.args([
         "merge-tree",
         "--write-tree",
         "--name-only",
@@ -788,7 +785,7 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
 }
 
 mod again;
-mod held;
+pub(crate) mod held;
 #[cfg(test)]
 mod kept;
 pub(super) mod parts;

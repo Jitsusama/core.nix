@@ -54,6 +54,20 @@ export function runRootBase(platform: NodeJS.Platform, base: string): string {
 export const SOCKET_ROOT = "PI_TEST_SOCKET_ROOT";
 
 /**
+ * A fresh folder for a test's own sockets, named from `prefix`: in the
+ * run's short folder where the run names one, and in the temp folder
+ * where it names none, as on a machine whose temp folder is short. A
+ * socket's path past 108 bytes can't be listened on, and under a
+ * session's temp folder a test's own folder is that deep already, so a
+ * test that serves a socket makes its folder here rather than with
+ * `mkdtempSync` in the temp folder. The test removes it; what a killed
+ * one left goes with the run's short folder.
+ */
+export function socketFolder(prefix: string): string {
+	return mkdtempSync(join(process.env[SOCKET_ROOT] ?? tmpdir(), prefix));
+}
+
+/**
  * What names, to the harness, the folder it keeps the short names of
  * long sockets in (lib/internal/socket-name.ts's `SOCKET_NAMES_ENV`),
  * and what that folder is called in the run's short one. A socket whose

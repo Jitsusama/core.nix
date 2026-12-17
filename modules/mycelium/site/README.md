@@ -20,6 +20,8 @@ that day, in the look he took for Code (the web-design skill's
 | `lineage.ts`   | which cell made which, as far as the node knows             |
 | `forage.ts`    | a cell's forage: what it is for, and the documents it keeps |
 | `looks.ts`     | his looks that wait, each under the cell that pointed him   |
+| `talks.ts`     | the newest thing he said to each session, and how it stands |
+| `waits.ts`     | each question waiting between two cells, and its ring       |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -40,6 +42,7 @@ that day, in the look he took for Code (the web-design skill's
 | `scene.ts`     | what is drawn of the web as it stands, lines and names      |
 | `said.ts`      | which names are said, and where each stands clear           |
 | `clear.ts`     | whether a place is clear for a name, and what it keeps off  |
+| `grid.ts`      | the marks and lines near a box, from a grid laid once       |
 | `own.ts`       | where the name the keys are on stands, the one always said  |
 | `alike.ts`     | names cut to the same words, each cut to what sets it apart |
 | `spots.ts`     | the spots a name is tried at, by its mark and off it        |
@@ -51,7 +54,7 @@ that day, in the look he took for Code (the web-design skill's
 | `rows.ts`      | an opened cell and the outline's rows as markup, bars too   |
 | `walk.ts`      | how the arrows walk the marks in sight                      |
 | `acting.ts`    | a press on an opened cell's act asked of the node, said back |
-| `acts.ts`      | what he can do to a session: each act's word, key and when  |
+| `acts.ts`      | what he can do to a session, its answers too: word, key, when |
 | `address.ts`   | where the address lands, what it says, what it has landed   |
 | `foot.ts`      | the foot's one line, and a machine or builder in trouble    |
 | `footing.ts`   | that line written into the page, its links among its words  |
@@ -60,6 +63,7 @@ that day, in the look he took for Code (the web-design skill's
 | `tree.ts`      | the outline written into the page, and a row read back      |
 | `strip.ts`     | a group's marks on its line: fitted, named, opened, walked  |
 | `finder.ts`    | the find's line                                             |
+| `talking.ts`   | the line he talks to a session on, said through the server  |
 | `work.ts`      | new work's line, handing words to the launcher              |
 | `sprout.ts`    | the link new work hands the launcher, and what it offers    |
 | `page.ts`      | the page's parts, its window, and each change to that       |
@@ -150,6 +154,17 @@ thing that has stopped.
   and never that it talks with a cell that only listens.
 - Rings: a cell that needs him, a cell that is stuck, and where the keys
   are, once they hold a cell.
+- A small ember ring on a line for each question waiting between two
+  cells (`waits.ts`), as the node's `unanswered` kind tells it: who
+  asked, who owes, since when and its intent, and never what it says.
+  Several questions between one pair are one ring. It is painted on the
+  canvas over the lines, the line cleared inside it, just past the edge
+  of the cell that owes, clear of that cell's own ring; none where the
+  two marks crowd. It steps back with its line while another cell is
+  open. A hold, a husk and a receptor have none. To a screen reader a
+  cell says "owes 2 cells an answer" and "waits on 1 cell for one";
+  opened, it says whom, two by name, and how long the oldest waited. The
+  canvas says how many rings it drew (`data-rings`).
 - Names only beside the cell the keys or the pointer are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
   two and the one he is on. Marks
@@ -300,7 +315,7 @@ that network's (`network.ts`):
 - **Let go a layer a press.** Escape, or a press on open ground, lets
   go of the cell the keys hold and, at the next, of the network; minus
   steps out of the closer view and then lets it go, before it goes up.
-  The foot says "No network held.", the address goes bare, every cell
+  The foot says "Every network shown.", the address goes bare, every cell
   is drawn as it stands and the view stays where it was.
 - **Kept.** The address names the network while it is held, a cell
   opened taking its place until it is shut, so a reload opens it again.
@@ -584,7 +599,17 @@ on 12 December 2026 from a page of their own at `/forage/`, which went.
   itself. Neither is a stop for the keys or for Tab: a
   plan has no page to lead to.
 
-Over what a cell keeps stand the looks it pointed him at that still wait
+A cell a steer reaches is offered Talk first, at `t`, but one that asks
+him, which reads no talk while it asks. Talk opens a line under the head
+that names the cell (`talking.ts`); Return says his words to its session
+as the sites' server writes a talk, from him, and Escape says nothing.
+Over everything else the cell keeps stands the newest thing he said to it
+(`talks.ts`), as the agents daemon tells it on a feed of its own (`agents`,
+the `talks` kind): his words, and how they stand in Talk's own words, or
+what the session said back, each written as text. Only this machine's
+sessions have any, and a machine with no such feed or daemon says none.
+
+Under that stand the looks it pointed him at that still wait
 (`looks.ts`): his look list, as the to-do daemon tells it on a feed of its
 own (`to-do`, the `look` kind), which a machine with no such feed or daemon
 just says none of. Each is a row of words, its title and what it says

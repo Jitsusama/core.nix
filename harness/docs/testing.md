@@ -97,11 +97,10 @@ imports in turn, that imports a script, since they would read it as
 JavaScript. A name built from parts is past the first, so such a test
 imports its scripts by hand, as `ssh-guard.test.ts` does the guard's
 wrappers, and the second holds it to them. The rule is a package
-test, so it runs under a whole `pnpm test` and the merge gate,
-and under `pnpm check` only when a change reaches it. So removing a
-script another only follows runs no test under `pnpm check`, since
-nothing imports it then; the merge gate names it gone, when it
-was named from beside.
+test, so it runs under `pnpm check`, a whole `pnpm test` and the
+merge gate. So removing a script another only follows, which no
+test imports, is named gone by each, when it was named from
+beside.
 Vite's `?raw` won't do: vitest drops a dependency whose id, query
 included, names no file. A `.ts` script a test runs as its own process
 is still reached only by what it imports.
@@ -218,12 +217,17 @@ whether a failure counts: `vitest.config.ts`,
 plugin both load. Each is held whole, by a digest of its text, since
 a line that matters can be undone from anywhere in its file. The
 rule also holds the package's name, each name in the process lane's
-list to a file of that path, and every whole-host suite to that list.
-So a head can name one more test at the end of the process lane's
-list, or one more file at the end of those whose change reruns every
-test, which change no digest. By a change to those scripts or those
+list to a file of that path, and every whole-host suite to that list
+or to a name of its own, `*.process.test.ts`, where the config takes
+such a name into the lane; a test so named is a file, outside the
+browser lane's folder.
+So a head can add a test that names itself for the process lane,
+`<name>.process.test.ts`, which touches no list, or name one more
+file at the end of those whose change reruns every test, which
+changes no digest. By a change to those scripts or those
 three files it can't have a name run something else, take a test the
-list held out of the process lane, or have a failed case asked again;
+list held out of the process lane, name one more test in that list,
+or have a failed case asked again;
 nor can it add a config vitest would find by itself. Held is what
 the older entry the rule keeps of a file holds: the change that
 changes a file takes the entry before out of the rule, and until it
@@ -326,7 +330,7 @@ same run at the base raises them as well. Then it runs `scripts/host-gate.sh`: a
 vitest config, every extension, since a host loads every one and its
 parity cases compare what each one's hooks leave in a hosted
 conversation with what they leave in pi, and the libraries whose tools
-and turns the host cases drive: jobs, mesh, quest, reload, session
+and turns the host cases drive: jobs, mesh, hypha, reload, session
 and subagent; and, past those folders, any module the host's own
 program on main reaches through its imports, by the walk a running host
 fingerprints to know it must restart, `scripts/host-reach.ts`; a
@@ -376,8 +380,13 @@ only that origin's branches say its commit has moved: one that names
 another origin, or none, lies out its seven days unless main holds its
 commit. So `here/` holds the last three hours' runs and the heads
 still standing unmerged. The gate's store beside it holds origin's
-history once, as any clone does, and grows only as the repository
-does.
+history once, as any clone does, and the heads its gates named in the
+last fourteen days (`GATE_STORE_KEPT_DAYS`). `merge-gate.sh` takes a
+commit no gate has named since as its own work ends, never one its
+run named, and has git collect what such commits alone held, once in
+a day (`scripts/gate-store-kept.sh`). A commit that went is fetched
+again by the gate next asked for it, so the store grows only as the
+repository does.
 
 The runs take minutes, so a
 `review.merge.gates` entry names its time, on a room and on a machine
@@ -486,7 +495,8 @@ whole (lint, the type check, knip, every test under
 merged TREE`, whose second, `rules ID`, is the id git gives main's
 copy of those rules, and whose last is `rc=0`. That is no pass, and nothing
 that reads a pass reads it: it runs none of the tests a change on
-one side reaches through a file the other moved, and whether a
+one side reaches through a file of the source the other moved, and
+whether a
 repository's gate lets a head merge on it, beside the head's own
 pass, is that gate's to say. A gate that does holds the line to the
 main it would merge into, since the run reads main once, and reads
@@ -500,9 +510,34 @@ under `tests/package`, a rule there that holds its rows itself,
 and a data file named singly that nothing but those rules reads. Each line of the list is a path under the
 package, and one that could name a path outside it leaves the whole
 list unread. Git must still join the two, and the result
-names each path passed so on a line opening `by-rules `. Any other
-path both moved ends the run 96, and the head is gated again at a
-join.
+names each path passed so on a line opening `by-rules `.
+
+A path both moved is passed over too where main's second list,
+`scripts/both-moved-by-tests.txt`, names it: a file among the tests
+that a test loads by an import, a helper or a test itself. The list
+is read as the first is, and gives nothing a path the first names
+or one under `tests/package`. Once the rules have passed, the run
+runs over the join every test that reaches such a path, and the path
+itself where it is a test, by `vitest related` in the unit and
+process lanes, what they said in `out/related.log`. The result
+names each such path on a line opening `by-tests `. A test that
+fails ends the run as vitest ended, each such file on a line
+opening `related-failed `. The run ends 90 where the tests judged
+less than they were given: where vitest left no report or found no
+test, where a test it found ran no case (`related-unrun `: a
+host's, which a merged run has no runtime for), where a path
+both moved is itself a test it didn't find (`by-tests-unreached `:
+one of the browser's lane), and where both took every such path
+away. Each of those leaves no line, and the
+head is gated again at a join, as it is at any other path both
+moved, where the run ends 96. So a helper that a host's test
+reaches never passes this way. Where the tests passed, the line
+holds one more before its last, `tests N rc=0`, N being the test
+files that passed, and a gate that reads the line asks it wherever
+a path both moved is the tests': a run that ran none lets no such
+head by. Where both moved two helpers and
+only one is imported by a test, the run doesn't tell them apart:
+vitest says which tests ran, and not which path led to each.
 
 A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
 at what git makes of that main and the head, the join, so a head
@@ -559,7 +594,22 @@ pushes the ref forward to the last it reached, never back and
 over no main no run judged (the first naming alone reads back
 from the tip to the newest listed). A landing whose tree is the
 one its gate judged is so named with no net; one merged past its
-gate's tree waits for its net. A machine that follows the harness
+gate's tree waits for its net. Main gains landings faster than a
+net each can end, so a net told `SINCE_JUDGED=1` beside `NET=1`
+judges its main against the main the ref names as the run begins,
+which it reads itself (`read`, by the commit's own copy), in
+place of the main before it, and records the tree with that main
+after it (`record TREE SINCE`). At a main whose tree isn't listed,
+`move` steps to the newest main ahead whose tree was recorded
+since a main among main's first parents at or behind where the ref
+has reached, over the mains between, and walks on: the tree was
+judged whole against a judged main, so one net answers for every
+landing between, a red one a later landing mended among them. A
+main recorded since one ahead of the ref, or since a commit off
+main's landings, steps nothing, and the first naming reads no such
+line. Such a net ends 96 where the ref names nothing or no landing
+of main's, and 0 with nothing judged where it names the net's main
+or one past it. A machine that follows the harness
 is to read
 that ref (`read`) rather than main's tip. The list is the
 account's to write and the ref is anyone's who may push to
@@ -574,7 +624,9 @@ is told none) and ends 96 where main's gate reads another, and the
 script reads it from the gates' own word. A net of a landing
 that moved nothing under the folder installs and judges nothing:
 it ends 0 only where the ref then names a main that holds the
-same tree in the folder.
+same tree in the folder. A net told `SINCE_JUDGED=1` that finds
+the folder as the ref's main left it judges nothing either, and
+records the tree since that main, so the ref steps to its main.
 
 New library modules should ship with tests that assert
 **observable behaviour through the public API**, never
@@ -712,7 +764,10 @@ project, this one included.
 
 There is no CI. `pnpm check` runs `pnpm lint`, `pnpm typecheck`,
 `pnpm knip` (an unused file, dependency or export fails it), the tests the change touches beside
-origin's main, the browser
+origin's main, every rule under `tests/package` (they read
+across every file and import none, so a change's tests reach
+one only when it changes itself; 77 s on a loaded machine on 16
+December 2026), the browser
 tests it touches (`pnpm test:browser:changed`), and
 `pnpm load-check`, before merging. A change that reaches no
 browser test runs none, so only one that does needs a Chrome. The load check installs a copy with production dependencies only, the way pi

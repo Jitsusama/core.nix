@@ -178,6 +178,14 @@ fn heard(one: &Machine, now: jiff::Timestamp) -> bool {
     one.state == Readiness::Ready && (-AHEAD_MOST..=HEARD_WITHIN).contains(&ago)
 }
 
+/// Whether `one`'s own word of itself says a session started there
+/// would lack nothing: it says what one would lack, and that is
+/// nothing. A word that says none of it is no such word.
+pub(super) fn lacks_nothing(one: &Machine) -> bool {
+    let lacks = one.room.as_ref().and_then(|room| room.lacks.as_ref());
+    lacks.is_some_and(Vec::is_empty)
+}
+
 /// How many of `stay`, the machines whose link the node keeps for
 /// what is on them or as ground, name `machine` as one their own link
 /// stands with: each a worker of the node's other than `machine`, by

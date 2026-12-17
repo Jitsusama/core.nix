@@ -83,10 +83,87 @@ pub(in crate::link) fn dialled_starting(dir: &std::path::Path, node: PathBuf) ->
     }
 }
 
+/// The end of a link `machine` runs apart from any home, started
+/// as `starting` says, once the other end has greeted it with
+/// `hello`: what that end reads of it, and where it writes to it.
+pub(in crate::link) async fn greeted(
+    machine: &str,
+    starting: Starting,
+    hello: Hello,
+) -> (FarLines, WriteHalf<DuplexStream>) {
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let own = realm(machine);
+    tokio::spawn(async move {
+        let end = connection(reading, writing);
+        run(Memory::default(), &own, end, None, Some(starting)).await
+    });
+    let (far_reading, mut far) = tokio::io::split(far);
+    let have = Frame::Have {
+        messages: Vec::new(),
+        living: Some(Vec::new()),
+    };
+    says(&mut far, &[Frame::Hello(hello), have]).await;
+    (BufReader::new(far_reading).lines(), far)
+}
+
 /// Lays the record that tern made the machine kept in `kept`, as
 /// a machine's making does.
 pub(in crate::link) fn made_by_tern(kept: &std::path::Path) {
     let state = places_in(kept).state;
     std::fs::create_dir_all(&state).expect("its state");
     std::fs::write(state.join("made-by"), "tern").expect("its maker kept");
+}
+
+/// Skiff's end of a link with `far` and that end's reading and
+/// writing, nothing said over it yet: over a pipe `wide` bytes wide
+/// and a connection as `shaped` makes it, reached as a worker where
+/// `far` is one, and let in by a key that proves `far` where it is
+/// proved. Each rig that links skiff says its own opening over it.
+pub(super) fn skiffs_end(
+    skiff: &Memory,
+    (kept, costs): (&std::path::Path, bool),
+    far: Far,
+    (wide, shaped): (usize, fn(Connection) -> Connection),
+) -> SkiffsLink {
+    let (near, pipe) = tokio::io::duplex(wide);
+    let as_reached = move |connection| Connection {
+        worker: far.reached_as_a_worker,
+        ..shaped(connection)
+    };
+    let shares = (places_in(kept), as_reached);
+    let end = if far.proved {
+        let by = Proven {
+            by: member("skiff"),
+            far: far.machine.to_owned(),
+        };
+        end_admitting((skiff, by), near, (kept, costs), shares)
+    } else {
+        end_shaped((skiff, "skiff"), near, (kept, costs), shares)
+    };
+    let (reading, writing) = tokio::io::split(pipe);
+    (end, BufReader::new(reading).lines(), writing)
+}
+
+/// Holds two asks refused alike to what refusing them leaves: each
+/// answered `why`, skiff's node asked nothing, and what skiff's log
+/// has said of `why` since it held `before` lines, which is returned.
+pub(in crate::link) fn refused_alike(
+    answers: &[Value],
+    node_asked: &[Value],
+    before: usize,
+    why: &str,
+) -> Vec<String> {
+    let refused = json!({"Err": why});
+    assert_eq!(
+        answers,
+        &[refused.clone(), refused][..],
+        "each is refused: {why}"
+    );
+    assert!(
+        node_asked.is_empty(),
+        "and its node is asked nothing: {node_asked:?}"
+    );
+    let said = crate::lines::said().into_iter().skip(before);
+    said.filter(|line| line.contains(why)).collect()
 }

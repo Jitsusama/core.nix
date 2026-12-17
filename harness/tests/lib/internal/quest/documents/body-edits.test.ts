@@ -9,6 +9,10 @@ import {
 	splitAtBody,
 	subsectionOf,
 } from "../../../../../lib/internal/quest/documents/body-edits.ts";
+import {
+	soughtBy,
+	WHOLE,
+} from "../../../../../lib/internal/quest/documents/sought.ts";
 
 const PLAN = [
 	"# The Plan",
@@ -142,6 +146,24 @@ describe("replacing a section", () => {
 	it("refuses text that would split the section", () => {
 		const result = replaceSection(PLAN, "Purpose", "Text\n\n## Extra\n");
 		expect(result).toMatchObject({ ok: false });
+	});
+
+	it("finds a section by the mycelium's word for it or the one it had", () => {
+		const kept = "## \u{1F9ED} Purpose\n\nWhy.\n\n## \u{1F3AD} Cast\n\n- one\n";
+		const said = "## \u{1F9ED} Tropism\n\nWhy.\n\n## Symbionts\n\n- one\n";
+
+		expect(replaceSection(kept, "Tropism", "Toward what.")).toMatchObject({
+			ok: true,
+			body: "## \u{1F9ED} Purpose\n\nToward what.\n\n## \u{1F3AD} Cast\n\n- one\n",
+		});
+		expect(replaceSection(said, "Purpose", "Toward what.")).toMatchObject({
+			ok: true,
+			body: "## \u{1F9ED} Tropism\n\nToward what.\n\n## Symbionts\n\n- one\n",
+		});
+		expect(replaceSection(said, "cast", "- two")).toMatchObject({
+			ok: true,
+			body: "## \u{1F9ED} Tropism\n\nWhy.\n\n## Symbionts\n\n- two\n",
+		});
 	});
 
 	describe("in a README", () => {
@@ -366,6 +388,16 @@ describe("naming an item by words inside it", () => {
 		expect(result.reason).toContain('No item reads "card"');
 	});
 
+	it("gives the refusal without its list too, for a caller that looks on", () => {
+		const result = setCheckbox(BODY, "card", true);
+		if (result.ok) throw new Error("expected a refusal");
+		expect(result.unlisted).toBe('No item reads "card".');
+		expect(result.reason).toContain(`${result.unlisted} The items are:\n`);
+		const several = setCheckbox(BODY, "sessions getting", true);
+		if (several.ok) throw new Error("expected a refusal");
+		expect(several.unlisted).toBeUndefined();
+	});
+
 	it("refuses words found inside several items, naming them", () => {
 		const result = setCheckbox(BODY, "sessions ", true);
 		if (result.ok) throw new Error("expected a refusal");
@@ -516,8 +548,14 @@ describe("reading a document without all of it", () => {
 });
 
 describe("the lines holding some words", () => {
+	/** Whether a line holds what `query` asks for as it was written. */
+	const whole = (query: string) => {
+		const sought = soughtBy(query);
+		return (line: string) => sought.held(line) === WHOLE;
+	};
+
 	it("finds them without case, with the section each sits under", () => {
-		expect(linesHolding(PLAN, "old PURPOSE")).toEqual([
+		expect(linesHolding(PLAN, whole("old PURPOSE"))).toEqual([
 			{ line: 16, section: "🎯 Purpose", text: "Old purpose." },
 		]);
 	});
@@ -525,7 +563,7 @@ describe("the lines holding some words", () => {
 	it("takes either of two spelled as grep spells them", () => {
 		for (const query of ["prune|recording", "prune\\|recording"]) {
 			expect(
-				linesHolding(PLAN, query).map((one) => one.line),
+				linesHolding(PLAN, whole(query)).map((one) => one.line),
 				query,
 			).toEqual([5, 6]);
 		}
@@ -533,19 +571,19 @@ describe("the lines holding some words", () => {
 
 	it("reads a pipe with nothing beside it as itself", () => {
 		const table = "## Codes\n\n| H17 | held |\n| H18 | let go |\n";
-		expect(linesHolding(table, "| H17 |")).toEqual([
+		expect(linesHolding(table, whole("| H17 |"))).toEqual([
 			{ line: 3, section: "Codes", text: "| H17 | held |" },
 		]);
 	});
 
 	it("finds lines above the first section with none named", () => {
-		expect(linesHolding(PLAN, "the plan")).toEqual([
+		expect(linesHolding(PLAN, whole("the plan"))).toEqual([
 			{ line: 1, text: "# The Plan" },
 		]);
 	});
 
 	it("finds nothing for words no line holds, or for none at all", () => {
-		expect(linesHolding(PLAN, "nowhere")).toEqual([]);
-		expect(linesHolding(PLAN, "  ")).toEqual([]);
+		expect(linesHolding(PLAN, whole("nowhere"))).toEqual([]);
+		expect(linesHolding(PLAN, whole("  "))).toEqual([]);
 	});
 });

@@ -163,7 +163,8 @@ export function recordHere(
 
 /**
  * Answer the session's start, park and shutdown for its quest.
- * `stayed` is why a launched spawn stayed in this pi, said once the
+ * `stayed` is why a launched spawn, or a start asked to run with no
+ * screen of pi's, stayed in this pi, said once the
  * first start has a screen.
  */
 export function followSessionLife(
@@ -248,7 +249,7 @@ export function followSessionLife(
 			if (state.questId) settleOnLoadedQuest(state, pi, ctx);
 			// Record every tab a person could want back, quest or not, so a
 			// later restart can reconstruct what was open together, and say
-			// its quest: the first turn's note then says who orchestrates it.
+			// its quest: the first turn's note then says who stewards it.
 			const sid = recordHere(state, pi, ctx);
 			if (sid) {
 				settleMoveNote(sid, {
@@ -283,11 +284,8 @@ export function followSessionLife(
 		const sprouting = withDiscoveryHeld(() => {
 			const source = begin();
 			if (source !== "sprout") {
-				hushReplayedSprout(
-					state,
-					ctx,
-					(type, data) => pi.appendEntry(type, data),
-					event.reason,
+				hushReplayedSprout(state, ctx, (type, data) =>
+					pi.appendEntry(type, data),
 				);
 				finish();
 				// A quest made on a room before a create asked for it is
@@ -482,7 +480,7 @@ function showSessionHint(
 	const lost = lostSessionCount();
 	if (lost > 0) {
 		ctx.ui.notify(
-			`${count(lost, "quest session")} went with a crash or a closed terminal. Run \`quest reopen-sessions\` to see them, or \`quest reopen-sessions force\` to reopen them.`,
+			`${count(lost, "hypha session")} went with a crash or a closed terminal. Run \`hypha reopen-sessions\` to see them, or \`hypha reopen-sessions force\` to reopen them.`,
 			"info",
 		);
 	}
@@ -496,7 +494,7 @@ function showSessionHint(
 		return `- ${h.questId} ${h.title ?? ""}${where}${when}`.trimEnd();
 	});
 	ctx.ui.notify(
-		`Recent quest sessions:\n${lines.join("\n")}\nRun \`quest recent\` for the live view.`,
+		`Recent hypha sessions:\n${lines.join("\n")}\nRun \`hypha recent\` for the live view.`,
 		"info",
 	);
 }

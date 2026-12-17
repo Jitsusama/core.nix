@@ -22,8 +22,20 @@ const diskOf = (...folders: string[]) => ({
 const ROOM = diskOf("/world/world.git/objects", "/world/trees");
 
 describe("what a pi-carry says its arrival takes", () => {
-	it("says on a room's disk that it makes a tree in the room's shared trees, on one line", () => {
-		expect(takesSaid(ROOM)).toBe('{"takes":1,"roomTrees":true,"wants":true}');
+	// Under both keys: a leaving harness from before the newer one
+	// reads only the older, and takes a line without it for no word.
+	it("says on a room's disk that it makes a tree in the room's shared trees, on one line, under its newer key and its older", () => {
+		expect(takesSaid(ROOM)).toBe(
+			'{"takes":1,"roomTrees":true,"sharedTrees":true,"wants":true,"scratchParts":true,"scratchPartsAwaited":true}',
+		);
+	});
+
+	it("says an arrival lays a scratch's parts that land after its session started, on any disk", () => {
+		const said = [takesSaid(ROOM), takesSaid(diskOf())].map(
+			(line) => JSON.parse(line).scratchPartsAwaited,
+		);
+
+		expect(said).toEqual([true, true]);
 	});
 
 	it("says an arrival lays again what its session had standing to its person, on any disk", () => {
@@ -35,12 +47,10 @@ describe("what a pi-carry says its arrival takes", () => {
 	});
 
 	it("says it makes none where the disk is no room's", () => {
-		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(
-			'{"takes":1,"roomTrees":false,"wants":true}',
-		);
-		expect(takesSaid(diskOf()), "neither mark").toBe(
-			'{"takes":1,"roomTrees":false,"wants":true}',
-		);
+		const none =
+			'{"takes":1,"roomTrees":false,"sharedTrees":false,"wants":true,"scratchParts":true,"scratchPartsAwaited":true}';
+		expect(takesSaid(diskOf("/world/trees")), "no store").toBe(none);
+		expect(takesSaid(diskOf()), "neither mark").toBe(none);
 	});
 });
 
@@ -48,6 +58,35 @@ describe("a room's word as a leaving side reads it", () => {
 	it("reads what the room's own pi-carry printed", () => {
 		expect(roomTreesSaid(takesSaid(ROOM))).toBe("made");
 		expect(roomTreesSaid(takesSaid(diskOf()))).toBe("not made");
+	});
+
+	it("reads the newer key alone, the older alone, and the two where they agree", () => {
+		const said = (line: object) => roomTreesSaid(JSON.stringify(line));
+
+		expect(said({ takes: 1, sharedTrees: true }), "newer").toBe("made");
+		expect(said({ takes: 1, sharedTrees: false }), "newer, none").toBe(
+			"not made",
+		);
+		expect(said({ takes: 1, roomTrees: true }), "older").toBe("made");
+		expect(
+			said({ takes: 1, roomTrees: false, sharedTrees: false }),
+			"both, none",
+		).toBe("not made");
+	});
+
+	// A line that says yes under one key and no under the other, or
+	// one of whose keys is no boolean, is vouched for by neither.
+	it.each([
+		["a yes under the older key and a no under the newer", true, false],
+		["a no under the older key and a yes under the newer", false, true],
+		["a newer key that is no boolean beside a yes", true, "true"],
+		["a newer key that is null beside a yes", true, null],
+		["an older key that is no boolean beside a yes", "true", true],
+		["an older key that is null beside a no", null, false],
+	])("reads %s as a word it can't read", (_, roomTrees, sharedTrees) => {
+		expect(
+			roomTreesSaid(JSON.stringify({ takes: 1, roomTrees, sharedTrees })),
+		).toBe("unread");
 	});
 
 	it("passes over what else the line holds", () => {

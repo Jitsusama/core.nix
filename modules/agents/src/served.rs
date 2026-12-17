@@ -4,24 +4,90 @@
 //! `row:agents:<id>` with the row's fields under `row`, placed by a
 //! spaced `order` the shell never sorts. A fold holds its members' keys,
 //! each member saying the fold it's in, and each session's drawer is a
-//! record of its own kind, `drawer`, watched by key while it's shown.
+//! record of its own kind, `drawer`, watched by key while it's shown
+//! and made only while a watch names it (`served_drawn.rs`).
 //! Each making is held against the last, so a change sends only the
 //! records that read differently and the keys gone, and a session whose
 //! step alone moved sends nothing.
+//!
+//! A making is whole, of the rows or light ([`Tier`], floor.rs). A
+//! light one makes only the kinds a watch is told of at once
+//! ([`LIGHT`]), one of the rows makes the rows beside them, and each
+//! is taken in place of the last's records of the kinds it makes
+//! alone (`served_part.rs`); the rest, which cost most of a making
+//! ([`WHOLE`]), stay as the last whole one served them, and are made
+//! as a watch is told of them ([`costly`]). Only sessions already held
+//! saying how they do are made light (weighed.rs's `doing`), and only
+//! where no row is to come by it ([`Served::lacks`]): a record new to
+//! a watch is told at once whatever its pace, so a row that may come
+//! is made with the rows, and whatever else may bring a record is made
+//! whole. What they say that none of [`LIGHT`] reads makes nothing
+//! until a watch's pace asks (weighed.rs's `paced`).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::figures::Item;
 use crate::row::{Row, Shown};
-use crate::spacing::spaced;
+
+#[path = "served_drawn.rs"]
+mod drawn;
+#[path = "served_part.rs"]
+mod part;
+pub use drawn::Drawn;
 // The places that space their own rows read it here, beside `PLACE`.
 pub use crate::spacing::SPACING;
 
 /// The launcher's place the rows are in.
 pub const PLACE: &str = "agents";
+
+/// The kinds every making makes, light or whole: what the shell watches
+/// at no pace while the launcher is shut, since each is acted on at
+/// once. The bell rings by a want, a window is found by its session,
+/// the bar shows a cell, and the sessions to reopen are put back as the
+/// desktop starts.
+pub const LIGHT: [&str; 9] = [
+    "reopen",
+    "restoring",
+    "to-reopen",
+    "arrangement",
+    "kept-places",
+    crate::wants::KIND,
+    crate::windows::KIND,
+    crate::cells::KIND,
+    crate::starts::KIND,
+];
+
+/// The kinds only a whole making makes: the rows, each session's
+/// drawer, Recent, Landed with each landing's drawer, and the talks.
+pub const WHOLE: [&str; 8] = [
+    "row",
+    "drawer",
+    "recent",
+    "try",
+    "landed",
+    "landed-days",
+    crate::landed::DRAWER,
+    "talks",
+];
+
+/// Whether a watch of `kind` in `place`, or in every place where it
+/// names none, is told of what only a whole making makes, so that its
+/// telling says when one is made (daemon-serve's `told_in`). The
+/// mycelium's places serve rows and drawers of their own in theirs,
+/// which no making here makes. A landing's drawer and a day of Landed
+/// say nothing of when either, though a whole making makes them: the
+/// shell watches a landing's drawer by its key with no pace and keeps
+/// that watch once the launcher is shut (Agents.qml's
+/// `landingDrawersAhead`), where nothing shows it, and a day in the
+/// place of its date; and while either shows, the launcher is open
+/// and its watch of the rows has no pace.
+pub fn costly(kind: &str, place: Option<&str>) -> bool {
+    let here = place.is_none_or(|place| place == PLACE);
+    here && kind != crate::landed::DRAWER && WHOLE.contains(&kind)
+}
 
 /// What moved from `was` to `now`: the records that read differently,
 /// whole, and the keys gone.
@@ -52,6 +118,9 @@ pub struct Served {
     /// rather than a copy, which held 24 MB more than the daemon had
     /// before (2026-11-16).
     landed_at: BTreeMap<String, usize>,
+    /// The sessions whose drawers are made for it, and those drawn as
+    /// a watch first named them (`served_drawn.rs`).
+    drawing: drawn::Drawing,
 }
 
 /// What a making moved: the records that read differently, whole, and
@@ -65,6 +134,13 @@ pub struct Moved {
 impl Moved {
     pub fn is_empty(&self) -> bool {
         self.changed.is_empty() && self.gone.is_empty()
+    }
+
+    /// Whether a record of `kind` is among them: one that reads
+    /// otherwise, or one gone, whose key its kind begins.
+    pub fn holds(&self, kind: &str) -> bool {
+        let gone = |key: &String| key.split(':').next() == Some(kind);
+        self.changed.iter().any(|one| one["kind"] == kind) || self.gone.iter().any(gone)
     }
 }
 
@@ -95,6 +171,18 @@ pub struct Made {
     talks: Vec<Value>,
     /// Each start that ended and isn't told, a whole record (starts.rs).
     starts: Vec<Value>,
+    /// How much of what is served it holds.
+    tier: Tier,
+}
+
+/// How much a making makes: every record, the rows with what a watch
+/// is told of at once, or that alone ([`LIGHT`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tier {
+    #[default]
+    Whole,
+    Rows,
+    Light,
 }
 
 impl Made {
@@ -150,6 +238,14 @@ impl Made {
     #[must_use]
     pub fn with_starts(self, starts: Vec<Value>) -> Self {
         Self { starts, ..self }
+    }
+
+    /// The same, as a making of the rows: its rows and the kinds every
+    /// making makes, taken in place of those alone.
+    #[must_use]
+    pub fn of_rows(self) -> Self {
+        let tier = Tier::Rows;
+        Self { tier, ..self }
     }
 }
 
@@ -240,6 +336,16 @@ pub fn made(shown: &[Shown]) -> Made {
         wants: Vec::new(),
         talks: Vec::new(),
         starts: Vec::new(),
+        tier: Tier::Whole,
+    }
+}
+
+/// A light making, with none of its records yet: those of the kinds
+/// every making makes ([`LIGHT`]) are given it as a whole one's are.
+pub fn light() -> Made {
+    Made {
+        tier: Tier::Light,
+        ..Made::default()
     }
 }
 
@@ -272,6 +378,20 @@ impl Served {
         &self.landed
     }
 
+    /// Whether a row a whole making would lay, named as the rows name
+    /// themselves (row.rs's `laid`), is not served: one to come, which
+    /// a watch is told of at once whatever its pace, so a light making
+    /// that finds one gives way to one of the rows.
+    pub fn lacks(&self, rows: &[String]) -> bool {
+        let key = |row: &String| {
+            let id = row
+                .strip_prefix("agent:")
+                .or_else(|| row.strip_prefix("agents:"));
+            key_of(id.unwrap_or(row))
+        };
+        rows.iter().any(|row| !self.records.contains_key(&key(row)))
+    }
+
     /// Takes a making in place of the last, each row given its `order`
     /// against what it had before, answering what moved. Landed's records
     /// the last making served too stay as they are, unread and unmoved:
@@ -280,30 +400,10 @@ impl Served {
     /// quarter of the daemon's work while it kept 49% of a core busy
     /// (perf, 2026-11-16).
     pub fn take(&mut self, made: Made) -> Moved {
-        let was: Vec<Option<i64>> = made
-            .rows
-            .iter()
-            .map(|row| {
-                let key = row["key"].as_str().unwrap_or("");
-                self.records
-                    .get(key)
-                    .and_then(|was| was["row"]["order"].as_i64())
-            })
-            .collect();
-        let mut records = BTreeMap::new();
-        for (mut row, order) in made.rows.into_iter().zip(spaced(&was)) {
-            row["order"] = json!(order);
-            let key = row["key"].as_str().unwrap_or("").to_owned();
-            // Built by hand, since `json!` would write the row out anew
-            // rather than move it: 7% of the daemon's work (perf,
-            // 2026-11-16).
-            let record = Map::from_iter([
-                ("key".to_owned(), json!(key)),
-                ("kind".to_owned(), json!("row")),
-                ("row".to_owned(), row),
-            ]);
-            records.insert(key, Value::Object(record));
+        if made.tier != Tier::Whole {
+            return self.take_part(made);
         }
+        let mut records = self.ordered(made.rows);
         let wholes = made
             .drawers
             .into_iter()
@@ -411,6 +511,29 @@ mod tests {
                     .unwrap_or(-1)
             })
             .collect()
+    }
+
+    // The shut launcher watches a landing's drawer by its key at no
+    // pace, and the places serve rows of their own.
+    #[test]
+    fn only_a_watch_of_what_a_whole_making_makes_here_sets_its_pace() {
+        let asked = [
+            ("row", Some(PLACE)),
+            ("drawer", Some(PLACE)),
+            ("talks", None),
+            ("row", Some("cell")),
+            ("want", Some(PLACE)),
+            ("landed-drawer", Some(PLACE)),
+            ("landed", Some("2026-12-15")),
+            ("summary", None),
+        ];
+        assert_eq!(
+            asked.map(|(kind, place)| costly(kind, place)),
+            [true, true, true, false, false, false, false, false],
+            "the rows, a drawer and the talks in every place do; a place's own row, a \
+             want, a landing's drawer, a day of Landed and a summary don't"
+        );
+        assert_eq!(LIGHT.iter().find(|kind| WHOLE.contains(kind)), None);
     }
 
     #[test]
@@ -611,6 +734,36 @@ mod tests {
             orders(&served, &["C", "D", "A", "B"]),
             [0, 512, 1024, 2048],
             "D between"
+        );
+    }
+
+    // A row to come is told at once, and what a whole making makes
+    // beside the rows is most of its cost.
+    #[test]
+    fn a_making_of_the_rows_takes_them_and_leaves_the_rest_as_served() {
+        let mut served = Served::default();
+        let whole =
+            |kind: &str, of: &str| json!({"key": format!("{kind}:agents:{of}"), "kind": kind});
+        let first = made(&[row("A", ""), row("B", "")])
+            .with_drawers(vec![whole("drawer", "A"), whole("drawer", "B")])
+            .with_recent(vec![whole("recent", "Z")])
+            .with_wants(vec![whole("want", "A")]);
+        served.take(first);
+        let rows = made(&[row("C", ""), row("A", "")]).of_rows();
+        let moved = served.take(rows.with_wants(vec![whole("want", "C")]));
+        let keys: Vec<_> = moved.changed.iter().map(|one| one["key"].clone()).collect();
+        let kept = ["drawer:agents:B", "recent:agents:Z"].map(|key| served.get(key).is_some());
+        assert_eq!(
+            (keys, moved.gone, kept, orders(&served, &["C", "A"])),
+            (
+                vec![json!("row:agents:C"), json!("want:agents:C")],
+                vec!["row:agents:B".to_owned(), "want:agents:A".to_owned()],
+                [true, true],
+                vec![0, 1024]
+            ),
+            "the row to come and the want told with it, C placed ahead of A as a whole \
+             making places it; the row and the want gone; and the gone row's drawer \
+             and Recent as served, until a whole making takes them"
         );
     }
 }

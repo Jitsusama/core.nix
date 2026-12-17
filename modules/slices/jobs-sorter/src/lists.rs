@@ -1,6 +1,6 @@
-//! Which lists the kernel ranks a group's pages by, read once as the
-//! sorter starts, and the file cache a group's `memory.stat` then counts
-//! on the lists idle cache sits on.
+//! Which lists the kernel ranks a group's pages by, read as the sorter
+//! starts and again at each look of its askers, and the file cache a
+//! group's `memory.stat` then counts on the lists idle cache sits on.
 //!
 //! Both of the sorter's askers for idle cache, the reviver's
 //! (`src/revive/asks.rs`) and the giver of ended work's
@@ -16,16 +16,23 @@
 //! them (`modules/dictation/src/bin/call-transcripts/freed.rs`), and
 //! which the kernel ranks by is read by its rule.
 //!
-//! It is read once, and the line said then names the count taken. A
-//! kernel switched to the other ranking under a running sorter is
-//! counted as it was at the start until the sorter starts again: from
-//! the generations to the older lists that is the smaller count, and
-//! from the older lists to the generations the larger, an ask by which
-//! may outrun what is idle and go on to the pages programs map.
+//! The line said at the start names the count taken. The switch is a
+//! setting an administrator may turn while the machine runs, as a trial
+//! of the other ranking does, and the kernel says nothing to a watcher
+//! when it turns. Counted as at its start, a sorter under a kernel
+//! turned from the older lists to the generations would take the larger
+//! count, an ask by which may outrun what is idle and go on to the
+//! pages programs map. So each asker reads the switch again at each of
+//! its looks ([`Followed`]), a file of seven bytes beside the
+//! `zoneinfo` or the `memory.stat`s the look reads anyway, counts by
+//! what it reads from that look on, and the first to see it turned
+//! says so, once.
 
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Where the kernel says whether its multi-gen LRU is on.
 pub const SWITCH: &str = "/sys/kernel/mm/lru_gen/enabled";
@@ -129,6 +136,42 @@ impl Lists {
     }
 }
 
+/// The kernel's switch, read again at each look of whoever holds this,
+/// and what the last look of any holder read, so a turn of it is said
+/// by one holder alone.
+#[derive(Clone, Debug)]
+pub struct Followed {
+    switch: PathBuf,
+    /// Whether the last look of any holder read the older lists.
+    older: Arc<AtomicBool>,
+}
+
+impl Followed {
+    /// The switch at `switch`, last read as `lists`.
+    pub fn from(switch: &Path, lists: Lists) -> Followed {
+        Followed {
+            switch: switch.to_path_buf(),
+            older: Arc::new(AtomicBool::new(lists == Lists::Older)),
+        }
+    }
+
+    /// One look by a holder that last counted by `counted`: reads the
+    /// switch by [`Lists::read`]'s rule, so one that can't be read is the
+    /// generations, the smaller count. The lists to count by from now
+    /// where they are other than `counted`, which is then set to them;
+    /// and the line that says the kernel's ranking turned, where no
+    /// holder's look had read these lists before this one.
+    pub fn turned(&self, counted: &mut Lists) -> (Option<Lists>, Option<String>) {
+        let (lists, line) = Lists::read(&self.switch);
+        let older = lists == Lists::Older;
+        let said = (self.older.swap(older, Ordering::SeqCst) != older)
+            .then(|| format!("The kernel's ranking of pages turned under the sorter. {line}"));
+        let turned = (lists != *counted).then_some(lists);
+        *counted = lists;
+        (turned, said)
+    }
+}
+
 /// What a `memory.stat` says of `key`, or why it doesn't.
 pub fn stat_of(stat: &str, key: &str) -> Result<u64, String> {
     stat.lines()
@@ -212,6 +255,77 @@ mod tests {
                 "a switch reading {enabled:?} was taken for other lists"
             );
         }
+    }
+
+    #[test]
+    fn a_switch_turned_under_its_holders_is_counted_by_each_and_said_by_the_first_alone() {
+        let own = own_dir("lists-followed");
+        let switch = own.0.join("enabled");
+        let at = switch.display().to_string();
+        fs::write(&switch, "0x0007\n").unwrap();
+        let reviver = Followed::from(&switch, Lists::Generations);
+        let giver = reviver.clone();
+        let (mut revives_by, mut gives_by) = (Lists::Generations, Lists::Generations);
+        assert_eq!(
+            reviver.turned(&mut revives_by),
+            (None, None),
+            "a switch that reads as it did at the start was taken for a turn"
+        );
+        fs::write(&switch, "0x0000\n").unwrap();
+        let turned = format!(
+            "The kernel's ranking of pages turned under the sorter. Idle cache is counted on \
+             both the kernel's lists, the active with the inactive: its multi-gen LRU is off \
+             ({at} reads 0x0000)."
+        );
+        assert_eq!(
+            giver.turned(&mut gives_by),
+            (Some(Lists::Older), Some(turned)),
+            "the first holder to look after the switch was turned off didn't take the older \
+             lists and say so"
+        );
+        assert_eq!(
+            reviver.turned(&mut revives_by),
+            (Some(Lists::Older), None),
+            "the second holder to look didn't take the older lists, or said the turn again"
+        );
+        assert_eq!(
+            (revives_by, gives_by),
+            (Lists::Older, Lists::Older),
+            "a holder that took the turn didn't keep it as what it counts by"
+        );
+        assert_eq!(
+            giver.turned(&mut gives_by),
+            (None, None),
+            "a switch left as it was turned was taken for a second turn"
+        );
+        // Turned back on, and then unreadable: both are the generations,
+        // so only the first is a turn.
+        fs::write(&switch, "0x0007\n").unwrap();
+        let (lists, said) = reviver.turned(&mut revives_by);
+        assert_eq!(
+            lists,
+            Some(Lists::Generations),
+            "a switch turned back on wasn't taken"
+        );
+        assert!(
+            said.as_deref().is_some_and(|line| line.ends_with(&format!(
+                "Idle cache is counted as the inactive alone: the kernel ranks pages by its \
+                 multi-gen LRU ({at} reads 0x0007)."
+            ))),
+            "a switch turned back on wasn't said: {said:?}"
+        );
+        fs::write(&switch, "yes\n").unwrap();
+        assert_eq!(
+            reviver.turned(&mut revives_by),
+            (None, None),
+            "a switch that came to read as no number, the generations' count still, was \
+             taken for a turn"
+        );
+        assert_eq!(
+            giver.turned(&mut gives_by),
+            (Some(Lists::Generations), None),
+            "a holder that had not looked since the switch was turned back on didn't take it"
+        );
     }
 
     #[test]

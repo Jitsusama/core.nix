@@ -30,9 +30,19 @@ export interface TitleViolation extends Violation {
  * because the lower bound is guidance (short descriptive titles
  * like "Add Dark Mode Toggle" are fine, and the cli convention's
  * own good example is 40 characters). 72 is the hard cap: past it
- * the title truncates in GitHub views and reads badly in logs.
+ * the title truncates in GitHub views and reads badly in logs. A
+ * declaration that tells a session the limit reads it from here, so
+ * what is said and what is refused are one number.
  */
-const MAX_TITLE_LENGTH = 72;
+export const MAX_TITLE_LENGTH = 72;
+
+/**
+ * A title length to aim for: nine tenths of the limit, to the five
+ * below. A limit said alone is written to, and a length judged by eye
+ * runs a few characters over, so a declaration says this beside the
+ * limit and the miss still lands inside it.
+ */
+export const TITLE_AIM = Math.floor((MAX_TITLE_LENGTH * 9) / 10 / 5) * 5;
 
 // The conventional-commit type words. A title that opens with one
 // of these followed by an optional `(scope)`, an optional `!` and
@@ -150,6 +160,25 @@ export function toTitleCase(title: string): string {
 			/^\s+$/.test(part) ? part : capitalised(part, at === 0 || at === last),
 		)
 		.join("");
+}
+
+/**
+ * A title made from a commit's subject. One in conventional commit
+ * form loses its type, scope and colon and has the rest put in Title
+ * Case, since the title convention refuses that form and a repository
+ * may hold every commit to it. One that reads as a sentence is put in
+ * Title Case too, as a title given that way is. A subject already in
+ * Title Case is left as written, lowercase proper nouns and all, and
+ * so is one with nothing after its colon.
+ */
+export function titleFromSubject(subject: string): string {
+	const trimmed = subject.trim();
+	const prefix = trimmed.match(CONVENTIONAL_COMMIT)?.[0] ?? "";
+	const rest = trimmed.slice(prefix.length).trim();
+	if (rest === "") return subject;
+	return prefix !== "" || detectSentenceCase(rest)
+		? toTitleCase(rest)
+		: subject;
 }
 
 /** One word of a title in Title Case, as {@link toTitleCase} says. */

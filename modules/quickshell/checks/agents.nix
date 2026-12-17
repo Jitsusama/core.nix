@@ -3,7 +3,7 @@
 # gathers with every other place's; its opening comment says why each place
 # keeps its own.
 #
-# Long because Agents is the launcher's largest place: its 27 checks are
+# Long because Agents is the launcher's largest place: its 31 checks are
 # declared here, each beside the stand-ins and inputs it runs on.
 {
   account,
@@ -20,7 +20,7 @@
   singleton,
   ...
 }:
-{
+let
   # An agent's row does, on Return, the act its state makes harmless, its rows
   # the agents daemon's, made from the realm's own node's sessions, as a
   # workstation's are (modules/quickshell/tests/agents-on-niri-test.py). The
@@ -32,36 +32,72 @@
   # reader's provider, which the account's shell holds, is given a
   # stand-in for its program, which writes what it was asked to read
   # there too, marked as the reader's, so the markdown copy of a room's
-  # file is seen read by it.
-  an-agents-return-does-its-harmless-act-on-niri = launcherOnNiri {
-    name = "an-agents-return-does-its-harmless-act-on-niri";
-    tests = ../tests/agents-on-niri-test.py;
-    # Three parts side by side, of about 130 s of cases each by their
-    # times on 9 December (--durations): in one run its 96 cases took
-    # 408 s, the longest build of a gate once the cat's ran in parts.
-    parts = [
-      "test_networks_lists_each_shape_under_its_heading_never_selected_those_at_rest_folded"
-      "test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes"
-    ];
-    inputs = [
-      (pkgs.writeShellScriptBin "xdg-open" ''printf '%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"'')
-      (pkgs.writeShellScriptBin "read-in-the-reader" ''
-        printf 'reader:%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"
-      '')
-    ];
-    # Over the account's own (../../reader/home.nix), which would open a
-    # window no case looks for.
-    shell.launcher.providers.reader.reader = lib.mkForce "read-in-the-reader";
-    given = [
-      "MYCELIUM=${lib.getExe self.lib.mycelium.packages.x86_64-linux.default}"
-      "AGENTS=${lib.getExe (pkgs.callPackage ../../agents/package.nix { })}"
-      "WORDS=${(import ../launcher/words.nix).file}"
-      "CLIPBOARD=${lib.getExe (pkgs.callPackage ../clipboard/package.nix { })}"
-      "CLIPBOARD_WORDS=${(import ../launcher/words.nix).file}"
-      # A virtual pointer, to click a row.
-      "WLRCTL=${lib.getExe pkgs.wlrctl}"
-    ];
-  };
+  # file is seen read by it. `over` ends the check's name, and `mycelium`
+  # is the build of the realm's node its cases ask.
+  returnsOnNiri =
+    over: mycelium:
+    launcherOnNiri {
+      name = "an-agents-return-does-its-harmless-act-on-niri${over}";
+      tests = ../tests/agents-on-niri-test.py;
+      # Seven parts side by side, of 74 to 114 s of cases each by their
+      # longest times in three gates of 16 December (--durations). In three
+      # parts its 134 cases took 199 to 278 s a part, begun only once
+      # mycelium was built, 269 s from nothing, or the agents daemon: the
+      # longest chain of builds in a gate that moved either. No part starts
+      # between two cases that say the one leans on what the other left.
+      parts = [
+        "test_a_talks_words_come_back_after_the_shell_starts_again"
+        "test_a_press_says_a_key_of_his_made_it_only_where_one_did"
+        "test_networks_lists_each_shape_under_its_heading_never_selected_those_at_rest_folded"
+        "test_a_looks_choice_steers_its_answer_to_the_session_that_left_it"
+        "test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes"
+        "test_needs_you_opens_by_its_name_through_for_you_and_minus_climbs_out"
+      ];
+      inputs = [
+        (pkgs.writeShellScriptBin "xdg-open" ''printf '%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"'')
+        (pkgs.writeShellScriptBin "read-in-the-reader" ''
+          printf 'reader:%s\n' "$@" >> "$XDG_RUNTIME_DIR/opened"
+        '')
+      ];
+      # Over the account's own (../../reader/home.nix), which would open a
+      # window no case looks for.
+      shell.launcher.providers.reader.reader = lib.mkForce "read-in-the-reader";
+      given = [
+        "MYCELIUM=${lib.getExe mycelium}"
+        "AGENTS=${lib.getExe (pkgs.callPackage ../../agents/package.nix { })}"
+        "WORDS=${(import ../launcher/words.nix).file}"
+        "CLIPBOARD=${lib.getExe (pkgs.callPackage ../clipboard/package.nix { })}"
+        "CLIPBOARD_WORDS=${(import ../launcher/words.nix).file}"
+        # A virtual pointer, to click a row.
+        "WLRCTL=${lib.getExe pkgs.wlrctl}"
+      ];
+    };
+  shipped = self.lib.mycelium.packages.x86_64-linux.default;
+in
+{
+  # Those cases over the realm's node built in dev, from the source the
+  # package a machine takes is built from, which is what a run before a
+  # merge builds. The cases ask the node only for its sessions, and
+  # began once the package was built optimised: 254 to 386 s in 30 gates
+  # of 16 December 2026, 330 s at the median, the longest chain of a
+  # gate that moved mycelium's crate, where the crate's dev build in
+  # `mycelium-says-its-pages` took 138 to 149 s beside it. Such a gate
+  # still builds the package, as `mycelium-as-shipped`, beside these and
+  # no longer ahead of them. Known wrong: a fault that shows only under
+  # the release build's optimising, in these cases, goes unseen for the
+  # minutes until the net, which builds the check below at main.
+  an-agents-return-does-its-harmless-act-on-niri = returnsOnNiri "" (
+    shipped.overrideAttrs {
+      pname = "mycelium-in-dev";
+      cargoBuildType = "debug";
+    }
+  );
+
+  # The same cases over the package a machine takes. No run before a
+  # merge builds it: tools/merge-net/left-to-the-net.txt leaves it to
+  # the net, which builds it at each main that moved it, and names the
+  # check above as the twin a gate builds in its place.
+  an-agents-return-does-its-harmless-act-on-niri-as-shipped = returnsOnNiri "-as-shipped" shipped;
 
   # Pause All Agents, found by typing, arms on a first Return and asks the
   # safe word's daemon once on a second, saying in the foot what stopped, or
@@ -292,6 +328,7 @@
       cp ${../tests/mycelium.qml} mycelium.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../../agents/contract/places.json} places.json
+      cp ${../mycelium-link/places.txt} places.txt
       ${copied [ "launcher/Mycelium.js" ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
@@ -578,6 +615,21 @@
         touch $out
       '';
 
+  # Every place the harness lets a look name (harness/lib/mesh/looks/target.ts's
+  # LAUNCHER_PLACES) is one mycelium-link lists as opened, and it lists no
+  # other (../mycelium-link/places.txt, a line each in the harness's order),
+  # so a place added on one side alone is seen here and not on Joel's screen:
+  # the launcher's and mycelium-link's own tests hold what they open to that
+  # list. A harness list read as empty fails, so the check can't pass by
+  # having found nothing to compare.
+  the-launcher-opens-each-place-a-look-may-name =
+    pkgs.runCommandLocal "the-launcher-opens-each-place-a-look-may-name" { }
+      ''
+        ${lib.getExe pkgs.bash} ${../tests/the-launcher-opens-each-place-a-look-may-name.sh} \
+          ${../../../harness/lib/mesh/looks/target.ts} ${../mycelium-link/places.txt}
+        touch $out
+      '';
+
   # clippy finds nothing in mycelium-link, its tests included.
   mycelium-link-passes-clippy = passesClippy "mycelium-link-passes-clippy" (
     pkgs.callPackage ../mycelium-link/package.nix { }
@@ -729,7 +781,8 @@
   # session a line is said over where the agents daemon names none, which
   # TalkOver.js reads and tests/talk-over.qml holds it to, and where a start
   # that says no place begins, which TalkWhere.js asks him and
-  # tests/talk-where.qml holds it to.
+  # tests/talk-where.qml holds it to, and what a program made of a line at his
+  # Return, which TalkVoid.js reads and tests/talk-void.qml holds it to.
   the-talk-line-says-what-became-of-its-words =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -742,6 +795,7 @@
       cp ${../tests/talk-starts.qml} talk-starts.qml
       cp ${../tests/talk-over.qml} talk-over.qml
       cp ${../tests/talk-where.qml} talk-where.qml
+      cp ${../tests/talk-void.qml} talk-void.qml
       ${copied [
         "SessionTalks.js"
         "TalkAsks.js"
@@ -751,6 +805,7 @@
         "TalkPuts.js"
         "TalkStarts.js"
         "TalkThread.js"
+        "TalkVoid.js"
         "TalkWhere.js"
         "launcher/Sprouting.js"
       ]}
@@ -765,6 +820,7 @@
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-starts.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-over.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-where.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-void.qml
       touch $out
     '';
 
@@ -855,13 +911,9 @@
         doCheck = false;
       } (builtins.readFile ../../../tests/desktop/stand-ins/stand-in-ask.py);
       niri = singleton "Niri.qml" "function spawn(command) {}";
-      sessions = singleton "Sessions.qml" ''
-        readonly property string home: Quickshell.env("HOME")
-        property var running: []
-        property var told: []
-        function tell(words, folder, program) { told = told.concat([[words, folder, program]]); }
-        function talk(address, words) { return true; }
-      '';
+      # Each telling is kept with its press, and a start's row draws the
+      # realm the case says.
+      sessions = ../tests/stand-ins/ask-sessions.qml;
     in
     pkgs.runCommandLocal "the-launcher-asks-a-fresh-pi" { } ''
       mkdir -p launcher runtime && chmod 700 runtime

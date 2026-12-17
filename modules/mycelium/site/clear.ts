@@ -5,10 +5,11 @@
 // apart from which names are said and where each is tried, which said.ts
 // decides.
 
+import { roundsNear, runsNear } from "./grid.ts";
 import { type Hair, type Led, tangled } from "./hairs.ts";
 import type { Box, Frame } from "./layout.ts";
 import { groundOf, keepOf } from "./layout.ts";
-import { type Point, type Run, stretchIn } from "./lines.ts";
+import { type Point, type Run, steadied, stretchIn } from "./lines.ts";
 import { type Naming, SPRIG, type Spot } from "./spots.ts";
 
 /** How near a line or a mark may come to a name's box, in px. */
@@ -146,13 +147,31 @@ interface Judged {
   readonly passed: readonly Obstacle[];
 }
 
-/** `among` as a name is judged against it. */
+/** Each `among` as judged, kept so a drawing that asks again is given the same lists. */
+const judgings = new WeakMap<Among, Judged>();
+
+/**
+ * `among` as a name is judged against it: the same each time it is asked
+ * of the same `among`, so the grids laid over its lists (grid.ts) are laid
+ * once for a drawing however many names it places.
+ */
 function judgedOf(among: Among): Judged {
+  const kept = judgings.get(among);
+  if (kept !== undefined) {
+    return kept;
+  }
   const head = among.head ?? [keepOf(among.frame)];
   const shut = among.room === null ? head : [...head, among.room];
   const passed = among.faint === undefined ? among.marks : [...among.marks, ...among.faint];
-  return { among, ground: groundOf(among.frame), shut, passed };
+  // The same heavy lines as the drawing before are the same list, so what is laid over them stands.
+  const steady = { ...among, lines: steadied(among.lines) };
+  const judged = { among: steady, ground: groundOf(among.frame), shut, passed };
+  judgings.set(among, judged);
+  return judged;
 }
+
+/** How far past a box a mark that may start or end it reaches: a start's room, an end's. */
+const READ_ROOM = START_ROOM + SPRIG + END_ROOM;
 
 /**
  * Whether `box` is off the ground: outside it, on ground that is shut, or,
@@ -185,7 +204,9 @@ function misread(
   ends = true,
 ): boolean {
   const span = START_ROOM + (here ? SPRIG : 0);
-  return among.marks.some(
+  return roundsNear(among.marks)(
+    box,
+    READ_ROOM,
     (mark) =>
       (mark.at[0] !== gx || mark.at[1] !== gy) &&
       (leads(mark, box, span) || (ends && !here && trails(mark, box))),
@@ -201,9 +222,9 @@ function open(box: Box, judged: Judged, naming: Naming): boolean {
   const { marks, lines } = judged.among;
   return !(
     off(box, judged) ||
-    marks.some((mark) => under(mark, box)) ||
+    roundsNear(marks)(box, MARK_ROOM, (mark) => under(mark, box)) ||
     misread(box, judged, naming) ||
-    lines.some((run) => through(run, box))
+    runsNear(lines)(box, LINE_ROOM, (run) => through(run, box))
   );
 }
 
@@ -214,7 +235,7 @@ function open(box: Box, judged: Judged, naming: Naming): boolean {
  * that must be said, which starts by none.
  */
 function bare(box: Box, judged: Judged, naming: Naming, loosely = false): boolean {
-  const covers = judged.among.marks.some((mark) => under(mark, box));
+  const covers = roundsNear(judged.among.marks)(box, MARK_ROOM, (mark) => under(mark, box));
   return !(off(box, judged) || covers || misread(box, judged, naming, !loosely));
 }
 
@@ -224,17 +245,15 @@ function bare(box: Box, judged: Judged, naming: Naming, loosely = false): boolea
  */
 function lying(box: Box, { marks, lines }: Among, most: number): number {
   let web = 0;
-  for (const mark of marks) {
+  const past = roundsNear(marks)(box, MARK_ROOM, (mark) => {
     web += under(mark, box) ? MARK_WEIGHS : 0;
-    if (web > most) {
-      return web;
-    }
-  }
-  for (const run of lines) {
-    web += through(run, box) ? 1 : 0;
-    if (web > most) {
-      return web;
-    }
+    return web > most;
+  });
+  if (!past) {
+    runsNear(lines)(box, LINE_ROOM, (run) => {
+      web += through(run, box) ? 1 : 0;
+      return web > most;
+    });
   }
   return web;
 }

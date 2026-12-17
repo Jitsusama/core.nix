@@ -6,7 +6,7 @@
 //! making for one session's word reads that session anew, and
 //! neither the others nor the quests.
 
-use super::shared_once::{kelp_says, made_anew};
+use super::shared_once::{kelp_says, kelp_says_at, made_anew};
 use super::*;
 
 // A session's title is read by the networks, so a model is made as
@@ -60,6 +60,175 @@ async fn a_model_made_though_no_session_moved_reads_no_session_anew() {
         made_anew(&shared),
         "and every record is the one a making of them all gives"
     );
+}
+
+// A model holds a cell for each session, made of what the networks
+// read of it, and a session's word changes what they read of that
+// session alone. So a model made for one session's word makes that
+// session's cell, and holds every other as it was last made.
+#[tokio::test]
+async fn a_model_made_for_one_sessions_word_makes_that_sessions_cell_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    kelp_says(&shared, &store, "Counts the Kelp");
+    let models = MODELS_MADE.get();
+    cells_and_networks(&shared, models);
+    let read = crate::networks::OfSession::read_here();
+    kelp_says(&shared, &store, "Counts the Kelp Again");
+    let (cells, networks, made) = cells_and_networks(&shared, models);
+    assert_eq!(
+        (made, crate::networks::OfSession::read_here() - read),
+        (2, 1),
+        "a model is made, of KELP01's cell made anew and of no other's"
+    );
+    assert_eq!(
+        cells["cell:KELP01"].value()["title"],
+        json!("Counts the Kelp Again"),
+        "its cell says what it says now"
+    );
+    assert_eq!(
+        (cells, networks),
+        made_anew(&shared),
+        "and every record is the one a making of them all gives"
+    );
+}
+
+// A model made though no session moved, as when a tree's network
+// forms, makes no session's cell anew.
+#[tokio::test]
+async fn a_model_made_though_no_session_moved_makes_no_sessions_cell_anew() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _store, models) = skiff_asked_of_both(dir.path());
+    let read = crate::networks::OfSession::read_here();
+    let holding = BTreeMap::from([("tree.github:harbour/oars:jsama/tides".to_owned(), 2)]);
+    let now = jiff::Timestamp::now().as_millisecond();
+    assert!(shared.formed.saw(&holding, now), "a tree's network forms");
+    let (cells, networks, made) = cells_and_networks(&shared, models);
+    assert_eq!(
+        (made, crate::networks::OfSession::read_here() - read),
+        (1, 0),
+        "a model is made, of every session's cell as it was made"
+    );
+    assert_eq!(
+        (cells, networks),
+        made_anew(&shared),
+        "and every record is the one a making of them all gives"
+    );
+}
+
+/// Whether `one` is the very record `other` is: the same bytes held
+/// once, which bytes that only read the same are not.
+fn the_very(one: &daemon::Record, other: &daemon::Record) -> bool {
+    std::ptr::eq(one.as_str(), other.as_str())
+}
+
+/// The keys of `now` under which it holds the very record `before`
+/// does.
+fn kept_of<'a>(
+    now: &'a BTreeMap<String, daemon::Record>,
+    before: &BTreeMap<String, daemon::Record>,
+) -> Vec<&'a str> {
+    let kept = |key: &&String| {
+        let was = before.get(*key);
+        was.is_some_and(|was| the_very(was, &now[*key]))
+    };
+    now.keys().filter(kept).map(String::as_str).collect()
+}
+
+// A cell's record is the cell written as JSON, and a model made for
+// one session's word makes most cells what the last model made
+// them. So it writes the cell of the session that moved, and every
+// other record is the very one the last making wrote, which a build
+// after it keeps with none of its bytes compared.
+#[tokio::test]
+async fn a_model_made_for_one_sessions_word_writes_that_sessions_cell_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    kelp_says(&shared, &store, "Counts the Kelp");
+    let models = MODELS_MADE.get();
+    let (before, _, _) = cells_and_networks(&shared, models);
+    kelp_says(&shared, &store, "Counts the Kelp Again");
+    let (cells, networks, made) = cells_and_networks(&shared, models);
+    assert_eq!(made, 2, "a model is made for its word");
+    assert_eq!(
+        kept_of(&cells, &before),
+        ["cell:REEF01", "cell:TERN01"],
+        "every cell but KELP01's is the very record the last making wrote"
+    );
+    assert_eq!(
+        cells["cell:KELP01"].value()["title"],
+        json!("Counts the Kelp Again"),
+        "its cell says what it says now"
+    );
+    assert_eq!(
+        (cells, networks),
+        made_anew(&shared),
+        "and every record is the one a making of them all gives"
+    );
+}
+
+/// What skiff's node over `dir` gives of its networks once KELP01
+/// has said one word at the first of `at` and another at the
+/// second, a model made for each: the keys of the records that are
+/// not the very ones the making between the two wrote, then of
+/// those that hold KELP01. Every record is held to what a making of
+/// them all gives.
+fn written_for_two_words(dir: &Path, at: [jiff::Timestamp; 2]) -> [Vec<String>; 2] {
+    let (shared, store, _) = skiff_asked_of_both(dir);
+    kelp_says_at(&shared, &store, "Counts the Kelp", at[0]);
+    let models = MODELS_MADE.get();
+    let (_, before, _) = cells_and_networks(&shared, models);
+    kelp_says_at(&shared, &store, "Counts the Kelp Again", at[1]);
+    let (cells, networks, made) = cells_and_networks(&shared, models);
+    assert_eq!(made, 2, "a model is made for its word");
+    let kept = kept_of(&networks, &before);
+    let holds_kelp = |key: &&str| {
+        let cells = networks[*key].value()["cells"].take();
+        let cells = cells.as_array();
+        cells.is_some_and(|cells| cells.contains(&json!("KELP01")))
+    };
+    let names = || networks.keys().map(String::as_str);
+    let written = names().filter(|key| !kept.contains(key));
+    let written: Vec<String> = written.map(str::to_owned).collect();
+    let its: Vec<String> = names().filter(holds_kelp).map(str::to_owned).collect();
+    assert!(!kept.is_empty(), "some network holds no KELP01: {its:?}");
+    assert_eq!(
+        (cells, networks),
+        made_anew(&shared),
+        "and every record is the one a making of them all gives"
+    );
+    [written, its]
+}
+
+// A network's record is written as a cell's is, of a network the
+// model makes whole each time. One session's word changes the
+// networks that session is in, and when each was heard: here only
+// when, since no network reads a session's title, so the two words
+// are said at times a second apart, and not as the clock stood at
+// each, which a fast build read the same twice.
+#[tokio::test]
+async fn a_model_made_for_one_sessions_word_writes_the_networks_it_is_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = jiff::Timestamp::now();
+    let again = first + jiff::SignedDuration::from_secs(1);
+    let [written, its] = written_for_two_words(dir.path(), [first, again]);
+    assert_eq!(
+        written, its,
+        "those it is in are written, and every other is the very record kept"
+    );
+}
+
+// A network says when the latest of its cells was heard, to the
+// millisecond, and a session's title changes nothing else of one.
+// So two words heard at one time leave every network the very
+// record kept, the ones that session is in too.
+#[tokio::test]
+async fn a_word_no_network_reads_heard_when_the_last_was_writes_no_network() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = jiff::Timestamp::now();
+    let [written, its] = written_for_two_words(dir.path(), [first, first]);
+    assert!(!its.is_empty(), "some network holds KELP01");
+    assert!(written.is_empty(), "no network is written: {written:?}");
 }
 
 /// HARBOR's quest and QUAY01's, the second titled `title`.

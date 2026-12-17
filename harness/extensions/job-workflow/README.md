@@ -110,6 +110,19 @@ when nothing else is under way:
   `agent_start` pi is still running `before_agent_start` handlers, and
   a second prompt then leaves a run Escape cannot stop. The outbox
   marks that window itself, for at most 30 seconds.
+- **Not ahead of a start again.** On a worker machine a session
+  with another harness laid starts again between runs
+  ([reload-workflow](../reload-workflow/)), and a result said the
+  moment its command ended made the session busy before it could:
+  on 16 December sessions that always had a command out ran
+  harnesses many lays old. So the outbox asks last, on the bus,
+  whether a start again takes the moment (`startsAhead`,
+  `lib/internal/session/restart-carries.ts`). While the session's
+  follower answers yes the result stays queued and unsent; its quit
+  writes it in the log as a carry's results are, and the next start
+  says it, once. A follower that stays after all lets it go at the
+  next tick, and nobody answering reads as no. A result steered into
+  a run is not asked for.
 
 It does not use a custom message with `triggerTurn`, because pi 0.87.1
 started that run without `before_agent_start`, so it went out on the
@@ -358,6 +371,8 @@ when a reopen replaced that pi a minute later.
   session's own on that log carries, however long after, since
   that exit starts it again all the same; a signal's quit records
   each call cut off, and any other quit stops its jobs as before.
+  A wait for word goes with that start too, taken up by the
+  extension that began it ([park-workflow](../park-workflow/)).
   A room's seat following the harness its node lays starts again
   the same way, by the same ask and mark, and lets a wait for word
   go where a bash call still holds it
@@ -426,6 +441,15 @@ on with. A move back to plain pi that waited 5 minutes on a run ends
 it and leaves the same record
 (`lib/internal/session/cut-off-record.ts`), saying the move stopped it
 rather than the machine.
+
+On a worker machine, whose node can regrow a session, the turn waits
+for the first read of the session's steer inboxes
+([`nodes-word.ts`](nodes-word.ts)). Where that read holds the node's
+word that it regrew the session, the word is said first in the one
+notice, so the session reads what went with its old hold before it is
+told to rerun anything; where it holds none, or nothing says the read
+within 15 seconds, the notice is said alone. Elsewhere it is said at
+once.
 
 - A run stopped with Escape has settled before the session ends, so
   it is never read as cut off.

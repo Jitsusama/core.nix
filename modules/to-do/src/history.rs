@@ -20,6 +20,13 @@
 //! came, as Looks.js's `quieted` says. Each is made as the clock stands
 //! when the rows are made, and [`History::due`] says when the next look
 //! will be, so the daemon wakes then.
+//!
+//! A look that waited as the rows were last made and is done with, or
+//! gone, as they are made again has left what waits on the person, and
+//! the journal is told of each with why (left.rs), given the launcher's
+//! words or not.
+
+mod left;
 
 use std::cmp::Reverse;
 
@@ -48,13 +55,17 @@ const QUIET_AFTER: i64 = 3 * 24 * 60 * 60 * 1000;
 /// terminal's say it in their name.
 const POINTED: [&str; 3] = ["pr", "page", "diff"];
 
-/// History's rows as last made, and when they're next to be made again.
+/// History's rows as last made, when they're next to be made again,
+/// which looks waited as they were made, and what the journal is yet to
+/// be told of those that left.
 #[derive(Debug, Default)]
 pub struct History {
     kept: Kept,
     stale: bool,
     made: bool,
     due: Option<i64>,
+    waited: left::Waited,
+    left: Vec<String>,
 }
 
 impl History {
@@ -65,17 +76,29 @@ impl History {
 
     /// Every record History serves at `now`, in milliseconds: its rows,
     /// made again only where the looks changed or one's time has come,
-    /// and its count.
-    pub fn records(&mut self, looks: &[Value], words: &Words, now: i64) -> Vec<Value> {
+    /// and its count; none without the launcher's `words`, which say
+    /// them. How the looks stand is read either way, for the journal's
+    /// word of each that left and for when the next one will.
+    pub fn records(&mut self, looks: &[Value], words: Option<&Words>, now: i64) -> Vec<Value> {
         if !self.made || self.stale || self.due.is_some_and(|due| now >= due) {
-            let (rows, due) = made(looks, words, now);
-            let summary = json!({ "key": SUMMARY, "kind": "summary", "count": rows.len() });
-            self.kept.take(rows, vec![summary]);
-            self.due = due;
+            let stood = Stood::at(looks, now);
+            self.left.extend(self.waited.heard(&stood));
+            if let Some(words) = words {
+                let rows = rows(&stood, words);
+                let summary = json!({ "key": SUMMARY, "kind": "summary", "count": rows.len() });
+                self.kept.take(rows, vec![summary]);
+            }
+            self.due = stood.due;
             self.stale = false;
             self.made = true;
         }
         self.kept.all().cloned().collect()
+    }
+
+    /// What the journal is to be told since this was last asked: a line
+    /// for each look that left what waits on the person, with why.
+    pub fn left(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.left)
     }
 
     /// When, in seconds, the next look waiting goes to History by the
@@ -94,31 +117,50 @@ struct Done<'a> {
     at: Option<i64>,
 }
 
-/// History's rows at `now`, newest done first, without their `order`,
-/// and when the next look waiting will join them, in milliseconds.
-fn made(looks: &[Value], words: &Words, now: i64) -> (Vec<Value>, Option<i64>) {
-    let mut due: Option<i64> = None;
-    let mut done = Vec::new();
-    for look in looks.iter().filter(|look| whole(look)) {
-        let since = when(&look["at"]);
-        let (state, at) = standing(look, since, now);
-        if state == "waiting" {
-            let expires = when(&look["expiresAt"]);
-            let quiet = since.map(|since| since + QUIET_AFTER + 1);
-            due = [due, expires, quiet].into_iter().flatten().min();
-        } else {
-            done.push(Done {
-                look,
-                state,
-                since,
-                at,
-            });
+/// How every whole look stands at one moment: those done with, newest
+/// done first, the ids of those waiting still, and when the next of
+/// them will be done with by the clock, in milliseconds.
+struct Stood<'a> {
+    done: Vec<Done<'a>>,
+    waiting: Vec<&'a str>,
+    due: Option<i64>,
+}
+
+impl<'a> Stood<'a> {
+    /// How `looks` stand at `now`.
+    fn at(looks: &'a [Value], now: i64) -> Self {
+        let mut due: Option<i64> = None;
+        let mut done = Vec::new();
+        let mut waiting = Vec::new();
+        for look in looks.iter().filter(|look| whole(look)) {
+            let since = when(&look["at"]);
+            let (state, at) = standing(look, since, now);
+            if state == "waiting" {
+                let expires = when(&look["expiresAt"]);
+                let quiet = since.map(|since| since + QUIET_AFTER + 1);
+                due = [due, expires, quiet].into_iter().flatten().min();
+                waiting.extend(look["id"].as_str());
+            } else {
+                done.push(Done {
+                    look,
+                    state,
+                    since,
+                    at,
+                });
+            }
         }
+        // Newest done first, as Order.js's `stream` puts them, those of
+        // no time last; a sort that keeps their files' order between
+        // equals.
+        done.sort_by_key(|one| Reverse(one.at));
+        Stood { done, waiting, due }
     }
-    // Newest done first, as Order.js's `stream` puts them, those of no
-    // time last; a sort that keeps their files' order between equals.
-    done.sort_by_key(|one| Reverse(one.at));
-    (done.iter().map(|one| row(one, words)).collect(), due)
+}
+
+/// History's rows of the looks done with, newest done first, without
+/// their `order`.
+fn rows(stood: &Stood, words: &Words) -> Vec<Value> {
+    stood.done.iter().map(|one| row(one, words)).collect()
 }
 
 /// Whether a look's file is one read whole, as Looks.js's `whole` says:
@@ -331,6 +373,13 @@ mod tests {
     const HOUR: i64 = 60 * 60 * 1000;
     const NOW: i64 = 1_794_600_000_000;
 
+    /// History's rows of `looks` at `now`, and when the next look
+    /// waiting will join them, as `records` makes both.
+    fn made(looks: &[Value], words: &Words, now: i64) -> (Vec<Value>, Option<i64>) {
+        let stood = Stood::at(looks, now);
+        (rows(&stood, words), stood.due)
+    }
+
     #[test]
     fn a_look_done_with_is_historys_row_as_the_shell_made_it() {
         let look = json!({"v": 1, "id": "b1", "kind": "pr", "title": "Fix the drawer",
@@ -487,8 +536,8 @@ mod tests {
         let cases = [
             (
                 "pr",
-                "https://github.com/Shop/world/pull/2396409/files",
-                "world#2396409 review",
+                "https://github.com/Quay/wharf/pull/2396409/files",
+                "wharf#2396409 review",
             ),
             ("diff", "https://github.com/a/b/pull/7", "b#7 diff"),
             (
@@ -518,19 +567,20 @@ mod tests {
                 .find(|record| record["key"] == SUMMARY)
                 .map(|record| record["count"].clone())
         };
-        let first = history.records(std::slice::from_ref(&look), &words, NOW);
+        let words = Some(&words);
+        let first = history.records(std::slice::from_ref(&look), words, NOW);
         assert_eq!(count(&first), Some(json!(0)), "nothing done with yet");
         assert_eq!(history.due(), Some((NOW + HOUR) / 1000), "due in seconds");
-        let later = history.records(&[], &words, NOW + 1);
+        let later = history.records(&[], words, NOW + 1);
         assert_eq!(count(&later), Some(json!(0)), "unchanged looks aren't read");
-        let expired = history.records(std::slice::from_ref(&look), &words, NOW + HOUR);
+        let expired = history.records(std::slice::from_ref(&look), words, NOW + HOUR);
         assert_eq!(
             count(&expired),
             Some(json!(1)),
             "made again as its time came"
         );
         history.looks_changed();
-        let gone = history.records(&[], &words, NOW + HOUR);
+        let gone = history.records(&[], words, NOW + HOUR);
         assert_eq!(
             count(&gone),
             Some(json!(0)),

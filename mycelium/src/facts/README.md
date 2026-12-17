@@ -8,7 +8,8 @@ What `../facts.rs` keeps apart from itself for its length:
 - `misread.rs`: which keys of a machine's record its node said and
   this build read as none said: how they are kept with the record
   as it is read, and the one line in ten minutes the end of the
-  machine's link tells its log of them.
+  machine's link tells its log of them, which names the keys that
+  fit it and counts the rest.
 - `kit.rs`: a realm's kit on one machine, with how its folder is
   listed and how one heard from another node is read.
 - `attended.rs`: whether a person works at a machine, as its node
@@ -27,7 +28,8 @@ What `../facts.rs` keeps apart from itself for its length:
   machine's node reads it off the machine's record, and which such
   word is passed on to no reader.
 - `hardware.rs`: what a machine is made of: its processor, its
-  graphics and neural processors, and what it runs on.
+  graphics and neural processors, and what it runs on, with how
+  that last is read alone.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
 - `kept_for.rs`: a reading kept for a span from when it ended, by
@@ -64,7 +66,8 @@ What `../facts.rs` keeps apart from itself for its length:
   only a whole listing kept.
 - `stops_and_starts.rs`: which node stops and starts machines. The
   word a node that does says in its machine's record, when it last
-  looked, and how another machine's node reads it; what a node
+  looked and which machines it cordons, and how another machine's
+  node reads it; what a node
   keeps, in memory alone, of each such word it saw change; and
   whether it is then the one to act.
 - `takes.rs`: what a machine's node's build takes that an older
@@ -76,6 +79,9 @@ What `../facts.rs` keeps apart from itself for its length:
 - `unplaced.rs`: the runs a machine holds for placing on others,
   sent to no door yet, as the file its placer keeps beside the
   queue's record says them, when that file says nothing, and how
+  another machine's node reads such a word.
+- `waited.rs`: the runs a machine's node turned away for want of
+  cores or memory that wait still, as that node counts them, and how
   another machine's node reads such a word.
 - `work_disk.rs`: the disk of the data home a machine's node shares
   with another account, said where it is another than its home's;

@@ -11,7 +11,10 @@
  * without a note, either of which ends it with nothing done. Once the
  * note is there it is the cutover's carryOut, given only that note, so
  * another session's note, or one the cutover or a release should take,
- * is never touched here.
+ * is never touched here. It ends there too once the note has gone with
+ * no host holding the session, as when the window's join took back a
+ * move the host refused: no note comes again, and until 17 December
+ * 2026 it looked for one every two seconds until its deadline.
  */
 
 import { carryOut, LOOK_EVERY_MS, type MoveFacts } from "./cutover.ts";

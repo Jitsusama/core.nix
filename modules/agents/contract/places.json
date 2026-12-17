@@ -1946,7 +1946,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 2048,
@@ -2407,7 +2407,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 1024,
@@ -2915,7 +2915,15 @@
     "key": "row:cell/TIDE01:since",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "copy": {
+            "as": "moment",
+            "at": 1797249240000
+          },
+          "key": "verb:copy"
+        }
+      ],
       "depth": 1,
       "key": "row:cell/TIDE01:since",
       "kind": "figure",
@@ -2925,7 +2933,8 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "as": "moment",
+          "at": 1797249240000
         }
       ]
     }
@@ -3394,7 +3403,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 25600,
@@ -4184,9 +4193,34 @@
         {
           "key": "verb:more",
           "step": "rows"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
         }
       ],
       "depth": 0,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Measured Over",
+            "said": "the last 5 seconds"
+          }
+        ],
+        "nerd": [
+          {
+            "name": "Processes",
+            "said": "19"
+          },
+          {
+            "as": "moment",
+            "at": 1797235200000,
+            "name": "Counted Since",
+            "said": "{time}"
+          }
+        ],
+        "title": "Footprint"
+      },
       "glyph": "processor",
       "hue": "machine",
       "key": "row:cell/TIDE01:footprint",
@@ -4197,7 +4231,7 @@
       "side": [
         {
           "keep": 2,
-          "said": "2.00 cores"
+          "said": "200% of a core"
         },
         {
           "keep": 1,
@@ -4212,7 +4246,7 @@
     "row": {
       "acts": [
         {
-          "copy": "2.00 cores",
+          "copy": "200% of a core",
           "key": "verb:copy"
         }
       ],
@@ -4225,7 +4259,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "2.00 cores"
+          "said": "200% of a core"
         }
       ]
     }
@@ -4236,7 +4270,7 @@
     "row": {
       "acts": [
         {
-          "copy": "2.00 GB",
+          "copy": "2.00 GB · 3.50 GB at its peak",
           "key": "verb:copy"
         }
       ],
@@ -4250,6 +4284,9 @@
       "side": [
         {
           "said": "2.00 GB"
+        },
+        {
+          "said": "3.50 GB at its peak"
         }
       ]
     }
@@ -4258,7 +4295,12 @@
     "key": "row:cell/TIDE01:footprint:processes",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "copy": "19",
+          "key": "verb:copy"
+        }
+      ],
       "depth": 1,
       "key": "row:cell/TIDE01:footprint:processes",
       "kind": "figure",
@@ -4268,7 +4310,7 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "19"
         }
       ]
     }
@@ -4619,7 +4661,12 @@
     "key": "row:cell/TIDE01:footprint:disk",
     "kind": "row",
     "row": {
-      "acts": [],
+      "acts": [
+        {
+          "copy": "12.0 MB read a minute · 3.00 MB written a minute",
+          "key": "verb:copy"
+        }
+      ],
       "depth": 1,
       "key": "row:cell/TIDE01:footprint:disk",
       "kind": "figure",
@@ -4629,7 +4676,10 @@
       "place": "cell/TIDE01",
       "side": [
         {
-          "said": "…"
+          "said": "12.0 MB read a minute"
+        },
+        {
+          "said": "3.00 MB written a minute"
         }
       ]
     }
@@ -4724,7 +4774,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 29696,
@@ -4957,6 +5007,14 @@
         {
           "name": "Working On",
           "said": "the neap tides' table"
+        },
+        {
+          "name": "Footprint",
+          "said": "200% of a core · 2.00 GB"
+        },
+        {
+          "name": "Processes",
+          "said": "19"
         }
       ],
       "prose": true,
@@ -5028,6 +5086,14 @@
         {
           "name": "Hypha",
           "said": "QEST-20261209-KELP01"
+        },
+        {
+          "name": "Footprint",
+          "said": "20.0% of a core · 900 MB"
+        },
+        {
+          "name": "Processes",
+          "said": "8"
         }
       ],
       "prose": true,
@@ -8911,7 +8977,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 2048,
@@ -10012,7 +10078,7 @@
         },
         {
           "keep": 3,
-          "said": "0 cores"
+          "said": "0% of a core"
         },
         {
           "keep": 1,
@@ -10081,6 +10147,10 @@
         {
           "as": "lasted",
           "at": 1797238800000
+        },
+        {
+          "keep": 1,
+          "said": "…"
         }
       ],
       "thing": "cell:DORY01"
@@ -10169,7 +10239,7 @@
         },
         {
           "keep": 3,
-          "said": "0 cores"
+          "said": "0% of a core"
         },
         {
           "keep": 1,
@@ -10287,7 +10357,7 @@
         },
         {
           "keep": 3,
-          "said": "0.200 cores"
+          "said": "20.0% of a core"
         },
         {
           "keep": 1,
@@ -10399,7 +10469,7 @@
         },
         {
           "keep": 3,
-          "said": "0.500 cores"
+          "said": "50.0% of a core"
         },
         {
           "keep": 1,
@@ -10512,7 +10582,7 @@
         },
         {
           "keep": 3,
-          "said": "3.00 cores"
+          "said": "300% of a core"
         },
         {
           "keep": 1,
@@ -10602,7 +10672,7 @@
       "name": "Mend the Nets",
       "note": [
         {
-          "said": "waits on Tide Tables's answer"
+          "said": "a question of its goes unanswered · [4c1d09aa] to TIDE01"
         }
       ],
       "order": 2048,
@@ -10619,7 +10689,7 @@
         },
         {
           "keep": 3,
-          "said": "4.00 cores"
+          "said": "400% of a core"
         },
         {
           "keep": 1,
@@ -10730,7 +10800,7 @@
         },
         {
           "keep": 3,
-          "said": "2.00 cores"
+          "said": "200% of a core"
         },
         {
           "keep": 1,
@@ -10843,7 +10913,7 @@
         },
         {
           "keep": 3,
-          "said": "6.00 cores"
+          "said": "600% of a core"
         },
         {
           "keep": 1,
@@ -10957,7 +11027,7 @@
         },
         {
           "keep": 3,
-          "said": "0.100 cores"
+          "said": "10.0% of a core"
         },
         {
           "keep": 1,
@@ -11067,7 +11137,7 @@
         },
         {
           "keep": 3,
-          "said": "2.00 cores"
+          "said": "200% of a core"
         },
         {
           "keep": 1,
@@ -11174,7 +11244,7 @@
         },
         {
           "keep": 3,
-          "said": "0 cores"
+          "said": "0% of a core"
         },
         {
           "keep": 1,

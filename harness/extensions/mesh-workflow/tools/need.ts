@@ -19,6 +19,12 @@
  * may be live on another machine, or back in a moment, and a second
  * cell beside it would split the needs about its work. Nor does an fyi.
  *
+ * A cell a presence lists takes no need where it is parked and sent
+ * nothing in the last day, or its presence says its hypha is sealed
+ * (lib/mesh/need-passes-by.ts): it is passed by as an ended cell is,
+ * said to its asker as at rest, never as ended, and not woken. A need
+ * only such cells work on starts a cell as one no cell works on does.
+ *
  * A need sent says what it is on its message (lib/mesh/need-onward.ts),
  * so the cell found for it by shared words can say it is no work of its
  * own, and its asker's harness sends it on (need-sent-on.ts): routed
@@ -52,6 +58,7 @@
 import { Type } from "@sinclair/typebox";
 import { needNamed } from "../../../lib/mesh/group.ts";
 import { MOST_NOT_MINE, type NeedPut } from "../../../lib/mesh/need-onward.ts";
+import { atRest, restedCells } from "../../../lib/mesh/need-passes-by.ts";
 import {
 	LONGEST_WORD,
 	MOST_WORDS,
@@ -62,19 +69,12 @@ import {
 	saysWord,
 	wordsOf,
 } from "../../../lib/mesh/need-route.ts";
+import type { RestedCell } from "../../../lib/mesh/need-start.ts";
 import { stoppedBy } from "../../../lib/mesh/stop.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
 import { type StartSaid, startSaid } from "./need-start.ts";
-import { recallForNeed } from "./recall.ts";
+import { heldByKey, recallForNeed } from "./recall.ts";
 import type { SendDetails, SendParams } from "./send.ts";
-
-/**
- * Said of a need lost where it was routed at a worker machine's door:
- * that door lists only the ties its own machine's messages make, so
- * "no cell within three ties" there is not the realm's whole answer.
- */
-const LOOKED_AT_A_DOOR =
-	" It was looked for at this machine's node, which holds only the ties this machine's messages make, so a cell tied to this one elsewhere may work on it.";
 
 /**
  * What a sent need's answer says of a cell found by shared words that
@@ -101,7 +101,7 @@ export const NEED_TAKES = {
 
 /** What every need's answer says, since a fit is no owner. */
 export const NEED_GRANTS_NOTHING =
-	"A need finds who works on something; a yes, ruling or grant still comes only from the person or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address.";
+	"A need finds who works on something; a yes, ruling or grant still comes only from the person or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha), named by address.";
 
 /**
  * What a lost need's refusal says to do when the asker can't name who it
@@ -110,7 +110,7 @@ export const NEED_GRANTS_NOTHING =
  * wherever the asker sits, and never a cell above it.
  */
 export const FIND_WHO_OWNS_IT =
-	"Not knowing who, find the owner in mesh_groups, which names what each peer works on and its own quest, and ask it by address.";
+	"Not knowing who, find the owner in mesh_groups, which names what each peer works on and its own hypha, and ask it by address.";
 
 /**
  * What a refused need's answer says of it beside what a send's does:
@@ -128,6 +128,13 @@ export type NeedDetails = SendDetails & { readonly lost?: boolean };
  */
 const STARTS_A_CELL: ReadonlySet<string> = new Set(["question", "finding"]);
 
+/**
+ * A pain's id as a machine's count says it in the need it has a session
+ * put: the same on every machine for the same refusal, so the hypha a
+ * first need of it started is found by it from any other.
+ */
+const PAIN_KEY = /\bpain-[0-9a-f]{10}\b/u;
+
 /** What `to` says once a need in it is read, or why it may not be sent. */
 export type NeedRead =
 	| {
@@ -135,6 +142,8 @@ export type NeedRead =
 			readonly note?: string;
 			/** The need its message carries to the cell found for it. */
 			readonly need?: NeedPut;
+			/** The cells at rest it passed by on its way to that cell. */
+			readonly atRest?: readonly RestedCell[];
 	  }
 	| { readonly refused: Answer };
 
@@ -201,12 +210,18 @@ export async function needRead(
 		),
 	);
 	const live = new Set(standing.present.flatMap((one) => one.addresses));
+	// A cell there may still take no need: one parked that sent nothing
+	// in the last day, or on a sealed hypha, is passed by as an ended one.
+	const rest = atRest(standing.present);
 	const need = onward?.need ?? needId(asker, now);
 	const turned = onward?.passed ?? [];
 	// A cell for it, where this peer may start one: asked only of a need
 	// said with what it is about, since a text's words may be anything,
 	// and only where no listed cell works on any word of it.
-	const cellFor = async (said: string): Promise<StartSaid | undefined> => {
+	const cellFor = async (
+		said: string,
+		past: readonly RestedCell[] = [],
+	): Promise<StartSaid | undefined> => {
 		if (at.startForNeed === undefined || fromText) return undefined;
 		if (!STARTS_A_CELL.has(params.intent)) return undefined;
 		const came = await at.startForNeed({
@@ -217,9 +232,46 @@ export async function needRead(
 			text: params.text,
 			intent: params.intent,
 			at: now,
+			// The cells at rest it passed by, so the cell started reads their
+			// record first: told by the node's list, never the asker's words.
+			...(past.length > 0 ? { atRest: past } : {}),
 		});
 		return startSaid(came, asker, now);
 	};
+	// The hypha that holds the pain this need carries a key of, asked of
+	// the records once however often the need is weighed here. An fyi
+	// wants nothing, so none is asked for one.
+	let asked: Promise<string | undefined> | undefined;
+	const holderOfPain = (): Promise<string | undefined> => {
+		if (asked !== undefined) return asked;
+		const key = STARTS_A_CELL.has(params.intent)
+			? PAIN_KEY.exec(`${written} ${params.text}`)?.[0]
+			: undefined;
+		asked =
+			key === undefined
+				? Promise.resolve(undefined)
+				: heldByKey(at, key, standing.present, now);
+		return asked;
+	};
+	// One pain was put from three machines in seven hours and started a
+	// cell each time. So a need carrying a pain's key starts none where a
+	// hypha holds that key already: its asker is told the hypha, and its
+	// cell is sent nothing, since every machine that counts the pain
+	// would otherwise wake it.
+	const heldAlready = async (why: string): Promise<NeedRead | undefined> => {
+		if (fromText || at.startForNeed === undefined) return undefined;
+		const holder = await holderOfPain();
+		if (holder === undefined) return undefined;
+		return refused(`${why} No cell was started for it: ${holder}`, true);
+	};
+	// Another pain was put by six sessions in thirteen hours, and each
+	// need went to the live cell on the hypha that holds its key, which
+	// answered six times. So on its first way such a need goes to nobody
+	// either, whatever cell works on its words.
+	if (turned.length === 0) {
+		const holder = await holderOfPain();
+		if (holder !== undefined) return refused(holder);
+	}
 	// A cell begun for a need takes time to stand and answer, and the
 	// records may hold the answer now, so they are said here too. A need
 	// a started cell holds was put, as one counted lost was.
@@ -241,6 +293,7 @@ export async function needRead(
 		},
 		(address) => live.has(address),
 		(address) => stopped.has(address),
+		rest,
 	);
 	if (found === undefined) {
 		// On 16 December the one need of 242 lost so on a cloud machine met
@@ -250,6 +303,9 @@ export async function needRead(
 		);
 	}
 	const about = saidAs(found.words, written).join(" ");
+	// A cell named as ended that a presence lists was passed by at rest.
+	const passed = (found.ended ?? []).filter((one) => live.has(one));
+	const past = restedCells(passed, standing.present);
 	// Turned away by every cell that works on it, or by as many as it is
 	// sent on past: the network was asked and it is nobody's, so it
 	// starts a cell where this peer may, and is sent to no cell more.
@@ -262,7 +318,9 @@ export async function needRead(
 				? `${asker} asks it past itself`
 				: `${away.join(", ")} said it is no work of ${away.length === 1 ? "its own" : "theirs"}`;
 		const why = `${said}, ${spent ? "as many as a need is sent on past" : "and no other cell works on a word of it"}.`;
-		const cell = await cellFor(saidAs(words, written).join(" "));
+		const holder = await heldAlready(why);
+		if (holder !== undefined) return holder;
+		const cell = await cellFor(saidAs(words, written).join(" "), past);
 		if (cell?.holds) return held(why, cell);
 		return refused(
 			`${why} It is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Name the peers it is for by address. ${FIND_WHO_OWNS_IT}`,
@@ -275,6 +333,10 @@ export async function needRead(
 				true,
 			);
 		}
+		const holder = await heldAlready(
+			"no word of its about is one any cell works on.",
+		);
+		if (holder !== undefined) return holder;
 		const cell = await cellFor(saidAs(words, written).join(" "));
 		if (cell?.holds) {
 			return held("no word of its about is one any cell works on.", cell);
@@ -284,7 +346,9 @@ export async function needRead(
 			true,
 		);
 	}
-	const ended = endedText(found);
+	const rested = atRestClauses(passed, rest.sealed);
+	const gone = (found.ended ?? []).filter((one) => !live.has(one));
+	const ended = `${rested.map((clause) => ` ${clause}.`).join("")}${endedText(gone)}`;
 	// On 24 November a need about "dates delivery" went by delivery alone,
 	// the dates cell having left the node, and its asker heard nothing of
 	// dates. Only when MOST_WORDS were kept may a word some cell holds
@@ -323,13 +387,28 @@ export async function needRead(
 		);
 	}
 	if (found.fit === null) {
+		// Past a cell at rest a need goes by the list of cells, so one lost
+		// with no holder gone or stopping this peer is one no cell there to
+		// take it works on, a cell that turned it away being there no more,
+		// and starts a cell as such a need does: its asker would else name
+		// the cell at rest, and wake it for what it may not hold.
+		let unstarted = "";
+		const stopping = (found.stopped ?? []).length > 0;
+		if (rested.length > 0 && gone.length === 0 && !stopping) {
+			const why = `${rested.join("; ")}, and no cell there to take it works on ${about}.`;
+			const holder = await heldAlready(why);
+			if (holder !== undefined) return holder;
+			const cell = await cellFor(saidAs(words, written).join(" "), past);
+			if (cell?.holds) return held(why, cell);
+			unstarted = cell?.said ?? "";
+		}
 		// A peer that stopped this one refuses a send, so it isn't offered.
 		const instead =
 			(found.stopped ?? []).length > 0
 				? "Name another peer it is for by address."
 				: "Name the peers it is for by address.";
 		return refused(
-			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${FIND_WHO_OWNS_IT}${await recorded()}`,
+			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${unstarted} ${instead} ${FIND_WHO_OWNS_IT}${await recorded()}`,
 			true,
 		);
 	}
@@ -364,6 +443,7 @@ export async function needRead(
 			by: found.by ?? [],
 			passed: turned,
 		},
+		...(past.length > 0 ? { atRest: past } : {}),
 	};
 }
 
@@ -435,9 +515,37 @@ function stoppedText(found: NeedRecord): string {
 	return ` ${stopped.join(", ")} ${one ? "works" : "work"} on it but stopped this peer, so ${one ? "it doesn't" : "they don't"} hear it.`;
 }
 
+/**
+ * Who was passed by at rest, each kind as a clause with no full stop:
+ * the cells whose hypha is `sealed`, and the others, which are parked
+ * and sent nothing in the last day (lib/mesh/need-passes-by.ts).
+ */
+function atRestClauses(
+	rested: readonly string[],
+	sealed: ReadonlySet<string>,
+): string[] {
+	const said = (cells: readonly string[], one: string, many: string) =>
+		cells.length === 0
+			? []
+			: [
+					`${cells.join(", ")} ${cells.length === 1 ? `works on it but ${one}` : `work on it but ${many}`}`,
+				];
+	return [
+		...said(
+			rested.filter((cell) => !sealed.has(cell)),
+			"is parked and sent nothing in the last day, so it was passed by and not woken",
+			"are parked and sent nothing in the last day, so they were passed by and not woken",
+		),
+		...said(
+			rested.filter((cell) => sealed.has(cell)),
+			"its hypha is sealed, so it was passed by",
+			"their hyphae are sealed, so they were passed by",
+		),
+	];
+}
+
 /** Who was passed over for having ended, as a sentence, or nothing. */
-function endedText(found: NeedRecord): string {
-	const ended = found.ended ?? [];
+function endedText(ended: readonly string[]): string {
 	if (ended.length === 0) return "";
 	return ` ${ended.join(", ")} ${ended.length === 1 ? "works" : "work"} on it but ${ended.length === 1 ? "has" : "have"} ended, so ${ended.length === 1 ? "it was" : "they were"} passed over.`;
 }

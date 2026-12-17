@@ -2,7 +2,7 @@
 
 Opens shells in a window, a tab or a pane of whatever terminal you
 use, types into them, and asks whether they are still there. The
-quest workflow uses it for `spawn`, `spawn-tab`, `spawn-pane`,
+hypha workflow uses it for `spawn`, `spawn-tab`, `spawn-pane`,
 `spawn-window` and `reopen-sessions`. Its drivers live in
 `lib/core/internal/terminal`.
 
@@ -59,11 +59,11 @@ blind takes whatever focus the compositor gives it.
 Under niri (`NIRI_SOCKET`), a kitty OS window opened without focus
 goes to a workspace the request names rather than the one you are
 looking at. The request's `window` lists titles of windows to sit
-beside, its orchestrator's first, and the asking session's window
-is the last one tried; niri gives the workspace of the first title
-held by exactly one window. Within it, the window titled `first`
-stays in column 1 and the new one takes the column after the last
-that sorts before its own `title`. Niri is asked, by
+beside, the session's own last one first, and the asking session's
+window is the last one tried; niri gives the workspace of the first
+title held by exactly one window. Within it, the new one takes the
+column after the last that sorts before its own `title`, and no
+window is kept first. Niri is asked, by
 `OpenNextWindowOn` (core's patch), to open the next window of a
 class of its own, `pi-spawned.<n>`, there and in that column; a
 niri that refuses the column is asked without one. A niri that
@@ -108,7 +108,7 @@ changes that.
 In the `terminal` section of
 `~/.config/pi/agentic-harness.pi/config.json`. The terminal
 (`driver`), the `layout` and the `nesting` are each taken from the
-first layer that names them: the call, the quest, the project, the
+first layer that names them: the call, the hypha, the project, the
 defaults, then what discovery finds and `tab`.
 
 ```json

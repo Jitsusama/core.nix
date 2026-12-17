@@ -54,7 +54,8 @@
  * handing a git tree on that branch over as already cut and filing
  * it under its own name beside this one, and refusing anything else.
  * The record is the carry's (`CARRIED`, work-records.ts),
- * which no broker loads, so no sweep and no release takes it: a
+ * which no broker loads, so no sweep and no release of the work
+ * tool's takes it: a
  * clone's or a room tree's branches lie nowhere else, and a tree
  * outside the broker's trees may be the person's own, so such a
  * record never says an agent cut the folder, and pi's trust in it is
@@ -62,11 +63,12 @@
  * checkout here is the carry's too, whose branch stays in that
  * checkout: filed as git's own, it would read as an agent's cut for
  * trust, and as one nobody is known to hold for a sweep, since its
- * record names no process. Nothing lets such a tree go yet: `pi-carry
- * settle` leaves a repository of its own where it stands, so a
- * session that returns to a room with work since finds the tree it
- * left there, and a worktree goes by `git worktree remove` in its
- * checkout. That record, naming a carry and the session alone, is
+ * record names no process. What lets such a tree go is the end of
+ * its session's hypha, which gives it back where nothing in it is
+ * uncommitted or unpushed (../quest/workspace/carried-here.ts);
+ * `pi-carry settle` leaves a repository of its own where it stands,
+ * so a session that returns to a room with work since finds the tree
+ * it left there. That record, naming a carry and the session alone, is
  * what lets its arrival put the tree aside for the carried one
  * ([`earlier-tree.ts`](earlier-tree.ts)).
  *
@@ -104,6 +106,7 @@
 
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
+import { basename } from "node:path";
 import { type ProcessFacts, systemFacts } from "../../core/process/index.ts";
 import type { HeldTree } from "../../core/work/broker.ts";
 import { createTreeMemory } from "../../core/work/memory.ts";
@@ -359,6 +362,69 @@ export async function holdArrived(
 }
 
 /**
+ * What names the arriving session on a folder its arrival made before
+ * any git writes there. A fence grants a session the trees the
+ * records name it on, and on a room no other, not even the one a
+ * command stands in (fence-broker-trees.ts): so a tree whose git runs
+ * inside the session's fence (fenced-git.ts) is written down first,
+ * under the name it is cloned at and again at its place.
+ */
+export interface Grants {
+	/** Writes the session down on the folder this arrival made at `path`; why not, or nothing. */
+	readonly hold: (path: string) => Promise<string | undefined>;
+	/** Forgets the record of a folder held so that is gone from `path`. */
+	readonly drop: (path: string) => Promise<void>;
+	/**
+	 * Each path a carry's own record names the session on whose last
+	 * name is `named`: a folder an arrival of its was cloning into
+	 * when it was killed, with the record nothing came back to forget.
+	 * Never one the work tool wrote down, whose folder a session names.
+	 */
+	readonly strays: (named: (name: string) => boolean) => readonly string[];
+}
+
+/**
+ * The {@link Grants} of an arrival that writes its trees down as
+ * `holding` says, each writing in its turn as `written` orders
+ * them; nothing where it writes none down, as for a done file that
+ * names another session than the one asked to arrive.
+ */
+export function grantsOf(
+	holding: Holding | undefined,
+	written: <T>(work: () => Promise<T>) => Promise<T>,
+): Grants | undefined {
+	if (holding === undefined) return undefined;
+	return {
+		hold: (path) => written(() => holdArrived(holding, path, true)),
+		drop: (path) =>
+			written(async () => {
+				try {
+					memoryOf(holding).forget(path);
+				} catch {
+					// A record left of a folder that is gone grants nothing
+					// that stands, and the next arrival's name is another.
+				}
+			}),
+		strays: (named) => {
+			try {
+				return memoryOf(holding)
+					.recall()
+					.filter(
+						(tree) =>
+							tree.providerId === CARRIED &&
+							named(basename(tree.path)) &&
+							tree.sessions?.includes(holding.session) === true,
+					)
+					.map((tree) => tree.path);
+			} catch {
+				// Records that can't be read name no stray to take out.
+				return [];
+			}
+		},
+	};
+}
+
+/**
  * Whether the records name `session` on the tree at a path by now,
  * however they spell its folder; never where they can't be read.
  */
@@ -437,7 +503,7 @@ export function tellUnheld(
 	const more = left.length - MOST_TOLD;
 	const rest =
 		more > 0
-			? ` And ${more} more, which its arrival's record in its quest's scratch names (arrivals/${session}.json).`
+			? ` And ${more} more, which its arrival's record in its hypha's scratch names (arrivals/${session}.json).`
 			: "";
 	return giveSteer(root, sessionAddress(session), {
 		text: `This session arrived on this machine with ${count(left.length, "tree")} the work tool's records don't name it on. A carry of it onward from here leaves each such tree behind, with what is committed in it since. ${left.slice(0, MOST_TOLD).join(" ")}${rest} No later arrival writes those records, so push what is committed in such a tree before this session is carried on. Whatever names this session on one since changes that: the \`work\` tool's \`trees\` action lists a tree this session holds with no «from an earlier session», and a carry onward takes such a tree that is on a branch. Pushing first loses nothing either way.`,

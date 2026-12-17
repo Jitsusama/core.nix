@@ -2,8 +2,9 @@
 //! end to have said in its hello.
 
 use crate::hold::end::Asker;
-use crate::link::asks::roads;
+use crate::link::asks::{regrows, roads};
 use crate::link::membership::Hello;
+use crate::link::stands::sessions_here;
 use crate::link::starts::Asked;
 use crate::link::{stands, weigh};
 use crate::wire::Maker;
@@ -27,15 +28,45 @@ pub(in crate::link) const KEEPS_NONE_UNATTENDED: &str = "\
 /// the input was sent and end on who is told.
 pub(in crate::link) const TAKES_NO_INPUT: &str = "take a run's input";
 
+/// What no end is asked, whatever its hello says ([`cannot_carry`]):
+/// the end a start's starter passed, once it had ended, to its
+/// orchestrator. No session answers to one above it, so no node
+/// proves such an end and no hello says it is taken. A node from
+/// before this that still asks one is told what ends such a start
+/// ([`for_no_ended_starter`]).
+pub(in crate::link) const ENDS_FOR_NO_ENDED_STARTER: &str =
+    "end a start for its ended starter's orchestrator";
+
+/// What whoever asks the machine `here` an end for an ended
+/// starter's orchestrator is told, asked of its own link or over
+/// one: that it carries none, and who ends such a start.
+pub(in crate::link) fn for_no_ended_starter(here: &str) -> String {
+    format!(
+        "{here} carries no end of a start for the orchestrator of a starter that has ended: \
+         the person ends it, or the session itself, its starter while it stands, or a worker \
+         a provider lent, of the lane it sprouted"
+    )
+}
+
 /// What the asker of something the end of `other` is too old for
 /// ([`cannot_carry`], which says what it `cannot`) is told by the
-/// link of the machine `here`. A start nobody attends is refused for
+/// link of the machine `here`. A regrow's asker is told in words of
+/// its own ([`regrows::from_before`]), which end on the way that
+/// stands, and so is that of an end for an ended starter's
+/// orchestrator ([`for_no_ended_starter`]), which no end's age
+/// refuses. A start nobody attends is refused for
 /// the far node's age, which no asker mends: its refusal goes on to
 /// name `here`, where such a start is kept so, and ends on who is
 /// told ([`crate::acts::TELLS`]).
 pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> String {
     if cannot == TAKES_NO_INPUT {
         return crate::run::fed::from_an_older_end(other);
+    }
+    if cannot == regrows::CANNOT {
+        return regrows::from_before(other);
+    }
+    if cannot == ENDS_FOR_NO_ENDED_STARTER {
+        return for_no_ended_starter(here);
     }
     let why = format!("{other}'s mycelium is too old to {cannot}");
     if cannot != KEEPS_NONE_UNATTENDED {
@@ -76,8 +107,11 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
             said.unbegun,
             "say whether an arrival began no session there",
         ),
+        Asked::Regrow { .. } => (said.regrows, regrows::CANNOT),
         Asked::Weigh { .. } => (said.weighs, weigh::CANNOT),
         Asked::Stands { .. } => (said.stands, stands::CANNOT),
+        Asked::Uses { .. } => (said.uses, crate::wire::uses::AN_OLDER_END_CANNOT),
+        Asked::Sessions => (said.sessions, sessions_here::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -104,16 +138,13 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::End {
             by: Asker::Orphaned(_),
             ..
-        } => (
-            said.ends && said.ends_starts && said.ends_orphans,
-            "end a start for its ended starter's orchestrator",
-        ),
+        } => (false, ENDS_FOR_NO_ENDED_STARTER),
         Asked::End { .. } => (said.ends, "end held sessions"),
         Asked::Hypha {
             document: Some(name),
             ..
         } if crate::wire::View::named(name).is_some() => {
-            (said.hyphae && said.views, "answer a quest's view")
+            (said.hyphae && said.views, "answer a hypha's view")
         }
         Asked::Hypha { .. } => (said.hyphae, "answer a quest asked of it"),
         Asked::Senses { .. } => (said.senses, "tell a room what it senses"),
@@ -143,7 +174,7 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
     // A session's entries have a road meanwhile, which no other ask
     // a cell makes of an older end has.
     let meanwhile = match asked {
-        Asked::Entries(..) => "; until then ask the quest of the session they are of",
+        Asked::Entries(..) => "; until then ask the hypha of the session they are of",
         _ => "",
     };
     format!("{why}: {}{meanwhile}", roads::of_an_older_end(other))
@@ -151,9 +182,10 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
 
 /// Whether `asked` says a cell made it, by a word a node proved or
 /// counted: a start or a reopening its node counted as a cell's; an
-/// end of a hold by a session, by its starter or by that starter's
-/// orchestrator; a session's entries that say which session asks.
-/// One that says the person asked isn't, and neither is one that
+/// end of a hold by a session or by its starter; a session's entries
+/// that say which session asks. One that says the person asked
+/// isn't, nor is an end for an ended starter's orchestrator, which
+/// no machine's newer mycelium takes, and neither is one that
 /// says nothing of a cell, which the person may be the asker of: a
 /// start no node counted, a steer, a carry, a lend, a session's
 /// entries naming no asker, a quest's view, whose `by` is words for a
@@ -167,8 +199,8 @@ fn a_cells(asked: &Asked) -> bool {
             .as_ref()
             .is_some_and(|counted| matches!(counted.by, Maker::Cell(_))),
         Asked::End { by, .. } => match by {
-            Asker::Session(_) | Asker::Starter(_) | Asker::Orphaned(_) => true,
-            Asker::Person => false,
+            Asker::Session(_) | Asker::Starter(_) => true,
+            Asker::Person | Asker::Orphaned(_) => false,
         },
         Asked::Entries(which, _) => which.asker.is_some(),
         Asked::Run(..)
@@ -182,8 +214,11 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::Stops(_)
         | Asked::StartsOf(_)
         | Asked::Unbegun { .. }
+        | Asked::Regrow { .. }
         | Asked::Weigh { .. }
         | Asked::Stands { .. }
+        | Asked::Uses { .. }
+        | Asked::Sessions
         | Asked::Take(_)
         | Asked::Passed(_)
         | Asked::Senses { .. }

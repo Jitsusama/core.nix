@@ -215,6 +215,12 @@ pub(super) fn crossed(repo: &Path, main: &str, commit: &str) -> Result<bool, Str
                  take origin's main in by a merge, after which no such merge is asked for"
             ));
         }
+        Err(Unlanded::Unmade(why)) => {
+            return Err(format!(
+                "{at} meets main at {met} commits, and what it lands isn't read, since no \
+                 plain merge is made here, so whether a round read it can't be told: {why}"
+            ));
+        }
     };
     Err(format!(
         "{at} meets main at {met} commits, and {lands}, which a round reads from one of them \
@@ -251,6 +257,10 @@ enum Unlanded {
     /// Git didn't say, and why: nothing of the head, so it is asked
     /// again.
     Unsaid(String),
+    /// No plain merge is made in the repository, and why
+    /// (`unpinned.rs`): asked again it is the same, until what the
+    /// reason names is taken out, so no asking again is told.
+    Unmade(String),
 }
 
 /// The tree merging `commit` into `main` makes, in the repo at `repo`,
@@ -259,21 +269,14 @@ enum Unlanded {
 /// can't change unread.
 ///
 /// The merge is the plain one GitHub makes, whatever the tree or its
-/// asker says of how a file merges: git reads its attributes from a
-/// tree with no file in it, and the asker's own default and own list
-/// of them aren't heeded. A lock's file marked to keep "ours" by the
-/// head's own `.gitattributes`, on a machine whose config names such
-/// a driver, merged here as main's, and the pin the head lands read
-/// as none. What a repository's own `info/attributes` says is still
-/// heeded, which no head can write.
+/// asker says of how a file merges (`gits::plain`). A lock's file
+/// marked to keep "ours" by the head's own `.gitattributes`, on a
+/// machine whose config names such a driver, merged here as main's,
+/// and the pin the head lands read as none.
 fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, Unlanded> {
     let unsaid = |why: String| Unlanded::Unsaid(why);
-    let empty = git_at(repo, &["hash-object", "-t", "tree", "/dev/null"]).map_err(unsaid)?;
-    let merged = crate::gits::git()
-        .args(["-c", "merge.default=text", "-c", "core.attributesFile="])
-        .arg("-C")
-        .arg(repo)
-        .arg(format!("--attr-source={empty}"))
+    let merged = crate::gits::plain(repo)
+        .map_err(Unlanded::Unmade)?
         .args(["merge-tree", "--write-tree", main, commit])
         .output()
         .map_err(|error| unsaid(format!("git didn't run: {error}")))?;

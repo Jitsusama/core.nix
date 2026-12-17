@@ -21,9 +21,10 @@ let
 in
 onLinux {
   # A session is carried only once its quest is given to the landing
-  # machine, four carries are out at once at the most and one more is
+  # machine, four carries are out at once unless said and one more is
   # asked only once one came in, a carry not read back stops the run, a
-  # session at work is passed over and never asked, one the person spoke
+  # session at work is asked as any other, one a terminal is joined to
+  # is passed over and never asked, one the person spoke
   # to is asked after the others, and a machine that isn't fit is refused
   # before anything is asked (a-machine.sh). The script is
   # held to each case in ../tests/empties-a-machine.sh (how a session is
@@ -36,9 +37,16 @@ onLinux {
   # ../tests/empties-a-machine-again.sh (how it goes round its sessions
   # again), ../tests/empties-a-machine-at-once.sh (how many carries
   # it has out at once), ../tests/empties-a-machine-together.sh (how it
-  # moves the sessions of one quest together) and
+  # moves the sessions of one quest together),
   # ../tests/empties-a-machine-refused.sh (what it says of a carry
-  # that failed at a step), whose stand-in mycelium
+  # that failed at a step), ../tests/empties-a-machine-laid-late.sh
+  # (what it makes of a scratch laid late),
+  # ../tests/empties-a-machine-cordons.sh (how it cordons the machine
+  # left, under the lock it takes with flock),
+  # ../tests/empties-a-machine-stands.sh (what it makes of an order
+  # that stands) and
+  # ../tests/empties-a-machine-ended.sh (what it makes of a session
+  # whose quest ended), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
   # path, which the built command's own tools would not let them. The
@@ -46,7 +54,12 @@ onLinux {
   # from the folder that holds them all.
   mycelium-empties-a-machine-each-carry-read-back =
     pkgs.runCommandLocal "mycelium-empties-a-machine-each-carry-read-back"
-      { nativeBuildInputs = [ pkgs.jq ]; }
+      {
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.util-linux
+        ];
+      }
       ''
         bash ${../tests}/empties-a-machine-cases.sh ${held}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE

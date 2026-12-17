@@ -29,7 +29,7 @@
  */
 
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
 	ATTACHMENTS_FOLDER,
 	FORMER_JOURNEY_FILE_NAME,
@@ -159,6 +159,78 @@ export function readJourneyFile(questDir: string): string[] {
 		bodyAt(journeyFilePath(questDir)),
 		bodyAt(formerJourneyFilePath(questDir)),
 	]);
+}
+
+/** A line of a quest's Journey a search found, with where it sits. */
+export interface FoundJourneyLine {
+	/** The file that holds it, from the quest's folder. */
+	readonly file: string;
+	/** Its number in that file, counted from 1. */
+	readonly line: number;
+	/** The stamp of the entry it is part of, as written; none above the first. */
+	readonly stamp?: string;
+	/** What it says, past the stamp where it opens an entry. */
+	readonly text: string;
+}
+
+/**
+ * The lines of a quest's Journey that `holds` says yes to, each with its
+ * file, its number there and its entry's stamp: every machine's files,
+ * the newest day first, then the whole file beside the README and the
+ * one at its former place. A README is searched for a word a session
+ * remembers from the quest's history, and since 4 December that history
+ * is in these files, so a search of the README alone found nothing: 4
+ * sessions on one machine were each told no line held their words, in
+ * the day to 2026-12-17. The files are read one by one rather than
+ * merged, so a line found is one a `read` with an offset can open.
+ */
+export function journeyLinesHolding(
+	questDir: string,
+	holds: (line: string) => boolean,
+): FoundJourneyLine[] {
+	const files = [
+		...journeyDayFiles(questDir),
+		journeyFilePath(questDir),
+		formerJourneyFilePath(questDir),
+	];
+	return files.flatMap((path) => {
+		let text: string;
+		try {
+			text = readFileSync(path, "utf8");
+		} catch {
+			// No such file: most quests have neither whole file from before.
+			return [];
+		}
+		return journeyLinesIn(text, relative(questDir, path), holds);
+	});
+}
+
+/**
+ * The lines of one Journey file's `text` that `holds` says yes to, as
+ * {@link journeyLinesHolding} finds them, each said to be in `file`.
+ * The text is given rather than read, so a file another machine keeps,
+ * answered by a node, is searched as one here is.
+ */
+export function journeyLinesIn(
+	text: string,
+	file: string,
+	holds: (line: string) => boolean,
+): FoundJourneyLine[] {
+	const found: FoundJourneyLine[] = [];
+	let stamp: string | undefined;
+	text.split("\n").forEach((line, index) => {
+		const entry = ENTRY.exec(line);
+		if (entry) stamp = entry.slice(1, 4).filter(Boolean).join(" ");
+		const title = index === 0 && line.startsWith("# ");
+		if (title || isJourneyPointer(line) || !holds(line)) return;
+		found.push({
+			file,
+			line: index + 1,
+			...(stamp ? { stamp } : {}),
+			text: entry ? (entry[4] ?? "") : line.trim(),
+		});
+	});
+	return found;
 }
 
 /**

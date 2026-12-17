@@ -89,16 +89,18 @@ impl<S: Store> Shared<S> {
         since: jiff::Timestamp,
         (over, named): (&'a [Outcome], &OnceCell<HashMap<String, Vec<&'a Outcome>>>),
     ) -> Option<Ending> {
+        // Each says who asked its end, where this node kept that.
+        let of = |its: &Outcome, from| Ending::of(its, from).asked_by(&self.held, its);
         if self.launches_as.is_some() {
             if let Some((hold, hosted)) = self.in_holds.hold_of(session) {
                 let its = over.iter().find(|outcome| outcome.id == hold);
-                return its.filter(|_| !hosted).map(|its| Ending::of(its, SEAT));
+                return its.filter(|_| !hosted).map(|its| of(its, SEAT));
             }
         } else {
             let holds = self.lost.held_in(session);
             if !holds.is_empty() {
                 let own = |outcome: &&Outcome| holds.contains(&(outcome.id.clone(), true));
-                return how::newest(over.iter().filter(own)).map(|its| Ending::of(its, SEEN));
+                return how::newest(over.iter().filter(own)).map(|its| of(its, SEEN));
             }
         }
         let before = |outcome: &&Outcome| {
@@ -106,8 +108,7 @@ impl<S: Store> Shared<S> {
         };
         let takes_up = |outcome: &&Outcome| turn::resumes(&outcome.command, session);
         let may = named.get_or_init(|| taken_up(over)).get(session)?;
-        how::newest(may.iter().copied().filter(takes_up).filter(before))
-            .map(|its| Ending::of(its, COMMAND))
+        how::newest(may.iter().copied().filter(takes_up).filter(before)).map(|its| of(its, COMMAND))
     }
 }
 

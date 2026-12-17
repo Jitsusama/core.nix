@@ -12,7 +12,12 @@
 import type { Exec } from "../../../exec/index.ts";
 import { run } from "../../../exec/index.ts";
 import type { Change, ChangeState, RepoLocator } from "../../change.ts";
-import type { Check, CheckState, ChecksRollup } from "../../checks.ts";
+import type {
+	Check,
+	CheckState,
+	ChecksRollup,
+	CommitStatus,
+} from "../../checks.ts";
 import type { ChangeFilter, ChangesFacet } from "../../provider.ts";
 import {
 	GHOST,
@@ -28,6 +33,9 @@ const LOCAL_REF_PREFIX = "refs/pi-review/github";
 
 /** A commit's full id, as GitHub lists it. */
 const COMMIT_ID = /^[0-9a-f]{40}$/;
+
+/** How many of a commit's statuses GitHub is asked for: the most it gives at once. */
+const STATUSES_AT_ONCE = 100;
 
 /** The `owner/repo` a ref belongs to, or a clear failure. */
 function slugOf(repo: RepoLocator): string {
@@ -61,9 +69,24 @@ function num(value: unknown): number | undefined {
 	return typeof value === "number" ? value : undefined;
 }
 
-/** Who acted, or the ghost GitHub attributes orphaned work to. */
-function actorFrom(login: unknown): { id: string } {
-	return { id: str(login) ?? GHOST };
+/**
+ * Who acted, or the ghost GitHub attributes orphaned work to, with
+ * the number GitHub gives their account where the answer says one.
+ */
+function actorFrom(
+	login: unknown,
+	number?: unknown,
+): { id: string; account?: string } {
+	const account = num(number);
+	return {
+		id: str(login) ?? GHOST,
+		...(str(login) !== undefined &&
+		account !== undefined &&
+		Number.isSafeInteger(account) &&
+		account > 0
+			? { account: String(account) }
+			: {}),
+	};
 }
 
 /**
@@ -117,7 +140,7 @@ function proposalFromRest(
 		body: str(raw.body) ?? "",
 		state,
 		draft: raw.draft === true,
-		author: actorFrom(nested(raw, "user").login),
+		author: actorFrom(nested(raw, "user").login, nested(raw, "user").id),
 		base: str(nested(raw, "base").ref) ?? "",
 		head: str(nested(raw, "head").ref) ?? "",
 		...(str(nested(raw, "head").sha)
@@ -320,6 +343,40 @@ export function githubChanges(exec: Exec): ChangesFacet {
 				};
 			});
 			return { state: rollUp(checks), checks };
+		},
+
+		async statuses(ref, commit): Promise<CommitStatus[]> {
+			// By its whole name only: GitHub reads a shorter word as a ref,
+			// and would answer with the statuses of whatever branch has it.
+			if (!COMMIT_ID.test(commit)) {
+				throw new Error(
+					`${commit} is not a commit's whole name, so its statuses can't be asked for`,
+				);
+			}
+			const raw = await json<unknown>(
+				[
+					"api",
+					`repos/${slugOf(ref.repo)}/commits/${commit}/statuses?per_page=${STATUSES_AT_ONCE}`,
+				],
+				`reading the statuses of ${commit.slice(0, 12)}`,
+			);
+			if (!Array.isArray(raw)) {
+				throw new Error(
+					`GitHub returned no list of the statuses of ${commit.slice(0, 12)}`,
+				);
+			}
+			// GitHub lists them newest first, and that order is kept.
+			return raw.map((entry) => {
+				const record = asRecord(entry, "status");
+				const description = str(record.description);
+				const at = str(record.created_at);
+				return {
+					context: str(record.context) ?? "",
+					state: str(record.state) ?? "",
+					...(description ? { description } : {}),
+					...(at ? { at } : {}),
+				};
+			});
 		},
 
 		async list(repo: RepoLocator, filter: ChangeFilter) {

@@ -3,7 +3,7 @@
  * seals the records, a conclude holds each to the record audit, and
  * each one's scratch goes, said in full since `undo` never brings it
  * back. A quest held for the person's word is left open, as a close
- * by its own session leaves it (../endings/held-by-id.ts).
+ * by its own session leaves it (../sessions/held-by-id.ts).
  */
 
 import { existsSync } from "node:fs";
@@ -17,13 +17,13 @@ import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scrat
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
-import type { HeldForWord } from "../endings/held-by-id.ts";
 import { wakeSealedQuestParks } from "../ends-with-quest.ts";
 import { recordBreakage } from "../record-watch.ts";
+import type { HeldForWord } from "../sessions/held-by-id.ts";
 import type { QuestState } from "../state.ts";
 import { defaultWorkspaceRoot, workspaceDirOf } from "../workspace.ts";
 import { scratchLeftElsewhere, scratchRemoved } from "./scratch-removal.ts";
-import { openChangesLeft } from "./seal.ts";
+import { openChangesLeft, ownDraftsEnded } from "./seal.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 import { bulkConcludeOrRetire } from "./structural.ts";
 
@@ -73,7 +73,8 @@ function describeHeld(held: HeldQuest[]): string {
  * A conclude holds each record to the audit a single conclude does,
  * concluding the whole ones and naming the rest with what to put right,
  * so one untidy quest neither slips through nor stalls the batch. A
- * retire is abandoned as it stands, as it is one quest at a time.
+ * retire is abandoned as it stands, as it is one quest at a time, and
+ * closes the drafts each quest proposed, as one quest's retire does.
  */
 async function sweepRecords(
 	state: QuestState,
@@ -90,7 +91,7 @@ async function sweepRecords(
 	const sweeping = targets.filter((id) => !heldIds.has(id));
 	if (held.length > 0 && sweeping.length === 0) {
 		return refuse(
-			`No record in the batch is whole yet, so nothing was concluded. Put these right first:\n${describeHeld(held)}`,
+			`No record in the batch is whole yet, so nothing was autolysed. Put these right first:\n${describeHeld(held)}`,
 		);
 	}
 	const swept = bulkConcludeOrRetire(state, action, {
@@ -103,7 +104,7 @@ async function sweepRecords(
 			? swept
 			: {
 					...swept,
-					message: `${swept.message} ${swept.details?.dryRun ? "Would skip" : "Skipped"} ${count(held.length, "quest")} whose record is not whole yet; put these right, then conclude ${held.length === 1 ? "it" : "them"}:\n${describeHeld(held)}`,
+					message: `${swept.message} ${swept.details?.dryRun ? "Would skip" : "Skipped"} ${count(held.length, "hypha", "hyphae")} whose record is not whole yet; put these right, then autolyse ${held.length === 1 ? "it" : "them"}:\n${describeHeld(held)}`,
 					details: { ...swept.details, skipped: [...heldIds] },
 				};
 	const changes = (result.details?.changes ?? []) as { id: string }[];
@@ -156,7 +157,10 @@ async function sweepRecords(
 			appendHarnessLog(entry.dir, woke);
 			woken.push(`${id}: ${woke}`);
 		}
-		const stillOpen = openChangesLeft(id);
+		const stillOpen =
+			action === "retire"
+				? await ownDraftsEnded(id, state.questsRoot)
+				: openChangesLeft(id);
 		if (stillOpen) {
 			appendHarnessLog(entry.dir, stillOpen);
 			open.push(`${id}: ${stillOpen}`);
@@ -171,7 +175,7 @@ async function sweepRecords(
 			: `\nTheir parked sessions:\n${woken.map((l) => `- ${l}`).join("\n")}`) +
 		(open.length === 0
 			? ""
-			: `\nChanges they proposed, left open:\n${open.map((l) => `- ${l}`).join("\n")}`);
+			: `\n${action === "retire" ? "The changes they proposed" : "Changes they proposed, left open"}:\n${open.map((l) => `- ${l}`).join("\n")}`);
 	return {
 		...result,
 		message:
@@ -267,5 +271,5 @@ function scratchToGo(
 	if (going.length === 0) {
 		return `None has a scratch folder to remove; ${UNDO_KEEPS}.${beyond}`;
 	}
-	return `Run for real, it also removes ${going.length === 1 ? "this scratch folder" : `these ${going.length} scratch folders`}, whole, and ${UNDO_KEEPS}; move what is worth keeping into each quest's attachments/ first:\n${going.join("\n")}${beyond}`;
+	return `Run for real, it also removes ${going.length === 1 ? "this scratch folder" : `these ${going.length} scratch folders`}, whole, and ${UNDO_KEEPS}; move what is worth keeping into each hypha's attachments/ first:\n${going.join("\n")}${beyond}`;
 }

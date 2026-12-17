@@ -48,7 +48,12 @@ import {
 	type TickedOwner,
 	tickedStanding,
 } from "../process-ticks.ts";
-import { isParked, parkFolder } from "../session/park.ts";
+import {
+	type JudgedBy,
+	madeIn,
+	parkedPath,
+	parkFolder,
+} from "../session/park-marker.ts";
 
 /**
  * Whether a log-out here leaves the services of `user`, a name or a
@@ -134,18 +139,23 @@ export async function runningInHosts(
 }
 
 /**
- * Whether `session`'s park marker is from this boot. Parking's own
- * reader counts every marker where the boot can't be told;
- * here that spares nothing, since a marker from an earlier boot would
- * spare a session that started again since.
+ * Whether `session`'s park marker is known to be from this boot: by
+ * the boot's token where the marker names one, and by its file's time
+ * where it names none. Parking's own reader counts every marker whose
+ * boot can't be told; here that spares nothing, since a marker from an
+ * earlier boot would spare a session that started again since.
  */
 export function markedThisBoot(
 	session: string,
 	folder: string = parkFolder(),
-	booted: Booted = machineBooted,
+	by: JudgedBy = machineBooted,
 ): boolean {
-	const boot = booted();
-	return boot !== undefined && isParked(session, folder, () => boot);
+	try {
+		return madeIn(parkedPath(session, folder), by) === "this";
+	} catch {
+		// A marker that can't be looked at spares nothing either.
+		return false;
+	}
 }
 
 /**

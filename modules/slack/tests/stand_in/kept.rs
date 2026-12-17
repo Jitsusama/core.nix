@@ -5,7 +5,7 @@
 
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use super::{StandIn, asked, credentials, forget, listed, socket, unreads, unreads_from, until};
 
@@ -116,10 +116,17 @@ fn a_message_read_in_slack_is_still_said_done_by_the_daemon_started_after_it() {
 }
 
 /// Whether Slack still names the bot's direct message, for `with_a_bot`.
-static BOT_NAMED: AtomicBool = AtomicBool::new(true);
+static BOT_NAMED: AtomicU8 = AtomicU8::new(NAMED);
+
+/// What Slack says of the bot's direct message, for `BOT_NAMED`: its
+/// name, a fault of its own that may pass, or that there's none such,
+/// which asking again won't change.
+const NAMED: u8 = 0;
+const FAULTED: u8 = 1;
+const GONE: u8 = 2;
 
 /// Slack with two direct messages he's read, Ada's and a bot's, the
-/// bot's named only while `BOT_NAMED`, and what he set, which names him
+/// bot's named only while `BOT_NAMED` says so, and what he set, which names him
 /// and no channel.
 fn with_a_bot(line: &str) -> String {
     let said = if line.contains("client.counts") {
@@ -133,8 +140,12 @@ fn with_a_bot(line: &str) -> String {
         r#"{"ok": true, "channel": {"id": "D1", "is_im": true, "user": "U7"}}"#
     } else if line.contains("users.info?user=U7") {
         r#"{"ok": true, "user": {"id": "U7", "profile": {"real_name": "Ada Lovelace"}}}"#
-    } else if line.contains("conversations.info?channel=D5") && BOT_NAMED.load(Ordering::SeqCst) {
-        r#"{"ok": true, "channel": {"id": "D5", "is_im": true, "user": "U8"}}"#
+    } else if line.contains("conversations.info?channel=D5") {
+        match BOT_NAMED.load(Ordering::SeqCst) {
+            NAMED => r#"{"ok": true, "channel": {"id": "D5", "is_im": true, "user": "U8"}}"#,
+            FAULTED => r#"{"ok": false, "error": "internal_error"}"#,
+            _ => r#"{"ok": false, "error": "channel_not_found"}"#,
+        }
     } else if line.contains("users.info?user=U8") {
         concat!(
             r#"{"ok": true, "user": {"id": "U8", "is_bot": true, "real_name": "Deploys","#,
@@ -167,26 +178,46 @@ fn a_bot_learned_is_still_known_by_the_daemon_started_after_it() {
         command.env("SLACK_BOTS", &known);
         unreads_from(command, &stand_in, &path, &run)
     };
-    let bots = || {
-        let set = asked(&run, &serde_json::json!({"id": 1, "ask": "addressed"}));
-        set["bots"].clone()
-    };
+    let set = || asked(&run, &serde_json::json!({"id": 1, "ask": "addressed"}));
+    let bots = || set()["bots"].clone();
     let deploys = serde_json::json!(["Deploys"]);
     let mut program = started();
     until("the socket never came", || socket(&run).exists());
     // The bot's direct message is learned as it's named, and Ada's isn't.
     until("the bot was never learned", || bots() == deploys);
+    // With both his direct messages named, it says it has none left to
+    // learn, which the notices daemon waits on to let a bot it knew go.
+    until("its naming never settled", || set()["learning"] == false);
     until("the bot was never kept", || known.exists());
     let mode = std::fs::metadata(&known).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600, "the file is his alone to read");
     program.stop();
     drop(program);
+    let asked_of_the_bots = || {
+        let heard = stand_in.heard();
+        let of_it = |heard: &&super::Heard| heard.line.contains("conversations.info?channel=D5");
+        heard.iter().filter(of_it).count()
+    };
+    let before = asked_of_the_bots();
     // Slack names its direct message no more, so the next knows it from
     // the file alone, at its first ask.
-    BOT_NAMED.store(false, Ordering::SeqCst);
+    BOT_NAMED.store(FAULTED, Ordering::SeqCst);
     let mut again = started();
     until("the socket never came back", || socket(&run).exists());
     assert_eq!(bots(), deploys, "the one started after didn't know it");
+    // While Slack faults on the bot's direct message, which may pass,
+    // its naming isn't done however many rounds ask: a round asks of it
+    // at most twice.
+    until("the bot's direct message was asked of no more", || {
+        asked_of_the_bots() >= before + 3
+    });
+    assert_eq!(set()["learning"], true, "one still naming said it was done");
+    // Once Slack says there's none such, which asking again won't
+    // change, the naming settles without it.
+    BOT_NAMED.store(GONE, Ordering::SeqCst);
+    until("one refused a name for good never settled", || {
+        set()["learning"] == false
+    });
     again.stop();
     drop(again);
     // One given nowhere to keep them knows none.

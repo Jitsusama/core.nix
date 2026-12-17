@@ -6,6 +6,7 @@ use std::thread;
 use agents::floor::{Lift, Whose};
 use agents::places;
 use agents::said::Said;
+use agents::session::Session;
 use agents::sprout;
 
 use super::*;
@@ -61,10 +62,7 @@ fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
     let shared = Shared::new(DOMAIN, Box::new(|_| None));
     let (told, heard) = mpsc::channel();
     openings_for_the_shell(&shared, told);
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
-    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut asking = asking_at(&folder, shared);
     let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
     // Asks are answered in turn, so once health is, the watch before it
     // was taken.
@@ -94,16 +92,28 @@ fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// The daemon's own socket in `folder`, served over `shared` as `serve`
+/// serves it, and a connection to it that isn't the shell's: the test's.
+fn asking_at(folder: &Path, shared: Arc<Shared>) -> UnixStream {
+    let socket = folder.join("agents.sock");
+    let listener = serve::listen(&socket).expect("the daemon's socket");
+    serve::accept(shared, listener);
+    UnixStream::connect(&socket).expect("the daemon takes a connection")
+}
+
 /// Presses answered nothing, for a case that makes none.
 fn no_presses() -> Presses {
     Presses::by_the_shell(Arc::new(|_, _| None))
 }
 
-/// How many times `said` holds his ask, where it holds nothing else.
+/// How many times `said` holds his ask, where it holds nothing else
+/// but which want the node took an answer of his to (unreached.rs),
+/// which is told beside the ask and is his too.
 fn his_asks(said: &[Heard]) -> Option<usize> {
+    let asks = said.iter().filter(|one| matches!(one, Heard::Asked));
     said.iter()
-        .all(|one| matches!(one, Heard::Asked) && one.whose() == Whose::His)
-        .then_some(said.len())
+        .all(|one| matches!(one, Heard::Asked | Heard::WantTaken(..)) && one.whose() == Whose::His)
+        .then_some(asks.count())
 }
 
 /// A node standing in at `node` for one steer to each of `answers`: once
@@ -257,14 +267,12 @@ fn the_daemons_socket_takes_no_sprout_from_what_it_cant_prove() {
         &shared,
         Some(at_node),
         keeping,
-        told,
+        (told, Reads::of(Landings::default(), false)),
         (stood, Said::default()),
         no_presses(),
+        None,
     );
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
-    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut asking = asking_at(&folder, shared);
     let ask = json!({"id": 1, "ask": sprout::ASK, "text": "https://github.com/o/r/issues/7",
         "start": "a-1"});
     writeln!(asking, "{ask}").expect("the sprout is asked");
@@ -340,14 +348,12 @@ fn the_daemons_socket_lets_no_one_but_the_shell_lift_the_stop() {
         &shared,
         Some(at_node),
         keeping,
-        told,
+        (told, Reads::of(Landings::default(), false)),
         (stood, words.starts),
         no_presses(),
+        None,
     );
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
-    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut asking = asking_at(&folder, shared);
     writeln!(asking, "{}", json!({"id": 1, "ask": starts_stopped::ASK}))
         .expect("Let Them Start is asked");
     let mut line = String::new();
@@ -392,14 +398,12 @@ fn the_daemons_socket_lists_no_places_for_anyone_but_the_shell() {
         &shared,
         Some(at_node),
         keeping,
-        told,
+        (told, Reads::of(Landings::default(), false)),
         (stood, Said::default()),
         no_presses(),
+        None,
     );
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
-    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut asking = asking_at(&folder, shared);
     writeln!(asking, "{}", json!({"id": 1, "ask": places::ASK})).expect("places are asked");
     let mut line = String::new();
     BufReader::new(&asking)

@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use super::json_of;
 use super::network::{self, Holding, Made, Standing};
+use super::written::Written;
 use crate::daemon;
 use crate::networks::{self, Is, Mycelium};
 use crate::record::Session;
@@ -87,11 +88,24 @@ pub fn records(held: &Holding<'_>, standing: &Standing<'_>) -> BTreeMap<String, 
 }
 
 /// The records of the cells `made` holds, which it is left without,
-/// each cell let go as its record is made: for one making that gives
-/// the networks' records too ([`network::records_of`]), which are made
-/// after, of the networks it still holds.
-pub(super) fn records_of(made: &mut Made) -> BTreeMap<String, daemon::Record> {
-    of_cells(std::mem::take(&mut made.mycelium.cells), &made.heard)
+/// with those cells kept for the making after: each written only
+/// where it isn't what `last` kept, heard when that was
+/// ([`Written::records`]). For one making that gives the networks'
+/// records too ([`network::records_of`]), which are made after, of
+/// the networks it still holds.
+pub(super) fn records_of(
+    made: &mut Made,
+    last: &Written<networks::Cell>,
+) -> (BTreeMap<String, daemon::Record>, Written<networks::Cell>) {
+    let cells = std::mem::take(&mut made.mycelium.cells).into_iter();
+    let heard = |cell: &networks::Cell| made.heard.get(&cell.name).copied().unwrap_or_default();
+    Written::records(
+        cells.filter(|cell| cell.is != Is::Builder),
+        last,
+        |cell| daemon::key(KIND, &cell.name),
+        heard,
+        |cell, heard| network::record(KIND, &cell.name, heard, cell),
+    )
 }
 
 /// Says each of the cells' records `cells` heard when `heard` says
@@ -132,17 +146,51 @@ pub(super) fn said_again(
     let Some(made) = alone.cells.iter().find(|cell| its(cell)).map(json_of) else {
         return false;
     };
-    let Some(record) = cells.get_mut(&daemon::key(KIND, &session.address)) else {
+    says_as(cells, &session.address, Is::Session, &made, &OWN)
+}
+
+/// Sets in the record among `cells` of the machine `machine` is the
+/// cell of how busy it says it is, the one word of a machine's
+/// measure that its own cell alone reads, or takes it from it where
+/// it says nothing of it. False where none is kept by its name.
+pub(super) fn busy_said(
+    cells: &mut BTreeMap<String, daemon::Record>,
+    machine: &networks::Cell,
+) -> bool {
+    says_as(
+        cells,
+        &machine.name,
+        Is::Machine,
+        &json_of(machine),
+        &["busy"],
+    )
+}
+
+/// Puts in the record among `cells` of the cell called `name`, one
+/// that is `is`, each of `words` as `made` says it, and takes from
+/// it each that `made` says nothing of. False where no such record
+/// is kept.
+fn says_as(
+    cells: &mut BTreeMap<String, daemon::Record>,
+    name: &str,
+    is: Is,
+    made: &serde_json::Value,
+    words: &[&str],
+) -> bool {
+    let Some(record) = cells.get_mut(&daemon::key(KIND, name)) else {
         return false;
     };
     let mut said = record.value();
     let Some(fields) = said.as_object_mut() else {
         return false;
     };
-    for word in OWN {
+    if fields.get("type") != Some(&json_of(&is)) {
+        return false;
+    }
+    for word in words {
         match made.get(word) {
-            Some(says) => fields.insert(word.to_owned(), says.clone()),
-            None => fields.remove(word),
+            Some(says) => fields.insert((*word).to_owned(), says.clone()),
+            None => fields.remove(*word),
         };
     }
     *record = daemon::Record::from(said);

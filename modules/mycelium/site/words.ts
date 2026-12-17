@@ -72,6 +72,22 @@ export interface Cell {
   readonly out?: { readonly since: string | null; readonly parked: boolean };
   /** Of a cell its person, or a cell for them, paused, however it stands. */
   readonly paused?: true;
+  /** Of a cell that asks what he can answer from away from its window: by what. */
+  readonly answers?: Answers;
+}
+
+/**
+ * What a cell that asks is answered by, as the node's record of it says:
+ * the want, by the id its session knows it by; which raising of it the ask
+ * is, or null where its session counts none; the choices it offers, the
+ * one it recommends first; and whether its question says more than the
+ * one line the map shows.
+ */
+export interface Answers {
+  readonly want: string;
+  readonly raised: number | null;
+  readonly choices: readonly { readonly value: string; readonly label: string }[];
+  readonly more: boolean;
 }
 
 /** A machine, or a basin standing for the machines in it. */
@@ -149,6 +165,43 @@ export const tiesOf = (mark: {
       ? "no cell listens"
       : `${plural(listens, "cell")} listen${listens === 1 ? "s" : ""}`;
   return [listens > 0 || fed === 0 ? listen : "", fed > 0 ? talks(fed) : ""].filter(Boolean);
+};
+
+/** How many cells a cell owes an answer, and how many it waits on for one (waits.ts). */
+export interface Owing {
+  readonly owes: number;
+  readonly awaits: number;
+}
+
+/**
+ * What `owing` comes to in words, beside who a mark talks with: how many
+ * cells it owes an answer, then how many it waits on for one; nothing
+ * where no question waits on it or was asked by it.
+ */
+export const owingWords = (owing: Owing | undefined): string[] => {
+  if (owing === undefined) {
+    return [];
+  }
+  const owes = owing.owes > 0 ? `owes ${plural(owing.owes, "cell")} an answer` : "";
+  const awaits = owing.awaits > 0 ? `waits on ${plural(owing.awaits, "cell")} for one` : "";
+  return [owes, awaits].filter(Boolean);
+};
+
+/** What a mark is, in words a screen reader says as the keys land on it. */
+export const described = (mark: {
+  readonly cell: Cell | null;
+  readonly degree: number;
+  readonly audience?: Audience;
+  readonly owing?: Owing;
+}): string => {
+  const { cell } = mark;
+  if (cell === null) {
+    return "A cell that has ended";
+  }
+  const alone = mark.degree === 0 && mark.audience === undefined;
+  const talks = alone ? ["talks with no one"] : tiesOf(mark);
+  const stands = cell.receptor ? "a receptor" : STANDING_WORD[cell.standing];
+  return [cell.short, stands, ...talks, ...owingWords(mark.owing)].join(", ");
 };
 
 /** How many parts the line under a name on the map holds at the most. */

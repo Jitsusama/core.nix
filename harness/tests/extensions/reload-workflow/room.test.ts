@@ -9,27 +9,18 @@
  * to begin again is weighed on the same seat, at the file's end.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	realpathSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-	RESTARTING_ENTRY,
-	WAITING_ENTRY,
-} from "../../../extensions/reload-workflow/follow.ts";
+import { WAITING_ENTRY } from "../../../extensions/reload-workflow/follow.ts";
 import {
 	AT_ITS_WINDOW_MS,
 	followLaid,
+	RESTS,
 	stopFollowingLaid,
 } from "../../../extensions/reload-workflow/room.ts";
+import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over.ts";
 import { holdForCarry } from "../../../lib/internal/carry/under-way.ts";
 import { sessionFolderOf } from "../../../lib/internal/quest/reopening/carried.ts";
 import {
@@ -44,6 +35,7 @@ import {
 } from "../../../lib/internal/reload/begins-held.ts";
 import { spreadOf } from "../../../lib/internal/reload/follow.ts";
 import type { AgainAnswer } from "../../../lib/internal/reload/laid.ts";
+import { noteRun, REST_MS } from "../../../lib/internal/reload/rest.ts";
 import { reloadSlot } from "../../../lib/internal/reload/slot.ts";
 import { startAgainOf } from "../../../lib/internal/reload/start-again.ts";
 import {
@@ -75,6 +67,7 @@ import { SENSE_WAIT_WORK } from "../../../lib/mesh/sense.ts";
 import { carriedNeverLeft } from "../../support/carry-never-left.ts";
 import { installTestHost } from "../../support/session-host.ts";
 import { quietFor, until } from "../../support/until.ts";
+import { roomStore } from "./room-store.ts";
 
 /** How often a seat under test reads its node's link. */
 const LOOK_MS = 20;
@@ -85,17 +78,14 @@ const SESSION = "01a24583-8364-767f-b626-0b2e14c90f66";
 const SOCKET = "/run/mycelium/work-worker.sock";
 /** This seat's place in a minute's spread, which its id fixes. */
 const PLACE = spreadOf(SESSION, MINUTE);
-const NEEDED = [
-	"extensions/sandbox-file-interceptor/index.ts",
-	"extensions/shell-workflow/index.ts",
-	"extensions/secret-scrub-interceptor/index.ts",
-];
 
 const made: string[] = [];
 const stops: (() => void)[] = [];
 
 afterEach(() => {
 	for (const stop of stops.splice(0)) stop();
+	// A run one case's seat made is not the next case's.
+	noteRun(SESSION, 0);
 	for (const folder of made.splice(0)) {
 		rmSync(folder, { recursive: true, force: true });
 	}
@@ -110,6 +100,15 @@ interface Seat {
 	/** How its node answers each ask to take a naming back, likewise. */
 	backs?: readonly AgainAnswer[];
 	spreadMs?: number;
+	/**
+	 * How long one with no run since its pi began leaves a lay; no
+	 * time, unless a case is about it.
+	 */
+	restMs?: number;
+	/** When its pi's code was loaded, which its rest counts runs from. */
+	loadedAt?: number;
+	/** What its node's link says of when it was laid, likewise. */
+	laidAt?: number;
 	/** How long a refusal holds off its next ask. */
 	heldMs?: number;
 	/** What its log holds as it starts, given the harness its node laid. */
@@ -153,6 +152,13 @@ interface Seat {
 	/** Whether that tree still holds the branch of its sprout's name. */
 	sproutBranch?: boolean;
 	/**
+	 * What the file its machine's launcher lays holds as the session
+	 * begins; no file is laid where nothing is given.
+	 */
+	says?: string;
+	/** A folder lies where that file would, which can't be read as one. */
+	saysFolder?: boolean;
+	/**
 	 * Where its node says its hold was begun: the folder it runs in,
 	 * which its record then names as where it was made, or another.
 	 */
@@ -169,6 +175,10 @@ function seat({
 	answers = [{ ok: true, held: "hold-7" }],
 	backs = [{ ok: true, held: "hold-7" }],
 	spreadMs = 0,
+	restMs = 0,
+	// Before any time a case sets its clock to.
+	loadedAt = 0,
+	laidAt,
 	heldMs = 60_000,
 	branch = () => [],
 	busy = false,
@@ -186,24 +196,24 @@ function seat({
 	folderUntold = false,
 	sproutHead,
 	sproutBranch = false,
+	says,
+	saysFolder = false,
 	heldIn,
 }: Seat = {}) {
-	const root = realpathSync(mkdtempSync(join(tmpdir(), "room-")));
+	const root = roomStore("room-", laidShort ? ["now"] : []);
 	made.push(root);
-	for (const name of ["was", "now", "next"]) {
-		mkdirSync(join(root, name));
-		if (laidShort && name === "now") continue;
-		for (const file of NEEDED) {
-			mkdirSync(dirname(join(root, name, file)), { recursive: true });
-			writeFileSync(join(root, name, file), "");
-		}
-	}
 	const link = join(root, "node-harness");
 	const lay = (name: string) => {
 		rmSync(link, { force: true });
 		symlinkSync(join(root, name), link);
 	};
 	lay(current ? "was" : "now");
+	// Where its machine's launcher lays what it says: never the
+	// machine's own path, which a worker machine running this may hold.
+	const saysAt = join(root, "launcher-says");
+	const laysSays = (words: string) => writeFileSync(saysAt, words);
+	if (says !== undefined) laysSays(says);
+	if (saysFolder) mkdirSync(saysAt);
 	const cut = join(root, `w-${SPROUT}`, "src");
 	const runs =
 		sproutHead === undefined
@@ -227,7 +237,7 @@ function seat({
 	if (arrivedWhole) mkdirSync(tree);
 	const beneath = arrivedWhole
 		? sessionFolderOf(reads, tree)
-		: join(reads, "--world-trees-a-tree--");
+		: join(reads, "--wharf-trees-a-tree--");
 	const lies = arrived || arrivedWhole ? beneath : reads;
 	mkdirSync(lies, { recursive: true });
 	const log = join(lies, "log.jsonl");
@@ -257,6 +267,8 @@ function seat({
 		quitHolds: true,
 		// Whether the kernel names the folder this pi sits in removed.
 		removed: folderRemade,
+		// What the node's link says of when it was last laid.
+		laidAt,
 	};
 	const clock = { at };
 	const entries: { type: string; data: Record<string, unknown> }[] = [];
@@ -335,6 +347,7 @@ function seat({
 				...env,
 			},
 			link,
+			saysAt,
 			...(heldIn === undefined
 				? {}
 				: { heldIn: heldIn === "elsewhere" ? root : runs }),
@@ -345,6 +358,9 @@ function seat({
 				return begins(tree, begun.length);
 			},
 			spreadMs,
+			restMs,
+			loadedAt,
+			...(laidAt === undefined ? {} : { laidAt: () => state.laidAt }),
 			lookMs: LOOK_MS,
 			heldMs,
 			now: () => clock.at ?? Date.now(),
@@ -416,6 +432,7 @@ function seat({
 		events,
 		ctx,
 		lay,
+		laysSays,
 		writeLog,
 		laid: join(root, "now"),
 		was: join(root, "was"),
@@ -618,7 +635,7 @@ describe("a room's seat that stays on the code it runs", () => {
 		expect(
 			room.entries[0]?.data.lies,
 			"where its record lies, for whoever reads the log after",
-		).toMatch(/sessions\/--world-trees-a-tree--\/log\.jsonl$/);
+		).toMatch(/sessions\/--wharf-trees-a-tree--\/log\.jsonl$/);
 		expect(room.entries[0]?.data.reads).toMatch(/sessions$/);
 	});
 
@@ -779,7 +796,7 @@ describe("a room's seat that stays on the code it runs", () => {
 			`another harness is laid, and ${BEGINS_UNTOLD}, so it keeps the code it runs`,
 		]);
 		expect(room.told).toEqual([
-			`Another harness is laid for this room than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: ${BEGINS_UNTOLD}. ${BEGINS_ROADS}.`,
+			`Another harness is laid for this machine than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: ${BEGINS_UNTOLD}. ${BEGINS_ROADS}.`,
 		]);
 	});
 
@@ -1713,8 +1730,163 @@ describe("a room's seat choosing its moment", () => {
 
 // An ordered carry asks this of a seat whose node laid another harness
 // than it runs, so that it leaves on the laid one's leaving side.
+describe("a room's seat at rest as its node lays another harness", () => {
+	const HOUR = 60 * MINUTE;
+	// Its pi began long before the lay, so only the lay bears on its rest.
+	const BEGAN = 100 * HOUR;
+	const LAID = 200 * HOUR;
+	const resting = (given: Seat = {}) =>
+		seat({
+			restMs: REST_MS,
+			loadedAt: BEGAN,
+			laidAt: LAID,
+			at: LAID + MINUTE,
+			...given,
+		});
+	const rested = (room: ReturnType<typeof seat>) =>
+		room.entries.filter(({ data }) => data.reason === RESTS);
+
+	it("leaves the lay where it made no run since its pi began, writing why once and telling its session nothing", async () => {
+		const room = resting();
+		room.clock.at = LAID + HOUR - 1;
+
+		await quietFor(LOOK_MS, 3);
+
+		expect(room.asked).toEqual([]);
+		expect(rested(room)).toMatchObject([
+			{
+				type: WAITING_ENTRY,
+				data: { laid: room.laid, until: new Date(LAID + HOUR).toISOString() },
+			},
+		]);
+		expect(room.told).toEqual([]);
+	});
+
+	it("starts again once the lay is an hour old", async () => {
+		const room = resting();
+		room.clock.at = LAID + HOUR;
+
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
+	it("starts again once for three lays in the hour: not at the second or the third, and at the first's hour", async () => {
+		const room = resting();
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + 20 * MINUTE;
+		room.state.laidAt = room.clock.at;
+		room.lay("next");
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + 40 * MINUTE;
+		room.state.laidAt = room.clock.at;
+		room.lay("now");
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + HOUR - 1;
+		await quietFor(LOOK_MS, 2);
+		expect(room.asked, "no lay inside the hour starts it again").toEqual([]);
+
+		room.clock.at = LAID + HOUR;
+
+		await until("the seat to quit", () => room.quits.length > 0);
+		expect(room.asked).toHaveLength(1);
+	});
+
+	it("counts the hour afresh for a lay that follows one taken back", async () => {
+		const room = resting();
+		await quietFor(LOOK_MS, 2);
+		room.lay("was");
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + 50 * MINUTE;
+		room.state.laidAt = room.clock.at;
+		room.lay("next");
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + 109 * MINUTE;
+		await quietFor(LOOK_MS, 2);
+		expect(room.asked, "the lay taken back counts for nothing").toEqual([]);
+
+		room.clock.at = LAID + 110 * MINUTE;
+
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
+	it("waits its place among the room's seats past the hour, so they don't all go at it", async () => {
+		const room = resting({ spreadMs: MINUTE });
+		room.clock.at = LAID + HOUR + PLACE - 1;
+
+		await quietFor(LOOK_MS, 2);
+		expect(room.asked).toEqual([]);
+
+		room.clock.at = LAID + HOUR + PLACE;
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
+	it("takes the lay at its next rest where it made a run since its pi began", async () => {
+		noteRun(SESSION, BEGAN + MINUTE);
+		const room = resting();
+
+		await until("the seat to quit", () => room.quits.length > 0);
+		expect(rested(room)).toEqual([]);
+	});
+
+	it("counts no run made before its pi began", async () => {
+		noteRun(SESSION, BEGAN - MINUTE);
+		const room = resting();
+
+		await quietFor(LOOK_MS, 3);
+
+		expect(room.asked).toEqual([]);
+	});
+
+	it("starts again no second time inside the hour where the lay reads as older than its pi", async () => {
+		// A pi its node just started, on another harness than the one laid
+		// hours before: nothing it kept says to go at once.
+		const room = resting({
+			loadedAt: LAID + 30 * MINUTE,
+			at: LAID + 31 * MINUTE,
+		});
+		room.clock.at = LAID + 89 * MINUTE;
+
+		await quietFor(LOOK_MS, 3);
+		expect(room.asked).toEqual([]);
+
+		room.clock.at = LAID + 90 * MINUTE;
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
+	it("goes as its run ends, whatever its rest", async () => {
+		const room = resting();
+		room.state.idle = false;
+
+		room.follower?.consider(true);
+
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
+	it("starts again at once for an ordered carry's ask past the bar, whatever its rest", async () => {
+		const room = resting({ at: LAID + 16 * MINUTE });
+
+		const answer = await startAgainOf(room.ctx as never)?.now();
+
+		expect(answer).toEqual({ leaving: true });
+	});
+
+	it("begins again at once for an ask from outside, whatever its rest", async () => {
+		// By the clock an ask is written by: laid just now, its pi an hour old.
+		const room = seat({
+			restMs: REST_MS,
+			loadedAt: Date.now() - HOUR,
+			laidAt: Date.now(),
+		});
+		await quietFor(LOOK_MS, 2);
+		expect(room.asked, "it rests").toEqual([]);
+
+		beginAgainOf(room.ctx as never)?.ask(askNow());
+
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+});
+
 describe("a room's seat asked to start again now", () => {
-	/** A seat whose place in the spread never comes while the test runs. */
+	/** A seat begun on another harness, whose place in the spread never comes. */
 	const waiting = (given: Seat = {}) => {
 		const room = seat({ spreadMs: MINUTE, at: 1_000, ...given });
 		const now = (before?: () => void) =>
@@ -1957,7 +2129,7 @@ describe("a room's seat kept from the harness its node laid", () => {
 		await quietFor(LOOK_MS, 3);
 
 		expect(room.told).toEqual([
-			`Another harness is laid for this room than this session runs: ${room.laid} is laid, ${room.was} runs. The session starts again on it by itself, on this conversation, between runs, once nothing would be lost. It stays for now: text is typed and unsent.`,
+			`Another harness is laid for this machine than this session runs: ${room.laid} is laid, ${room.was} runs. The session starts again on it by itself, on this conversation, between runs, once nothing would be lost. It stays for now: text is typed and unsent.`,
 		]);
 	});
 
@@ -2038,7 +2210,7 @@ describe("a room's seat kept from the harness its node laid", () => {
 		await until("it to tell its session", () => room.told.length > 0);
 
 		expect(room.told).toEqual([
-			`Another harness is laid for this room than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: this machine's launcher did not say, as this session began, that it keeps a conversation across a start.`,
+			`Another harness is laid for this machine than this session runs: ${room.laid} is laid, ${room.was} runs. This session keeps the code it runs until that changes: this machine's launcher did not say, as this session began, that it keeps a conversation across a start.`,
 		]);
 	});
 
@@ -2381,6 +2553,58 @@ describe("a seat with jobs out as its node lays another harness", () => {
 
 		await until("the seat to try its quit", () => room.quits.length > 0);
 		expect(quitsToStartAgain(room.log), "whether a quit carries").toBe(stood);
+	});
+});
+
+describe("a session whose machine's launcher lays a file of what it says", () => {
+	/** A launcher that said nothing as the session began. */
+	const UNSAID = {
+		PI_ROOM_KEEPS_SESSIONS: undefined,
+		PI_ROOM_BEGINS_WHERE_HELD: undefined,
+	};
+
+	it("follows a laid harness once the file says so, though its environment says nothing", async () => {
+		const session = seat({ env: UNSAID });
+		await quietFor(LOOK_MS * 2);
+		expect(session.asked, "it stays while nothing says so").toEqual([]);
+
+		session.laysSays("keeps-sessions\nbegins-where-held\n");
+
+		await until("the session to quit", () => session.quits.length > 0);
+		expect(session.asked).toHaveLength(1);
+	});
+
+	it("stays where the file says nothing, though its environment says it keeps one", async () => {
+		const session = seat({ says: "# nothing said\n" });
+
+		await quietFor(LOOK_MS * 3);
+
+		expect(session.asked).toEqual([]);
+		expect(session.quits).toEqual([]);
+		expect(session.whys()).toEqual([
+			"another harness is laid, and this machine's launcher does not say, in the file it lays, that it keeps a conversation across a start, so it keeps the code it runs",
+		]);
+	});
+
+	it("stays where what is laid there can't be read, though its environment says it keeps one", async () => {
+		const session = seat({ saysFolder: true });
+
+		await quietFor(LOOK_MS * 3);
+
+		expect(session.asked).toEqual([]);
+		expect(session.whys()).toEqual([
+			"another harness is laid, and the file this machine's launcher lays can't be read, which leaves unsaid that it keeps a conversation across a start, so it keeps the code it runs",
+		]);
+	});
+
+	it("follows again once the file that took the word back says it", async () => {
+		const session = seat({ says: "" });
+		await quietFor(LOOK_MS * 2);
+		expect(session.asked, "it stays on an empty file").toEqual([]);
+
+		session.laysSays("keeps-sessions\nbegins-where-held\n");
+
+		await until("the session to quit", () => session.quits.length > 0);
 	});
 });
 

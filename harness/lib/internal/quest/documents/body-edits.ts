@@ -12,6 +12,8 @@
  * change.
  */
 
+import { keptHeading } from "../../../core/quest/said.ts";
+
 /** A document split where its front matter ends. */
 export interface SplitDocument {
 	/** Everything up to and including the closing fence's line. */
@@ -42,6 +44,12 @@ export function splitAtBody(text: string): SplitDocument {
 export interface EditRefused {
 	ok: false;
 	reason: string;
+	/**
+	 * The reason without the list of every item it ends on, where it
+	 * ends on one: for a caller that goes on to look elsewhere, whom
+	 * the list tells nothing.
+	 */
+	unlisted?: string;
 }
 
 /** An edit that went through, and whether it changed anything. */
@@ -170,9 +178,11 @@ function findItem(
 			numbered && /^\d+$/.test(wanted)
 				? `: its items are numbered up to ${highestNumber(items)}.`
 				: ".";
+		const unlisted = `No item reads "${item.trim()}"${reach}`;
 		return {
 			ok: false,
-			reason: `No item reads "${item.trim()}"${reach} The items are:\n${listItems(items, !numbered)}`,
+			reason: `${unlisted} The items are:\n${listItems(items, !numbered)}`,
+			unlisted,
 		};
 	}
 	if (matches.length > 1) {
@@ -370,17 +380,17 @@ export interface FoundLine {
 }
 
 /**
- * The lines of a document holding the words asked for, in order, with
- * the section each sits under. The words match without case, as
- * written, and `a|b` (or grep's `a\|b`) asks for either. A session
- * hunting where a code or a phrase appears can't name an item or a
- * section for it, so it searched the file from the shell: of 135 such
- * searches the guard refused in 96 hours to 2026-11-09, 50 were simply
- * run again.
+ * The lines of a document that `holds` says yes to, in order, with the
+ * section each sits under; `sought.ts` says what a search asks of a
+ * line. A session hunting where a code or a phrase appears can't name
+ * an item or a section for it, so it searched the file from the shell:
+ * of 135 such searches the guard refused in 96 hours to 2026-11-09, 50
+ * were simply run again.
  */
-export function linesHolding(body: string, query: string): FoundLine[] {
-	const wanted = alternativesOf(query);
-	if (wanted.length === 0) return [];
+export function linesHolding(
+	body: string,
+	holds: (line: string) => boolean,
+): FoundLine[] {
 	const lines = body.split("\n");
 	const headings = secondLevelHeadings(lines);
 	const found: FoundLine[] = [];
@@ -389,23 +399,11 @@ export function linesHolding(body: string, query: string): FoundLine[] {
 		while ((headings[under + 1]?.index ?? Number.POSITIVE_INFINITY) <= index) {
 			under++;
 		}
-		const lower = text.toLowerCase();
-		if (!wanted.some((one) => lower.includes(one))) return;
+		if (!holds(text)) return;
 		const section = headings[under]?.text;
 		found.push({ line: index + 1, ...(section ? { section } : {}), text });
 	});
 	return found;
-}
-
-/**
- * What a search asks for: the words as written, or each side of a `|`
- * when every side holds something, so a table's `| H17 |` stays itself.
- */
-function alternativesOf(query: string): string[] {
-	const whole = query.trim().replace(/\\\|/g, "|").toLowerCase();
-	if (!whole) return [];
-	const sides = whole.split("|").map((one) => one.trim());
-	return sides.length > 1 && sides.every(Boolean) ? sides : [whole];
 }
 
 function indentOf(line: string): number {
@@ -416,8 +414,8 @@ function indentOf(line: string): number {
 const PROTECTED_SECTIONS: ReadonlySet<string> = new Set(["journey"]);
 
 /**
- * A README's sections, in the quest format's order and with its
- * glyphs (quest-format's Body Sections); the optional ones are added
+ * A README's sections, in the hypha format's order and with its
+ * glyphs (hypha-format's Body Sections); the optional ones are added
  * when there is something to say.
  */
 const README_SECTIONS: readonly {
@@ -435,6 +433,16 @@ const README_SECTIONS: readonly {
 ];
 
 /**
+ * The headings a README may gain, as words: the format's optional
+ * sections, which the tool's declaration and its refusal both name.
+ */
+export const README_GAINS: string = README_SECTIONS.filter(
+	(one) => one.optional,
+)
+	.map((one) => headingWords(one.heading).replace(/^./, (c) => c.toUpperCase()))
+	.join(", ");
+
+/**
  * What to do with a heading the document does not have: refuse it,
  * add it at the end (a plan or research document grows the sections
  * its work needs), or, in a README, add one of the format's optional
@@ -447,7 +455,9 @@ export type MissingSection = "refuse" | "append" | "readme";
  * next one.
  *
  * The heading is matched by its words, ignoring case and any emoji in
- * front, so `Purpose` finds `## 🎯 Purpose`. The new text may not hold
+ * front, so `Purpose` finds `## 🎯 Purpose`, and by the mycelium's
+ * word for it or the one it had, so `Tropism` finds it too. The new
+ * text may not hold
  * a heading of its own level, which would split the section in two
  * and leave the document with a shape nobody asked for. Journey is
  * append-only, and has `journal` for that.
@@ -521,13 +531,7 @@ export function replaceSection(
 	if (target === undefined) {
 		const known = headings.map((h) => h.text).join(", ");
 		const addable =
-			missing === "readme"
-				? ` A README gains only ${README_SECTIONS.filter((one) => one.optional)
-						.map((one) =>
-							headingWords(one.heading).replace(/^./, (c) => c.toUpperCase()),
-						)
-						.join(", ")}.`
-				: "";
+			missing === "readme" ? ` A README gains only ${README_GAINS}.` : "";
 		return {
 			ok: false,
 			reason: `No section is headed "${heading.trim()}".${known ? ` The sections are: ${known}.` : ""}${addable}`,
@@ -573,8 +577,8 @@ function plain(text: string): string {
 
 /** A heading's words, without the emoji the quest format puts first. */
 function headingWords(heading: string): string {
-	return normalise(
-		heading.replace(/^#+\s*/, "").replace(/^[^\p{L}\p{N}]+/u, ""),
+	return keptHeading(
+		normalise(heading.replace(/^#+\s*/, "").replace(/^[^\p{L}\p{N}]+/u, "")),
 	);
 }
 

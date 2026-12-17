@@ -12,6 +12,14 @@
 # a word to refuse. A word joins stands-alone's list in checks.nix once
 # no file says it.
 #
+# The provider of lent machines was counted by its own name, in three
+# spellings, until 16 December, when its program moved into core
+# (modules/gcp-provider): the name is core's own since, as the guardian's
+# gate and a carried session's run say it. What stays the work's is the
+# name its machines carry, which that program is now told as a setting,
+# so that prefix is the spelling held, and a line that says the
+# provider's name alone is no longer counted.
+#
 # Two changes that each lower one file's entry by a line pass apart and
 # fail together, so ready builds this at what a head lands as
 # (tools/merge-net/at-the-merge.txt). This file names the words, so the
@@ -23,9 +31,7 @@ let
     "shop/world"
     "world/trees"
     "world trees"
-    "gcp-provider"
-    "gcp_provider"
-    "gcpprovider"
+    "v2s-gcp-provider"
     "merge garden"
     "merge-garden"
     "merge_garden"
@@ -44,7 +50,7 @@ pkgs.runCommandLocal "stands-alone-waits"
   }
   ''
     ${lib.getExe pkgs.bash} ${./stands-alone-waits-test.sh} ${./stands-alone-waits.sh}
-    ${lib.getExe pkgs.bash} ${./stands-alone-waits.sh} ${../..} ${kept} \
+    ${lib.getExe pkgs.bash} ${./stands-alone-waits.sh} ${import ../rules/as-stored.nix ../..} ${kept} \
       ${lib.escapeShellArgs leaving}
     touch $out
   ''

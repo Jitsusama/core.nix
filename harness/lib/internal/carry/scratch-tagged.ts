@@ -33,6 +33,9 @@ const SIGNATURE = Buffer.from(
 	"latin1",
 );
 
+/** How much of a file says whether it opens as a tag. */
+export const TAG_READ = SIGNATURE.length;
+
 /** How a file is opened: no link followed, no pipe waited on. */
 const READ_AS_FILE =
 	constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
@@ -70,7 +73,7 @@ function isPast({ until, now = Date.now }: Weighing): boolean {
 
 /** Whether `held`, what a file of the tag's name holds, opens as a tag. */
 export function opensAsTag(held: Buffer): boolean {
-	return held.subarray(0, SIGNATURE.length).equals(SIGNATURE);
+	return held.subarray(0, TAG_READ).equals(SIGNATURE);
 }
 
 /**
@@ -104,7 +107,7 @@ export async function openingOf(
  * signature. One that can't be read marks nothing.
  */
 export async function isTagged(folder: string): Promise<boolean> {
-	const held = await openingOf(join(folder, TAG_NAME), SIGNATURE.length);
+	const held = await openingOf(join(folder, TAG_NAME), TAG_READ);
 	return held !== undefined && opensAsTag(held);
 }
 

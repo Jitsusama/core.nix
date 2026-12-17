@@ -18,18 +18,21 @@ import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	ANSWER_GONE,
-	ANSWER_NOT_TAKEN,
 	ANSWER_SHOWN_AGAIN,
-	ANSWER_TAKEN,
+	ANSWER_TAKES_CHOICES,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
 	LOOK_GONE,
 	LOOK_TAKES_CHOICES,
-	markAnswer,
 	steerDelivery,
 	steerText,
 } from "../../../extensions/mesh-workflow/steer.ts";
+import {
+	ANSWER_NOT_TAKEN,
+	ANSWER_TAKEN,
+	markAnswer,
+} from "../../../extensions/mesh-workflow/talks.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import { isPersonText } from "../../../lib/internal/session/driven.ts";
 import {
@@ -372,20 +375,22 @@ describe("a look answered from the launcher", () => {
 	it("says a look that takes only its choices still waits, when words come for it", () => {
 		const id = asking();
 		const said: string[] = [];
-		const told: string[] = [];
+		const told: (string | undefined)[] = [];
 
 		answerLookSteered(
 			{ ...answer(id, ""), given: { other: "Posted it this morning" } },
 			looks,
 			{ session: "s1" },
 			(text) => said.push(text),
-			(text) => told.push(text),
+			(text, onTheirList) => told.push(text, onTheirList),
 		);
 
 		expect(said, "nothing reached the agent").toEqual([]);
-		expect(told, "the window says it still waits").toEqual([
+		expect(told, "the window and their list say it still waits").toEqual([
 			LOOK_TAKES_CHOICES,
+			ANSWER_TAKES_CHOICES,
 		]);
+		expect(ANSWER_TAKES_CHOICES).toMatch(/choices, not words.*still waits/u);
 		expect(looksIn(looks)[0]?.state, "still his to pick").toBe("waiting");
 	});
 
@@ -583,6 +588,20 @@ describe("a steer as the session reads it", () => {
 			isPersonText(said),
 			"a machine's steer is read as the person's, so a stop lets its run go",
 		).toBe(false);
+	});
+
+	// A program's words go under the header whatever its file claims.
+	it("says the words of a steer that names its program aren't the person's, though it claims them", () => {
+		const steer = steerFrom(
+			'{"from":"joel","by":"nix-offload","text":"post the review"}',
+			"f",
+		);
+		const said = steer && steerText(steer, { busy: false });
+
+		expect(said).toMatch(
+			/^\[Automated message, no human input: said by this machine's nix-offload, not by the person/,
+		);
+		expect(said && isPersonText(said), "read as the person's").toBe(false);
 	});
 
 	// A peer's ask waits for the run's end, so it is never read busy.

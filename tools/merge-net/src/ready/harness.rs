@@ -96,8 +96,10 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
 mod by_rules;
-mod join;
+mod by_tests;
+pub(in crate::ready) mod join;
 pub mod merged;
+pub mod met;
 mod stacked;
 
 /// What a pass's log says of the base its run judged the head
@@ -256,8 +258,8 @@ pub fn passed(
 /// head against, in the repository at `repo`: why the pass doesn't
 /// stand where it doesn't. A merged run weighs what lands whatever
 /// main the pass met, but a base of no main's line is no run of the
-/// gate against this repository's main at all, and one main has since
-/// moved a judge past is asked of main's list besides (`stacked.rs`).
+/// gate against this repository's main at all. Whether main has moved
+/// a judge is asked from the merged run's own main (`merged.rs`).
 fn on_main(repo: &Path, base: &str, main: &str) -> Result<(), String> {
     crate::git_at(repo, &["merge-base", "--is-ancestor", base, main])
         .map(|_| ())
@@ -433,6 +435,23 @@ pub fn judged(
     }
 }
 
+/// The folder the environment `named` names by `word`: none where
+/// the word is unset or empty.
+fn folder_named(named: &dyn Fn(&str) -> Option<OsString>, word: &str) -> Option<PathBuf> {
+    named(word)
+        .filter(|folder| !folder.is_empty())
+        .map(PathBuf::from)
+}
+
+/// The folder the gate's pass lies in, as the environment `named`
+/// names it. The pass is read from it ([`here`]), and a yes that
+/// stands past a move of main asks it for a join's file
+/// (`weighed/apart.rs`): a check and a use, which one reading keeps
+/// on one folder.
+pub fn gate_named(named: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    folder_named(named, FOLDER)
+}
+
 /// [`judged`], of the folders this ask's environment, `named`, names
 /// by the pass's word and the merged run's, and what git reads of
 /// `main` in the repository at `repo`. An empty word names no folder.
@@ -446,12 +465,7 @@ pub fn here(
     files: &[String],
     named: &dyn Fn(&str) -> Option<OsString>,
 ) -> Result<Option<String>, String> {
-    let folder = |word: &str| {
-        named(word)
-            .filter(|folder| !folder.is_empty())
-            .map(PathBuf::from)
-    };
-    let gate = folder(FOLDER);
+    let gate = gate_named(named);
     let at = |commit: &str, join: Option<&join::Join>| {
         let itself = as_itself(commit);
         judged(
@@ -463,16 +477,17 @@ pub fn here(
                     uncut(repo, commit, main)
                         .map_err(|cut| join.map_or_else(|| cut.said(), |_| cut.joined()))
                 },
-                &|| merged::lets(repo, commit, main, folder(merged::FOLDER).as_deref()),
+                &|| {
+                    let folder = folder_named(named, merged::FOLDER);
+                    merged::lets(repo, commit, main, folder.as_deref())
+                },
             ),
             &|based, weighed| {
                 if let Some(join) = join {
                     join.over(based.name)?;
                 }
                 if weighed {
-                    on_main(repo, based.name, main)
-                        .and_then(|()| stacked::judged_alike(repo, based.name, main))
-                        .map(|()| String::new())
+                    on_main(repo, based.name, main).map(|()| String::new())
                 } else {
                     unmoved(repo, based, (main, commit))
                 }

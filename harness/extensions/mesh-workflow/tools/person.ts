@@ -4,6 +4,13 @@
  * What acts in his name (going to a cell, opening or clearing a look) is
  * the /needs command he types (needs-command.ts), never a tool the model
  * calls, so no agent answers or clears anything as him.
+ *
+ * What he said from outside his windows is kept by the node he spoke
+ * through, on his own machine, and sent over no link. A machine that
+ * names a worker socket runs sessions for him away from it, and its
+ * node answers no ask for those words: there that part is said in one
+ * line as what is so, never as a read that failed, and the rest of
+ * what waits stands (KP0L6A, 16 December).
  */
 
 import { stat } from "node:fs/promises";
@@ -34,6 +41,7 @@ import {
 	type WaitingItem,
 	withVerdicts,
 } from "../../../lib/mesh/waiting.ts";
+import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { LOOK_SAID } from "../look-want.ts";
 import { lastedText } from "./said.ts";
 
@@ -62,8 +70,28 @@ export type Read<T> =
 	| ({ readonly ok: true } & T)
 	| { readonly ok: false; readonly reason: string };
 
-/** What the person said to sessions lately, or why it couldn't be read. */
-export type SaidRead = Read<{ readonly said: readonly SaidTo[] }>;
+/**
+ * What the person said to sessions lately, or why it couldn't be read;
+ * `elsewhere` where this machine's node keeps no such record at all.
+ */
+export type SaidRead =
+	| { readonly ok: true; readonly said: readonly SaidTo[] }
+	| {
+			readonly ok: false;
+			readonly reason: string;
+			readonly elsewhere?: true;
+	  };
+
+/**
+ * What a session is told on a machine whose node keeps no record of
+ * what the person said from outside their windows.
+ */
+export const SAID_KEPT_ELSEWHERE =
+	"This machine's node keeps no record of what the person said from outside their windows: that is kept and read on their own machine.";
+
+/** The same, said to the person in the window they are in. */
+export const YOU_SAID_ELSEWHERE =
+	"This machine's node keeps no record of what you said from outside your windows: that is kept and read on your own machine.";
 
 /** The looks standing on the person's list, or why they couldn't be read. */
 export type LooksRead = Read<{ readonly looks: readonly Look[] }>;
@@ -91,12 +119,20 @@ export interface AsksFrom {
 	ended(quest: string): boolean;
 }
 
-/** Whether every part of what waits was read. */
+/** Whether what the person said is kept on another machine than this. */
+function saidElsewhere(said: SaidRead): boolean {
+	return !said.ok && said.elsewhere === true;
+}
+
+/**
+ * Whether every part of what waits was read: what the person said
+ * counts as read where this machine's node keeps none of it.
+ */
 export function whollyRead(waits: WhatWaits): boolean {
 	return (
 		waits.needs.ok &&
 		waits.looks.ok &&
-		waits.said.ok &&
+		(waits.said.ok || saidElsewhere(waits.said)) &&
 		(waits.asks?.ok ?? true)
 	);
 }
@@ -183,14 +219,24 @@ export async function needsRead(
 	return { ok: true, needs: needsFrom(read.stdout) };
 }
 
-/** Read what the person said to sessions in the last day, from the node. */
+/**
+ * Read what the person said to sessions in the last day, from the node.
+ * Where the node gives none and `env` names a worker socket, the read
+ * says the record is kept elsewhere: such a node answers no such ask,
+ * so nothing there failed.
+ */
 export async function saidRead(
 	exec: ExtensionAPI["exec"],
 	now: number,
 	signal?: AbortSignal,
+	env: NodeJS.ProcessEnv = process.env,
 ): Promise<SaidRead> {
 	const read = await myceliumSays(exec, SAID_COMMAND, signal);
-	if (!read.ok) return read;
+	if (!read.ok) {
+		return workerSocket(env) === undefined
+			? read
+			: { ...read, elsewhere: true };
+	}
 	const unread = unreadSaid(read.stdout);
 	if (unread !== undefined) {
 		return { ok: false, reason: unreadReason("said", unread) };
@@ -229,7 +275,7 @@ export async function looksRead(
 /**
  * Read what waits on the person: the cells' wants, the looks in
  * `looks`, what he said, and, given `asks`, what the quests have
- * waiting.
+ * waiting. `env` says whether this machine names a worker socket.
  */
 export async function whatWaits(
 	exec: ExtensionAPI["exec"],
@@ -237,10 +283,11 @@ export async function whatWaits(
 	now: number = Date.now(),
 	signal?: AbortSignal,
 	asks?: AsksFrom,
+	env: NodeJS.ProcessEnv = process.env,
 ): Promise<WhatWaits> {
 	const [needs, said, standing, asked] = await Promise.all([
 		needsRead(exec, signal),
-		saidRead(exec, now, signal),
+		saidRead(exec, now, signal, env),
 		looksRead(looks),
 		asks ? asksRead(asks) : undefined,
 	]);
@@ -277,12 +324,17 @@ export function forAModel(waits: WhatWaits): WhatWaits {
 	};
 }
 
-/** The records a stored answer cites, each saying what it is. */
+/**
+ * The records a stored answer cites, each saying what it is. A need's
+ * record names when its session began `sessionSince`, so a model that
+ * queries one never reads that time as how long the ask has waited.
+ */
 export function waitingRecords(waits: WhatWaits): readonly unknown[] {
 	return [
-		...(waits.needs.ok ? waits.needs.needs : []).map((need) => ({
+		...(waits.needs.ok ? waits.needs.needs : []).map(({ since, ...need }) => ({
 			type: "need",
 			...need,
+			...(since === undefined ? {} : { sessionSince: since }),
 		})),
 		...(waits.looks.ok ? waits.looks.looks : []).map((look) => ({
 			type: "look",
@@ -306,7 +358,7 @@ export function askLine(ask: WaitingItem): string {
 	const when = ask.ready
 		? "now"
 		: ask.wasReady
-			? "later, as no session runs on its quest"
+			? "later, as no session runs on its hypha"
 			: ask.when && ask.when.trim().toLowerCase() !== "now"
 				? oneLine(ask.when)
 				: "later";
@@ -318,19 +370,36 @@ export function askLine(ask: WaitingItem): string {
 export const ONLY_THE_PERSON_ACTS =
 	"Only the person acts on these, with /needs in a pi window or in the launcher.";
 
+/**
+ * What a view of `waits` ends on, kept whole however many of its lines
+ * are cut: who acts on these, under the line that says this machine's
+ * node keeps nothing of what the person said, where that is so. The
+ * line stands here since a long list of cells cut it from the view.
+ */
+export function waitsTrailer(waits: WhatWaits): string {
+	return saidElsewhere(waits.said)
+		? `${SAID_KEPT_ELSEWHERE}\n${ONLY_THE_PERSON_ACTS}`
+		: ONLY_THE_PERSON_ACTS;
+}
+
 /** One thing the person said, and how it stands, on a line. */
 export function saidLine(said: SaidTo, now: number): string {
 	const where = said.machine ? ` on ${said.machine}` : "";
 	return `to ${said.address}${where}, ${lastedText(now - Date.parse(said.at))} ago: ${said.text || "(an act)"} (${said.standing})`;
 }
 
-/** One cell's want of the person, on a line. */
+/**
+ * One cell's want of the person, on a line. It says how long the ask
+ * has waited only where the node's line says when the ask began: a
+ * line that doesn't says no wait at all, never the age of its session,
+ * which would tell the person they kept it waiting for days.
+ */
 export function needLine(need: Need, now: number): string {
 	const where = need.machine ? ` on ${need.machine}` : "";
 	const waited =
-		need.since === undefined
+		need.askedSince === undefined
 			? ""
-			: `, waiting ${lastedText(now - Date.parse(need.since))}`;
+			: `, waiting ${lastedText(now - Date.parse(need.askedSince))}`;
 	const about = need.title ? ` (${need.title})` : "";
 	// A room's look comes as a want, said as the look it is (WCJQSG, 2
 	// December); the cells listing carries only its line.
@@ -348,7 +417,11 @@ export function lookLine(look: Look): string {
 	return `${oneLine(look.title)}${from} (${look.kind}${asks}${look.state === "opened" ? ", opened" : ""})${why ? `: ${why}` : ""}`;
 }
 
-/** What waits on the person, as a session reads it. */
+/**
+ * What waits on the person, as a session reads it. Where this machine's
+ * node keeps nothing of what they said, that part has no heading here:
+ * the view's trailer says it ({@link waitsTrailer}).
+ */
 export function whatWaitsText(waits: WhatWaits, now: number): string {
 	const needs = waits.needs.ok
 		? waits.needs.needs.length === 0
@@ -360,33 +433,37 @@ export function whatWaitsText(waits: WhatWaits, now: number): string {
 			? ["Nothing is on the person's look list."]
 			: waits.looks.looks.map((look) => `- [${look.id}] ${lookLine(look)}`)
 		: [`The look list couldn't be read: ${waits.looks.reason}.`];
-	const said = waits.said.ok
-		? waits.said.said.length === 0
-			? ["Nothing in the last day."]
-			: waits.said.said.map((one) => `- ${saidLine(one, now)}`)
-		: [`What the person said couldn't be read: ${waits.said.reason}.`];
+	const said = saidElsewhere(waits.said)
+		? []
+		: [
+				"",
+				"What the person said to sessions from outside their windows, newest first, and how each stands:",
+				...(waits.said.ok
+					? waits.said.said.length === 0
+						? ["Nothing in the last day."]
+						: waits.said.said.map((one) => `- ${saidLine(one, now)}`)
+					: [`What the person said couldn't be read: ${waits.said.reason}.`]),
+			];
 	const asks =
 		waits.asks === undefined
 			? []
 			: [
 					"",
-					"What the quests have waiting on the person (Needs You), ready first:",
+					"What the hyphae have waiting on the person (Needs You), ready first:",
 					...(waits.asks.ok
 						? waits.asks.asks.length === 0
 							? ["Nothing."]
 							: waits.asks.asks.map((one) => `- ${askLine(one)}`)
 						: [
-								`What the quests have waiting couldn't be read: ${waits.asks.reason}.`,
+								`What the hyphae have waiting couldn't be read: ${waits.asks.reason}.`,
 							]),
 				];
 	return [
-		"Cells needing the person, longest waiting first:",
+		"Cells needing the person, oldest session first (a wait is said only of an ask whose start the node gives):",
 		...needs,
 		"",
 		"The person's look list, newest first:",
 		...looks,
-		"",
-		"What the person said to sessions from outside their windows, newest first, and how each stands:",
 		...said,
 		...asks,
 	].join("\n");

@@ -26,7 +26,7 @@
 // and made into the launcher's only while they're wanted.
 //
 // It answers in the field too: "spend" or "ai" for how today stands, "cap"
-// for the caps, and a report by its words, "spend last week by quest" or
+// for the caps, and a report by its words, "spend last week by hypha" or
 // "spend today by model", whose words the daemon gives with the reports
 // (SpendWatch.qml), each answer's rows the ones it serves inside the row
 // standing for that report, or inside the answer where none does. While
@@ -326,6 +326,8 @@ Provider {
         text = text.slice(prefix[0].length).trim();
         if (text === "")
             return "summary";
+        if (text === "hyphae")
+            return "quests";
         if (["waste", "caps", "cap", "forecast", "quests", "outliers"].includes(text))
             return text === "cap" ? "caps" : text;
         const period = named(text, SpendWatch.periods);

@@ -27,6 +27,8 @@
  * ask, whether its quest was made, joined or never came.
  */
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -59,9 +61,14 @@ import {
 import {
 	begunIn,
 	keepSeed,
-	keptSeedIn,
 	type SeedLog,
 } from "../../../lib/internal/quest/sessions/kept-seed.ts";
+import {
+	type SeededId,
+	seededId,
+	seededRefusedSaid,
+	seededUnusedSaid,
+} from "../../../lib/internal/quest/sessions/seeded-id.ts";
 import {
 	type SproutSeed,
 	seedAskText,
@@ -74,27 +81,31 @@ import {
 } from "../../../lib/internal/quest/sessions/sprout-seed.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
-	askSeatsNode,
 	keepStartedAsk,
-	noteStartUnasked,
-	type SeedFrom,
 	startAskedByPerson,
 	type Unasked,
 } from "../../../lib/internal/session/started-ask.ts";
+import { questAddress } from "../../../lib/mesh/address.ts";
 import type { PersonAsked } from "../../../lib/mesh/started-own.ts";
 import { parseRef, type Ref, urlForRef } from "../../../lib/refs/index.ts";
 import { logOf, pendingWords } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
 import { create, load } from "../verbs/lifecycle.ts";
 import { shareMade } from "../verbs/shared-where-made.ts";
+import { presencesHere } from "../window-place.ts";
 
 /** A start's own words, as no person's but still its ask. */
 const started = (words: string): string =>
 	automatedText(START_WORDS_REASON, words);
 
-/** Makes a quest as `quest create` does, for a test to stand in for. */
+/**
+ * Makes a quest as `quest create` does, for a test to stand in for:
+ * under the id `under` where the seed named one this start may use
+ * (seeded-id.ts), which only a start hands it, never the tool's words.
+ */
 export type Create = (
 	params: Parameters<typeof create>[3],
+	under?: string,
 ) => Promise<QuestResult>;
 
 /** Loads quest `id` as `quest load` does, for a test to stand in for. */
@@ -115,6 +126,12 @@ export interface SproutStartDeps {
 	 * was asked, and nothing is asked where it is left out.
 	 */
 	readonly shared?: (quest: string) => Promise<string>;
+	/**
+	 * Every address a cell this session can read answers to, asked only
+	 * where the seed names an id for its quest; the mesh's own presences
+	 * where it is left out.
+	 */
+	readonly answering?: () => Promise<readonly string[]>;
 }
 
 /**
@@ -127,7 +144,7 @@ export async function startSprouted(
 	pi: ExtensionAPI,
 	ctx: ExtensionContext,
 	deps: SproutStartDeps = {
-		create: (params) => create(state, pi, ctx, params),
+		create: (params, under) => create(state, pi, ctx, params, undefined, under),
 		load: (id) => load(state, pi, ctx, { action: "load", id }),
 		asked: (raw) => startAskedByPerson(raw, process.env),
 		shared: async (quest) => (await shareMade(state.questsRoot, quest)).said,
@@ -137,8 +154,8 @@ export async function startSprouted(
 	const raw = hints?.sprout;
 	if (!hints || !raw?.trim()) return;
 	// Kept before anything can fail: a start made again on this
-	// conversation is handed no seed where the seat names its own
-	// command, and asks its node of this one.
+	// conversation may be handed no seed, and is known as a sprout's
+	// by this one.
 	if (sproutSeedFrom(raw)) {
 		keepSeed(
 			seedLog(ctx, (type, data) => pi.appendEntry(type, data)),
@@ -208,9 +225,35 @@ async function sprouted(
 	// note and the sprout's mark instead, so the next sprout joins it.
 	const forged = linked === undefined && forgedHolds(state, seed);
 	const held = replayed?.id ?? (linked?.sealed ? undefined : linked?.id);
+	// The id its starter named for the quest, judged only where one is
+	// made: a quest it joins or made before keeps the id it has.
+	const given =
+		held === undefined && seed.under !== undefined
+			? await seededHere(state, seed.under, deps.answering)
+			: undefined;
+	if (given && "refused" in given) {
+		// An id that stands was not minted for this start: it makes no
+		// quest, works under none, and says so to who asked.
+		hints.firstWords = started(
+			seededRefusedSaid(seed.under ?? "", given.refused, seed.from),
+		);
+		work.over = true;
+		return;
+	}
+	const under = given && "use" in given ? given.use : undefined;
 	const id =
-		held ?? (await madeId(seed, deps.create, linked === undefined && !forged));
+		held ??
+		(await madeId(
+			seed,
+			(params) => deps.create(params, under),
+			linked === undefined && !forged,
+		));
 	if (!id) return;
+	const unused = seededUnusedSaid(
+		seed.under,
+		id,
+		given && "unused" in given ? given.unused : undefined,
+	);
 	let peers: string | undefined;
 	if (held) {
 		const loaded = await deps.load(held);
@@ -230,7 +273,7 @@ async function sprouted(
 	// there, never the prose that asks it to make one.
 	const linkIs = linkIsPlace(seed) ? "place" : "work";
 	hints.firstWords = started(
-		`${sproutedWords(id, seed, joined, linkIs)}${toldSaid(seed)}`,
+		`${sproutedWords(id, seed, joined, linkIs)}${unused}${toldSaid(seed)}`,
 	);
 	// A write whose quest's lock didn't come spins the thread for seconds,
 	// and every write left would ask for it again, so once one throws this
@@ -313,7 +356,7 @@ async function sprouted(
 	// says so and changes nothing. A live one it joined is its maker's.
 	const shared = ownQuest ? await sharedSaid(deps.shared, id) : "";
 	hints.firstWords = started(
-		`${sproutedWords(id, seed, joined, linkIs)}${unrecordedSaid(unrecorded)}${shared}${toldSaid(seed)}`,
+		`${sproutedWords(id, seed, joined, linkIs)}${unused}${unrecordedSaid(unrecorded)}${shared}${toldSaid(seed)}`,
 	);
 	// The first words reach only the model, so the host's own log keeps
 	// what no quest log could, for whoever reads the machine later: last,
@@ -358,8 +401,6 @@ const SHARE_REPORTED =
 const NOT_TAKEN: Record<Exclude<Unasked, "node">, string> = {
 	other: "with other words than its seed's",
 	lapsed: "at a time more than a day from this machine's clock",
-	taken: "that ask was taken before",
-	unwritten: "its taking couldn't be written down",
 };
 
 /**
@@ -368,11 +409,11 @@ const NOT_TAKEN: Record<Exclude<Unasked, "node">, string> = {
  * (`asked`), with the first words about to be said, so the words the
  * work was asked with are their ask from the run those start
  * (lib/internal/session/started-ask.ts). Anything else, a node
- * that can't be asked among it, is noted as nobody's with why, so a
- * refusal can say what it holds; a node that said the person asked,
- * yet not so that it can be taken, goes in the host's log too, since
- * that is the case a person would want looked into. A start that says
- * no first words begins no run, and keeps none.
+ * that can't be asked among it, is nobody's and keeps nothing; a
+ * node that said the person asked, yet not so that it can be taken,
+ * goes in the host's log, since that is the case a person would want
+ * looked into. A start that says no first words begins no run, and
+ * keeps none.
  */
 async function keepPersonsAsk(
 	ctx: ExtensionContext,
@@ -391,7 +432,6 @@ async function keepPersonsAsk(
 	const text = seedAskText(raw);
 	if (said === undefined || typeof said === "string" || text === undefined) {
 		const why = typeof said === "string" ? said : "node";
-		noteStartUnasked(ctx, why, text);
 		if (why !== "node") {
 			process.stderr.write(
 				`[quest-workflow] a sprout's node says the person asked its start, but ${NOT_TAKEN[why]}, so its words are taken as nobody's ask\n`,
@@ -514,6 +554,29 @@ async function madeId(
 	return typeof id === "string" ? id : undefined;
 }
 
+/**
+ * Whether `under`, the id a seed names for its quest, may be used here:
+ * judged against the clock, every quest the store knows and every
+ * address a cell answers to. A quest of another date with the same tag
+ * stands in its way too, since two would answer to one address.
+ */
+async function seededHere(
+	state: QuestState,
+	under: string,
+	answering: NonNullable<SproutStartDeps["answering"]> = () =>
+		Promise.resolve(presencesHere().flatMap((one) => one.addresses)),
+): Promise<SeededId> {
+	const live = await answering();
+	const known = [...discoverQuests(state.questsRoot).index.quests.keys()];
+	return seededId(under, {
+		now: new Date(),
+		stands: (id) =>
+			existsSync(join(state.questsRoot, id)) ||
+			known.some((one) => questAddress(one) === questAddress(id)),
+		answers: (address) => live.includes(address),
+	});
+}
+
 /** The session's log, as a seed is kept in it and read back. */
 function seedLog(
 	ctx: ExtensionContext,
@@ -529,7 +592,7 @@ function seedLog(
 /** What a session whose sprout's quest has ended is told, naming it. */
 const endedSaid = (id: string): string =>
 	started(
-		`This session was sprouted for quest ${id}, which has since ended, so its work is done. Take on nothing new; say so in a line.`,
+		`This session was sprouted for hypha ${id}, which has since ended, so its work is done. Take on nothing new; say so in a line.`,
 	);
 
 /**
@@ -549,69 +612,37 @@ export function replayedQuest(
 }
 
 /**
- * A start that is no sprout's own, on a session that was sprouted:
- * do none of a sprout's work, and ask its node whose ask its seed
- * was (`again`), off the start's path. A seat the person started for
- * a review takes its ask up again from that
- * (lib/internal/session/started-ask.ts). A node that can't be asked
- * leaves the start as it was, and the host's log says so.
+ * A start that is no sprout's own, on a session that was sprouted
+ * and is handed its seed again: do none of a sprout's work. The seed
+ * is kept in the log (`write`) where the log's is another
+ * (lib/internal/quest/sessions/kept-seed.ts), and its prose goes
+ * unsaid: the session restored its hypha, or has begun, and the prose
+ * would only ask for a second. Its node is asked nothing of who asked
+ * the seed: who is behind a session is read from its node's own count
+ * (lib/internal/session/person-behind.ts), at a start made again as
+ * at any.
  *
- * The seed is the one the start was handed, else the one the
- * session's log kept (lib/internal/quest/sessions/kept-seed.ts): a
- * seat that names the command it is started again with is handed
- * none. A handed one is kept in the log (`write`) where the log's is
- * another, and its prose goes unsaid: the session restored its quest,
- * or has begun, and the prose would only ask for a second. A kept one
- * says and silences nothing; it is only asked of, and `again` is told
- * which of the two it was (`from`), since a seed its node refuses
- * leaves words for a typed line to take up only where a start was
- * handed it. The log's is read where a process starts (`reason`) and
- * at no reload or resume: the pi that kept it has asked already, and
- * one refused the ask as taken would be answered as the seat is.
- *
- * Nothing is asked where the start restored no quest and the one the
- * seed's sprout made has ended: that work is done, its ask with it,
- * and a start handed the seed is told so as before. A start handed a
- * seed on a session that has not begun, with no quest restored, is
- * the sprout's own (`startSprouted`), and is left to it.
+ * Where the start restored no hypha and the one the seed's sprout
+ * made has ended, that work is done, and the start is told so. A
+ * start handed a seed on a session that has not begun, with no hypha
+ * restored, is the sprout's own (`startSprouted`), and is left to it;
+ * one handed none says and silences nothing.
  */
 export function hushReplayedSprout(
 	state: QuestState,
 	ctx: ExtensionContext,
 	write: (customType: string, data: unknown) => void,
-	reason = "startup",
-	again: (
-		ctx: ExtensionContext,
-		raw: string,
-		from: SeedFrom,
-	) => Promise<void> = (seat, raw, from) =>
-		askSeatsNode(seat, raw, undefined, from),
 ): void {
 	const hints = pendingWords(ctx).hints;
-	if (!hints) return;
+	const handed = hints?.sprout;
+	const seed = sproutSeedFrom(handed);
+	if (!hints || !handed || !seed) return;
 	const log = seedLog(ctx, write);
-	const handed = sproutSeedFrom(hints.sprout) ? hints.sprout : undefined;
-	const kept =
-		reason === "startup" ? keptSeedIn(log.entries, log.session) : undefined;
-	const raw = handed ?? kept;
-	const seed = sproutSeedFrom(raw);
-	if (!raw || !seed) return;
-	if (handed && !state.questId && !begunIn(log.entries)) return;
-	if (handed) {
-		hints.firstWords = "";
-		keepSeed(log, handed);
-	}
+	if (!state.questId && !begunIn(log.entries)) return;
+	hints.firstWords = "";
+	keepSeed(log, handed);
 	const ended = state.questId ? undefined : replayedQuest(state, seed).replayed;
-	if (ended?.sealed) {
-		if (handed) hints.firstWords = endedSaid(ended.id);
-		return;
-	}
-	again(ctx, raw, handed ? "handed" : "log").catch((error: unknown) => {
-		const why = error instanceof Error ? error.message : String(error);
-		process.stderr.write(
-			`[quest-workflow] a replayed sprout's node couldn't be asked who asked its start: ${why}\n`,
-		);
-	});
+	if (ended?.sealed) hints.firstWords = endedSaid(ended.id);
 }
 
 /** A quest found holding an alias, its folder, and whether it has ended. */
@@ -654,23 +685,23 @@ function joinedMark(alias: { type: string; value: string }): {
 }
 
 /** What a made quest's missing mark costs a replay of its sprout. */
-const UNFOUND = "a replay of it may not find this quest and make another";
+const UNFOUND = "a replay of it may not find this hypha and make another";
 
 /** What a made quest's missing link mark costs the next sprout of its link. */
 const LINK_UNFOUND =
-	"the next sprout of its link may not find this quest and make another";
+	"the next sprout of its link may not find this hypha and make another";
 
 /** What a joined quest's missing mark costs a replay of its sprout. */
 const RESTARTED =
-	"a replay of it after this quest ends may start its work again";
+	"a replay of it after this hypha ends may start its work again";
 
 /** What a split its quest doesn't record costs the node's forage. */
 const UNSPLIT =
-	"the cell it split from isn't recorded on the quest, so the map can't draw the split";
+	"the cell it split from isn't recorded on the hypha, so the map can't draw the split";
 
 /** What a need its quest doesn't record costs the node's forage. */
 const UNSERVED =
-	"the need it serves isn't recorded on the quest, so the node can't say whose need its cell serves";
+	"the need it serves isn't recorded on the hypha, so the node can't say whose need its cell serves";
 
 /**
  * What became of a mark: written; refused, by the alias verb's answer

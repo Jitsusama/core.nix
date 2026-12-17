@@ -54,10 +54,11 @@ thread_local! {
 /// `answer`, given back as it is, of a weighing that says no yes and
 /// learnt nothing of its head: its build was stopped, nix said
 /// nothing of its VM tests, its main or its draft couldn't be read
-/// again, no run of it is kept on this machine, or the ask was
-/// handed to another merge-net, which tells its own no. Such a no
-/// is written over no yes (`stamped.rs`): the head's next ask, which
-/// may learn of it, answers for it.
+/// again, no run of it is kept on this machine, no folder here names
+/// its writers' gate's pass (`writers.rs`), or the ask was handed to
+/// another merge-net, which tells its own no. Such a no is written
+/// over no yes (`stamped.rs`): the head's next ask, which may learn
+/// of it, answers for it.
 pub fn unjudged<T>(answer: T) -> T {
     UNJUDGED.set(true);
     answer
@@ -72,16 +73,17 @@ pub fn unlearnt() -> ExitCode {
 /// found there, or why none could be read, once in an ask: called
 /// before the head is weighed by the merge-net that weighs it, so
 /// one that hands its ask on reads and says nothing, and what is
-/// said comes before the answer.
-pub fn forewarn(commit: &str) {
-    if STOOD.with_borrow(Option::is_some) {
-        return;
+/// said comes before the answer. It gives what it read (`pull/still.rs`).
+pub fn forewarn(commit: &str) -> super::stamped::Stood {
+    if let Some(stood) = STOOD.with_borrow(Clone::clone) {
+        return stood;
     }
     let stood = super::stamped::yes_stands(commit);
     if let Some(line) = super::stamped::forewarned(commit, &stood) {
         eprintln!("merge-net: {line}");
     }
-    STOOD.set(Some(stood));
+    STOOD.set(Some(stood.clone()));
+    stood
 }
 
 /// How many times main is fetched where a fetch beside this one held
@@ -159,7 +161,7 @@ pub fn asked(
         let say = |line: &str| eprintln!("merge-net: {line}");
         STOOD.set(None);
         let refused = |main: &str| {
-            let yes = STOOD.with_borrow(|stood| *stood == Some(super::stamped::Stood::Yes));
+            let yes = STOOD.with_borrow(|was| matches!(was, Some(super::stamped::Stood::Yes(_))));
             let holds = |now: &str| git(&["merge-base", "--is-ancestor", &commit, now]).is_ok();
             let write = || super::stamped::refused(&commit, Some(main));
             let left = super::stamped::left_standing(&commit, yes, &mains_head, &holds, &write);
@@ -210,7 +212,7 @@ fn after(
 /// it. One that couldn't be learnt, that said it learnt nothing of
 /// the head ([`unjudged`]), or that every round's main moved under,
 /// is no judgement of the head and is told to nobody.
-fn asked_with(
+pub(super) fn asked_with(
     weigh: &dyn Fn(&str) -> Result<ExitCode, String>,
     now: &dyn Fn() -> Result<String, String>,
     say: &dyn Fn(&str),
@@ -220,7 +222,7 @@ fn asked_with(
     for round in 1..=ROUNDS {
         WEIGHED.set(Some((main.clone(), None)));
         UNJUDGED.set(false);
-        super::weighed::apart::begun();
+        super::weighed::apart::begun(round == ROUNDS);
         let answer = weigh(&main);
         let judged = !UNJUDGED.take();
         let Some(moved) = WEIGHED.take().and_then(|(_, moved)| moved) else {
@@ -334,7 +336,7 @@ pub fn left_to_merge(head: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     #[test]
@@ -493,7 +495,7 @@ mod tests {
     /// mains a yes was said at, the lines said and how often main was
     /// read.
     #[derive(Debug, PartialEq)]
-    struct Came {
+    pub(in crate::ready) struct Came {
         answer: Result<ExitCode, String>,
         weighed: Vec<String>,
         yeses: Vec<String>,
@@ -509,7 +511,7 @@ mod tests {
     /// What an ask comes to where main reads as each of `mains` in turn,
     /// the last from then on, and the head would be answered yes at the
     /// mains `passes` says.
-    fn ask(mains: &[&str], passes: &dyn Fn(&str) -> bool) -> Came {
+    pub(in crate::ready) fn ask(mains: &[&str], passes: &dyn Fn(&str) -> bool) -> Came {
         ask_past(mains, passes, &|_, _| None)
     }
 
@@ -771,7 +773,7 @@ mod tests {
         let seen = RefCell::new(Vec::new());
         let weigh = |main: &str| {
             seen.borrow_mut().push(leaning());
-            leant();
+            leant("a gate");
             let moved = (main == "aaaa").then(|| "bbbb".to_owned());
             WEIGHED.with_borrow_mut(|at| at.as_mut().expect("an ask in hand").1 = moved);
             Ok(ExitCode::SUCCESS)

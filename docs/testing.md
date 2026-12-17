@@ -132,7 +132,7 @@ builder keeps yet, `nix-offload there
 where main moved nothing beside it between the two, and runs it again on
 its own base when that fails. So a change meant to fail, a test's red run,
 pays for two runs. It evaluates a chunk
-of checks for every 4 cores and 6 GiB free, from 2 to 8 at once, and on a
+of checks for every 2 cores and 6 GiB free, from 2 to 8 at once, and on a
 builder up to 24 for the cores its load leaves idle, since one
 kept under 2 of 16 cores busy: on 2026-10-26 a working tree took 324 s one
 chunk at a time, peaking at 5.8 GB, and one a few commits later took
@@ -235,6 +235,44 @@ line of `runs.jsonl`; nix-offload keeps no pass of a check so named. Any
 other change has them built, with why said. `merge-net ready` holds such a
 change to its gate's pass (`docs/net.md`), and the checks are built on what
 merged (`tools/changed-checks/src/left.rs`).
+
+A run that builds and no VM test, as a gate before a merge, begins its
+build once the ordinary checks are evaluated and compared, and ends when
+its longest chain of builds does. The checks whose builds are long,
+which `tools/changed-checks/built-first.txt` names with what each took,
+are evaluated first where the change reaches them, and those of them
+that moved begin building at once, while the rest evaluate; what the
+rest moved is built by a second build, and the two are judged and noted
+as one. It says which it began so in a line opening `changed-checks:
+builds`. On 2026-12-16 a gate that moved mycelium's crate began its
+build 315 s in, and the lint, the type-check for a Mac and the package
+it then waited 300 to 370 s for had been evaluated minutes before. The
+list names, too, the longest of the checks every change moves: the
+formatting check and the shellcheck rule, 133 s each at the median on
+2026-12-17, two rules that read every source, and `commands-agree`,
+which waits on every command's package. A gate began those only once
+its ordinary checks were evaluated, a median 219 s into 21 gates of
+one machine that day, so none ended sooner than about 135 s after;
+listed, a run began them 50 s in. Only a run that has its base
+before it evaluates its tree builds so, since a check is built only
+where it moved from the base; the list judges nothing, and a tree
+without it builds as before
+(`tools/changed-checks/src/ahead.rs`).
+
+A run that builds leaves unbuilt, whatever the change moves, each check
+`tools/merge-net/left-to-the-net.txt` names first on a line at the change's
+merge base, and builds the line's second name, its twin, in its place where
+the change moved it. The first such check is the launcher's cases on niri
+over the mycelium a machine takes,
+`an-agents-return-does-its-harmless-act-on-niri-as-shipped`: a gate gives
+those cases a dev build of the same source, which is ready minutes sooner.
+The run says each it left in a line of what it prints, opening
+`changed-checks: left to the net at main:`, names it as `left`, and
+`merge-net ready` says the line again with its yes. A change that moves the
+list has each check it names built in its own gate. A run that only names
+leaves nothing, so the net builds the check at each main that moved it, which
+is where a fault only the release build's optimising shows in those cases is
+found, minutes after the merge (`tools/changed-checks/src/left/net.rs`).
 
 A build with `--apply` that runs here, as `run-subtests --there` does where
 no builder is lent, reads a git tree's folder as git tracks it, as `nix build
@@ -848,7 +886,9 @@ picture caught before its state was drawn is a fault in the test instead.
 - It goes in the `checks.nix` of the folder whose promise it holds, which
   takes the helpers it uses by name. A folder's first check makes the file,
   which the root `checks.nix` then lists, alphabetically; a name two files
-  give stops the evaluation.
+  give stops the evaluation. A change that moves that file by lines of its
+  list alone has a gate evaluate the folder's checks and those that may use
+  any folder's, not every check; with anything else moved in it, all.
 - What it proves goes in `check-descriptions/<name>.nix`, a file of its own;
   `every-check-says-what-it-proves` fails without it.
 - A check above the promises says what the tiers below it miss.

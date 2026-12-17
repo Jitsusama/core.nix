@@ -638,9 +638,9 @@
           "status": "active"
         },
         "worksOn": "Reef Survey: surveys the reef for the chart",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-lamp02": {
       "standing": "running",
@@ -677,12 +677,6 @@
       "here": false,
       "machine": "heron",
       "attach": ["ssh", "heron"],
-      "stuck": {
-        "case": "peer",
-        "since": "2026-12-14T11:48:00.000Z",
-        "on": "TIDE01",
-        "why": "waits on Tide Tables's answer"
-      },
       "presence": {
         "addresses": ["NETS01"],
         "session": "s-nets01",
@@ -690,6 +684,12 @@
         "cwd": "/home/joel/src/kelp",
         "busy": false,
         "state": "listening",
+        "stuck": {
+          "why": "peer-silent",
+          "since": 1797248880000,
+          "by": "session",
+          "of": "[4c1d09aa] to TIDE01"
+        },
         "changed": "2026-12-14T11:40:00.000Z",
         "questInfo": {
           "id": "QEST-20261206-NETS01",
@@ -697,9 +697,9 @@
           "status": "active"
         },
         "worksOn": "Mend the Nets: mends the nets before the run",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-chan01": {
       "standing": "running",
@@ -814,6 +814,7 @@
       "state": "unreachable",
       "here": false,
       "machine": "dory",
+      "held": "h-dory01",
       "presence": {
         "addresses": ["DORY01"],
         "session": "s-dory01",
@@ -1500,52 +1501,232 @@
     "active": 2,
     "stopped": false
   },
-  "hold": {
-    "s-reef01": {
-      "cores": 2.0,
-      "memory": 1500000000
+  "uses": [
+    {
+      "s-reef01": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 7200000000,
+        "memory_bytes": 1500000000,
+        "memory_peak_bytes": 2000000000,
+        "read_bytes": 400000000,
+        "written_bytes": 900000000,
+        "processes": 9
+      },
+      "s-reef02": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 21600000000,
+        "memory_bytes": 3000000000,
+        "memory_peak_bytes": 4500000000,
+        "read_bytes": 800000000,
+        "written_bytes": 1600000000,
+        "processes": 31
+      },
+      "s-nets01": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 14400000000,
+        "memory_bytes": 2500000000,
+        "memory_peak_bytes": 3000000000,
+        "read_bytes": 300000000,
+        "written_bytes": 500000000,
+        "processes": 12
+      },
+      "s-tide01": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 7200000000,
+        "memory_bytes": 2000000000,
+        "memory_peak_bytes": 3500000000,
+        "read_bytes": 600000000,
+        "written_bytes": 1200000000,
+        "processes": 19
+      },
+      "s-lamp01": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 1800000000,
+        "memory_bytes": 1000000000,
+        "memory_peak_bytes": 1200000000,
+        "read_bytes": 100000000,
+        "written_bytes": 200000000,
+        "processes": 7
+      },
+      "s-lamp02": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 10800000000,
+        "memory_bytes": 2000000000,
+        "memory_peak_bytes": 2600000000,
+        "read_bytes": 500000000,
+        "written_bytes": 700000000,
+        "processes": 14
+      },
+      "s-void01": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 90000000,
+        "memory_bytes": 400000000,
+        "memory_peak_bytes": 450000000,
+        "read_bytes": 50000000,
+        "written_bytes": 60000000,
+        "processes": 4
+      },
+      "s-chan01": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 120000000,
+        "memory_bytes": 600000000,
+        "memory_peak_bytes": 900000000,
+        "read_bytes": 70000000,
+        "written_bytes": 80000000,
+        "processes": 5
+      },
+      "s-skif01": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 360000000,
+        "memory_bytes": 800000000,
+        "memory_peak_bytes": 1000000000,
+        "read_bytes": 90000000,
+        "written_bytes": 110000000,
+        "processes": 6
+      },
+      "s-kelp01": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 720000000,
+        "memory_bytes": 900000000,
+        "memory_peak_bytes": 1100000000,
+        "read_bytes": 130000000,
+        "written_bytes": 150000000,
+        "processes": 8
+      },
+      "s-hlog01": {
+        "at": "2026-12-14T11:59:55Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 30000000,
+        "memory_bytes": 300000000,
+        "memory_peak_bytes": 350000000,
+        "read_bytes": 20000000,
+        "written_bytes": 25000000,
+        "processes": 3
+      }
     },
-    "s-reef02": {
-      "cores": 6.0,
-      "memory": 3000000000
-    },
-    "s-nets01": {
-      "cores": 4.0,
-      "memory": 2500000000
-    },
-    "s-tide01": {
-      "cores": 2.0,
-      "memory": 2000000000
-    },
-    "s-lamp01": {
-      "cores": 0.5,
-      "memory": 1000000000
-    },
-    "s-lamp02": {
-      "cores": 3.0,
-      "memory": 2000000000
-    },
-    "s-void01": {
-      "cores": 0.0,
-      "memory": 400000000
-    },
-    "s-chan01": {
-      "cores": 0.0,
-      "memory": 600000000
-    },
-    "s-skif01": {
-      "cores": 0.1,
-      "memory": 800000000
-    },
-    "s-kelp01": {
-      "cores": 0.2,
-      "memory": 900000000
-    },
-    "s-hlog01": {
-      "cores": 0.0,
-      "memory": 300000000
+    {
+      "s-reef01": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 7210000000,
+        "memory_bytes": 1500000000,
+        "memory_peak_bytes": 2000000000,
+        "read_bytes": 400500000,
+        "written_bytes": 900250000,
+        "processes": 9
+      },
+      "s-reef02": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 21630000000,
+        "memory_bytes": 3000000000,
+        "memory_peak_bytes": 4500000000,
+        "read_bytes": 802000000,
+        "written_bytes": 1601000000,
+        "processes": 31
+      },
+      "s-nets01": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 14420000000,
+        "memory_bytes": 2500000000,
+        "memory_peak_bytes": 3000000000,
+        "read_bytes": 300000000,
+        "written_bytes": 500000000,
+        "processes": 12
+      },
+      "s-tide01": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 7210000000,
+        "memory_bytes": 2000000000,
+        "memory_peak_bytes": 3500000000,
+        "read_bytes": 601000000,
+        "written_bytes": 1200250000,
+        "processes": 19
+      },
+      "s-lamp01": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 1802500000,
+        "memory_bytes": 1000000000,
+        "memory_peak_bytes": 1200000000,
+        "read_bytes": 100000000,
+        "written_bytes": 200050000,
+        "processes": 7
+      },
+      "s-lamp02": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 10815000000,
+        "memory_bytes": 2000000000,
+        "memory_peak_bytes": 2600000000,
+        "read_bytes": 500500000,
+        "written_bytes": 700100000,
+        "processes": 14
+      },
+      "s-void01": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 90000000,
+        "memory_bytes": 400000000,
+        "memory_peak_bytes": 450000000,
+        "read_bytes": 50000000,
+        "written_bytes": 60000000,
+        "processes": 4
+      },
+      "s-chan01": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 120000000,
+        "memory_bytes": 600000000,
+        "memory_peak_bytes": 900000000,
+        "read_bytes": 70000000,
+        "written_bytes": 80000000,
+        "processes": 5
+      },
+      "s-skif01": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 360500000,
+        "memory_bytes": 800000000,
+        "memory_peak_bytes": 1000000000,
+        "read_bytes": 90000000,
+        "written_bytes": 110010000,
+        "processes": 6
+      },
+      "s-kelp01": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 721000000,
+        "memory_bytes": 900000000,
+        "memory_peak_bytes": 1100000000,
+        "read_bytes": 130000000,
+        "written_bytes": 150000000,
+        "processes": 8
+      },
+      "s-hlog01": {
+        "at": "2026-12-14T12:00:00Z",
+        "since": "2026-12-14T08:00:00Z",
+        "cpu_usec": 30000000,
+        "memory_bytes": 300000000,
+        "memory_peak_bytes": 350000000,
+        "read_bytes": 20000000,
+        "written_bytes": 25000000,
+        "processes": 3
+      }
     }
-  },
+  ],
   "slice": {
     "heron": {
       "cores": 34.0,

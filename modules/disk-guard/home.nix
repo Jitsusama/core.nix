@@ -90,6 +90,22 @@ let
   # committed or not: the guard asks nothing of a checkout with edits.
   merged = pkgs.callPackage ./merged-on-github.nix { gh = config.programs.gh.package; };
 
+  # What the guard says a disk past its bound by, into the count the agents'
+  # harness keeps of a machine's own pains (src/pain.rs): the harness's
+  # script in the account's own install, said once (../pi-packages/home.nix),
+  # and its node. node starts in a scope of its own in background.slice,
+  # not in the guard's unit, whose memory marks are sized for the guard and
+  # its producers. Every program is named by its store path, and the state
+  # folder is the account's as this module reads it, whatever the manager's
+  # environment says: the line is kept where the account's sessions keep
+  # theirs.
+  piPackages = config.jitsusama.pi-packages or null;
+  ownPain = pkgs.writeShellScript "own-pain-in-the-background" ''
+    export XDG_STATE_HOME=${lib.escapeShellArg stateHome}
+    exec ${lib.getExe' (osConfig.systemd.package or pkgs.systemd) "systemd-run"} --user --scope \
+      --quiet --collect --slice=background.slice -- ${lib.getExe piPackages.node} "$@"
+  '';
+
   podman = osConfig.virtualisation.podman or { };
   cargoBuilds = osConfig.jitsusama.cargo.builds.folder or null;
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux;
@@ -137,7 +153,9 @@ in
       quests' source (`workspaces`) by `lib.mkForce null`, since a
       machine's own keys are laid over core's for that one. `keep`
       names what the machine keeps, a reason by path, which the guard never
-      offers to clear or asks about.
+      offers to clear or asks about. `pain` names the script and the node
+      the guard says a disk past its bound by, into the count of the
+      machine's own pains; `lib.mkForce null` has it say none.
     '';
   };
 
@@ -179,6 +197,19 @@ in
       # in no night's hours, so there a measure begins at any hour, by
       # how far the disk moved.
       holders.hours = lib.mkIf isDarwin (lib.mkDefault null);
+      # A disk past its bound is said into the count the harness keeps of
+      # the machine's own pains, where the account holds the harness; an
+      # account without it is given nothing, and one whose install holds
+      # no such script yet says nothing (src/pain.rs). Each key is a
+      # default of its own, so a machine says another node without saying
+      # the script again. Linux alone: a Mac has no slice to start node
+      # in, and nothing has run the script from a Mac's guard.
+      pain = lib.mkIf (isLinux && piPackages != null) (
+        lib.mapAttrs (_: lib.mkDefault) {
+          script = "${piPackages.harness.install}/current/scripts/own-pain.ts";
+          node = "${ownPain}";
+        }
+      );
       sources = {
         src = lib.mkDefault {
           kind = "cargo";
@@ -360,6 +391,9 @@ in
     launchd.agents.disk-guard = lib.mkIf isDarwin {
       enable = true;
       config = {
+        # home-manager has sh wait for the store's volume before every
+        # agent's words, so these name the guard alone: the machine's
+        # job, which nothing waits for, holds that wait itself.
         ProgramArguments = [
           (lib.getExe package)
           "user"
@@ -371,6 +405,10 @@ in
         # Started again whenever it stops, but not more than every 30 s.
         KeepAlive = true;
         ThrottleInterval = 30;
+        # Past launchd's soft 256 open files, as the machine's guard is:
+        # a walk or a removal holds a folder open for each level it is
+        # down.
+        SoftResourceLimits.NumberOfFiles = 8192;
         # Whatever the account runs comes first, as background.slice does
         # on Linux.
         ProcessType = "Background";

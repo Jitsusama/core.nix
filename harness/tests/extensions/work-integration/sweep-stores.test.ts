@@ -40,6 +40,10 @@ import {
 } from "../../../lib/core/session/engine-pass.ts";
 import { rosterPath } from "../../../lib/core/session/roster.ts";
 import {
+	agedBundlesStamp,
+	ageStoredBundles,
+} from "../../../lib/core/web/aging.ts";
+import {
 	ageCompiledInState,
 	agedCompiledStamp,
 } from "../../../lib/internal/fence/compile-cache-aging.ts";
@@ -109,7 +113,7 @@ function countsSaidFor(what: string): string[] {
 	return (pass?.counts ?? []).map(([key]) => key).sort();
 }
 
-it("names the five stores a bounded pass ages, each by its own stamp", () => {
+it("names the six stores a bounded pass ages, each by its own stamp", () => {
 	expect(storePasses().map(({ what, stamp }) => ({ what, stamp }))).toEqual([
 		{
 			what: "review rounds",
@@ -122,6 +126,10 @@ it("names the five stores a bounded pass ages, each by its own stamp", () => {
 		{
 			what: "tool results",
 			stamp: join(stateDir("tool-results"), ".aged.json"),
+		},
+		{
+			what: "page captures",
+			stamp: join(stateDir("web-bundles"), ".aged.json"),
 		},
 		{
 			what: "compiled code",
@@ -180,6 +188,43 @@ describe("what a real pass stamps, as the sweeper says it", () => {
 		]);
 		expect(countsIn(stamp), "every count the pass wrote is one said").toEqual(
 			countsSaidFor("tool results"),
+		);
+	});
+
+	it("says the folders a pass over page captures read and the captures it removed", async () => {
+		const capture = join(root, "one", "r-aaaaaa");
+		mkdirSync(capture, { recursive: true });
+		old(join(capture, "dom.html"));
+		const when = new Date(Date.now() - 30 * DAY);
+		utimesSync(capture, when, when);
+		mkdirSync(join(root, "two"));
+		const stamp = agedBundlesStamp(root);
+
+		// A machine's first pass counts what is past the bound and leaves it.
+		await ageStoredBundles({ root, olderThanMs: 7 * DAY, everyMs: DAY });
+		expect(await tookAsSaid("page captures", stamp)).toEqual([
+			"folders read 2",
+			"captures removed 0",
+			"captures that wouldn't go 0",
+			"captures a first pass counted and left 1",
+			"0.0 MiB",
+		]);
+
+		await ageStoredBundles({
+			root,
+			olderThanMs: 7 * DAY,
+			everyMs: DAY,
+			now: () => Date.now() + 2 * DAY,
+		});
+		expect(await tookAsSaid("page captures", stamp)).toEqual([
+			"folders read 2",
+			"captures removed 1",
+			"captures that wouldn't go 0",
+			"captures a first pass counted and left 0",
+			"0.0 MiB",
+		]);
+		expect(countsIn(stamp), "every count the pass wrote is one said").toEqual(
+			countsSaidFor("page captures"),
 		);
 	});
 
@@ -869,7 +914,7 @@ describe("storeLines", () => {
 
 	const tally = "top a week quiet, 0 a checkout within three folders)";
 	const head = () =>
-		`quests' scratch folders under ${join(root, "scratch")}, counted and not weighed: `;
+		`hyphae's scratch folders under ${join(root, "scratch")}, counted and not weighed: `;
 
 	it("gives the engine folders' count, the passes' stamps and then quests' scratch folders' count, under the statuses it is handed", async () => {
 		const lines = await storeLines(
@@ -883,7 +928,7 @@ describe("storeLines", () => {
 		expect(lines[0]?.slice(0, engine.length)).toBe(engine);
 		expect(lines[1]?.slice(0, passes.length)).toBe(passes);
 		expect(lines[2]).toBe(
-			`${head()}2 of 2; of a quest concluded or retired 1 (0 ${tally}; of a quest under way 0 (0 ${tally}; of no quest read 1 (0 ${tally}; quests not read whole 0 (0 ${tally}; not a quest's folder 0; would not list 0; not reached in time 0`,
+			`${head()}2 of 2; of a hypha autolysed or regressed 1 (0 ${tally}; of a hypha under way 0 (0 ${tally}; of no hypha read 1 (0 ${tally}; hyphae not read whole 0 (0 ${tally}; not a hypha's folder 0; would not list 0; not reached in time 0`,
 		);
 	});
 
@@ -891,7 +936,7 @@ describe("storeLines", () => {
 		const lines = await storeLines(Date.now() + 60_000, undefined);
 
 		expect(lines[2]).toBe(
-			`${head()}2 of 2; of a quest concluded or retired 0 (0 ${tally}; of a quest under way 0 (0 ${tally}; of no quest read 0 (0 ${tally}; quests not read whole 2 (0 ${tally}; not a quest's folder 0; would not list 0; not reached in time 0`,
+			`${head()}2 of 2; of a hypha autolysed or regressed 0 (0 ${tally}; of a hypha under way 0 (0 ${tally}; of no hypha read 0 (0 ${tally}; hyphae not read whole 2 (0 ${tally}; not a hypha's folder 0; would not list 0; not reached in time 0`,
 		);
 	});
 

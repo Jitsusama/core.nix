@@ -5,6 +5,7 @@
  */
 
 import type { Exec } from "../../../lib/core/exec/index.ts";
+import type { Ahead } from "../../../lib/core/work/ahead.ts";
 import type { HeldTree } from "../../../lib/core/work/broker.ts";
 import {
 	FETCH_MS,
@@ -20,6 +21,7 @@ import { createGitStacks } from "../../../lib/core/work/stacks.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { fetchExec } from "../broker.ts";
 import { GLYPH } from "../render.ts";
+import { aheadLines } from "./ahead.ts";
 import { settlingLines } from "./settling.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 
@@ -30,12 +32,14 @@ import { type Answer, refuse, say } from "./shared.ts";
  * halt is the state worth writing carefully: a caller who is told only that
  * something failed has to work out from the repository itself whether a rebase
  * is part-way through, which is exactly the knowledge the tool already had.
+ * `trunk` is the caller's word of what trunk is, for a rebase in a tree
+ * with no remote trunk to judge the branch's own commits by.
  */
 export async function replay(
 	exec: Exec,
 	found: HeldTree,
 	action: "rebase" | "resume" | "abandon",
-	onto: string | undefined,
+	{ onto, trunk }: { onto?: string | undefined; trunk?: string | undefined },
 	signal?: AbortSignal,
 ): Promise<Answer> {
 	const rebaser = createGitRebaser({ exec });
@@ -95,7 +99,8 @@ export async function replay(
 	// would take trunk's later commits on the branch for its own. One
 	// fetched in the last minutes errs only towards a plain replay.
 	const freshenTrunk = async (trunk: string) => {
-		if (trunk === fresh.start) return;
+		// The base was fetched above, under whichever name it was asked by.
+		if (trunk === fresh.start || trunk === onto) return;
 		const got = await refreshStart(fetching, found.path, trunk, signal, {
 			fetchedWithin: FETCHED_LATELY_MS,
 		});
@@ -111,6 +116,7 @@ export async function replay(
 	const named = (ref: string) => (ref === fresh.start ? onto : ref);
 	const outcome = await rebaser.rebase(found.path, fresh.start, {
 		freshenTrunk,
+		...(trunk === undefined ? {} : { trunk }),
 	});
 	if (outcome.kind === "refused") {
 		return refuse([`${GLYPH.refused} ${outcome.reason}`, ...stale].join("\n"));
@@ -177,7 +183,7 @@ function subjectOfHalt(halt: {
 /**
  * What a replay says of trunk: started from trunk, it left trunk's commits
  * off the branch where a plain one would have carried them; with no
- * remote trunk to judge by, it replayed every commit the base lacks.
+ * trunk to judge by, it replayed every commit the base lacks.
  */
 function cutLines(
 	replay: { trunk?: TrunkLeft; unjudged?: true },
@@ -202,12 +208,14 @@ function cutLines(
  * The paths are the work, and the two verbs are the only ways out, so both are
  * named. A halt is reported through the refusal path because the tree is not
  * where it was asked to be, but it is a state to act on rather than an error.
- * What it says of the replay itself, `about`, comes before the way out.
+ * Under the paths it names the commits still to replay that change one of
+ * them, since each may halt there again. What it says of the replay itself,
+ * `about`, comes before the way out.
  */
 function haltLines(
 	conflicted: readonly string[],
 	what?: string,
-	settling?: Settling,
+	settling?: Settling & { ahead?: Ahead },
 	about: readonly string[] = [],
 ): string {
 	const head =
@@ -220,6 +228,7 @@ function haltLines(
 	return [
 		`${GLYPH.refused} ${head}`,
 		...paths,
+		...aheadLines(settling?.ahead, conflicted),
 		...about,
 		...(before.length > 0 ? ["", "Settled on the way:", ...before] : []),
 		"",

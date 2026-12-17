@@ -11,10 +11,10 @@ import {
 	type FoundClassifier,
 	PROSE_CLASSIFIER_ENV,
 } from "../../../lib/classifier/jev.ts";
-import type { ConcludedEvent } from "../../../lib/internal/quest/fields/concluded.ts";
 import type { SaidCode } from "../../../lib/internal/session/code.ts";
 import type { SessionEvent } from "../../../lib/internal/session/events.ts";
 import type { SaidFooter } from "../../../lib/internal/session/footer.ts";
+import type { HeldAsk } from "../../../lib/internal/session/held-asks.ts";
 import type { Landing } from "../../../lib/internal/session/landings.ts";
 import type { NoModelEvent } from "../../../lib/internal/session/no-model.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
@@ -39,9 +39,10 @@ import {
 } from "../../../lib/mesh/load.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import type { Unread } from "../../../lib/mesh/message-file.ts";
+import type { NodeWord } from "../../../lib/mesh/node-word.ts";
 import type { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
-import type { createPresences, Presence } from "../../../lib/mesh/presence.ts";
+import type { createPresences } from "../../../lib/mesh/presence.ts";
 import type { createReadFront } from "../../../lib/mesh/reading.ts";
 import type { sweeper } from "../../../lib/mesh/retention.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
@@ -53,13 +54,13 @@ import type { createGlances } from "../glances.ts";
 import type { handOverOf } from "../in-place.ts";
 import type { createLeasing, HoldEnd, TakenCall } from "../leases.ts";
 import type { createMoving } from "../moving.ts";
-import type { createOrderedCarrying } from "../ordered-carry.ts";
 import type { createPausing } from "../pausing.ts";
 import type { ScreenSaying } from "../screen.ts";
 import type { Steering } from "../steer.ts";
 import type { createTalks } from "../talks.ts";
-import type { HubTiming, KeptHub } from "../tools/above.ts";
 import type { Waiting, watchSettling } from "../wait.ts";
+import type { OrderStanding } from "./order-stands.ts";
+import type { createStuckSaying } from "./stuck.ts";
 
 /**
  * The environment variable naming the classifier that judges messages
@@ -75,17 +76,6 @@ export const MESH_CLASSIFIER_ENV = PROSE_CLASSIFIER_ENV;
  * start a turn on that plan's allowance.
  */
 export const MESH_ENV = "PI_MESH";
-
-/** Whether `sender` is a session `addresses` orchestrate, as its presence says. */
-export function ledBy(
-	sender: Pick<Presence, "orchestratedBy"> | undefined,
-	addresses: readonly string[],
-): boolean {
-	return (
-		sender?.orchestratedBy !== undefined &&
-		addresses.includes(sender.orchestratedBy)
-	);
-}
 
 /**
  * How often a peer waiting on another's hold asks whether its holder is
@@ -228,8 +218,6 @@ export interface MeshState {
 	readonly settling: Settling;
 	readonly waitCheckMs: number;
 	readonly lookAgainMs: number;
-	// How often the hub from use is found again (tools/above.ts).
-	readonly hubTiming: HubTiming;
 	own: OwnLeases | undefined;
 	// The sessions last counted still there, so a quest's address is
 	// left only to a peer that is (see address.ts).
@@ -281,13 +269,6 @@ export interface MeshState {
 	// told once.
 	onNoModelUntold: NoModelEvent | undefined;
 	toldOnNoModel: boolean;
-	// Quests and documents that ended while nobody was above to hear it,
-	// the newest, each with the quest the session was on, told once a hub
-	// is kept if the session is on that quest still.
-	endingsUntold: readonly {
-		readonly event: ConcludedEvent;
-		readonly quest: string | undefined;
-	}[];
 	classifier: Promise<FoundClassifier> | undefined;
 	stopWatching: (() => void) | undefined;
 	// Where this peer's catch-up began: a message stamped at or before it
@@ -297,9 +278,6 @@ export interface MeshState {
 	// How far the read marker may move: only past what was handed over.
 	front: ReturnType<typeof createReadFront>;
 	lookClock: ReturnType<typeof setInterval> | undefined;
-	// This peer's hub from use, kept for what the mesh says by itself on
-	// a quest with no mark (tools/above.ts).
-	hub: KeptHub | undefined;
 	// Asking GitHub about the person's looks at pull requests, a turn
 	// across every session (lib/mesh/looks/github.ts).
 	looksClock: ReturnType<typeof setInterval> | undefined;
@@ -342,6 +320,8 @@ export interface MeshState {
 	prompts: number;
 	// What waits for this run's end, heard with the rest of it (runs.ts).
 	readonly atRunEnd: (() => void)[];
+	// What waits for this load's end, heard as the session shuts down.
+	readonly atLoadEnd: (() => void)[];
 	// When a key was last pressed in this window, which a move in place
 	// waits to go quiet.
 	keyedAt: number;
@@ -355,8 +335,15 @@ export interface MeshState {
 	unhearResize: (() => void) | undefined;
 	// The host this conversation runs in, by key, read where hosted() knows.
 	hostKey: string | undefined;
-	// Reads a message under a receptor's name as nothing.
+	// Reads a message under a receptor's name as nothing, and marks one
+	// the machine's node vouched for as its own word.
 	readonly transport: Transport;
+	// What the machine's node said to this process at a socket under its
+	// own name, which alone makes a line its word (lib/mesh/node-word.ts).
+	readonly nodeWord: NodeWord;
+	// The addresses this session was told it goes on signing with, though
+	// a line said a session elsewhere answers to each: said once a load.
+	readonly unmovedSaid: Set<string>;
 	// Reads one as it lies, off the thread, for mesh_read, which asks the
 	// node to vouch.
 	readonly asWrittenOff: (id: string) => Promise<Message | undefined>;
@@ -420,6 +407,13 @@ export interface MeshState {
 	 * few sessions, one more at each rollover, so none is dropped.
 	 */
 	codes?: Map<string, SaidCode>;
+	/**
+	 * The asks each session holds for its person's word and says no
+	 * more, as last said on the bus, by session: held until the peer is
+	 * made, which takes its own in place of what its last presence
+	 * named.
+	 */
+	heldAsks?: Map<string, readonly HeldAsk[]>;
 	readonly unlanded: Landing[];
 	readonly undone: SessionEvent[];
 	/** What this session proposed before its peer was made, kept once it is. */
@@ -428,6 +422,8 @@ export interface MeshState {
 	readonly talks: ReturnType<typeof createTalks>;
 	readonly pausing: ReturnType<typeof createPausing>;
 	readonly handOver: () => ReturnType<typeof handOverOf> | undefined;
-	readonly ordering: ReturnType<typeof createOrderedCarrying>;
+	readonly ordering: OrderStanding;
 	readonly moving: ReturnType<typeof createMoving>;
+	/** What says the session's own stuck word in its presence (stuck.ts). */
+	readonly stuck: ReturnType<typeof createStuckSaying>;
 }

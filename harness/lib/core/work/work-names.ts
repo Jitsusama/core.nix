@@ -40,9 +40,17 @@ export const WORK_NAMES = {
 		in: "state",
 		what: "What a tree set aside held that was no checkout's, moved out before the rest went (set-aside/taken.ts).",
 	},
+	"aside-refs": {
+		in: "state",
+		what: "The notes naming each checkout whose repository holds an ended tree's work under refs/pi-aside/, for the sweep that takes it past its days (kept-work/aside-refs.ts).",
+	},
 	"kept-branches": {
 		in: "state",
 		what: "The notes of branches kept for sessions whose tree a sweep took (sweep-kept-branches.ts).",
+	},
+	"sweep-untold": {
+		in: "state",
+		what: "What a sweep took and couldn't tell its holders of, kept for the next sweep to say (extensions/work-integration/sweep-untold.ts).",
 	},
 	".writing": {
 		in: "state",
@@ -55,3 +63,10 @@ export const WORK_NAMES = {
 } as const satisfies Readonly<
 	Record<string, { readonly in: "state" | "tree"; readonly what: string }>
 >;
+
+/** A name of {@link WORK_NAMES} written in the work state folder. */
+export type WorkStateName = {
+	[Name in keyof typeof WORK_NAMES]: (typeof WORK_NAMES)[Name]["in"] extends "state"
+		? Name
+		: never;
+}[keyof typeof WORK_NAMES];

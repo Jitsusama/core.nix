@@ -14,9 +14,12 @@
 //! it under way: each turn begins a spell, so on 6 December
 //! F0BKO3, asked at 16:12 of a step others held, answered at 23:18 that it
 //! held none, and its orchestrator was told at 01:22, the old ask cited,
-//! that it had sat idle two hours. One no orchestrator leads is asked
-//! itself a day past its last turn, and no one is told of it (see
-//! `UNLED_AFTER`), and again only a week on (`UNLED_AGAIN`); an
+//! that it had sat idle two hours. One no orchestrator leads is its own
+//! lead, asked itself twenty minutes past its last turn, or a day past
+//! it where a person drives it by hand (`UNLED_AFTER`), and again only
+//! a week on (`UNLED_AGAIN`), and no one is told of it but the cell that
+//! asked for its hypha, where its README names one, and only of an ask
+//! it left unanswered at two hours idle (`Quiet::asked_for`); an
 //! orchestrator no one leads is neither, though a helper on its lead's
 //! quest, which reads as one, is its lead's (`Quiet::helping`). On 18
 //! November OX4WFV sat idle from
@@ -30,13 +33,19 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::mesh::Presence;
 
+mod alone;
+mod asks;
 pub mod dated;
+pub mod here;
+mod road;
 mod tell;
 mod told;
 mod words;
 
+pub use alone::run;
 pub use tell::wake;
 pub use told::{Blind, Told, Woken, Wrote};
+pub use words::asked;
 
 /// Whether a quest's README says it routes: `hears: addressed` is the
 /// harness's mark for a quest whose sessions hear in full only what is
@@ -107,16 +116,21 @@ pub fn resting(priority: &str, status: &str) -> bool {
 
 /// How long a session with a next step may sit idle before it is woken:
 /// the hour's cells measure names one idle this long, by its
-/// orchestrator's overnight rule of 16 November.
+/// orchestrator's overnight rule of 16 November. One no orchestrator
+/// leads is asked itself as long past its last turn, unless a person
+/// drives it by hand (see `UNLED_AFTER`).
 pub const WAKE_AFTER: i64 = 20 * 60;
 
 /// How long a session may sit idle before its orchestrator hears of it.
 pub const IDLE_FOR: i64 = 2 * 3600;
 
 /// How long a session no orchestrator leads may sit idle before it is
-/// asked itself: a day. One Joel drives by hand waits on his next line,
+/// asked itself, where a person drives it by hand (`Quiet::by_hand`): a
+/// day. One Joel drives by hand waits on his next line,
 /// often for hours, and a question twenty minutes in would take a turn
-/// of it under him; a day on, a quest still marked moving is stale. On
+/// of it under him; a day on, a quest still marked moving is stale. One
+/// no person drives waits on no one's line and is its own lead, so it
+/// is asked at `WAKE_AFTER`, as one an orchestrator leads is. On
 /// 6 December seven listening sessions on driving quests had sat from
 /// fifteen to ninety-two hours naming no orchestrator, six of them
 /// naming no step, and none was asked or told of, since a wake went
@@ -283,6 +297,15 @@ pub struct Quiet {
     /// names it (see `Presence::named_wait`): it is left unwoken while
     /// that wait holds (see `wait_holds`).
     pub waits: Option<i64>,
+    /// Whether a person wrote in its log, as its presence says (see
+    /// `Presence::driven`); none where its harness doesn't say.
+    pub driven: Option<bool>,
+    /// When its person last wrote in it, in seconds, where its presence
+    /// names a time that reads (see `Presence::spoke`).
+    pub spoke: Option<i64>,
+    /// Who asked for its hypha, as its README's `asker` names a cell:
+    /// the one told of it where no orchestrator leads it (`asked_for`).
+    pub asker: Option<String>,
 }
 
 impl Quiet {
@@ -336,6 +359,9 @@ impl Quiet {
             handed: None,
             starts: None,
             waits: p.named_wait(),
+            driven: p.driven(),
+            spoke: p.spoke(),
+            asker: None,
         })
     }
 
@@ -398,6 +424,31 @@ impl Quiet {
     fn unled(&self) -> bool {
         let by = self.orchestrated_by.as_deref();
         self.reached() && !self.orchestrates && by.is_none_or(str::is_empty)
+    }
+
+    /// Its hypha's asker, when no orchestrator leads it and its hypha's
+    /// README names one other than itself: the cell told of it when its
+    /// ask goes unanswered. Where the README names none, nobody is told
+    /// and the hour counts it; nothing else there is read as a lead.
+    fn asked_for(&self) -> Option<&str> {
+        let asker = self.asker.as_deref()?;
+        (self.unled() && !asker.eq_ignore_ascii_case(&self.address)).then_some(asker)
+    }
+
+    /// Whether a person drives it by hand at `now`, as its presence
+    /// says: one wrote in its log, and last did within a day before
+    /// `now` or at no time it names. One whose harness doesn't say is
+    /// taken as driven so, as every session no orchestrator leads once
+    /// was; one no person wrote in, or whose person last wrote over a
+    /// day ago, waits on no one's next line. So one a person wrote in is
+    /// left `UNLED_AFTER` only while their last line is no older than a
+    /// day, and past that is asked at `WAKE_AFTER`.
+    fn by_hand(&self, now: i64) -> bool {
+        match self.driven {
+            None => true,
+            Some(false) => false,
+            Some(true) => self.spoke.is_none_or(|at| now - at <= crate::DAY),
+        }
     }
 
     /// How its spell, begun at `since`, began, with `whose` for its own or
@@ -547,9 +598,10 @@ pub fn due(
     clock: impl Fn(i64) -> String,
 ) -> Vec<Tell> {
     watch(sessions, told, now);
-    let mut tells = wakes(sessions, told, now, &clock);
+    let mut tells = asks::wakes(sessions, told, now, &clock);
     for s in sessions {
-        let (Some(by), Some(since)) = (s.led(), spell(s, told)) else {
+        let lead = s.led();
+        let (Some(by), Some(since)) = (lead.or_else(|| s.asked_for()), spell(s, told)) else {
             continue;
         };
         if now - since < IDLE_FOR || told.spells.get(&s.session) == Some(&since) {
@@ -573,6 +625,13 @@ pub fn due(
         // hears only once the question has had time to take; one first seen
         // past two hours is asked this tick and told of in twenty minutes.
         if step.is_some() && woken.as_ref().is_none_or(|w| now - w.at < WAKE_AFTER) {
+            continue;
+        }
+        // An asker leads nothing, so it hears only of an ask unanswered:
+        // one that took a turn since, or was never asked, is no one's to
+        // be told of, and the hour counts it.
+        let unanswered = step.is_some() && woken.as_ref().is_some_and(|w| w.since == since);
+        if lead.is_none() && !unanswered {
             continue;
         }
         // Each turn begins a spell, so one that answers and sits again with
@@ -625,12 +684,17 @@ pub fn due(
                 .to_owned(),
             (_, false) => String::new(),
         };
+        let ask = if lead.is_some() {
+            "Give it its next piece, or park it if it has none."
+        } else {
+            words::ASKER_TOLD
+        };
         tells.push(Tell {
             session: s.session.clone(),
             to: by.to_owned(),
             text: format!(
                 "{address}{on} has sat idle {h} h {m:02} min: {how} (session {session}).{woken}\
-                 {spared} Give it its next piece, or park it if it has none.",
+                 {spared} {ask}",
                 address = s.address,
                 h = minutes / 60,
                 m = minutes % 60,
@@ -642,114 +706,6 @@ pub fn due(
         });
     }
     tells
-}
-
-/// The sessions to wake now, the longest idle first, at most
-/// `WAKE_AT_MOST` of them: an orchestrator's at `WAKE_AFTER`, and one
-/// no orchestrator leads at `UNLED_AFTER`. A session is asked once of each step: one that
-/// answers without moving it is its orchestrator's to hear of, at two
-/// hours, rather than asked again every twenty minutes all night. One
-/// woken to its quest whose answer began the spell it sits in, naming
-/// no step still, is left to that line as well: asked again two hours
-/// after its wake, a minute before the line fell due, it answered each
-/// time, each answer a spell of its own, and its orchestrator never
-/// heard (see `answered`).
-fn wakes(
-    sessions: &[Quiet],
-    told: &mut Told,
-    now: i64,
-    clock: &impl Fn(i64) -> String,
-) -> Vec<Tell> {
-    let mut idle: Vec<(&Quiet, Option<&str>, i64, &str)> = sessions
-        .iter()
-        .filter_map(|s| {
-            let by = s.led();
-            // One no orchestrator leads is left a day, and no line of a
-            // lead's follows its answer for it to be left to.
-            let after = match by {
-                Some(_) => WAKE_AFTER,
-                None if s.unled() => UNLED_AFTER,
-                None => return None,
-            };
-            let since = spell(s, told)?;
-            let next = s.step(since, now)?;
-            let asked = told.woken.get(&s.session).is_some_and(|w| match by {
-                // No line of a lead's follows, so it is left by the
-                // clock alone, whether it names a step or none.
-                None => w.asked_of(next, s.starts) && now - w.at < UNLED_AGAIN,
-                Some(by) if next.is_empty() => {
-                    let left = answered(w, since) && unheard(s, since, by, told, now);
-                    (w.next.is_empty() && (w.since == since || left))
-                        || w.to_quest.is_some_and(|at| now - at < IDLE_FOR)
-                }
-                Some(_) => w.asked_of(next, s.starts),
-            });
-            (!asked && now - since >= after).then_some((s, by, since, next))
-        })
-        .collect();
-    idle.sort_by_key(|(s, _, since, _)| (*since, s.session.clone()));
-    let mut tells = Vec::new();
-    for (s, by, since, next) in idle.into_iter().take(WAKE_AT_MOST) {
-        let to_quest = if next.is_empty() {
-            Some(now)
-        } else {
-            told.woken.get(&s.session).and_then(|w| w.to_quest)
-        };
-        told.woken.insert(
-            s.session.clone(),
-            Woken {
-                since,
-                at: now,
-                next: next.to_owned(),
-                to_quest,
-            },
-        );
-        let hears = by.map(|by| told.promise(s, next, by, now));
-        // Its work's end would have woken it, so one still running past
-        // the hour is said, in case it is what the session waits on.
-        let how = if s.working() {
-            format!(
-                "{}, and background work of its own has run all that while, which may be \
-                 what it waits on",
-                s.how(since, "its", clock)
-            )
-        } else {
-            s.how(since, "its", clock)
-        };
-        tells.push(Tell {
-            session: s.session.clone(),
-            to: s.address.clone(),
-            text: words::wake_words(s, next, (now - since) / 60, &how, hears.as_deref()),
-            wakes: true,
-            wrote: Wrote::Nothing,
-        });
-    }
-    tells
-}
-
-/// Whether the spell begun at `since` is one an answer to `w`, a wake to
-/// a session's quest, began: after the wake, and within `ANSWER_FOR`
-/// of it. So the wake is this stretch's own, and what followed it an
-/// answer: one from the day before, its session at work since, or
-/// first seen two hours idle after a night's pause, counts for
-/// nothing, and neither does one whose session worked on past an
-/// answer's time before it stopped. Each of those is asked as ever,
-/// once the wake's two hours are out. It is measured from the wake to
-/// the spell's start, never from how long the spell has run: held to
-/// two hours of the spell, the tick two hours after the wake, a
-/// minute short of them, asked again.
-fn answered(w: &Woken, since: i64) -> bool {
-    (1..ANSWER_FOR).contains(&(since - w.at))
-}
-
-/// Whether `by`'s line on `s`, naming no step in the spell begun at
-/// `since`, is still to come at `now`, or was said of this spell, so a
-/// session left to it ends at someone. Where `by` heard already of an
-/// earlier spell, and so isn't told again inside the day, the session
-/// is asked again as it was before: left to a line that won't come, it
-/// would be neither asked nor told of.
-fn unheard(s: &Quiet, since: i64, by: &str, told: &Told, now: i64) -> bool {
-    !told.has_heard(s, Some(""), by, now) || told.spells.get(&s.session) == Some(&since)
 }
 
 #[cfg(test)]

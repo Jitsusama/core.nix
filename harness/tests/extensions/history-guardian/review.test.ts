@@ -25,6 +25,7 @@ import {
 	GUARDS,
 } from "../../../lib/internal/guardian/guards.ts";
 import { fakeExec } from "../../support/fake-exec.ts";
+import { bindNoScreen } from "../../support/heard-wants.ts";
 import { commandsIn, refusal } from "../../support/index-found.ts";
 
 type Ctx = Parameters<typeof riskyHistoryGuardian.review>[1];
@@ -163,6 +164,31 @@ describe("a risky command", () => {
 			expect(heldCalls().map((h) => h.guard)).toEqual(["history"]);
 		} finally {
 			resetAway();
+			restoreSessionModes({});
+		}
+	});
+
+	// It answered «User cancelled the command review», of a person who
+	// was shown nothing.
+	it("is refused in a session bound with no screen of pi's, in words that say it could not ask", async () => {
+		declareGuards(GUARDS.history);
+		setSessionMode(GUARDS.history.name, "block");
+		bindNoScreen();
+		try {
+			const result = await riskyHistoryGuardian.review(
+				parsedBy(riskyHistoryGuardian, "git rebase main"),
+				ctx,
+				"block",
+			);
+
+			expect(result).toMatchObject({
+				block: true,
+				reason: expect.stringContaining(
+					"this session has no screen of pi's to ask it on",
+				),
+			});
+			expect(JSON.stringify(result)).not.toContain("cancelled");
+		} finally {
 			restoreSessionModes({});
 		}
 	});

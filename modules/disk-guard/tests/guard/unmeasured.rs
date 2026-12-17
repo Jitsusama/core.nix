@@ -7,8 +7,9 @@ use crate::giving_way_steps::{resting, room};
 use crate::surveying::after;
 use disk_guard::daemon::Guard;
 use std::fs;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
 /// Set where a case runs again to say its lines, to the name of the
 /// telling it is to make.
@@ -230,8 +231,7 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
     let (mut guard, free) = watching(&home);
     free.store(3, Ordering::Relaxed);
     guard.step(&after(start, 0.0), &CALM).unwrap();
-    // A step measures it after its pass: the pass's own measure is
-    // the newer no longer.
+    // A step after its pass measures it: the pass's measure is the newer no longer.
     guard.step(&after(start, 5.0), &CALM).unwrap();
     let told = home.status()["notice"].clone();
     assert!(
@@ -255,13 +255,14 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
 
 /// What a guard of one disk does in a case that says its lines: a
 /// step at the seconds it comes at, one that writes no status
-/// besides, or a beat, each with the MiB its measure finds free, or
-/// the going of the folder its disk is watched for.
+/// besides, or a beat, each with the MiB its measure finds free, the
+/// going of its folder, or its disk's leaving the place it is at.
 pub(crate) enum Does {
     Steps(f64, u64),
     Unwritten(f64, u64),
     Beats(u64),
     Goes,
+    Leaves,
 }
 
 /// What a guard's process says on its standard error of its
@@ -273,6 +274,40 @@ pub(crate) fn said_through(named: &str, does: &[Does]) -> Option<Vec<(bool, Stri
     all_said_through(named, does).map(|said| measures_said(&said))
 }
 
+/// The threads of the measures of what holds the disks a case's
+/// guard began, for the case to see ended.
+type Began = Arc<Mutex<Vec<JoinHandle<()>>>>;
+
+/// A starter that keeps each measure's thread for the case, which
+/// sees it ended (`ended`) once the step that began it has, so the
+/// step after takes the measure in and no later one does. The guard's
+/// own thread reads at idle priority, and among a machine's busy
+/// tests ends whenever it is given a turn: a case that holds a later
+/// step to writing nothing would stand on that turn. The guard is
+/// handed a thread that has ended, since all it asks of the thread is
+/// whether it has.
+fn kept() -> (crate::holders_owed::Starter, Began) {
+    let began = Began::default();
+    let keeps = Arc::clone(&began);
+    let starts: crate::holders_owed::Starter = Arc::new(move |job| {
+        let reads = std::thread::Builder::new().spawn(job)?;
+        keeps.lock().unwrap().push(reads);
+        let over = std::thread::Builder::new().spawn(|| {})?;
+        while !over.is_finished() {
+            std::thread::yield_now();
+        }
+        Ok(over)
+    });
+    (starts, began)
+}
+
+/// Sees each measure `began` holds ended.
+fn ended(began: &Began) {
+    for reads in began.lock().unwrap().drain(..) {
+        reads.join().unwrap();
+    }
+}
+
 /// All a guard's process says on its standard error as it does each
 /// of `does` in the case `named`, its module among the name. None in
 /// the process that does them.
@@ -280,17 +315,21 @@ pub(crate) fn all_said_through(named: &str, does: &[Does]) -> Option<String> {
     if std::env::var(SAYING).is_ok_and(|asked| asked == named) {
         let (home, start) = (Home::new(), wall());
         let (mut guard, free) = watching(&home);
+        let (starts, began) = kept();
+        guard.measure_started_by(starts);
         let mut beat = guard.beating();
         for does in does {
             match *does {
                 Does::Steps(seconds, found) => {
                     free.store(found, Ordering::Relaxed);
                     guard.step(&after(start, seconds), &CALM).unwrap();
+                    ended(&began);
                 }
                 Does::Unwritten(seconds, found) => {
                     free.store(found, Ordering::Relaxed);
                     let before = home.status();
                     guard.step(&after(start, seconds), &CALM).unwrap();
+                    ended(&began);
                     assert_eq!(
                         home.status(),
                         before,
@@ -302,11 +341,17 @@ pub(crate) fn all_said_through(named: &str, does: &[Does]) -> Option<String> {
                     beat();
                 }
                 Does::Goes => fs::remove_dir_all(home.root.join("scratch")).unwrap(),
+                Does::Leaves => guard.lookup_with(crate::beats_told::elsewhere()),
             }
         }
         return None;
     }
-    Some(crate::said_in(named, SAYING, named))
+    let said = crate::said_in(named, SAYING, named);
+    assert!(
+        !said.contains(" ended without a word, "),
+        "a measure wasn't seen ended before the step after it, which took it as failed: {said}"
+    );
+    Some(said)
 }
 
 /// Of each line in `said` that tells of a measure: whether it warns

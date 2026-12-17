@@ -57,7 +57,7 @@ import { treeDir } from "../broker.ts";
 import { GLYPH, treeLine } from "../render.ts";
 import { sweepLockPath } from "../sweep.ts";
 import { useSigns } from "../use-signs.ts";
-import { CLAIMED_PROVIDER } from "./held.ts";
+import { CLAIMED_PROVIDER, carriedThere } from "./held.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 
 /**
@@ -224,7 +224,7 @@ export async function releaseTree(
 	// keeps its record and knows what pruning it means.
 	if (found.providerId === CLAIMED_PROVIDER) {
 		return refuse(
-			`${GLYPH.refused} ${found.path} is held by a quest, not by this tool. Give it back with quest tree-release, passing it as cwd.`,
+			`${GLYPH.refused} ${found.path} is held by a hypha, not by this tool. Give it back with hypha tree-release, passing it as cwd.`,
 		);
 	}
 
@@ -232,13 +232,14 @@ export async function releaseTree(
 	// tree by, and no provider is registered for one: before this it
 	// was refused as waiting on a provider to load, or, where git
 	// wouldn't run in it, set aside whole and its record forgotten.
-	// Refusing gives the return its record, and costs a move by hand
-	// once the session is done here; a record whose folder is gone is
-	// dropped when next read. The folder may be filed twice, the tool's
+	// Refusing gives the return its record. Once the session is done
+	// for good, the end of its hypha gives the tree back where nothing
+	// in it would be lost (lib/internal/quest/workspace/carried-here.ts);
+	// a record whose folder is gone is dropped when next read. The folder may be filed twice, the tool's
 	// own record beside the carry's, and the name asked by finds either.
 	if (found.providerId === CARRIED || carriedThere(broker, found.path)) {
 		return refuse(
-			`${GLYPH.refused} ${found.identity.key} came here by a carry, and this tool gives no carried tree back: its record is what the session's return finds the tree by. It is still at ${displayPath(found.path)} and still listed. Once the session has gone on for good, move the tree out by hand, and its record goes with it.`,
+			`${GLYPH.refused} ${found.identity.key} came here by a carry, and this tool gives no carried tree back: its record is what the session's return finds the tree by. It is still at ${displayPath(found.path)} and still listed. Once the session has gone on for good, \`hypha autolyse\` or \`hypha regress\` of the hypha it extends gives the tree back where nothing in it is uncommitted or unpushed, and says why of one it leaves.`,
 		);
 	}
 
@@ -283,25 +284,19 @@ export async function releaseTree(
 			`${GLYPH.refused} ${found.identity.key} was cut by ${gone.wanted}, which is not registered here, so nothing can remove it. Registered: ${who}. The tree is still at ${displayPath(gone.path)} and still listed, so this can be retried once that provider loads.`,
 		);
 	}
+	if (gone.kept !== undefined) {
+		// Only this session's share went: said so, since «Released» alone
+		// once had a session report 0.9 GB given back by a tree that stood.
+		const holders = gone.kept === 1 ? "holder" : "holders";
+		return say(
+			`${GLYPH.named} Released ${found.identity.key} for this session only: its record names ${gone.kept} other ${holders} not seen to have ended, so nothing was removed: its folder at ${displayPath(found.path)}, its record and its provider's entry for it, as git's worktree list, all stand. It is no longer held here.`,
+			{ ok: true, released: found.identity.key, kept: gone.kept },
+		);
+	}
 	return say(`${GLYPH.named} Released ${found.identity.key}.`, {
 		ok: true,
 		released: found.identity.key,
 	});
-}
-
-/**
- * Whether any record filed of the folder at `path` is a carry's,
- * by the path as followed, which is the path as written where it
- * can't be. Asked for the branch a
- * carried tree stands on among its own trees, the tool hands the
- * folder over as already cut and files it under its own key, and a
- * release by that key would take the folder and every record of it.
- */
-function carriedThere(broker: Pick<TreeBroker, "filed">, path: string) {
-	const folder = real(path);
-	return broker
-		.filed()
-		.some((one) => one.providerId === CARRIED && real(one.path) === folder);
 }
 
 /** Why a tree this tool cut is one git won't run in for itself. */

@@ -190,17 +190,17 @@ export function keptCopy(target: string, keeping: Keeping): Kept {
 		}
 	}
 	if (keeping.quest === undefined) {
-		return { none: "this session is on no quest whose record could keep it" };
+		return { none: "this session is on no hypha whose record could keep it" };
 	}
 	const folder = join(root, keeping.quest);
 	if (!existsSync(folder)) {
-		return { none: "this session's quest has no folder on this machine" };
+		return { none: "this session's hypha has no folder on this machine" };
 	}
 	const path = `${LOOKS_KEPT}/${nameOf(given, sha256)}`;
 	// Judged before anything is written under a folder it names.
 	const copy = copyFrom({ quest: keeping.quest, path, sha256 });
 	if (copy === undefined) {
-		return { none: "its quest's id is not one a look can say" };
+		return { none: "its hypha's id is not one a look can say" };
 	}
 	const problem = attachmentProblem({
 		rel: path,
@@ -219,13 +219,13 @@ export function keptCopy(target: string, keeping: Keeping): Kept {
 	}
 	if (!keeping.mayCopy(given) || !keeping.mayCopy(source)) {
 		return {
-			none: "a fence hides it, and a quest's record is read in one",
+			none: "a fence hides it, and a hypha's record is read in one",
 			shut: true,
 		};
 	}
 	const place = join(folder, path);
 	if (!keeping.mayWrite(place)) {
-		return { none: "this session may not write its quest's record" };
+		return { none: "this session may not write its hypha's record" };
 	}
 	try {
 		// Looked at and written under the one lock, whose wait a fenced

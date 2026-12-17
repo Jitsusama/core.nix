@@ -9,7 +9,8 @@
 // act is said shown by the first frame begun after its refresh, and what
 // waits on a frame runs each in turn, one that throws said and the rest
 // run still; a row asked to run once the launcher is gone joins the frame
-// or the moment waited for already (launcher/OnceGone.js); and an
+// or the moment waited for already, and one his Return took is handed
+// what its row showed (launcher/OnceGone.js); and an
 // opening says its parts slowest first, and weighs the foot's verbs only
 // once the words or the face have changed, and each row's keys once for
 // what's typed, the steps and the mode; an opening's stall is said by the
@@ -2230,6 +2231,48 @@ QtObject {
             view.split("later.start()").length - 1, 1);
     }
 
+    // A row his Return took is handed what it showed after its name, its
+    // note as it was drawn, fitted to its width, by which a start says he
+    // chose the realm its row drew (Sessions.qml's chose): the cursor's
+    // row alone is drawn its note, so any other row, one with no row
+    // drawn, and one whose note gave way whole showed nothing. The
+    // launcher's own source is read for the hand-over, as above, since no
+    // case here runs the launcher. Not held: that the row at the cursor
+    // is the one its Return ran where a talk is picked under a field.
+    function pressing(failures) {
+        const row = { key: "start" };
+        const other = { key: "other" };
+        const showed = [[row, row, { noteWhole: "work \u00b7 this machine" }],
+            [row, row, { noteWhole: "" }], [row, other, { noteWhole: "work" }],
+            [row, null, { noteWhole: "work" }], [row, row, null], [row, row, {}]]
+            .map(([choice, under, drawn]) => OnceGone.press(choice, under, drawn).noted);
+        check(failures, "a press says the note the cursor's row showed, as drawn, and nothing"
+            + " for a row not under the cursor or one drawn no note",
+            JSON.stringify(showed),
+            JSON.stringify(["work \u00b7 this machine", "", "", "", "", ""]));
+        const view = Beside.viewed(Qt.resolvedUrl("launcher-view.txt"));
+        const read = "const press = OnceGone.press(choice, matches[current] ?? null,"
+            + " list.itemAtIndex(current)?.drawnRow ?? null); open = false;"
+            + " if (below && choice.below) choice.below();"
+            + " else if (choice.later) runOnceGone(choice, true, null, press);"
+            + " else choice.run(press);";
+        check(failures, "his Return reads what the cursor's row showed before the launcher"
+            + " shuts, and hands it to the row's run, now or once it's gone",
+            view.includes(read), true);
+        const kept = "pending = pending.concat([{ choice, walkedAs: walkedAs ?? null,"
+            + " press: press ?? null }]);";
+        check(failures, "a row waiting for the launcher to be gone keeps the press it was"
+            + " asked with", view.includes(kept), true);
+        check(failures, "and is handed it as it runs",
+            view.includes("if (one.walkedAs === null) one.choice.run(one.press);"), true);
+        // A walk asked from outside, and a row whose Return does one of
+        // its acts, were pressed on no row of their own.
+        const times = text => view.split(text).length - 1;
+        check(failures, "and no row asked another way is handed one",
+            [times("runOnceGone("), times("runOnceGone(act, shown, asked);"),
+                times("runOnceGone(act, true);")].join(), "5,2,1");
+    }
+
     // Keys refreshed one call each, as Launcher.qml's keyTimed queues them,
     // wait the older first, and the frame begun after shows them all in
     // that order, so the newest is last for keyDrawn, which says a frame by
@@ -2462,6 +2505,35 @@ QtObject {
         check(failures, "and says when it came in its key's own frame",
             Presented.drawerSaid(Object.assign({ came: Pacing.drawerCame(true) }, drawer))
                 .endsWith("frame's start, in the key's frame"), true);
+        // 18 of his 38 drawers past the bar on 16 Dec 2026 spent most of their
+        // time before they were followed, and no line said what the shell's loop
+        // ran then: nothing listens before a key is heard. One followed 16 ms or
+        // more after its key says it, from what is kept of late whether or not
+        // anything listens (Hearing.latelyRan) and the loop's own turns.
+        const telling = "hearing a line from mycelium/work for sessions";
+        const lately = () => [{ name: telling, from: 1004, to: 1040 }];
+        const unasked = () => {
+            throw new Error("worked out for a drawer followed at once");
+        };
+        check(failures, "a drawer followed late says what its loop ran before it was, by"
+            + " name and by its turns; unnamed, its turns alone; with no turn, that; one"
+            + " followed within 16 ms nothing, with nothing asked",
+            [DrawerSaid.before(1000, 1050,
+                () => ({ turns: [[1003, 1041], [1044, 1049]], since: 0 }), lately),
+                DrawerSaid.before(1000, 1050, () => ({ turns: [[1003, 1041]], since: 0 }),
+                    () => []),
+                DrawerSaid.before(1000, 1050, () => ({ turns: [], since: 0 }), () => []),
+                DrawerSaid.before(1000, 1050, () => ({ turns: [], since: 1060 }), () => []),
+                DrawerSaid.before(1000, 1015.9, unasked, unasked)].join(" | "),
+            `; the 50 ms before it followed ran into ${telling} 36, 14 unnamed; its loop `
+            + `held it in 2 turns of 38, 5 ms, the longest running ${telling} 36, 2 unnamed`
+            + " | ; before it followed its loop held it in 1 turn of 38 ms"
+            + " | ; before it followed no turn held its loop"
+            + " | ; its loop's turns no longer kept | ");
+        check(failures, "and its line says so after how it came",
+            Presented.drawerSaid(Object.assign({ before: "; before it followed no turn held"
+                + " its loop" }, drawer)).endsWith("frame's start, the frame after; before"
+                + " it followed no turn held its loop"), true);
         // A slow drawer's own line, which reports off or on names its row
         // by a key a title may be in, so it stays one line, its key quoted
         // as the lab's ' took ' reads it.
@@ -2553,7 +2625,11 @@ QtObject {
             "function drawerSlow(at, ran, clocks) { const thread = Thread.spent(clocks,"
                 + " threadNow());"
                 + " return DrawerSaid.slow(at, ran, frameSplit(at, at.now, at.carried),"
-                + " thread); }"];
+                + " thread); }",
+            "came, before: DrawerSaid.before(from, began, () => root.loopHeld(from, began),"
+                + " Hearing.latelyRan) } : null;",
+            "const ended = KeyTimes.now(); Hearing.ranLately(() =>"
+                + " `${source.settings.name} changing`, started, ended);"];
         check(failures, "the launcher's source takes a drawer's wait as these read",
             wired.filter(line => !source.includes(line)).join(" | "), "");
         const drawers = Presented.drawersSaid([drawer,
@@ -2852,57 +2928,60 @@ QtObject {
         check(failures, "and its words quoted while they're on",
             Presented.leftUnansweredSaid("wifi", 'door "x', { after: 23, whole: true }),
             'wifi left "door \\"x" unanswered, 23 ms after its key');
-        // An act's key is said bare while reports are on, as the desktop's
-        // tests read it, but a calendar's words in it still can't end the line,
-        // nor can a key the launcher says whole with them off.
+        // An act's key is said quoted whole, on or off, since a source or a
+        // daemon wrote it, so a calendar's words in it can't end the line or
+        // read as the launcher's own; only the launcher's word for no key is bare.
         check(failures, "an act's key is said by its verbs with reports off",
-            ActsSaid.actShown("verb:calendar:no", false), "verb:calendar:no");
+            ActsSaid.actShown("verb:calendar:no", false), '"verb:calendar:no"');
         check(failures, "but not a calendar's words",
-            ActsSaid.actShown("verb:calendar:Standup with Dr Smith", false), "verb:calendar");
+            ActsSaid.actShown("verb:calendar:Standup with Dr Smith", false), '"verb:calendar"');
         check(failures, "and an act of another kind by its daemon's own words",
-            ActsSaid.actShown("displays:night-light", false), "displays:night-light");
+            ActsSaid.actShown("displays:night-light", false), '"displays:night-light"');
         check(failures, "but a window's by its app, as its row is",
-            ActsSaid.actShown("window:Firefox:Inbox", false), "window:Firefox");
+            ActsSaid.actShown("window:Firefox:Inbox", false), '"window:Firefox"');
         check(failures, "and one with no title by its kind, even where its app is an act's word",
-            ActsSaid.actShown("window:mail", false), "window");
+            ActsSaid.actShown("window:mail", false), '"window"');
         check(failures, "and a record's by its kind, whatever its network's name is shaped as",
-            ActsSaid.actShown("row:wifi:network:eduroam", false), "wifi");
+            ActsSaid.actShown("row:wifi:network:eduroam", false), '"wifi"');
         check(failures, "and a daemon's own act no further than its act",
-            ActsSaid.actShown("displays:sleep:eduroam", false), "displays:sleep");
-        check(failures, "and a key of one word, which may be a record's name, as a row",
+            ActsSaid.actShown("displays:sleep:eduroam", false), '"displays:sleep"');
+        check(failures, "and a key of one word, which may be a record's name, as a row, bare",
             ActsSaid.actShown("eduroam", false), "row");
         check(failures, "as is an act with no key", ActsSaid.actShown(undefined, false), "row");
+        check(failures, "on as off", ActsSaid.actShown(undefined, true), "row");
         check(failures, "and one whose second part is a name, not an act, by its kind alone",
-            ActsSaid.actShown("wifi:eduroam", false), "wifi");
+            ActsSaid.actShown("wifi:eduroam", false), '"wifi"');
         check(failures, "but by its kind where what follows isn't an act, as a person's name",
-            ActsSaid.actShown("person:ada", false), "person");
+            ActsSaid.actShown("person:ada", false), '"person"');
         check(failures, "and a verb no further than keyShown says it",
-            ActsSaid.actShown("verb:notice:offer:reply-alice", false), "verb:notice:offer");
+            ActsSaid.actShown("verb:notice:offer:reply-alice", false), '"verb:notice:offer"');
         check(failures, "and the launcher's own whole",
-            ActsSaid.actShown("place:Programs", false), "place:Programs");
-        check(failures, "and bare while they're on",
-            ActsSaid.actShown("verb:wifi-join", true), "verb:wifi-join");
+            ActsSaid.actShown("place:Programs", false), '"place:Programs"');
+        check(failures, "and whole while they're on",
+            ActsSaid.actShown("verb:wifi-join", true), '"verb:wifi-join"');
         check(failures, "its line breaks and quotes escaped",
             ActsSaid.actShown('verb:calendar:a "b"\nlauncher: x', true),
-            'verb:calendar:a \\"b\\"\\nlauncher: x');
+            '"verb:calendar:a \\"b\\"\\nlauncher: x"');
         check(failures, "but an own kind's key holding a line break by its kind alone",
-            ActsSaid.actShown("place:x\nlauncher: y", false), "place");
-        // A refusal's code, which its line says whole, escaped as a key is.
+            ActsSaid.actShown("place:x\nlauncher: y", false), '"place"');
+        // A refusal's code, which its line says whole, quoted as a key is,
+        // and bare only the launcher's own words for none.
         const refusing = { error: { code: "refused", refused: "WrongPassword" } };
         check(failures, "a refusal says the daemon's own reason first",
-            ActsSaid.codeShown(refusing), "WrongPassword");
+            ActsSaid.codeShown(refusing), '"WrongPassword"');
         check(failures, "and its code where it gives none",
-            ActsSaid.codeShown({ error: { code: 'go"ne\n' } }), 'go\\"ne\\n');
+            ActsSaid.codeShown({ error: { code: 'go"ne\n' } }), '"go\\"ne\\n"');
         check(failures, "and that it gave none", ActsSaid.codeShown({}), "no code");
         // A refusal that came after the line was done, as the : line's
         // journal says it once Joel has typed on.
+        const unread = ActsSaid.codeShown({ error: { code: "unread" } });
         check(failures, "a late refusal says its code and how many letters with reports off",
-            ActsSaid.refusalShown("couldn't dim Harbour", "unread", false), "unread, 20 letters");
+            ActsSaid.refusalShown("couldn't dim Harbour", unread, false), '"unread", 20 letters');
         check(failures, "or the letters alone where no code came with it",
             ActsSaid.refusalShown("couldn't dim Harbour", "", false), "20 letters");
         check(failures, "and its code and words quoted while they're on",
-            ActsSaid.refusalShown("no\nlauncher: x", "unread", true),
-            'unread, "no\\nlauncher: x"');
+            ActsSaid.refusalShown("no\nlauncher: x", unread, true),
+            '"unread", "no\\nlauncher: x"');
         check(failures, "or its words alone where no code came with them",
             ActsSaid.refusalShown("no", "", true), '"no"');
         check(failures, "or that no answer came", ActsSaid.codeShown(null), "no answer");
@@ -2925,14 +3004,14 @@ QtObject {
         // A program holding a power profile names itself, so with reports
         // off its id is said as a window's app is.
         check(failures, "a program's id is said whole with reports off where it's an app's name",
-            Presented.appShown("org.gnome.Software", false), "org.gnome.Software");
+            Presented.appShown("org.gnome.Software", false), '"org.gnome.Software"');
         check(failures, "but as app where it's words of its own",
             Presented.appShown("Backing up Harbour", false), "app");
         check(failures, "or nothing", Presented.appShown(undefined, false), "app");
         check(failures, "and whole while they're on",
-            Presented.appShown("Backing up Harbour", true), "Backing up Harbour");
+            Presented.appShown("Backing up Harbour", true), '"Backing up Harbour"');
         check(failures, "its line breaks escaped, so an id can't forge a line",
-            Presented.appShown("a\nlauncher: b", true), "a\\nlauncher: b");
+            Presented.appShown("a\nlauncher: b", true), '"a\\nlauncher: b"');
         // A link from outside is a page's words, so its line says whom it
         // named by kind and how many letters with reports off.
         check(failures, "a link's session is said by its kind and letters with reports off",
@@ -2949,13 +3028,13 @@ QtObject {
         check(failures, "new work's session is said by its letters with reports off",
             ActsSaid.whenceShown("LISTEN", false), "from a session, 6 letters");
         check(failures, "and whole while they're on",
-            ActsSaid.whenceShown("LISTEN", true), "from LISTEN");
+            ActsSaid.whenceShown("LISTEN", true), 'from "LISTEN"');
         // Sprouting.js gives only a session address, but this line says
         // what it's given, so one with a break can't forge another.
         check(failures, "and its line breaks escaped, so a session's can't forge a line",
-            ActsSaid.whenceShown("A\nB", true), "from A\\nB");
+            ActsSaid.whenceShown("A\nB", true), 'from "A\\nB"');
         check(failures, "and the breaks JSON leaves bare escaped too",
-            ActsSaid.whenceShown("A\u2028launcher: B", true), "from A\\u2028launcher: B");
+            ActsSaid.whenceShown("A\u2028launcher: B", true), 'from "A\\u2028launcher: B"');
         check(failures, "and one naming no session here as that with reports off",
             ActsSaid.whenceShown(undefined, false), "from no session here");
         check(failures, "and on", ActsSaid.whenceShown(undefined, true), "from no session here");
@@ -2964,11 +3043,11 @@ QtObject {
         const walked = [{ name: "Networks", key: "place:networks" },
             { name: "Harbour House", key: "wifi:Harbour House" }, { name: "Join" }];
         check(failures, "a walk's rows are said by their kinds with reports off",
-            ActsSaid.pathShown(walked, false), "place:networks \u203a wifi \u203a answer");
+            ActsSaid.pathShown(walked, false), '"place:networks \u203a wifi \u203a answer"');
         check(failures, "and quoted whole while they're on, so a name can't forge a line",
             ActsSaid.pathShown([{ name: "a\nlauncher: b" }], true), '"a\\nlauncher: b"');
         check(failures, "and a key of the launcher's kinds holding a line break by its kind",
-            ActsSaid.pathShown([{ key: "place:a\nlauncher: b" }], false), "place");
+            ActsSaid.pathShown([{ key: "place:a\nlauncher: b" }], false), '"place"');
         // The shell's own failure may quote what it failed on.
         check(failures, "the shell's failure is said by its kind with reports off",
             ActsSaid.failureShown(new SyntaxError("Unexpected token Harbour"), false),
@@ -3611,15 +3690,19 @@ QtObject {
         // its turn, or the collector.
         const act = { key: "Return", name: "agents", by: "the shell", heard: 1000,
             at: 1002, done: 1534, begun: 1534, collected: 40 };
-        check(failures, "a slow act says the key, its work, its turn and the collector",
+        check(failures, "a slow act says the key, quoted, its work, its turn and the collector",
             Pacing.actSaid(act, 1595, 1530, 440),
-            "launcher: what Return changed in agents took 595 ms to its frame: its work "
+            "launcher: what \"Return\" changed in agents took 595 ms to its frame: its work "
             + "took 530 ms; the shell told it 2 ms after the key, its turn came 532 ms "
             + "later, its refresh began 0 ms after that and was drawn 61 ms after it; "
             + "the collector ran 400 ms of the 595");
         check(failures, "a key named by nothing is a key",
             Pacing.actSaid(Object.assign({}, act, { key: "" }), 1595, 1530, 40)
                 .startsWith("launcher: what a key changed in agents took 595 ms"), true);
+        check(failures, "a letter he typed is said whole as JSON says it, never as a word of "
+            + "the launcher's",
+            Pacing.actSaid(Object.assign({}, act, { key: "\"" }), 1595, 1530, 40)
+                .startsWith("launcher: what \"\\\"\" changed in agents took 595 ms"), true);
         check(failures, "and one that says what moved ends with it",
             Pacing.actSaid(Object.assign({}, act, { why: "its rows" }), 1595, 1530, 440)
                 .endsWith("the collector ran 400 ms of the 595; what moved: its rows"), true);
@@ -3648,6 +3731,7 @@ QtObject {
         framing(failures);
         framingKeys(failures);
         waitingGone(failures);
+        pressing(failures);
         presenting(failures);
         wanting(failures);
         waking(failures);

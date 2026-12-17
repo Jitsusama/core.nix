@@ -89,9 +89,25 @@ pub(in crate::link) struct CarryingBack {
     pub(in crate::link) booked: bool,
     /// Each carry kept, by its ask.
     pub(in crate::link) asked: HashMap<u64, AskedBack>,
+    /// What this end last said over its link of a key to swear
+    /// carries by and of sworn carries, kept here beside the carries
+    /// it asked back since both are a link's own of carries.
+    pub(in crate::link) sworn: super::sworn::Said,
 }
 
 impl CarryingBack {
+    /// What an end keeps of carries as its link opens: whether a
+    /// make `booked` the other end's very name, and the `way` its
+    /// dial went over where one did, which the key it says that
+    /// worker is of ([`super::sworn::Said::over`]).
+    pub(in crate::link) fn over(booked: bool, way: Option<&str>) -> Self {
+        Self {
+            booked,
+            sworn: super::sworn::Said::over(way.filter(|_| booked)),
+            ..Self::default()
+        }
+    }
+
     /// Keeps `asked` under `ask` as asked at `now`, where it is a
     /// carry to `here` that this machine's node says it saw the
     /// person's own login ask.

@@ -70,7 +70,7 @@ describe("sending to a need", () => {
 		// the peer whose quest holds the work, and the answer says how to see.
 		expect(said).toContain(NEED_GRANTS_NOTHING);
 		expect(NEED_GRANTS_NOTHING).toContain(
-			"the person or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest)",
+			"the person or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha)",
 		);
 		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
 		const [id] = transport.ids();
@@ -648,5 +648,23 @@ describe("sending to a need", () => {
 
 		expect(description).toContain("passed to nobody in its place");
 		expectNoBarAbove(description);
+	});
+
+	// What `to` offers is read by every session before it sends anything.
+	// Until 16 December it offered `orchestrator`, the cell above, and the
+	// hub from use behind it, and sessions took their questions there.
+	it("offers no cell above this peer among what mesh_send's to may name", async () => {
+		const { tools } = await startSession();
+
+		const tool: unknown = tools.get("mesh_send");
+		const offered = JSON.stringify(
+			typeof tool === "object" && tool !== null && "parameters" in tool
+				? tool.parameters
+				: {},
+		);
+
+		expect(offered).toContain("need for the live cell that works on");
+		expect(offered).toContain("person for the person's steward");
+		expect(offered).not.toMatch(/orchestrator|hub from use|above it/);
 	});
 });

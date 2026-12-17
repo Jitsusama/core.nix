@@ -3,6 +3,9 @@
 //! answers to and what its presence lists are that list's, so a link
 //! hears a session by its newest address and its own as the worker's
 //! refusal and the cell's finder do, and by no older one let go.
+//!
+//! And whose word a name a session here goes by is: a worker beside
+//! signs with it only an answer of a session it carried here.
 
 use super::*;
 use crate::link::presence::heard::names::may_answer_to;
@@ -174,20 +177,7 @@ async fn a_workers_presence_that_shares_no_name_builds_the_names_of_no_session_s
     skiff
         .put_presence("ospr01", "osprey", &osprey)
         .expect("osprey's session is kept");
-    let worker = |connection: Connection| Connection {
-        worker: true,
-        ..connection
-    };
-    let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
-    let have = Frame::Have {
-        messages: Vec::new(),
-        living: Some(Vec::new()),
-    };
-    let hello = Frame::Hello(realm("tern").hello());
-    says(&mut far_writing, &[hello, have, planted("first", "FIRST1")]).await;
-    until(&skiff, |store| keeps(store, "first")).await;
-    // What the first word built is not the lane's.
-    built::taken("answers");
+    let (_skiff_end, _far_reading, mut far_writing) = tern_heard(&skiff).await;
 
     says(&mut far_writing, &[planted("lane", "LANE01")]).await;
     until(&skiff, |store| keeps(store, "lane")).await;
@@ -197,5 +187,307 @@ async fn a_workers_presence_that_shares_no_name_builds_the_names_of_no_session_s
         built, 0,
         "the lane shares a name with neither session standing, and the names of {built} \
          were built to know it"
+    );
+}
+
+/// The addresses `store` keeps `session` listing, none where it
+/// keeps no presence of it.
+fn kept_listing(store: &Memory, session: &str) -> Option<Value> {
+    let presences = store.presences();
+    let kept = presences.iter().find(|one| one.session == session)?;
+    kept.body.get("addresses").cloned()
+}
+
+/// Skiff's end of a link, and the far end's two halves.
+type Linked = (
+    tokio::task::JoinHandle<io::Result<Ending>>,
+    ReadHalf<DuplexStream>,
+    WriteHalf<DuplexStream>,
+);
+
+/// A link skiff hears tern over as a worker, which has said hello,
+/// its Have and a first session, kept: what the first word built is
+/// counted to none.
+async fn tern_heard(skiff: &Memory) -> Linked {
+    let worker = |connection: Connection| Connection {
+        worker: true,
+        ..connection
+    };
+    let (end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+    let have = Frame::Have {
+        messages: Vec::new(),
+        living: Some(Vec::new()),
+    };
+    let hello = Frame::Hello(realm("tern").hello());
+    says(&mut far_writing, &[hello, have, planted("first", "FIRST1")]).await;
+    until(skiff, |store| keeps(store, "first")).await;
+    // What the first word built is not the lane's.
+    built::taken("answers");
+    (end, far_reading, far_writing)
+}
+
+#[tokio::test]
+async fn a_workers_presence_builds_the_names_of_no_session_that_holds_none_of_its_names() {
+    // Proves a worker's presence is held only against the sessions
+    // that go by one of its names: a session elsewhere that lists
+    // the lane's address among those it is judged by no more holds
+    // it against nobody, and each presence the lane said built that
+    // session's names to find it so. The link asks who goes by each
+    // of the lane's few names of what the node's links keep of the
+    // presences, which reads no session that goes by none.
+    let skiff = Memory::default();
+    let mut lists = said();
+    lists[2] = "LANE01".to_owned();
+    let osprey = json!({"session": LANE, "addresses": lists});
+    skiff
+        .put_presence(LANE, "osprey", &osprey)
+        .expect("osprey's session is kept");
+    let (_skiff_end, _far_reading, mut far_writing) = tern_heard(&skiff).await;
+
+    says(&mut far_writing, &[planted("lane", "LANE01")]).await;
+    until(&skiff, |store| keeps(store, "lane")).await;
+
+    let built = built::taken("answers");
+    assert_eq!(
+        built, 0,
+        "osprey's session lists the lane's address and is judged by it no more, so it \
+         holds it against nobody, and the names of {built} were built to know it"
+    );
+    assert_eq!(
+        kept_listing(&skiff, "lane"),
+        Some(json!(["LANE01"])),
+        "the lane is kept with the address no session holds against it"
+    );
+}
+
+#[tokio::test]
+async fn a_name_two_lanes_of_a_worker_share_is_taken_off_one_a_session_here_comes_to_hold() {
+    // Proves a name is judged by who goes by it apart from the
+    // worker's own sessions: two lanes of tern's that list one
+    // address are each kept with it, since neither is another
+    // machine's, and once a session here holds that address the
+    // next word of a lane is kept without it, though tern's two
+    // still go by it.
+    let skiff = Memory::default();
+    let (_skiff_end, _far_reading, mut far_writing) = tern_heard(&skiff).await;
+    let shared = Some(json!(["SHARED"]));
+    let lanes = [planted("lane-a", "SHARED"), planted("lane-b", "SHARED")];
+    says(&mut far_writing, &lanes).await;
+    until(&skiff, |store| keeps(store, "lane-b")).await;
+    assert_eq!(
+        kept_listing(&skiff, "lane-a"),
+        shared,
+        "tern's first lane is kept with the address"
+    );
+    assert_eq!(
+        kept_listing(&skiff, "lane-b"),
+        shared,
+        "tern's second is kept with it too: only tern's own go by it"
+    );
+
+    skiff.start_here(
+        "here01",
+        json!({"session": "here01", "addresses": ["SHARED"]}),
+        true,
+    );
+    says(&mut far_writing, &[planted("lane-a", "SHARED")]).await;
+
+    until(&skiff, |store| {
+        kept_listing(store, "lane-a") == Some(json!([]))
+    })
+    .await;
+    assert_eq!(
+        kept_listing(&skiff, "lane-b"),
+        shared,
+        "the lane that said nothing since is kept as it last spoke"
+    );
+}
+
+/// The name lane-0 goes by: it was carried from wren to skiff, both
+/// workers, and lives on skiff now.
+const CARRIED_AS: &str = "7ARV2T";
+
+/// Wren, a worker beside skiff that the key its link came in by
+/// proved.
+const PROVED_BESIDE: Far = Far {
+    proved: true,
+    ..SIBLING
+};
+
+/// A time `ms` from now, as a hold says when it started.
+fn started(ms: i64) -> String {
+    let at = jiff::Timestamp::now().as_millisecond() + ms;
+    jiff::Timestamp::from_millisecond(at)
+        .expect("a time")
+        .to_string()
+}
+
+/// Lays in `dir`'s folder of holds the one skiff's node started
+/// `since` for lane-0's arrival, as carried from `from`.
+fn holds_an_arrival_from(dir: &std::path::Path, from: &str, since: &str) {
+    let held = dir.join("held");
+    std::fs::create_dir_all(&held).expect("the held folder");
+    let laid = json!({
+        "id": "a221fed0",
+        "command": arrival(from, "skiff", "lane-0").command,
+        "folder": dir,
+        "holder": std::process::id(),
+        "pid": 4242,
+        "since": since,
+    });
+    std::fs::write(held.join("a221fed0.json"), laid.to_string()).expect("the hold is kept");
+    std::fs::write(held.join("a221fed0.sock"), "").expect("its socket stands");
+}
+
+/// Whether skiff, a worker, keeps a word `far` says signed
+/// [`CARRIED_AS`], which lane-0 here goes by: an answer where
+/// `answers`, and lane-0 held as an arrival from `arrived_from`,
+/// where a hold says one, started a minute after the word was
+/// signed. Skiff has taken a later word of wren's own session by
+/// then, so it has judged this one.
+async fn keeps_a_word_signed_as_lane_0(
+    far: Far,
+    arrived_from: Option<&str>,
+    answers: bool,
+) -> bool {
+    let arrived = arrived_from.map(|from| (from, started(60_000)));
+    keeps_a_word_of_lane_0_held(far, arrived, answers).await
+}
+
+/// As [`keeps_a_word_signed_as_lane_0`], with lane-0 held as
+/// `arrived` says: the machine it arrived from and when the hold of
+/// its arrival started.
+async fn keeps_a_word_of_lane_0_held(
+    far: Far,
+    arrived: Option<(&str, String)>,
+    answers: bool,
+) -> bool {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let lane = json!({"session": "lane-0", "addresses": [CARRIED_AS]});
+    skiff.start_here("lane-0", lane, true);
+    if let Some((from, since)) = &arrived {
+        holds_an_arrival_from(dir.path(), from, since);
+    }
+    let (_end, _lines, mut writing) = skiff_linking(&skiff, (dir.path(), true), far).await;
+    let (word, after) = (recent(0, CARRIED_AS, 0), recent(0, "wren-1", 1));
+    let mut body = json!({"id": word, "from": CARRIED_AS, "to": ["@20KSI7"], "text": "so"});
+    if answers {
+        body["re"] = json!("asked");
+    }
+    let said = Frame::Message {
+        id: word.clone(),
+        body,
+        path: Vec::new(),
+    };
+    let wrens_own = [reached_by("wren-1", &[]), signed(&after, "wren-1")];
+    says(&mut writing, &[said]).await;
+    says(&mut writing, &wrens_own).await;
+    until(&skiff, |store| store.message(&after).is_some()).await;
+    skiff.message(&word).is_some()
+}
+
+// A worker says what it likes, and a name a session here goes by is
+// that session's: a worker beside signs a word with it only as an
+// answer of a session this node's own hold says arrived from that
+// worker, over a link that proved the worker. Each other word signed
+// so is refused, as every one was.
+#[tokio::test]
+async fn a_worker_beside_signs_no_word_as_a_session_here_but_an_answer_of_one_it_carried_here() {
+    assert!(
+        !keeps_a_word_signed_as_lane_0(PROVED_BESIDE, None, true).await,
+        "wren's answer signed as lane-0 was kept, where no hold here says lane-0 arrived \
+         from anywhere"
+    );
+    assert!(
+        !keeps_a_word_signed_as_lane_0(PROVED_BESIDE, Some("gull"), true).await,
+        "wren's answer signed as lane-0 was kept, where skiff's hold says lane-0 arrived \
+         from gull"
+    );
+    assert!(
+        !keeps_a_word_signed_as_lane_0(PROVED_BESIDE, Some("wren"), false).await,
+        "wren's word signed as lane-0 was kept, where it answers nothing"
+    );
+    assert!(
+        !keeps_a_word_signed_as_lane_0(SIBLING, Some("wren"), true).await,
+        "wren's answer signed as lane-0 was kept over a link nothing proved wren by"
+    );
+}
+
+// Lane-0 answered a question on wren and was carried to skiff with
+// no machine between that kept its lines. Skiff's own hold says the
+// session arrived from wren, so wren's word of the answer is kept:
+// refused, lane-0 held its questions here and none of its answers.
+#[tokio::test]
+async fn an_answer_of_a_session_carried_here_is_taken_from_the_worker_it_left() {
+    assert!(
+        keeps_a_word_signed_as_lane_0(PROVED_BESIDE, Some("wren"), true).await,
+        "wren's answer signed as lane-0 was refused, where skiff's own hold says lane-0 \
+         arrived from wren, the link proved wren and the word answers something"
+    );
+}
+
+// A session carried here gave on the worker it left only what it
+// said before this node started the hold of its arrival. A word
+// that worker signs with its name and stamps later is one the
+// session never gave there: any session on that worker could lay
+// it, for as long as the hold runs.
+#[tokio::test]
+async fn an_answer_stamped_after_its_sayer_arrived_here_is_no_word_of_the_worker_it_left() {
+    let arrived = Some(("wren", started(-60_000)));
+    assert!(
+        !keeps_a_word_of_lane_0_held(PROVED_BESIDE, arrived, true).await,
+        "wren's answer signed as lane-0 was kept, where its id says it was sent a minute \
+         after skiff's node started the hold of lane-0's arrival from wren"
+    );
+}
+
+/// Whether an answer lane-1 gave on skiff, a worker, for osprey's
+/// session goes to `far` once a session `far` says is reached by
+/// the name lane-1 signed it with, up to a line said after it.
+async fn an_answer_goes_after_its_sayer_to(far: Far) -> bool {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    skiff
+        .put_presence(
+            "osprey-1",
+            "osprey",
+            &json!({"session": "osprey-1", "addresses": ["20KSI7"]}),
+        )
+        .expect("osprey's session is kept");
+    let (_end, mut lines, mut writing) = skiff_linking(&skiff, (dir.path(), true), far).await;
+    says(&mut writing, &[reached_by("lane-1", &[CARRIED_AS])]).await;
+    until(&skiff, |store| keeps(store, "lane-1")).await;
+    let (answer, later) = (recent(0, CARRIED_AS, 0), recent(0, CARRIED_AS, 1));
+    skiff.send_here(
+        &answer,
+        json!({"id": answer, "from": CARRIED_AS, "to": ["@20KSI7"], "re": "asked"}),
+    );
+    super::said(&skiff, &later, "#nobody");
+    let heard = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
+    heard.iter().any(|frame| message_of(frame, &answer))
+}
+
+// A worker tells of no session but its own, so the session a proved
+// worker beside says is reached by a name lives there: the answers
+// it gave here go after it, as they do to a worker this end reached
+// by its way in.
+#[tokio::test]
+async fn an_answer_follows_its_sayer_to_a_proved_worker_beside() {
+    assert!(
+        an_answer_goes_after_its_sayer_to(PROVED_BESIDE).await,
+        "an answer lane-1 gave on skiff stayed there, where wren, a proved worker beside, \
+         says lane-1 lives on it by the name that signed the answer"
+    );
+}
+
+// Over a link nothing proved the far end by, a worker beside may
+// say a session it only heard of, and an answer sent after such a
+// word went to a machine its sayer never lived on.
+#[tokio::test]
+async fn an_answer_follows_its_sayer_to_no_worker_beside_that_nothing_proved() {
+    assert!(
+        !an_answer_goes_after_its_sayer_to(SIBLING).await,
+        "an answer lane-1 gave on skiff followed it to wren, which nothing proved"
     );
 }

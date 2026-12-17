@@ -3,7 +3,8 @@
 //! were joined to it and since when none was, as the hold's own
 //! record says, and what the asking session said the person typed
 //! and whether it said the person is behind it ([`Words`]), each
-//! kept only of a process that session's pi started itself. A
+//! kept only of a process that session's pi started itself, and
+//! with them the models it said the person named. A
 //! session's sprout at its worker socket says it
 //! ([`super::worker`]), and so does one at the node's own socket,
 //! where a machine's sessions run as the node's own account and
@@ -47,7 +48,12 @@ use super::worker::{asker_record, reads_starts, still_the_asker};
 use super::{Processes, Shared};
 use crate::hold::Held;
 use crate::store::Store;
-use crate::wire::{Asked, Asker, By, Maker, Start, Typed};
+use crate::wire::{Asked, Asker, By, Maker, PersonsModel, Start, Typed};
+
+mod models;
+mod said;
+
+use said::Said;
 
 /// Which ask carries a session's words of the person. Each is the
 /// word of another process, and a line of the log names it.
@@ -86,66 +92,26 @@ impl Ask {
 }
 
 /// What the session asking a sprout or a start says of the person,
-/// its word alone: what the person `typed` to it, and whether the
-/// person is `behind` it; and which `ask` says so.
+/// its word alone: what the person `typed` to it, whether the
+/// person is `behind` it, and which `models` the person named; and
+/// which `ask` says so.
 #[derive(Debug, Default)]
 pub(super) struct Words {
     /// What it says the person typed.
     pub(super) typed: Option<Typed>,
     /// Whether it says the person is behind it.
     pub(super) behind: bool,
+    /// The models it says the person named.
+    pub(super) models: PersonsModel,
     /// The ask that says them.
     pub(super) ask: Ask,
 }
 
 impl Words {
-    /// Which of the two it says, as the lines of a log name them
+    /// Which of them it says, as the lines of a log name them
     /// ([`Said`]).
     fn said(&self) -> Said {
-        Said(self.typed.is_some(), self.behind)
-    }
-}
-
-/// Which words of the person an asker said: what was typed, and
-/// that the person is behind it.
-#[derive(Clone, Copy)]
-struct Said(bool, bool);
-
-impl Said {
-    /// Whether it said either.
-    fn any(self) -> bool {
-        self.0 || self.1
-    }
-
-    /// What it said, as a line says an asker said it.
-    fn what(self) -> &'static str {
-        match self {
-            Self(_, false) => "what was typed",
-            Self(false, true) => "that the person is behind it",
-            Self(true, true) => "what was typed and that the person is behind it",
-        }
-    }
-
-    /// What a sprout that keeps none of it goes on as one that said.
-    fn nothing(self) -> &'static str {
-        match self {
-            Self(_, false) => "nothing typed",
-            Self(false, true) => "nothing of who is behind it",
-            Self(true, true) => "neither",
-        }
-    }
-
-    /// What a line that keeps nothing of how a hold stood says
-    /// after it of these words, which go with it.
-    fn nor(self) -> &'static str {
-        match self {
-            Self(false, false) => "",
-            Self(true, false) => ", nor of what it said was typed",
-            Self(false, true) => ", nor of its word that the person is behind it",
-            Self(true, true) => {
-                ", nor of what it said was typed or of its word that the person is behind it"
-            }
-        }
+        Said(self.typed.is_some(), self.behind, !self.models.unsaid())
     }
 }
 
@@ -242,17 +208,23 @@ pub(super) struct Asking {
     /// none is made for it ([`Shared::start_on_made`]), so the sprout
     /// answers that by its code ([`crate::flow::Code::NoMachine`]).
     pub(super) no_machine: std::sync::atomic::AtomicBool,
+    /// What the node was fed, where it asks the sprout itself for a
+    /// desk that had no cell, for its start's line of the book.
+    pub(super) fed: Option<super::starts::Fed>,
 }
 
 /// How the asker of a sprout at the node's own socket stood, as
 /// the node read it before it counted that sprout's start, and the
 /// cell it read that for: the one session's whose hold the asker
 /// runs in, or the conversation's whose joins it counted; none
-/// where it read no session owned on the asker's line.
+/// where it read no session owned on the asker's line. With it,
+/// the models its asker said the person named, where the node kept
+/// what that asker said of the person.
 pub(super) struct Stood {
     asker: Asker,
     cell: Option<String>,
     ask: Ask,
+    models: PersonsModel,
 }
 
 impl Stood {
@@ -272,7 +244,8 @@ impl Stood {
             Some(cell) => format!("the cell {cell}"),
             None => "no cell".to_owned(),
         };
-        let too = Said(self.asker.typed.is_some(), self.asker.behind).nor();
+        let models = !self.models.unsaid();
+        let too = Said(self.asker.typed.is_some(), self.asker.behind, models).nor();
         said!(
             "a {} at the node's own socket was read as asked by {} where the node read \
              how its asker stood, and its start counts toward {}: the sessions standing \
@@ -290,8 +263,9 @@ impl Stood {
 /// stood, where its record says, and the line its log is owed where
 /// something of it was dropped, which whoever asked for the reading
 /// says once the reading is back, on the thread that serves the
-/// ask.
-pub(super) type Read = (Option<Asker>, Option<String>);
+/// ask; and the models its asker said the person named, where what
+/// it said of the person is kept, and none otherwise.
+pub(super) type Read = (Option<Asker>, Option<String>, PersonsModel);
 
 /// How `own`, the hold the process `client` asks a sprout from,
 /// stood, as its record says, and what its session `says` of the
@@ -321,7 +295,7 @@ fn stood_of(own: &Held, who: &str, harness: impl FnOnce() -> bool, says: Words) 
              whose holder is from before the count, so nothing is kept of how that hold \
              stood{too}"
         );
-        return (None, Some(uncounted));
+        return (None, Some(uncounted), PersonsModel::default());
     };
     counted((joined, own.unjoined_since.clone()), who, harness, says)
 }
@@ -356,7 +330,12 @@ fn counted(
         typed: says.typed.filter(|_| kept),
         behind: says.behind && kept,
     };
-    (Some(asker), dropped)
+    let models = if kept {
+        says.models
+    } else {
+        PersonsModel::default()
+    };
+    (Some(asker), dropped, models)
 }
 
 /// The conversation a pi host here holds that a start the process
@@ -412,8 +391,14 @@ pub(super) fn of_client(
         .ok_or_else(|| "the node took no process for its asker".to_owned())
         .and_then(|client| Ok((asker_record(held, client, processes)?, client)));
     let ask = says.ask;
-    let read_for = |(asker, dropped): Read, cell: Option<String>| {
-        (asker.map(|asker| Stood { asker, cell, ask }), dropped)
+    let read_for = |(asker, dropped, models): Read, cell: Option<String>| {
+        let stood = |asker| Stood {
+            asker,
+            cell,
+            ask,
+            models,
+        };
+        (asker.map(stood), dropped)
     };
     match found {
         Ok((own, client)) => {
@@ -638,6 +623,7 @@ pub(super) fn said_asking(
         words: crate::sprout::seed_hash(command),
         surface: asking.and_then(|read| read.surface.clone()),
         asking_session: session.map(|(id, _)| id.clone()),
+        gives: None,
         asker,
     }
     .fit()
@@ -676,7 +662,9 @@ fn handed_hash(command: &[String]) -> Option<String> {
 /// its command hands its session nothing this node hashes. The
 /// node that counted the start proved which of its sessions asked,
 /// and this one goes by its word: worth what that machine's node
-/// is, and never a proof here. How the asking hold stood and which
+/// is, and never a proof here, so the node holds it to the sessions
+/// it lists before it keeps it ([`Shared::listed_as_asking`]). How
+/// the asking hold stood and which
 /// surface asked are told to the session a start begins, so of a
 /// relay that is no maker's neither is kept; and a line keeps none
 /// that says no session ([`Asked::kept_by_its_counter`]).
@@ -697,6 +685,7 @@ pub(super) fn relayed_asking(
         words: handed_hash(&asked.command),
         surface: None,
         asking_session: said.and_then(|said| said.asking_session.clone()),
+        gives: None,
         asker: None,
     }
     .fit()
@@ -707,7 +696,8 @@ impl<S: Store> Shared<S> {
     /// whatever the ask itself said: a sprout this node itself asks
     /// as [`Self::sprout_asked`] says it, any other start asked
     /// here as [`said_asking`] does, and one a machine beside
-    /// relayed as [`relayed_asking`] does.
+    /// relayed as [`relayed_asking`] does, where this node lists
+    /// the session that names ([`Self::listed_as_asking`]).
     pub(super) fn says_asked(
         &self,
         asked: &mut Start,
@@ -716,10 +706,46 @@ impl<S: Store> Shared<S> {
         relayed: Option<(&str, bool)>,
     ) {
         let said = asked.asked.take();
-        let afar = relayed_asking(said.as_ref(), asked, at, relayed);
+        let afar = relayed_asking(said.as_ref(), asked, at, relayed)
+            .filter(|afar| self.listed_as_asking(afar, relayed));
         let sprouted = self.sprout_asked(said, who, at);
         let asking = self.sprout_asking.as_deref();
         let here = || said_asking(who, at, &asked.command, relayed, asking);
         asked.asked = sprouted.or_else(here).or(afar);
+        if let Some(stood) = asking.and_then(|read| read.stood.as_ref()) {
+            stood.hands_models(asked);
+        }
+    }
+
+    /// Whether this node lists the session `afar` names as asking a
+    /// start the machine `relayed` names relayed here: one on that
+    /// machine, by that id, answering to the cell `afar` says asked.
+    /// The session the start begins is told that cell asked it, so
+    /// the relaying node's word for which of its sessions asked is
+    /// kept only of a session that machine's own link has shown this
+    /// node, and one nothing lists so keeps nothing of who asked,
+    /// said once in the log; the start begins all the same. Holds
+    /// of what names no session, which no line keeps.
+    fn listed_as_asking(&self, afar: &Asked, relayed: Option<(&str, bool)>) -> bool {
+        let (Some(asker), Some((from, _)), Maker::Cell(cell)) =
+            (afar.asking_session.as_deref(), relayed, &afar.by)
+        else {
+            return true;
+        };
+        let asks = |one: &crate::record::Session| {
+            one.machine == from && one.id == asker && one.address == *cell
+        };
+        let listed = self.lock().state.each_session().any(asks);
+        if !listed {
+            // Quoted, since the relaying node names them.
+            let line = format!(
+                "who a start relayed from {from:?} names as asking it isn't kept: this node \
+                 lists no session {asker:?} there answering to {cell:?}"
+            );
+            if self.untold.first(&line) {
+                said!("{line}");
+            }
+        }
+        listed
     }
 }

@@ -29,7 +29,8 @@ SELECT t.digest, t.entry_id, t.session_id, t.timestamp,
 	t.served_backend, t.served_account, t.served_edge, t.account_changed,
 	t.dropped_before, t.first_kept_entry_id,
 	s.repo, CASE WHEN t.quest IS NULL THEN s.quest ELSE NULLIF(t.quest, '') END AS quest, s.cwd,
-	NULLIF(t.document, '') AS document
+	NULLIF(t.document, '') AS document,
+	t.rolled
 FROM turns AS t
 LEFT JOIN sessions AS s ON s.session_id = t.session_id;
 
@@ -78,6 +79,7 @@ WITH numbered AS (
 			ROWS UNBOUNDED PRECEDING
 		) AS cycle
 	FROM turn_facts AS f
+	WHERE f.rolled IS NULL
 ),
 worked AS (
 	SELECT n.*,
@@ -137,6 +139,7 @@ WITH next_turn AS (
 	JOIN turns AS n
 		ON n.session_id = c.session_id
 		AND n.kind = 'assistant'
+		AND n.rolled IS NULL
 		AND n.timestamp > c.timestamp
 	WHERE c.kind = 'compaction'
 	GROUP BY c.digest
@@ -153,7 +156,7 @@ SELECT f.digest, f.session_id, f.timestamp, f.day, f.model,
 FROM turn_facts AS f
 JOIN turns AS t ON t.digest = f.digest
 LEFT JOIN next_turn AS nx ON nx.digest = f.digest
-WHERE f.kind = 'compaction';
+WHERE f.kind = 'compaction' AND f.rolled IS NULL;
 
 -- What sessions on other machines took, a row a session and day, as
 -- each said it on the mesh, less the turns of its own loop that this
@@ -179,18 +182,27 @@ FROM (
 	SELECT e.session_id, e.day, e.machine, e.quest, e.model,
 		e.turns AS said_turns, e.cost AS said_cost,
 		e.first_heard, e.last_heard,
-		COUNT(t.digest) AS turns_here,
+		COALESCE(SUM(CASE WHEN t.digest IS NULL THEN 0
+			ELSE COALESCE(t.rolled, 1) END), 0) AS turns_here,
 		COALESCE(SUM(t.cost_total), 0) AS cost_here
 	FROM days_said_elsewhere AS e
 	LEFT JOIN turns AS t
 		ON t.session_id = e.session_id AND t.kind = 'assistant'
-			AND t.timestamp >= e.counted_from
-			AND t.timestamp <= e.counted_to
-			AND (e.counted_from = e.began OR NOT EXISTS (
-				SELECT 1 FROM days_said_elsewhere AS p
-				WHERE p.session_id = e.session_id AND p.day < e.day
-					AND t.timestamp >= p.counted_from
-					AND t.timestamp <= p.counted_to))
+			AND ((t.rolled IS NULL
+				AND t.timestamp >= e.counted_from
+				AND t.timestamp <= e.counted_to
+				AND (e.counted_from = e.began OR NOT EXISTS (
+					SELECT 1 FROM days_said_elsewhere AS p
+					WHERE p.session_id = e.session_id AND p.day < e.day
+						AND t.timestamp >= p.counted_from
+						AND t.timestamp <= p.counted_to)))
+			-- A rolled row holds a whole day of this machine's, so it is
+			-- here for every said day whose span touches that day.
+			OR (t.rolled IS NOT NULL
+				AND date(t.timestamp, 'localtime')
+					>= date(e.counted_from, 'localtime')
+				AND date(t.timestamp, 'localtime')
+					<= date(e.counted_to, 'localtime')))
 	GROUP BY e.session_id, e.day
 )
 WHERE said_turns > turns_here;

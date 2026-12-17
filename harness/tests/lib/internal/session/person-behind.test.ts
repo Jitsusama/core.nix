@@ -3,17 +3,39 @@
  * log, or by its node's word that they asked its start.
  */
 
+import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Host, installHost } from "../../../../lib/core/session/host.ts";
-import { automatedText } from "../../../../lib/internal/automated.ts";
+import {
+	releaseSession,
+	withSession,
+} from "../../../../lib/core/session/index.ts";
+import {
+	automatedText,
+	startsOwn,
+} from "../../../../lib/internal/automated.ts";
+import {
+	noteFirstPrompt,
+	noteOpenedTheirs,
+} from "../../../../lib/internal/session/first-prompt-slot.ts";
 import {
 	personBehind,
+	personLastSpoke,
+	personSpeaksNow,
 	personSpokeAfter,
 	personSpokeIn,
 	personsNewestLine,
+	personWroteIn,
+	spokeCarry,
+	startAskedOf,
+	startAskedSaid,
 	startHandedFor,
 } from "../../../../lib/internal/session/person-behind.ts";
-import type { PersonAsked } from "../../../../lib/mesh/started-own.ts";
+import type {
+	BehindSaid,
+	PersonAsked,
+} from "../../../../lib/mesh/started-own.ts";
+import { RESUMED_TEXT } from "../../../../lib/mesh/steer.ts";
 
 /** A log entry holding `text` as a user's. */
 const said = (text: string) => ({
@@ -27,6 +49,13 @@ const handed = (first?: string) => ({
 	type: "custom",
 	customType: "session-start-handed",
 	data: { ...(first === undefined ? {} : { first }), files: false, later: [] },
+});
+
+/** A log entry keeping the first words a pi host's open handed the session. */
+const handedByOpen = (first: string) => ({
+	type: "custom",
+	customType: "session-start-handed",
+	data: { first, files: false, later: [], open: true },
 });
 
 /** The record a rolled log opens with, carrying `carried` across. */
@@ -68,6 +97,8 @@ const session = () => {
 
 const NODE = { MYCELIUM_WORKER_SOCKET: "/run/node/worker.sock" };
 const ASKED: PersonAsked = { at: 1, words: "c".repeat(64), from: "home" };
+/** A node's word that the person asked the start. */
+const THEIRS: BehindSaid = { who: ASKED };
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -80,6 +111,25 @@ describe("a line of the person's in a session's log", () => {
 				personSpokeIn(log, []),
 			),
 		).toEqual([true, false, false]);
+	});
+
+	// A resume laid in a session's inbox with no words has the session
+	// send itself this sentence as a user's line. Any process of the
+	// account can lay one, so it is no line of the person's.
+	it("is none the harness wrote for a resume with no words", () => {
+		expect(
+			[
+				[said(RESUMED_TEXT)],
+				[said(RESUMED_TEXT), said("carry on with the review")],
+			].map((log) => personSpokeIn(log, [])),
+		).toEqual([false, true]);
+		expect(personsNewestLine([said("go on"), said(RESUMED_TEXT)], [])).toBe(
+			"go on",
+		);
+		expect(
+			personSpokeAfter([said("go on"), said(RESUMED_TEXT)], 1, []),
+			"a resume after their line read as a line of theirs since",
+		).toBe(false);
 	});
 
 	it("is none that pi's command line handed it", () => {
@@ -120,6 +170,81 @@ describe("a line of the person's in a session's log", () => {
 				[rolled(driven)],
 			].map((log) => personSpokeIn(log, [])),
 		).toEqual([true, false, false, true]);
+	});
+});
+
+// The mesh's mark of when the person spoke reads the log as the gate
+// on posting in their name does, so the two never say otherwise.
+describe("when the person last spoke in a session's log", () => {
+	const at = (text: string, timestamp: unknown) => ({
+		...said(text),
+		timestamp,
+	});
+	const TYPED = "2026-12-15T05:48:54.000Z";
+
+	it("is the date of their newest line, and no time where that line bears none it can read", () => {
+		const turn = automatedText("background work is reporting", "Done.");
+
+		expect(
+			personLastSpoke(
+				[
+					at("first", "2026-12-15T05:00:00.000Z"),
+					at("second", TYPED),
+					at(turn, "2026-12-15T06:00:00.000Z"),
+				],
+				[],
+				false,
+			),
+		).toEqual({ at: Date.parse(TYPED) });
+		expect(personLastSpoke([at("odd", "noon")], [], false)).toEqual({});
+	});
+
+	// P2VUG0, 15 December: a cell's sprout handed a plain pi its first
+	// words on the command line, and the mesh said the person spoke then.
+	it("is never a line a start handed it, by this command line or one its log kept", () => {
+		const words = "The cell VTE40Q sprouted this session from its words";
+		const log = [handed(words), at(words, "2026-12-15T05:17:32.000Z")];
+
+		expect(
+			[
+				personLastSpoke(log, [words], false),
+				personLastSpoke(log, [], false),
+				personLastSpoke([...log, at("go on", TYPED)], [], false),
+			],
+			"this start's, an earlier start's, and a line typed after",
+		).toEqual([undefined, undefined, { at: Date.parse(TYPED) }]);
+	});
+
+	it("leaves out the first line of a log that keeps no start, where a node can be asked", () => {
+		const log = [at("mend the harbour", TYPED)];
+
+		expect([
+			personLastSpoke(log, [], true),
+			personLastSpoke(log, [], false),
+		]).toEqual([undefined, { at: Date.parse(TYPED) }]);
+	});
+});
+
+describe("a line pi reads now", () => {
+	it("is the person's where no header opens it and this command line handed it none", () => {
+		const words = "review the pool change";
+		const turn = automatedText("background work is reporting", "Done.");
+
+		expect(
+			[
+				personSpeaksNow("and the build", [words]),
+				personSpeaksNow(words, [words]),
+				personSpeaksNow(words, []),
+				personSpeaksNow(turn, []),
+			],
+			"typed, handed, the same words handed by nothing, the harness's",
+		).toEqual([true, false, true, false]);
+	});
+
+	it("is read in a pi host by its words alone, whatever the host's own command line holds", () => {
+		inHost(() => {
+			expect(personSpeaksNow(LAUNCH), "a launcher's first words").toBe(true);
+		});
 	});
 });
 
@@ -195,9 +320,181 @@ describe("what a start writes to its log of what it was handed", () => {
 	});
 });
 
+/** A log entry keeping what a session's node said of its start's first text. */
+const asked = (data: Record<string, unknown>) => ({
+	type: "custom",
+	customType: "session-start-asked",
+	data,
+});
+
+/** The sum a node is asked of `words` by. */
+const sumOf = (words: string) =>
+	createHash("sha256").update(words, "utf8").digest("hex");
+
+// Until 17 December a pi host read the first words its open handed a
+// conversation as the person's, with nobody vouching them: an open
+// is any process of the account's to make.
+describe("the first words a pi host's open handed a conversation", () => {
+	const ID = "opened-0001";
+	const WORDS = "review the pool change";
+	/** Run `read` as the conversation {@link ID}, opened with `words`. */
+	const opened = (words: string | undefined, read: () => void): void =>
+		inHost(() => {
+			try {
+				withSession(ID, () => noteFirstPrompt(words));
+				read();
+			} finally {
+				releaseSession(ID);
+			}
+		});
+
+	it("are what its start writes to its log as handed, which the host's command line never holds", () => {
+		opened(WORDS, () => {
+			expect([
+				startHandedFor([], undefined, ID),
+				startHandedFor([handedByOpen(WORDS), said(WORDS)], undefined, ID),
+			]).toEqual([
+				{ first: WORDS, files: false, later: [], open: true },
+				undefined,
+			]);
+		});
+		opened(undefined, () => {
+			expect(
+				startHandedFor([], undefined, ID),
+				"a conversation opened with none",
+			).toEqual({ files: false, later: [] });
+		});
+	});
+
+	it("are no line of the person's as pi reads them, until its node vouches them", () => {
+		opened(WORDS, () => {
+			expect(
+				[
+					personSpeaksNow(WORDS, undefined, ID),
+					personSpeaksNow("and the build", undefined, ID),
+				],
+				"the open's words, and a line said after",
+			).toEqual([false, true]);
+
+			noteOpenedTheirs(ID);
+
+			expect(personSpeaksNow(WORDS, undefined, ID), "once vouched").toBe(true);
+		});
+	});
+
+	it("are left out of what its log says the person wrote, by the start it kept", () => {
+		inHost(() => {
+			const log = [handedByOpen(WORDS), said(WORDS)];
+
+			expect([
+				personSpokeIn(log),
+				personLastSpoke(log),
+				personSpokeIn([...log, said("and the build")]),
+			]).toEqual([false, undefined, true]);
+		});
+	});
+
+	// What their writing holds back for their word, as a hypha's seal
+	// and a session's own end are, stays held: nobody vouched the words,
+	// and unsure is theirs to decide. So the two readings of one log
+	// differ, each failing shut: no line of theirs where one would let
+	// something go in their name, written by them where it holds.
+	it("still count as written by the person where their writing holds something back", () => {
+		inHost(() => {
+			const log = [handedByOpen(WORDS), said(WORDS)];
+
+			expect(
+				[personWroteIn(log), spokeCarry(log)],
+				"written, and carried across a roll as written and not spoken",
+			).toEqual([true, { "person-spoke": false, "person-wrote": true }]);
+			expect(
+				personWroteIn([handed(WORDS), said(WORDS)]),
+				"a command line's words are whoever started pi's, as before",
+			).toBe(false);
+		});
+	});
+});
+
+describe("a start's first words its node was asked of", () => {
+	const WORDS = "mend the harbour";
+	const AT = Date.parse("2026-12-17T09:00:00.000Z");
+	const MARK = { surface: "ostiole", at: AT, typed: true };
+	const VOUCHED = asked({ sha: sumOf(WORDS), answer: "marked", ...MARK });
+	const WROTE = "2026-12-17T09:00:02.000Z";
+	const line = { ...said(WORDS), timestamp: WROTE };
+
+	it("keeps in the log what the node said: the sum, which answer, and the mark or a refusal's line", () => {
+		const sha = sumOf(WORDS);
+
+		expect([
+			startAskedSaid(sha, { kind: "marked", mark: MARK }),
+			startAskedSaid(sha, { kind: "unmarked" }),
+			startAskedSaid(sha, { kind: "older" }),
+			startAskedSaid(sha, { kind: "refused", why: "say  the\nsession" }),
+		]).toEqual([
+			VOUCHED.data,
+			{ sha, answer: "unmarked" },
+			{ sha, answer: "older" },
+			{ sha, answer: "refused", why: "say the session" },
+		]);
+		expect(
+			[
+				startAskedOf([asked({ sha, answer: "unmarked" })], sha),
+				startAskedOf([asked({ sha, answer: "unmarked" })], sumOf("other")),
+				startAskedOf([], sha),
+			],
+			"a log that keeps the node's word of a sum is asked of it no more",
+		).toEqual([true, false, false]);
+	});
+
+	it("are a line of the person's where the node vouched their sum as typed", () => {
+		const log = [handed(WORDS), VOUCHED, line];
+
+		expect(personSpokeIn(log, [], false), "a line of theirs").toBe(true);
+		expect(personsNewestLine(log, [], false)).toBe(WORDS);
+		expect(personLastSpoke(log, [], false), "dated as the line is").toEqual({
+			at: Date.parse(WROTE),
+		});
+	});
+
+	// A start a node makes hands a pi of its own its words in the
+	// environment, and the session reads them under its start's header.
+	it("date when the person spoke by the node's clock where the log holds them under the start's header", () => {
+		const log = [handed(), VOUCHED, said(startsOwn(WORDS))];
+
+		expect(personLastSpoke(log, [], true)).toEqual({ at: AT });
+		expect(
+			personSpokeIn(log, [], true),
+			"no line of theirs: the gate still asks its node of the start",
+		).toBe(false);
+	});
+
+	it("stay a start's where the node said none, no typing, a refusal, nothing it knows, or another sum", () => {
+		const sha = sumOf(WORDS);
+		for (const data of [
+			{ sha, answer: "unmarked" },
+			{ sha, answer: "marked", ...MARK, typed: false },
+			{ sha, answer: "refused", why: "say the session" },
+			{ sha, answer: "older" },
+			{ sha, answer: "unreached" },
+			{ sha, answer: "marked", surface: "ostiole", typed: true },
+			{ ...VOUCHED.data, sha: sumOf("other words") },
+		]) {
+			const log = [handed(WORDS), asked(data), line];
+			const why = JSON.stringify(data);
+			const vouchedAnother = data.sha !== sha;
+
+			expect(personSpokeIn(log, [], false), why).toBe(false);
+			expect(personLastSpoke(log, [], false), why).toEqual(
+				vouchedAnother ? { at: AT } : undefined,
+			);
+		}
+	});
+});
+
 describe("who is behind a session", () => {
 	it("is the person by a line of theirs, with no node asked", async () => {
-		const ask = vi.fn(async () => ASKED);
+		const ask = vi.fn(async () => THEIRS);
 
 		expect(
 			await personBehind(session(), {
@@ -206,7 +503,7 @@ describe("who is behind a session", () => {
 				args: [],
 				ask,
 			}),
-		).toEqual({ by: "line" });
+		).toEqual({ behind: { by: "line" } });
 		expect(ask).not.toHaveBeenCalled();
 	});
 
@@ -214,19 +511,19 @@ describe("who is behind a session", () => {
 		const own = await personBehind(session(), {
 			branch: [],
 			env: NODE,
-			ask: async () => ASKED,
+			ask: async () => THEIRS,
 		});
 		const cells = await personBehind(session(), {
 			branch: [],
 			env: NODE,
-			ask: async () => ({ cell: "CELL42", at: 1, from: "this machine" }),
+			ask: async () => ({
+				who: { cell: "CELL42", at: 1, from: "this machine" },
+			}),
 		});
 
-		expect(own).toEqual({ by: "start", from: "home" });
+		expect(own).toEqual({ behind: { by: "start", from: "home" } });
 		expect(cells).toEqual({
-			by: "start",
-			from: "this machine",
-			cell: "CELL42",
+			behind: { by: "start", from: "this machine", cell: "CELL42" },
 		});
 	});
 
@@ -237,46 +534,47 @@ describe("who is behind a session", () => {
 			await personBehind(session(), {
 				branch: [],
 				env: NODE,
-				ask: async () => surfaced,
+				ask: async () => ({ who: surfaced }),
 			}),
-		).toEqual({ by: "start", from: "this machine", surface: "launcher" });
+		).toEqual({
+			behind: { by: "start", from: "this machine", surface: "launcher" },
+		});
 	});
 
 	it("keeps a node's yes for the process, and asks again after anything else", async () => {
-		const answers: (PersonAsked | undefined)[] = [undefined, ASKED];
-		const ask = vi.fn(async () => answers.shift());
+		const answers: BehindSaid[] = [{ none: "nobody" }, THEIRS];
+		const ask = vi.fn(async () => answers.shift() ?? THEIRS);
 		const one = session();
 		const reads = { branch: [], env: NODE, ask };
+		const theirs = { behind: { by: "start", from: "home" } };
 
-		expect(await personBehind(one, reads)).toBeUndefined();
 		expect(await personBehind(one, reads)).toEqual({
-			by: "start",
-			from: "home",
+			none: { node: "said-none" },
 		});
-		expect(await personBehind(one, reads)).toEqual({
-			by: "start",
-			from: "home",
-		});
+		expect(await personBehind(one, reads)).toEqual(theirs);
+		expect(await personBehind(one, reads)).toEqual(theirs);
 		expect(ask).toHaveBeenCalledTimes(2);
 	});
 
 	it("is nobody where its node can't be asked, or the machine names none", async () => {
-		const fails = async (): Promise<PersonAsked> => {
+		const fails = async (): Promise<BehindSaid> => {
 			throw new Error("no node");
 		};
-		const ask = vi.fn(async () => ASKED);
+		const ask = vi.fn(async () => THEIRS);
 
 		expect(
 			await personBehind(session(), { branch: [], env: NODE, ask: fails }),
-		).toBeUndefined();
-		expect(
-			await personBehind(session(), { branch: [], env: {}, ask }),
-		).toBeUndefined();
+		).toEqual({
+			none: { node: "no-answer", why: "its node couldn't be asked, no node" },
+		});
+		expect(await personBehind(session(), { branch: [], env: {}, ask })).toEqual(
+			{ none: { node: "not-asked", why: "no-socket" } },
+		);
 		expect(ask).not.toHaveBeenCalled();
 	});
 
 	it("is nobody in a subagent, whatever its log and its node say", async () => {
-		const ask = vi.fn(async () => ASKED);
+		const ask = vi.fn(async () => THEIRS);
 
 		expect(
 			await personBehind(session(), {
@@ -285,7 +583,7 @@ describe("who is behind a session", () => {
 				args: [],
 				ask,
 			}),
-		).toBeUndefined();
+		).toEqual({ none: { node: "not-asked", why: "another's" } });
 		expect(ask).not.toHaveBeenCalled();
 	});
 });

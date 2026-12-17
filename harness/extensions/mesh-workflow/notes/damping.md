@@ -20,8 +20,7 @@ afford, so no sender and no conversation wears it out:
   since a note read mid-run costs as much reading as a turn.
   An fyi its sender put to this peer by address is handed
   over in full all the same, up to thirty in the hour, and
-  starts no turn: it wakes no peer blocked on its sender and
-  no idle orchestrator.
+  starts no turn: it wakes no peer blocked on its sender.
 - **Room:** once an hour has handed a peer 15 messages it had
   not asked for, an fyi that bears on nothing it holds is a
   glance until the hour ends. Every other limit here is on one
@@ -102,6 +101,22 @@ and under `beside` the ids of those that bear on nothing the
 cell holds; an entry `mesh-shed` names the ids cut to a glance
 for want of room.
 
+A count that only moved lays no presence. The hour under way
+is said when it tells a reader something it acts on: a cell's
+first word of a load, an hour that turned, its room run out or
+back, a bar passed or come back within. A run's end says it as
+it stands, in the record that end lays anyway. Between those,
+`now` is as last told, and a record laid for any other reason,
+a step or a footer, carries it unmoved: on 17 December `load`
+differed in 15 of 29 writes of one busy session that followed
+each other, so every copy of its record read as changed at each.
+A day read from presences can so trail a cell gone quiet by what
+it heard at rest since its last run. On 16 December a cell
+at rest laid its whole record again for each message it heard,
+and every session on its machine parsed it again: 87 of 225
+records at rest on one machine moved that way in 65 seconds.
+The log holds every mark, so a day read from the logs is whole.
+
 ### What Is Shed
 
 Once the hour has no room left, an fyi that bears on nothing
@@ -115,6 +130,14 @@ work is not helped by reading less of its own work: it has
 outgrown one cell, and its presence says so for whatever
 splits it.
 
+News that names only a repository the cell works in bears on
+nothing it holds, since every cell working there owns that
+name alike. Sent to the repository's group and no other it
+waits for no full hour: it is a glance from the first, and is
+counted as glanced, never as shed (`attention.md`). Sent to a
+group the cell joined as well, or spelled out to a long list of
+addresses, it is shed as above.
+
 ### What a Sender Is Told
 
 `mesh_send` answers an fyi with where it lands as a line: the
@@ -122,7 +145,12 @@ cells it reaches that are past what their hour takes, and, for
 one naming more than five addresses, that each takes it as
 news to a group, with what each address holds, so the sender
 names the few it is for or sends `to: need`, which reaches
-only the cell that holds what it is about. An fyi put by
+only the cell that holds what it is about. An fyi to
+repositories' groups and no other is answered with how many
+cells it reaches there, each of which reads it as one line
+unless its words bear on what that cell holds, and that the few
+whose work it changes read it whole when it is put to them by
+address; a full cell among them is not said again. An fyi put by
 address to a cell past a bar is still read whole, and its
 sender is told that the cell has been sent more this hour
 than lets it work, since only its senders can spare it that.

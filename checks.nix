@@ -404,7 +404,8 @@ let
   };
   vmTests = vmTestsOn vmHostPkgs;
 
-  # Checks for Linux alone, which a Mac neither builds nor evaluates.
+  # Checks for Linux alone. A Mac builds none of them, but its Nix evaluates
+  # them when changed-checks compares the system with the most checks.
   onLinux = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux");
   # Checks for a Mac alone, as what runs macOS's own tools through macosTools.
   onMacos = lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "aarch64-darwin");
@@ -659,14 +660,30 @@ gather {
     ./modules/fonts/checks.nix
     ./modules/fwupd/checks.nix
     ./modules/gcloud-broker/checks.nix
+    ./modules/gcp-image/checks.nix
+    ./modules/gcp-node/checks.nix
+    ./modules/gcp-node/bridge/checks.nix
+    ./modules/gcp-node/cores/checks.nix
+    ./modules/gcp-node/disks/checks.nix
+    ./modules/gcp-node/enters/checks.nix
+    ./modules/gcp-node/health/checks.nix
+    ./modules/gcp-node/kernel/checks.nix
+    ./modules/gcp-node/runs/checks.nix
+    ./modules/gcp-node/store/checks.nix
+    ./modules/gcp-node/taken/checks.nix
+    ./modules/gcp-node/ways/checks.nix
+    ./modules/gcp-node/worker/checks.nix
+    ./modules/gcp-provider/checks.nix
     ./modules/gimp/checks.nix
     ./modules/git/checks.nix
     ./modules/git-engine/checks.nix
+    ./modules/git-upkeep/checks.nix
     ./modules/github-broker/checks.nix
     ./modules/google/checks.nix
     ./modules/gtk/checks.nix
     ./modules/guide/checks.nix
     ./modules/hang-panic/checks.nix
+    ./modules/hardware-report/checks.nix
     ./modules/health/checks.nix
     ./modules/hibernate/checks.nix
     ./modules/home-manager/checks.nix
@@ -713,6 +730,7 @@ gather {
     ./modules/mycelium/empties/checks.nix
     ./modules/mycelium-built-from/checks.nix
     ./modules/mycelium-keeps-up/checks.nix
+    ./modules/mycelium-repositories/checks.nix
     ./modules/mycelium/sense-reader/checks.nix
     ./modules/name-lookups/checks.nix
     ./modules/name-service/checks.nix
@@ -747,6 +765,7 @@ gather {
     ./modules/pi/github-door/checks.nix
     ./modules/pi/harness-whole/checks.nix
     ./modules/pi/recall-reader/checks.nix
+    ./modules/pi/void-line/checks.nix
     ./modules/pi-keys/checks.nix
     ./modules/pi-packages/checks.nix
     ./modules/pineapple/checks.nix
@@ -770,6 +789,7 @@ gather {
     ./modules/rests-on-battery/checks.nix
     ./modules/rhythm/checks.nix
     ./modules/ripgrep/checks.nix
+    ./modules/rtk/checks.nix
     ./modules/sccache/checks.nix
     ./modules/screen-text/checks.nix
     ./modules/sd-switch/checks.nix
@@ -804,6 +824,8 @@ gather {
     ./modules/to-do/checks.nix
     ./modules/touchpad/checks.nix
     ./modules/treefmt/checks.nix
+    ./modules/trial/checks.nix
+    ./modules/try-lines/checks.nix
     ./modules/tuple/checks.nix
     ./modules/udp/checks.nix
     ./modules/unlisted/checks.nix

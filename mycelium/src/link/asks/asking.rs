@@ -7,9 +7,11 @@ use crate::lend::Lent;
 use crate::link::asks::arrangements;
 use crate::link::asks::biddings::{self, FromEnd};
 use crate::link::asks::older;
+use crate::link::asks::regrows;
 use crate::link::asks::running::knows_no_run;
 use crate::link::asks::senses::Senses;
 use crate::link::runs::RunSaid;
+use crate::link::stands::sessions_here;
 use crate::link::starts::{Ask, Asked, Asking, Starting};
 use crate::link::tally::Counted;
 use crate::link::{
@@ -43,7 +45,9 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// What `machine` hands this one, as `handed` says it last, goes to the
 /// node the way its asks come: over the node's socket from the node's own
 /// process, for a link it keeps, and over the connection carrying its
-/// asks, for one `machine` dialled. The node takes it from nowhere else.
+/// asks, for one `machine` dialled, where each move of its machine the
+/// node writes comes back to wake this end
+/// ([`carried::moved`]). The node takes it from nowhere else.
 /// Each bidding `machine` tells goes to the node over its socket
 /// either way ([`biddings::to_node`]): from the node's own process
 /// for a link it keeps, and from this end's for one `machine`
@@ -98,7 +102,7 @@ pub(in crate::link) async fn asked_of(
             let bidding = biddings::to_node(starting.node.clone(), machine, handed.biddings);
             let arranging =
                 arrangements::to_node(starting.node.clone(), machine, handed.arrangements);
-            let handed = (handed.hands, twice);
+            let handed = (handed.hands, twice, handed.woke);
             let (asked, carrying, taken) =
                 carried::from_node(starting.node.clone(), (machine, copies), handed);
             match tokio::time::timeout(ASKS_TAKEN_WITHIN, taken).await {
@@ -220,13 +224,16 @@ impl<S: Store> End<S> {
     /// name it says. Each is held by its own rule: a quest by what
     /// proved the link, and how a take went by what held the far end
     /// to its name before it said one
-    /// ([`Self::takes_no_word_because`]).
+    /// ([`Self::takes_no_word_because`]). A steer a page asked is
+    /// held by another: it goes to no end that reads no surface
+    /// ([`super::steered::stays_because`]).
     fn asked_of_no_end_because(&self, asked: &Asked) -> Option<String> {
         match asked {
             Asked::Hypha { .. } | Asked::Chemosense(_) => {
                 sends_a_quest(self.homed.here, self.proved()).refusal(&self.here, &self.other)
             }
             Asked::Stood => self.takes_no_word_because(),
+            Asked::Steer(steer) => super::steered::stays_because(steer, &self.said, &self.other),
             Asked::Carry {
                 quest, to, back, ..
             } => self.asks_no_carry_back(quest, to, back),
@@ -243,6 +250,19 @@ impl<S: Store> End<S> {
             ask: id,
             start: Box::new(start),
             within: until.map(Ask::left),
+        }
+    }
+
+    /// The frame that asks the other machine, as ask `id`, to hand
+    /// `steer` on, saying as its surface the word that named where
+    /// the node checked it.
+    fn asks_steer(id: u64, mut steer: crate::steer::Steer) -> Frame {
+        Frame::Steer {
+            ask: id,
+            surface: steer.asked_afar(),
+            address: steer.address,
+            steer: Value::Object(steer.body),
+            checked: steer.checked,
         }
     }
 
@@ -304,20 +324,18 @@ impl<S: Store> End<S> {
         self.asks.insert(id, ask.answer);
         let frame = match ask.asked {
             Asked::Start(start) | Asked::Reopen(start) => Self::asks_start(id, start, ask.until),
-            Asked::Steer(steer) => Frame::Steer {
-                ask: id,
-                address: steer.address,
-                steer: Value::Object(steer.body),
-                checked: steer.checked,
-            },
+            Asked::Steer(steer) => Self::asks_steer(id, steer),
             Asked::Update => Frame::Update { ask: id },
             Asked::Stood => Frame::Stood { ask: id },
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
             Asked::Stops(act) => Frame::Stops { ask: id, act },
             Asked::StartsOf(act) => Frame::StartsOf { ask: id, act },
             Asked::Unbegun { session, held } => unbegun::asks(id, session, held),
+            Asked::Regrow { session, by, asker } => regrows::asks(id, session, by, asker),
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },
             Asked::Stands { sessions } => stands::asks(id, sessions),
+            Asked::Uses { sessions } => crate::link::asks::uses::asks(id, sessions),
+            Asked::Sessions => sessions_here::asks(id),
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry {

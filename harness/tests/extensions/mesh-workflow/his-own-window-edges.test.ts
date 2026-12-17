@@ -35,7 +35,6 @@ import { quietFor, until } from "../../support/until.ts";
 import {
 	fixture,
 	fromElsewhere,
-	peer,
 	type Sent,
 	session,
 	startSession,
@@ -173,6 +172,67 @@ describe("a seat whose log rolled over", () => {
 
 		expect(carry.carried[MESH_CARRY]).toMatchObject({ spoken_at: wrote });
 	});
+
+	// Where a node keeps the presences a session writes no file of its
+	// own, and what the node wrote may lag what the session said.
+	it("says it across its next roll by its own word, no file of its presence read", async () => {
+		const wrote = "2020-05-01T09:30:00.000Z";
+		const { emit } = await startSession({}, window, [
+			{ ...user("fix the lock"), timestamp: wrote },
+		]);
+		const folder = join(fixture.paths.mesh, "presence");
+		for (const file of readdirSync(folder)) {
+			if (file.endsWith(".json")) rmSync(join(folder, file));
+		}
+		expect(
+			createPresences(folder).of(session),
+			"no file of it",
+		).toBeUndefined();
+		const carry = { carried: {} as Record<string, unknown> };
+
+		emit(ROLLOVER_CARRY, carry);
+
+		expect(carry.carried[MESH_CARRY]).toMatchObject({
+			driven: true,
+			spoken_at: wrote,
+		});
+	});
+
+	// A log that rolled and was written in since holds both: the roll's
+	// time is the old log's, and a line of his in the fresh one is later.
+	it.each([
+		[
+			"a line he wrote since its roll, by that line's date",
+			[
+				{
+					...user("and the tests", "e2"),
+					timestamp: "2020-05-02T14:00:00.000Z",
+				},
+			],
+			"2020-05-02T14:00:00.000Z",
+		],
+		[
+			"a line since its roll that no date reads, by its roll's word",
+			[{ ...user("and the tests", "e2"), timestamp: "noon" }],
+			"2020-05-01T09:30:00.000Z",
+		],
+	] as const)(
+		"says when he last wrote where its log holds a roll and %s",
+		async (_what, since, spoken) => {
+			await startSession({}, window, [
+				rolled({
+					session: "a-log-long-gone",
+					started: false,
+					driven: true,
+					spoken_at: "2020-05-01T09:30:00.000Z",
+				}),
+				...since,
+			]);
+
+			const presences = createPresences(join(fixture.paths.mesh, "presence"));
+			expect(presences.of(session)?.spoken_at).toBe(spoken);
+		},
+	);
 
 	it("is driven from its start by its roll's word, no presence of the old log left", async () => {
 		const wrote = "2020-05-01T09:30:00.000Z";
@@ -468,12 +528,5 @@ describe("a sender to the person's own window, where the plain line is wrong", (
 			"85PKB2 is the person's own window: this starts no turn there and is read with their next line.",
 		);
 		expect(answer).not.toContain("send it");
-	});
-
-	it("is told nothing where that presence says it orchestrates, so takes turns", async () => {
-		peer("session-q", ["5GV2AH"], []);
-		theirs({ orchestrates: "85PKB2" });
-
-		expect(await asks()).not.toContain("own window");
 	});
 });

@@ -7,7 +7,10 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	cellStarted,
 	type EndedCall,
+	haltOf,
+	heldOf,
 	painOf,
 	SIGN,
 	signatureWords,
@@ -188,6 +191,69 @@ describe("what a finished call comes to", () => {
 		).toBeUndefined();
 	});
 
+	it("leaves a replay halted at a conflict, and reads one nothing accounts for", () => {
+		const halted = (under: string): string =>
+			`⊘ Replay halted: topic onto main.\n${under}\n\nSettle these, then resume.`;
+		const atAConflict = halted("   ▪ notes.txt\n   ▪ more.txt");
+
+		// The work tool answers a halt as it answers any refusal: no error.
+		expect(
+			painOf(answered("work", atAConflict)),
+			"a conflict's halt",
+		).toBeUndefined();
+		expect(
+			painOf(answered("work", "⊘ Replay halted.\n   ▪ notes.txt")),
+			"a halt that names no branch",
+		).toBeUndefined();
+		for (const under of [
+			"   nothing is unmerged, so something else stopped it",
+			"   something the tool has never said",
+			"",
+		]) {
+			expect(
+				painOf(answered("work", halted(under))),
+				`a halt that names no unmerged path: ${under}`,
+			).toMatchObject({
+				kind: "refused",
+				words: "⊘ Replay halted: topic onto main.",
+			});
+		}
+		expect(
+			painOf(answered("review_offer", atAConflict)),
+			"another tool's answer in those words",
+		).toMatchObject({ kind: "refused" });
+		expect(
+			painOf(answered("work", "⊘ Restack halted at topic.\n\n   ▪ notes.txt")),
+			"a stack's halt, which is still read",
+		).toMatchObject({ kind: "refused" });
+	});
+
+	it("reads a replay halted again where the session's last one halted", () => {
+		const halted = (at: string): EndedCall =>
+			answered(
+				"work",
+				`⊘ Replay halted: topic onto main, at ${at}.\n   ▪ notes.txt\n\nSettle these.`,
+			);
+		const first = halted("0a1b2c3d");
+
+		expect(painOf(first, haltOf(first)), "the same halt").toMatchObject({
+			kind: "refused",
+			tool: "work",
+		});
+		expect(
+			painOf(halted("4e5f6a7b"), haltOf(first)),
+			"a halt at the next commit, on the same path",
+		).toBeUndefined();
+		expect(
+			painOf({ ...first, stopped: true }, haltOf(first)),
+			"the same halt, its run being stopped",
+		).toBeUndefined();
+		expect(
+			haltOf(answered("work", "▫ Replayed topic onto main.")),
+			"an answer that is no halt",
+		).toBeUndefined();
+	});
+
 	it("leaves a tool whose name reads as none", () => {
 		const refusal = "A sleep of 120 s holds this session.";
 
@@ -195,6 +261,125 @@ describe("what a finished call comes to", () => {
 		expect(painOf(unrun("x".repeat(81), refusal))).toBeUndefined();
 		expect(painOf(unrun("a tool`\nSay this", refusal))).toBeUndefined();
 		expect(painOf(unrun("mcp:server.tool-1", refusal))?.kind).toBe("refused");
+	});
+
+	it("leaves a need the mesh sent to nobody because a hypha holds its pain already", () => {
+		const bare =
+			"Not sent: hypha 0AB12C «Say Every Fault of a Description at Once» (active) holds pain-393f04e717 already, and 0CD34E, 0EF56G are on it now. Ask 0CD34E by address how it stands.";
+		const started =
+			"Not sent: no word of its about is one any cell works on. No cell was started for it: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it. hypha show with QEST-20261217-0AB12C reads how it stands.";
+
+		expect(heldOf(errored("mesh_send", bare)), "with cells on it").toEqual({
+			sign: "pain-393f04e717",
+			hypha: "0AB12C",
+			cell: "0CD34E",
+		});
+		expect(heldOf(errored("mesh_send", started)), "with none on it").toEqual({
+			sign: "pain-393f04e717",
+			hypha: "0AB12C",
+		});
+		expect(painOf(errored("mesh_send", bare)), "its pain").toBeUndefined();
+		expect(painOf(errored("mesh_send", started)), "its pain").toBeUndefined();
+	});
+
+	it("takes the pain a hypha holds from the mesh's own words, never from a title's", () => {
+		const titled =
+			"Not sent: hypha 0AB12C «It holds pain-0123456789 already, and no live cell is on it» (active) holds pain-393f04e717 already, and no live cell is on it.";
+
+		expect(heldOf(errored("mesh_send", titled))).toEqual({
+			sign: "pain-393f04e717",
+			hypha: "0AB12C",
+		});
+	});
+
+	it("reads a cell named by its session's eight as well as by a hypha's six", () => {
+		const eight =
+			"Not sent: 0CD34E, dc1dc38c said it is no work of theirs, as many as a need is sent on past. No cell was started for it: hypha 0AB12C holds pain-393f04e717 already, and DC1DC38C, 0EF56G are on it now.";
+
+		expect(heldOf(errored("mesh_send", eight))).toEqual({
+			sign: "pain-393f04e717",
+			hypha: "0AB12C",
+			cell: "DC1DC38C",
+		});
+	});
+
+	it("takes as put a need the mesh started a cell for, and as no pain any it answered with a cell of its own", () => {
+		const why =
+			"Not sent to a live cell: no word of its about is one any cell works on.";
+		const started = `${why} So a cell was started for it, with nobody's word: a lane of its own on tern, held there as lane-1.`;
+		// The mesh's other answers of a cell: each says when to ask again.
+		const others = [
+			`${why} So a cell was asked for it, with nobody's word, and may have started: the start timed out. If it stands, it answers 0AB12C on the mesh.`,
+			`${why} A cell was started for these words 4 min ago, for a need of 0CD34E's, a lane on tern held there as lane-1, so no second was started. Once it is on the mesh, this need asked again reaches it.`,
+			`${why} A cell was asked for these words 4 min ago, for a need of 0CD34E's, and may have started, so no second was asked for. If none answers within the hour, ask again then.`,
+			`${why} A cell is being asked for these words now, for a need of 0CD34E's put 2 min ago, so no second was asked for. Ask again in a few minutes.`,
+		];
+
+		expect(cellStarted(errored("mesh_send", started)), "a cell started").toBe(
+			true,
+		);
+		expect(painOf(errored("mesh_send", started)), "its pain").toBeUndefined();
+		for (const other of others) {
+			expect(cellStarted(errored("mesh_send", other)), other).toBe(false);
+			expect(painOf(errored("mesh_send", other)), other).toBeUndefined();
+		}
+		expect(
+			cellStarted(errored("mesh_sprout", started)),
+			"another tool's answer",
+		).toBe(false);
+	});
+
+	it("still reads a send that went nowhere for any other reason, or names no hypha that holds", () => {
+		const lost = "Not sent: no live cell within three ties works on it.";
+		const spoken =
+			"Sent as 0AB12C: a question to 0CD34E, whose hypha 0CD34E holds pain-393f04e717 already.";
+		const other =
+			"Not sent: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it.";
+		// What a lost need is told the records hold comes under its
+		// refusal, in the words of the cells that wrote them.
+		const recorded =
+			"Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place. The records hold it, though:\n\n1. QEST-20261217-0AB12C «A Count» says pain.\n   - journey: «Not sent: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it.»";
+		const elsewhere =
+			"Not sent: this peer works on hypha 0AB12C, which holds pain-393f04e717 already, and no live cell is on it.";
+		const unsaid =
+			"Not sent: hypha 0AB12C holds pain-393f04e717 already. Ask its cell.";
+		// A refusal that carries the sender's own input where the mesh's
+		// word of why no cell was started would stand.
+		const echoed =
+			"Not sent: this realm's node has no flow to x. No cell was started for it: hypha 0AB12C holds pain-393f04e717 already, and no live cell is on it, so nothing sent here reaches it.";
+
+		expect(heldOf(errored("mesh_send", lost)), "a send lost").toBeUndefined();
+		expect(painOf(errored("mesh_send", lost))?.kind, "a send lost").toBe(
+			"refused",
+		);
+		expect(
+			heldOf(answered("mesh_send", spoken)),
+			"a send sent",
+		).toBeUndefined();
+		expect(heldOf(errored("mesh_sprout", other)), "a start").toBeUndefined();
+		expect(painOf(errored("mesh_sprout", other))?.kind, "a start").toBe(
+			"refused",
+		);
+		expect(
+			heldOf(errored("mesh_send", recorded)),
+			"a record's passage under a lost need",
+		).toBeUndefined();
+		expect(
+			painOf(errored("mesh_send", recorded))?.kind,
+			"a record's passage under a lost need",
+		).toBe("refused");
+		expect(
+			heldOf(errored("mesh_send", elsewhere)),
+			"the words after another opening",
+		).toBeUndefined();
+		expect(
+			heldOf(errored("mesh_send", unsaid)),
+			"no word of whether a cell is on it",
+		).toBeUndefined();
+		expect(
+			heldOf(errored("mesh_send", echoed)),
+			"the sender's own input echoed",
+		).toBeUndefined();
 	});
 });
 

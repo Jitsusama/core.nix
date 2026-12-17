@@ -233,11 +233,32 @@ describe("an entry said lean", () => {
 						type: "toolCall",
 						id: "call-1",
 						name: "bash",
-						arguments: { command: "z".repeat(1024) },
+						arguments: { command: "z".repeat(1024), timeout: 30 },
 					},
 				],
 				stopReason: "toolUse",
 			},
+		});
+	});
+
+	// A number, a yes or no and a nothing are a few bytes each, and
+	// most calls are given one: left out, most calls read as short.
+	it("keeps of a call each thing given that is a number, a yes or no or nothing, and none that is a list", () => {
+		const plain = { path: "a.rs", offset: 0, limit: null, far: true, by: 1.5 };
+		const call = { type: "toolCall", id: "call-1", name: "read" };
+		const given = { ...plain, paths: ["a.rs"], within: { from: 1 } };
+		const lean = leanEntry({
+			type: "message",
+			id: "e3",
+			message: {
+				role: "assistant",
+				content: [{ ...call, arguments: given }],
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "assistant",
+			content: [{ ...call, arguments: plain }],
 		});
 	});
 
@@ -368,7 +389,7 @@ describe("an entry said lean", () => {
 			id: "e5",
 			parentId: "e4",
 			customType: "a-note",
-			display: true,
+			display: false,
 			details: { more: 1 },
 			content: `${"x".repeat(1023)}é and more`,
 		});
@@ -377,9 +398,26 @@ describe("an entry said lean", () => {
 			type: "custom_message",
 			id: "e5",
 			parentId: "e4",
-			display: true,
+			display: false,
 			content: "x".repeat(1023),
 		});
+	});
+
+	// Peers' messages can come as one note, and a page rows each.
+	it("keeps a note that is shown whole, past a start, to its own bound", () => {
+		const second = "Mesh message [2b] (fyi) from TERN42:\n\nIt waits.";
+		const content = `${"a".repeat(1500)}\n\n${second}`;
+		const note = (display: boolean, content: string) =>
+			leanEntry({ type: "custom_message", id: "e5", display, content });
+		const said = (entry: Record<string, unknown>) =>
+			[entry.content, entry.leanWhole] as const;
+
+		expect(said(note(true, content))).toEqual([content, true]);
+		expect(said(note(false, content))).toEqual(["a".repeat(1024), undefined]);
+		expect(said(note(true, `${"x".repeat(65_535)}é and more`))).toEqual([
+			"x".repeat(65_535),
+			undefined,
+		]);
 	});
 
 	it("keeps of a note its start and whether it is shown, from parts too", () => {
@@ -650,6 +688,9 @@ describe("an entry said lean says whether a page's reader holds all of it", () =
 				],
 			}),
 			"a call given words that each fit": called({ command: most }),
+			"a call given a number, a yes or no and nothing beside its words": called(
+				{ command: "ls", timeout: 30, background: false, cwd: null },
+			),
 			"a call given nothing": called(undefined),
 			"a call given null": called(null),
 			"a picture given with no kind": message({
@@ -696,7 +737,11 @@ describe("an entry said lean says whether a page's reader holds all of it", () =
 			"a call given a character the bound falls within": called({
 				command: `${"x".repeat(1023)}é`,
 			}),
-			"a call given what is no string": called({ command: "ls", timeout: 30 }),
+			"a call given a list": called({ command: "ls", paths: ["a.rs"] }),
+			"a call given names within a name": called({
+				command: "ls",
+				env: { A: "b" },
+			}),
 			"a call given no list of names": called("ls"),
 			"a call that passed and printed": answer(false, [
 				{ type: "text", text: "ok" },
@@ -717,7 +762,7 @@ describe("an entry said lean says whether a page's reader holds all of it", () =
 				role: "bashExecution",
 				command: `${most}x`,
 			}),
-			"a note too long": note(`${most}x`),
+			"a note too long": note("x".repeat(65_537)),
 			"a note given with a picture": note([
 				{ type: "text", text: "Look" },
 				picture("image/png"),

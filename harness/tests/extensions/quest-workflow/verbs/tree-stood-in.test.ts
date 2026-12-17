@@ -201,7 +201,7 @@ function roster(key: string, folder: string): string {
 
 /** How an answer opens where something stands in the tree. */
 const STANDS =
-	"this machine says something else stands within it, whoever's quest it is: ";
+	"this machine says something else stands within it, whoever's hypha it is: ";
 
 /** How an answer opens where the machine couldn't be read. */
 const UNSAID = "this machine couldn't say who else stands within it: ";
@@ -642,7 +642,7 @@ describe("a machine that can't be read whole", () => {
 	])(
 		"says so, as no live session and never nobody, where %s",
 		async (_, scene, why) => {
-			expect(await elseStoodIn(tree, machine(scene()))).toEqual({
+			expect(await elseStoodIn(tree, machine(scene()))).toMatchObject({
 				why: `${UNSAID}${why()}`,
 				live: false,
 			});
@@ -776,6 +776,19 @@ describe("a machine that can't be read whole", () => {
 
 		expect((await elseStoodIn(tree, reads))?.why).toContain(
 			`${STANDS}session sess-cell`,
+		);
+	});
+
+	it("marks processes it can't read at all as unseen, and no read that failed", async () => {
+		const apart = { links: { "/proc/self/ns/pid": "pid:[4026532000]" } };
+		const failed = { links: { "/proc/4242/cwd": failing("EMFILE") } };
+
+		expect(await elseStoodIn(tree, machine(apart))).toMatchObject({
+			live: false,
+			unseen: true,
+		});
+		expect(await elseStoodIn(tree, machine(failed))).not.toHaveProperty(
+			"unseen",
 		);
 	});
 });

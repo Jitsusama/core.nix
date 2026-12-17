@@ -31,9 +31,9 @@
 //! session's cell brings, its ties, is [`cell`]'s to say, and the start
 //! it arrives by is `arrival`'s to make. What a carry says of the
 //! sessions that hadn't carried when its patience ended is `late`'s,
-//! and how it waits for each start to run there is `answer`'s. Who
-//! asks a carry, and the steer a session is told for each, is
-//! `asked`'s.
+//! and how it waits for each start to run there is `answer`'s, as the
+//! send of a scratch's parts it asks of its node is `parts`'s. Who asks
+//! a carry, and the steer a session is told for each, is `asked`'s.
 
 mod answer;
 mod arrival;
@@ -46,6 +46,7 @@ pub mod ground;
 pub mod kept;
 mod late;
 pub mod ordered;
+mod parts;
 pub(crate) mod refusal;
 pub mod secrets;
 pub mod settle;
@@ -62,9 +63,8 @@ use serde_json::{Value, json};
 
 pub use self::answer::Arriving;
 pub(crate) use self::answer::HOLD_RUNS;
-use self::answer::answered;
 pub(crate) use self::arrival::arriving;
-pub use self::asked::Asked;
+pub use self::asked::{Asked, Standing, by_no_order};
 pub use self::ground::Lent;
 use self::late::{dated_before, not_in_time};
 pub use self::telling::{Moved, ended_said, orchestrator_said, starter_said};
@@ -73,7 +73,7 @@ use crate::placement::Need;
 use crate::record::{Session, State};
 pub use crate::share::crossing::Uncrossed;
 use crate::timings::{Clock, Took, millis};
-use crate::wire::{Start, Started, Taking};
+use crate::wire::{BulkPart, Start, Started, Taking};
 
 /// The program the harness carries with and arrives with.
 pub const PI_CARRY: &str = "pi-carry";
@@ -614,6 +614,27 @@ pub trait Hands {
     /// ([`Self::done_owed`]) lacks that machine's word alone. Not
     /// so where that can't be told.
     fn done_stands(&mut self, quest: &str, done: &[Done]) -> bool;
+    /// How many scratch parts the done file of `session` here names,
+    /// which only the bulk road carries ([`Self::bulk_send`]): none
+    /// where it names none, or can't be read.
+    fn parts_named(&mut self, session: &str) -> usize;
+    /// Asks this machine's node to send `to` the scratch parts of
+    /// `session` by the bulk road, and says how many parts the node
+    /// read of the session's done file, each of which it then sends.
+    ///
+    /// # Errors
+    ///
+    /// The words the node takes no send in, or why it gave none.
+    fn bulk_send(&mut self, quest: &str, session: &str, to: &str) -> Result<usize, String>;
+    /// How each part of a send asked ([`Self::bulk_send`]) fares, in
+    /// the order the done file names them: a part `landed` with the
+    /// sum `to` hashed of it whole, or `refused` in words.
+    ///
+    /// # Errors
+    ///
+    /// The node's words where it holds no such send.
+    fn bulk_fared(&mut self, quest: &str, session: &str, to: &str)
+    -> Result<Vec<BulkPart>, String>;
     /// Says `line` as a log line of the process that carries too,
     /// the node's where the node carries, where these hands say any.
     fn note(&mut self, _line: &str) {}
@@ -1130,7 +1151,7 @@ fn pushed_said(quest: &str, done: &[Done]) -> String {
     let rest = if its_own == 0 {
         ""
     } else {
-        ", and the quest's own work,"
+        ", and the hypha's own work,"
     };
     format!("{count}{rest} carried into the handover")
 }
@@ -1218,38 +1239,8 @@ fn rest<F: FnMut(&Value)>(
         );
     }
 
-    said.line(
-        Step::Answer,
-        Stood::Doing,
-        format!("waiting for each session started on {to} to run there"),
-    );
-    // A close that waited out a long turn leaves the starts there no
-    // less to do, so they get a wait of their own.
-    hands.wait_afresh();
     let watched = first.then_some((done.as_slice(), sessions));
-    let seen = (arrived.as_slice(), watched);
-    let answering = answered(hands, (quest, here, to), seen, &mut |waiting| {
-        said.line(Step::Answer, Stood::Doing, waiting);
-    });
-    let parks = said.or_failed(Step::Answer, answering)?;
-    if arrived.is_empty() {
-        said.line(
-            Step::Answer,
-            Stood::Skipped,
-            format!("no session started on {to}"),
-        );
-    } else {
-        let running = plural(arrived.len() - parks, "session");
-        said.line(
-            Step::Answer,
-            Stood::Done,
-            if parks == 0 {
-                format!("{running} running on {to}")
-            } else {
-                format!("{running} running on {to}, {parks} parked there")
-            },
-        );
-    }
+    answer::step(hands, (quest, here, to), (&arrived, watched), said)?;
     Ok(arrived)
 }
 
@@ -1389,7 +1380,7 @@ fn shared_there<F: FnMut(&Value)>(
         let unsaid = format!(
             "{quest} is shared with {to}, but {why}, so no session was started on {to}; \
              each waits in {here}'s handover{gift}. Carry again, which gives {to} the \
-             quest to write again and goes on from what it holds by then"
+             hypha to write again and goes on from what it holds by then"
         );
         said.or_failed(Step::Share, Err::<(), _>(unsaid))?;
     }
@@ -1558,7 +1549,7 @@ fn of_id<'a>(sessions: &'a [Session], id: &str) -> Option<&'a Session> {
 fn named(ids: &[String], quest: &str, sessions: &[Session]) -> String {
     let name = |id: &String| {
         if id == quest {
-            "the quest's own work".to_owned()
+            "the hypha's own work".to_owned()
         } else {
             of_id(sessions, id).map_or_else(|| id.clone(), |one| one.address.clone())
         }
@@ -1960,7 +1951,7 @@ fn find(
         Asked::Ordered(_) if !sessions.is_empty() => {
             let quests = hands.quests().map_err(|why| {
                 format!(
-                    "which quest's record holds each of {quest}'s sessions can't be told: {why}"
+                    "which hypha's record holds each of {quest}'s sessions can't be told: {why}"
                 )
             })?;
             sessions.into_iter().partition(|session| {
@@ -2209,7 +2200,7 @@ fn none_lost(
     Err(format!(
         "{}: the carry stops rather than be said whole without them, and what else \
          was carried waits in the handover; a person's carry taken again goes on \
-         without a session that has ended on {here}, and stops so again while the quest's \
+         without a session that has ended on {here}, and stops so again while the hypha's \
          own done file starts nothing",
         lost.join("; ")
     ))
@@ -2314,47 +2305,6 @@ fn closed(hands: &mut impl Hands, here: &str, sessions: &[Session]) -> Result<()
     }
 }
 
-/// The script a session's start on its new machine runs, as [`arriving`]
-/// says: the quest's `own` trees' arriving alone, or a session's taken up
-/// after; one an orchestrator `ordered` saying who and why.
-fn arrival_script(own: bool, ordered: bool) -> String {
-    let arrive = if ordered {
-        // Each joined to its value, so a reason opening with a dash
-        // isn't read as an option of pi-carry's.
-        r#"pi-carry arrive "$1" --from "$2" --session "$3" --by="$5" --why="$6""#
-    } else {
-        r#"pi-carry arrive "$1" --from "$2" --session "$3""#
-    };
-    // The harness alone knows which trees came and where a quest's
-    // scratch is, so it says the folder: the session's own where a tree
-    // it brought holds it, else its quest's scratch, never a folder of
-    // the person's that no tree brought. That folder is entered as it
-    // stands, never made here. A session taken up again loads its quest
-    // only when told, as the shell's starts tell it, so pi is told which.
-    // It starts in the fence it ran in, as its done file says it, since
-    // the node's own environment names none: a move never loosens a
-    // session. Where the node started it in a fence of its own, the
-    // tighter of the two holds, so a done file never loosens the fence
-    // the node placed it in. One whose fence can't be told, as from a
-    // harness that can't say it, doesn't start, rather than start
-    // looser; one whose done file names none, from an older harness,
-    // starts as the node started it.
-    if own {
-        arrive.to_owned()
-    } else {
-        [
-            arrive,
-            r#" || exit; folder=$(pi-carry where "$1" --from "$2" --session "$3") || exit; "#,
-            r#"fence=$(pi-carry fence "$1" --from "$2" --session "$3") || exit; "#,
-            r#"case "${PI_SANDBOX-}" in strict) ;; "#,
-            r#"fence) if [ "$fence" = strict ]; then export PI_SANDBOX=strict; fi ;; "#,
-            r#"*) if [ -n "$fence" ]; then export PI_SANDBOX="$fence"; fi ;; esac; "#,
-            r#"cd "$folder" && QUEST_WORKFLOW_AUTOLOAD_ID="$1" exec pi --session "$3" -- "$4""#,
-        ]
-        .concat()
-    }
-}
-
 /// A session's arrival, as a start's command says it: the quest it was
 /// carried in, the machine it left, as its done file's folder is named,
 /// and its session.
@@ -2417,7 +2367,7 @@ pub(crate) fn ordered_arrival(command: &[String]) -> Option<OrderedArrival<'_>> 
     let exact = sh == "sh"
         && c == "-c"
         && name == PI_CARRY
-        && *script == arrival_script(session == quest, true)
+        && *script == arrival::arrival_script(session == quest, true)
         && *told == carry_on(from);
     exact.then_some(OrderedArrival {
         arrives: Arrives {
@@ -2450,7 +2400,7 @@ pub(crate) fn unordered_arrival(command: &[String]) -> Option<Arrives<'_>> {
     let exact = sh == "sh"
         && c == "-c"
         && name == PI_CARRY
-        && *script == arrival_script(session == quest, false)
+        && *script == arrival::arrival_script(session == quest, false)
         && *told == carry_on(from);
     exact.then_some(Arrives {
         quest,
@@ -2545,7 +2495,7 @@ pub(crate) fn sibling_arrival<'a>(
         sized && !word.starts_with('-') && word.chars().all(lettered)
     };
     if !an_id(arrives.quest) || !an_id(arrives.session) {
-        return Err("its quest or its session isn't an id's letters, 64 at most".to_owned());
+        return Err("its hypha or its session isn't an id's letters, 64 at most".to_owned());
     }
     if arrives.from != from {
         return Err(format!(
@@ -2876,7 +2826,7 @@ mod tests {
     use crate::placement::Need;
     use crate::record::{Session, State};
     use crate::timings::{Clock, Took};
-    use crate::wire::{Start, Started, Taking};
+    use crate::wire::{BulkPart, Start, Started, Taking};
 
     mod arrival_ended;
     mod arrival_runs;
@@ -2887,6 +2837,7 @@ mod tests {
     mod handed;
     mod held_elsewhere;
     mod node_stopped;
+    mod parts_sent;
     mod refused_later;
     mod steps_said;
     mod told;
@@ -2978,6 +2929,8 @@ mod tests {
         done_owed: Vec<Vec<String>>,
         /// What the carry said as a log line too.
         noted: Vec<String>,
+        /// Its sessions' scratch parts, and each send asked of them.
+        parts: parts_sent::Parts,
         /// Why what the machine it goes to holds can't be told, where
         /// it can't: as a ledger that can't be read.
         done_untold: Option<String>,
@@ -3663,6 +3616,16 @@ mod tests {
         fn done_stands(&mut self, _quest: &str, _done: &[Done]) -> bool {
             true
         }
+        fn parts_named(&mut self, session: &str) -> usize {
+            self.parts.named(session)
+        }
+        fn bulk_send(&mut self, _: &str, session: &str, _: &str) -> Result<usize, String> {
+            let held = self.done_owed.first().is_none_or(Vec::is_empty);
+            self.parts.send(session, held)
+        }
+        fn bulk_fared(&mut self, _: &str, of: &str, _: &str) -> Result<Vec<BulkPart>, String> {
+            self.parts.fared(of)
+        }
         fn note(&mut self, line: &str) {
             self.noted.push(line.to_owned());
         }
@@ -4108,7 +4071,7 @@ mod tests {
             "one an orchestrator ordered says who and why"
         );
         let reworded = "its command isn't word for word a carried session's arrival";
-        let unlettered = "its quest or its session isn't an id's letters, 64 at most";
+        let unlettered = "its hypha or its session isn't an id's letters, 64 at most";
         let mut longest = siblings("s1", None);
         longest.command[6] = "s".repeat(64);
         assert_eq!(asked_of_skiff(&longest), Ok(("s".repeat(64), None)));
@@ -6061,7 +6024,7 @@ mod tests {
             (false, "1 session carried into the handover"),
             (
                 true,
-                "1 session, and the quest's own work, carried into the handover",
+                "1 session, and the hypha's own work, carried into the handover",
             ),
         ] {
             let mut realm = realm();
@@ -6967,7 +6930,7 @@ mod tests {
     fn a_carry_by_the_person_never_asks_which_quest_holds_a_session() {
         let mut person = Realm {
             unheld: ["s-naps02"].map(str::to_owned).into(),
-            unsaid_quests: Some("the node serves no quests' record".to_owned()),
+            unsaid_quests: Some("the node serves no list of hyphae".to_owned()),
             ..realm()
         };
         let (done, lines) = carried(&mut person, "tern");
@@ -6978,7 +6941,7 @@ mod tests {
 
         let mut unsaid = Realm {
             by: Some("WCJQSG".to_owned()),
-            unsaid_quests: Some("the node serves no quests' record".to_owned()),
+            unsaid_quests: Some("the node serves no list of hyphae".to_owned()),
             ..realm()
         };
         let (done, lines) = ordered(&mut unsaid);
@@ -6986,8 +6949,8 @@ mod tests {
             (done, last_said(&lines).as_str()),
             (
                 Err(Failed { step: Step::Find }),
-                "which quest's record holds each of QEST-20261107-HARBOR's sessions can't be \
-                 told: the node serves no quests' record"
+                "which hypha's record holds each of QEST-20261107-HARBOR's sessions can't be \
+                 told: the node serves no list of hyphae"
             ),
             "an ordered carry that can't tell is refused before telling any"
         );
@@ -7163,7 +7126,7 @@ mod tests {
     const STOPS: &str = "the carry stops rather than be said whole without them, and what \
                          else was carried waits in the handover; a person's carry taken \
                          again goes on without a session that has ended on skiff, and stops \
-                         so again while the quest's own done file starts nothing";
+                         so again while the hypha's own done file starts nothing";
 
     /// How many done files a carry of HARBOR from skiff to tern gathers
     /// in `realm`, having told the sessions at `addresses`, or why it
@@ -7580,7 +7543,7 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains(&format!(
-                "tern hasn't said it holds the done file of the quest's own work, NAPS02 \
+                "tern hasn't said it holds the done file of the hypha's own work, NAPS02 \
                  as it stands on skiff, so its arrival on tern may have nothing whole to begin \
                  from; {back}"
             )),
@@ -7592,7 +7555,7 @@ mod tests {
         let (done, lines) = carried(&mut untold, "tern");
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         let unheld = format!(
-            "whether tern holds the done file of NAPS02, the quest's own work can't be \
+            "whether tern holds the done file of NAPS02, the hypha's own work can't be \
              told (its ledger can't be read: denied), so its arrival on tern may have \
              nothing whole to begin from; {back}"
         );

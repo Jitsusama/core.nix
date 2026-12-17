@@ -19,6 +19,7 @@ import {
 	thisMachineRead,
 } from "../internal/machine/machine.ts";
 import { FROM_MACHINE, FROM_PERSON, isAddress } from "./address.ts";
+import { zonedTimeOf } from "./zoned-time.ts";
 
 // Kept where steers are read, as readers of a steer's writer look for
 // them here; address.ts holds them since no address may be either, and
@@ -30,6 +31,12 @@ export { FROM_MACHINE, FROM_PERSON, isAddress };
  * is written with, apart from STEER_ACTS.
  */
 export const ORDERED_CARRY = "ordered-carry";
+
+/**
+ * The act that takes back an ordered carry that stands: written by who
+ * ordered it, naming the machine it was to go to, with no reason.
+ */
+export const ORDERED_WITHDRAWN = "ordered-carry-withdrawn";
 
 /** A node's own name as `by`, its machine's after the `@`. */
 const NODE = /^node@(.*)$/;
@@ -98,11 +105,30 @@ export interface OrderedCarry {
 	 */
 	readonly takes?: string;
 	/**
+	 * Set where this machine's node says its road for large files
+	 * reaches the machine it goes to, so the session's scratch may go
+	 * in parts (lib/internal/carry/scratch-parts-packed.ts). Only a
+	 * plain yes is one: a node that writes none says nothing of it.
+	 */
+	readonly bulk?: true;
+	/**
 	 * Set where the seat put the order back in its inbox as it left to
 	 * start again first, having ended a run to go: taken again and
 	 * refused, that run is taken up, as it is for the order that ended it.
 	 */
 	readonly endedRun?: true;
+	/**
+	 * Until when it stands through a refusal, where its steer names a
+	 * time (`standsUntil`): the session keeps it and looks again
+	 * (extensions/mesh-workflow/peer/order-stands.ts). Without one a
+	 * refusal spends it.
+	 */
+	readonly standsUntil?: Date;
+	/**
+	 * Set where the steer takes an order back ({@link ORDERED_WITHDRAWN})
+	 * rather than giving one: it carries nothing, and its `why` is empty.
+	 */
+	readonly withdrawn?: true;
 }
 
 /**
@@ -134,6 +160,21 @@ export function machineRecordUnread(error: unknown): string {
 	return `this machine's record of its name, ${record}, ${said}`;
 }
 
+/** A program's name as a machine steer's `by` may give it. */
+const PROGRAM_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+
+/**
+ * The program a steer names in `by` as the one that wrote it, where the
+ * name is one a program's may be; nothing where it names none.
+ */
+export function programNamed(parsed: object): string | undefined {
+	return "by" in parsed &&
+		typeof parsed.by === "string" &&
+		PROGRAM_NAME.test(parsed.by)
+		? parsed.by
+		: undefined;
+}
+
 /**
  * Whether a steer's writer is the person: one who names nobody, Joel, or
  * the node writing on the person's word.
@@ -159,24 +200,36 @@ export function orderedFrom(
 	from: string,
 	here: string | undefined,
 ): OrderedCarry | undefined {
-	if (!("act" in parsed) || parsed.act !== ORDERED_CARRY) return undefined;
+	const act = "act" in parsed ? parsed.act : undefined;
+	const withdrawn = act === ORDERED_WITHDRAWN;
+	if (act !== ORDERED_CARRY && !withdrawn) return undefined;
 	const to = "to" in parsed ? parsed.to : undefined;
 	const why =
 		"why" in parsed && typeof parsed.why === "string" ? parsed.why.trim() : "";
-	if (!isMachineName(to) || why === "" || why.length > MOST_WHY) {
-		return undefined;
-	}
+	if (!isMachineName(to)) return undefined;
+	if (!withdrawn && (why === "" || why.length > MOST_WHY)) return undefined;
 	// Last, since a node's name sends it to this machine's record.
 	const by = orderedBy("by" in parsed ? parsed.by : undefined, from, here);
 	if (by === undefined) return undefined;
+	// It takes an order back and gives none, whatever else it says.
+	if (withdrawn) return { to, why: "", by, withdrawn: true };
+	// Only a date and time with its zone: a year alone, or a time with
+	// no zone, would stand until another instant than its node waits.
+	const stands = zonedTimeOf(
+		"standsUntil" in parsed ? parsed.standsUntil : undefined,
+	);
 	return {
 		to,
 		why,
 		by,
 		...("takes" in parsed ? { takes: takesKept(parsed.takes) } : {}),
+		...("bulk" in parsed && parsed.bulk === true
+			? { bulk: true as const }
+			: {}),
 		...("endedRun" in parsed && parsed.endedRun === true
 			? { endedRun: true as const }
 			: {}),
+		...(stands === undefined ? {} : { standsUntil: new Date(stands) }),
 	};
 }
 
@@ -188,7 +241,9 @@ export interface OrderedSteer {
 	readonly by: string;
 	readonly from: string;
 	readonly takes?: string;
+	readonly bulk?: true;
 	readonly endedRun?: true;
+	readonly standsUntil?: string;
 }
 
 /**
@@ -207,7 +262,7 @@ export function orderedAsWritten(
 	ordered: OrderedCarry,
 	endedRun = false,
 ): OrderedSteer {
-	const { to, why, by, takes } = ordered;
+	const { to, why, by, takes, bulk, standsUntil } = ordered;
 	return {
 		act: ORDERED_CARRY,
 		to,
@@ -215,7 +270,9 @@ export function orderedAsWritten(
 		by,
 		from: by,
 		...(takes === undefined ? {} : { takes }),
+		...(bulk ? { bulk } : {}),
 		...(endedRun ? { endedRun: true as const } : {}),
+		...(standsUntil ? { standsUntil: standsUntil.toISOString() } : {}),
 	};
 }
 
@@ -340,7 +397,7 @@ export function nodeNamed(raw: string): string | undefined {
 		return typeof said === "object" &&
 			said !== null &&
 			"act" in said &&
-			said.act === ORDERED_CARRY &&
+			(said.act === ORDERED_CARRY || said.act === ORDERED_WITHDRAWN) &&
 			"by" in said &&
 			typeof said.by === "string"
 			? nodeMachine(said.by)

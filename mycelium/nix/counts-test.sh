@@ -456,6 +456,35 @@ now_put "${old_words}" "src/a.rs 1"
 raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "${risen}" \
   "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0")" \
   "the three lists are read, the old words last, and a list that wasn't there was empty"
+# The kinds of frame that bear a session's words past no judge of what
+# leaves a machine, a kind a line: the list only shrinks, so each line
+# main's lacks is said as a long file's is, and a kind gone is not.
+unjudged=tests/leaves-unjudged.txt
+trees
+mkdir "${dir}/tests"
+now_put "${unjudged}" "# Only shrinks." Message Run
+was_put "${unjudged}" "# Only shrinks, as it was." Message Presence Run
+raised "" "a kind gone from those that pass no judge, and none come, raises nothing"
+trees
+mkdir "${dir}/tests"
+now_put "${unjudged}" Message Told Run
+was_put "${unjudged}" Message Run
+raised "${unjudged}: Told 1, main has 0" \
+  "a kind laid among those that pass no judge is named, as a long file listed is"
+trees
+mkdir "${dir}/tests"
+now_put "${unjudged}" Message
+raised "${unjudged}: Message 1, main has 0" \
+  "a list of such kinds that wasn't there was empty, so its every line is named"
+trees
+mkdir "${dir}/tests"
+now_put "${long}" a.sh
+now_put "${old_words}" "src/a.rs 1"
+now_put "${unjudged}" Told
+raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" \
+  "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0" \
+  "${unjudged}: Told 1, main has 0")" \
+  "the four lists are read, the kinds that pass no judge last"
 trees
 now_put "${suppressed}" "a.rs" "b.rs 0" "c.rs 1 2" "d.rs two"
 was_put "${suppressed}" "a.rs 1" "b.rs 1" "c.rs 1" "d.rs 1"

@@ -337,7 +337,10 @@ Provider {
             ?? Sessions.parked.find(one => one.address === address) ?? null;
     }
 
-    function go(quest) {
+    // `press` is what the row pressed showed, where that row is Start Here,
+    // which draws the realm a start is in (verbs); the quest's own row, its
+    // words the daemon's, draws none and hands none.
+    function go(quest, press) {
         const session = quest.session;
         const ongoing = session
             ? Sessions.running.find(one => one.address === session.address) : undefined;
@@ -352,7 +355,7 @@ Provider {
             Sessions.wakeToGo(resting, resting);
         } else {
             starting(quest, "start");
-            Sessions.start(quest.id, quest.folder, false, quest.title);
+            Sessions.start(quest.id, quest.folder, quest.title, press);
         }
     }
 
@@ -436,29 +439,12 @@ Provider {
         // Start a Session says where its Return starts one, and, where the
         // realm has another machine, the right arrow steps into each.
         const choosing = !session && Sessions.choosesMachine;
+        // And first the realm it starts in, while two or more are linked,
+        // by which the start says he chose it (Sessions.qml's realmDrawn).
+        const into = session ? "" : Sessions.realmDrawn();
         // Return goes to its session, wakes the one parked, or starts one.
         const first = !session ? "verb:quest:open"
             : session.parked ? "verb:quest:wake" : "verb:quest:switch";
-        // One with no session, that orchestrates nothing yet, can start one
-        // that orchestrates it and the quests under it, as an act beside
-        // Start Here rather than a question asked first (VKCF3Z,
-        // 2026-11-07 [9a4b1dd0]). One listed as orchestrating reopens on
-        // its own row in Agents.
-        const orchestrating = (provider.launcher?.sources ?? [])
-            .find(one => one.settings.name === "orchestrators")?.listed ?? [];
-        const orchestrate = !session && !orchestrating.some(one => one.quest === quest.id)
-            ? thing({
-                key: "verb:quest:orchestrate",
-                verb: Words.verb("verb:quest:orchestrate"),
-                name: Words.name("verb:quest:orchestrate"),
-                glyph: Words.glyph("verb:quest:orchestrate"),
-                hue: "action",
-                later: true,
-                run: () => {
-                    provider.starting(quest, "start");
-                    Sessions.start(quest.id, quest.folder, true, quest.title);
-                }
-            }) : null;
         // A quest with a session is that cell's, found after what Return does.
         return provider.withItsCell([thing({
             key: first,
@@ -466,18 +452,27 @@ Provider {
             name: Words.name(first),
             glyph: Words.glyph(first),
             hue: "action",
-            note: choosing ? "this machine" : "",
+            note: Listed.startsNoted(into, choosing ? "this machine" : ""),
             later: true,
             verbs: choosing ? () => provider.machines(quest) : null,
-            run: () => provider.go(quest)
-        }), orchestrate,
+            run: press => provider.go(quest, press)
+        }),
             fact("id", quest.id),
-            fact("status", [quest.status, quest.open ? quest.priority : ""]
+            fact("status", [provider.saidAs("status", quest.status),
+                quest.open ? provider.saidAs("priority", quest.priority) : ""]
                 .filter(part => part !== "").join(" \u00b7 ")),
             quest.updated ? fact("updated", quest.day) : null,
             quest.parent ? fact("parent", quest.parent.name, quest.parent.id) : null,
             fact("folder", homely, "where a session starts", quest.folder)
         ].filter(row => row !== null), session?.address, quest.title ?? "");
+    }
+
+    // A status or priority a hypha's record keeps, in the hypha tool's
+    // words as Hyphae's vocabulary gives them (`status-active` is said
+    // growing); one the vocabulary lacks is said as it is kept.
+    function saidAs(group, kept) {
+        const said = Words.of("quests").said ?? {};
+        return String(said[`${group}-${kept}`] ?? kept ?? "");
     }
 
     // Where a session on `quest` may start, as Start a Session's right
@@ -487,20 +482,24 @@ Provider {
     // take a session now stays in its place, dimmed, its note saying why,
     // and does nothing: a gone row says no key and its Return runs
     // nothing (Launcher.qml's keysFor and run), though it keeps its run.
+    // Each that starts one says first the realm it starts in, while two
+    // or more are linked, as Start Here does (verbs).
     function machines(quest) {
+        const into = Sessions.realmDrawn();
         const on = one => thing({
             key: `quest:${quest.id}:start:${one.name}`,
             verb: "start",
             name: one.name,
             glyph: Theme.glyph.agent,
             hue: "action",
-            note: Listed.startNote(one, machineOf(one.name), startPlace()),
+            note: Listed.startsNoted(one.cannot !== "" ? "" : into,
+                Listed.startNote(one, machineOf(one.name), startPlace())),
             gone: one.cannot !== "",
             later: true,
-            run: () => {
+            run: press => {
                 provider.starting(quest, "start");
                 Sessions.startOn(one.name, quest.id,
-                    Listed.startsIn(machineOf(one.name), quest.folder));
+                    Listed.startsIn(machineOf(one.name), quest.folder), { press });
             }
         });
         const anywhere = thing({
@@ -509,16 +508,17 @@ Provider {
             name: Words.name("verb:quest:start-anywhere"),
             glyph: Words.glyph("verb:quest:start-anywhere"),
             hue: "action",
-            note: Sessions.fits !== "" ? `on ${Sessions.fits}` : "no machine can take one now",
+            note: Sessions.fits !== "" ? Listed.startsNoted(into, `on ${Sessions.fits}`)
+                : "no machine can take one now",
             gone: Sessions.fits === "",
             later: true,
-            run: () => {
+            run: press => {
                 provider.starting(quest, "start");
                 // Its folder, named: the node places it only where that folder is, so
                 // it begins in the quest's tree or is refused in words. Named none, one
                 // placed on a machine of his own began at its home with nothing said
                 // (a council, 2026-12-10).
-                Sessions.startOn("", quest.id, quest.folder);
+                Sessions.startOn("", quest.id, quest.folder, { press });
             }
         });
         return Sessions.places.map(on).concat([anywhere]);

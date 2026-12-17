@@ -46,8 +46,10 @@ use std::collections::{BTreeSet, HashMap};
 /// of a machine out of reach, for the worker's next Have.
 /// [`RETURN_WATCHED`] after its link ended it gives up on each end
 /// that still stands as that link left it, saying which: a link
-/// stood at each look since, or the store let none go.
-async fn settle_left<S: Store>(store: S, machine: String) {
+/// stood at each look since, or the store let none go. `here` is
+/// this machine, in whose node's name the sayer of a message let
+/// go is told.
+async fn settle_left<S: Store>(store: S, here: String, machine: String) {
     let mut held: Vec<Left> = Vec::new();
     // When each message that waited is let go, each time once.
     let mut lapses: BTreeSet<tokio::time::Instant> = BTreeSet::new();
@@ -66,7 +68,7 @@ async fn settle_left<S: Store>(store: S, machine: String) {
         let now = tokio::time::Instant::now();
         if lapses.first().is_some_and(|lapse| *lapse <= now) {
             lapses.retain(|lapse| *lapse > now);
-            waiting::let_go_lapsed(&store, &machine);
+            waiting::let_go_lapsed(&store, &here, &machine);
         }
         // Every end whose time has come is looked at in the one look,
         // and no look begins within a look of the last one's end, so
@@ -426,6 +428,7 @@ impl<S: Store> End<S> {
         }
         drop(tokio::spawn(settle_left(
             self.store.clone(),
+            self.here.clone(),
             self.other.clone(),
         )));
     }

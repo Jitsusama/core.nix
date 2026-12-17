@@ -1,0 +1,11 @@
+# Gemini 4 Neon at high effort.
+model = "neon"
+effort = "high"
+way = "session"
+start = "scripts/start"
+
+# The most a session may take before it is stopped and kept as capped.
+[caps]
+turns = 80
+usd = 10.0
+minutes = 90.0

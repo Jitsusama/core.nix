@@ -20,6 +20,7 @@ import { promisify } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CARRY_HELP } from "../../lib/internal/carry/help.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
+import { roomShared } from "../../lib/internal/room/place.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../lib/mesh/steer.ts";
 import {
@@ -130,7 +131,7 @@ function filesHolding(dir: string, secret: string): string[] {
 }
 
 describe("pi-carry", () => {
-	it("carries a quest's resting session on one machine, and arrives with it on another", async () => {
+	it("carries a hypha's resting session on one machine, and arrives with it on another", async () => {
 		const cache = folder(made, "cache");
 		const from = await leaving(cache);
 		const to = machine("arriving", cache);
@@ -150,6 +151,17 @@ describe("pi-carry", () => {
 		expect(carried.lines.at(-1)).toEqual({
 			kind: "done",
 			files: [join(handover, `${SESSION}.done.json`)],
+		});
+		expect(
+			JSON.parse(readFileSync(join(handover, `${SESSION}.done.json`), "utf8"))
+				.timed.handover,
+			"its done file says how long each step of packing it took",
+		).toEqual({
+			ms: expect.any(Number),
+			steps: expect.arrayContaining([
+				{ step: "session", ms: expect.any(Number) },
+				{ step: "tree", ms: expect.any(Number) },
+			]),
 		});
 
 		const arrived = await piCarry(
@@ -177,8 +189,20 @@ describe("pi-carry", () => {
 					"utf8",
 				),
 			),
-			"on a worker, home is told it came whole",
-		).toMatchObject({ session: SESSION, whole: true });
+			"on a worker, home is told it came whole, and how long each step took",
+		).toMatchObject({
+			session: SESSION,
+			whole: true,
+			timed: {
+				arrive: {
+					ms: expect.any(Number),
+					steps: ["wait", "tree", "notes", "place"].map((step) => ({
+						step,
+						ms: expect.any(Number),
+					})),
+				},
+			},
+		});
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(from.head);
 		expect(await git(tree, "status", "--porcelain")).toBe("M README.md");
 		expect(
@@ -258,7 +282,17 @@ describe("pi-carry", () => {
 		).toEqual({
 			code: 0,
 			lines: [
-				{ kind: "tree", path: "~/src/app", did: "stays" },
+				{
+					kind: "tree",
+					path: "~/src/app",
+					did: "stays",
+					// Run on a cloud room, it says which sign of a hypha's cut it lacks.
+					...(roomShared() === undefined
+						? {}
+						: {
+								why: "It is a checkout of its own that does not lie directly in this room's folder of trees, so it stays as one a person made.",
+							}),
+				},
 				{ kind: "settled", session: SESSION, let: 0 },
 			],
 		});
@@ -360,7 +394,7 @@ describe("pi-carry", () => {
 			"an orchestrator",
 			"WCJQSG",
 			"by WCJQSG",
-			"the orchestrator above its quest",
+			"the orchestrator above its hypha",
 		],
 		[
 			"the node of the machine it left",
@@ -376,7 +410,7 @@ describe("pi-carry", () => {
 		],
 		// On a quest it goes by its quest's address, which the node stamps.
 		[
-			"the session itself, by its quest's address",
+			"the session itself, by its hypha's address",
 			"CARRY3",
 			"at its own asking",
 			"this session asked to be carried itself",
@@ -663,7 +697,7 @@ describe("pi-carry", () => {
 
 		expect(asked.code).toBe(64);
 		expect(asked.lines).toEqual([
-			{ kind: "failed", why: expect.stringContaining("Say which quest") },
+			{ kind: "failed", why: expect.stringContaining("Say which hypha") },
 		]);
 	});
 

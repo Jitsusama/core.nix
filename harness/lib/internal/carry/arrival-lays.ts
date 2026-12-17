@@ -10,17 +10,21 @@
 import { basename, join } from "node:path";
 import { isQuest } from "../quest/workspace/above.ts";
 import { aboveIn, layAbove } from "./above.ts";
+import { carryOf } from "./arrival-holds.ts";
 import type { Arriving } from "./arrive.ts";
+import { absentSaid } from "./crossing.ts";
 import type { Handover } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
 	archiveNamedIn,
 	layScratch,
 	noneToLay,
-	partsNotLaid,
-	partsUnlaid,
 	withPacked,
 } from "./scratch-laid.ts";
+import { partsArrived } from "./scratch-late-parts.ts";
+import { partsNamedIn } from "./scratch-parts.ts";
+import { partsBeside } from "./scratch-parts-laid.ts";
+import { takenBefore } from "./scratch-taken.ts";
 import { treesLeftIn } from "./trees-left.ts";
 
 /**
@@ -46,26 +50,51 @@ export function layBeside(
  * Lays the archive `handover` names as its scratch into the quest's
  * scratch here, telling what was laid and what stayed, here and
  * where it was packed. A done file that says its scratch held
- * nothing is told as none to lay; one that says it went in parts,
- * which a later harness packs, is told as not laid, beside whatever
- * an archive it names too brought; one that says
- * nothing of a
+ * nothing is told as none to lay; one that says it went in parts
+ * has them laid from where the node brings them, the folder of the
+ * machine it left under `bulk` in the scratch
+ * (scratch-parts-laid.ts), taken up where an earlier arrival of
+ * the same carry left the laying, where every one has landed, and
+ * is told they follow where one hasn't (scratch-late-parts.ts);
+ * parts it names beside an archive are
+ * told as not laid, beside whatever the archive brought; one that
+ * says nothing of a
  * scratch, as an older harness's and a resting session's do, or
  * says one in another shape, is told nothing of. The
- * arrival waited for the archive as for any file its done file names
- * and came on without it once that wait passed (crossing.ts), so one
- * that isn't beside it by now is told as not laid.
+ * arrival waited for the archive while its session's file and its
+ * trees' were still to come and a short while after, then came on
+ * without it (crossing.ts), so one that isn't beside it by now is
+ * told as not laid, with the size its done file gives it. It waits
+ * for no part: the node of the machine it left sends them once the
+ * session has started here. One an earlier arrival of the same
+ * carry laid whole, taken away since (scratch-taken.ts), is told as
+ * that arrival's record says it was laid, and what the record says
+ * of the taking is carried on to the one written now.
  */
 function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
+	const parts = partsNamedIn(handover);
+	const { scratch } = arriving;
+	const now = arriving.clock.now();
+	const machine = basename(arriving.from);
+	const { session } = handover;
+	const carry = carryOf(handover.at);
+	const before = takenBefore(handover, arriving.from);
+	if (before !== undefined) {
+		arriving.archiveTaken?.(before.taken);
+		arriving.scratchLaid?.(withPacked(before.laid, handover), machine);
+		return;
+	}
 	const laid =
 		name === undefined
-			? (partsUnlaid(handover) ?? noneToLay(handover))
+			? (partsArrived(parts, { machine, scratch, now, session, carry }) ??
+				noneToLay(handover))
 			: layScratch({
 					archive: join(arriving.from, name),
-					scratch: arriving.scratch,
-					now: arriving.clock.now(),
-					unlaid: partsNotLaid(handover),
+					scratch,
+					now,
+					absent: absentSaid(handover, name),
+					unlaid: partsBeside(parts),
 				});
 	if (laid === undefined) return;
 	arriving.scratchLaid?.(withPacked(laid, handover), basename(arriving.from));
@@ -104,16 +133,16 @@ function aboveLaid(arriving: Arriving, handover: Handover): void {
 		// Every session's carry says which it took, none among them, since
 		// they were taken along: only a done file from before says nothing.
 		left?.(
-			`Its done file names no README of the quests above ${arrivedFor}, as a harness from before carries took them along writes one: a pi runs the harness it was started or last reloaded with, whatever was laid on its machine since. So none was laid; a carry of it from a machine that holds them, by a pi started or reloaded since, brings them.`,
+			`Its done file names no README of the hyphae above ${arrivedFor}, as a harness from before carries took them along writes one: a pi runs the harness it was started or last reloaded with, whatever was laid on its machine since. So none was laid; a carry of it from a machine that holds them, by a pi started or reloaded since, brings them.`,
 		);
 		return;
 	}
 	if (handover.quest !== arrivedFor) {
 		const named = isQuest(handover.quest)
 			? handover.quest
-			: "another quest, by a name that is no quest's id and so isn't said here";
+			: "another hypha, by a name that is no hypha's id and so isn't said here";
 		left?.(
-			`Its done file names ${named}, not ${arrivedFor} it arrived for, so the READMEs of the quests above it weren't laid.`,
+			`Its done file names ${named}, not ${arrivedFor} it arrived for, so the READMEs of the hyphae above it weren't laid.`,
 		);
 		return;
 	}
@@ -122,7 +151,7 @@ function aboveLaid(arriving: Arriving, handover: Handover): void {
 		if (above !== undefined) layAbove(aboveInto, arrivedFor, above);
 	} catch (error) {
 		left?.(
-			`The READMEs of the quests above ${arrivedFor} weren't laid: ${messageOf(error)}`,
+			`The READMEs of the hyphae above ${arrivedFor} weren't laid: ${messageOf(error)}`,
 		);
 	}
 }

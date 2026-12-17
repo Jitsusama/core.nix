@@ -15,6 +15,7 @@ mod records;
 mod unplaced;
 
 pub use harness::{HARNESS_STATE, hosts, mesh, parked, steer, trees};
+pub(crate) use records::recorded_realm;
 pub use records::{
     joined_realm, machine, node_machine, record_machine, recorded_machine, settle_named,
     settle_realm,
@@ -280,11 +281,10 @@ pub fn reached() -> PathBuf {
 /// folder `TMPDIR` names, as a fenced command's does. A login that
 /// names neither is told so before anything is served or looked for
 /// here ([`unplaced`]), since the folder left is one every account of
-/// the machine shares.
+/// the machine shares; a command it lets by, for the socket it names,
+/// has that socket's folder.
 pub fn runtime() -> PathBuf {
-    login_runtime()
-        .unwrap_or_else(env::temp_dir)
-        .join("mycelium")
+    login_runtime().map_or_else(unplaced::left, |dir| dir.join("mycelium"))
 }
 
 /// Mycelium's own folder on this machine: the realm it belongs to, and the
@@ -426,8 +426,8 @@ mod tests {
     #[test]
     fn a_queues_record_is_looked_for_in_mycelium_s_folder_of_the_data_home() {
         assert_eq!(
-            found_queue_in(Path::new("/world/node/share")),
-            Some(PathBuf::from("/world/node/share/mycelium/queue.json")),
+            found_queue_in(Path::new("/wharf/node/share")),
+            Some(PathBuf::from("/wharf/node/share/mycelium/queue.json")),
             "a record another account keeps is looked for at one name in the data home"
         );
         assert_eq!(
@@ -465,7 +465,7 @@ mod tests {
             assert_eq!(found, None, "and none is looked for there");
         }
         assert_eq!(
-            said(Some("/world/node/share")),
+            said(Some("/wharf/node/share")),
             None,
             "one looked in has no why"
         );
@@ -479,10 +479,10 @@ mod tests {
     #[test]
     fn a_data_home_is_the_one_named_else_the_home_s_and_never_a_temporary_folder() {
         let home = || Some(PathBuf::from("/home/tern"));
-        let named = OsString::from("/world/node/share");
+        let named = OsString::from("/wharf/node/share");
         assert_eq!(
             data_home_of(Some(&named), home()),
-            Some(PathBuf::from("/world/node/share")),
+            Some(PathBuf::from("/wharf/node/share")),
             "the folder its variable names"
         );
         assert_eq!(

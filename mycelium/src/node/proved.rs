@@ -1,9 +1,13 @@
 //! The proof that a start's session lives: a sprout answers words to
 //! join only a session present, and says why none is, with the last
-//! line its program drew where its asker may be told one.
+//! line its program drew where its asker may be told one. A start
+//! another machine's node began is proved the same way, and where its
+//! hold ended there first, by what this node's book of starts keeps
+//! of that end.
 
 use std::time::Duration;
 
+use super::starts::Ended;
 use super::{Shared, shown_by};
 use crate::hold;
 use crate::hold::holder::LAST_WORDS;
@@ -13,7 +17,8 @@ use crate::store::Store;
 use crate::wire::{Event, Response, Started};
 
 /// How often a kept end that may not yet hold its program's last words
-/// is read again ([`Shared::kept_whole`]).
+/// is read again ([`Shared::kept_whole`]), and how often the proof of
+/// a start looks for the end of its hold ([`Shared::proved`]).
 const LOOKED_EACH: Duration = Duration::from_millis(250);
 
 /// How long such a kept end is read again for, four of its holder's
@@ -26,8 +31,8 @@ const LOOKED_FOR: Duration = Duration::from_secs(2);
 pub(super) struct Unproved {
     /// Why none was, as the node's log says it and the answer opens.
     pub(super) why: String,
-    /// Whether its program ended on this machine and how is read, so
-    /// asking it again of this machine would end the same.
+    /// Whether its program ended on the machine it started on and how
+    /// is read, so asking it again of that machine would end the same.
     pub(super) early: bool,
     /// The last line its program drew, where its asker may be told it
     /// ([`Shared::last_line`]).
@@ -42,6 +47,18 @@ impl Unproved {
             early: false,
             line: None,
         }
+    }
+}
+
+/// How a hold on another machine ended as the book of starts keeps
+/// it, in words that follow "it" as [`Outcome::how`]'s do: the code
+/// its program left with, the signal that ended it, or neither where
+/// the book keeps neither.
+fn how(ended: Ended) -> String {
+    match (ended.exit, ended.signal) {
+        (Some(code), _) => format!("exited {code}"),
+        (None, Some(signal)) => format!("was killed by signal {signal}"),
+        (None, None) => "ended".to_owned(),
     }
 }
 
@@ -93,7 +110,9 @@ impl<S: Store> Shared<S> {
     /// `started`, once a session of it is present within `patience`, as
     /// the presences of the machine it started on say, so a sprout gives
     /// words to join only a session that lives; otherwise why none is.
-    /// One started here whose program ends first says so at once.
+    /// One whose program ends first says so at once where it started
+    /// here, and as this node's book of starts comes to keep its end
+    /// where it started on another machine ([`Self::ended_there`]).
     /// It answers the address that session was present as, off the
     /// watch that proved it, whatever address the start came with:
     /// what opens the cell is said only once it can be opened, and
@@ -106,14 +125,22 @@ impl<S: Store> Shared<S> {
         let ended = hold::outcome::path(&self.held, &started.held);
         let here = started.machine == self.machine;
         // The holder writes how its program ended as it lets it go, so
-        // the file appearing is the end; looked for a few times a second,
-        // as nothing else here says it.
-        let ended_here = async {
-            if !here {
-                return std::future::pending().await;
-            }
-            while !tokio::fs::try_exists(&ended).await.unwrap_or(false) {
-                tokio::time::sleep(Duration::from_millis(250)).await;
+        // the file appearing is the end of a hold here. A hold on
+        // another machine ends where this node can't look, and the end
+        // of its link with that machine tells its book of starts how.
+        // Either is looked for a few times a second, as nothing else
+        // here says it.
+        let ended_first = async {
+            loop {
+                let gone = if here {
+                    tokio::fs::try_exists(&ended).await.unwrap_or(false)
+                } else {
+                    self.ended_there(&started).is_some()
+                };
+                if gone {
+                    return;
+                }
+                tokio::time::sleep(LOOKED_EACH).await;
             }
         };
         // A session present is looked at first, so one present as its
@@ -123,7 +150,7 @@ impl<S: Store> Shared<S> {
             tokio::select! {
                 biased;
                 present = self.present_within(&of_it, patience) => present.ok_or(false),
-                () = ended_here => Err(true),
+                () = ended_first => Err(true),
             }
         };
         match present {
@@ -161,12 +188,26 @@ impl<S: Store> Shared<S> {
         Some(address)
     }
 
+    /// How the hold of `started` ended on the machine it started on,
+    /// another than this, as this node's book of starts keeps it once
+    /// the end of its link with that machine told it
+    /// ([`super::starts::Starts::ended_from`]); none while the book
+    /// keeps none. A book keeps an end only of a start no session
+    /// named, so one that reads here had no session to join.
+    fn ended_there(&self, started: &Started) -> Option<Ended> {
+        let kept = self.starts.started(&started.held, &started.machine)?;
+        kept.ended
+    }
+
     /// Why no session of the start `started` was present within
     /// `patience`, and what came of it: how its program ended, where it
     /// ended here, with the last line it drew where its asker may be
-    /// told one ([`Self::last_line`]); otherwise ended as a fork's is.
-    /// One whose program ended first, as `ended_first` says, is left to
-    /// let go.
+    /// told one ([`Self::last_line`]); how and how long after it was
+    /// held its hold ended, where it started on another machine and
+    /// the book of starts keeps that ([`Self::ended_there`]), with no
+    /// line, which no link carries, and no words that join or end a
+    /// hold that is gone; otherwise ended as a fork's is. One whose
+    /// program ended first, as `ended_first` says, is left to let go.
     async fn never_present(
         &self,
         started: &Started,
@@ -194,6 +235,17 @@ impl<S: Store> Shared<S> {
                      though how it ended can't be read"
                 ));
             }
+        } else if let Some(ended) = self.ended_there(started) {
+            return Unproved {
+                why: format!(
+                    "{shown}, which {} there {} ms after it was held, before a session of it \
+                     was present",
+                    how(ended),
+                    ended.after_ms
+                ),
+                early: true,
+                line: None,
+            };
         }
         let ended = self.ended_fork(started).await;
         let how = if started.machine == self.machine {

@@ -55,8 +55,19 @@ nix-darwin.lib.darwinSystem {
 
           # Modules no role brings, so they meet the others here first.
           imports = [
+            core.homeModules.git-upkeep
             core.homeModules.health
             core.homeModules.nix-offload
+            core.homeModules.rtk
+          ];
+
+          # The root whose repositories git's clean-up is run in each night,
+          # as a machine names its own.
+          jitsusama.git-upkeep.keep = [
+            {
+              under = "src";
+              down = 4;
+            }
           ];
 
           # A Mac has no way to the builders, so another machine gates its

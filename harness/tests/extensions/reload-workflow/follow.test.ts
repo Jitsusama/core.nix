@@ -11,8 +11,10 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	realpathSync,
+	renameSync,
 	rmSync,
 	symlinkSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,15 +24,17 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
 	follow,
 	MOVE_TAKEN_AS_ASKED,
-	RESTARTING_ENTRY,
+	RESTS,
 	WAITING_ENTRY,
 } from "../../../extensions/reload-workflow/follow.ts";
 import {
 	HELD_ENTRY,
 	HELD_MS,
 } from "../../../extensions/reload-workflow/held.ts";
+import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over.ts";
 import { holdForCarry } from "../../../lib/internal/carry/under-way.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
+import { noteRun, REST_MS } from "../../../lib/internal/reload/rest.ts";
 import type { PackageSettings } from "../../../lib/internal/reload/settings.ts";
 import { reloadSlot } from "../../../lib/internal/reload/slot.ts";
 import { takeTurn } from "../../../lib/internal/reload/turn.ts";
@@ -66,6 +70,8 @@ afterEach(async () => {
 	slot.turnOwed = undefined;
 	slot.performing = undefined;
 	slot.rolling = undefined;
+	// A run one case's session made is not the next case's.
+	noteRun("the-session", 0);
 	for (const repo of repos.splice(0)) disposeRepo(repo);
 	for (const dir of dirs.splice(0))
 		rmSync(dir, { recursive: true, force: true });
@@ -93,7 +99,20 @@ async function behind({
 	current = false,
 	// It has no log, so nothing can start it again on one.
 	noLog = false,
+	// How long one with no run since its reload leaves a lay; no time,
+	// unless a case is about it.
+	restMs = 0,
+	// When it last reloaded; as this file was loaded, unless a case says.
+	loadedAt = undefined as number | undefined,
+	// How long ago its install marked leaving the version it runs.
+	leftAgo = undefined as number | undefined,
+	// How long ago its install's link was laid; just now, unless said.
+	laidAgo = undefined as number | undefined,
 }: {
+	restMs?: number;
+	loadedAt?: number;
+	leftAgo?: number;
+	laidAgo?: number;
 	current?: boolean;
 	noLog?: boolean;
 	swapped?: boolean;
@@ -111,6 +130,27 @@ async function behind({
 	mkdirSync(now, { recursive: true });
 	const link = join(install, "current");
 	symlinkSync(join("versions", "bbbb"), link);
+	if (laidAgo !== undefined) {
+		const at = (Date.now() - laidAgo) / 1000;
+		lutimesSync(link, at, at);
+	}
+	// The installer's own mark of leaving the version this session runs,
+	// dated to the move.
+	const left = (ago: number) => {
+		const marker = join(install, "retired", "aaaa");
+		mkdirSync(join(install, "retired"), { recursive: true });
+		writeFileSync(marker, "");
+		const at = (Date.now() - ago) / 1000;
+		utimesSync(marker, at, at);
+	};
+	if (leftAgo !== undefined) left(leftAgo);
+	// Another lay: the link moved onto a version made for it.
+	const lay = (version: string) => {
+		mkdirSync(join(install, "versions", version), { recursive: true });
+		const next = join(install, "next");
+		symlinkSync(join("versions", version), next);
+		renameSync(next, link);
+	};
 	const prompted: string[] = [];
 	const entries: { type: string; data: unknown }[] = [];
 	const notices: string[] = [];
@@ -148,9 +188,17 @@ async function behind({
 					? undefined
 					: now,
 		}),
-		{ env: {}, quietMs: QUIET_MS, spreadMs, extensions, startedAt },
+		{
+			env: {},
+			quietMs: QUIET_MS,
+			spreadMs,
+			extensions,
+			startedAt,
+			restMs,
+			...(loadedAt === undefined ? {} : { loadedAt }),
+		},
 	);
-	return { follower, prompted, entries, notices, asks };
+	return { follower, prompted, entries, notices, asks, left, lay };
 }
 
 /**
@@ -304,7 +352,8 @@ async function session({
 			looked?.();
 			return { root: swapped ? "/a/tree" : install, install };
 		},
-		{ env: {}, quietMs: QUIET_MS, spreadMs },
+		// No rest: only the cases on an install named by a link are about it.
+		{ env: {}, quietMs: QUIET_MS, spreadMs, restMs: 0 },
 	);
 	return {
 		install,
@@ -323,6 +372,165 @@ async function land(dir: string, message: string): Promise<void> {
 	await git(dir, "add", "-A");
 	await git(dir, "commit", "-qm", message);
 }
+
+describe("a session at rest whose install lays another harness", () => {
+	const MINUTE = 60_000;
+	// It last reloaded long ago, so only the lay's time bears on its rest.
+	const LONG_AGO = Date.now() - 24 * 60 * MINUTE;
+	const rested = (entries: { type: string; data: unknown }[]) =>
+		entries.filter(
+			(entry) =>
+				entry.type === WAITING_ENTRY &&
+				(entry.data as { reason?: string }).reason === RESTS,
+		);
+
+	it("leaves a lay less than an hour old where it made no run since it reloaded, saying so once", async () => {
+		const { follower, prompted, entries } = await behind({
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			leftAgo: 59 * MINUTE,
+		});
+
+		follower?.consider();
+		follower?.consider();
+		await quietFor(QUIET_MS, 4);
+
+		expect(prompted).toEqual([]);
+		expect(rested(entries)).toHaveLength(1);
+	});
+
+	it("takes it once it has been laid an hour", async () => {
+		const { follower, prompted } = await behind({
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			leftAgo: 61 * MINUTE,
+		});
+
+		follower?.consider();
+
+		await until("the reload is asked for", () => prompted.length > 0);
+		expect(prompted).toEqual(["/harness reload"]);
+	});
+
+	it("reloads once for three lays in the hour: not at the second or the third, and at the first's hour", async () => {
+		const { follower, prompted, left, lay } = await behind({
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			leftAgo: 40 * MINUTE,
+		});
+
+		follower?.consider();
+		lay("cccc");
+		follower?.consider();
+		lay("dddd");
+		follower?.consider();
+		await quietFor(QUIET_MS, 4);
+		expect(prompted, "no lay inside the hour reloads it").toEqual([]);
+
+		// The hour of the first lay it lacks comes, whatever was laid since.
+		left(61 * MINUTE);
+		follower?.consider();
+
+		await until("the reload is asked for", () => prompted.length > 0);
+		await quietFor(QUIET_MS, 4);
+		expect(prompted).toEqual(["/harness reload"]);
+	});
+
+	it("takes a lay at its next rest where it made a run since it reloaded", async () => {
+		const { follower, prompted, entries } = await behind({
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			leftAgo: MINUTE,
+		});
+		noteRun("the-session", LONG_AGO + MINUTE);
+
+		follower?.consider();
+
+		await until("the reload is asked for", () => prompted.length > 0);
+		expect(rested(entries)).toEqual([]);
+	});
+
+	it("counts no run made before it last reloaded", async () => {
+		const { follower, prompted } = await behind({
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			leftAgo: MINUTE,
+		});
+		noteRun("the-session", LONG_AGO - MINUTE);
+
+		follower?.consider();
+		await quietFor(QUIET_MS, 4);
+
+		expect(prompted).toEqual([]);
+	});
+
+	it("reloads no second time inside the hour where a lay reads as older than its last reload", async () => {
+		// A pi that just started, or a reload that took no lay, reads the
+		// mark of a leaving hours old: nothing it kept says to go at once.
+		const { follower, prompted } = await behind({
+			restMs: REST_MS,
+			loadedAt: Date.now() - 10 * MINUTE,
+			leftAgo: 180 * MINUTE,
+		});
+
+		follower?.consider();
+		await quietFor(QUIET_MS, 4);
+
+		expect(prompted).toEqual([]);
+	});
+
+	it("goes by its link's time where its install marked no leaving", async () => {
+		const { follower, prompted } = await behind({
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			laidAgo: 61 * MINUTE,
+		});
+
+		follower?.consider();
+
+		await until("the reload is asked for", () => prompted.length > 0);
+	});
+
+	it("leaves a lay its link dates inside the hour, where its install marked no leaving", async () => {
+		const { follower, prompted } = await behind({
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			laidAgo: 59 * MINUTE,
+		});
+
+		follower?.consider();
+		await quietFor(QUIET_MS, 4);
+
+		expect(prompted).toEqual([]);
+	});
+
+	it("starts over extension links that moved under a reload, whatever its rest and though a lay came with them", async () => {
+		const { follower, asks } = await behind({
+			...movedLinks(),
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			answer: (ask) => {
+				ask.restarting = true;
+			},
+		});
+
+		follower?.consider();
+
+		await until("the restart is asked for", () => asks.length > 0);
+	});
+
+	it("reloads as its run ends, whatever its rest", async () => {
+		const { follower, prompted } = await behind({
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			leftAgo: MINUTE,
+		});
+
+		follower?.consider(true);
+
+		await until("the reload is asked for", () => prompted.length > 0);
+	});
+});
 
 describe("following the install from a runtime the session replaced", () => {
 	it("takes its request back rather than throwing", async () => {

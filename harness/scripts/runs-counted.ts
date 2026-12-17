@@ -58,7 +58,8 @@ function byWord(kind: string, reasons: ReadonlyMap<string, number>): Row[] {
 /**
  * The runs `report` holds for `day`, as rows of numbers and fixed
  * words: each pair by how its runs ended, each reason as a word with
- * its count, and what each machine's node refused at its own socket.
+ * its count, and what each machine's node refused, with why as the
+ * word its node's name for the refusal is counted under.
  * A machine is said by name only where `machines`, those this
  * machine's node lists, holds it, and else as another machine.
  */
@@ -99,17 +100,19 @@ export function runsCounted(
 			...(there === undefined
 				? []
 				: [
-						...[...there.by].map(
-							([name, count]): Row => ({
+						...there.by.map(
+							(one): Row => ({
 								kind: "refused-there",
-								machine: machine(name),
-								count,
+								machine: machine(one.machine),
+								why: one.why,
+								count: one.count,
 							}),
 						),
 						{
 							kind: "machines",
 							counted: there.counted,
 							uncounted: there.uncounted,
+							...(there.left > 0 ? { left: there.left } : {}),
 						},
 					]),
 		],

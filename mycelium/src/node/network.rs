@@ -19,10 +19,11 @@ use serde_json::Value;
 
 use super::formed::Formed;
 pub(super) use super::session_read::{lean, reads_the_same, reads_the_same_but_own};
+use super::written::Written;
 use super::{json_of, millis_at};
 use crate::daemon;
 use crate::networks::woven::Woven;
-use crate::networks::{self, Mycelium, Shape};
+use crate::networks::{self, Mycelium, OfSession, Shape};
 use crate::receptor::Source;
 use crate::record::Session;
 use crate::swarm;
@@ -79,12 +80,23 @@ pub fn records(
     of_networks(networks, &heard)
 }
 
-/// The records of the networks `made` holds, which it is left without:
-/// for one making that gives the cells' records too
-/// ([`super::cell::records_of`]), which are made first, so the cells
-/// are let go by the time these are made.
-pub(super) fn records_of(made: &mut Made) -> BTreeMap<String, daemon::Record> {
-    of_networks(std::mem::take(&mut made.mycelium.networks), &made.heard)
+/// The records of the networks `made` holds, which it is left
+/// without, with those networks kept for the making after: each
+/// written only where it isn't what `last` kept, heard when that
+/// was ([`Written::records`]). For one making that gives the cells'
+/// records too ([`super::cell::records_of`]), which are made first.
+pub(super) fn records_of(
+    made: &mut Made,
+    last: &Written<networks::Network>,
+) -> (BTreeMap<String, daemon::Record>, Written<networks::Network>) {
+    let networks = std::mem::take(&mut made.mycelium.networks).into_iter();
+    Written::records(
+        networks,
+        last,
+        |network| daemon::key(KIND, &network.name),
+        |network| heard_latest(network, &made.heard),
+        |network, heard| record(KIND, &network.name, heard, network),
+    )
 }
 
 /// The names each network `made` still holds is heard by, by its
@@ -141,20 +153,21 @@ fn of_networks(
     networks
         .into_iter()
         .map(|network| {
-            let latest = network
-                .cells
-                .iter()
-                .chain([&network.name])
-                .filter_map(|name| heard.get(name))
-                .max()
-                .copied()
-                .unwrap_or_default();
+            let latest = heard_latest(&network, heard);
             (
                 daemon::key(KIND, &network.name),
                 record(KIND, &network.name, latest, &network),
             )
         })
         .collect()
+}
+
+/// When `network` was heard by `heard`: when the latest of its cells
+/// was, or its team where its cells say nothing.
+fn heard_latest(network: &networks::Network, heard: &HashMap<String, i64>) -> i64 {
+    let names = network.cells.iter().chain([&network.name]);
+    let latest = names.filter_map(|name| heard.get(name)).max();
+    latest.copied().unwrap_or_default()
 }
 
 /// The realm's mycelium as the node's records make it, and when each
@@ -175,16 +188,18 @@ pub(super) struct Made {
 /// the tree and files networks formed told how many cells hold each now.
 pub(super) fn made(held: &Holding<'_, impl Borrow<Session>>, standing: &Standing<'_>) -> Made {
     let each = (held.sessions.iter().map(Borrow::borrow))
-        .map(|session: &Session| lean(session, held.machine, standing(session)));
+        .map(|session: &Session| lean(session, held.machine, standing(session)))
+        .map(|lean| OfSession::of(&lean));
     made_of(held, each)
 }
 
-/// The mycelium [`made`] makes of `held`, of what the networks read
-/// of each of its sessions in turn as `read` gives it ([`lean`]),
-/// which a caller that kept it from the last making hands on.
+/// The mycelium [`made`] makes of `held`, of what each of its
+/// sessions in turn makes for the networks as `read` gives it (its
+/// [`lean`] record's [`OfSession`]), which a caller that kept it
+/// from the last making hands on.
 pub(super) fn made_of(
     held: &Holding<'_, impl Borrow<Session>>,
-    read: impl IntoIterator<Item = impl Borrow<Value>>,
+    read: impl IntoIterator<Item = OfSession>,
 ) -> Made {
     let heard = heard_of(held.teams, held.machines, held.receptors, held.sessions);
     let teams: Vec<Value> = held.teams.values().cloned().collect();
@@ -195,7 +210,7 @@ pub(super) fn made_of(
     let now = jiff::Timestamp::now().as_millisecond();
     let formed = held.formed.names(now);
     let mycelium =
-        Mycelium::of_records("", &teams, read, &machines, &receptors, &builders, &formed)
+        Mycelium::of_sessions("", &teams, read, &machines, &receptors, &builders, &formed)
             .with_ties(held.woven);
     let holding: BTreeMap<String, usize> = mycelium
         .networks

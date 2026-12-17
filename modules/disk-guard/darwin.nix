@@ -41,6 +41,11 @@ in
       nix.bin = lib.mkDefault nix;
       # A Mac has no scopes to confine a run to, and no cgroups to limit.
       dedupe.systemd_run = lib.mkDefault null;
+      # So a Mac's guard links no file of its store unless its machine
+      # names a span: a run there reads the whole store unconfined, and
+      # while one went programs from outside the system waited minutes
+      # to start.
+      dedupe.every = lib.mkDefault null;
       # A Mac asleep through the night would measure what holds its disk
       # in no night's hours, so a measure begins at any hour, by how far
       # the disk moved.
@@ -100,17 +105,34 @@ in
 
     launchd.daemons.disk-guard.serviceConfig = {
       Label = "org.jitsusama.disk-guard";
+      # At boot launchd starts the job before the store's volume is
+      # mounted, finds no program and tries it no more, so sh waits
+      # for the store first, as nix-darwin's own daemons do, and then
+      # becomes the guard. The guard's line is the wait's last words,
+      # the shape the check of every command's words reads through.
       ProgramArguments = [
-        (lib.getExe package)
-        "system"
-        "--config"
-        "${configFile}"
+        "/bin/sh"
+        "-c"
+        "/bin/wait4path /nix/store && exec ${
+          lib.escapeShellArgs [
+            (lib.getExe package)
+            "system"
+            "--config"
+            "${configFile}"
+          ]
+        }"
       ];
       RunAtLoad = true;
       # Started again whenever it stops, as systemd's on-failure does, but
       # not more than every 30 s.
       KeepAlive = true;
       ThrottleInterval = 30;
+      # launchd's own soft limit is 256 open files. A walk holds a folder
+      # open for each of up to 128 levels and a removal one for each of
+      # up to 256: a deep removal alone, or two deep walks at once, would
+      # meet it. Only the soft limit rises, since launchd's hard one is
+      # unlimited.
+      SoftResourceLimits.NumberOfFiles = 8192;
       StandardOutPath = "/var/log/disk-guard.log";
       StandardErrorPath = "/var/log/disk-guard.log";
     };

@@ -150,7 +150,7 @@ mod web;
 mod works;
 
 pub(super) use judge::{Closed, END_HELD, Judge, PACE};
-pub(in crate::node) use judge::{NOT_PRESENTING_AFTER, NotPresenting};
+pub(in crate::node) use judge::{NOT_PRESENTING_AFTER, NotPresenting, RETURNS_WITHIN};
 use notice::{By, Names, SessionStood};
 
 /// When a finding was last told of each hold, by its wake, so of one
@@ -521,7 +521,7 @@ impl<S: Store> Present<'_, S> {
         let spent = if cells.is_empty() {
             let web = if unsaid {
                 ", and this node reads no living session it started, that names it as its \
-                 orchestrator or of its quest"
+                 orchestrator or of its hypha"
             } else {
                 ""
             };

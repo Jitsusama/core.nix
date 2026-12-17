@@ -111,7 +111,7 @@
       pattern = lib.concatStringsSep "|" (colours ++ [ "\\b(${lib.concatStringsSep "|" faces})\\b" ]);
     in
     pkgs.runCommandLocal "nothing-names-its-own-look" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
-      ${lib.getExe pkgs.bash} ${./nothing-names-its-own-look.sh} ${../..} \
+      ${lib.getExe pkgs.bash} ${./nothing-names-its-own-look.sh} ${import ../rules/as-stored.nix ../..} \
         ${lib.escapeShellArg pattern}
       touch $out
     '';
@@ -126,7 +126,7 @@
   nothing-spells-a-mark =
     pkgs.runCommandLocal "nothing-spells-a-mark" { nativeBuildInputs = [ pkgs.ripgrep ]; }
       ''
-        ${lib.getExe pkgs.bash} ${./nothing-spells-a-mark.sh} ${../..}
+        ${lib.getExe pkgs.bash} ${./nothing-spells-a-mark.sh} ${import ../rules/as-stored.nix ../..}
         touch $out
       '';
 
@@ -139,7 +139,7 @@
   the-desktop-speaks-its-javascript =
     pkgs.runCommandLocal "the-desktop-speaks-its-javascript" { nativeBuildInputs = [ pkgs.ripgrep ]; }
       ''
-        ${lib.getExe pkgs.bash} ${./the-desktop-speaks-its-javascript.sh} ${../..}
+        ${lib.getExe pkgs.bash} ${./the-desktop-speaks-its-javascript.sh} ${import ../rules/as-stored.nix ../..}
         touch $out
       '';
 
@@ -262,7 +262,7 @@
     in
     pkgs.runCommandLocal "every-hardware-address-is-made-up" { nativeBuildInputs = [ pkgs.ripgrep ]; }
       ''
-        ${script} ${../..} ${kept}
+        ${script} ${import ../rules/as-stored.nix ../..} ${kept}
         ${test} ${./every-hardware-address-is-made-up.sh} ${madeUp.said}
         touch $out
       '';
@@ -313,7 +313,7 @@
       ];
     in
     pkgs.runCommandLocal "every-module-meets-the-others" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
-      ${script} ${../..} ${pkgs.writeText "outputs" (lib.concatLines outputs)}
+      ${script} ${import ../rules/as-stored.nix ../..} ${pkgs.writeText "outputs" (lib.concatLines outputs)}
       mkdir -p made-up/roles made-up/hardware made-up/examples made-up/modules/foo
       touch made-up/flake.nix; echo '"../foo/a.nix" "../bar/a.nix"' >made-up/modules/foo/b.nix
       echo 'core.nixosModules.baz' >made-up/examples/a.nix
@@ -334,6 +334,8 @@
         ${lib.getExe pkgs.python3} ${./glossary.py} ${../../docs/glossary.md}
         touch $out
       '';
+
+  the-said-words-are-equal-in-every-copy = import ./said-words.nix { inherit lib pkgs; };
 
   # No VM test grows past twenty subtests, where docs/testing.md says one
   # splits by area (tests/repository/every-vm-test-keeps-to-the-pyramid.py).
@@ -557,13 +559,13 @@
         ];
         # A list of areas whose files moved away, whose check and whose VM
         # test were renamed, and whose input lock-after.txt doesn't hold,
-        # beside a file, an input and a test that are there, and `there`,
-        # which names no test.
+        # beside a file, an input and a test that are there, and `there`
+        # and `subtests`, which name no test.
         mustRun = [
           "# A comment's gone/* => vm-gone says nothing."
           "moved: gone/* flake.nix => vm-moved-* there"
           "a check: check:gone-* check:vm-moved-* => vm-gone"
-          "a lock: lock:gone lock:kept => vm-moved-here"
+          "a lock: lock:gone lock:kept => vm-moved-here subtests"
         ];
         checks = [ "vm-moved-here" ];
         lockAfter = [

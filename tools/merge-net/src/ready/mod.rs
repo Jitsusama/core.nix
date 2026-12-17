@@ -6,11 +6,17 @@
 //! files since its base, as a rebased head's earlier run is judged
 //! ([`speakers`]). Before any of it, the run `ready` started at the head
 //! is waited for while it goes (`turn.rs`), a head main already holds is told
-//! so, and then the merge-net asked is the one
+//! so, one that meets main at more than one commit is refused (`pull/crosses.rs`),
+//! as is one whose pull request someone holds (`pull/held.rs`),
+//! a yes GitHub holds on the head stands where main has since
+//! moved no path of the head's but pages (`pull/still.rs`),
+//! and then the merge-net asked is the one
 //! main builds (`built.rs`), or builds that one and hands it the ask
 //! (`handed.rs`), and after it, each VM test `needs` named
-//! passed at the head (`passes.rs`), the gate of its writers' own
-//! passed there where it moves mycelium's folder (`writers.rs`) or
+//! passed as the head builds it (`passes.rs`), the gate of its writers' own
+//! passed there where it moves mycelium's folder (`writers.rs`), or
+//! at an earlier head it differs from in pages alone
+//! (`writers/lent.rs`), or
 //! the harness's (`harness.rs`), the rows it changes in the lists
 //! that only shrink hold no more than main's do (`lists/rows.rs`), each
 //! commit it brings bears main's own address (`address.rs`), and the
@@ -41,6 +47,7 @@ pub mod overlap;
 pub mod own;
 pub mod partial;
 pub mod passes;
+pub mod pull;
 pub mod rewired;
 pub mod stale;
 pub mod stamped;
@@ -462,7 +469,9 @@ pub fn recent_records() -> Vec<String> {
 }
 
 /// The commits a record in any of `folders` was written for in the
-/// last day, newest first, each once.
+/// last day, the one written last first, each once. Only a commit's
+/// own name is one: these are handed to git and written into the
+/// flake nix is asked of (`carried.rs`).
 pub fn recent_in(folders: &[&Path]) -> Vec<String> {
     let day_ago = std::time::SystemTime::now() - std::time::Duration::from_hours(24);
     let mut kept: Vec<(std::time::SystemTime, String)> = folders
@@ -472,7 +481,8 @@ pub fn recent_in(folders: &[&Path]) -> Vec<String> {
         .filter_map(|entry| {
             let at = entry.metadata().ok()?.modified().ok()?;
             let name = entry.file_name().into_string().ok()?;
-            (at >= day_ago && name.len() == 40).then_some((at, name))
+            let commit = name.len() == 40 && name.bytes().all(|byte| byte.is_ascii_hexdigit());
+            (at >= day_ago && commit).then_some((at, name))
         })
         .collect();
     kept.sort_by_key(|(at, _)| std::cmp::Reverse(*at));

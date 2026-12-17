@@ -12,6 +12,11 @@ use super::every_end::{
 use super::told_lost::{ended_here, started};
 use super::*;
 
+// Of one carried from a worker machine and brought back there.
+mod carried_back;
+// And of one carried from a machine whose sessions are its node's.
+mod carried_back_own;
+
 /// A quest a session here works on.
 const QUEST: &str = "QEST-20261115-HARBOR";
 
@@ -268,7 +273,15 @@ fn the_line_of_an_end_says_its_rules_or_that_none_were_said() {
     let line = |by: &[&str]| {
         let by = by.iter().map(|rule| (*rule).to_owned()).collect();
         let since = "2026-12-08T12:00:00Z".to_owned();
-        crate::wire::Stands::Ended { since, by }.to_string()
+        let (how, asked_by) = (None, None);
+        let ended = crate::wire::Stands::Ended {
+            since,
+            by,
+            how,
+            code: None,
+            asked_by,
+        };
+        ended.to_string()
     };
     let ended = "ended here for good, as this node has seen since 2026-12-08T12:00:00Z";
     assert_eq!(

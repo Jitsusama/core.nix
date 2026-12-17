@@ -3,7 +3,7 @@
  * attached and from the quests that claim it.
  *
  * The void sent every line whose owner its words didn't name to the
- * orchestrator, though what he attached often named it: a Delta pull
+ * orchestrator, though what he attached often named it: a host's pull
  * request whose author session was on the mesh, a Quick site a quest
  * holds (Joel, 14 November 2026: "why did the void send that to you?
  * you're not the best destination for a lot of this shit."). So a line
@@ -21,7 +21,7 @@
  * about and the orchestrator can see why a line reached it.
  *
  * A tree is claimed by a `url` alias naming it, such as
- * `delta.example/quay/world/tree/main/areas/incubating/cistern`,
+ * `forge.example/quay/basin/tree/main/banks/incubating/cistern`,
  * since a zone's pull requests come and go hourly (WM4KSZ, 14 November
  * 2026); the deepest tree claimed wins.
  */
@@ -73,6 +73,14 @@ export interface Candidate {
 	readonly address: string;
 	readonly title: string;
 	readonly how: string;
+	/**
+	 * That its quest itself claims what the line attaches: an alias it
+	 * holds names the pull request, the tree or the page, or the file
+	 * sits in its folder. A place found any other way is a guess a
+	 * reader weighs against his words, which a program can't
+	 * (lib/internal/void-line/claim.ts).
+	 */
+	readonly claim?: true;
 }
 
 /** Every place a line could go, best first, and what was looked at. */
@@ -232,16 +240,16 @@ function byFile(
 		.filter((found) => found !== undefined)
 		.at(-1);
 	if (!id)
-		return { tried: `the file ${file} (in no quest's folder)`, found: [] };
+		return { tried: `the file ${file} (in no hypha's folder)`, found: [] };
 	const quest = sources.quests.find((open) => open.id === id);
 	if (!quest)
 		return {
-			tried: `the file ${file} (its quest ${id} isn't open)`,
+			tried: `the file ${file} (its hypha ${id} isn't open)`,
 			found: [],
 		};
 	return {
 		tried: `the file ${file}`,
-		found: [fromQuest(quest, "the file sits in its folder")],
+		found: [claimedBy(quest, "the file sits in its folder")],
 	};
 }
 
@@ -274,7 +282,7 @@ function byPull(
 		return {
 			tried: `the pull request ${ref}`,
 			found: claimed.map((quest) =>
-				fromQuest(quest, `holds ${ref} as an alias`),
+				claimedBy(quest, `holds ${ref} as an alias`),
 			),
 		};
 	const files = sources.filesOf?.(pull);
@@ -319,7 +327,7 @@ function byTree(
 		)
 		.sort((a, b) => b.path.length - a.path.length || b.under - a.under)
 		.map(({ quest, path, under }) =>
-			fromQuest(
+			claimedBy(
 				quest,
 				`claims ${path}, where ${under} of its ${count(files.length, "file")} sit`,
 			),
@@ -328,9 +336,9 @@ function byTree(
 
 /** What no quest claimed of a pull request, its files when they were read. */
 function unclaimed(files: readonly string[] | undefined): string {
-	if (!files) return "no quest alias";
+	if (!files) return "no hypha alias";
 	const sit = verb(files.length, "sits", "sit");
-	return `no quest claims it or a tree its ${count(files.length, "file")} ${sit} under`;
+	return `no hypha claims it or a tree its ${count(files.length, "file")} ${sit} under`;
 }
 
 function treeOf(
@@ -362,7 +370,11 @@ function byPage(
 		return {
 			tried: `the page ${host}`,
 			found: withParents(
-				claimed.map((quest) => ({ quest, how: `holds ${host} as an alias` })),
+				claimed.map((quest) => ({
+					quest,
+					how: `holds ${host} as an alias`,
+					claim: true as const,
+				})),
 				sources.quests,
 			),
 		};
@@ -375,7 +387,7 @@ function byPage(
 		tried:
 			written.length > 0
 				? `the page ${host}`
-				: `the page ${host} (no quest names it)`,
+				: `the page ${host} (no hypha names it)`,
 		found: withParents(
 			written.map(({ quest, times }) => ({
 				quest,
@@ -410,11 +422,11 @@ function byWindow(
 		return {
 			tried: `the window's repository ${repo.trim()}`,
 			found: holding.map((quest) =>
-				fromQuest(quest, `the one quest in ${repo.trim()}`),
+				fromQuest(quest, `the one hypha in ${repo.trim()}`),
 			),
 		};
 	return {
-		tried: `the pi window "${name.trim()}" (${named.length} quests by that name, ${holding.length} in ${repo.trim()})`,
+		tried: `the pi window "${name.trim()}" (${named.length} hyphae by that name, ${holding.length} in ${repo.trim()})`,
 		found: [],
 	};
 }
@@ -500,10 +512,12 @@ function hostOf(url: string): string | undefined {
  * parent's work, which may be what his words are about.
  */
 function withParents(
-	matches: readonly { quest: OpenQuest; how: string }[],
+	matches: readonly { quest: OpenQuest; how: string; claim?: true }[],
 	quests: readonly OpenQuest[],
 ): Candidate[] {
-	const found = matches.map(({ quest, how }) => fromQuest(quest, how));
+	const found = matches.map(({ quest, how, claim }) =>
+		claim ? claimedBy(quest, how) : fromQuest(quest, how),
+	);
 	const first = matches[0]?.quest;
 	const parent = first?.parent
 		? quests.find((q) => q.id === first.parent)
@@ -512,13 +526,18 @@ function withParents(
 		found.splice(
 			1,
 			0,
-			fromQuest(parent, `the quest above ${questAddress(first.id)}`),
+			fromQuest(parent, `the hypha above ${questAddress(first.id)}`),
 		);
 	return found;
 }
 
 function fromQuest(quest: OpenQuest, how: string): Candidate {
 	return { address: questAddress(quest.id), title: quest.title, how };
+}
+
+/** A place whose quest itself claims what the line attaches. */
+function claimedBy(quest: OpenQuest, how: string): Candidate {
+	return { ...fromQuest(quest, how), claim: true };
 }
 
 function wordsOf(text: string): string[] {

@@ -4,13 +4,16 @@
 # no other, with no password. The unit takes nothing from whoever starts
 # it, so the account reaches root's hands only as far as the commands the
 # machine named. Without the rule systemd lets only root start a unit.
+# An act the node's own account does (`as = "account"`) has no unit and
+# no place in the rule: system.nix links its one program.
 { config, lib, ... }:
 let
   cfg = config.jitsusama.mycelium;
-  units = map (name: "mycelium-act-${name}.service") (lib.attrNames cfg.acts);
+  acts = lib.filterAttrs (_: act: act.as == "root") cfg.acts;
+  units = map (name: "mycelium-act-${name}.service") (lib.attrNames acts);
 in
 {
-  config = lib.mkIf (cfg.acts != { }) {
+  config = lib.mkIf (acts != { }) {
     systemd.services = lib.mapAttrs' (
       name: act:
       lib.nameValuePair "mycelium-act-${name}" {
@@ -26,7 +29,7 @@ in
           TimeoutStartSec = act.lasts;
         };
       }
-    ) cfg.acts;
+    ) acts;
 
     security.polkit.enable = true;
     # The rule is JavaScript in its own file, written with a made-up

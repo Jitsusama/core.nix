@@ -22,11 +22,11 @@
 //! check on the node's own record, never proof.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
-use std::path::Path;
 
 use serde_json::Value;
+
+pub(in crate::carry) mod keeps;
+pub use keeps::keep;
 
 /// The steer act an orchestrator orders a carry with.
 pub const ACT: &str = "ordered-carry";
@@ -106,7 +106,7 @@ pub fn agreed(
         }
         if sessions.iter().any(|groups| !groups.contains(&group)) {
             return Err(format!(
-                "the mesh doesn't put {}'s session in {group}, as the quests' record says {}'s \
+                "the mesh doesn't put {}'s session in {group}, as the harness's list of hyphae says {}'s \
                  orchestrator is {}, so the chain isn't believed",
                 record.and_then(address_of).unwrap_or(&link.quest),
                 link.quest,
@@ -178,17 +178,17 @@ pub fn ordered_by(asker: Known, session: Known, quests: &[Value]) -> Result<Orde
     }
     if chain.is_empty() && missing.is_none() {
         return Err(format!(
-            "{quest} has no orchestrator by the quests' record, so only the person carries {}",
+            "{quest} has no orchestrator by the harness's list of hyphae, so only the person carries {}",
             session.address
         ));
     }
     let refused = format!(
-        "{} doesn't orchestrate {quest} by the quests' record, so it can't order {}'s carry",
+        "{} doesn't orchestrate {quest} by the harness's list of hyphae, so it can't order {}'s carry",
         asker.address, session.address
     );
     let could =
         (!chain.is_empty()).then(|| format!("only a session of {} could", chain.join(" or ")));
-    let unrecorded = missing.map(|address| format!("{address} has no quest's record"));
+    let unrecorded = missing.map(|address| format!("{address} has no hypha's record"));
     let said: Vec<String> = could.into_iter().chain(unrecorded).collect();
     Err(format!("{refused}: {}", said.join(", and ")))
 }
@@ -259,8 +259,8 @@ pub fn open(quest: &Value) -> bool {
 pub fn going_by<'a>(address: &str, quests: &'a [Value]) -> Result<&'a Value, String> {
     match all_going_by(address, quests).as_slice() {
         [one] => Ok(*one),
-        [] => Err(format!("no open quest goes by {address}")),
-        _ => Err(format!("more than one open quest goes by {address}")),
+        [] => Err(format!("no open hypha goes by {address}")),
+        _ => Err(format!("more than one open hypha goes by {address}")),
     }
 }
 
@@ -303,7 +303,7 @@ fn holding<'a>(session: Known, quests: &'a [Value]) -> Result<&'a Value, String>
     match holding.as_slice() {
         [one] => Ok(*one),
         [] => Err(format!(
-            "no quest's record holds {}'s session, so who orchestrates it can't be told",
+            "no hypha's record holds {}'s session, so who orchestrates it can't be told",
             session.address
         )),
         many => {
@@ -315,31 +315,6 @@ fn holding<'a>(session: Known, quests: &'a [Value]) -> Result<&'a Value, String>
             ))
         }
     }
-}
-
-/// The sessions, by id, of every quest that `quests`, the quests'
-/// records, name as another's orchestrator.
-#[must_use]
-pub fn orchestrating(quests: &[Value]) -> BTreeSet<String> {
-    let named: Vec<&str> = quests
-        .iter()
-        .filter_map(|quest| {
-            let above = quest.get("orchestrator").and_then(Value::as_str)?;
-            // A quest naming itself orchestrates no other.
-            (!address_of(quest).is_some_and(|it| it.eq_ignore_ascii_case(above))).then_some(above)
-        })
-        .collect();
-    quests
-        .iter()
-        .filter(|quest| {
-            address_of(quest)
-                .is_some_and(|it| named.iter().any(|above| above.eq_ignore_ascii_case(it)))
-        })
-        .filter_map(|quest| quest.get("sessions").and_then(Value::as_array))
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_owned)
-        .collect()
 }
 
 /// Whether `quest`'s record attaches the session `session`.
@@ -363,92 +338,13 @@ fn address_of(quest: &Value) -> Option<&str> {
         .or_else(|| id_of(quest)?.rsplit('-').next())
 }
 
-/// The mode a record of carries is made with ([`keep`]): its own
-/// account's to read and write, and no other's.
-const OWN_ALONE: u32 = 0o600;
-
-/// Shuts `kept`, a record of carries as it is written again
-/// ([`keep`]), to every account but its own, where others may read it
-/// and none of them write it: one made before 9 December 2026 took
-/// its maker's mask. One another account could write is left as it
-/// stands: shut, a node would believe what was written into it while
-/// it stood open, which it refuses for as long as the file shows it
-/// could be. One that can't be shut is kept as it is, the line
-/// written all the same.
-fn shut_to_others(kept: &fs::File) {
-    use std::os::unix::fs::PermissionsExt as _;
-    let Ok(mode) = kept.metadata().map(|held| held.permissions().mode()) else {
-        return;
-    };
-    if mode & 0o077 != 0 && mode & 0o022 == 0 {
-        let _ = kept.set_permissions(fs::Permissions::from_mode(mode & 0o700));
-    }
-}
-
-/// Keeps `line`, one carry ordered, as a line of its own in `file`,
-/// making its folder where it isn't yet; after a line a write cut short,
-/// it starts a line of its own, so it is never lost with that one. The
-/// file is made for its own account alone ([`OWN_ALONE`]), whatever
-/// mask the node runs under, and one others may read is shut to them
-/// ([`shut_to_others`]) (a lead's order of 9 December 2026).
-///
-/// What it gives: who may read or write the record of who asked each
-/// carry no longer hangs on how the node was started.
-///
-/// # Errors
-///
-/// When the file can't be written.
-pub fn keep(file: &Path, line: &Value) -> io::Result<()> {
-    kept_in(file, line, true)
-}
-
-/// Keeps `line` as a line of its own in `file` as [`keep`] does, but
-/// for the file's mode: made, it takes its maker's mask, and standing,
-/// it is left as it is. For the carries asked, which that order
-/// doesn't name and whose keeping writes them again with the mode
-/// they have.
-///
-/// # Errors
-///
-/// When the file can't be written.
-pub(super) fn keep_as_it_stands(file: &Path, line: &Value) -> io::Result<()> {
-    kept_in(file, line, false)
-}
-
-/// Keeps `line` as a line of its own in `file` ([`keep`]), made and
-/// shut for its own account alone where `own_alone`.
-fn kept_in(file: &Path, line: &Value, own_alone: bool) -> io::Result<()> {
-    use std::os::unix::fs::OpenOptionsExt as _;
-    if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    let mut opening = OpenOptions::new();
-    opening.create(true).read(true).append(true);
-    if own_alone {
-        opening.mode(OWN_ALONE);
-    }
-    let mut kept = opening.open(file)?;
-    if own_alone {
-        shut_to_others(&kept);
-    }
-    let after = if super::kept::cut_short(&mut kept)? {
-        "\n"
-    } else {
-        ""
-    };
-    // One write a line, so two carries kept at once never interleave.
-    kept.write_all(format!("{after}{line}\n").as_bytes())
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
 
     use serde_json::{Value, json};
 
-    use super::{
-        Known, Link, Order, agreed, ended_holding, going_by, keep, orchestrating, ordered_by,
-    };
+    use super::{Known, Link, Order, agreed, ended_holding, going_by, keep, ordered_by};
 
     fn link(quest: &str, orchestrator: &str) -> Link {
         Link {
@@ -512,8 +408,8 @@ mod tests {
         assert_eq!(
             agreed(&order, known("s-weigh", "OSPHT4"), &forged, &running()),
             Err(
-                "the mesh doesn't put HARBOR's session in #orchestration/ospht4, as the quests' \
-                 record says QEST-20261115-HARBOR's orchestrator is OSPHT4, so the chain isn't \
+                "the mesh doesn't put HARBOR's session in #orchestration/ospht4, as the harness's list \
+                 of hyphae says QEST-20261115-HARBOR's orchestrator is OSPHT4, so the chain isn't \
                  believed"
                     .to_owned()
             ),
@@ -603,27 +499,6 @@ mod tests {
         ]
     }
 
-    #[test]
-    fn the_sessions_of_a_quest_named_over_another_orchestrate() {
-        assert_eq!(
-            orchestrating(&quests()),
-            ["s-basin", "s-steward"].map(str::to_owned).into(),
-            "WCJQSG's and WM4KSZ's sessions, whom other quests name"
-        );
-        let mut quests = quests();
-        quests[1]["orchestrator"] = json!(null);
-        quests[2]["orchestrator"] = json!(null);
-        quests[3]["orchestrator"] = json!("wcjqsg");
-        quests[4]["orchestrator"] = json!("wm4ksz");
-        quests[5]["orchestrator"] = json!(null);
-        quests[0]["sessions"] = json!(["s-steward", 7]);
-        assert_eq!(
-            orchestrating(&quests),
-            ["s-steward"].map(str::to_owned).into(),
-            "named in any case, and never by itself alone"
-        );
-    }
-
     fn known<'a>(session: &'a str, address: &'a str) -> Known<'a> {
         Known { session, address }
     }
@@ -690,7 +565,7 @@ mod tests {
                 &quests()
             ),
             Err(
-                "OSPHT4 doesn't orchestrate QEST-20261109-THREAD by the quests' record, so it \
+                "OSPHT4 doesn't orchestrate QEST-20261109-THREAD by the harness's list of hyphae, so it \
                  can't order THREAD's carry: only a session of WM4KSZ could"
                     .to_owned()
             ),
@@ -703,7 +578,7 @@ mod tests {
                 &quests()
             ),
             Err(
-                "MYCELI doesn't orchestrate QEST-20261115-HARBOR by the quests' record, so it \
+                "MYCELI doesn't orchestrate QEST-20261115-HARBOR by the harness's list of hyphae, so it \
                  can't order HARBOR's carry: only a session of WCJQSG could"
                     .to_owned()
             ),
@@ -731,7 +606,7 @@ mod tests {
                 &quests()
             ),
             Err(
-                "no quest's record holds STRAY1's session, so who orchestrates it can't be told"
+                "no hypha's record holds STRAY1's session, so who orchestrates it can't be told"
                     .to_owned()
             ),
             "nor is a session no record holds carried on its own say"
@@ -762,7 +637,7 @@ mod tests {
                 &quests()
             ),
             Err(
-                "QEST-20261109-WM4KSZ has no orchestrator by the quests' record, so only the \
+                "QEST-20261109-WM4KSZ has no orchestrator by the harness's list of hyphae, so only the \
                  person carries WM4KSZ"
                     .to_owned()
             ),
@@ -792,7 +667,7 @@ mod tests {
                 known("s-threads", "THREAD"),
                 &missing
             )
-            .is_err_and(|why| why.contains("WM4KSZ has no quest's record")),
+            .is_err_and(|why| why.contains("WM4KSZ has no hypha's record")),
             "an orchestrator with no record of its own attaches nobody"
         );
     }
@@ -833,13 +708,13 @@ mod tests {
         );
         assert_eq!(
             going_by("NOBODY", &open),
-            Err("no open quest goes by NOBODY".to_owned())
+            Err("no open hypha goes by NOBODY".to_owned())
         );
         let mut twice = quests();
         twice.push(json!({"id": "QEST-20261118-WCJQSG", "sessions": []}));
         assert_eq!(
             going_by("WCJQSG", &twice),
-            Err("more than one open quest goes by WCJQSG".to_owned()),
+            Err("more than one open hypha goes by WCJQSG".to_owned()),
             "an address two open quests go by heads neither"
         );
         let mut renamed = quests();

@@ -7,7 +7,9 @@ use super::*;
 use crate::looks::whole::told::{self, Steer, Steered};
 use crate::looks::whole::{Carried, Kept, Whole};
 
+mod listed;
 mod opened;
+mod passed;
 
 /// What was handed to the desktop's opener since last asked.
 fn opened_for_him(opened: &Opened) -> Vec<String> {

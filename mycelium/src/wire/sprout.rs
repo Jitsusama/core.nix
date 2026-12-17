@@ -1,5 +1,6 @@
 //! New work to start a session on, as either socket of a node is
-//! asked for it, and what it says of the screen its session has.
+//! asked for it, what it says of the screen its session has, and
+//! the models it says the person named ([`PersonsModel`]).
 
 use std::path::PathBuf;
 
@@ -7,6 +8,11 @@ use serde::{Deserialize, Serialize};
 
 use super::{Model, Typed, Unattended};
 use crate::placement::Need;
+
+#[path = "persons_model.rs"]
+mod persons_model;
+
+pub use persons_model::PersonsModel;
 
 /// New work to start a session on: the session's first words come from
 /// `words`, a link or what the work is, and its folder is the one named,
@@ -127,13 +133,27 @@ pub struct Sprout {
     /// word of lowercase letters, such as `launcher`. The node keeps
     /// the word only of an asker it proves to be the program its
     /// machine declares as proving its surfaces
-    /// ([`crate::declared::ProvesSurfaces`]); any other's is dropped,
-    /// its log saying why, and the sprout goes on as one that named
-    /// none. Left out where it names none. A node from before it
+    /// ([`crate::declared::ProvesSurfaces`]), and the one word
+    /// [`Self::COMMAND`] of any asker it proves the person's own;
+    /// any other's is dropped, its log saying why, and the sprout
+    /// goes on as one that named none. Left out where it names none. A node from before it
     /// refuses a sprout that says it, as any field it doesn't know,
     /// naming the field, so its asker asks again without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<String>,
+    /// Whether its asker says the person typed its words where it
+    /// was asked, as a surface that takes their words says: the
+    /// start's mark then says `typed`
+    /// ([`super::marked::WasStarted`]), and nothing else comes of
+    /// it. The person's sprout of words alone says it: one that
+    /// names its `asker`, one of a link alone and one whose asker
+    /// the node can't see as the person's own login are each
+    /// refused with it. On the wire `true`, and left out where it
+    /// says nothing. A node from before it refuses a sprout that
+    /// says it, as any field it doesn't know, naming the field, so
+    /// its asker asks again without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub typed_here: bool,
     /// The screen its session has ([`Screen`]): on the wire `"none"`
     /// where pi is to draw nothing of it, since what asks draws it
     /// itself, and left out where pi draws it as it draws any. Its
@@ -145,9 +165,50 @@ pub struct Sprout {
     /// draws where one it doesn't was asked for.
     #[serde(default, skip_serializing_if = "Screen::is_pis")]
     pub screen: Screen,
+    /// The id its session's quest is made under, where its asker
+    /// names one: an id the asker minted for a quest no session has
+    /// made, written as a quest's id is ([`crate::sprout::made_as`]),
+    /// so its asker can say the cell's address before a session of
+    /// it is up. It goes into the start's seed and nowhere else: the
+    /// session's harness makes the quest under it, or says why it
+    /// didn't, and no node keeps the id or judges whose it is. Never
+    /// said with `quest`, which names a quest that stands. Left out
+    /// where it names none. A node from before it refuses a sprout
+    /// that says it, as any field it doesn't know, naming the field,
+    /// so its asker asks again without it and learns the id once the
+    /// session is up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest_as: Option<String>,
+    /// The fence its session is declared, where its asker says one:
+    /// `"strict"` alone, so the word tightens a lane and never
+    /// loosens one, and any other is refused. An agent's sprout that
+    /// says it starts as a strict agent's whatever fence its asker
+    /// runs in; the person's own that says it is refused, since the
+    /// node begins the person's starts in no fence. Left out where
+    /// it says none. A node from before it refuses a sprout that
+    /// says it, as any field it doesn't know, naming the field, so
+    /// none begins a lane looser than the one asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fence: Option<String>,
+    /// The models its asker says the person named, each with when
+    /// they typed it ([`PersonsModel`]): a session's word alone,
+    /// which the node keeps and drops as it does what that session
+    /// says was typed, and lays in the seed its start hands its
+    /// session and nowhere else. Left out where it says none, and
+    /// any other shape is no sprout. A node from before it refuses
+    /// a sprout that says it, as any field it doesn't know, naming
+    /// the field, so its asker asks again without it and the
+    /// session is told none.
+    #[serde(default, skip_serializing_if = "PersonsModel::unsaid")]
+    pub persons_model: PersonsModel,
 }
 
 impl Sprout {
+    /// The surface the `mycelium sprout` command says asks, where the
+    /// person asks it and no session does, typed or run by a unit of
+    /// theirs.
+    pub const COMMAND: &str = "command";
+
     /// The longest word a surface is named by.
     pub const SURFACE_LONGEST: usize = 32;
 
@@ -238,88 +299,5 @@ impl<'de> Deserialize<'de> for Screen {
             serde_json::Value::Object(_) => "an object",
         };
         Err(serde::de::Error::custom(refused(other)))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::Sprout;
-
-    // The launcher's sprout says it is the launcher's by one key,
-    // and a node that takes the sprout on to another writes it as
-    // it read it.
-    #[test]
-    fn a_sprout_says_the_surface_that_asks_it_and_is_written_as_it_was_read() {
-        let said = json!({"words": ["make", "tea"], "surface": "launcher"});
-        let read = serde_json::from_value::<Sprout>(said.clone());
-        let read = read.expect("a sprout may say which surface asks it");
-        assert_eq!(
-            serde_json::to_value(&read).expect("a sprout writes"),
-            said,
-            "wanted the surface written back under its key"
-        );
-    }
-
-    // A node from before the word refuses a sprout that holds the
-    // key, so one that names no surface must write none, or every
-    // sprout would be refused there.
-    #[test]
-    fn a_sprout_that_names_no_surface_writes_no_key_of_one() {
-        let said = json!({"words": ["make", "tea"]});
-        let read = serde_json::from_value::<Sprout>(said.clone()).expect("a sprout reads");
-        assert_eq!(
-            serde_json::to_value(&read).expect("a sprout writes"),
-            said,
-            "wanted nothing written beyond what was said"
-        );
-    }
-
-    // A window that draws a session itself asks for one pi draws
-    // nothing of, and a node that takes the sprout on to another
-    // writes that as it read it.
-    #[test]
-    fn a_sprout_says_its_session_has_no_screen_of_pis_and_is_written_as_it_was_read() {
-        let said = json!({"words": ["make", "tea"], "screen": "none"});
-        let read = serde_json::from_value::<Sprout>(said.clone());
-        let read = read.expect("a sprout may say its session has no screen of pi's");
-        assert_eq!(
-            serde_json::to_value(&read).expect("a sprout writes"),
-            said,
-            "wanted the word written back under its key"
-        );
-    }
-
-    // A word read as nothing would start a session pi draws where
-    // one it doesn't was asked for, or the other way about, so any
-    // word but the one is no sprout, and its refusal says the one.
-    #[test]
-    fn a_sprout_whose_screen_is_any_word_but_none_is_refused_naming_the_one_it_takes() {
-        for (other, what) in [
-            (json!("pi"), "another string"),
-            (json!(""), "another string"),
-            (json!("None"), "another string"),
-            (json!(true), "a boolean"),
-            (json!(null), "null"),
-            (json!(0), "a number"),
-            (json!(["none"]), "a list"),
-            (json!({"none": true}), "an object"),
-        ] {
-            let said = json!({"words": ["make", "tea"], "screen": other});
-            let refused = serde_json::from_value::<Sprout>(said.clone())
-                .expect_err("a screen that isn't the one word is no sprout")
-                .to_string();
-            assert_eq!(
-                refused,
-                format!(
-                    "`screen` takes the one value \"none\", for a session with no screen of \
-                     pi's, and this is {what}: say \"none\", or leave it out for a session pi \
-                     draws"
-                ),
-                "of {said}"
-            );
-            assert!(refused.len() < 240, "one short line: {refused}");
-        }
     }
 }

@@ -223,13 +223,8 @@ describe("the person's look list, from show_person", () => {
 		try {
 			const show = (params: Record<string, unknown>) =>
 				tools.get("show_person")?.execute("call-s", params);
-			const mine = {
-				...pr,
-				kind: "terminal",
-				choices: undefined,
-				follows: undefined,
-				act: "Just See",
-			};
+			// With its choices: a terminal that asks nothing back is refused.
+			const mine = { ...pr, kind: "terminal" };
 
 			const other = await show({ ...mine, target: "WJATIN" });
 			expect(
@@ -279,14 +274,8 @@ describe("the person's look list, from show_person", () => {
 		const show = (params: Record<string, unknown>) =>
 			tools.get("show_person")?.execute("call-s", params);
 
-		await show({
-			...pr,
-			kind: "terminal",
-			target: "7M6JKG",
-			choices: undefined,
-			follows: undefined,
-			act: "Just See",
-		});
+		// With its choices: a terminal that asks nothing back is refused.
+		await show({ ...pr, kind: "terminal", target: "7M6JKG" });
 		expect(
 			looksIn(join(fixture.root, "looks")).map((look) => look.target),
 			"kept under the name it was said by",
@@ -741,7 +730,7 @@ describe("the person's look list, from show_person", () => {
 		});
 		expect(looksIn(join(fixture.root, "looks"))[0]).toMatchObject({
 			state: "resolved",
-			how: "its quest ended",
+			how: "its hypha ended",
 		});
 	});
 });

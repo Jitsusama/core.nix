@@ -1,6 +1,7 @@
 import { initTheme } from "@earendil-works/pi-coding-agent";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
+import { KEPT_PARAMETERS } from "../../../../extensions/quest-workflow/wiring/parameters.ts";
 import { registerQuestTool } from "../../../../extensions/quest-workflow/wiring/tool.ts";
 import { HIDDEN_ENTRY } from "../../../../lib/internal/cache/head-hidden.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
@@ -117,7 +118,10 @@ describe("the hypha tool", () => {
 		expect(old?.execute, "the old name runs the same calls").toBe(
 			hypha?.execute,
 		);
-		expect(old?.parameters).toBe(hypha?.parameters);
+		expect(
+			old?.parameters,
+			"the old name takes what the tool takes, and a rank's acts",
+		).toBe(KEPT_PARAMETERS);
 		expect(
 			hypha?.prepareLoadout?.({} as never),
 			"the tool leaves the old name's declaration out of every request",

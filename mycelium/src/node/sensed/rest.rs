@@ -19,6 +19,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::io::{self, Read as _, Write as _};
 use std::os::fd::OwnedFd;
 use std::path::Path;
@@ -30,7 +31,7 @@ use serde_json::{Map, Value, json};
 use super::again::{Again, MOST_RECORDS, RECORD_TAKES, RECORDS_TAKE};
 use super::record::Record;
 use super::source::{MOST_SAID, shown};
-use super::{Held, Kept, LARGEST, MOST_UNITS};
+use super::{Held, Kept, LARGEST, MOST_UNITS, moves};
 use crate::receptor;
 use crate::sense::{changes, sources};
 
@@ -57,22 +58,80 @@ const SPARE: usize = 1024;
 /// node has yet to judge doesn't rest: it was told nothing of that
 /// unit, which the node that starts next may judge, and its sense
 /// newly taken then is told how the unit stands.
-fn records(held: &Held, mut room: usize) -> Vec<String> {
+fn records(held: &Held, mut room: usize) -> Vec<Part> {
     let judged = |record: &&Record| !held.unjudged.keys().any(|unit| record.senses(unit));
     let own = held
         .records
         .iter()
         .filter(|(_, record)| judged(record))
-        .map(|((session, want), record)| record.resting(session, want, held.seq).to_string());
-    own.chain(held.again.resting().map(Value::to_string))
+        .map(|((session, want), record)| record_part(&record.resting(session, want, held.seq)));
+    own.chain(held.again.resting().map(record_part))
         .filter(|record| {
-            let takes = record.len() + 1;
-            let fits = record.len() <= RECORD_TAKES && takes <= room;
+            let takes = record.text.len() + 1;
+            let fits = record.text.len() <= RECORD_TAKES && takes <= room;
             room -= if fits { takes } else { 0 };
             fits
         })
         .take(MOST_RECORDS)
         .collect()
+}
+
+/// A record as it rests, keyed by its session and want.
+fn record_part(record: &Value) -> Part {
+    let key = json!([record["session"], record["want"]]).to_string();
+    let text = record.to_string();
+    Part {
+        alike: mark(&text),
+        key,
+        text,
+    }
+}
+
+/// A mark of `text`, alike for alike text within one run.
+fn mark(text: &str) -> u64 {
+    let mut alike = DefaultHasher::new();
+    text.hash(&mut alike);
+    alike.finish()
+}
+
+/// What a tray rests as, in parts: each unit and record with the key
+/// a later part replaces it by ([`super::moves`]).
+pub(super) struct Rests {
+    pub(super) seq: u64,
+    pub(super) lanes: bool,
+    pub(super) units: Vec<Part>,
+    /// The count each unit last moved at, by unit.
+    pub(super) moved: Map<String, Value>,
+    pub(super) records: Vec<Part>,
+}
+
+/// One unit or record as it rests: its key, its text, and a mark of
+/// all of it but when a unit was last said, so one only said the same
+/// again is known from one that moved.
+pub(super) struct Part {
+    pub(super) key: String,
+    pub(super) text: String,
+    pub(super) alike: u64,
+}
+
+impl Rests {
+    /// The whole file, marked `on` so moves appended beside it are
+    /// known from those appended beside an older one.
+    pub(super) fn whole(&self, on: &str) -> String {
+        let joined = |parts: &[Part]| {
+            let texts: Vec<&str> = parts.iter().map(|part| part.text.as_str()).collect();
+            texts.join(",")
+        };
+        format!(
+            "{{\"seq\":{},\"on\":{},\"lanes\":{},\"moved\":{},\"units\":[{}],\"records\":[{}]}}",
+            self.seq,
+            Value::from(on),
+            self.lanes,
+            Value::Object(self.moved.clone()),
+            joined(&self.units),
+            joined(&self.records),
+        )
+    }
 }
 
 /// What `held` rests as: the count, each unit with what it holds,
@@ -86,31 +145,36 @@ fn records(held: &Held, mut room: usize) -> Vec<String> {
 /// counts units moved at rest by unit apart from what the units
 /// hold, since a node built before them reads each unit's line as a
 /// receptor's and would take none that held another word.
-pub(super) fn resting(held: &Held) -> String {
+pub(super) fn rests(held: &Held) -> Rests {
     let all = || held.units.iter().chain(&held.unjudged);
     let moved: Map<String, Value> = all()
         .map(|(unit, kept)| (unit.to_string(), json!(kept.moved)))
         .collect();
-    let units: Vec<Value> = all()
+    let units: Vec<Part> = all()
         .map(|(unit, kept)| {
-            json!({
-                "unit": unit.to_string(),
-                "fields": shown(unit, &kept.fields),
-                "ends": kept.ended,
-                "said": kept.said,
-            })
+            let (key, fields) = (unit.to_string(), shown(unit, &kept.fields));
+            let alike =
+                json!({"unit": key, "fields": fields, "ends": kept.ended, "moved": kept.moved});
+            let text =
+                json!({"unit": key, "fields": fields, "ends": kept.ended, "said": kept.said.last});
+            Part {
+                alike: mark(&alike.to_string()),
+                text: text.to_string(),
+                key,
+            }
         })
         .collect();
-    let rests = json!({"seq": held.seq, "units": units, "moved": moved, "lanes": held.lanes});
-    let mut rests = rests.to_string();
+    let measured = units.iter().map(|unit| unit.text.len() + 1).sum::<usize>()
+        + Value::Object(moved.clone()).to_string().len();
     let largest = usize::try_from(LARGEST).unwrap_or(usize::MAX);
-    let left = largest.saturating_sub(rests.len() + SPARE);
-    // Each record's text is made once and laid in as it is, so what
-    // was measured is what is written: the object's closing brace
-    // gives way to its last word, the records.
-    let records = records(held, left.min(RECORDS_TAKE)).join(",");
-    rests.truncate(rests.len() - 1);
-    rests + ",\"records\":[" + &records + "]}"
+    let left = largest.saturating_sub(measured + SPARE);
+    Rests {
+        seq: held.seq,
+        lanes: held.lanes,
+        records: records(held, left.min(RECORDS_TAKE)),
+        units,
+        moved,
+    }
 }
 
 /// Holds each unit of `held` as having moved at the count `counts`
@@ -240,9 +304,14 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
     let Some(resting) = read(file, LARGEST).map_err(|why| unread(&why))? else {
         return Ok(None);
     };
-    let rested: Option<Value> = (resting.len() as u64 <= LARGEST)
+    let mut rested: Option<Value> = (resting.len() as u64 <= LARGEST)
         .then(|| serde_json::from_slice(&resting).ok())
         .flatten();
+    // What moved since it was written whole is appended beside it; a
+    // file there that can't be read leaves the whole file's word.
+    if let (Some(rested), Ok(Some(appended))) = (rested.as_mut(), read(&moves::at(file), LARGEST)) {
+        moves::replayed(rested, &appended);
+    }
     let (Some(seq), Some(units)) = (
         rested
             .as_ref()
@@ -278,10 +347,13 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
         let kept = Kept {
             fields: said.fields,
             ended,
-            said: at,
+            said: super::unsensed::Said::once(at),
             moved: 0,
             lanes_alone: false,
             here: None,
+            // Nothing read it while no node ran ([`super::unsensed`]).
+            unsensed: true,
+            said_anew: 0,
         };
         Some((said.unit, kept))
     };

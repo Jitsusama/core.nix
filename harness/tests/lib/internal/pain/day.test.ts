@@ -11,6 +11,7 @@ import { signOf } from "../../../../lib/internal/pain/met.ts";
 import {
 	countPain,
 	countProgramPain,
+	painOwn,
 	painPut,
 } from "../../../../lib/internal/pain/sore.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
@@ -115,6 +116,9 @@ describe("a day of a machine's pains", () => {
 				},
 			],
 			put: 2,
+			held: 0,
+			heldAlone: 0,
+			own: 0,
 			// The mean of the two, there being no middle one.
 			medianMinutes: (3 * 60 + 10 + 20 * 60 + 3) / 2,
 		});
@@ -141,7 +145,116 @@ describe("a day of a machine's pains", () => {
 			kinds: [],
 			found: [],
 			put: 0,
+			held: 0,
+			heldAlone: 0,
+			own: 0,
 		});
+	});
+
+	it("counts a pain its told session said was its own doing apart from one put", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(folder(), pain(hoursAgo));
+		}
+		await countPain(folder(), pain(0), true);
+		await painOwn(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
+			why: "A clock of my own",
+		});
+
+		expect(await painDay(folder(), "2026-12-16")).toMatchObject({
+			found: [
+				{
+					sign: BODY_SIGN,
+					told: 1,
+					ownAt: "2026-12-16T12:02:00.000Z",
+					why: "A clock of my own",
+				},
+			],
+			put: 0,
+			own: 1,
+		});
+
+		// The session went on to put it after all: a put outranks the word.
+		await painPut(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:10:00.000Z",
+			session: "session-a",
+			to: ["PPXNM0"],
+		});
+
+		const day = await painDay(folder(), "2026-12-16");
+		expect(day).toMatchObject({ put: 1, own: 0 });
+		expect(day?.found[0]?.ownAt, "when a pain put was said its own").toBe(
+			undefined,
+		);
+	});
+
+	it("counts a pain a hypha held already apart from one put, with no minutes", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(folder(), pain(hoursAgo));
+		}
+		await countPain(folder(), pain(0), true);
+		await painPut(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
+			to: [],
+			held: "0AB12C",
+			cell: "0CD34E",
+		});
+
+		const day = await painDay(folder(), "2026-12-16");
+		expect(day, "the day's sums").toMatchObject({
+			put: 0,
+			held: 1,
+			heldAlone: 0,
+			own: 0,
+		});
+		const [found] = day?.found ?? [];
+		expect(found, "what became of the pain").toMatchObject({
+			sign: BODY_SIGN,
+			held: "0AB12C",
+			heldAt: "2026-12-16T12:02:00.000Z",
+			heldBy: "0CD34E",
+		});
+		expect(found?.putAt, "when it was put").toBeUndefined();
+		expect(found?.to, "whom it was put to").toBeUndefined();
+		expect(found?.minutes, "its minutes to a put").toBeUndefined();
+		expect(day?.medianMinutes, "the day's median").toBeUndefined();
+	});
+
+	it("counts apart a pain held by a hypha no live cell was on, and reads no tag that isn't one", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(folder(), pain(hoursAgo));
+		}
+		await countPain(folder(), pain(0), true);
+		await painPut(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
+			to: [],
+			held: "0AB12C",
+			cell: "a cell, as some line said",
+		});
+
+		const day = await painDay(folder(), "2026-12-16");
+		expect(day, "the day's sums").toMatchObject({ held: 1, heldAlone: 1 });
+		expect(day?.found[0]?.heldBy, "the cell on it").toBeUndefined();
+	});
+
+	it("reads a mark that names a holding hypha by no tag as neither held nor put", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await keepPain(folder(), pain(hoursAgo));
+		}
+		await countPain(folder(), pain(0), true);
+		await painPut(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
+			to: [],
+			held: "a hypha",
+		});
+
+		const day = await painDay(folder(), "2026-12-16");
+		expect(day, "the day's sums").toMatchObject({ put: 0, held: 0 });
+		expect(day?.medianMinutes, "the day's median").toBeUndefined();
 	});
 
 	it("counts what a program said of itself apart from any session", async () => {

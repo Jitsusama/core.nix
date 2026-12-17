@@ -103,7 +103,7 @@ fn word(event: &Event) -> &'static str {
 #[test]
 fn a_feeds_name_is_only_ever_moved_onto_as_each_token_comes() {
     let folder = tempfile::tempdir().expect("a folder");
-    let file = folder.path().join("delta");
+    let file = folder.path().join("atoll");
     let said = heard_while(folder.path(), || {
         let comes = [
             ("first", NOW, NOW + DAY),
@@ -112,7 +112,7 @@ fn a_feeds_name_is_only_ever_moved_onto_as_each_token_comes() {
         ];
         for (token, now, until) in comes {
             let fed = [Fed {
-                name: "delta".to_owned(),
+                name: "atoll".to_owned(),
                 token: Key(token.to_owned()),
                 until,
             }];
@@ -138,8 +138,8 @@ fn a_feeds_name_is_only_ever_moved_onto_as_each_token_comes() {
 #[test]
 fn a_feed_made_written_given_a_mode_moved_or_taken_away_is_heard_as_that() {
     let folder = tempfile::tempdir().expect("a folder");
-    let file = folder.path().join("delta");
-    let aside = folder.path().join(".delta.old");
+    let file = folder.path().join("atoll");
+    let aside = folder.path().join(".atoll.old");
     let said = heard_while(folder.path(), || {
         fs::write(&file, "made and written in place").expect("made");
         fs::set_permissions(&file, fs::Permissions::from_mode(0o640)).expect("a mode");

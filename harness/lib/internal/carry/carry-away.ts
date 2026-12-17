@@ -41,20 +41,23 @@
  */
 
 import { createHash } from "node:crypto";
-import { rmSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { bundleTree } from "../../core/work/carry.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
 import type { CarriedAbove } from "./above.ts";
+import { BRANCHES_BUNDLE, branchesAlong } from "./branches-along.ts";
 import { patchChanges } from "./changes.ts";
 import type { RanBehind } from "./current-code.ts";
 import {
 	doneFileOf,
 	type HandedTree,
 	type Handover,
+	HELPER_ORIGIN,
+	helperIn,
 	readHandover,
 	sizesIn,
+	treeFiles,
 	underHome,
 	withinHome,
 	writeHandover,
@@ -70,7 +73,7 @@ import {
 	refusedAsUnfinished,
 	refusedAsUnread,
 } from "./last-copy.ts";
-import { copyBeside, SHARE_TAKES, sized, ZIPPED } from "./log-copy.ts";
+import { copyBeside, SHARE_TAKES, ZIPPED } from "./log-copy.ts";
 import type { CarriedNote } from "./notes.ts";
 import { whyTopElsewhere } from "./own-top.ts";
 import {
@@ -79,25 +82,31 @@ import {
 	wholeOrNotRun,
 } from "./room-git.ts";
 import { storeHolding } from "./room-store.ts";
-import {
-	packedBeside,
-	scratchArchiveOf,
-	wentThenLeft,
-} from "./scratch-packed.ts";
+import { scratchArchiveOf, wentThenLeft } from "./scratch-packed.ts";
+import { type PartsGo, packedWhole } from "./scratch-parts-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
-import { handedAs, ranIn, type StartPlaced, startAt } from "./start-placed.ts";
+import { packedAway } from "./start-fenced.ts";
+import {
+	handedAs,
+	ranIn,
+	type StartPlaced,
+	type StartStays,
+	startAt,
+	startGoing,
+} from "./start-placed.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
-import { type Stopwatch, stopwatch } from "./timings.ts";
+import { type Stopwatch, stopwatch, timedAs } from "./timings.ts";
 import { treesLeftBy } from "./trees-left.ts";
 import {
 	type StandingCarried,
 	type StandingHandover,
 	standingSaid,
 } from "./waiting-along.ts";
+import { withinShare } from "./within-share.ts";
 
 /** What is carried, and where. */
-export interface Carrying extends StandingCarried {
+export interface Carrying extends StandingCarried, PartsGo {
 	readonly exec: Exec;
 	/** The handover folder: `handover/<this machine>/` in the quest's scratch. */
 	readonly into: string;
@@ -121,8 +130,9 @@ export interface Carrying extends StandingCarried {
 	 * The checkout the session was started in, where it is one of
 	 * `trees` on no record: its tree, and the session's folder with it,
 	 * are named at its place in the work tool's trees (start-placed.ts).
+	 * One that stays is no tree of this carry's.
 	 */
-	readonly start?: StartPlaced | undefined;
+	readonly start?: StartPlaced | StartStays | undefined;
 	/**
 	 * The cloud room this machine is, where a fenced command writes a
 	 * tree's own settings: each tree's git runs with them put aside
@@ -153,7 +163,8 @@ export interface Carrying extends StandingCarried {
 	readonly harness?: RanBehind | undefined;
 	/**
 	 * Its quest's scratch folder, which goes in one archive beside its
-	 * done file (scratch-packed.ts); left out, nothing of one goes.
+	 * done file (scratch-packed.ts), or in parts where the carry may
+	 * pack them (scratch-parts-packed.ts); left out, nothing of one goes.
 	 */
 	readonly scratch?: string;
 	/** The largest file the share takes; `SHARE_TAKES` unless a test names one, which a log then goes gzipped past. */
@@ -270,7 +281,7 @@ async function carryAll(
 		pins,
 		carrying.room?.store,
 		false,
-		carrying.start,
+		startGoing(carrying.start),
 	);
 	const optional = new Set(
 		(carrying.optional ?? []).map((path) => folderNamed(path, home)),
@@ -285,7 +296,7 @@ async function carryAll(
 		const untried = last.filter((one) => !trees.includes(one));
 		throw new CarryNotWhole([...trees, ...untried]);
 	}
-	const { start } = carrying;
+	const start = startGoing(carrying.start);
 	const handed = trees.flatMap((one) =>
 		one.kind === "carried" ? [handedAs(one.tree, one.path, home, start)] : [],
 	);
@@ -296,7 +307,7 @@ async function carryAll(
 		carrying.scratch === undefined
 			? undefined
 			: await watch.step("scratch", () =>
-					packedBeside(carrying.scratch, stage.folder, session.id, ...tried),
+					packedWhole(carrying, stage.folder, tried),
 				);
 	const said: StandingHandover = {
 		session: session.id,
@@ -342,7 +353,13 @@ async function carryAll(
 					],
 				);
 			}
-			const written = { ...said, at: writtenAt(carrying.notBefore) };
+			// Timed up to here: this step's own time ends after the file is
+			// written, so it can't say it.
+			const written = {
+				...said,
+				at: writtenAt(carrying.notBefore),
+				...timedAs("handover", watch.stop()),
+			};
 			handover = written;
 			return stage.placeLast((folder) => writeHandover(folder, written));
 		}),
@@ -369,9 +386,8 @@ function earlierOf(into: string, home: string, owner: string): string[] {
 			: []),
 		...(earlier?.trees ?? []).flatMap((tree) => {
 			const name = nameFor(underHome(tree.path, home), owner);
-			return [`${name}.bundle`, `${name}.patch`].filter(
-				(own) => own === tree.bundle || own === tree.patch,
-			);
+			const own = [`${name}.bundle`, `${name}.patch`, name + BRANCHES_BUNDLE];
+			return treeFiles(tree).filter((named) => own.includes(named));
 		}),
 	];
 }
@@ -384,40 +400,8 @@ function plain(name: string): boolean {
 /** The bundles and patches of the trees carried. */
 function filesOf(trees: readonly TreeCarried[]): string[] {
 	return trees.flatMap((one) =>
-		one.kind === "carried"
-			? [one.tree.bundle, one.tree.patch].filter(
-					(name): name is string => name !== undefined,
-				)
-			: [],
+		one.kind === "carried" ? treeFiles(one.tree) : [],
 	);
-}
-
-/**
- * A carried tree whose bundle or patch the share would refuse, refused
- * here instead, with both taken out of the staging folder `into`, so
- * nothing closes for a carry the share then fails.
- */
-function withinShare(
-	one: TreeCarried,
-	into: string,
-	largest: number,
-): TreeCarried {
-	if (one.kind !== "carried") return one;
-	for (const name of [one.tree.bundle, one.tree.patch]) {
-		if (name === undefined) continue;
-		const size = statSync(join(into, name)).size;
-		if (size > largest) {
-			for (const left of [one.tree.bundle, one.tree.patch]) {
-				if (left !== undefined) rmSync(join(into, left), { force: true });
-			}
-			return {
-				kind: "refused",
-				path: one.path,
-				why: `Its ${name} is ${sized(size)}, over the ${sized(largest)} the share carries.`,
-			};
-		}
-	}
-	return one;
 }
 
 /** What carrying a quest's own trees did: each tree, and its done file. */
@@ -531,6 +515,8 @@ export async function carryQuestTrees(
 					at: writtenAt(),
 					...left,
 					...sizes,
+					// Timed up to here, as a session's done file is.
+					...timedAs("handover", watch.stop()),
 				}),
 			);
 		});
@@ -606,7 +592,7 @@ function heldBackWith(
 			staged.find((one) => one.kind !== "carried" && one.path === path) ?? {
 				kind: "refused",
 				path,
-				why: `held back, since ${refused} was refused and a quest's own trees go together; its earlier carry stays as it was`,
+				why: `held back, since ${refused} was refused and a hypha's own trees go together; its earlier carry stays as it was`,
 			},
 	);
 }
@@ -633,7 +619,7 @@ function heldBackWith(
  * of is refused, saying which and what ends it, since this carry would
  * take that done file out and its bundle with it.
  */
-async function carryTreeAway(
+export async function carryTreeAway(
 	exec: Exec,
 	path: string,
 	into: string,
@@ -648,6 +634,10 @@ async function carryTreeAway(
 		return said.code === 0 ? said.stdout.trim() : undefined;
 	};
 	const no = (why: string): TreeCarried => ({ kind: "refused", path, why });
+	// One a fenced command can write the settings of: no git is started here.
+	if (own?.fenced !== undefined) {
+		return packedAway(own.fenced, path, into, nameFor(own.place, owner), home);
+	}
 	// A record outlives a tree removed by hand: 16 of 18 refused at once.
 	// Only a path that isn't there is gone; one that can't be told is refused.
 	const stood = standing(path);
@@ -725,6 +715,7 @@ async function carryTreeAway(
 			"Its origin is written with no address, so the other machine has nowhere to clone it from.",
 		);
 	}
+	if (helperIn({ origin }) !== undefined) return no(HELPER_ORIGIN);
 	// Before anything is written, so a refused tree leaves nothing behind.
 	const sparse = await sparseOf(ask);
 	if (sparse !== undefined && "why" in sparse) return no(sparse.why);
@@ -738,16 +729,20 @@ async function carryTreeAway(
 	const head = bundled.kind === "bundled" ? bundled.carried.head : bundled.head;
 	const patched = await patchChanges(exec, path, into, name, own?.inside);
 	if (patched.kind === "refused") return no(patched.reason);
+	const branch =
+		bundled.kind === "bundled" ? bundled.carried.branch : bundled.branch;
+	// Last, once nothing can refuse the tree, so none is written for one.
+	const others = await branchesAlong(exec, path, into, name, branch);
 	const tree: HandedTree = {
 		path: withinHome(path, home),
 		origin,
-		branch:
-			bundled.kind === "bundled" ? bundled.carried.branch : bundled.branch,
+		branch,
 		head,
 		...(bundled.kind === "bundled" ? { bundle: bundled.carried.bundle } : {}),
 		needs: bundled.kind === "bundled" ? bundled.carried.needs : bundled.needs,
 		...(patched.kind === "patched" ? { patch: patched.patch } : {}),
 		...(sparse === undefined ? {} : { sparse }),
+		...(others === undefined ? {} : { others }),
 	};
 	return { kind: "carried", path, tree };
 }

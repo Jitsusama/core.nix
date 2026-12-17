@@ -29,8 +29,10 @@ onLinux {
   # tests/margin-cat-letters.qml holds them, and how it follows the cat
   # with them, as tests/margin-cat-rounds.qml holds it, and runs after it
   # in sight, as tests/margin-cat-follows.qml holds it, and leaps after it
-  # where its way climbs, as tests/margin-cat-leaps.qml holds it, in Qt's
-  # own engine.
+  # where its way climbs, as tests/margin-cat-leaps.qml holds it, and
+  # comes in behind it on its next workspace, as tests/margin-cat-comes.qml
+  # holds it, and is alive at rest, as tests/margin-cat-rests.qml holds
+  # it, in Qt's own engine.
   the-margin-cat-sits-above-its-column =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -40,6 +42,7 @@ onLinux {
           ./MarginCat.js
           ./MarginCatCarried.js
           ./MarginCatChases.js
+          ./MarginCatComes.js
           ./MarginCatFalls.js
           ./MarginCatFloats.js
           ./MarginCatFollows.js
@@ -53,6 +56,7 @@ onLinux {
           ./MarginCatPlays.js
           ./MarginCatPosed.js
           ./MarginCatPosts.js
+          ./MarginCatRests.js
           ./MarginCatPuppy.js
           ./MarginCatRounds.js
           ./MarginCatRoutes.js
@@ -61,6 +65,7 @@ onLinux {
           ./MarginCatStacked.js
           ./MarginCatTiles.js
           ./MarginCatTrots.js
+          ./MarginCatWaits.js
           ./MarginCatWays.js
           ./MarginCatYarn.js
           ./tests/Cases.js
@@ -68,6 +73,7 @@ onLinux {
           ./tests/Seated.js
           ./tests/margin-cat.qml
           ./tests/margin-cat-chases.qml
+          ./tests/margin-cat-comes.qml
           ./tests/margin-cat-floats.qml
           ./tests/margin-cat-follows.qml
           ./tests/margin-cat-games.qml
@@ -77,6 +83,7 @@ onLinux {
           ./tests/margin-cat-one-screen.qml
           ./tests/margin-cat-pets.qml
           ./tests/margin-cat-puppy.qml
+          ./tests/margin-cat-rests.qml
           ./tests/margin-cat-rides.qml
           ./tests/margin-cat-rounds.qml
           ./tests/margin-cat-scenes.qml
@@ -139,7 +146,7 @@ onLinux {
   # after her in sight. Every file is the account's own, as
   # home.nix lays the shell, the theme and the margin's word with them, so a
   # file the ledge imports and the account isn't given fails here too. It
-  # runs on the clock, about 30 s of it and under a second of its own, and
+  # runs on the clock, about 100 s of it and under a second of its own, and
   # counts no frames, so a busy builder only makes it longer.
   the-ledge-plays-what-her-screen-hands-it =
     let
@@ -149,6 +156,7 @@ onLinux {
       ledge = lib.filterAttrs (
         name: _:
         name == "quickshell/surfaces/MarginCatLedge.qml"
+        || name == "quickshell/surfaces/MarginCatRow.qml"
         || lib.hasPrefix "quickshell/surfaces/MarginCat" name && lib.hasSuffix ".js" name
       ) shell;
       laid = lib.concatStrings (

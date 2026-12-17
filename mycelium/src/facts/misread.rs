@@ -124,10 +124,52 @@ fn tells(machine: &str, misread: Vec<&'static str>, now: Instant) -> Vec<&'stati
     TOLD.with_borrow_mut(|told| told.tells(machine, misread, now))
 }
 
+/// The most bytes a line of keys holds, where each of its two
+/// machines is named in the 64 a machine's name may hold or fewer
+/// and its first key is a word as short as this build's are: three
+/// quarters of the 512 a pipe keeps whole in one write on every
+/// system. The rest is its newline's and, where a dialling node
+/// says the line of an end that came in again, what that says
+/// before it: `link to`, the way it dialled that end by and a
+/// colon, which leaves that write whole too for a way said in 117
+/// bytes or fewer.
+const LINE_MOST: usize = 384;
+
+/// The line that tells `machine` said `keys` in a way `here`
+/// doesn't read: the keys named in their order for as long as the
+/// line stays within [`LINE_MOST`], the first whatever it takes,
+/// and the rest counted. It ends on what to do where the builds
+/// differ, since a key is noted between two machines of one build
+/// too, as for a word past reading.
+fn line(machine: &str, here: &str, keys: &[&str]) -> String {
+    let more = |left: usize| match left {
+        0 => String::new(),
+        left => format!(" and {left} more"),
+    };
+    let ends = format!(
+        " in a way {here}'s build doesn't read, so each is read as none said, or without what \
+         isn't read; where the two builds differ, update the older"
+    );
+    let mut line = format!("{machine} said ");
+    let mut named = 0;
+    for key in keys {
+        let comma = if named == 0 { "" } else { ", " };
+        let name = format!("{comma}`{key}`");
+        let after = more(keys.len() - named - 1);
+        if named > 0 && line.len() + name.len() + after.len() + ends.len() > LINE_MOST {
+            break;
+        }
+        line.push_str(&name);
+        named += 1;
+    }
+    line + &more(keys.len() - named) + &ends
+}
+
 /// Takes out of `record` the keys it was read without
 /// ([`Machine::misread`]) and tells the log of them: one line of
 /// `machine`, the name its link knows it by, in [`BETWEEN`], naming
-/// each key noted since the last, and [`MOST`] machines at once. It
+/// each key noted since the last that fits it and counting the
+/// rest ([`line`]), and [`MOST`] machines at once. It
 /// names keys alone, each this build's own word, and never what
 /// was said under one. It names `here`, the machine that reads,
 /// and never «this machine»: the end of a link that came in says
@@ -139,10 +181,5 @@ pub(crate) fn told(machine: &str, here: &str, record: &mut Machine) {
     if keys.is_empty() {
         return;
     }
-    let keys: Vec<String> = keys.iter().map(|key| format!("`{key}`")).collect();
-    said!(
-        "{machine} said {} in a way {here}'s build doesn't read, so each is read as none said, \
-         or without what isn't read; update whichever holds the older build",
-        keys.join(", ")
-    );
+    said!("{}", line(machine, here, &keys));
 }

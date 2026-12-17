@@ -18,9 +18,9 @@
 //! other test's pass at the head stands while the head is no more than
 //! ninety minutes behind main (`STANDS_FOR`), read when `ready` first
 //! weighs that pass (`first_weighed`): the pace test's, and that of a
-//! test named by its subtests, which is named because it owns a file
-//! the change touched. The net runs each after the merge and holds a
-//! merge it fails at.
+//! test named by its subtests, which owns a file the change touched
+//! or pins a module's source it moved. The net runs each after the
+//! merge and holds a merge it fails at.
 //!
 //! The pace test takes 26 minutes, so it can't pass at the main of
 //! the minute while main moves every seven, and on 7 December a
@@ -512,10 +512,11 @@ fn memory_to(tests: usize) -> u64 {
 /// take; by each thread that asks a part of the tests at a commit.
 type Timed<'a> = &'a (dyn Fn(&str) -> Command + Sync);
 
-/// The derivation of each of `tests`, in their order, at the head and
-/// at what it lands as, `revs`, in the checkout at `top`: both asked
-/// at once, each in parts where the tests are many ([`cut`]), since
-/// one says nothing of the other and each part has its own limit. No
+/// The derivation of each of `tests`, in their order, at `revs` of the
+/// checkout at `top`, the head and what it lands as or an earlier
+/// commit and the head (`before.rs`): both asked at once, each in
+/// parts where the tests are many ([`cut`]), since one says nothing
+/// of the other and each part has its own limit. No
 /// more than `at_once` nix run together, the thread that asked being
 /// one, so every part is asked though the machine starts no other. An
 /// evaluation of VM tests holds gigabytes, and on 8 December a council
@@ -524,13 +525,13 @@ type Timed<'a> = &'a (dyn Fn(&str) -> Command + Sync);
 ///
 /// Once a part fails no part not yet begun is asked. Of those that
 /// failed, one nix refused plainly is told before one that was
-/// stopped, since asking again mends only the second.
+/// stopped, since asking again mends only the second, or taking `or`.
 fn at_both(
     nix: Timed,
     top: &str,
     revs: (&str, &str),
     tests: &[&str],
-    at_once: usize,
+    (at_once, or): (usize, &str),
 ) -> Result<(Vec<String>, Vec<String>), Uncarried> {
     let cuts = cut(tests);
     let both = [revs.0, revs.1].into_iter();
@@ -554,7 +555,7 @@ fn at_both(
             let Some((rev, part)) = asks.get(at) else {
                 break;
             };
-            let answer = drvs(nix, top, rev, part);
+            let answer = drvs(nix, (top, *rev), part, or);
             failed.fetch_or(answer.is_err(), Ordering::Relaxed);
             said.lock()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -615,7 +616,7 @@ fn at_the_merge_by(
              machine's cores allow {by_cores}, so its parts go in turns"
         );
     }
-    let (at_head, at_merge) = at_both(nix, top, (commit, &lands), &tests, at_once)?;
+    let (at_head, at_merge) = at_both(nix, top, (commit, &lands), &tests, (at_once, OR))?;
     let moved = moved(&tests, &at_head, &at_merge);
     if moved.is_empty() {
         return Ok(None);
@@ -675,11 +676,13 @@ fn drv_args(top: &str, rev: &str, tests: &[&str]) -> Vec<String> {
     ]
 }
 
-/// The derivation of each of `tests` at `rev`, in their order, as `nix`
-/// says them. A name nix wouldn't read as one is refused unasked, since
-/// each is written into what nix evaluates. Nix has longer the more
-/// tests it is asked of ([`within`]).
-fn drvs(nix: Timed, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, Uncarried> {
+/// The derivation of each of `tests` at a commit, in their order, as
+/// `nix` says them of the checkout and the commit `at`. A name nix
+/// wouldn't read as one is refused unasked, since each is written into
+/// what nix evaluates. Nix has longer the more tests it is asked of
+/// ([`within`]), and one that says nothing names `or` beside asking again.
+fn drvs(nix: Timed, at: (&str, &str), tests: &[&str], or: &str) -> Result<Vec<String>, Uncarried> {
+    let (top, rev) = at;
     let plain = |name: &str| {
         let letters = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
         !name.is_empty() && name.chars().all(letters)
@@ -697,7 +700,7 @@ fn drvs(nix: Timed, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>,
     };
     let within = within(tests.len());
     let timed = || nix(&within);
-    let said = listed(&timed, &drv_args(top, rev, tests), (&within, OR), &unsaid)?;
+    let said = listed(&timed, &drv_args(top, rev, tests), (&within, or), &unsaid)?;
     let stored = |drv: &String| {
         let path = Path::new(drv);
         path.starts_with("/nix/store") && path.extension().is_some_and(|kind| kind == "drv")
@@ -788,6 +791,7 @@ fn moved<'a>(tests: &[&'a str], at_head: &[String], at_merge: &[String]) -> Vec<
     moved.map(|(test, _)| *test).collect()
 }
 
+pub mod before;
 mod late;
 #[cfg(test)]
 mod tests;

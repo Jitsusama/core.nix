@@ -65,8 +65,8 @@ export interface QuestTree {
 	/**
 	 * Zones loaded into the tree's sparse checkout, when
 	 * the provider supports it. The built-in git-worktree
-	 * provider leaves this empty; the world dev-tree
-	 * provider tracks `tec checkout add` results here.
+	 * provider leaves this empty; a provider of sparse
+	 * trees tracks what it added to one here.
 	 */
 	zones?: string[];
 	/**
@@ -201,15 +201,15 @@ export interface QuestFrontMatter {
 	 */
 	short?: string;
 	/**
-	 * Whether the quest orchestrates: the live session that has it loaded
-	 * is the orchestrator of every quest below it, up to the next quest
-	 * below that orchestrates too.
+	 * A mark from before the orchestrator's mark was retired. Nothing
+	 * sets it, it puts no session above another, and `unorchestrate`
+	 * clears it.
 	 */
 	orchestrator?: boolean;
 	/**
-	 * The quest that orchestrates this one when it is not the nearest
-	 * orchestrating quest above it, as for work an orchestrator takes on
-	 * from outside its tree. It wins over the walk up `parent`.
+	 * The quest a README from before the orchestrator's mark was retired
+	 * names above this one. It places nothing: a carry takes the README
+	 * it names along (internal/carry/above.ts), and nothing else reads it.
 	 */
 	orchestratedBy?: string;
 	/**
@@ -240,7 +240,9 @@ export interface QuestFrontMatter {
 	rank: number;
 	started: string;
 	updated: string;
+	/** The day the person must have it by, where he passed one in. */
 	due?: string;
+	/** The day the person said he expects it; never a session's own guess. */
 	eta?: string;
 	aliases: QuestAlias[];
 	sessions: QuestSession[];

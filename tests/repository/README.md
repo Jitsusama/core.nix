@@ -2,7 +2,7 @@
 
 The checks that read core as a repository rather than as a machine: its docs,
 its folders, its names and its path patterns. Several are also given to other
-repositories built on core, through `core.lib` in `flake.nix`.
+repositories built on core, through `core.lib` in `lib-outputs.nix`.
 
 | File                                        | Holds                                        |
 | ------------------------------------------- | -------------------------------------------- |
@@ -12,6 +12,7 @@ repositories built on core, through `core.lib` in `flake.nix`.
 | `names.{nix,py}`                            | no name says a word the glossary replaces    |
 | `names-kept.nix`                            | the names that check keeps, each with why    |
 | `glossary.py`                               | the glossary gives each thing one word       |
+| `said-words.{nix,py}`                       | each copy of a hypha's said words is equal   |
 | `every-vm-test-keeps-to-the-pyramid.py`     | no VM test grows past twenty subtests        |
 | `every-pattern-names-a-file.py`             | every tool's path pattern still names a file |
 | `every-module-meets-the-others.sh`          | an example machine brings every module       |

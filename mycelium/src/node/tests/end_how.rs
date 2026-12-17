@@ -11,6 +11,14 @@ use super::every_end_known::{laid, minted, said_in, seen, worker_machine};
 use super::told_lost::{ended_here, started};
 use super::*;
 
+// Who asked an end that was asked, said with it.
+mod asked_by;
+// Read of another machine, through the node asked.
+mod asked_there;
+// A lane elsewhere its machine couldn't say of yet, asked once more.
+mod asked_twice;
+// A lane elsewhere that ended well, which is told to nobody.
+mod ended_well;
 // And how the session itself said it ended, carried in its record.
 mod said_itself;
 

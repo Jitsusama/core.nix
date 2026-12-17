@@ -301,7 +301,7 @@ async fn a_worker_machine_besides_run_begins_only_where_this_machine_puts_it() {
             |run| run.folder = Some(std::env::temp_dir()),
             "names a folder to run in",
         ),
-        ("naming no quest", |run| run.quest = None, "names no quest"),
+        ("naming no hypha", |run| run.quest = None, "names no hypha"),
         (
             "said asked by the person",
             |run| run.asked_by = Some(By::Person),
@@ -351,19 +351,19 @@ async fn a_worker_machine_besides_run_begins_only_where_this_machine_puts_it() {
             "QEST-20261206-UNSHRD isn't one this machine shares",
         ),
         (
-            "for a quest this machine keeps aside",
+            "for a hypha this machine keeps aside",
             |run| run.quest = Some("QEST-20261206-ASIDES".to_owned()),
             "QEST-20261206-ASIDES isn't one this machine shares",
         ),
         (
-            "for a quest this machine shares only as one above another",
+            "for a hypha this machine shares only as one above another",
             |run| run.quest = Some("QEST-20261206-ABOVES".to_owned()),
             "QEST-20261206-ABOVES isn't one this machine shares",
         ),
         (
-            "for what is no quest's id",
+            "for what is no hypha's id",
             |run| run.quest = Some("../../home".to_owned()),
-            "names no quest's scratch",
+            "names no hypha's scratch",
         ),
     ];
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -565,7 +565,7 @@ impl Met {
             self.opening += 1;
         } else if why.contains("can't be opened to be judged") {
             self.judging += 1;
-        } else if why.contains("isn't the scratch of its quest itself") {
+        } else if why.contains("isn't the scratch of its hypha itself") {
             self.read_back += 1;
         } else {
             self.otherwise += 1;
@@ -607,7 +607,7 @@ async fn a_machine_besides_run_begins_in_no_work_tree() {
     .expect("its holder's quest");
     let why = refused(&link, handed_on(BESIDE, SAYS_ITS_FENCE)).await;
     assert!(
-        why.contains("begins nowhere") && why.contains("isn't the scratch of its quest itself"),
+        why.contains("begins nowhere") && why.contains("isn't the scratch of its hypha itself"),
         "in a work tree, though shared with the room that asks, it runs nothing: {why}"
     );
 }
@@ -1841,14 +1841,14 @@ async fn a_machine_a_person_works_on_holds_a_machine_besides_run_to_the_same() {
 }
 
 /// What `link`'s machine declares, as it is written.
-fn declared(link: &Shared<Memory>) -> Value {
+pub(super) fn declared(link: &Shared<Memory>) -> Value {
     let said = fs::read(&link.declared).expect("it declares");
     serde_json::from_slice(&said).expect("it is JSON")
 }
 
 /// The words every strictly fenced run goes through on `link`'s
 /// machine: its launcher's stand-in, a shell and its script.
-fn strict_runs(link: &Shared<Memory>) -> Vec<String> {
+pub(super) fn strict_runs(link: &Shared<Memory>) -> Vec<String> {
     let runs = declared(link)["fence"]["strict"]["runs"].clone();
     serde_json::from_value(runs).expect("its strict fence's words")
 }

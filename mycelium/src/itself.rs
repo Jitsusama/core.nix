@@ -41,12 +41,28 @@
 //! read, and where the store's mark of it says it stood within
 //! [`STOOD_WITHIN`]: a tally left by a link long down holds nothing
 //! out. The log says once which link holds it out.
+//!
+//! Each minute it reads, too, what building each kind's records for
+//! its watches has taken ([`crate::daemon::building`]): what each
+//! rose by since its last count is kept with the counts, the last
+//! minute's alone, and said to the log in one line where any was
+//! built. The builds made for one watch alone are kept and said
+//! apart, under `builds_unshared` and in a line of their own: they
+//! are the worker's socket's, where every ask is a build. Its first
+//! count, made as it starts, spans no minute and only reads where
+//! the figures stand; a count that ran late spans more than its
+//! minute, and what it keeps and says is what rose since the one
+//! before it. That is the node's own to read, for whoever cuts what
+//! its watches cost: no measure says it and none of it is on the
+//! wire.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
-use crate::facts::{Count, Counted};
+use crate::daemon::building::{self, Building};
+use crate::facts::{Builds, Count, Counted};
 use crate::link::tally::Tally;
 use crate::record::State;
 use crate::store::Store;
@@ -91,6 +107,12 @@ pub struct Given<S> {
     pub state: PathBuf,
     /// Its kernel's folder of what it says, `/proc` or a stand-in.
     pub procs: PathBuf,
+    /// What building each kind's records for its watches has taken,
+    /// as its process counts it.
+    pub building: Arc<Building>,
+    /// What the builds made for one watch alone have taken, which
+    /// its process counts apart.
+    pub unshared: Arc<Building>,
 }
 
 /// Counts what the node this runs in takes, now and each
@@ -107,6 +129,8 @@ pub async fn keep<S: Store + Send + 'static>(given: Given<S>) {
             ..Counted::default()
         },
         links: Links::since(began.as_millisecond()),
+        built: BTreeMap::new(),
+        built_unshared: BTreeMap::new(),
         round: 0,
         unkept: false,
         past_sizing: false,
@@ -115,6 +139,11 @@ pub async fn keep<S: Store + Send + 'static>(given: Given<S>) {
     every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
         every.tick().await;
+        // What its watches held back since its last count, taken as
+        // its first begins and said from then, the minute's own.
+        if let Some(line) = crate::daemon::held_back_said().filter(|_| keeper.round > 0) {
+            said!("{line}");
+        }
         // Away from the node's own threads: a reading of presences
         // another is making is waited on, and a sizing looks at
         // every entry of a folder.
@@ -131,6 +160,10 @@ struct Keeper<S> {
     given: Given<S>,
     counted: Counted,
     links: Links,
+    /// What building each kind's records had taken at its last count.
+    built: BTreeMap<String, building::Taken>,
+    /// What its unshared builds had taken at its last count.
+    built_unshared: BTreeMap<String, building::Taken>,
     round: u32,
     /// Whether its last count couldn't be kept, and was said so.
     unkept: bool,
@@ -146,6 +179,7 @@ impl<S: Store> Keeper<S> {
         self.counted.counts.push(count);
         let spare = self.counted.counts.len().saturating_sub(COUNTS_KEPT);
         self.counted.counts.drain(..spare);
+        self.builds();
         self.keep();
         // Sized once the count is kept, so a slow look at a large
         // folder holds no count back: as it starts, and each hour.
@@ -166,6 +200,24 @@ impl<S: Store> Keeper<S> {
         }
         self.round = self.round.wrapping_add(1);
         self
+    }
+
+    /// Reads what building each kind's records has taken, the builds
+    /// shared and those made for one watch alone, keeps what each
+    /// rose by since its last count and says it where any was built.
+    /// Its first count spans no minute, and only reads.
+    fn builds(&mut self) {
+        let shared = rose_since(&mut self.built, &self.given.building);
+        let unshared = rose_since(&mut self.built_unshared, &self.given.unshared);
+        if self.round == 0 {
+            return;
+        }
+        let lines = [building::said(&shared), building::said_unshared(&unshared)];
+        for line in lines.into_iter().flatten() {
+            said!("{line}");
+        }
+        self.counted.builds = kept(shared);
+        self.counted.builds_unshared = kept(unshared);
     }
 
     /// What this node has taken in all, as of now.
@@ -221,6 +273,32 @@ impl<S: Store> Keeper<S> {
             Err(_) => {}
         }
     }
+}
+
+/// What each kind rose by in `building` since `last`, the reading
+/// before this one, which this one takes the place of.
+fn rose_since(
+    last: &mut BTreeMap<String, building::Taken>,
+    building: &Building,
+) -> BTreeMap<String, building::Taken> {
+    let now = building.taken();
+    let rose = building::rose(last, &now);
+    *last = now;
+    rose
+}
+
+/// What each kind `rose` by, as the node's file keeps it: its time in
+/// whole milliseconds, the rest of one dropped.
+fn kept(rose: BTreeMap<String, building::Taken>) -> BTreeMap<String, Builds> {
+    let kept = rose.into_iter().map(|(kind, taken)| {
+        let builds = Builds {
+            asks: taken.asks,
+            made: taken.made,
+            milliseconds: taken.nanoseconds / 1_000_000,
+        };
+        (kind, builds)
+    });
+    kept.collect()
 }
 
 /// The processor time this process has taken, its threads' with it,
@@ -481,11 +559,15 @@ mod tests {
             record: nowhere.join("work.node.json"),
             state: nowhere.join("state"),
             procs: nowhere,
+            building: Arc::default(),
+            unshared: Arc::default(),
         };
         let keeper = Keeper {
             given,
             counted: Counted::default(),
             links: Links::since(ago(began)),
+            built: BTreeMap::new(),
+            built_unshared: BTreeMap::new(),
             round: 0,
             unkept: false,
             past_sizing: false,
@@ -640,6 +722,77 @@ mod tests {
             counts(&mut keeper, tally(began, 1000, None)),
             (Some(0), None),
             "the same tally, of a link marked as standing a minute ago"
+        );
+    }
+
+    /// What `keeper` keeps of what building took in its last minute,
+    /// shared and unshared, as its file beside the socket says each,
+    /// which reads back as the counts it was written from.
+    fn builds_kept(keeper: &Keeper<Memory>) -> (Value, Value) {
+        let mut kept = serde_json::to_value(&keeper.counted).expect("its counts write");
+        let read = serde_json::from_value::<Counted>(kept.clone()).expect("and read back");
+        assert_eq!(read, keeper.counted, "what it keeps reads back whole");
+        (kept["builds"].take(), kept["builds_unshared"].take())
+    }
+
+    /// The lines `keeper`'s counts have said of its watches' builds.
+    fn builds_said() -> Vec<String> {
+        crate::lines::said_holding("watches' records built")
+    }
+
+    // What a node's watches cost it is read where the node counts
+    // itself: each minute's count keeps what building each kind's
+    // records rose by in that minute and says it in a line, the
+    // builds made for one watch alone apart from those shared, and
+    // the first, made as the node starts, only reads where the
+    // figures stand. A kind's time is summed before it is said in
+    // milliseconds, so two builds of 0.6 ms are 1 ms and not none.
+    #[test]
+    fn what_building_each_kind_s_records_took_in_a_minute_is_kept_and_said_by_kind() {
+        let (mut keeper, _linked) = skiff(&Memory::default(), 0);
+        let building = Arc::clone(&keeper.given.building);
+        let unshared = Arc::clone(&keeper.given.unshared);
+        building.made("session", Duration::from_millis(3));
+        unshared.made("session", Duration::from_millis(9));
+        keeper = keeper.counted();
+        assert_eq!(
+            (builds_kept(&keeper), builds_said()),
+            ((Value::Null, Value::Null), Vec::new()),
+            "no minute has passed as it starts"
+        );
+        for _ in 0..3 {
+            building.asked("session");
+        }
+        building.made("session", Duration::from_millis(40));
+        building.asked("machine");
+        for _ in 0..2 {
+            building.made("cell", Duration::from_micros(600));
+        }
+        unshared.made("session", Duration::from_millis(80));
+        keeper = keeper.counted();
+        assert_eq!(
+            builds_kept(&keeper),
+            (
+                json!({
+                    "cell": {"asks": 2, "made": 2, "milliseconds": 1},
+                    "machine": {"asks": 1, "made": 0, "milliseconds": 0},
+                    "session": {"asks": 4, "made": 1, "milliseconds": 40},
+                }),
+                json!({"session": {"asks": 1, "made": 1, "milliseconds": 80}}),
+            ),
+            "what each kind rose by in the minute, and nothing of before it"
+        );
+        let said = [
+            "watches' records built in the last minute: session 1 of 4 asks in 40 ms, \
+             cell 2 of 2 in 1 ms",
+            "watches' records built unshared in the last minute: session 1 in 80 ms",
+        ];
+        assert_eq!(builds_said(), said, "a line for each, said the once");
+        keeper = keeper.counted();
+        assert_eq!(
+            (builds_kept(&keeper), builds_said().len()),
+            ((Value::Null, Value::Null), 2),
+            "a minute in which nothing was asked for keeps none and says no line"
         );
     }
 }

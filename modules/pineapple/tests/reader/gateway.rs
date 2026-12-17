@@ -25,8 +25,10 @@ use super::{
 };
 
 mod cut;
+mod hidden;
 mod live;
 mod pages;
+mod root;
 mod unread;
 
 /// Where the reader over a gateway keeps all it writes, under its home.
@@ -126,8 +128,24 @@ fn serving(answer: fn(&str, &Value, u64) -> String) -> (String, Called) {
     (url, called)
 }
 
+/// `text` as the gateway words a message's since 27 November: each line
+/// behind a quote's mark, a blank one as the mark alone.
+fn quoted(text: &str) -> String {
+    let lines = text.lines().map(|line| {
+        if line.is_empty() {
+            ">".to_owned()
+        } else {
+            format!("> {line}")
+        }
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
 /// What the fake gateway's `tool` says, wrapped as the gateway wraps it,
-/// a minute after a stop was said at `now`.
+/// a minute after a stop was said at `now`, worded as the gateway words
+/// a message since 27 November ([`quoted`]), a tag with the name it
+/// shows, and a thread as Slack's own JSON, its first message first, as
+/// the gateway gives one asked for so.
 fn said(tool: &str, now: u64) -> String {
     let ts = format!("{}.000100", now - 60);
     let said = match tool {
@@ -139,15 +157,15 @@ fn said(tool: &str, now: u64) -> String {
              Time: today\nMessage_ts: {ts}\n\
              Permalink: [link](https://example.slack.com/archives/C0ONE00001/p{}\
              ?thread_ts={THREAD}&cid=C0ONE00001)\n\
-             Text: \n<@{JOEL}> pineapple override\n\n---\n",
-            ts.replace('.', "")
+             Text: \n{}\n\n---\n",
+            ts.replace('.', ""),
+            quoted(&format!("<@{JOEL}|Joel Gerber> pineapple override"))
         ) }),
-        "slack_read_thread" => json!({ "messages": format!(
-            "=== THREAD PARENT MESSAGE ===\nFrom: Someone (U0OTHER001)\nTime: today\n\
-             Message TS: {THREAD}\n\
-             a review, please: https://code.example.com/example/shop/pull/12\n\n\
-             === THREAD REPLIES (0 total) ===\n"
-        ) }),
+        "slack_read_thread" => json!({ "ok": true, "has_more": true, "messages": [
+            { "user": "U0OTHER001", "ts": THREAD, "thread_ts": THREAD, "reply_count": 2,
+              "text": "a review, please: <https://code.example.com/example/shop/pull/12>" },
+            { "user": "U0OTHER001", "ts": ts, "thread_ts": THREAD, "text": "and example/shop#99" },
+        ] }),
         _ => json!({}),
     };
     said.to_string()
@@ -280,6 +298,13 @@ fn a_stop_heard_through_a_gateway_is_judged_once_in_shadow_and_only_read() {
             .iter()
             .all(|asked| asked["response_format"] == "detailed"),
         "each search asks for the detailed form it is read in: {searched:?}"
+    );
+    let all = called.lock().expect("what was called").clone();
+    let whole =
+        json!({ "channel_id": "C0ONE00001", "message_ts": THREAD, "limit": 1, "format": "json" });
+    assert!(
+        all.contains(&("slack_read_thread".to_owned(), whole)),
+        "a thread is asked for as Slack's own JSON, in no wording of the gateway's: {all:?}"
     );
     let called = tools(&called);
     assert_eq!(

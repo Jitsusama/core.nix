@@ -1,14 +1,9 @@
 /**
- * This session's peer in an orchestration: whom it answers to, which
- * groups it is in, and what its quest asks of it there.
+ * This session's peer below hyphae that still carry an old mark or
+ * name a steward: it names no session above it, which groups it is
+ * in, and what its hypha asks of it there.
  */
-import {
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -38,7 +33,7 @@ afterEach(() => {
 describe("this session's peer", () => {
 	const surroundings = () => surroundingsAt(root);
 
-	describe("in an orchestration", () => {
+	describe("below hyphae that carry an old mark or name a steward", () => {
 		const MISSION = "QEST-20261007-WCJQSG";
 		const SWARM = "QEST-20261026-SWARM1";
 		const LOOP = "QEST-20261025-QCXZEB";
@@ -73,35 +68,16 @@ describe("this session's peer", () => {
 			);
 		};
 
-		it("sees a parent start orchestrating, though its README kept its old times", () => {
-			// A README's parse is kept while the file is unchanged; one written
-			// again with its old modification time is still read afresh.
-			const long = new Date(Date.now() - 3_600_000);
-			const age = (id: string) =>
-				utimesSync(join(root, "quests", id, "README.md"), long, long);
-			write(
-				[
-					[MISSION, readme(MISSION, "null")],
-					[LOOP, readme(LOOP, MISSION)],
-				],
-				LOOP,
-			);
-			age(MISSION);
-			age(LOOP);
-			const peer = localPeer(surroundings());
-			expect(peer.orchestratedBy).toBeUndefined();
+		/** What the presence it keeps says, by field name. */
+		const said = () =>
+			Object.keys(createPresences(join(root, "presence")).of(session) ?? {});
 
-			writeFileSync(
-				join(root, "quests", MISSION, "README.md"),
-				readme(MISSION, "null", true),
-			);
-			age(MISSION);
-			peer.refresh();
-
-			expect(peer.orchestratedBy).toBe("WCJQSG");
-		});
-
-		it("joins the orchestration's group and names its orchestrator, found up the tree", () => {
+		// Until 16 December a marked hypha above made its session the
+		// orchestrator of every hypha below: each named it in presence as
+		// `orchestratedBy`, it said `orchestrates`, and both were in a
+		// group of the mark's own. No session answers to one above it, so a
+		// mark a README still carries is read by nothing here.
+		it("names no session above it, though a hypha above still carries a mark, and is in its hypha's group alone", () => {
 			write(
 				[
 					[MISSION, readme(MISSION, "null", true)],
@@ -113,67 +89,31 @@ describe("this session's peer", () => {
 
 			const peer = localPeer(at);
 
-			expect(peer.scopes).toEqual([
-				"#orchestration/wcjqsg",
-				"#quest/wcjqsg/qcxzeb",
-			]);
-			expect(peer.orchestratedBy).toBe("WCJQSG");
-			expect(peer.orchestrates).toBeUndefined();
-			expect(createPresences(join(root, "presence")).of(session)).toMatchObject(
-				{ orchestratedBy: "WCJQSG" },
+			expect(peer.scopes).toEqual(["#quest/wcjqsg/qcxzeb"]);
+			expect(said()).not.toContain("orchestratedBy");
+			expect(said()).not.toContain("orchestrates");
+		});
+
+		it("says it heads nothing where its own hypha still carries a mark", () => {
+			write(
+				[
+					[MISSION, readme(MISSION, "null", true)],
+					[SWARM, readme(SWARM, MISSION, true)],
+				],
+				SWARM,
 			);
+
+			const peer = localPeer(surroundings());
+
+			expect(peer.scopes).toEqual(["#quest/wcjqsg/swarm1"]);
+			expect(peer.signature, "it still signs with its hypha's address").toBe(
+				"SWARM1",
+			);
+			expect(said()).not.toContain("orchestratedBy");
+			expect(said()).not.toContain("orchestrates");
 		});
 
-		describe("on a machine its session was carried to", () => {
-			/** Lays `text` as the copy of `id`'s README brought for LOOP. */
-			const brought = (id: string, text: string) => {
-				const copy = join(root, "scratches", ".above", LOOP, id);
-				mkdirSync(copy, { recursive: true });
-				writeFileSync(join(copy, "README.md"), text);
-			};
-			const carriedHere = () => {
-				const at = surroundings();
-				return {
-					...at,
-					records: { ...at.records, above: join(root, "scratches") },
-				};
-			};
-
-			it("joins the orchestration's group from the README its carry brought", () => {
-				write([[LOOP, readme(LOOP, MISSION)]], LOOP);
-				brought(MISSION, readme(MISSION, "null", true));
-
-				const peer = localPeer(carriedHere());
-
-				expect(peer.scopes).toEqual([
-					"#orchestration/wcjqsg",
-					"#quest/wcjqsg/qcxzeb",
-				]);
-				expect(peer.orchestratedBy).toBe("WCJQSG");
-			});
-
-			it("is in no orchestration where no copy is read", () => {
-				write([[LOOP, readme(LOOP, MISSION)]], LOOP);
-				brought(MISSION, readme(MISSION, "null", true));
-
-				expect(localPeer(surroundings()).orchestratedBy).toBeUndefined();
-			});
-
-			it("takes the quests root's README over a copy, where the quest lives here too", () => {
-				write(
-					[
-						[MISSION, readme(MISSION, "null")],
-						[LOOP, readme(LOOP, MISSION)],
-					],
-					LOOP,
-				);
-				brought(MISSION, readme(MISSION, "null", true));
-
-				expect(localPeer(carriedHere()).orchestratedBy).toBeUndefined();
-			});
-		});
-
-		it("names the workspace its window opens on: the topmost orchestrator's, by address", () => {
+		it("names the workspace its window opens on as its own hypha's, whatever mark is above", () => {
 			write(
 				[
 					[MISSION, readme(MISSION, "null", true)],
@@ -183,15 +123,11 @@ describe("this session's peer", () => {
 				LOOP,
 			);
 
-			const peer = localPeer(surroundings());
+			localPeer(surroundings());
 
 			expect(
-				[
-					peer.orchestratedBy,
-					createPresences(join(root, "presence")).of(session)?.workspace,
-				],
-				"answers to the nearest, opens beside the topmost",
-			).toEqual(["SWARM1", "WCJQSG"]);
+				createPresences(join(root, "presence")).of(session)?.workspace,
+			).toBe("QCXZEB");
 		});
 
 		it("hears only what is put to it while its quest says so", () => {
@@ -211,9 +147,9 @@ describe("this session's peer", () => {
 			peer.refresh();
 
 			expect(
-				[before, peer.receiver.hears, peer.orchestratedBy],
-				"everything, then only what is put to it, still orchestrated",
-			).toEqual([undefined, "addressed", "WCJQSG"]);
+				[before, peer.receiver.hears],
+				"everything, then only what is put to it",
+			).toEqual([undefined, "addressed"]);
 		});
 
 		it("stands at the launcher's top while its quest says so, under the name it gives", () => {
@@ -318,7 +254,7 @@ describe("this session's peer", () => {
 
 		// Joel, 10 December: "we should have those cells speaking to us
 		// instead of you".
-		it("shows the person a question its run ends on, under an orchestrator, as it shows an approval", () => {
+		it("shows the person a question its run ends on, below a marked hypha, as it shows an approval", () => {
 			write(
 				[
 					[MISSION, readme(MISSION, "null", true)],
@@ -377,10 +313,7 @@ describe("this session's peer", () => {
 			});
 
 			expect(parsed.frontMatter.steward, "the steward is kept").toBe(true);
-			expect([peer.stewardedBy, peer.orchestratedBy]).toEqual([
-				"WCJQSG",
-				undefined,
-			]);
+			expect(peer.stewardedBy).toBe("WCJQSG");
 			expect(
 				createPresences(join(root, "presence")).of(session)?.stewardedBy,
 			).toBe("WCJQSG");
@@ -503,13 +436,12 @@ describe("this session's peer", () => {
 			// Its own word names nobody for itself.
 			const own = presence({ session, stewardedBy: "SWARM1" });
 			const falls = (
-				live: Parameters<typeof liveRoles>[2],
+				live: Parameters<typeof liveRoles>[1],
 				orchestration: Parameters<typeof liveRoles>[0] = {},
 				counted = true,
 			) => {
 				const { said, roles, clash } = liveRoles(
 					orchestration,
-					undefined,
 					live,
 					session,
 					counted,
@@ -568,10 +500,9 @@ describe("this session's peer", () => {
 			]);
 		});
 
-		// The steward's own session ends the person's path, though an
-		// orchestrator above orders its work: its questions are the
-		// person's to see, not the work hub's to carry.
-		it("keeps a steward's own questions in the launcher, under an orchestrator", () => {
+		// The steward's own session ends the person's path: its questions
+		// are the person's to see.
+		it("keeps a steward's own questions in the launcher, below a marked hypha", () => {
 			write(
 				[
 					[MISSION, readme(MISSION, "null", true)],
@@ -583,17 +514,12 @@ describe("this session's peer", () => {
 			asks(peer);
 
 			expect(
-				[
-					peer.stewards,
-					peer.stewardedBy,
-					peer.orchestratedBy,
-					peer.wants?.kind,
-				],
-				"stewards, under no steward, ordered by the mission, its question shown",
-			).toEqual(["SWARM1", undefined, "WCJQSG", "question"]);
+				[peer.stewards, peer.stewardedBy, peer.wants?.kind],
+				"stewards, under no steward, its question shown",
+			).toEqual(["SWARM1", undefined, "question"]);
 		});
 
-		it("lists every want standing, the question as the person's under an orchestrator", () => {
+		it("lists every want standing, the question as the person's below a marked hypha", () => {
 			write(
 				[
 					[MISSION, readme(MISSION, "null", true)],
@@ -642,32 +568,7 @@ describe("this session's peer", () => {
 			expect(at.presences.of(session)?.wanting).toBeUndefined();
 		});
 
-		it("heads its own orchestration as a member of the one above", () => {
-			write(
-				[
-					[MISSION, readme(MISSION, "null", true)],
-					[SWARM, readme(SWARM, MISSION, true)],
-				],
-				SWARM,
-			);
-			const at = surroundings();
-
-			const peer = localPeer(at);
-
-			expect(peer.scopes).toEqual([
-				"#orchestration/swarm1",
-				"#orchestration/wcjqsg",
-				"#quest/wcjqsg/swarm1",
-			]);
-			expect(at.presences.of(session)).toMatchObject({
-				orchestratedBy: "WCJQSG",
-				orchestrates: "SWARM1",
-			});
-		});
-
-		// A go, an answer and a ruling find an orchestrator by the address
-		// it says it orchestrates, which it still answers to.
-		it("still says it orchestrates, once it signs as itself for a far node's word and answers to its quest's address", () => {
+		it("still answers to its hypha's address, once it signs as itself for a far node's word", () => {
 			write(
 				[
 					[MISSION, readme(MISSION, "null", true)],
@@ -683,26 +584,24 @@ describe("this session's peer", () => {
 			expect(peer.signature).toBe("24B025FE");
 			expect(at.presences.of(session)).toMatchObject({
 				addresses: ["24B025FE", "SWARM1"],
-				orchestrates: "SWARM1",
 			});
+			expect(said()).not.toContain("orchestrates");
 		});
 
-		it("leaves the role to the session already signing with the quest's address", () => {
+		it("signs as itself beside the session already signing with the hypha's address", () => {
 			write([[MISSION, readme(MISSION, "null", true)]], MISSION);
 			const at = surroundings();
-			at.presences.publish({
-				...presence({
+			at.presences.publish(
+				presence({
 					session: "00000000-0000-0000-0000-000000000001",
 					addresses: ["WCJQSG", "00000001"],
 				}),
-				orchestrates: "WCJQSG",
-			});
+			);
 
 			const peer = localPeer(at);
 
 			expect(peer.signature).not.toBe("WCJQSG");
-			expect(peer.orchestrates).toBeUndefined();
-			expect(peer.scopes).toContain("#orchestration/wcjqsg");
+			expect(peer.scopes).toEqual(["#quest/wcjqsg"]);
 		});
 	});
 });

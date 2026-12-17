@@ -3,6 +3,13 @@
 What `../exchange.rs` keeps in files of their own: its tests past those
 in its own `tests`, under `tests/`, and:
 
+- `above_kept.rs`: the quests kept above a quest a worker is given
+  to write or as a session, whose README alone it is served: the
+  READMEs here walked up, whoever wrote each, as far as the first
+  quest that doesn't say it is the realm's, asked at each look and
+  again at a worker's ask for one; the line kept of them
+  as the gift is made and again as the worker writes the quest's
+  README; and those of them shared for that README alone.
 - `asked_given.rs`: one machine kept as given one quest on the
   asking of the machine that made this one, which asks a carry only
   to a machine it gave the quest and may ask before it says so:
@@ -14,15 +21,53 @@ in its own `tests`, under `tests/`, and:
   quest alone, and every worker's marks listed once, for a reader
   that asks of many quests and answers each by the one listing, one
   worker's listed again where that reader read its gifts since.
+  And the hyphae those marks say were taken up whole, each with the
+  worker that began it, when, and when its ledger here last moved.
+- `beside_marks.rs`: what a worker keeps of the word of the machine
+  that made it, of the other machines that one made: which were
+  given each quest, which reach one without being given it and
+  which write one, each an empty file that stands while that
+  machine can't be reached.
+- `beside_record.rs`: a quest's record crossing between two
+  workers the same machine made, over their own link and by that
+  machine's kept word alone: what one says to the other, what it
+  takes, what it turns away, and what it holds back from its
+  maker until the maker says it.
+- `carried_beside.rs`: a session on a quest given to a worker on the
+  word of the worker beside it that carried one there, both made by
+  this machine: given only of a quest the worker that tells was
+  given here to write or as a session, never over a person's taking
+  back, and marked as a carry's own. `carried_beside/` holds how
+  that word outlives a worker gone before this machine hears it.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
-  files: its session's file, each tree's bundle and patch, and the
-  archive of its quest's scratch.
+  files: its session's file, the log that file was rolled from,
+  each tree's bundle and patch, and the archive of its quest's
+  scratch.
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
+- `ended_carried.rs`: a session carried to a worker beside the one
+  it rests on, of a quest that ended there: the quest's handover,
+  and nothing else of its scratch, crossing on the two machines'
+  own link, and the six hours from the carry's mark in which
+  neither machine stops the quest as ended or on its maker's word
+  that it knows it, a live quest carried on a machine's own word
+  among them.
+- `ended_given.rs`: a quest that ends here while a worker is given
+  it: its share stops on that worker's link once the worker's own
+  word says it ended there too or names it no more, a stop leaves
+  each other worker the quest for its end alone, and that worker's
+  link takes it back or shares the quest again, as ended.
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
+- `ended_owed.rs`: a quest ended here and shared here no longer that
+  the other end names live: what its word brings back, and, where it
+  missed the end, the quest shared again as ended until that end has
+  taken the README that ended it, eight such quests a link at once.
+- `failed_named.rs`: a look's or a take's failure said with what it
+  failed at, since the system's own error names no file, and what
+  an act that failed still says where it has more to say.
 - `gifts_moved.rs`: when this machine's gifts last moved, said in
   the time of the file they are held by, and which of a link's looks
   read the marks of who was given what: the first after a gift among
@@ -32,11 +77,38 @@ in its own `tests`, under `tests/`, and:
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
   it moved.
+- `kept_beside.rs`: what a worker beside this one said it holds
+  before this machine took it from that worker, kept on their link
+  for the mark made after. Its handover's files and its record's,
+  at most 10,000 of each across its quests, none asked for or
+  written until the mark stands.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
+- `known_there.rs`: the quests a worker names as shared, judged as
+  it first names each: one it began is taken up, and one this
+  machine knows and never gave it is named back to it, which stops
+  the worker's own share of it.
 - `made_here.rs`: the quests a worker machine keeps that nothing
   ever shared, which its node shares itself as its link to the
   machine that made it looks.
+- `marking.rs`: the mark an arrival judged let is made on, kept to
+  be made away from where it was judged, what it keeps first
+  for one let on the asking machine's own word, and that alone for
+  a start on that word that brings no handover.
+- `on_its_word.rs`: a quest this machine holds on the word of a
+  worker machine beside it, the machine that made both having said
+  nothing of it: the mark that says so, read as that maker's word by
+  nothing; what holds a quest to that word (nothing of it held here
+  before); how many are held on one machine's word and on all; and
+  when one is held so no more with no person's command. Its tests
+  are under `on_its_word/tests/`.
+- `own_word_record.rs`: a quest's record crossing with a session
+  that a worker carries to a worker beside it on its own word,
+  their maker having said nothing of the two: when the machine left
+  says it (it gave that worker the quest to write), when the
+  machine landed on takes it (it holds the quest on that machine's
+  word), and the quest's README as a first copy, never over one
+  that stands.
 - `passed_by.rs`: a quest whose ledger is there and can't be read,
   passed by at each look of a link and said as the last look that
   stood said it, or by its id alone as a quest above others, until
@@ -44,6 +116,28 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `removed.rs`: a file of a record that a worker given its quest to
+  write removes: taken away here, kept first, where a session of the
+  quest lives on that worker, only workers ever changed the file and
+  the worker removed the copy this end holds; and otherwise left,
+  which the log says once a link a quest.
+- `rests.rs`: a look that rests, and a look of those hyphae
+  alone that something named since its link's last look. A look
+  that finds nothing stirred asks nothing of the disk and says
+  nothing; a whole look comes where it can't be told which
+  hyphae stirred, and a minute after the last all the same, and
+  says in the log once a link what the looks before kept back.
+  And what wakes a link for a look ahead of its pace: a gift to
+  its other end, the coming due of a ledger that a word it heard
+  left held back, and, for one link of the node, a folder of
+  ledgers or of marks made.
+- `scratch_swept.rs`: an ended quest's scratch on this machine,
+  taken away by this node's own hand and then, where the machine's
+  sessions run as another account, by that account at the node's
+  asking.
+- `session_sent.rs`: what a worker given a session on a quest is
+  sent of the quest's attachments: each whole, as one given them
+  whole is.
 - `session_shared.rs`: how a quest stands once a session of its
   worker asked the worker's node to share it, and what that session
   is told of it.
@@ -54,3 +148,8 @@ in its own `tests`, under `tests/`, and:
   aside for that end's copy, which the record of a quest reopened
   where it ended never does, and what refuses a share or a carry of
   one that waits.
+- `took_said.rs`: what a link's end says of the files it takes from
+  its worker, one line a minute at the most: the first as it is
+  taken, and those taken before the minute has passed as how many
+  they were, with the first named, at the next file taken or the
+  next look.

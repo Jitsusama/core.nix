@@ -7,9 +7,10 @@
 //! A cgroup keeps the cache its work read after the work ends, charged
 //! against the slice's ceiling for as long as the cgroup stays. On 5
 //! December one quest's work slice under jobs.slice held 5.18 GB with no
-//! process in it, 4.90 GB of it inactive cache from git over World trees,
-//! while jobs.slice sat at 9.92 GB of its 11.84 GB ceiling and had waited on
-//! memory 1.6% of the last five minutes. Given back, it left 49 MB.
+//! process in it, 4.90 GB of it inactive cache from git over the trees of
+//! a heavy checkout, while jobs.slice sat at 9.92 GB of its 11.84 GB
+//! ceiling and had waited on memory 1.6% of the last five minutes. Given
+//! back, it left 49 MB.
 //!
 //! Reclaim at the ceiling doesn't take the oldest cache first across the
 //! slice: mm/vmscan.c's `shrink_node_memcgs` walks every cgroup under it
@@ -91,9 +92,10 @@
 //! multi-generation LRU, and on the active list as well where it ranks
 //! them by its older two lists, under which cache read twice stays on the
 //! active list however long ago. `src/lists.rs` says why; which the kernel
-//! ranks by is read once, as the sorter starts, and said then; and a line
-//! that names the figure calls it «inactive cache» under the one and
-//! «cache on either list» under the other.
+//! ranks by is read as the sorter starts and said then, and read again at
+//! each look, so a kernel turned to the other ranking is counted by it
+//! from that look on; and a line that names the figure calls it «inactive
+//! cache» under the one and «cache on either list» under the other.
 //!
 //! It runs wherever the sorter is given `--ceiling`. It writes no state, so
 //! to turn it off alone its one call, `leftovers::watch` in main.rs's
@@ -108,7 +110,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::lists::{Lists, stat_of};
+use crate::lists::{Followed, Lists, stat_of};
 use crate::{ceiling, door, whose};
 
 const MIB: u64 = 1 << 20;
@@ -735,10 +737,31 @@ fn asking_the_kernel(slice: &Path, total: u64, lists: Lists) -> Giver {
     Giver::new(slice, total, Box::new(ask_the_kernel)).counting(lists)
 }
 
+/// One look of [`watch`] at `now`: `giver`, which last counted cache by
+/// `counted`, counts it by the lists `ranked` reads now and then takes
+/// its step. The lines to say: a turn of the kernel's ranking no other
+/// asker has said, then the step's own.
+fn look(
+    giver: Giver,
+    counted: &mut Lists,
+    ranked: &Followed,
+    now: Instant,
+) -> (Giver, Vec<String>) {
+    let (turned, said) = ranked.turned(counted);
+    let mut giver = match turned {
+        Some(lists) => giver.counting(lists),
+        None => giver,
+    };
+    let mut lines: Vec<String> = said.into_iter().collect();
+    lines.extend(giver.step(now));
+    (giver, lines)
+}
+
 /// Gives back ended work's cache under `slice` for as long as the program
 /// runs, on a thread of its own, since an ask can take a second, counting
-/// each cgroup's cache as a kernel that ranks pages by `lists` does.
-pub fn watch(slice: &Path, lists: Lists) {
+/// each cgroup's cache as a kernel that ranks pages by `lists` does, and
+/// by what `ranked` reads at each look after.
+pub fn watch(slice: &Path, lists: Lists, ranked: Followed) {
     // Without the machine's memory the ceiling's step is unknown, and
     // that's said.
     let Some(total) = fs::read_to_string("/proc/meminfo")
@@ -756,8 +779,11 @@ pub fn watch(slice: &Path, lists: Lists) {
     );
     let mut giver = asking_the_kernel(slice, total, lists);
     thread::spawn(move || {
+        let mut counted = lists;
         loop {
-            for line in giver.step(Instant::now()) {
+            let (stepped, lines) = look(giver, &mut counted, &ranked, Instant::now());
+            giver = stepped;
+            for line in lines {
                 eprintln!("{line}");
             }
             thread::sleep(EVERY);
@@ -2355,6 +2381,39 @@ mod tests {
                  file cache those lists count"
             );
         }
+    }
+
+    #[test]
+    fn a_look_after_the_kernels_ranking_turned_asks_by_the_lists_it_ranks_by_then() {
+        let (own, jobs) = jobs("lists-look-turned");
+        let quest = ranked_quest(&jobs);
+        let switch = own.0.join("enabled");
+        fs::write(&switch, "0x0007\n").expect("the switch can be written");
+        let ranked = Followed::from(&switch, Lists::Generations);
+        let mut counted = Lists::Generations;
+        let giver = asking_the_kernel(&jobs, TOTAL, Lists::Generations);
+        let began = Instant::now();
+        let (giver, lines) = look(giver, &mut counted, &ranked, began);
+        assert!(
+            !lines.iter().any(|line| line.contains("turned")),
+            "a look with the switch as it was at the start said a turn: {lines:?}"
+        );
+        // Turned to the older lists while the cgroup's ten minutes run.
+        fs::write(&switch, "0x0000\n").expect("the switch can be written");
+        let (_giver, lines) = look(giver, &mut counted, &ranked, began + IDLE_FOR);
+        assert_eq!(
+            fs::read_to_string(quest.join("memory.reclaim")).ok(),
+            Some(format!("{} swappiness=0", 6423 * MIB)),
+            "a look after the kernel was turned to its older lists didn't ask for the cache \
+             those lists count: {lines:?}"
+        );
+        assert!(
+            lines
+                .first()
+                .is_some_and(|line| line
+                    .starts_with("The kernel's ranking of pages turned under the sorter. ")),
+            "the look that first saw the turn didn't say it before its step's lines: {lines:?}"
+        );
     }
 
     #[test]

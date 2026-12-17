@@ -16,6 +16,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
+use serde_json::Value;
+
 use crate::hold::{self, Held};
 use crate::store::Reading;
 
@@ -38,6 +40,20 @@ pub fn held(dir: &Path, reading: &Reading) -> Arc<Vec<Held>> {
     let held = hold::kept::held(dir);
     read.insert(dir.to_owned(), (reading.id, Arc::clone(&held)));
     held
+}
+
+/// What `held`, a holder's record, counts of the terminals joined to
+/// it, as it goes with its session's presence: how many are `joined`
+/// and, while none is, the `unjoined_since` it says. None of a holder
+/// from before the count.
+pub fn joined_said(held: &Held) -> Option<Value> {
+    let joined = held.joined?;
+    let mut said = serde_json::Map::new();
+    said.insert("joined".to_owned(), joined.into());
+    if let Some(since) = held.unjoined_since.as_ref().filter(|_| joined == 0) {
+        said.insert("unjoined_since".to_owned(), since.clone().into());
+    }
+    Some(Value::Object(said))
 }
 
 #[cfg(test)]

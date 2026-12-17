@@ -358,6 +358,49 @@ fn a_round_that_cant_read_says_whether_one_is_near_is_unknown() {
     );
 }
 
+// Google's daemon starts again at each update of the machine, and for
+// some seconds can't be read. Said unknown then, every cell holding off
+// for a meeting stands off and is woken twice inside two minutes.
+#[test]
+fn a_round_that_cant_read_says_nothing_while_the_last_word_still_tells() {
+    let near = &["calendar/work-near"][..];
+    let folder = Folder::new();
+    let at = now();
+    let records = [
+        record("meeting", "abc123", at + 5 * 60_000, at + HOUR),
+        account("ready", Some(DECLARED)),
+    ];
+    let _asked = daemon(&folder.socket(), answer(&records, Some(at - 5000)));
+    let first = read(&folder, near);
+    assert_eq!(lines(&first)[0]["fields"]["near"], "yes", "it is read");
+
+    // The daemon gone, as one that is stopping to start again.
+    std::fs::remove_file(folder.socket()).expect("the daemon's socket goes");
+    let output = read(&folder, near);
+    assert_eq!(output.status.code(), Some(69), "{}", erred(&output));
+    assert_eq!(wrote(&output), "", "so the last word stands");
+
+    // And back, with Google not heard yet.
+    let starting = [account("ready", Some(DECLARED))];
+    let _asked = daemon(&folder.socket(), answer(&starting, None));
+    let output = read(&folder, near);
+    assert_eq!(output.status.code(), Some(75), "{}", erred(&output));
+    assert_eq!(wrote(&output), "", "nor is anything said as it starts");
+
+    // What the round before read grown old, it is unknown as before.
+    let marks = folder.state().join("calendar.json");
+    let old = json!({"heard": at - 16 * 60_000});
+    std::fs::write(&marks, old.to_string()).expect("older marks are planted");
+    std::fs::remove_file(folder.socket()).expect("the daemon's socket goes");
+    let output = read(&folder, near);
+    assert!(output.status.success(), "old: {}", erred(&output));
+    assert_eq!(
+        lines(&output),
+        [json!({"unit": "calendar/work-near", "fields": {"near": "unknown"}})],
+        "sixteen minutes on, a cell is told the calendar can't be read"
+    );
+}
+
 #[test]
 fn each_wanted_unit_of_the_mail_is_said_and_no_word_of_a_piece() {
     let folder = Folder::new();

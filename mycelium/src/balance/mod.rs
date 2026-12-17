@@ -47,18 +47,18 @@ use crate::room::Limit;
 
 mod hours;
 pub(crate) mod moves;
-mod pack;
+pub(crate) mod pack;
 mod paid;
 mod part;
 mod shown;
 mod would;
 
-pub use hours::{Busiest, Mean, Needed, Stretch, over, stretch_said, within};
+pub use hours::{Busiest, Mean, Needed, Stretch, Waited, Weighed, over, stretch_said, within};
 pub use moves::WouldMove;
-pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
+pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld, kept, read_past};
 pub use paid::Paid;
 pub use shown::said;
-pub use would::{Act, Would};
+pub use would::{Act, Would, at_work};
 
 /// The name of these measures' definitions, said in every reading.
 pub const MEASURES: &str = "balance/2";
@@ -100,9 +100,9 @@ pub(crate) fn why_kept(why: &str) -> String {
     kept
 }
 
-/// Processor pressure, in percent, at which a machine is over: the
-/// harness queue's own line, past which it starts no build beside a VM
-/// test.
+/// Processor pressure, in percent, at which a machine with half its
+/// cores busy is over ([`crate::room::felt`]): the harness queue's own
+/// line, past which it starts no build beside a VM test.
 pub const OVER_CPU_PRESSURE: f64 = 70.0;
 
 /// Memory pressure, in percent, at which no job starts in the harness
@@ -256,17 +256,15 @@ pub struct Load {
     /// `stall`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub load: Option<f64>,
-    /// Whether it is over: its queue says it is past a limit, its
-    /// processor pressure is at [`OVER_CPU_PRESSURE`], or it is past the
-    /// ceiling it is kept lively to.
+    /// Whether it is over: its room says it is past a limit, or it is
+    /// past the ceiling it is kept lively to.
     pub over: bool,
-    /// The limits it is past: those its queue says, and its processor
-    /// where its pressure is at [`OVER_CPU_PRESSURE`]. It is
-    /// [`over`](Self::over) when this isn't empty or it is past its
+    /// The limits it is past, as its room says them, its own node having
+    /// weighed its load; its processor by a pressure at
+    /// [`OVER_CPU_PRESSURE`] only where its room says nothing of them. It
+    /// is [`over`](Self::over) when this isn't empty or it is past its
     /// [`lively`](Self::lively) ceiling; a reading kept before it was said
-    /// has none. Empty says only that no limit is known past: its queue
-    /// may say it is past none, or be too old to say or say no room at
-    /// all, and these read the same here.
+    /// has none. Empty says only that no limit is known past.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub past: Vec<Limit>,
     /// Why it is past the ceiling it is kept lively to, where it is:
@@ -418,7 +416,7 @@ pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) ->
     if imbalance.is_some_and(|spread| spread > IMBALANCE) {
         flags.push(Flag::Imbalanced);
     }
-    let pack = pack::read(machines, sessions, &loads, now).map(Box::new);
+    let pack = pack::read(machines, sessions, &loads, now, &[]).map(Box::new);
     Reading {
         measures: MEASURES.to_owned(),
         at: now.to_string(),
@@ -453,12 +451,12 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .into_iter()
         .flatten()
         .reduce(f64::max);
-    let mut past: Vec<Limit> = room.and_then(|room| room.over.clone()).unwrap_or_default();
-    if room.is_some_and(|room| room.pressure.cpu >= OVER_CPU_PRESSURE)
-        && !past.contains(&Limit::Cpu)
-    {
-        past.push(Limit::Cpu);
-    }
+    // A room is taken at its word of what it is past, and judged by its
+    // pressure only where it says nothing of it.
+    let past: Vec<Limit> = room.map_or_else(Vec::new, |room| {
+        let pressed = (room.pressure.cpu >= OVER_CPU_PRESSURE).then_some(Limit::Cpu);
+        (room.over.clone()).unwrap_or_else(|| Vec::from_iter(pressed))
+    });
     let lively = machine
         .declared
         .as_ref()
@@ -540,7 +538,7 @@ fn stranded(one: &Load, machines: &[Machine]) -> Option<&'static str> {
         .find(|machine| machine.name == one.machine)
         .and_then(|machine| machine.room.as_ref())
         .map(|room| room.pressure.cpu)?;
-    if cpu >= OVER_CPU_PRESSURE && memory < STRANDED_MEMORY {
+    if one.past.contains(&Limit::Cpu) && memory < STRANDED_MEMORY {
         Some("processor")
     } else if memory >= FULL_MEMORY && one.processor.unwrap_or(cpu / 100.0) < ROOM_STALL {
         Some("memory")
@@ -662,6 +660,8 @@ mod tests {
     use crate::room::{Pressure, Room, Takes};
     use serde_json::json;
     use std::fs;
+
+    mod own_word;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
 
@@ -955,15 +955,15 @@ mod tests {
         let row = |own: Machine| {
             serde_json::to_value(of(&read(&[own], &[], now()), "tern")).expect("a row")
         };
-        let said = row(lacking(&["delta"]));
+        let said = row(lacking(&["atoll"]));
         assert_eq!(
             (&said["refuses"], &said["refuses_by"], &said["takes_runs"]),
             (
                 &json!(
-                    "its own record says a session there would lack delta (key lacks-delta); \
+                    "its own record says a session there would lack atoll (key lacks-atoll); \
                      no run is kept off"
                 ),
-                &json!("lacks-delta"),
+                &json!("lacks-atoll"),
                 &json!(true)
             ),
             "the why is kept whole, and the row says runs still go there"
@@ -983,7 +983,7 @@ mod tests {
             effect: Effect::Never,
             why: "its keeper keeps work off it".to_owned(),
         };
-        let mut held = lacking(&["delta"]);
+        let mut held = lacking(&["atoll"]);
         held.declared.get_or_insert_with(Default::default).taints = vec![taint("key-held")];
         let said = row(held);
         assert_eq!(
@@ -997,11 +997,11 @@ mod tests {
         declares
             .declared
             .get_or_insert_with(Default::default)
-            .taints = vec![taint("lacks-delta")];
+            .taints = vec![taint("lacks-atoll")];
         let said = row(declares);
         assert_eq!(
             (&said["refuses_by"], said.get("takes_runs")),
-            (&json!("lacks-delta"), None),
+            (&json!("lacks-atoll"), None),
             "a taint declared under a room's key keeps runs off as any does"
         );
         assert!(
@@ -1018,7 +1018,7 @@ mod tests {
     #[test]
     fn a_row_read_back_says_of_runs_what_it_said() {
         let mut own = machine("tern", 16, 64, 40, 4.6, 20);
-        own.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        own.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let reading = read(&[own, machine("gull", 16, 64, 40, 4.6, 20)], &[], now());
         let kept = serde_json::to_string(&reading).expect("a reading kept");
         let back: Reading = serde_json::from_str(&kept).expect("a reading read back");
@@ -1701,35 +1701,29 @@ mod tests {
         assert_eq!(again, reading, "and a line kept of it reads back as it was");
     }
 
+    // A presence may say who leads its session. What a reading says
+    // it would move reads no such word: the session idle longest
+    // goes, whoever says it leads them.
     #[test]
-    fn the_session_it_would_move_is_idle_and_leads_no_other() {
-        let moved =
-            |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");
+    fn the_session_it_would_move_is_idle_longest_whoever_says_it_leads_them() {
         let waits = [
             waiting("B", "osprey", "23:10"),
             waiting("C", "osprey", "22:50"),
         ];
         let mut lane = session("L", "kestrel", "busy");
         lane.orchestrated_by = Some("c".to_owned());
-        let led = |lane: &Session| [waits.as_slice(), std::slice::from_ref(lane)].concat();
+        let sessions = [waits.as_slice(), std::slice::from_ref(&lane)].concat();
         assert_eq!(
-            moved(&led(&lane)),
-            json!({"session": "B", "to": "kestrel"}),
-            "C leads a lane that runs, so it stays"
-        );
-        lane.state = State::Ended;
-        assert_eq!(
-            moved(&led(&lane)),
+            would_move(&read(&osprey_over(), &sessions, now()), "osprey"),
             json!({"session": "C", "to": "kestrel"}),
-            "a lane that has ended is led by nobody"
+            "C waited longest, and a lane's word that C leads it keeps it nowhere"
         );
-        let mut own = waiting("C", "osprey", "22:50");
-        own.orchestrated_by = Some("C".to_owned());
-        assert_eq!(
-            moved(&[waiting("B", "osprey", "23:10"), own]),
-            json!({"session": "C", "to": "kestrel"}),
-            "and one naming itself leads nobody"
-        );
+    }
+
+    #[test]
+    fn the_session_it_would_move_is_idle_longest() {
+        let moved =
+            |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");
         assert_eq!(
             moved(&[waiting("B", "osprey", ""), waiting("C", "osprey", "23:30")]),
             json!({"session": "C", "to": "kestrel"}),

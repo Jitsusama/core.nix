@@ -239,7 +239,7 @@ function walkQuests(questsRoot: string, pass: Pass): DiscoveryResult {
 		if (unlistedRoot(questsRoot) === "gone")
 			return { index: empty, errors: [] };
 		const errors = [
-			{ path: questsRoot, message: "Quests root is not a readable directory." },
+			{ path: questsRoot, message: "Hyphae root is not a readable directory." },
 		];
 		return { index: empty, errors };
 	}
@@ -341,7 +341,7 @@ function walkEntries(
 				if (!isId(base) || isHyphaId(base)) continue;
 				errors.push({
 					path: join(questDir, entry.name),
-					message: `Document "${entry.name}" sits at the quest-dir root instead of in its kind subdirectory.`,
+					message: `Document "${entry.name}" sits at its hypha's folder root instead of in its kind subdirectory.`,
 				});
 			}
 		}
@@ -396,7 +396,7 @@ function walkEntries(
 			if (isHyphaId(name)) {
 				errors.push({
 					path: join(questDir, name),
-					message: `Nested quest "${name}" found inside another quest. Quests live as immediate children of the quests root; hierarchy is expressed by the parent: front-matter field.`,
+					message: `Nested hypha "${name}" found inside another hypha. Hyphae live as immediate children of the hyphae root; which hypha leads which is said by the parent: front-matter field.`,
 				});
 				reportNestedQuests(join(questDir, name), depth + 1);
 			}
@@ -459,7 +459,7 @@ function walkEntries(
 		}
 		errors.push({
 			path: full,
-			message: `Unexpected directory "${name}" at quests root. Only QEST-* directories belong here.`,
+			message: `Unexpected directory "${name}" at hyphae root. Only QEST-* directories belong here.`,
 		});
 	}
 

@@ -3,7 +3,7 @@
 The tests of the sweep that takes back ended sessions' trees
 (`lib/core/work/sweep.ts` and the modules beside it), each against a real
 repository and real tree records: the trees it takes and keeps, the claims
-quests hold on them, the idle snapshots open sessions hold, the worktrees
+hyphae hold on them, the idle snapshots open sessions hold, the worktrees
 open sessions left clean and pushed a day, whose branches stay for them
 (`sweep-idle-worktree.test.ts`), those it kept and passes over until
 what kept them moves (`sweep-idle-kept.test.ts`), and the branches
@@ -27,5 +27,7 @@ pi's git wouldn't run in, as the log's line says them, is in
 a paced runner puts aside whole and takes, and the ones it keeps all
 the same, are in `sweep-put-aside.test.ts`. A tree whose holder's
 record names no pid namespace, kept and counted by a sweep outside the
-machine's first, is in `sweep-untold-holder.test.ts`. What they stand on is in
+machine's first, is in `sweep-untold-holder.test.ts`. A tree whose
+record names no holder at all, which the idle rules judge all the
+same, is in `sweep-no-holder.test.ts`. What they stand on is in
 `../support/`.

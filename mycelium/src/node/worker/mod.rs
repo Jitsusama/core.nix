@@ -23,10 +23,10 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
-use super::{Processes, Shared, tends, write};
+use super::{Processes, Shared, before_read, tends, write};
+#[cfg(test)]
 use crate::mesh;
 use crate::store::Store;
-use crate::unlike::Kind;
 use crate::wire::NO_SUCH_ASK;
 
 /// How far from the node's clock a message's time may be, in
@@ -83,6 +83,9 @@ struct Held {
     /// How often each hold said each refusal of its harness's today
     /// ([`unlike::Says`]).
     unlike_said: unlike::Says,
+    /// The sessions held no more whose presence stands for its last
+    /// word ([`restarts::LastWords`]).
+    last_words: restarts::LastWords,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -228,8 +231,7 @@ pub(super) async fn serve<S: Store>(
     // later takes its number isn't read as it ([`reads`]).
     let client = (pid, super::start_taken(pid, &shared.processes, "worker"));
     let mut lines = BufReader::new(reading).lines();
-    let before = &super::before_read::WORKER;
-    let Some(line) = shared.at_start.next(&mut lines, before).await else {
+    let Some(line) = shared.at_start.next(&mut lines, &before_read::WORKER).await else {
         return;
     };
     if let Some(read) = reads::First::of(&line) {
@@ -259,14 +261,17 @@ pub(super) async fn serve<S: Store>(
         Ok(
             asked @ (Asked::AgainOwn(_)
             | Asked::UnnameOwn {}
-            | Asked::ParkOwn {}
+            | Asked::ParkOwn { .. }
             | Asked::StoodOwn {}
-            | Asked::HeldOwn {}),
-        ) => {
-            let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
-        }
-        Ok(Asked::StartedOwn { named }) => own::tell_started(&shared, client, named, writing).await,
+            | Asked::HeldOwn {}
+            | Asked::Typed(_)
+            | Asked::WasTyped(_)
+            | Asked::WasSteered(_)
+            | Asked::WasStarted(_)),
+        ) => own::tell_named(&shared, client, &asked, writing).await,
+        Ok(Asked::StartedOwn {}) => own::tell_started(&shared, client, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
+        Ok(Asked::SendOwn { message }) => holdings.say(&shared, client, &message, writing).await,
         Ok(Asked::Sprout(asked)) => sprout::tell(&shared, client, &asked, writing).await,
         Ok(Asked::Regrow(asked)) => sprout::regrow::tell(&shared, client, &asked, writing).await,
         Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
@@ -368,12 +373,13 @@ impl<S: Store> Present<'_, S> {
         let first = self.be(presence);
         let held = first.is_ok();
         if write(&mut writing, &first).await.is_ok() && held {
-            let before = &super::before_read::WORKER;
+            let before = &before_read::WORKER;
             while let Some(line) = self.shared.at_start.next(&mut lines, before).await {
                 let mut ending = None;
                 let reply = match serde_json::from_str::<Asked>(&line) {
                     Ok(Asked::Presence { presence }) => self.be(presence),
                     Ok(Asked::Send { message }) => self.send(&message),
+                    Ok(Asked::SendOwn { message }) => self.send_own(&message),
                     Ok(Asked::Leases { leases }) => self.lease(&leases),
                     Ok(Asked::Tidies(named)) if !named.is_empty() => {
                         Err("an ask of what the node tidies names nothing".to_owned())
@@ -394,17 +400,20 @@ impl<S: Store> Present<'_, S> {
                         ending = its;
                         reply
                     }
-                    Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
+                    Ok(Asked::ParkOwn { wakes_at }) => {
+                        own::park(self.shared, (self.pid, self.started), &wakes_at)
+                    }
                     Ok(Asked::StoodOwn {}) => own::stood(self.shared, (self.pid, self.started)),
-                    Ok(Asked::StartedOwn { named: None }) => {
-                        own::started(self.shared, (self.pid, self.started))
-                    }
-                    Ok(Asked::StartedOwn { named: Some(of) }) => {
-                        own::joined(self.shared, (self.pid, self.started), &of).await
-                    }
+                    Ok(Asked::StartedOwn {}) => own::started(self.shared, (self.pid, self.started)),
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
                     Ok(Asked::Stands(asked)) => standing::asked(self.shared, &asked),
                     Ok(Asked::Unlike(saying)) => self.says_unlike(&saying),
+                    Ok(
+                        asked @ (Asked::Typed(_)
+                        | Asked::WasTyped(_)
+                        | Asked::WasSteered(_)
+                        | Asked::WasStarted(_)),
+                    ) => self.marks(asked),
                     Ok(
                         Asked::Watch { .. }
                         | Asked::Cells(_)
@@ -438,9 +447,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
                     }
-                    Ok(Asked::Tends(_)) => {
-                        Err("a tender's word is said on a connection of its own".to_owned())
-                    }
+                    Ok(Asked::Tends(_)) => Err(tends::after_a_presence(&self.shared.machine)),
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }
@@ -478,6 +485,7 @@ impl<S: Store> Present<'_, S> {
             .into_iter()
             .filter(|other| other.elsewhere.is_some() || !ours(&other.session))
             .filter(|other| other.lives || stands::holds_parked(other, &holding.session))
+            .filter(|other| !self.holdings.is_a_last_word(other))
             .find_map(|other| {
                 let name = names(&other.session, &other.body)
                     .into_iter()
@@ -561,7 +569,14 @@ impl<S: Store> Present<'_, S> {
         }
         // Woken and kept as its program says it, it is none kept for a
         // park: a mark spent before this left a park no node took up.
+        // Nor does it stand for a last word, whatever stood before.
         stands::unmark(wake.as_deref(), &session);
+        self.holdings.says_more(&session);
+        // Kept in its hold as it begins, it is that hold's own from
+        // here, so its naming itself again before a look marks none.
+        if let Some(wake) = wake.as_deref().filter(|_| self.shared.starts_apart) {
+            self.shared.in_holds.said(wake, &session, &body);
+        }
         if let Some(was) = was.filter(|was| was.session != session) {
             self.lets_go_of(&was.session);
         }
@@ -591,53 +606,14 @@ impl<S: Store> Present<'_, S> {
             .holdings
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
-        let now = jiff::Timestamp::now().as_millisecond();
-        let (id, body) = rebuilt(message, &holding, self.pid, now).map_err(|unsaid| {
-            if let Some(kind) = unsaid.unlike {
-                self.unlike(kind, &holding);
-            }
-            unsaid.why
-        })?;
-        let store = &self.shared.store;
-        if store.message(&id).is_some() {
-            return Err(format!(
-                "{id} is said already, and a worker can't write over it"
-            ));
-        }
-        if let Some(steers) = mesh::steers(&body, |earlier| store.message(earlier)) {
-            // What the machine's group says is heard on a watch, and
-            // an answer naming it stays the machine's, so it is told
-            // the one way left to answer: asked of the message it
-            // answers, never read from the refusal's words.
-            let machines = (body.get("re").and_then(Value::as_str))
-                .and_then(|answered| store.message(answered))
-                .is_some_and(|answered| mesh::to_machine(&answered));
-            let answered = if machines {
-                "; what the whole machine hears is answered by a message of its own, by \
-                 address, naming none it answers"
-            } else {
-                ""
-            };
-            self.unlike(Kind::Steer, &holding);
-            return Err(format!(
-                "{id} is {steers}, which a worker can't say{answered}"
-            ));
-        }
-        match store.put_message(&id, &body) {
-            Ok(true) => Ok(Said::Sent(body)),
-            Ok(false) => Err(format!(
-                "{id} is said already, and a worker can't write over it"
-            )),
-            Err(error) => Err(format!("the store refused {id}: {error}")),
-        }
+        message::kept(self.shared, &holding, self.pid, message)
     }
 
-    /// Counts a refusal of `kind`, made to the session `holding`
-    /// because it is a worker's, as one a session on a machine made
-    /// for the person wouldn't meet ([`crate::unlike`]): in this
-    /// node's own folder, where it says one.
-    fn unlike(&self, kind: Kind, holding: &Holding) {
-        unlike::counted(self.shared, kind, holding.first.as_deref());
+    /// Keeps `message`, said from the hold this connection's process
+    /// runs in, as the session present in that hold.
+    fn send_own(&self, message: &Value) -> Reply {
+        let client = (self.pid, self.started);
+        self.holdings.said_from_a_hold(self.shared, client, message)
     }
 
     /// Counts the refusal `saying` names, which the harness of the
@@ -650,8 +626,7 @@ impl<S: Store> Present<'_, S> {
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
         let hold = self.hold().unwrap_or_else(|| holding.session.clone());
-        let now = jiff::Timestamp::now().as_second();
-        let takes = |kind| self.holdings.lock().unlike_said.takes(&hold, kind, now);
+        let takes = |kind| self.holdings.lock().unlike_said.takes_now(&hold, kind);
         unlike::said(self.shared, saying, holding.first.as_deref(), takes)
     }
 }
@@ -670,7 +645,6 @@ use holding::{Holding, names};
 mod message;
 #[cfg(test)]
 use message::id_parts;
-use message::rebuilt;
 
 mod watch;
 #[cfg(test)]
@@ -703,10 +677,12 @@ mod unsaid;
 mod wanted;
 mod went;
 
+pub(super) use hyphae::chemosense::{beside_own, own_asker};
+pub(super) use hyphae::own_socket::asked_beside;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;
-pub(crate) use sprout::end_with_its_sprouts;
-pub(super) use unsaid::{NOT_PRESENTING_AFTER, NotPresenting};
+pub(crate) use sprout::{end_asked, end_with_its_sprouts};
+pub(super) use unsaid::{NOT_PRESENTING_AFTER, NotPresenting, RETURNS_WITHIN};
 
 pub use socket::Worker;
 pub(super) use socket::{Listening, accept, bind};

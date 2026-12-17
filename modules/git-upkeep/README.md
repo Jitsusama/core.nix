@@ -1,0 +1,83 @@
+# git-upkeep
+
+Runs git's own clean-up, `git maintenance run --auto`, each night in the repositories
+under the roots an account names, one at a time, and says what the night found and did
+in one line. git starts that clean-up by itself behind a lock a killed run leaves for
+good, after which every run does nothing and says nothing; git-upkeep removes such a
+lock once it is six hours old and nobody holds it, with the part-written packs a day
+old beside it, and runs the clean-up itself.
+
+An account that imports it names its roots, each with how many folders down it is
+listed:
+
+```nix
+jitsusama.git-upkeep = {
+  keep = [ { under = "src"; down = 4; } ];
+  name = [ { under = ".local/state"; down = 2; } ];
+  reads."/dev/nvme0n1" = "50M";
+};
+```
+
+- `keep` is for roots where an agent's fenced command can't write a clone's config:
+  git reads that config, so git is run only there.
+- `name` is for every other root: its repositories are counted, and named once they
+  are past git's bars, for a hand to clean. A root to name that lies in one to keep is
+  refused, since the kept root's listing would reach it first.
+- `reads` holds the job's reads from each disk it names, and the job starts only
+  where each is there. A disk misnamed is a job that never starts and fails nothing:
+  `systemctl --user status night-shift-git-upkeep` says it was skipped, and nothing
+  else does.
+- `unless` names further programs git mustn't start beside, each by its whole path:
+  one lets git start only by ending 1, as `a-call-is-on` does where no call is on.
+  So write one to end 1 only where it knows nothing is on, and with another code
+  where it failed: a shell script that dies on a command's failure often ends 1 too.
+
+A kept root is held against a clone's config, and against a link among what a fenced
+command may write in one: a repository that holds a link is passed over, and one laid
+as the run comes to it fails the night. A link laid while git is at work in the clone
+is seen by nothing, so a kept root is no place for a session set on that.
+
+An account that names no root gets the `git-upkeep` command and no job. On Linux the
+job is night-shift's, tried three times an hour from 01:00 to 05:59, stopped after forty
+minutes of a night for a later try to go on, and resting twenty hours once it has run;
+`home.nix` says its bounds and why.
+
+On a Mac the job is a launchd agent, started once a night at 03:09 at the lowest
+priority. It starts once no call is on and no build is, asking every twenty minutes
+until 05:49, asks both again before git starts in each repository, and is stopped an
+hour after it started. A night the bars held is passed by and says so, as is one
+launchd starts over twenty minutes late, which it does at the waking of a Mac that
+slept through 03:09. One it starts before 03:09:00, as a clock stepped back a second
+can make it, is passed by too, which is a night lost and not yet mended.
+
+## Reading a Night
+
+- `journalctl --user -u night-shift-git-upkeep` holds each run's line. A run that
+  failed opens it with `failed run:`, and that line and each resting try's are
+  warnings there, which is how health hears of a failed night; night-shift says a try
+  held by a call, the balance or a rest as a wait. What git itself said is marked
+  `git said:`.
+- `~/.local/state/git-upkeep/lines` keeps the last sixty lines, in a folder an
+  agent's fenced command can write, so the journal is the one to go by.
+- `~/.local/state/git-upkeep/failed` is the mark a failed run leaves, with what
+  failed. The tries of the next twenty hours rest behind it, and a good run removes it.
+- `~/.local/state/git-upkeep/small-steps` lists the repositories git was once stopped
+  in under memory pressure, a path a line. Each gets git's smaller, incremental repack
+  from then on, and nothing takes one off the list but removing its line by hand.
+- `git-upkeep --look GIT STATE (--keep|--name) ROOT DEPTH...` says what a run would do
+  and changes nothing; the unit's own command holds the words after `--then`.
+- On a Mac `~/Library/Logs/git-upkeep.log` holds each night: the day, what barred the
+  start and for how long, and the run's line, which opens with `failed run:` where it
+  failed and says `barred by` where a call or a build ended it early.
+
+## Files
+
+- `upkeep.sh` is the program, and its opening says what it leaves alone and why.
+- `may-start.sh` lets a night's run start only while no call is on and the pool's
+  balance isn't at work.
+- `once-free.sh` starts a Mac's night once nothing bars it, and `a-build-is-on.sh`
+  says whether a build is on there.
+- `git-upkeep-keeps-every-repository.sh`,
+  `git-upkeep-waits-out-a-call-and-the-balance.sh` and
+  `git-upkeep-waits-for-a-free-machine.sh` are their tests, the first over
+  repositories git itself makes.

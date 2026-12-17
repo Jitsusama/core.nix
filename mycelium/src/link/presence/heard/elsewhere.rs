@@ -2,8 +2,9 @@
 //! links itself: kept for the node's list alone where this end's
 //! node keeps such words, and let go where not.
 
+use crate::link::said_together::Kind;
 use crate::link::starts::Starting;
-use crate::link::{End, Refused, link_stands, shown, stubs};
+use crate::link::{End, Refused, link_stands, refusal_said, shown, stubs};
 use crate::store::{Reading, Store};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -33,6 +34,12 @@ enum Kept {
     /// A link of this node's own says who lives on that machine, so
     /// the word is let go and nothing is said of it.
     HeardHere,
+    /// This node holds the session, or held it, by its id or by an
+    /// address, so the word is let go for why it says, which a link
+    /// says whole of a few in a while ([`Refusals::held_whole`]).
+    ///
+    /// [`Refusals::held_whole`]: crate::link::presence::heard::refusals::Refusals::held_whole
+    Held(String),
 }
 
 impl<S: Store> End<S> {
@@ -55,13 +62,14 @@ impl<S: Store> End<S> {
         } else {
             Err("as relayed from another machine, which a worker can't".to_owned())
         };
-        let why = match kept {
+        let (why, held) = match kept {
             Ok(Kept::Listed) => {
                 self.shown_refused.remove(session);
                 return Refused::Unsaid;
             }
-            Ok(Kept::HeardHere) => None,
-            Err(why) => Some(why),
+            Ok(Kept::HeardHere) => (None, false),
+            Ok(Kept::Held(why)) => (Some(why), true),
+            Err(why) => (Some(why), false),
         };
         // What it told of that session before stands no longer: its
         // newest word is the one let go.
@@ -88,6 +96,20 @@ impl<S: Store> End<S> {
                 "{why}; that is {most} sessions whose word was let go, so a word of another \
                  is let go unsaid until one of them ends or is kept"
             ));
+        }
+        // A link's opening tells of every session on the machines it
+        // links, so past a few in a while one held here is counted,
+        // and each said is said with the other links of this node.
+        if held {
+            let now = tokio::time::Instant::now();
+            self.say_refusals_owed(now);
+            let ends = (self.other.as_str(), self.node.as_deref());
+            if self.refusals.held_whole(ends, session, now) {
+                let told = format!("{} told of {session} {why}", self.other);
+                let line = refusal_said(&told, "so it isn't taken");
+                self.say_together(Kind::Held, 1, line);
+            }
+            return Refused::Unsaid;
         }
         dropped(&why)
     }
@@ -120,14 +142,14 @@ impl<S: Store> End<S> {
                  held here go unread: {error}"
             )
         })?;
-        let lost = stubs::out_of_reach(&reading.presences);
+        let reach = stubs::reach(&reading);
         // A link the node let rest marks no drop, and stands no more:
         // a room's word of who lives on its machine is the node's one
         // road to hearing of them, and what it dials the machine by.
         let at_rest = self.at_rest.clone();
         let linked = |machine: &str| {
             store.claimed_here().contains(machine)
-                || (!lost.contains(machine)
+                || (!reach.lost(machine)
                     && link_stands(&store, machine)
                     && at_rest.of_machine(machine).is_none())
         };
@@ -135,7 +157,7 @@ impl<S: Store> End<S> {
             return Ok(Kept::HeardHere);
         }
         match (told.held_as(&reading.presences, &gone), &self.tells_shown) {
-            (Some(why), _) => Err(why),
+            (Some(why), _) => Ok(Kept::Held(why)),
             (None, Some(teller)) => {
                 let cut = told.cut();
                 teller.keep(told)?;

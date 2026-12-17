@@ -1,10 +1,11 @@
 /**
  * pi-carry arriving, run as it stands, with a done file that names an
  * archive of its quest's scratch: it lays it, and both of its records
- * say what was laid.
+ * say what was laid. `pi-carry lays` then takes the archive away, and
+ * an arrival asked again reads that from the record.
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { packScratch } from "../../lib/internal/carry/scratch-packed.ts";
@@ -13,6 +14,7 @@ import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 import { wrote } from "../lib/internal/carry/support/scratch-archive.ts";
 import {
 	leavingWith,
+	linesOf,
 	machineIn,
 	piCarry,
 	piCarrySaid,
@@ -59,19 +61,28 @@ async function carriedWithScratch(cache: string): Promise<string> {
 	return scratch;
 }
 
-/** pi-carry arriving with the session on a room sharing `cache`. */
-function arriving(cache: string) {
+/** What a room sharing `cache` runs pi-carry with. */
+function roomOn(cache: string) {
 	const room = machineIn(made, "room", cache);
-	return piCarrySaid(
-		{ ...room.env, ...ROOM, PI_QUESTS_ROOT: join(room.home, "quests") },
-		"arrive",
-		QUEST,
-		"--from",
-		thisMachine(),
-		"--session",
-		SESSION,
-	);
+	return { ...room.env, ...ROOM, PI_QUESTS_ROOT: join(room.home, "quests") };
 }
+
+/** What pi-carry is asked, to arrive with the session from this machine. */
+const asked = () => [
+	"arrive",
+	QUEST,
+	"--from",
+	thisMachine(),
+	"--session",
+	SESSION,
+];
+
+/** pi-carry arriving with the session on the room that runs it with `env`. */
+const arrivingOn = (env: ReturnType<typeof roomOn>) =>
+	piCarrySaid(env, ...asked());
+
+/** pi-carry arriving with the session on a room sharing `cache`. */
+const arriving = (cache: string) => arrivingOn(roomOn(cache));
 
 /** What the arrival's record at `file` says of the scratch. */
 const scratchIn = (file: string) =>
@@ -125,10 +136,55 @@ describe("pi-carry arriving with an archive of its quest's scratch", () => {
 		expect(record.scratch).toMatchObject({ laid: false, files: 0, bytes: 0 });
 		expect(arrived.stderr).toMatch(
 			new RegExp(
-				`^pi-carry: its quest's scratch wasn't laid whole: ${ARCHIVE} \\(entry 1 of the archive can't be laid .*\\); what wasn't laid is on ${thisMachine()} while that machine stands$`,
+				`^pi-carry: its hypha's scratch wasn't laid whole: ${ARCHIVE} \\(entry 1 of the archive can't be laid .*\\); what wasn't laid is on ${thisMachine()} while that machine stands$`,
 				"m",
 			),
 		);
 		expect(existsSync(join(scratch, "labs")), "laid").toBe(false);
 	}, 60_000);
+
+	// A launcher asks an arrival at each start of a session: one asked
+	// once the archive is gone would take it for one that never came,
+	// wait a minute for it, and write over the record of the taking.
+	it("has the archive it laid taken away by `pi-carry lays`, and asked again says the scratch as it was laid and keeps the record of the taking", async () => {
+		const cache = folder(made, "cache");
+		const scratch = await carriedWithScratch(cache);
+		const archive = join(scratch, "handover", thisMachine(), ARCHIVE);
+		const bytes = statSync(archive).size;
+		const record = () =>
+			JSON.parse(
+				readFileSync(join(scratch, "arrivals", `${SESSION}.json`), "utf8"),
+			);
+		const env = roomOn(cache);
+
+		const arrived = await arrivingOn(env);
+		const laid = await piCarrySaid(env, "lays", "--session", SESSION);
+		const stood = existsSync(archive);
+		const { scratchTaken: taken, scratchArchive: held } = record();
+		const began = Date.now();
+		const again = await arrivingOn(env);
+
+		expect(arrived.code, arrived.stderr).toBe(0);
+		expect(laid.code, laid.stderr).toBe(0);
+		expect(linesOf(laid.stdout)).toEqual([
+			{ kind: "archive", session: SESSION, taken: true, bytes },
+		]);
+		expect(stood, "the archive, once `pi-carry lays` ended").toBe(false);
+		expect(taken).toMatchObject({ file: ARCHIVE, bytes });
+		expect(again.code, again.stderr).toBe(0);
+		expect(
+			Date.now() - began,
+			"milliseconds the arrival asked again took, which waits a minute for an archive it lacks",
+		).toBeLessThan(30_000);
+		expect(record()).toMatchObject({
+			whole: true,
+			scratch: { laid: true, files: 1, bytes: 4, stayed: [] },
+			scratchArchive: held,
+			scratchTaken: taken,
+		});
+		expect(again.stderr).not.toContain("wasn't laid");
+		expect(readFileSync(join(scratch, "labs", "out.txt"), "utf8")).toBe(
+			"ran\n",
+		);
+	}, 120_000);
 });

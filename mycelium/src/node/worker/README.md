@@ -17,7 +17,9 @@ The socket and who speaks on it:
 - `message.rs`: a session's message, written again by the node before
   it is kept, each field judged, and which refusal of one is a
   difference from a machine made for the person, which the socket
-  counts as it refuses.
+  counts as it refuses. A line a process in a hold says is kept by
+  it as the session present in that hold, judged as that session's
+  own message is.
 - `watch.rs`: the watch a session keeps of the messages within its
   reach.
 - `leases.rs`: the leases a session holds, written by the node as
@@ -27,9 +29,7 @@ What a session does with the hold it runs in:
 
 - `own.rs`, `own/`: name it, end it, name the program it starts
   with next or take that naming back, mark it parked, and read who
-  started it and the record its holder keeps of it. And, of a pi
-  host that asks, who is joined to a conversation it holds
-  (`own/joined.rs`).
+  started it and the record its holder keeps of it.
 - `stands.rs`: a session standing through its program's start-again.
 - `standing.rs`: how sessions stand here, as a worker asks it by
   their ids.
@@ -46,12 +46,15 @@ What a session does with the hold it runs in:
   folders the reading is made of; and the watch of those two
   folders.
 - `restarts.rs`: the end such a session says, held and not written
-  while its hold starts it again, unless it left for a carry.
+  while its hold starts it again, unless it left for a carry; and
+  an end written, left standing a minute past the node's hold of
+  its session so a link tells the session's last word.
 - `unlike.rs`: what the socket counts as a difference between a
   worker's session and one on a machine made for the person, in the
   file of the node's realm, which kind a machine named and refused
   is, and the ask a session's harness says a refusal of its own by,
-  each hold held to two of a kind a day.
+  each hold held to two of a kind a day; and what the node says, as
+  it answers the realm's machines, of the counts of those that left.
 - `unsaid.rs`, `unsaid/`: a seat whose program hung up and that
   nothing said again, judged not presenting inside a minute, said
   in its record and told once to its own web.

@@ -123,16 +123,19 @@ silence.
 
 A move to another machine carries it the same way. What the watch
 writes down is the change's name, when it began and how the change
-last stood, none of it one machine's alone, so an ordered carry
+last stood, none of it one machine's alone, so a carry
 leaves it in the session's log and the session's start where it
 lands watches on, asking that machine's node for word
 ([job-workflow](../job-workflow/)). A presence says such a wait is
 laid again.
 
-- **Only an ordered carry leaves it.** The person's own Carry of a
-  session to another machine writes no such record yet, and still
-  ends the watch without a word.
-- **Read again where it lands.** A log arrives through a quest's
+- **Either carry leaves it.** An ordered carry and the person's own
+  Carry of a session to another machine both ask for the record
+  before the log is copied. A carry that can leave nothing, as for
+  a session nobody can name, ends the watch: an ordered one says
+  so in a note the session reads where it lands, the person's own
+  only on their screen and in its journal.
+- **Read again where it lands.** A log arrives through a hypha's
   handover, which a fenced command may write, so a record is taken
   up only by its unit's name, its start and how the change stood,
   each read to its shape; its start is held no later than now, so

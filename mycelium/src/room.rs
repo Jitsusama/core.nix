@@ -87,6 +87,10 @@ use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
 
+mod felt;
+
+pub use felt::{felt, work_stalled};
+
 /// The room a machine has, as its queue last said it, or as its node
 /// felt it ([`felt`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1054,27 +1058,6 @@ pub fn is_below_the_root(group: &Path) -> bool {
             .all(|part| matches!(part, Component::Normal(_)))
 }
 
-/// This machine's room as its own kernel says it, read from `procs`
-/// (Linux's `/proc`, or a stand-in for it) and said `at`: the pressure
-/// from `pressure/cpu`, `pressure/memory` and `pressure/io`, the memory
-/// free from `meminfo`, and the limits it is past judged here by
-/// [`crate::balance`]'s lines. It is what a node eases its machine by,
-/// since a queue's record is a file any session can write, and none of
-/// it is. A machine whose kernel says none of it, as a Mac's, has no room
-/// felt, so its node never judges it over. It takes nothing, since a
-/// session carried by it is no build or VM test.
-#[must_use]
-pub fn felt(procs: &Path, at: &str) -> Option<Room> {
-    let read = |name: &str| fs::read_to_string(procs.join(name)).ok();
-    felt_from(
-        &read("pressure/cpu")?,
-        &read("pressure/memory")?,
-        &read("pressure/io")?,
-        &read("meminfo")?,
-        at,
-    )
-}
-
 /// The room the kernel's `cpu`, `memory` and `io` pressure and its
 /// `meminfo` say, `at`, or none where any can't be read. Memory pressure
 /// past the line is over the machine's memory only where the machine is
@@ -1160,6 +1143,8 @@ fn stalled_on(pressure: &str, kind: &str, average: &str) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod idle_cores;
 
     const KEPT_AT: i64 = 1_793_248_698;
 
@@ -2344,10 +2329,10 @@ mod tests {
 
     #[test]
     fn a_kept_queue_says_what_a_session_started_there_would_lack() {
-        let room = said(&lacking("tool-gateway delta"), KEPT_AT + 30).expect("a room");
+        let room = said(&lacking("tool-gateway atoll"), KEPT_AT + 30).expect("a room");
         assert_eq!(
             room.lacks,
-            Some(names(&["tool-gateway", "delta"])),
+            Some(names(&["tool-gateway", "atoll"])),
             "each by its name, in the order written"
         );
         assert_eq!(
@@ -2358,7 +2343,7 @@ mod tests {
         let on_the_wire = serde_json::to_value(&room).expect("a room is json");
         assert_eq!(
             on_the_wire["lacks"],
-            serde_json::json!(["tool-gateway", "delta"]),
+            serde_json::json!(["tool-gateway", "atoll"]),
             "said to another node as a list of names"
         );
         let fed = said(&lacking(""), KEPT_AT + 30).expect("a room");
@@ -2389,27 +2374,27 @@ mod tests {
         let long = format!(r#""lacks":"{}""#, "d".repeat(25));
         let many = r#""lacks":"a b c d e f g h i""#;
         for written in [
-            r#""lacks":["delta"]"#,
+            r#""lacks":["atoll"]"#,
             r#""lacks":7"#,
             r#""lacks":null"#,
-            r#""lacks":{"delta":true}"#,
-            r#""lacks":"Delta""#,
-            r#""lacks":"-delta""#,
-            r#""lacks":" delta""#,
-            r#""lacks":"delta ""#,
-            r#""lacks":"delta  github""#,
-            r#""lacks":"delta\tgithub""#,
-            r#""lacks":"delta\u001b[31m""#,
+            r#""lacks":{"atoll":true}"#,
+            r#""lacks":"Atoll""#,
+            r#""lacks":"-atoll""#,
+            r#""lacks":" atoll""#,
+            r#""lacks":"atoll ""#,
+            r#""lacks":"atoll  github""#,
+            r#""lacks":"atoll\tgithub""#,
+            r#""lacks":"atoll\u001b[31m""#,
             r#""lacks":"d\u00e9lta""#,
-            r#""lacks":"delta delta""#,
-            r#""lacks":"delta","lacks":"delta""#,
-            r#""lacks":"del.ta""#,
-            r#""lacks":"del_ta""#,
+            r#""lacks":"atoll atoll""#,
+            r#""lacks":"atoll","lacks":"atoll""#,
+            r#""lacks":"ato.ll""#,
+            r#""lacks":"ato_ll""#,
             r#""lacks":"del/ta""#,
             r#""lacks":"del,ta""#,
             r#""lacks":"del:ta""#,
             r#""lacks":"del=ta""#,
-            r#""lacks":"deLta""#,
+            r#""lacks":"atoLl""#,
             r#""lacks":"github folder""#,
             long.as_str(),
             many,
@@ -2436,7 +2421,7 @@ mod tests {
 
     #[test]
     fn what_a_room_lacks_heard_from_another_node_is_held_to_plain_names() {
-        let room = said(&lacking("tool-gateway delta"), KEPT_AT + 30).expect("a room");
+        let room = said(&lacking("tool-gateway atoll"), KEPT_AT + 30).expect("a room");
         let heard = |lacks: serde_json::Value| {
             let mut told = serde_json::to_value(&room).expect("a room says itself");
             told["lacks"] = lacks;
@@ -2445,8 +2430,8 @@ mod tests {
             heard.lacks
         };
         assert_eq!(
-            heard(serde_json::json!(["tool-gateway", "delta"])),
-            Some(names(&["tool-gateway", "delta"])),
+            heard(serde_json::json!(["tool-gateway", "atoll"])),
+            Some(names(&["tool-gateway", "atoll"])),
             "plain names are heard as said"
         );
         assert_eq!(
@@ -2462,16 +2447,16 @@ mod tests {
         let long = "d".repeat(25);
         for name in [
             "",
-            "-delta",
-            "Delta",
-            "del ta",
-            "delta\n",
-            "delta\u{1b}[31m",
-            "del.ta",
-            "del_ta",
+            "-atoll",
+            "Atoll",
+            "ato ll",
+            "atoll\n",
+            "atoll\u{1b}[31m",
+            "ato.ll",
+            "ato_ll",
             "del/ta",
             "del,ta",
-            "deLta",
+            "atoLl",
             "folder",
             long.as_str(),
         ] {
@@ -2482,7 +2467,7 @@ mod tests {
             );
         }
         assert_eq!(
-            heard(serde_json::json!(["delta", "delta"])),
+            heard(serde_json::json!(["atoll", "atoll"])),
             None,
             "nor is a name said twice"
         );
@@ -2497,12 +2482,12 @@ mod tests {
 
     #[test]
     fn a_lacks_heard_in_a_shape_unread_says_none_and_keeps_the_rest() {
-        let room = said(&lacking("tool-gateway delta"), KEPT_AT + 30).expect("a room");
+        let room = said(&lacking("tool-gateway atoll"), KEPT_AT + 30).expect("a room");
         for odd in [
-            serde_json::json!("tool-gateway delta"),
+            serde_json::json!("tool-gateway atoll"),
             serde_json::json!(7),
-            serde_json::json!({"names": ["delta"]}),
-            serde_json::json!(["delta", 7]),
+            serde_json::json!({"names": ["atoll"]}),
+            serde_json::json!(["atoll", 7]),
         ] {
             let mut told = serde_json::to_value(&room).expect("a room says itself");
             told["lacks"] = odd.clone();
@@ -2557,7 +2542,7 @@ mod tests {
         // What reads tells nothing, and neither does a record that
         // says none: asked first, so a line they said wrongly could
         // hide behind none already said.
-        for fine in [r#""lacks":"""#, r#""lacks":"delta""#, r#""lacks":null"#] {
+        for fine in [r#""lacks":"""#, r#""lacks":"atoll""#, r#""lacks":null"#] {
             let _ = room_with("lacks", fine);
         }
         let _ = said(&counting(KEPT_AT).to_string().into_bytes(), KEPT_AT + 30);
@@ -2570,11 +2555,11 @@ mod tests {
         let mut told = Vec::new();
         for (written, how) in [
             (r#""lacks":"tool_gateway""#, "names that aren't plain"),
-            (r#""lacks":["delta"]"#, "a list"),
+            (r#""lacks":["atoll"]"#, "a list"),
             (r#""lacks":7"#, "a number"),
             (r#""lacks":true"#, "a yes or no"),
-            (r#""lacks":{"names":"delta"}"#, "a map"),
-            (r#""lacks":"delta delta""#, "a name twice"),
+            (r#""lacks":{"names":"atoll"}"#, "a map"),
+            (r#""lacks":"atoll atoll""#, "a name twice"),
             (r#""lacks":"a b c d e f g h i""#, "more than eight names"),
             (long.as_str(), "a name of more than twenty-four letters"),
             (
@@ -2582,7 +2567,7 @@ mod tests {
                 "a name kept for a key of the node's own",
             ),
             (
-                r#""lacks":"delta","lacks":"delta""#,
+                r#""lacks":"atoll","lacks":"atoll""#,
                 "a part that doesn't read",
             ),
         ] {
@@ -2603,7 +2588,7 @@ mod tests {
         for again in [
             r#""lacks":"tool_gateway""#,
             r#""lacks":"Git Hub""#,
-            r#""lacks":["github", "delta"]"#,
+            r#""lacks":["github", "atoll"]"#,
         ] {
             let _ = room_with("lacks", again);
         }
@@ -2621,7 +2606,7 @@ mod tests {
     // Each has its line, whatever was told before it.
     #[test]
     fn every_way_a_lacks_goes_unread_has_its_line_in_the_one_hour() {
-        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let room = said(&lacking("atoll"), KEPT_AT + 30).expect("a room");
         let hears = |lacks: serde_json::Value| {
             let mut told = serde_json::to_value(&room).expect("a room says itself");
             told["lacks"] = lacks;
@@ -2633,11 +2618,11 @@ mod tests {
         let (mut heard_as, mut said_as) = (Vec::new(), Vec::new());
         for (heard, how) in [
             (
-                serde_json::json!(["delta", "Git Hub"]),
+                serde_json::json!(["atoll", "Git Hub"]),
                 "names that aren't plain",
             ),
             (serde_json::json!(7), "what is no list of names"),
-            (serde_json::json!(["delta", "delta"]), "a name twice"),
+            (serde_json::json!(["atoll", "atoll"]), "a name twice"),
             (
                 serde_json::json!(["a", "b", "c", "d", "e", "f", "g", "h", "i"]),
                 "more than eight names",
@@ -2658,11 +2643,11 @@ mod tests {
         let long = format!(r#""lacks":"{long}""#);
         for (written, how) in [
             (r#""lacks":"tool_gateway""#, "names that aren't plain"),
-            (r#""lacks":["delta"]"#, "a list"),
+            (r#""lacks":["atoll"]"#, "a list"),
             (r#""lacks":7"#, "a number"),
             (r#""lacks":true"#, "a yes or no"),
-            (r#""lacks":{"names":"delta"}"#, "a map"),
-            (r#""lacks":"delta delta""#, "a name twice"),
+            (r#""lacks":{"names":"atoll"}"#, "a map"),
+            (r#""lacks":"atoll atoll""#, "a name twice"),
             (r#""lacks":"a b c d e f g h i""#, "more than eight names"),
             (long.as_str(), "a name of more than twenty-four letters"),
             (
@@ -2670,7 +2655,7 @@ mod tests {
                 "a name kept for a key of the node's own",
             ),
             (
-                r#""lacks":"delta","lacks":"delta""#,
+                r#""lacks":"atoll","lacks":"atoll""#,
                 "a part that doesn't read",
             ),
         ] {
@@ -2702,7 +2687,7 @@ mod tests {
 
     #[test]
     fn a_lacks_heard_and_not_read_is_told_to_the_log_by_its_shape_alone() {
-        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let room = said(&lacking("atoll"), KEPT_AT + 30).expect("a room");
         let hears = |lacks: serde_json::Value| {
             let mut told = serde_json::to_value(&room).expect("a room says itself");
             told["lacks"] = lacks;
@@ -2710,7 +2695,7 @@ mod tests {
             heard.lacks
         };
         assert_eq!(hears(serde_json::Value::Null), None);
-        assert_eq!(hears(serde_json::json!(["delta"])), Some(names(&["delta"])));
+        assert_eq!(hears(serde_json::json!(["atoll"])), Some(names(&["atoll"])));
         assert_eq!(hears(serde_json::json!([])), Some(names(&[])));
         assert_eq!(
             lines_of_what_a_room_lacks(),
@@ -2720,11 +2705,11 @@ mod tests {
         let mut told = Vec::new();
         for (heard, how) in [
             (
-                serde_json::json!(["delta", "Git Hub"]),
+                serde_json::json!(["atoll", "Git Hub"]),
                 "names that aren't plain",
             ),
             (serde_json::json!(7), "what is no list of names"),
-            (serde_json::json!(["delta", "delta"]), "a name twice"),
+            (serde_json::json!(["atoll", "atoll"]), "a name twice"),
         ] {
             assert_eq!(hears(heard.clone()), None);
             told.push(unread_as(&format!("heard from another node as {how}")));
@@ -2734,8 +2719,8 @@ mod tests {
                 "{heard} is told as {how}"
             );
         }
-        assert_eq!(hears(serde_json::json!(["delta", 7])), None);
-        assert_eq!(hears(serde_json::json!("delta")), None);
+        assert_eq!(hears(serde_json::json!(["atoll", 7])), None);
+        assert_eq!(hears(serde_json::json!("atoll")), None);
         assert_eq!(
             lines_of_what_a_room_lacks(),
             told,
@@ -2762,7 +2747,7 @@ mod tests {
     // nothing a node heard told the two apart.
     #[test]
     fn why_a_room_leaves_its_lacks_unsaid_is_heard_only_as_one_plain_line() {
-        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let room = said(&lacking("atoll"), KEPT_AT + 30).expect("a room");
         let heard = |unsaid: serde_json::Value| {
             let mut told = serde_json::to_value(&room).expect("a room says itself");
             told["lacks_unsaid"] = unsaid.clone();
@@ -2819,7 +2804,7 @@ mod tests {
     /// What a node that heard `unsaid` as a room's `lacks_unsaid`
     /// passes on as that room's, the rest of the room standing.
     fn passed_on(unsaid: &str) -> serde_json::Value {
-        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let room = said(&lacking("atoll"), KEPT_AT + 30).expect("a room");
         let mut told = serde_json::to_value(&room).expect("a room says itself");
         told["lacks_unsaid"] = serde_json::json!(unsaid);
         let heard: Room = serde_json::from_value(told)
@@ -2953,7 +2938,7 @@ mod tests {
     // read of it must cost the room nothing else.
     #[test]
     fn a_word_of_lacks_unsaid_this_build_may_not_read_costs_the_room_nothing_else() {
-        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let room = said(&lacking("atoll"), KEPT_AT + 30).expect("a room");
         for word in [
             serde_json::json!("its queue's record isn't there"),
             serde_json::json!("x".repeat(100_000)),
@@ -2971,7 +2956,7 @@ mod tests {
                 (heard.in_hand, heard.lacks, heard.takes, heard.said_at),
                 (
                     Some(COUNTED),
-                    Some(names(&["delta"])),
+                    Some(names(&["atoll"])),
                     room.takes,
                     room.said_at.clone()
                 ),

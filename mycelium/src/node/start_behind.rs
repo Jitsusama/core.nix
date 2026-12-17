@@ -27,6 +27,7 @@ impl<S: Store> Shared<S> {
         let says = asking_hold::Words {
             typed: None,
             behind: true,
+            models: crate::wire::PersonsModel::default(),
             ask: asking_hold::Ask::Start,
         };
         let asking = self.client.map(|client| (client, self.client_started));
@@ -53,6 +54,7 @@ impl<S: Store> Shared<S> {
             surface: None,
             session: None,
             no_machine: false.into(),
+            fed: None,
         };
         asking.sprout_asking = Some(Arc::new(read));
         asking.start(asked).await

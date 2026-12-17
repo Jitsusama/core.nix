@@ -3,6 +3,23 @@
 
 use serde_json::{Value, json};
 
+use crate::carry::Standing;
+
+/// A carry as a client asks it, or the taking back of one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CarryAsk {
+    /// The quest, by its id.
+    pub quest: String,
+    /// The machine it goes to.
+    pub to: String,
+    /// Why, where a program asks it: the person's own carry says
+    /// none. A `why` that is no string is passed over.
+    pub why: Option<String>,
+    /// How long the order a program asks stands, as `stands`, or
+    /// that it is taken back ([`Standing`]).
+    pub standing: Standing,
+}
+
 /// What a client asks, by the `id` it is answered with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ask {
@@ -41,6 +58,9 @@ pub enum What {
         /// Fields whose changes say only what moved inside them, of those
         /// the kind's `hello` names `deep`; others come whole.
         deep: Vec<String>,
+        /// At most how many, and only which of their fields, as a list
+        /// of the same reads them.
+        cut: super::cut::Cut,
     },
     /// The end of the watch asked with this id.
     Unwatch,
@@ -61,21 +81,17 @@ pub enum What {
     /// The person's own carry of `quest`'s sessions to the machine `to`,
     /// from whichever machine runs them; or, said with `why`, a
     /// program's ask that the room the quest's seat runs on carry it to
-    /// the room `to`.
-    Carry {
-        /// The quest, by its id.
-        quest: String,
-        /// The machine it goes to.
-        to: String,
-        /// Why, where a program asks it: the person's own carry says
-        /// none. A `why` that is no string is passed over.
-        why: Option<String>,
-    },
+    /// the room `to`; or, asked as `carry-withdrawn`, a program's
+    /// taking back of the order such an ask left standing.
+    Carry(CarryAsk),
     /// A search of what sessions wrote, as the ask's line says it: the
     /// sessions it names with the words each is searched for, how many
     /// lines it asks of each and how long it waits. The daemon that
     /// answers it reads and bounds it; this interface only hands it on.
     Recall(Value),
+    /// The sessions the viewers this client draws for show now, in
+    /// place of all its connection said before.
+    Shows(super::shows::Shown),
 }
 
 /// Why an ask can't be answered, by the interface's codes.
@@ -87,6 +103,14 @@ pub enum Refusal {
     UnknownKind(String),
     /// A line that isn't an ask at all.
     NotAnAsk(String),
+    /// A steer that is none by what it says, and why: nobody takes
+    /// it however often it is asked, where one that is
+    /// [`Self::Refused`] may be told once it is asked again.
+    NotASteer(String),
+    /// A steer handed nowhere because the machine its session runs
+    /// on is out of reach, and why: nothing of it was written, so
+    /// it may be kept and asked again as it stands.
+    Unreached(String),
     /// An ask understood, which the daemon couldn't do, and why.
     Refused(String),
 }
@@ -99,6 +123,8 @@ impl Refusal {
             Self::UnknownAsk(_) => "unknown-ask",
             Self::UnknownKind(_) => "unknown-kind",
             Self::NotAnAsk(_) => "not-an-ask",
+            Self::NotASteer(_) => "not-a-steer",
+            Self::Unreached(_) => "unreached",
             Self::Refused(_) => "refused",
         }
     }
@@ -110,7 +136,7 @@ impl Refusal {
             Self::UnknownAsk(ask) => format!("this node doesn't answer {ask:?}"),
             Self::UnknownKind(kind) => format!("this node holds no {kind:?}"),
             Self::NotAnAsk(why) => format!("not an ask: {why}"),
-            Self::Refused(why) => why.clone(),
+            Self::NotASteer(why) | Self::Unreached(why) | Self::Refused(why) => why.clone(),
         }
     }
 }
@@ -153,38 +179,41 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
                 .collect::<Vec<_>>()
         })
     };
+    let limit = || {
+        value
+            .get("limit")
+            .and_then(Value::as_u64)
+            .and_then(|limit| usize::try_from(limit).ok())
+    };
+    let fields = || {
+        value
+            .get("fields")
+            .map(super::fields::read)
+            .transpose()
+            .map_err(|why| refused(Refusal::NotAnAsk(why)))
+    };
     let what = match ask {
         "hello" => What::Hello,
         "get" => What::Get(keys("keys").unwrap_or_default()),
         "list" => What::List {
             kind: kind()?,
-            limit: value
-                .get("limit")
-                .and_then(Value::as_u64)
-                .and_then(|limit| usize::try_from(limit).ok()),
-            fields: value
-                .get("fields")
-                .map(super::fields::read)
-                .transpose()
-                .map_err(|why| refused(Refusal::NotAnAsk(why)))?,
+            limit: limit(),
+            fields: fields()?,
         },
         "watch" => What::Watch {
             kind: kind()?,
             keys: keys("keys"),
             when: keys("when"),
             deep: keys("deep").unwrap_or_default(),
+            cut: super::cut::Cut {
+                limit: limit(),
+                fields: fields()?,
+            },
         },
         "unwatch" => What::Unwatch,
         "health" => What::Health,
         "steer" => What::Steer {
-            address: value
-                .get("address")
-                .and_then(Value::as_str)
-                .filter(|address| !address.is_empty())
-                .map(str::to_owned)
-                .ok_or_else(|| {
-                    refused(Refusal::NotAnAsk("a steer names no `address`".to_owned()))
-                })?,
+            address: named("address", "a steer names no `address`")?,
             said: value
                 .get("steer")
                 .filter(|said| said.is_object())
@@ -192,21 +221,26 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
                 .ok_or_else(|| refused(Refusal::NotAnAsk("a steer says nothing".to_owned())))?,
         },
         "update" => What::Update {
-            machine: value
-                .get("machine")
-                .and_then(Value::as_str)
-                .filter(|machine| !machine.is_empty())
-                .map(str::to_owned)
-                .ok_or_else(|| {
-                    refused(Refusal::NotAnAsk("an update names no `machine`".to_owned()))
-                })?,
+            machine: named("machine", "an update names no `machine`")?,
         },
-        "carry" => What::Carry {
+        "carry" => What::Carry(CarryAsk {
             quest: named("quest", "a carry names no `quest`")?,
             to: named("to", "a carry names no machine it goes `to`")?,
             why: value.get("why").and_then(Value::as_str).map(str::to_owned),
-        },
+            standing: Standing::said(&value),
+        }),
+        "carry-withdrawn" => What::Carry(CarryAsk {
+            quest: named("quest", "a taking back names no `quest`")?,
+            to: named("to", "a taking back names no machine its carry went `to`")?,
+            why: None,
+            standing: Standing::WITHDRAWN,
+        }),
         "recall" => What::Recall(value.clone()),
+        "shows" => {
+            let keys = value.get("keys").and_then(Value::as_array);
+            let unnamed = || refused(Refusal::NotAnAsk("a shows names no `keys`".to_owned()));
+            What::Shows(super::shows::Shown::read(keys.ok_or_else(unnamed)?))
+        }
         other => return Err(refused(Refusal::UnknownAsk(other.to_owned()))),
     };
     Ok(Ask { id, what })
@@ -233,6 +267,7 @@ mod tests {
                     keys: Some(vec!["session:a".to_owned()]),
                     when: None,
                     deep: Vec::new(),
+                    cut: crate::daemon::cut::Cut::default(),
                 },
             }),
             "a watch names its kind and keys"
@@ -306,11 +341,12 @@ mod tests {
             read(r#"{"id":8,"ask":"carry","quest":"QEST-1","to":"tern"}"#),
             Ok(Ask {
                 id: json!(8),
-                what: What::Carry {
+                what: What::Carry(CarryAsk {
                     quest: "QEST-1".to_owned(),
                     to: "tern".to_owned(),
                     why: None,
-                },
+                    standing: Standing::default(),
+                }),
             }),
             "a carry names its quest and the machine it goes to"
         );

@@ -15,7 +15,20 @@ This file says who holds what and lays the files. What it reads, and how each th
 is held to its shape, is record_list.py beside it; how the record is worded is record_text.py.
 
 A cell holds its quest while it is up to take a turn: standing `moving`, `quiet`, `needs-you`,
-`stuck` or `paused`, in the words its node counts a standing by. One `dormant` holds nothing.
+`stuck` or `paused`, in the words its node counts a standing by. One `dormant` parked where
+its node can wake it: it takes no turn until a question, a hold or an answer is put to it, as
+a session rests that had no turn for half an hour. It holds nothing, and what it leaves open
+is not nobody's either, so its hypha's lines are counted and listed apart from both, as work
+whose cell is dormant; so are those of a hypha kept as carried by cells every one of which
+is live or dormant, one of them dormant.
+
+A cell that carries a hypha beside its own says so in that hypha's record, by attaching its
+session there (`session-attach`), and the list passes on each session a record calls active.
+So a hypha no cell is on is held, as one kept as carried, while a session its own record
+seats is a cell up to take a turn, whatever hypha that cell is on; where every such cell is
+dormant it is listed with those whose cell is dormant. A seat is the record's word alone,
+which a session that died leaves standing: one whose session no node lists, or lists as
+parked, holds nothing. This needs no file a session lays, so it holds when no cell keeps one.
 One `unreachable` is a cell this node can't see now, which says nothing of how it stands
 where it runs: it holds its quest for half an hour from when it went out of reach, so a
 machine a minute off the network names nothing unheld, and holds nothing after that. One
@@ -26,8 +39,10 @@ The record opens with its counts and what it was read from. Its parts follow, ea
 the margin by a figure, as `1. APICAL OR VEGETATIVE: ...`, which is where `open-work` ends the
 opening it shows. In this order:
 
-- each open quest that leaves lines open with no live cell on it, under its growth as the
-  hypha tool says it: apical or vegetative, primordial, then sclerotial or latent;
+- each open quest that leaves lines open with no cell on it, live or dormant, under its
+  growth as the hypha tool says it: apical or vegetative, primordial, then sclerotial or
+  latent;
+- each open quest that leaves lines open whose cell is dormant;
 - each quest that ended in the list's three weeks leaving lines unticked that nobody has
   spoken for, with ten of its lines and a count of the rest;
 - each line the person said these last days to a session on a quest no live cell holds
@@ -43,9 +58,10 @@ list says it left unread, cut short or had no room for is said in the opening, s
 record is short of it.
 
 `--counts` names a file the same figures go in as JSON, for a program that judges them: when
-the pass ran, how many items in how many quests no live cell holds, how many of them are of
-quests marked apical or vegetative, how many lines were said to a quest nobody holds, how many
-quests the list left unread, and what is counted apart. It is laid after the record, so one
+the pass ran, how many items in how many quests no cell holds, live or dormant, how many of
+them are of quests marked apical or vegetative, the same of quests whose cell is dormant, how
+many lines were said to a quest nobody holds, how many quests the list left unread, and what
+is counted apart. It is laid after the record, so one
 that is there says a record was written.
 
 `--words` names a file of what was said of a quest by whoever answers for it, which no file
@@ -103,9 +119,10 @@ from record_list import (
     marked,
     open_lines,
     plain,
+    seated,
     words,
 )
-from record_text import MOST_RECORD, Record, short_of, tally, text
+from record_text import MOST_RECORD, MOVING, Record, short_of, tally, text
 
 # A realm's name as the node takes one. It is handed to the node as a word of its own, so
 # one that opens with a dash, which the node would read as a flag, is none.
@@ -148,6 +165,18 @@ def carried(word: Json, answers: set[str]) -> bool:
     return all(isinstance(one, str) and one.upper() in answers for one in cells)
 
 
+def kept(quest: Json, word: Json, among: list[Cell]) -> bool:
+    """Say whether cells among these carry a hypha, by a word kept of it or a seat in its record."""
+    names = {one.name for one in among if one.name}
+    sessions = {one.session for one in among if one.session}
+    return carried(word, names) or not sessions.isdisjoint(seated(quest))
+
+
+def reached(cells: list[Cell]) -> set[str]:
+    """Give the addresses a message reaches: those of cells that are live or dormant."""
+    return {one.name for one in cells if (one.up or one.dormant) and one.name}
+
+
 def judged(
     found: Record, quests: list[Json], cells: list[Cell], said: dict[str, Json]
 ) -> dict[str, list[Cell]]:
@@ -156,22 +185,26 @@ def judged(
     for one in cells:
         on.setdefault(one.quest, []).append(one)
     live = {quest: [one for one in there if one.up] for quest, there in on.items()}
-    answers = {one.name for one in cells if one.up and one.name}
+    asleep = {quest for quest, there in on.items() if any(one.dormant for one in there)}
+    answers = [one for one in cells if one.up]
+    wakes = [one for one in cells if one.up or one.dormant]
     children = under(quests)
     for quest in quests:
         word = said.get(quest["id"], {})
         if not open_lines(quest):
             # One with nothing left that a live cell is kept as carrying is that cell's.
             if not live_below(quest["id"], children, live):
-                (found.worded if carried(word, answers) else found.quiet).append(quest)
+                (found.worded if kept(quest, word, answers) else found.quiet).append(quest)
         elif live.get(quest["id"]):
             found.held.append(quest)
-        elif carried(word, answers):
+        elif kept(quest, word, answers):
             found.worded.append(quest)
         elif quest.get("home"):
             found.home.append(quest)
         elif word.get("as") == "rests":
             found.rests.append(quest)
+        elif quest["id"] in asleep or kept(quest, word, wakes):
+            found.dormant.append(quest)
         else:
             found.unheld.append(quest)
     return on
@@ -179,12 +212,12 @@ def judged(
 
 def ended(found: Record, left: list[Json], cells: list[Cell], said: dict[str, Json]) -> None:
     """Put each quest that ended with lines left under whether anyone has spoken for them."""
-    answers = {one.name for one in cells if one.up and one.name}
+    answers = reached(cells)
     for quest in left:
         if not open_lines(quest):
             continue
         word = said.get(quest["id"], {})
-        # A taker named holds the lines only while it lives, as it would an open quest's.
+        # A taker named holds the lines only while a message reaches it, live or dormant.
         gone = word.get("as") == "taken" and "cell" in word and not carried(word, answers)
         settles = word.get("as") in SETTLES and not gone
         (found.settled if settles else found.left).append(quest)
@@ -195,7 +228,8 @@ def unheld_asks(found: Record, lines: list[Json] | None, on: dict[str, list[Cell
     if lines is None:
         return
     holding = {quest for quest, there in on.items() if any(one.up for one in there)}
-    holding |= {quest["id"] for quest in found.worded}
+    # One whose cell is dormant heard the line in a turn of its own before it parked.
+    holding |= {quest["id"] for quest in (*found.worded, *found.dormant)}
     asks = [line for line in lines if its_quest(line.get("quest")) and line["quest"] not in holding]
     found.asks = sorted(asks, key=lambda line: plain(line.get("at")))
 
@@ -211,6 +245,7 @@ def counts(found: Record, kept: Listed, now: dt.datetime) -> Json:
     for quest in found.unheld:
         by_mark[marked(quest)] += open_lines(quest)
     unheld = pair(found.unheld)
+    dormant = pair(found.dormant)
     asks = {
         "asks_no_live_owner": {
             "count": len(found.asks or []),
@@ -230,8 +265,19 @@ def counts(found: Record, kept: Listed, now: dt.datetime) -> Json:
             "driving_or_active": by_mark["driving"] + by_mark["active"],
             "queued": by_mark["queued"],
             "bench_or_someday": by_mark["bench"] + by_mark["someday"] + by_mark["unmarked"],
-            "means": "open lines of open hyphae that no cell up to take a turn is on and no "
-            "live cell is kept as carrying, leaving out those put down by their owner",
+            "means": "open lines of open hyphae that no cell is on, up to take a turn or "
+            "dormant, and no such cell is kept as carrying, leaving out those put down by "
+            "their owner",
+        },
+        "open_work_cell_dormant": {
+            "count": dormant["items"],
+            "quests": dormant["quests"],
+            "driving_or_active": sum(
+                open_lines(quest) for quest in found.dormant if marked(quest) in MOVING
+            ),
+            "means": "open lines of open hyphae that no cell up to take a turn holds, and "
+            "whose own cell, or one of the cells kept as carrying them, is dormant: parked "
+            "where its node wakes it for a question, a hold or an answer put to it",
         },
         # No figure is written where the list holds no lines of the person's: none said is
         # not none read.
@@ -366,7 +412,9 @@ def main() -> int:
         )
         return 1
     print(
-        f"{tally(found.unheld)} with no live owner, {tally([*found.held, *found.worded])} held, "
+        f"{tally(found.unheld)} with no live owner, "
+        f"{tally(found.dormant)} whose cell is dormant, "
+        f"{tally([*found.held, *found.worded])} held, "
         f"{tally(found.left)} left by hyphae that ended, "
         f"{counted(len(found.quiet), 'hypha')} quiet, of {counted(found.sessions, 'session')}"
     )

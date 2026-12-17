@@ -13,7 +13,8 @@ use crate::link::steers::Replies;
 use crate::link::{before, path_read, ways};
 use crate::record::Returning;
 use crate::run::fed::Feed;
-use crate::share::exchange::Say;
+use crate::share::exchange::{Say, carried_beside::sworn, carried_beside::sworn::SwornBy};
+use crate::wire::relayed_ended::HoldEnded;
 use crate::wire::{Entered, Ran, Reply, Run, Start};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -73,8 +74,10 @@ pub enum Frame {
         held: Option<String>,
         /// What this end's node says it is stuck on, whole as that
         /// node said it, where it says so, and beside a stub what the
-        /// machine its session lives on said; never a word of the
-        /// session's own, which is why it is no part of `body`. The
+        /// machine its session lives on said. It is a node's word,
+        /// what that node found or what it read the session saying
+        /// of itself, which is why it is no part of `body`, whose
+        /// own key of that name no end reads. The
         /// end that hears it keeps it beside the presence, whole and
         /// unread, and lets it go at a presence that says none
         /// ([`stuck`]). A word of more than 1024 bytes as it is
@@ -161,7 +164,7 @@ pub enum Frame {
     /// presence that node's own process kept, which this end can
     /// say neither living nor ended until the node answers. It is
     /// owed only an end whose hello says `away` ([`Hello::away`]),
-    /// and no end says it yet.
+    /// and said by an end as `presence/told/going.rs` tells.
     Away {
         /// When this end first found its node gone, by its own
         /// clock, in milliseconds since 1970.
@@ -194,6 +197,15 @@ pub enum Frame {
         /// refuses for itself.
         #[serde(deserialize_with = "crate::heard::word")]
         arrangement: Value,
+    },
+    /// How holds that the other end's machine's relayed starts began
+    /// on this end's machine ended, as this end's node's book of
+    /// starts says them, for the other end's node, which counted the
+    /// starts. It is owed only an end whose hello says `ended_here`
+    /// ([`Hello::ended_here`]).
+    EndedHere {
+        /// How each hold ended, 64 at the most.
+        ended: Vec<HoldEnded>,
     },
     /// Something said about shared quests.
     Share(Say),
@@ -230,6 +242,19 @@ pub enum Frame {
         /// person's own; an end older than this never says so.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         checked: bool,
+        /// Which of the person's surfaces asked it, as this end's
+        /// node proved: a word of 32 bytes at the most, of lowercase
+        /// letters. Said only of a steer that node checked and
+        /// proved a surface of, and believed only as `checked` is.
+        /// Anything else said in its place, a longer word among
+        /// them, reads as none said; an end built before the word
+        /// says none and drops it unread.
+        #[serde(
+            default,
+            deserialize_with = "text_said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        surface: Option<String>,
     },
     /// Update the other end's machine to its configuration's main.
     Update {
@@ -343,6 +368,26 @@ pub enum Frame {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
     },
+    /// Ask the other end's node to regrow a session its machine
+    /// keeps the line of ([`crate::wire::RegrowFor`]), answered once
+    /// by [`Frame::Started`]: the session regrown, or why none was,
+    /// in that node's words. Sent only to an end whose hello says
+    /// `regrows` ([`Hello::regrows`]), over the link between the two
+    /// machines and by no third. An end hands it to its node only
+    /// where something proved which machine the other end is, and
+    /// never for a worker of its own machine.
+    Regrow {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The session, by its id or the address it went by.
+        session: String,
+        /// Who asked this end's node, as that node judged them.
+        by: crate::wire::By,
+        /// The address of the cell that asked, where that node
+        /// proved one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asker: Option<String>,
+    },
     /// Ask the other end whether it would let the arrival of a
     /// carried session, as this end's machine would ask it
     /// ([`Frame::Start`]), before that machine tells the session
@@ -369,6 +414,28 @@ pub enum Frame {
         ask: u64,
         /// The sessions asked of, each by its id.
         sessions: Vec<String>,
+    },
+    /// Ask the other end what each of `sessions` uses on its
+    /// machine, by its id, as its node says it of its own holds
+    /// ([`crate::wire::Request::UsesOn`], named that machine):
+    /// answered by [`Frame::Started`] with
+    /// [`crate::wire::Response::Uses`]. It changes nothing there,
+    /// and is sent only when a socket's asker asks. An end hands it
+    /// to its node as it hands an ask how sessions stand
+    /// ([`Frame::Stands`]).
+    Uses {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The sessions asked of, each by its id.
+        sessions: Vec<String>,
+    },
+    /// Ask the other end of its machine's own sessions, as its node
+    /// says them ([`crate::wire::SessionOn`]). Sent only to an end
+    /// that said it `sessions`, and answered by [`Frame::Started`]
+    /// with [`crate::wire::Response::SessionsOn`].
+    Sessions {
+        /// Which ask, so its answer finds it.
+        ask: u64,
     },
     /// Hand the other end's node a secret's value the person
     /// released at this end's machine, with the one command he
@@ -528,7 +595,8 @@ pub enum Frame {
     /// the quest by this machine's own marks ([`hyphae::reaches`]), or
     /// is a machine beside this one that the machine that made this
     /// one said was given the quest or reaches it
-    /// ([`hyphae::reaches_beside`]).
+    /// ([`hyphae::reaches_beside`]), or one beside it whose ask names
+    /// a hold this machine's book of starts reads as a worker's.
     ///
     /// [`hyphae`]: crate::link::hyphae
     /// [`hyphae::reaches`]: crate::link::hyphae::reaches
@@ -570,16 +638,33 @@ pub enum Frame {
     },
     /// The sessions of the other end's machine that a viewer on this
     /// end's machine shows now, by their ids: whole each time, in
-    /// place of all this end said before, [`WATCHED_MOST`] at most.
-    /// Said by a worker's end alone, to its home and to a machine
-    /// beside it that it links alike, as its link comes up where
-    /// any is shown and as the set moves, and only to an end that
-    /// said it `watched`.
+    /// place of all this end said before. Said by an end whose node
+    /// a viewer's program told what it shows (`shows`), to each
+    /// machine a session shown runs on: as its link comes up, an
+    /// empty set too, and as the set moves; only to an end whose
+    /// hello says `watched_most`. An end takes as many names as its
+    /// hello says ([`WATCHED_MOST`]) and drops a longer frame whole,
+    /// which is how it is told that more are shown than it takes.
     ///
     /// [`WATCHED_MOST`]: crate::link::presence::told::watched::WATCHED_MOST
     Watched {
         /// The ids of the sessions shown.
         sessions: Vec<String>,
+    },
+    /// The ids of lines the sending end's machine, a worker, kept
+    /// that it heard over another link: its word of what it holds,
+    /// which proves nothing of what a line says. Sent to an end
+    /// that is no worker to it, [`GOT_MOST`] ids a frame at most
+    /// and never none, and only to an end that said it `got`. That
+    /// end sends no copy of a line so named ([`End::hear_got`]);
+    /// it passes over an id longer than 255 bytes and drops a
+    /// frame of more ids whole.
+    ///
+    /// [`GOT_MOST`]: crate::link::messages::sent::got::GOT_MOST
+    /// [`End::hear_got`]: crate::link::End::hear_got
+    Got {
+        /// The ids of the lines kept.
+        ids: Vec<String>,
     },
     /// What the sending end's machine, a room, wants told of an outside
     /// source the other end's machine reads: the units its own cells
@@ -639,31 +724,27 @@ pub enum Frame {
         /// [`kept::MOST_TOLD`]: crate::carry::kept::MOST_TOLD
         carries: Vec<Value>,
     },
+    /// The key the other end's machine, a worker this end's made,
+    /// swears its carries by (`asks/sworn.rs`): in no log.
+    SwearBy {
+        /// The key.
+        key: SwornBy,
+    },
+    /// The lines of carries a worker swore to (`asks/sworn.rs`).
+    Sworn {
+        /// The lines.
+        #[serde(deserialize_with = "sworn::heard")]
+        carries: Vec<Value>,
+    },
 }
 
-#[cfg(test)]
-impl Frame {
-    /// A presence that says its body alone: `session`'s `body`, with
-    /// no lease, no hold, no starter, no hold stood in before and no
-    /// return beside it, as [`says_its_body_alone`] weighs one, and
-    /// no word of its node's that it is stuck, which that lets by.
-    pub(crate) fn presence(session: impl Into<String>, body: Value) -> Self {
-        let alone = Self::Presence {
-            session: session.into(),
-            body,
-            leases: None,
-            held: None,
-            stuck: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
-        assert!(
-            says_its_body_alone(&alone),
-            "a presence built to say its body alone: {alone:?}"
-        );
-        alone
-    }
+/// The text `said` is, and none where it is anything else, so a
+/// word an end says in another shape costs its frame nothing.
+fn text_said<'de, D>(said: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    crate::heard::word(said).map(|said| said.as_str().map(str::to_owned))
 }
 
 /// Whether a presence says no lease: an end says a stub with a list of
@@ -699,5 +780,7 @@ pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {
     )
 }
 
+#[cfg(test)]
+mod built;
 #[cfg(test)]
 mod tests;

@@ -28,6 +28,7 @@ import {
 } from "../../lib/internal/quest/sessions/process-liveness.ts";
 import type { QuestSession } from "../../lib/quest/index.ts";
 import { findQuestEntry } from "./lifecycle.ts";
+import { saySecondLive } from "./sessions/hypha-state.ts";
 import type { QuestState } from "./state.ts";
 
 /** The customType of the message naming a quest's peers. */
@@ -46,10 +47,11 @@ export function sayPeersOnStartup(
 	if (!state.questId) return;
 	const sessions =
 		findQuestEntry(state, state.questId)?.doc.frontMatter.sessions ?? [];
-	const said = peersSaid(
-		state.questId,
-		livePeers(sessions, selfIdentity(ctx.sessionManager.getSessionId())),
+	const peers = livePeers(
+		sessions,
+		selfIdentity(ctx.sessionManager.getSessionId()),
 	);
+	const said = peersSaid(state.questId, peers);
 	if (!said) return;
 	const already = ctx.sessionManager
 		.getEntries()
@@ -60,8 +62,26 @@ export function sayPeersOnStartup(
 				e.content === said,
 		);
 	if (already) return;
+	countSecondLive(state.questId, sessions, peers);
 	pi.sendMessage({ customType: PEERS_MESSAGE, content: said, display: false });
 	if (ctx.hasUI) ctx.ui.notify(said, "warning");
+}
+
+/**
+ * Count into the machine's own pains, once a day a quest and waited on
+ * by nothing, that a session loading `questId` found `peers` alive on
+ * it (sessions/hypha-state.ts). One of `sessions` attached by hand is
+ * meant, so a quest whose only live peers are such counts for nothing.
+ */
+export function countSecondLive(
+	questId: string,
+	sessions: readonly QuestSession[],
+	peers: readonly Peer[],
+): void {
+	const meant = new Set(
+		sessions.filter((one) => one.deliberate).map((one) => one.id),
+	);
+	if (peers.some((peer) => !meant.has(peer.id))) void saySecondLive(questId);
 }
 
 /** A session attached to the quest whose process is running elsewhere. */
@@ -134,5 +154,5 @@ export function peersSaid(
 		peers.length === 1
 			? "Another live pi session is"
 			: `${peers.length} other live pi sessions are`;
-	return `${who} on ${questId}: ${named}. Its writes to this quest's README, plans and trees can land under yours; coordinate, or work in one of them.`;
+	return `${who} on ${questId}: ${named}. Its writes to this hypha's README, plans and trees can land under yours; coordinate, or work in one of them.`;
 }

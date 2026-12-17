@@ -3,7 +3,6 @@
  * glances, one line each.
  */
 
-import { saidByNode } from "../../lib/mesh/address.ts";
 import { homeOf } from "../../lib/mesh/group.ts";
 import {
 	clock,
@@ -16,11 +15,11 @@ import {
 	shortId,
 } from "../../lib/mesh/message.ts";
 import { needAsks, needPutIn } from "../../lib/mesh/need-onward.ts";
+import { saidByNode } from "../../lib/mesh/node-word.ts";
 import { BREAK } from "../../lib/mesh/one-line.ts";
 import { RECEPTOR_SIGNAL, readsAsReceptor } from "../../lib/mesh/receptor.ts";
 import type { StandingContextWording } from "../../lib/prompt/standing.ts";
 import type { HoldEnd } from "./leases.ts";
-import type { Reached } from "./tools/above.ts";
 
 /** The customType of messages delivered in full. */
 export const NOTED = "mesh";
@@ -32,20 +31,34 @@ export const GLANCES = "mesh-glances";
 export const GLANCE = "mesh-glance";
 
 /**
- * The customType of the log entry for a message under a receptor's name
- * the node didn't vouch for, dropped unshown.
+ * The customType of the log entry for a message under a name only the
+ * node speaks as that the node didn't vouch for: a receptor's, dropped
+ * unshown, a node's own question, read as any peer's, and a line that
+ * a session elsewhere holds an address, which moved nothing
+ * (peer/vouched.ts).
  */
 export const UNVOUCHED = "mesh-unvouched";
 
 /**
- * The customType of the log entry for a node's word that a session on
- * another machine answers to an address this one signed with, after
+ * The customType of the log entry for a line under a node's name that
+ * a session on another machine answers to an address this one signed
+ * with, which its own node bore out or, on a worker, couldn't be asked
+ * (peer/vouched.ts), after
  * which it signs as itself until it starts or reloads again, and for
  * its own node's refusal of a presence, after which it answers to the
  * address no longer: written only when the word moved its signature,
  * so a lane that stops signing as its quest says why in its own log.
  */
 export const HELD_ELSEWHERE = "mesh-held-elsewhere";
+
+/**
+ * The customType of the log entry for a steer that claims the person
+ * and isn't read on this machine's node's vouch: one no node vouched
+ * for, whose words came under the harness's header, once a file; and,
+ * once a session, that no node here knows the word, so steers are
+ * read by the name their file claims (peer/steer-vouched.ts).
+ */
+export const STEER_UNVOUCHED = "mesh-steer-unvouched";
 
 /**
  * The customType of the log entry for what a start's catch-up couldn't
@@ -80,8 +93,7 @@ export const GLANCE_CHARS = 160;
 const NEED_CALL = "need (mesh_send to: need, about: what it is about)";
 
 /**
- * How a session with a steward, an orchestrator or a hub above it
- * tells the person what they must act on while not talking with them:
+ * How a session with a steward above it tells the person what they must act on while not talking with them:
  * itself, by the line that lists it as needing them, or by mesh_wait
  * while its run goes on.
  */
@@ -96,14 +108,15 @@ const TOLD_HERE =
  * session's own presence (look-want.ts), with its choices, and the
  * pick comes back as a message. So where its run carries on or they
  * are away it points a look, and where it has nothing to open the
- * look opens the session's own window. Looks fold on what they open
+ * look opens the session's own window, which show_person takes only
+ * with choices (tools/look-only-window.ts). Looks fold on what they open
  * (lib/mesh/looks/looks.ts), so two that open that window are one,
  * the later in the earlier's place: the note says so, since an ask
  * replaced unsaid is an ask lost. Until 10 December it asked whoever
  * was above it, and one cell carried every room's asks.
  */
 const TOLD_FROM_A_ROOM =
-	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
+	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person (load it with tool_search) and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target, which is taken only with choices; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
 
 /**
  * Whose it is to tell the person what a message holds for them in its
@@ -135,39 +148,33 @@ const THE_SENDERS =
  * question neither route found an owner for, and on 16 December the
  * person found the hub and spoke still there: one steward heard six
  * such questions in eleven hours. So no session is told to ask a cell
- * above it. One with a steward or anything above finds the owner in
- * mesh_groups and asks it by address; one with neither asks the person
- * in the reply. The owner is the peer whose quest holds the work,
+ * above it. One with a steward finds the owner in mesh_groups and asks
+ * it by address; one with none asks the person in the reply. The owner is the peer whose quest holds the work,
  * since a yes from whoever a model happened to address would let any
  * cell that says it owns something grant it; mesh_groups names each
  * peer's own quest on its line, apart from groups it merely joined, so
  * the claim can be checked. The person's yes counts when said to this
- * session or passed on by the mark's orchestrator, and never as another
- * peer tells it, or any cell could grant by quoting them. A hub from use
- * is chosen by how much it talks, which any cell above can grow, so it
- * carries questions up but passes on no yes.
+ * session or passed on by the steward, and never as another peer
+ * tells it, or any cell could grant by quoting them.
  *
- * `above` is who `orchestrator` reaches: the mark's orchestrator, or
- * the hub from use of a quest with no mark (tools/above.ts). The note
- * names neither as someone to ask: it reads `above` only for whether
- * a `Needs you:` line lists the session, and for the mark that still
- * passes on the person's yes.
+ * No mark names a session above another: until 16 December a mark on
+ * a hypha above this one named an orchestrator that passed on the
+ * person's yes, and a hypha with no mark had a hub from use, the cell
+ * above it talked with most, found over the node.
  * `person` is the person's path when a steward sets it. Below a live
- * steward, whoever orders the work, the steward passes on the person's
- * yes as the mark's orchestrator does, since it too is set in a
- * quest's own field rather than grown by talk. Who owns a work
- * question is found in mesh_groups, never asked of the steward or of
- * a cell above. On the steward's own quest the path ends in
- * the reply, so neither its orchestrator nor another steward passes
- * on a yes.
+ * steward the steward passes on the person's yes, since it is set in
+ * a hypha's own field rather than grown by talk. Who owns a work
+ * question is found in mesh_groups, never asked of the steward. On
+ * the steward's own hypha the path ends in the reply, so no other
+ * steward passes on a yes.
  *
- * What the person must act on is told by the session itself, whoever
- * is above it ({@link TOLD_HERE}). Until 10 December a session below
- * a steward or an orchestrator sent it up as a question, and the
+ * What the person must act on is told by the session itself, steward
+ * or none ({@link TOLD_HERE}). Until 10 December a session below
+ * a steward sent it up as a question, and the
  * person heard every cell through one, which then chose what to pass
  * on; they asked that each speak for itself. A reply ending on
  * `Needs you:` lists the session as needing them, which below a
- * steward or an orchestrator it did not (lib/mesh/want.ts), and
+ * steward it did not (lib/mesh/want.ts), and
  * mesh_wait lists it while a run goes on. A send to `person` still
  * reaches the steward, for what a cell would rather hand over.
  *
@@ -193,34 +200,26 @@ const THE_SENDERS =
  * there a look of the session's own takes mesh_wait's place for
  * those two cases ({@link TOLD_FROM_A_ROOM}).
  */
-export function advisory(
-	above?: Reached,
-	person?: PersonsPath,
-	onARoom = false,
-): string {
+export function advisory(person?: PersonsPath, onARoom = false): string {
 	const steward = person !== undefined && "steward" in person;
 	const self = person !== undefined && "stewards" in person;
 	const otherwise = self
-		? "otherwise in your next reply, since your quest is the person's steward"
-		: !steward && above === undefined
-			? "otherwise in your next reply, since no orchestrator is above your quest"
+		? "otherwise in your next reply, since your hypha is the person's steward"
+		: !steward
+			? "otherwise in your next reply"
 			: onARoom
 				? TOLD_FROM_A_ROOM
 				: TOLD_HERE;
 	const work =
-		above !== undefined || steward || self
+		steward || self
 			? `A question about work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, find the owner in mesh_groups and ask it by address.`
 			: `Ask the person in your reply about work that is theirs. A question about other work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, ask the person in your reply who owns it.`;
-	const passer = steward
-		? person.steward
-		: !self && above?.by === "mark"
-			? above.address
-			: undefined;
+	const passer = steward ? person.steward : undefined;
 	const grantor =
 		passer === undefined
 			? "the person, said to you"
 			: `the person, said to you or passed on by ${passer}`;
-	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
+	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
 }
 
 /**
@@ -250,13 +249,13 @@ export function personsPath(peer?: {
 	return undefined;
 }
 
-/** The note for a session with no orchestrator above its quest. */
+/** The note for a session with no steward set for its person. */
 export const ADVISORY = advisory();
 
 /**
  * How the advisory stands in a session: frozen into its prompt when it
- * starts, and said again as a message only when who is above it or the
- * person's path changes, as a hub from use does by the hour.
+ * starts, and said again as a message only when the person's path
+ * changes.
  */
 export const MESH_ADVISORY: StandingContextWording = {
 	customType: "mesh-advisory",
@@ -276,12 +275,15 @@ export const ASKS: Readonly<Record<Intent, string>> = {
 	// question does, an fyi or finding to an idle one doesn't (PUR3W9
 	// [670de779] saw the claim under an answer that started one).
 	fyi: "An fyi: context only. No reply and no action.",
-	pivot: `A pivot: your orchestrator changes what you are doing. Put down what it names and take up what it says. Send no answer: on its machine your orchestrator sees that you have it, and on another it reads you as unknown, which asks nothing of you. Only when you can't take it up, ask its sender by address with mesh_send (intent: question, re set to its id), saying why and what you need. Anything waiting on the person you tell them yourself, as your standing note on mesh messages says. Anything stuck goes to the owner of what it waits on, by address, or to ${NEED_CALL}.`,
+	// No session sends one: an older harness's is a peer's news.
+	pivot:
+		"A pivot: only a session on a harness from before orchestrators left still sends one, and no session changes what another does, so read it as news from a peer. No reply and no action.",
 };
 
 /**
- * What a question a machine's node signed asks of its reader, in the
- * place of what a peer's asks. A node asks only to start a turn, as it
+ * What a question a machine's node said asks of its reader, in the
+ * place of what a peer's asks: one the node vouched for as its own
+ * (node-word.ts), never one only signed so. A node asks only to start a turn, as it
  * wakes a parked session whose sense moved, and nobody reads what is
  * said back to its name: told to answer its sender, a session woken so
  * on 16 December 2026 sent its answer to a group of 66 peers.
@@ -483,11 +485,10 @@ export function noted(
 		const said = messages.filter((message) => message.intent === intent);
 		if (intent !== "question") return said.length > 0 ? [ASKS[intent]] : [];
 		// A node's question is said apart from a peer's: it owes no answer.
+		// One only signed as a node is a peer's, and asks its answer.
 		return [
-			...(said.some((message) => !saidByNode(message.from))
-				? [ASKS.question]
-				: []),
-			...(said.some((message) => saidByNode(message.from)) ? [NODE_WAKE] : []),
+			...(said.some((message) => !saidByNode(message)) ? [ASKS.question] : []),
+			...(said.some((message) => saidByNode(message)) ? [NODE_WAKE] : []),
 		];
 	});
 	return [

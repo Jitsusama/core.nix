@@ -294,11 +294,20 @@ onLinux {
   # the acting name: the map opened under a plain name gone there once
   # with its cell, none drawn or asked in a browser not proven, a key
   # pausing the open cell as a steer from him, a stop and a close each
-  # asked at its second press, a press with the pointer, the node's
-  # refusal in its own words, and no act drawn or asked where none may be.
+  # asked at its second press, a press with the pointer, a line typed to
+  # a cell at work said as a talk from him through the launcher's daemon
+  # and shown back as that daemon tells it, Escape on that line saying
+  # nothing, the node's refusal in its own words, a pick of a choice the
+  # open cell offers asked of the launcher's daemon at a digit's second
+  # press, and no act drawn or asked where none may be.
   # And his looks (looks-live-test.py), beside a stand-in to-do daemon:
   # the foot counting one that waits and leading to its cell, the cell
   # opening to it as words that lead nowhere, and it gone once opened.
+  # And a question waiting between two cells (waits-live-test.py): one
+  # ring painted for it and none for a hold, a screen reader told whom
+  # the cell owes and that the asker waits, the opened cell saying aside
+  # whom it owes and how long ago it was asked, what the question says
+  # kept off the page, and the ring gone once the node lets it go.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -328,6 +337,7 @@ onLinux {
         NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
         NODE_ACTS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.acts;
         TO_DO_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.to-do.kinds;
+        AGENTS_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.agents.kinds;
         FLEET = "${fleet}";
         # What stands the page up, map_live.py, is beside the test, which
         # imports it by name and takes its fixtures from it as a plugin,
@@ -335,7 +345,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py ${tests}/acts-live-test.py ${tests}/looks-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py ${tests}/acts-live-test.py ${tests}/looks-live-test.py ${tests}/waits-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

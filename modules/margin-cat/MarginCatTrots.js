@@ -111,10 +111,15 @@ function wrapped(stride) {
 }
 
 // How far from a stand each of its paces goes, the last without end, where it's at
-// its gallop from `runs` off; and which of them it has that far `off` one.
-function banded(runs) {
-    return [NEAR + EASE, runs, runs + SLOWS, runs + FURTHER - FAR,
-        runs + FURTHER - FAR + QUICKENS];
+// its gallop from `runs` off; and which of them it has that far `off` one. Told the
+// ground it has `within` which to be at its bolt, as her top's end is where it bounds
+// off it or lands on it, its run is so much the shorter, so it's at the pace it
+// flies at there and neither surges off the top nor brakes on it (2026-12-17).
+function banded(runs, within) {
+    const run = Math.max(0, Math.min(FURTHER - FAR - SLOWS,
+        (within ?? Number.POSITIVE_INFINITY) - runs - SLOWS - QUICKENS));
+    return [NEAR + EASE, runs, runs + SLOWS, runs + SLOWS + run,
+        runs + SLOWS + run + QUICKENS];
 }
 function band(off, runs) {
     const reach = banded(runs);
@@ -132,16 +137,23 @@ function galloped(drawing) {
 }
 
 // The steps of its way from `from` to `to`, far along the ledge, as near() gives them,
-// `how` said: coming to a stop where it `stops`, else setting off from a stand. The far part is a
+// `how` said: coming to a stop where it `stops`, or where it `rounds` into a turn there
+// that carries it the rest, at its trot to the last; else setting off from a stand, or out
+// of the turn it has just `turned` through a step, at its trot from the first. The far part is a
 // frame a step, a pixel or two each, its drawing the next stride each few pixels it
 // covers, as its visit at play is drawn. Its gait is the one for the ground it trots
 // `over`, this way's unless said: half a way goes at the whole way's. Where it
 // `hurries` it gallops from that near the stand at this end, and at none of its paces
 // past `hurries.most`, the one the other half of its way has where the two meet; its
 // steps beside the stand are the brisk ones (near()); and its trot is `hurries.pace`
-// pixels a frame, hers, its drawings turning by the ground so no foot skates.
+// pixels a frame, hers, its drawings turning by the ground so no foot skates. Its
+// run and its bolt are as fast to the eye on every `glass`, as her walk is (hers()):
+// that many times RUNS and BOLTS, one and a half where a pixel of its is two thirds
+// of one of the screen's, its drawings turning by the clock there as ever.
 function far(from, to, how) {
     const { stops, over, hurries } = how;
+    const run = Math.round(RUNS * (how.glass ?? 1));
+    const bolt = Math.round(BOLTS * (how.glass ?? 1));
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
     const close = Math.min(span, NEAR);
@@ -153,14 +165,14 @@ function far(from, to, how) {
     // a frame's ground at it, and the ground a drawing covers at it.
     const clocked = frame => ({ frame, drawing: frame * TURNS });
     const runs = hurries?.from ?? FAR;
-    const reach = banded(runs);
+    const reach = banded(runs, hurries?.within);
     const paces = [
         { frame: 1, drawing: 2 * STEP },
         { frame: fast, drawing: gait.stride * MarginCat.FINE },
-        clocked((RUNS + STEP) / 2),
-        clocked(RUNS),
-        clocked((RUNS + BOLTS) / 2),
-        clocked(BOLTS)
+        clocked(Math.round((run + STEP * (how.glass ?? 1)) / 2)),
+        clocked(run),
+        clocked(Math.round((run + bolt) / 2)),
+        clocked(bolt)
     ].slice(0, 1 + (hurries?.most ?? reach.length)).map((pace, at, all) =>
         Object.assign({ to: at < all.length - 1 ? reach[at] : span }, pace));
     // The ground covered frame by frame from the near end out, each with how many
@@ -195,7 +207,8 @@ function far(from, to, how) {
     }
     const steps = [];
     if (stops) {
-        const beside = near(to - along * close, to, { stops: true, brisk: Boolean(hurries) });
+        const beside = near(to - along * close, to,
+            { stops: !how.rounds, brisk: Boolean(hurries) });
         const joins = (beside[0]?.stride ?? ARRIVES) - 1;
         let x = from;
         for (const frame of ground.reverse()) {
@@ -205,7 +218,8 @@ function far(from, to, how) {
         }
         return steps.concat(beside);
     }
-    const beside = near(from, from + along * close, { starts: true, brisk: Boolean(hurries) });
+    const beside = near(from, from + along * close,
+        { starts: !how.turned, brisk: Boolean(hurries) });
     const joins = (beside[beside.length - 1]?.stride ?? LEAVES) + 1;
     let x = from + along * close;
     for (const frame of ground) {
@@ -237,13 +251,16 @@ function shown(steps, last) {
 // them it trots through. Where it `hurries` after her it's told how far `out` from
 // the stand it sets off from it trots before its gallop, and how far `back` from its
 // stop it has come down to its trot, neither under HURRIES: the halves then meet
-// where the first is as fast as the second is yet.
+// where the first is as fast as the second is yet. `how` says its `glass` and whether it
+// has just `turned` into this way through a step or `rounds` out of it into one (far()).
 const MEETS = 5;
-function between(from, to, hurries) {
+function between(from, to, hurries, how) {
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
+    const { glass } = how;
     if (span <= 2 * NEAR) {
-        return near(from, to, { starts: true, stops: true, brisk: Boolean(hurries) });
+        return near(from, to,
+            { starts: !how.turned, stops: !how.rounds, brisk: Boolean(hurries) });
     }
     const eased = NEAR + EASE;
     const runs = { out: Math.max(HURRIES, hurries?.out ?? 0),
@@ -258,10 +275,10 @@ function between(from, to, hurries) {
     const middle = from + along * meets;
     // After her, its trot is her walk's pace however short the way.
     const over = Math.max(0, (hurries ? 2 * FAR : Math.min(span, 2 * FAR)) - 2 * eased);
-    const back = far(middle, to, { stops: true, over,
+    const back = far(middle, to, { stops: true, over, glass, rounds: how.rounds,
         hurries: hurries ? { from: runs.back, most: band(meets, runs.out), pace: hurries.pace }
             : undefined });
-    const out = far(from, middle, { stops: false, over,
+    const out = far(from, middle, { stops: false, over, glass, turned: how.turned,
         hurries: hurries ? { from: runs.out, most: band(span - meets, runs.back),
             pace: hurries.pace } : undefined });
     const one = shown(out, true) + shown(back, false) <= MEETS;
@@ -307,12 +324,15 @@ function between(from, to, hurries) {
 // `stops` or sets off, or `starts` from a stand and stops at one too (between()), the
 // four drawings it `gallops` in far off, where it's drawn galloping as it goes (else
 // its trot's turn by the clock there), the ground its gait is for where this way is
-// part of a longer one (`over`, far()), and the theme's `slowdown`. A way that follows
-// her route has only to give steps of this shape.
+// part of a longer one (`over`, far()), how it hurries after her with a stand at one
+// end only (`trails`, as far() takes it), the `glass` it runs on and whether it has just
+// `turned` into this way or `rounds` out of it (far()), and the theme's `slowdown`. A way that
+// follows her route has only to give steps of this shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
-    const steps = at.starts && at.stops ? between(from, to, at.hurries)
-        : far(from, to, { stops: at.stops, over: at.over });
+    const steps = at.starts && at.stops ? between(from, to, at.hurries, at)
+        : far(from, to, { stops: at.stops, over: at.over, hurries: at.trails, glass: at.glass,
+            turned: at.turned, rounds: at.rounds });
     return steps.map(step => ({
         ms: step.frames * TICK * (at.slowdown ?? 1),
         pose: at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
@@ -321,6 +341,43 @@ function way(from, to, at) {
         y: 0,
         facing
     }));
+}
+
+// How high off the ground it lands on it is through each of a long
+// bound's `frames`, and what share of the bound its peak is at: a thing
+// thrown that tops out `high`, at `how.gravity`. Where that's lower than
+// so long a fall rises, as right under the screen's top, it starts low
+// rather than fly flat (2026-12-17, the first real pictures: flat, it
+// hung at one height and slid): from under that ground, up to its peak
+// late and down onto it; no further under than `how.low`, past which it
+// falls the lighter. Where it `how.falls` it's the same turned about:
+// off the ground, its peak early, and away down under it.
+function arcs(frames, high, how) {
+    const span = frames / 60;
+    const even = (8 * high) / (span * span);
+    const light = Math.pow((Math.sqrt(2 * (how.low + high)) + Math.sqrt(2 * high)) / span, 2);
+    const gravity = even >= how.gravity ? even : Math.min(how.gravity, light);
+    const down = Math.sqrt((2 * high) / gravity);
+    const top = span - down;
+    const ys = Array.from({ length: frames }, (_, frame) =>
+        Math.round(high - (gravity * Math.pow((frame + 0.5) / 60 - top, 2)) / 2));
+    return { ys: how.falls ? ys.reverse() : ys, peak: (how.falls ? down : top) / span };
+}
+
+// Which of its air drawings a `share` of a jump is in, its `peak` at that share of it
+// and `frames` long: tucked about its peak, rising before and reaching down after;
+// and where the rise or the fall is over AIRS frames, as a long bound's from under
+// her top's level is, the half of it further from the peak is in the drawing the theme
+// has for that (`soars`, `stoops`), so none is held half a second (2026-12-17).
+const AIRS = 20;
+function aired(share, peak, frames) {
+    if (Math.abs(share - peak) < 0.1) {
+        return "tucks";
+    }
+    if (share < peak) {
+        return (peak - 0.1) * frames > AIRS && share < (peak - 0.1) / 2 ? "soars" : "rises";
+    }
+    return (0.9 - peak) * frames > AIRS && share > (peak + 1.1) / 2 ? "stoops" : "reaches";
 }
 
 // How long a way takes, in ms.

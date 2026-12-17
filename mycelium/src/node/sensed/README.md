@@ -26,6 +26,11 @@ read a cell's records. Each module beside it keeps one part apart:
 - `retaken.rs`: the person's table of open units taken again, in place
   of the one read before, as its file is rewritten.
 - `rest.rs`: the one file what changes hold rests in.
+- `resting.rs`: when that file is written, at most once a minute,
+  once an hour where it was only said the same again, and as the
+  node stops.
+- `moves.rs`: what moved since that file was written whole, appended
+  beside it and laid over it as a node starts again.
 - `again.rs`: what rested of a node before, until its sense is said
   again or has waited long enough.
 - `aside.rs`: records set aside while no cell holds their sense.
@@ -40,5 +45,13 @@ read a cell's records. Each module beside it keeps one part apart:
   counted in the day, kept through a start.
 - `here.rs`: which units held a reading made on this machine said,
   and when, apart from what the machine that made this one told.
+
+- `unsensed.rs`: a unit nothing sensed, as narrowly as what comes
+  to sense it, since a receptor last said it, told to no new asker
+  until a receptor says it again, and then only to those that
+  waited on it.
+- `whole.rs`: a unit that holds a name lies beneath no unit but
+  itself, for each road that weighs what is held against a sense
+  or a worker machine's ask above it.
 
 Its tests are `tests.rs`, and the cases in `tests/`.

@@ -3,8 +3,12 @@
 //! is thawed.
 
 use super::Watched;
+use super::outage::SAID_AGAIN;
 use super::running::Running;
+use crate::WARNING_LEVEL;
 use crate::band::Band;
+use crate::clock::Tick;
+use crate::state::Memory;
 use crate::writers::{self, Frozen};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -19,20 +23,22 @@ pub(super) fn has_room(known: Option<Band>) -> bool {
 /// a writer frozen: one known critically full, then one known nearly
 /// full, then one nothing has measured, then the fullest of the
 /// rest. One nothing has measured ranks over a roomy one: taken for
-/// the healthy one it starts as, it lost to that one.
+/// the healthy one it starts as, it lost to that one. With it, why
+/// the process may have a file open on another, where it may
+/// (`Running::walked_on`).
 fn fullest<'a>(
     running: &Running,
     watched: &'a BTreeMap<u64, Watched>,
     pid: u32,
-) -> Option<&'a Watched> {
-    let open = running.open_on(pid, watched);
+) -> (Option<&'a Watched>, Option<String>) {
+    let (open, unread) = running.walked_on(pid, watched);
     let disks = watched.iter().filter(|(disk, _)| open.contains(disk));
-    let (_, fullest) = disks.max_by_key(|(_, disk)| match disk.known_band() {
+    let fullest = disks.max_by_key(|(_, disk)| match disk.known_band() {
         Some(short) if short >= Band::NearlyFull => (2, Some(short)),
         None => (1, None),
         known => (0, known),
-    })?;
-    Some(fullest)
+    });
+    (fullest.map(|(_, fullest)| fullest), unread)
 }
 
 /// The record of `sample`, found frozen in `unit` with nothing
@@ -45,7 +51,8 @@ pub(super) fn taken_as_frozen(
     sample: &writers::Sample,
     wall: f64,
 ) -> Frozen {
-    let path = fullest(running, watched, sample.pid).map(|disk| disk.path.clone());
+    let (fullest, _) = fullest(running, watched, sample.pid);
+    let path = fullest.map(|disk| disk.path.clone());
     Frozen {
         unit,
         pid: sample.pid,
@@ -74,25 +81,71 @@ pub(super) fn taken_as_frozen(
 /// file of the writer's to read, nor has a writer gone or a zombie,
 /// whatever the others of its scope have open, so each holds nothing
 /// on. A start that won't read may be the writer's, as when
-/// descriptors run short, so its files are read all the same: taken
-/// for another's, one failed read thawed the writer for good.
+/// descriptors run short, so its files are asked for all the same:
+/// taken for another's, one failed read thawed the writer for good.
+/// Its files may not read then either. Where a fault of the moment
+/// keeps the guard from them, none it did read is on a short disk
+/// and a disk watched is short, the writer may have one open there,
+/// and stays frozen where it is until they read: read as having
+/// none, a guard out of open files thawed it onto the disk it was
+/// frozen for. With room on every disk watched, wherever the file
+/// lies has room, and the writer is thawed. The hold is said as it
+/// begins and a day on, as an outage that lasts is, by the time
+/// `memory` keeps of it, and not at each step: a step whose files
+/// read keeps that time, so one that fails after says nothing new.
 pub(super) fn holds_on(
     frozen: &mut Frozen,
-    running: &Running,
-    watched: &BTreeMap<u64, Watched>,
+    (running, watched): (&Running, &BTreeMap<u64, Watched>),
+    memory: &mut Memory,
+    tick: &Tick,
 ) -> bool {
     if !may_hold(frozen, &running.processes) {
         return false;
     }
     let short = |disk: &&Watched| !has_room(disk.known_band());
-    let Some(short) = fullest(running, watched, frozen.pid).filter(short) else {
+    let (fullest, unread) = fullest(running, watched, frozen.pid);
+    if let Some(short) = fullest.filter(short) {
+        // Said before the guard asks whether it is frozen still, so of
+        // what the guard does and not of how the writer stands.
+        say!("{}", held_on(&frozen.unit, short));
+        frozen.path.clone_from(&short.path);
+        memory.files_unread.remove(&frozen.unit);
+        return true;
+    }
+    // A file unread may lie on any disk watched, so it holds only
+    // where one of them is short.
+    let Some(why) = unread.filter(|_| watched.values().any(|disk| short(&disk))) else {
         return false;
     };
-    // Said before the guard asks whether it is frozen still, so of
-    // what the guard does and not of how the writer stands.
-    say!("{}", held_on(&frozen.unit, short));
-    frozen.path.clone_from(&short.path);
+    let said = memory.files_unread.get(&frozen.unit).map(|(said, _)| *said);
+    let said = said.filter(|said| tick.wall - said < SAID_AGAIN);
+    let said = said.unwrap_or_else(|| {
+        say!("{}", held_unread(&frozen.unit, &why));
+        tick.wall
+    });
+    let asked = (said, tick.monotonic);
+    memory.files_unread.insert(frozen.unit.clone(), asked);
     true
+}
+
+/// When the files of the writer in `unit` were last asked for and
+/// wouldn't read, by the monotonic clock. They are asked for again a
+/// minute on, as a thaw refused is tried: each ask opens every file
+/// its writer has open, which a guard short of open files did at
+/// every five-second step.
+pub(super) fn unread_since(memory: &Memory, unit: &str) -> Option<f64> {
+    memory.files_unread.get(unit).map(|(_, asked)| *asked)
+}
+
+/// What the log says of the writer in `unit` held on while `why`
+/// keeps its open files from being read, asking for a hand: the
+/// guard can't say when they will read.
+fn held_unread(unit: &str, why: &str) -> String {
+    format!(
+        "{WARNING_LEVEL}disk-guard: {unit}, taken as frozen with no record, isn't thawed \
+         while its open files won't read ({why}); `systemctl --user thaw {unit}` thaws it \
+         by hand"
+    )
 }
 
 /// Whether the files `frozen` has open say which disks hold it:
@@ -142,6 +195,9 @@ fn held_on(unit: &str, short: &Watched) -> String {
          {waits}; `systemctl --user thaw {unit}` thaws it by hand"
     )
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod unread;
 
 #[cfg(all(test, target_os = "linux"))]
 mod tests {
@@ -318,7 +374,8 @@ mod tests {
         let read = |watched: &BTreeMap<u64, Watched>| {
             let mut taken = taken_as_frozen(&running, watched, UNIT.to_owned(), &sample, 0.0);
             let take = looks();
-            let stays = holds_on(&mut taken, &running, watched);
+            let by = (&running, watched);
+            let stays = holds_on(&mut taken, by, &mut Memory::default(), &at(0.0));
             let thaw = looks();
             let also = also_on(&taken, &running, watched, 9);
             (taken.path, take, stays, thaw, also, looks())

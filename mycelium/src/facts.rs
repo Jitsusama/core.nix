@@ -41,15 +41,16 @@ mod sys_class;
 mod takes;
 mod talked;
 mod unplaced;
+mod waited;
 mod work_disk;
 pub use attended::Attended;
 pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
-pub use hardware::{Accelerator, Cpu, Power};
+pub use hardware::{Accelerator, Cpu, Power, power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 pub(crate) use known_here::{misshapen, shown};
-pub use own_node::{Bar, Count, Counted, OwnNode};
+pub use own_node::{Bar, Builds, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
 pub use sources::Sources;
 pub use stopped::Stopped;
@@ -57,6 +58,7 @@ pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, ac
 pub use takes::TakesHyph;
 pub use talked::MOST_TALKED;
 pub use unplaced::Unplaced;
+pub use waited::Waited;
 pub use work_disk::WorkDisk;
 
 /// Whom a machine is held for, as the node deciding where work goes holds
@@ -564,6 +566,14 @@ pub struct Machine {
         deserialize_with = "RunsBeside::heard"
     )]
     pub beside: Option<RunsBeside>,
+    /// The runs its node turned away for want of cores or memory that
+    /// wait still ([`Waited`]): none where none waits, and the node sets it.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "waited::heard"
+    )]
+    pub waited: Option<Box<Waited>>,
     /// Which machine made it, as its node reads for itself from the
     /// record laid as the machine was made: unknown where that node
     /// shares nothing, keeps no such record, can't read it, or kept it
@@ -677,7 +687,7 @@ pub struct Machine {
     )]
     pub unplaced: Option<Box<Unplaced>>,
     /// Whether its node's build reads a hypha's id under `HYPH`
-    /// ([`TakesHyph`]), as its node alone says; left out where not.
+    /// ([`TakesHyph`]): its node's word alone, none once put back.
     #[serde(
         default,
         skip_serializing_if = "TakesHyph::is_unread",
@@ -1167,8 +1177,9 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // As this build says, whichever of its programs measures.
         keeps_unattended: KeepsUnattended::Kept,
         holds: None,
-        // Only a node says it, of the runs it took.
+        // Only a node says them, of the runs it took and turned away.
         beside: None,
+        waited: None,
         // Only a node says it, of the record it reads for itself.
         made_by: None,
         talked: None,
@@ -1193,26 +1204,6 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
 /// to do and says what it was given, so what it says and what it does are
 /// one value.
 pub const FENCES_HELD: bool = cfg!(target_os = "macos");
-
-/// What this machine runs on, read alone and as [`measure`] reads it: a
-/// machine within another has its host's power while its host's word
-/// stands. Not cheap where it is read: a laptop's battery is read from its
-/// embedded controller, and each read blocks until it answers, so the node
-/// asks once a minute, never as each session changes, and Linux reads its
-/// supplies once in half a minute where their listing is whole.
-#[must_use]
-pub fn power(sources: &Sources) -> Option<Power> {
-    let host = sources
-        .declared
-        .as_deref()
-        .and_then(declared::kept)
-        .and_then(|declared| declared.within)
-        .and_then(|within| within::told(&within.file, jiff::Timestamp::now()));
-    match host {
-        Some(host) => host.power,
-        None => here::power(),
-    }
-}
 
 /// What the system's own files or tools say, before the parts every
 /// system reads alike.
@@ -1989,8 +1980,10 @@ mod tests {
     // That its node stops and starts machines, and which node acts.
     mod judges_which_node_acts;
     mod says_it_stops_and_starts;
-    // The runs its placer holds, sent to no door yet.
+    // The runs its placer holds, sent to no door yet, and those its
+    // node turned away.
     mod says_what_it_holds_unplaced;
+    mod says_what_waited;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {
@@ -4570,7 +4563,7 @@ mod tests {
             ..a_kernel_feeling_its_room(home.path())
         };
         let hosts = Room {
-            lacks: Some(vec!["delta".to_owned()]),
+            lacks: Some(vec!["atoll".to_owned()]),
             ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
         };
         let said = within::Said {

@@ -449,7 +449,7 @@ mod tests {
                 ),
             ],
             "a look that stands on his list was lost, or one of an ended session, one his \
-             list never shows or what is no look was kept, or a look's quest isn't its \
+             list never shows or what is no look was kept, or a look's hypha isn't its \
              session's, or one that doesn't say it asks reads as asking"
         );
     }
@@ -462,7 +462,7 @@ mod tests {
         assert_eq!(
             asked_nothing(&carried),
             ["PPPPPP's RPRT-PPPPPP, drafted 9 h ago, asked nothing · FALLBACK"],
-            "a report a carried look names, or one whose quest's session carries a look \
+            "a report a carried look names, or one whose hypha's session carries a look \
              laid since it was written, still counted, or the one no look his list shows \
              asks about didn't"
         );

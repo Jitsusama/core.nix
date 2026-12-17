@@ -7,9 +7,16 @@
 import { carryHoldsYet } from "../../../lib/internal/carry/under-way.ts";
 import { onConcluded } from "../../../lib/internal/quest/fields/concluded.ts";
 import { onSessionQuest } from "../../../lib/internal/quest/sessions/session-quest.ts";
+import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { onCode } from "../../../lib/internal/session/code.ts";
 import { onDid } from "../../../lib/internal/session/events.ts";
 import { onFooter } from "../../../lib/internal/session/footer.ts";
+import { onHeldAsks } from "../../../lib/internal/session/held-asks.ts";
+import {
+	isLandingWithdrawAsk,
+	LANDING_WITHDRAW_ASK,
+	leftToTakeBack,
+} from "../../../lib/internal/session/landing-withdrawn.ts";
 import {
 	onClosed,
 	onLanded,
@@ -40,9 +47,16 @@ import {
 	PARK_UNDONE,
 	PARKING,
 	RESTART_ASK,
+	readParked,
 	SESSION_WOKEN,
 } from "../../../lib/internal/session/park.ts";
+import { onPastBar } from "../../../lib/internal/session/past-bar.ts";
 import { onPersonWord } from "../../../lib/internal/session/person-word.ts";
+import {
+	isSealedParksAsk,
+	SEALED_PARKS_ASK,
+	wakesByFile,
+} from "../../../lib/internal/session/sealed-parks.ts";
 import {
 	isSigningAsk,
 	SIGNING_ASK,
@@ -52,7 +66,10 @@ import {
 	isWakersAsk,
 	WAKERS_ASK,
 } from "../../../lib/internal/session/wakers.ts";
-import { onWants } from "../../../lib/internal/session/wants.ts";
+import {
+	onWants,
+	type WantEvent,
+} from "../../../lib/internal/session/wants.ts";
 import { onWaits } from "../../../lib/jobs/waits.ts";
 import { mentions } from "../../../lib/mesh/attention.ts";
 import { isCurrent } from "../../../lib/mesh/lease.ts";
@@ -67,6 +84,7 @@ import {
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import { saidByNode } from "../../../lib/mesh/node-word.ts";
 import {
 	askedUnanswered,
 	askerEnded,
@@ -77,14 +95,18 @@ import {
 } from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
+import { tellQuestWeb } from "../../../lib/mesh/past-the-bar.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
+import { soughtOf } from "../../../lib/mesh/strain.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
+import type { Transport } from "../../../lib/mesh/transport.ts";
 import {
 	aliasesIn,
 	UNANSWERED_WITHIN_MS,
 } from "../../../lib/mesh/unanswered.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
+import { wakeSealed } from "../../../lib/mesh/wake-sealed.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
 import { tellRepository } from "../landing-notes.ts";
 import { ended } from "../talks.ts";
@@ -94,12 +116,13 @@ import { waitsInPresence } from "./carry-tells.ts";
 import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import { endLooksOfQuests, resolveLooksAt } from "./looks.ts";
-import { ledBy, type MeshState } from "./mesh.ts";
+import type { MeshState } from "./mesh.ts";
 import {
 	askAboutThisQuests,
 	keepFaultRoad,
 	shareThisQuests,
 } from "./own-landed.ts";
+import { askNodeFor } from "./vouched.ts";
 
 /** The message a session is told its own changes went unkept with. */
 const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";
@@ -128,7 +151,7 @@ export function keepOwnChanges(m: MeshState, urls: readonly string[]): void {
 	m.peer.refresh();
 	const quest = m.presences.of(m.peer.session)?.quest;
 	const owners = [
-		...(quest ? [{ owner: quest, what: `quest ${quest}'s record` }] : []),
+		...(quest ? [{ owner: quest, what: `hypha ${quest}'s record` }] : []),
 		{ owner: m.peer.session, what: "this session's own record" },
 	];
 	for (const { owner, what } of owners) {
@@ -199,6 +222,24 @@ export async function carryLooks(
 /** What refuses a park while a message heard is not yet handed over. */
 const STILL_HEARING = "a message it heard is not handed over yet";
 
+/**
+ * Hear a want of the session's said, changed or ended: what stands is
+ * kept for its presence, and each asking for the words a person may
+ * yet write to it (lib/internal/session/askings.ts).
+ */
+export function heardWant(m: MeshState, event: WantEvent): void {
+	askingsOf(m).heard(event);
+	if (event.said === null) {
+		m.wanting.delete(event.kind);
+		m.peer?.settle(event.kind);
+		return;
+	}
+	const want = wantFrom(event);
+	if (!want) return;
+	m.wanting.set(want.kind, want);
+	m.peer?.want(want);
+}
+
 /** Hear what this session's other extensions say over the bus. */
 export function onBus(m: MeshState, f: Handing) {
 	// What this session waits on its person for, as the session says it
@@ -227,6 +268,14 @@ export function onBus(m: MeshState, f: Handing) {
 				if (m.peer) askAboutThisQuests(m, m.peer.session, true);
 			}
 		});
+		// A quest past a bar with nothing live is told to its own web, once
+		// a bar. A session with no peer yet tells nobody: the line is kept
+		// for the quest, and its sessions hear it as they next work.
+		onPastBar(m.pi.events, (past) => {
+			if (!m.peer) return;
+			const told = tellQuestWeb(m.peer, m.transport, past);
+			if (told) m.seen.add(told.id);
+		});
 		// A merge let through in the shell after the tool's failed is said
 		// untold by the net, and marked so it counts as the tool's fault.
 		onFaultRoadTaken(m.pi.events, (fault) => keepFaultRoad(m, fault));
@@ -248,19 +297,7 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
-	if (m.pi.events) {
-		onWants(m.pi.events, (event) => {
-			if (event.said === null) {
-				m.wanting.delete(event.kind);
-				m.peer?.settle(event.kind);
-				return;
-			}
-			const want = wantFrom(event);
-			if (!want) return;
-			m.wanting.set(want.kind, want);
-			m.peer?.want(want);
-		});
-	}
+	if (m.pi.events) onWants(m.pi.events, (event) => heardWant(m, event));
 
 	// Its strip, as whoever keeps it says it, held in its presence so
 	// where it stands is read there; kept until the peer is made, as its
@@ -327,6 +364,19 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
+	// The asks it holds for its person's word and says no more, as
+	// whoever keeps its held rows says them: named in its presence, so
+	// a row lowered for a park stays on their list and their answer
+	// wakes the session. Kept for each session until the peer is made,
+	// as what it runs is.
+	if (m.pi.events) {
+		onHeldAsks(m.pi.events, (said) => {
+			m.heldAsks ??= new Map();
+			m.heldAsks.set(said.session, said.held);
+			if (said.session === m.peer?.session) m.peer.holds(said.held);
+		});
+	}
+
 	// The jobs it has running, as its job host notes them, said in its
 	// presence for a node judging whether it is idle. Before the peer is
 	// made nothing is kept: its start asks for them (start-kept.ts).
@@ -338,8 +388,8 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
-	// A session on no model answers nothing it is sent, so its
-	// orchestrator hears it from the mesh rather than from its window.
+	// A session on no model answers nothing it is sent, so the person's
+	// steward hears it from the mesh rather than from its window.
 	if (m.pi.events) onNoModel(m.pi.events, f.tellNoModel);
 	// A review round owed to another session failed to start or is past
 	// its promised time: the start line says so once, and the asker hears
@@ -352,8 +402,8 @@ export function onBus(m: MeshState, f: Handing) {
 			if (message) m.seen.add(message.id);
 		});
 	}
-	// A model chosen since: a finding still kept for want of a hub to
-	// hear it would now be false, so it is dropped rather than told late.
+	// A model chosen since: a finding still kept for want of a peer to
+	// say it would now be false, so it is dropped rather than told late.
 	m.pi.on("model_select", async () => {
 		m.onNoModelUntold = undefined;
 	});
@@ -363,17 +413,35 @@ export function onBus(m: MeshState, f: Handing) {
 	// word said on it.
 	if (m.pi.events) onSessionQuest(m.pi.events, () => m.peer?.refresh());
 
-	// A quest or document ended: its orchestrator hears it from the mesh,
-	// not from whether the session remembers to say so.
+	// A hypha or document ended: the mesh tells no cell above, since its
+	// record says so to any that reads it.
 	if (m.pi.events) {
 		onConcluded(m.pi.events, (event) => {
-			f.tellConcluded(event);
-			// And the talk that asked for it hears what came of it.
+			// The talk that asked for it hears what came of it.
 			for (const ref of event.ids) m.talks.came(ended(ref, event.how), ref);
 			// What the quest asked of the person ends with it.
 			endLooksOfQuests(m.paths.looks, (quest) => event.ids.includes(quest));
 		});
 	}
+
+	// A sealer asks that what is parked on what it sealed, out of a wake
+	// file's reach, be woken to end: each is sent its ending's ask, which
+	// its node wakes it for. A marker here that names a wake file is one
+	// the sealer woke by it already, and one gone is a park that ended
+	// with its boot.
+	m.pi.events?.on(SEALED_PARKS_ASK, (data: unknown) => {
+		if (!isSealedParksAsk(data)) return;
+		const send: Transport["send"] = (draft) => {
+			const message = m.transport.send(draft);
+			m.seen.add(message.id);
+			return message;
+		};
+		wakeSealed(m.peer, { send }, data, m.presences.all(), (session) => {
+			const parked = readParked(session);
+			if (parked === undefined) return undefined;
+			return wakesByFile(parked) ? "by-file" : "by-message";
+		});
+	});
 
 	// A restart in place is asked on the bus before its quit, and its
 	// ask says by the shutdown whether it restarts (park-workflow).
@@ -465,10 +533,6 @@ export function onBus(m: MeshState, f: Handing) {
 				`it holds a sense (${sensed.said}), and parked on a worker machine each move of what it senses would wake it for a turn`,
 			);
 		}
-		// An orchestrator with sessions at work under it has their findings
-		// coming, and passing them on is its work.
-		const working = ledAtWork(m.peer);
-		if (working) data.refusals.push(working);
 		const self = { addresses: m.peer.addresses, ...senderIdentity() };
 		const held = m.board
 			.all()
@@ -494,18 +558,32 @@ export function onBus(m: MeshState, f: Handing) {
 	m.pi.events?.on(WAKERS_ASK, (data: unknown) => {
 		if (!isWakersAsk(data) || !m.peer || data.session !== m.peer.session)
 			return;
-		const working = ledAtWork(m.peer);
 		const named = namedInLine(m.peer, data.line);
 		data.wakers.push(
-			...(working ? [working] : []),
 			...(named ? [named] : []),
 			...meshWakers(ownOnMesh(m.peer)),
 		);
 	});
 
+	// A session asks a landing of its own back from its person's list:
+	// its presence says it withdrawn, and what it can still take back is
+	// named. Asked before the peer is made, it is left unfilled, which
+	// its asker reads as nothing taken back.
+	m.pi.events?.on(LANDING_WITHDRAW_ASK, (data: unknown) => {
+		if (
+			!isLandingWithdrawAsk(data) ||
+			!m.peer ||
+			data.session !== m.peer.session
+		)
+			return;
+		data.took = m.peer.withdrawLanding(data.ref);
+		data.holds = leftToTakeBack(m.peer.landings, m.peer.landingsWithdrawn);
+	});
+
 	// A session's own reading asks what the mesh holds of the session
 	// itself: the address it signs with, who asked each question put to
-	// it and unanswered, and how many waits it names.
+	// it and unanswered, how many waits it names, and what asked
+	// something of it in the last hour.
 	m.pi.events?.on(OWN_ON_MESH_ASK, (data: unknown) => {
 		if (!isOwnOnMeshAsk(data) || !m.peer || data.session !== m.peer.session)
 			return;
@@ -519,6 +597,7 @@ export function onBus(m: MeshState, f: Handing) {
 			now,
 		);
 		data.waits = waitsNamed(own.leases, now);
+		data.sought = soughtOf(own.messages, own.addresses, now);
 	});
 
 	// A session's flow reading asks the same of its flow: the cells live
@@ -587,43 +666,30 @@ export function onBus(m: MeshState, f: Handing) {
 		return `a word from ${[...names].join(", ")}, named in the line it rests on`;
 	};
 
-	/**
-	 * The sessions an orchestrator leads that are at work, said as a
-	 * phrase, or nothing for any other peer or when none is.
-	 */
-	const ledAtWork = (one: Peer): string | undefined => {
-		if (one.orchestrates === undefined) return undefined;
-		// Only sessions still there, as last counted: a presence outlives
-		// a pi that crashed or a boot, and on 11 November one of a quest's
-		// two and a quest concluded the day before were named at work.
-		const working = m.presences
-			.all()
-			.filter(
-				(other) =>
-					other.session !== one.session &&
-					(m.live?.has(other.session) ?? true) &&
-					ledBy(other, one.addresses) &&
-					other.state !== "parked" &&
-					other.state !== "paused",
-			);
-		if (working.length === 0) return undefined;
-		const names = new Set(working.map((other) => other.addresses[0]));
-		return `sessions it leads are at work (${[...names].join(", ")})`;
-	};
-
 	// A message's file never changes once it is written, so each is read
 	// once here, not again each time the peer rests: the last two hours
 	// were over a thousand files, 66 ms of reading on 10 November 2026.
+	// One that could be its node's own word and isn't vouched for yet is
+	// the exception, since the node's say can come after its file: it is
+	// read again each time, and the node asked for it once, or a question
+	// the node asked before a reload would count as waiting on this cell.
 	const recent = new Map<string, Message>();
+	const askedOfNode = new Set<string>();
 	const readRecent = (ids: readonly string[]): Message[] => {
 		const wanted = new Set(ids);
 		for (const id of recent.keys()) if (!wanted.has(id)) recent.delete(id);
+		for (const id of askedOfNode) if (!wanted.has(id)) askedOfNode.delete(id);
 		return ids.flatMap((id) => {
 			const kept = recent.get(id);
 			if (kept) return [kept];
 			const message = m.transport.read(id);
 			if (!message) return [];
-			recent.set(id, message);
+			if (!m.nodeWord.claims(message) || saidByNode(message)) {
+				recent.set(id, message);
+			} else if (!askedOfNode.has(id)) {
+				askedOfNode.add(id);
+				askNodeFor(m, [message]);
+			}
 			return [message];
 		});
 	};

@@ -76,6 +76,34 @@ describe("how big the change is", () => {
 		expect(proposal?.author.id).toBe("ghost");
 	});
 
+	// A login can be given up and taken by another account; the number
+	// GitHub gives an account stays its own, so what trusts an author
+	// for good reads the number.
+	it("says the author's account number beside their login, and none for the ghost", async () => {
+		const numbered = {
+			...JSON.parse(pullJson),
+			user: { login: "someone", id: 1284 },
+		};
+		const { provider: gh } = provider([
+			{
+				when: ["repos/Harbour/world/pulls/123"],
+				stdout: JSON.stringify(numbered),
+			},
+		]);
+		const { provider: gone } = provider([
+			{
+				when: ["repos/Harbour/world/pulls/123"],
+				stdout: JSON.stringify({ ...numbered, user: null }),
+			},
+		]);
+
+		expect((await gh.changes?.fetch(ref))?.author).toEqual({
+			id: "someone",
+			account: "1284",
+		});
+		expect((await gone.changes?.fetch(ref))?.author).toEqual({ id: "ghost" });
+	});
+
 	it("says nothing about size when the answer carries none", async () => {
 		// A count of zero and an unreported count are different
 		// things, and one of them must not be printed as the other.
@@ -354,6 +382,79 @@ describe("the commits a change holds, as its host lists them", () => {
 		]);
 
 		await expect(gh.changes?.commits?.(ref)).rejects.toThrow(/Not Found/);
+	});
+});
+
+describe("the statuses a commit holds, as its host lists them", () => {
+	const HEAD = "3".repeat(40);
+
+	/** GitHub's answer of 17 December for a head, cut to what is read and one field beside. */
+	const listed = JSON.stringify([
+		{
+			context: "gate-tool/ready",
+			state: "failure",
+			description: "ready has since said no to 333333333333",
+			created_at: "2026-12-17T01:17:20Z",
+			target_url: null,
+		},
+		{
+			context: "gate-tool/ready",
+			state: "success",
+			description: null,
+			created_at: "2026-12-17T01:14:34Z",
+		},
+	]);
+
+	it("asks for the commit's statuses by its whole name, a hundred at once, and keeps the host's order", async () => {
+		const { provider: gh, calls } = provider([
+			{ when: [`commits/${HEAD}/statuses`], stdout: listed },
+		]);
+
+		expect(await gh.changes?.statuses?.(ref, HEAD)).toEqual([
+			{
+				context: "gate-tool/ready",
+				state: "failure",
+				description: "ready has since said no to 333333333333",
+				at: "2026-12-17T01:17:20Z",
+			},
+			{
+				context: "gate-tool/ready",
+				state: "success",
+				at: "2026-12-17T01:14:34Z",
+			},
+		]);
+		expect(callMatching(calls, "statuses")?.args).toEqual([
+			"api",
+			`repos/${repo.key.slice("github:".length)}/commits/${HEAD}/statuses?per_page=100`,
+		]);
+	});
+
+	it("asks nothing of a name that is not a commit's whole one, which the host would read as a branch", async () => {
+		const { provider: gh, calls } = provider([]);
+
+		await expect(gh.changes?.statuses?.(ref, "main")).rejects.toThrow(
+			/not a commit's whole name/,
+		);
+		expect(calls).toEqual([]);
+	});
+
+	it.each([
+		[
+			"the host can't be asked",
+			{ code: 1, stderr: "gh: Bad Gateway (HTTP 502)" },
+			/Bad Gateway/,
+		],
+		[
+			"the host answers with no list",
+			{ stdout: '{"message":"Not Found"}' },
+			/no list of the statuses/,
+		],
+	])("fails where %s, rather than listing none", async (_what, reply, said) => {
+		const { provider: gh } = provider([
+			{ when: [`commits/${HEAD}/statuses`], ...reply },
+		]);
+
+		await expect(gh.changes?.statuses?.(ref, HEAD)).rejects.toThrow(said);
 	});
 });
 

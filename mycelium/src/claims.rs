@@ -358,7 +358,7 @@ fn why(stands: &Stands, now: jiff::Timestamp, grace: jiff::SignedDuration) -> Wh
         Stands::Parked => return Why::Parked,
         Stands::Carried { .. } => return Why::Carried,
         Stands::Unknown => return Why::Unknown,
-        Stands::Ended { since, by } => (since, by),
+        Stands::Ended { since, by, .. } => (since, by),
     };
     if by.is_empty() {
         return Why::Unjudged;
@@ -576,7 +576,7 @@ impl Judged {
                      rules than are taken here, as an older node noted it or one that \
                      didn't watch that session (see {from}{more}): no other machine's \
                      record of that session is held here, and what removes the tree reads \
-                     its quest's handover first"
+                     its hypha's handover first"
                 )
             }
             Why::Shared => "another claim keeps it, a tree it is within or one within it, \

@@ -5,9 +5,12 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use daemon_client::{Client, Daemon, until};
 use serde_json::{Value, json};
@@ -112,7 +115,87 @@ fn notices(folder: &Path, bus: &Bus) -> Command {
         .arg("--marks")
         .arg(folder.join("marks.json"))
         .env("DBUS_SESSION_BUS_ADDRESS", &bus.address);
+    // The chat programs judged by who Joel is in them, where the test
+    // wrote any.
+    let addressed = folder.join("addressed.json");
+    if addressed.exists() {
+        command.arg("--addressed").arg(addressed);
+    }
     command
+}
+
+/// A stand-in for a chat program's daemon at `socket`: asked what Joel
+/// set in the program, it says he's Ada there and that Merge Bot is a
+/// bot while `says` is `KNOWS`, that it's signed out at `SIGNED_OUT`,
+/// and at `LEARNING` that it knows no bot yet and is still learning
+/// them, as one started after a boot does.
+fn chat_daemon(socket: &Path, says: Arc<AtomicU8>) {
+    let listener = UnixListener::bind(socket).expect("the stand-in listens");
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut asked = String::new();
+            if BufReader::new(&stream).read_line(&mut asked).is_err() {
+                continue;
+            }
+            let answer = match says.load(Ordering::SeqCst) {
+                KNOWS if asked.contains("\"addressed\"") => {
+                    json!({"id": 1, "names": ["ada"], "bots": ["Merge Bot"]})
+                }
+                LEARNING if asked.contains("\"addressed\"") => {
+                    json!({"id": 1, "names": ["ada"], "bots": [], "learning": true})
+                }
+                _ => json!({"id": 1, "error": {"code": "signed-out"}}),
+            };
+            let _ = writeln!(&stream, "{answer}");
+        }
+    });
+}
+
+/// What `chat_daemon` says: who he is and a bot, that it's signed out,
+/// or who he is and that it's still learning his bots.
+const KNOWS: u8 = 0;
+const SIGNED_OUT: u8 = 1;
+const LEARNING: u8 = 2;
+
+/// Which of his kinds the daemon says a direct message in Slack from
+/// Merge Bot is, sent now.
+fn kind_of_a_bots(connection: &Connection, client: &mut Client) -> Value {
+    let none: &[&str] = &[];
+    let sent = (
+        "Slack",
+        0u32,
+        "slack",
+        "[work] from Merge Bot",
+        "merged",
+        none,
+        HashMap::<&str, Variant>::new(),
+        5000i32,
+    );
+    let id: u32 = Proxy::new(connection, NAME, PATH, NAME)
+        .and_then(|proxy| proxy.call("Notify", &sent))
+        .expect("the notice is taken");
+    held(client, &format!("notice:{id}"))["notice"]["noticeKind"].clone()
+}
+
+/// The daemon started over the test's folder, once it holds the name and
+/// its socket is there.
+fn started(folder: &Path, bus: &Bus, connection: &Connection) -> Child {
+    let daemon = notices(folder, bus).spawn().expect("the daemon starts");
+    until("the daemon never took the name", || {
+        owner(connection).is_some()
+    });
+    until("the socket never came", || {
+        folder.join("notices.sock").exists()
+    });
+    daemon
+}
+
+/// Stops the daemon, its socket going with it so the next start's is
+/// waited for.
+fn stopped(mut daemon: Child, folder: &Path) {
+    let _ = daemon.kill();
+    let _ = daemon.wait();
+    let _ = std::fs::remove_file(folder.join("notices.sock"));
 }
 
 /// Sends a notice as a sender does, saying the id it was given.
@@ -466,15 +549,7 @@ fn the_history_and_its_ids_outlive_a_restart() {
     let bus = Bus::start(&folder);
     let connection = bus.connect();
     let socket = folder.join("notices.sock");
-    let start = || {
-        let daemon = notices(&folder, &bus).spawn().expect("the daemon starts");
-        until("the daemon never took the name", || {
-            owner(&connection).is_some()
-        });
-        until("the socket never came", || socket.exists());
-        daemon
-    };
-    let mut daemon = start();
+    let daemon = started(&folder, &bus, &connection);
     // One red pixel, sent as pixels rather than a file.
     let pixel = Variant::from((1i32, 1i32, 3i32, false, 8i32, 3i32, vec![255u8, 0, 0]));
     let first = notify(
@@ -496,11 +571,9 @@ fn the_history_and_its_ids_outlive_a_restart() {
         Path::new(file).is_file(),
         "the pixels are written: {picture}"
     );
-    let _ = daemon.kill();
-    let _ = daemon.wait();
-    let _ = std::fs::remove_file(&socket);
+    stopped(daemon, &folder);
 
-    let mut daemon = start();
+    let daemon = started(&folder, &bus, &connection);
     let mut client = Client::connect(&socket);
     let kept = held(&mut client, &key);
     assert_eq!(
@@ -513,6 +586,91 @@ fn the_history_and_its_ids_outlive_a_restart() {
         second > first,
         "no id is given twice: {first} then {second}"
     );
-    let _ = daemon.kill();
-    let _ = daemon.wait();
+    stopped(daemon, &folder);
+}
+
+#[test]
+fn who_he_is_in_a_chat_program_is_asked_of_its_daemon_and_kept_through_a_restart() {
+    let folder = folder("said");
+    let bus = Bus::start(&folder);
+    let connection = bus.connect();
+    let socket = folder.join("notices.sock");
+    let says = Arc::new(AtomicU8::new(KNOWS));
+    chat_daemon(&folder.join("chat.sock"), Arc::clone(&says));
+    let addressed = json!({"slack": {"posted": folder.join("chat.sock")}});
+    std::fs::write(folder.join("addressed.json"), addressed.to_string())
+        .expect("the chat programs are written");
+    let daemon = started(&folder, &bus, &connection);
+    // It asks on a thread of its own once it serves, and keeps what
+    // it's told once its notices are judged by it.
+    until("what the chat program's daemon said was never kept", || {
+        folder.join("state").join("said.json").exists()
+    });
+    let mut client = Client::connect(&socket);
+    let kind = kind_of_a_bots(&connection, &mut client);
+    assert_eq!(kind, "interest", "a bot its daemon named knocks");
+    stopped(daemon, &folder);
+
+    // Signed out as the daemon starts again, the program's daemon can't
+    // say, and what it last said stands from the first notice.
+    says.store(SIGNED_OUT, Ordering::SeqCst);
+    let daemon = started(&folder, &bus, &connection);
+    let mut client = Client::connect(&socket);
+    let kind = kind_of_a_bots(&connection, &mut client);
+    assert_eq!(kind, "interest", "what it last said was lost to a restart");
+    stopped(daemon, &folder);
+
+    // After a boot the program's daemon knows no bot yet and says it's
+    // still learning them, so the one kept from before stands beside
+    // what it says: the reading taken is kept as one still learning.
+    says.store(LEARNING, Ordering::SeqCst);
+    let daemon = started(&folder, &bus, &connection);
+    until("what a daemon still learning said was never kept", || {
+        let kept = std::fs::read_to_string(folder.join("state").join("said.json"));
+        kept.is_ok_and(|kept| kept.contains("\"learning\":true"))
+    });
+    let mut client = Client::connect(&socket);
+    let kind = kind_of_a_bots(&connection, &mut client);
+    assert_eq!(
+        kind, "interest",
+        "a bot known before a boot knocks after it"
+    );
+    stopped(daemon, &folder);
+}
+
+#[test]
+fn a_history_that_doesnt_read_gives_none_of_its_ids_again() {
+    let folder = folder("torn");
+    let bus = Bus::start(&folder);
+    let connection = bus.connect();
+    let kept = folder.join("state/notices.json");
+    let daemon = started(&folder, &bus, &connection);
+    // What a shell that outlives the daemon may still hold open.
+    let before = [
+        notify(&connection, "First", &[], HashMap::new()),
+        notify(&connection, "Second", &[], HashMap::new()),
+    ];
+    stopped(daemon, &folder);
+    // Left empty, as a battery running out mid-write can.
+    std::fs::write(&kept, "").expect("the history is torn");
+
+    let daemon = started(&folder, &bus, &connection);
+    let anew = notify(&connection, "Begun again", &[], HashMap::new());
+    assert!(
+        before.iter().all(|id| anew > *id),
+        "after a history set aside the next id is {anew}, among {before:?} given before it"
+    );
+    until("the history begun again was never written", || {
+        std::fs::read_to_string(&kept).is_ok_and(|written| written.contains("Begun again"))
+    });
+    stopped(daemon, &folder);
+
+    // The history begun again reads, so its ids count on from there.
+    let daemon = started(&folder, &bus, &connection);
+    let next = notify(&connection, "And on", &[], HashMap::new());
+    assert!(
+        next > anew,
+        "the id after a restart is {next}, no further than {anew} before it"
+    );
+    stopped(daemon, &folder);
 }

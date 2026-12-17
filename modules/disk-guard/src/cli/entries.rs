@@ -59,8 +59,8 @@ fn sized(entry: &Value) -> [String; 4] {
 /// held, where this machine's names weren't told.
 fn carried(entry: &Value) -> [String; 4] {
     let quests = match entry["quests"].as_u64().unwrap_or(0) {
-        1 => "1 quest".to_owned(),
-        quests => format!("{quests} quests"),
+        1 => "1 hypha".to_owned(),
+        quests => format!("{quests} hyphae"),
     };
     let oldest = entry["oldest_seconds"]
         .as_f64()
@@ -212,6 +212,18 @@ pub(super) fn gave_way(entry: &Value) -> String {
 /// what set it going, how big as what it freed, and what as how it ended
 /// and how long it took; its start says the same kind, and its disk as
 /// what.
+/// The row of a pain the account's guard said into the count of the
+/// machine's own pains. It frees nothing, so its size is left empty;
+/// its kind is the name the count keeps it by.
+fn pain(entry: &Value) -> [String; 4] {
+    [
+        "said".to_owned(),
+        entry["name"].as_str().unwrap_or("?").to_owned(),
+        String::new(),
+        entry["path"].as_str().unwrap_or("?").to_owned(),
+    ]
+}
+
 pub(super) fn said(entry: &Value) -> [String; 4] {
     match entry["event"].as_str() {
         Some("action") => {
@@ -267,6 +279,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
         ],
         Some("sized") => sized(entry),
         Some("carried") => carried(entry),
+        Some("pain") => pain(entry),
         // A survey frees nothing either, so its size is what it can tell
         // it read from disk, and its kind the source that read most.
         Some("survey") => {

@@ -4,6 +4,9 @@
 //! word a session says and under its lock, so none may copy them:
 //! each is handed the sessions held, counted once more.
 
+mod carries_sighted;
+mod uses_said;
+
 use super::said_held::holds;
 use super::told_lost::started;
 use super::*;
@@ -69,7 +72,7 @@ async fn the_forages_are_read_of_the_sessions_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = judged(dir.path());
     let mut cells = Vec::new();
-    let read = || cells = forage_cells(&skiff.lock(), &skiff.machine, &skiff.starts);
+    let read = || cells = forage_cells(&skiff.lock(), &skiff.machine, &skiff.starts).to_vec();
     assert_eq!(copied(read), 0, "no session is copied for them");
     let addresses: Vec<&str> = cells.iter().map(|cell| cell.address.as_str()).collect();
     assert_eq!(addresses, ["OAR001", "OAR002", "OAR003"], "a cell each");

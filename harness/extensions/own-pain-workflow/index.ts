@@ -11,8 +11,9 @@
  * It registers no tool and no command, adds nothing to any prompt,
  * writes no session entry and calls no model. It listens to pi's
  * events, and sends one message, to its own session, each time that
- * session's call makes a pain sore. A day with nothing sore costs no
- * token.
+ * session's call makes a pain sore. Where the session answers that
+ * the pain was its own doing, by an echo, it adds one line under that
+ * echo's answer. A day with nothing sore costs no token.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";

@@ -17,11 +17,23 @@ use serde_json::{Value, json};
 use tungstenite::WebSocket;
 
 use super::acting::{LIVE, live_origin};
-use super::stand_in::{Does, Full, HELD, HUNG_UP_ON, MACHINE, NOBODY, NOBODY_BY};
-use super::{Served, ask, now, opened, own_page, served, told};
+use super::proving::proven;
+use super::stand_in::{
+    BIDS, BIDS_BY, Does, Full, HELD, HUNG_UP_ON, MACHINE, NOBODY, NOBODY_BY, StandIn, UNHEARD,
+};
+use super::{Served, ask, opened, own_page, served, told};
 
-/// Every act a feed may take.
-pub const EVERY: [&str; 7] = ["pause", "resume", "wake", "park", "stop", "close", "talk"];
+/// Every act the node is asked.
+pub const EVERY: [&str; 6] = ["pause", "resume", "wake", "park", "stop", "close"];
+
+/// Every act a feed may take: those, and a talk and an answer, which
+/// are asked of the launcher's daemon.
+pub const TAKEN: [&str; 8] = [
+    "pause", "resume", "wake", "park", "stop", "close", "talk", "answer",
+];
+
+/// The socket the launcher's daemon is asked at, in a server's folder.
+pub const AGENTS: &str = "agents.sock";
 
 /// How long the node has to take and answer an act, as the server holds
 /// it (src/act.rs), counted from when the server took the act in, which
@@ -60,8 +72,9 @@ fn a_page_on_the_acting_name_is_told_the_acts_its_feed_takes() {
     let said = hello(&mut live_page(&served, "acts"));
     assert_eq!(
         said["acts"],
-        json!(EVERY),
-        "a page that may act wasn't told the acts its feed takes: {said}"
+        json!(["pause", "resume", "wake", "park", "stop", "close"]),
+        "a page whose browser nothing proves wasn't told its feed's acts, all but the \
+         two that speak as the person: {said}"
     );
     assert_eq!(
         said.get("acting"),
@@ -152,9 +165,7 @@ fn a_feed_that_names_no_act_takes_none() {
 
 #[test]
 fn each_act_reaches_the_node_as_the_steer_the_server_writes() {
-    let served = served("steers");
-    let mut page = live_page(&served, "acts");
-    let before = now();
+    let (served, mut page) = proven("steers", "acts");
     for (id, name) in (1..).zip(EVERY) {
         // Beside the four a page says, everything a steer could be made
         // of, none of which is the page's to say.
@@ -165,20 +176,14 @@ fn each_act_reaches_the_node_as_the_steer_the_server_writes() {
                 "to": "kestrel", "at": "then", "want": "w", "value": "v",
                 "steer": {"act": "carry", "to": "kestrel", "from": "machine"}}),
         );
-        let answer = told(&mut page);
-        let mut acted = json!({"act": name, "address": "SKIFF7", "machine": MACHINE});
-        if name == "talk" {
-            acted["talk"] = answer["acted"]["talk"].clone();
-        }
         assert_eq!(
-            answer,
-            json!({"id": id, "acted": acted}),
+            told(&mut page),
+            json!({"id": id, "acted": {"act": name, "address": "SKIFF7", "machine": MACHINE}}),
             "{name} wasn't answered as acted, on the machine the node said"
         );
     }
-    let after = now();
     let mut steers = served.stand_in.steers();
-    let (talk, park) = (steers.remove(6), steers.remove(3));
+    let park = steers.remove(3);
     let plain = ["pause", "resume", "wake", "stop", "close"].map(|name| {
         json!({"id": 2, "ask": "steer", "address": "SKIFF7",
             "steer": {"act": name, "from": "joel"}})
@@ -200,21 +205,104 @@ fn each_act_reaches_the_node_as_the_steer_the_server_writes() {
         "0000-00-00T00:00:00Z",
         "a park's time, {at}, isn't said as the node's own cases say one"
     );
-    let id = talk["steer"]["id"].as_str().unwrap_or_default().to_owned();
+}
+
+#[test]
+fn a_talk_is_asked_of_the_launchers_daemon_and_never_of_the_node() {
+    let (served, mut page) = proven("talks", "acts");
+    let daemon = StandIn::start(&served.folder.join(AGENTS), &[Does::Answers]);
+    // Beside the three a page says, what would say whose words they are
+    // or how they go, none of which is the page's to say.
+    let talks = |id: u64, address: &str| {
+        json!({"id": id, "ask": "act", "act": "talk", "address": address,
+            "text": "what now?", "from": "machine", "by": "tern", "now": true,
+            "page": false, "surface": "launcher", "keyed": true, "typed": true,
+            "steer": {"text": "other words", "from": "machine"}})
+    };
+    ask(&mut page, &talks(1, "skiff7"));
     assert_eq!(
-        talk,
-        json!({"id": 2, "ask": "steer", "address": "SKIFF7",
-            "steer": {"text": "what now?", "id": id, "from": "joel"}}),
-        "a talk carries its words, an id and who says them, and nothing else"
+        told(&mut page),
+        json!({"id": 1, "acted": {"act": "talk", "address": "SKIFF7", "machine": MACHINE}}),
+        "a talk the daemon steered wasn't told as acted"
     );
-    // The server gives no two acts one millisecond, so each act before
-    // the talk may have put its own a millisecond past the clock's.
-    let minted = id
-        .strip_prefix("talk-")
-        .and_then(|ms| ms.parse::<u128>().ok());
-    assert!(
-        minted.is_some_and(|ms| (before..=after + 7).contains(&ms)),
-        "a talk's id, {id}, isn't talk- and the millisecond the server took it in"
+    ask(&mut page, &talks(2, NOBODY_BY));
+    assert_eq!(
+        told(&mut page),
+        error(2, "node-refused", NOBODY),
+        "a talk the daemon refused wasn't told in the daemon's own words"
+    );
+    let heard = daemon.heard.lock().expect("what the daemon heard");
+    let asked: Vec<&Value> = heard.iter().filter(|one| one["ask"] == "talk").collect();
+    let own = |address: &str| json!({"id": 2, "ask": "talk", "address": address, "text": "what now?", "page": true});
+    assert_eq!(
+        asked,
+        [&own("SKIFF7"), &own(NOBODY_BY)],
+        "a talk is the daemon's own ask: its words, said to be a page's, and nothing \
+         else a page said"
+    );
+    assert_eq!(
+        served.stand_in.steers(),
+        [json!(null); 0],
+        "a talk reached the node as a steer of the server's own, which names no surface"
+    );
+}
+
+#[test]
+fn an_answer_is_asked_of_the_launchers_daemon_and_never_of_the_node() {
+    let (served, mut page) = proven("answers", "acts");
+    let daemon = StandIn::start(&served.folder.join(AGENTS), &[Does::Answers]);
+    let want = "question@2026-12-14T07:02:03.456Z";
+    let answers = |id: u64, address: &str| {
+        json!({"id": id, "ask": "act", "act": "answer", "address": address, "want": want,
+            "raised": 2, "value": "yes", "text": "and more", "from": "machine",
+            "surface": "launcher", "keyed": true, "bid": {"change": "c", "mode": "post"}})
+    };
+    ask(&mut page, &answers(1, "skiff7"));
+    assert_eq!(
+        told(&mut page),
+        json!({"id": 1, "acted": {"act": "answer", "address": "SKIFF7", "machine": MACHINE}}),
+        "a pick the daemon steered wasn't told as acted"
+    );
+    ask(&mut page, &answers(2, UNHEARD));
+    assert_eq!(
+        told(&mut page),
+        json!({"id": 2, "acted": {"act": "answer", "address": UNHEARD, "kept": true}}),
+        "a pick the daemon kept for a session unheard wasn't told as kept"
+    );
+    ask(&mut page, &answers(3, BIDS_BY));
+    assert_eq!(
+        told(&mut page),
+        error(3, "node-refused", BIDS),
+        "a pick the daemon refused wasn't told in the daemon's own words"
+    );
+    let heard = daemon.heard.lock().expect("what the daemon heard");
+    let asked: Vec<&Value> = heard.iter().filter(|one| one["ask"] == "answer").collect();
+    let own = |address: &str| {
+        json!({"id": 2, "ask": "answer", "address": address, "want": want, "raised": 2,
+            "value": "yes"})
+    };
+    assert_eq!(
+        asked,
+        [&own("SKIFF7"), &own(UNHEARD), &own(BIDS_BY)],
+        "an answer is the daemon's own ask: its want, its raising and the pick, and \
+         nothing else a page said"
+    );
+    assert_eq!(
+        served.stand_in.steers(),
+        [json!(null); 0],
+        "an answer reached the node by the server's own hand"
+    );
+    let origin = live_origin(&served);
+    assert_eq!(
+        served.kept(),
+        [
+            format!("act: answer for SKIFF7, asked by a page at {origin}: done on skiff"),
+            format!(
+                "act: answer for WREN, asked by a page at {origin}: kept until its session is heard"
+            ),
+            format!("act: answer for SWIFT, asked by a page at {origin}: node-refused: {BIDS}"),
+        ],
+        "a line is kept of each answer asked"
     );
 }
 

@@ -182,9 +182,12 @@ QtObject {
                 Wheres.heard("", { places: most.slice(1) }).cut,
                 Wheres.heard("", { places: most.concat(most) }).cut],
             [true, 1999, false, true]);
-        Expect.same("a new why keeps the last list and is journalled",
+        Expect.same("a new why keeps the last list and is journalled, quoted as the daemon's",
             Wheres.heard("", { error: { code: "unlisted", message: "no home" } }),
-            { places: null, cut: false, unlisted: "no home", journal: "no home" });
+            { places: null, cut: false, unlisted: "no home", journal: "\"no home\"" });
+        Expect.same("a why holding a quote and a line's end is journalled whole, on one line",
+            Wheres.heard("", { error: { message: "no \"home\"\nhere" } }).journal,
+            "\"no \\\"home\\\"\\nhere\"");
         Expect.same("the same why again isn't journalled again",
             Wheres.heard("no home", { error: { message: "no home" } }).journal, null);
         Expect.same("a refusal giving no why still journals one",

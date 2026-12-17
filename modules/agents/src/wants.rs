@@ -32,6 +32,7 @@ use serde_json::{Value, json};
 
 use crate::acts;
 use crate::address::{asked_by, capitals};
+use crate::by_page;
 use crate::clock;
 use crate::joels::{self, JoelCan};
 use crate::receipts;
@@ -129,7 +130,9 @@ impl Wants {
     /// first, as an answer steered is held to (`answer_by`), though
     /// nothing hears its session: what he bid is his say now, and the
     /// node holds it whoever reads it next. So his answer is kept here
-    /// only once the node says it keeps the bidding.
+    /// only once the node says it keeps the bidding. Words a page
+    /// pressed are kept with the page beside them (`by_page.rs`), so
+    /// they are handed later as a page's and never naming no surface.
     pub fn kept_answer_by(
         &self,
         said: &Value,
@@ -150,8 +153,32 @@ impl Wants {
         drop(held);
         Some(match bid::unkept(bid, node, surface) {
             Some(unkept) => Err(unkept),
-            None => Ok((address, answer)),
+            None => Ok((address, by_page::kept_as(answer, surface))),
         })
+    }
+
+    /// His answer `said` to what a session that is heard asks, as
+    /// [`Self::kept_answer`] gives one to a session unheard: that
+    /// session's address and the `{ want, value | other }` to keep.
+    /// For one the node wouldn't hand its session (unreached.rs),
+    /// which `answer_by` had steered, so it is held to its ask as
+    /// that steer was (`answer_of`); none where it answers nothing
+    /// held so. It bears the raising that steer went with (`raised`),
+    /// where its ask counts one: the keep takes it a turn of the loop
+    /// later, and holds it for that raising alone (kept/unreached.rs).
+    #[must_use]
+    pub fn answer_told(&self, said: &Value, now_ms: u128) -> Option<(String, Value)> {
+        let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let ask = answer_of(said, &held.records, now_ms)?.ok()?;
+        drop(held);
+        let address = ask["address"].as_str()?.to_owned();
+        let mut answer = json!({});
+        for field in ["want", "value", "other", "raised"] {
+            if !ask["steer"][field].is_null() {
+                answer[field] = ask["steer"][field].clone();
+            }
+        }
+        Some((address, answer))
     }
 
     /// His answer to what a session asks while it is unheard, as
@@ -847,9 +874,24 @@ impl PutOff {
             .collect()
     }
 
-    /// Whether what `one` wants of Joel now is put off at `now_ms`.
+    /// Whether what `one` wants of Joel now is put off at `now_ms`, by
+    /// the sum it has or by the one it had (`summed::summed_was`).
     pub fn holds_for(&self, one: Session, now_ms: u128) -> bool {
         self.holds_for_by(one, summed::summed, now_ms)
+            || one
+                .presence()
+                .and_then(|presence| presence.get("wants"))
+                .is_some_and(|wants| {
+                    let was = summed::summed_was(wants);
+                    self.holds_as_it_was(&known(one.address(), wants), was.as_deref(), now_ms)
+                })
+    }
+
+    /// Whether the want `known` is put off at `now_ms` under `was`,
+    /// the sum it had while a look's kind of notice was summed with
+    /// the rest: never an ask that had no other sum than it has.
+    fn holds_as_it_was(&self, known: &str, was: Option<&str>, now_ms: u128) -> bool {
+        was.is_some_and(|was| self.holds(known, was, now_ms))
     }
 
     /// As `holds_for`, the ask's sum made by `sum`, and only where
@@ -965,7 +1007,9 @@ pub(crate) fn written_to(wants: &Value) -> Option<&str> {
 /// it says apart, what led to it among them (`parts`, there only
 /// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
 /// which the shell tells an ask raised anew that is the one he put off
-/// from one that isn't.
+/// from one that isn't; and, for a look that says a kind of notice,
+/// the sum it had while that was summed (`sumWas`,
+/// `summed::summed_was`), which what was kept of it then is under.
 fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Value {
     let Weighed {
         line: said,
@@ -975,7 +1019,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     } = weighed(wants);
     let known = known(address, wants);
     let sum = summed::summed(wants);
-    let held_off = put_off.holds(&known, &sum, now_ms);
+    let was = summed::summed_was(wants);
+    let held_off = put_off.holds(&known, &sum, now_ms)
+        || put_off.holds_as_it_was(&known, was.as_deref(), now_ms);
     let mut record = json!({
         "wants": wants["kind"].as_str().unwrap_or(""),
         "said": said,
@@ -993,6 +1039,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     }
     if let Some(came) = written_to(wants) {
         record["writtenTo"] = json!(came);
+    }
+    if let Some(was) = was {
+        record["sumWas"] = json!(was);
     }
     if let Some(parts) = parts::parts(wants) {
         record["parts"] = parts;

@@ -92,7 +92,7 @@ fn each_turn_counts_its_own_wait_once_it_ends_within_the_day() {
         .to_string(),
     ]
     .join("\n");
-    let walks = turns(&outcomes, "world-walk", NOW);
+    let walks = turns(&outcomes, &WALK_KINDS, NOW);
     assert_eq!(
         sorted(walks.waits),
         vec![4.0, 590.0, 89_000.0],
@@ -100,9 +100,27 @@ fn each_turn_counts_its_own_wait_once_it_ends_within_the_day() {
     );
     assert_eq!(walks.flow, "3 ended in a day", "its flow is what ended");
     assert_eq!(
-        sorted(turns(&outcomes, "build", NOW).waits),
+        sorted(turns(&outcomes, &["build"], NOW).waits),
         vec![50.0, 120.0],
         "builds read apart, an old line by asked to started"
+    );
+}
+
+#[test]
+fn a_walk_recorded_under_either_of_its_words_is_a_walks_turn() {
+    let [written, to_be] = WALK_KINDS;
+    let ended = "2026-11-21T11:01:00Z";
+    let outcomes = [
+        outcome(written, "2026-11-21T11:00:00Z", None, ended, 7),
+        outcome(to_be, "2026-11-21T11:00:00Z", None, ended, 9),
+        outcome("build", "2026-11-21T11:00:00Z", None, ended, 50),
+    ]
+    .join("\n");
+    assert_ne!(written, to_be, "the two words differ");
+    assert_eq!(
+        sorted(turns(&outcomes, &WALK_KINDS, NOW).waits),
+        vec![7.0, 9.0],
+        "a harness that writes the word to be is counted beside one that doesn't"
     );
 }
 

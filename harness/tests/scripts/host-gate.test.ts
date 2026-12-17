@@ -46,12 +46,15 @@ import "../../scripts/host-gate.sh";
 import "../../scripts/host-test-there.sh";
 // Imported only to be named too: what test:host's setup loads from
 // outside tests/setup/, whose own changes rerun everything, so a change
-// to one, or to what one comes to import, runs the case below that
-// holds the gate's list to it.
+// to one, or to what it imports, runs the case below holding the gate to it.
 import "../../host/service/proof.ts";
+import "../host/end-to-end/support/left-behind.ts";
 import "../../lib/core/internal/keyring/secrets.ts";
+import "../../lib/internal/files/errno.ts";
 import "../../lib/internal/process/pid-namespace.ts";
 import "../../lib/internal/process/process-global.ts";
+import "../../lib/internal/reload/launcher-says.ts";
+import "../../lib/internal/room/layout-held.ts";
 import "../support/memory-secret-store.ts";
 
 const run = promisify(execFile);
@@ -586,6 +589,7 @@ describe("host-gate.sh", () => {
 		"tests/setup/pid-namespace.ts",
 		"lib/internal/process/pid-namespace.ts",
 		"lib/internal/process/process-global.ts",
+		"lib/internal/room/layout-held.ts",
 		"tests/support/memory-secret-store.ts",
 		"lib/core/internal/keyring/store.ts",
 		"lib/core/internal/keyring/secret-service-call.mjs",
@@ -1052,10 +1056,13 @@ describe("host-gate.sh", () => {
 		expect(answered.said).toContain("no node here");
 		expect(answered.said).toContain("needs git and node 24.2 or later");
 		expect(answered.said).toContain(`nothing ran test:host at ${sha}`);
+		// The store, the commits a gate named and the lock they are named under.
 		expect(
-			readdirSync(join(on.state, "pi", "agentic-harness.pi", "merge-gate")),
+			readdirSync(
+				join(on.state, "pi", "agentic-harness.pi", "merge-gate"),
+			).sort(),
 			"nothing of the walk left behind",
-		).toEqual(["objects.git"]);
+		).toEqual(["named", "objects.git", "objects.lock"]);
 	});
 
 	it("says so where the walk fails and says nothing", async () => {
@@ -1126,7 +1133,9 @@ describe("host-gate.sh", () => {
 			"touches nothing pi hosts run",
 		);
 		expect(readdirSync(home).sort(), "another gate's walk is left").toEqual([
+			"named",
 			"objects.git",
+			"objects.lock",
 			"walked.running",
 		]);
 	});

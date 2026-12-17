@@ -10,10 +10,13 @@
  * why. When the install left a version is read from the installer's own
  * record of moving off it, never from when version folders were made.
  *
- * Inside that bar, and on a room, where only a start made again moves
- * a seat to the harness its node laid, a carry goes; which harness it
- * ran and which was in its place is read here for it to say
- * (left-behind.ts).
+ * Inside that bar a carry goes; which harness it ran and which was in
+ * its place is read here for it to say (left-behind.ts). On a room,
+ * where only a start made again moves a seat to the harness its node
+ * laid and a store folder has no installer's record, nothing here
+ * places the seat: its own follower does, by when it saw the lay
+ * land, and an ordered carry's ask reaches it
+ * (lib/internal/reload/lacked.ts).
  *
  * Where how far behind a session is can't be read, nothing refuses
  * its carry, and that it couldn't be read is said apart, so a carry
@@ -79,6 +82,25 @@ export function unreadBehind(
 	now: number = Date.now(),
 ): string | undefined {
 	return lagOf(root, now).unread;
+}
+
+/**
+ * When the install `root` is a version of left it for another commit,
+ * as epoch milliseconds: the time the first lay a session on `root`
+ * lacks was laid, which its follower counts a session at rest's hour
+ * from (lib/internal/reload/rest.ts). Its installer's own record of
+ * the move where it kept one, else the time of its `current` link,
+ * which moved no earlier. Nothing where the install still names that
+ * commit, the version at `root` is gone, neither can be read, or
+ * `root` is no version of an install.
+ */
+export function leftForAnotherAt(root: string): number | undefined {
+	const install = installOfVersion(root);
+	const moved = install === undefined ? undefined : movedOff(install, root);
+	if (install === undefined || moved === undefined || moved === "gone") {
+		return undefined;
+	}
+	return leftAt(install, moved.running)?.at;
 }
 
 /** Said after why how far behind a session is couldn't be read. */
