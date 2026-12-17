@@ -304,6 +304,7 @@ export function askInTime(asking: Asking): AskInTime {
 			ask: {
 				title: asking.title,
 				...(asking.guard !== undefined ? { guard: asking.guard } : {}),
+				since: Date.now(),
 			},
 			takeBack: () => takeBack("withdrawn"),
 		};
