@@ -271,3 +271,66 @@ async fn a_session_asks_an_act_with_its_one_word_and_a_word_goes_with_no_command
         "and neither was asked of kestrel"
     );
 }
+
+// A session on a worker machine posts a review through the machine
+// that made its own, so the worker socket takes how many bytes of
+// input follow an act, beside its name, and then the lines that
+// carry them, as the node's own socket does. The count crosses with
+// the act for the machine that declares it to hold to its row, by
+// the machine that made this one or through it. A command asked
+// through this socket is fed nothing still: input is an act's alone
+// here.
+#[tokio::test]
+async fn a_session_feeds_an_act_its_input_and_input_goes_with_no_command() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_made_by_a_persons(dir.path());
+    let kestrel = skiff.asks.running_as("kestrel", Vec::new());
+    for (machine, case) in [
+        ("kestrel", "the machine that made this one"),
+        ("gull", "one asked through it"),
+    ] {
+        let mut fed = act_on(machine);
+        fed["fed"] = json!(8);
+        let mut asking = asks(&skiff, fed);
+        assert_eq!(
+            asking.next().await,
+            Some(json!({"Ok": {"Running": {"machine": machine}}})),
+            "{case}: an act asked with input is asked of its machine as one with none is"
+        );
+        let piece = json!({"Piece": "YSByZXZpZXc="}).to_string();
+        let lines = format!("{piece}\n\"End\"\n");
+        (asking.saying.write_all(lines.as_bytes()).await).expect("its input is said");
+        let asked = asked_of(&kestrel);
+        let Some(crossed) = asked.last() else {
+            panic!("{case}: kestrel is asked the act");
+        };
+        let crossed = serde_json::to_value(crossed).expect("JSON");
+        assert_eq!(
+            (&crossed["act"], &crossed["fed"], &crossed["command"]),
+            (
+                &json!({"name": ACT, "asker": "4UHC5Q"}),
+                &json!({"command": [], "bytes": 8}),
+                &json!([])
+            ),
+            "{case}: the count crosses with the act's name and the session's address, \
+             and no command with it"
+        );
+    }
+    assert_eq!(asked_of(&kestrel).len(), 2, "each was asked once");
+    let beside = json!({"on": "kestrel", "command": ["true"], "fed": 8});
+    assert_eq!(
+        refused(&skiff, beside).await,
+        format!(
+            "this run would be asked through a worker socket, which carries no run's \
+             input, so nothing was asked and nothing started: no call of mycelium's feeds \
+             a run asked through one: {}",
+            acts::TELLS
+        ),
+        "input beside a command is refused, never dropped"
+    );
+    assert_eq!(
+        asked_of(&kestrel).len(),
+        2,
+        "and kestrel was asked nothing more"
+    );
+}
