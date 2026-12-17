@@ -43,14 +43,24 @@ pub const LISTING: &str = "d=\"${XDG_CACHE_HOME:-$HOME/.cache}/changed-checks\";
 /// busiest, so a kept one is never this far back while it runs.
 const LOOKS_BACK: &str = "300";
 
-/// Files whose move on main reaches every check.
+/// Files whose move on main reaches every check. The lists of modules
+/// flake.nix reads from beside it are none of them: until 17 December
+/// they were lines of flake.nix, and a module listed on main sent each
+/// gate after it to evaluating every check until a main past it was
+/// kept. A check reads a list only where what it builds reads that
+/// output, so a list main moved is weighed as any file is, by whether
+/// it sits beside the change's.
 const EVERYWHERE: [&str; 3] = ["flake.nix", "flake.lock", "checks.nix"];
 
 /// Files `merge-net ready` reads line by line, besides each folder's
-/// `checks.nix`, so a change to one stands apart from main's.
-const APART: [&str; 2] = [
+/// `checks.nix`, so a change to one stands apart from main's: the lists
+/// of modules among them, which most changes adding a module touch.
+const APART: [&str; 5] = [
+    "darwin-modules.nix",
     "examples/laptop.nix",
+    "home-modules.nix",
     "modules/quickshell/checks/imports.nix",
+    "nixos-modules.nix",
 ];
 
 /// Whether a move of `file` on main reaches no check of a change that

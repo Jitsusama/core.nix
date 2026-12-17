@@ -342,7 +342,10 @@ fn lock_decided(
 /// which the reading couldn't find, each named for any change.
 fn owning(root: &str, files: &[String]) -> Vec<String> {
     let Some(owning) = owners::in_tree(Path::new(root), files) else {
-        println!("(checks.nix or flake.nix didn't read, so no VM test is named for its files)");
+        println!(
+            "(checks.nix, flake.nix or one of the module lists it reads couldn't be read, so \
+             no VM test is named for its files)"
+        );
         return Vec::new();
     };
     if !owning.unread.is_empty() {

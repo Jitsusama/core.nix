@@ -555,8 +555,8 @@ on main until one is fixed forward or reverted, and each yes said this
 way is kept as a line of `left.jsonl` in the net's state folder.
 
 A few such heads are weighed as they were before that day: one sharing
-`flake.nix` or `flake.lock` with main's moves, or a list each change
-adds to beside another file; one whose change took a path away that
+`flake.nix`, one of the module lists it reads or `flake.lock` with
+main's moves, or a list each change adds to beside another file; one whose change took a path away that
 what main moved still names once git has merged the two
 (`tools/merge-net/src/ready/hangs.rs`; until 2026-12-12, any path taken
 away); one whose own full run at the head failed or still goes; and any
@@ -1004,8 +1004,8 @@ shared, and formatting went red on main.
 `ready` is a command its writer
 runs alone, and its writer merges on its yes: nothing queues a head. A
 head that shares files with what main moved merges on its own pass where
-git merges the two with no conflict; one that shares `flake.nix` or
-`flake.lock` with it has the checks its pass
+git merges the two with no conflict; one that shares `flake.nix`, one of
+the module lists it reads or `flake.lock` with it has the checks its pass
 named built again at the merge, by `ready` itself; where that can't be
 done, or git can't merge the two, it takes main in, and on the head that makes `ready` starts the run
 again itself. Asked with `MERGE_NET_TAKES_MAIN_IN=1` set, `ready` makes

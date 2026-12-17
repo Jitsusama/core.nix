@@ -592,3 +592,39 @@ fn a_call_holding_a_let_or_an_indented_string_or_merged_onto_gives_nothing() {
         );
     }
 }
+
+#[test]
+fn a_module_listed_in_a_file_beside_the_flake_names_the_test_that_imports_it() {
+    // 17 December: each list of modules left flake.nix for a file of its
+    // own, and a reading of flake.nix alone would have named no test for
+    // a module's files.
+    let tree = Tree::new("listed");
+    tree.file(
+        "flake.nix",
+        "nixosModules = import ./nixos-modules.nix {\n  inherit self moduleFrom;\n};\n\
+         checks = import ./checks.nix;",
+    );
+    tree.file(
+        "checks.nix",
+        "vmHostPkgs = pkgs;\nvm-apps-come-first = import ./tests/slices.nix { };",
+    );
+    tree.file(
+        "tests/slices.nix",
+        "{ imports = [ self.nixosModules.slices ]; }",
+    );
+    let changed = words("modules/slices/targets.sh");
+    assert_eq!(
+        in_tree(&tree.0, &changed),
+        None,
+        "a list the flake reads that isn't there was read as listing nothing"
+    );
+    tree.file(
+        "nixos-modules.nix",
+        "{ self, moduleFrom }:\n{\n  slices = moduleFrom ./modules/slices/nixos.nix { };\n}\n",
+    );
+    assert_eq!(
+        in_tree(&tree.0, &changed).map(|owning| owning.tests),
+        Some(words("vm-apps-come-first")),
+        "a module listed beside the flake named no test for its folder"
+    );
+}

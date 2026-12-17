@@ -187,6 +187,21 @@ fn a_change_isnt_checked_where_main_moved_beside_it() {
             None,
             "main moved only what the change doesn't reach"
         );
+        // 17 December: a module listed on main, in a list of its own
+        // file, with the module's folder.
+        assert_eq!(
+            refusal(
+                &[
+                    "home-modules.nix".to_owned(),
+                    "modules/two/home.nix".to_owned()
+                ],
+                &change,
+                forward,
+                &none
+            ),
+            None,
+            "a module main listed, which the change doesn't touch, sent it to its own base"
+        );
     }
 }
 
@@ -216,6 +231,15 @@ fn a_change_is_checked_where_main_moved_its_own_files_as_ready_takes() {
             refusal(&[file.to_owned()], &change, false, &none),
             None,
             "refused over {file}, whose lines ready reads apart"
+        );
+    }
+    // A change listing a module of its own, where main listed another.
+    let listing = ["home-modules.nix", "modules/one/home.nix"].map(str::to_owned);
+    for file in ["home-modules.nix", "nixos-modules.nix"] {
+        assert_eq!(
+            refusal(&[file.to_owned()], &listing, false, &none),
+            None,
+            "refused over {file}, a list of modules ready reads apart"
         );
     }
     assert!(

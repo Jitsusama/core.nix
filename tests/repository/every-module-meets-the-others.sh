@@ -7,11 +7,14 @@
 # It takes the repository and a file of "<system>Modules <name>" lines, one
 # for each output, and counts a module brought when a role, a hardware
 # model, an example or a machine flake.nix builds itself, such as the
-# guide's stick, names it as an output, or a role, a hardware model or
+# guide's stick, names it as an output, there or in one of the lists of
+# modules flake.nix reads from beside it, or a role, a hardware model or
 # another module imports its file by path. Checks and tests don't count,
 # since they build a module alone rather than beside the others, and nor
 # does the module's own folder. It searches from the repository's root,
-# since ripgrep reads a glob holding a slash from where it runs.
+# since ripgrep reads a glob holding a slash from where it runs. A tree
+# without one of the lists, as the made-up one its check plants, is
+# searched for the rest, with nothing said of the one it lacks.
 #
 # A line that ends "apart" names a module handed what differs at every
 # commit, as the commit itself: a machine built here that took it would be
@@ -37,7 +40,8 @@ while read -r system name apart; do
     continue
   fi
   if rg --quiet --glob '*.nix' "$named" roles hardware examples ||
-    rg --quiet "self\\.$named" flake.nix; then
+    rg --quiet --no-messages "self\\.$named" \
+      flake.nix darwin-modules.nix home-modules.nix nixos-modules.nix; then
     continue
   fi
   if rg --quiet --glob '*.nix' --glob '!checks.nix' --glob '!**/checks/**' \
