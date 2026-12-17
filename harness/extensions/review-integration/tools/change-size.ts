@@ -169,7 +169,8 @@ export interface ReadySize {
  * its writer says why first, as a remark on the change that opens
  * with the head's commit: so it is asked once for a head, anybody
  * reading the change reads it, and it goes out as any remark does,
- * under a remark's own holds. Marking ready says nothing itself.
+ * under a remark's own holds. This only reads: the call that marks
+ * it ready gives the why, and `offer-ready.ts` says it.
  *
  * A change whose host keeps no remarks (`kept` left out) or names no
  * head is asked nothing, since a why tied to nothing helps nobody,
@@ -193,7 +194,7 @@ export async function readySize(
 	return {
 		line,
 		opens,
-		asks: `${said}. Say why its tests, comments and documents must outweigh its program so, in one line, as a remark on the change that opens "${opens}" (review_say comment), then mark it ready again; or cut them down first: a row in a standing table over a new test.`,
+		asks: `${said}. Mark it ready again with comment set to one line of why its tests, comments and documents must outweigh its program so (review_offer ready), which is said on the change as a remark opening "${opens}"; or cut them down first: a row in a standing table over a new test.`,
 	};
 }
 
@@ -209,7 +210,8 @@ export interface DraftSize {
  * A draft's size as it goes up, and what marking it ready will ask of
  * it, by the judge ready uses ({@link readySize}): five refusals in
  * three sessions in a day on one machine were ready asking for a
- * remark nothing had said was wanted. The change is up by now, so a
+ * why nothing had said was wanted. It names no head, since the head
+ * moves before ready and ready fills it in. The change is up by now, so a
  * head or remarks its host can't read leave its size said and nothing
  * asked, rather than failing a proposal that went through.
  */
@@ -228,7 +230,8 @@ export async function draftSize(
 	if (sized.opens === undefined) return { line: sized.line };
 	return {
 		line: sized.line,
-		ahead: `Marking it ready is refused at this size until a remark on the change (review_say comment) opens "${sized.opens}" and says in one line why its tests, comments and documents need to outweigh its program; or cut them down first. The commit named is its head now, and a later head wants the remark at its own.`,
+		ahead:
+			"Marking it ready at this size asks why: give comment on that call (review_offer ready), one line of why its tests, comments and documents need to outweigh its program, which is said on the change as a remark at its head then; or cut them down first.",
 	};
 }
 
