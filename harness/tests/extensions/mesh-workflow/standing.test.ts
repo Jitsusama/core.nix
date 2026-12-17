@@ -62,7 +62,8 @@ async function startSession(): Promise<Map<string, Tool>> {
 		registerEntryRenderer: () => {},
 		registerMessageRenderer: () => {},
 		registerCommand: () => {},
-		events: { on: () => {}, emit: () => {} },
+		// As pi's bus: what `on` returns takes the listener off again.
+		events: { on: () => () => {}, emit: () => {} },
 	};
 	// No machine's owners file, and no runtime folder of a node, which on a
 	// Mac would otherwise be the account's own: the test reads none.

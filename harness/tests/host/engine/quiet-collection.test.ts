@@ -6,11 +6,16 @@
  * something stirs; one anyway once due CEILING_MS with work running;
  * none, said once, where V8 exposes no gc or its gc throws; none, said,
  * where the heap has grown so that the pause the last collections foretell
- * would hold the loop over a second. Fake timers stand in for the clock;
- * the last cases run V8's own collection and read this process's Pss.
+ * would hold the loop over a second. A host of one conversation also
+ * collects beside its build once the heap passes what a build may use,
+ * and again only once it has doubled what that left. Fake timers stand in
+ * for the clock; the last cases run V8's own collection and read this
+ * process's Pss.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	BUILD_HEAP_BYTES,
+	BUILD_LOOK_MS,
 	CEILING_MS,
 	lastResortCollect,
 	PACE_KEPT_MS,
@@ -304,7 +309,7 @@ describe("the host's collection once quiet", () => {
 				if (reads % 3 === 2) now += pauses.shift() ?? 0;
 				return now;
 			},
-			forgetsPaces,
+			oneConversation: forgetsPaces,
 		});
 		const next = () => {
 			quiet.stirred();
@@ -460,6 +465,155 @@ describe("the host's collection once quiet", () => {
 		quiet.stirred();
 		quiet.stop();
 		vi.advanceTimersByTime(SPACING_MS);
+		expect(collect).not.toHaveBeenCalled();
+	});
+});
+
+describe("a collection beside a build", () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/**
+	 * A host whose heap uses `used()` before a collection and `left()`
+	 * after one, with `builds()` builds running; a child's, of one
+	 * conversation, unless `oneConversation` says otherwise.
+	 */
+	function building(
+		used: () => number,
+		left: () => number,
+		builds: () => number,
+		oneConversation = true,
+	) {
+		let collections = 0;
+		let reads = 0;
+		const collect = vi.fn(() => {
+			collections += 1;
+			reads = 0;
+		});
+		const said: string[] = [];
+		let now = 0;
+		const quiet = quietCollection({
+			reading: () => ({ tools: 0, jobs: 0, waiting: 0, builds: builds() }),
+			collect,
+			weigh: () => undefined,
+			// The first read after a collection says what it left.
+			heap: () => {
+				reads += 1;
+				const uses = collections > 0 && reads === 1 ? left() : used();
+				return {
+					used: uses,
+					total: uses,
+					external: 0,
+					arrayBuffers: 0,
+					spaces: [],
+				};
+			},
+			code: () => ({ compiled: MB, bytecode: MB, source: MB }),
+			report: (one) => said.push(one),
+			// A second a GB, slow enough that a pace kept from it would rule.
+			clock: () => {
+				now += 500;
+				return now;
+			},
+			oneConversation,
+		});
+		return { collect, said, quiet };
+	}
+
+	it("collects once the build's heap passes what a build may use, saying so, and none while it stays under", () => {
+		let used = BUILD_HEAP_BYTES;
+		const { collect, said, quiet } = building(
+			() => used,
+			() => 150 * MB,
+			() => 1,
+		);
+		quiet.building();
+		vi.advanceTimersByTime(BUILD_LOOK_MS * 30);
+		expect(collect, "at what a build may use").not.toHaveBeenCalled();
+		used = 1000 * MB;
+		vi.advanceTimersByTime(BUILD_LOOK_MS);
+		expect(collect).toHaveBeenCalledTimes(1);
+		expect(said).toEqual([
+			"Collected beside a build in 1000 ms, Pss unread, heap 1000 of 1000 MB to 150 of 150 MB (), outside it 0 MB to 0 MB, of which array buffers 0 MB to 0 MB, code and metadata 1 MB, bytecode 1 MB, external script source 1 MB, read in 500 ms, its heap past the 900 MB a build may use, with 1 builds running",
+		]);
+	});
+
+	it("collects again only once the heap has doubled what the last one left", () => {
+		let used = 1000 * MB;
+		const { collect, quiet } = building(
+			() => used,
+			() => 600 * MB,
+			() => 1,
+		);
+		quiet.building();
+		vi.advanceTimersByTime(BUILD_LOOK_MS);
+		expect(collect).toHaveBeenCalledTimes(1);
+		used = 1200 * MB;
+		vi.advanceTimersByTime(BUILD_LOOK_MS * 10);
+		expect(collect, "at twice what it left").toHaveBeenCalledTimes(1);
+		used = 1201 * MB;
+		vi.advanceTimersByTime(BUILD_LOOK_MS);
+		expect(collect).toHaveBeenCalledTimes(2);
+	});
+
+	it("looks no more once no build runs, and leaves the quiet collection its due and no pace", () => {
+		let builds = 1;
+		let used = 1000 * MB;
+		const { collect, said, quiet } = building(
+			() => used,
+			() => 150 * MB,
+			() => builds,
+		);
+		quiet.building();
+		vi.advanceTimersByTime(BUILD_LOOK_MS);
+		expect(collect).toHaveBeenCalledTimes(1);
+		builds = 0;
+		// At the second a GB the build's collection took, this would hold the loop 1.1 s.
+		used = 1100 * MB;
+		vi.advanceTimersByTime(BUILD_LOOK_MS);
+		expect(collect, "with no build running").toHaveBeenCalledTimes(1);
+		expect(vi.getTimerCount(), "the look at the build's heap").toBe(0);
+		quiet.stirred();
+		vi.advanceTimersByTime(SETTLE_MS);
+		expect(
+			collect,
+			"the quiet one, as soon as it settles",
+		).toHaveBeenCalledTimes(2);
+		expect(said[1]).toMatch(/^Collected while quiet in 1000 ms/);
+	});
+
+	it("leaves a build alone in a host of many conversations, and one that began no build", () => {
+		const shared = building(
+			() => 3000 * MB,
+			() => 150 * MB,
+			() => 4,
+			false,
+		);
+		shared.quiet.building();
+		const idle = building(
+			() => 3000 * MB,
+			() => 150 * MB,
+			() => 0,
+		);
+		vi.advanceTimersByTime(BUILD_LOOK_MS * 30);
+		expect(shared.collect).not.toHaveBeenCalled();
+		expect(idle.collect).not.toHaveBeenCalled();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("stops looking at a stop", () => {
+		const { collect, quiet } = building(
+			() => 1000 * MB,
+			() => 150 * MB,
+			() => 1,
+		);
+		quiet.building();
+		quiet.stop();
+		vi.advanceTimersByTime(BUILD_LOOK_MS * 30);
 		expect(collect).not.toHaveBeenCalled();
 	});
 });

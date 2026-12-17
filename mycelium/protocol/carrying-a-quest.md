@@ -639,9 +639,34 @@ or while its handover here names a secret. The node judges each told
 carry again every minute by what it keeps then, so a quest the teller
 is given after is given then. Its log says each gift, and how it is
 taken back, and once each thing that withholds one. A made machine
-gone before the one that made it hears it tells nothing, and one
-tells of a carry for a day: where the machine that made it hears
-nothing of it for longer, the carry gives nothing.
+gone before the one that made it hears it tells nothing. One tells
+every link of a carry for a day, and the machine that made it for
+as long as that machine has yet to hear it: a carry that left it
+for a machine beside it, its session left and nothing refused, its
+node lays apart as owed that machine once the carry's day ends
+(`carries-owed-home.jsonl` in mycelium's own state, a told carry a
+line, open to its account alone), and its end tells that machine
+of it over each link to it, after the day's. The node reads the
+carry as heard once the link it was told over has stood three
+minutes past the telling, keeps that beside the carry's line in
+its record (`{"heard": "<session>:<at>", "said"}`), and it is
+told for a day more: a clock ends the telling only of a carry that
+was heard. Heard is the
+teller's own judgement, by what its end kept of the telling
+(`carries-told-home.jsonl` beside it, `{"told": "<session>:<at>",
+"link", "at"}` a line, the two times in milliseconds) and its
+marks of that link, since no frame answers a telling: a machine
+that keeps nothing of what it is told, as a node from before this
+does and one that doesn't keep the teller as a machine it made,
+reads as having heard. Of the carries a machine made to a machine
+beside it and owes so, the newest 64 are looked at, their sessions
+left or not, so the looks a minute at their handovers stay
+bounded and what is told at once stays under a third of what a
+machine may tell; an older one gives nothing. A trim of the record
+(below) lets go of one ordered over a week back that is neither
+its session's newest carry nor its newest from this machine, heard
+or not. A machine that keeps no record of one that made it owes
+nothing.
 
 A made machine tells so too of a quest a sprout of its gave a made
 machine beside it on its own word, for a lane begun there (A Shared

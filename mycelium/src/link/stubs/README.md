@@ -26,4 +26,9 @@ What `../stubs.rs` keeps apart from itself for its length:
   another's, and for a while after it passes that. A link just
   opened is told no stub until its far end says what it links,
   or says anything else where that word goes, behind its Have.
+- `stands.rs`: how long a stub told of a session stands once its
+  machine is out of reach, and what a worker tells the machine that
+  made it nothing of for as long: a machine that maker said its own
+  links reach, and says so no longer, whose sessions the maker may
+  still hold itself.
 - `tests/`: modules of its tests kept apart.

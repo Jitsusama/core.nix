@@ -627,7 +627,7 @@ function isNamed(value: unknown): value is string {
 /**
  * Whether a declared agent command starts pi itself, by its bare name or
  * by a path to it, as the desktop names its windowed pi so its node never
- * resolves a bare `pi` to tec's (4 December), and not another agent in
+ * resolves a bare `pi` to another's (4 December), and not another agent in
  * pi's place, such as pi-claude. Only its program is read, so a word
  * after it, as `pi-claude --home /srv/pi`, is never taken for pi.
  */

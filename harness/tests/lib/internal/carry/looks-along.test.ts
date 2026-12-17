@@ -409,6 +409,27 @@ describe("a carried session's standing looks, where it lands", () => {
 		).toEqual([`${kept.id} waiting`]);
 	});
 
+	it("keep what a press on a choice bids, and pass over a look whose bid is not one", async () => {
+		const { there, here } = folders();
+		const change = "https://harbour.example/wren/oars/pull/12";
+		const bidding = (look: ReturnType<typeof pointed>, mode: string) => ({
+			...look,
+			choices: look.choices?.map((choice) => ({
+				...choice,
+				bid: { change, mode },
+			})),
+		});
+		const kept = bidding(pointed(there, 1), "post");
+		const { from } = await carriedLooking([
+			bidding(pointed(there, 2), "show"),
+			kept,
+		]);
+
+		await arriveKeeping(from, here);
+
+		expect(looksIn(here).map((look) => look.choices)).toEqual([kept.choices]);
+	});
+
 	it("keep of each only what a look is made of, its quest and its cell its own", async () => {
 		const { there, here } = folders();
 		const mine = pointed(there, 1);

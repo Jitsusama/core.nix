@@ -2833,7 +2833,12 @@ name.
   that fails after a pass of any length keeps the fill, as a row
   that never failed does, and steps that fail for two hours drop
   it. Where a beat read between two of a step's failures the row
-  is dated from the later, and what the step set aside with it.
+  is dated from the later, and what the step set aside with it
+  where that beat still said the fill: one it dropped as too old
+  stays dropped. So a disk the beats go on reading through steps
+  that fail says its fill for as long as they do, as it does
+  through a pass, though the fill is as old as the last step to
+  read.
   A step sets them aside as of the
   measure that read the room it holds, so a pass on another disk,
   which keeps the next step hours away, leaves the beats that
@@ -3201,7 +3206,20 @@ name.
   open, and unmeasured still only
   where its last measure failed, a step's or a beat's, whichever
   came last: a beat's read is known by the row the beats keep,
-  where none failed since the last write. A pass is
+  where none failed since the last write. That row is the word of
+  a place, as the beats' record of what they missed is, so a
+  read either says is heeded only while the disk still answers
+  there: a disk that failed and was unmounted goes as unmeasured
+  still, whatever a beat read of the folder left behind. The
+  place is asked as the disk goes, through the one door and only
+  where a failure is open, and one that won't answer isn't known
+  to hold the disk. Known and left: a disk the beats truly read
+  after its step failed, unmounted before the watch that finds
+  it gone, goes as unmeasured still too, since the row can't
+  tell a read of the disk from one of the folder left. After a
+  step's own failure only a read that row says is newer, since a
+  step that fails short of its write leaves the beats' record
+  holding a read from before it. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats

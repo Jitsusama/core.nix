@@ -68,6 +68,11 @@ in its own `tests`, under `tests/`, and:
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
   it moved.
+- `kept_beside.rs`: what a worker beside this one said it holds
+  before this machine took it from that worker, kept on their link
+  for the mark made after. Its handover's files and its record's,
+  at most 10,000 of each across its quests, none asked for or
+  written until the mark stands.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
 - `known_there.rs`: the quests a worker names as shared, judged as
@@ -112,6 +117,10 @@ in its own `tests`, under `tests/`, and:
   asks nothing of the disk and says nothing; a whole look comes
   a minute after the last all the same, and says in the log
   once a link what a rest would have kept back.
+- `scratch_swept.rs`: an ended quest's scratch on this machine,
+  taken away by this node's own hand and then, where the machine's
+  sessions run as another account, by that account at the node's
+  asking.
 - `session_sent.rs`: what a worker given a session on a quest is
   sent of the quest's attachments: each whole, as one given them
   whole is.
