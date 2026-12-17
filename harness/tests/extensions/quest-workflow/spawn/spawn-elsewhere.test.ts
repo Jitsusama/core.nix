@@ -429,7 +429,7 @@ describe("a spawn on another machine", () => {
 		const outcome = await spawnHeld(spawnOn("kestrel", kitty), start, share);
 		expect(commands, "the session was started anyway").toHaveLength(1);
 		expect(outcome.ok && outcome.message).toContain(
-			"Its quest wasn't shared there, mycelium saying why between two marks drawn after its words were read ([mark m1] no link reaches it [mark m1]), so it starts without the quest's record",
+			"Its hypha wasn't shared there, mycelium saying why between two marks drawn after its words were read ([mark m1] no link reaches it [mark m1]), so it starts without the hypha's record",
 		);
 	});
 
@@ -448,11 +448,11 @@ describe("a spawn on another machine", () => {
 		);
 
 		expect(whole.ok && whole.message).toContain(
-			` As its quest was shared there, mycelium said, between two marks drawn after its words were read: [mark m1] ${said} [mark m1]`,
+			` As its hypha was shared there, mycelium said, between two marks drawn after its words were read: [mark m1] ${said} [mark m1]`,
 		);
 		expect(toRead.ok && toRead.message).toContain("to read only");
 		expect(toRead.ok && toRead.message).toContain(
-			` As its quest was shared there, mycelium said, between two marks drawn after its words were read: [mark m1] ${said} [mark m1]`,
+			` As its hypha was shared there, mycelium said, between two marks drawn after its words were read: [mark m1] ${said} [mark m1]`,
 		);
 	});
 
@@ -475,13 +475,13 @@ describe("a spawn on another machine", () => {
 		);
 		// True whatever came of the share and the start after it.
 		const noted =
-			"A spawn onto kestrel asked mycelium to share this quest there, which lifted the taking back of it from kestrel made at 2026-12-07T06:00:00Z: kestrel is served it again.";
+			"A spawn onto kestrel asked mycelium to share this hypha there, which lifted the taking back of it from kestrel made at 2026-12-07T06:00:00Z: kestrel is served it again.";
 		const told =
 			" Sharing it lifted the taking back of QEST-20261013-4UHC5Q from kestrel made at 2026-12-07T06:00:00Z, so kestrel is served it again.";
 
 		expect(started.ok && started.message).toContain(told);
 		expect(unshared.ok && unshared.message).toContain(
-			"Its quest wasn't shared there, mycelium saying why between two marks drawn after its words were read ([mark m1] no link reaches it [mark m1]), so it starts without the quest's record",
+			"Its hypha wasn't shared there, mycelium saying why between two marks drawn after its words were read ([mark m1] no link reaches it [mark m1]), so it starts without the hypha's record",
 		);
 		expect(unshared.ok && unshared.message).toContain(told);
 		expect(journal, "once for each share that lifted it").toEqual([
@@ -509,13 +509,13 @@ describe("a spawn on another machine", () => {
 			" Sharing it lifted the taking back of QEST-20261013-4UHC5Q from kestrel made at a time the share's line didn't give, so kestrel is served it again.",
 		);
 		expect(journal).toEqual([
-			"A spawn onto kestrel asked mycelium to share this quest there, which lifted the taking back of it from kestrel made at a time the share's line didn't give: kestrel is served it again.",
+			"A spawn onto kestrel asked mycelium to share this hypha there, which lifted the taking back of it from kestrel made at a time the share's line didn't give: kestrel is served it again.",
 		]);
 	});
 
 	it("still starts, and says the lift and that the journal doesn't hold it, where the journal can't be written", async () => {
 		const unwritten =
-			"so kestrel is served it again. That could not be written in the quest's journal, so it is said here alone.";
+			"so kestrel is served it again. That could not be written in the hypha's journal, so it is said here alone.";
 		const threw = await spawnHeld(
 			{
 				...spawnOn("kestrel", fakeDriver("kitty")),
@@ -566,7 +566,7 @@ describe("a spawn on another machine", () => {
 		);
 
 		expect(outcome.ok && outcome.message).toContain(
-			` As its quest was shared there, mycelium said, between two marks drawn after its words were read: [mark m1m2] ${said} [mark m1m2]`,
+			` As its hypha was shared there, mycelium said, between two marks drawn after its words were read: [mark m1m2] ${said} [mark m1m2]`,
 		);
 	});
 
@@ -604,7 +604,7 @@ describe("a spawn on another machine", () => {
 		);
 
 		expect(outcome.ok && outcome.message).toContain(
-			"made at a time the share's line didn't give, so kestrel is served it again. As its quest was shared there, mycelium said, between two marks drawn after its words were read: [mark m1] mycelium: QEST-1 was taken back from tern here at 06:00Z, and that holds no longer. [mark m1]",
+			"made at a time the share's line didn't give, so kestrel is served it again. As its hypha was shared there, mycelium said, between two marks drawn after its words were read: [mark m1] mycelium: QEST-1 was taken back from tern here at 06:00Z, and that holds no longer. [mark m1]",
 		);
 	});
 
@@ -648,7 +648,7 @@ describe("a spawn on another machine", () => {
 		);
 
 		expect(outcome.ok && outcome.message).toContain(
-			` As its quest was shared there, mycelium said, between two marks drawn after its words were read: [mark m1] ${said} [mark m1]`,
+			` As its hypha was shared there, mycelium said, between two marks drawn after its words were read: [mark m1] ${said} [mark m1]`,
 		);
 		expect(journal, "nothing was lifted, so nothing is noted").toEqual([]);
 	});

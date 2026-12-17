@@ -63,14 +63,14 @@ import {
 import { FROM_PERSON } from "../../../lib/mesh/address.ts";
 import type { StandingContextWording } from "../../../lib/prompt/index.ts";
 
-const LABEL = "[Quest mission]";
+const LABEL = "[Hypha mission]";
 
 /** How the mission reads in the prompt and when it changes. */
 export const MISSION_TOLD: StandingContextWording = {
 	customType: "quest-mission",
 	inPrompt: (text) => `\n\n${LABEL} ${text}`,
 	changed: (text) =>
-		`${LABEL} Now: ${text ?? "None to work to: no quest is loaded, or the one loaded is over."} This supersedes the quest mission given earlier.`,
+		`${LABEL} Now: ${text ?? "None to work to: this session extends no hypha, or the one loaded is over."} This supersedes the hypha mission given earlier.`,
 };
 
 /** The quest a session has loaded, as far as its mission's telling reads it. */
@@ -125,7 +125,7 @@ function stampAt(path: string): string {
 const OVER: ReadonlySet<string> = new Set(["concluded", "retired"]);
 
 /** How one is stated, and by whom, said where the quest states none. */
-const HOW = `Where this quest's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.`;
+const HOW = `Where this hypha's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.`;
 
 const ANEW = "state it anew with `hypha mission`";
 
@@ -150,7 +150,7 @@ const TAKEN = {
 	cell: (asker: string) =>
 		`Stated by its cell. Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then ${ANEW}, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`,
 	starter: () =>
-		`Stated by a session that was not on the quest, so weigh it as that session's ask: work to it where it is what this quest was started for, and where it is not ${ANEW}.`,
+		`Stated by a session that was not on the hypha, so weigh it as that session's ask: work to it where it is what this hypha was started for, and where it is not ${ANEW}.`,
 } as const;
 
 const ONE_SENTENCE = `one sentence of at most ${MISSION_MOST_BYTES} bytes`;

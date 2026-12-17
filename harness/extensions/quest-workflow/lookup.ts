@@ -749,7 +749,7 @@ export function treeAll(index: QuestIndex): TreeNode[] {
 		...top,
 		{
 			id: "(orphans)",
-			title: "Quests whose parent is missing from the index",
+			title: "Hyphae whose leading hypha is missing from the index",
 			kind: "quest",
 			status: "active",
 			priority: "someday",

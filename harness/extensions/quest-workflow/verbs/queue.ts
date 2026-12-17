@@ -30,14 +30,14 @@ export function queueOrder(
 	const verb = first ? "queue-first" : "queue-normal";
 	if (!params.id?.trim()) {
 		return refuse(
-			`Pass the quest as \`id\`: ${verb} always names the quest whose work it moves.`,
+			`Pass the hypha as \`id\`: ${verb} always names the hypha whose work it moves.`,
 		);
 	}
 	const target = addressOf(state, params.id, { focused: false });
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; the queue orders a quest's work, so name ${target.questId}.`,
+			`${target.documentId} is a document; the queue orders a hypha's work, so name ${target.questId}.`,
 		);
 	}
 	let changed = false;

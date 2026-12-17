@@ -105,7 +105,7 @@ export async function keepLayoutFaults(
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
 		say([
-			`quest-workflow: the quest layout record ${JSON.stringify(file)} couldn't be written: ${JSON.stringify(reason)}`,
+			`quest-workflow: the hypha layout record ${JSON.stringify(file)} couldn't be written: ${JSON.stringify(reason)}`,
 			...faults.map(faultLine),
 		]);
 		return [];
@@ -229,7 +229,7 @@ function faultKey(fault: DiscoveryError): string {
  * reads a line opening `<N>` as written at level N.
  */
 function faultLine(fault: DiscoveryError): string {
-	return `quest-workflow: a quest layout fault at ${JSON.stringify(fault.path)}: ${JSON.stringify(fault.message)}`;
+	return `quest-workflow: a hypha layout fault at ${JSON.stringify(fault.path)}: ${JSON.stringify(fault.message)}`;
 }
 
 /** Say `lines` in the system's journal at warning, in one write. */

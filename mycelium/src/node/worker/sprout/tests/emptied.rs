@@ -352,3 +352,28 @@ async fn a_lane_on_a_worker_that_costs_nothing_is_sent_nowhere_while_it_is_empti
     );
     assert!(!given.exists(), "and nothing is started on skiff");
 }
+
+// A lane that asks for the strict fence begins on no machine beside
+// either, so while its own machine is emptied it has nowhere to
+// begin, and is told that and why, not that it sprouts below itself.
+#[tokio::test]
+async fn a_lane_that_asks_for_the_strict_fence_on_a_machine_being_emptied_is_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, given, _) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    marked(&skiff, true, Effect::Never);
+    let asked = json!({"words": ["plan the trip"], "folder": "none", "fence": "strict"});
+    let refused = sprouts(&skiff, asked)
+        .await
+        .expect_err("a lane asked strict begins nowhere while skiff is emptied");
+    assert!(
+        refused.starts_with("its sprout asks for the strict fence, so its lane would be strict")
+            && refused.ends_with("ask again once 5e551011's session has moved"),
+        "it says what it asked and to ask again once the session has moved: {refused}"
+    );
+    assert!(
+        tern.lock().expect("what tern was asked").is_empty(),
+        "tern is asked nothing"
+    );
+    assert!(!given.exists(), "and nothing is started on skiff");
+}

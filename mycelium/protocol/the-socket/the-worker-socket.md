@@ -2005,7 +2005,7 @@ says anything more.
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
 "needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "behind"?,
-"unattended"?}}`, a
+"unattended"?, "fence"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -2087,9 +2087,26 @@ refused by the command itself. It may say `"unattended": true`, that
 nobody attends its lane: the lane's start says so, on the terms of
 a sprout at the node's own socket (`"Sprout"`), and `mycelium
 sprout --unattended` says the key to whichever socket it asks, and
-only where its asker said it. It may say `typed`, what the person typed
-to its session that
-the lane comes of, as a start's `asked` carries it (`"Start"`): that
+only where its asker said it. It may say `"fence": "strict"`, that
+its lane is declared strict whatever fence its asker's hold was
+started in: the word only tightens, so the lane begins where a
+strict hold's lane does or nowhere, and one that names a machine
+beside, or that placement would send to one, is held to this machine
+as a strict hold's is. Any other fence said is refused before its
+asker's hold is read, `MACHINE starts a sprout in the strict fence
+or in its asker's, never a looser one, so nothing was started: ask
+again with --fence strict or without the option`.
+A node from before the key refuses the ask that says it, as it does
+any key it doesn't know, and begins nothing, and the command asks
+nothing in its stead. `mycelium sprout --fence strict` says the key
+to this socket alone. A known wrong: the node's own socket takes no
+fence for a sprout, which is not built, so a session on a person's
+machine can't sprout a strict lane where a worker's can, and the
+command refuses the option there, `this build's node takes --fence
+only from a worker's session, so nothing was started: ask again
+without it, or from a worker's session`. It may say `typed`, what the
+person typed to its session that the lane comes of, as a start's
+`asked` carries it (`"Start"`): that
 session's word alone, which the node keeps beside its own reading of
 the asking hold and judges nothing by. One that isn't its shape is
 read as none and the lane starts all the same, never refused for it

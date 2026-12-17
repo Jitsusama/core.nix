@@ -1068,8 +1068,18 @@ The lines are:
    once every 10 seconds; and when only what none
    reads changes (its `at`, its `owner`, and of its `usage` all but
    what the launcher's lists show), at most once every 60 seconds, so
-   a far `at` lags by about a minute at most. To a worker such a
-   change goes at most once every 10 minutes, so there a far `at`
+   a far `at` lags by about a minute at most. So goes, to an end
+   that is no worker, what a held session's `step`, `stepDetail`,
+   `strip`, `footer`, `code` and `usage` say while its holder counts
+   no terminal joined to it (`joinedAs`, below), but for when the
+   last turn of one not at work ended, and with them the model
+   calls its `load` counts this hour (`now.calls` and
+   `now.forOthers`), never what that says it was handed: nobody
+   shows it, and a terminal that joins moves its holder's count,
+   which goes at once with all that was held back, while a holder
+   that says no count slows nothing. To a worker a change of only
+   what none reads goes at most once every 10 minutes, so there a
+   far `at`
    lags by about ten minutes at most, and a worker's node reads one
    older by that wherever it reads one. By it that node reads which
    names a session out of reach has left, which the lag may make
@@ -1265,7 +1275,9 @@ The lines are:
    comes with no `held`, so it is a node's word and never the
    session's, though the word of an end older than the field, which
    drops none, is its session's own; it is drawn and nothing is
-   weighed by it. A patch says a change to it as any field's, an end
+   weighed by it, though the end that writes it paces by the count
+   it read (the frame's pace, above). A patch says a change to it
+   as any field's, an end
    older than it keeps the field and reads nothing of it, and a stub
    of a session living elsewhere, which names no `held`, says none;
    a session cut for its reader with its `held` named says it still.

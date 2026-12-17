@@ -234,7 +234,7 @@ function unkeptSaid(session: string, machine: string, of: Keeping): string {
 			: []),
 		...(rest > 0 && failed === undefined
 			? [
-					`${rest} ${rest === 1 ? "reads" : "read"} as no item of the quest it arrived for.`,
+					`${rest} ${rest === 1 ? "reads" : "read"} as no item of the hypha it arrived for.`,
 				]
 			: []),
 		...(rest > 0

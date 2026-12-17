@@ -36,7 +36,7 @@ export type EndTarget =
  * conversation's to end.
  */
 export const OWN_END_OTHERWISE =
-	"its window or its holder ends it, or it ends itself once its hypha is concluded or retired, and, its hypha left open and what it holds put to its web first, a pi of its own that a hold runs ends by `mycelium holds self end`";
+	"its window or its holder ends it, or it ends itself once its hypha is autolysed or regressed, and, its hypha left open and what it holds put to its web first, a pi of its own that a hold runs ends by `mycelium holds self end`";
 
 /**
  * The conversation the session running as `self`, by `address`, may

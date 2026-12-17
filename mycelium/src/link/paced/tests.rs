@@ -6,6 +6,7 @@
 
 use serde_json::json;
 
+use super::ReadAs::{Whole, Worker};
 use super::*;
 
 #[test]
@@ -31,8 +32,8 @@ fn ticking_fields_read_as_nothing_moved() {
         "usage": {"turns": {"today": 4}},
     });
 
-    assert_eq!(read(&before, false), read(&ticked, false));
-    assert_ne!(read(&before, false), read(&turned, false));
+    assert_eq!(read(&before, Whole), read(&ticked, Whole));
+    assert_ne!(read(&before, Whole), read(&turned, Whole));
 
     // As a worker reads: what a step, a strip and the usage of a
     // session at work say is nothing moved; that it waits or not,
@@ -63,8 +64,8 @@ fn ticking_fields_read_as_nothing_moved() {
     let none = working("a", json!([]), "18:00:00");
     let unsaid = json!({"session": "16V6F4", "busy": true});
     let stepping = json!({"session": "16V6F4", "busy": true, "step": "a"});
-    assert_eq!(read(&one, true), read(&two, true));
-    assert_ne!(read(&one, false), read(&two, false));
+    assert_eq!(read(&one, Worker), read(&two, Worker));
+    assert_ne!(read(&one, Whole), read(&two, Whole));
     // Council 000118 (F21 and F34), 8 December 2026: an install
     // landing moves what every session of a machine says of the
     // code it runs, twice, and a stub says it now. Nothing on a
@@ -72,33 +73,33 @@ fn ticking_fields_read_as_nothing_moved() {
     // it is unread there as a step is: said or not is read.
     let running = |runs: &str| json!({"session": "16V6F4", "code": {"runs": runs}});
     assert_eq!(
-        read(&running("0a1b2c3"), true),
-        read(&running("4d5e6f7"), true)
+        read(&running("0a1b2c3"), Worker),
+        read(&running("4d5e6f7"), Worker)
     );
     assert_ne!(
-        read(&running("0a1b2c3"), false),
-        read(&running("4d5e6f7"), false)
+        read(&running("0a1b2c3"), Whole),
+        read(&running("4d5e6f7"), Whole)
     );
-    assert_ne!(read(&running("0a1b2c3"), true), read(&unsaid, true));
-    assert_ne!(read(&one, true), read(&none, true));
-    assert_ne!(read(&unsaid, true), read(&stepping, true));
+    assert_ne!(read(&running("0a1b2c3"), Worker), read(&unsaid, Worker));
+    assert_ne!(read(&one, Worker), read(&none, Worker));
+    assert_ne!(read(&unsaid, Worker), read(&stepping, Worker));
     assert_eq!(
-        read(&idle("18:00:00", 3), true),
-        read(&idle("18:00:00", 9), true)
+        read(&idle("18:00:00", 3), Worker),
+        read(&idle("18:00:00", 9), Worker)
     );
     assert_ne!(
-        read(&idle("18:00:00", 3), true),
-        read(&idle("18:00:09", 3), true)
+        read(&idle("18:00:00", 3), Worker),
+        read(&idle("18:00:09", 3), Worker)
     );
     assert_eq!(
-        read(&by_state("18:00:00"), true),
-        read(&by_state("18:00:09"), true)
+        read(&by_state("18:00:00"), Worker),
+        read(&by_state("18:00:09"), Worker)
     );
     assert_ne!(
-        read(&silent("18:00:00"), true),
-        read(&silent("18:00:09"), true)
+        read(&silent("18:00:00"), Worker),
+        read(&silent("18:00:09"), Worker)
     );
-    assert_ne!(read(&paused(false), true), read(&paused(true), true));
+    assert_ne!(read(&paused(false), Worker), read(&paused(true), Worker));
 }
 
 #[test]
@@ -112,9 +113,9 @@ fn a_footer_that_ticks_is_nothing_moved_to_a_worker() {
                "left": [], "right": [{"text": meter, "rank": 10}]}})
     };
     let unsaid = json!({"session": "16V6F4", "busy": true});
-    assert_eq!(read(&saying("12%"), true), read(&saying("13%"), true));
-    assert_ne!(read(&saying("12%"), false), read(&saying("13%"), false));
-    assert_ne!(read(&saying("12%"), true), read(&unsaid, true));
+    assert_eq!(read(&saying("12%"), Worker), read(&saying("13%"), Worker));
+    assert_ne!(read(&saying("12%"), Whole), read(&saying("13%"), Whole));
+    assert_ne!(read(&saying("12%"), Worker), read(&unsaid, Worker));
 }
 
 #[test]
@@ -139,7 +140,7 @@ fn a_change_goes_as_what_a_far_end_reads_of_it_moved() {
     // judged.
     let mut pacing = Pacing::default();
     let mut said = |body: &Arc<Value>, leases: Vec<Value>| {
-        let read = pacing.read("16V6F4", body, false);
+        let read = pacing.read("16V6F4", body, Whole);
         Said::of(Arc::clone(body), read, leases, None, None)
     };
     let first = Arc::new(json!({"session": "16V6F4", "at": "18:00:00", "step": "a"}));
@@ -169,9 +170,9 @@ fn a_change_goes_as_what_a_far_end_reads_of_it_moved() {
     // A read judged as one kind of end reads is not handed to the
     // other of the same body.
     let body = Arc::new(json!({"session": "16V6F4", "step": "b"}));
-    let plain = pacing.read("16V6F4", &body, false);
-    assert_ne!(plain, pacing.read("16V6F4", &body, true));
-    assert_eq!(plain, pacing.read("16V6F4", &body, false));
+    let plain = pacing.read("16V6F4", &body, Whole);
+    assert_ne!(plain, pacing.read("16V6F4", &body, Worker));
+    assert_eq!(plain, pacing.read("16V6F4", &body, Whole));
 }
 
 #[test]
@@ -183,7 +184,7 @@ fn the_first_change_read_after_moved_leases_goes_at_once() {
     let mut pacing = Pacing::default();
     let mut said = |step: &str, at: &str, leases: Vec<Value>| {
         let body = Arc::new(json!({"session": "16V6F4", "at": at, "step": step}));
-        let read = pacing.read("16V6F4", &body, false);
+        let read = pacing.read("16V6F4", &body, Whole);
         Said::of(body, read, leases, None, None)
     };
     let lease = || vec![json!({"kind": "change"})];
@@ -210,7 +211,7 @@ fn a_send_reading_the_same_after_moved_leases_keeps_the_next_change_at_once() {
     let mut pacing = Pacing::default();
     let mut said = |step: &str, at: &str, held: Option<&str>| {
         let body = Arc::new(json!({"session": "16V6F4", "at": at, "step": step}));
-        let read = pacing.read("16V6F4", &body, false);
+        let read = pacing.read("16V6F4", &body, Whole);
         let leases = vec![json!({"kind": "change"})];
         Said::of(body, read, leases, held.map(str::to_owned), None)
     };
@@ -231,7 +232,7 @@ fn a_moved_fence_or_quest_goes_at_once() {
     let mut pacing = Pacing::default();
     let mut said = |body: Value| {
         let body = Arc::new(body);
-        let read = pacing.read("16V6F4", &body, false);
+        let read = pacing.read("16V6F4", &body, Whole);
         Said::of(body, read, vec![], None, None)
     };
     let sent = said(json!({"session": "16V6F4", "fence": "fence", "quest": "tern"}));
@@ -252,7 +253,7 @@ fn what_the_person_waits_on_goes_at_once_where_a_step_waits_on_the_pace() {
     let mut pacing = Pacing::default();
     let mut said = |body: Value| {
         let body = Arc::new(body);
-        let read = pacing.read("16V6F4", &body, false);
+        let read = pacing.read("16V6F4", &body, Whole);
         Said::of(body, read, vec![], None, None)
     };
     let sent = said(json!({"session": "16V6F4", "at": "18:00:00", "step": "a"}));

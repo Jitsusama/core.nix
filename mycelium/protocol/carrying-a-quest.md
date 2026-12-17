@@ -1563,6 +1563,28 @@ say none, nor does the line kept by a start's name where a start went
 unanswered, nor a line a build from before the word kept, nor the line a
 node keeps of a carry it asked of another machine's sessions.
 
+A node trims that record where it holds more than 10,000 lines: as the
+node starts, and at a look whose own read of the record finds it so.
+After a trim in a run of the node, a look of that run trims the record
+again only once it holds 10,000 lines more than that trim left, so a
+record whose every line stands is not written again at each look. A
+trim keeps, whole and in the record's order, every line of a carry
+ordered within the seven days settling looks back, of the newest carry
+of each session and its newest from the node's own machine, and of a
+failed carry still owed a start. A line kept beside a carry by that
+carry's id stands with it and goes with it; a line that names no carry
+of the record, as the one kept by a start's name, stands for seven days
+from its `said`; a line that doesn't read goes. What stands is written
+beside the record as `carries.jsonl.new` and moved into its place, under
+the one lock every line kept is written under, so no line is kept into
+a file moved away, and the record is shut to other accounts as it is
+when a line is kept. The log says `this node's record of carries is
+trimmed from N lines to M, K let go`. A trim that can't be made leaves
+the record as it was: the log says once `this node's record of carries
+couldn't be trimmed and stands as it was: WHY`, and no look of that run
+of the node tries it again. What stands grows by one carry for each
+session a node ever carried, and by nothing else.
+
 The steer says too, as `takes`, what the machine it goes to takes:
 the line that machine declares as `carry_takes` (The Socket), copied
 as it is, or `"unsaid"` where it declares none, whatever the client

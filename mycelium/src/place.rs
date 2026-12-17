@@ -15,6 +15,7 @@ mod records;
 mod unplaced;
 
 pub use harness::{HARNESS_STATE, hosts, mesh, parked, steer, trees};
+pub(crate) use records::recorded_realm;
 pub use records::{
     joined_realm, machine, node_machine, record_machine, recorded_machine, settle_named,
     settle_realm,

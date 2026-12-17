@@ -348,12 +348,18 @@ module:
   newer link asked too long ago to be waiting yet. And the older end,
   run apart from its node, asks that node no more once it let its
   machine's claim go.
+- `wants_over.rs`: what a session asks its person, over a running
+  link, at both of its ends. The end that says it sends it inside
+  the pace of its session's last send, with a step that pace held
+  back; and a home node keeps a worker's as it is heard, before any
+  look, though a session of its own moved on either side of it.
 - `watched.rs`: the sessions a worker's viewers show, as the end
   that tells them hears it. One named that goes whole to that worker
   goes with its footer while it is named, and its footer alone moving
   goes on the pace; one that goes as who it is goes without; a frame
   naming more than eight is dropped whole and said once; and an end
-  says in its hello that it takes the frame.
+  says in its hello that it takes the frame. `watched/` holds the
+  other side of it, a held session nobody is joined to.
 - `ways_counted.rs`: which machine a way is counted to among those
   that may yet bring a link dialled out of its rest: by the name the
   way itself gives, by the kept one only until then and for its

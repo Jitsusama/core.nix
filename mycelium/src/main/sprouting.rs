@@ -154,6 +154,16 @@ pub(super) struct Sprouting {
     /// command says so.
     #[arg(long, value_name = "none")]
     pub(super) screen: Option<mycelium::wire::Screen>,
+    /// Declares its lane the strict fence, from a cell's session.
+    ///
+    /// The fence its lane is declared, `strict` alone: a lane below a
+    /// worker's session is then strict whatever that session's own
+    /// fence, begun where a strict session's lane is or nowhere. The
+    /// word only tightens, so no other is taken, and the node's own
+    /// socket takes none. A node older than the option starts nothing
+    /// for it.
+    #[arg(long, value_name = "strict", value_parser = strict, hide_short_help = true)]
+    pub(super) fence: Option<String>,
     /// Joins it from this terminal once it starts.
     ///
     /// Joins it from this terminal once it starts, rather than leaving it
@@ -198,6 +208,25 @@ impl Sprouting {
         }
     }
 }
+
+/// The one fence `--fence` takes, as said, or why another is none.
+fn strict(said: &str) -> Result<String, String> {
+    if said == "strict" {
+        return Ok(said.to_owned());
+    }
+    Err(
+        "a sprout asks for the strict fence or names none, since its lane is never looser \
+         than its asker's: say --fence strict or leave the option out"
+            .to_owned(),
+    )
+}
+
+/// What refuses `--fence` at the node's own socket, before it is
+/// asked: that socket takes no fence for a sprout, which is not
+/// built, and the same ask without the word could start a lane
+/// looser than the one asked for.
+const FENCE_OWN: &str = "this build's node takes --fence only from a worker's session, so \
+                         nothing was started: ask again without it, or from a worker's session";
 
 /// What refuses `--asker` from a worker's session, before its socket
 /// is asked: the node there knows who asks by its hold.
@@ -285,8 +314,8 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
 
 /// What refuses the sprout `asked` in `realm` before either socket
 /// is asked, as a call asked wrongly: `--asker` or `--screen` given
-/// where it is asked `below`, of a worker socket; the word `--quest`
-/// was given,
+/// where it is asked `below`, of a worker socket; `--fence` given
+/// where it is asked of the node's own; the word `--quest` was given,
 /// where it is no quest's id, said in the option's own name; or the
 /// taints it says it tolerates, where they are more or longer than a
 /// sprout may name ([`mycelium::sprout::keys_refused`]), said as a
@@ -298,6 +327,9 @@ pub(super) fn asked_wrongly(asked: &Sprouting, realm: &str, below: bool) -> Opti
     }
     if below && asked.screen.is_some() {
         return Some(super::asked_wrongly_by(SCREEN_BELOW));
+    }
+    if !below && asked.fence.is_some() {
+        return Some(super::asked_wrongly_by(FENCE_OWN));
     }
     let quest = asked.quest.as_deref();
     let quest = quest.and_then(|quest| mycelium::sprout::a_quests_id(quest, "--quest", None).err());
@@ -407,7 +439,8 @@ pub(super) fn waits_on(once: Option<&str>) -> String {
 /// What the sprout `asked` names beside its words and where it
 /// begins, as the worker socket takes each: the name it goes under,
 /// `once`, its model, what its machine must be and what it tolerates
-/// of it, the cell it comes from, and the quest its session works,
+/// of it, the cell it comes from, the quest its session works and
+/// the fence it asks for,
 /// each only where it is named, so a node from before it took
 /// one refuses the ask naming the field rather than dropping it. And
 /// what its asker says the person typed, where `--typed` says it in
@@ -439,6 +472,9 @@ pub(super) fn named_too(
     }
     if asked.unattended {
         more.insert("unattended".to_owned(), true.into());
+    }
+    if let Some(fence) = &asked.fence {
+        more.insert("fence".to_owned(), fence.as_str().into());
     }
     if asked.behind {
         more.insert("behind".to_owned(), true.into());

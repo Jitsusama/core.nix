@@ -256,7 +256,7 @@ export function renderWidget(
 	const budget = Math.max(0, width - WIDGET_INDENT_COLS);
 	const marks = questMarks(input.questKind, input.questStatus, theme);
 	const id = input.questId;
-	const title = input.questTitle ?? "(untitled quest)";
+	const title = input.questTitle ?? "(untitled hypha)";
 	const document = documentHead(input);
 	const step = stepText(input.done, input.total);
 	const next = progressTrailer(input);

@@ -80,7 +80,7 @@ describe("RecordWatch.after", () => {
 		watch.before("call-1", [QUEST]);
 		put(QUEST, "lab/results.csv");
 		const report = watch.after("call-1") ?? "";
-		expect(report).toMatch(/^Quest workflow: /);
+		expect(report).toMatch(/^Hypha workflow: /);
 		expect(report).toContain(`${QUEST}`);
 		expect(report).toContain("lab");
 		expect(report).toContain(join(workspaceRoot, QUEST, "lab"));

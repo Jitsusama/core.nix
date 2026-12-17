@@ -450,7 +450,7 @@ describe("carrying a steered session's work", () => {
 					home,
 				},
 			),
-		).rejects.toThrow("no quest is loaded");
+		).rejects.toThrow("this session extends no hypha");
 	});
 
 	it("refuses at once, saying why, while it runs code its install left long ago", async () => {

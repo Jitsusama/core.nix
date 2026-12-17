@@ -728,7 +728,7 @@ def _reported_held(trial: Trial, wrong: list[str]) -> None:
     wrong.extend(
         f"trial.toml: `public` names {said}, {why}"
         for said in trial.public
-        if (why := work.unpublishable(trial.folder, said))
+        if (why := work.unpublishable(trial, said))
     )
 
 

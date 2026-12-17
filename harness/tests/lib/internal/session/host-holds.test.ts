@@ -421,7 +421,7 @@ describe("reaching a held conversation", () => {
 		});
 
 		expect(said).toContain(
-			"is parked in the work-background host, and wakes as anything is written to its wake file, /run/pi-host/work-background/wake, as a message to it, a key in its window, or a quest spawn or reopen of it writes",
+			"is parked in the work-background host, and wakes as anything is written to its wake file, /run/pi-host/work-background/wake, as a message to it, a key in its window, or a hypha inoculate or reopen-sessions of it writes",
 		);
 		expect(said, "no start is waited on").not.toContain("as it starts");
 	});

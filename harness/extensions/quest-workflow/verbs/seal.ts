@@ -11,6 +11,7 @@ import {
 	auditQuestRecord,
 	isRecordSound,
 } from "../../../lib/core/internal/quest/record-audit.ts";
+import { saidStatus } from "../../../lib/core/quest/said.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
@@ -228,17 +229,17 @@ export function reopenQuest(
 		return reopenNamed(state, named);
 	}
 	if (!state.questId || !state.questDir) {
-		return refuse("Load a quest before reopening it.");
+		return refuse("Extend a hypha before regrowing it.");
 	}
 	if (state.questStatus !== "concluded" && state.questStatus !== "retired") {
 		return refuse(
-			`Quest ${state.questId} is ${state.questStatus ?? "active"}, not concluded or retired; there is nothing to reopen.`,
+			`Hypha ${state.questId} is ${saidStatus(state.questStatus ?? "active")}, not autolysed or regressed; there is nothing to regrow.`,
 		);
 	}
 	const result = setLoadedStatus(state, "active");
 	if (!result.ok) return refuse(result.guidance);
-	appendJourneyEntry(state, "Reopened the quest.");
-	return ok(`Reopened quest ${state.questId}; now active.`, {
+	appendJourneyEntry(state, "Regrew the hypha.");
+	return ok(`Regrew hypha ${state.questId}; now growing.`, {
 		status: "active",
 	});
 }
@@ -256,13 +257,13 @@ export function reopenQuest(
 function reopenNamed(state: QuestState, id: string): QuestResult {
 	if (subdirForDocumentId(id)) {
 		return refuse(
-			`${id} is a document, and a finished document is never reopened: think or draft beside it starts a fresh loop. reopen takes a quest's id.`,
+			`${id} is a document, and a finished document is never regrown: forage or colonise beside it starts a fresh loop. regrow takes a hypha's id.`,
 		);
 	}
 	const entry = discoverQuests(state.questsRoot).index.quests.get(id);
 	if (!entry) {
 		return refuse(
-			`No quest goes by ${id}, so nothing was reopened. reopen takes one quest's id; \`locate\` resolves an alias to it.`,
+			`No hypha goes by ${id}, so nothing was regrown. regrow takes one hypha's id; \`locate\` resolves an alias to it.`,
 		);
 	}
 	let found: string | undefined;
@@ -279,15 +280,15 @@ function reopenNamed(state: QuestState, id: string): QuestResult {
 	if (!result.ok) return refuse(result.guidance);
 	if (found !== "concluded" && found !== "retired") {
 		return refuse(
-			`Quest ${id} is ${found}, not concluded or retired; there is nothing to reopen.`,
+			`Hypha ${id} is ${saidStatus(found ?? "active")}, not autolysed or regressed; there is nothing to regrow.`,
 		);
 	}
-	appendJourneyByPath(entry.dir, "Reopened the quest.");
+	appendJourneyByPath(entry.dir, "Regrew the hypha.");
 	const left = `Its priority is still ${result.fm.priority ?? "active"} and its documents stay as the seal left them.`;
 	const here = state.questId
 		? `This session stays on ${state.questId}.`
 		: "Nothing was loaded.";
-	return ok(`Reopened quest ${id}; now active. ${left} ${here}`, {
+	return ok(`Regrew hypha ${id}; now growing. ${left} ${here}`, {
 		status: "active",
 	});
 }
@@ -372,14 +373,16 @@ export async function sealLoadedQuest(
 	reworded = 0,
 ): Promise<QuestResult> {
 	if (!state.questDir) {
-		return refuse("Load a quest before concluding or retiring anything.");
+		return refuse("Extend a hypha before ending anything.");
 	}
 	if (action === "retire" && !params.reason?.trim()) {
-		return refuse("Retire needs a `reason`: why is the quest being abandoned?");
+		return refuse(
+			"Regress needs a `reason`: why is the hypha being abandoned?",
+		);
 	}
 	const target = action === "conclude" ? "concluded" : "retired";
 	if (state.questStatus === target) {
-		return ok(`Quest already ${target}.`);
+		return ok(`Hypha already ${saidStatus(target)}.`);
 	}
 	// A concluded quest's record is what the backup keeps and what a
 	// later reader trusts, so it must be whole before the quest seals:
@@ -471,8 +474,8 @@ export async function sealLoadedQuest(
 	appendJourneyEntry(
 		state,
 		action === "conclude"
-			? `Concluded the quest${reworded > 0 ? `, with ${count(reworded, "item")} of its plan reworded, not ticked` : ""}.`
-			: `Retired the quest: ${params.reason?.trim()}.`,
+			? `Autolysed the hypha${reworded > 0 ? `, with ${count(reworded, "item")} of its plan reworded, not ticked` : ""}.`
+			: `Regressed the hypha: ${params.reason?.trim()}.`,
 	);
 	for (const path of pruned) {
 		logHarnessEntry(state, `Pruned tree at ${path}.`);
@@ -491,12 +494,12 @@ export async function sealLoadedQuest(
 		: state.questId;
 	let message =
 		action === "conclude"
-			? `Concluded quest ${named}.`
-			: `Retired quest ${named}.`;
+			? `Autolysed hypha ${named}.`
+			: `Regressed hypha ${named}.`;
 	if (sealedDocs > 0) {
 		appendJourneyEntry(
 			state,
-			`Sealed ${count(sealedDocs, "document")} with the quest.`,
+			`Sealed ${count(sealedDocs, "document")} with the hypha.`,
 		);
 		message += ` Sealed ${count(sealedDocs, "document")}.`;
 	}
@@ -523,7 +526,7 @@ export async function sealLoadedQuest(
 			}
 		}
 		if (liveChildren.length > 0) {
-			message += ` Warning: ${count(liveChildren.length, "live child quest")} ${verb(liveChildren.length, "remains", "remain")} under a sealed parent: ${liveChildren.join(", ")}.`;
+			message += ` Warning: ${count(liveChildren.length, "live hypha it leads", "live hyphae it lead")} ${verb(liveChildren.length, "remains", "remain")} under an ended leading hypha: ${liveChildren.join(", ")}.`;
 		}
 	}
 	const drift = action === "conclude" ? primaryPlanDrift(state) : undefined;

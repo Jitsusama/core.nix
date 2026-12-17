@@ -47,7 +47,7 @@ describe("questWorkspace", () => {
 			"",
 			"QEST-20260924-ABC123/..",
 		]) {
-			expect(() => questWorkspace(root, id), id).toThrow(/not a quest ID/);
+			expect(() => questWorkspace(root, id), id).toThrow(/not a hypha ID/);
 		}
 	});
 });
