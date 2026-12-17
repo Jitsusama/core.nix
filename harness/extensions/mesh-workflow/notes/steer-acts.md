@@ -192,7 +192,12 @@ In place of words ([Steer](steer.md)), a steer may carry an
   act done, ended or asked anew) and one its ask read as none
   of its own (`ANSWER_UNREAD`): an ask's take names what became
   of the answer (`lib/internal/session/took.ts`), and only one
-  it took is said taken.
+  it took is said taken. Their own words to an ask that was
+  over are not lost with it: they go to the session as their
+  line, under a frame that says they were written to an ask
+  over by then and answer nothing it asks now, and are counted
+  with the words to an earlier asking (`asking: "over"`). A
+  pick to such an ask stays failed.
   The second is said of nothing else (`ANSWER_CARRIED`), so the
   talks under an inbox's `replies/` whose `failed` line holds it
   are the person's answers turned back at a carry, to be
