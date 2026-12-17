@@ -215,6 +215,15 @@ whole prompts, at list prices.
   no header that could hold a credential, and the session's next start
   takes it back once while its entry can still be warm.
   `PI_COMPACTION_KEEP_REQUEST=off` keeps nothing on disk.
+- **While it is parked:** a pi host warms on the carries of the
+  conversations it parks. A session no host runs is warmed on by its
+  live neighbours: every such session on the machine looks each 45
+  seconds for a parked one's carry that has fallen due and draws on
+  its own budget, takes a claim on that warm so only one sends it,
+  sends it through its own model runtime and writes the carry on, up
+  to the same twelve warms. Each warm waits for the parked session's
+  next start to record it. A session its person quit is left to
+  lapse, and one that woke while its warm was out keeps its carry.
 - **The safety stop:** a warm that writes more than 2,000 tokens to the
   cache did not find its prefix there. Warming that session stops and
   a `compaction-cache-warm-stopped` entry says why, as it does for a
@@ -792,6 +801,8 @@ and keeps sessions its own way:
   compaction.
 - `idle.ts`: the timer that waits out an idle session.
 - `warm.ts`: warming an idle session's cache, and what stops it.
+- `warm-neighbours.ts`: warming the carries of parked sessions no
+  host runs, from every live session on their budget.
 - `still.ts`: the still moment a landed compaction offers, held
   until it comes back or its wait is over.
 - `notice.ts`: what the user is told when a compaction fires or fails.

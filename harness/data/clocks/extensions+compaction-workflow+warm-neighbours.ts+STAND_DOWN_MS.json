@@ -1,0 +1,7 @@
+{
+	"name": "STAND_DOWN_MS",
+	"where": "extensions/compaction-workflow/warm-neighbours.ts",
+	"number": 1,
+	"unit": "h",
+	"why": "How long a session stops warming its parked neighbours after one of its warms wrote the whole prompt to the cache again. Such a warm costs about three dollars where a good one costs cents, and may mean the session's key reads another cache than theirs, so it sends no more for the life of an entry; a miss from a warm that only ran late costs the neighbours one look-out for that hour, and the idle clock holds them awake meanwhile unless another session looks."
+}

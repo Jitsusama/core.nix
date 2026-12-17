@@ -176,6 +176,7 @@ import { registerCompactionStatus } from "./status.ts";
 import { registerStillMoments } from "./still.ts";
 import { registerThinkingTrim } from "./trim.ts";
 import { registerIdleWarming } from "./warm.ts";
+import { registerNeighbourWarming } from "./warm-neighbours.ts";
 
 /** Modes whose runs continue after a compaction and can be resumed. */
 const RESUMABLE_MODES: ReadonlySet<string> = new Set(["tui", "rpc"]);
@@ -524,6 +525,7 @@ export default function compactionWorkflow(pi: ExtensionAPI) {
 			if (wait > 0) idle.start(ctx, wait);
 		},
 	});
+	registerNeighbourWarming(pi);
 
 	registerCompactionStatus(pi, () => ({
 		enabled: enabled(),
