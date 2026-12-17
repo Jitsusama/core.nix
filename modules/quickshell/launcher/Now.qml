@@ -2452,6 +2452,13 @@ Provider {
                 provider.lookAnswers = left;
                 if (one.want !== undefined)
                     provider.twinsAnswered(one);
+                // One the daemon kept is owed its session, not with it: his press is told
+                // so on the foot in the words its ask's own row says it in, where saying
+                // nothing read as an answer that arrived. One sent at no Return of his
+                // says nothing, as a refusal of one doesn't.
+                if (answer?.kept === true && by === "press")
+                    provider.launcher?.say([[
+                        waitingSaid("answerKept", { label: choice.label }), ""]]);
                 return;
             }
             const failed = provider.answerFailed(reached, answer);
@@ -2512,8 +2519,8 @@ Provider {
                 heard(put === true, null, true, String(why ?? ""));
             else if (held === true)
                 // Kept by the daemon for a session the node couldn't tell just then, and
-                // owed it: heard as one that went.
-                heard(true, null, true);
+                // owed it: heard as one that went, and named kept so his foot says so.
+                heard(true, { kept: true }, true);
             else
                 heard(put, put || unheard ? null : { error: { message: String(why ?? "") } },
                     true);
