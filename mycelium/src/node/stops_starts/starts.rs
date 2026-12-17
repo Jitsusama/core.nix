@@ -573,12 +573,13 @@ impl<S: Store> Shared<S> {
 
     /// Asks a start of `machine` and keeps how it ended: its end
     /// told the node's log as `said` words it and kept as a line of
-    /// the day's file in `folder`, and the machine kept as stopped
-    /// no longer where it ended well. How long it took is a line of
-    /// the node's timings: kept here where its provider refused, and
-    /// by a watch of the machine begun here where its provider
-    /// started it ([`Self::times_start`]). Answers whether it ended
-    /// well, and when its provider answered.
+    /// the day's file in `folder`, and, where it ended well, the
+    /// machine kept as stopped no longer and its filling begun
+    /// ([`Self::fills_started`]). How long it took is a line of the
+    /// node's timings: kept here where its provider refused, and by
+    /// a watch of the machine begun here where its provider started
+    /// it ([`Self::times_start`]). Answers whether it ended well,
+    /// and when its provider answered.
     async fn start_kept(
         &self,
         (machine, outside, by): (String, Option<Outside>, By),
@@ -586,6 +587,7 @@ impl<S: Store> Shared<S> {
         folder: PathBuf,
     ) -> (bool, Instant) {
         let mut timed = Timed::asked(self.held_of(&machine).as_ref(), Instant::now());
+        let since = Timestamp::now().as_millisecond();
         let ended = self.starts(&machine, outside.as_ref(), by).await;
         let now = Instant::now();
         said!("{}", said(&ended, &machine));
@@ -612,6 +614,10 @@ impl<S: Store> Shared<S> {
             "ended": ended,
         });
         let began = ended == Begun::Started;
+        if began {
+            let fills = (self.clone()).fills_started(machine.clone(), since, folder.clone());
+            tokio::spawn(fills);
+        }
         let kept = tokio::task::spawn_blocking(move || {
             let forgot = if began {
                 forget_stopped(&folder, &[machine]).map(|_| ())
