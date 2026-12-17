@@ -363,14 +363,18 @@ fn a_folder_said_with_no_disk_held_is_handed_to_the_disk_it_comes_to_be_held_on(
 fn a_commands_one_look_says_nothing_of_a_folder_it_cant_look_up() {
     const NAMED: &str = "a_commands_one_look_says_nothing_of_a_folder_it_cant_look_up";
     if std::env::var(SAYING).is_ok_and(|asked| asked == NAMED) {
-        let (asked, stepped, start) = (Home::new(), Home::new(), wall());
-        let (mut command, _) = watching(&asked);
-        let scratch = asked.root.join("scratch");
-        unfound(&scratch);
+        let (planned, explained, stepped) = (Home::new(), Home::new(), Home::new());
+        let start = wall();
         // Whatever each answers of a folder it can't read, its look
-        // comes first.
-        let _ = command.preview(&after(start, 0.0), None, None, true);
-        let _ = command.explain(&after(start, 5.0), &scratch);
+        // comes first. A guard for each, as a command has: what one
+        // look began unsaid, the same guard's next says nothing of.
+        let (mut plans, _) = watching(&planned);
+        unfound(&planned.root.join("scratch"));
+        let _ = plans.preview(&after(start, 0.0), None, None, true);
+        let (mut explains, _) = watching(&explained);
+        let scratch = explained.root.join("scratch");
+        unfound(&scratch);
+        let _ = explains.explain(&after(start, 5.0), &scratch);
         let (mut guard, _) = watching(&stepped);
         unfound(&stepped.root.join("scratch"));
         guard.step(&after(start, 10.0), &CALM).unwrap();

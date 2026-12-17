@@ -145,6 +145,14 @@ impl Guard {
         })
     }
 
+    /// Watches the disks, and says what `watch` leaves a stepping
+    /// guard to say.
+    fn watches(&mut self, tick: &Tick) {
+        for unwatched in self.watch(tick) {
+            say!("{unwatched}");
+        }
+    }
+
     /// The candidate a source offers at `path`, or the nearest one holding
     /// it, and how it's in use now. Nothing is taken.
     pub fn explain(&mut self, tick: &Tick, path: &Path) -> io::Result<Explained> {
@@ -276,9 +284,7 @@ impl Guard {
             self.resume(tick)?;
         }
         self.memory.awake.observe(tick);
-        for unwatched in self.watch(tick) {
-            say!("{unwatched}");
-        }
+        self.watches(tick);
         if let Some(disks) = &mut self.disks {
             disks.observe(tick);
         }
