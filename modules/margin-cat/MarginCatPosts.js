@@ -276,8 +276,12 @@ function shows(from, wanted, at) {
     if (now.puppy === null) {
         now.side = 0;
     }
-    const ends = to.steps.reduce((ms, step) => ms + step.ms, 0);
-    return { steps: to.steps, ends, done: Mail.copied(now) };
+    // Dozing, its eyes open before the first thing it does.
+    const woken = Mail.script(from, at);
+    Rests.wakes(woken, to.steps[0]?.beat);
+    const steps = to.steps.length > 0 ? woken.steps.concat(to.steps) : to.steps;
+    const ends = steps.reduce((ms, step) => ms + step.ms, 0);
+    return { steps, ends, done: Mail.copied(now) };
 }
 
 // How the ledge stands as the puppy is `on` its way (Trots.read) in a
@@ -395,15 +399,15 @@ function seats(to) {
 // What it does next where it sits, by a `roll` in [0, 1), as a showing
 // (shows()): one of its own at ease or holding a letter out
 // (Rests.eases), a small one where it's `at.calm` after a larger;
-// lying, it lies on for half a minute or so (Rests.rouses), and then
-// is up and sat again. Null where there's nothing to play: it's
-// neither sat nor lying, lies on, or looks up at her.
+// lying, it dozes off and lies on for half a minute or so, and then
+// stirs and is up and sat again (Rests.dozes). Null where there's
+// nothing to play: it's neither sat nor lying, dozes on, or looks up
+// at her.
 function idles(from, roll, at) {
     const to = Mail.script(from, at);
     const set = to.now.puppy?.set;
-    if (set === "lying" && Rests.rouses(to, roll, at)) {
-        Mail.rises(to, "sits");
-        sits(to);
+    if (set === "lying") {
+        Rests.dozes(to, roll, at);
     } else if (set === "sat" || set === "offering") {
         Rests.eases(to, roll, at);
     }

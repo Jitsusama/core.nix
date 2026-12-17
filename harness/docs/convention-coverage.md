@@ -547,7 +547,7 @@ is followed by judgment, not by a regex.
   | Residual rule | Now covered by |
   | --- | --- |
   | `--delete-branch` permanently closes dependent PRs | 🟢 core `github-cli/index.ts` `detectDeleteBranchOnMerge`, plus the reasoning in `review-guide` |
-  | Post-merge cleanup: the merged branch on origin and in the checkout | 🟢 `review_offer merge` on GitHub, `lib/core/work/merged-ending.ts`, for a change a tool here proposed; what it leaves, `work-guide` as prose |
+  | Post-merge cleanup: the merged branch on origin and in the checkout | 🟢 `review_offer merge` where the provider says a merged branch is the merge's to end, `lib/core/work/merged-ending.ts`, for a change a tool here proposed, at the merge or as its queue lands it (`queued-ending.ts`); what it leaves, `work-guide` as prose |
 
   The `--delete-branch` rule is the one worth pausing on. It was
   stated in both skills, correct in both, and enforced by

@@ -235,7 +235,13 @@ also ask another to begin again, an `again` signed the same way
 (`echo '{"act":"again","at":"<ISO time>","from":"<its
 address>"}' | mycelium steer <address>`): the session's own
 checks decide it, and the answer goes by mesh message to the
-address that signed.
+address that signed. Two things are no asker's to choose. The
+answer says the ask's time as the harness writes one, and an
+`at` that reads as no time is taken as the moment the ask was
+read, so no answer carries words its asker wrote. And a session
+leaves for cells' asks three times an hour at most: one more is
+answered that it stays, with the time after which it would leave
+again. The person's own ask is held to no count.
 
 A run a steer ends leaves away mode on.
 A steer naming nobody is read as the person's, and the node refuses

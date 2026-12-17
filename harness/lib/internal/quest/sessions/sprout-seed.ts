@@ -23,6 +23,13 @@ const SPROUT_VERSION = 1;
 /** A sprout's id, as an alias value carries it. */
 const SPROUT_ID = /^[A-Za-z0-9._-]{1,64}$/u;
 
+/**
+ * An id for the quest as a node carries one: the shape it holds a
+ * Sprout's `quest` to. Whether it is used is the start's to judge
+ * (seeded-id.ts), so the start can say where it isn't.
+ */
+const CARRIED_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/u;
+
 /** The most words read, past the map's 1000 and the launcher's line. */
 const MOST_WORDS = 4000;
 
@@ -52,6 +59,11 @@ export interface SproutSeed {
 	readonly told?: string;
 	/** Why a told the seed held was left out, so the start can log it. */
 	readonly toldLeftOut?: string;
+	/**
+	 * The id whoever started it asks the quest to be made under, said on
+	 * the seed as `quest_as`, so they can say the cell's address at once.
+	 */
+	readonly under?: string;
 }
 
 /**
@@ -79,8 +91,9 @@ function webLink(text: string): string | undefined {
  * sprouted it matter more than its lineage, and a mesh that mints ids
  * another way would otherwise lose every sprout. What the start tells
  * that isn't a string of words, or runs past {@link MOST_WORDS}, is
- * left out alone too, since the work stands without it. Keys it doesn't
- * know are left alone.
+ * left out alone too, since the work stands without it, and so is an
+ * id to make the quest under (`quest_as`) that no node would carry. Keys it
+ * doesn't know are left alone.
  */
 export function sproutSeedFrom(
 	raw: string | undefined,
@@ -94,7 +107,7 @@ export function sproutSeedFrom(
 		return undefined;
 	}
 	if (!isRecord(parsed) || parsed.v !== SPROUT_VERSION) return undefined;
-	const { words, link, from, id, need, told } = parsed;
+	const { words, link, from, id, need, told, quest_as: under } = parsed;
 	const text = (value: unknown): string | undefined | false =>
 		value === undefined
 			? undefined
@@ -114,6 +127,8 @@ export function sproutSeedFrom(
 				? `it runs past ${MOST_WORDS} characters`
 				: undefined;
 	const said = t && toldLeftOut === undefined ? t : undefined;
+	const u = text(under);
+	const carried = u && CARRIED_ID.test(u) ? u : undefined;
 	if (!w && !l) return undefined;
 	if (w && w.length > MOST_WORDS) return undefined;
 	const href = l ? webLink(l) : undefined;
@@ -128,6 +143,7 @@ export function sproutSeedFrom(
 		...(served ? { need: served } : {}),
 		...(said ? { told: said } : {}),
 		...(toldLeftOut ? { toldLeftOut } : {}),
+		...(carried ? { under: carried } : {}),
 	};
 }
 

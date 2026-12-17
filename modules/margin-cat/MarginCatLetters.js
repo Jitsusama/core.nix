@@ -389,9 +389,13 @@ function slid(rode, now) {
         : { moving: true });
 }
 
-// Whether two places are one, to half a pixel.
+// Whether two places are one, to half a pixel. A place that's null is
+// nowhere, so nothing is there: her screen says no seat for her as her
+// last window closes or a workspace goes, and the puppy may be running
+// after her just then (the ledge's strays()).
 function there(one, other) {
-    return Math.abs(one.x - other.x) < 0.5 && Math.abs(one.y - other.y) < 0.5;
+    return Boolean(one && other) && Math.abs(one.x - other.x) < 0.5
+        && Math.abs(one.y - other.y) < 0.5;
 }
 
 // Where the ledge is `laid` and where it's `drawn`, from where each `was`

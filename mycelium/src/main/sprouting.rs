@@ -87,12 +87,14 @@ pub(super) struct Sprouting {
     /// asks. A node older than the option starts nothing for it.
     #[arg(long, value_name = "ADDRESS", hide_short_help = true)]
     pub(super) asker: Option<String>,
-    /// A name for this one start, from a worker's session.
+    /// A name for this one start, given again when asking again.
     ///
-    /// From a worker's session: a name for this one start, given
-    /// again when asking again after no answer came, so the lane
-    /// already beginning is joined, not begun twice. With `--on` and
-    /// none, it is asked under a fresh name, said where the ask fails.
+    /// A name for this one start, given again when asking again
+    /// after no answer came, so the start already beginning is
+    /// joined, not begun twice. From a worker's session with `--on`
+    /// and none, it is asked under a fresh name, said where the ask
+    /// fails. A node from before its own socket took a name is asked
+    /// once more under none, and this command says so.
     #[arg(long, value_name = "NAME", hide_short_help = true)]
     pub(super) once: Option<String>,
     /// What the person typed, as a cell's session says it.
@@ -189,6 +191,7 @@ impl Sprouting {
             once: None,
             surface: None,
             screen: self.screen.unwrap_or_default(),
+            quest_as: None,
         }
     }
 }
@@ -229,14 +232,6 @@ fn refused_before_screen(answer: &Answer) -> bool {
     let unread = "not a request: unknown field `screen`";
     let no_sprouts = |why: &str| why.starts_with("not a request") && why.contains("Sprout");
     matches!(answer, Answer::Err(why) if why.starts_with(unread) || no_sprouts(why))
-}
-
-/// What refuses `--once` where the sprout is asked of the node's own
-/// socket, which this command sends no name.
-pub(super) fn once_names_none() -> io::Error {
-    let why = "--once names a sprout a worker's session asks, which the node's own socket \
-               takes no name for";
-    io::Error::new(io::ErrorKind::InvalidInput, why)
 }
 
 /// What `mycelium sprout --unattended` says where the node it asked is
@@ -531,13 +526,23 @@ pub(super) fn below_before_word(
     ask["Sprout"].as_object_mut()?.remove(key).map(|_| without)
 }
 
+/// What its asker is told of a sprout asked once more under no name,
+/// of a node from before its own socket took one.
+const UNDER_NONE: &str = "the node here is from before its own socket took a sprout's name, so \
+                          it is asked once more under none: asking again begins a second";
+
 /// As [`below_before_word`], of `asked`, a sprout as the node's own
 /// socket is asked it, which refuses an ask it can't read as no
-/// request.
+/// request. Its name is taken out the same way where that node
+/// refuses the ask naming `once`, and of no other refusal or silence,
+/// under which the first ask may have begun something.
 pub(super) fn before_word(asked: &mut Sprout, answer: &Answer) -> Option<String> {
     let Answer::Err(why) = answer else {
         return None;
     };
+    if why.starts_with("not a request: unknown field `once`") {
+        return asked.once.take().map(|_| UNDER_NONE.to_owned());
+    }
     let (key, without) = unread(why, "not a request")?;
     let said = match key {
         "typed" => asked.typed.take().is_some(),

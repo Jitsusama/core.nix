@@ -7,6 +7,8 @@ use std::thread;
 
 use super::*;
 
+mod made_as;
+
 /// The surfaces a sprout is asked from, as asker.rs proves them.
 const LAUNCHER: &str = "launcher";
 const PORTAL: &str = "portal";

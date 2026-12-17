@@ -48,6 +48,15 @@ export const UNVOUCHED = "mesh-unvouched";
 export const HELD_ELSEWHERE = "mesh-held-elsewhere";
 
 /**
+ * The customType of the log entry for a steer that claims the person
+ * and isn't read on this machine's node's vouch: one no node vouched
+ * for, whose words came under the harness's header, once a file; and,
+ * once a session, that no node here knows the word, so steers are
+ * read by the name their file claims (peer/steer-vouched.ts).
+ */
+export const STEER_UNVOUCHED = "mesh-steer-unvouched";
+
+/**
  * The customType of the log entry for what a start's catch-up couldn't
  * take or route, and why: held, the marker stays behind it, so the next
  * start has it. Written whatever the screen, since a session with none
