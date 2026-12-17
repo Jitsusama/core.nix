@@ -58,6 +58,15 @@ async fn given_for(skiff: &Shared<Memory>, dir: &Path, command: &[String]) -> Ve
         .collect()
 }
 
+/// Whether `given`, a holder's words, begin `command` within the
+/// strict fence's launcher: the word that holds the launcher's comes
+/// before the command's, whole and last.
+fn within_the_launcher(given: &[String], command: &[String]) -> bool {
+    let launcher = given.iter().position(|one| one.contains("FENCED=strict"));
+    launcher.is_some_and(|launcher| given.len() - command.len() > launcher)
+        && given.ends_with(command)
+}
+
 /// Whether `given`, a holder's words, begin `command` as pi alone,
 /// told the strict fence to keep: no launcher's words among them, and
 /// the word that holds the fence's name before the command's, whole
@@ -103,5 +112,58 @@ async fn a_sprouts_own_command_begins_as_pi_alone_where_its_machine_declares_pi_
             as_pi_alone(&given, &command),
             "told the strict fence to keep, within no launcher: {given:?}"
         );
+    }
+}
+
+// A command a node took for a sprout's own would open a new pi outside
+// its launcher, so only one that is a sprout's word for word is begun
+// so: a word past pi, another guard, another program behind the
+// guard, or a shell that runs pi, each begins within the launcher on
+// a machine that declares pi fences itself.
+#[tokio::test]
+async fn what_is_no_sprouts_own_command_begins_within_the_launcher_where_pi_fences_itself() {
+    let own = sprout::command("mend the harbour", None);
+    let mut longer = own.clone();
+    longer.push("-e".to_owned());
+    let mut guarded = own.clone();
+    guarded[2] = "exec \"$@\"".to_owned();
+    let mut another = own.clone();
+    *another.last_mut().expect("its program") = "bash".to_owned();
+    let shelled = ["bash", "-c", "pi"].map(str::to_owned).to_vec();
+    for command in [longer, guarded, another, shelled] {
+        assert!(
+            !sprout::is_a_sprouts(&command),
+            "it is no sprout's own: {command:?}"
+        );
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_declaring(dir.path(), true, true);
+        let given = given_for(&skiff, dir.path(), &command).await;
+        assert!(
+            within_the_launcher(&given, &command),
+            "within the strict fence's launcher, and told no fence to keep: {given:?}"
+        );
+        assert!(
+            !given.iter().any(|one| one.contains("PI_SANDBOX=")),
+            "never as a pi fencing itself: {given:?}"
+        );
+    }
+}
+
+// Only what a machine declares of pi moves a sprout's own command out
+// of its launcher: one that fences its held starts and declares
+// nothing of pi, and one that leaves pi to fence itself unasked, as
+// Linux does, each begins it within the strict fence's launcher.
+#[tokio::test]
+async fn a_sprouts_own_command_begins_within_the_launcher_where_nothing_is_declared_of_pi() {
+    for fences_held in [true, false] {
+        for command in sprouts_own() {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = skiff_declaring(dir.path(), false, fences_held);
+            let given = given_for(&skiff, dir.path(), &command).await;
+            assert!(
+                within_the_launcher(&given, &command),
+                "fencing its held starts or not ({fences_held}), within the launcher: {given:?}"
+            );
+        }
     }
 }
