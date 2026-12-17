@@ -72,6 +72,7 @@ use crate::ask::{ASKS_SPENT, SHORT_OF_MEMORY};
 use crate::book::{Book, Record, SUMMARY, Shared, TRANSCRIPT, write_whole};
 use crate::hear::Job;
 use crate::owed::{self, Owed};
+use crate::pain::{self, Pain};
 use crate::{filed, notices, said, summary};
 
 /// How often what the summarizer waits on is looked at again.
@@ -632,7 +633,7 @@ fn sum_up(
                 (Which::Smaller, Some(smaller)) => (smaller, summary::HOW_MADE_BY_THE_SMALLER),
                 _ => (program, summary::HOW_MADE),
             };
-            summarizer.try_once(program, how, &record.title, them.as_deref(), &text)
+            told(summarizer.try_once(program, how, &record.title, them.as_deref(), &text))
         });
         match turned {
             Turn::Summed(written) => return keep(book, &record, &written, &text, again),
@@ -759,6 +760,16 @@ impl Summarizer {
         }
         tried
     }
+}
+
+/// A try as it ended, a failed one said to the journal as the daemon's
+/// own failure, whichever model's it was and however it failed. One
+/// that waits for memory or was stopped is no failure.
+fn told(tried: Tried) -> Tried {
+    if matches!(tried, Tried::Failed(_)) {
+        pain::say(Pain::SummaryFailed);
+    }
+    tried
 }
 
 /// The last of a call's questions a try sent its model, and how long
@@ -944,6 +955,7 @@ fn sleeps(line: &str) -> bool {
 /// the cause can pass and the transcript either way.
 fn not_summed_up(record: &Record, why: &str, can_pass: bool, again: &Sender<Job>) {
     eprintln!("call-transcripts: {} wasn't summed up: {why}", record.key);
+    pain::say(Pain::NotSummed);
     let notice = notices::not_summed_up(&record.title, why, can_pass);
     let (key, again) = (record.key.clone(), again.clone());
     let transcript = record.transcript.clone();

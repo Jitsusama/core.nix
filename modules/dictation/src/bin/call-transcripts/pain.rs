@@ -18,6 +18,7 @@
 //! without waiting; a journal that is gone or full is left unsaid,
 //! since stderr has said it already and no summary waits on it.
 
+use std::os::unix::net::UnixDatagram;
 use std::path::Path;
 
 /// Where systemd's journal takes entries in its own form.
@@ -49,11 +50,24 @@ pub fn say(pain: Pain) {
 }
 
 /// Says `pain` to the journal that listens at `socket`.
-fn say_at(_socket: &Path, _pain: Pain) {}
+fn say_at(socket: &Path, pain: Pain) {
+    let Ok(from) = UnixDatagram::unbound() else {
+        return;
+    };
+    if from.set_nonblocking(true).is_err() {
+        return;
+    }
+    // Unsaid where the journal won't take it: stderr has said it.
+    let _ = from.send_to(entry(pain).as_bytes(), socket);
+}
 
 /// The entry for `pain` in the journal's own form, a field a line.
-fn entry(_pain: Pain) -> String {
-    String::new()
+fn entry(pain: Pain) -> String {
+    format!(
+        "MESSAGE=call-transcripts: {words}\nPRIORITY=3\nSYSLOG_IDENTIFIER=call-transcripts\n\
+         OWN_PAIN=failed\nOWN_PAIN_WORDS={words}\n",
+        words = pain.words()
+    )
 }
 
 #[cfg(test)]
