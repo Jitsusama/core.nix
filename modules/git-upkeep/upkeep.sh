@@ -338,16 +338,22 @@ opens_new() {
 	return 1
 }
 # One there already is read only where it is a file and no link, and
-# is still what its name bears once it is open: old_fd is where.
+# is still what its name bears once it is open: old_fd is where. The
+# open file is asked for its disk and number itself, as stat's input,
+# and not by its name under /dev/fd, where a Mac answers with the
+# file's number and another disk's, so no file there read as its own.
 old_fd=''
 opens_old() {
+	local named opened
 	old_fd=''
 	[[ -f $1 && ! -L $1 ]] || return 1
 	if ! { command exec {old_fd}<"$1"; } 2>/dev/null; then
 		old_fd=''
 		return 1
 	fi
-	if [[ -L $1 || ! $1 -ef /dev/fd/${old_fd} ]]; then
+	opened=$(stat -c '%d:%i' - <&"${old_fd}" 2>/dev/null) || opened=
+	named=$(stat -c '%d:%i' -- "$1" 2>/dev/null) || named=
+	if [[ -L $1 || -z ${opened} || ${named} != "${opened}" ]]; then
 		exec {old_fd}<&-
 		old_fd=''
 		return 1
