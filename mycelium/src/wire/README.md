@@ -26,7 +26,7 @@ What `../wire.rs` keeps apart from itself for its length:
   own login, or an agent by how it is fenced.
 - `carried/`: what a socket and a link say of a carry, in a folder
   of its own for how many files this one holds: the starts it
-  would ask, and its arrival asked after.
+  would ask, its arrival asked after, and its trees asked let go.
 - `carry_asked.rs`: a carry of a machine's one session that a
   program on the machine that made that one asks, and who asks it:
   the unit the program runs in, why, and how long its order stands.

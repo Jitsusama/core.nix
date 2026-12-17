@@ -40,7 +40,9 @@ pub use by::By;
 mod business;
 pub use business::{Business, Linked};
 mod carried;
-pub use carried::{Taking, Unbegun};
+pub use carried::{
+    ScratchDid, Settle, SettleAsked, Settled, SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
+};
 mod carry_asked;
 pub use carry_asked::{ByAProgram, CarryAsked};
 mod chemosense;
@@ -560,6 +562,17 @@ pub enum Request {
     /// machine as `from`; a client that says no `from` is refused:
     /// a session has no say in where another runs.
     Unbegun(Unbegun),
+    /// That this node let go now the trees a carried session's carry
+    /// left here ([`SettleAsked`]), answered [`Response::Settled`].
+    /// A node answers it only to the end of its link with the
+    /// machine that asks, which says that machine as `from`, and
+    /// only where it sees the session run on that machine itself.
+    SettleAsked(SettleAsked),
+    /// That the machine the session asking was carried from let go
+    /// the trees its carry left there ([`Settle`]): this node asks
+    /// that machine's over its link, for the session it reads
+    /// asking, and answers what that node says.
+    Settle(Settle),
     /// How the holds that one machine's relayed starts began on this
     /// one ended ([`relayed_ended::Asked`]), answered
     /// [`Response::RelayedEnded`] by this node's own book of starts.
@@ -872,6 +885,12 @@ pub enum Request {
         /// handed none.
         #[serde(default)]
         sessions: bool,
+        /// Whether the link carries an ask that the machine it
+        /// reaches let go the trees a carry left there
+        /// ([`Settle`]), which one from before the ask can't read; a
+        /// link that doesn't say is handed none.
+        #[serde(default)]
+        settles: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1408,6 +1427,9 @@ pub enum Response {
     /// ([`Request::Unbegun`]), or how holds ended on another machine
     /// is kept ([`Request::EndedFrom`]).
     Noted,
+    /// What became of the trees a carry left on the machine asked
+    /// to let them go ([`Request::SettleAsked`]).
+    Settled(Settled),
     /// Whether the person is at the machine that made this one, with
     /// when its file was written there and when this node heard it,
     /// or none where its maker said none ([`Request::HereMark`]).

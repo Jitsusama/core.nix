@@ -92,6 +92,7 @@ mod said_together;
 pub(crate) mod secret;
 mod sending;
 mod set_aside;
+mod settle;
 pub mod share_pace;
 pub mod shown;
 #[cfg(test)]
@@ -4101,6 +4102,7 @@ impl<S: Store> End<S> {
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
             Frame::Sessions { ask } => self.sessions_here(ask),
+            Frame::Settle { ask, session, tree } => self.settle(ask, session, tree),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -4328,7 +4330,9 @@ impl<S: Store> End<S> {
             // Judged as they're answered ([`Self::stands`], [`Self::uses`],
             // [`Self::sessions_here`]), by what proved the link: how a session stands here, what it
             // uses and which sessions run here are said to a machine that is the one it says.
+            // As is an ask to settle a carry ([`Self::settle`]), and by the node.
             | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
+            | Frame::Settle { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }

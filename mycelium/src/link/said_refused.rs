@@ -21,4 +21,7 @@ pub(super) struct SaidRefused {
     /// The reasons it has said it refused a secret's value, each a
     /// bit ([`super::End::secret`]).
     pub(super) secret: u8,
+    /// The reasons it has said it refused an ask to settle a carry,
+    /// each a bit ([`super::End::settle`]).
+    pub(super) settle: u8,
 }

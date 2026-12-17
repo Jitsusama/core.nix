@@ -36,6 +36,7 @@ use serde_json::{Value, json};
 use super::kept::{self, Kept, State};
 use super::{PI_CARRY, shown};
 
+mod asked;
 mod asks;
 mod seen;
 

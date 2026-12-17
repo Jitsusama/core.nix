@@ -38,6 +38,7 @@ use crate::wire::{
 
 pub mod chemosense;
 mod run_asked;
+mod settle;
 mod steer_asked;
 
 /// How long a run, a lend, a steer or a session's entries asked of
@@ -249,6 +250,12 @@ pub(super) enum Asked {
     Uses { sessions: Vec<String> },
     /// Say its own sessions, as its node says them to another's.
     Sessions,
+    /// Let go there the trees a carry left of `session`, which runs
+    /// here, or the one `tree` alone.
+    Settle {
+        session: String,
+        tree: Option<String>,
+    },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node

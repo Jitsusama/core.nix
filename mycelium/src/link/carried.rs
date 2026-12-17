@@ -157,6 +157,11 @@ enum Carried {
         sessions: Vec<String>,
     },
     Sessions,
+    Settle {
+        session: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tree: Option<String>,
+    },
     Stops(crate::stop_kept::Act),
     StartsOf(crate::wire::StartsAct),
     Carry {
@@ -224,6 +229,7 @@ impl Carried {
             Asked::Stands { sessions } => Self::Stands { sessions },
             Asked::Uses { sessions } => Self::Uses { sessions },
             Asked::Sessions => Self::Sessions,
+            Asked::Settle { session, tree } => Self::Settle { session, tree },
             Asked::Stops(act) => Self::Stops(act),
             Asked::StartsOf(act) => Self::StartsOf(act),
             Asked::Carry {
@@ -298,6 +304,7 @@ impl Carried {
             Self::Stands { sessions } => Asked::Stands { sessions },
             Self::Uses { sessions } => Asked::Uses { sessions },
             Self::Sessions => Asked::Sessions,
+            Self::Settle { session, tree } => Asked::Settle { session, tree },
             Self::Stops(act) => Asked::Stops(act),
             Self::StartsOf(act) => Asked::StartsOf(act),
             Self::Carry {

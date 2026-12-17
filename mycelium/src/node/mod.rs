@@ -14317,8 +14317,9 @@ impl<S: Store> Shared<S> {
             Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
             Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
-            Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
+            Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),
             Request::Unbegun(_)
+            | Request::SettleAsked(_)
             | Request::Secret(_)
             | Request::Stops(_)
             | Request::StartsOf(_)
@@ -24180,6 +24181,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_))) => {
             shared.bulk_asked(of).await.into()
         }
+        Ok(Request::Settle(asked)) => shared.settle_for_asker(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha {
