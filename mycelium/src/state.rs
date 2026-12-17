@@ -10,13 +10,10 @@ use crate::record::{Message, Session, State as Standing};
 use crate::unanswered::{Open, Unanswered};
 use crate::wire::Event;
 
-/// How many messages the node keeps in memory, oldest let go first. The
-/// mesh keeps a week of them, a few thousand, so this holds all of them
-/// with room to spare.
-pub const KEPT_MESSAGES: usize = 50_000;
-
+pub mod kept;
 mod sessions;
 mod taken;
+pub use kept::KEPT_MESSAGES;
 #[cfg(test)]
 pub(crate) use sessions::COPIED;
 pub use sessions::Handed;
@@ -35,6 +32,8 @@ pub struct State {
     message_ids: HashSet<String>,
     /// How many messages were kept in all, those let go of among them.
     came: u64,
+    /// Whether it holds its most, a message of the day let go for it.
+    at_most: bool,
     /// What waits among the messages, kept as each comes.
     unanswered: Unanswered,
 }
@@ -140,7 +139,8 @@ impl State {
     /// Keeps `message` unless it is already held, returning it if it is new,
     /// its time said in [one form](in_one_form). Messages are kept in the
     /// order they were sent, however late one arrives, as one caught up
-    /// over a link does.
+    /// over a link does, and those the node keeps no longer are let go
+    /// ([`kept`]).
     pub fn add_message(&mut self, message: Message) -> Option<Message> {
         if !self.message_ids.insert(message.id.clone()) {
             return None;
@@ -153,11 +153,7 @@ impl State {
         self.came += 1;
         self.unanswered
             .add(&message, jiff::Timestamp::now().as_millisecond());
-        while self.messages.len() > KEPT_MESSAGES {
-            if let Some(gone) = self.messages.pop_front() {
-                self.message_ids.remove(&gone.id);
-            }
-        }
+        self.let_go(jiff::Timestamp::now());
         Some(message)
     }
 
