@@ -446,14 +446,12 @@ mod tests {
         } else {
             ""
         };
-        [
+        let lines = [
             line_of("duplicated-lines", repeated, 38115),
             line_of("vm-test-lines", vm, 51414),
-        ]
-        .iter()
-        .filter(|line| !line.is_empty())
-        .map(|line| format!("{by}{line}"))
-        .collect()
+        ];
+        let said = lines.iter().filter(|line| !line.is_empty());
+        said.flat_map(|line| [by, line.as_str()]).collect()
     }
 
     /// [`mains_said`] at a main with 50645 VM test lines.
@@ -471,7 +469,7 @@ mod tests {
     }
 
     /// Origin's main as a refusal reads it, its check's log by `logged`.
-    fn main_by<'a>(logged: &'a dyn Fn() -> Option<String>) -> Main<'a> {
+    fn main_by(logged: &dyn Fn() -> Option<String>) -> Main<'_> {
         Main {
             logged,
             held: &held_at,
