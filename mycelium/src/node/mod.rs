@@ -12217,12 +12217,11 @@ impl<S: Store> Shared<S> {
     /// as left, since it is kept only once that node said its session
     /// went, and those it is asking them to make now
     /// ([`Self::tell_asking`]), none of them left or asked over a day
-    /// ago; and lets go of those
-    /// another machine told of once no link has carried it for a day,
-    /// under that machine's claim, so never while a link holds it:
-    /// the claim is what keeps each put of what a machine told apart
-    /// from the next ([`link::run`] takes it before it keeps anything
-    /// a machine told).
+    /// ago; and lets go of those another machine told of once no link
+    /// has carried it for a day, under that machine's claim, so never
+    /// while a link holds it: the claim is what keeps each put of what
+    /// a machine told apart from the next ([`link::run`] takes it
+    /// before it keeps anything a machine told).
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second
@@ -13382,10 +13381,10 @@ impl<S: Store> Shared<S> {
     /// what is held is looked at and the machine kept awake while work
     /// wants it, says where the queue's record it is told of stops or
     /// starts reading and what one found in its data home does, tells its
-    /// links of its carries, judges which tree and
-    /// files networks stand, lets go of machines made whose time is up
-    /// and that no link reaches, and takes away the tokens it was fed that
-    /// ran out, answering what it runs on.
+    /// links of its carries and gives by those its workers told it of,
+    /// judges which tree and files networks stand, lets go of machines
+    /// made whose time is up and that no link reaches, and takes away the
+    /// tokens it was fed that ran out, answering what it runs on.
     fn each_minute(&self) -> Option<facts::Power> {
         let here = self.measure();
         let power = self.keep_measured(&here);
@@ -13395,7 +13394,7 @@ impl<S: Store> Shared<S> {
         self.hand_over(&here);
         drop(self.judge_sessions_apart());
         self.cross_waiting();
-        self.tell_carries();
+        self.carries_each_minute();
         self.read_arrivals();
         drop(self.tell_idle_apart());
         // A making is what forms, leaves and fades a tree's or a folder's
@@ -25962,6 +25961,7 @@ mod tests {
     mod carries_counted;
     mod stops;
     mod stops_asked;
+    mod told_beside;
     // And what a node told of idle lanes, kept past its own life.
     mod told_idle;
     // And a lane lost, told to the cells that started and own it.

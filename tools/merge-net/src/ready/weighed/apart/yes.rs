@@ -51,11 +51,17 @@ pub(super) fn line(
         ""
     };
     let named: Vec<String> = pages.iter().map(|page| plainly(page)).collect();
+    // A head of pages alone, each of which main moved, is told so:
+    // main moved no "only" of files it moved every one of.
     let only = |pages: &str| {
-        format!(
-            ". Of {own} it moved only the {pages}, and it moved none of these: {above} one \
-             of the head's files{below}"
-        )
+        if named.len() == *files {
+            format!(". It moved {own}, the {pages}, and none of these: {above} {them}{below}")
+        } else {
+            format!(
+                ". Of {own} it moved only the {pages}, and it moved none of these: {above} \
+                 one of the head's files{below}"
+            )
+        }
     };
     let (moved, among, joined) = match named.as_slice() {
         [] => (

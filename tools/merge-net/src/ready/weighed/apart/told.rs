@@ -129,6 +129,48 @@ fn a_harness_head_main_met_is_told_how_whatever_else_has_it_weighed_again() {
     }
 }
 
+// Council 000054, F3, F11 and F22: the list is as it is at the next
+// main, so the weighing made again asks nothing of the head, and
+// what ends the meeting is a mend of main's list.
+#[test]
+fn a_head_met_by_a_list_that_cant_say_is_told_nothing_is_asked_of_it_and_what_cures_it() {
+    // Main's list, laid again as lines that name no file it holds.
+    let list = "harness/scripts/judged-by-main.txt";
+    let case = moved(
+        "apart-met-stale",
+        &[list],
+        &["harness/c.ts"],
+        &["harness/b.ts"],
+    );
+    let (repo, at, is, head) = case;
+    let past = Past::of_in(&repo, &head);
+    let told = heard(&past, &at, &is).1.join(" ");
+    begun(true);
+    let ending = heard(&past, &at, &is).1.join(" ");
+    begun(false);
+    let _ = fs::remove_dir_all(&repo);
+    let met = "origin's main moved from AT to IS while this was weighed and met the \
+               harness's gate: main's harness/scripts/judged-by-main.txt holds the line ";
+    let unread = "so a file its gate judges by may have moved unread";
+    let cure = "Nothing is asked of this head: main's moves have a harness head weighed \
+                again, each one under harness/ at the least, until a head that mends that \
+                list lands on origin's main, and any session that reads this may put that \
+                head up";
+    assert!(
+        told.starts_with(met)
+            && told.ends_with(&format!(
+                "{unread}; so the head is weighed again at IS. {cure}"
+            )),
+        "a head met by a list that can't say was told the weighing made again says what \
+         is asked of it, or wasn't told what cures the meeting: {told}"
+    );
+    assert!(
+        ending.starts_with(met) && ending.ends_with(&format!("{unread}. {cure}")),
+        "an ask's last weighing told such a head it is weighed again, or left out what \
+         cures the meeting: {ending}"
+    );
+}
+
 // The ask's own count of its weighings, as `stands.rs` makes it.
 #[test]
 fn only_the_last_weighing_of_an_ask_is_begun_as_its_last() {

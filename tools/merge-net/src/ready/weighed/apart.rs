@@ -148,18 +148,22 @@ fn leant_line(of: &str, (at, is): (&str, &str), last: bool) -> String {
 /// that it is to be asked again. It promises nothing of what that
 /// weighing asks: one made past a main that moved the harness's
 /// folder refuses the gate's pass, and the writer gates again.
+/// Where no weighing asks anything of the head, it is told what
+/// cures the meeting instead.
 fn met_line(how: &harness::met::Met, (at, is): (&str, &str), last: bool) -> String {
-    let then = if last {
+    let again = if last {
         String::new()
     } else {
-        format!(
-            "; so the head is weighed again at {}, and that weighing says what is asked of you",
-            short(is)
-        )
+        format!("; so the head is weighed again at {}", short(is))
+    };
+    let asked = match how.cure() {
+        Some(cure) => format!(". {cure}"),
+        None if last => String::new(),
+        None => ", and that weighing says what is asked of you".to_owned(),
     };
     format!(
         "origin's main moved from {} to {} while this was weighed and met the harness's \
-         gate: {}{then}",
+         gate: {}{again}{asked}",
         short(at),
         short(is),
         how.said()
@@ -213,27 +217,32 @@ fn left_alone(
     let Some(joined) = crate::earlier::merged_tree(repo, is, commit) else {
         return Ok(Left::Reached);
     };
-    // Read after the names that cost nothing: it reads the files
-    // each side moved, and only where the other took a path away;
-    // then the tree the two make, and only where a page is shared.
-    let (sides, pages) = ((&head[..], &main[..]), pages_of_both(&head, &main));
-    let gone = names_a_path_gone(repo, (base.as_str(), commit), (at, is), sides)?
-        || in_a_crate(repo, &joined, &pages)?;
-    // Asked last, and only of a head of the harness's: it reads
-    // main's list of judges, and a join's file where one is named.
+    // Asked of a head of the harness's alone, and ahead of what is
+    // read below: it reads main's list of judges, and a join's file
+    // where one is named, and a file git can't show below mustn't
+    // keep a head from hearing what met its gate.
     let met = if gated {
         harness::met::by_main(repo, commit, (at, is), &main, gate)?
     } else {
         None
     };
-    Ok(match met {
-        Some(how) => Left::Met(how, named(&main)),
-        None if stopped || gone => stop(),
-        None => {
-            let kinds = [under(&head, CRATE), gated, builder(&head)];
-            Left::Alone(((head.len(), kinds, pages), named(&main)))
-        }
-    })
+    if let Some(how) = met {
+        return Ok(Left::Met(how, named(&main)));
+    }
+    if stopped {
+        return Ok(stop());
+    }
+    // Read last, and only for a head nothing has stopped: the files
+    // each side moved, where the other took a path away, and then
+    // the tree the two make, where a page is shared.
+    let (sides, pages) = ((&head[..], &main[..]), pages_of_both(&head, &main));
+    let gone = names_a_path_gone(repo, (base.as_str(), commit), (at, is), sides)?
+        || in_a_crate(repo, &joined, &pages)?;
+    if gone {
+        return Ok(stop());
+    }
+    let kinds = [under(&head, CRATE), gated, builder(&head)];
+    Ok(Left::Alone(((head.len(), kinds, pages), named(&main))))
 }
 
 /// The move of main that one ask's yes, of the head at `commit` in
@@ -300,9 +309,14 @@ impl<'a> Past<'a> {
             }
             Ok(Left::Reached) => None,
             Err(why) => {
+                let again = if LAST.get() {
+                    ""
+                } else {
+                    ", so the head is weighed again"
+                };
                 tell(&format!(
-                    "whether main's move from {} to {} left the head alone couldn't be read, \
-                     so the head is weighed again: {}",
+                    "whether main's move from {} to {} left the head alone couldn't be \
+                     read{again}: {}",
                     short(at),
                     short(is),
                     plainly(&why)

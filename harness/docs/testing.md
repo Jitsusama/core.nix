@@ -226,7 +226,8 @@ So a head can add a test that names itself for the process lane,
 file at the end of those whose change reruns every test, which
 changes no digest. By a change to those scripts or those
 three files it can't have a name run something else, take a test the
-list held out of the process lane, or have a failed case asked again;
+list held out of the process lane, name one more test in that list,
+or have a failed case asked again;
 nor can it add a config vitest would find by itself. Held is what
 the older entry the rule keeps of a file holds: the change that
 changes a file takes the entry before out of the rule, and until it

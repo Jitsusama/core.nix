@@ -42,9 +42,9 @@ counts: vitest's two configs and the plugin they load. So a change
 to those scripts or files that has a name run something else, takes a
 test the digest holds out of the process lane or has a failed case
 asked again is refused, wherever in them it is written. One more test
-named at the end of the process lane's list changes no digest, and
-is free to leave again until a digest is next taken and the entry
-before it has left the rule; any other change
+named at the end of the process lane's list is refused too, and told
+to name itself `NAME.process.test.ts`, which no list holds, so no two
+changes meet at that list's end; any change
 to a line the digest takes in lands in two changes, the first putting
 in the rule the entry the refusal names. Its header says what it
 leaves free, the setup files, a test's own retry, a test's file
