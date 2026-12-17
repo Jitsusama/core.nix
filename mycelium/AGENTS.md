@@ -305,25 +305,26 @@ How this repository keeps Joel's repository standard:
   beside a line of the head's moves the first id though none of the
   head's own lines differ. This holds for this folder's Rust, for
   the old-words list and for its prose, a page, a folder's note and
-  other Markdown outside `scripts/` and `nix/`. Where git merges the
-  two with no conflict and that second id is the same at the head
-  and over the merge, the head keeps its gate and its second step,
-  and no owner's read is asked. What main laid beside a change in
-  Rust or the list is judged by the terms that stand below for a
-  file main moved: a line of main's ten lines or fewer from one of
-  the head's asks the library's tests whole on the newer merge's
-  tree, and `cargo check --all-targets` runs on that tree. No run
-  reads prose for its sense: a page asks its programs and a note
-  its two runs, which hold its form, and `ready` says plainly that
-  no run reads what main laid beside the change, so the landing
-  line names the file, for mycelium's lead to read. The landing
-  line says both ids both ways. Any other file is one a build or a
-  check runs and no run reads once the two are joined, `Cargo.toml`,
-  `checks.nix`, a script, a file under `nix/`, the scripts' own
-  note: its moved id remakes the head, since two edits a line apart
-  can break a build that nothing then runs. A second id that moves,
-  a conflict, or a red on that tree, and the head is remade on main
-  and gated again. Where main moves once more before the merge, the
+  other Markdown outside `scripts/`, `nix/`, `src/` and `tests/`.
+  Where git merges the two with no conflict and that second id is
+  the same at the head and over the merge, the head keeps its gate
+  and its second step, and no owner's read is asked. What main laid
+  beside a change in Rust or the list is judged by the terms that
+  stand below for a file main moved: a line of main's ten lines or
+  fewer from one of the head's asks the library's tests whole on
+  the newer merge's tree, and `cargo check --all-targets` runs on
+  that tree. No run reads prose for its sense: a page asks its
+  programs and a note its two runs, which hold its form, and
+  `ready` says plainly that no run reads what main laid beside the
+  change, so the landing line names the file, for mycelium's lead
+  to read. The landing line says both ids both ways. Any other file is one a build, a
+  check or a test runs and no run the road asks reads once the two
+  are joined, `Cargo.toml`, `checks.nix`, a script, a file under
+  `nix/`, the scripts' own note, `tests/calls.md`: its moved id
+  remakes the head, since two edits a line apart can break a build
+  that nothing then runs. A second id that moves, a conflict, or a
+  red on that tree, and the head is remade on main and gated again.
+  Where main moves once more before the merge, the
   ids are remade once more, and the run is asked again only where
   main moved a file the head touches, or the old-words list and a
   file its lines count are moved one by each, below.

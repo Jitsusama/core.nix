@@ -289,21 +289,24 @@ cut to twelve letters, with the main it read, the base and the merge's
 tree, so a landing line can quote them. A file whose id moved is read
 once more with no lines around its change (`--unified=0`) where it is
 the folder's Rust, the old-words list or its prose, a page, a folder's
-note or other Markdown outside `scripts/` and `nix/`, since git's id
-carries three lines around each change and a line main laid beside the
-head's own moves it with no conflict, though none of the head's own
-lines differ: the same both ways then, the head keeps its gate and its
-second step, no owner's read is asked, and both ids are said both ways.
+note or other Markdown outside `scripts/`, `nix/`, `src/` and `tests/`,
+since git's id carries three lines around each change and a line main
+laid beside the head's own moves it with no conflict, though none of
+the head's own lines differ: the same both ways then, the head keeps
+its gate and its second step, no owner's read is asked, and both ids
+are said both ways.
 What main laid beside a change in Rust or the list is judged by what is
 still to run on the merge's tree, as of any file main moved. No run
 reads prose for its sense, so of a page, a folder's note no Rust takes
 in or other Markdown the head is told that plainly, and its landing
 line names the file for mycelium's lead, who reads what main added to
-them. Any other file is one a build or a check runs and no run reads
-once the two are joined, a manifest, a script, the folder's Nix, the
-scripts' own note: two edits a line apart can break a build that
-nothing then runs, so its moved id remakes the head, and the head is
-told only those kinds are read by their own lines. A conflict, or a
+them. Any other file is one a build, a check or a test runs and no run
+the road asks reads once the two are joined, a manifest, a script, the
+folder's Nix, the scripts' own note, the page of the calls
+(`mycelium/tests/calls.md`), which the sources' program holds to the
+crate's code: two edits a line apart can break a build that nothing
+then runs, so its moved id remakes the head, and the head is told only
+those kinds are read by their own lines. A conflict, or a
 file whose own lines' id moved too or that git gave none of over the
 merge, is told as a head to remake on main and gate again. A merge git
 couldn't make, a change at the head it gave no id for, or a search for

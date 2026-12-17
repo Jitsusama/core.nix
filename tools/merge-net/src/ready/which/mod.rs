@@ -277,18 +277,28 @@ fn run_by_a_check(file: &str) -> bool {
         .is_some_and(|within| within.starts_with("scripts/") || within.starts_with("nix/"))
 }
 
+/// Whether a test of the crate's may read `file`, which lies under
+/// its `src` or its `tests`: the page of the calls there is held
+/// to the crate's code by the sources' program.
+fn among_tests(file: &str) -> bool {
+    file.strip_prefix(JUDGED)
+        .is_some_and(|within| within.starts_with("src/") || within.starts_with("tests/"))
+}
+
 /// Whether `file` is prose of the folder's by its name: a page, a
-/// folder's note, or other Markdown that [`run_by_a_check`] is not
-/// so of.
+/// folder's note, or other Markdown that lies neither where a
+/// check runs it nor where a test may read it.
 fn prose(file: &str) -> bool {
     let markdown = Path::new(file).extension().is_some_and(|kind| kind == "md");
-    page(file) || note(file) || (markdown && file.starts_with(JUDGED) && !run_by_a_check(file))
+    let unrun = file.starts_with(JUDGED) && !run_by_a_check(file) && !among_tests(file);
+    page(file) || note(file) || (markdown && unrun)
 }
 
 /// Whether `file`, its id moved, is read once more by its own lines
 /// alone: the folder's Rust, the old-words list and its prose. Any
-/// other file is one a build or a check runs, a manifest, a script,
-/// the folder's Nix, and no run reads it once the two are joined:
+/// other file is one a build, a check or a test runs, a manifest,
+/// a script, the folder's Nix, and no run reads it once the two are
+/// joined, or none the road asks, as of the page of the calls:
 /// two edits a line apart can break a build that nothing then runs,
 /// so its moved id remakes the head, and so does that of a file of
 /// a kind none of these names.
