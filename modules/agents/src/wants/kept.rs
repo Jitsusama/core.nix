@@ -619,7 +619,7 @@ impl Stood {
     /// A yes to a gate kept for reach is to the raising his row
     /// showed him alone: where this is another raising, or goes by
     /// another id, it is let go with its line (kept/unreached.rs)
-    /// and the gate is asked of him again.
+    /// and the gate is asked of him again, saying so.
     fn said_again(&mut self, record: &Value, busy: &mut bool, now_ms: i64) -> Option<String> {
         let reworded = !sums_alike(&self.record, record) || !shows_alike(&self.record, record);
         if reworded && self.lost_at.is_some() {
@@ -629,7 +629,7 @@ impl Stood {
         }
         let another = reworded || raised(&self.record) != raised(record);
         let anew = !reworded && (another || id(&self.record) != id(record));
-        let let_go =
+        let raised_anew =
             (anew && self.yes_for_reach()).then(|| self.yes_let_go(unreached::ANEW, now_ms));
         self.record = record.clone();
         self.unheard = false;
@@ -657,11 +657,11 @@ impl Stood {
         if !self.owed() {
             return None;
         }
-        if let_go.is_some() {
-            self.tried_at = None;
-            self.out = Out::No;
-            self.answer = None;
-            return let_go;
+        if raised_anew.is_some() {
+            // The journal's line is the yes kept for reach's own; the
+            // gate says from now that he said yes, and why it asks.
+            let _ = self.let_go(let_go::RAISED_ANEW, now_ms);
+            return raised_anew;
         }
         let why = if reworded {
             let_go::REWORDED

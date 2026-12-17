@@ -32,6 +32,10 @@ pub(super) const REWORDED: &str = "what it asks changed after you answered";
 /// its row says it to him.
 pub(super) const OLD_YES: &str = "your yes was more than twelve hours old, so it is asked again";
 
+/// Why a yes kept for reach is let go where its session raises that
+/// gate anew: his yes was to the raising his row showed him.
+pub(super) const RAISED_ANEW: &str = "it was raised again after your yes, so it is asked again";
+
 /// What stands for a why the node left empty, so his row is never
 /// blank where it says why (VV0WMB, 2026-12-17).
 const NO_REASON: &str = "no reason was given";
