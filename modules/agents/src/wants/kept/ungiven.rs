@@ -102,11 +102,10 @@ const WHYS_AT_MOST: usize = 8;
 const KEY_MOST: usize = 120;
 const WHY_MOST: usize = 70;
 
-/// The most characters of what he typed that a record says.
-const TYPED_AT_MOST: usize = 600;
-
 /// What he answered, as a record says it: what he chose, by its
-/// label, or what he typed.
+/// label, or what he typed, whole. His own words are dropped for no
+/// count (`let_words.rs`; VV0WMB, 2026-12-17), and no ask is left
+/// to bear these, so the record is the one place that says them.
 #[derive(Clone, Debug, PartialEq)]
 enum Said {
     Label(String),
@@ -114,12 +113,12 @@ enum Said {
 }
 
 impl Said {
-    /// What his `answer` says: what he typed, cut at `TYPED_AT_MOST`
-    /// characters, or the label of what he chose among `choices`,
-    /// else its value. None where it says neither.
+    /// What his `answer` says: what he typed, or the label of what he
+    /// chose among `choices`, else its value. None where it says
+    /// neither.
     fn of(answer: &Value, choices: Option<&Vec<Value>>) -> Option<Self> {
         if let Some(typed) = answer["other"].as_str() {
-            return Some(Self::Words(typed.chars().take(TYPED_AT_MOST).collect()));
+            return Some(Self::Words(typed.to_owned()));
         }
         let value = answer["value"].as_str()?;
         let label = choices
@@ -195,7 +194,12 @@ impl One {
         record["key"] = json!(self.key());
         match &self.said {
             Some(Said::Label(label)) => record["answerLabel"] = json!(label),
-            Some(Said::Words(words)) => record["answerWords"] = json!(words),
+            // As an ask says of words it bears back: a reader takes
+            // words with no word of their cut as not known whole.
+            Some(Said::Words(words)) => {
+                record["answerWords"] = json!(words);
+                record["answerWordsCut"] = json!(false);
+            }
             None => {}
         }
         record
@@ -205,8 +209,8 @@ impl One {
 impl Stood {
     /// His answer to it as one that reached nobody for `why`, let go
     /// at `now_ms`: answered when the answer says, else then, and
-    /// saying what he typed, cut at `TYPED_AT_MOST` characters, or
-    /// the label of what he chose, else its value.
+    /// saying what he typed or the label of what he chose, else its
+    /// value.
     fn ungiven(&self, why: &str, now_ms: i64) -> One {
         let answer = self.answer.as_ref();
         let choices = self.record["answers"]["choices"].as_array();
@@ -633,13 +637,9 @@ impl Ungiven {
         let mut records = self.held();
         for answer in answers.into_iter().flatten() {
             let its = |one: &&mut One| one.said.is_none() && answer["key"] == one.key().as_str();
-            let cut = |said: &str| said.chars().take(TYPED_AT_MOST).collect();
-            let label = answer["label"]
-                .as_str()
-                .map(|label| Said::Label(cut(label)));
-            let words = answer["words"]
-                .as_str()
-                .map(|words| Said::Words(cut(words)));
+            let said = |field: &str| answer[field].as_str().map(str::to_owned);
+            let label = said("label").map(Said::Label);
+            let words = said("words").map(Said::Words);
             if let Some(one) = records.all.iter_mut().find(its) {
                 one.said = words.or(label);
             }

@@ -356,7 +356,7 @@ mod tests {
                 .collect();
             assert_eq!(
                 (laid, records.len(), said),
-                (false, says.len(), says),
+                (false, usize::from(!says.is_empty()), says),
                 "a second answer, {second}, to an ask whose first is kept, as (whether it \
                  is kept, how many records stand, what they say he answered)"
             );
