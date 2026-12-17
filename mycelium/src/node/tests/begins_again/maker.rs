@@ -129,3 +129,86 @@ async fn a_line_laid_as_a_hold_resumes_keeps_the_maker_the_old_line_said() {
          before said: {stood}"
     );
 }
+
+// A line another account could have written is believed in no maker
+// it names, as in no starter: its session, begun strictly as such a
+// line's is, is started naming nobody, or that account could draw
+// the session under any cell it chose.
+#[tokio::test]
+async fn a_line_another_account_could_write_names_no_maker_of_the_session_begun() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let made = json!({"made_by": {"cell": "OSPREY"}});
+    left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &made);
+    let open = fs::Permissions::from_mode(0o664);
+    fs::set_permissions(dir.path().join("comes-back").join("o1.json"), open)
+        .expect("opened to a group's writing");
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+    asked(dir.path(), "o1").await;
+    let booked = booked_last(dir.path());
+    assert_eq!(
+        (booked["held"].as_str(), booked.get("made_by")),
+        (Some(given_after(&given[0], "--id")), None),
+        "its start names no maker: {booked}"
+    );
+}
+
+// A line that says a maker in no shape this build writes one, as a
+// later build may, or names a cell that could be no address, is read
+// and its session begun, naming nobody: the word costs the line
+// itself alone, as it costs a start.
+#[tokio::test]
+async fn a_line_whose_maker_this_build_cant_read_begins_its_session_naming_none() {
+    for unread in [
+        json!({"hub": "OSPREY"}),
+        json!({"cell": "no address"}),
+        json!("Person"),
+        json!(7),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = booted(dir.path());
+        let made = json!({"ran": "none", "made_by": unread});
+        left_by_a_boot(&skiff, dir.path(), "o1", ("s-one", "LANE01"), &made);
+        skiff.settle_carries();
+        let (given, _let_go) = begun(dir.path(), 1).await;
+        asked(dir.path(), "o1").await;
+        let booked = booked_last(dir.path());
+        assert_eq!(
+            (booked["held"].as_str(), booked.get("made_by")),
+            (Some(given_after(&given[0], "--id")), None),
+            "a line saying {unread} begins its session, naming no maker: {booked}"
+        );
+    }
+}
+
+// The book can't say which of two sessions that claim one hold it
+// started, so a session's row names no maker there, and the line of
+// that hold keeps none: a session that ended there claims the hold
+// still, beside the one that stands in it and whose line it is.
+#[tokio::test]
+async fn a_hold_two_sessions_claim_keeps_no_maker_on_its_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    comes_back::holds(dir.path(), "p1", &json!({}));
+    booked_here(&skiff, "p1", &json!({"made_by": {"cell": "OAR001"}}));
+    let none = json!({});
+    comes_back::stands_in(&skiff.store, dir.path(), ("s-p1", "LANE01"), "p1", &none);
+    let gone = json!({"state": "ended"});
+    comes_back::stands_in(&skiff.store, dir.path(), ("s-p2", "LANE02"), "p1", &gone);
+    skiff.read_sessions();
+    skiff.tell_idle();
+    let rows = skiff.lock().state.sessions();
+    let claim = |one: &&Session| one.held.as_deref() == Some("p1");
+    assert_eq!(rows.iter().filter(claim).count(), 2, "both claim the hold");
+    let kept = line(dir.path(), "p1").expect("the line of the session that stands in it");
+    assert_eq!(
+        (
+            &kept["session"],
+            kept.get("made_by"),
+            maker_said(&skiff, "s-p1")
+        ),
+        (&json!("s-p1"), None, None),
+        "neither its line nor its row names a maker: {kept}"
+    );
+}
