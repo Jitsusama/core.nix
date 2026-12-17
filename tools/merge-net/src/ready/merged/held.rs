@@ -52,7 +52,7 @@ mod joined;
 
 /// The check that says each held count, whose log at main says what
 /// a head's own rise is counted from.
-const CHECK: &str = "no-change-raises-a-held-count";
+pub(crate) const CHECK: &str = "no-change-raises-a-held-count";
 
 /// How long nix is given to say what the check said at main, in
 /// seconds, by its kept log and then by building it once more.
@@ -115,6 +115,18 @@ fn count(line: &str) -> Option<(&str, (u64, u64))> {
     let (count, rest) = rest.split_once(OVER).or_else(|| rest.split_once(UNDER))?;
     let figure: String = rest.chars().take_while(char::is_ascii_digit).collect();
     Some((name, (count.parse().ok()?, figure.parse().ok()?)))
+}
+
+/// Each count over its figure in `said`, what nix said of a build of
+/// the check, where a builder ended in it as code-health does for a
+/// count over its figure: its name, with the count and the figure.
+/// None where the check failed any other way. The net reads main's
+/// own failure by this (`watch/over.rs`), so it and `ready` call the
+/// same failure a count over.
+pub(crate) fn over_alone(said: &str) -> Option<BTreeMap<&str, (u64, u64)>> {
+    let named = said.lines().filter(|line| line.contains(OVER));
+    let over: BTreeMap<_, _> = named.filter_map(count).collect();
+    (fits::ended_over(said) && !over.is_empty()).then_some(over)
 }
 
 /// What `refused`, a refusal that quotes what nix said at the merge,
