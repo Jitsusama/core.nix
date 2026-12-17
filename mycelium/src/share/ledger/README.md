@@ -7,7 +7,8 @@ What `../ledger.rs` keeps in files of their own:
   ledger is read, what a build that writes one is held to, and the
   files taken away once the ledger is gone.
 - `bound.rs`: what a ledger holds of other machines and of
-  workers, bound to the files this machine holds.
+  workers, bound to the files this machine holds, by a look at
+  what moved since it was last bound.
 - `heard.rs`: what another machine says it holds of a quest's
   files, entered without a copy of that machine's column where
   the word changes nothing.

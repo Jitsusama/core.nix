@@ -15,7 +15,8 @@
  *       "changeHost": "HOST",
  *       "changeHostToken": { "command": ["PROGRAM"], "variables": {} },
  *       "tokenCommand": ["PROGRAM", "WORD"],
- *       "modelProxy": "https://HOST/PATH"
+ *       "modelProxy": "https://HOST/PATH",
+ *       "room": { "root": "/PATH", "store": "NAME" }
  *     } }
  *
  * and handed to whatever reads it as an argument, never read as a
@@ -26,8 +27,8 @@
  * once, since the fence is laid in one step, by this file's rule for a
  * key; the host its changes live on by `change-host.ts`, how that
  * host's token is asked for by `change-host-token.ts`, and its
- * launcher's command for the gateway key by `token-command.ts`, by the
- * same rule. Each machine that asks needs it in its own config: a
+ * launcher's command for the gateway key by `token-command.ts`, and
+ * how its cloud machines are laid out by `room.ts`, by the same rule. Each machine that asks needs it in its own config: a
  * spawn reads the config of the machine it is asked on. A machine told
  * nothing does without: a sentence that would name the machine says
  * its role instead, never an empty name, and that the config names

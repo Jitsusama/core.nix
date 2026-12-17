@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use super::super::tests::{AT, NOON, asks, served};
-use super::super::{AT_MOST, Gave, Heard, Kept, WORDS_AGAIN_MS, YES_STANDS_MS};
+use super::super::{AT_MOST, GIVEN_AGAIN_MS, Gave, Heard, Kept, WORDS_AGAIN_MS, YES_STANDS_MS};
 use super::*;
 
 mod bound;
@@ -215,7 +215,10 @@ fn a_yes_kept_for_reach_let_go_with_no_gate_left_stands_as_a_record_of_its_own()
 /// yet, may have gone: let go there, its record says so and never
 /// that it reached nobody for sure (DM2UB0 and VV0WMB, 2026-12-17).
 /// A shell reads that from a mark, never from the sentence, and the
-/// mark stands past a start as the sentence does.
+/// mark stands past a start as the sentence does. While the node may
+/// yet say how the handing went the yes is let go by nothing its
+/// session says (MAJWMS's core#14264), so no record is made until
+/// the time given the node's word has passed.
 #[test]
 fn a_yes_on_its_way_as_it_is_let_go_stands_as_a_record_that_says_it_may_have_gone() {
     let gate = asked("approval");
@@ -223,6 +226,7 @@ fn a_yes_on_its_way_as_it_is_let_go_stands_as_a_record_that_says_it_may_have_gon
     let other = asks("SKIFF", "2026-12-15T12:30:00.000Z", "bb");
     let holds = Heard::Holding { parked: true };
     for (name, said) in [("may", vec![]), ("may-else", vec![other])] {
+        let beside = !said.is_empty();
         let path = scratch(name);
         let (mut kept, _) = Kept::read_with(&path, None);
         let _ = served(&mut kept, std::slice::from_ref(&gate), Heard::Held, NOON);
@@ -234,9 +238,22 @@ fn a_yes_on_its_way_as_it_is_let_go_stands_as_a_record_that_says_it_may_have_gon
             "his yes wasn't handed the node for a session that holds"
         );
         let _ = kept.heard(&said, |_| Heard::Without, NOON + 3_000);
+        assert_eq!(
+            kept.ungiven().records(),
+            Vec::<Value>::new(),
+            "a yes with the node was let go before the node could say how it went"
+        );
+        let let_go = NOON + 2_000 + GIVEN_AGAIN_MS;
+        let _ = kept.heard(&said, |_| Heard::Without, let_go);
         let why = "it was on its way, and nothing says it arrived";
-        let mut marked = record(&gate, why, NOON + 3_000, ("answerLabel", "Yes"));
+        let mut marked = record(&gate, why, let_go, ("answerLabel", "Yes"));
         marked["answerRefusedBy"] = json!("sent");
+        if beside {
+            // It stood beside what its session asks now while the node
+            // held it, and its record bears the ask as it stood then.
+            marked["ask"]["beside"] = json!(true);
+            let _ = marked["ask"].as_object_mut().map(|ask| ask.remove("also"));
+        }
         assert_eq!(
             kept.ungiven().records(),
             [marked],

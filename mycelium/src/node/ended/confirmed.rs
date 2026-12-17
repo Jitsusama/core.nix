@@ -18,8 +18,13 @@
 //!   nobody, the log saying once which and who asked;
 //! - one it says ended any other way, or says exited and no code of,
 //!   is told as a loss that machine confirms;
-//! - one it can't say of (`unknown`), gives no answer of, or can't be
-//!   asked of is told as before there was an ask, saying which. A
+//! - one it can't say of (`unknown`) is asked of once more a settle
+//!   on and told as that answer says, whatever it is: a node says so of
+//!   an end it saw less than a settle ago, and it sees an end later
+//!   than the presence goes, so the one ask landed before it could
+//!   say and a session that quit well was told as a lane lost;
+//! - one it can't say of a second time, gives no answer of, or can't
+//!   be asked of is told as before there was an ask, saying which. A
 //!   room's node answers `unknown` of an end it has yet to settle
 //!   and of every end while its park markers can't be read, so a
 //!   hush on anything but `ended` would tell such a loss to nobody.
@@ -58,10 +63,11 @@
 //! started.
 //!
 //! What bounds the asking, each said in RETRIES.md too. A lane is
-//! asked of once while this node lives and the lane is due, never
-//! again whatever came of it: a second ask is a second chance to
+//! asked of once while this node lives and the lane is due, and
+//! once more only where it was answered `unknown`, never a third
+//! time whatever came of it: each ask more is a chance more to
 //! tell a session that runs as lost, or to hold a loss back a
-//! minute more, and the finding says what to read by hand. But
+//! settle more, and the finding says what to read by hand. But
 //! one a cell was told of that a presence then shut out is asked
 //! once more after each such presence goes and stays gone a
 //! settle, where a cell is yet to be told, and nothing but the
@@ -143,6 +149,10 @@ enum Asked {
     Told(There),
     /// Answered, and no look has read it yet.
     In(Stands),
+    /// Answered `unknown` once, which the look made then read: its
+    /// node may be yet to settle the end, so it is asked of once
+    /// more a settle after that look, and told as that answer says.
+    Unsettled(jiff::Timestamp),
     /// To be asked once more: a cell was told of it, a presence
     /// then shut it out, and what was kept of its ask, no word
     /// that it ended, was let go. It is told on nothing until
@@ -195,6 +205,8 @@ struct Kept {
     /// each lane left to be asked once more: its going settles
     /// from then, as any going does from when the node knew it.
     clear: HashMap<Stretch, jiff::Timestamp>,
+    /// The lanes asked of a second time, which are asked no third.
+    twice: BTreeSet<Stretch>,
 }
 
 /// Whether what is kept of the ask of a lane a cell was told of,
@@ -205,7 +217,7 @@ struct Kept {
 /// that its session may run.
 fn let_go(stood: Option<&Asked>) -> bool {
     match stood {
-        None | Some(Asked::Anew(_)) => true,
+        None | Some(Asked::Anew(_) | Asked::Unsettled(_)) => true,
         Some(Asked::Told(there)) => !there.confirmed(),
         Some(Asked::In(stands)) => read_as(stands).is_ok_and(|there| !there.confirmed()),
         Some(Asked::Out | Asked::Again | Asked::Hushed) => false,
@@ -232,6 +244,59 @@ impl Confirming {
         kept.lanes.insert(stretch, asked);
     }
 
+    /// Keeps that the lane `stretch` is asked of a second time, that
+    /// ask standing as `asked`: it is asked no third.
+    fn keep_twice(&self, stretch: Stretch, asked: Asked) {
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.twice.insert(stretch.clone());
+        kept.lanes.insert(stretch, asked);
+    }
+
+    /// Whether the lane `stretch` was asked of a second time.
+    fn twice(&self, stretch: &Stretch) -> bool {
+        let kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.twice.contains(stretch)
+    }
+
+    /// What `stands`, the answer come in of `lane`'s `session`, has
+    /// the look made at `now` tell of the lane. Nothing where it is
+    /// told to nobody, which is kept and said in the log: for good
+    /// of a session that may run yet or ended well, and until it is
+    /// asked of once more of one its node couldn't say of, which
+    /// may be yet to settle the end, unless the lane is shut out or
+    /// was asked of twice.
+    fn read(
+        &self,
+        lane: &Lost,
+        session: &str,
+        stands: &Stands,
+        now: jiff::Timestamp,
+    ) -> Option<There> {
+        let (stretch, machine) = (lane.stretch(), lane.machine.escape_debug());
+        let (session, held) = (session.escape_debug(), lane.held.escape_debug());
+        match read_as(stands) {
+            Ok(There::Unknown) if !lane.shut_out && !self.twice(&stretch) => {
+                said!(
+                    "{machine}'s node couldn't say how the session {session} stands there, as \
+                     a node can't of an end it saw less than ten minutes ago, so its lane, \
+                     held {held}, is asked of once more ten minutes on and told as that \
+                     answer says"
+                );
+                self.keep(stretch, Asked::Unsettled(now));
+                None
+            }
+            Ok(there) => Some(there),
+            Err(stands) => {
+                said!(
+                    "{machine}'s node says the session {session} {stands}, so its lane, held \
+                     {held}, is told as ended to nobody"
+                );
+                self.keep(stretch, Asked::Hushed);
+                None
+            }
+        }
+    }
+
     /// Lets go of every lane that is not among `due`: one that came
     /// back, or aged past telling, is judged afresh should it go
     /// again. Answers how the ask of each lane left stands as this
@@ -247,6 +312,7 @@ impl Confirming {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         kept.lanes.retain(|stretch, _| due.contains(stretch));
         kept.clear.retain(|stretch, _| due.contains(stretch));
+        kept.twice.retain(|stretch| due.contains(stretch));
         (kept.lanes.clone(), std::mem::take(&mut kept.silent))
     }
 
@@ -629,19 +695,23 @@ impl<S: Store> Shared<S> {
                 }
                 Some(Asked::Out | Asked::Again | Asked::Hushed) => continue,
                 Some(Asked::Told(there)) => there,
-                Some(Asked::In(stands)) => match read_as(&stands) {
-                    Ok(there) => there,
-                    Err(stands) => {
-                        said!(
-                            "{}'s node says the session {} {stands}, so its lane, held {}, is \
-                             told as ended to nobody",
-                            lane.machine.escape_debug(),
-                            session.escape_debug(),
-                            lane.held.escape_debug()
-                        );
-                        asking.keep(stretch, Asked::Hushed);
+                Some(Asked::Unsettled(since)) => {
+                    if now.duration_since(since) < SETTLED_AFTER {
                         continue;
                     }
+                    if untold(&lane) && self.asks_reach(&lane.machine) {
+                        asking.keep_twice(stretch.clone(), Asked::Out);
+                        let of_machine = asked.entry(lane.machine.clone()).or_default();
+                        of_machine.push((session, stretch));
+                        continue;
+                    }
+                    // No cell is left to tell, or no link reaches
+                    // its machine: it stands as its node answered.
+                    There::Unknown
+                }
+                Some(Asked::In(stands)) => match asking.read(&lane, &session, &stands, now) {
+                    Some(there) => there,
+                    None => continue,
                 },
             };
             if lane.shut_out && !there.confirmed() {
@@ -680,7 +750,7 @@ impl<S: Store> Shared<S> {
             Anew::First | Anew::Waits => self.unasked_anew(&lane.machine, session),
         };
         let Some(why) = why else {
-            self.lost.there.keep(lane.stretch(), Asked::Again);
+            (self.lost.there).keep_twice(lane.stretch(), Asked::Again);
             return true;
         };
         if waits == Anew::First {

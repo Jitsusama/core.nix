@@ -46,6 +46,12 @@ LD_PRELOAD="$(nix build --no-link --print-out-paths \
   nix develop -c target/release/deps/shared-HASH --bench
 ```
 
+What the command's own is built to keep of what a node frees
+(`.cargo/config.toml`) was chosen the same way, that library told more
+in the same word: `background_thread:true,narenas:2,dirty_decay_ms:1000`,
+and each of the last two alone. The figures to read for it are the
+rows while files change, not the row at rest.
+
 - `main.rs`: what is asked, the steps and the table.
 - `home.rs`: one home's shared hyphae as counts, a row a ledger.
 - `shape.rs`: a row's counts by name, and another home's read from

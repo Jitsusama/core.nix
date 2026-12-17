@@ -260,11 +260,15 @@ struct Stood {
     askers: Askers,
 }
 
-/// The sessions known to have asked an ask kept. Held in memory
-/// alone, so it is no part of whether two asks kept are the same:
-/// one read from the file is the one that was written.
+/// The sessions known to have asked an ask kept, and when another
+/// than they was found under its address and the person's yes kept
+/// for reach set to wait on that one (kept/unreached.rs's
+/// `awaits_another`, its one writer), and whether the node said it
+/// took that yes, owed again since (`unreached::Went`). Held in
+/// memory alone, so it is no part of whether two asks kept are the
+/// same: one read from the file is the one that was written.
 #[derive(Clone, Debug, Default)]
-struct Askers(Vec<String>);
+struct Askers(Vec<String>, Option<i64>, unreached::Went);
 
 impl PartialEq for Askers {
     fn eq(&self, _: &Self) -> bool {
@@ -717,7 +721,9 @@ impl Stood {
     /// thing again or stands quiet without it (`Kept::heard`), and
     /// one that goes there says so (left.rs). A
     /// yes to a gate kept for reach is let go there, with its line:
-    /// its session is heard and raises that gate no more.
+    /// its session, or another begun under its address, is heard and
+    /// raises that gate no more (`yes_asked_else`), unless the yes
+    /// is with the node, whose word of it is heard first.
     fn said_beside(
         &mut self,
         record: &Value,
@@ -732,10 +738,9 @@ impl Stood {
             .or_else(|| things.iter().find(alike))
             .or(named);
         let Some(thing) = found else {
-            if self.yes_for_reach() {
+            if self.yes_for_reach() && !self.with_the_node(now_ms) {
                 bore.made(self, ungiven::BACK_ASKING_ELSE, now_ms);
-                let line = self.yes_let_go(unreached::ELSE, now_ms) + &self.unborne();
-                return (false, Some(line));
+                return (false, Some(self.yes_asked_else(now_ms)));
             }
             set_beside(&mut self.record);
             let how = if self.taken { left::TAKEN } else { left::ELSE };
@@ -963,6 +968,8 @@ impl Kept {
     /// to a gate kept for reach (kept/unreached.rs) is let go the
     /// moment its session is heard without the gate, and said: it
     /// settled that gate another way, and his yes meets no later one.
+    /// Where another session began under its address it stands
+    /// `BACK_FOR_MS` first, as an ask does (`Stood::yes_unasked`).
     #[must_use = "its lines are the journal's"]
     pub fn heard(
         &mut self,
@@ -1019,12 +1026,12 @@ impl Kept {
             ) {
                 one.unheard = true;
                 one.back_at = None;
-                one.taken = false;
+                one.owed_again();
                 return true;
             }
             if stands == Heard::Anew {
                 one.unheard = true;
-                one.taken = false;
+                one.owed_again();
             }
             match (one.unheard, one.answer.is_some()) {
                 (_, true) if one.taken => one.leaves(left::TAKEN, &mut lines),
@@ -1041,9 +1048,13 @@ impl Kept {
                     false
                 }
                 (_, true) if one.yes_for_reach() => {
-                    self.ungiven.made(one, ungiven::BACK_WITHOUT, now_ms);
-                    lines.push(one.yes_let_go(unreached::NO_MORE, now_ms) + &one.unborne());
-                    false
+                    let gone = one.yes_unasked(stands == Heard::Anew, now_ms);
+                    let kept = gone.is_none();
+                    if !kept {
+                        self.ungiven.made(one, ungiven::BACK_WITHOUT, now_ms);
+                    }
+                    lines.extend(gone);
+                    kept
                 }
                 (_, true) => {
                     if stands == Heard::Without && one.wordable() {
@@ -1456,7 +1467,7 @@ impl Kept {
         let address = capitals(address);
         let made = |one: &&mut Stood| one.address == address && !one.unheard;
         for one in self.asks.iter_mut().filter(made) {
-            one.askers = Askers(keys.to_vec());
+            one.askers = Askers(keys.to_vec(), None, unreached::Went::Never);
         }
     }
 
@@ -1631,7 +1642,9 @@ impl Kept {
         let tried = one.tried_at.unwrap_or(0);
         let (ends, why) = match gave {
             Gave::Took => {
-                one.taken = true;
+                // Taken as another session began under its address, a
+                // yes kept for reach is owed that session still.
+                one.taken = !one.took_as_begun();
                 one.tried_at = None;
                 one.missed = false;
                 one.handing.settled();
@@ -1763,7 +1776,9 @@ impl Stood {
             return woke.or(again).or_else(|| self.owed().then_some(now_ms));
         }
         let back = self.back_at? + BACK_FOR_MS;
-        let again = self.tried_at.filter(|_| self.owed());
+        // A yes to a gate never goes as words, so a handing of it the
+        // node missed puts off nothing that is due.
+        let again = self.tried_at.filter(|_| self.owed() && self.wordable());
         Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
     }
 }
@@ -2302,7 +2317,7 @@ mod tests {
         // As read from the file, no session is known to have asked.
         let unasked = kept.taken_back("skiff", &word);
         for one in &mut kept.asks {
-            one.askers = Askers(vec!["session:a".to_owned()]);
+            one.askers = Askers(vec!["session:a".to_owned()], None, unreached::Went::Never);
         }
         let lines = kept.taken_back("skiff", &word);
         let after = served(&mut kept, &[], Heard::Unheard, NOON + 21_000);
