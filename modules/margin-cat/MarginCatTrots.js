@@ -132,7 +132,8 @@ function galloped(drawing) {
 }
 
 // The steps of its way from `from` to `to`, far along the ledge, as near() gives them,
-// `how` said: coming to a stop where it `stops`, else setting off from a stand. The far part is a
+// `how` said: coming to a stop where it `stops`, else setting off from a stand, or out of
+// the turn it has just `turned` through a step, at its trot from the first. The far part is a
 // frame a step, a pixel or two each, its drawing the next stride each few pixels it
 // covers, as its visit at play is drawn. Its gait is the one for the ground it trots
 // `over`, this way's unless said: half a way goes at the whole way's. Where it
@@ -210,7 +211,8 @@ function far(from, to, how) {
         }
         return steps.concat(beside);
     }
-    const beside = near(from, from + along * close, { starts: true, brisk: Boolean(hurries) });
+    const beside = near(from, from + along * close,
+        { starts: !how.turned, brisk: Boolean(hurries) });
     const joins = (beside[beside.length - 1]?.stride ?? LEAVES) + 1;
     let x = from + along * close;
     for (const frame of ground) {
@@ -313,13 +315,14 @@ function between(from, to, hurries, glass) {
 // four drawings it `gallops` in far off, where it's drawn galloping as it goes (else
 // its trot's turn by the clock there), the ground its gait is for where this way is
 // part of a longer one (`over`, far()), how it hurries after her with a stand at one
-// end only (`trails`, as far() takes it), the `glass` it runs on (far()), and the
-// theme's `slowdown`. A way that
+// end only (`trails`, as far() takes it), the `glass` it runs on and whether it has just
+// `turned` into this way (far()), and the theme's `slowdown`. A way that
 // follows her route has only to give steps of this shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
     const steps = at.starts && at.stops ? between(from, to, at.hurries, at.glass)
-        : far(from, to, { stops: at.stops, over: at.over, hurries: at.trails, glass: at.glass });
+        : far(from, to, { stops: at.stops, over: at.over, hurries: at.trails, glass: at.glass,
+            turned: at.turned });
     return steps.map(step => ({
         ms: step.frames * TICK * (at.slowdown ?? 1),
         pose: at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]

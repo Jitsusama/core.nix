@@ -119,11 +119,15 @@ const OFFERED = -2;
 // it, which is as far as it ever trots backwards too, four drawings: a puppy
 // trotting backwards for longer reads as a tape run the wrong way. Any way
 // longer than that from her it turns for, about its seat, which brings its
-// drawing TURNS nearer the way it faced. And how far past a letter's
-// drawing its own begins with its nose pushed up to that letter's outer
-// edge.
+// drawing TURNS nearer the way it faced. It turns through a step and
+// not on the spot (Joel, 2026-12-16: "natural flow of what it does"):
+// how far the way it faced each of a turn's three drawings is, setting
+// off (`away`) and coming round to a stop (`round`), which is the ease
+// its trot has no need of then. And how far past a letter's drawing its
+// own begins with its nose pushed up to that letter's outer edge.
 const BACKS = 8;
 const TURNS = 4;
+const TURNED = { spot: [0, 0, 0], away: [0, -1, -2], round: [1, 2, 2] };
 const REACHES = 23;
 // A push of its nose is two pixels, and how many bring a letter home: the
 // first letter is set down six pixels out and nudged to her side, and each
@@ -248,15 +252,16 @@ function borne(pose, x, faces) {
 // It steps to `x` beside the pile the way it faces, or backwards where
 // that's behind it, the letter in its jaws going with it; nothing where
 // it's there already; backwards in whole steps, four at the most (BACKS);
-// in a hurry where the script is `brisk` (Trots.near, Follows.packs).
-function steps(to, x, beat) {
+// in a hurry where the script is `brisk` (Trots.near, Follows.packs);
+// `turned` at both ends, its trot is whole, the turns its ease.
+function steps(to, x, beat, turned) {
     const { x: from, faces } = to.now.puppy;
     const carrying = to.now.held !== null;
     const gait = carrying ? DRAWN.carries : DRAWN.trots;
     const backing = (x > from ? 1 : -1) !== faces;
     const back = Math.ceil(Math.abs(x - from) / Trots.STEP);
     const how = backing ? { backing, first: Trots.wrapped(Trots.LEAVES + back - 1) }
-        : { starts: true, stops: true, brisk: to.brisk };
+        : { starts: !turned, stops: !turned, brisk: to.brisk };
     for (const step of Trots.near(from, x, how)) {
         show(to, step.frames, beat, {
             puppy: posed(gait[step.stride], step.x, "afoot", faces),
@@ -270,29 +275,22 @@ function steps(to, x, beat) {
 // three quarters round, square on, and three quarters the other way,
 // its head where its tail was; with a letter in its jaws, through the
 // drawings that hold it. It's left on its feet TURNS nearer the way it
-// faced.
-function turns(to, beat) {
+// faced, and as much further on as the turn `goes` (TURNED).
+function turns(to, beat, goes) {
     const { x, faces } = to.now.puppy;
     const carrying = to.now.held !== null;
-    if (carrying) {
-        // Square on to him for the one drawing between, never held (Joel,
-        // 2026-12-15: "he just starees at me").
-        show(to, HELD.veers, beat, { puppy: posed(DRAWN.veers.letter, x + faces, "afoot", faces),
-            held: jaws(x + faces, CARRIED, faces) });
-        show(to, HELD.turns, beat, { puppy: posed(DRAWN.fronts, x + 2 * faces, "afoot", faces),
-            held: fronts(x + 2 * faces) });
-        show(to, HELD.veers, beat, {
-            puppy: posed(DRAWN.veers.letter, x + 3 * faces, "afoot", -faces),
-            held: jaws(x + 3 * faces, CARRIED, -faces)
-        });
-    } else {
-        show(to, HELD.veers, beat,
-            { puppy: posed(DRAWN.veers.none, x + faces, "afoot", faces) });
-        show(to, HELD.turns, beat, { puppy: posed(DRAWN.turned, x + 2 * faces) });
-        show(to, HELD.veers, beat,
-            { puppy: posed(DRAWN.veers.none, x + 3 * faces, "afoot", -faces) });
-    }
-    const stood = x + TURNS * faces;
+    const veer = carrying ? DRAWN.veers.letter : DRAWN.veers.none;
+    const [first, square, last] = goes.map((on, nth) => x + (nth + 1 + on) * faces);
+    show(to, HELD.veers, beat, { puppy: posed(veer, first, "afoot", faces),
+        held: carrying ? jaws(first, CARRIED, faces) : null });
+    // Square on to him for the one drawing between, never held (Joel,
+    // 2026-12-15: "he just starees at me").
+    show(to, HELD.turns, beat, carrying
+        ? { puppy: posed(DRAWN.fronts, square, "afoot", faces), held: fronts(square) }
+        : { puppy: posed(DRAWN.turned, square) });
+    show(to, HELD.veers, beat, { puppy: posed(veer, last, "afoot", -faces),
+        held: carrying ? jaws(last, CARRIED, -faces) : null });
+    const stood = x + (TURNS + goes[2]) * faces;
     to.now.puppy = posed(carrying ? DRAWN.carries[Trots.STOOD] : DRAWN.stands, stood, "afoot",
         -faces);
     to.now.held = carrying ? jaws(stood, CARRIED, -faces) : null;
@@ -301,15 +299,15 @@ function turns(to, beat) {
 // It goes to `x` beside the pile and stands there facing her, the letter
 // in its jaws going with it: forwards toward her, backwards a few steps
 // from her, and any further from her turned about, trotted forwards, and
-// turned to her again.
+// turned to her again, the two turns and the trot between one movement.
 function walks(to, x, beat) {
     if (x - to.now.puppy.x <= BACKS) {
         steps(to, x, beat);
         return;
     }
-    turns(to, beat);
-    steps(to, x - TURNS, beat);
-    turns(to, beat);
+    turns(to, beat, TURNED.away);
+    steps(to, x - TURNS - TURNED.round[2], beat, true);
+    turns(to, beat, TURNED.round);
 }
 
 // It gets to its feet from however it's set: up off its seat, the letter

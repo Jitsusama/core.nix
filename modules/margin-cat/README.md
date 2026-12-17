@@ -164,7 +164,16 @@ does"). Once it's in, no laying takes over seven seconds.
 Then it goes to its seat in one arc: turned about, out past its seat,
 and turned to her as it sits, square on to him for one drawing of each
 turn and never held so (Joel, 2026-12-15: "he just starees at me"). It
+turns through a step and never on the spot (`Mail.TURNED`): turning
+away its body is none, one and two pixels on over the turn's three
+drawings and its trot is whole from the first stride; coming round it
+is one, two and two on, and down, where it used to pivot, creep, trot,
+creep and pivot. With a letter in its jaws it turns the same, and with
+its bag on as it turns from her to go (`Rounds.about`). It
 sits side on, turned to her and the pile, wags, and looks up at her.
+Known wrong: its other turns with the bag on, at an end it waits or
+hops by and to her after a way in, are on the spot yet, and its way
+out by the air after a turn sets off at a creep.
 
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
 a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
