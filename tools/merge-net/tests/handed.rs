@@ -592,7 +592,8 @@ fn a_change_to_the_agents_source_is_told_the_tests_that_walk_its_rows_by_subtest
         ![
             "vm-desktop-captures",
             "the change touches",
-            "whole",
+            "VM tests whole",
+            "runs whole",
             "that owns one of its files"
         ]
         .iter()
