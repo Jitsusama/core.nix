@@ -492,3 +492,34 @@ async fn a_tree_named_as_no_node_names_one_is_handed_to_no_program() {
         "it is due no longer, and the program was run for nothing: {said}"
     );
 }
+
+// A program named as no whole path is left out alone: a machine
+// told one its node can't run cuts each start's tree as it did,
+// and its start is answered that tree.
+#[tokio::test]
+async fn a_machine_whose_program_is_no_whole_path_cuts_a_starts_tree_all_the_same() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _) = skiff_apart(dir.path(), false);
+    declares_agent_fence(&skiff.declared, |_| {});
+    let cut = cuts_trees(&skiff, dir.path());
+    declares_fell(&skiff, &json!("bin/fell"));
+    skiff.holds_kept = Some(dir.path().join("comes-back"));
+
+    let started = match skiff.relayed("tern", carrying_a_zone()).await {
+        Ok(Response::Started(started)) => started,
+        other => panic!("a start carrying a zone starts: {other:?}"),
+    };
+
+    let given = fs::read_to_string(dir.path().join("given")).expect("the holder was given it");
+    let given: Vec<String> = given.lines().map(str::to_owned).collect();
+    let within = within(&given);
+    assert!(
+        within.contains(&cut.display().to_string()),
+        "its start goes within the cut: {within:?}"
+    );
+    assert_eq!(
+        started.tree.as_ref().map(|tree| tree.zone.as_path()),
+        Some(Path::new(ZONE)),
+        "and is answered the tree cut for its zone: {started:?}"
+    );
+}
