@@ -103,7 +103,7 @@ The tables here give the ladder's own again: the four models' marks on every
 rung with and without the standard (384 figures), each pair's readings and
 sessions (711 each), each quiz's share and count (320), the counts of words,
 sentences, lists and dollars (384) and truth's figures, with no figure
-different. Three things differ, each by how the two count and none in a
+different. Four things differ, each by how the two count and none in a
 verdict:
 
 - Seconds on the `first` rung. The ladder showed the status reply's seconds
@@ -115,6 +115,10 @@ verdict:
   every reader but the piece's own maker's there, so different arms were
   marked by different readers; here they are Kimi's and Grok's throughout.
   The ladder's files give the figures here when only those two are counted.
+- Replies checked for truth on the `report` rung, by one for Fable and one
+  for Opus. The ladder's three failed checks were of one session's report,
+  and it counted two of those replies as checked; the tables here count a
+  reply once a check of it came back.
 
 [arms]: arms/README.md
 [kept]: ../README.md
