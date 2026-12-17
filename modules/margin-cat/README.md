@@ -349,8 +349,25 @@ way or more than one arc to a floating window, and it goes by the air;
 her old window closing under it isn't handled; and no case runs what
 her screen hands the ledge on a real climb.
 
-Where no top serves so, where her next top has no room for it on the
-side it comes by, or on a move between workspaces, it goes after her by
+On a move between workspaces the row rides off with the one she left
+(below), and the puppy comes in behind her on the next
+(`MarginCatComes.js`): once she's whole on her new seat's top and
+walking to it, the ledge is drawn at her seat to be on the side she
+came from, and it's in over that end of her top, in the jump it makes
+from top to top where the top ends a gap short of the screen's edge,
+its bag on and the letter somebody waits on in its jaws. It trails her
+at her pace, never within 62 pixels of her as she walks and held by
+the view where she tarries (`crowds`), halts at the bag's place under
+a second after she sits, and lays the pile out. It's unseen until its
+way keeps that distance, so she's some 94 pixels along her top as it
+appears. Known wrong: where the end she came by is out in the screen,
+her seat is too near it for the pile, or she's sat before it's told,
+it drops beside her from over the screen's top once she sits, as
+below; and no case runs what her screen hands the ledge on a real
+move.
+
+Where no top serves so, or where her next top has no room for it on the
+side it comes by, it goes after her by
 the air: with the bag on it springs from
 where the bag was with no turn and no wag, gone in about 1.7 seconds
 (1.3 with the letter somebody waits on in its jaws, 2.1 under the

@@ -307,12 +307,13 @@ function between(from, to, hurries) {
 // `stops` or sets off, or `starts` from a stand and stops at one too (between()), the
 // four drawings it `gallops` in far off, where it's drawn galloping as it goes (else
 // its trot's turn by the clock there), the ground its gait is for where this way is
-// part of a longer one (`over`, far()), and the theme's `slowdown`. A way that follows
-// her route has only to give steps of this shape.
+// part of a longer one (`over`, far()), how it hurries after her with a stand at one
+// end only (`trails`, as far() takes it), and the theme's `slowdown`. A way that
+// follows her route has only to give steps of this shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
     const steps = at.starts && at.stops ? between(from, to, at.hurries)
-        : far(from, to, { stops: at.stops, over: at.over });
+        : far(from, to, { stops: at.stops, over: at.over, hurries: at.trails });
     return steps.map(step => ({
         ms: step.frames * TICK * (at.slowdown ?? 1),
         pose: at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]

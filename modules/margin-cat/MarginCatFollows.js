@@ -367,6 +367,25 @@ function runs(to, chase) {
         { starts: true, stops: true, slowdown: to.slow });
     const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
         Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);
+    const { wait, way } = paces(from, her, hurried);
+    watches(to, Math.round(wait));
+    for (const step of to.steps.slice(begun)) {
+        step.stands.puppy.past = 1;
+    }
+    if (way.length > 0) {
+        Rounds.stood(to, Mail.OVER, -1);
+        to.steps.push({ ms: Trots.lasts(way), beat: "follows", way, bears, past: 1,
+            stands: Mail.copied(to.now), rest: false });
+    }
+    Rests.halts(to, "hails", {});
+    to.steps[to.steps.length - 1].rest = true;
+}
+
+// Its way after `her` to the bag's place `from` that far out, and the
+// frames it waits first, by the rules of runs(): `hurried` gives the
+// way that trots at her pace for so far `out` from its start and
+// gallops to so far `back` from its stop.
+function paces(from, her, hurried) {
     const trot = hurried(from, 0);
     // Set off that many frames from now: at its trot till she sits and
     // its gallop then, or, where she's far enough ahead, at its gallop
@@ -374,7 +393,7 @@ function runs(to, chase) {
     // keeps her pace behind her (trails()).
     const planned = after => {
         const late = hurried(after >= her.sits ? 0
-            : from - Trots.read(trot, (her.sits - after) * tick).x, 0);
+            : from - Trots.read(trot, (her.sits - after) * her.tick).x, 0);
         const leads = her.sits > after ? her.out * (1 - after / her.sits) : 0;
         if (after >= her.sits || from - leads <= Trots.FAR) {
             return late;
@@ -399,17 +418,7 @@ function runs(to, chase) {
         wait += more;
         way = planned(wait);
     }
-    watches(to, Math.round(wait));
-    for (const step of to.steps.slice(begun)) {
-        step.stands.puppy.past = 1;
-    }
-    if (way.length > 0) {
-        Rounds.stood(to, Mail.OVER, -1);
-        to.steps.push({ ms: Trots.lasts(way), beat: "follows", way, bears, past: 1,
-            stands: Mail.copied(to.now), rest: false });
-    }
-    Rests.halts(to, "hails", {});
-    to.steps[to.steps.length - 1].rest = true;
+    return { wait, way };
 }
 
 // Its run after her cut short where it `stands`, a drawing of its run

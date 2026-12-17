@@ -271,6 +271,11 @@ ShellRoot {
 
     function moves(): void {
         const drew = seen.length;
+        const seat = { x: 474, y: 336 };
+        // Her last stretch to her seat on the next workspace, in from its right.
+        const walks = x => does({ sitting: false, departing: true, moving: true,
+            place: { x, y: 336 },
+            bound: { x: 474, y: 336, left: 1500, column: east, tops: null, tiles: [east] } });
         doing = does({ sitting: false, departing: true, moving: true, sliding: true });
         after(400, () => {
             expect("her workspace sliding off, the row is held as it lay",
@@ -279,13 +284,25 @@ ShellRoot {
             expect("the slide done, it's gone in that turn and he keeps count of it",
                 [ledge.up, ledge.stands.seen], [false, 2]);
             column = east;
-            home = { x: 474, y: 336 };
-            doing = does({});
-            until("his coming after her planned", () => ledge.showing !== null, () => {
-                expect("on her next workspace he comes after her by the air with what he's seen",
-                    [went(ledge.showing.steps[0])[0]?.y ?? null, ledge.showing.done.lie.length],
-                    [200, 2]);
-                until("laid out on her next workspace", () => rests(2), sets);
+            home = seat;
+            seen = [];
+            doing = walks(660);
+            until("his coming behind her planned", () => ledge.showing !== null, () => {
+                const way = ledge.showing.steps.find(step => step.way);
+                expect("on her next workspace he's in behind her on her last stretch, over "
+                    + "the end she came by",
+                    [ledge.drawnAt, ledge.side, beats(ledge.showing), way.past,
+                        went(way).some(on => on.y > 0)],
+                    [seat, 1, "trails follows hails", 1, true]);
+                doing = walks(500);
+                until("in behind her", () => ledge.about, () => {
+                    doing = does({});
+                    until("laid out on her next workspace", () => rests(2), () => {
+                        expect("he came along her top, never from over the screen's",
+                            [seen[0].past, seen.every(on => on.up < 50)], [1, true]);
+                        sets();
+                    });
+                });
             });
         });
     }

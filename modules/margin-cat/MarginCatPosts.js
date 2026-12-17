@@ -15,6 +15,7 @@
 .pragma library
 .import "MarginCatFollows.js" as Follows
 .import "MarginCatLeaps.js" as Leaps
+.import "MarginCatComes.js" as Comes
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
 .import "MarginCatRests.js" as Rests
@@ -278,6 +279,11 @@ function shows(from, wanted, at) {
         tends(to, wanted.count, wanted.waited, after);
     } else if (here) {
         leaves(to, wanted);
+    } else if (to.chase?.trails && now.seen > 0) {
+        // Gone with the pile as her workspace slid off, it's in behind
+        // her on her last stretch to her seat on the next (Comes.trails).
+        now.side = to.chase.side;
+        Comes.trails(to, to.chase);
     } else if (wanted.laid) {
         now.seen = 0;
     }

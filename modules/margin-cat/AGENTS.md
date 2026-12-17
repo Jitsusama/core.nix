@@ -1432,7 +1432,7 @@ it, and her yarn lying where it comes to lie fades.
   mid-visit ends the visit and hands the scene its next beat, and that her yarn lying
   where the pile comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
-- Owed since 2026-12-15: "follow after the kitty" where her way climbs: it goes by the air.
+- Held by `margin-cat-comes.qml`: "he's in behind her on her last stretch"
 - Held by `margin-cat-rounds.qml`: "her seat moved along his top, he stands where he stood"
 - Held by `margin-cat-rounds.qml`: "he walks to her along it with his bag on"
 - Held by `margin-cat-rounds.qml`: "he never goes out behind an end of her top on his way"

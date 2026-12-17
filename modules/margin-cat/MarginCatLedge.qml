@@ -28,6 +28,7 @@ pragma ComponentBehavior: Bound
 import qs
 import QtQuick
 import "MarginCat.js" as MarginCat
+import "MarginCatComes.js" as Comes
 import "MarginCatFollows.js" as Follows
 import "MarginCatHops.js" as Hops
 import "MarginCatLeaps.js" as Leaps
@@ -139,6 +140,9 @@ Item {
     // Her seat to be on the top the puppy waited on, where she turned
     // back to it (Hops.back): its way to her is along that one top.
     property string backed: ""
+    // Her seat to be on the workspace she moves to, where the puppy
+    // comes in behind her on her last stretch to it (Comes.heads).
+    property string tailed: ""
     // Whether the last thing it did of its own at rest was a larger one,
     // after which its next is small and its rest long (Rests.eases), and
     // when its last larger one ended, by the clock: lain down it lies on
@@ -363,8 +367,22 @@ Item {
             ? Letters.onward(lies, laidOn(Letters.bound(now)),
             packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }) : null;
         const set = Letters.draws(lay, onward !== null && packed);
-        if (JSON.stringify(set.drawn) !== JSON.stringify(drawnAt))
-            drawnAt = set.drawn;
+        // She moves between workspaces and is whole on her new top: gone
+        // with the pile, the puppy comes in behind her, the ledge drawn
+        // at her seat to be on the side she came from, and trails her.
+        const said = !set.here && (now.moving || tailed !== "") ? bound(now, lay.laid) : null;
+        const tails = said !== null && (tailed !== "" ? tailed === [said.x, said.y].join()
+            : stands.puppy === null && showing === null && stands.seen > 0 && asked > 0);
+        const behind = tails ? Comes.heads(Object.assign(laidOn({ x: said.x, y: said.y }),
+            { column: said.column }), now.place, tailed === "" ? 0 : side) : null;
+        if (behind !== null && tailed === "") {
+            drawnOn = said.column;
+            stood(Object.assign(Mail.copied(stands), { side: behind.side }));
+        }
+        tailed = behind === null ? "" : [said.x, said.y].join();
+        const drawn = behind === null ? set.drawn : { x: said.x, y: said.y };
+        if (JSON.stringify(drawn) !== JSON.stringify(drawnAt))
+            drawnAt = drawn;
         if (set.here && JSON.stringify(column) !== JSON.stringify(drawnOn))
             drawnOn = column;
         if (set.walks)
@@ -410,7 +428,8 @@ Item {
         // lifted as far as its top is over hers; and once she's whole on
         // her new top it goes after her from top to top (Hops.heads,
         // Leaps.goes), never off the screen and in again.
-        const bent = up && onward === null && heads === null ? bound(now, lay.laid) : null;
+        const bent = up && onward === null && heads === null && behind === null
+            ? bound(now, lay.laid) : null;
         // Its way is found from where it stands with its bag on; afoot
         // on that way, or come to her top before she has sat, the way
         // found last stands, so nothing sets it off anew.
@@ -433,15 +452,17 @@ Item {
         } else if (hops === null && set.here && perch !== null) {
             perch = null;
         }
-        const to = hops === null ? next : bent;
+        const to = behind !== null ? said : hops === null ? next : bent;
         const lands = hops !== null && (set.here || landed(now.place, bent));
-        const along = heads === null && hops === null ? null
+        const along = behind !== null ? `${tailed} trails` : heads === null && hops === null ? null
             : drawnAt === null || !Letters.there(drawnAt, to) ? "sets"
             : [to.x, to.y].join() + (hops === null || lands ? "" : " waits");
         const chase = along === null || along === "sets" ? null : Object.assign({
             her: now.place ? ahead(now.place) : 0, pace: Trots.hers(lies.pixel),
             left: now.bound ? to.left - (Date.now() - heard.at) : 0
-        }, hops === null ? { gaps: heads.gaps }
+        }, behind !== null ? { trails: true, side: behind.side, gaps: [],
+            waited: waited && lies.ends >= Letters.REACH }
+            : hops === null ? { gaps: heads.gaps }
             : { legs: hops.legs, waits: !lands, faces: trail.way * lies.side > 0 ? 1 : -1 });
         wentBy = set.here || !up || onward !== null || heads !== null || hops !== null ? null
             : Letters.went(wentBy, lies, now, { wide, way: trail.way });
@@ -452,7 +473,7 @@ Item {
         // along its top: the puppy goes after her at once (Posts.leaves).
         const off = now.departing || (lay.laid !== null && onward === null);
         const wanted = Letters.wants(up, { here: set.here && hops === null && !apart, waited,
-            stands: Letters.grounded(now),
+            stands: Letters.grounded(now) || behind !== null,
             left: wentBy, came, off, along }, { held: lies, free });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor) {
