@@ -36,9 +36,9 @@ impl Doing {
     fn said(&self) -> String {
         use crate::declared::quoted;
         match self {
-            Self::Looking => "looking at the hyphae shared".to_owned(),
+            Self::Looking => "looking at the quests shared".to_owned(),
             Self::Taking(Some(quest)) => format!("taking what it said of {}", quoted(quest)),
-            Self::Taking(None) => "taking its word of the hyphae it shares".to_owned(),
+            Self::Taking(None) => "taking its word of the quests it shares".to_owned(),
             Self::Reading(quest) => format!("reading a file it asked for of {}", quoted(quest)),
         }
     }
@@ -106,7 +106,7 @@ pub(in crate::link) fn exchange_with(
     exchange.withhold_above(true);
     if !there.facts && !worker {
         said!(
-            "{} takes no facts, so it is sent none of the hyphae above those shared; \
+            "{} takes no facts, so it is sent none of the quests above those shared; \
              update its node to carry them",
             there.machine
         );
@@ -229,7 +229,7 @@ impl<S: Store> End<S> {
                 }
             }
             Err(error) => said!(
-                "sharing hyphae with {}: {}",
+                "sharing quests with {}: {}",
                 self.other,
                 failure_said(&error)
             ),

@@ -17467,7 +17467,7 @@ mod tests {
 
         // Nothing says a look began, so a minute is let by until one
         // has been said of it: the first to pass while it runs.
-        let first = "the link with tern has spent 1 min looking at the hyphae shared";
+        let first = "the link with tern has spent 1 min looking at the quests shared";
         let mut said = None;
         for _ in 0..PATIENCE.as_secs() * 10 {
             tokio::time::advance(KEEP_EVERY).await;
@@ -17482,7 +17482,7 @@ mod tests {
             "with what waits on it: {said}"
         );
         tokio::time::advance(KEEP_EVERY).await;
-        let second = "the link with tern has spent 2 min looking at the hyphae shared";
+        let second = "the link with tern has spent 2 min looking at the quests shared";
         let again = said_in_turns(before, second, PATIENCE).await;
         assert!(again.is_some(), "and so is its second");
 
@@ -17493,7 +17493,7 @@ mod tests {
         let ended = said_in_turns(before, end, PATIENCE).await;
         let ended = ended.expect("the look's end is said");
         assert!(
-            ended.contains("looking at the hyphae shared")
+            ended.contains("looking at the quests shared")
                 && !ended.contains("spent 0 min")
                 && !ended.contains("spent 1 min"),
             "with how long it took, two minutes at the least: {ended}"
