@@ -416,7 +416,7 @@ pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) ->
     if imbalance.is_some_and(|spread| spread > IMBALANCE) {
         flags.push(Flag::Imbalanced);
     }
-    let pack = pack::read(machines, sessions, &loads, now).map(Box::new);
+    let pack = pack::read(machines, sessions, &loads, now, &[]).map(Box::new);
     Reading {
         measures: MEASURES.to_owned(),
         at: now.to_string(),
