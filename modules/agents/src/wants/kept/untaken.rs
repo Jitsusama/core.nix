@@ -1,12 +1,22 @@
 //! What the journal says of a handing the node didn't take, with the
 //! node's own why.
+//!
+//! Journald makes an entry of each line the daemon writes, and an
+//! entry under the daemon's stamp is read as the daemon's. The why
+//! is the node's sentence, which may quote a session: said raw, a
+//! line end in it would begin an entry of its own in words the
+//! daemon never said. So each is said through `quoted`, on the one
+//! line, as the let-go lines say theirs (`let_go.rs`).
+
+use super::quoted;
 
 /// The line of his answer kept for `address` that the node missed,
 /// or refused where its session may be out of reach: it stays owed.
 pub(super) fn answer(address: &str, why: &str) -> String {
     format!(
         "agents: couldn't hand the node the person's answer kept for {address}, so it is \
-         handed again a minute on, or once its session reads in reach: {why}"
+         handed again a minute on, or once its session reads in reach: {}",
+        quoted(why)
     )
 }
 
@@ -15,7 +25,8 @@ pub(super) fn answer(address: &str, why: &str) -> String {
 pub(super) fn words(address: &str, why: &str) -> String {
     format!(
         "agents: couldn't hand the node his answer kept for {address} as words, so it is \
-         handed again in a minute: {why}"
+         handed again in a minute: {}",
+        quoted(why)
     )
 }
 
@@ -24,7 +35,8 @@ pub(super) fn words(address: &str, why: &str) -> String {
 pub(super) fn words_let_go(address: &str, why: &str, bore: &str) -> String {
     format!(
         "agents: his answer kept for {address} wasn't given as words and is let go: \
-         {why}{bore}"
+         {}{bore}",
+        quoted(why)
     )
 }
 

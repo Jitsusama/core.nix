@@ -267,10 +267,11 @@ struct Turn {
     let_go: Option<String>,
 }
 
-/// The answers read as turned back at this making and not said yet.
-/// Held in memory alone, and for one making.
+/// The answers read as turned back at this making and not said yet,
+/// and the lines of what else the reading found, said after them
+/// (`again.rs`). Held in memory alone, and for one making.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Unsaid(Vec<Turn>);
+pub(super) struct Unsaid(Vec<Turn>, Vec<String>);
 
 impl PartialEq for Unsaid {
     fn eq(&self, _: &Self) -> bool {
@@ -288,7 +289,8 @@ impl Kept {
     /// the keep ends and the ask stands again
     /// (`Stood::let_go_turned`); one whose next handing is with the
     /// node ends as that handing does (`again.rs`). One taken ends
-    /// the mark.
+    /// the mark, and is said where its answer was let go as turned
+    /// back (`Stood::taken_after`).
     ///
     /// Read before the asks are heard at a making (`heard`), so a
     /// leaving said there is said knowing it. A receipt that comes
@@ -300,10 +302,17 @@ impl Kept {
         let went = receipts::each(records);
         for at in 0..self.asks.len() {
             let one = &mut self.asks[at];
+            if let Some(line) = one.silent_let_go(now_ms) {
+                self.unsaid.1.push(line);
+                self.unwritten = true;
+            }
             let why = match one.turned.read_of(&one.address, &went) {
                 Read::Nothing => continue,
                 Read::Took => {
-                    self.unwritten |= one.turned.mark.take().is_some();
+                    if one.turned.mark.take().is_some() {
+                        self.unsaid.1.extend(one.taken_after());
+                        self.unwritten = true;
+                    }
                     continue;
                 }
                 Read::Back(why) => why,
@@ -342,10 +351,12 @@ impl Kept {
     /// turned back, once the asks were heard: by its ask where that
     /// stands marked still, the end of its keep after it, and else
     /// by its session alone, the ask being one it asks no more,
-    /// which has no row to bear a mark or to stand again.
+    /// which has no row to bear a mark or to stand again. The lines
+    /// of what else the reading found come after them.
     #[must_use = "its lines are the journal's"]
     pub fn turned_said(&mut self) -> Vec<String> {
         let unsaid = std::mem::take(&mut self.unsaid.0);
+        let after = std::mem::take(&mut self.unsaid.1);
         let stands = |turn: &Turn| {
             let marked = |one: &Stood| {
                 one.address == turn.address
@@ -361,7 +372,7 @@ impl Kept {
                 std::iter::once(turn.lowered).chain(None)
             }
         };
-        unsaid.into_iter().flat_map(lines).collect()
+        unsaid.into_iter().flat_map(lines).chain(after).collect()
     }
 
     /// Says on a `record` served that an answer to the ask it is of

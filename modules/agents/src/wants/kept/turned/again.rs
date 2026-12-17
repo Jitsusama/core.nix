@@ -24,8 +24,18 @@
 //!
 //! Only the answer the handings were of ends so (`Tie::turned_of`):
 //! one he gave after a turning back was never turned back itself.
+//!
+//! A keep ended so may yet have reached its session: by a handing
+//! the node took and its session had said nothing of, or one the
+//! node went silent of and handed on all the same. His row then
+//! says turned back of an answer its session has. The receipt that
+//! says so is read, and the journal says it once
+//! (`Stood::taken_after`); the row stands as it is until its
+//! session asks no more. A handing the node went silent of is tied
+//! to its ask as the keep ends (`Stood::silent_let_go`), no word of
+//! the node's doing so, or that receipt would be read by nothing.
 
-use super::super::{Kept, Stood};
+use super::super::{Kept, Out, Stood, let_go};
 use super::Tie;
 
 impl Tie {
@@ -47,6 +57,37 @@ impl Stood {
             .as_ref()
             .and_then(|answer| answer["at"].as_i64());
         self.turned.turned_of(gave)
+    }
+
+    /// Ends the keep of his answer once turned back where the node
+    /// has said nothing of a handing of it for the time one is
+    /// given to be heard of, at `now_ms`, and gives the journal's
+    /// line. The talk of that handing is tied to the ask first, so
+    /// what its session says of it is read. Asked before the asks
+    /// are heard, which would mark it to go again and lose when it
+    /// went.
+    pub(super) fn silent_let_go(&mut self, now_ms: i64) -> Option<String> {
+        let silent = self.out != Out::No && !self.flying(now_ms);
+        if !silent || !self.owed() || !self.turned_once() {
+            return None;
+        }
+        self.tied(self.out, self.tried_at.unwrap_or(now_ms));
+        Some(self.let_go_turned(now_ms))
+    }
+
+    /// The journal's line where its session says it took a handing
+    /// of the answer that was let go as turned back: the handings
+    /// kept are of the answer let go, and no other is kept since.
+    pub(super) fn taken_after(&self) -> Option<String> {
+        let turned = self.lost_why.as_deref() == Some(let_go::TURNED);
+        let of_it = self.turned.of.is_some() && self.turned.of == self.lost_at;
+        (turned && of_it && self.answer.is_none()).then(|| {
+            format!(
+                "agents: the person's answer let go for {} as turned back was taken by its \
+                 session after all, and what it asks still says it was turned back",
+                self.address
+            )
+        })
     }
 
     /// Whether his answer, read as turned back at `now_ms`, ends its
@@ -218,8 +259,12 @@ mod tests {
         let (mut kept, asked, _) = flying();
         let _ = kept.given("SKIFF", &Gave::Took);
         let failed = went(&first(), "failed", WHY);
-        let _ = making_as(&mut kept, &[], &[failed.clone()], Heard::Unheard, NOON + 8);
-        let both = [failed, went(&receipts::minted(NOON + 5), "delivered", "")];
+        let alone = std::slice::from_ref(&failed);
+        let _ = making_as(&mut kept, &[], alone, Heard::Unheard, NOON + 8);
+        let both = [
+            failed.clone(),
+            went(&receipts::minted(NOON + 5), "delivered", ""),
+        ];
         let (rows, lines) = making(&mut kept, &asked, &both, NOON + 9);
         let again = making(&mut kept, &asked, &both, NOON + 10).1;
         assert_eq!(
@@ -240,7 +285,7 @@ mod tests {
     fn a_new_answer_taken_is_not_said_as_the_one_let_go_taken_after_all() {
         let (mut kept, asked) = handed_once();
         let failed = went(&first(), "failed", WHY);
-        let _ = making(&mut kept, &asked, &[failed.clone()], NOON + 4);
+        let _ = making(&mut kept, &asked, std::slice::from_ref(&failed), NOON + 4);
         let new = "answer-1797336000009-2";
         kept.took("SKIFF", &format!("question@{AT}"), Some(new));
         let both = [failed, went(new, "delivered", "")];
@@ -262,7 +307,8 @@ mod tests {
         let failed = went(&first(), "failed", WHY);
         let second = receipts::minted(NOON + 5);
         let (mut kept, asked, _) = flying();
-        let (rows, lines) = making(&mut kept, &asked, &[failed.clone()], quiet);
+        let alone = std::slice::from_ref(&failed);
+        let (rows, lines) = making(&mut kept, &asked, alone, quiet);
         assert_eq!(
             (says(&rows), lines, kept.to_give(quiet).len()),
             (
@@ -280,8 +326,8 @@ mod tests {
             "that handing receipted taken, as the journal's lines"
         );
         let (mut kept, asked, _) = flying();
-        let _ = making(&mut kept, &asked, &[failed.clone()], quiet);
-        let back = [failed, went(&second, "failed", WHY)];
+        let _ = making(&mut kept, &asked, alone, quiet);
+        let back = [failed.clone(), went(&second, "failed", WHY)];
         let (rows, lines) = making(&mut kept, &asked, &back, quiet + 1);
         assert_eq!(
             (says(&rows), lines),
