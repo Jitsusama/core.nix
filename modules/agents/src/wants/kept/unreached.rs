@@ -23,6 +23,11 @@
 //! No yes is taken on like words: a gate's sum is of what it shows
 //! and offers, never of the act it gates, so a gate in the same
 //! words raised afresh is asked of him again (VV0WMB, 2026-12-17).
+//!
+//! Long because more than two thirds of it is its cases: when a yes
+//! kept for reach stands, when it is let go and what is said of it
+//! then are one table, and each row of it has a case, which walks
+//! the keep through the makings that lead to that row.
 
 use std::collections::HashMap;
 
