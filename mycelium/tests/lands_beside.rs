@@ -37,11 +37,19 @@
 //! session's arrival is, only where its machine declares how a
 //! fenced command runs, and trusts root alone to declare it, so the
 //! case runs again as root of a user namespace of its own, whose root
-//! folder and homes are root's there. And a leaving node files its
-//! session's handover under its host's own name, so the leaving
-//! worker, skiff in these words, goes by the name of the host the
-//! test runs on; the landing one is tern. Linux alone makes such a
-//! namespace.
+//! folder and homes are root's there. A node judges who asks it by
+//! what the kernel tells of its machine's processes, the control
+//! group each runs in and its forebears, and takes no process an
+//! agent's unit or a pi above it runs as a link's end. Whatever runs
+//! this program, a session's pi among them, is no process of the
+//! machines the case stands, so the case runs there in a process
+//! namespace and a control-group namespace of its own as well, its
+//! `/proc` its own: each node reads there what it would on a machine
+//! nothing stands above, and judges every asker as it does anywhere.
+//! And a leaving node files its session's handover under its host's
+//! own name, so the leaving worker, skiff in these words, goes by
+//! the name of the host the test runs on; the landing one is tern.
+//! Linux alone makes such namespaces.
 #![cfg(target_os = "linux")]
 
 use std::fs;
@@ -95,23 +103,34 @@ const WITHIN: &str = "LANDS_BESIDE_WITHIN";
 /// every folder of the machine's root standing in it and the homes
 /// at `/h`, and runs the words after its own there. The folder that
 /// holds the new root stands first, while nothing stands under it.
-/// Where the machine has no `/usr/bin/env`, as a build's sandbox
-/// hasn't, the one on the path stands there, since a node starts an
-/// arrival through it by that name.
+/// The machine's `/proc` stands nowhere in it: one that tells the
+/// namespace's own processes alone is mounted in its place, and the
+/// script says so where the kernel refuses that. Where the machine
+/// has no `/usr/bin/env`, as a build's sandbox hasn't, the one on
+/// the path stands there, since a node starts an arrival through it
+/// by that name. The shell stays as the namespace's first process
+/// while those words run, and ends as they end: it waits on each
+/// process left with no parent, as a machine's first process does,
+/// so one that ended is gone from `/proc`.
 const ROOTED: &str = r#"mount=$1 chroot=$2 root=$3 homes=$4; shift 4
 stands() { mkdir -p "$root$1" && "$mount" --rbind "$1" "$root$1"; }
 first=${root#/}; first=/${first%%/*}
 stands "$first" || exit 125
 for entry in /*; do
     [ "$entry" = "$first" ] && continue
+    [ "$entry" = /proc ] && continue
     if [ -L "$entry" ]; then ln -s "$(readlink "$entry")" "$root$entry" || exit 125
     elif [ -d "$entry" ]; then stands "$entry" || exit 125; fi
 done
+if ! { mkdir -p "$root/proc" && "$mount" -t proc proc "$root/proc"; }; then
+    echo "no /proc of the namespace's own processes could be mounted at $root/proc" >&2
+    exit 125
+fi
 mkdir -p "$root/h" && "$mount" --bind "$homes" "$root/h" || exit 125
 if [ ! -e /usr/bin/env ]; then
     mkdir -p "$root/usr/bin" && ln -s "$(command -v env)" "$root/usr/bin/env" || exit 125
 fi
-exec "$chroot" "$root" "$@"
+"$chroot" "$root" "$@"
 "#;
 
 /// Where `tool` is on this test's own path.
@@ -125,7 +144,10 @@ fn found(tool: &str) -> PathBuf {
 
 /// Runs the test `case` of this program again as root of a user
 /// namespace of its own, the homes it lays kept in a folder that
-/// goes when it has ended. What that run prints is kept from this
+/// goes when it has ended. Its processes and its control groups
+/// are a namespace of its own each too, so nothing that runs this
+/// program is told there, and every process of the run ends with
+/// the run's first. What that run prints is kept from this
 /// one's output, where it would read as a second program's result,
 /// and what it said of a failure is said here.
 fn runs_within(case: &str) {
@@ -133,6 +155,7 @@ fn runs_within(case: &str) {
     let homes = tempfile::tempdir().expect("a folder for its homes");
     let ran = Command::new(found("unshare"))
         .args(["--user", "--map-root-user", "--mount"])
+        .args(["--pid", "--fork", "--kill-child", "--cgroup"])
         .args(["sh", "-c", ROOTED, "sh"])
         .args([found("mount"), found("chroot")])
         .args([root.path(), homes.path()])
