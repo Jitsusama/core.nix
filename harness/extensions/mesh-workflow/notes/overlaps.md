@@ -83,10 +83,21 @@ with it: on one (17 December) those two readings named the
 branch of 10 of the repository's 281 open changes. So the
 repository's host is asked too, once an asking, for the open
 changes that moved last and the branch of each
-(`lib/mesh/heads-proposed.ts`). It names no cell, so a head
-read that way alone is told by its change's number, with how
-its cell is found from it. A branch nobody proposed a change
-from is still unseen, and only GitHub is asked.
+(`lib/mesh/heads-proposed.ts`). It names no cell. So for a
+clash with such a head the session's node is asked which
+hyphae's records say the branch's name, and then for the file
+of changes each such hypha's machines wrote: the cells on a
+hypha whose file holds that change are named, and a record that
+only says the name names nobody (`lib/mesh/heads-holders.ts`).
+Of the 40 open changes that moved last on 17 December that named
+the cells of 9, where the first two readings named those of 4:
+a node finds a hypha by its branch only where its journey says
+the name. A head whose cell isn't found is told by its change's
+number, with how its cell is found from it. A node is asked of
+two changes an asking and of each once, since a machine's link
+takes thirty such asks a minute for all its sessions. A branch
+nobody proposed a change from is still unseen, and only GitHub
+is asked.
 
 The remote holds each pushed branch's head. So a session with
 unmerged commits asks the remote for the heads of those branches,
