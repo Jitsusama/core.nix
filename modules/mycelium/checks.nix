@@ -553,6 +553,18 @@ let
     unit = "background.slice/agents.service";
     program = "/etc/profiles/per-user/someone/bin/agents";
   };
+  # A program a machine names over its portal as saying where the
+  # person's keys go, by a link that only root writes.
+  keying.program = "/etc/profiles/per-user/someone/bin/another-portal";
+  # What a machine of `bare` that declares says, naming `keys` so.
+  keyedBy =
+    bare: keys:
+    saidBy (bare {
+      declares = declaring;
+      provesKeys = keys;
+    });
+  # Whether a machine of `bare` naming `keys` so can be read at all.
+  keyedOn = bare: keys: (builtins.tryEval (builtins.deepSeq (keyedBy bare keys) true)).success;
   # What a machine of `bare` that declares says, naming `surfaces` so.
   provenBy =
     bare: surfaces:
@@ -5437,6 +5449,7 @@ onLinux {
           costs_money = false;
           inherit (declaring) taints;
           takes_bulk = true;
+          proves_keys.program = "/etc/profiles/per-user/someone/bin/portal";
         }
         &&
           map baseNameOf (declared linux).probes.call.run == [
@@ -5738,6 +5751,45 @@ onLinux {
           (proving // { program = "${builtins.storeDir}/an-agents/bin/agents"; })
           { inherit (proving) unit; }
           { inherit (proving) program; }
+        ]
+      );
+
+  # A machine names the program whose word its node takes that the
+  # person's keys went to a cell apart from what it declares, as it names
+  # what proves a surface, and the program is held to the same: no whole
+  # path, one that ends with a slash, a line break in it and one in the
+  # store are refused here, where its writer reads why. A Linux
+  # workstation names its portal by the link only root writes unless it
+  # says otherwise, and null names none; a Mac, whose node takes no such
+  # word, names none by itself and is taken and refused as Linux is.
+  mycelium-declares-what-says-where-keys-go =
+    holds "mycelium-declares-what-says-where-keys-go"
+      "The program whose word a machine says its node takes that the person's keys went to a cell isn't written with what it declares as mycelium reads it, on Linux or on a Mac, isn't the portal by the root-written profile's link on a Linux workstation that names none, is written on a Mac that names none or where a machine says null, gives a machine that declares nothing a file or fails one of its account's assertions, or is taken with a program that is no whole path, ends with a slash or stands in the store, a line break or nothing in it, or no program at all, on Linux or on a Mac."
+      (
+        (keyedBy linux keying).proves_keys or null == keying
+        && (keyedBy mac keying).proves_keys or null == keying
+        &&
+          (declared linux).proves_keys or null == {
+            program = "/etc/profiles/per-user/someone/bin/portal";
+          }
+        && !((declared mac) ? proves_keys)
+        && !((keyedBy linux null) ? proves_keys)
+        && !((linux { provesKeys = keying; }).xdg.configFile ? "mycelium/declared.json")
+        && evaluates (linux {
+          provesKeys = keying;
+        })
+        && evaluates (mac {
+          declares = declaring;
+          provesKeys = keying;
+        })
+        && lib.all (misshapen: !keyedOn linux misshapen && !keyedOn mac misshapen) [
+          { program = "bin/portal"; }
+          { program = "${keying.program}/"; }
+          { program = "${keying.program}\n"; }
+          { program = ""; }
+          { program = "/"; }
+          { program = "${builtins.storeDir}/a-portal/bin/portal"; }
+          { }
         ]
       );
 
