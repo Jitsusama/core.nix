@@ -2597,9 +2597,12 @@ The lines are:
     or `{"Starter": address}` for the cell this end's book of starts
     names as that start's starter, proved to be asking. The other end
     takes it only if its membership proved which machine asked, as for
-    an update, and `by` is the person or the starter, since a session's
-    orchestration is proved only where both run; otherwise it refuses,
-    saying why. A worker machine takes of a sibling machine a starter's
+    an update, and `by` is the person or the starter, since the session
+    a hold runs asks its end where it is held; otherwise it refuses,
+    saying why: a session's end is refused as `HERE ends a held session
+    over a link for the person or the cell that started it, and ADDRESS
+    is neither: tell that session to end its own`. A worker machine
+    takes of a sibling machine a starter's
     end alone, by the proofs its whole start goes by (see what a worker
     is asked, below). A starter's end is sent only where both hellos say
     `ends_starts`, and the other end's node ends the hold only where its
