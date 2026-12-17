@@ -1449,21 +1449,21 @@ pub enum Response {
     Steered {
         /// The machine the session runs on.
         machine: String,
-        /// Who the node proved ordered it, for an `ordered-carry`: the
-        /// orchestrator's address, which the carried session arrives as
-        /// carried by.
+        /// Who the node proved asked it, for a session's carry of
+        /// itself: its own address, which the carried session arrives
+        /// as carried by.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         by: Option<String>,
-        /// Whether the node carries the rest of this `ordered-carry` on
-        /// itself, once the session has carried and ended, so the command
+        /// Whether the node carries the rest of this carry on itself,
+        /// once the session has carried and ended, so the command
         /// that asked may end without leaving it half done. A node too
         /// old to say leaves the rest to the command, as before.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_on: bool,
         /// Whether it carries on, with this one, every session the steer
-        /// named `with`, told the same carry before it, so the command
-        /// that told them all has none left to carry. A node too old to
-        /// say carries on this one alone, as `carries_on` says.
+        /// named `with`, told the same carry before it. Only a node
+        /// that takes one session's order of another's carry says it;
+        /// this one refuses such an order, so it says it of none.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
         /// The surface the node proved asks it, where it laid one on its

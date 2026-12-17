@@ -74,14 +74,11 @@ pub(in crate::link) struct Unmarked {
 /// ([`Steer::crossed`]).
 fn taken(address: &str, said: &Value, from: Crossed) -> Result<(Steer, Named), String> {
     let steer = Steer::crossed(address, said, from)?;
-    // Only the node where both sessions run proves who ordered a carry,
-    // so none arrives from another machine.
+    // No session orders another's carry, and the line that says one
+    // is written by the node its session runs on, so none arrives
+    // from another machine.
     if said.get("act").and_then(Value::as_str) == Some(ordered::ACT) {
-        return Err(
-            "a carry is ordered only on the machine its session runs on, where \
-                        its orchestrator is proved"
-                .to_owned(),
-        );
+        return Err(crate::carry::by_no_order(&steer.address));
     }
     if steer::claims_the_person(said) && !from.checked {
         return Err(
