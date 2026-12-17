@@ -44,7 +44,7 @@ The lines are:
    "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
-   "weighs", "stands", "starts_of", "entries", "unattended",
+   "weighs", "stands", "uses", "starts_of", "entries", "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
    "steers_surface", "ended_here", "got"}}`,
    first, from each end. Each end's
@@ -171,6 +171,9 @@ The lines are:
    stand on its machine (`Stands`, below), or refuses it saying why;
    an end older than it would skip the frame, and its asker would
    wait on an answer that never comes, so it is asked none.
+   `uses` says it hands its node an ask what sessions use on its
+   machine (`Uses`, frame 43), or refuses it saying why; an end
+   older than it would skip the frame, so it is asked none.
    `starts_of` says it hands its node an ask that the starts agents
    ask of its machine be stopped, resumed or listed (`StartsOf`,
    below), or answers it that its machine takes the asker for no
@@ -4501,6 +4504,42 @@ The lines are:
     dropped whole, which its log says once a link. From any other
     end the frame is let go. A worker that names a line it lacks
     keeps that line from itself and from nobody else.
+
+43. `{"Uses": {"ask", "sessions"}}`: say what each of `sessions`
+    uses on the other end's machine, by its id, answered by
+    `Started` with `{"Uses": {session: uses}}`, each `uses` what
+    that machine's node says in its list of the sessions (`uses`,
+    The Socket), or an error saying why not. It changes nothing
+    there. A figure that moves at each reading rides no presence,
+    no patch, no watch and no record, so this frame alone brings
+    one across, and it is sent only when an asker at a node's own
+    socket asks (`UsesOn`, The Socket): nothing crosses for it
+    while nobody asks. The answer crosses only for ids the asked
+    end's own node holds as its machine's, in a hold of their own
+    that runs in a scope named for it; every other id is left out,
+    one of no session there and one of another machine's alike.
+    An end hands the ask to its node on the terms of frame 31:
+    only where something proved which machine the other end is,
+    `HERE says what sessions use here only over a link something
+    proved the other end of, which this one isn't`, and only where
+    it names no more than a node answers of, `HERE takes no ask
+    what sessions use that names more than 256 of them or one past
+    128 bytes`. An end with no node beside it answers `HERE runs
+    beside no node to ask what sessions use`; one whose node
+    couldn't be asked, or went before it answered, says so, which
+    says nothing of what any uses. It asks its node of its own
+    machine by that machine's name, never by a word of the asker's,
+    so its node asks no third machine. Its log says `OTHER asked
+    what sessions use here, refused: WHY; said once a reason while
+    this link stands`, each of the three reasons once a link, and
+    says nothing of an ask it handed on. An end sends it only to
+    one saying `uses`; where the other end didn't say it, the ask
+    is answered at the asking end that its mycelium is too old to
+    say what a session uses there, and nothing crosses. A link the
+    other machine dialled carries one where it said `uses` as it
+    connected. The asking node dials nothing for it and waits for
+    no link, and the answer is waited on thirty seconds; an ask
+    whose link dropped before it answered is not asked again.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

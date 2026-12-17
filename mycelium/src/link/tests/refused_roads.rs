@@ -393,6 +393,7 @@ async fn an_ask_a_node_reads_the_refusal_of_is_refused_in_the_words_it_reads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let older = Hello {
         stands: false,
+        uses: false,
         starts_of: false,
         stops: false,
         hyphae: false,
@@ -404,6 +405,10 @@ async fn an_ask_a_node_reads_the_refusal_of_is_refused_in_the_words_it_reads() {
         (
             asks.stands("tern", vec!["s1".to_owned()]).await,
             crate::link::stands::CANNOT,
+        ),
+        (
+            asks.uses("tern", vec!["s1".to_owned()]).await,
+            crate::wire::uses::AN_OLDER_END_CANNOT,
         ),
         (
             asks.starts_of("tern", StartsAct::List).await,

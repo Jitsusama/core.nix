@@ -208,6 +208,12 @@ pub struct Hello {
     /// answer that never comes, and none is asked of it.
     #[serde(default)]
     pub stands: bool,
+    /// Whether it hands its node the other end's ask what sessions
+    /// use here ([`Frame::Uses`](super::Frame::Uses)), or refuses
+    /// it saying why; an end older than this skips the frame, as
+    /// one it can't read, so none is asked of it.
+    #[serde(default)]
+    pub uses: bool,
     /// Whether it hands its node a secret's value the other end's
     /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
     /// or refuses it saying why; an end older than this skips the
@@ -583,6 +589,7 @@ impl Membership for Realm {
             regrows: true,
             weighs: true,
             stands: true,
+            uses: true,
             secrets: true,
             stops: true,
             starts_of: true,
