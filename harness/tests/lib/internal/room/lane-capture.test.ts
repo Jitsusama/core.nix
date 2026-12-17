@@ -7,7 +7,6 @@
  */
 
 import {
-	existsSync,
 	mkdirSync,
 	readFileSync,
 	readlinkSync,
@@ -29,14 +28,12 @@ import {
 	cloneAt,
 	exec,
 	folder,
+	lies,
 	removeAll,
 } from "../carry/support/machines.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
-
-/** Whether anything lies at `path`, said so a failed expect names which. */
-const lies = (path: string) => (existsSync(path) ? "there" : "gone");
 
 /** A lane's folder, and where its capture is asked to go. */
 function lane(): { folder: string; into: string } {

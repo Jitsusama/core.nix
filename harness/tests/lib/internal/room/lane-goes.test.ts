@@ -7,7 +7,6 @@
  */
 
 import {
-	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
@@ -26,13 +25,10 @@ import {
 	laneGoes,
 } from "../../../../lib/internal/room/lane-goes.ts";
 import { ROOM_BEFORE } from "../../../../lib/internal/room/layout-told-before.ts";
-import { exec, folder, removeAll } from "../carry/support/machines.ts";
+import { exec, folder, lies, removeAll } from "../carry/support/machines.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
-
-/** Whether anything lies at `path`, said so a failed expect names which. */
-const lies = (path: string) => (existsSync(path) ? "there" : "gone");
 
 const SESSION = "01a28593-3178-728d-8d7b-8dfb74670931";
 const OTHER = "01a28583-3177-7743-834e-8e41d2907047";

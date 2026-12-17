@@ -6,7 +6,7 @@
  * folder was made for.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -27,6 +27,7 @@ import { endsForGood } from "../../../../lib/internal/session/ended-for-good.ts"
 import {
 	exec,
 	folder,
+	lies,
 	removeAll,
 } from "../../../lib/internal/carry/support/machines.ts";
 
@@ -36,9 +37,6 @@ afterEach(() => {
 	for (const back of backs.splice(0)) back();
 	removeAll(made);
 });
-
-/** Whether anything lies at `path`, said so a failed expect names which. */
-const lies = (path: string) => (existsSync(path) ? "there" : "gone");
 
 const SESSION = "01a28593-3178-728d-8d7b-8dfb74670931";
 const HYPHA = "QEST-20261217-MMPFVF";

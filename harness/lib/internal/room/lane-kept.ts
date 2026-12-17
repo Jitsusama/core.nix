@@ -36,6 +36,7 @@ import { ATTACHMENT_LIMITS } from "../../core/internal/quest/record.ts";
 import { oneLine } from "../../mesh/one-line.ts";
 import { messageOf } from "../carry/message.ts";
 import { tidyTree } from "../files/remove-tree.ts";
+import { liesAt } from "./lane.ts";
 import { CAPTURE_NOTE, type LaneCapture } from "./lane-capture.ts";
 
 /** The bytes of a file one part holds: whole threes, a mebibyte of text at most. */
@@ -160,20 +161,6 @@ function written(
 		}
 	}
 	return undefined;
-}
-
-/** Whether anything lies at `path`, one that can't be looked at counting as there. */
-function liesAt(path: string): boolean {
-	try {
-		lstatSync(path);
-		return true;
-	} catch (error) {
-		return !(
-			error instanceof Error &&
-			"code" in error &&
-			error.code === "ENOENT"
-		);
-	}
 }
 
 /**

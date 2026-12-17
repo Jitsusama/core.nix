@@ -4,19 +4,13 @@
  * again, so the record still seals and its backup holds nothing back.
  */
 
-import { createHash } from "node:crypto";
 import {
-	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	rmSync,
-	statSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ATTACHMENT_LIMITS } from "../../../../lib/core/internal/quest/record.ts";
@@ -29,17 +23,11 @@ import {
 	type KeptNote,
 	keepInRecord,
 } from "../../../../lib/internal/room/lane-kept.ts";
+import { folder, lies, removeAll } from "../carry/support/machines.ts";
 
 const made: string[] = [];
 
-afterEach(() => {
-	for (const path of made.splice(0)) {
-		rmSync(path, { recursive: true, force: true });
-	}
-});
-
-/** Whether anything lies at `path`, said so a failed expect names which. */
-const lies = (path: string) => (existsSync(path) ? "there" : "gone");
+afterEach(() => removeAll(made));
 
 const LANE = "mmpfvf-1217195545-74670931";
 
@@ -55,8 +43,7 @@ const CAPTURE: LaneCapture = {
 
 /** A hypha's record and a capture as it was written, with nothing kept yet. */
 function captured(): { record: string; raw: string; into: string } {
-	const root = mkdtempSync(join(tmpdir(), "lane-kept-"));
-	made.push(root);
+	const root = folder(made, "lane-kept");
 	const record = join(root, "quests", "QEST-20261217-MMPFVF");
 	const raw = join(root, "raw");
 	mkdirSync(join(raw, "files"), { recursive: true });
@@ -94,7 +81,9 @@ describe("a lane's capture kept in its hypha's record", () => {
 			{
 				file: "files/notes.md",
 				bytes: 10,
-				sha256: createHash("sha256").update("only here\n").digest("hex"),
+				// What `printf 'only here\n' | sha256sum` says.
+				sha256:
+					"06a249dc6db689997a013cc33683678c6dcb98c676d91d44de2764ceb58521ce",
 				as: "text",
 				parts: ["0001.txt"],
 			},
@@ -121,7 +110,7 @@ describe("a lane's capture kept in its hypha's record", () => {
 			["files/notes.md", "text"],
 		]);
 		const sizes = readdirSync(into).map(
-			(name) => statSync(join(into, name)).size,
+			(name) => readFileSync(join(into, name)).length,
 		);
 		expect(Math.max(...sizes)).toBeLessThanOrEqual(ATTACHMENT_LIMITS.textBytes);
 		const audit = auditQuestRecord(record);

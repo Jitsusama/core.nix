@@ -54,6 +54,7 @@ import { messageOf } from "../carry/message.ts";
 import { whyNotRun } from "../carry/room-git.ts";
 import { tidyTree } from "../files/remove-tree.ts";
 import { WRITING } from "../write-whole.ts";
+import { liesAt } from "./lane.ts";
 
 /** The note a capture keeps of what it holds, beside it. */
 export const CAPTURE_NOTE = "capture.json";
@@ -398,20 +399,6 @@ function innerOf(rel: string, clones: readonly string[]): string[] {
 	return clones
 		.filter((one) => one.startsWith(`${rel}/`))
 		.map((one) => one.slice(rel.length + 1));
-}
-
-/** Whether anything lies at `path`, one that can't be looked at counting as there. */
-function liesAt(path: string): boolean {
-	try {
-		lstatSync(path);
-		return true;
-	} catch (error) {
-		return !(
-			error instanceof Error &&
-			"code" in error &&
-			error.code === "ENOENT"
-		);
-	}
 }
 
 /** Writes the capture into the folder made for it; answers it, or why it isn't whole. */

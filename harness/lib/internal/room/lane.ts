@@ -13,8 +13,19 @@
  * named for no session, which nothing here knows again: it stays.
  */
 
+import { lstatSync } from "node:fs";
 import { basename } from "node:path";
 import { type RoomLayout, roomLayout, roomTrees } from "./layout.ts";
+
+/** Whether anything lies at `path`, one that can't be looked at counting as there. */
+export function liesAt(path: string): boolean {
+	try {
+		return lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+	} catch {
+		// Unreadable: something lies there that a capture must not write over.
+		return true;
+	}
+}
 
 /**
  * The folder a lane started on a room works in, under the room's trees,
