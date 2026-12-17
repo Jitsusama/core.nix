@@ -22,7 +22,7 @@
 
 use std::collections::BTreeMap;
 
-use super::{Beside, Exchange, Ledger, README, Say, Shared, State, Stray, WORKER_LARGEST};
+use super::{Beside, Exchange, Ledger, Made, README, Say, Shared, State, Stray, WORKER_LARGEST};
 use super::{shared_of, too_long, worker_writes};
 
 /// Whether `key` names a file of a quest's record that crosses
@@ -212,7 +212,8 @@ impl Exchange {
     /// worker beside said it holds, under another hash than the
     /// maker last said, with no change of this machine's own past
     /// what the maker knows of it. The maker's word of the same text
-    /// joins the versions, and it is said then.
+    /// lets it go, and it is said at the next look
+    /// ([`Self::let_go`]).
     pub(super) fn relayed(&self, ledger: &Ledger, key: &str) -> bool {
         let ours = ledger.state_of(key);
         let said = ledger.theirs.get(&self.other);
@@ -223,5 +224,34 @@ impl Exchange {
             && maker.is_none_or(|maker| maker.hash != ours.hash)
             && own(&ours) <= maker.map_or(0, own)
             && ledger.read.values().any(beside)
+    }
+
+    /// The files of `said`, what the other end says it holds of a
+    /// quest, that this end holds back from it as `ledger` stands
+    /// ([`Self::relayed`]): none unless that end made this machine,
+    /// since a file is held back from that machine alone.
+    pub(super) fn holds_back(
+        &self,
+        ledger: &Ledger,
+        said: &BTreeMap<String, State>,
+    ) -> Vec<String> {
+        let made = self.made == Made::ByTheOther && !ledger.read.is_empty();
+        let back = |key: &&String| made && self.relayed(ledger, key);
+        said.keys().filter(back).cloned().collect()
+    }
+
+    /// Those of `back`, the files this end held back from the
+    /// machine that made it ([`Self::holds_back`]), that it holds
+    /// back no longer now `ledger` holds that machine's word of
+    /// them: it named the text this end took from the worker beside
+    /// it. Where that worker said on the version that machine made
+    /// of the text before its own word came, the word changes no
+    /// file here and raises no version, so no look finds the file to
+    /// say, and the machine that made this one reads it as lacking
+    /// the file for as long as their link stands, unless each is
+    /// kept for the next look to say.
+    pub(super) fn let_go(&self, ledger: &Ledger, back: Vec<String>) -> Vec<String> {
+        let free = |key: &String| !self.relayed(ledger, key);
+        back.into_iter().filter(free).collect()
     }
 }

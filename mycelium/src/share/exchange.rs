@@ -10496,11 +10496,12 @@ impl Exchange {
             // Stopped since it was taken up, as another link may stop
             // it: what was heard is kept nowhere.
             let Some(mut held) = held else {
-                return Ok(());
+                return Ok(Vec::new());
             };
             // A link carrying the README alone never says it holds another
             // file, so no deletion of one waits on it.
             let alone = self.quest(id, &held.ledger).readme_alone;
+            let back = self.holds_back(&held.ledger, files);
             // A worker beside this one is no machine a deletion waits
             // on: its word is kept apart, as a worker's is.
             let heard = if self.sibling() {
@@ -10512,11 +10513,10 @@ impl Exchange {
             if heard {
                 held.keep()?;
             }
-            Ok(())
+            Ok(self.let_go(&held.ledger, back))
         });
-        if let Err(error) = heard {
-            self.unask(id, &wants);
-            return Err(error);
+        for key in heard.inspect_err(|_| self.unask(id, &wants))? {
+            self.unsay(id, &key);
         }
         Ok(wants)
     }
