@@ -26,7 +26,7 @@ mod waited;
 use waited::{Reached, while_it_comes};
 
 /// `long` bytes that repeat at no length a piece or a pipe is cut at.
-fn input_of(long: usize) -> Vec<u8> {
+pub(super) fn input_of(long: usize) -> Vec<u8> {
     (0..long)
         .map(|at| u8::try_from(at % 251).expect("under 256"))
         .collect()
@@ -48,11 +48,21 @@ fn fed_run_of(machine: &str, script: &str, bytes: u64) -> Run {
 /// twice that, as an [`Asker`]'s read is, so its thread ends and a
 /// wait that failed is reported.
 async fn fed_through(socket: PathBuf, run: Run, input: Vec<u8>) -> Result<Came, String> {
+    asked_fed_through(socket, Request::Run(run), input).await
+}
+
+/// Asks the node at `socket` for `asked`, a run or an act that says
+/// input follows it, and feeds it `input`, as [`fed_through`] says.
+pub(super) async fn asked_fed_through(
+    socket: PathBuf,
+    asked: Request,
+    input: Vec<u8>,
+) -> Result<Came, String> {
     let (reaching, reached) = watch::channel(Reached::default());
     let asked = tokio::task::spawn_blocking(move || {
         let within = PATIENCE.saturating_mul(2);
         let mut client = Client::connect_within(&socket, within).expect("the client connects");
-        client.ask(&Request::Run(run)).expect("the node answers")?;
+        client.ask(&asked).expect("the node answers")?;
         reaching.send_modify(|reached| reached.answered = true);
         client.feed(input).expect("its input is fed");
         let mut came = Came::default();
@@ -77,7 +87,7 @@ async fn fed_through(socket: PathBuf, run: Run, input: Vec<u8>) -> Result<Came, 
 /// `lines` lines: each end keeps how a run ended once it has handed
 /// that on, and nothing says when, so this looks again every few
 /// milliseconds.
-async fn kept(socket: &Path, lines: usize) -> (String, Vec<Value>) {
+pub(super) async fn kept(socket: &Path, lines: usize) -> (String, Vec<Value>) {
     let record = socket.with_file_name("runs.jsonl");
     tokio::time::timeout(PATIENCE, async {
         loop {
@@ -437,8 +447,8 @@ async fn a_fed_run_that_names_an_act_a_second_command_or_too_many_bytes_starts_n
     acts["act"] = json!({"name": "says-so"});
     assert_eq!(
         refused(&socket, json!({"Run": acts})).await,
-        json!({"Err": format!("an act takes no input, so nothing was started: {tells}")}),
-        "an act is fed nothing"
+        json!({"Err": crate::acts::NAMES_A_COMMAND}),
+        "an act is fed for no command: it names none beside its count"
     );
     let mut two = fed.clone();
     two["command"] = json!(["true"]);
