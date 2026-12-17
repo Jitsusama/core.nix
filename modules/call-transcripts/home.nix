@@ -30,7 +30,7 @@
 # of. Once two such calls with someone have sounded alike, a voice
 # clearly like theirs on a later call of several is written under their
 # name, and any other stays a numbered voice
-# (../dictation/src/bin/call-transcripts/kept.rs says the rule and
+# (../dictation/src/bin/call-transcripts/kept/mod.rs says the rule and
 # kept/store.rs what's kept). Unsaid again, the service removes the file
 # as it next starts, so the one setting forgets every voice, and nothing
 # forgets one person's alone. A machine that drops this module, or goes

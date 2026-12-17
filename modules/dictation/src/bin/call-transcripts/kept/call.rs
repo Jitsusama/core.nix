@@ -4,7 +4,7 @@
 //!
 //! A voice is named first by who was in the Meet as it spoke
 //! (presence.rs). One that leaves numbered then takes the name of the
-//! person whose kept voice it clearly is (kept.rs): only where the
+//! person whose kept voice it clearly is (mod.rs): only where the
 //! call's people are known from the Meet or the Tuple call itself, so
 //! they're on it and not only asked, never a name the Meet says the
 //! voice can't be, and never one another voice's lines are under
@@ -24,7 +24,7 @@
 //!
 //! Someone in a Meet twice, as from a second device, is on its record
 //! twice, and can't be told from two people of one name, so on that
-//! call their kept voice names nobody (kept.rs).
+//! call their kept voice names nobody (mod.rs).
 
 use dictation::transcript::Line;
 use dictation::voices::Heard;

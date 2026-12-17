@@ -1,6 +1,6 @@
 //! The voices kept on this machine: one file, Joel's alone, holding how
 //! each person sounded on a call that was sure of their name, so a later
-//! call with several people on it can name their voice (kept.rs).
+//! call with several people on it can name their voice (mod.rs).
 //!
 //! They're kept only where the machine says so, the module's
 //! `keepsVoices`, in `call-transcripts/voices.json` in the state folder,
@@ -14,7 +14,7 @@
 //! grows old: a voice is let go only by a newer one, or by all of them.
 //!
 //! What's kept of a voice is its name, when the call it was heard on
-//! started, and its sound (kept.rs): 192 numbers summed over the pieces
+//! started, and its sound (mod.rs): 192 numbers summed over the pieces
 //! heard and how many there were, about 2.5 KB. It holds nothing of what
 //! was said and none of the call's sound, and is enough to tell that
 //! voice from others, which is what it's for. It's read and written only
