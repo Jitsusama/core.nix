@@ -83,8 +83,8 @@ impl Handed {
     /// Measures `places` on the thread it is called on, at idle priority.
     fn measure(self, places: Vec<crate::holders::Place>) -> Gave {
         // At idle priority, so sizing never slows what the person or a
-        // build does. A Mac's only way lowers the whole process, passes
-        // too, so there it runs as it is.
+        // build does. On a Mac it runs as it is: only the night's count
+        // lowers its thread there.
         #[cfg(target_os = "linux")]
         crate::commands::idle();
         self.measure_by(places, &crate::holders::size, &mut std::io::stderr())
