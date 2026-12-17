@@ -58,6 +58,8 @@ What `../wire.rs` keeps apart from itself for its length:
   taken up, when its ledger last moved and the sessions that name
   it.
 - `joined.rs`: what a join says of itself to its machine's node.
+- `keeps.rs`: the folders a node was started with, as it answers
+  an ask for them.
 - `kept_hold.rs`: a session a node keeps a line of, so that it comes
   back after a boot, and how it stands now, with the words it
   stands in.

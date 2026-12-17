@@ -64,6 +64,8 @@ pub use hypha::{
 };
 mod joined;
 pub use joined::{Afar, Joined};
+mod keeps;
+pub use keeps::Keeps;
 mod kept_hold;
 pub use kept_hold::KeptHold;
 mod laid;
@@ -1128,54 +1130,6 @@ impl Secret {
             None
         }
     }
-}
-
-/// The folders a node was started with, as it reads and writes them,
-/// each a whole path from the root, and with them the name it is told
-/// the machine that keeps copies says. A later node may say more, and
-/// an asker passes over what it doesn't know.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Keeps {
-    /// Its machine's sessions' steer inboxes.
-    pub steers: PathBuf,
-    /// The quests' waiting files.
-    pub waiting: PathBuf,
-    /// Where the harness marks each session it parks there.
-    pub parked: PathBuf,
-    /// Its realm's folder of held sessions.
-    pub held: PathBuf,
-    /// The mesh's own store, where the realm's messages and presences
-    /// are kept.
-    pub mesh: PathBuf,
-    /// Mycelium's own folder, where its realm, its claims and its
-    /// ledgers are kept.
-    pub state: PathBuf,
-    /// Where it keeps the quests it shares; left out by a node sharing
-    /// none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shares: Option<Shares>,
-    /// Where its own links read which machines they hold off
-    /// (`mycelium hold-off`); left out by a node that reads none, and
-    /// by one that reads them from a build before it said so.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub holds: Option<PathBuf>,
-    /// The name it is told the machine that keeps copies of the
-    /// quests its machine shares says in its hello, for a link that
-    /// comes in: a process of its own, which never hears its node's
-    /// start line. Left out by a node told of no such machine, and
-    /// by one of a build before it said so, which a link reads
-    /// alike, as no name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub copies: Option<String>,
-    /// The name it is told the machine that keeps copies of the
-    /// quests shared with its machine says in its hello, where that
-    /// machine dials this one and is let in by a key whose line
-    /// says it keeps copies: a link that comes in lets that name in
-    /// by such a key alone and keeps no record of its machine. Left
-    /// out by a node told of no such machine, and by one of a build
-    /// before it said so, which a link reads alike, as no name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub copies_in: Option<String>,
 }
 
 /// The node's answer to one request.
