@@ -1,12 +1,69 @@
-//! A head judged by its own rise in a held count against the room at
-//! the main its gate was joined on: the shapes its cases are written
-//! against, each answering as `ready` did before any main but
-//! origin's was read, so the cases beside this fail first.
+//! A head is judged by its own rise in a held count against the room
+//! at the main its gate was joined on.
+//!
+//! The check of held counts is built at what a head lands as on
+//! origin's main as it stands, so it counts every line that landed
+//! since the head's gate ran. On the night of 16 December main stood
+//! two to four repeated lines under its figure. Heads green twice,
+//! whose rise of eight or nine fitted the room when their gate was
+//! joined on a main, were refused at the merge because other merges
+//! had taken the room meanwhile, and each cost its writer a fold, a
+//! new commit and a new gate. The ruling that night: a change is
+//! judged by its own rise against the main its gate was joined on,
+//! and `ready` does not judge the count again for lines that landed
+//! since.
+//!
+//! So where the build at the merge fails, the other checks pass
+//! there, built without this one, and this one built alone fails as
+//! code-health ends for a count over its figure, each count over is
+//! read three times: at the merge, at origin's main and at the main
+//! the head's gate was joined on (`joined.rs`). The head's rise is
+//! the merge's count less origin's main's, and the room is the figure
+//! less what the gate's main counted. A head merges where each rise
+//! fits its room, which is said beside its yes. One whose rise
+//! doesn't fit is told the larger of the two rooms, that one or
+//! origin's main's as it stands, and how many lines to fold.
+//!
+//! A count is read from the log of the check at its commit, and a
+//! log names no line for a count that stands at its figure: such a
+//! count is read as the figure, where the tree at that commit holds
+//! the count at one (`tests/rules/held-counts.nix`).
+//!
+//! What this gives up: main may stand over a figure by the rises of
+//! the heads in flight, each of which fitted the room at its own
+//! gate's main, and two heads joined on one main each have that
+//! main's whole room. A head joined on a main already over has no
+//! room, and merges only by raising nothing. Main's own check then
+//! fails from the merge that crossed the figure until a fold or the
+//! figure's keeper brings it back under.
+//!
+//! Nothing else the check holds is given up. A figure that differs at
+//! any of the three commits, a count or a main that can't be read,
+//! another check failing at the merge, or the check failing any other
+//! way leaves the head refused as it was (`held.rs`).
 
 use std::path::Path;
 
 use super::super::{Build, Ended, Unbuilt};
-use super::{CHECK, roomed};
+use super::{CHECK, Rise, count, over, roomed};
+use crate::state::short;
+
+/// How code-health ends where a count is over its figure, and the
+/// builder of the check with it, which runs it last.
+const OVER_ENDS: &str = "77";
+
+/// Where the tree keeps the figures its counts are held at.
+const FIGURES: &str = "tests/rules/held-counts.nix";
+
+/// What is said before the builds that weigh a head's own rise.
+const WEIGHS: &str = "the merge fails for a held count, so it is built there twice, once for \
+                      the other checks without that one and once for that one alone, to \
+                      weigh this head's own rise against the room at the main its gate was \
+                      joined on";
+
+/// What is said after the rises of a head that merges over a figure.
+const AFTER: &str = "Main counts over a figure from this merge until a fold or the figure's \
+                     keeper brings it back under";
 
 /// What the check of held counts said at a commit.
 pub(super) struct There<'a> {
@@ -19,6 +76,21 @@ pub(super) struct There<'a> {
 /// The figure the tree at a commit holds a count at, asked with the
 /// commit and the count's name.
 pub(super) type Held<'a> = &'a dyn Fn(&str, &str) -> Option<u64>;
+
+impl There<'_> {
+    /// The count `name` and its figure there: as the check's line of
+    /// it says, or, where the check counted and said no line of it,
+    /// the figure `held` gives for both, since the check says nothing
+    /// of a count at its figure. None where the check counted nothing.
+    fn counts(&self, name: &str, held: Held) -> Option<(u64, u64)> {
+        let mut counts = self.said.lines().filter_map(count).peekable();
+        counts.peek()?;
+        counts
+            .find(|(named, _)| *named == name)
+            .map(|(_, counted)| counted)
+            .or_else(|| held(self.at, name).map(|figure| (figure, figure)))
+    }
+}
 
 /// How a head stands by its own rise in each count over its figure
 /// at the merge.
@@ -34,28 +106,104 @@ pub(super) enum Judged {
     Unread,
 }
 
-/// How a head stands whose merge the check fails for a count alone:
-/// as unread, until a main its gate was joined on is read.
-pub(super) fn judged(_at_merge: &str, _main: &There, _joins: &[There], _held: Held) -> Judged {
-    Judged::Unread
+/// How a head stands whose merge the check fails for a count alone,
+/// saying `at_merge` there, by what the check said at origin's `main`
+/// and at each of `joins`, the mains its gates were joined on, with
+/// `held` giving a tree's figure for a count no line names.
+pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) -> Judged {
+    let (mut fits, mut short_of) = (Vec::new(), Vec::new());
+    for (name, (merged, figure)) in over(at_merge) {
+        // A head that moved the figure is weighed by no room of main's.
+        let at_main = main
+            .counts(name, held)
+            .filter(|(_, mains)| *mains == figure);
+        let Some((at_main, _)) = at_main else {
+            return Judged::Unread;
+        };
+        // A count the head doesn't raise is main's own, over there too.
+        let Some(by) = merged.checked_sub(at_main).filter(|by| *by > 0) else {
+            continue;
+        };
+        // A head that moves both folders with a gate is held to the
+        // lesser of the rooms at their two mains.
+        let mut least: Option<(u64, u64, &str)> = None;
+        for join in joins {
+            let Some((counted, joins_figure)) = join.counts(name, held) else {
+                return Judged::Unread;
+            };
+            if joins_figure != figure {
+                return Judged::Unread;
+            }
+            let room = figure.saturating_sub(counted);
+            if least.is_none_or(|(least, ..)| room < least) {
+                least = Some((room, counted, join.at));
+            }
+        }
+        let Some((room, counted, at)) = least else {
+            return Judged::Unread;
+        };
+        let rise = Rise {
+            name,
+            by,
+            at_main,
+            at_merge: merged,
+            figure,
+        };
+        let (opens, at) = (rise.counted(), short(at));
+        if by <= room {
+            fits.push(format!(
+                "{opens}, {} over the figure {figure}, and merges all the same: its rise \
+                 fits the room of {room} at {at}, the main its gate was joined on, the \
+                 figure less the {counted} counted there",
+                merged.saturating_sub(figure)
+            ));
+        } else if room > figure.saturating_sub(at_main) {
+            short_of.push(format!(
+                "{opens}, and the room was {room} at {at}, the main its gate was joined \
+                 on, the figure {figure} less the {counted} counted there: fold {} of \
+                 what it adds, or more",
+                by - room
+            ));
+        } else {
+            short_of.push(rise.told());
+        }
+    }
+    match (fits.is_empty(), short_of.is_empty()) {
+        (_, false) => Judged::Short(short_of.join("; ")),
+        (false, true) => Judged::Fits(format!("{}. {AFTER}", fits.join("; "))),
+        (true, true) => Judged::Unread,
+    }
 }
 
 /// Whether nix, saying `said` of a build, names a builder that ended
-/// as code-health does for a count over its figure: never, yet.
-fn ended_over(_said: &str) -> bool {
-    false
+/// as code-health does for a count over its figure.
+fn ended_over(said: &str) -> bool {
+    said.lines()
+        .map(str::trim_start)
+        .filter(|line| {
+            line.starts_with("Reason: builder failed") || line.starts_with("error: builder for '")
+        })
+        .filter_map(|line| line.split_once("failed with exit code "))
+        .any(|(_, code)| {
+            let code: String = code.chars().take_while(char::is_ascii_digit).collect();
+            code == OVER_ENDS
+        })
 }
 
-/// The figure `text`, a tree's file of figures, holds `name` at:
-/// none, yet.
-fn figure_in(_text: &str, _name: &str) -> Option<u64> {
-    None
+/// The figure `text`, a tree's file of figures, holds `name` at: the
+/// first line that reads `name = N;`, as code-health reads the file.
+fn figure_in(text: &str, name: &str) -> Option<u64> {
+    text.lines().find_map(|line| {
+        let figure = line.trim().strip_prefix(name)?.strip_prefix(" = ")?;
+        figure.strip_suffix(';')?.parse().ok()
+    })
 }
 
 /// The figure the tree at the commit `at` holds the count `name` at,
-/// in the repository at `repo`: none, yet.
-pub(super) fn held_in(_repo: &Path, _at: &str, _name: &str) -> Option<u64> {
-    None
+/// in the repository at `repo`: none where git shows no such file
+/// there, or the file no such figure.
+pub(super) fn held_in(repo: &Path, at: &str, name: &str) -> Option<u64> {
+    figure_in(&crate::ready::text_at(repo, at, FIGURES).ok()?, name)
 }
 
 /// What weighing a head's own rise asks of the machine.
@@ -72,15 +220,72 @@ pub(super) struct Asks<'a> {
     pub say: &'a dyn Fn(&str),
 }
 
-/// `refused`, the refusal of a head at what it lands on origin's
-/// `main` as, ended as [`roomed`] ends it: nothing is taken back yet.
+/// `refused`, the refusal of a head at `lands`, what it lands on
+/// origin's `main` as, where `checks` were built: taken back, with
+/// what is said beside the yes, where the merge fails for a held
+/// count alone and each rise of the head's own fits the room at the
+/// main its gate was joined on; else ended as [`roomed`] ends it, or
+/// with the room at that main where it is the larger.
 pub(super) fn fitted_by(
     refused: String,
-    (_, main): (&str, &str),
-    _checks: &[&str],
+    (lands, main): (&str, &str),
+    checks: &[&str],
     asks: &Asks,
 ) -> Result<(), String> {
-    Err(roomed(refused, &|| (asks.logged)(main)))
+    if over(&refused).is_empty() {
+        return Err(refused);
+    }
+    let mains = (asks.logged)(main);
+    let as_it_was = |refused: String| roomed(refused, &|| mains.clone());
+    let Some(at_main) = mains.as_deref() else {
+        return Err(refused);
+    };
+    // A head whose gate was joined on origin's main as it stands has
+    // that main's room, which the merge has just been found over.
+    let joins = (asks.joined)().filter(|joins| joins.iter().any(|join| join != main));
+    let Some(joins) = joins else {
+        return Err(as_it_was(refused));
+    };
+    (asks.say)(WEIGHS);
+    let rest: Vec<&str> = checks
+        .iter()
+        .copied()
+        .filter(|check| *check != CHECK)
+        .collect();
+    if !rest.is_empty() && (asks.build)(lands, &rest).is_err() {
+        return Err(as_it_was(refused));
+    }
+    let Err(Unbuilt {
+        ended: Ended::Builder(_),
+        said: at_merge,
+    }) = (asks.build)(lands, &[CHECK])
+    else {
+        return Err(as_it_was(refused));
+    };
+    if !ended_over(&at_merge) {
+        return Err(as_it_was(refused));
+    }
+    let logs: Option<Vec<String>> = joins.iter().map(|join| (asks.logged)(join)).collect();
+    let Some(logs) = logs else {
+        return Err(as_it_was(refused));
+    };
+    let theres: Vec<There> = joins
+        .iter()
+        .zip(&logs)
+        .map(|(at, said)| There { at, said })
+        .collect();
+    let main = There {
+        at: main,
+        said: at_main,
+    };
+    match judged(&at_merge, &main, &theres, asks.held) {
+        Judged::Fits(told) => {
+            (asks.say)(&told);
+            Ok(())
+        }
+        Judged::Short(told) => Err(format!("{refused}; {told}")),
+        Judged::Unread => Err(as_it_was(refused)),
+    }
 }
 
 #[cfg(test)]
