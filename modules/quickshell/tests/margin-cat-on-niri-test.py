@@ -2289,8 +2289,10 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     first = shell.opened("a top the puppy follows her to")
     second = shell.opened("a top the puppy first comes to")
     sits_over(shell, second, since)
-    # A notice left unread once its card goes is one thing for Joel, so one letter beside her.
-    shell.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
+    # A notice unread is one thing for Joel, so one letter beside her: held from the screen
+    # as it comes, as his machine holds every one (the check's `notices.reach`).
+    with shell.told("held Pat"):
+        shell.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
     laid_beside(shell, second, since)
     wake(shell)
     since = shell.mark()

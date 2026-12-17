@@ -439,6 +439,11 @@
       pace = 1.0e-2;
       rests = 2000;
     };
+    # A notice lies as a letter beside her and no card is drawn, as on
+    # Joel's machine (modules/margin-cat/home.nix), where the cases on
+    # niri otherwise run with cards: with those, the puppy's case sent
+    # its notice and no letter was ever asked for.
+    shell.notices.reach = "count";
     # Five parts side by side, of 92 to 155 s of cases each by their
     # times on 9 December (--durations): in one run its 25 cases took
     # 665 s, the longest build of every gate a change to the shell's
