@@ -10640,9 +10640,9 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// an ask that fails or hears no answer says it, so asking again under
 /// it joins the lane that began rather than beginning a second; one
 /// below its own hold goes under a name only where `--once` gives one.
-/// What `--typed` and `--behind` say goes with it, and where the node
-/// is from before it took one and refuses the ask for it, the ask goes
-/// once more without ([`sprouting::below_before_word`]). The quest `--quest` names
+/// What `--typed`, `--behind` and `--quest-as` say goes with it, and where
+/// the node is from before it took one and refuses the ask for it, the ask
+/// goes once more without ([`sprouting::below_before_word`]). The quest `--quest` names
 /// goes with it too, and a node from before it took one is asked
 /// nothing more ([`before_quest`]): the command refuses, saying so,
 /// as it does of one from before `--unattended`, whose word goes
@@ -10754,12 +10754,12 @@ fn answered_below(
 }
 
 /// What the node at `socket` answers the sprout `asked`. Where it
-/// says what was typed, that the person is behind its asker or which
-/// surface asks, and that node is from before a sprout said so, it
-/// refuses the ask as one it can't read, naming that key, so nothing
-/// of it began: it is asked once more without the key, and that is
-/// said ([`sprouting::before_word`]). No other refusal is asked
-/// again, nor this one of an ask that said no such word.
+/// says what was typed, that the person is behind its asker, which
+/// surface asks or the id its hypha is made under, and that node is
+/// from before a sprout said so, it refuses the ask as one it can't
+/// read, naming that key, so nothing of it began: it is asked once
+/// more without the key, and that is said ([`sprouting::before_word`]).
+/// No other refusal is asked again, nor this one of an ask that said no such word.
 fn sprout_asked(socket: &Path, mut asked: Sprout) -> io::Result<Answer> {
     let mut answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
     while let Some(without) = sprouting::before_word(&mut asked, &answer) {
