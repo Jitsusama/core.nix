@@ -23,6 +23,29 @@ pub struct Hypha {
     pub document: Option<Document>,
 }
 
+/// One hypha as a machine beside the node answered it, said at the
+/// node's own socket to a session in a hold there: what that machine
+/// answered, and `from`, the machine, by the name the link that
+/// answered knows it by. It is written as a hypha the node holds is,
+/// with `from` beside the record, and never read back: where an
+/// answer came from is the word of the node that asked for it, and
+/// no line's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct HyphaFrom {
+    #[serde(flatten)]
+    hypha: Hypha,
+    from: String,
+}
+
+impl super::Response {
+    /// What a node's own socket says of `hypha`, which the machine
+    /// `from` answered for it ([`HyphaFrom`]).
+    #[must_use]
+    pub fn hypha_from(hypha: Hypha, from: String) -> Self {
+        Self::HyphaFrom(Box::new(HyphaFrom { hypha, from }))
+    }
+}
+
 /// What a refusal of a piece ends with wherever it is said, at a node's
 /// socket, a worker socket or over a link: the ask that begins the read
 /// again, by which a reader putting pieces together knows to.
