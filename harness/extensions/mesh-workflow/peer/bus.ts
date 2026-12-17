@@ -13,7 +13,7 @@ import { onFooter } from "../../../lib/internal/session/footer.ts";
 import {
 	isLandingWithdrawAsk,
 	LANDING_WITHDRAW_ASK,
-	takenBackYet,
+	leftToTakeBack,
 } from "../../../lib/internal/session/landing-withdrawn.ts";
 import {
 	onClosed,
@@ -521,7 +521,7 @@ export function onBus(m: MeshState, f: Handing) {
 		)
 			return;
 		data.took = m.peer.withdrawLanding(data.ref);
-		data.holds = takenBackYet(m.peer.landings, m.peer.landingsWithdrawn);
+		data.holds = leftToTakeBack(m.peer.landings, m.peer.landingsWithdrawn);
 	});
 
 	// A session's own reading asks what the mesh holds of the session

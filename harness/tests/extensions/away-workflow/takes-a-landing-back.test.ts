@@ -23,8 +23,8 @@ import {
 	isLandingWithdrawAsk,
 	LANDING_WITHDRAW_ASK,
 	type LandingWithdrawn,
+	leftToTakeBack,
 	takeBackLanding,
-	takenBackYet,
 } from "../../../lib/internal/session/landing-withdrawn.ts";
 import type { Landing } from "../../../lib/internal/session/landings.ts";
 import { rowsAt } from "../../support/heard-wants.ts";
@@ -71,7 +71,7 @@ function meshOf(of: string, landings: readonly Landing[]) {
 			if (data.session !== of) return;
 			data.took = takeBackLanding(landings, marks, data.ref, NOON);
 			if (data.took.how === "taken") marks.push(data.took.mark);
-			data.holds = takenBackYet(landings, marks);
+			data.holds = leftToTakeBack(landings, marks);
 		},
 	};
 }

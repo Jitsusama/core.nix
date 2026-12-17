@@ -14,8 +14,8 @@ import {
 	isLandingWithdrawn,
 	LANDING_WITHDRAW_ASK,
 	type LandingWithdrawAsk,
+	leftToTakeBack,
 	takeBackLanding,
-	takenBackYet,
 	withdrawnAmong,
 } from "../../../../lib/internal/session/landing-withdrawn.ts";
 import type { Landing } from "../../../../lib/internal/session/landings.ts";
@@ -144,9 +144,9 @@ describe("the marks a presence says", () => {
 			approval: { change: "https://changes.example/acme/gadgets/88" },
 		};
 
-		expect(takenBackYet([WIDGETS, approved, NOTES], [mark(WIDGETS)])).toEqual([
-			NOTES,
-		]);
+		expect(leftToTakeBack([WIDGETS, approved, NOTES], [mark(WIDGETS)])).toEqual(
+			[NOTES],
+		);
 	});
 
 	it("are read only where each names a landing and a time it was taken back", () => {

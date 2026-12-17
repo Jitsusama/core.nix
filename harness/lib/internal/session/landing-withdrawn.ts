@@ -84,7 +84,7 @@ export function withdrawnAmong(
 }
 
 /** The landings of `landings` a session can still take back. */
-export function takenBackYet(
+export function leftToTakeBack(
 	landings: readonly Landing[],
 	marks: readonly LandingWithdrawn[],
 ): Landing[] {
