@@ -96,6 +96,7 @@ import {
 	UNPUSHED_KEPT,
 } from "./sweep-aside-why.ts";
 import { dropSettledBranches } from "./sweep-branches.ts";
+import { GONE, type GoneAside, setGoneAside } from "./sweep-gone-aside.ts";
 import {
 	checkoutOf,
 	eachIdleSnapshot,
@@ -632,6 +633,11 @@ export interface SweepOutcome {
 	refused: LeftTree[];
 	/** Reclaim's rules keep it, or it couldn't be judged. */
 	kept: LeftTree[];
+	/**
+	 * The ended trees whose repository is gone that it set aside whole,
+	 * removing nothing, and where each stands (sweep-gone-aside.ts).
+	 */
+	goneAside?: GoneAside[];
 	/** Trees whose dev-shell roots went, nobody having entered them. */
 	dropped: DroppedRoots[];
 	/**
@@ -1450,6 +1456,13 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 			if (past()) leftForTheNextRun(tree, outcome, left);
 			else await takeOrphan(deps, facts, tree, outcome);
 		}
+		await setGoneAside(
+			deps,
+			facts,
+			repositories.gone,
+			{ claimed: [...remembered, ...spendable], past, left },
+			outcome,
+		);
 		stepEnds("orphans");
 		if (deps.treesDir !== undefined) {
 			// Every recorded tree and every claim is somebody's, whatever
@@ -2155,22 +2168,30 @@ async function dropIdleRoots(
 }
 
 /**
- * Each repository's main checkout, with its ended trees, and the trees
- * whose repository went with finished work.
+ * Each repository's main checkout, with its ended trees, the trees
+ * whose repository went with finished work, and those whose repository
+ * went any other way, which the run sets aside whole.
  */
 async function byRepository(
 	deps: SweepDeps,
 	trees: readonly HeldTree[],
 	outcome: SweepOutcome,
-): Promise<{ byMain: Map<string, HeldTree[]>; orphans: HeldTree[] }> {
+): Promise<{
+	byMain: Map<string, HeldTree[]>;
+	orphans: HeldTree[];
+	gone: HeldTree[];
+}> {
 	const repositories = new Map<string, HeldTree[]>();
 	const orphans: HeldTree[] = [];
+	const gone: HeldTree[] = [];
 	for (const tree of trees) {
 		const found = await checkoutOf(deps.exec, tree.path);
 		if ("unread" in found) {
 			const gitDir = goneGitDir(tree.path);
 			if (gitDir !== undefined && deps.wentWithFinishedWork?.(gitDir)) {
 				orphans.push(tree);
+			} else if (unreadWhy(found.unread, gitDir) === GONE) {
+				gone.push(tree);
 			} else {
 				outcome.kept.push({
 					path: tree.path,
@@ -2190,7 +2211,7 @@ async function byRepository(
 		const { main } = found;
 		repositories.set(main, [...(repositories.get(main) ?? []), tree]);
 	}
-	return { byMain: repositories, orphans };
+	return { byMain: repositories, orphans, gone };
 }
 
 /**
@@ -2210,7 +2231,7 @@ function unreadWhy(
 	if (lostGitDir !== undefined) {
 		const repository = standingRepository(lostGitDir);
 		return repository === undefined
-			? "its repository is gone"
+			? GONE
 			: `git's entry for it in ${repository} is gone, though the repository stands`;
 	}
 	return unread === "refused"

@@ -72,7 +72,9 @@ async fn a_session_carries_itself_on_its_machines_word_to_a_machine_its_maker_ga
         "told to carry itself to heron: {steer}"
     );
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
-    let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
+    // The carry goes on by itself and may have kept how it went since.
+    let first = kept.lines().next().expect("the carry's own line");
+    let line: Value = serde_json::from_str(first).expect("a JSON line");
     assert_eq!(
         (&line["from"], &line["to"], &line["quest"], &line["itself"]),
         (

@@ -620,6 +620,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Stops { .. } => "Stops",
         Frame::StartsOf { .. } => "StartsOf",
         Frame::Unbegun { .. } => "Unbegun",
+        Frame::Regrow { .. } => "Regrow",
         Frame::Weigh { .. } => "Weigh",
         Frame::Stands { .. } => "Stands",
         Frame::Secret { .. } => "Secret",

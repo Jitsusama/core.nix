@@ -26,9 +26,10 @@
 //! voice then left a numbered one, and as near theirs as two of the AMI
 //! series' people were, 0.53, a quarter of the pieces is enough for the
 //! other to be named them too. Whatever keeps a second call's voice of a
-//! person must hold it against what it kept of them before; this rule
-//! doesn't. No measure here keeps more than one call's voice of anyone,
-//! so how well several name is unmeasured.
+//! person must hold it against what it kept of them before, as
+//! kept/store.rs does; this rule doesn't. No measure here keeps more
+//! than one call's voice of anyone, so how well several name is
+//! unmeasured.
 //!
 //! A voice is kept from a far end taken to be one person, and only where
 //! it is that far end's one voice (`Largest::alone`): kept from the one
@@ -52,11 +53,16 @@
 //! are kept the fewer voices are named; the series keep nine, and how
 //! naming thins past that is unmeasured.
 //!
-//! This is the rule alone. How well it names is kept/measured.rs.
+//! This is the rule alone. Where the voices are kept on a machine is
+//! kept/store.rs, what a call does with them kept/call.rs, and how well
+//! the rule names kept/measured.rs.
 
 use dictation::voices::{self, Heard, LEAST_SHARE};
+use serde::{Deserialize, Serialize};
 
+pub mod call;
 pub mod measured;
+pub mod store;
 
 /// How far apart, in cosine distance, a voice and a person's kept voice
 /// may be and still be one person's.
@@ -69,7 +75,7 @@ pub const CLEAR: f32 = 0.2;
 pub const LEAST_PIECES: usize = 10;
 
 /// How a voice sounds over the pieces heard of it.
-#[derive(Clone, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Sound {
     sum: Vec<f32>,
     pieces: usize,
@@ -209,6 +215,17 @@ fn people(kept: &[Kept]) -> Vec<(&str, Sound)> {
     people
 }
 
+/// How far `voice` is from each person `kept`, nearest first: what `who`
+/// weighs, for saying why a voice took a name or kept its number.
+pub fn nearest(voice: &Sound, kept: &[Kept]) -> Vec<f32> {
+    let mut near: Vec<f32> = people(kept)
+        .iter()
+        .filter_map(|(_, sound)| voice.apart(sound))
+        .collect();
+    near.sort_by(f32::total_cmp);
+    near
+}
+
 /// How each voice of a call sounds, by its number: the sound of the
 /// worded pieces of those `heard` that were `grouped` into it.
 pub fn of_voices(heard: &[Heard], grouped: &[Option<usize>]) -> Vec<Sound> {
@@ -298,7 +315,8 @@ fn as_f64(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// The rule's cases, whose `sound` and `kept` the cases under kept/ share.
+/// The rule's cases, whose `sound`, `kept`, `from_a` and `far_end` the
+/// cases under kept/ and hear.rs's share.
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -312,8 +330,9 @@ pub(crate) mod tests {
         largest(heard)?.alone()
     }
 
-    /// An embedding `apart` from A's and as far as can be from B's.
-    fn from_a(apart: f32) -> [f32; 3] {
+    /// An embedding `apart` from A's and as far as can be from B's, for
+    /// the cases here and under kept/.
+    pub(crate) fn from_a(apart: f32) -> [f32; 3] {
         let along = 1.0 - apart;
         [along, 0.0, (1.0 - along * along).sqrt()]
     }
@@ -334,6 +353,15 @@ pub(crate) mod tests {
 
     fn book() -> [Kept; 2] {
         [kept("A", &A), kept("B", &B)]
+    }
+
+    #[test]
+    fn a_sound_printed_says_its_pieces_and_none_of_its_numbers() {
+        assert_eq!(
+            format!("{:?}", sound(&[0.25, 0.5], 12)),
+            "a sound of 12 pieces",
+            "a sound printed, as in a failed case's message, holds what a voice is told by"
+        );
     }
 
     #[test]
@@ -575,7 +603,9 @@ pub(crate) mod tests {
         }
     }
 
-    fn far_end(said: &[(&[f32], usize)]) -> Vec<Heard> {
+    /// A far end's worded pieces: so many that sound as each embedding
+    /// does, one after another, for the cases here and under kept/.
+    pub(crate) fn far_end(said: &[(&[f32], usize)]) -> Vec<Heard> {
         said.iter()
             .flat_map(|&(embedding, pieces)| (0..pieces).map(move |_| heard(embedding, true)))
             .collect()

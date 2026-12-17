@@ -17,6 +17,7 @@ import {
 } from "../../../lib/core/review/ask/fit.ts";
 import { lensFor } from "../../../lib/core/review/ask/prompt.ts";
 import { substituteInRound } from "../../../lib/core/review/ask/store.ts";
+import { documentsAlone } from "../../../lib/core/review/diff.ts";
 import {
 	type AskRound,
 	type ChangeRef,
@@ -45,6 +46,7 @@ import { runArtifactDir, runDir, sessionKey } from "../engine.ts";
 import type { RoundWatch } from "../progress.ts";
 import { GLYPH } from "../render.ts";
 import { reviewerStarter } from "../reviewer.ts";
+import { forDocumentsAlone } from "../roster.ts";
 import { watchStartedRound } from "../round-job.ts";
 import { roundReading } from "../round-reading.ts";
 import { roundDispatched, roundOpened } from "../run-records.ts";
@@ -143,7 +145,16 @@ async function councilRound(
 	params: AskParams,
 	seat: RoundSeat,
 ) {
-	const { roster, chosen } = await rosterOrThrow(params, "reviewers", seat);
+	const asked = await rosterOrThrow(params, "reviewers", seat);
+	const read = await material(bound);
+	// Before identities are claimed, so only the one reader of a range of
+	// documents is held to the model it ran on.
+	const { roster, chosen } = forDocumentsAlone(
+		asked.roster,
+		asked.chosen,
+		params.set !== undefined || params.who !== undefined,
+		documentsAlone(read.diff),
+	);
 	await claimIdentities(change, "reviewer", roster.reviewers);
 	// Everything that follows from the change's material.
 	const build = async ({ proposal, diff }: Material) => {
@@ -190,7 +201,7 @@ async function councilRound(
 		const left = unsentGiven(fitted.unsent, diff.files);
 		return { proposal, tree, charters, conventions, prompt, left, taker };
 	};
-	const built = await build(await material(bound));
+	const built = await build(read);
 	if (built.refused !== undefined) return { refused: built.refused };
 	// Before the start, since a round whose reviewers run on a room says
 	// nothing of this machine's memory or CPU, and one this machine

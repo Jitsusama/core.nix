@@ -20,6 +20,7 @@ that day, in the look he took for Code (the web-design skill's
 | `lineage.ts`   | which cell made which, as far as the node knows             |
 | `forage.ts`    | a cell's forage: what it is for, and the documents it keeps |
 | `looks.ts`     | his looks that wait, each under the cell that pointed him   |
+| `talks.ts`     | the newest thing he said to each session, and how it stands |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -60,6 +61,7 @@ that day, in the look he took for Code (the web-design skill's
 | `tree.ts`      | the outline written into the page, and a row read back      |
 | `strip.ts`     | a group's marks on its line: fitted, named, opened, walked  |
 | `finder.ts`    | the find's line                                             |
+| `talking.ts`   | the line he talks to a session on, said through the server  |
 | `work.ts`      | new work's line, handing words to the launcher              |
 | `sprout.ts`    | the link new work hands the launcher, and what it offers    |
 | `page.ts`      | the page's parts, its window, and each change to that       |
@@ -300,7 +302,7 @@ that network's (`network.ts`):
 - **Let go a layer a press.** Escape, or a press on open ground, lets
   go of the cell the keys hold and, at the next, of the network; minus
   steps out of the closer view and then lets it go, before it goes up.
-  The foot says "No network held.", the address goes bare, every cell
+  The foot says "Every network shown.", the address goes bare, every cell
   is drawn as it stands and the view stays where it was.
 - **Kept.** The address names the network while it is held, a cell
   opened taking its place until it is shut, so a reload opens it again.
@@ -584,7 +586,17 @@ on 12 December 2026 from a page of their own at `/forage/`, which went.
   itself. Neither is a stop for the keys or for Tab: a
   plan has no page to lead to.
 
-Over what a cell keeps stand the looks it pointed him at that still wait
+A cell a steer reaches is offered Talk first, at `t`, but one that asks
+him, which reads no talk while it asks. Talk opens a line under the head
+that names the cell (`talking.ts`); Return says his words to its session
+as the sites' server writes a talk, from him, and Escape says nothing.
+Over everything else the cell keeps stands the newest thing he said to it
+(`talks.ts`), as the agents daemon tells it on a feed of its own (`agents`,
+the `talks` kind): his words, and how they stand in Talk's own words, or
+what the session said back, each written as text. Only this machine's
+sessions have any, and a machine with no such feed or daemon says none.
+
+Under that stand the looks it pointed him at that still wait
 (`looks.ts`): his look list, as the to-do daemon tells it on a feed of its
 own (`to-do`, the `look` kind), which a machine with no such feed or daemon
 just says none of. Each is a row of words, its title and what it says

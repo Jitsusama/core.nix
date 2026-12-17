@@ -1510,7 +1510,7 @@ async fn run_paced<S: Store>(
         waiting: taken_up,
         last_words: last_words::LastWords::default(),
         its_node: ItsNode::Unheard,
-        unbegun_refused: 0,
+        refused_once: 0,
         weigh_refused: 0,
         stands_refused: 0,
         secret_refused: 0,
@@ -3222,9 +3222,9 @@ struct End<S: Store> {
     /// ([`Self::said_by_its_node`]): said once a link.
     its_node: ItsNode,
     /// The reasons this end has said in its log that it refused an
-    /// ask after an arrival, each a bit, so each is said once while
-    /// its link stands ([`Self::unbegun`]).
-    unbegun_refused: u8,
+    /// ask after an arrival or a regrow, each a bit, so each is said
+    /// once while its link stands ([`Self::unbegun`], [`Self::regrow`]).
+    refused_once: u8,
     /// How many arrivals weighed before their carries this end has
     /// said in its log that it refused, so no more than a few are
     /// said while its link stands ([`Self::weigh`]).
@@ -4114,6 +4114,7 @@ impl<S: Store> End<S> {
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),
             Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
+            asked @ Frame::Regrow { .. } => self.regrow(asked),
             ask @ (Frame::Weigh { .. } | Frame::Stands { .. }) => self.answered_as_judged(ask),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
@@ -4247,6 +4248,10 @@ impl<S: Store> End<S> {
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
+            // A machine beside this one that something proved may ask
+            // a regrow, judged again as it's handed on
+            // ([`Self::regrow`]); a worker of this machine may not.
+            Frame::Regrow { ask, .. } => self.regrow_refused(*ask),
             // A worker's ask for a quest is judged as it's answered
             // ([`Self::hypha_here`]), by what this machine gave it, or,
             // of a machine beside this one, by what its maker said both
@@ -4459,21 +4464,6 @@ impl<S: Store> End<S> {
             self.kept(&finding, put);
         }
         (told, for_name)
-    }
-
-    /// The answer refusing a worker's `ask`: this machine `does` nothing
-    /// for it, such as "starts nothing for".
-    fn refused(&self, ask: u64, does: &str) -> Refused {
-        Refused::Answered(Box::new(Frame::Started {
-            ask,
-            reply: Err(self.does_nothing(does)),
-        }))
-    }
-
-    /// What this machine `does` nothing of for the other end, said as
-    /// that end is refused ([`Self::refused_as`]).
-    fn does_nothing(&self, does: &str) -> String {
-        format!("{} {does} {}", self.here, self.refused_as())
     }
 
     /// Why a worker's message `id` isn't taken, if it isn't: one this
@@ -5714,15 +5704,15 @@ impl<S: Store> End<S> {
         self.say_machine(machine, writing).await
     }
 
-    /// This end's machine, measured now. Measuring reads a few files,
-    /// or runs `sysctl` on a Mac, so it runs away from the link's own
-    /// work.
+    /// This end's machine, measured now, or as its node's links last
+    /// measured it ([`Self::measures_once`]). Measuring reads a few
+    /// files, or runs `sysctl` on a Mac, so it runs away from this.
     async fn measured(&mut self) -> io::Result<Machine> {
         let (here, realm) = (self.here.clone(), self.realm.clone());
         let sources = match &self.declared {
             Declaring::Sources(sources) => (**sources).clone(),
             Declaring::Measured(measure) => {
-                let measure = measure.clone();
+                let measure = self.measures_once(measure);
                 let mut machine = tokio::task::spawn_blocking(move || measure())
                     .await
                     .map_err(io::Error::other)?;
@@ -7947,6 +7937,7 @@ mod tests {
     mod read_as_here;
     mod refused_ids;
     mod refused_roads;
+    mod regrows;
     mod said_stuck;
     mod stands;
     mod started_keys;
@@ -44288,8 +44279,8 @@ mod tests {
         assert_eq!(
             answered_over("peer", |connection| connection).await,
             Some(Err(
-                "skiff answers a quest only for its workers and the machines it made, and tern \
-                 is neither"
+                "skiff answers tern a hypha only over a link it proves, for a hold the ask \
+                 names: ask from a session its node holds"
                     .to_owned()
             )),
             "a peer is answered none, though the quest was given to a worker of its name"
@@ -44655,8 +44646,8 @@ mod tests {
     #[tokio::test]
     async fn only_a_machine_asked_by_a_machine_that_came_in_by_its_own_key_answers_as_one_beside() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
-        const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
-                               made, and tern is neither";
+        const NEITHER: &str = "skiff answers tern a hypha only over a link it proves, for a \
+                               hold the ask names: ask from a session its node holds";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let machine = tern_opening(Some(declares(true)));
         let mut maker = machine.clone();
@@ -44705,10 +44696,9 @@ mod tests {
                 }
             }
         }
-        // A room yet to hear what it declares says so, and one that
-        // is no room answers none beside, whatever proved the link:
-        // no test stands a room so over a link, so the judge is
-        // asked itself (our council 000075).
+        // A worker yet to hear what it declares says so; an unjudged
+        // end answers none beside, and a lasting one only an end its
+        // link proved. The judge is asked itself (our council 000075).
         for proven in [false, true] {
             for here in [Here::Asking, Here::Unsaid] {
                 let stands = stands_beside((here, super::There::Worker), false, proven);
@@ -44722,9 +44712,10 @@ mod tests {
                     )
                 );
             }
-            for here in [Here::Unjudged, Here::Lasting] {
+            for (here, answers) in [(Here::Unjudged, false), (Here::Lasting, proven)] {
                 let stands = stands_beside((here, super::There::Worker), false, proven);
-                assert_eq!(stands, Beside::Neither, "{here:?}, proven {proven}");
+                let none = stands.refusal("skiff", "tern").is_none();
+                assert_eq!(none, answers, "{here:?}, proven {proven}: {stands:?}");
             }
         }
     }
@@ -44752,8 +44743,8 @@ mod tests {
     async fn a_machine_answers_a_machine_beside_it_that_it_dialled_over_a_line_of_its_ssh_file() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const ALONE: &str = "QEST-20261124-ALONE1";
-        const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
-                               made, and tern is neither";
+        const NEITHER: &str = "skiff answers tern a hypha only over a link it proves, for a \
+                               hold the ask names: ask from a session its node holds";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let machine = tern_opening(Some(declares(true)));
         let lasting = tern_opening(Some(declares(false)));

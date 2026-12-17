@@ -34,8 +34,10 @@ export const MADE_AS_FLAG = "--quest-as";
 
 /**
  * The most words a node hands a session a seed for, counted as a
- * string counts them, which is the most a session's reader takes
- * (quest/sessions/sprout-seed.ts).
+ * string counts them (SEED_MOST in mycelium/src/sprout.rs). A
+ * session's reader takes more (quest/sessions/sprout-seed.ts), so
+ * this rises only once every node a start is asked of holds more:
+ * raised sooner, a start names an id its node then leaves out.
  */
 const SEED_HOLDS = 4000;
 

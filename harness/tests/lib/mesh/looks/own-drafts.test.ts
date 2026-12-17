@@ -34,7 +34,7 @@ const CLOSE_THE_REST =
 
 /** What the session that made a machine's first close is told to do. */
 const FIRST =
-	"It is the first draft a retire closed from this machine: before another hypha is retired, send the person's steward (mesh_send, to person) its link and how its host reads it now.";
+	"It is the first draft a regress closed from this machine: before another hypha is regressed, send the person's steward (mesh_send, to person) its link and how its host reads it now.";
 
 const QUEST = "QEST-20261201-DRAFT1";
 const OTHER = "QEST-20261202-DRAFT2";

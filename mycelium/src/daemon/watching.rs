@@ -42,11 +42,21 @@ pub(super) struct Watching {
 /// may be made, so the last change of a stream still reaches it, within
 /// twice [`BETWEEN_SENDS`].
 ///
-/// A watch woken asks at the moment the daemon's watches woken before it
-/// wait for, of whatever kind, where that is still to come and no sooner
-/// than [`BETWEEN_SENDS`] after its own last send ([`asks_at`]): the
-/// kinds they watch are then built one after another there, and none of
-/// them asks later than [`BETWEEN_SENDS`] after it was woken.
+/// A watch woken, or given such a build, asks at the moment the daemon's
+/// watches woken before it wait for, of whatever kind, where that is
+/// still to come and no sooner than [`BETWEEN_SENDS`] after the moment it
+/// last asked at and sent ([`asks_at`]): the kinds they watch are then
+/// built one after another there, as of that moment, and none of them
+/// asks later than [`BETWEEN_SENDS`] after it was woken. Its window to
+/// ask runs from the moment it asked at and not from the end of its
+/// send, which comes as long after as the kinds built before its own
+/// took: while every kind moves again before its watch has sent, a
+/// window counted from each send's end put each kind back at a moment of
+/// its own. What it is then given is sent no sooner than
+/// [`BETWEEN_SENDS`] after its last send ended, as it always was, so a
+/// watch whose kind was built late at one moment and at once at the
+/// next holds that send back as long as the first was late, and no
+/// watch is sent more than ten times in any ten such windows.
 pub(super) async fn keep_watching<H: Holds>(
     holds: Arc<H>,
     id: Value,
@@ -58,10 +68,10 @@ pub(super) async fn keep_watching<H: Holds>(
     // Read before the build is awaited, as what `told` lends can't be held
     // across it.
     let at = *told.borrow_and_update();
-    let Some(first) = held(&holds, &kind, at).await else {
+    let Some(first) = held(&holds, &kind, at, None).await else {
         return;
     };
-    let mut again = asks_again(&first);
+    let behind = first.behind;
     let mut sent: Shared = first
         .build
         .records()
@@ -77,30 +87,39 @@ pub(super) async fn keep_watching<H: Holds>(
     if answering.send(first).await.is_err() {
         return;
     }
+    // When its last send ended, and the moment it asked at for it:
+    // for both, when its first answer went.
     let mut sent_at = Instant::now();
+    let mut paced_from = sent_at;
+    let mut again = asks_again(holds.as_ref(), behind, paced_from);
     loop {
         let owed = tokio::time::sleep_until(again.unwrap_or_else(Instant::now));
-        tokio::select! {
+        // The moment it waited until, where it waited to one.
+        let moment = tokio::select! {
             // While it owes a newer build, it asks for one then, reading
             // whatever `told` has counted to by that moment.
             heard = told.changed(), if again.is_none() => {
                 if heard.is_err() {
                     return;
                 }
-                tokio::time::sleep_until(asks_at(holds.as_ref(), sent_at)).await;
+                let due = asks_at(holds.as_ref(), paced_from);
+                tokio::time::sleep_until(due).await;
+                Some(due)
             }
-            () = owed, if again.is_some() => {}
+            () = owed, if again.is_some() => again,
             asked = when.changed() => {
                 if asked.is_err() {
                     return;
                 }
+                None
             }
-        }
+        };
         let at = *told.borrow_and_update();
-        let Some(now) = held(&holds, &kind, at).await else {
+        let Some(now) = held(&holds, &kind, at, moment).await else {
             return;
         };
-        again = asks_again(&now);
+        let asked = moment.unwrap_or_else(Instant::now);
+        again = asks_again(holds.as_ref(), now.behind, asked);
         let Some((changed, gone)) = answer(
             (when.borrow().as_deref(), keys.as_deref()),
             &deep,
@@ -116,32 +135,41 @@ pub(super) async fn keep_watching<H: Holds>(
         }) else {
             return;
         };
+        // Its kind is built with the others', and what it is sent of it
+        // goes no sooner than a window after its last send ended.
+        if moment.is_some() {
+            tokio::time::sleep_until(sent_at + BETWEEN_SENDS).await;
+        }
         if answering.send(said).await.is_err() {
             return;
         }
         sent_at = Instant::now();
+        paced_from = moment.unwrap_or(sent_at);
     }
 }
 
-/// The moment a watch woken now, which last sent at `sent`, asks `holds`
-/// at: the one its watches woken before this one wait for, of whatever
-/// kind, where it shares its builds and that is still to come
-/// ([`super::Built::due`]), else [`BETWEEN_SENDS`] from now; and no
-/// sooner than [`BETWEEN_SENDS`] after `sent`. Neither is later than
-/// [`BETWEEN_SENDS`] from now, where each watch asked while it waited
-/// that long from its own waking.
-fn asks_at(holds: &impl Holds, sent: Instant) -> Instant {
+/// The moment a watch woken now asks `holds` at, which last asked at
+/// `asked` and sent what it was given: the one its watches woken before
+/// this one wait for, of whatever kind, where it shares its builds and
+/// that is still to come ([`super::Built::due`]), else [`BETWEEN_SENDS`]
+/// from now; and no sooner than [`BETWEEN_SENDS`] after `asked`. Neither
+/// is later than [`BETWEEN_SENDS`] from now, where each watch asked
+/// while it waited that long from its own waking.
+fn asks_at(holds: &impl Holds, asked: Instant) -> Instant {
     let alone = || Instant::now() + BETWEEN_SENDS;
     let due = holds.built().map_or_else(alone, super::Built::due);
-    due.max(sent + BETWEEN_SENDS)
+    due.max(asked + BETWEEN_SENDS)
 }
 
-/// When a watch given `given` asks again of its own accord: once
-/// [`BETWEEN_SENDS`] passes, where `given` may lack a change it was told
-/// of, as by then a newer build may be made, and it sends no sooner than
-/// that after this send; else never, as `told` wakes it for the next.
-fn asks_again(given: &Given) -> Option<Instant> {
-    given.behind.then(|| Instant::now() + BETWEEN_SENDS)
+/// When a watch that asked at `asked` asks again of its own accord:
+/// where what it was given may lack a change it was told of (`behind`),
+/// at the moment a watch woken now would ([`asks_at`]), which is no
+/// sooner than [`BETWEEN_SENDS`] after `asked`, as by then a newer build
+/// may be made, and which the watches woken meanwhile wait for with it,
+/// so its kind is built with theirs; else never, as `told` wakes it for
+/// the next.
+fn asks_again(holds: &impl Holds, behind: bool, asked: Instant) -> Option<Instant> {
+    behind.then(|| asks_at(holds, asked))
 }
 
 /// `kind`'s records as `holds` holds them once its `told` has counted to
@@ -150,14 +178,21 @@ fn asks_again(given: &Given) -> Option<Instant> {
 /// thread, as a network's or a cell's records take every session, team
 /// and machine to make (27 November: 21% of that thread), and every link,
 /// watch and ask waits behind it. None, where the build couldn't run, as
-/// when the runtime is stopping, which ends the watch.
-async fn held<H: Holds>(holds: &Arc<H>, kind: &str, told: u64) -> Option<Given> {
+/// when the runtime is stopping, which ends the watch. They are asked
+/// as of `moment`, the one the watch waited until, where it waited to
+/// one.
+async fn held<H: Holds>(
+    holds: &Arc<H>,
+    kind: &str,
+    told: u64,
+    moment: Option<Instant>,
+) -> Option<Given> {
     let holds = Arc::clone(holds);
     let kind = kind.to_owned();
     let building = tokio::task::spawn_blocking(move || {
         match holds.built() {
-            Some(built) => built.records(holds.as_ref(), &kind, told),
-            None => holds.records(&kind).map(|fresh| Given {
+            Some(built) => built.records_at(holds.as_ref(), &kind, told, moment),
+            None => holds.records_at(&kind, moment).map(|fresh| Given {
                 build: Arc::new(Build::after(shared(None, fresh), None)),
                 behind: false,
             }),

@@ -79,6 +79,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Messages { .. }
         | Action::Unanswered(_)
         | Action::Vita(_)
+        | Action::TakenUp(_)
         | Action::Forage(_) => Taken::Read,
         Action::Receptors(ReceptorsAsked { act }) => match act {
             // The list of them is read as the cells are.

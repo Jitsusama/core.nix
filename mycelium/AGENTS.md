@@ -324,8 +324,9 @@ How this repository keeps Joel's repository standard:
   this folder, is in a line main added under it since, a name being
   looked for in no page and counted as taken out only where no Rust
   here defines it still; and
-  `cargo check --all-targets` from this folder ends 0 on the newer
-  merge's tree.
+  `lints-as-mycelium-passes-clippy --locked`, clippy as main's
+  check asks it, ends 0 in this folder's shell on the newer merge's
+  tree.
   `MERGED_RUN_MAIN=SHA merge-net ready HEAD`, SHA the whole id of the
   main the run was made with, a commit of main's own line, reads the
   three between the first and the last and says each passed or

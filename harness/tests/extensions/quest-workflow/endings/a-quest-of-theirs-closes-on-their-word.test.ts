@@ -4,7 +4,7 @@
  *
  * Until 15 December a session could conclude its own quest with
  * items of its plan unchecked, child quests live and changes open:
- * each was said as a warning and the quest was "concluded anyway".
+ * each was said as a warning and the quest was "autolysed anyway".
  * What it had waiting on the person went with it, and minutes later
  * the session ended itself. Quests they had asked for closed that
  * way on a merge, with nothing of it on their machines. So a quest
@@ -182,9 +182,9 @@ describe("a hypha the person asked for, closed by its own session", () => {
 		expect(held).toContain("on a row in their launcher");
 		expect(held).toContain("1 item of its plan unchecked");
 		expect(held).toContain(
-			"so this session's word alone doesn't conclude it. The conclude is held on a row",
+			"so this session's word alone doesn't autolyse it. The autolyse is held on a row",
 		);
-		expect(held).toContain("on their yes, conclude by the same call.");
+		expect(held).toContain("on their yes, autolyse by the same call.");
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
 			said: opening(
@@ -250,7 +250,7 @@ describe("a hypha the person asked for, closed by its own session", () => {
 
 		const again = refusal(await concludes());
 
-		expect(again).toContain("The conclude is held on a row");
+		expect(again).toContain("The autolyse is held on a row");
 		expect(row()).toMatchObject({
 			said: opening(
 				"Held for your word: autolysing the hypha Calm Water, with 1 item of its plan unchecked",
@@ -272,7 +272,7 @@ describe("a hypha the person asked for, closed by its own session", () => {
 		).not.toContain("withdraw");
 	});
 
-	it("concludes on no word once what was open is closed, and its row is lowered", async () => {
+	it("autolyses on no word once what was open is closed, and its row is lowered", async () => {
 		const { state, plans, concludes, row } = await quest();
 		const write = await plans("- [ ] open item");
 		await concludes();
@@ -317,7 +317,7 @@ describe("a hypha the person asked for, closed by its own session", () => {
 
 		const held = refusal(await concludes());
 
-		expect(held).toContain("The conclude is held on a row in their launcher");
+		expect(held).toContain("The autolyse is held on a row in their launcher");
 		expect(state.questStatus).toBe("active");
 		expect(again.row()?.since).toBe(was?.since);
 		expect(again.picks("Keep It Open"), "the pick was taken").toBe(true);
@@ -334,7 +334,7 @@ describe("a hypha the person asked for, closed by its own session", () => {
 
 		const held = refusal(await retires());
 
-		expect(held).toContain("The retire is held on a row in their launcher");
+		expect(held).toContain("The regress is held on a row in their launcher");
 		expect(row()?.ask?.choices.map((one) => one.label)).toEqual([
 			"Regress It",
 			"Keep It Open",
@@ -396,9 +396,9 @@ describe("a hypha the person asked for, closed by its own session", () => {
 		const held = refusal(await retires());
 
 		expect(held).toContain(
-			"so this session's word alone doesn't retire it. The retire is held on a row in their launcher",
+			"so this session's word alone doesn't regress it. The regress is held on a row in their launcher",
 		);
-		expect(held).toContain("on their yes, retire by the same call.");
+		expect(held).toContain("on their yes, regress by the same call.");
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
 			said: "Held for your word: regressing the hypha Calm Water: no longer wanted",
@@ -583,7 +583,7 @@ describe("a hypha the person asked for, closed by its own session", () => {
 
 		const sealed = succeeded(await concludes());
 
-		expect(sealed.message).toContain("concluded anyway");
+		expect(sealed.message).toContain("autolysed anyway");
 		expect(state.questStatus).toBe("concluded");
 	});
 
@@ -597,7 +597,7 @@ describe("a hypha the person asked for, closed by its own session", () => {
 
 		const sealed = succeeded(await concludes());
 
-		expect(sealed.message).toContain("concluded anyway");
+		expect(sealed.message).toContain("autolysed anyway");
 		expect(state.questStatus).toBe("concluded");
 		expect(row(), "a row was raised that nobody reads").toBeUndefined();
 	});
@@ -618,7 +618,7 @@ describe("a hypha a session asked for, closed by its own session", () => {
 
 		const sealed = succeeded(await concludes());
 
-		expect(sealed.message).toContain("concluded anyway");
+		expect(sealed.message).toContain("autolysed anyway");
 		expect(row(), "a row was raised for a session's hypha").toBeUndefined();
 	});
 
@@ -643,7 +643,7 @@ describe("a hypha a session asked for, closed by its own session", () => {
 
 		const sealed = succeeded(await concludes());
 
-		expect(sealed.message).toContain("concluded anyway");
+		expect(sealed.message).toContain("autolysed anyway");
 		expect(row(), "a row was raised for a session's hypha").toBeUndefined();
 	});
 });

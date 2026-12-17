@@ -25,6 +25,14 @@
  * and a move ask nothing: a stop and a park are undone by a line or a
  * window, a cell may hold and wake a session anyway, and nothing that
  * can't be undone rests on the other two.
+ *
+ * A page is the one surface that proves no key of the person's, only
+ * the program that takes a page's words. A steer it said is still
+ * his words to the session, marked `page` so that nothing is done in
+ * his name on it alone (lib/internal/session/person-behind.ts). That
+ * word only takes away, so where no node vouches and a steer is read
+ * by its name, the `asked` its own file bears is believed for it and
+ * for nothing else: a writer who lays it gains nothing by it.
  */
 
 import { createHash } from "node:crypto";
@@ -34,6 +42,9 @@ import { isFromPerson } from "./steer-who.ts";
 
 /** Whom a steer that claimed the person is from where no node vouched for it. */
 export const FROM_UNVOUCHED = "unvouched";
+
+/** The surface a page's words come from, as a node says it. */
+const PAGE = "page";
 
 /** What the node laid on a steer it proved the person asked. */
 export interface SteerVouch {
@@ -126,14 +137,45 @@ function unvouched(steer: Steer, why: string): Steer {
 }
 
 /**
+ * Whether the steer file `raw` says of itself that a page asked it,
+ * in the `asked` a node lays on a line it proved.
+ */
+function saysPage(raw: string | undefined): boolean {
+	if (raw === undefined) return false;
+	try {
+		const said: unknown = JSON.parse(raw);
+		return (
+			isRecord(said) && isRecord(said.asked) && said.asked.surface === PAGE
+		);
+	} catch {
+		// No line a node laid anything on, so it says nothing of a page.
+		return false;
+	}
+}
+
+/**
  * `steer`, one that asks the node's word, as the node's answer leaves
  * it: his, with what the node laid; a writer's no node vouched for,
  * where a node that knows the word says nothing; and read by its
- * name where the node is from before the word or none answered.
+ * name where the node is from before the word or none answered. It
+ * is a page's where the node vouched that surface, or, read by its
+ * name, where `raw`, its file's bytes, says so.
  */
-export function steerJudged(steer: Steer, vouching: Vouching): Steer {
-	if (vouching.kind === "vouched") return { ...steer, asked: vouching.vouch };
-	return vouching.kind === "nothing" ? unvouched(steer, NOT_LAID) : steer;
+export function steerJudged(
+	steer: Steer,
+	vouching: Vouching,
+	raw?: string,
+): Steer {
+	if (vouching.kind === "nothing") return unvouched(steer, NOT_LAID);
+	const page =
+		vouching.kind === "vouched"
+			? vouching.vouch.surface === PAGE
+			: saysPage(raw);
+	return {
+		...steer,
+		...(vouching.kind === "vouched" ? { asked: vouching.vouch } : {}),
+		...(page ? { page } : {}),
+	};
 }
 
 /** How an older node refuses a request it doesn't know, at its own socket. */
