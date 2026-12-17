@@ -73,8 +73,10 @@ pub enum Frame {
         held: Option<String>,
         /// What this end's node says it is stuck on, whole as that
         /// node said it, where it says so, and beside a stub what the
-        /// machine its session lives on said; never a word of the
-        /// session's own, which is why it is no part of `body`. The
+        /// machine its session lives on said. It is a node's word,
+        /// what that node found or what it read the session saying
+        /// of itself, which is why it is no part of `body`, whose
+        /// own key of that name no end reads. The
         /// end that hears it keeps it beside the presence, whole and
         /// unread, and lets it go at a presence that says none
         /// ([`stuck`]). A word of more than 1024 bytes as it is
