@@ -25682,6 +25682,8 @@ mod tests {
     mod carried_beside;
     // And one a program on the room's maker asks of that seat.
     mod asked_carry;
+    // And the trees a carry left, asked let go by its session.
+    mod asks_left;
     // And one the room's own node makes of it, to ease its machine.
     mod worker_machine_eases;
     // Held to what its own disk says the room beside would refuse.
