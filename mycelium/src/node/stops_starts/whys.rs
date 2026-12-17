@@ -8,7 +8,7 @@
 //! It is read from what the look already holds and asks nothing:
 //! the look's own line, what the realm's balance said of each
 //! machine before the watch took it ([`Weighing`]), and the count
-//! the watch holds of one fewer. It
+//! the watch holds of one fewer ([`balance::Watch::fewer`]). It
 //! says why no asking is due, never how an asking went: one that is
 //! due says so, and the asking's own lines say the rest.
 
@@ -19,8 +19,8 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::armed::May;
-use super::{Line, Looking, keep};
-use crate::balance::{Emptiest, Reading};
+use super::{Line, Looking, acts, keep, keep_as};
+use crate::balance::{self, Act, Emptiest, Reading};
 
 /// The one thing that keeps a node from stopping a machine at a
 /// look: the first of these that is so, in this order.
@@ -50,7 +50,7 @@ pub(super) enum Why {
     /// Its watch counts one fewer of another machine.
     Another,
     /// The machine is the one that would go first, with work in
-    /// hand.
+    /// hand ([`balance::at_work`]).
     AtWork,
     /// Its watch counts one fewer of the machine and hasn't for
     /// long enough.
@@ -98,8 +98,28 @@ pub(super) struct Weighing {
 
 impl Weighing {
     /// What `reading` says of the machines.
-    pub(super) fn of(_reading: &Reading) -> Self {
-        Self::default()
+    pub(super) fn of(reading: &Reading) -> Self {
+        let rows = reading.machines.iter();
+        let stopped = rows.clone().filter(|row| row.stopped.is_some());
+        let pack = reading.pack.as_deref();
+        let listed = |list: fn(&balance::Pack) -> &Vec<String>| {
+            pack.map(|pack| list(pack).clone()).unwrap_or_default()
+        };
+        Self {
+            sessions: rows
+                .map(|row| (row.machine.clone(), row.busy.saturating_add(row.idle)))
+                .collect(),
+            stopped: stopped.map(|row| row.machine.clone()).collect(),
+            weighed: listed(|pack| &pack.weighed),
+            kept: listed(|pack| &pack.kept),
+            refusing: listed(|pack| &pack.refusing),
+            emptiest: pack.and_then(|pack| pack.emptiest.clone()),
+        }
+    }
+
+    /// The machine that would go first, where it is `machine`.
+    fn first(&self, machine: &str) -> Option<&Emptiest> {
+        (self.emptiest.as_ref()).filter(|one| one.machine == machine)
     }
 }
 
@@ -107,8 +127,70 @@ impl Looking {
     /// What the look that made `line` says of each machine the node
     /// `may` stop, in the order of their names, by what its reading
     /// said before the watch took it (`weighing`).
-    pub(super) fn whys(&self, _line: &Line, _may: &May, _weighing: &Weighing) -> Vec<Entry> {
-        Vec::new()
+    pub(super) fn whys(&self, line: &Line, may: &May, weighing: &Weighing) -> Vec<Entry> {
+        let counted = self.watch.fewer();
+        (may.keys())
+            .map(|machine| {
+                let first = weighing.first(machine);
+                let known = weighing.sessions.get(machine).copied().unwrap_or(0);
+                let (why, of, quiet) = why(machine, line, may, weighing, counted);
+                Entry {
+                    machine: machine.clone(),
+                    sessions: first.map_or(known, |one| one.sessions),
+                    in_hand: first.and_then(|one| one.in_hand),
+                    why,
+                    of,
+                    quiet,
+                }
+            })
+            .collect()
+    }
+}
+
+/// What keeps the node whose look made `line` from stopping
+/// `machine`, with the machine that is about and the seconds the
+/// watch has `counted` one fewer of it, where either is said.
+fn why(
+    machine: &str,
+    line: &Line,
+    may: &May,
+    weighing: &Weighing,
+    counted: Option<(&str, i64)>,
+) -> (Why, Option<String>, Option<i64>) {
+    let of = |why, other: &str| (why, Some(other.to_owned()), None);
+    let alone = |why| (why, None, None);
+    let listed = |list: &[String]| list.iter().any(|one| one == machine);
+    if line.listening {
+        return alone(Why::Listening);
+    }
+    if let Some(other) = &line.yields_to {
+        return of(Why::StandsDown, other);
+    }
+    if let Some(other) = line.unknown.first() {
+        return of(Why::Unknown, other);
+    }
+    if machine == line.machine {
+        return alone(Why::Own);
+    }
+    if weighing.stopped.contains(machine) {
+        return alone(Why::Stopped);
+    }
+    if listed(&weighing.kept) {
+        return alone(Why::Kept);
+    }
+    if listed(&weighing.refusing) {
+        return alone(Why::Refuses);
+    }
+    if !listed(&weighing.weighed) {
+        return alone(Why::Unweighed);
+    }
+    let due = |act| acts::due_to(line, may, act) == Some(machine);
+    match counted {
+        Some((other, _)) if other != machine => of(Why::Another, other),
+        Some(_) if due(Act::Stop) || due(Act::Empty) => alone(Why::Due),
+        Some((_, quiet)) => (Why::Quiet, None, Some(quiet)),
+        None if weighing.first(machine).is_some_and(balance::at_work) => alone(Why::AtWork),
+        None => alone(Why::NoFewer),
     }
 }
 
@@ -131,6 +213,9 @@ impl Said {
     /// Keeps it in `folder` as a look's line is kept ([`keep`]): one
     /// that says no machine is that line and nothing more.
     pub(super) fn keep(&self, folder: &Path) -> io::Result<bool> {
-        keep(folder, &self.line)
+        if self.machines.is_empty() {
+            return keep(folder, &self.line);
+        }
+        keep_as(folder, &self.line.at, self)
     }
 }

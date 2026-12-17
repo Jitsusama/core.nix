@@ -521,7 +521,29 @@ The harness mesh's messages and presence, carried between machines:
   node's acts at the next look with no restart; the log says once,
   as it changes, for which machines the node is armed, why a file
   isn't taken, and that none arms it any more. An armed node's
-  lines say `"word": "armed"`. Where such a node is the one to act
+  lines say `"word": "armed"` and, under `machines`, why the look
+  stopped none of the machines the file names: an entry each, in
+  the order of their names, as `{"machine": "osprey", "sessions":
+  0, "in_hand": 0, "why": "quiet", "quiet": 120}`. Its `sessions`
+  are those the node knows the machine holds, and `in_hand` the
+  heavy runs it says it has, said only of the machine that would
+  go first where it says a count. Its `why` is the one thing that
+  keeps the node from stopping it at that look, the first of these
+  that is so: `listening`, `stands-down` and `unknown`, each as
+  the line's own keys say it of the node, the last two with the
+  other machine under `of`; `own` for the node's own machine;
+  `stopped` for one its way in says is stopped; `kept` for one
+  kept by its own word; `refuses` for one that refuses work;
+  `unweighed` for one the reading weighs no row of; `another`
+  where the watch counts one fewer of another machine, named under
+  `of`; `at-work` for the machine that would go first with work in
+  hand; `no-fewer` where the watch counts one fewer of none;
+  `quiet` where it counts one fewer of this machine and hasn't for
+  twenty minutes, with the seconds it has under `quiet`; and `due`
+  where its watch would stop or empty the machine at this look,
+  which the lines of the asking or the emptying carry on from. A
+  file that names no machine adds no `machines`. Where such a node
+  is the one to act
   and its watch would stop a machine the file names, it asks that
   machine stopped, one machine at a time and none again inside
   twenty minutes of its last asking's end. The asking judges anew:
