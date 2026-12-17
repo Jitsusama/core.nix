@@ -45,8 +45,10 @@ const HELD = "; its loop held it in";
 // no turn held it where none did, as when the key reached the shell late
 // or its drawer rested for his letters. Neither is asked for a drawer
 // followed sooner. Nothing listens before a key is heard, so no span of
-// an opening's or a drawer's names what a key waited behind.
-function before(from, followed, loop, lately) {
+// an opening's or a drawer's names what a key waited behind. A chord
+// heard late says the same of its wait (Launcher.qml's chordLate), `came`
+// then what it waited to be: "was heard".
+function before(from, followed, loop, lately, came = "followed") {
     if (!(followed - from >= BEFORE_LEAST)) {
         return "";
     }
@@ -55,13 +57,13 @@ function before(from, followed, loop, lately) {
     const into = ranIn(from, followed);
     const turns = Thread.turned(loop(), from, followed, ranIn);
     if (into !== "" && !NONE_NAMED.test(into)) {
-        return `; the ${Math.round(followed - from)} ms before it followed ran into ${into}`
+        return `; the ${Math.round(followed - from)} ms before it ${came} ran into ${into}`
             + turns;
     }
     if (turns.startsWith(HELD)) {
-        return `; before it followed${turns.slice(1)}`;
+        return `; before it ${came}${turns.slice(1)}`;
     }
-    return turns === "" ? "; before it followed no turn held its loop" : turns;
+    return turns === "" ? `; before it ${came} no turn held its loop` : turns;
 }
 
 // Whether a drawer that took `ms` to its frame says more than its parts:
