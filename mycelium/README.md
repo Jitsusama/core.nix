@@ -970,7 +970,8 @@ The harness mesh's messages and presence, carried between machines:
   headroom; how many cores each busy session used on each machine, in
   the middle and at the high; and flags for regrets past a tenth and for
   herds. Another machine could have taken a start only where it met
-  the work's preferences as well as the one chosen, earliest most. A
+  the work's preferences as well as the one chosen, earliest most,
+  and its work disk, filling, hadn't ordered it after. A
   start onto a rented machine being filled tightest first passed
   the roomier ones on purpose, so it
   is neither: those are counted apart,
