@@ -1,10 +1,11 @@
-//! The cases of a file of Rust whose id moved over the merge, read by
-//! its own lines alone, and of the search for Rust that takes a
-//! folder's note in: what it finds, where, and under an asker's git.
+//! The cases of a file whose id moved over the merge, read by its
+//! own lines alone, as the road tells them, and of the search for
+//! Rust that takes a folder's note in: what it finds, where, and
+//! under an asker's git.
 
 use std::fs;
 
-use super::tests::{LINKS, TREE, bound_id, change, id_by, laid, said, shared};
+use super::tests::{KEPT, LINKS, TREE, bound_id, change, id_by, laid, said, shared};
 use super::*;
 use crate::tests::{git_in, scratch};
 
@@ -22,7 +23,7 @@ fn moved_rust(at_head: &str, merged: &str) -> Shared {
 }
 
 #[test]
-fn rust_whose_own_lines_read_the_same_leaves_the_head_to_its_owners_read() {
+fn rust_whose_own_lines_read_the_same_keeps_the_gate_with_no_owners_read_asked() {
     let page = shared(
         "mycelium/PROTOCOL.md",
         "aaaaaaaaaaaaaaaa",
@@ -32,23 +33,22 @@ fn rust_whose_own_lines_read_the_same_leaves_the_head_to_its_owners_read() {
     let said = said(2, &[page, rust], Some(TREE));
     assert!(
         said.contains(
-            "git merges the two with no conflict as the tree 498949af634f, where a Rust \
-             file's id moved and its id made with `--unified=0`, of its own lines alone, is \
-             the same both ways, so lines beside its change moved and none of its own \
+            "git merges the two with no conflict as the tree 498949af634f, where a file's \
+             id moved and its id made with `--unified=0`, of its own lines alone, is the \
+             same both ways, so main moved lines beside its change and none of its own \
              (mycelium/src/b.rs bbbbbbbbbbbb at the head and eeeeeeeeeeee over that merge, \
              and cccccccccccc both ways by its own lines alone; mycelium/PROTOCOL.md \
-             aaaaaaaaaaaa both ways): a gate and a second step that passed stand only where \
-             each owner of such a file has read what that merge changes in it and says yes \
-             again by that tree"
-        ) && said.contains("a doubt is a remake, and otherwise the head is remade on main")
-            && said.ends_with(
-                "on a machine lent for builds: the library's tests whole and every test \
-                 program the head adds or changes; the landing line quotes the line that \
-                 moved and says each id both ways"
-            )
-            && !said.contains("so a gate and a second step that passed stand;"),
-        "a head whose Rust's id moved by the lines beside its change alone wasn't left to \
-         its owners' read, each id said both ways: {said}"
+             aaaaaaaaaaaa both ways), so a gate and a second step that passed stand and no \
+             owner's read is asked, the landing line saying both ids both ways; what lies \
+             beside the change is judged by what is still to run, on that tree, on a \
+             machine lent for builds, unless it ran on a merge's tree made since main last \
+             moved one of them: where the head touches the crate's code, the library's \
+             tests whole and every test program the head adds or changes"
+        ) && !said.contains("owner of")
+            && !said.contains("remade"),
+        "a head whose Rust's id moved by the lines beside its change alone didn't keep \
+         its gate with no owner's read asked, each id said both ways and the library's \
+         run still asked: {said}"
     );
 }
 
@@ -56,23 +56,21 @@ fn rust_whose_own_lines_read_the_same_leaves_the_head_to_its_owners_read() {
 fn a_folders_note_main_moved_beside_such_rust_asks_its_two_runs_first() {
     let note = Shared {
         note: true,
-        alone: true,
         ..shared(LINKS, "aaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaa")
     };
     let rust = moved_rust("cccccccccccccccc", "cccccccccccccccc");
     let said = said(2, &[note, rust], Some(TREE));
     assert!(
         said.contains(&format!(
-            "by its own lines alone; {LINKS} aaaaaaaaaaaa both ways, by its own lines alone): "
-        )) && said.ends_with(
-            "on a machine lent for builds: rumdl and `nix/tree.sh`, a folder's note being \
-             among them, whose name no Rust under mycelium/ holds beside an `include` \
-             macro; and, by the others, the library's tests whole and every test program \
-             the head adds or changes; the landing line quotes the line that moved and \
-             says each id both ways"
-        ),
-        "a head left to its owners' read, a folder's note among the files main moved, \
-         wasn't told the two runs a note asks before the library's: {said}"
+            "by its own lines alone; {LINKS} aaaaaaaaaaaa both ways), {KEPT}, unless it \
+             ran on a merge's tree made since main last moved one of them: rumdl and \
+             `nix/tree.sh`, a folder's note being among them, whose name no Rust under \
+             mycelium/ holds beside an `include` macro; and, by the others, where the \
+             head touches the crate's code, the library's tests whole and every test \
+             program the head adds or changes"
+        )),
+        "a head whose Rust main laid a line beside, a folder's note among the files main \
+         moved, wasn't told the two runs a note asks before the library's: {said}"
     );
 }
 
@@ -136,9 +134,9 @@ fn a_file_whose_id_moved_is_named_before_the_count_that_ends_a_long_list() {
             "(mycelium/src/b.rs bbbbbbbbbbbb at the head and eeeeeeeeeeee over that merge, \
              and cccccccccccc both ways by its own lines alone; mycelium/protocol/p00.md \
              aaaaaaaaaaaa both ways; "
-        ) && said.contains("; and 2 more): a gate and a second step"),
-        "the Rust file whose owners must read, last of fourteen, was left to the count \
-         that ends the list: {said}"
+        ) && said.contains("; and 2 more), so a gate and a second step"),
+        "the Rust file whose ids a landing line owes both ways, last of fourteen, was left \
+         to the count that ends the list: {said}"
     );
 }
 
@@ -176,34 +174,27 @@ fn lines_an_asker_has_git_lay_between_hunks_lay_none_in_either_id() {
             && said.contains(&format!(
                 " over that merge, and {own} both ways by its own lines alone)"
             ))
-            && said.contains("stand only where each owner of such a file has read"),
+            && said.contains(KEPT),
         "an asker's lines between two changes moved an id: the binding's, {around}, or \
          the file's own lines', {own}, wasn't said, the last the same both ways: {said}"
     );
 }
 
 #[test]
-fn a_note_git_gave_no_id_for_by_its_own_lines_at_the_head_is_said_as_that() {
+fn a_change_git_gives_no_id_for_by_its_own_lines_is_read_as_none_and_never_as_the_same() {
     let repo = scratch("which-no-id");
     let base = laid(&repo, &[(LINKS, "one\n")]);
     let main = laid(&repo, &[(LINKS, "one\ntwo\n")]);
     // A head that is its own base changes nothing in the note, so git
-    // has no id for its own lines there.
-    let met = Met {
-        repo: &repo,
-        commit: &base,
-        main: &main,
-        base: &base,
-        tree: &main,
-    };
-    let mut read = shared(LINKS, "aaaaaaaaaaaaaaaa", "ffffffffffffffff");
-    as_note(&met, &Ok(None), &mut read);
+    // has no id for its own lines there, nor over a merge that is
+    // main's own tree.
+    let own = own_lines(&repo, (&base, &base), (&main, &main), LINKS);
     fs::remove_dir_all(&repo).unwrap();
     assert_eq!(
-        read.around.as_deref(),
-        Some("git gave no id for its own lines at the head"),
-        "a note git gave no id for by its own lines at the head was said to read apart, \
-         or kept no word of why"
+        (own.at_head.as_deref(), own.merged.as_deref(), own.same()),
+        (None, None, false),
+        "a change git gave no id for by its own lines, at the head and over the merge, \
+         was read as an id, or as the same both ways"
     );
 }
 
@@ -233,10 +224,11 @@ fn a_head_that_lays_the_first_rust_read_to_take_a_note_in_is_told_so_with_its_ro
         lays.ends_with(&format!(
             "nothing is run again; and {taker}, as {} has it, holds both an `include` \
              macro and the name `README.md`, which no Rust under mycelium/ did at its \
-             base: once it is main, no folder's note is read by its own lines alone, and \
-             a head whose note main laid a row beside is remade; a file that takes no note \
-             in keeps the name `README.md` out of it, and one that does is said to \
-             mycelium's lead before it lands",
+             base: once it is main, a folder's note main moved under a head is read as \
+             taken in for the compiler, and asks the library's tests where it asked rumdl \
+             and `nix/tree.sh` alone; a file that takes no note in keeps the name \
+             `README.md` out of it, and one that does is said to mycelium's lead before it \
+             lands",
             short(&first)
         )),
         "a head that lays the first Rust read to take a folder's note in wasn't told \
@@ -258,9 +250,14 @@ fn a_head_that_lays_the_first_rust_read_to_take_a_note_in_is_told_so_with_its_ro
 }
 
 #[test]
-fn a_file_held_beside_rust_its_owners_could_read_remakes_the_head_by_the_held_one() {
+fn a_file_whose_own_lines_moved_beside_one_whose_own_lines_hold_remakes_the_head() {
+    let own = |id: &str| Some(id.to_owned());
     let note = Shared {
-        around: Some("main took a line out of it".to_owned()),
+        note: true,
+        own: Some(Own {
+            at_head: own("1111111111111111"),
+            merged: own("2222222222222222"),
+        }),
         ..shared(LINKS, "aaaaaaaaaaaaaaaa", "ffffffffffffffff")
     };
     let rust = moved_rust("cccccccccccccccc", "cccccccccccccccc");
@@ -269,11 +266,12 @@ fn a_file_held_beside_rust_its_owners_could_read_remakes_the_head_by_the_held_on
         said.contains(&format!(
             "{LINKS}'s change reads aaaaaaaaaaaa at the head and ffffffffffff over that merge"
         )) && said.ends_with(
-            "(a folder's note, read with the lines around its change since main took a line \
-             out of it), so the head is remade on main and gated again"
-        ) && !said.contains("each owner"),
-        "a head with a file whose id moved for good, beside Rust whose own lines hold, \
-         wasn't remade by the one that moved: {said}"
+            "(and its id made with `--unified=0` besides, of its own lines alone, reads \
+             111111111111 at the head and 222222222222 over that merge), so the head is \
+             remade on main and gated again"
+        ) && !said.contains("stand"),
+        "a head with a file whose own lines moved over the merge, beside Rust whose own \
+         lines hold, wasn't remade by the one that moved: {said}"
     );
 }
 
@@ -300,6 +298,13 @@ fn a_line_main_laid_beside_rusts_change_is_told_with_its_own_lines_id_the_same_b
     let same_line = laid(&repo, &[(file, &with.replace("fn two", "fn three"))]);
     let around = bound_id(&repo, &base, &head, file);
     let own = id_by(&repo, &["--unified=0"], &base, &head, file);
+    let scripts = id_by(
+        &repo,
+        &["--unified=0"],
+        &base,
+        &head,
+        "mycelium/nix/counts.sh",
+    );
     let moves = change(&[file, "mycelium/nix/counts.sh"]);
     let [beside, script, same_line] = [beside, script, same_line]
         .map(|main| here(&repo, &head, &main, &moves).unwrap_or_default());
@@ -313,15 +318,17 @@ fn a_line_main_laid_beside_rusts_change_is_told_with_its_own_lines_id_the_same_b
             && beside.contains(&format!(
                 " over that merge, and {own} both ways by its own lines alone)"
             ))
-            && beside.contains("stand only where each owner of such a file has read")
+            && beside.contains(KEPT)
             && !beside.contains("so the head is remade"),
         "a head whose Rust main laid a line beside, two under its own, wasn't told its own \
          lines' id, {own}, the same both ways: {beside}"
     );
     assert!(
-        script.ends_with("a file's id moved, so the head is remade on main and gated again"),
-        "a script main laid a line beside, which is no Rust, was read by its own lines: \
-         {script}"
+        script.contains(&format!(
+            " over that merge, and {scripts} both ways by its own lines alone), {KEPT}"
+        )) && !script.contains("so the head is remade"),
+        "a script main laid a line beside, which is no Rust, wasn't read by its own lines \
+         as Rust is, their id, {scripts}, the same both ways: {script}"
     );
     assert!(
         same_line.ends_with(&format!(

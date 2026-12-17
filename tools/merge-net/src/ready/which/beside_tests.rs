@@ -2,12 +2,13 @@
 //! the folder: the head's own lines read the same over the merge, so
 //! it keeps its gate with no owner's read asked, whatever the file
 //! is, and what the file asks is still to run. A line of the head's
-//! own that main laid too remakes it.
+//! own that main laid too remakes it, and so does one main changed
+//! another way, which git merges only with a conflict.
 
 use std::fs;
 
 use super::here;
-use super::tests::{LINKS, bound_id, change, id_by, laid};
+use super::tests::{KEPT, LINKS, bound_id, change, id_by, laid};
 use crate::tests::{git_in, scratch};
 
 /// Nine lines. Each head changes the last and each main the seventh,
@@ -76,12 +77,7 @@ fn a_line_main_laid_beside_a_heads_own_keeps_its_gate_whatever_the_file_is() {
                 && road.contains(&format!(
                     " over that merge, and {own} both ways by its own lines alone)"
                 ))
-                && road.contains(
-                    "so a gate and a second step that passed stand and no owner's read is \
-                     asked, the landing line saying both ids both ways; what lies beside \
-                     the change is judged by what is still to run, on that tree, on a \
-                     machine lent for builds"
-                )
+                && road.contains(KEPT)
                 && road.contains(run)
                 && !road.contains("remade")
                 && !road.contains("each owner"),
@@ -89,6 +85,28 @@ fn a_line_main_laid_beside_a_heads_own_keeps_its_gate_whatever_the_file_is() {
              laid a line two above it, didn't keep its gate with no owner's read asked, \
              both ids said both ways ({around} around, {own} its own) and its run still \
              asked: {road}"
+        );
+    }
+}
+
+#[test]
+fn a_line_of_a_heads_own_that_main_changed_another_way_is_a_conflict_and_remakes_it() {
+    let mains = NINE.replace("nine", "nine, said main");
+    let files = [
+        ("which-clash-rust", "mycelium/src/lib.rs"),
+        ("which-clash-page", "mycelium/RETRIES.md"),
+        ("which-clash-script", "mycelium/nix/counts.sh"),
+        ("which-clash-note", LINKS),
+    ];
+    for (name, file) in files {
+        let Told { road, .. } = told(name, file, &mains);
+        assert!(
+            road.ends_with(&format!(
+                "({file}); git merges the two only with a conflict, so the head is remade \
+                 on main and gated again"
+            )) && !road.contains("stand"),
+            "a head whose own line of {file} main changed another way, which git merges \
+             only with a conflict, wasn't told it is remade: {road}"
         );
     }
 }

@@ -93,7 +93,7 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
     assert!(
         far.contains(&format!("({LIST} {around})"))
             && far.contains(&format!("on a machine lent for builds: {ASKED}{ONLY}"))
-            && !far.contains("of its own lines alone")
+            && !far.contains("its own lines alone")
             && !far.contains("library"),
         "a head whose list main lowered a line of far from its own, the first id holding, \
          {around}, wasn't left the sources program alone: {far}"
@@ -107,11 +107,10 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
         assert!(
             told.contains("and with it 1 of the 2 files")
                 && told.contains("git merges the two with no conflict as the tree")
+                && told.contains(&format!("({LIST} {around} at the head and "))
                 && told.contains(&format!(
-                    "({LIST} {own}, by its own lines alone), the old-words list's id made \
-                     with `--unified=0` besides, of its own lines alone, where main changed \
-                     lines beside them and none of them, so a gate and a second step that \
-                     passed stand;"
+                    " over that merge, and {own} both ways by its own lines alone), so a \
+                     gate and a second step that passed stand and no owner's read is asked,"
                 ))
                 && told.ends_with(&format!(
                     "still to run, on that tree, on a machine lent for builds: {ASKED}{ONLY}"
@@ -120,13 +119,14 @@ fn a_line_main_changed_beside_the_heads_own_leaves_the_list_its_id_and_the_head_
                 && !told.contains("library")
                 && !told.contains("remade"),
             "a head whose list main {main} a line beside its own wasn't left its road, the \
-             list's id its own lines' alone, {own}, and the sources program to run: {told}"
+             list's own lines' id, {own}, said the same both ways, and the sources program \
+             to run: {told}"
         );
     }
 }
 
 #[test]
-fn a_list_whose_own_lines_read_apart_and_a_file_that_is_no_list_remake_the_head() {
+fn a_list_whose_own_lines_read_apart_remakes_the_head_and_a_file_that_is_no_list_asks_no_program() {
     let cut = cut("which-list-apart", LIST);
     // The head's own line, lowered by main as the head lowers it, and
     // a line far below: git merges the two with no conflict, and
@@ -135,6 +135,7 @@ fn a_list_whose_own_lines_read_apart_and_a_file_that_is_no_list_remake_the_head(
         .replace("src/e.rs 5", "src/e.rs 2")
         .replace("src/q.rs 11", "src/q.rs 0");
     let taken = main_laying(&cut, &[(LIST, &same)]);
+    let own = id_by(&cut.repo, &["--unified=0"], &cut.base, &cut.head, LIST);
     let told = road(&cut, &taken);
     fs::remove_dir_all(&cut.repo).unwrap();
     let kept = self::cut("which-list-kept", KEPT);
@@ -143,21 +144,22 @@ fn a_list_whose_own_lines_read_apart_and_a_file_that_is_no_list_remake_the_head(
     fs::remove_dir_all(&kept.repo).unwrap();
     assert!(
         told.contains(&format!("where {LIST}'s change reads "))
-            && told.ends_with(
-                "over that merge: a file's id moved (the old-words list, read with the lines \
-                 around its change since its own lines read apart over that merge too), so \
-                 the head is remade on main and gated again"
-            ),
+            && told.ends_with(&format!(
+                "over that merge: a file's id moved (and its id made with `--unified=0` \
+                 besides, of its own lines alone, reads {own} at the head and no id over \
+                 that merge), so the head is remade on main and gated again"
+            )),
         "a head whose line of the list main had lowered as it does kept its road, or wasn't \
          told the list's own lines read apart: {told}"
     );
     assert!(
-        other.contains(&format!("where {KEPT}'s change reads "))
-            && other
-                .ends_with(": a file's id moved, so the head is remade on main and gated again")
-            && !other.contains("old-words list"),
-        "a file beside the list that is no list of counts was read by its own lines, or \
-         its head not remade: {other}"
+        other.contains("stand and no owner's read is asked")
+            && other.contains("where the head touches the crate's code, the library's tests")
+            && !other.contains("old-words list")
+            && !other.contains("--test sources"),
+        "a file beside the list that is no list of counts, main having lowered a line \
+         beside the head's own, wasn't read by its own lines as any file is, or was asked \
+         the list's program: {other}"
     );
 }
 
@@ -177,7 +179,7 @@ fn the_list_beside_code_main_moved_asks_the_sources_program_before_what_the_code
     fs::remove_dir_all(&cut.repo).unwrap();
     assert!(
         told.contains("and with it 2 of the 2 files")
-            && told.contains("so a gate and a second step that passed stand;")
+            && told.contains("stand and no owner's read is asked")
             && told.contains(&format!(
                 "on a machine lent for builds: {ASKED}{UNLESS}where the head touches the \
                  crate's code, the library's tests whole"
@@ -245,7 +247,7 @@ fn the_list_beside_a_note_or_pages_asks_its_program_with_theirs() {
 }
 
 #[test]
-fn the_list_beside_code_left_to_its_owners_asks_its_program_before_the_librarys_tests() {
+fn the_list_beside_code_main_laid_a_line_beside_asks_its_program_before_the_librarys_tests() {
     let own = Some("dddddddddddd".to_owned());
     let code = Shared {
         own: Some(Own {
@@ -263,21 +265,22 @@ fn the_list_beside_code_left_to_its_owners_asks_its_program_before_the_librarys_
     let told = said(2, &[code, list()], Some(TREE));
     assert!(
         with_note.contains(&format!(
-            "on a machine lent for builds: {ASKED}; and, by the others, rumdl and \
-             `nix/tree.sh`, a folder's note being among them, whose name no Rust under \
-             mycelium/ holds beside an `include` macro; and, by the others, the library's \
-             tests whole"
+            "on a machine lent for builds: {ASKED}{UNLESS}rumdl and `nix/tree.sh`, a \
+             folder's note being among them, whose name no Rust under mycelium/ holds \
+             beside an `include` macro; and, by the others, where the head touches the \
+             crate's code, the library's tests whole"
         )),
-        "a head whose code is left to its owners' read, main having moved a note and the \
+        "a head whose code main laid a line beside, main having moved a note and the \
          list too, wasn't asked the list's program, then the note's runs, then the \
          library's tests: {with_note}"
     );
     assert!(
         told.contains(&format!(
-            "on a machine lent for builds: {ASKED}; and, by the others, the library's \
-             tests whole and every test program the head adds or changes;"
+            "on a machine lent for builds: {ASKED}{UNLESS}where the head touches the \
+             crate's code, the library's tests whole and every test program the head adds \
+             or changes"
         )),
-        "a head whose code is left to its owners' read, main having moved the list too, \
+        "a head whose code main laid a line beside, main having moved the list too, \
          wasn't asked the list's program before the library's tests: {told}"
     );
 }
