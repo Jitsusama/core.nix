@@ -3663,7 +3663,7 @@ fence's `runs` in its `Machine` only where its own launcher takes them
 (below), and none where it refuses them, so another machine judges it
 as a run there is judged. A fence
 missing a door, or of a kind this build doesn't know, is read as no
-fence, spoiling nothing else declared; a carry an orchestrator orders
+fence, spoiling nothing else declared; a carry a node tells
 lands only where it says one (A Carry an Orchestrator Orders). Only
 the machine's own built configuration writes it, as
 `~/.config/mycelium/declared.json` (or under `XDG_CONFIG_HOME`), and
@@ -9203,7 +9203,9 @@ as `other`, and which showing of it as `raised`, `at`, `from` and a
 talk's `id`), into the
 steer inbox of the session going by `address` on the machine it runs on:
 `~/.local/state/pi/agentic-harness.pi/steer/<ADDRESS>/`, or the folder
-`--steer` names, under a temporary name renamed to end in `.json`. A
+`--steer` names, under a temporary name renamed to end in `.json`. An
+`ordered-carry` is the node's own line: said here it is refused and
+written nowhere (A Carry an Orchestrator Orders). A
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
 it. A node wakes no session already parked for one dated no later
