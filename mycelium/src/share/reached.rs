@@ -2214,7 +2214,7 @@ mod tests {
         let mut unanswered = Node::new(dir.path().join("none.sock"));
         assert!(
             !unanswered.withholds_above("skiff"),
-            "with no node to ask, the quests above still count"
+            "with no node to ask, the hyphae above still count"
         );
     }
 
