@@ -26,7 +26,7 @@
  * asked after, where the machine gives a way to: one a spawn made for
  * the session on a cloud room goes once what is only in it is
  * captured (`../room/lane-goes.ts`), and what comes of it fails no
- * settle.
+ * settle. A settle asked of one tree asks after no folder.
  *
  * Asked of one tree, as a session that has landed asks of the machine
  * it left through its node, a settle judges and lets go that tree
@@ -401,11 +401,16 @@ export async function settleTo(settling: Settling): Promise<SettleEnd> {
 		});
 		return "kept";
 	}
-	const lane = await settling.lane?.({
-		folder: underHome(done.cwd, settling.home),
-		session,
-		quest: done.quest,
-	});
+	// One tree asked of leaves the folder the session began in, as it
+	// leaves the temporary folder, to a settle of the whole carry.
+	const lane =
+		asked === undefined
+			? await settling.lane?.({
+					folder: underHome(done.cwd, settling.home),
+					session,
+					quest: done.quest,
+				})
+			: undefined;
 	if (lane !== undefined) say(lane);
 	say({ kind: "settled", session, let: let_ });
 	return "settled";
