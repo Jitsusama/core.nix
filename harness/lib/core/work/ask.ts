@@ -66,9 +66,9 @@ export function treeRequestFrom(ask: TreeAsk): TreeRequestOutcome {
 	// Answering it here answered it for the git provider, which does
 	// need a checkout or a remote, and imposed that on every other
 	// provider before one was picked. A provider needing neither
-	// could not be reached at all: `dev tree` knows where World
-	// lives, so a World snapshot could only be cut by naming a
-	// checkout the provider then ignored, and a World review round
+	// could not be reached at all: one knows where its checkout
+	// lives, so a snapshot of it could only be cut by naming a
+	// checkout the provider then ignored, and a review round there
 	// with nothing configured degraded to reading the caller's own
 	// tree while the right tree sat there waiting to be used.
 	//

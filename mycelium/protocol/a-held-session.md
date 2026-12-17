@@ -661,8 +661,10 @@ where the answer is of another hold; why that machine refused is
 said to it after this node's words, plain and bounded, why no
 answer came is said as this node's own, and an answer that is no
 end is named by none of what it said, each as the worker socket
-says it (`EndStarted`, The Worker Socket). So is an orphan's end
-sent to another machine. The person is answered as that machine
+says it (`EndStarted`, The Worker Socket). An orphan's end is
+sent to no other machine: this machine's link refuses it, in the
+words `End` of [A Link](a-link.md#a-link) gives. The person is
+answered as that machine
 answered, a refusal as it came and the link's word as it is; an
 answer that is no end reaches the person as
 `<machine> answered the end of <held> with no end`. A machine where the
@@ -776,9 +778,11 @@ plain text: `no_word:` where the tree's standing goes unsaid, `busy:`
 since the node judged its sessions before reading its jobs),
 `unreachable:` (for a starter out of reach, a hold no presence
 shows, or sessions not judged again past the jobs' read),
-`waits_on_person:` and `unread_steers:`. Over a link, the end crosses
-as `{"Orphaned": ...}` (`End` above), and the link hands it to its
-node as `EndOrphan`.
+`waits_on_person:` and `unread_steers:`. No link carries the end:
+one asked of a hold on another machine is refused by this machine's
+link, and one a node from before this sends as `{"Orphaned": ...}`
+is refused by the link it reaches, which asks its node nothing
+(`End` of [A Link](a-link.md#a-link)).
 Anyone else is refused, saying why. An id held here is ended here;
 one held on more than one other machine is refused. Another
 machine's hold is known by the presence of the session running in

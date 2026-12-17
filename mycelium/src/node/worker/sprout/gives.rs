@@ -136,7 +136,7 @@ async fn made<S: Store>(
     let (_, works, _) = shared.own_carrys_quest(session, address)?;
     if works != quest {
         return Err(format!(
-            "{address} works {works}, and only the quest its asker works is given so"
+            "{address} works {works}, and only the hypha its asker works is given so"
         ));
     }
     let said = places.sibling_given(to, quest).map_err(|error| {
@@ -260,7 +260,7 @@ impl Gift {
             Ok(true) => shared.keep_gave_beside(&name, &to, &quest).await,
             Ok(false) => {}
             Err(stopped) => {
-                said!("sprout: the settling of a quest a sprout gave stopped: {stopped}");
+                said!("sprout: the settling of a hypha a sprout gave stopped: {stopped}");
             }
         }
         if refused { Err(told) } else { began }

@@ -80,7 +80,7 @@ async function objectIfQueued(
 		}
 
 		// A backend can know it refuses to touch a queued change and still be
-		// unable to say whether this one is queued. Meteorite is exactly that:
+		// unable to say whether this one is queued. One provider is just that:
 		// its merge queue is a separate service and the pull route carries no
 		// posture, which is an honest silence rather than an omission.
 		//

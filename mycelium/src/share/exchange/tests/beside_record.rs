@@ -8,13 +8,19 @@ use super::*;
 /// The key and the path of the file these cases write.
 const NOTES: &str = "attachments/notes.md";
 
-/// The maker's end and a worker's, talking as their link would
-/// until neither has more to say: osprey's as of a worker it made,
-/// the worker's as made by it over a link a pinned key proved.
-fn told_by(maker: &Machine, worker: &Machine) {
+/// The maker's end and a worker's of a link between them: osprey's
+/// as of a worker it made, the worker's as made by it over a link a
+/// pinned key proved.
+fn link_home(maker: &Machine, worker: &Machine) -> (Exchange, Exchange) {
     let mut near = maker.exchange(worker).for_worker();
     near.made = Made::ByThisEnd;
-    let mut far = worker.exchange(maker).made(Made::ByTheOther, true);
+    (near, worker.exchange(maker).made(Made::ByTheOther, true))
+}
+
+/// The maker's end and a worker's, talking as a link begun now
+/// would until neither has more to say.
+fn told_by(maker: &Machine, worker: &Machine) {
+    let (mut near, mut far) = link_home(maker, worker);
     talk(&mut near, &mut far);
 }
 
@@ -71,6 +77,45 @@ fn a_file_a_worker_writes_reaches_the_worker_beside_it_with_their_maker_silent()
         tern.read(NOTES).as_deref(),
         Some("written on skiff\n"),
         "tern was given the quest and skiff writes it, by their maker's kept word"
+    );
+}
+
+// The gap HMP0QA found on a machine's own word, by the maker's:
+// skiff heard that tern was given the quest before tern heard that
+// skiff writes it, and said what it wrote to a tern that took
+// nothing from it yet. Tern let it go and skiff says nothing twice,
+// so the file waited for their link to be made again.
+#[test]
+fn a_file_said_before_the_worker_beside_heard_who_writes_the_quest_crosses_once_it_hears() {
+    let osprey = Machine::new("osprey");
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    shared(&osprey, QUEST, "# Shared\n");
+    for worker in ["skiff", "tern"] {
+        let given = osprey.places.give_to_write(worker, QUEST);
+        given.expect("given to write");
+    }
+    told_by(&osprey, &skiff);
+    skiff.write(NOTES, "written on skiff\n");
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    assert_eq!(
+        tern.read(NOTES),
+        None,
+        "the control: tern, told nothing yet, takes nothing skiff said"
+    );
+
+    told_by(&osprey, &tern);
+    assert_eq!(
+        (tern.read("README.md").as_deref(), tern.read(NOTES)),
+        (Some("# Shared\n"), None),
+        "the control: osprey gave tern the quest, and holds none of what skiff wrote"
+    );
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert_eq!(
+        tern.read(NOTES).as_deref(),
+        Some("written on skiff\n"),
+        "what skiff said before tern heard that it writes the quest crosses once tern has"
     );
 }
 
@@ -185,6 +230,65 @@ fn a_text_taken_from_the_worker_beside_is_said_to_the_maker_only_once_the_maker_
         ["notes.md"],
         "and osprey laid no copy beside"
     );
+}
+
+/// The files of [`QUEST`] osprey holds that tern, as osprey last
+/// heard it, lacks at osprey's versions: what a wait on osprey for
+/// the quest to reach tern reads and names as lacking.
+fn lacked_by_tern(osprey: &Machine) -> Vec<String> {
+    let here = crate::share::reached::holds_here(&osprey.places, QUEST, "osprey")
+        .expect("what osprey holds");
+    let ledger = osprey.places.ledgers().read(QUEST).expect("its ledger");
+    let (told, read) = (ledger.theirs.get("tern"), ledger.read.get("tern"));
+    let there = told.or(read).cloned().unwrap_or_default();
+    crate::share::reached::lacking(&here, &there)
+}
+
+/// What `machine`'s ledger holds of [`NOTES`].
+fn notes_held(machine: &Machine) -> State {
+    let ledger = machine.places.ledgers().read(QUEST).expect("its ledger");
+    ledger.state_of(&format!("record/{NOTES}"))
+}
+
+// Seen on two workers of one maker: one held a file the other wrote,
+// the maker took the same text from the writer, and a wait on the
+// maker for the quest to reach the first read it as lacking that
+// file for as long as its link to that worker stood. The writer had
+// said on, over the two workers' own link, the version the maker
+// made of the text as it took it, before the maker's own word of it
+// came. That word then changes nothing the worker holds, so no look
+// of that link finds the file to say unless it is kept for one.
+#[test]
+fn a_text_held_beside_at_the_makers_version_is_said_once_the_maker_says_it() {
+    let (osprey, skiff, tern) = made_two(true);
+    let (mut near, mut far) = link_home(&osprey, &tern);
+    talk(&mut near, &mut far);
+    let mut ends = beside(&skiff, &tern);
+    skiff.write(NOTES, "written on skiff\n");
+    talk_beside(&mut ends);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        (tern.read(NOTES).is_some(), osprey.read(NOTES)),
+        (true, None),
+        "the control: tern took skiff's file and said nothing of it to osprey"
+    );
+
+    told_by(&osprey, &skiff);
+    talk_beside(&mut ends);
+    assert_eq!(
+        (osprey.read(NOTES).is_some(), notes_held(&tern)),
+        (true, notes_held(&osprey)),
+        "the control: osprey took skiff's file, and skiff said on the version it made"
+    );
+    talk(&mut near, &mut far);
+    talk(&mut near, &mut far);
+    assert_eq!(
+        lacked_by_tern(&osprey),
+        Vec::<String>::new(),
+        "osprey said the text on the link that stood, so tern says there it holds it"
+    );
+    let laid = attached(&osprey);
+    assert_eq!(laid, ["notes.md"], "and osprey lays no copy beside its own");
 }
 
 #[test]
