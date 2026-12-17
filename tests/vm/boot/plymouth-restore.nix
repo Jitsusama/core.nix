@@ -17,6 +17,16 @@
 # shots taken while it reads must show the kernel's bar lying exactly
 # on the track, partly filled and never going back. The script is
 # plymouth-restore-vm-test.py.
+#
+# The kernel that reads the image lets the screens go some 4 to 18 ms after
+# it says the image is read, as it quiesces the GPU, sooner than a busy
+# host shoots two screens: the full track was shot black, and so was the
+# last shot of the read. So the initrd has that kernel wait before each
+# line it says from the restore's start (kernel.printk_delay), which puts
+# two waits between that line and the GPU's quiesce, at the lines for the
+# read's speed and the consoles' suspension, and the screens stand as the
+# kernel left them for half a second. The image's own kernel never had
+# the wait, so the machine comes back without it.
 { self, pkgs }:
 let
   account = "jitsusama";
@@ -32,6 +42,13 @@ let
     width = 1920;
     height = 1200;
   };
+  # How long the restoring kernel waits before each line it says, in
+  # milliseconds: two of them outlast any shot, and the score of lines a
+  # restore says add some five seconds to it.
+  waits = 250;
+  linesWait = pkgs.writeShellScript "restore-lines-wait" ''
+    echo "$1" > /proc/sys/kernel/printk_delay
+  '';
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "plymouth-restore";
@@ -91,6 +108,14 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         };
       };
       boot.initrd.availableKernelModules = [ "tpm_tis" ];
+      # Last before the image is looked for, so nothing else the unit runs
+      # first is slowed, and taken back should there be no image to read
+      # and the boot carry on.
+      boot.initrd.systemd.services.systemd-hibernate-resume.serviceConfig = {
+        ExecStartPre = lib.mkAfter [ "${linesWait} ${toString waits}" ];
+        ExecStopPost = [ "${linesWait} 0" ];
+      };
+      boot.initrd.systemd.storePaths = [ linesWait ];
       environment.systemPackages = [
         pkgs.btrfs-progs
         pkgs.cryptsetup
