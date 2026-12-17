@@ -325,6 +325,54 @@ describe("an order that stands, once refused", () => {
 		expect(one.told.join("\n")).toContain("was withdrawn as this session");
 	});
 
+	it("is not taken up where it is withdrawn while a look reads what holds it", async () => {
+		const reading = held<string | undefined>();
+		const one = session({
+			holds: () =>
+				one.at.holds === undefined
+					? reading.promise
+					: Promise.resolve(one.at.holds),
+		});
+		await one.ordering.order(STANDS);
+		one.at.holds = undefined;
+		const looking = one.ordering.look();
+
+		one.ordering.withdrawn({ to: "skiff", by: "node@kestrel" });
+		reading.settle(undefined);
+		await looking;
+
+		expect(one.did).toEqual([]);
+	});
+
+	it("is not kept over a later order judged while its refusal was written", async () => {
+		const written = held<void>();
+		const writing = held<void>();
+		const one = session({
+			refuse: async (why) => {
+				one.refused.push(why);
+				if (one.refused.length > 1) return;
+				writing.settle();
+				await written.promise;
+			},
+		});
+		// Put a second ago, so its refusal is stamped and a later order is
+		// judged while it is written rather than left unanswered.
+		const first = one.ordering.order({
+			...STANDS,
+			put: new Date(NOW - 1_000),
+		});
+		await writing.promise;
+
+		await one.ordering.order({ ...ORDER, by: "node@kestrel", to: "osprey" });
+		written.settle();
+		await first;
+		one.at.holds = undefined;
+		await one.ordering.look();
+
+		expect(one.refused, "each refused for the lease").toEqual([LEASE, LEASE]);
+		expect(one.did, "the later one said no time, so neither goes").toEqual([]);
+	});
+
 	it("says nothing of a withdrawal where no order is kept", async () => {
 		const one = session();
 
