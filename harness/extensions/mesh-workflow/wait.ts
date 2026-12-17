@@ -47,11 +47,7 @@ import {
 	withVerdicts,
 } from "../../lib/mesh/waiting.ts";
 import { judgingOwn, type OwnJudging } from "./peer/own-checks.ts";
-import {
-	earlier,
-	firstRaising,
-	type SaidAgain,
-} from "./tools/wait-first-raised.ts";
+import { firstRaising, type SaidAgain } from "./tools/wait-first-raised.ts";
 
 /** Where what waits on the person is kept, and whose it is here. */
 export interface Waiting {
@@ -604,8 +600,10 @@ export function waitOnPerson(
 			...(owner
 				? { owner, wrote: { session: owner.session, fence: fenceNow } }
 				: {}),
-			// Its ask's first raising, where it says again another's item.
-			raisedAt: earlier(was?.raisedAt, first?.at) ?? now.toISOString(),
+			// Its ask's first raising, where it says again another's item
+			// and is new: the person's word on one that stands holds only
+			// while its time does, so that one keeps the time it bore.
+			raisedAt: was?.raisedAt ?? first?.at ?? now.toISOString(),
 			...((first?.of ?? was?.saysAgain)
 				? { saysAgain: first?.of ?? was?.saysAgain }
 				: {}),
@@ -620,13 +618,13 @@ export function waitOnPerson(
 	const unjudged = existsSync(verdictsFile(waiting.folder))
 		? ""
 		: unjudgedOf(item.ready ? undefined : readyWhen, doneWhen);
-	// The time kept, which is the item's own where that is the earlier.
+	// The time kept, which is the item's own where it stood already.
 	const since =
 		first === undefined
 			? ""
 			: item.raisedAt === first.at
 				? ` ${first.said}`
-				: ` It waits since ${item.raisedAt}, the time it bore already, which is earlier than the ${first.at} at which ${first.of} was first raised.`;
+				: ` It waits since ${item.raisedAt} as before: an item that stands keeps its time, since the person's word on it holds only while that time does. That it says again ${first.of}, first raised at ${first.at}, was kept beside it. Say that time in its why where the person should read it.`;
 	const what = `as waiting on the person: ${item.title} (${item.minutes} min).${since}`;
 	const head = `${replaced ? "Replaced" : "Kept"} ${id} ${what}`;
 	// Written is all that is known of it where no launcher reads the file.

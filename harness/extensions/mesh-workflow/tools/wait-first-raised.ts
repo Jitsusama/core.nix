@@ -9,7 +9,12 @@
  * the first asking lived only in its words. Every reader of how long
  * an item has waited reads `raisedAt`, so that is what keeps it: the
  * session names the item it says again, and the new item takes that
- * one's time.
+ * one's time. Only a new one does: the person's word on an item at
+ * their side, done or put off, holds while its time is the one they
+ * answered, so an item that stands keeps the time it bore and only
+ * what it says again is kept beside it (../wait.ts). Its age then
+ * reads later than its ask's first raising until it is settled and
+ * raised anew.
  *
  * The time is the named item's own where it waits on a file of this
  * machine, and a time the session says is then refused where it is
@@ -20,7 +25,7 @@
  * time is one written whole, with its zone: a bare number reads as
  * a year, decades back. And a file that is there and can't be read
  * is not one that holds no such item: the session's word would then
- * stand for a time the file holds, and a time only moves earlier.
+ * stand for a time the file holds.
  */
 
 import { Type } from "@sinclair/typebox";
@@ -42,7 +47,7 @@ export const SAID_AGAIN = {
 	saysAgain: Type.Optional(
 		Type.String({
 			description:
-				"The item this one says again, where another session raised its ask first: that item's id, or its hypha's id, a colon and its id. This one then waits since that one was first raised",
+				"The item this one says again, where another session raised its ask first: that item's id, or its hypha's id, a colon and its id. This one, where it is new, then waits since that one was first raised; one that stands already keeps its time",
 		}),
 	),
 	firstRaisedAt: Type.Optional(
@@ -135,13 +140,4 @@ export function firstRaising(
 		of: key,
 		said: `It waits since ${own}, when ${key} was first raised.`,
 	};
-}
-
-/** The earlier of two times an item was raised, either of which may be none. */
-export function earlier(
-	one: string | undefined,
-	other: string | undefined,
-): string | undefined {
-	if (one === undefined || other === undefined) return one ?? other;
-	return Date.parse(other) < Date.parse(one) ? other : one;
 }

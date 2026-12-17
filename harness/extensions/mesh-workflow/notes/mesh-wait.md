@@ -93,9 +93,13 @@ first raised (`tools/wait-first-raised.ts`): the named item's own
 time where it waits on a file of this machine, where a
 `firstRaisedAt` earlier than it is refused, and otherwise the time
 `firstRaisedAt` says, which is the session's word, held only to
-being a time that has come, and said back as that. The time only
-ever moves earlier. Known wrong: nothing checks that the two are
-one ask.
+being a time that has come, and said back as that. Only a new item
+takes it: one that stands already keeps the time it bore, since the
+person's word on it at their side holds only while that time does,
+and keeps `saysAgain` beside it, and its session is told so. Known
+wrongs: such an item's age reads later than its ask's first raising
+until it is settled and raised anew; nothing checks that the two
+are one ask.
 
 An item whose session was carried to another machine is taken off
 this machine's file once the carry's done file names it at its
