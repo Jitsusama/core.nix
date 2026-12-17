@@ -9,6 +9,16 @@
 let
   # pi as a windowed session runs it, every windowed patch applied exactly.
   windowedPi = import ./. { inherit pkgs; };
+  # The two tests of how a windowed pi starts and the helper beside them
+  # that makes their starts, which each imports.
+  starts = lib.fileset.toSource {
+    root = ../tests;
+    fileset = lib.fileset.unions [
+      ../tests/pi-windowed-starts.mjs
+      ../tests/pi-windowed-forks-nothing-unattended.mjs
+      ../tests/pi-windowed-begins-only-where-named.mjs
+    ];
+  };
 in
 {
   # A windowed pi begun where its launcher says nobody watches asks its
@@ -23,7 +33,23 @@ in
     pkgs.runCommandLocal "pi-windowed-forks-nothing-unattended" { }
       ''
         HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
-          ${../tests/pi-windowed-forks-nothing-unattended.mjs} \
+          ${starts}/pi-windowed-forks-nothing-unattended.mjs \
+          ${windowedPi}/lib/node_modules/pi-monorepo
+        touch $out
+      '';
+
+  # A windowed pi told the one folder its start may begin in works in no
+  # other: where the session it would go on with works elsewhere, by its
+  # record or, for a start that names no session, by the folder pi was
+  # begun in, it ends with 65 and one line before any extension loads, with
+  # or without the word that nobody watches, a word that names no absolute
+  # folder lets it begin nowhere, a link to the folder names it, and
+  # nothing pi starts inherits the word. The test starts pi itself.
+  pi-windowed-begins-only-where-named =
+    pkgs.runCommandLocal "pi-windowed-begins-only-where-named" { }
+      ''
+        HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+          ${starts}/pi-windowed-begins-only-where-named.mjs \
           ${windowedPi}/lib/node_modules/pi-monorepo
         touch $out
       '';
