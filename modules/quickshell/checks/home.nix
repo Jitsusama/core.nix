@@ -5,6 +5,7 @@
   account,
   copied,
   graphical,
+  lib,
   noFonts,
   nowShown,
   pkgs,
@@ -13,6 +14,46 @@
   singleton,
   ...
 }:
+let
+  # The real WaitingOnYou.qml with all it imports, `test` as its shell.qml
+  # and stand-ins for the rest of the shell it reads: the sessions, the
+  # words, niri and the notices.
+  waitingShell =
+    test:
+    pkgs.linkFarm "waiting-shell" {
+      "WaitingOnYou.qml" = ../WaitingOnYou.qml;
+      "Waiting.js" = ../Waiting.js;
+      "WaitingAfar.js" = ../WaitingAfar.js;
+      "PiSource.js" = ../PiSource.js;
+      "QuestId.js" = ../QuestId.js;
+      "Daemon.qml" = ../Daemon.qml;
+      "Hearing.js" = ../Hearing.js;
+      "Mending.js" = ../Mending.js;
+      "Tries.js" = ../Tries.js;
+      "Expect.js" = ../../../tests/lib/Expect.js;
+      "shell.qml" = test;
+      "Sessions.qml" = singleton "Sessions.qml" ''
+        readonly property string nodePath: Quickshell.env("XDG_RUNTIME_DIR") + "/node.sock"
+        property var present: ({})
+        property var running: []
+        property var parked: []
+        function wakeToGo(resting, session) { return true; }
+      '';
+      "Words.qml" = singleton "Words.qml" ''
+        function of(name) { return { said: {} }; }
+        function name(id) { return id; }
+      '';
+      "Niri.qml" = singleton "Niri.qml" ''
+        property var windows: ({})
+        function act(request) {}
+      '';
+      "Notices.qml" = singleton "Notices.qml" ''
+        property var live: ({})
+        function mark(id, read, how) {}
+        function settleWaiting(standing) {}
+      '';
+    };
+in
 {
   # For You's :filter narrows to a kind and a source, by their words, as
   # VKCF3Z ruled it; modules/quickshell/tests/for-you-filter.qml holds
@@ -364,16 +405,21 @@
   # own files, as the mycelium node serves them. What he put off, and what
   # the bell rings for, modules/quickshell/tests/wants-left.qml holds
   # WantsLeft.js to, with the WantSums.js it tells one sum from another by.
+  # What a session on another machine says stands among them as the to-do
+  # daemon's records and his own word say, as
+  # modules/quickshell/tests/waiting-afar.qml holds WaitingAfar.js to.
   needs-you-is-true =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
     pkgs.runCommandLocal "needs-you-is-true" { } ''
       cp ${../tests/waiting-on-you.qml} waiting-on-you.qml
+      cp ${../tests/waiting-afar.qml} waiting-afar.qml
       cp ${../tests/wants-left.qml} wants-left.qml
       ${copied [
         "Rides.js"
         "Waiting.js"
+        "WaitingAfar.js"
         "WantSums.js"
         "WantsLeft.js"
       ]}
@@ -382,6 +428,7 @@
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-on-you.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml waiting-afar.qml
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wants-left.qml
       touch $out
     '';
@@ -392,47 +439,60 @@
   # to, through Quickshell, with a stand-in for the node and the rest of the
   # shell.
   for-you-weighs-again-only-for-news =
+    pkgs.runCommandLocal "for-you-weighs-again-only-for-news" { }
+      ''
+        cp -L ${waitingShell ../tests/waiting-kept.qml}/* .
+        mkdir -m 700 runtime
+        export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state XDG_RUNTIME_DIR=$PWD/runtime
+        export LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
+        ${shellFolderLint}
+        timeout 60 ${qs} -p shell.qml
+        touch $out
+      '';
+
+  # A to-do a session on another machine says waits on Joel as one of this
+  # machine's does, as modules/quickshell/tests/waiting-afar-heard.qml holds
+  # the real WaitingOnYou.qml to, through Quickshell, with stand-ins for
+  # the node, the to-do daemon, notify-send and the rest of the shell. It
+  # runs twice over one state folder: where the daemon's to-dos are heard
+  # for the first time ever, and again as a shell and a daemon started
+  # again. The journal's lines are held to their words after each.
+  for-you-holds-to-dos-said-on-other-machines =
     let
-      folder = pkgs.linkFarm "for-you-weighs-again-only-for-news" {
-        "WaitingOnYou.qml" = ../WaitingOnYou.qml;
-        "Waiting.js" = ../Waiting.js;
-        "PiSource.js" = ../PiSource.js;
-        "QuestId.js" = ../QuestId.js;
-        "Daemon.qml" = ../Daemon.qml;
-        "Hearing.js" = ../Hearing.js;
-        "Mending.js" = ../Mending.js;
-        "Tries.js" = ../Tries.js;
-        "Expect.js" = ../../../tests/lib/Expect.js;
-        "shell.qml" = ../tests/waiting-kept.qml;
-        "Sessions.qml" = singleton "Sessions.qml" ''
-          readonly property string nodePath: Quickshell.env("XDG_RUNTIME_DIR") + "/node.sock"
-          property var present: ({})
-          property var running: []
-          property var parked: []
-          function wakeToGo(resting, session) { return true; }
-        '';
-        "Words.qml" = singleton "Words.qml" ''
-          function of(name) { return { said: {} }; }
-          function name(id) { return id; }
-        '';
-        "Niri.qml" = singleton "Niri.qml" ''
-          property var windows: ({})
-          function act(request) {}
-        '';
-        "Notices.qml" = singleton "Notices.qml" ''
-          property var live: ({})
-          function mark(id, read, how) {}
-          function settleWaiting(standing) {}
-        '';
-      };
+      notifySend = pkgs.writeShellScript "notify-send" ''
+        printf '%s\n' "$4" >> "$NOTICED"
+      '';
+      said = run: wanted: ''
+        if ! grep -F -- ${lib.escapeShellArg wanted} ${run}.log; then
+          echo "the journal of the ${run} run didn't say: "${lib.escapeShellArg wanted}
+          exit 1
+        fi
+      '';
+      ran = run: ''
+        : > noticed
+        RUN=${run} timeout 60 ${qs} -p shell.qml > ${run}.log 2>&1 || { cat ${run}.log; exit 1; }
+        cat ${run}.log
+      '';
     in
-    pkgs.runCommandLocal "for-you-weighs-again-only-for-news" { } ''
-      cp -L ${folder}/* .
+    pkgs.runCommandLocal "for-you-holds-to-dos-said-on-other-machines" { } ''
+      cp -L ${waitingShell ../tests/waiting-afar-heard.qml}/* .
       mkdir -m 700 runtime
+      mkdir runtime/daemons bin
+      ln -s ${notifySend} bin/notify-send
       export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state XDG_RUNTIME_DIR=$PWD/runtime
       export LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
+      export NOTICED=$PWD/noticed PATH=$PWD/bin:$PATH
       ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
+      ${ran "first"}
+      ${said "first" "heard here for the first time, and the 1 that stood is remembered as said"}
+      ${said "first" "a notice was given for a to-do the session KTT752 said on another machine"}
+      ${said "first" "the person's done on a to-do of the session KTT752 was written at their side"}
+      ${said "first" "the person's done on a to-do of the session KTT752 was kept by the to-do daemon"}
+      ${said "first" "refused the person's put-off on a to-do of the session KTT752 as bad-act, which no"}
+      ${said "first" "serves 3 to-dos said on other machines, and For You draws 1 of them, 0 now and 1 later"}
+      ${said "first" "a to-do the session KTT752 said on another machine left For You with no word of"}
+      ${ran "again"}
+      ${said "again" "the person's put-off on a to-do of the session KTT752 was kept by the to-do daemon"}
       touch $out
     '';
 }
