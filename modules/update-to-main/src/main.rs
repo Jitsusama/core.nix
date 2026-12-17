@@ -45,13 +45,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 use terminal_kit::{Exit, Failure, Help};
 use update_to_main::config::Config;
 use update_to_main::follow::{self, Answer, Follower, Look};
 use update_to_main::follows::Followed;
 use update_to_main::line::Line;
-use update_to_main::{ask, busy, serve, session};
+use update_to_main::{ask, busy, paused, serve, session};
 
 /// Where the daemon listens unless the config says otherwise, so an asker
 /// needn't be told.
@@ -405,7 +405,9 @@ fn followed(file: &Path, every: Duration) -> Result<(), Failure> {
                         }
                     }
                     Some(look @ Look::Ahead) => {
-                        built_elsewhere.ahead(&config, &mut follower, &heads, look);
+                        if !paused::before_ahead(&config, &mut follower, &heads) {
+                            built_elsewhere.ahead(&config, &mut follower, &heads, look);
+                        }
                         None
                     }
                     None => None,
@@ -634,9 +636,7 @@ fn answered(
 ) {
     let ended = fs::read_to_string(&config.ended).unwrap_or_default();
     let system = follow::system(&config.profile);
-    let wall = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
+    let wall = follow::wall();
     if let Some(why) = follower.answered_at(heads, at, ending, &ended, system, Instant::now(), wall)
     {
         println!("stopped until someone asks by hand: {why}");
@@ -711,10 +711,7 @@ fn heard(config: &Config, heads: &Followed, asking: Asking) -> std::io::Result<L
 /// Tells the person anything the follower has to tell, counting whether
 /// it could be.
 fn tell_any(config: &Config, follower: &mut Follower) {
-    let wall = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.as_secs());
-    follower.tell(wall, |why| told(config, why));
+    follower.tell(follow::wall(), |why| told(config, why));
 }
 
 /// Tells the person why the machine can't update, with the command the

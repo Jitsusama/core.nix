@@ -200,12 +200,9 @@ onLinux {
           source sensing == said && source strayed == said;
         "one opening no unit of the word doesn't say the source, or has a reader" =
           source shut == said && !(reads shut);
-        "the account's word isn't the one word of the calendar and of the mail that stays on the machine, or one saying no source says one stays" =
-          sensing.jitsusama.mycelium.stays == {
-            calendar = [ "work" ];
-            mail = [ "work" ];
-          }
-          && shut.jitsusama.mycelium.stays == sensing.jitsusama.mycelium.stays
+        "a machine says a word of the calendar or of the mail stays on it, which would shut both to the realm's cells on a machine it made" =
+          sensing.jitsusama.mycelium.stays == { }
+          && shut.jitsusama.mycelium.stays == { }
           && wordless.jitsusama.mycelium.stays == { }
           && accountless.jitsusama.mycelium.stays == { }
           && realmless.jitsusama.mycelium.stays == { };

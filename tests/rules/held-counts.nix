@@ -542,6 +542,10 @@
 # Then disk-guard's daemon cases said their setups once: 37639, held 37739.
 # Then agents' row cases said what is known once: 37501, held 37601.
 # Then the shaper's one-way cases said six setups once: 37426, held 37526.
+# Then `there`'s cases said seven setups once: 37399, still held at 37526.
+# Then pineapple's paging cases said their gateway's answers once: 80 fewer, held as it was.
+# Then tuple's daemon cases said a stalled command's setups once: 65 fewer, held as it was.
+# Then merge-net's Mac comparison cases said two setups once: 37191, held 150 over, 37341.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -596,7 +600,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37526;
+    duplicated-lines = 37341;
     suppressions = 715;
     vm-test-lines = 51692;
   };

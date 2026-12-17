@@ -51,6 +51,10 @@ enum Works {
     /// Nobody a guard can name: no quest lists it, while the
     /// folder of the brokers' records is a file, which won't list.
     Unheld,
+    /// A quest that lists it, with no session's record, while the
+    /// folder of the parked sessions' markers is a file, which
+    /// won't list.
+    Unparked,
     /// Both a session on a quest that lists it and a holder.
     Both,
 }
@@ -73,7 +77,7 @@ fn built(home: &Home, works: Works, hours: f64) -> PathBuf {
         _ => fs::remove_file(record).unwrap(),
     }
     let listed = match works {
-        Works::Quest | Works::Unlisted | Works::Both => Some("trees/app"),
+        Works::Quest | Works::Unlisted | Works::Unparked | Works::Both => Some("trees/app"),
         Works::QuestOfAll => Some("trees"),
         Works::Nobody | Works::Holder | Works::HolderOfAll | Works::Unheld => None,
     };
@@ -88,6 +92,7 @@ fn built(home: &Home, works: Works, hours: f64) -> PathBuf {
     }
     match works {
         Works::Unlisted => file(&sessions, "not a folder"),
+        Works::Unparked => file(&home.root.join("parked"), "not a folder"),
         _ if listed.is_some() => recorded(&sessions, QUEST, 400, "test"),
         _ => (),
     }
@@ -113,6 +118,9 @@ fn unused_for(built: &Path, hours: f64) {
 // its build with no session's record at all. A broker's records
 // that won't list may name any tree as held, so a build no quest
 // lists stays as a live session's does, and goes past the day.
+// Markers that won't list rule no session out as parked, so a guard
+// started under that fault keeps the build of a tree a quest lists
+// with no session's record, and lets it go past the day.
 #[test]
 fn a_nearly_full_disk_leaves_a_live_sessions_build_up_to_a_day_unused() {
     for (works, hours, critically, stays) in [
@@ -127,6 +135,8 @@ fn a_nearly_full_disk_leaves_a_live_sessions_build_up_to_a_day_unused() {
         (Works::Unlisted, 3.0, false, true),
         (Works::Unheld, 3.0, false, true),
         (Works::Unheld, 25.0, false, false),
+        (Works::Unparked, 3.0, false, true),
+        (Works::Unparked, 25.0, false, false),
     ] {
         let home = Home::new();
         let built = built(&home, works, hours);
@@ -526,13 +536,13 @@ fn records_that_wont_list_are_said_once_and_once_more_as_they_list() {
     let said = crate::quests_unread::said_in(case, SAYING, "all");
     let of_records: Vec<_> = said
         .lines()
-        .filter(|line| line.contains("sessions' records"))
+        .filter(|line| line.contains("what says which sessions go on"))
         .collect();
     let [wont, again] = of_records.as_slice() else {
         panic!("said other than twice of the records in three passes: {said}");
     };
     let asks_a_hand = format!(
-        "{}disk-guard: sessions' records won't read (",
+        "{}disk-guard: what says which sessions go on won't read (",
         disk_guard::WARNING_LEVEL
     );
     assert!(
@@ -540,7 +550,7 @@ fn records_that_wont_list_are_said_once_and_once_more_as_they_list() {
         "the line asks no hand or names no folder: {wont}"
     );
     assert!(
-        again.starts_with("disk-guard: the sessions' records read again"),
+        again.starts_with("disk-guard: what says which sessions go on reads again"),
         "the line as they list again: {again}"
     );
 }

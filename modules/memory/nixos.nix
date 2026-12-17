@@ -31,6 +31,7 @@ let
   # not.
   defragModeIsSafe = lib.versionAtLeast config.boot.kernelPackages.kernel.version "7.3.4";
   hugepages = "/sys/kernel/mm/transparent_hugepage/enabled";
+  hugepageDefrag = "/sys/kernel/mm/transparent_hugepage/defrag";
   lruGen = "/sys/kernel/mm/lru_gen/enabled";
   zswapShrinker = "/sys/module/zswap/parameters/shrinker_enabled";
   kswapdWakes = pkgs.callPackage ./kswapd-wakes.nix { };
@@ -228,7 +229,7 @@ in
   ];
 
   # The machine's administrators, agents included since they work as Joel's
-  # account, may change nine of the kernel's memory settings for as long as
+  # account, may change ten of the kernel's memory settings for as long as
   # the machine runs without a password (memory-tune.rules), so an A/B of
   # them under load waits for no one. On 30 October kswapd gave up on the
   # whole machine under builds, and the settings that might have caused it,
@@ -258,18 +259,33 @@ in
   # gain over hours. So could whether zswap's shrinker writes the pool's
   # coldest pages to disk before the pool is full, which is on for the
   # reasons by the pool above, and which a trial turns off with
-  # `memory-zswap-shrinker@n` and back on with `@y`. Each unit writes its
+  # `memory-zswap-shrinker@n` and back on with `@y`. So could who makes
+  # room for a huge page when no block of 2 MB is free. The kernel's
+  # own choice, `madvise`, which this file leaves, has the program that
+  # asked for one reclaim and compact for itself, inside its page fault
+  # and more than once (vma_thp_gfp_mask in Linux 7.3's
+  # mm/huge_memory.c); `defer` gives it small pages at once and leaves
+  # the room to kswapd and kcompactd, and the joining to khugepaged. On
+  # 17 December Joel's apps stalled 477,093 millionths of a second in
+  # four seconds on the XPS 14, and in the eighteen around them the
+  # kernel counted 65 compactions made by programs for themselves
+  # beside 40 huge-page faults, 34 of which got small pages all the
+  # same. That is three minutes read and one of them clear, so `defer`
+  # is tried with `memory-thp-defrag@defer` and put back with
+  # `@madvise`, not made the default. Each unit writes its
   # instance and only a value the rules list:
   # `systemctl start memory-watermarks@100`, `memory-hugepages@madvise`,
   # `memory-lru-gen@y`, `memory-swappiness@100`, `memory-page-cluster@3`
   # (2^3 pages at most), `memory-compaction@40`, `memory-min-free@131072`
-  # (in KiB), `memory-defrag-mode@1` or `memory-zswap-shrinker@n`. The most
+  # (in KiB), `memory-defrag-mode@1`, `memory-zswap-shrinker@n` or
+  # `memory-thp-defrag@defer`. The most
   # one can do is make reclaim worse until it's put back, never reach
   # another setting. A switch that changes the sysctls writes them back,
   # and one that runs tmpfiles again writes huge pages and the LRU back
   # (by the LRU's line above); otherwise start the unit again with the
   # value this file sets. At boot huge pages, the
-  # LRU and the shrinker return to this file's choice.
+  # LRU and the shrinker return to this file's choice, and who makes a
+  # huge page's room to the kernel's, which no line here writes.
   security.polkit.enable = true;
   security.polkit.extraConfig = builtins.readFile ./memory-tune.rules;
   systemd.services."memory-watermarks@" = tune "watermark spacing" space;
@@ -283,6 +299,7 @@ in
     tune "pageblock defrag_mode" defragMode
   );
   systemd.services."memory-zswap-shrinker@" = tune "zswap shrinker" (write zswapShrinker);
+  systemd.services."memory-thp-defrag@" = tune "huge-page defrag" (write hugepageDefrag);
 
   # What kswapd is woken for, when it is more than a page, only root can
   # read: the kernel says it in its vmscan events and in no counter an

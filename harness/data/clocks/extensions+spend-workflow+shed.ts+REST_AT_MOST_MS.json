@@ -1,7 +1,0 @@
-{
-	"name": "REST_AT_MOST_MS",
-	"where": "extensions/spend-workflow/shed.ts",
-	"number": 1,
-	"unit": "min",
-	"why": "How long a shedding of the ledger rests for one disk wait before it ends its run on it: the wait its own writes make is gone from the ten seconds it is weighed over well inside a minute, so one that a minute of rests leaves past the bar is another program's, and the disk is left to it."
-}

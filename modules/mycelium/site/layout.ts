@@ -250,18 +250,69 @@ function part(one: Moving, other: Moving, gap: number, only?: Moving): void {
   }
 }
 
+/** How far from every mark a place is as open as any, in px: further counts for nothing. */
+const openOf = (frame: Frame): number => (frame.phone ? 26 : 44);
+
+/**
+ * The marks placed in `frame`, kept by the cells of a grid, so a place is
+ * asked how near its nearest mark is of the few beside it. Each of ten
+ * thousand marks that talk with no one tries ninety places, and each place
+ * used to ask every mark placed: twenty-five seconds in which the page
+ * drew no frame. A cell is as wide as the open distance and the widest
+ * mark together, so any mark nearer a place than that distance lies in the
+ * place's cell or one beside it, and the answer is the one every mark gave.
+ */
+class Placed {
+  readonly #open: number;
+  readonly #cell: number;
+  readonly #cells = new Map<number, Moving[]>();
+
+  /** Keeps `marks`, to which more may be added, none wider than the widest of `every`. */
+  constructor(marks: readonly Moving[], frame: Frame, every: readonly Moving[] = marks) {
+    this.#open = openOf(frame);
+    this.#cell = this.#open + every.reduce((most, mark) => Math.max(most, mark.r), 0);
+    for (const mark of marks) {
+      this.add(mark);
+    }
+  }
+
+  /** The key of the cell `across` and `down` from the first, each set far from nought. */
+  #keyOf(across: number, down: number): number {
+    return (down + 2048) * 4096 + across + 2048;
+  }
+
+  /** Adds `mark` where it now stands. */
+  add(mark: Moving): void {
+    const key = this.#keyOf(Math.floor(mark.x / this.#cell), Math.floor(mark.y / this.#cell));
+    const held = this.#cells.get(key);
+    if (held === undefined) {
+      this.#cells.set(key, [mark]);
+    } else {
+      held.push(mark);
+    }
+  }
+
+  /** How far the place at `x` and `y` is from the nearest mark's edge, the open distance at most. */
+  nearest(x: number, y: number): number {
+    const [across, down] = [Math.floor(x / this.#cell), Math.floor(y / this.#cell)];
+    let nearest = this.#open;
+    for (let row = down - 1; row <= down + 1; row += 1) {
+      for (let column = across - 1; column <= across + 1; column += 1) {
+        for (const other of this.#cells.get(this.#keyOf(column, row)) ?? []) {
+          nearest = Math.min(nearest, Math.hypot(other.x - x, other.y - y) - other.r);
+        }
+      }
+    }
+    return nearest;
+  }
+}
+
 /**
  * The best open ground for `mark` among `placed`: of `SAMPLES` places, the
  * one furthest from every mark, up to a distance past which all are open.
  */
-function openGround(
-  mark: Moving,
-  placed: readonly Moving[],
-  frame: Frame,
-  random: () => number,
-): void {
+function openGround(mark: Moving, placed: Placed, frame: Frame, random: () => number): void {
   const [box, keep] = [groundOf(frame), keepOf(frame)];
-  const open = frame.phone ? 26 : 44;
   let best = { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2, score: -1 };
   for (let sample = 0; sample < SAMPLES; sample += 1) {
     const x = box.x0 + 6 + random() * (box.x1 - box.x0 - 12);
@@ -269,11 +320,7 @@ function openGround(
     if (x < keep.x1 + 10 && y < keep.y1 + 10) {
       continue;
     }
-    let nearest = Number.POSITIVE_INFINITY;
-    for (const other of placed) {
-      nearest = Math.min(nearest, Math.hypot(other.x - x, other.y - y) - other.r);
-    }
-    const score = Math.min(nearest, open) + random() * 6;
+    const score = placed.nearest(x, y) + random() * 6;
     if (score > best.score) {
       best = { x, y, score };
     }
@@ -424,11 +471,11 @@ class Laying {
 
   /** Rests each mark that talks with no one in the open ground the web leaves. */
   #silent(): void {
-    const placed = [...this.#talking];
+    const placed = new Placed(this.#talking, this.#frame, this.#every);
     for (const mark of this.#every) {
       if (mark.degree === 0) {
         openGround(mark, placed, this.#frame, this.#random);
-        placed.push(mark);
+        placed.add(mark);
       }
     }
   }
@@ -459,6 +506,7 @@ export {
   MOST_STEPS,
   move,
   openGround,
+  Placed,
   part,
   pullOf,
   push,

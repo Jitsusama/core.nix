@@ -143,6 +143,7 @@
   rtk = ./modules/rtk/home.nix;
   sccache = ./modules/sccache/home.nix;
   screen-text = ./modules/screen-text/home.nix;
+  second-copy = ./modules/second-copy/home.nix;
   secret-asks = moduleFrom ./modules/secret-asks/home.nix { inherit (self.homeModules) quickshell; };
   secure-enclave-signing = ./modules/secure-enclave-signing/home.nix;
   session-backup = ./modules/session-backup/home.nix;

@@ -112,8 +112,8 @@ file does below; one bid at this node says none. `from` moves while a
 record stands, and `hello` names it so. A reader that takes a record's
 fields as a bidding takes `from` off first, and one built before it
 that refuses a field it doesn't know reads such a record as no
-bidding, the review held for the person. A reader finds a change's by the
-`change` and `person` fields and parses no key. No record for a
+bidding, the review held for the person. A reader finds a change's by
+the `change` and `person` fields and parses no key. No record for a
 change, and a node that knows no such kind, both read as no bidding:
 the review is held for the person. A session that has the worker
 socket alone lists and watches the kind there, as here

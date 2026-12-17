@@ -43,7 +43,7 @@ describe("a wait's word", () => {
 
 		expect(
 			said.endsWith(
-				`\n\n${WAIT_AGAIN}\n\nA refused want may be watched all the same: action read says how.`,
+				`\n\n${WAIT_AGAIN}\n\nA refused want is opened in a table of senses: action read says how.`,
 			),
 			said,
 		).toBe(true);

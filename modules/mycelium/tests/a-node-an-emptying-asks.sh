@@ -25,7 +25,12 @@
 # left and the quest is held. One marked `share-slow.QUEST` is behind
 # at a second's wait too, and asked with a longer one answers only
 # once a carry of the quest the mark names was asked, held then, or
-# behind still after a minute of the true clock. A
+# behind still after a minute of the true clock. One marked
+# `share-dies.QUEST` is behind at a second's wait, and asked with a
+# longer one answers nothing: it ends the process that asked it, as
+# one killed from outside is ended, and ends so itself. Where
+# `share-kept` lies, each share writes on it where what it prints
+# goes: a file by its path, or a pipe. A
 # case may say what the list of sessions holds once it was first read
 # (`after-first-list`) or once a quest was carried
 # (`after-carry.QUEST`), each a jq filter over the list. Either list
@@ -68,6 +73,22 @@
 # knows, and ends 64 on the command line's own words for that.
 # An act ends 0 and says nothing, or, marked `act-ends.NAME`, ends as
 # the mark's first line counts, saying its second.
+# Asked of a machine's own sessions (`sessions --on MACHINE`), it
+# answers as that machine's own node does through the node asked:
+# each session the list holds on that machine,
+# cut as a node cuts its own: who it is and how it stands, a
+# window as `true`, and of its presence the kinds and instants a
+# judge reads, `unread` where it says one in no shape a reader takes,
+# a carry without its why and none that is not whole. It ends 69,
+# saying what `older-there` holds, where a case marks that machine's
+# node as from before the ask; and 1, saying what the mark holds,
+# at every such read (`no-sessions-on`) or at the one a mark counts
+# (`no-sessions-on-at`, saying what `no-sessions-on-then` holds).
+# These reads are counted apart from the node's own list's. A case
+# may say how the node asked is told the sessions (`told-as`, a jq
+# filter over the list, laid over each answer of the node's own list
+# and never kept), as a worker's node is told another machine's cut
+# short, while the machine's own answer stays whole.
 set -euo pipefail
 : "${WORK:?the folder a case keeps its marks in}"
 echo "$*" >>"$WORK/calls"
@@ -76,6 +97,53 @@ if [[ "${1:-}" == --realm ]]; then
 fi
 verb=$1
 shift
+if [[ "$verb" == sessions && "${1:-}" == --on ]]; then
+	if [[ -e "$WORK/older-there" ]]; then
+		cat "$WORK/older-there" >&2
+		exit 69
+	fi
+	if [[ -e "$WORK/no-sessions-on" ]]; then
+		cat "$WORK/no-sessions-on" >&2
+		exit 1
+	fi
+	echo read >>"$WORK/reads-sessions-on"
+	if [[ -e "$WORK/no-sessions-on-at" ]]; then
+		read_now=$(wc -l <"$WORK/reads-sessions-on")
+		fails_at=$(cat "$WORK/no-sessions-on-at")
+		if ((read_now == fails_at)); then
+			cat "$WORK/no-sessions-on-then" >&2
+			exit 1
+		fi
+	fi
+	jq -c --arg on "$2" '
+		def instant: type == "string"
+			and (try (sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null) != null;
+		def said($keys): with_entries(select(.value != null
+			and (.key as $key | $keys | index($key) != null)));
+		def listed($keys): if type == "array" and all(type == "object")
+			then map(said($keys)) else "unread" end;
+		def wants: if .wants == null or .wants == false then {}
+			elif (.wants | type) == "object" then {wants: (.wants | said(["kind", "since"]))}
+			else {wants: "unread"} end;
+		def whole: type == "object" and (.to | type) == "string"
+			and (.state | IN("waiting", "carrying", "refused"))
+			and (.at | instant) and (.since | instant);
+		{Ok: {SessionsOn: [.Ok.Sessions[] | select(.machine == $on)
+			| said(["id", "address", "machine", "quest", "state"])
+				+ (if .window != null then {window: true} else {} end) + wants
+				+ (if (.presence | type) != "object" then {} else {presence: (.presence
+					| said(["addresses", "state", "busy", "driven", "ended"])
+						+ (if .spoken_at == null then {} elif (.spoken_at | instant)
+							then {spoken_at} else {spoken_at: "unread"} end)
+						+ (if .wanting == null then {}
+							else {wanting: (.wanting | listed(["kind", "forPerson"]))} end)
+						+ wants
+						+ (if .toDos == null then {}
+							else {toDos: (.toDos | listed(["quest", "id", "done"]))} end)
+						+ (if (.carry | whole) then {carry: (.carry | {to, at, state, since})}
+							else {} end))} end)]}}' "$WORK/sessions"
+	exit 0
+fi
 case "$verb" in
 sessions | machines)
 	if [[ -e "$WORK/no-$verb" ]]; then
@@ -104,7 +172,11 @@ sessions | machines)
 			exit 1
 		fi
 	fi
-	cat "$WORK/$verb"
+	if [[ "$verb" == sessions && -e "$WORK/told-as" ]]; then
+		jq -c -f "$WORK/told-as" "$WORK/sessions"
+	else
+		cat "$WORK/$verb"
+	fi
 	if [[ "$verb" == sessions && -e "$WORK/after-first-list" ]]; then
 		jq -c -f "$WORK/after-first-list" "$WORK/sessions" >"$WORK/sessions.next"
 		mv "$WORK/sessions.next" "$WORK/sessions"
@@ -115,6 +187,9 @@ share)
 	# Reads what it is given to read, as a program that asked a
 	# question would: the sessions still to come must not be there.
 	cat >>"$WORK/read"
+	if [[ -e "$WORK/share-kept" ]]; then
+		readlink "/proc/$$/fd/1" >>"$WORK/share-kept"
+	fi
 	if [[ -e "$WORK/share-refused.$1" ]]; then
 		echo "waiting for it to hold the quest"
 		echo "this machine made no machine of that name" >&2
@@ -166,6 +241,12 @@ share)
 			done
 			exec 8>&-
 			rm -f "$WORK/idle.$$"
+		fi
+	elif [[ -e "$WORK/share-dies.$1" ]]; then
+		holds=0
+		if ((within > 1)); then
+			kill -KILL "$PPID"
+			exit 137
 		fi
 	fi
 	if [[ -n "$holds" ]]; then

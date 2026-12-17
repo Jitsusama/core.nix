@@ -1,0 +1,7 @@
+{
+	"name": "ANEW_AT_MOST_MS",
+	"where": "extensions/spend-workflow/anew.ts",
+	"number": 20,
+	"unit": "min",
+	"why": "How long one run that writes the ledger anew, a shedding or a change of its shape, goes on before it ends with the ledger as it was, unless the run is told its minutes. Such a run changes the ledger whole or not at all, so the bound is on a run that hangs or crawls, not a share of the work: twenty minutes is what the disk's owner gave a shedding by hand."
+}

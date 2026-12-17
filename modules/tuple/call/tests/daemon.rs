@@ -19,9 +19,10 @@
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime};
 
 use test_pace::Timed;
@@ -620,9 +621,9 @@ fn muted() -> String {
     )
 }
 
-#[test]
-fn a_camera_stop_tuple_is_slow_to_answer_is_told_and_still_counts() {
-    let running = Running::waiting("stalled", &["--answers-within", "1"]);
+/// A watch of the call once it says Joel's camera on, and the file that
+/// stalls Tuple's stop of it for as long as it's there.
+fn filmed_with_stops_stalled(running: &Running) -> (Client, PathBuf) {
     running.streams(STATE);
     let mut watching = running.client();
     watching.watch();
@@ -632,6 +633,49 @@ fn a_camera_stop_tuple_is_slow_to_answer_is_told_and_still_counts() {
     });
     let stall = running.path("bin/stalls-webcam-stop");
     std::fs::write(&stall, "").unwrap();
+    (watching, stall)
+}
+
+/// A watch of the call once `call` is said connected, the file that
+/// stalls Tuple's mute for as long as it's there, and a mute asked
+/// meanwhile, which Tuple has been asked for and hasn't answered.
+fn muting_with_mutes_stalled(
+    running: &Running,
+    call: &str,
+) -> (Client, PathBuf, JoinHandle<Value>) {
+    running.streams(STATE);
+    let mut watching = running.client();
+    watching.watch();
+    running.streams(call);
+    watching.until("the call wasn't said", |record| {
+        record["state"] == "connected"
+    });
+    let stall = running.path("bin/stalls-call-mute");
+    std::fs::write(&stall, "").unwrap();
+    let mut asking = running.client();
+    let muting = std::thread::spawn(move || {
+        asking.ask(&json!({"id": "mute", "ask": "mute", "muted": true}))
+    });
+    until("the mute wasn't asked of Tuple", || {
+        running
+            .read("bin/asked")
+            .iter()
+            .any(|line| line == "call mute")
+    });
+    (watching, stall, muting)
+}
+
+/// What `asked` is answered once Tuple's command, stalled by `stall`,
+/// is let end.
+fn answered_once_let_go(stall: &Path, asked: JoinHandle<Value>) -> Value {
+    std::fs::remove_file(stall).unwrap();
+    asked.join().unwrap()
+}
+
+#[test]
+fn a_camera_stop_tuple_is_slow_to_answer_is_told_and_still_counts() {
+    let running = Running::waiting("stalled", &["--answers-within", "1"]);
+    let (mut watching, stall) = filmed_with_stops_stalled(&running);
     let mut asking = running.client();
     let said = asking.ask(&json!({"id": "off", "ask": "camera", "on": false}));
     assert_eq!(
@@ -681,15 +725,7 @@ fn a_camera_stop_tuple_is_slow_to_answer_is_told_and_still_counts() {
 #[test]
 fn a_stop_done_after_the_camera_turned_again_leaves_it_on() {
     let running = Running::waiting("turned", &["--answers-within", "60"]);
-    running.streams(STATE);
-    let mut watching = running.client();
-    watching.watch();
-    running.streams(&filming());
-    watching.until("Joel's camera wasn't said on", |record| {
-        record["camera"] == true
-    });
-    let stall = running.path("bin/stalls-webcam-stop");
-    std::fs::write(&stall, "").unwrap();
+    let (mut watching, stall) = filmed_with_stops_stalled(&running);
     let mut asking = running.client();
     let stopping =
         std::thread::spawn(move || asking.ask(&json!({"id": "off", "ask": "camera", "on": false})));
@@ -709,8 +745,7 @@ fn a_stop_done_after_the_camera_turned_again_leaves_it_on() {
     watching.until("Joel's camera wasn't said on again", |record| {
         record["camera"] == true
     });
-    std::fs::remove_file(&stall).unwrap();
-    let said = stopping.join().unwrap();
+    let said = answered_once_let_go(&stall, stopping);
     assert_eq!(
         said["done"], true,
         "the stop Tuple did wasn't answered done: {said}"
@@ -725,25 +760,7 @@ fn a_stop_done_after_the_camera_turned_again_leaves_it_on() {
 #[test]
 fn a_mute_done_after_joel_unmuted_by_hand_leaves_him_unmuted() {
     let running = Running::waiting("unmuted", &["--answers-within", "60"]);
-    running.streams(STATE);
-    let mut watching = running.client();
-    watching.watch();
-    running.streams(CALL);
-    watching.until("the call wasn't said", |record| {
-        record["state"] == "connected"
-    });
-    let stall = running.path("bin/stalls-call-mute");
-    std::fs::write(&stall, "").unwrap();
-    let mut asking = running.client();
-    let muting = std::thread::spawn(move || {
-        asking.ask(&json!({"id": "mute", "ask": "mute", "muted": true}))
-    });
-    until("the mute wasn't asked of Tuple", || {
-        running
-            .read("bin/asked")
-            .iter()
-            .any(|line| line == "call mute")
-    });
+    let (mut watching, stall, muting) = muting_with_mutes_stalled(&running, CALL);
     // Tuple mutes him before its command ends, and he unmutes in Tuple's
     // window.
     running.streams(&muted());
@@ -752,8 +769,7 @@ fn a_mute_done_after_joel_unmuted_by_hand_leaves_him_unmuted() {
     watching.until("Joel wasn't said unmuted", |record| {
         record["muted"] == false
     });
-    std::fs::remove_file(&stall).unwrap();
-    let said = muting.join().unwrap();
+    let said = answered_once_let_go(&stall, muting);
     assert_eq!(
         said["done"], true,
         "the mute Tuple did wasn't answered done: {said}"
@@ -768,25 +784,7 @@ fn a_mute_done_after_joel_unmuted_by_hand_leaves_him_unmuted() {
 #[test]
 fn a_mute_done_once_another_call_began_leaves_it_alone() {
     let running = Running::waiting("another", &["--answers-within", "60"]);
-    running.streams(STATE);
-    let mut watching = running.client();
-    watching.watch();
-    running.streams(CALL);
-    watching.until("the call wasn't said", |record| {
-        record["state"] == "connected"
-    });
-    let stall = running.path("bin/stalls-call-mute");
-    std::fs::write(&stall, "").unwrap();
-    let mut asking = running.client();
-    let muting = std::thread::spawn(move || {
-        asking.ask(&json!({"id": "mute", "ask": "mute", "muted": true}))
-    });
-    until("the mute wasn't asked of Tuple", || {
-        running
-            .read("bin/asked")
-            .iter()
-            .any(|line| line == "call mute")
-    });
+    let (mut watching, stall, muting) = muting_with_mutes_stalled(&running, CALL);
     running.streams("{\"type\":\"current_call\",\"data\":null}");
     watching.until("the call's end wasn't said", |record| {
         record["state"] == "none"
@@ -795,8 +793,7 @@ fn a_mute_done_once_another_call_began_leaves_it_alone() {
     watching.until("the next call wasn't said", |record| {
         record["since"] == 2000
     });
-    std::fs::remove_file(&stall).unwrap();
-    let said = muting.join().unwrap();
+    let said = answered_once_let_go(&stall, muting);
     assert_eq!(
         said["done"], true,
         "the mute Tuple did wasn't answered done: {said}"
@@ -811,31 +808,13 @@ fn a_mute_done_once_another_call_began_leaves_it_alone() {
 #[test]
 fn a_mute_done_once_another_connecting_call_began_leaves_it_alone() {
     let running = Running::waiting("connecting", &["--answers-within", "60"]);
-    running.streams(STATE);
-    let mut watching = running.client();
-    watching.watch();
     // A call said connected before it says when it began, so two such
     // calls are told apart by nothing they say. Tuple says a call's start
     // once it connects, and the record hides a mute until then, so this is
     // the one shape where a mute done late would show on the wrong call;
     // the call's turn guards it whatever Tuple sends.
     let connecting = CALL.replace("\"started_at\":1000,", "");
-    running.streams(&connecting);
-    watching.until("the call wasn't said", |record| {
-        record["state"] == "connected"
-    });
-    let stall = running.path("bin/stalls-call-mute");
-    std::fs::write(&stall, "").unwrap();
-    let mut asking = running.client();
-    let muting = std::thread::spawn(move || {
-        asking.ask(&json!({"id": "mute", "ask": "mute", "muted": true}))
-    });
-    until("the mute wasn't asked of Tuple", || {
-        running
-            .read("bin/asked")
-            .iter()
-            .any(|line| line == "call mute")
-    });
+    let (mut watching, stall, muting) = muting_with_mutes_stalled(&running, &connecting);
     running.streams("{\"type\":\"current_call\",\"data\":null}");
     watching.until("the call's end wasn't said", |record| {
         record["state"] == "none"
@@ -844,8 +823,7 @@ fn a_mute_done_once_another_connecting_call_began_leaves_it_alone() {
     watching.until("the next call wasn't said", |record| {
         record["state"] == "connected"
     });
-    std::fs::remove_file(&stall).unwrap();
-    let said = muting.join().unwrap();
+    let said = answered_once_let_go(&stall, muting);
     assert_eq!(
         said["done"], true,
         "the mute Tuple did wasn't answered done: {said}"
@@ -860,15 +838,7 @@ fn a_mute_done_once_another_connecting_call_began_leaves_it_alone() {
 #[test]
 fn a_command_held_past_its_hold_lets_its_act_be_asked_afresh() {
     let running = Running::waiting("held", &["--answers-within", "1", "--held-for", "4"]);
-    running.streams(STATE);
-    let mut watching = running.client();
-    watching.watch();
-    running.streams(&filming());
-    watching.until("Joel's camera wasn't said on", |record| {
-        record["camera"] == true
-    });
-    let stall = running.path("bin/stalls-webcam-stop");
-    std::fs::write(&stall, "").unwrap();
+    let (_watching, stall) = filmed_with_stops_stalled(&running);
     let mut asking = running.client();
     let first = Timed::start();
     let said = asking.ask(&json!({"id": "first", "ask": "camera", "on": false}));
