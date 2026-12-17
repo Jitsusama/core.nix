@@ -213,5 +213,14 @@
   row and its letter saying whose it is and how many it holds up, Go To going to its
   session and saying it gone where it's listed no more, leaving as its record says it
   stuck no more, one he put off staying out until it stands anew and back at u, and one
-  nothing hangs on or stuck another way not listed
+  nothing hangs on or stuck another way not listed; and an answer of his that was let go
+  with no ask left to bear it is a row under To Read made of the agents daemon's record
+  alone, saying whose it was, what was asked, what he answered or when, and that it
+  reached nobody, its drawer the ask whole, his answer, when, why and when it was let go,
+  the tray, every count, home's row and the letters standing as they did; his own Return
+  clears it by the daemon's ask, its row going at once, and where the daemon read fewer
+  than sent, refused or wasn't there the row stays and the foot says so, a walk from
+  outside told why and asking nothing; Go To stands beside Clear It only while its session
+  has a window or is parked; and the journal says how many were shown as a row and how
+  many he cleared, no line of the shell's holding a word of what he answered
 ''

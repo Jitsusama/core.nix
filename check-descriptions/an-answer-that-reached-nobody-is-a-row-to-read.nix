@@ -1,0 +1,14 @@
+''
+  An answer of Joel's that was let go with no ask left to bear it is said from the agents
+  daemon's record of it alone: only a record of kind answer-ungiven that is keyed and says
+  when he answered is one, the longest let go first; it tells whose it was by its ask's
+  title, else its address, what was asked on one line and whole, his answer by its label
+  or his own words, when and why; its row's side says what he answered, his own words cut
+  at a whole word inside sixty letters on an ellipsis, or when where the daemon holds his
+  answer no more; its drawer says his answer whole, when, why and when it was let go, a
+  fact the record doesn't say left out; a clear the daemon read every key of says nothing
+  on the foot, one it read fewer of, refused with its why, or wasn't there for leaves the
+  row and says which, never reading more than were sent; and the shell counts each key it
+  showed as a row once and each the daemon read cleared; and Agents' view, by its source,
+  names the kind in its own paced watch and clears by the ruled ask with the keys as given
+''

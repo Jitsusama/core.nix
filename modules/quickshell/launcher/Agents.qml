@@ -47,6 +47,7 @@ import "../SessionTalks.js" as Said
 import "../When.js" as When
 import "ActsSaid.js" as ActsSaid
 import "AnswerIds.js" as AnswerIds
+import "AnswersUngiven.js" as AnswersUngiven
 import "CarryBack.js" as CarryBack
 import "Cloud.js" as Cloud
 import "ForYouAsks.js" as ForYouAsks
@@ -776,7 +777,8 @@ Provider {
             id: agentsRows
 
             socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
-            kind: ["row", "landed", "landed-days", "try", "want", "talks", "start"]
+            kind: ["row", "landed", "landed-days", "try", "want", "talks", "start",
+                AnswersUngiven.KIND]
             watching: provider.opened() ? ({ place: "agents" })
                 : ({ place: "agents", every: provider.shutPace })
             paced: provider.launcher
@@ -871,6 +873,8 @@ Provider {
         // again as it comes or goes.
         if (moved.some(key => String(key).startsWith("want:")))
             answersCome();
+        if (moved.some(key => String(key).startsWith(`${AnswersUngiven.KIND}:`)))
+            ungivenMoves += 1;
         if (!moved.some(rowKey))
             return;
         for (const key of moved) {
@@ -880,6 +884,30 @@ Provider {
             }
         }
         placings += 1;
+    }
+
+    // His answers that were let go with no ask left to bear them, as the daemon
+    // serves each beside the wants (kind `answer-ungiven`, a record with no `row`,
+    // so no row of Agents is made of one): what he was asked, by whom, what he
+    // answered and why it reached nobody, the longest let go first
+    // (AnswersUngiven.js). For You lists each to read (Now.qml's ungivenRow); it
+    // asks nothing of him, so the watch that holds it is this one, paced while the
+    // launcher is shut, and never the bell's (Sessions.qml).
+    property int ungivenMoves: 0
+    readonly property var answersUngiven: {
+        void ungivenMoves;
+        return AnswersUngiven.listed(rowsKind?.held ?? {});
+    }
+    // Asks the daemon to clear those of `keys`, each a record's key whole, as he has
+    // read them: `then` hears its answer, how many it read or why not, or null where
+    // no daemon was there to ask. A key it cleared is served no more, so its row
+    // goes as the watch tells it.
+    function clearUngiven(keys, then) {
+        if (!rowsKind) {
+            then(null);
+            return;
+        }
+        rowsKind.ask({ ask: "answer-ungiven-read", keys: keys }, then);
     }
 
     // The session a row is of, by its address, running or parked.

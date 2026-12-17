@@ -683,6 +683,45 @@
       }
     },
     {
+      "id": "on:waiting:ungiven",
+      "in": "on:waiting",
+      "name": "An Answer That Reached Nobody",
+      "glyph": "look",
+      "said": {
+        "kind": "an answer that reached nobody",
+        "side": "you answered {answer} \u00b7 it reached nobody",
+        "sideWhen": "you answered {clock} \u00b7 it reached nobody",
+        "wordsGone": "given {clock} \u00b7 its words are held no more",
+        "notCleared": "the agents daemon didn't clear it, so its row stays \u00b7 press Return to try again",
+        "refused": "the agents daemon refused to clear it: {why} \u00b7 its row stays",
+        "unasked": "the agents daemon isn't answering, so it wasn't cleared \u00b7 press Return once it is",
+        "outside": "the launcher clears an answer that reached nobody only at the person's own Return on its row, so nothing was cleared \u00b7 ask again what you asked, if it is still wanted"
+      }
+    },
+    {
+      "id": "on:waiting:ungiven:answered",
+      "in": "on:waiting",
+      "name": "Answered"
+    },
+    {
+      "id": "on:waiting:ungiven:why",
+      "in": "on:waiting",
+      "name": "Why It Reached Nobody"
+    },
+    {
+      "id": "on:waiting:ungiven:letGo",
+      "in": "on:waiting",
+      "name": "Let Go"
+    },
+    {
+      "id": "verb:on:waiting:ungiven:clear",
+      "act": "do",
+      "in": "on",
+      "name": "Clear It",
+      "verb": "clear",
+      "glyph": "dismiss"
+    },
+    {
       "id": "for-you:kind:do",
       "in": "on:waiting",
       "name": "To-Dos",
