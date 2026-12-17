@@ -7,6 +7,7 @@
  */
 
 import {
+	appendFileSync,
 	existsSync,
 	readFileSync,
 	rmSync,
@@ -76,36 +77,37 @@ describe("pi-carry lays", () => {
 		).toBe(false);
 	});
 
-	it("takes the archive away once each file it holds stands in the scratch, and writes that down first", async () => {
-		const one = await cameOn();
-		one.lands();
-		const bytes = statSync(one.archive).size;
+	it("writes down which archive it held and took, and says of one it keeps why it stays, on a line and in the record", async () => {
+		const took = await cameOn();
+		took.lands();
+		const bytes = statSync(took.archive).size;
+		const kept = await cameOn();
+		kept.lands();
+		appendFileSync(kept.archive, Buffer.alloc(512));
 
-		const laid = await one.lays();
+		const taken = await took.lays();
+		const stays = await kept.lays();
 
 		const archive = {
 			file: `${SESSION}.scratch.tar`,
 			bytes,
 			sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
 		};
-		expect(laid.code, laid.stderr).toBe(0);
-		expect(linesOf(laid.stdout).at(-1)).toEqual({
-			kind: "archive",
-			session: SESSION,
-			taken: true,
-			bytes,
-		});
-		expect(
-			existsSync(one.archive),
-			"the archive beside its done file, which the scratch stood beside twice",
-		).toBe(false);
-		expect(readFileSync(join(one.scratch, "labs/out.txt"), "utf8")).toBe(
-			"ran\n",
-		);
-		expect(recordRead(one.scratch, SESSION)).toMatchObject({
+		const why = `it holds ${bytes + 512} bytes where its done file says ${bytes}`;
+		expect(taken.code, taken.stderr).toBe(0);
+		expect(recordRead(took.scratch, SESSION)).toMatchObject({
 			scratch: { laid: true, files: 1, bytes: 4 },
 			scratchArchive: archive,
 			scratchTaken: archive,
+		});
+		expect(stays.code, stays.stderr).toBe(0);
+		expect(linesOf(stays.stdout)).toEqual([
+			{ kind: "scratch", session: SESSION, laid: true, files: 1, bytes: 4 },
+			{ kind: "archive", session: SESSION, taken: false, why },
+		]);
+		expect(existsSync(kept.archive), "the archive it keeps").toBe(true);
+		expect(recordRead(kept.scratch, SESSION)).toMatchObject({
+			scratchKept: { why },
 		});
 	});
 
