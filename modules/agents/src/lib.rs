@@ -66,6 +66,7 @@
 //! - `ready`: the mycelium's places, each made only while it's watched.
 //! - `watching`: which of those places the watches name, as each begins.
 //! - `rested`: the rest between makings of what is watched at a pace alone.
+//! - `in_view`: the sessions the launcher shows, said to the node.
 //! - `desk`: the cells Joel starred and was with lately, kept by address.
 //! - `tally`: how many cells of a list stand each way, and how it's said.
 //! - `cell_row`: a cell's row, the same in every place that shows one.
@@ -148,6 +149,7 @@ pub mod footprint;
 pub mod heads;
 pub mod health;
 pub mod holds;
+pub mod in_view;
 pub mod inboxes;
 pub mod inputs;
 pub mod joels;

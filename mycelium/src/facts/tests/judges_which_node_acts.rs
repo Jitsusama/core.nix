@@ -23,6 +23,28 @@ fn saying(name: &str, minute: Option<u32>) -> Machine {
     serde_json::from_value(record).expect("a machine")
 }
 
+/// The machine `name` as a store holds it: its node saying that it
+/// last looked at `minute` past an hour, and that root armed it or
+/// that it only looks.
+fn saying_armed(name: &str, minute: u32, armed: bool) -> Machine {
+    let mut record = serde_json::to_value(measure(name, &Sources::nowhere())).expect("a record");
+    let looked = format!("2026-12-15T15:{minute:02}:00Z");
+    record["stops_and_starts"] = json!({"looked": looked, "armed": armed});
+    serde_json::from_value(record).expect("a machine")
+}
+
+/// What a node has seen once it looked each minute for three, at
+/// what `each` says its store holds at that minute, and the instant
+/// of its last look, from which it listens no more.
+fn looked_three_minutes(each: impl Fn(u32) -> Vec<Machine>) -> (Looks, Instant) {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    for minute in 0..=3 {
+        looks.see(&each(minute), began + LOOK * minute);
+    }
+    (looks, began + HEARD_WITHIN)
+}
+
 /// How `name` stands by itself, as [`Looks::seen`] says each.
 fn stands(name: &str, seen: Seen) -> Vec<(String, Seen)> {
     vec![(name.to_owned(), seen)]
@@ -522,5 +544,94 @@ fn a_word_back_as_it_was_is_unknown_a_second_short_of_three_minutes_from_its_fir
         looks.seen(began + HEARD_WITHIN),
         stands("heron", Seen::Silent),
         "three minutes from its first sight"
+    );
+}
+
+// A node that only looks asks no machine and no provider anything.
+// So a node root armed that stood down to one, first by name, would
+// leave every machine up: it reads past each that says it only
+// looks.
+#[test]
+fn an_armed_node_stands_down_to_no_node_that_says_it_only_looks() {
+    let (looks, now) = looked_three_minutes(|minute| {
+        vec![
+            saying_armed("heron", minute, false),
+            saying_armed("skiff", minute, true),
+        ]
+    });
+    assert_eq!(
+        looks.judged("skiff", now),
+        Judged {
+            listens: false,
+            acts: true,
+            unknown: Vec::new(),
+            yields_to: None,
+        },
+        "wanted skiff, armed, to act beside heron, heard and before it by name, which only looks"
+    );
+}
+
+// Nor does an armed node wait on one that only looks and that it
+// has met and not yet seen change: whatever that one proves to be,
+// it is none the armed node would stand down to.
+#[test]
+fn an_armed_node_waits_on_no_node_met_that_says_it_only_looks() {
+    let (looks, now) = looked_three_minutes(|minute| {
+        let mut held = vec![saying_armed("skiff", minute, true)];
+        if minute == 3 {
+            held.push(saying_armed("gull", 0, false));
+        }
+        held
+    });
+    assert_eq!(
+        looks.judged("skiff", now),
+        Judged {
+            listens: false,
+            acts: true,
+            unknown: Vec::new(),
+            yields_to: None,
+        },
+        "wanted skiff, armed, to act though gull, which only looks, was met at this look"
+    );
+}
+
+// A node that only looks says what it would do were it the one to
+// act. Where it hears a node root armed, that one acts, so the one
+// that only looks stands down to it whatever their names.
+#[test]
+fn a_node_that_only_looks_stands_down_to_an_armed_one_it_hears_whatever_its_name() {
+    let (looks, now) = looked_three_minutes(|minute| {
+        vec![
+            saying_armed("heron", minute, false),
+            saying_armed("wren", minute, true),
+        ]
+    });
+    assert_eq!(
+        looks.judged("heron", now),
+        Judged {
+            listens: false,
+            acts: false,
+            unknown: Vec::new(),
+            yields_to: Some("wren".to_owned()),
+        },
+        "wanted heron, which only looks, to stand down to wren, armed and after it by name"
+    );
+}
+
+// A node from before the word of arming says nothing of it, and
+// may be armed: one that only looks stands down to it as to one
+// that says it is.
+#[test]
+fn a_node_that_only_looks_stands_down_to_one_that_says_nothing_of_arming() {
+    let (looks, now) = looked_three_minutes(|minute| {
+        vec![
+            saying_armed("heron", minute, false),
+            saying("wren", Some(minute)),
+        ]
+    });
+    assert_eq!(
+        looks.judged("heron", now).yields_to.as_deref(),
+        Some("wren"),
+        "wanted heron, which only looks, to stand down to wren, which may be armed"
     );
 }

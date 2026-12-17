@@ -453,7 +453,7 @@ fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
 /// to say (Steady.js's making).
 fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
     shared.on_unpaced(Box::new(move || {
-        let _ = told.send(Heard::Asked);
+        let _ = told.send(Heard::Unpaced);
     }));
 }
 

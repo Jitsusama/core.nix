@@ -129,6 +129,16 @@ pub enum Heard {
     /// line told, a want answered or a row's act, which moves nothing here
     /// until the node says what came of it.
     Asked,
+    /// A watch began on what the mycelium's places make, or was asked
+    /// again of it, each named (watching.rs's `follow`): his stepping in
+    /// to a place, weighed as an ask of his. Told apart from one, since
+    /// on the laptop at rest some thirty a minute were heard with the
+    /// launcher shut, each lifting the floor, and nothing said which
+    /// watch asked (journal, 2026-12-17).
+    Stepped(Vec<String>),
+    /// A watch told at a pace was asked again with none, as the shell
+    /// asks its own as the launcher opens: weighed as an ask of his.
+    Unpaced,
 }
 
 /// Where the files the rows are made from are kept.
@@ -235,6 +245,8 @@ impl Heard {
             Self::Starts(_) => "starts",
             Self::StartsUnheard => "starts-unheard",
             Self::Asked => "asked",
+            Self::Stepped(_) => "stepped",
+            Self::Unpaced => "unpaced",
         }
     }
 
@@ -281,7 +293,9 @@ impl Heard {
             | Self::KeptAnswer(..)
             | Self::WantGiven(..)
             | Self::StartsMoved
-            | Self::Asked => Whose::His,
+            | Self::Asked
+            | Self::Stepped(_)
+            | Self::Unpaced => Whose::His,
         }
     }
 }
@@ -430,6 +444,7 @@ impl Inputs {
         let mut moved = false;
         let mut lift = Lift::None;
         let mut found = Weighing::default();
+        let networks = self.networks_moved;
         for one in said {
             let (places, whose, name) = (one.moves_places(), one.whose(), one.name());
             match &one {
@@ -442,6 +457,7 @@ impl Inputs {
                     let names = names.map(|name| turns::spelt(&name.to_string_lossy()));
                     found.files.extend(names);
                 }
+                Heard::Stepped(names) => found.stepped.extend(names.iter().cloned()),
                 _ => {}
             }
             // A session's answer is stamped by the clock the rides are weighed by.
@@ -475,7 +491,8 @@ impl Inputs {
         moved |= came("spend-watch", self.spend_watch.show(&mut self.spend, now));
         // Only what was heard changes what a place is made from: windows
         // gone still and a time come due, weighed below, change none of it.
-        if moved {
+        // A network that moved changes it and moves no row.
+        if moved || self.networks_moved != networks {
             self.stamp(ms);
         }
         moved |= came("still", self.keep_when_still(still, paths, now));
@@ -830,7 +847,14 @@ impl Inputs {
                 if let Some(read) = reads("networks", &answer) {
                     self.networks_read = read;
                 }
-                return watched(&mut self.networks, &answer);
+                // No row reads a network, only the places (realm.rs),
+                // and when each was last heard moves at most answers:
+                // said to move the rows, it had every record made
+                // again as often as the sessions did, none reading
+                // otherwise. So one that moved is counted for the
+                // places, which are made for it (watching.rs).
+                self.networks_moved += u64::from(watched(&mut self.networks, &answer));
+                return false;
             }
             Heard::Carries(answer) => return self.hear_carries(&answer),
             Heard::CarriesStand(stood) => return self.carries_stand(&stood),
@@ -911,7 +935,7 @@ impl Inputs {
             }
             Heard::KeptAnswer(..) | Heard::WantGiven(..) => self.kept_want_heard(&heard, paths),
             Heard::StartsMoved => {}
-            Heard::Asked => return false,
+            Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => return false,
         }
         true
     }
@@ -1568,7 +1592,7 @@ pub(crate) mod tests {
                     fields: vec!["presence.step".to_owned()],
                     files: vec!["budgets.json".to_owned()],
                     lifted: Some("asked"),
-                    beside: false,
+                    ..Weighing::default()
                 },
                 Weighing::default()
             ),
@@ -2079,6 +2103,84 @@ pub(crate) mod tests {
         );
     }
 
+    // On the laptop at rest some thirty asks a minute lifted the floor
+    // with the launcher shut, and the minute's line said only «asked».
+    #[test]
+    fn a_watch_stepping_in_to_a_place_is_his_and_counted_by_what_it_asked_of() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-stepped"));
+        let mut inputs = Inputs::default();
+        let stepped = Heard::Stepped(vec!["summary:mycelium".to_owned()]);
+        let (_, lift) = heard_at(&mut inputs, &paths, stepped, NOON);
+        let unpaced = heard_at(&mut inputs, &paths, Heard::Unpaced, NOON + 1).1;
+        assert_eq!(
+            (lift, unpaced, inputs.weighing.heard.as_slice()),
+            (Lift::His, Lift::His, [("unpaced", false)].as_slice()),
+            "each lifts the floor as an ask of his does and moves nothing, under its own name"
+        );
+        let stepped = Heard::Stepped(vec!["cells".to_owned(), "summary:mycelium".to_owned()]);
+        let _ = heard_at(&mut inputs, &paths, stepped, NOON + 2);
+        assert_eq!(
+            (
+                inputs.weighing.heard.as_slice(),
+                inputs.weighing.stepped.as_slice()
+            ),
+            (
+                [("stepped", false)].as_slice(),
+                ["cells".to_owned(), "summary:mycelium".to_owned()].as_slice()
+            ),
+            "and a watch's says each name it asked of, for the minute's line"
+        );
+    }
+
+    // Only the places read a network (realm.rs). On the laptop at rest
+    // 46 answers a minute moved one, most by when it was last heard
+    // alone, and each had every record made again, as many makings as
+    // the sessions called for.
+    #[test]
+    fn a_network_that_moved_is_counted_for_the_places_and_makes_no_rows() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-networks-moved"));
+        let mut inputs = Inputs::default();
+        let (mut still, mut floor) = (Still::default(), Floor::default());
+        let start = Instant::now();
+        let ms = 1_794_312_000_000;
+        // Made a moment ago, so no time comes due.
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        let step = Heard::Sessions(json!({"changed": [{"key": "session:a", "standing": "x"}]}));
+        let network = |heard: u64| {
+            Heard::Networks(json!({"changed": [{"key": "network:a", "heard": heard}]}))
+        };
+        let mut weigh = |said: Heard, after: u64| {
+            let at = (start + Duration::from_millis(after), ms);
+            let made = inputs.weighed(vec![said], (&mut still, &mut floor), &paths, at);
+            let moved = inputs.weighing.heard.iter().any(|(_, moved)| *moved);
+            (made, moved, inputs.networks_moved, inputs.heard_at)
+        };
+        let first = weigh(step, 0);
+        let heard = weigh(network(1), 5_000);
+        let again = weigh(network(1), 10_000);
+        let later = weigh(network(2), 15_000);
+        assert_eq!(
+            (first.0, first.2),
+            (Some(false), 0),
+            "a session's step makes the rows"
+        );
+        assert_eq!(
+            ((heard.0, heard.1, heard.2), (later.0, later.1, later.2)),
+            ((None, false, 1), (None, false, 2)),
+            "a network that moved makes none, the floor long up, and is counted for the places"
+        );
+        assert_eq!(
+            (again.0, again.2, again.3 == heard.3),
+            (None, 1, true),
+            "one said again as it is held counts nothing"
+        );
+        assert!(
+            first.3 < heard.3 && again.3 < later.3,
+            "and each that moved says what a place is made from changed, as the shell's \
+             standing search waits to hear (cells_place.rs)"
+        );
+    }
+
     // Health says none stuck and none today only of a list its own
     // watch has answered (health.rs): an empty list held is as much a
     // watch not yet heard, or one whose node has gone.
@@ -2220,6 +2322,8 @@ pub(crate) mod tests {
             Heard::WantGiven(String::new(), wants::kept::Gave::Took),
             Heard::StartsMoved,
             Heard::Asked,
+            Heard::Stepped(Vec::new()),
+            Heard::Unpaced,
         ];
         let all = |these: &[Heard], whose| these.iter().all(|one| one.whose() == whose);
         assert_eq!(

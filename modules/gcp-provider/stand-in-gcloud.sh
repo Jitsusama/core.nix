@@ -114,7 +114,8 @@
 # id, zone, image, the VM it's attached to, unless another disk is
 # attached as boot, and when it was last attached, $ATTACHED_AT or
 # never, and detached, $DETACHED_AT or never. `images
-# describe` says the image's id, of made-gcp-machine-node-standin,
+# describe` says the image's id, of made-gcp-machine-node-standin or
+# the image $OWN_IMAGE names in its place,
 # 4485624313914713517 or $IMAGE_ID, failing when that's set empty, or of
 # made-gcp-machine-node-older, 2718281828459045235 or $OLDER_ID, then
 # the size of its disk in GiB, 9 as the image of 1 December was, or
@@ -126,7 +127,11 @@
 # says the VM's status and its disks, a semicolon between them as gcloud
 # writes a list: its boot disk, one named NAME-WORD for each word of
 # $MORE_DISKS, $ALIEN_DISK as it is, and each copy attached to it, or
-# no disk at all while $DISKS_UNSAID is set. A VM $REMADE names
+# no disk at all while $DISKS_UNSAID is set. Asked for
+# `value(disks[].diskSizeGb)`, as a held release asks, it says the
+# sizes of a VM's disks in GiB, $DISK_GIBS or 100;200. `operations list`
+# of an instance's preemption says the time a check wrote in
+# ${CLOUD}-beside/NAME.preempted, or nothing. A VM $REMADE names
 # answers with the id 1, as one made again under that name alone.
 # `disks create --source-disk` makes a copy, a file in
 # ${CLOUD}-beside/copies holding its zone, source and labels: only of a
@@ -290,7 +295,9 @@ image=4485624313914713517
 case "${1:-} ${2:-} ${3:-}" in
 "compute images describe")
   case ${4:-} in
-  made-gcp-machine-node-standin) described=${IMAGE_ID-${image}} ;;
+  made-gcp-machine-node-standin | "${OWN_IMAGE:-made-gcp-machine-node-standin}")
+    described=${IMAGE_ID-${image}}
+    ;;
   made-gcp-machine-node-older) described=${OLDER_ID-2718281828459045235} ;;
   *)
     printf 'stand-in gcloud: asked of the image %s, which is none here\n' "${4:-}" >&2
@@ -506,6 +513,11 @@ case "${1:-} ${2:-} ${3:-}" in
   name=${filter##*/instances/}
   name=${name%$}
   format=$(flag format "$@")
+  if [[ "${filter}" = "operationType=compute.instances.preempted AND targetLink~/instances/"* &&
+    "${format}" = 'value(insertTime)' ]]; then
+    [[ ! -f "${CLOUD:?}-beside/${name}.preempted" ]] || cat "${CLOUD}-beside/${name}.preempted"
+    exit 0
+  fi
   [[ "${filter}" = "operationType=insert AND targetLink~/instances/"* &&
     "${format}" = 'value(name)' ]] || {
     printf 'stand-in gcloud: asked operations list %s, which it never is\n' "$*" >&2
@@ -897,6 +909,7 @@ describe)
         source: "https://www.googleapis.com/compute/v1/projects/p/\($where)/disks/\($boot)"}]}'
     ;;
   "${said_of_vm}") printf '%s\t%s\t%s\n' "${status}" "${id}" "${VM_BURST:-}" ;;
+  'value(disks[].diskSizeGb)') printf '%s\n' "${DISK_GIBS:-100;200}" ;;
   'value(status,scheduling.maxRunDuration.seconds)')
     [[ -z "${DESCRIBED_MAKES:-}" ]] || : >"${DESCRIBED_MAKES}"
     printf '%s\t%s\n' "${status}" "${RUNS_FOR-600}"

@@ -179,7 +179,11 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
         folder.join("feedback"),
     );
     let kept = folder.join("kept.json");
-    let (shared, asks, answers) = answered_by(answers, (&kept, Some(&at_node)), &told);
+    // The realm's node is named as the daemon's own word of what the
+    // launcher shows dials it (in_view.rs), at a socket nothing listens
+    // on, so a case's node is asked only what the case asks.
+    let realm = folder.join("realm").join("node.sock");
+    let (shared, asks, answers) = answered_by(answers, (&kept, Some(&realm)), &told);
     let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
     let starts = Arc::new(starts_stopped::Told::new(told.clone()));
     let reads = Reads {

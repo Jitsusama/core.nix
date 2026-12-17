@@ -1,6 +1,7 @@
 //! How the guard reads macOS: a process through libproc, the one it knows
 //! best being itself, and memory's room through the kernel's sysctls.
 
+use disk_guard::accounting::Counted;
 use disk_guard::config::Class;
 use disk_guard::macos::processes;
 use std::collections::BTreeMap;
@@ -147,6 +148,32 @@ fn a_process_holds_the_store_paths_its_command_line_names() {
     );
 }
 
+/// What a walk of this Mac's disk counts beneath `dir`, each of
+/// `roots` the one root of the class it names.
+fn walked(dir: &Path, roots: &[(&str, &Path)]) -> Counted {
+    let class = |root: &Path| Class {
+        roots: vec![root.to_owned()],
+        ..Class::default()
+    };
+    let classes: BTreeMap<_, _> = (roots.iter())
+        .map(|&(name, root)| (name.to_owned(), class(root)))
+        .collect();
+    let asked = fs::File::open(dir).unwrap().into();
+    let state = tempfile::tempdir().unwrap();
+    let said = "this case";
+    let counted =
+        disk_guard::walked::disk(&asked, dir, &classes, &[], state.path(), said, &|| false);
+    counted.unwrap().unwrap()
+}
+
+/// What each class of `counted` holds alone, by its name.
+fn own(counted: &Counted) -> Vec<(&str, u64)> {
+    let classes = counted.classes.iter();
+    classes
+        .map(|class| (class.name.as_str(), class.own))
+        .collect()
+}
+
 // Only a Mac's own filesystem says what a clone's copies share, so the
 // walk's reading of it is held here, on clones and a second name made
 // for the case. Each file is written through to the disk first: until
@@ -181,32 +208,9 @@ fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
     written.write_all(&vec![9; 1 << 16]).unwrap();
     written.sync_all().unwrap();
     fs::hard_link(first.join("file"), second.join("name")).unwrap();
-    let class = |root: &Path| Class {
-        roots: vec![root.to_owned()],
-        ..Class::default()
-    };
-    let classes = BTreeMap::from([
-        ("a".to_owned(), class(&first)),
-        ("b".to_owned(), class(&second)),
-    ]);
-    let asked = fs::File::open(&dir).unwrap().into();
-    let state = tempfile::tempdir().unwrap();
-    let counted = disk_guard::walked::disk(
-        &asked,
-        &dir,
-        &classes,
-        &[],
-        state.path(),
-        "this case",
-        &|| false,
-    );
-    let counted = counted.unwrap().unwrap();
+    let counted = walked(&dir, &[("a", &first), ("b", &second)]);
     let whole = fs::metadata(first.join("file")).unwrap().blocks() * 512;
-    let held: Vec<_> = counted
-        .classes
-        .iter()
-        .map(|class| (class.name.as_str(), class.own))
-        .collect();
+    let held = own(&counted);
     let unlaid = counted
         .notes
         .iter()
@@ -225,6 +229,46 @@ fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
          a copy written to wasn't laid what it holds alone, the rest said as laid \
          nowhere; or a file's second name was counted again; or a folder of more \
          names than one answer holds wasn't read whole: {:?}",
+        counted.notes
+    );
+}
+
+// A filesystem that tells no case apart names one folder by many
+// spellings, and a root declared by another than the disk's own is
+// the same folder: known by its number, it is counted once, in the
+// class that declares it.
+#[test]
+fn this_mac_s_walk_counts_a_root_spelled_otherwise_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = fs::canonicalize(dir.path()).unwrap();
+    let outer = dir.join("outer");
+    fs::create_dir_all(outer.join("Inner")).unwrap();
+    let spelled = outer.join("INNER");
+    if fs::metadata(&spelled).is_err() {
+        eprintln!("this filesystem tells case apart, so a folder has one spelling: not run");
+        return;
+    }
+    let written = |path: &Path| {
+        let mut file = fs::File::create(path).unwrap();
+        file.write_all(&vec![7; 1 << 16]).unwrap();
+        file.sync_all().unwrap();
+        fs::metadata(path).unwrap().blocks() * 512
+    };
+    let (alone, within) = (
+        written(&outer.join("own")),
+        written(&outer.join("Inner/file")),
+    );
+    let counted = walked(&dir, &[("inner", &spelled), ("outer", &outer)]);
+    let held = own(&counted);
+    assert!(
+        alone > 0 && within > 0,
+        "the files take {alone} and {within} bytes"
+    );
+    assert_eq!(
+        held,
+        [("inner", within), ("outer", alone)],
+        "a root declared by another spelling than the disk's own was counted in \
+         the class around it too, or not in its own: {:?}",
         counted.notes
     );
 }

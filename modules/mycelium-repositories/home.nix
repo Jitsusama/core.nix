@@ -13,18 +13,26 @@
 #
 # The node runs no git of its own. The declaration hands it, for each
 # name, the words that lay a commit (`declared`): one program
-# (lays-a-commit.sh) and the source, after which the node adds the
-# commit's id and a new folder. The program is named where the system
+# (lays-a-commit.sh), which of the source's commits it lays (`held`)
+# and the source, after which the node adds the commit's id and a new
+# folder. The program is named where the system
 # links the account's packages, as the call probe is
 # (../mycelium/home.nix, which takes this file in): by its
 # store path a new git would move the declared file and start a Mac's
 # node again, ending its sessions, though no repository changed.
 #
-# Any session of the realm may ask for any commit the source holds, and
-# the command it names then runs here with what that commit holds, in
-# the strict fence. So declare only a source whose every commit may be
-# run so on this machine, and one that is fetched with no name or
-# password: the program is given none.
+# Any session of the realm may ask for any commit the source holds
+# where `held` says, and the command it names then runs here with what
+# that commit holds, in the strict fence. The program lays no other
+# commit: a forge hands out by id the head of a change a stranger
+# proposes, which no branch of the source holds. Unsaid, `held` is
+# `trunk`: only what the source's own branch holds, which is what was
+# let in there. `branch` lays any branch's commit, so a session has
+# its pushed work run before it merges; and since whoever may push to
+# a source adds a branch to it, a person, a program a forge lets write
+# or a key that got out, it is for a source whose every writer's work
+# may run so on this machine. And declare only a source that is
+# fetched with no name or password: the program is given none.
 {
   config,
   lib,
@@ -41,7 +49,10 @@ let
   placed = source: builtins.match "[^-[:space:]][^[:space:]]*" source != null;
   program = pkgs.writeShellApplication {
     name = "mycelium-lays-a-commit";
-    runtimeInputs = [ pkgs.git ];
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.git
+    ];
     # The node gives it no path, and it takes none of anyone's.
     inheritPath = false;
     runtimeEnv.GIT_SSL_CAINFO = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
@@ -65,6 +76,22 @@ in
                 asks for none.
               '';
             };
+            held = lib.mkOption {
+              type = lib.types.enum [
+                "trunk"
+                "branch"
+              ];
+              default = "trunk";
+              description = ''
+                Which of the source's commits this machine lays: `trunk`,
+                only those the branch the source names its own holds, or
+                `branch`, those any of its branches holds. Whoever may push
+                to the source adds a branch to it, so say `branch` only of
+                a source whose every writer's work may run on this machine.
+                Neither lays a commit no branch holds, as a forge holds the
+                head of a change a stranger proposes.
+              '';
+            };
             says = lib.mkOption {
               type = lib.types.str;
               example = "the work this machine builds and tests";
@@ -78,7 +105,8 @@ in
         The repositories this machine lays commits of, each under the name
         a run at a commit asks for it by. Any session of the realm may
         have a command run here, strictly fenced, in any commit a source
-        named here holds.
+        named here holds where its `held` says: on its trunk, unless
+        `held` says any branch.
       '';
     };
 
@@ -118,6 +146,7 @@ in
       repositoriesDeclared = lib.mapAttrs (_: repository: {
         lays = [
           linked
+          repository.held
           repository.source
         ];
         inherit (repository) says;

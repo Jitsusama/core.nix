@@ -1934,9 +1934,10 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingDOn;
   };
-  # Turning about with his pack on: his seat down as he settles, three quarters round,
-  # the pack's end seen past him on the side his trunk is still on, shown as drawn and
-  # then mirrored between a stride one way and a stride the other.
+  # Turning about with his pack on, stood square on to him as puppyWaiting is, the pack
+  # seen end on behind him with an end at each flank on the rows he wears it (21 to 28),
+  # his tail behind him: his top ink is the veers' either side of it, row 11, so he
+  # neither dips nor loses his pack as he turns.
   puppyPostingAbout = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2033,10 +2034,11 @@ in
     pixels = animals.puppyUnslingingB;
   };
   # Turning about with both: square to him between a stride one way and a stride the
-  # other, as puppyCarryingFacing is, whose head and jaws these are, so the letter is
-  # laid OVER him where that one has it (the middle of its top edge at column 16, row
-  # 19). The pack's end is seen behind his tail, on the side his trunk is still on and
-  # clear of the letter, so neither is lost as he turns: shown as drawn, then mirrored.
+  # other, puppyCarryingFacing's head and jaws a row higher, his top ink the veers'
+  # either side of it (row 7), and the letter laid OVER him where that one has it (the
+  # middle of its top edge at column 16, row 19), now right under his chin. The pack is
+  # seen end on behind him, three columns of it clear of the letter at each flank, so
+  # neither is lost as he turns.
   puppyBearingAbout = {
     glyph = nerd "f0a43";
     console = "d";
