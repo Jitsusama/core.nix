@@ -3,10 +3,10 @@
 //! cleared once seen, and the hour saw none of it. A look is read from
 //! this machine's look folder and from the presences of the sessions the
 //! node names, since one laid on another machine is only there
-//! (`with_carried`). Only a report whose own words need him is counted
-//! (`needs_him`): on 16 and 17 December he said a row that only reports
-//! wastes his time, so a finished report that asks nothing is told in a
-//! reply and rightly lays no look.
+//! (`with_carried`). A report whose own words say it needs nothing of him
+//! isn't counted (`needs_him`): on 16 and 17 December he said a row that
+//! only reports wastes his time, so a finished report that asks nothing
+//! is told in a reply and rightly lays no look.
 
 use std::collections::BTreeMap;
 
@@ -27,39 +27,101 @@ pub struct Report {
     pub asks: bool,
 }
 
+/// The label a report's opening section ends on, and what stands after it
+/// until its writer fills it. Both are the words of the line the harness
+/// lays in a new report (harness/lib/internal/quest/creation/scaffold.ts),
+/// which nothing holds to these: reword that line and these follow.
+const LABEL: &str = "needed from you";
+const UNFILLED: &str = "what the person must do or decide";
+
+/// `line` past the mark that makes it a list's item, where it is one: a
+/// hyphen, star or plus, or a number and its stop, and a space.
+fn item(line: &str) -> Option<&str> {
+    let line = line.trim_start();
+    let digits = line.bytes().take_while(u8::is_ascii_digit).count();
+    let rest = if digits > 0 {
+        line[digits..].strip_prefix(['.', ')'])?
+    } else {
+        line.strip_prefix(['-', '*', '+'])?
+    };
+    rest.strip_prefix(' ')
+}
+
+/// How far `line` is set in from its left edge.
+fn indent(line: &str) -> usize {
+    line.len() - line.trim_start().len()
+}
+
+/// What a report's own line says is needed of Joel, in lower case: the
+/// last line that opens with the label, bold or not, in a list or not,
+/// so one quoted or named in a sentence isn't it. It runs to the end of
+/// its paragraph, wrapped lines and a list set under it included, and
+/// stops at a heading or, where the label is a list's item, at the next
+/// item of its own kind no deeper than it. Where the label's own line says nothing, what
+/// it says may open after a blank line: any paragraph under a bare
+/// label, one set in deeper under a list's item. None where no line
+/// opens with the label.
+fn needed(lower: &str) -> Option<String> {
+    let lines: Vec<&str> = lower.lines().collect();
+    let (at, first) = lines.iter().enumerate().rev().find_map(|(at, line)| {
+        let open = item(line).unwrap_or(line).trim_start();
+        let rest = open.trim_start_matches(['*', '_']).strip_prefix(LABEL)?;
+        let rest = rest.trim_start_matches(['*', '_']).strip_prefix(':')?;
+        Some((at, rest))
+    })?;
+    let listed = item(lines[at]).is_some();
+    let depth = indent(lines[at]);
+    let numbered = |line: &str| line.trim_start().starts_with(|c: char| c.is_ascii_digit());
+    let said_something = |said: &[&str]| said.iter().any(|s| s.contains(char::is_alphanumeric));
+    let mut said = vec![first];
+    let mut gap = false;
+    for line in &lines[at + 1..] {
+        let blank = line.trim().is_empty();
+        let sibling = listed
+            && item(line).is_some()
+            && indent(line) <= depth
+            && numbered(line) == numbered(lines[at]);
+        let apart = gap && listed && indent(line) <= depth;
+        if blank && said_something(&said) {
+            break;
+        }
+        if blank {
+            gap = true;
+            continue;
+        }
+        if line.trim_start().starts_with('#') || sibling || apart {
+            break;
+        }
+        said.push(line.trim());
+    }
+    Some(said.join(" "))
+}
+
+/// Whether what a report says is needed of Joel is nothing: no words, the
+/// template's own, or a first sentence that opens with «nothing» or
+/// «none» and takes it back with no «but» or «except», as «Nothing; it is
+/// told in the reply» and «None needed.» do. «Nothing urgent, but choose
+/// one» needs him, and so does «Nothingness».
+fn nothing(said: &str) -> bool {
+    let said = said.trim_matches(|c: char| !c.is_alphanumeric());
+    let sentence = said.split(['.', ';', '!', '?']).next().unwrap_or_default();
+    let mut words = sentence
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty());
+    let denied = matches!(words.next(), Some("nothing" | "none"));
+    said.is_empty()
+        || said.starts_with(UNFILLED)
+        || (denied && !words.any(|word| matches!(word, "but" | "except")))
+}
+
 /// Whether a report's own words need something of Joel: the line its
 /// opening section ends on, «Needed from you:», says something other than
-/// nothing. What it says runs to the next blank line, list item or
-/// heading, since the line is wrapped. A report with no such line, with
-/// nothing after it, or with the line as its template laid it and nobody
-/// filled it, needs nothing: his words leave a report that only reports
-/// off his list, and only a report's own ask is counted.
+/// nothing (`needed`, `nothing`). A report with no such line needs him,
+/// as every report did before the line was read: the writers' guide holds
+/// nobody to the label, and the measure is for an ask that went unseen,
+/// so only a report that says it needs nothing is left off.
 fn needs_him(text: &str) -> bool {
-    const LABEL: &str = "needed from you:";
-    const UNFILLED: &str = "what the person must do or decide";
-    let lower = text.to_lowercase();
-    let Some(start) = lower.find(LABEL) else {
-        return false;
-    };
-    let ends = |line: &str| {
-        let line = line.trim_start();
-        let numbered = line
-            .split_once('.')
-            .is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-        line.is_empty() || line.starts_with('#') || line.starts_with("- ") || numbered
-    };
-    let said = lower[start + LABEL.len()..]
-        .lines()
-        .enumerate()
-        .take_while(|&(nth, line)| nth == 0 || !ends(line))
-        .map(|(_, line)| line.trim())
-        .collect::<Vec<_>>()
-        .join(" ");
-    let said = said.trim_matches(|c: char| !c.is_alphanumeric());
-    !(said.is_empty()
-        || said == "none"
-        || said.starts_with("nothing")
-        || said.starts_with(UNFILLED))
+    needed(&text.to_lowercase()).is_none_or(|said| !nothing(&said))
 }
 
 /// The report a document's text describes, written at `written`; none for
@@ -172,9 +234,9 @@ pub fn with_carried(here: Option<Vec<Value>>, sessions: &[(String, String)]) -> 
     Some(all)
 }
 
-/// Reports and reviews still in draft whose own words need Joel, written
-/// at least 2 hours ago and in the last 3 days, by a quest still active,
-/// that no look on his list asks him about. `looks` and `quests` are none
+/// Reports and reviews still in draft that don't say they need nothing of
+/// Joel, written at least 2 hours ago and in the last 3 days, by a quest
+/// still active, that no look on his list asks him about. `looks` and `quests` are none
 /// where the look list or the quests' store couldn't be read.
 #[must_use]
 pub fn unasked(
@@ -184,10 +246,9 @@ pub fn unasked(
     now: i64,
     fallback: &str,
 ) -> Measure {
-    let says = "drafted reports and reviews that say they need something from Joel \
-                and that no look on his list asks him about within 2 hours (one that \
-                says it needs nothing, or doesn't say, isn't counted; a post on \
-                the change itself isn't read)";
+    let says = "drafted reports and reviews no look on Joel's list asks him about \
+                within 2 hours (one that says it needs nothing from him isn't \
+                counted; a post on the change itself isn't read)";
     let unread = |why: &str| Measure {
         key: "reports-unasked".to_owned(),
         class: Class::Cells,
@@ -264,18 +325,21 @@ mod tests {
             quest: "QEST-20261116-AAAAAA".to_owned(),
             stage: "draft".to_owned(),
             written: NOW,
-            asks: false,
+            asks: true,
         };
         assert_eq!(
             report(text, NOW),
             Some(read.clone()),
-            "a report's fields were lost"
+            "a report's fields were lost, or one that doesn't say what it needs was left off"
         );
-        let needing = format!("{text}\n8. **Needed from you:** choose the first or the second.\n");
+        let needing = format!("{text}\n8. **Needed from you:** nothing.\n");
         assert_eq!(
             report(&needing, NOW),
-            Some(Report { asks: true, ..read }),
-            "a report that needs him was read as needing nothing"
+            Some(Report {
+                asks: false,
+                ..read
+            }),
+            "a report that says it needs nothing was read as needing him"
         );
         assert_eq!(
             report(&text.replace("kind: report", "kind: plan"), NOW),
@@ -285,7 +349,7 @@ mod tests {
     }
 
     #[test]
-    fn a_report_needs_joel_only_where_its_own_words_say_so() {
+    fn a_report_needs_joel_unless_its_own_line_says_nothing() {
         let needs = |said: &str| {
             needs_him(&format!(
                 "## For the Reader\n\n7. **Next:** x.\n{said}\n\n## Detail\n"
@@ -298,6 +362,23 @@ mod tests {
             "Needed from you: no later than Friday, a look at the page.",
             "**Needed from you:** None of the three is urgent, but choose one.",
             "**Needed from you:** Two decisions, each with my answer.\n\n1. May it?",
+            "**Needed from you:** Nothing urgent, but choose one by Friday.",
+            "**Needed from you:** Nothingness or the first; choose.",
+            "**Needed from you**: choose one.",
+            "* __Needed from you:__ choose one.",
+            "Needed from you:\n   say which machine it runs on.",
+            // A list set under the label is what it says, as the
+            // template's own «Why:» is laid out.
+            "- **Needed from you:**\n  1. choose one\n  2. say yes",
+            "8. **Needed from you:**\n- choose one",
+            "**Needed from you:**\n\n1. May it?\n2. And this?",
+            "- **Needed from you:**\n\n  choose one",
+            // The report's own line is the last, not one it quotes or names.
+            "- **Asked:** read the «Needed from you: nothing» line.\n- **Needed from you:** a go.",
+            "> **Needed from you:** nothing\n\n**Needed from you:** a go.",
+            // No line says, so it is counted as it was before.
+            "7. **Next:** nobody needs you to choose.",
+            "**Needs you:** nothing.",
         ] {
             assert!(needs(said), "«{said}» was read as needing nothing");
         }
@@ -311,8 +392,13 @@ mod tests {
             "8. **Needed from you:**",
             "8. **Needed from you:**\n\n## Detail\n\nchoose the first",
             "8. **Needed from you:**\n9. **More:** choose one",
-            "8. **Needed from you:**\n- choose one",
-            "7. **Next:** nobody needs you to choose.",
+            "- **Needed from you:**\n- **More:** choose one",
+            "8. **Needed from you:**\n## Detail\nchoose the first",
+            "- **Needed from you:**\n\nThe trial ran for two days; choose one.",
+            "**Needed from you:** None needed.",
+            "**Needed from you:** None; it is told in the reply.",
+            "**Needed from you:** Nothing for the posts. Three rulings stand open.",
+            "**Needed from you:** a go.\n\n> **Needed from you:** quoted\n\n- **Needed from you:** nothing.",
         ] {
             assert!(!needs(said), "«{said}» was read as needing him");
         }
