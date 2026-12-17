@@ -238,6 +238,18 @@ loads the install and the install is `main`.
   (mycelium's `AgainOwn`), and quits with the code that says it
   parked, so its hold starts that command at once, on the laid
   harness.
+  - What its launcher says, each of the four words named below, is
+    read as the session judges, from the file its machine lays at
+    `/etc/pi-launcher/says` (`lib/internal/reload/launcher-says.ts`):
+    a word alone on a line, `keeps-sessions`, `begins-carried`,
+    `begins-where-held` or `cut-takes-moved`, with empty lines and
+    lines opening `#` skipped. So a launcher laid under a running
+    session is followed at its next look, with no start between.
+    Where the file stands it alone is read, and a word it lacks is
+    taken back whatever the session began with. Where none is laid
+    the variables below are read, as the session began with them.
+    Something laid there that can't be read says nothing, and the
+    session's log says so once for a harness laid.
   - It asks only where its launcher set `PI_ROOM_KEEPS_SESSIONS=1`,
     which says it keeps a session's conversation across a start. A
     launcher that didn't say so as the session began may start it on an

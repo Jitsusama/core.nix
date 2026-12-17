@@ -778,7 +778,7 @@ describe("telling an arrived session which trees the records don't name it on", 
 		const text = steersOf(root)[0]?.text ?? "";
 		expect(text).toContain("with 7 trees the work tool's records");
 		expect(text).toContain(
-			`"/home/w/src/t5": Unwritten. And 2 more, which its arrival's record in its quest's scratch names (arrivals/${SESSION}.json). No later arrival`,
+			`"/home/w/src/t5": Unwritten. And 2 more, which its arrival's record in its hypha's scratch names (arrivals/${SESSION}.json). No later arrival`,
 		);
 		expect(text).not.toContain("/home/w/src/t6");
 		expect(text.length, "the long why is cut").toBeLessThan(1500);

@@ -11,6 +11,7 @@ import {
 	auditQuestRecord,
 	isRecordSound,
 } from "../../../lib/core/internal/quest/record-audit.ts";
+import { saidStatus } from "../../../lib/core/quest/said.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
@@ -31,6 +32,14 @@ import {
 	setPendingPrune,
 } from "../../../lib/internal/quest/workspace/trees.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
+import {
+	type DraftsAsked,
+	draftHost,
+	draftsEndedSaid,
+	draftsToClose,
+	endOwnDrafts,
+	ownDraftsRead,
+} from "../../../lib/mesh/looks/own-drafts.ts";
 import { openLeftSaid } from "../../../lib/mesh/looks/own-open.ts";
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
 import type { QuestSession } from "../../../lib/quest/index.ts";
@@ -220,17 +229,17 @@ export function reopenQuest(
 		return reopenNamed(state, named);
 	}
 	if (!state.questId || !state.questDir) {
-		return refuse("Load a quest before reopening it.");
+		return refuse("Extend a hypha before regrowing it.");
 	}
 	if (state.questStatus !== "concluded" && state.questStatus !== "retired") {
 		return refuse(
-			`Quest ${state.questId} is ${state.questStatus ?? "active"}, not concluded or retired; there is nothing to reopen.`,
+			`Hypha ${state.questId} is ${saidStatus(state.questStatus ?? "active")}, not autolysed or regressed; there is nothing to regrow.`,
 		);
 	}
 	const result = setLoadedStatus(state, "active");
 	if (!result.ok) return refuse(result.guidance);
-	appendJourneyEntry(state, "Reopened the quest.");
-	return ok(`Reopened quest ${state.questId}; now active.`, {
+	appendJourneyEntry(state, "Regrew the hypha.");
+	return ok(`Regrew hypha ${state.questId}; now growing.`, {
 		status: "active",
 	});
 }
@@ -248,13 +257,13 @@ export function reopenQuest(
 function reopenNamed(state: QuestState, id: string): QuestResult {
 	if (subdirForDocumentId(id)) {
 		return refuse(
-			`${id} is a document, and a finished document is never reopened: think or draft beside it starts a fresh loop. reopen takes a quest's id.`,
+			`${id} is a document, and a finished document is never regrown: forage or colonise beside it starts a fresh loop. regrow takes a hypha's id.`,
 		);
 	}
 	const entry = discoverQuests(state.questsRoot).index.quests.get(id);
 	if (!entry) {
 		return refuse(
-			`No quest goes by ${id}, so nothing was reopened. reopen takes one quest's id; \`locate\` resolves an alias to it.`,
+			`No hypha goes by ${id}, so nothing was regrown. regrow takes one hypha's id; \`locate\` resolves an alias to it.`,
 		);
 	}
 	let found: string | undefined;
@@ -271,15 +280,15 @@ function reopenNamed(state: QuestState, id: string): QuestResult {
 	if (!result.ok) return refuse(result.guidance);
 	if (found !== "concluded" && found !== "retired") {
 		return refuse(
-			`Quest ${id} is ${found}, not concluded or retired; there is nothing to reopen.`,
+			`Hypha ${id} is ${saidStatus(found ?? "active")}, not autolysed or regressed; there is nothing to regrow.`,
 		);
 	}
-	appendJourneyByPath(entry.dir, "Reopened the quest.");
+	appendJourneyByPath(entry.dir, "Regrew the hypha.");
 	const left = `Its priority is still ${result.fm.priority ?? "active"} and its documents stay as the seal left them.`;
 	const here = state.questId
 		? `This session stays on ${state.questId}.`
 		: "Nothing was loaded.";
-	return ok(`Reopened quest ${id}; now active. ${left} ${here}`, {
+	return ok(`Regrew hypha ${id}; now growing. ${left} ${here}`, {
 		status: "active",
 	});
 }
@@ -291,6 +300,64 @@ function reopenNamed(state: QuestState, id: string): QuestResult {
  */
 export function openChangesLeft(quest: string): string | undefined {
 	return openLeftSaid(ownChangesBeside(stateDir("looks")), quest);
+}
+
+/** How long a host may take to read or to close one draft as a quest is retired. */
+const DRAFT_PATIENCE_MS = 15_000;
+
+/**
+ * Who is asked of a retiring quest's drafts now: their hosts, and the
+ * quests under `questsRoot` for which of them are live. A quest with
+ * no record here counts as live, since nothing says it ended.
+ */
+function draftsAsked(questsRoot: string): DraftsAsked {
+	const { quests } = discoverQuests(questsRoot).index;
+	return {
+		host: draftHost(DRAFT_PATIENCE_MS),
+		live: (id) => {
+			const status = quests.get(id)?.doc.frontMatter.status;
+			return status === undefined || !isSealedStatus(status);
+		},
+		now: Date.now(),
+	};
+}
+
+/**
+ * Close the drafts a quest being retired proposed that are its alone
+ * to end (lib/mesh/looks/own-drafts.ts), and say what became of each
+ * change of its that may be open: closed, left open and why, or not
+ * closed and why. None where it proposed none that may be open. It
+ * never throws, so no host fails a retire.
+ */
+export async function ownDraftsEnded(
+	quest: string,
+	questsRoot: string,
+): Promise<string | undefined> {
+	return draftsEndedSaid(
+		await endOwnDrafts(
+			ownChangesBeside(stateDir("looks")),
+			quest,
+			draftsAsked(questsRoot),
+		),
+	);
+}
+
+/**
+ * How many drafts a retire of `quest` would close, read on their
+ * hosts and closing none: nothing where a change it proposed can't be
+ * read, and then a retire closes none.
+ */
+export async function ownDraftsToClose(
+	quest: string,
+	questsRoot: string,
+): Promise<number | undefined> {
+	return draftsToClose(
+		await ownDraftsRead(
+			ownChangesBeside(stateDir("looks")),
+			quest,
+			draftsAsked(questsRoot),
+		),
+	);
 }
 
 /**
@@ -306,14 +373,16 @@ export async function sealLoadedQuest(
 	reworded = 0,
 ): Promise<QuestResult> {
 	if (!state.questDir) {
-		return refuse("Load a quest before concluding or retiring anything.");
+		return refuse("Extend a hypha before ending anything.");
 	}
 	if (action === "retire" && !params.reason?.trim()) {
-		return refuse("Retire needs a `reason`: why is the quest being abandoned?");
+		return refuse(
+			"Regress needs a `reason`: why is the hypha being abandoned?",
+		);
 	}
 	const target = action === "conclude" ? "concluded" : "retired";
 	if (state.questStatus === target) {
-		return ok(`Quest already ${target}.`);
+		return ok(`Hypha already ${saidStatus(target)}.`);
 	}
 	// A concluded quest's record is what the backup keeps and what a
 	// later reader trusts, so it must be whole before the quest seals:
@@ -405,8 +474,8 @@ export async function sealLoadedQuest(
 	appendJourneyEntry(
 		state,
 		action === "conclude"
-			? `Concluded the quest${reworded > 0 ? `, with ${count(reworded, "item")} of its plan reworded, not ticked` : ""}.`
-			: `Retired the quest: ${params.reason?.trim()}.`,
+			? `Autolysed the hypha${reworded > 0 ? `, with ${count(reworded, "item")} of its plan reworded, not ticked` : ""}.`
+			: `Regressed the hypha: ${params.reason?.trim()}.`,
 	);
 	for (const path of pruned) {
 		logHarnessEntry(state, `Pruned tree at ${path}.`);
@@ -425,12 +494,12 @@ export async function sealLoadedQuest(
 		: state.questId;
 	let message =
 		action === "conclude"
-			? `Concluded quest ${named}.`
-			: `Retired quest ${named}.`;
+			? `Autolysed hypha ${named}.`
+			: `Regressed hypha ${named}.`;
 	if (sealedDocs > 0) {
 		appendJourneyEntry(
 			state,
-			`Sealed ${count(sealedDocs, "document")} with the quest.`,
+			`Sealed ${count(sealedDocs, "document")} with the hypha.`,
 		);
 		message += ` Sealed ${count(sealedDocs, "document")}.`;
 	}
@@ -457,7 +526,7 @@ export async function sealLoadedQuest(
 			}
 		}
 		if (liveChildren.length > 0) {
-			message += ` Warning: ${count(liveChildren.length, "live child quest")} ${verb(liveChildren.length, "remains", "remain")} under a sealed parent: ${liveChildren.join(", ")}.`;
+			message += ` Warning: ${count(liveChildren.length, "live hypha it leads", "live hyphae it lead")} ${verb(liveChildren.length, "remains", "remain")} under an ended leading hypha: ${liveChildren.join(", ")}.`;
 		}
 	}
 	const drift = action === "conclude" ? primaryPlanDrift(state) : undefined;
@@ -479,8 +548,14 @@ export async function sealLoadedQuest(
 	if (outside) message += ` ${outside}`;
 	// The changes it proposed that still stand open go with nobody once
 	// it is sealed, so they are said here, where the one sealing reads
-	// them, and kept in its Journey for whoever takes them up.
-	const open = questId ? openChangesLeft(questId) : undefined;
+	// them, and kept in its Journey for whoever takes them up. A retire
+	// closes the drafts among them first, since nothing takes an
+	// abandoned quest's draft up, and says each one it closed.
+	const open = !questId
+		? undefined
+		: action === "retire"
+			? await ownDraftsEnded(questId, state.questsRoot)
+			: openChangesLeft(questId);
 	if (open) {
 		appendJourneyEntry(state, open);
 		message += ` ${open}`;

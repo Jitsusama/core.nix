@@ -217,7 +217,7 @@ async function judge(
 		return { stands: false, read: false, owed: false };
 	}
 	const { weight, each } = await heardInTheHour(at, now);
-	const { heard, spread, median, by, cells } = weight;
+	const { heard, spread, asks, median, by, cells } = weight;
 	const line: Keep = (moved, more) =>
 		keepStrain(where.dir, now, {
 			at: strainTime(now),
@@ -226,7 +226,7 @@ async function judge(
 			...more,
 		});
 	const owed = !kept.needed && (kept.tried ?? 0) < MOST_TRIES;
-	const strain = { cell, heard, median, each };
+	const strain = { cell, heard, median, by, asks, each };
 	if (kept.since !== undefined && kept.said !== undefined) {
 		if (easedFrom(spread)) {
 			const seconds = Math.max(0, Math.round((now - kept.since) / 1000));
@@ -237,7 +237,7 @@ async function judge(
 		// file names what stood in it and the line never ages out of reach.
 		if (kept.said < now - (now % DAY_MS)) {
 			const since = strainTime(kept.since);
-			await line("stands", { heard, spread, median, by, cells, since });
+			await line("stands", { heard, spread, asks, median, by, cells, since });
 		}
 		// A need on a later day, or after a try that put none, is owed
 		// only while both bars are met again: between easing and the bar
@@ -251,7 +251,7 @@ async function judge(
 	if (!standsOverloaded(weight)) {
 		return { stands: false, read: true, owed: false };
 	}
-	await line("stands", { heard, spread, median, by, cells });
+	await line("stands", { heard, spread, asks, median, by, cells });
 	if (!owed) return { stands: true, read: true, owed };
 	const put = await putNeed(at, where, strain, now, kept, line);
 	return { stands: true, read: true, owed: !put };
@@ -387,6 +387,8 @@ async function putNeed(
 		cell: string;
 		heard: number;
 		median: number;
+		by: number;
+		asks: number;
 		each: ReadonlyMap<string, number>;
 	},
 	now: number,
@@ -403,10 +405,17 @@ async function putNeed(
 	if (asker === undefined || presence === undefined) {
 		return hold("this peer has no presence to ask from");
 	}
-	// What the node lists a cell by: its hypha's title and the subjects
-	// it declares. A session on none says only where it runs, and a
-	// path's words would route a need, or start a cell, by a folder.
-	const about = [presence.questInfo?.title ?? "", ...(presence.subjects ?? [])]
+	// What the node lists a cell by, its hypha's title and the subjects
+	// it declares, and what the cell says it is for: a title is given
+	// once and a cell's work moves on from it, so a need by the title
+	// alone went to cells of work its asker had left. A session on no
+	// hypha says only where it runs, and a path's words would route a
+	// need, or start a cell, by a folder.
+	const about = [
+		presence.questInfo?.title ?? "",
+		presence.mission?.purpose ?? "",
+		...(presence.subjects ?? []),
+	]
 		.join(" ")
 		.trim();
 	if (about === "") return hold("this cell says no work to route a need by");

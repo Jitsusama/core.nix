@@ -120,7 +120,7 @@ export function aboveGathered(
 		if (above.length >= MOST_ABOVE) {
 			left.push({
 				quest: id,
-				why: `a carry takes the READMEs of ${MOST_ABOVE} quests above one and no more`,
+				why: `a carry takes the READMEs of ${MOST_ABOVE} hyphae above one and no more`,
 			});
 			continue;
 		}
@@ -227,7 +227,7 @@ function whyLeft(
 	stays?: WhyStays,
 ): string | undefined {
 	if (readme === undefined) return undefined;
-	if (!isQuest(quest)) return "it is named by what is no quest's id";
+	if (!isQuest(quest)) return "it is named by what is no hypha's id";
 	if (readme.length > ABOVE_LARGEST) {
 		return `its README is longer than the ${ABOVE_LARGEST} characters a carry takes`;
 	}
@@ -238,7 +238,7 @@ function whyLeft(
 	if (said?.id !== quest) return "its README doesn't name it as its id";
 	return namedAbove(said).every(isQuest)
 		? undefined
-		: "its README names a parent or an orchestrator by what is no quest's id";
+		: "its README names a leading hypha or an orchestrator by what is no hypha's id";
 }
 
 /**
@@ -281,7 +281,7 @@ export function layAbove(
 	quest: string,
 	above: readonly CarriedAbove[],
 ): void {
-	if (!isQuest(quest)) throw new Error(`${quest} is no quest's id.`);
+	if (!isQuest(quest)) throw new Error(`${quest} is no hypha's id.`);
 	const root = join(workspaces, ABOVE);
 	mkdirSync(root, { recursive: true, mode: 0o700 });
 	folderItself(root);

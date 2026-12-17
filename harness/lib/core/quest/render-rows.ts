@@ -21,6 +21,7 @@
 
 import type { QuestKind, QuestStatus } from "../../quest/index.ts";
 import { count } from "../../ui/count.ts";
+import { saidGrowth, saidKind, saidStatus } from "./said.ts";
 
 const KIND_GLYPHS: Record<QuestKind, string> = {
 	quest: "\u25c6", // ◆
@@ -57,7 +58,7 @@ export interface QuestRowBrief {
  */
 export function renderRowBrief(row: QuestRowBrief): string {
 	const title = row.title ?? "(untitled)";
-	return `${row.id} kind=${row.kind} status=${row.status} priority=${row.priority} ${title}`;
+	return `${row.id} kind=${saidKind(row.kind)} status=${saidStatus(row.status)} priority=${saidGrowth(row.priority)} ${title}`;
 }
 
 /** Render one row in the glyph form for the expanded human view. */
@@ -71,10 +72,10 @@ export function renderRowGlyph(row: QuestRowBrief): string {
 /** A legend mapping each kind and status glyph to its word. */
 export function questGlyphLegend(): string {
 	const kinds = Object.entries(KIND_GLYPHS)
-		.map(([word, glyph]) => `${glyph} ${word}`)
+		.map(([word, glyph]) => `${glyph} ${saidKind(word as QuestKind)}`)
 		.join("  ");
 	const statuses = Object.entries(STATUS_GLYPHS)
-		.map(([word, glyph]) => `${glyph} ${word}`)
+		.map(([word, glyph]) => `${glyph} ${saidStatus(word)}`)
 		.join("  ");
 	return `Legend -- kind: ${kinds}; status: ${statuses}`;
 }
@@ -115,7 +116,10 @@ export function renderRowExpanded(row: QuestRowExpanded): string {
 	// Sparse rows (e.g. the synthetic (orphans) tree node)
 	// arrive with an empty updated; suppress the dangling
 	// `updated:` field rather than print an empty value.
-	const metaParts = [`priority: ${row.priority}`, `parent: ${parent}`];
+	const metaParts = [
+		`priority: ${saidGrowth(row.priority)}`,
+		`leading: ${parent}`,
+	];
 	if (row.updated) metaParts.push(`updated: ${row.updated}`);
 	lines.push(`  ${metaParts.join("  ")}`);
 	if (row.summary) lines.push(`  summary: ${row.summary}`);

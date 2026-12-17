@@ -8,17 +8,24 @@
 //!
 //! A pinned key asks it as it asks a link (`mycelium bulk --realm
 //! REALM`, [`crate::ssh::Asked::Bulk`]). The end that asked sends
-//! ([`lines::Sent`]); the end the key reached lands
-//! ([`landing::land`]), answering each line ([`lines::Answered`]).
+//! ([`sending::Sending`], in [`lines::Sent`]), over one stream after
+//! another where one ends ([`resumed::sent`]); the end the key
+//! reached lands ([`landing::land`]), answering each line
+//! ([`lines::Answered`]).
 //! The landing end alone chooses where bytes lie: a line names a
 //! quest, a session and a part's file, never a path, and a part is
 //! taken only where a done file this machine already holds names it
 //! so. `protocol/the-bulk-road.md` says the whole.
 
+pub mod dialled;
+pub mod done;
 pub mod ground;
 pub mod landing;
 pub mod lines;
 pub mod refusals;
+pub mod resumed;
+pub mod sending;
+pub mod unsent;
 
 #[cfg(test)]
 mod tests;
@@ -43,6 +50,14 @@ pub const WHOLE_PAST: u64 = 63;
 /// machine pass, so a disk that filled since the first part was
 /// judged still takes no part past it.
 pub const PART_PAST: u64 = 70;
+
+/// How many times a chunk the landing end left out by its sum is
+/// sent before its part is given up.
+pub const CHUNK_TRIES: u32 = 3;
+
+/// How many streams running may end with no more of a part staged
+/// before the part is given up.
+pub const ENDED_MOST: u32 = 5;
 
 /// How many bulk streams a machine lands at once, from every machine
 /// together; from any one it lands one.

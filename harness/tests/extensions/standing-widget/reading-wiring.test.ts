@@ -221,8 +221,8 @@ describe("a session's own reading, at a landing", () => {
 		);
 		expect(reading?.split("\n")).toEqual([
 			HEADER,
-			"This quest's record names the person as its asker. This quest's unchecked plan items, live quests under it, open changes, changes merged and not on the person's machines, and what it has waiting on the person: 1.",
-			"Landings this quest's record holds: 0.",
+			"This hypha's record names the person as its asker. This hypha's unchecked plan items, live hyphae under it, open changes, changes merged and not on the person's machines, and what it has waiting on the person: 1.",
+			"Landings this hypha's record holds: 0.",
 			"Mission: not stated.",
 			"Questions put here in two hours and unanswered: 0.",
 			"Waits it names: 0.",
@@ -255,7 +255,7 @@ describe("a session's own reading, at a landing", () => {
 		expect(session.kept()).toEqual([line]);
 	});
 
-	it("says under its landings what the quest spent in the seven days before, and keeps it in its line", async () => {
+	it("says under its landings what the hypha spent in the seven days before, and keeps it in its line", async () => {
 		const asked: unknown[] = [];
 		ledger = async (quest, since) => {
 			asked.push([quest, since]);
@@ -266,14 +266,14 @@ describe("a session's own reading, at a landing", () => {
 		const { reading } = await session.call({ landed: "The fix merged" });
 
 		expect(reading?.split("\n").slice(2, 4)).toEqual([
-			"Landings this quest's record holds: 0.",
-			"Spent on this quest in seven days: $12.34 (of it $2.00 said from other machines).",
+			"Landings this hypha's record holds: 0.",
+			"Spent on this hypha in seven days: $12.34 (of it $2.00 said from other machines).",
 		]);
 		expect(asked).toEqual([[QUEST, NOON - 7 * DAY]]);
 		expect(recorded().map((line) => line.spent_7d)).toEqual([12.34]);
 	});
 
-	it("asks nothing of the ledger where no count moved, and never for a session on no quest", async () => {
+	it("asks nothing of the ledger where no count moved, and never for a session on no hypha", async () => {
 		let asks = 0;
 		ledger = async () => {
 			asks += 1;
@@ -289,7 +289,7 @@ describe("a session's own reading, at a landing", () => {
 		expect(reading).not.toContain("Spent");
 	});
 
-	it("is not said again for what the quest spent alone, which moves with every turn", async () => {
+	it("is not said again for what the hypha spent alone, which moves with every turn", async () => {
 		let dollars = 1;
 		ledger = async () => ({ here: dollars, said: 0 });
 		const session = loaded();
@@ -431,15 +431,15 @@ describe("a session's own reading, at a landing", () => {
 		expect(session.sent).toEqual([]);
 	});
 
-	it("counts a session on no quest, claiming no plan and no record for it", async () => {
+	it("counts a session on no hypha, claiming no plan and no record for it", async () => {
 		places = { ...places, questOf: async () => undefined };
 		const session = loaded();
 
 		const { reading } = await session.call({ landed: "The fix merged" });
 
 		expect(reading?.split("\n").slice(1, 3)).toEqual([
-			"This session is on no quest, so no record names an asker. Open things counted with no quest: 0.",
-			"Landings counted with no quest: 0.",
+			"This session is on no hypha, so no record names an asker. Open things counted with no hypha: 0.",
+			"Landings counted with no hypha: 0.",
 		]);
 	});
 });
@@ -489,7 +489,7 @@ describe("how far a landing came, in a session's own reading", () => {
 			const { reading } = await loaded().call({ landed: "The fix merged" });
 
 			expect(reading?.split("\n")[2]).toBe(
-				`Landings this quest's record holds: 1; ${said}. Reach is read on kestrel.`,
+				`Landings this hypha's record holds: 1; ${said}. Reach is read on kestrel.`,
 			);
 			expect(
 				recorded().map((line) => [
@@ -511,7 +511,7 @@ describe("how far a landing came, in a session's own reading", () => {
 		await settled();
 
 		expect(reading?.split("\n")[2]).toBe(
-			"Landings this quest's record holds: 1; not known as reached: 1.",
+			"Landings this hypha's record holds: 1; not known as reached: 1.",
 		);
 		expect(ghAsked).toEqual([]);
 	});
@@ -536,8 +536,8 @@ describe("how far a landing came, in a session's own reading", () => {
 			first.reading?.split("\n")[2],
 			second.reading?.split("\n")[2],
 		]).toEqual([
-			"Landings this quest's record holds: 1; not known as reached: 1. Reach is not known on kestrel.",
-			"Landings this quest's record holds: 1; reached: 1. Reach is read on kestrel.",
+			"Landings this hypha's record holds: 1; not known as reached: 1. Reach is not known on kestrel.",
+			"Landings this hypha's record holds: 1; reached: 1. Reach is read on kestrel.",
 		]);
 		expect(ghAsked.map((args) => args[3])).toEqual([
 			`repos/acme/widgets/compare/main...${KESTREL}`,
@@ -571,8 +571,8 @@ describe("how far a landing came, in a session's own reading", () => {
 			[first, second, third].map((call) => call.reading?.split("\n")[2]),
 		).toEqual([
 			// A machine the host has not answered for holds the whole trunk back.
-			"Landings this quest's record holds: 1; not known as reached: 1. Reach is not known on kestrel and osprey.",
-			"Landings this quest's record holds: 1; merged and not reached: 1. Reach is read on kestrel and osprey.",
+			"Landings this hypha's record holds: 1; not known as reached: 1. Reach is not known on kestrel and osprey.",
+			"Landings this hypha's record holds: 1; merged and not reached: 1. Reach is read on kestrel and osprey.",
 			undefined,
 		]);
 		expect(
@@ -588,7 +588,7 @@ describe("how far a landing came, in a session's own reading", () => {
 		]);
 	});
 
-	it("asks no host where the quest has landed nothing, and is said all the same where the host can't be asked", async () => {
+	it("asks no host where the hypha has landed nothing, and is said all the same where the host can't be asked", async () => {
 		built = kestrelBuilt();
 		const none = await loaded().call({ landed: "The fix merged" });
 		await settled();
@@ -602,7 +602,7 @@ describe("how far a landing came, in a session's own reading", () => {
 
 		expect([none.reading !== undefined, asksWithNone]).toEqual([true, 0]);
 		expect(reading?.split("\n")[2]).toBe(
-			"Landings this quest's record holds: 1; not known as reached: 1. Reach is not known on kestrel.",
+			"Landings this hypha's record holds: 1; not known as reached: 1. Reach is not known on kestrel.",
 		);
 	});
 
@@ -627,7 +627,7 @@ describe("how far a landing came, in a session's own reading", () => {
 		);
 
 		expect(read?.said.split("\n")[2]).toBe(
-			"Landings this quest's record holds: 1; not known as reached: 1.",
+			"Landings this hypha's record holds: 1; not known as reached: 1.",
 		);
 	});
 });
@@ -655,7 +655,7 @@ describe("a reading that is slow to count", () => {
 		]);
 	});
 
-	it("is said without what the quest spent where the ledger is slow to answer, and its line keeps none", async () => {
+	it("is said without what the hypha spent where the ledger is slow to answer, and its line keeps none", async () => {
 		ledger = () => new Promise(() => {});
 
 		const read = await readingAtLanding(

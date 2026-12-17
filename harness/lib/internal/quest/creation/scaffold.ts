@@ -77,7 +77,7 @@ export function scaffoldQuestReadme(input: QuestScaffoldInput): string {
 	parts.push("## 📜 Summary", "");
 	parts.push(
 		wrapProse(
-			input.summary ?? "_One paragraph: what this quest is and why it exists._",
+			input.summary ?? "_One paragraph: what this hypha is and why it exists._",
 		),
 		"",
 	);
@@ -127,7 +127,7 @@ export function scaffoldQuestReadme(input: QuestScaffoldInput): string {
 		parts.push(
 			"## 🏆 Outcomes",
 			"",
-			"_What landed when this quest concluded._",
+			"_What landed when this hypha was autolysed._",
 			"",
 		);
 		parts.push(

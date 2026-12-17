@@ -45,6 +45,17 @@ helpers:
   its leases go, until the program its hold wakes takes it over or
   the hold ends; the node marks which it kept beside the hold, and
   one started after it takes the presence up by that mark alone.
+- `last_word.rs`: the last word of a session that ends for good.
+  The machine that made a worker machine lists the session last by
+  the presence that says its end, over a link's two ends, where it
+  listed it by what it asked before that. On the worker machine an
+  end written stands a minute past the node's hold of its session,
+  from the hang-up or from the look that wrote it, and then goes;
+  it holds no name against the next session of its address, is
+  taken over by its own session presenting again, and stands so
+  where its connection went on as another session. A hang-up that
+  says no end, and the end of a session that left for a carry, go
+  as they close.
 - `node_before.rs`: a session the node before this one left in a
   hold that still runs a program, whether that node saw its close
   or ended with it connected. The node that starts counts it from
@@ -63,7 +74,7 @@ helpers:
   three minutes whatever it uses, said as still working.
 - `parked_weigh.rs`: what hangs on a session so judged where the
   sessions it started or leads are parked. Each whose hypha stands
-  open weighs as a living one does, by the index of quests' word
+  open weighs as a living one does, by the index of hyphae's word
   over its last presence's, and is told nothing; a judgement they
   alone raise is said in the log; and the weight goes once nothing
   hangs on the session, with nothing put back after.
