@@ -618,7 +618,9 @@ describe("a node started through the link to the version in use", () => {
 
 			const node = started("scripts/ts-import-specifiers.ts");
 
-			expect(node.stdout, node.stderr).toBe("rewrote 0 specifiers in 0 files\n");
+			expect(node.stdout, node.stderr).toBe(
+				"rewrote 0 specifiers in 0 files\n",
+			);
 		},
 		A_NODE_MS,
 	);
