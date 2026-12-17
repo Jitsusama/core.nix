@@ -57,6 +57,20 @@ describe("an ask nothing says to its person yet", () => {
 		expect(memory).toEqual({ sentBack: false });
 	});
 
+	it("says an earlier reply asked it, where one did", () => {
+		const text = beforeAsking(
+			"may I merge it.",
+			freshSettleFirst(),
+			undefined,
+			true,
+		);
+
+		expect(text).toContain(
+			'An earlier reply of yours asks the person: "may I merge it.". It has not reached them yet.',
+		);
+		expect(text).toContain("If it is theirs, end again on the `Needs you:`");
+	});
+
 	it("cuts a long line short", () => {
 		const text = settleFirstText("x".repeat(900));
 

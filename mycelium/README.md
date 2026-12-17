@@ -322,6 +322,14 @@ The harness mesh's messages and presence, carried between machines:
   word that names no list is a file any command of its machine's
   account may write. A node that acts on it starts one at a look
   and reads again.
+  `waited` is the runs nodes SAY they turned away for want of cores
+  or memory, summed as `runs`, `cores` and `for_memory` over each
+  machine a reading counts that says it, weighed or not, with
+  `since`, the second the one that has waited longest was first
+  turned away: a machine silent, stopped, or whose facts are too
+  old to place by, counts as none, so the figure is a floor, and a
+  line leaves it out where none waits. No verdict reads it and
+  nothing is started by it.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
@@ -589,7 +597,10 @@ The harness mesh's messages and presence, carried between machines:
   and is weighed. Its end is a line of the day's file, as
   `{"at": "2026-12-16T09:00:00Z", "machine": "skiff", "word":
   "armed", "start": "osprey", "ended": "started"}`: `ended` is
-  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
+  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. How
+  long each stop and each start it asked took, a start's through
+  to the machine's first run or session, is a line of its
+  timings, which `mycelium timings` reads. A
   machine it stopped that says itself now was started by another
   and is kept as stopped no longer. It makes no machine: where
   none the arming file names is stopped, a watch that would
@@ -678,7 +689,8 @@ The harness mesh's messages and presence, carried between machines:
   each choice a line in the state folder's `eases`, one file a day. It
   does none of it yet; PROTOCOL.md says how it chooses.
 - `mycelium timings` says how long the carries, resumes and forks this
-  machine kept over the last day took (`--hours` for more), as one JSON
+  machine kept over the last day took, and each start and stop of a
+  machine its node asked (`--hours` for more), as one JSON
   line: for each act, how many there were and how many failed, the
   middle, the ninetieth and the worst of the whole and of each step, and
   the slowest step. PROTOCOL.md says what each line in its `timings`

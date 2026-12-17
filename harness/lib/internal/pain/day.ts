@@ -9,7 +9,10 @@
  * where the mark names the send that put it, and the minutes are from
  * the first call of the window that made it sore to that send: the
  * time the machine's sessions paid before any cell could be working
- * on it.
+ * on it. A pain the told session said was its own doing is counted
+ * apart, as neither put nor left: it was weighed by the one session
+ * that could, and there was no cause for a cell. A put outranks that
+ * word: a pain some session went on to put is counted as put alone.
  *
  * Known wrong: a pain's mark lasts a week and a later finding of the
  * same pain writes over it, so a day read more than a week on has lost
@@ -53,6 +56,9 @@ export interface FoundOfDay {
 	readonly to?: readonly string[];
 	/** Whole minutes from its first call to its put. */
 	readonly minutes?: number;
+	/** When its told session said it was its own doing, and why; none of a pain put. */
+	readonly ownAt?: string;
+	readonly why?: string;
 }
 
 /** A machine's pains for one UTC day. */
@@ -72,6 +78,8 @@ export interface PainDay {
 	readonly found: readonly FoundOfDay[];
 	/** How many of the found were put to the network. */
 	readonly put: number;
+	/** How many of the found a told session said were its own doing. */
+	readonly own: number;
 	/** The median minutes from first call to put, where any was put. */
 	readonly medianMinutes?: number;
 }
@@ -88,7 +96,7 @@ function median(numbers: readonly number[]): number | undefined {
 
 /** What a mark says became of its pain. */
 function foundOf(mark: Mark): FoundOfDay {
-	const put = mark.put;
+	const { put, own } = mark;
 	return {
 		sign: mark.sign,
 		tool: mark.tool,
@@ -104,6 +112,8 @@ function foundOf(mark: Mark): FoundOfDay {
 				Math.round((Date.parse(put.at) - Date.parse(mark.since)) / MINUTE_MS),
 			),
 		}),
+		...(put === undefined &&
+			own !== undefined && { ownAt: own.at, why: own.why }),
 	};
 }
 
@@ -168,6 +178,7 @@ export async function painDay(
 			.slice(0, KINDS_LISTED),
 		found,
 		put: minutes.length,
+		own: found.filter((one) => one.ownAt !== undefined).length,
 		...(middle !== undefined && { medianMinutes: middle }),
 	};
 }

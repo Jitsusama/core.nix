@@ -210,6 +210,19 @@ impl Owed {
         true
     }
 
+    /// When Joel was told the summary of the call `key`, which ended
+    /// at `ended`, waits for memory, where that's the last he was told
+    /// of it and he was told since: kept across runs, and let go once
+    /// it's summed up or given up on. A call that went on after,
+    /// rejoined, is another matter; its wait isn't told anew (`waits`),
+    /// so it has no such time again.
+    pub fn told_it_waits(&self, key: &str, ended: u64) -> Option<u64> {
+        match self.told.get(key) {
+            Some((Told::Waits, at)) if *at >= ended => Some(*at),
+            _ => None,
+        }
+    }
+
     /// Lets go of what's kept of the call `key`, summed up at `now`.
     pub fn summed(&mut self, key: &str, now: u64) {
         if self.told.remove(key).is_some() {
@@ -549,6 +562,11 @@ mod tests {
         let book = book([call(calls.path(), "rejoined", NOW - 3 * MINUTE)]);
         let (mut next, look) = next_run(&file);
         assert_eq!(
+            next.told_it_waits("call:rejoined", 0),
+            None,
+            "a call given up on is read as told that it waits for memory"
+        );
+        assert_eq!(
             next.take_up(&book, look),
             ["call:rejoined"],
             "a call given up on, then rejoined with the daemon stopped during it, \
@@ -557,6 +575,11 @@ mod tests {
         assert!(
             next.waits("call:rejoined", look),
             "its wait for memory isn't told, for a mark made before it went on"
+        );
+        assert_eq!(
+            [look, look + 1].map(|ended| next.told_it_waits("call:rejoined", ended)),
+            [Some(look), None],
+            "when Joel was told a call waits isn't kept, or is for a call that went on after"
         );
     }
 
@@ -567,9 +590,15 @@ mod tests {
         let file = state.path().join("summaries.json");
         let book = book([call(calls.path(), "e1", NOW - DAY)]);
         let mut owed = Owed::read(Some(file.clone()), 0);
+        assert_eq!(owed.told_it_waits("call:e1", 0), None);
         assert!(owed.waits("call:e1", NOW), "the first wait isn't told");
         assert!(!owed.waits("call:e1", NOW), "a wait is told at every look");
         let (mut next, look) = next_run(&file);
+        assert_eq!(
+            next.told_it_waits("call:e1", NOW - DAY),
+            Some(NOW),
+            "when Joel was told a call waits isn't kept across runs, or moved with the run"
+        );
         assert_eq!(
             next.take_up(&book, look),
             ["call:e1"],
@@ -580,6 +609,7 @@ mod tests {
             "a wait told before the daemon restarted is told again after"
         );
         next.summed("call:e1", look);
+        assert_eq!(next.told_it_waits("call:e1", 0), None);
         assert_eq!(
             std::fs::read_to_string(&file).unwrap(),
             "{}",

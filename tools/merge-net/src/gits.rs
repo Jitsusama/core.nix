@@ -41,10 +41,15 @@
 //! config and hooks can't hold a name not yet there. One a session's
 //! command planted in the net's checkout would have the net's next
 //! fetch read that folder's config and run its hooks as the account,
-//! outside any fence. So each git the net sends to its checkout, and
-//! each program it starts there or in a tree cut from it, is told
-//! the checkout's own git folder in `GIT_COMMON_DIR`, which outranks
-//! the file.
+//! outside any fence. So each git the net sends to its checkout
+//! ([`kept`]), and each program it starts there or in a tree cut from
+//! it whose git heeds the name ([`beside`]), is told the checkout's
+//! own git folder in `GIT_COMMON_DIR`, which outranks the file.
+//! changed-checks heeds it in every git it starts. nix-offload heeds
+//! it in the gits that find a comparison's base, what the tree
+//! changes from it and main's quarantine list, and takes it off the
+//! gits that read a tree to send it, so a run that only sends a tree,
+//! as an evaluation's `--run` is, is told nothing.
 //!
 //! Two gits are started elsewhere, and neither reads a diff:
 //! crate-reach's search for manifests and the build script's hash.
@@ -76,22 +81,46 @@ pub fn git() -> Command {
 pub const COMMON: &str = "GIT_COMMON_DIR";
 
 /// The git folder of `clone`, a checkout this program made by cloning,
-/// named from the root: git reads a name that isn't as one from the
-/// folder it is sent to.
-pub fn own(clone: &Path) -> PathBuf {
+/// named from the root, or why it can't be: git reads a name that
+/// isn't as one from the folder it is sent to, where it would name a
+/// folder inside the tree, which a commit can make.
+pub fn own(clone: &Path) -> Result<PathBuf, String> {
+    named(clone, |own| std::path::absolute(own))
+}
+
+/// [`own`], its name made whole by `absolute`.
+fn named(
+    clone: &Path,
+    absolute: impl FnOnce(&Path) -> std::io::Result<PathBuf>,
+) -> Result<PathBuf, String> {
     let own = clone.join(".git");
-    std::path::absolute(&own).unwrap_or(own)
+    absolute(&own).map_err(|error| {
+        format!(
+            "{} can't be named from the root, so nothing is started on it: {error}",
+            own.display()
+        )
+    })
 }
 
 /// [`git`] sent to `clone`, a checkout this program keeps, with the
 /// checkout's own git folder named as the one its config, hooks, refs
 /// and objects are in, so a `commondir` file planted there sends it
-/// nowhere else. A tree cut from the checkout shares that folder, so
-/// what is started in one is told the same ([`COMMON`], [`own`]).
-pub fn kept(clone: &Path) -> Command {
+/// nowhere else; or why that folder can't be named.
+pub fn kept(clone: &Path) -> Result<Command, String> {
     let mut git = git();
-    git.env(COMMON, own(clone)).arg("-C").arg(clone);
-    git
+    git.env(COMMON, own(clone)?).arg("-C").arg(clone);
+    Ok(git)
+}
+
+/// `program`, to be started in `folder`, which is the checkout `clone`
+/// or a tree cut from it, told the checkout's own git folder as
+/// [`kept`] tells git: a tree cut from the checkout shares that folder,
+/// so the name is true in one. The one way a program whose git heeds
+/// the name is started in either.
+pub fn beside(program: &str, clone: &Path, folder: &Path) -> Result<Command, String> {
+    let mut started = Command::new(program);
+    started.env(COMMON, own(clone)?).current_dir(folder);
+    Ok(started)
 }
 
 /// The files git names for `asked`, which ends each with a NUL (`-z`),
@@ -339,6 +368,42 @@ mod tests {
             wrong.is_empty(),
             "a word that names HEAD in other letters passed, or one that doesn't was \
              refused: {wrong:?}"
+        );
+    }
+
+    #[test]
+    fn a_checkouts_git_folder_is_named_from_the_root_or_nothing_is_started_on_it() {
+        // A name that isn't from the root is read from the folder git is
+        // sent to, the checkout, where a commit can make the folder it names.
+        let whole = own(Path::new("state/core"));
+        let unnamed = named(Path::new("state/core"), |_| {
+            Err(std::io::Error::other("no folder to name it from"))
+        });
+        let started = [
+            kept(Path::new("state/core")).map(|_| ()),
+            beside("changed-checks", Path::new("state/core"), Path::new("cut")).map(|_| ()),
+        ];
+        assert!(
+            whole
+                .as_deref()
+                .is_ok_and(|own| own.is_absolute() && own.ends_with("state/core/.git")),
+            "a checkout named from the folder this runs in has its git folder named from \
+             there too: {whole:?}"
+        );
+        assert_eq!(
+            unnamed,
+            Err(
+                "state/core/.git can't be named from the root, so nothing is started on it: \
+                 no folder to name it from"
+                    .to_owned()
+            ),
+            "a git folder that can't be named from the root is named as it stands, which \
+             git reads from inside the checkout"
+        );
+        assert_eq!(
+            started,
+            [Ok(()), Ok(())],
+            "git or a program beside it isn't started on a checkout whose git folder is named"
         );
     }
 

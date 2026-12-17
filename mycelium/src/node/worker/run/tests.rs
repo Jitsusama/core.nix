@@ -24,7 +24,9 @@ use crate::store::memory::Memory;
 use crate::wire::Ran;
 
 mod act;
+mod at_commit;
 mod maker;
+mod stranger;
 mod through;
 
 /// How long a test waits on an answer before failing.

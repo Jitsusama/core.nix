@@ -3,6 +3,11 @@
 //! where it moved, every sense that takes it is told. A line of a unit
 //! that lay unsensed is the reading its new askers waited on, and is
 //! told to each of them whether it moved or not ([`super::unsensed`]).
+//! A unit that holds a name, a part spelt by whoever senses it, is
+//! kept only where a sense or a worker machine's ask is of that very
+//! unit, and told only to such a sense: a name may hold words, so the
+//! only one a cell is told is one it said, and neither a reader nor
+//! another cell says it one.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -85,12 +90,31 @@ impl Found {
 
 /// Whether some sense of `records` is of `unit` or of one above it,
 /// or some ask of `workers` or of `asking` is.
-pub(super) fn sensed(
+fn sensed(
     records: &BTreeMap<(String, String), Record>,
     (workers, asking): (&machines::Machines, &Asking),
     unit: &Unit,
 ) -> bool {
     records.values().any(|record| record.senses(unit)) || workers.sense(unit) || asking.senses(unit)
+}
+
+/// Whether `unit` is one something here senses, and so one to keep
+/// and one a receptor reads: one that holds a name, as `whole` says,
+/// where some sense of `records`, or some ask of `workers`, is of
+/// that very unit, since a sense or an ask of a unit above it never
+/// said that name; any other as [`sensed`] says.
+pub(super) fn wanted(
+    records: &BTreeMap<(String, String), Record>,
+    (workers, asking): (&machines::Machines, &Asking),
+    unit: &Unit,
+    whole: bool,
+) -> bool {
+    if whole {
+        let very = |asked: &Unit| asked == unit;
+        records.values().any(|record| record.names(unit)) || workers.units().any(very)
+    } else {
+        sensed(records, (workers, asking), unit)
+    }
 }
 
 /// Why a unit of the source `reads` reads isn't kept where the tray
@@ -114,11 +138,12 @@ fn no_room(
 
 /// Marks each of `records` that senses `unit`, whose last move a lane
 /// alone said, as moved by a saying that may wake its cell, the node's
-/// own word now saying what the lane said; whether any was.
-fn rouse_for(records: &mut BTreeMap<(String, String), Record>, unit: &Unit) -> bool {
+/// own word now saying what the lane said; whether any was. Of a unit
+/// that holds a name, `whole`, only a record of that very unit is.
+fn rouse_for(records: &mut BTreeMap<(String, String), Record>, unit: &Unit, whole: bool) -> bool {
     let mut roused = false;
     for record in records.values_mut() {
-        roused |= record.rouse_for(unit);
+        roused |= (!whole || record.names(unit)) && record.rouse_for(unit);
     }
     roused
 }
@@ -130,16 +155,20 @@ fn rouse_for(records: &mut BTreeMap<(String, String), Record>, unit: &Unit) -> b
 /// ([`Record::stood`]). The unit moved at the count the last of them
 /// took, and at the next where none took the move, which `seq` then
 /// is. Each is told by a saying that may wake its cell where it
-/// `wakes`. The address of each cell so told.
+/// `wakes`. Of a unit that holds a name, `whole`, only a record of
+/// that very unit is told. The address of each cell so told.
 fn told_each(
     records: &mut BTreeMap<(String, String), Record>,
     (unit, event, ends): (&Unit, &Event, bool),
-    lay: bool,
+    (lay, whole): (bool, bool),
     (at, seq): (&str, &mut u64),
     wakes: bool,
 ) -> BTreeSet<String> {
     let (untold, mut fed) = (*seq, BTreeSet::new());
     for record in records.values_mut() {
+        if whole && !record.names(unit) {
+            continue;
+        }
         let stood = lay && record.stood(unit, (&event.fields, ends), at, *seq + 1, wakes);
         if stood || record.take(event, ends, at, *seq + 1, wakes) {
             *seq += 1;
@@ -170,8 +199,11 @@ impl Tray {
     /// at `now` (milliseconds since the epoch): each of a unit some
     /// sense here is of, or some room asks of, is kept, and where it
     /// moved, every sense that takes it is told; one kept for a room
-    /// alone counts as moved and feeds no cell. A line that is none
-    /// of the source's is refused whole and the rest are still taken.
+    /// alone counts as moved and feeds no cell. A line of a unit that
+    /// holds a name is kept only where a sense or a worker machine's
+    /// ask is of that very unit, and told only to such a sense. A line
+    /// that is none of the source's is refused whole and the rest are
+    /// still taken.
     /// Each record it moves is marked as moved by a saying that may
     /// wake its cell where `by` is the node's own or the person's, as
     /// is each that a lane's move it finds again moved ([`rouse_for`]).
@@ -213,8 +245,7 @@ impl Tray {
         } = &mut *held;
         machines.let_go();
         let (mut room, mut full, mut why) = (reads.room(units.keys()), false, None);
-        let (mut roused, mut asked, from) = (false, false, *seq);
-        let wakes = by.wakes();
+        let (mut roused, mut asked, from, wakes) = (false, false, *seq, by.wakes());
         for line in lines {
             let said = match reads.line(line) {
                 Ok(said) => said,
@@ -223,7 +254,8 @@ impl Tray {
                     continue;
                 }
             };
-            if !sensed(records, (&*machines, &*asking), &said.unit) {
+            let whole = reads.named(&said.unit);
+            if !wanted(records, (&*machines, &*asking), &said.unit, whole) {
                 found.unwanted += 1;
                 continue;
             }
@@ -244,12 +276,12 @@ impl Tray {
                     *unrested = true;
                     if wakes && kept.lanes_alone {
                         kept.lanes_alone = false;
-                        roused |= rouse_for(records, &said.unit);
+                        roused |= rouse_for(records, &said.unit, whole);
                     }
                     // Where it lay unsensed this is the reading its
                     // new askers waited on.
                     let unit = (&said.unit, kept);
-                    let fed = unsensed::said_anew(records, unit, (&at, &mut *seq), wakes);
+                    let fed = unsensed::said_anew(records, unit, (&at, &mut *seq), (wakes, whole));
                     found.fed.extend(fed);
                 }
                 continue;
@@ -257,7 +289,8 @@ impl Tray {
             if was.is_none() && room == 0 && !full {
                 // Those neither a sense nor a room is of any longer go
                 // first, once a saying.
-                units.retain(|unit, _| sensed(records, (&*machines, &*asking), unit));
+                let others = (&*machines, &*asking);
+                units.retain(|unit, _| wanted(records, others, unit, reads.named(unit)));
                 (room, full) = (reads.room(units.keys()), true);
             }
             if was.is_none() && room == 0 {
@@ -275,7 +308,7 @@ impl Tray {
                 changed,
                 fields,
             };
-            let moved = (&said.unit, &event, ends);
+            let (moved, lay) = ((&said.unit, &event, ends), (lay, whole));
             found
                 .fed
                 .extend(told_each(records, moved, lay, (&at, &mut *seq), wakes));

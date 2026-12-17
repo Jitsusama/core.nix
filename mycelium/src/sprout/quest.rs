@@ -6,7 +6,10 @@
 //! names it; and the id a sprout names for its session's quest to
 //! be made under, how it is held and where it goes.
 
-use super::{RefusedAt, SEED_VARIABLE, Seed, Sprouted, origin_cell, said_back};
+use super::{
+    RefusedAt, SEED_VARIABLE, Seed, Sprouted, origin_cell, said_back, seed_hash, sprout_id,
+    start_as,
+};
 use crate::flow::{Code, Refusal};
 use crate::wire::Sprout;
 
@@ -193,6 +196,33 @@ impl Sprouted {
         {
             out.reasons.push(goes_with_its_seed(id));
         }
+    }
+
+    /// The command of a lane a worker's session sprouts by `words`
+    /// that names the id its quest is made `under`, and what its seed
+    /// leaves out, each with why. A worker socket proves the cell
+    /// that `asks`, so the command is the one a sprout at the node's
+    /// own socket naming that cell as its asker starts
+    /// ([`start_as`]): behind its guard, told first what a cell's
+    /// lane is, its seed naming that cell as the one it came from
+    /// where the sprout names no other (`from`), told `note` after
+    /// its first words and in its seed where there is one, and the
+    /// id laid in that seed ([`Self::made_under`]). No command where
+    /// the seed is left out, for words past what one holds or for
+    /// what it was told after: the id went with it, so the lane is
+    /// one naming no id, which hands its session no seed.
+    pub(crate) fn lane_made_under(
+        (asks, from): (&str, Option<&str>),
+        words: &str,
+        note: Option<&str>,
+        under: &str,
+    ) -> (Option<Vec<String>>, Vec<String>) {
+        let seed = Seed::Words(words.to_owned());
+        let said = (from, note, None);
+        let mut lane = start_as(Some(asks), None, None, &seed, said, &sprout_id());
+        lane.made_under(under);
+        let seeded = seed_hash(&lane.start.command).is_some();
+        (seeded.then_some(lane.start.command), lane.left_out.reasons)
     }
 }
 

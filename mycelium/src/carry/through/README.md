@@ -2,6 +2,9 @@
 
 What `../through.rs` keeps apart from itself for its length:
 
+- `looks.rs`: how long the hands sleep between two looks at what a
+  wait is for: little before a wait's first look and twice as long
+  before each after it, up to the steady pace.
 - `may_be_given.rs`: whether a worker may be given a session on a
   quest for a carry asked from here, or why none is.
 - `pi_carry_said.rs`: why `pi-carry` failed, as a carry says it: what

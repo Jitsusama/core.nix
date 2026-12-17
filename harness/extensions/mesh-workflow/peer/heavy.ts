@@ -153,6 +153,7 @@ export function watchHeavyWork(m: MeshState) {
 	m.pi.on("tool_execution_end", async (event) => {
 		heavyCalls.closed(event.toolCallId);
 		callNotes.closed(event.toolCallId);
+		m.stuck.callEnded();
 	});
 	if (m.pi.events) {
 		onJobFinished(m.pi.events, ({ toolCallId }) => {

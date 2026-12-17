@@ -33,8 +33,10 @@ area, each a module of its `tests` that shares its helpers:
   sprout's command by; that a command a letter off a guard, or
   behind none, is no sprout's, as is one whose words after a guard
   differ; that a shell says each guard's words as they are written;
-  and that a sprout's command stands behind the guard that says
-  either cause and is known behind an older build's as well.
+  that a sprout's command stands behind the guard that says
+  either cause and is known behind an older build's as well; and
+  that the word saying a sprout chose its session's realm is a
+  sprout's own only last before pi, once, with its one value.
 - `tolerated.rs`: a sprout that says what it tolerates. The start
   it hands on tolerates each key it said and needs no more than the
   machine it named, its keys go on the wire, and one that says none

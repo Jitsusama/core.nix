@@ -37,7 +37,10 @@
 //! what a look read of a file is kept only where no look numbered
 //! after it has kept that file: what moves after a look took its
 //! names is named for the next, so the later look's word is never
-//! the older.
+//! the older. The names a look took are told to no look after it and
+//! stand unkept until it ends, so a look by name that begins beside
+//! it looks at those files too, and never answers the folder as it
+//! stood before a write of the store's own.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -77,6 +80,9 @@ struct Held {
     /// The number of the last look that kept each file, for as long
     /// as another look is under way beside it.
     newer: BTreeMap<String, u64>,
+    /// The files each look by name under way took as named, by its
+    /// number, until it keeps what it read of them.
+    taken: BTreeMap<u64, BTreeSet<String>>,
     /// How many files a minute's listing found moved that nothing
     /// named.
     unnamed: u64,
@@ -93,7 +99,8 @@ struct Look {
     /// Whether it lists the folder whole, and then whether only for
     /// the minute since the last listing.
     whole: Option<bool>,
-    /// The files named as moved since the look before took them.
+    /// The files named as moved since the look before took them, and
+    /// for a look by name those the looks under way beside it took.
     named: BTreeSet<String>,
 }
 
@@ -262,15 +269,18 @@ impl Folders {
     /// Begins a look at `now` at the presence folder, which a watch
     /// hears or doesn't (`heard`): numbered, taking the files named
     /// since the last, and listing the folder whole only where the
-    /// module's note says. A whole listing counts the files the last
-    /// minute's listing found unnamed that nothing has named since.
+    /// module's note says. A look by name takes up the names each
+    /// look under way took and has yet to keep, and leaves its own to
+    /// be taken up so until it keeps what it read. A whole listing
+    /// counts the files the last minute's listing found unnamed that
+    /// nothing has named since.
     fn look_begins(&self, now: Instant, heard: bool) -> Look {
         let mut held = self.looks.held();
         held.begun += 1;
         held.under_way += 1;
         let told = self.reading.took();
         let first = told.is_none();
-        let (named, anything) = told.unwrap_or_default();
+        let (mut named, anything) = told.unwrap_or_default();
         let since = |(at, _): (Instant, bool)| now.saturating_duration_since(at);
         let due = held
             .listed
@@ -290,6 +300,18 @@ impl Folders {
             }
         }
         let (at, count) = (held.begun, held.unnamed);
+        // A listing looks at every file, and has every look beside it
+        // list, so only a look by name leaves its names or takes up
+        // another's.
+        if whole.is_none() {
+            let own = named.clone();
+            for taken in held.taken.values() {
+                named.extend(taken.iter().cloned());
+            }
+            if !own.is_empty() {
+                held.taken.insert(at, own);
+            }
+        }
         drop(held);
         if let Some((more, first)) = found {
             said!(
@@ -446,6 +468,7 @@ impl Folders {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let beside = held.under_way > 1;
         held.whole_under_way -= usize::from(look.whole.is_some());
+        held.taken.remove(&look.at);
         // Where a whole listing numbered after this look was kept, it
         // read every file after this look took its names.
         let covered = held.whole_at > look.at;

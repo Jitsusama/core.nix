@@ -149,6 +149,30 @@ describe("gatewayKey", () => {
 			expect(await key.current()).toBe("key-2");
 		});
 
+		// A request still out on the key before is refused late: the
+		// gateway turned away a key the host no longer holds, which
+		// says nothing of the one resolved since.
+		it("passes over a refusal of a key it no longer holds", async () => {
+			await stamp("2026-11-10T07:00:00-05:00");
+			const key = renewing();
+			const older = await key.current();
+			key.refused(older);
+			expect(await key.current()).toBe("key-2");
+
+			key.refused(older);
+			expect(
+				await key.current(),
+				"the key held was resolved again for a refusal of the one before it",
+			).toBe("key-2");
+			expect(issued).toEqual(["key-1", "key-2"]);
+
+			key.refused("key-2");
+			expect(
+				await key.current(),
+				"a refusal of the key held resolves again, named or not",
+			).toBe("key-3");
+		});
+
 		// A refusal that lands while a resolve runs is of the key held
 		// before it: the key that run brings is held for no later
 		// request, though its far-off stamp would hold it.
