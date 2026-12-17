@@ -8,6 +8,7 @@
 mod began;
 mod proxy;
 mod record;
+mod starting;
 mod twice;
 
 use std::fs;
@@ -29,7 +30,7 @@ use tokio::signal::unix::{Signal, SignalKind, signal};
 use tokio::sync::{broadcast, mpsc, watch};
 use tokio::task::JoinSet;
 
-use super::environment::{Environment, keeping_path};
+use super::environment::Environment;
 use super::journal::{Ended, How, Journal, TooOften};
 use super::modes::Modes;
 use super::named::{seat, standing};
@@ -38,14 +39,15 @@ use super::steering::{Heard, Steers, Watching};
 use super::title::Title;
 use super::went::starting_line_went;
 use super::{
-    GONE_SAID, Gone, Held, PARKED_SAID, REACHED_SAID, Said, Size, again, ending, fenced, gone,
-    next, parked, reached, resume, socket, steers, turn, wake,
+    Gone, Held, Said, Size, again, ending, fenced, gone, next, parked, reached, resume, socket,
+    steers, turn, wake,
 };
 use crate::node;
 use crate::timings::{self, Act, Log, Took, millis};
 use proxy::agents_proxy;
 pub use proxy::agents_proxy_here;
 use record::{Joined, Record, Sat};
+use starting::{not_started, starting};
 use twice::{keeps, keeps_twice};
 
 /// How many pieces of output a joined terminal may fall behind by before
@@ -497,94 +499,6 @@ impl Drop for Files {
     fn drop(&mut self) {
         self.take_away();
     }
-}
-
-/// Why a program that was to start in `folder` didn't, by the system's
-/// `error`: where it is the folder that can't be entered, as a worker
-/// login's home can't by the account its node holds as, said as that,
-/// with the folder and how a start names another, since the system's
-/// own words name neither. The folder is its asker's word, so it is
-/// said escaped and within quotes, in one line that ends in these
-/// words, and whoever reads it may stand on another machine or be
-/// starting a parked program again. Only a failure of the kind the
-/// folder itself gives is laid to it; any other is said as it was.
-fn not_started(folder: &Path, error: io::Error) -> io::Error {
-    // A folder is entered where what it holds can be looked up in it.
-    let Err(entering) = fs::metadata(folder.join(".")) else {
-        return error;
-    };
-    if entering.kind() != error.kind() {
-        return error;
-    }
-    let folder = folder.display().to_string();
-    io::Error::new(
-        entering.kind(),
-        format!(
-            "it starts in \"{}\", which the account holding it can't enter ({entering}); \
-             a start names another folder with --folder",
-            folder.escape_debug()
-        ),
-    )
-}
-
-/// How `command` starts, as `holding` says, told its wake, next-command
-/// and steers files, and whether nobody is sure to watch it, by what
-/// `woke` it if anything did.
-fn starting(
-    holding: &Holding<'_>,
-    command: &[String],
-    files: &Files,
-    woke: Option<Woke>,
-) -> io::Result<tokio::process::Command> {
-    // Only the node gives a start words to run through, and its words
-    // end in the person's login shell: a terminal's hold has none.
-    let by_the_node = !holding.through.is_empty();
-    let unwatched = began::said(by_the_node, woke, turn::resumed(command).is_some());
-    let words: Vec<&String> = holding.through.iter().chain(command).collect();
-    let Some((program, arguments)) = words.split_first() else {
-        return Err(io::Error::other("there is nothing to start"));
-    };
-    // The person's environment goes first, so what the holder says and
-    // takes away below is its own whatever that environment holds.
-    let person = holding.environment.now();
-    let proxy = agents_proxy(&person, std::env::var("XDG_RUNTIME_DIR").ok().as_deref());
-    let mut command = tokio::process::Command::new(program);
-    // A holder standing in its folder already, as one told to start
-    // exactly where the node judged does, lets its program begin where it
-    // stands, never finding the folder again by a name that may lead
-    // elsewhere by then.
-    if std::env::current_dir().ok().as_deref() != Some(holding.folder) {
-        command.current_dir(holding.folder);
-    }
-    command
-        .args(arguments)
-        .envs(keeping_path(person, std::env::var("PATH").ok().as_deref()))
-        .env("MYCELIUM_REALM", holding.realm)
-        .env(super::HELD_SAID, holding.id)
-        .env(super::WAKE_SAID, &files.waking)
-        .env(super::AGAIN_SAID, &files.naming)
-        .env("MYCELIUM_STEERS", &files.steering)
-        .env(GONE_SAID, &files.gone)
-        .env(PARKED_SAID, &files.parked)
-        .env(REACHED_SAID, &files.reached);
-    // Only the mark its node wrote says a run of this hold began with
-    // no tree, never what the person's environment holds.
-    if files.stood.try_exists().unwrap_or(false) {
-        command.env(super::stood::STOOD_SAID, "1");
-    } else {
-        command.env_remove(super::stood::STOOD_SAID);
-    }
-    for variable in WINDOW_VARIABLES {
-        command.env_remove(variable);
-    }
-    let said = agents(proxy.as_deref(), by_the_node);
-    for (variable, value) in said.into_iter().chain([unwatched]) {
-        match value {
-            Some(value) => command.env(variable, value),
-            None => command.env_remove(variable),
-        };
-    }
-    Ok(command)
 }
 
 /// Starts `command` with the terminal's child end `end` as its input,
