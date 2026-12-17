@@ -171,6 +171,7 @@ impl Shared {
             if let Some(every) = watch.every {
                 let keys = records.iter().filter_map(|record| record["key"].as_str());
                 let arrived = keys.clone().any(|key| before(key).is_none());
+                let held_nothing = watch.moved.is_empty();
                 watch
                     .moved
                     .extend(keys.chain(went.iter().copied()).map(str::to_owned));
@@ -189,8 +190,12 @@ impl Shared {
                     && let Some(line) = watch.held_back(now)
                 {
                     lines.push(line);
-                } else if !watch.moved.is_empty() && watch.due.is_none() {
-                    watch.due = Some(Instant::now() + every);
+                } else if !watch.moved.is_empty() && (watch.due.is_none() || held_nothing) {
+                    // A hold begun for a making owed stands (demand.rs's
+                    // `told_in`): what that making moved is told when
+                    // the hold said, or at once where that has passed,
+                    // which the pace is woken to find.
+                    watch.due.get_or_insert(Instant::now() + every);
                     pacing = true;
                 }
             } else if !records.is_empty() || !went.is_empty() {

@@ -1,7 +1,8 @@
 /**
  * The fence's nest (lib/internal/fence/fence-nest.ts): which programs it
- * runs outside Landlock, how pi-fence is asked for it, and how a strict
- * run lays it only where the machine's grants ask. Real runs through it
+ * runs outside Landlock, as the machine's config names them, how
+ * pi-fence is asked for it, and how a strict run lays it only where
+ * the machine's grants ask. Real runs through it
  * are tests/scripts/pi-fence-nest.test.ts's.
  */
 
@@ -21,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { NEVER_THROUGH } from "../../../../lib/internal/fence/fence.ts";
 import {
 	layNest,
+	machineNestPrograms,
 	NEST_HIDES,
 	NEST_SOCKET_VARIABLE,
 	nestAsked,
@@ -33,6 +35,9 @@ import {
 	ROOM_NIX_DOOR,
 } from "../../../../lib/internal/fence/fence-nix-door.ts";
 import { fenceRunText } from "../../../../lib/internal/fence/fence-run.ts";
+import { NEST_TOLD_BEFORE } from "../../../../lib/internal/fence/nest-told-before.ts";
+import { packageConfigPath } from "../../../../lib/internal/paths.ts";
+import { nestProgramWord } from "../../../../lib/internal/workplace/nest-programs.ts";
 
 /**
  * Bubblewrap's words in a fence's text: from the file it reads them
@@ -56,6 +61,56 @@ const laid = (nest: boolean) => ({
 	grants: () => ({ read: [], write: [], ...(nest ? { nest } : {}) }),
 });
 
+/** The programs a machine's config names in these cases. */
+const PROGRAMS = [{ bin: "skiff" }, { bin: "run", numbered: "ternPart" }];
+
+/** Writes the config of the machine whose home is `home`, its workplace section holding `keys`. */
+function tellConfig(home: string, keys: Record<string, unknown>): void {
+	const path = packageConfigPath({}, home);
+	mkdirSync(join(path, ".."), { recursive: true });
+	writeFileSync(
+		path,
+		JSON.stringify({ version: 1, sections: { workplace: keys } }),
+	);
+}
+
+describe("the programs a machine's nest runs", () => {
+	let home: string;
+
+	beforeAll(() => {
+		home = realpathSync(mkdtempSync(join(tmpdir(), "nest-home-")));
+	});
+
+	afterAll(() => {
+		rmSync(home, { recursive: true, force: true });
+	});
+
+	it("are those its config names, and no other", () => {
+		tellConfig(home, { nestPrograms: PROGRAMS });
+		expect(machineNestPrograms(home)).toEqual(PROGRAMS);
+		tellConfig(home, { nestPrograms: [] });
+		expect(machineNestPrograms(home)).toEqual([]);
+	});
+
+	// A machine made before the key keeps its config and takes each new
+	// harness, so a silent config runs what the nest ran until then.
+	it("are what the nest ran before, where its config is silent", () => {
+		tellConfig(home, { changeHost: "tideline" });
+		expect(machineNestPrograms(home)).toEqual(NEST_TOLD_BEFORE);
+		rmSync(packageConfigPath({}, home));
+		expect(machineNestPrograms(home)).toEqual(NEST_TOLD_BEFORE);
+	});
+
+	it("are none where its config tried to name them and can't be read", () => {
+		tellConfig(home, { nestPrograms: [{ bin: "bin/skiff" }] });
+		expect(machineNestPrograms(home)).toEqual([]);
+		tellConfig(home, { nestProgram: PROGRAMS });
+		expect(machineNestPrograms(home)).toEqual([]);
+		writeFileSync(packageConfigPath({}, home), "{ not json");
+		expect(machineNestPrograms(home)).toEqual([]);
+	});
+});
+
 describe("the programs the nest runs", () => {
 	let store: string;
 	let outside: string;
@@ -65,18 +120,20 @@ describe("the programs the nest runs", () => {
 		store = join(base, "store");
 		outside = join(base, "outside");
 		for (const program of [
-			`${HASH}-tec-1.2/bin/tec`,
-			`${HASH}-world-testPartition3/bin/run`,
-			`${HASH}-tec-1.2/bin/other`,
-			`${HASH}-world-checks/bin/run`,
+			`${HASH}-skiff-1.2/bin/skiff`,
+			`${HASH}-shoal-ternPart3/bin/run`,
+			`${HASH}-skiff-1.2/bin/other`,
+			`${HASH}-shoal-checks/bin/run`,
 		]) {
 			mkdirSync(join(store, program, ".."), { recursive: true });
 			writeFileSync(join(store, program), "#!/bin/sh\n", { mode: 0o755 });
 		}
 		mkdirSync(join(outside, "bin"), { recursive: true });
-		writeFileSync(join(outside, "bin", "tec"), "#!/bin/sh\n", { mode: 0o755 });
+		writeFileSync(join(outside, "bin", "skiff"), "#!/bin/sh\n", {
+			mode: 0o755,
+		});
 		symlinkSync(
-			join(store, `${HASH}-tec-1.2/bin/tec`),
+			join(store, `${HASH}-skiff-1.2/bin/skiff`),
 			join(outside, "linked"),
 		);
 	});
@@ -85,43 +142,61 @@ describe("the programs the nest runs", () => {
 		rmSync(join(store, ".."), { recursive: true, force: true });
 	});
 
-	it("runs tec and a test partition's runner as the store has them", () => {
+	it("runs each program the machine names as the store has it", () => {
 		for (const program of [
-			`${HASH}-tec-1.2/bin/tec`,
-			`${HASH}-world-testPartition3/bin/run`,
+			`${HASH}-skiff-1.2/bin/skiff`,
+			`${HASH}-shoal-ternPart3/bin/run`,
 		]) {
-			expect(nestedProgram(join(store, program), store)).toEqual({
+			expect(nestedProgram(join(store, program), PROGRAMS, store)).toEqual({
 				program: join(store, program),
 			});
 		}
 	});
 
-	it("runs a link to tec as the store's tec it leads to", () => {
-		expect(nestedProgram(join(outside, "linked"), store)).toEqual({
-			program: join(store, `${HASH}-tec-1.2/bin/tec`),
+	it("runs a link to a named program as the store's own it leads to", () => {
+		expect(nestedProgram(join(outside, "linked"), PROGRAMS, store)).toEqual({
+			program: join(store, `${HASH}-skiff-1.2/bin/skiff`),
 		});
 	});
 
-	it("refuses a tec outside the store, which runs only under Landlock", () => {
-		const judged = nestedProgram(join(outside, "bin", "tec"), store);
+	it("refuses one of a named program's name outside the store, which runs only under Landlock", () => {
+		const judged = nestedProgram(
+			join(outside, "bin", "skiff"),
+			PROGRAMS,
+			store,
+		);
 		expect(judged).toHaveProperty("refused");
 		expect(JSON.stringify(judged)).toContain("as Nix built them");
+		expect(JSON.stringify(judged)).toContain(
+			"only skiff or the run of a store path named ternPart and a number",
+		);
 	});
 
-	it("refuses the store's other programs, a runner that is no partition's among them", () => {
+	it("refuses the store's other programs, a runner whose path isn't numbered among them", () => {
 		for (const program of [
-			`${HASH}-tec-1.2/bin/other`,
-			`${HASH}-world-checks/bin/run`,
+			`${HASH}-skiff-1.2/bin/other`,
+			`${HASH}-shoal-checks/bin/run`,
 		]) {
 			expect(
-				nestedProgram(join(store, program), store),
+				nestedProgram(join(store, program), PROGRAMS, store),
 				program,
 			).toHaveProperty("refused");
 		}
 	});
 
+	it("refuses every program where the machine names none, saying so", () => {
+		const judged = nestedProgram(
+			join(store, `${HASH}-skiff-1.2/bin/skiff`),
+			[],
+			store,
+		);
+		expect(JSON.stringify(judged)).toContain(
+			"the nest runs no program, since this machine's config names it none",
+		);
+	});
+
 	it("refuses a program that isn't there", () => {
-		expect(nestedProgram(join(store, "missing"), store)).toEqual({
+		expect(nestedProgram(join(store, "missing"), PROGRAMS, store)).toEqual({
 			refused: `${join(store, "missing")} isn't there`,
 		});
 	});
@@ -129,8 +204,26 @@ describe("the programs the nest runs", () => {
 
 describe("asking pi-fence for the nest", () => {
 	it("takes the program after nest's --", () => {
-		expect(nestAsked(["nest", "--", "tec", "test", "--", "x"])).toEqual({
-			nest: ["tec", "test", "--", "x"],
+		expect(nestAsked(["nest", "--", "skiff", "test", "--", "x"])).toEqual({
+			nest: ["skiff", "test", "--", "x"],
+		});
+	});
+
+	it("takes the runner's programs, each a --runs, in the order given", () => {
+		expect(
+			nestAsked([
+				"nest-serve",
+				"--socket",
+				"/run/s",
+				"--runs",
+				"skiff",
+				"--runs",
+				"run@ternPart",
+				"--",
+				"bash",
+			]),
+		).toEqual({
+			serve: { socket: "/run/s", programs: PROGRAMS, words: ["bash"] },
 		});
 	});
 
@@ -154,6 +247,7 @@ describe("asking pi-fence for the nest", () => {
 				socket: "/run/s",
 				journalFd: 4,
 				store: "/st",
+				programs: [],
 				words: ["bash", "-c", "x"],
 			},
 		});
@@ -162,7 +256,15 @@ describe("asking pi-fence for the nest", () => {
 	it("says what is wrong with asking it wrongly", () => {
 		for (const [args, said] of [
 			[["nest"], "no program follows --"],
-			[["nest", "--x", "--", "tec"], "nest takes no option"],
+			[["nest", "--x", "--", "skiff"], "nest takes no option"],
+			[
+				["nest-serve", "--socket", "/s", "--runs", "bin/skiff", "--", "b"],
+				"--runs names no program",
+			],
+			[
+				["nest-serve", "--socket", "/s", "--runs", "--", "b"],
+				"--runs names no program",
+			],
 			[["nest-serve", "--", "bash"], "--socket is missing"],
 			[
 				["nest-serve", "--socket", "/s", "--journal-fd", "x", "--", "b"],
@@ -231,6 +333,24 @@ describe("a strict run laying the nest", () => {
 			runner,
 		);
 		expect(made.text.endsWith(` 4>>'${journal}' )`), made.text).toBe(true);
+	});
+
+	it("hands its runner the programs the home's config names, and none where it can't be read", () => {
+		const runs = () => {
+			const made = strict(true);
+			if (!("text" in made)) throw new Error(JSON.stringify(made));
+			// The runner's words sit quoted inside the fence's own text.
+			const unquoted = made.text.replaceAll(/[\\']/g, "");
+			return [...unquoted.matchAll(/--runs (\S+)/g)].map(([, word]) => word);
+		};
+		expect(runs(), "a silent config").toEqual(
+			NEST_TOLD_BEFORE.map(nestProgramWord),
+		);
+		tellConfig(home, { nestPrograms: PROGRAMS });
+		expect(runs(), "a config naming two").toEqual(["skiff", "run@ternPart"]);
+		tellConfig(home, { nestPrograms: "skiff" });
+		expect(runs(), "a config unread").toEqual([]);
+		rmSync(packageConfigPath({}, home));
 	});
 
 	it("starts bubblewrap, and so the runner, with only the variables the command may keep", () => {

@@ -91,6 +91,32 @@ a module of `tests.rs` that shares its helpers:
   for none, while the word beside it that the source leaves out is
   told. Not held here: which links hand a fence, which is the
   link's to say.
+- `fresh_lapsed.rs`: a sense taken of a change held for a worker
+  machine alone, once that machine's ask lapsed, is told nothing
+  read for that ask, and how the change stands once a receptor
+  says it again, on the helpers of `machines.rs`.
+- `fresh_machine.rs`: the finding of 16 December 2026. A worker
+  machine that comes to ask of a change nothing here sensed since
+  a receptor last said it is told nothing an earlier asker's
+  reading held, and the head read for its ask once a receptor has
+  read it, on the helpers of `machines.rs`.
+- `fresh_machine_same.rs`: such a worker machine, where the change
+  holds what it held, is told it once a receptor says it again,
+  asking on after the count it was answered, and once.
+- `fresh_rested.rs`: under a node that started again, a sense that
+  was told nothing of a change that rested is told nothing of it
+  until a receptor says it, while the record that rested is taken
+  up as it stood and told then only what moved, on the helpers of
+  `again.rs`.
+- `fresh_same.rs`: a sense newly taken of a change nothing sensed
+  since a receptor last said it, where the change holds what it
+  held, is told how it stands as the receptor's next line says it
+  again, with nothing marked as changed and by a saying that may
+  wake its cell; said once more, it is a word to nobody.
+- `fresh_taken.rs`: a sense newly taken of a change nothing sensed
+  since a receptor last said it is told no head an earlier asker's
+  reading held, and the head a receptor next reads, as of that
+  reading and as no change.
 - `held.rs`: a room's ask as the node's socket serves it, on the
   helpers of `machines.rs`. One of what hasn't moved is held, and what
   it asks of kept for the room past five minutes while it is, until
@@ -174,6 +200,11 @@ a module of `tests.rs` that shares its helpers:
   together each take their own, a unit two records take moves at
   the count of the last, a move no record took wakes no wait, and
   counts that rest as no map of whole numbers are counts of none.
+- `rest_paced.rs`: how often the tray is put to rest, on the
+  helpers of `again.rs`. A tray said into again within a minute of
+  its last rest holds the move back, yet to rest, and rests it at
+  the first asking past the minute. One only said the same again is
+  left unwritten until it moves or an hour has passed.
 - `taken.rs`: that a line a room is told is one its source's reader
   may say, on the helpers of `machines.rs`. An open change going on is
   told with its state. A change its reader ended while it was held

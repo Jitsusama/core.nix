@@ -491,7 +491,7 @@ describe("the standing rules for the loaded quest", () => {
 				carried.indexOf("Canadian spelling."),
 			);
 			expect(carried.indexOf("as old as that carry")).toBeLessThan(
-				carried.indexOf(`This quest, ${ROUTER}, sets these`),
+				carried.indexOf(`This hypha, ${ROUTER}, sets these`),
 			);
 		});
 

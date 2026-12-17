@@ -16,10 +16,13 @@ let
     fileset = lib.fileset.unions [
       ./new
       ./trial_ask.py
+      ./trial_best.py
       ./trial_folder.py
       ./trial_makes.py
       ./trial_panel.py
+      ./trial_person.py
       ./trial_prose.py
+      ./trial_publish.py
       ./trial_queue.py
       ./trial_records.py
       ./trial_report.py

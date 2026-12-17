@@ -578,7 +578,7 @@ export async function elseStoodIn(
 		const all = [...found.stands.values()];
 		const hows = new Set(all.map((one) => one.how));
 		return {
-			why: `this machine says something else stands within it, whoever's quest it is: ${someOf(all.map((one) => one.said))}.${whatFrees(hows)}`,
+			why: `this machine says something else stands within it, whoever's hypha it is: ${someOf(all.map((one) => one.said))}.${whatFrees(hows)}`,
 			live: hows.has("lives"),
 		};
 	}

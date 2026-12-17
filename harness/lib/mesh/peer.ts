@@ -89,6 +89,7 @@ import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
 import { type Outgrown, outgrownToSay } from "./presence-outgrown.ts";
 import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
+import { realmChosenKept } from "./presence-realm.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
@@ -154,6 +155,12 @@ export interface Peer {
 	 * the log it rolled over from.
 	 */
 	readonly driven: boolean;
+	/**
+	 * When its person last wrote in it, as its presence says it; none
+	 * while no time is known. Its own word, where a store read back may
+	 * lag what it said or hold no file of it.
+	 */
+	readonly spokenAt: string | undefined;
 	/** Whether it is its person's own window (own-window.ts). */
 	readonly ownWindow: boolean;
 	/** What it says of its window's focus; nothing while that is unknown. */
@@ -451,6 +458,11 @@ export interface Surroundings {
 	readonly history?: LandingKeeper;
 	/** How its commands are fenced, when the harness says. */
 	readonly fence?: FenceKind;
+	/**
+	 * The word the starter of this run left that it chose the session's
+	 * realm, as the start took it from its environment (presence-realm.ts).
+	 */
+	readonly realmChosenBy?: string;
 	/** The failed-carry steps its harness believes, when it says. */
 	readonly carryFailedSteps?: readonly string[];
 	/** What its harness leases, when it says (see Presence's `leases`). */
@@ -658,6 +670,9 @@ export function localPeer(at: Surroundings): Peer {
 	let parked = false;
 	// When its run began, read once: the same at every write after.
 	const began = beganKept(before, at, now());
+	// Who chose its realm: what this start took, or what the session's
+	// own presence here last said, read once as the peer is made.
+	const realmChosenBy = realmChosenKept(before, at);
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
 	// Whether the end it is making was chosen, once it has said so.
@@ -804,7 +819,7 @@ export function localPeer(at: Surroundings): Peer {
 		} = want;
 		return {
 			...standing,
-			said: `kept home with ${keptQuest ?? "its quest"}`,
+			said: `kept home with ${keptQuest ?? "its hypha"}`,
 		};
 	};
 	/** Whether the step it is on was said on a quest kept home. */
@@ -936,6 +951,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(paused && pausedBy !== undefined ? { pausedBy } : {}),
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
 			began,
+			...(realmChosenBy ? { realmChosenBy } : {}),
 			...(ended ? { ended } : {}),
 			...(endChosen ? { endChosen: true as const } : {}),
 			...(busy && since ? { since } : {}),
@@ -1257,6 +1273,9 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		get driven() {
 			return spoke.driven;
+		},
+		get spokenAt() {
+			return spoke.spoken_at;
 		},
 		get ownWindow() {
 			return ownWindow;

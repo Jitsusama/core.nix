@@ -73,6 +73,7 @@ import {
 } from "./sweep-call.ts";
 import { holdsAsked } from "./sweep-holds.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
+import { saySweepPain } from "./sweep-pain.ts";
 import { logSetAsideTaken, setAsideCounted } from "./sweep-set-aside.ts";
 import { tellOrKeep, tellWaiting } from "./sweep-untold.ts";
 import { tendLeftFolders } from "./tree-taken.ts";
@@ -602,6 +603,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	}
 	// Last, in a line of its own, so a long take holds nothing above.
 	if (swept !== undefined && whole) await logSetAsideTaken(asks, logSweep);
+	// Said into the machine's count where the run was a pain (sweep-pain.ts).
+	await saySweepPain(end, swept);
 	return end;
 }
 

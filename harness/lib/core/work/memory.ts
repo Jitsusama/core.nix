@@ -63,6 +63,7 @@ import {
 	systemFacts,
 } from "../process/index.ts";
 import { hosted, sessionOwner } from "../session/index.ts";
+import { type CutSaid, cutNow, treeStanding } from "./being-cut.ts";
 import type { HeldTree, TreeProvider } from "./broker.ts";
 import type { GoingMark } from "./going.ts";
 import { holdersBeside, named, rowOf, sameOwner } from "./holders.ts";
@@ -99,17 +100,30 @@ export interface TreeMemory {
 	 * answers what is written, and nothing writes none. It is asked
 	 * only where a record is written, so never of a tree only named
 	 * whose record is left as it is.
+	 *
+	 * Whether the record says the tree is being cut is the held key's
+	 * own record's too, as read under the lock, and none where no such
+	 * record stands. `how.cut` changes it: a mark as a cut begins, and
+	 * `whole` once the tree's provider has answered for it.
 	 */
 	rememberHeldByUs(
 		held: HeldTree,
 		facts?: ProcessFacts,
-		how?: { asked?: boolean; arrived?: (was: unknown) => unknown },
+		how?: {
+			asked?: boolean;
+			arrived?: (was: unknown) => unknown;
+			cut?: CutSaid;
+		},
 	): Promise<void>;
 	/** Forget one, once it has genuinely gone. */
 	forget(path: string): void;
 	/**
-	 * Every tree written down that is still on disk, and any a sweep is
-	 * removing, marked as going, until that sweep ends the removal.
+	 * Every tree written down that still stands, and any a sweep is
+	 * removing, marked as going, until that sweep ends the removal. One
+	 * whose path reads stands, and so does one being cut. Of any other
+	 * its provider is asked, where this memory was given one to ask: its
+	 * record is dropped only when the provider says the tree is gone, and
+	 * where nobody can say it stays on disk, unlisted.
 	 */
 	recall(): readonly HeldTree[];
 	/**
@@ -255,8 +269,8 @@ export interface TreeMemory {
 	 * Mark a tree's records going, as {@link holdWhileUnheld} does, whoever
 	 * holds it, but only while no session has asked for it after `since`:
 	 * no record at its path used or written after it, and none already
-	 * marked by another removal. For a snapshot another provider cut that a
-	 * live session pinned and left, which can't be moved aside and whose
+	 * marked by another removal. For a snapshot another provider cut, left
+	 * by a live session or naming no holder, that can't be moved aside and whose
 	 * removal takes longer than a record's lock may be held: marked, a
 	 * session asking for it waits for the removal and cuts afresh. Answers
 	 * and throws as {@link holdWhileUnheld} does.
@@ -1406,6 +1420,13 @@ export function createTreeMemory(
 		aside?: (path: string, row: Owner) => void;
 		/** The time now, in milliseconds since the epoch; the clock's, by default. */
 		now?: () => number;
+		/**
+		 * Whether the tree a record names stands, asked where nothing reads
+		 * at its path: its provider's word (`standsBy`, being-cut.ts), or
+		 * nothing where none can say. Without it nobody can, so no record
+		 * is dropped for a path that doesn't read.
+		 */
+		stands?: (held: HeldTree) => boolean | undefined;
 	} = {},
 ): TreeMemory {
 	/** The record's sessions, with ours added or, `leaving`, taken out. */
@@ -1471,9 +1492,14 @@ export function createTreeMemory(
 			// No record, or one half-written: either reads as no record.
 			return undefined;
 		}
-		return usable(written) && written.path === path && existsSync(path)
-			? heldOf(written)
-			: undefined;
+		return standingAt(written, path);
+	}
+
+	/** The record `written` holds, when it names a tree standing at `path`. */
+	function standingAt(written: Written, path: string): HeldTree | undefined {
+		if (!usable(written) || written.path !== path) return undefined;
+		const held = heldOf(written);
+		return treeStanding(held, known.stands) === "stands" ? held : undefined;
 	}
 
 	/**
@@ -1488,9 +1514,7 @@ export function createTreeMemory(
 		} catch (error) {
 			return unreadRecord(error);
 		}
-		return usable(written) && written.path === path && existsSync(path)
-			? heldOf(written)
-			: undefined;
+		return standingAt(written, path);
 	}
 
 	/** Run a rewrite of one record with every other session held off it. */
@@ -1878,6 +1902,7 @@ export function createTreeMemory(
 						usedAt: __,
 						owners: ___,
 						arrived: ____,
+						cutting: ______,
 						...rest
 					} = held;
 					const own = records.find((tree) => isRecordOf(tree, held));
@@ -1896,6 +1921,7 @@ export function createTreeMemory(
 						...sessionsWith(own ?? held),
 						...(usedAt === undefined ? {} : { usedAt }),
 						...arrivedNow(held, own, how.arrived),
+						...cutNow(own, how.cut),
 					});
 					const file = fileFor(held.identity.key);
 					if (filed !== undefined) utimesSync(file, filed.atime, filed.mtime);
@@ -1942,6 +1968,7 @@ export function createTreeMemory(
 					going: __,
 					usedAt: ___,
 					arrived: ____,
+					cutting: _____,
 					...rest
 				} = held;
 				const usedAt = asked ? Date.now() : (found?.usedAt ?? held.usedAt);
@@ -1953,6 +1980,7 @@ export function createTreeMemory(
 					...sessionsWith(found ?? held),
 					...(usedAt === undefined ? {} : { usedAt }),
 					...arrivedNow(held, own, how.arrived),
+					...cutNow(own, how.cut),
 				});
 				// The file's time dates an ask too, so naming it keeps that.
 				if (filed !== undefined) utimesSync(file, filed.atime, filed.mtime);
@@ -1977,10 +2005,18 @@ export function createTreeMemory(
 				// session asking waits rather than cutting afresh beside it,
 				// and once it stopped, what the provider had still to undo
 				// past the folder is finished before a fresh cut.
-				if (existsSync(held.path) || held.going !== undefined) {
-					found.push(held);
-					continue;
-				}
+				//
+				// A path that doesn't read is not a tree gone, though: its folder
+				// may be unreadable, or the tree more than that folder, and a
+				// record dropped then left a tree standing that nothing named.
+				// So the tree's provider is asked, and only its word drops one;
+				// where nobody can say, the record stays on disk, unlisted.
+				const standing =
+					held.going === undefined
+						? treeStanding(held, known.stands)
+						: "stands";
+				if (standing === "stands") found.push(held);
+				if (standing !== "gone") continue;
 				rmSync(at, { force: true });
 				noteWrite(dir, held.path);
 			}
@@ -2603,7 +2639,8 @@ export function createTreeMemory(
 			if (await goingNow(found, facts)) return "going";
 			// A stopped mark stands with its folder gone too, since what the
 			// provider had still to undo is finished before a fresh cut.
-			return existsSync(tree.path) || found.going !== undefined
+			return found.going !== undefined ||
+				treeStanding(found, known.stands) === "stands"
 				? "standing"
 				: "gone";
 		},

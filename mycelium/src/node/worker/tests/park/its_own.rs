@@ -623,6 +623,36 @@ async fn a_session_present_as_it_begins_is_its_holds_own_before_any_look() {
     );
 }
 
+// A pi can't tell a node that takes a session at its presence from
+// one before it, which marks the hold for good on a naming inside
+// the first minute, so its harness named a sprout's first pi
+// nothing on either. The record a hold's process reads of its own
+// hold says the session the node holds as that hold's own, beside
+// what its holder keeps, and says no such word while it holds none.
+#[tokio::test]
+async fn a_holds_own_record_says_the_session_its_node_holds_as_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = unheld(dir.path());
+    let record = json!({"HeldOwn": {}});
+    let client = client_with(&machine, &Holdings::default());
+    let (_, before) = asked(client, record.clone()).await;
+    let said = before.pointer("/Ok/HeldOwn").and_then(Value::as_object);
+    assert!(
+        said.is_some_and(|said| said.contains_key("id") && !said.contains_key("own_session")),
+        "its record, and no session held yet: {before}"
+    );
+    let its = minted(jiff::Timestamp::now(), 1);
+    let present = json!({"Presence": {"presence": presence(&its, "7WRKR1")}});
+    let (_present, kept) = asked(client_with(&machine, &Holdings::default()), present).await;
+    assert_eq!(kept, json!({"Ok": "Present"}), "its presence is kept");
+    let (_, after) = asked(client_with(&machine, &Holdings::default()), record).await;
+    assert_eq!(
+        after.pointer("/Ok/HeldOwn/own_session"),
+        Some(&json!(its)),
+        "the session held as its own: {after}"
+    );
+}
+
 // What a presence takes is held to what a look takes of one seen
 // as it begins. A session the node first sees long after its id
 // says it began is no hold's by its presence, and one present

@@ -8,6 +8,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	hosted,
 	sessionCwd,
+	sessionEnv,
 	type sessionOwner,
 } from "../../../lib/core/session/index.ts";
 import { arrivedFrom } from "../../../lib/internal/carry/arrival-from.ts";
@@ -36,6 +37,7 @@ import {
 	type Presences,
 	windowTitle,
 } from "../../../lib/mesh/presence.ts";
+import { takeRealmChosen } from "../../../lib/mesh/presence-realm.ts";
 import type { Sense } from "../../../lib/mesh/sense.ts";
 import {
 	carriedSaid,
@@ -63,6 +65,39 @@ export const SENSES_CARRIED = "mesh-senses-carried";
 
 /** What a session is told of the groups and stops its log kept, and which it took up. */
 export const HEARD_CARRIED = "mesh-heard-carried";
+
+/** What a session's log notes of a starter's word that was out of shape. */
+export const REALM_CHOSEN_MISSHAPEN = "mesh-realm-chosen-misshapen";
+
+/**
+ * The word the starter of this run left that it chose the session's
+ * realm, taken out of the environment the session's own children get:
+ * a host's conversation environment, and the one this extension reads.
+ * One out of shape is noted in its log, once, and reads as none.
+ */
+function realmChosenAtStart(
+	m: MeshState,
+	started: ExtensionContext,
+): { realmChosenBy?: string } {
+	const held = hosted() ? sessionEnv(started) : undefined;
+	const word = takeRealmChosen(
+		{
+			get: (name) => (held ? held.get(name) : m.env[name]),
+			delete: (name) => {
+				held?.delete(name);
+				delete m.env[name];
+			},
+		},
+		(said) => {
+			try {
+				m.pi.appendEntry(REALM_CHOSEN_MISSHAPEN, { said });
+			} catch {
+				// With no log to write to, only the note is lost.
+			}
+		},
+	);
+	return word === undefined ? {} : { realmChosenBy: word };
+}
 
 /** What a session is told when its work sets joined groups aside. */
 export const SET_ASIDE = "mesh-set-aside";
@@ -211,6 +246,8 @@ export function presenceAtStart(
 		}),
 		// Which mycelium matches against the machine it carries to.
 		fence: fenceKindOf(m.env),
+		// Which starter chose its realm, where one did (presence-realm.ts).
+		...realmChosenAtStart(m, started),
 		// Which steps a node may write in a word that a carry of this
 		// session failed, since this harness believes no other.
 		carryFailedSteps: CARRY_FAILED_STEPS,

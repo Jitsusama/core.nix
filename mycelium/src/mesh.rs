@@ -498,12 +498,12 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
         held_before: far
             .map(|_| held_before_as(&presence.body))
             .unwrap_or_default(),
-        // This machine's holders count the terminals joined to what
-        // they hold; a link writes what another machine's holder
-        // counts into its presence, beside the held id and only with
-        // one; one naming this machine, held by none, is counted by none.
+        // This machine's holders count the terminals joined to what they hold; a link writes what
+        // another machine's holder counts into its presence, beside the held id and only with one;
+        // one naming this machine, held by none, is counted by none.
         joined: there.as_ref().map(|there| there.0),
         unjoined_since: there.and_then(|there| there.1),
+        uses: None,
         attach: None,
         host,
         conversation,

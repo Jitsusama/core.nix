@@ -16,7 +16,11 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { createBoard, LEASE_WORDS_CHARS } from "../../../../lib/mesh/lease.ts";
+import {
+	createBoard,
+	LEASE_WORDS_CHARS,
+	leaseSubject,
+} from "../../../../lib/mesh/lease.ts";
 import { endTurn } from "../../../support/turn-end.ts";
 import {
 	fixture,
@@ -517,7 +521,7 @@ describe("a lease", () => {
 		await fire(...editing("a.ts"));
 
 		expect((await resultOf(fire, "t1"))?.[1]).toContain(
-			`is working on what \`git checkout main OWNERQ: 'yes' 'no'\` left in ${fixture.root},`,
+			`is working on what \`git checkout main OWNERQ: 'yes' 'no'\` left in ${leaseSubject(fixture.root)},`,
 		);
 	});
 
@@ -537,7 +541,7 @@ describe("a lease", () => {
 		const said = (await resultOf(fire, "t1"))?.[1];
 
 		expect(said).toContain(
-			`is working on what \`${"a".repeat(119)}\u{1F344}...\` left in ${fixture.root},`,
+			`is working on what \`${"a".repeat(119)}\u{1F344}...\` left in ${leaseSubject(fixture.root)},`,
 		);
 		expect(said).not.toContain("b".repeat(10));
 	});
@@ -578,7 +582,7 @@ describe("a lease", () => {
 
 		expect(first).toBeUndefined();
 		expect(said).toContain(
-			`is working on what \`git checkout main\` left in ${fixture.root}, so what is there may not be what this peer read`,
+			`is working on what \`git checkout main\` left in ${leaseSubject(fixture.root)}, so what is there may not be what this peer read`,
 		);
 		expect(again).toBeUndefined();
 		expect(await resultOf(fire, "t1")).toBeUndefined();
@@ -721,7 +725,7 @@ describe("a lease", () => {
 		const listed = await tools.get("mesh_groups")?.execute("call-g", {});
 
 		expect(listed?.content[0]?.text).toContain(
-			`\nLeases:\nWCJQSG: changing ${join(fixture.root, "a.ts")}`,
+			`\nLeases:\nWCJQSG: changing ${leaseSubject(join(fixture.root, "a.ts"))}`,
 		);
 		expect(listed?.content[0]?.text).not.toContain("ENDED1:");
 	});

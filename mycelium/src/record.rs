@@ -327,6 +327,16 @@ pub struct Session {
     /// holder was told none ever was, until one has joined and left.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unjoined_since: Option<String>,
+    /// What its hold's scope uses, as the kernel counts it: said by
+    /// its own machine's node on a list of the sessions alone, of one
+    /// a hold of its own keeps there, and never kept, told on a watch
+    /// or carried by a link. None is not nought ([`crate::hold::uses`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::hold::uses::Uses::or_none"
+    )]
+    pub uses: Option<Box<crate::hold::uses::Uses>>,
     /// The cell its machine's node booked as starting it, if that node
     /// started it for one.
     #[serde(default, skip_serializing_if = "Option::is_none")]

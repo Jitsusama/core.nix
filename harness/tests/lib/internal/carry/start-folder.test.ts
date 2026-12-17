@@ -18,6 +18,7 @@ import {
 import {
 	handedAs,
 	ranIn,
+	startGoing,
 } from "../../../../lib/internal/carry/start-placed.ts";
 import { startTakenBy } from "../../../../lib/internal/carry/start-taken.ts";
 import { git } from "../../../support/git-fixture.ts";
@@ -42,7 +43,6 @@ function machine(largest?: number): StartPlaces {
 	return {
 		home,
 		trees: join(home, "state", "work", "trees"),
-		scratches: join(home, "cache", "scratch"),
 		...(largest === undefined ? {} : { largest }),
 	};
 }
@@ -88,7 +88,7 @@ async function withSubmodule(tree: string): Promise<string> {
 /** The kind `folder` is judged, and its why where it has one. */
 async function judged(folder: string, places: StartPlaces) {
 	const read = await startFolderRead(exec, folder, places);
-	return read.kind === "brought" ? read.kind : `${read.kind}: ${read.why}`;
+	return "why" in read ? `${read.kind}: ${read.why}` : read.kind;
 }
 
 describe("the folder a session was started in, as its carry would take it", () => {
@@ -105,9 +105,24 @@ describe("the folder a session was started in, as its carry would take it", () =
 			folder: ahead,
 			linked: 0,
 			inside: [],
+			added: 0,
 		});
 		expect(await judged(changed, places), "a change").toBe("brought");
 		expect(await judged(added, places), "a file never added").toBe("brought");
+	});
+
+	// HBZALA's finding on core#12956: nothing said how many go.
+	it("counts the files never added that go with it, and none that git ignores", async () => {
+		const places = machine();
+		const tree = await working(places);
+		mkdirSync(join(tree, "notes"));
+		writeFileSync(join(tree, "notes", "one.txt"), "never added\n");
+		writeFileSync(join(tree, ".git", "info", "exclude"), "*.log\n");
+		writeFileSync(join(tree, "build.log"), "ignored\n");
+
+		const read = await startFolderRead(exec, tree, places);
+
+		expect(read.kind === "brought" ? read.added : read.kind).toBe(2);
 	});
 
 	it("says a checkout holding nothing of its own is clean, so no tree is made of it for every session that moves", async () => {
@@ -124,7 +139,13 @@ describe("the folder a session was started in, as its carry would take it", () =
 		const tree = await working(places);
 		symlinkSync(tree, join(places.home, "link"));
 		mkdirSync(join(tree, "docs", "deep"), { recursive: true });
-		const brought = { kind: "brought", folder: tree, linked: 0, inside: [] };
+		const brought = {
+			kind: "brought",
+			folder: tree,
+			linked: 0,
+			inside: [],
+			added: 1,
+		};
 
 		expect(
 			await startFolderRead(exec, join(places.home, "link"), places),
@@ -149,6 +170,7 @@ describe("the folder a session was started in, as its carry would take it", () =
 			folder: tree,
 			linked: 2,
 			inside: [],
+			added: 1,
 		});
 	});
 
@@ -163,16 +185,12 @@ describe("the folder a session was started in, as its carry would take it", () =
 			folder: tree,
 			linked: 1,
 			inside: [".worktrees/side/"],
+			added: 1,
 		});
 	});
 
 	it.each([
 		["the home folder", "", "It is the home folder, or holds it"],
-		[
-			"a hypha's scratch",
-			"cache/scratch/QEST-1/clone",
-			"It lies in a hypha's scratch",
-		],
 		[
 			"the work tool's trees",
 			"state/work/trees/app",
@@ -183,13 +201,6 @@ describe("the folder a session was started in, as its carry would take it", () =
 			join(...ROOM_TREES_LINK, "app", "src"),
 			"It lies in the folder a room's shared trees are reached through",
 		],
-		[
-			// A fenced command writes such a checkout's settings, and the
-			// carry's git, run outside the fence, would start what they name.
-			"a folder whose git settings the fence doesn't keep",
-			"projects/app",
-			"Its git settings are ones a sandboxed command can write",
-		],
 	])(
 		"takes none by its folder that lies in %s, which goes another way",
 		async (_where, at, why) => {
@@ -199,6 +210,43 @@ describe("the folder a session was started in, as its carry would take it", () =
 			expect(await judged(tree, places)).toContain(`apart: ${why}`);
 		},
 	);
+
+	// A fenced command writes such a checkout's settings, and git run
+	// here, outside every fence, would start what they name.
+	it.each([
+		["a folder the fence keeps no repository's settings in", "projects/app"],
+		["a hypha's scratch", ".cache/pi/scratch/QEST-1/clone"],
+	])(
+		"starts no git in a checkout that lies in %s, and says only a read inside a fence may read it",
+		async (_where, at) => {
+			const places = machine();
+			const tree = await working(places, at);
+			const asked: string[] = [];
+			const recording: Exec = (command, args) => {
+				asked.push(command);
+				return exec(command, args);
+			};
+
+			expect(await startFolderRead(recording, join(tree, "."), places)).toEqual(
+				{ kind: "fenced", folder: tree },
+			);
+			expect(asked, "the programs it started").toEqual([]);
+		},
+	);
+
+	it("refuses such a checkout with a rebase half done, which it tells with no git", async () => {
+		const places = machine();
+		const tree = await working(places, "projects/app");
+		mkdirSync(join(tree, ".git", "rebase-merge"));
+		const none: Exec = () => {
+			throw new Error("a program was started");
+		};
+
+		expect(await judged(tree, places)).toContain(
+			"refused: It can't go while a rebase is half done in it",
+		);
+		expect((await startFolderRead(none, tree, places)).kind).toBe("refused");
+	});
 
 	it("takes none by its folder that lies outside home, where a machine keeps what its sessions share", async () => {
 		const places = machine();
@@ -248,6 +296,23 @@ describe("the folder a session was started in, as its carry would take it", () =
 		);
 		expect(await judged(detached, places), "on no branch").toContain(
 			"apart: It is on no branch",
+		);
+	});
+
+	// An arrival refuses such an origin, so it is refused where its
+	// work still is, and not found stranded once its session has left.
+	it("refuses one whose origin names a program for git to start", async () => {
+		const places = machine();
+		const bridged = await checkout(places, "src/bridged");
+		await git(
+			bridged,
+			"config",
+			"remote.origin.url",
+			"hg::https://example.com/app",
+		);
+
+		expect(await judged(bridged, places)).toBe(
+			"refused: Its origin names a program for git to start, which no machine takes from a done file, so it isn't carried: point its origin at an address git reaches itself first.",
 		);
 	});
 
@@ -513,12 +578,13 @@ describe("the checkout a session was started in, as its carry takes it", () => {
 		const one = await startTakenBy("s-1", tree, [], places, exec);
 		const other = await startTakenBy("s-2", tree, [], places, exec);
 
-		expect(one?.place).toMatch(
+		expect(startGoing(one)?.place).toMatch(
 			new RegExp(`^${places.trees}/app-[0-9a-f]{16}$`),
 		);
-		expect(other?.place, "another session's lies elsewhere").not.toBe(
-			one?.place,
-		);
+		expect(
+			startGoing(other)?.place,
+			"another session's lies elsewhere",
+		).not.toBe(startGoing(one)?.place);
 	});
 
 	it("takes none where the work tool cuts its trees outside home, so no place could be named for it", async () => {

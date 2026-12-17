@@ -195,7 +195,8 @@ The lines are:
    no more (`Away`, frame 34) and that it answers again (`Back`,
    frame 35); an end older than it skips both, as frames it can't
    read, so neither is sent to an end that doesn't say it. Each
-   end says `"away": true`, and no end sends either yet.
+   end says `"away": true`, and an end that runs apart from its
+   node sends both.
    `glimpses` says it hands its node an ask to read what a daemon on
    its machine serves (`Glimpse`, frame 36), or refuses it saying
    why; an end older than it would skip the frame, and its asker
@@ -452,7 +453,8 @@ The lines are:
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
    answers (`re`) a message from a peer there; where it answers any,
-   this end reached the other as a worker and a message sent to the
+   this end reached the other as a worker, or both are workers and
+   the link proved the other, and a message sent to the
    address that signed the answer would go there; or where its
    addressing can't be judged, as when it names no target or a target
    that is neither. An answer
@@ -1066,8 +1068,18 @@ The lines are:
    once every 10 seconds; and when only what none
    reads changes (its `at`, its `owner`, and of its `usage` all but
    what the launcher's lists show), at most once every 60 seconds, so
-   a far `at` lags by about a minute at most. To a worker such a
-   change goes at most once every 10 minutes, so there a far `at`
+   a far `at` lags by about a minute at most. So goes, to an end
+   that is no worker, what a held session's `step`, `stepDetail`,
+   `strip`, `footer`, `code` and `usage` say while its holder counts
+   no terminal joined to it (`joinedAs`, below), but for when the
+   last turn of one not at work ended, and with them the model
+   calls its `load` counts this hour (`now.calls` and
+   `now.forOthers`), never what that says it was handed: nobody
+   shows it, and a terminal that joins moves its holder's count,
+   which goes at once with all that was held back, while a holder
+   that says no count slows nothing. To a worker a change of only
+   what none reads goes at most once every 10 minutes, so there a
+   far `at`
    lags by about ten minutes at most, and a worker's node reads one
    older by that wherever it reads one. By it that node reads which
    names a session out of reach has left, which the lag may make
@@ -1263,7 +1275,9 @@ The lines are:
    comes with no `held`, so it is a node's word and never the
    session's, though the word of an end older than the field, which
    drops none, is its session's own; it is drawn and nothing is
-   weighed by it. A patch says a change to it as any field's, an end
+   weighed by it, though the end that writes it paces by the count
+   it read (the frame's pace, above). A patch says a change to it
+   as any field's, an end
    older than it keeps the field and reads nothing of it, and a stub
    of a session living elsewhere, which names no `held`, says none;
    a session cut for its reader with its `held` named says it still.
@@ -1370,7 +1384,7 @@ The lines are:
    row said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is
    kept home where the README of this machine's own copy says
-   `documents: home`, read as
+   `documents: home`, or a realm that is not its node's, read as
    [A Quest's Open View](the-socket/hyphae.md#a-quests-open-view) reads it, so a mark
    that can't be read keeps it, and so does a quest this machine
    holds nothing of, whose mark isn't here to read, and words a
@@ -2094,6 +2108,10 @@ The lines are:
     which this end proves nothing of and the node keeps beside
     `from` in its record, steering nothing by it; an end from
     before the word drops it, and its node keeps `from` alone. Its
+    `commit`, where it says one (The Socket, `mycelium run
+    --commit`), is handed on as heard, its command inside it; an
+    end from before the word drops it, which leaves its node a run
+    that names no command, and that node refuses it. Its
     `made` is dropped as it is heard too: the end that
     hands a run to its node says it only of one the machine kept as
     having made this one asked over a link a key proved, by the
@@ -3256,7 +3274,11 @@ The lines are:
     source the table says, each as its source's reader says a
     line: a unit the node holds beneath one asked that
     moved after `after`, as the file at rest says it, lowest count
-    first and each once. A change held with a state its ending
+    first and each once. A unit nothing at the node sensed at some
+    time since a receptor last said it is told in no line until a
+    receptor says it again, since it may have moved with nothing
+    reading it, and is then told at the count of that saying, moved
+    or not. A change held with a state its ending
     disagrees with is told without `state`: one ended and still
     open, as one its reader ended with no state is, and one merged
     or closed and going on, as only a file at rest can have a node
@@ -3317,7 +3339,8 @@ The lines are:
     count doesn't cover is the asking end's to know: one that comes to
     ask of a unit it didn't ask of before, or whose link opened anew, is
     to ask after nought, and is told all the node holds of what it
-    asks of. The five minutes pass as time awake does, so an end is
+    asks of but such a unit, which it is told once a receptor has
+    read it for the ask. The five minutes pass as time awake does, so an end is
     to ask more often than that for what it asks of to go on being
     held. Nothing of a worker machine rests. No
     receptor is asked yet to read a unit only a worker machine senses;
@@ -3764,7 +3787,26 @@ The lines are:
     `sessions` the ids of those whose presence that node's own
     process kept, which the end can say neither living nor ended
     until its node answers. It is sent only to an end whose hello
-    says `away`; each end's does, and no end sends it yet. The end
+    says `away`, and only by an end that runs apart from its node
+    and asks it, as the end of a link another machine dialled does:
+    an end its node keeps in its own process goes with its node and
+    says nothing of its going. Such an end says no `Ended` at once
+    of a session whose presence said `byNode`, as one its node's
+    own process keeps does, once it lives no more. It waits 5
+    seconds for its asking of the node to find the node gone. Where
+    the node is gone, or has answered anew since the session was
+    read so, the session is named in an `Away`; where the node
+    stood all the while the session ended by itself, and its
+    `Ended` is said then, that much late. The end lets go of all it
+    sent of a session as it names it, so one that says its presence
+    to the node that came back is sent whole, as a session new to
+    the link is. An `Away` that names none is said where the node
+    is found gone and none was said since it last answered, and
+    ahead of the end's `Have` where the node is gone as the link
+    opens: an end begun so knows none of its node's sessions. Where
+    the node refused the end's asking, the end asks again only each
+    1 to 30 seconds and may learn of a going past the 5: those ends
+    are said. The end
     that hears one marks each session named that its link keeps as
     out of reach since `since`, read no later than its own clock
     says as the word comes and no earlier than the epoch, and
@@ -3780,11 +3822,20 @@ The lines are:
     of them living or ended; one it names living all the same is
     held for the node's going no more, that being the other end's
     word of it since, though it stays marked out of reach until its
-    presence comes, which alone clears the mark. An `Away` heard
-    ahead of its link's `Have` names nothing, as the link keeps
-    nothing yet, and that `Have` settles each session it leaves
-    unnamed as any does: its end held 60 seconds at a home node, let
-    go at once at any other end. A session so marked that says its
+    presence comes, which alone clears the mark. Nor does such a
+    `Have` end any other session: each one the hearing end keeps
+    through that machine that it leaves out, and whose end the
+    other end has not said, is held from then as one the `Away`
+    named is, marked out of reach since the going, said in the log
+    once a minute at the most as `OTHER's Have came while its node
+    answers it nothing`, with how many. So an `Away` heard ahead of
+    its link's `Have`, which marks nothing, as the link keeps
+    nothing yet, has that `Have` end nothing a link before left;
+    hello, `Away`, `Have` is the order an end begun with its node
+    gone says them in. A `Have` heard ahead of the `Away` settles
+    each session it leaves unnamed as any does: its end held 60
+    seconds at a home node, which the `Away` takes back, and let go
+    at once at any other end. A session so marked that says its
     presence is carried again, which clears the mark, and one whose
     end the other end says is ended by that word, as any is. While
     the node answers nothing and the link stands, nothing more comes
@@ -3974,6 +4025,21 @@ The lines are:
     shares before it, it crosses no link with the machine that keeps
     copies, and a body that can't be read is let go as an `Away`'s
     is.
+
+    The frame bears the realm's bearing too
+    ([A Realm's Bearing](the-socket/a-realms-bearing.md#a-realms-bearing)):
+    `arrangement` is then `{"bearing": {"text", "sha256", "at"}}`,
+    the one key no arrangement holds. It goes after the arrangements,
+    as the link opens and each time the node keeps another, to the
+    ends an arrangement goes to, and is handed to the hearing end's
+    node as `Arranged` as one is. Unlike an arrangement, the one a
+    node sends is the one it keeps, whether laid there or told it
+    by the machine that made it, so a bearing goes down every link
+    from the machine it was laid at. One is 16,384 bytes of text at
+    the most, and a byte of it is two written as JSON at the most,
+    so it is under the 49,152 an end drops one past. An end built before the bearing hands it on
+    all the same, and its node refuses it as what reads as no
+    arrangement.
 
 39. `{"Chemosense": {"ask", "asked": {"words", "most"}, "by", "held",
     "below", "session"}}`: say which of the other end's machine's
@@ -5293,7 +5359,24 @@ Three seams shape a link:
   sender, of at most 64 senders a link. The sessions gone are read at
   a link's first need, and that reading stands a minute or until the
   link lets one of that worker's go, so one let go by another hand
-  is known within the minute. One that names as its sender the
+  is known within the minute. One a worker beside this one signs
+  with a name a session living here answers to is kept where it
+  answers a message (`re`), the link proved that worker, and each
+  session that holds the name lives here in a hold this machine's
+  node started as an arrival from that worker, no earlier than the
+  word's id says it was sent: an answer a session gave before it
+  was carried here with no machine between that kept its lines.
+  The record is this node's own, made as it let the arrival in,
+  so a worker signs so only for a session it carried here itself.
+  The log names the first such line of each sender.
+  Still refused: one signed so that answers nothing, one over a
+  link that proved no worker beside, one for a name held by a
+  session that arrived from another machine or by no carry, one
+  stamped after the hold of the arrival started, which the
+  session never gave on that worker, and each after the session's
+  hold is started again, which says no arrival. The stamp is the
+  worker's to write, so that holds a late word and not a node
+  that lies of one. One that names as its sender the
   worker's own node, letter for letter as a node writes its name,
   `mycelium@` and the worker's machine with each `-` an `_`, is
   kept too where something held the worker to that name before it

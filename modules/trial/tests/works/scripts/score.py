@@ -16,7 +16,8 @@ if answer.is_file() and answer.read_text() == "garble\n":
     out.write_text("[")
     sys.exit(0)
 if answer.is_file() and answer.read_text() == "stall\n":
-    # A scoring that never ends by itself.
+    out.write_text(json.dumps({"compiled": True, "tests": {"answers": "passed"}}))
+    # A scoring that never ends by itself, having written the tests it had reached.
     time.sleep(600)
 tests = {
     "answers": answer.is_file() and answer.read_text() == "42\n",

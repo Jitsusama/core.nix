@@ -188,7 +188,7 @@ export function focusDocument(
 	docPath: string,
 ): { ok: true } | { ok: false; guidance: string } {
 	if (!state.questDir) {
-		return { ok: false, guidance: "Load a quest first." };
+		return { ok: false, guidance: "Extend a hypha first." };
 	}
 	let text: string;
 	try {

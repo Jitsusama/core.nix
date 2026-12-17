@@ -67,6 +67,8 @@ STAMP = "%Y-%m-%dT%H:%MZ"
 # How a node says a cell stands that is up to take a turn: five of the seven words
 # mycelium/src/swarm/standing.rs counts a standing by.
 UP = {"moving", "quiet", "needs-you", "stuck", "paused"}
+# How a node says a cell stands that parked within its reach: an ended session is no cell.
+DORMANT = "dormant"
 FAR = "unreachable"
 HIDDEN = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 SPACE = re.compile(r"\s+")
@@ -96,6 +98,9 @@ class Cell:
     machine: str
     quest: str
     up: bool
+    # Whether it parked where its node can wake it: it takes no turn until a message meant
+    # for it comes, so what it leaves open is neither held nor nobody's.
+    dormant: bool
     # Whether its node sees it now, however it stands there.
     reached: bool
 
@@ -311,6 +316,7 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         machine=plain(line.get("machine"))[:MOST_OF_A_LINE],
         quest=quest if its_quest(quest) else "",
         up=not parked and (standing in UP or far),
+        dormant=not parked and standing == DORMANT,
         reached=standing != FAR,
     )
 

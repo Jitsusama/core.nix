@@ -199,8 +199,8 @@ function noteUnread(
 	unwalked: boolean,
 ): void {
 	let why = whyRealmsUnlisted("data");
-	if (leftOut) why ??= "a quest was left out of the reading of the quests";
-	if (unwalked) why ??= "a store of quests is unread by this session";
+	if (leftOut) why ??= "a hypha was left out of the reading of the hyphae";
+	if (unwalked) why ??= "a store of hyphae is unread by this session";
 	if (why !== undefined) claims.unread ??= why;
 }
 
@@ -265,11 +265,11 @@ export function whyQuestsUnread(questsRoot: string): string | undefined {
 				found === undefined &&
 				lstatSync(store, { throwIfNoEntry: false }) === undefined;
 			if (absent && store !== questsRoot) continue;
-			if (found?.isDirectory() !== true) return `the quests aren't at ${store}`;
+			if (found?.isDirectory() !== true) return `the hyphae aren't at ${store}`;
 			names = readdirSync(store);
 		} catch (error) {
 			const why = error instanceof Error ? error.message : String(error);
-			return `the quests at ${store} can't be looked at: ${why}`;
+			return `the hyphae at ${store} can't be looked at: ${why}`;
 		}
 		const left = whyQuestLeftOut(store, names, discoverQuests(store));
 		if (left !== undefined) return left;
@@ -317,7 +317,7 @@ function whyQuestLeftOut(
 		if (!isHyphaId(name)) continue;
 		const dir = join(store, name);
 		if (walked.has(dir) || held?.has(dir) || beingMade(dir)) continue;
-		return `the quest at ${dir} can't be read for its claims: ${whyLeftOut(dir, walk)}`;
+		return `the hypha at ${dir} can't be read for its claims: ${whyLeftOut(dir, walk)}`;
 	}
 	return undefined;
 }
@@ -365,7 +365,7 @@ function whyLeftOut(dir: string, walk: DiscoveryResult): string {
 	// A folder named apart from its id is only left out when another
 	// folder holds that id.
 	if (said !== undefined) {
-		return `its README names another folder's quest, which took its place: ${said.message}`;
+		return `its README names another folder's hypha, which took its place: ${said.message}`;
 	}
 	return "the walk couldn't read its README, as when it changes during the walk";
 }
@@ -540,7 +540,7 @@ export function forgetSweptTrees(pi: ExtensionAPI, questsRoot: string): void {
 			swept.branchesGone,
 			swept.asides ?? [],
 		).catch((error: unknown) => {
-			sayForgetFailed("any quest", error);
+			sayForgetFailed("any hypha", error);
 		});
 	});
 }
@@ -574,7 +574,7 @@ export async function forgetTrees(
 			said,
 		);
 	} catch (error) {
-		sayUntold("any quest", said);
+		sayUntold("any hypha", said);
 		throw error;
 	}
 }
@@ -639,7 +639,7 @@ async function forgetTaken(
 	for (const store of storesOf(questsRoot)) {
 		const walk = await signed(store);
 		if (walk) walks.push(walk);
-		else sayUntold(`a quest in ${store}`, asides);
+		else sayUntold(`a hypha in ${store}`, asides);
 	}
 	for (const { index } of walks) {
 		for (const entry of index.quests.values()) journalAsides(entry, asides);
@@ -695,7 +695,7 @@ function journalAsides(entry: QuestEntry, asides: readonly SweptAside[]): void {
 				entry.dir,
 				`The sweep took the ended tree at \`${plain(tree.path)}\` and put the work only it held aside under ${where}. That ref's commit message gives the commands that bring the tree back whole.`,
 			);
-			if (!journalled) throw new Error("the quest has no README");
+			if (!journalled) throw new Error("the hypha has no README");
 		} catch (error) {
 			const why = error instanceof Error ? error.message : String(error);
 			process.stderr.write(

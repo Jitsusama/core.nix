@@ -3,9 +3,8 @@
  * the reading of its answer by shape alone.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -13,6 +12,7 @@ import {
 	chemosenseFrom,
 	chemosenseWords,
 } from "../../../lib/mesh/chemosense.ts";
+import { socketFolder } from "../../setup/temp-root.ts";
 
 const REPACK = "QEST-20261122-1OGSE7";
 const SECOND = "QEST-20261007-WCJQSG";
@@ -185,6 +185,20 @@ describe("reading a node's answer to a chemosense", () => {
 		).toEqual(["tern", "osprey"]);
 	});
 
+	it("takes no row of a machine that says both its rows and why it was silent", () => {
+		const read = chemosenseFrom(
+			answered(
+				{ machine: "tern", said: said() },
+				{ machine: "kestrel", said: said(), silent: "its link is down" },
+				{ machine: "osprey" },
+			),
+		);
+
+		expect(
+			"machines" in read ? read.machines.map((one) => one.machine) : [],
+		).toEqual(["tern"]);
+	});
+
 	it("reads nothing where the asking node's own machine can't be taken", () => {
 		expect(
 			chemosenseFrom(
@@ -234,7 +248,7 @@ describe("asking a machine's node a chemosense", () => {
 	const servers: Server[] = [];
 
 	beforeEach(() => {
-		root = mkdtempSync(join(tmpdir(), "chemosense-"));
+		root = socketFolder("cs-");
 	});
 
 	afterEach(async () => {
