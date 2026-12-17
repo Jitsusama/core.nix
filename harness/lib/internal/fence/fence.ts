@@ -75,7 +75,6 @@
 
 import { basename, dirname, join, relative, sep } from "node:path";
 import { ROOM_STEER_INBOXES } from "../../mesh/worker-socket.ts";
-import { roomLayout } from "../room/layout.ts";
 import { gitFolderAt, keptUnder, namedBare } from "../sandbox/git-under.ts";
 import type { MachineGrants } from "../sandbox/machine-grants.ts";
 import { loginCompileRoots } from "./compile-cache-place.ts";
@@ -106,7 +105,7 @@ import { renderNodeArgs } from "./fence-gpu.ts";
 import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
 import {
 	cachesWithin,
-	ownRepositoryHomes,
+	homesKeptFor,
 	readOnlyEntry,
 	readOnlyPaths,
 	repositoryHomes,
@@ -509,7 +508,7 @@ function workingEntry(place: FencePlace): string | undefined {
 	if (!place.cwd) return undefined;
 	const first = relative(place.home, place.cwd).split(sep)[0] ?? "";
 	if (first === "" || first === ".." || !browsed(first)) return undefined;
-	const kept = ownRepositoryHomes(roomLayout(place.home)).some(
+	const kept = homesKeptFor(place.home).some(
 		({ where, kept }) => kept && where === first,
 	);
 	return kept ? undefined : first;

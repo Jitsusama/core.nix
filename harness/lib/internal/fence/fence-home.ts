@@ -9,7 +9,7 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
-import { type RoomLayout, roomLayout } from "../room/layout.ts";
+import { type RoomLayout, roomBefore, roomLayout } from "../room/layout.ts";
 import { FENCE_HIDDEN, hiddenHome, machineHidden } from "./fence-hidden.ts";
 import { FENCE_FOLDER, READ_ONLY } from "./fence-read-only.ts";
 import {
@@ -240,9 +240,25 @@ const EVERY_PLACES: readonly OwnHome[] = [
 	{ where: "src", depth: 4, kept: true },
 ];
 
+/**
+ * The folders under `home` that may hold repositories, as its own
+ * config's layout has them, with the one the layout a silent config
+ * falls to has as well: a config that tells a layout and leaves the
+ * path to its trees out then takes no hold off the folder a machine's
+ * checkouts already lie in. It costs one folder name kept read-only
+ * on a place that has no such folder.
+ */
+export function homesKeptFor(home: string): readonly OwnHome[] {
+	const told = ownRepositoryHomes(roomLayout(home));
+	const before = ownRepositoryHomes(roomBefore()).filter(
+		({ where }) => !told.some((one) => one.where === where),
+	);
+	return [...told, ...before];
+}
+
 /** The folders under home kept read-only for their repositories, as `~/NAME`. */
 export function keptHomesSaid(home: string): string {
-	return ownRepositoryHomes(roomLayout(home))
+	return homesKeptFor(home)
 		.filter(({ kept }) => kept)
 		.map(({ where }) => `~/${where}`)
 		.join(" and ");
@@ -265,7 +281,7 @@ export function repositoryHomes(
 	named: readonly string[] = namedRepositoryHomes(home),
 ): RepositoryHome[] {
 	return [
-		...ownRepositoryHomes(roomLayout(home)).map(({ where, depth, kept }) => ({
+		...homesKeptFor(home).map(({ where, depth, kept }) => ({
 			top: join(home, where),
 			depth,
 			kept,
