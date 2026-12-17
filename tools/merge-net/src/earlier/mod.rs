@@ -243,16 +243,27 @@ fn judged_too(mut shared: Vec<String>, change: &[String], since: &[String]) -> V
     shared
 }
 
+/// The tree with no file in it, which git knows in every repository.
+const NO_FILE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
 /// The tree merging `commit` into `main` in the repository at `folder`
 /// makes, which a head behind main lands as; none where they conflict.
 /// A file one side added in a folder the other renamed is a conflict
 /// whatever the asker's git is set to: told to follow such a rename,
 /// git would carry the file into a folder whose gate never read it.
+/// The merge is the plain one the host makes, whatever the tree or
+/// its asker says of how a file merges: attributes are read from a
+/// tree with no file in it, and the asker's own default and list of
+/// them aren't heeded. A page marked to merge by union would else
+/// read as merged here where the host's merge clashes, and a yes
+/// stands past a page both moved on this answer alone.
 pub(crate) fn merged_tree(folder: &Path, main: &str, commit: &str) -> Option<String> {
     let merged = crate::gits::git()
         .args(["-c", "merge.directoryRenames=conflict"])
+        .args(["-c", "merge.default=text", "-c", "core.attributesFile="])
         .arg("-C")
         .arg(folder)
+        .arg(format!("--attr-source={NO_FILE}"))
         .args(["merge-tree", "--write-tree", main, commit])
         .output()
         .ok()?;
