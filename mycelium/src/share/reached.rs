@@ -247,8 +247,8 @@ pub fn awaited(
 /// The quests above `quest` whose READMEs a wait for `to` may count:
 /// those last kept for `to`, given the quest to write or as a session,
 /// that its link serves it now ([`Places::above_served`]) and this
-/// machine shares still, since the link serves no other, and where
-/// none is kept those the READMEs here name ([`Places::above`]).
+/// machine shares still, since a worker's link serves no other, and
+/// where none is kept those the READMEs here name ([`Places::above`]).
 /// [`reach`] counts either only while the link serves them.
 fn above_for(places: &Places, quest: &str, to: &str) -> Vec<String> {
     if places.above_given(to, quest).is_empty() {

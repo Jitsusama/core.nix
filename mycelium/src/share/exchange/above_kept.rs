@@ -13,8 +13,9 @@
 //! quest this machine holds that the walk doesn't end before, by
 //! naming it there: a README alone, of which nothing it writes is
 //! taken. A quest that names no realm may be the person's own, so
-//! it is served to none. What a quest says is asked again at each
-//! look, so one that says it no longer is served no longer.
+//! no worker is served it by naming it above. What a quest says is
+//! asked again at each look, so one that says it no longer is
+//! served no longer from that look on.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
