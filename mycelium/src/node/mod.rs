@@ -38348,14 +38348,13 @@ esac
             .expect("what it said is kept");
     }
 
-    /// Why HARBOR, strictly fenced on skiff, isn't carried to a Mac.
+    /// Why HARBOR, strictly fenced on skiff, doesn't carry itself to a Mac.
     const ACROSS: &str = "HARBOR isn't carried to tern: tern runs macos, whose strict fence reads \
-                          and writes other than linux's, so only the person carries a strict \
-                          session there";
+                          and writes other than linux's: ask this session's starter, or else \
+                          the person, to start the work there";
 
-    // Our council, round 1 of #393 (2026-11-23): easing alone kept a
-    // strict session on its system, so a session could carry itself
-    // across by asking.
+    // A session that read a stranger's text may choose itself no fence
+    // that reads more, so its own ask takes it to no other system.
     #[tokio::test]
     async fn an_ordered_carry_takes_a_strict_session_only_within_its_system() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -38389,7 +38388,7 @@ esac
                  carries a strict session there"
                     .to_owned()
             ),
-            "a node too old to say is taken as another system's"
+            "a node too old to say its system can't be judged"
         );
         assert_eq!(
             held_in(&inboxes(&socket).join("HARBOR")),
