@@ -538,8 +538,10 @@ async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_machine() {
 // look after judges that same end again, which is how the record
 // learns where the seat went. And a carry that brings it back, by a
 // start that names it, is what forgets that line: it stands here
-// again, and the end of the hold it came back into is noted of it,
-// as a leaving still within the hour of the carry ordered.
+// again, and the end of the hold it came back into is noted of it:
+// as an end where that hold began after what said it left, which
+// the cases of one carried back hold, and as a leaving here, where
+// the hold's holder says it began before the carry was ordered.
 #[tokio::test]
 async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_it_back() {
     const QUEST: &str = "QEST-20261115-HARBOR";

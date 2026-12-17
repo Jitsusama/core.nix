@@ -47,7 +47,7 @@ it("asks the node as the session whose call it is, over what pi inherited", asyn
 			undefined,
 			undefined,
 			{
-				sessionManager: { getSessionId: () => session },
+				sessionManager: { getSessionId: () => session, getBranch: () => [] },
 			},
 		);
 

@@ -94,6 +94,28 @@ once the session's head has moved or a quarter of an hour has
 passed, and never by a session with nothing unmerged. A pair of
 heads is weighed once while neither moves.
 
+### A Crowded Path
+
+Git joining two heads on one file is not the end of what it
+costs: each landing on that file sends the others through their
+gates again. Of 101 changes ready to merge on 17 December, 51
+changed a file that five or more of them changed, and those
+files were lists every cell adds to. "Dynamically centralize
+responsibilities" (14 December) is here one cell cutting such a
+list once, so the rest stop meeting on it.
+
+So the same asking counts, for each path this head changes, the
+other cells whose heads change it too (`lib/mesh/crowded.ts`).
+Where four or more cells in all change a path, only the session
+whose head changes it most, by lines, is told, with the cells and
+a rule: cut a shared list so each addition is a file or a line of
+its own, or do nothing where it is no such list. Every harness
+reads the same heads, so each finds the same cell and nobody
+names it; it passes to the next when that head lands. The
+telling is a `told` line whose `about` is `crowded`. What a
+session sees is bounded by the branches it can read, so two
+machines may count a path differently.
+
 The rule it gives costs neither cell a wait: the head that lands
 first stands, and the other takes main in and mends those lines.
 Where one change undoes the other's, or both build the same

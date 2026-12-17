@@ -7,10 +7,11 @@
 //! to be them. The kernel says which process is at a client's end; on
 //! Linux its control group says which unit of the person's service
 //! manager runs it, and the machine runs its agents in units of their own:
-//! pi's hosts, each held session's scope, and the queues their commands
-//! wait in. A process with pi among its forebears is an agent's too, as a
-//! session started in a terminal rather than held is, and on a Mac, which
-//! has no control groups, that is all there is to tell.
+//! pi's hosts, each held session's scope, the scope that holds each run
+//! an agent laid, and the queues their commands wait in. A process with
+//! pi among its forebears is an agent's too, as a session started in a
+//! terminal rather than held is, and on a Mac, which has no control
+//! groups, that is all there is to tell.
 //!
 //! This is a fence against habit and mistakes, not a boundary. Within one
 //! account every check a process could make of another is forged by one
@@ -44,19 +45,7 @@ pub(super) mod surface;
 mod unit;
 
 pub use persons::{agents_own, persons_own, persons_own_or_agents, unnamed};
-
-/// How the names of the units the machine runs its agents in begin, below
-/// the person's service manager's own unit: pi's hosts, the scope each
-/// held session runs in, and the queues agents' commands wait their turn
-/// in, here or for a builder elsewhere. The rest of `agents.slice` is the
-/// person's as much as theirs: their own terminals, the node and its
-/// links run there.
-const AGENTS_UNITS: [&str; 4] = [
-    "agents.slice/pi-host-",
-    "agents.slice/mycelium-pi-",
-    "jobs.slice/",
-    "offload.slice/",
-];
+use unit::agents_unit;
 
 /// The name pi's own process goes by.
 const PI: &str = "pi";
@@ -3606,18 +3595,6 @@ fn forebears(pid: i32, process: impl Fn(i32) -> Option<(String, i32)>) -> Told {
     Told::Untold
 }
 
-/// The agent's unit a process runs in, as its `cgroup` file tells it, by
-/// the unit's own name, or none for any other.
-fn agents_unit(cgroup: &str) -> Option<String> {
-    cgroup.lines().find_map(|line| {
-        let below = unit::below_manager(line)?;
-        AGENTS_UNITS
-            .iter()
-            .any(|unit| below.starts_with(unit))
-            .then(|| below.rsplit('/').next().unwrap_or(below).to_owned())
-    })
-}
-
 /// A process's name and its parent's id, as its `status` file tells them.
 fn named(status: &str) -> Option<(&str, i32)> {
     let field = |key: &str| {
@@ -4018,8 +3995,7 @@ mod tests {
 
     #[test]
     fn a_session_a_node_holds_runs_where_agents_are_told() {
-        let command =
-            crate::hold::start::Scope::Apart.command(std::path::Path::new("/bin/mycelium"), "f00d");
+        let command = crate::hold::start::Scope::Apart.command(Path::new("/bin/mycelium"), "f00d");
         let words: Vec<String> = command
             .get_args()
             .map(|word| word.to_string_lossy().into_owned())

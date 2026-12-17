@@ -18547,6 +18547,65 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Got"
+        # The machine that made a worker saying it the key it swears its
+        # carries by: 64 hex digits, that machine's one secret (the file
+        # `sworn-secret` of its node's state, its account's alone to
+        # read) hashed with the worker's name. It is said only over this
+        # node's own dial of a name a make of its own booked, to an end
+        # whose hello says `swears` (`say_its_key` of
+        # src/link/asks/sworn.rs), once a link and again where the key
+        # changed. A worker keeps one, its account's alone to read, only
+        # from the end its record names as having made it, over a link a
+        # key a hand pinned proved (`hear_swear_by`, and
+        # `vouches_for_its_maker` of src/link/asks/starting.rs); any
+        # other end's is let go, which the log says once a link. The key
+        # is shown by nothing that prints a frame (`SwornBy` of
+        # src/share/exchange/carried_beside/sworn.rs), is written to no
+        # log and told to no watch, and crosses no link with the machine
+        # that keeps copies (`crosses` of src/link/frames/copies.rs). So
+        # a pinned key that is the maker's sets the key a worker swears
+        # by, as it may; any other pinned key changes nothing by it.
+        # Whoever reads a worker's state as its account, a session with
+        # root there among them, holds its key and can swear that
+        # worker's lines, and whoever reads the maker's reads every
+        # worker's.
+        # Read: the files named here. Not read: the tests.
+        "frame SwearBy"
+        # The lines of carries a worker swore to: each a carry's two
+        # machines, its quest's id, its session's id and its time, and
+        # their hash under the key of the worker the session left. A
+        # worker says the worker beside it, one a pinned key proved
+        # (`hears_a_proven_sibling` of src/link/mod.rs), those of the
+        # carries its node told that left it for that machine
+        # (`say_sworn`, `sworn_to_the_other` of src/link/asks/sworn.rs).
+        # That worker keeps them under the teller's name, from an end a
+        # pinned key proved alone and where each names the two machines, 32 of one worker and 64 in all, each for six hours
+        # or while it holds some of the quest (`keep_sworn`,
+        # `stands_sworn` of src/share/exchange/carried_beside/sworn.rs),
+        # as nobody's word there: they let no arrival, run or read. It
+        # tells the end kept as having made it those it keeps, and that
+        # end keeps them under the worker's name only over its own dial
+        # of a name a make of its own booked, and only lines that name
+        # that worker as where the session went (`hear_sworn`,
+        # `keep_sworn_told`); a telling with any other line, or of more
+        # than 64, is dropped whole, which the log says once a link, and
+        # what one link told is let go as the next under the name opens.
+        # That machine's node gives by a line only where its hash holds
+        # under the key it said the worker the line names as left
+        # (`sworn_holds`), and then what the telling of that worker
+        # itself would give and no more (`give_sworn_beside` of
+        # src/node/carried/sworn_beside.rs, `give_one_told` of
+        # src/node/carried/told_beside.rs): a session on a quest its own
+        # marks say that worker was given to write or as a session,
+        # never over a person's taking back. So a pinned key that is a
+        # worker's gains by this frame a session on a quest only where a
+        # worker beside it that holds the quest swore a carry of it to
+        # that very worker, or where it holds that worker's key. A line
+        # is bounded by those marks and not in time, and its session is
+        # held to none the marks name. From any other end the frame is
+        # let go. It crosses no link with the machine that keeps copies.
+        # Read: the files named here. Not read: the tests.
+        "frame Sworn"
         # A linked end saying that its node answers it no more, with the
         # ids of the sessions that node's own process kept present, and
         # that the node answers again. No end says either yet. Each end

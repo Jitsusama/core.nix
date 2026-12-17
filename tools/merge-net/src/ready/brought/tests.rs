@@ -18,8 +18,8 @@ mod moves;
 /// is made by the git `ready` runs, which heeds its asker's config.
 /// It merges as the plain merge does and reads no list of marks of the
 /// account's, for the same reason: a tree set otherwise is left. A
-/// merge driver the account's config names can't be set aside here,
-/// and leaves each tree of these cases.
+/// program the account's config names to merge text by can't be set
+/// aside here, and leaves each tree of these cases.
 pub(in crate::ready::brought) fn tree(
     name: &str,
     ours: &str,
@@ -38,6 +38,7 @@ pub(in crate::ready::brought) fn tree(
         ["merge.renormalize", "false"],
         ["merge.directoryRenames", "conflict"],
         ["merge.default", "text"],
+        ["diff.algorithm", "histogram"],
         ["core.attributesFile", "/dev/null"],
     ] {
         git_in(&repo, &["config", key, value]);
