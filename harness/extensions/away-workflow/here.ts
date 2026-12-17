@@ -106,7 +106,10 @@
  * which a clock set back can mislead.
  */
 
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+	EventBus,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
 import type { Earlier } from "../../lib/internal/session/askings.ts";
 import {
@@ -256,6 +259,12 @@ export interface HereWants {
 	 * that ends on its very `Blocked:` line, over by any other.
 	 */
 	unjudged(ran?: Ran, now?: number): void;
+	/**
+	 * Hear the session's wants as `bus` says them from now on, so a go
+	 * a gate asks of them is known for as long as it stands
+	 * (go-asked.ts). Answers what stops the hearing.
+	 */
+	hears(bus: EventBus): () => void;
 	/**
 	 * Whether a question to them still stands, however long ago it was
 	 * asked: each carry-on while it does is told how to keep it standing.
@@ -727,6 +736,7 @@ export function hereWants(
 			return answersLine(answering, now);
 		},
 		unjudged,
+		hears: (_bus) => () => undefined,
 		asksStill() {
 			const kept = wanting.standing("question");
 			if (kept === undefined || kept.answered === true) return false;
