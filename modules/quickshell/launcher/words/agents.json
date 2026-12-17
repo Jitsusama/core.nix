@@ -766,6 +766,7 @@
         "stuckStepSilent": "its step has gone silent",
         "stuckTurnFailed": "its turn ended on a failed call",
         "stuckUnread": "why is said in a word that isn't read here",
+        "stuckUnsaid": "it says it is stuck, and not why",
         "writtenTo": "written to {time} \u00b7 waiting for its reply"
       }
     },
