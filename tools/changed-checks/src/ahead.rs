@@ -52,6 +52,9 @@ const LIST: &str = "tools/changed-checks/built-first.txt";
 /// The checks the list in the tree at `root` names, none where the
 /// tree holds no list that reads as text.
 pub fn listed(root: &str) -> Vec<String> {
+    // A tree from before the list holds none, and one whose list can't
+    // be read loses only the earlier start: every check that moved is
+    // still built and judged, by the one build that began them all.
     fs::read_to_string(Path::new(root).join(LIST))
         .map(|text| left::named(&text))
         .unwrap_or_default()
@@ -378,7 +381,7 @@ mod tests {
 
         let chunks = cut(&names, 1);
 
-        assert_eq!(chunks.len(), 3);
-        assert!(chunks.iter().all(|chunk| chunk.len() <= WEIGHT));
+        let sizes: Vec<usize> = chunks.iter().map(|chunk| chunk.len()).collect();
+        assert_eq!(sizes, [WEIGHT, WEIGHT, 1], "each chunk's checks");
     }
 }
