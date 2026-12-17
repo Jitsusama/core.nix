@@ -3,6 +3,7 @@
 //! to this machine's node.
 
 use crate::hold;
+use crate::link::asks::older;
 use crate::link::{End, Refused, asked_said, starts};
 use crate::store::Store;
 use crate::wire::Response;
@@ -29,15 +30,13 @@ impl<S: Store> End<S> {
     /// a grace to save what it holds: only when the other end is proven
     /// to be its machine, as for a carry, and only for the person. What
     /// it sprouted ends with it, as where the person ends it at its own
-    /// node ([`crate::node::end_with_its_sprouts`]).
+    /// node ([`crate::node::end_with_its_sprouts`]). An end for an ended
+    /// starter's orchestrator, which a node from before this may still
+    /// ask, is refused whatever proved the link, in words that end on
+    /// what ends such a start ([`older::for_no_ended_starter`]).
     pub(in crate::link) fn end(&self, ask: u64, held: String, by: &hold::end::Asker) {
-        match by {
-            hold::end::Asker::Starter(cell) => return self.end_start(ask, held, cell, None),
-            hold::end::Asker::Orphaned(orphaned) => {
-                let cell = orphaned.starter.clone();
-                return self.end_start(ask, held, &cell, Some(orphaned.clone()));
-            }
-            hold::end::Asker::Person | hold::end::Asker::Session(_) => {}
+        if let hold::end::Asker::Starter(cell) = by {
+            return self.end_start(ask, held, cell);
         }
         let answering = self.answering.clone();
         let folder = if self.proven {
@@ -53,16 +52,19 @@ impl<S: Store> End<S> {
         };
         // A session's end is proved only where both run, by that node's
         // record of orchestrations, so across a link only the person's is.
-        let may = folder.and_then(|folder| match by {
-            hold::end::Asker::Person => Ok(folder),
-            hold::end::Asker::Orphaned(hold::end::Orphaned { ender: address, .. })
-            | hold::end::Asker::Session(address)
-            | hold::end::Asker::Starter(address) => Err(format!(
-                "{} ends a held session over a link only for the person, not for {address}, \
-                 whose orchestration is proved only where both run",
-                self.here
-            )),
-        });
+        let may = match by {
+            hold::end::Asker::Person => folder,
+            hold::end::Asker::Orphaned(_) => Err(older::for_no_ended_starter(&self.here)),
+            hold::end::Asker::Session(address) | hold::end::Asker::Starter(address) => {
+                Err(folder.err().unwrap_or_else(|| {
+                    format!(
+                        "{} ends a held session over a link only for the person, not for \
+                         {address}, whose orchestration is proved only where both run",
+                        self.here
+                    )
+                }))
+            }
+        };
         let folder = match may {
             Ok(folder) => folder,
             Err(why) => {
@@ -107,7 +109,7 @@ impl<S: Store> End<S> {
     /// or is a worker a provider lent, whose sprout it hands its
     /// node as proven ([`Self::answer_sprouted`]), since the node ends
     /// it only where it booked that start as relayed from there.
-    fn end_start(&self, ask: u64, held: String, cell: &str, orphaned: Option<hold::end::Orphaned>) {
+    fn end_start(&self, ask: u64, held: String, cell: &str) {
         let proven = self.proven || self.hears_a_proven_sibling() || self.lent();
         let node = match (proven, self.node.clone()) {
             (true, Some(node)) => Ok(node),
@@ -137,7 +139,7 @@ impl<S: Store> End<S> {
         };
         let (from, cell) = (self.other.clone(), cell.to_owned());
         tokio::spawn(async move {
-            let reply = starts::end_start(node, from, held, (cell, orphaned)).await;
+            let reply = starts::end_start(node, from, held, cell).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
