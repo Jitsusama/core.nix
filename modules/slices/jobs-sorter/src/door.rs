@@ -129,11 +129,52 @@ pub fn young(uptime: u64, start: u64) -> bool {
 /// How long a clock tick is, in milliseconds.
 const MS_PER_TICK: u64 = 10;
 
+/// A program of a place's own that evaluates or builds as Nix's do, and
+/// the verbs it does so by, as the machine names it with `--evaluator`:
+/// the door knows Nix's programs itself and no other's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Evaluator {
+    program: String,
+    verbs: Vec<String>,
+}
+
+impl Evaluator {
+    /// The evaluator `told` names, a program, `=`, then its verbs split at
+    /// commas, or none where it names no such thing: the program is a
+    /// name, never a path, since a command is known by its last part, and
+    /// a verb is a plain word, since one that opens with `-` is an option
+    /// the door passes over.
+    pub fn told(told: &str) -> Option<Evaluator> {
+        let plain = |word: &str| {
+            !word.is_empty()
+                && !word.starts_with('-')
+                && !word.contains(|it: char| it.is_whitespace() || matches!(it, '/' | '=' | ','))
+        };
+        let (program, verbs) = told.split_once('=')?;
+        let verbs: Vec<&str> = verbs.split(',').collect();
+        (plain(program) && verbs.iter().all(|verb| plain(verb))).then(|| Evaluator {
+            program: program.to_owned(),
+            verbs: verbs.into_iter().map(str::to_owned).collect(),
+        })
+    }
+
+    /// Whether the program `name` is this one, run with one of its verbs
+    /// among `verbs`: its options take values, so its verb is found among
+    /// the words rather than first.
+    fn grows(&self, name: &str, verbs: &[&str]) -> bool {
+        self.program == name
+            && verbs
+                .iter()
+                .any(|word| self.verbs.iter().any(|verb| verb == word))
+    }
+}
+
 /// Whether a command line, its words, is Nix work that grows: an
 /// evaluation, a `nix flake check`, a build, a shell or a run, a search,
 /// a `nix path-info` or another verb given a flake, which evaluates it,
-/// and `nix-offload there` told to run here.
-pub fn heavy(words: &[&str]) -> bool {
+/// `nix-offload there` told to run here, and one of the machine's own
+/// `evaluators` run with a verb of its own.
+pub fn heavy(words: &[&str], evaluators: &[Evaluator]) -> bool {
     let Some(program) = words.first() else {
         return false;
     };
@@ -152,10 +193,6 @@ pub fn heavy(words: &[&str]) -> bool {
                     .iter()
                     .any(|word| matches!(*word, "--here" | "--here-when-idle"))
         }
-        // A World tree's evaluator, whose options take values, so its verb
-        // is found among the words rather than first: on 24 November ten
-        // map chains ran it beside the World walks.
-        "tec" => verbs.any(|word| matches!(*word, "eval" | "instantiate" | "build")),
         "nix" => match verbs.next() {
             Some(
                 &("eval" | "build" | "develop" | "shell" | "run" | "print-dev-env" | "search"),
@@ -166,7 +203,12 @@ pub fn heavy(words: &[&str]) -> bool {
             }
             _ => false,
         },
-        _ => false,
+        // A place's own evaluator, which only the machine can name: on 24
+        // November ten map chains ran one beside a heavy checkout's walks.
+        _ => {
+            let verbs: Vec<&str> = verbs.copied().collect();
+            evaluators.iter().any(|it| it.grows(name, &verbs))
+        }
     }
 }
 
@@ -267,6 +309,9 @@ struct Held {
 /// What the door has seen, holds and has let in.
 #[derive(Default)]
 pub struct Door {
+    /// The programs of a place's own it holds as Nix's, as the machine
+    /// names them.
+    evaluators: Vec<Evaluator>,
     seen: HashSet<(u32, u64)>,
     held: Vec<Held>,
     /// Each scope let in, with when.
@@ -392,6 +437,19 @@ pub enum Done {
 }
 
 impl Door {
+    /// A door on a machine that names `evaluators` of its own.
+    pub fn told(evaluators: Vec<Evaluator>) -> Door {
+        Door {
+            evaluators,
+            ..Door::default()
+        }
+    }
+
+    /// The programs of a place's own it holds as Nix's.
+    pub fn evaluators(&self) -> &[Evaluator] {
+        &self.evaluators
+    }
+
     /// Looks at what's under the door `now`, `uptime` ticks since boot, on
     /// `machine`: lets each new young heavy start in a scope of its own in
     /// while there's room for it and nothing waits before it, ranks it in
@@ -462,7 +520,7 @@ impl Door {
             if self.seen.contains(&(it.pid, it.start)) {
                 continue;
             }
-            let weighed = young(uptime, it.start) && heavy(&it.words);
+            let weighed = young(uptime, it.start) && heavy(&it.words, &self.evaluators);
             // Work runs a second where it was written before the sorter
             // splits it into a scope of its own, so a young heavy start is
             // looked at again until it's there.
@@ -814,7 +872,7 @@ impl Door {
     fn take_over(&mut self, coming: &[Coming], now: Instant, uptime: u64) {
         for it in coming {
             let left = it.frozen
-                && heavy(&it.words)
+                && heavy(&it.words, &self.evaluators)
                 && own_scope(&it.scope)
                 && !self.admitted.contains_key(&it.scope)
                 && !self.held.iter().any(|held| held.scope == it.scope);
@@ -1069,10 +1127,8 @@ mod tests {
             "nix log .#x",
             "nix print-dev-env",
             "nix search nixpkgs hello",
-            "tec --git-dir /w/.git --ref main instantiate //areas/x:y",
-            "/nix/store/t-tec/bin/tec eval --json //areas/x",
         ] {
-            assert!(heavy(&words.split(' ').collect::<Vec<_>>()), "{words}");
+            assert!(heavy(&words.split(' ').collect::<Vec<_>>(), &[]), "{words}");
         }
         for words in [
             "nix flake show",
@@ -1097,11 +1153,89 @@ mod tests {
             // November such runs held 30 to 370 MB here at most.
             "/nix/store/y-nix-offload/bin/nix-offload there -L . checks.x",
             "nix-offload there --changed",
-            "tec --git-dir /w/.git status",
             "cargo build",
             "",
         ] {
-            assert!(!heavy(&words.split(' ').collect::<Vec<_>>()), "{words}");
+            assert!(
+                !heavy(&words.split(' ').collect::<Vec<_>>(), &[]),
+                "{words}"
+            );
+        }
+    }
+
+    /// Whether `words` is heavy work on a machine told `evaluators`.
+    fn heavy_told(words: &str, evaluators: &[&str]) -> bool {
+        let evaluators: Vec<Evaluator> = evaluators
+            .iter()
+            .map(|told| Evaluator::told(told).expect("an evaluator"))
+            .collect();
+        heavy(&words.split(' ').collect::<Vec<_>>(), &evaluators)
+    }
+
+    #[test]
+    fn a_places_own_evaluator_grows_by_the_verbs_the_machine_names() {
+        let told = ["dex=eval,instantiate,build", "wharf=make"];
+        for words in [
+            // Its options take values, so its verb is found among the words.
+            "dex --git-dir /w/.git --ref main instantiate //banks/x:y",
+            "/nix/store/t-dex/bin/dex eval --json //banks/x",
+            "wharf make",
+        ] {
+            assert!(heavy_told(words, &told), "{words}");
+        }
+        for words in [
+            "dex --git-dir /w/.git status",
+            // One evaluator's verb is no other's.
+            "dex make",
+            "wharf eval",
+            // A verb given as an option's own word is passed over.
+            "dex --build",
+            // A program that only ends as one told is another program.
+            "index eval",
+            "dex",
+        ] {
+            assert!(!heavy_told(words, &told), "{words}");
+        }
+    }
+
+    #[test]
+    fn a_program_no_machine_names_is_no_evaluator() {
+        assert!(
+            !heavy_told("dex eval --json //banks/x", &[]),
+            "a machine that names no evaluator held one"
+        );
+        assert!(
+            !heavy_told("dex eval --json //banks/x", &["wharf=eval"]),
+            "one evaluator named made another program heavy"
+        );
+        // Nix's own programs are known whatever the machine names.
+        assert!(
+            heavy_told("nix build .#x", &["wharf=eval"]),
+            "a build of Nix's own was light beside a named evaluator"
+        );
+    }
+
+    #[test]
+    fn an_evaluator_is_a_programs_name_and_its_plain_verbs() {
+        assert!(
+            Evaluator::told("dex=eval").is_some(),
+            "a program and one verb named no evaluator"
+        );
+        for told in [
+            "dex",
+            "dex=",
+            "=eval",
+            "dex=eval,",
+            "dex=eval,,build",
+            // A command is known by its last part, so a path names none.
+            "/bin/dex=eval",
+            // An option is passed over, so it's never found as a verb.
+            "dex=--eval",
+            "-dex=eval",
+            "dex=eval build",
+            "dex=a=b",
+        ] {
+            assert_eq!(Evaluator::told(told), None, "{told}");
         }
     }
 
@@ -1233,6 +1367,27 @@ mod tests {
         done.iter()
             .filter(|done| matches!(done, Done::Held(_)))
             .count()
+    }
+
+    #[test]
+    fn a_start_of_the_machines_own_evaluator_waits_as_nix_work_does() {
+        let at = Instant::now();
+        let short = free(GROWS + FLOOR - 1);
+        let work = [
+            coming(10, 1000, "dex eval //banks/x", "/c/work-10-1.scope"),
+            coming(11, 1000, "dex status", "/c/work-11-1.scope"),
+        ];
+        let told = vec![Evaluator::told("dex=eval").expect("an evaluator")];
+        assert_eq!(
+            Door::told(told).look(&work, short, at, 1100, |_, _| true),
+            [Done::Held(10)],
+            "only the verb the machine names"
+        );
+        assert_eq!(
+            Door::default().look(&work, short, at, 1100, |_, _| true),
+            [],
+            "a door told no evaluator held one"
+        );
     }
 
     // On 8 November evaluations started a few at a time while there was
