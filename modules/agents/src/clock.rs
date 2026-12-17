@@ -5,9 +5,36 @@
 //! since the harness starts a session's figures over each day and dates
 //! them by it, and Landed counts what landed each day.
 
-use std::time::Duration;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
+
+/// How long a date read is held before the machine's zone is read
+/// again. The C library reads the zone by a look at its file each time
+/// it is asked (terminal-kit's `local::at`), and a making asks the date
+/// each session began, some of them several times: a twentieth of what
+/// the loop took at rest on the laptop went to it (a profile,
+/// 2026-12-17). Held a second, the daemon follows the machine to
+/// another zone a second late at the most.
+const ZONE_HELD: Duration = Duration::from_secs(1);
+
+/// The span in seconds no date changes within: since 1972 every zone's
+/// offset from UTC is a whole number of quarter hours, so a quarter
+/// hour counted from 1970 holds no zone's midnight but at its ends.
+const QUARTER: i64 = 900;
+
+/// The first second a date read is held from, the start of 2000: of a
+/// moment before it the zone is asked each time, as it was.
+const HELD_FROM: i64 = 946_684_800;
+
+thread_local! {
+    /// The dates read since the zone was last read, by the quarter hour
+    /// each moment falls in.
+    static DATES: RefCell<(Option<Instant>, HashMap<i64, String>)> =
+        RefCell::new((None, HashMap::new()));
+}
 
 /// Milliseconds since 1970 of a time the harness writes: a count of
 /// milliseconds, as a session's `startedAt`, or RFC 3339 text in UTC or
@@ -147,7 +174,20 @@ pub fn now_ms() -> u128 {
 /// The date where Joel is of `ms` since 1970, `2026-11-10`; none where it
 /// can't say.
 pub fn date_of(ms: i64) -> String {
-    terminal_kit::local::at(ms.div_euclid(1000)).map_or_else(String::new, |local| local.date())
+    let seconds = ms.div_euclid(1000);
+    let read = || terminal_kit::local::at(seconds).map_or_else(String::new, |local| local.date());
+    if seconds < HELD_FROM {
+        return read();
+    }
+    DATES.with_borrow_mut(|(since, dates)| {
+        let now = Instant::now();
+        if since.is_none_or(|since| now.saturating_duration_since(since) >= ZONE_HELD) {
+            *since = Some(now);
+            dates.clear();
+        }
+        let held = dates.entry(seconds.div_euclid(QUARTER));
+        held.or_insert_with(read).clone()
+    })
 }
 
 /// How long from `ms` since 1970 until the day where Joel is ends, as a
@@ -309,5 +349,35 @@ mod tests {
         // Midday UTC is the same day on every clock within twelve hours of it.
         let noon = ms_of(&json!("2026-11-10T12:00:00Z")).expect("a time");
         assert_eq!(date_of(noon), "2026-11-10", "a moment's own date");
+    }
+
+    // A making asks the date each session began, and the C library
+    // looked at the zone's file for each (a profile, 2026-12-17).
+    #[test]
+    fn a_date_held_reads_as_the_zone_says_it_for_every_moment_of_two_days() {
+        let asked = |seconds: i64| {
+            terminal_kit::local::at(seconds).map_or_else(String::new, |local| local.date())
+        };
+        let noon = ms_of(&json!("2026-11-10T12:00:00Z")).expect("a time") / 1000;
+        // Every minute and the second either side of it, a day each way:
+        // whatever zone the machine runs in, its midnights are among them.
+        let moments = (-1440..=1440).flat_map(|minute| {
+            let at = noon + minute * 60;
+            [at - 1, at, at + 1]
+        });
+        let differing: Vec<i64> = moments
+            .filter(|at| date_of(at * 1000 + 999) != asked(*at))
+            .collect();
+        assert_eq!(
+            differing,
+            Vec::<i64>::new(),
+            "each held date is the one the zone says of that second"
+        );
+        let long_ago = -1_000_000_000;
+        assert_eq!(
+            date_of(long_ago * 1000),
+            asked(long_ago),
+            "and a moment before 2000 is asked of the zone as it was"
+        );
     }
 }
