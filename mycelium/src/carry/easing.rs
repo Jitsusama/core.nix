@@ -3852,6 +3852,86 @@ mod tests {
         );
     }
 
+    /// Tells `easing` whether its node `serves` a list of hyphae.
+    fn node_serves(easing: &mut Easing, serves: bool) {
+        easing.by_claims(!serves);
+    }
+
+    // A node that serves no list of hyphae, as one on a machine
+    // another made, wakes a parked session for fewer lines than one
+    // of the person's own machines does: a session asleep there would
+    // sleep through a line that wakes it at home. So a look told its
+    // node serves none chooses no session for a sleep, and says why,
+    // again ten minutes on while it is so.
+    #[test]
+    fn a_look_whose_node_serves_no_list_of_hyphae_puts_none_to_sleep() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut alone = short_realm();
+        alone.truncate(1);
+        for (serves, sleeps) in [(true, 1), (false, 0)] {
+            let mut easing = Easing::default();
+            node_serves(&mut easing, serves);
+            let lines = looks_in(&alone, &mut easing, std::slice::from_ref(&waiting), &Ok(0));
+            let slept = lines
+                .iter()
+                .filter(|line| line["choice"] == "sleep")
+                .count();
+            assert_eq!(slept, sleeps, "serving a list {serves}: {lines:?}");
+            let said = lines
+                .iter()
+                .filter(|line| {
+                    line["choice"] == "nothing"
+                        && line["why"].as_str().is_some_and(|why| {
+                            why.contains("skiff puts no session to sleep")
+                                && why.contains("serves no list of hyphae")
+                        })
+                })
+                .count();
+            assert_eq!(
+                said,
+                usize::from(!serves) * 2,
+                "said, and ten minutes on, where it serves none, {serves}: {lines:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_look_whose_node_serves_a_list_again_puts_sessions_to_sleep_again() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut alone = short_realm();
+        alone.truncate(1);
+        let cells = std::slice::from_ref(&waiting);
+        let mut easing = Easing::default();
+        let looks_over = |easing: &mut Easing, minutes: std::ops::RangeInclusive<i64>| {
+            minutes
+                .filter_map(|minute| look_at(&alone, easing, cells, &Ok(0), ago(20 - minute)))
+                .collect::<Vec<Value>>()
+        };
+        node_serves(&mut easing, false);
+        let serving_none = looks_over(&mut easing, 0..=12);
+        assert!(
+            serving_none.iter().any(|line| {
+                let why = line["why"].as_str().unwrap_or_default();
+                line["choice"] == "nothing" && why.contains("as its node serves no list of hyphae")
+            }) && serving_none.iter().all(|line| line["choice"] != "sleep"),
+            "serving none, its looks say why they put none to sleep: {serving_none:?}"
+        );
+        node_serves(&mut easing, true);
+        let serving = looks_over(&mut easing, 13..=20);
+        assert!(
+            serving
+                .iter()
+                .any(|line| line["choice"] == "sleep" && line["sessions"] == json!(["s1"])),
+            "told otherwise after those looks, it sleeps as before: {serving:?}"
+        );
+    }
+
     // Our council on a look parking what it only chose (9 December
     // 2026) found that test seeded the choice by hand, where a node
     // that only looks tells its easing of each carry line as it stands,

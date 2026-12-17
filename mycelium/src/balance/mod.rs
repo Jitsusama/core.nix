@@ -1701,6 +1701,25 @@ mod tests {
         assert_eq!(again, reading, "and a line kept of it reads back as it was");
     }
 
+    // A presence may say who leads its session. What a reading says
+    // it would move reads no such word: the session idle longest
+    // goes, whoever says it leads them.
+    #[test]
+    fn the_session_it_would_move_is_idle_longest_whoever_says_it_leads_them() {
+        let waits = [
+            waiting("B", "osprey", "23:10"),
+            waiting("C", "osprey", "22:50"),
+        ];
+        let mut lane = session("L", "kestrel", "busy");
+        lane.orchestrated_by = Some("c".to_owned());
+        let sessions = [waits.as_slice(), std::slice::from_ref(&lane)].concat();
+        assert_eq!(
+            would_move(&read(&osprey_over(), &sessions, now()), "osprey"),
+            json!({"session": "C", "to": "kestrel"}),
+            "C waited longest, and a lane's word that C leads it keeps it nowhere"
+        );
+    }
+
     #[test]
     fn the_session_it_would_move_is_idle_and_leads_no_other() {
         let moved =

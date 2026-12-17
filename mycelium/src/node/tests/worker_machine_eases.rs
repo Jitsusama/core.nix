@@ -156,6 +156,28 @@ async fn a_machines_look_keeps_a_session_that_claimed_to_orchestrate_a_quest() {
     );
 }
 
+// A presence may say who leads its session. A look reads no such
+// word: the session one on a machine beside says leads it is chosen
+// as any session is.
+#[tokio::test]
+async fn a_machines_look_chooses_a_session_another_says_leads_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (machine, _holdings, _session) =
+        skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let mut beside = presence("0a11", "9WRKR3");
+    beside["orchestratedBy"] = json!("7WRKR1");
+    beside["quest"] = json!("QEST-20261106-0THER1");
+    machine.store.start_elsewhere("0a11", "tern", beside);
+    machine.read_sessions();
+    let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
+    assert_eq!(
+        (&line["choice"], &line["session"], &line["to"]),
+        (&json!("carry"), &json!("01b2"), &json!("tern")),
+        "a session one beside says leads it is chosen as any is: {line}"
+    );
+}
+
 /// Has the kernel of the node at `socket` say it is short of memory,
 /// its processor idle.
 pub(super) fn short_of_its_memory(socket: &Path) {
