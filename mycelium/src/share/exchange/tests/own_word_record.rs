@@ -663,3 +663,38 @@ fn a_record_said_before_the_mark_of_a_start_that_brings_no_handover_crosses_once
         "and the quest's README, of which it held none"
     );
 }
+
+// The quests a worker beside names are its own to choose, so what
+// it said of one goes from tern's memory as its shares name the
+// quest no more, as what it said of a handover does: it parks
+// nothing on tern by naming a quest tern takes nothing of. Named
+// again and marked after, nothing said before is heard. With the
+// quest named throughout, this is the case of a machine's own word
+// above, where each file crosses.
+#[test]
+fn a_record_said_before_its_shares_named_the_quest_no_more_is_heard_by_no_mark_after() {
+    let (_osprey, skiff, tern) = two_workers();
+    shares_for_a_carry(&skiff, &tern);
+    let mut ends = beside(&skiff, &tern);
+    talk_twice(&mut ends);
+    let no_more = handovers_named(Vec::new(), BTreeMap::new());
+    for shares in [no_more, handover_alone(QUEST)] {
+        ends.1.hear(shares).expect("tern hears skiff's shares");
+    }
+    lets_on_its_word(&tern, &skiff).expect("tern holds nothing of it");
+    let named = lands_looks(&mut ends);
+    let held = tern.places.held_on_its_word("skiff", QUEST);
+    assert!(
+        held.expect("the mark is looked for"),
+        "the control: tern holds the quest on skiff's own word"
+    );
+    assert_eq!(
+        (tern.read(NOTES), tern.read("README.md")),
+        (None, None),
+        "tern takes nothing skiff said of the record before it named the quest no more"
+    );
+    assert!(
+        named.is_empty(),
+        "and names no file of that record to skiff: {named:?}"
+    );
+}
