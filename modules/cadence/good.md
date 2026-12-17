@@ -756,9 +756,11 @@ holding a space, as one broken across two lines does, is counted too.
 ## Reports Nobody Put to Him
 
 - Measures: `reports-unasked`
-- Target: 0 finished reports and reviews no look on his list asks him about.
+- Target: 0 finished reports and reviews that say they need something from him and that
+  no look on his list asks him about. One that says it needs nothing lays no look and
+  isn't counted: a row that only reports, he said on 16 and 17 Dec, wastes his time.
 - Joel, 22 Nov 18:10: "don't wait till monday to ask on shit."
-- Over costs him: work finished for him that he never hears about.
+- Over costs him: a decision a finished report waits on that he never hears about.
 
 ## Clean Zones
 

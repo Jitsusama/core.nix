@@ -3,7 +3,10 @@
 //! cleared once seen, and the hour saw none of it. A look is read from
 //! this machine's look folder and from the presences of the sessions the
 //! node names, since one laid on another machine is only there
-//! (`with_carried`).
+//! (`with_carried`). Only a report whose own words need him is counted
+//! (`needs_him`): on 16 and 17 December he said a row that only reports
+//! wastes his time, so a finished report that asks nothing is told in a
+//! reply and rightly lays no look.
 
 use std::collections::BTreeMap;
 
@@ -13,14 +16,50 @@ use super::cells::{Quest, short_id};
 use super::{Class, Measure, count, seconds};
 use crate::axes::plans::{field, front};
 
-/// A report or review a quest wrote, as its frontmatter says it, and when
-/// its file was last written.
+/// A report or review a quest wrote, as its frontmatter says it, when
+/// its file was last written, and whether its own words need Joel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
     pub id: String,
     pub quest: String,
     pub stage: String,
     pub written: i64,
+    pub asks: bool,
+}
+
+/// Whether a report's own words need something of Joel: the line its
+/// opening section ends on, «Needed from you:», says something other than
+/// nothing. What it says runs to the next blank line, list item or
+/// heading, since the line is wrapped. A report with no such line, with
+/// nothing after it, or with the line as its template laid it and nobody
+/// filled it, needs nothing: his words leave a report that only reports
+/// off his list, and only a report's own ask is counted.
+fn needs_him(text: &str) -> bool {
+    const LABEL: &str = "needed from you:";
+    const UNFILLED: &str = "what the person must do or decide";
+    let lower = text.to_lowercase();
+    let Some(start) = lower.find(LABEL) else {
+        return false;
+    };
+    let ends = |line: &str| {
+        let line = line.trim_start();
+        let numbered = line
+            .split_once('.')
+            .is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
+        line.is_empty() || line.starts_with('#') || line.starts_with("- ") || numbered
+    };
+    let said = lower[start + LABEL.len()..]
+        .lines()
+        .enumerate()
+        .take_while(|&(nth, line)| nth == 0 || !ends(line))
+        .map(|(_, line)| line.trim())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let said = said.trim_matches(|c: char| !c.is_alphanumeric());
+    !(said.is_empty()
+        || said == "none"
+        || said.starts_with("nothing")
+        || said.starts_with(UNFILLED))
 }
 
 /// The report a document's text describes, written at `written`; none for
@@ -34,6 +73,7 @@ pub fn report(text: &str, written: i64) -> Option<Report> {
         quest: field(front, "quest")?.to_owned(),
         stage: field(front, "stage").unwrap_or_default().to_owned(),
         written,
+        asks: needs_him(text),
     })
 }
 
@@ -132,10 +172,10 @@ pub fn with_carried(here: Option<Vec<Value>>, sessions: &[(String, String)]) -> 
     Some(all)
 }
 
-/// Reports and reviews still in draft, written at least 2 hours ago and in
-/// the last 3 days, by a quest still active, that no look on Joel's list
-/// asks him about. `looks` and `quests` are none where the look list or
-/// the quests' store couldn't be read.
+/// Reports and reviews still in draft whose own words need Joel, written
+/// at least 2 hours ago and in the last 3 days, by a quest still active,
+/// that no look on his list asks him about. `looks` and `quests` are none
+/// where the look list or the quests' store couldn't be read.
 #[must_use]
 pub fn unasked(
     reports: &[Report],
@@ -144,8 +184,10 @@ pub fn unasked(
     now: i64,
     fallback: &str,
 ) -> Measure {
-    let says = "drafted reports and reviews no look on Joel's list asks him about \
-                within 2 hours (a post on the change itself isn't read)";
+    let says = "drafted reports and reviews that say they need something from Joel \
+                and that no look on his list asks him about within 2 hours (one that \
+                says it needs nothing, or doesn't say, isn't counted; a post on \
+                the change itself isn't read)";
     let unread = |why: &str| Measure {
         key: "reports-unasked".to_owned(),
         class: Class::Cells,
@@ -180,7 +222,7 @@ pub fn unasked(
     };
     let behind: Vec<String> = reports
         .iter()
-        .filter(|r| matches!(r.stage.as_str(), "draft" | "build"))
+        .filter(|r| r.asks && matches!(r.stage.as_str(), "draft" | "build"))
         .filter(|r| (ASKED_WITHIN..=REPORTS_SINCE).contains(&(now - r.written)))
         .filter_map(|r| {
             let quest = readme.get(r.quest.as_str())?;
@@ -217,15 +259,23 @@ mod tests {
     fn a_document_says_its_report_by_its_kind() {
         let text = "---\nid: RPRT-1\nkind: report\nquest: QEST-20261116-AAAAAA\n\
                     stage: draft\nupdated: 2026-11-16\n---\n# A Review\n";
+        let read = Report {
+            id: "RPRT-1".to_owned(),
+            quest: "QEST-20261116-AAAAAA".to_owned(),
+            stage: "draft".to_owned(),
+            written: NOW,
+            asks: false,
+        };
         assert_eq!(
             report(text, NOW),
-            Some(Report {
-                id: "RPRT-1".to_owned(),
-                quest: "QEST-20261116-AAAAAA".to_owned(),
-                stage: "draft".to_owned(),
-                written: NOW,
-            }),
+            Some(read.clone()),
             "a report's fields were lost"
+        );
+        let needing = format!("{text}\n8. **Needed from you:** choose the first or the second.\n");
+        assert_eq!(
+            report(&needing, NOW),
+            Some(Report { asks: true, ..read }),
+            "a report that needs him was read as needing nothing"
         );
         assert_eq!(
             report(&text.replace("kind: report", "kind: plan"), NOW),
@@ -235,12 +285,47 @@ mod tests {
     }
 
     #[test]
+    fn a_report_needs_joel_only_where_its_own_words_say_so() {
+        let needs = |said: &str| {
+            needs_him(&format!(
+                "## For the Reader\n\n7. **Next:** x.\n{said}\n\n## Detail\n"
+            ))
+        };
+        for said in [
+            "8. **Needed from you:** choose the first or the second.",
+            "8. **Needed from you:**\n   say which machine it runs on.",
+            "**Needed From You:** a yes before it merges; nothing else.",
+            "Needed from you: no later than Friday, a look at the page.",
+            "**Needed from you:** None of the three is urgent, but choose one.",
+            "**Needed from you:** Two decisions, each with my answer.\n\n1. May it?",
+        ] {
+            assert!(needs(said), "«{said}» was read as needing nothing");
+        }
+        for said in [
+            "8. **Needed from you:** nothing.",
+            "8. **Needed from you:** Nothing; it is told in the reply.",
+            "8. **Needed from you:**\n   \"nothing\"",
+            "8. **Needed from you:** none.",
+            "- **Needed from you:** _what the person must do or decide, or nothing._",
+            "**Needed from you:** Nothing. You said yes on 12 December; it cost more.",
+            "8. **Needed from you:**",
+            "8. **Needed from you:**\n\n## Detail\n\nchoose the first",
+            "8. **Needed from you:**\n9. **More:** choose one",
+            "8. **Needed from you:**\n- choose one",
+            "7. **Next:** nobody needs you to choose.",
+        ] {
+            assert!(!needs(said), "«{said}» was read as needing him");
+        }
+    }
+
+    #[test]
     fn a_drafted_report_counts_until_a_look_asks_joel_about_it() {
         let drafted = |short: &str, hours_ago: i64, stage: &str| Report {
             id: format!("RPRT-{short}"),
             quest: format!("QEST-20261116-{short}"),
             stage: stage.to_owned(),
             written: NOW - hours_ago * 3600,
+            asks: true,
         };
         let look = |quest: &str, target: &str, hours_ago: i64, asks: bool, state: &str| {
             json!({"quest": format!("QEST-20261116-{quest}"), "target": target,
@@ -259,6 +344,11 @@ mod tests {
             drafted("JJJJJJ", 9, "draft"),
             drafted("KKKKKK", 9, "draft"),
             drafted("LLLLLL", 9, "draft"),
+            // CIFWCJ's case of 17 December: no look, and it needs nothing.
+            Report {
+                asks: false,
+                ..drafted("TTTTTT", 9, "draft")
+            },
         ];
         let looks = [
             // Seen, asking nothing: 9ZI7PR's case, which still counts.
@@ -295,6 +385,7 @@ mod tests {
             quest_of("JJJJJJ", "active", "driving", None),
             quest_of("KKKKKK", "active", "driving", None),
             quest_of("LLLLLL", "active", "driving", None),
+            quest_of("TTTTTT", "active", "driving", None),
         ];
         let unasked = unasked(&reports, Some(&looks), Some(&quests), NOW, "FALLBACK");
         assert_eq!(
@@ -305,7 +396,7 @@ mod tests {
                 "JJJJJJ's RPRT-JJJJJJ, drafted 9 h ago, asked nothing · FALLBACK"
             ],
             "a report no look asks about was missed, or one asked, waiting, too new, \
-             concluded, of a done hypha or too old counted"
+             concluded, of a done hypha, too old or needing nothing counted"
         );
         assert_eq!(unasked.target, Some(0.0), "a read list went unjudged");
         assert_eq!(
@@ -340,6 +431,7 @@ mod tests {
             quest: format!("QEST-20261116-{short}"),
             stage: "draft".to_owned(),
             written: NOW - 9 * 3600,
+            asks: true,
         };
         let reports = [
             drafted("MMMMMM"),
@@ -480,6 +572,7 @@ mod tests {
             quest: format!("QEST-20261116-{short}"),
             stage: "draft".to_owned(),
             written: NOW - 9 * 3600,
+            asks: true,
         };
         let reports = [
             drafted("QQQQQQ"),
