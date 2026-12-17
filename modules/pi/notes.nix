@@ -13,8 +13,8 @@
 # again: read blind beside the same model without it on 18 of them, the
 # patch with it was better on 11, worse on 5 and level on 2. A
 # machine's notes that name a store path keep it as something the text
-# needs, which trimming alone would drop, so what lays the text holds
-# the path too.
+# needs, which trimming alone would drop, so what lays the text as a
+# file of the store holds the path too.
 { lib }:
 own:
 let
