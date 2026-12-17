@@ -1220,7 +1220,8 @@ areas sharing one would hide one from a reader:
   machine, the person's begun where he asked and said by its id
   as moved by no rule the machine declares, and neither said of
   one judged where that is known. What it says of the surface a
-  sprout says asks it is kept apart, in `sprout_said/`.
+  sprout says asks it, and of the fence one asks for, is kept apart,
+  in `sprout_said/`.
 - `steer_asked.rs`: what a steer bears of the surface that asks it.
   One that names none lays no word of who asked, is answered none
   and has the log say nothing of a surface; and who asked, handed
