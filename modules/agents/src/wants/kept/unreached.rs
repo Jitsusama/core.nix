@@ -29,13 +29,15 @@
 //! address, never which session read it: where it took one as
 //! another session began, the yes stands owed that session and,
 //! let go, is said as one that may have gone (`Stood::may_have_gone`;
-//! DM2UB0, 2026-12-17).
+//! DM2UB0, 2026-12-17). So is one the node said nothing of. And a
+//! yes that is with the node is let go by nothing its session says
+//! until the node's word of it is heard (`Stood::with_the_node`).
 
 use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::{BACK_FOR_MS, Kept, Reach, Stood, capitals, let_go, quoted, raised};
+use super::{BACK_FOR_MS, Kept, Out, Reach, Stood, capitals, let_go, quoted, raised};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -134,11 +136,12 @@ impl Stood {
 
     /// Whether that yes, let go now, may have gone to a session all
     /// the same: the node said it took it, and nothing says the
-    /// session it took it for read it. What says a yes was never
+    /// session it took it for read it, or it was handed the node,
+    /// which said nothing of it since. What says a yes was never
     /// given, the journal's line or a record made of it, asks this
     /// first.
     pub(super) fn may_have_gone(&self) -> bool {
-        self.askers.2 != Went::Never
+        self.askers.2 != Went::Never || self.out != Out::No
     }
 
     /// How that yes stands at `now_ms`, its address heard and asking
