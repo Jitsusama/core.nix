@@ -700,7 +700,7 @@ describe("a quest no folder or parent names a budget for", () => {
 				await run({
 					action: "alias-add",
 					id: walgit,
-					ref: "github-pr:quay/world#7, git-branch:hyph-20261218-kestr1, git-branch:qest-20261218-kestr2",
+					ref: "github-pr:quay/reef#7, git-branch:hyph-20261218-kestr1, git-branch:qest-20261218-kestr2",
 				}),
 			);
 			handed = [];
@@ -710,7 +710,7 @@ describe("a quest no folder or parent names a budget for", () => {
 			expect(handed).toContainEqual(
 				expect.objectContaining({
 					title: "Walgit Packs",
-					names: ["github-pr:quay/world#7"],
+					names: ["github-pr:quay/reef#7"],
 				}),
 			);
 		});
