@@ -65,6 +65,7 @@ mod drawn;
 mod fill;
 mod lends;
 mod newest;
+mod runs_alone;
 mod said;
 mod saturation;
 mod taken;
@@ -76,6 +77,7 @@ use drawn::{Drawn, drawn};
 use fill::{fills, tightest};
 use lends::cores_of;
 use newest::kits_weighed;
+pub use runs_alone::refuses_sessions_alone;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
@@ -1848,7 +1850,7 @@ fn judge_offer(work: &Work, offer: &Offer) -> Judged {
         unheard: false,
         saturated: false,
         kept: Kept::Not,
-        scarcest: 0.0,
+        spare: (0.0, 0.0),
         unshown: 0,
     }
 }
@@ -1867,18 +1869,6 @@ pub fn taints(machine: &Machine) -> Vec<Taint> {
     let mut taints = apart_from_its_lacks(machine);
     taints.extend(lacked(machine));
     taints
-}
-
-/// Whether all that refuses on `machine` is what its own record says
-/// a session started there would lack: a run is kept off by none of
-/// that ([`as_a_run_meets`]), so runs go there still, which what shows
-/// its refusal says beside it. Not so of a machine that refuses for
-/// any other reason too, a taint declared under such a key among
-/// them, nor of one that carries no taint of a lack.
-#[must_use]
-pub fn refuses_by_its_lacks_alone(machine: &Machine) -> bool {
-    let refuses = |taint: &Taint| taint.effect == Effect::Never;
-    lacked(machine).next().is_some() && !apart_from_its_lacks(machine).iter().any(refuses)
 }
 
 /// Whether `work` is kept off `machine` by a thing its own record says
@@ -2068,9 +2058,9 @@ struct Judged {
     saturated: bool,
     /// Whether it is kept lively, so ranked after machines that aren't.
     kept: Kept,
-    /// The lesser of the share of its processors idle and of its memory
-    /// available, as its room said lately; none unheard.
-    scarcest: f64,
+    /// The share of its processors idle and of its memory available,
+    /// as last heard of it; none of either unheard.
+    spare: (f64, f64),
     /// The starts placed on it that its room doesn't yet show.
     unshown: u32,
 }
@@ -2081,16 +2071,21 @@ impl Judged {
     /// processors free, and fewer than [`PACKS_AT_ONCE`] starts its
     /// record doesn't yet show.
     fn has_space(&self) -> bool {
-        tier(self) == 0 && self.scarcest >= KEEPS_PART && self.unshown < PACKS_AT_ONCE
+        let (processors, memory) = self.spare;
+        tier(self) == 0 && processors.min(memory) >= KEEPS_PART && self.unshown < PACKS_AT_ONCE
     }
 
     /// Whether it may be the tightest machine taken: with space of
-    /// every kind and minding nothing. Its headroom is one sum, which
-    /// idle processors alone lift past what a machine is to keep, and
-    /// which each taint lowers as work would, so neither may make a
-    /// machine the one to fill.
+    /// every kind, minding nothing, and spending less of its
+    /// processors than the share from which the balance says a
+    /// machine takes no more, so the fill and the balance go by one
+    /// share. Its headroom is one sum, which idle processors alone
+    /// lift past what a machine is to keep, and which each taint
+    /// lowers as work would, so neither may make a machine the one
+    /// to fill.
     fn packs(&self) -> bool {
-        self.has_space() && self.rather_not.is_empty()
+        let spent = 1.0 - self.spare.0;
+        self.has_space() && spent < crate::balance::ROOM_PROCESSOR && self.rather_not.is_empty()
     }
 }
 
@@ -2327,10 +2322,7 @@ fn judge(
         unheard: !lately,
         saturated,
         kept,
-        scarcest: {
-            let (cpu, memory) = spare(machine, lately);
-            cpu.min(memory)
-        },
+        spare: spare(machine, lately),
         unshown: load.placed,
     }
 }
@@ -2490,6 +2482,7 @@ pub(crate) mod tests {
     mod disks;
     mod disks_as_before;
     mod emptied;
+    mod half_spent;
     mod heard;
     mod judged;
     mod kits_with_space;
@@ -5327,15 +5320,15 @@ pub(crate) mod tests {
 
     #[test]
     fn a_burst_fills_the_tightest_paid_machine_only_to_what_it_keeps() {
-        // Its disk counted as empty, tern keeps 1.175: three starts of a
-        // 16th each bring it under the 1.0 it is to keep, and wren, which
-        // keeps 2.25, takes the rest.
-        let realm = [rented("wren", 48), pressed(rented("tern", 24), 70.0)];
+        // Its disk counted as empty, tern keeps 1.15 under its sixteen
+        // sessions: three starts of a 16th each bring it under the 1.0 it
+        // is to keep, and wren, which keeps 2.25, takes the rest.
+        let realm = [rented("wren", 48), pressed(rented("tern", 16), 40.0)];
         let mut starts = Starts::default();
         let mut landed = Vec::new();
         let mut at = now();
         for _ in 0..10 {
-            let loads = starts.loads(&realm, std::iter::empty(), at);
+            let loads = starts.loads(&realm, std::iter::repeat_n("tern", 16), at);
             let chosen = placed(&fill_at(&realm, &loads, at, &mut first))
                 .expect("placed")
                 .to_owned();
@@ -5448,7 +5441,7 @@ pub(crate) mod tests {
             ("tern".to_owned(), 1),
             "a room heard with room takes it, though it keeps too little to be the tightest"
         );
-        let packing = pressed(rented("tern", 16), 50.0);
+        let packing = pressed(rented("tern", 16), 40.0);
         let decision = decided(&needing(Vec::new()), &[wren.clone(), packing]);
         let filled: Vec<(&str, f64, bool)> = decision
             .judged
@@ -5492,17 +5485,11 @@ pub(crate) mod tests {
         let busy = |cpu: f64| pressed(rented("tern", 60), cpu);
         assert_eq!(
             (
-                taken(&[wren.clone(), busy(75.0)], 0),
-                taken(&[wren.clone(), busy(76.0)], 0)
+                taken(&[wren.clone(), busy(49.0)], 0),
+                taken(&[wren.clone(), busy(50.0)], 0)
             ),
             (("tern".to_owned(), 1), ("wren".to_owned(), 1)),
-            "nor is one with under a quarter of its processors idle, saturated or not"
-        );
-        assert_eq!(
-            taken(&[wren.clone(), pressed(rented("tern", 16), 75.0)], 0),
-            ("tern".to_owned(), 1),
-            "one that keeps exactly 1.0, its headroom of 0.75 with its disk counted as \
-             empty, is taken"
+            "nor is one that spends half its processors or more, saturated or not"
         );
         assert_eq!(
             taken(&[pressed(wren, 85.0), pressed(rented("tern", 40), 85.0)], 0),
@@ -5521,11 +5508,11 @@ pub(crate) mod tests {
             one
         };
         let wren = rented("wren", 48);
-        let full = with_free(pressed(rented("tern", 16), 50.0), 1 << 37);
+        let full = with_free(pressed(rented("tern", 16), 40.0), 1 << 37);
         assert_eq!(
             taken(&[wren.clone(), full], 0),
             ("tern".to_owned(), 1),
-            "tern, an eighth of its disk free, keeps the 1.25 it would with none in use"
+            "tern, an eighth of its disk free, keeps the 1.35 it would with none in use"
         );
         let empty = with_free(rented("tern", 48), 1 << 40);
         assert_eq!(

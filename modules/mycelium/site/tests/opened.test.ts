@@ -309,7 +309,11 @@ it("names a tree cut at its stamp, and keeps the folder out of every line", () =
 
 it("says its facts in one line, and its ways out as the launcher, its window and Code", () => {
   const opened = openedOf(web, drawn.cursor);
-  assert.deepEqual(opened?.facts, ["context 12% of 1M", "12 turns and $1.20 today at list prices"]);
+  assert.deepEqual(opened?.facts, [
+    "overloaded by 135 messages from 14 cells this hour",
+    "context 12% of 1M",
+    "12 turns and $1.20 today at list prices",
+  ]);
   assert.deepEqual(opened?.ways, [
     { href: `mycelium:cell/${drawn.cursor}@kestrel`, words: "the launcher", key: "o" },
     { href: `mycelium:cell/${drawn.cursor}@kestrel/go`, words: "its window", key: "g" },

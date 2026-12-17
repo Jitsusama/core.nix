@@ -26,10 +26,13 @@
 //! beside the ask until it's answered, so an ask a restart cut off
 //! while it ran is ended rather than released twice.
 //!
-//! An answer says one of four states, which an asker reads by name:
-//! `ran`, with what came of the command; `failed`, after a yes and with
-//! nothing run, where the value wasn't read, the command couldn't be
-//! made or run, or the ask may no longer be served; `refused`, by
+//! An answer says one of five states, which an asker reads by name:
+//! `ran`, with what came of the command; `sealed`, with the value
+//! sealed to the session that asked, for a command that runs on its
+//! machine; `failed`, after a yes and with nothing run or sealed,
+//! where the value wasn't read, the command couldn't be made or run,
+//! the value couldn't be sealed, or the ask may no longer be served;
+//! `refused`, by
 //! Joel's own no, which says so, or else unseen, before any line
 //! reached him; and `ended`, unanswered in its ten minutes or cut off
 //! by a restart. So an ask found unservable at its yes is answered
@@ -65,6 +68,14 @@
 //! releaser that runs it kept from this machine's home
 //! ([`Releaser::keeps_apart`]); any other has it refused unseen.
 //!
+//! One that names its tree there and the key of the session that asked
+//! runs on that machine instead, and nothing of it runs here: its line
+//! says the machine and the tree, and its yes reads the value and
+//! answers it sealed to that key (seal.rs), in a fifth state, `sealed`.
+//! Its tree is another machine's, so nothing is read of it here, and
+//! only a releaser that lets a value leave this machine so
+//! ([`Releaser::seals`]) is asked; any other has it refused unseen.
+//!
 //! Long because what's read before the asks lock is taken, what's done
 //! under it, and what's checked again once it's let go are one ordering,
 //! which reads true only when it's seen whole.
@@ -91,6 +102,7 @@ use crate::reading::{self, Outcome};
 // still so each daemon reaches it where it always has.
 pub use crate::releaser::{Releaser, Secret, Unread};
 use crate::row::{self, Held, STAYS_MS, State};
+use crate::seal;
 use crate::shut::Shut;
 use crate::told;
 use crate::tree::{self, Checkout, Tree};
@@ -165,6 +177,20 @@ fn journalled(id: &str, granted: bool, came: &Came) -> (u8, String) {
     }
 }
 
+/// What a yes came to, where it came to something.
+enum Done {
+    /// Its command ran: its exit, none where it was stopped, its output
+    /// masked, and whether that was cut.
+    Ran {
+        exit: Option<i32>,
+        output: String,
+        cut: bool,
+    },
+    /// Its value was sealed to the session that asked, as its answer
+    /// carries it, and nothing ran here.
+    Sealed(String),
+}
+
 /// What an agent is told of what a release can't write of its history,
 /// where its tree is kept as `checkout` says.
 fn uncommitting(checkout: &Checkout) -> Option<&'static str> {
@@ -177,6 +203,13 @@ fn uncommitting(checkout: &Checkout) -> Option<&'static str> {
 /// Why an ask from another machine is refused by a releaser that would
 /// run it in this machine's home.
 const NOT_KEPT_APART: &str = "asked on another machine, which this doesn't run for";
+/// Why an ask whose command runs on the machine it was asked on is
+/// refused by a releaser that lets no value leave this machine.
+const NOT_SEALED: &str = "asked on another machine to run there, which this seals no value for";
+/// What his row says of a yes whose value couldn't be sealed, the why
+/// left to the session's answer as a withheld ask's is.
+const UNSEALED: &str =
+    "its value couldn't be sealed for that machine, so nothing was sent; the session is told why";
 /// What his row says of a yes to an ask that may no longer be served:
 /// what came of his yes alone, since the why is the session's to act on
 /// and its answer carries it.
@@ -395,11 +428,20 @@ type Stands = Result<(Ask, Tree), Unserved>;
 /// that held the words between the four read as the engine's own
 /// item, command and tree (two councils, 2026-12-13). It runs in
 /// its tree, or kept from this machine's home for the machine it
-/// was asked on.
+/// was asked on, or on that machine in a tree of its own, its value
+/// sealed to go there: the machine, a colon and the tree, as one
+/// place, which reads one way since a machine's name holds no colon
+/// and the tree opens with a slash.
 fn who_what_where(ask: &Ask) -> String {
-    let place = match &ask.from {
-        Some(machine) => format!("{APART_FOR}{}", told::quoted(machine, told::MOST_PLACE)),
-        None => format!("{IN}{}", told::quoted(&ask.tree, told::MOST_PLACE)),
+    let place = match (&ask.from, ask.sealed()) {
+        (_, Some((machine, _))) => {
+            let there = format!("{machine}:{}", ask.tree);
+            format!("{SEALED_FOR}{}", told::quoted(&there, told::MOST_PLACE))
+        }
+        (Some(machine), None) => {
+            format!("{APART_FOR}{}", told::quoted(machine, told::MOST_PLACE))
+        }
+        (None, None) => format!("{IN}{}", told::quoted(&ask.tree, told::MOST_PLACE)),
     };
     format!(
         "{}{FOR}{}{TO_RUN}{}{place}",
@@ -418,6 +460,7 @@ const FOR: &str = " for ";
 const TO_RUN: &str = " to run ";
 const IN: &str = " in ";
 const APART_FOR: &str = " apart, for ";
+const SEALED_FOR: &str = " sealed, for ";
 
 // The longest of them, after an id of 32 bytes, come to no more
 // than the fields' shares leave a line, so a line of four fields
@@ -425,7 +468,8 @@ const APART_FOR: &str = " apart, for ";
 const _: () = assert!(
     ASKED_BY.len() <= BY_GRANT.len()
         && IN.len() <= APART_FOR.len()
-        && 32 + BY_GRANT.len() + FOR.len() + TO_RUN.len() + APART_FOR.len() <= told::MOST_WORDS,
+        && APART_FOR.len() <= SEALED_FOR.len()
+        && 32 + BY_GRANT.len() + FOR.len() + TO_RUN.len() + SEALED_FOR.len() <= told::MOST_WORDS,
     "the engine's words on a line naming an ask's four fields pass what their shares leave it"
 );
 
@@ -586,12 +630,19 @@ impl Engine {
 
     /// Why `ask` may not be served at all, where it may not: one from
     /// another machine by a releaser that doesn't keep such an ask from
-    /// this machine's home, and whatever the releaser itself refuses.
+    /// this machine's home; one that runs on that machine by a releaser
+    /// that lets no value leave this one, or that no value can be
+    /// sealed for; and whatever the releaser itself refuses.
     fn refused(&self, ask: &Ask) -> Option<String> {
-        if ask.from.is_some() && !self.releaser.keeps_apart() {
-            return Some(NOT_KEPT_APART.to_owned());
-        }
-        self.releaser.refused(ask)
+        let why = match ask.sealed() {
+            Some(_) if !self.releaser.seals() => Some(NOT_SEALED.to_owned()),
+            Some((_, key)) => seal::unsealable(ask, key),
+            None if ask.from.is_some() && !self.releaser.keeps_apart() => {
+                Some(NOT_KEPT_APART.to_owned())
+            }
+            None => None,
+        };
+        why.or_else(|| self.releaser.refused(ask))
     }
 
     /// What a yes finds of the ask `id` names: the ask and its tree as
@@ -625,9 +676,10 @@ impl Engine {
     /// has it covered, since the forge and git are asked only where
     /// that's needed.
     fn tree_of(&self, ask: &Ask, now: i64) -> Tree {
-        // An ask from another machine has no tree here: nothing is read
-        // of git or a forge for it, and with no repository to pin a
-        // grant to, none covers it and its yes makes none.
+        // An ask from another machine has no tree here, though it may
+        // name one there: nothing is read of git or a forge for it, and
+        // with no repository to pin a grant to, none covers it and its
+        // yes makes none.
         if ask.from.is_some() {
             return Tree {
                 commit: None,
@@ -1508,21 +1560,34 @@ impl Engine {
 
     /// Reads the value and runs the command with it, then says what came
     /// of it, whether a grant released it rather than a yes of its own,
-    /// and what it can't have done where its tree is `kept`.
+    /// and what it can't have done where its tree is `kept`. An ask
+    /// whose command runs on the machine it was asked on has nothing
+    /// run: its value is sealed to the key it names, and answered so.
     fn run_released(&self, ask: &Ask, kept: &Checkout, granted: bool) {
         let started = self.now();
-        // A command that couldn't be made or run is said to the session
-        // as it failed, and to the person as what came of his yes.
+        // A command that couldn't be made or run, or a value that
+        // couldn't be sealed, is said to the session as it failed, and
+        // to the person as what came of his yes.
         let value = self.releaser.read_value(ask);
         let unread = value.as_ref().err().map(|why| why.fault);
-        let ran = value.and_then(|value| {
-            self.ran(ask, &value).map_err(|session| Unread {
+        let came_to = |person: &str| {
+            let person = person.to_owned();
+            move |session| Unread {
                 session,
-                person: UNRUN.to_owned(),
+                person,
                 fault: None,
-            })
+            }
+        };
+        let done = value.and_then(|value| match ask.sealed() {
+            Some((_, key)) => seal::sealed(ask, key, &value)
+                .map(Done::Sealed)
+                .map_err(came_to(UNSEALED)),
+            None => self
+                .ran(ask, &value)
+                .map(|(exit, output, cut)| Done::Ran { exit, output, cut })
+                .map_err(came_to(UNRUN)),
         });
-        let (state, mut said) = match ran {
+        let (state, mut said) = match done {
             // His row says what came of his yes, the answer what the
             // session can do about it, and the journal that it failed,
             // for whoever keeps the machine.
@@ -1535,10 +1600,14 @@ impl Engine {
                     json!({"state": "failed", "why": why.session}),
                 )
             }
-            Ok((exit, output, cut)) => (
+            Ok(Done::Ran { exit, output, cut }) => (
                 State::Ran { exit },
                 json!({"state": "ran", "exit": exit, "output": output, "cut": cut,
                        "why": if exit.is_none() { "stopped at the time limit" } else { "" }}),
+            ),
+            Ok(Done::Sealed(sealed)) => (
+                State::Sealed,
+                json!({"state": "sealed", "sealed": sealed, "why": ""}),
             ),
         };
         let mut notes: Vec<String> = granted.then(|| GRANTED.to_owned()).into_iter().collect();
@@ -1560,7 +1629,12 @@ impl Engine {
         said["id"] = json!(ask.id);
         said["started"] = json!(started);
         said["ended"] = json!(self.now());
-        self.tell(6, &format!("{} {} {}", ask.id, state.name(), said["exit"]));
+        // A sealed value ran nothing here, so its line says no exit.
+        let ended = match state {
+            State::Sealed => format!("{} {}", ask.id, state.name()),
+            _ => format!("{} {} {}", ask.id, state.name(), said["exit"]),
+        };
+        self.tell(6, &ended);
         // The answer is tried and the row said ended under the rows'
         // one lock, the answer first: a row that no longer says
         // releasing has its answer written, which whoever watches

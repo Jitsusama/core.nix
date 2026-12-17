@@ -57,6 +57,39 @@ Nothing takes a hosted conversation's captures when its host closes
 it, since a closed conversation is opened again, by its host or in
 plain pi, and cites them still.
 
+## A Page Behind a Sign-In
+
+A machine made for the work, as a cloud one, holds no browser profile
+of the person's, so a page behind a sign-in reads there as its
+sign-in page. Such a read is asked of the person's own machine: the
+reader asks its node for the act `signed-in-page` on the machine
+that made this one, with the URL as its one word, that machine reads
+the page with the cookies of its own browser, and the page comes
+back as the bundle any read gives, its manifest saying where it was
+read. The cookie never crosses (`lib/core/web/at-home.ts`).
+
+- **Which hosts** is that machine's to say: its act's row lists
+  them, its node refuses any other before anything runs, and the
+  program the act runs, `scripts/pi-page-at-home.ts`, refuses any
+  other again.
+- **Never** for a strict session, the kind that reads a stranger's
+  text, nor where a sign-in page was the page asked for, nor on a
+  machine no machine made: each reads as before.
+- **A refusal is said in words** with its kind in the answer's
+  details (`homeRead`): the host is not on the list (`unlisted`),
+  the page asks a sign-in there too (`sign-in`), that machine was
+  reading for others each of six asks (`busy`), the answer was cut
+  short on its way (`cut`), the node began no read, as where home
+  is not reached or it takes no such ask (`node`), or the page
+  could not be read there (`failed`).
+- **What comes back is bounded** by that machine's row, so a large
+  page comes without its screenshot tiles, then with its DOM cut
+  short, and the manifest says which. A page's scripts and styles
+  from a host off the list don't load there.
+- **The page's own scripts stay there**: the DOM comes back without
+  its script elements, since a page writes tokens and signed
+  addresses into them and one of those is used with no cookie.
+
 ## Tokens
 
 Some pages let a reader in by a token a command on the machine hands

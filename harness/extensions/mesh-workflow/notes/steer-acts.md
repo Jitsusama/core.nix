@@ -193,7 +193,31 @@ In place of words ([Steer](steer.md)), a steer may carry an
   act done, ended or asked anew) and one its ask read as none
   of its own (`ANSWER_UNREAD`): an ask's take names what became
   of the answer (`lib/internal/session/took.ts`), and only one
-  it took is said taken. Their own words to an ask that was
+  it took is said taken. A gate said as an approval with no
+  screen of pi's takes a pick only where the node vouched it
+  was given at a window of the person's own, and says
+  `ANSWER_UNVOUCHED` of any other, the approval read standing
+  as it turned the pick away; a row held for their word asks
+  no such vouch. A pick nothing took, while the session asks
+  an approval, says that one still waits and to answer the row
+  that shows now (`ANSWER_ASKED_ANEW`). Their own words to
+  an approval that took none, such a gate's or a row held for
+  their word, answer none and run no call, so they go to the
+  session as their line whatever vouched them, under a frame
+  that says they were written to an approval and approve
+  nothing: one that still waits for their pick where the
+  session asks one (`asking: "approval"`), and one that was
+  over where it asks none (`asking: "approval-over"`), as a
+  session opened anew from its log does of every approval it
+  asked before. Where the approval the session asks goes by
+  another id than the one they wrote to, the frame says theirs
+  was over and another waits, each by when it began
+  (`asking: "approval-other"`, with `over` and `stands`), and
+  never that the one they wrote to still waits. Such a line
+  lifts no pause of theirs and ends
+  nothing the session asks, the approval it was written to
+  least of all. Their own words to an ask
+  that was
   over are not lost with it: they go to the session as their
   line, under a frame that says they were written to an ask
   over by then and answer nothing it asks now, and are counted

@@ -1,6 +1,7 @@
 //! The start itself: begun here by this machine's own starter, or
 //! asked of another machine through the link reaching it.
 
+use std::borrow::Cow;
 use std::time::Duration;
 
 use super::super::{
@@ -378,7 +379,8 @@ impl<S: Store> Shared<S> {
         // Whether it runs within the launcher this machine declares, which
         // may run it as another account than the node's.
         let mut launched = false;
-        let within = held_within(fences, fence, (&asked.command, &agent), |kind| {
+        let judged = judged_by(&asked.command, pi_fences_itself);
+        let within = held_within(fences, fence, (&judged, &agent), |kind| {
             launched = true;
             crate::declared::launcher(&self.declared, kind, &self.runs.declarers).map_err(|why| {
                 if raised {
@@ -416,7 +418,7 @@ impl<S: Store> Shared<S> {
         // A session this node begins again in the tree it ran in
         // begins in that tree or nowhere.
         let named = self.tree_named(&asked.command, cuts, &machine)?;
-        let needs = needs_its_folder(asked.strict, fences, fence, (&asked.command, &agent));
+        let needs = needs_its_folder(asked.strict, fences, fence, (&judged, &agent));
         let needs = needs_here(needs, (cuts, held), &asked.command);
         // A sprout asked for no repository names a folder of its own,
         // which this node makes before anything stands in it; where a
@@ -486,5 +488,26 @@ impl<S: Store> Shared<S> {
             tree: self.tree_said(&held),
             ..Started::held_on(machine, held, attach)
         })))
+    }
+}
+
+/// The command a start of `command` is judged by, for whether pi
+/// fences itself in it ([`held_within`]) and what it then needs of
+/// its folder ([`needs_its_folder`]): pi named bare for a sprout's
+/// own command, word for word ([`crate::sprout::is_a_sprouts`]), on a
+/// machine that declares pi fences itself, and `command` as it stands
+/// otherwise. A sprout's command is this node's own words round a new
+/// pi: its guard, the first words it is told, its seed, and at most
+/// the words and the model a sprout sets, none of which loads code
+/// into pi or points it at a session. Within the launcher of such a
+/// machine its login shell reads no profile of the home, so it found
+/// no pi and began nothing, and a pi begun there couldn't reach its
+/// own state. Every other machine judges a sprout's command as it
+/// stands, so it begins within its launcher there.
+fn judged_by(command: &[String], pi_fences_itself: bool) -> Cow<'_, [String]> {
+    if pi_fences_itself && crate::sprout::is_a_sprouts(command) {
+        Cow::Owned(vec!["pi".to_owned()])
+    } else {
+        Cow::Borrowed(command)
     }
 }

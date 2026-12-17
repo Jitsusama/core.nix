@@ -185,9 +185,10 @@ export async function runOffer(
 	pi: ExtensionAPI,
 	params: OfferParams,
 	ctx: ExtensionToolContext,
+	signal?: AbortSignal,
 ): Promise<Answer> {
 	const mended: { said?: string } = {};
-	const answer = await offered(pi, params, ctx, mended);
+	const answer = await offered(pi, params, ctx, mended, signal);
 	const [first, ...rest] = answer.content;
 	// Said only of a description that went: a call refused further on
 	// sent nothing, so nothing of it was mended anywhere.
@@ -213,6 +214,7 @@ async function offered(
 	params: OfferParams,
 	ctx: ExtensionToolContext,
 	mended: { said?: string },
+	signal: AbortSignal | undefined,
 ): Promise<Answer> {
 	// Held outside the try so a failure can say which provider was
 	// asked. Most of what fails here fails against a backend, and the
@@ -397,7 +399,7 @@ async function offered(
 		// the gate that shows them.
 
 		if (params.action === "propose") {
-			return propose(ctx, bound, authoring, params, pi.events);
+			return propose(ctx, bound, authoring, params, pi, signal);
 		}
 
 		if (params.action === "propose-stack") {

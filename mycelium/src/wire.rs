@@ -39,6 +39,10 @@ mod by;
 pub use by::By;
 mod business;
 pub use business::{Business, Linked};
+mod carried;
+pub use carried::{
+    ScratchDid, Settle, SettleAsked, Settled, SettledScratch, SettledTree, Taking, TreeDid, Unbegun,
+};
 mod carry_asked;
 pub use carry_asked::{ByAProgram, CarryAsked};
 mod chemosense;
@@ -52,7 +56,7 @@ pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
 pub use event::Event;
 mod fared;
-pub use fared::{Fare, Fared};
+pub use fared::{Fare, Fared, Stuck, stuck_within};
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
@@ -62,12 +66,16 @@ pub use hypha::{
 };
 mod joined;
 pub use joined::{Afar, Joined};
+mod keeps;
+pub use keeps::Keeps;
 mod kept_hold;
 pub use kept_hold::KeptHold;
 mod laid;
 pub use laid::{Laid, LaidAs, LaidStands, OfLaid};
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
+mod maker;
+pub use maker::Maker;
 pub mod marked;
 mod model;
 pub use model::Model;
@@ -106,8 +114,6 @@ mod started;
 pub use started::{CutTree, NOTHING_STARTED, Started, StartsAct, nothing_started};
 mod stay;
 pub use stay::Stay;
-mod taking;
-pub use taking::Taking;
 mod tell;
 pub use tell::Tell;
 mod tends;
@@ -116,8 +122,6 @@ mod typed;
 pub use typed::Typed;
 mod unattended;
 pub use unattended::Unattended;
-mod unbegun;
-pub use unbegun::Unbegun;
 pub mod uses;
 pub use uses::UsesOn;
 mod watch;
@@ -558,6 +562,17 @@ pub enum Request {
     /// machine as `from`; a client that says no `from` is refused:
     /// a session has no say in where another runs.
     Unbegun(Unbegun),
+    /// That this node let go now the trees a carried session's carry
+    /// left here ([`SettleAsked`]), answered [`Response::Settled`].
+    /// A node answers it only to the end of its link with the
+    /// machine that asks, which says that machine as `from`, and
+    /// only where it sees the session run on that machine itself.
+    SettleAsked(SettleAsked),
+    /// That the machine the session asking was carried from let go
+    /// the trees its carry left there ([`Settle`]): this node asks
+    /// that machine's over its link, for the session it reads
+    /// asking, and answers what that node says.
+    Settle(Settle),
     /// How the holds that one machine's relayed starts began on this
     /// one ended ([`relayed_ended::Asked`]), answered
     /// [`Response::RelayedEnded`] by this node's own book of starts.
@@ -870,6 +885,12 @@ pub enum Request {
         /// handed none.
         #[serde(default)]
         sessions: bool,
+        /// Whether the link carries an ask that the machine it
+        /// reaches let go the trees a carry left there
+        /// ([`Settle`]), which one from before the ask can't read; a
+        /// link that doesn't say is handed none.
+        #[serde(default)]
+        settles: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1041,121 +1062,6 @@ pub enum Request {
     },
 }
 
-/// Who asked for a cell, as a [`Start`] says it: `{"cell": ADDRESS}` or
-/// `"person"`. Apart from the person rather than an address left out,
-/// so a start that says the person asked is told from one that says
-/// nothing.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Maker {
-    /// A cell, by its address.
-    Cell(String),
-    /// The person, by their own hand or through a cell they told to.
-    Person,
-}
-
-impl Maker {
-    /// It where it could be so: a cell whose address could be none
-    /// ([`crate::forage::is_address`]) is no maker.
-    #[must_use]
-    pub fn fit(self) -> Option<Self> {
-        match &self {
-            Self::Cell(address) => crate::forage::is_address(address).then_some(self),
-            Self::Person => Some(self),
-        }
-    }
-
-    /// What a start or its line says of who made it: none where it
-    /// says nothing, and none too where what it says isn't a maker as
-    /// this build writes one, as a later build may write another, or
-    /// names a cell that could be no address ([`Self::fit`]), so that
-    /// costs the start or the line this word alone. It is read as it
-    /// was said, key by key, not out of a value already made of it: a
-    /// value keeps the last of a key said twice, where another reader
-    /// keeps the first, and each reader of a line has to make the same
-    /// of it.
-    ///
-    /// # Errors
-    ///
-    /// Only where what is said is held by no read at all: nested
-    /// deeper than a line is read to, a number past any kept, a string
-    /// that is no text. One said twice is no start either, as any word
-    /// a start knows is that is said twice.
-    pub fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
-        Ok(said.deserialize_any(Said)?.and_then(Self::fit))
-    }
-
-    /// What a start says of the cell that started the session it
-    /// carries in ([`Start::starter`]): read as [`Self::or_none`]
-    /// reads a maker, and none where that says the person, since a
-    /// starter is a cell.
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::or_none`] says.
-    pub fn a_cell_or_none<'de, D: serde::Deserializer<'de>>(
-        said: D,
-    ) -> Result<Option<Self>, D::Error> {
-        Ok(Self::or_none(said)?.filter(|said| matches!(said, Self::Cell(_))))
-    }
-}
-
-/// Reads what is said of a maker, whatever its shape
-/// ([`Maker::or_none`]).
-struct Said;
-
-impl<'de> serde::de::Visitor<'de> for Said {
-    type Value = Option<Maker>;
-
-    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("who asked for a cell")
-    }
-
-    fn visit_unit<E>(self) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_str<E>(self, said: &str) -> Result<Self::Value, E> {
-        Ok((said == "person").then_some(Maker::Person))
-    }
-
-    /// A list names none, and is read to its end as a value is, so
-    /// one no read holds is no start here either.
-    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
-        while said.next_element::<words::Word>()?.is_some() {}
-        Ok(None)
-    }
-
-    /// A cell where `cell` is the one key said, once, and names text.
-    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
-        let mut keys = 0_usize;
-        let mut cell = None;
-        while let Some((key, words::Word(value))) = said.next_entry::<String, words::Word>()? {
-            keys += 1;
-            if let ("cell", serde_json::Value::String(address)) = (key.as_str(), value) {
-                cell = Some(address);
-            }
-        }
-        Ok(cell.filter(|_| keys == 1).map(Maker::Cell))
-    }
-}
-
 /// A secret's value on its way to the one command the person
 /// approved for it ([`Request::Secret`]): the session that asked,
 /// its want, the command and the variable the value goes in as the
@@ -1243,54 +1149,6 @@ impl Secret {
             None
         }
     }
-}
-
-/// The folders a node was started with, as it reads and writes them,
-/// each a whole path from the root, and with them the name it is told
-/// the machine that keeps copies says. A later node may say more, and
-/// an asker passes over what it doesn't know.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Keeps {
-    /// Its machine's sessions' steer inboxes.
-    pub steers: PathBuf,
-    /// The quests' waiting files.
-    pub waiting: PathBuf,
-    /// Where the harness marks each session it parks there.
-    pub parked: PathBuf,
-    /// Its realm's folder of held sessions.
-    pub held: PathBuf,
-    /// The mesh's own store, where the realm's messages and presences
-    /// are kept.
-    pub mesh: PathBuf,
-    /// Mycelium's own folder, where its realm, its claims and its
-    /// ledgers are kept.
-    pub state: PathBuf,
-    /// Where it keeps the quests it shares; left out by a node sharing
-    /// none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shares: Option<Shares>,
-    /// Where its own links read which machines they hold off
-    /// (`mycelium hold-off`); left out by a node that reads none, and
-    /// by one that reads them from a build before it said so.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub holds: Option<PathBuf>,
-    /// The name it is told the machine that keeps copies of the
-    /// quests its machine shares says in its hello, for a link that
-    /// comes in: a process of its own, which never hears its node's
-    /// start line. Left out by a node told of no such machine, and
-    /// by one of a build before it said so, which a link reads
-    /// alike, as no name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub copies: Option<String>,
-    /// The name it is told the machine that keeps copies of the
-    /// quests shared with its machine says in its hello, where that
-    /// machine dials this one and is let in by a key whose line
-    /// says it keeps copies: a link that comes in lets that name in
-    /// by such a key alone and keeps no record of its machine. Left
-    /// out by a node told of no such machine, and by one of a build
-    /// before it said so, which a link reads alike, as no name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub copies_in: Option<String>,
 }
 
 /// The node's answer to one request.
@@ -1569,6 +1427,9 @@ pub enum Response {
     /// ([`Request::Unbegun`]), or how holds ended on another machine
     /// is kept ([`Request::EndedFrom`]).
     Noted,
+    /// What became of the trees a carry left on the machine asked
+    /// to let them go ([`Request::SettleAsked`]).
+    Settled(Settled),
     /// Whether the person is at the machine that made this one, with
     /// when its file was written there and when this node heard it,
     /// or none where its maker said none ([`Request::HereMark`]).

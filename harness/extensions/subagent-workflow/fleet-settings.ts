@@ -14,6 +14,7 @@ import {
 	namesStartCarried,
 	seedsLogOf,
 } from "../../lib/internal/session/person-behind.ts";
+import { unnamedRole } from "../../lib/roles/index.ts";
 import { fleetPlace } from "./place.ts";
 import type { ToolJobInput } from "./run.ts";
 import {
@@ -35,7 +36,8 @@ export type SizedFleet =
  * runs on, held to the one it would use unnamed unless the person, in
  * `said`, asked for another, or named one to the session that started
  * this one, as the seed its log keeps says where its node says a
- * person is behind its start.
+ * person is behind its start. A kind of work is held to its whole
+ * word, role/find, since its id alone is an everyday one.
  */
 export async function sizeFleet(
 	ctx: ExtensionContext,
@@ -66,7 +68,9 @@ export async function sizeFleet(
 			...place,
 			...(place.run ? { run: { ...place.run, model: undefined } } : {}),
 		});
-		const refused = refusedModel(s.model, unnamed.model, said, carried);
+		const refused =
+			refusedModel(s.model, unnamed.model, said, carried) ??
+			unnamedRole(s.model, unnamed.model, said, carried);
 		if (refused) return { refusal: `Job ${job.id}: ${refused}` };
 	}
 	return {

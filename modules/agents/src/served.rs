@@ -44,17 +44,17 @@ pub use crate::spacing::SPACING;
 pub const PLACE: &str = "agents";
 
 /// The kinds every making makes, light or whole: what the shell watches
-/// at no pace while the launcher is shut, since each is acted on at
-/// once. The bell rings by a want, a window is found by its session,
-/// the bar shows a cell, and the sessions to reopen are put back as the
-/// desktop starts.
-pub const LIGHT: [&str; 9] = [
+/// at no pace while the launcher is shut, each acted on at once. A want
+/// rings, an answer that reached nobody goes as he clears it, a window is
+/// found by its session, a cell shows on the bar and sessions reopen.
+pub const LIGHT: [&str; 10] = [
     "reopen",
     "restoring",
     "to-reopen",
     "arrangement",
     "kept-places",
     crate::wants::KIND,
+    crate::wants::kept::ungiven::KIND,
     crate::windows::KIND,
     crate::cells::KIND,
     crate::starts::KIND,
@@ -182,6 +182,11 @@ pub enum Tier {
     #[default]
     Whole,
     Rows,
+    /// What is told at once alone, made in place of the rows where
+    /// each one laid is served and each one served is laid
+    /// (`served_part.rs`'s `differs`): no making says it of itself,
+    /// only the floor of the one it let run.
+    Laid,
     Light,
 }
 
@@ -251,6 +256,15 @@ impl Made {
 
 fn key_of(id: &str) -> String {
     format!("row:{PLACE}:{id}")
+}
+
+/// The key of a row named as the rows name themselves (row.rs's
+/// `laid`).
+fn key_as_laid(row: &str) -> String {
+    let id = row
+        .strip_prefix("agent:")
+        .or_else(|| row.strip_prefix("agents:"));
+    key_of(id.unwrap_or(row))
 }
 
 fn items(items: &[Item]) -> Value {
@@ -383,13 +397,8 @@ impl Served {
     /// a watch is told of at once whatever its pace, so a light making
     /// that finds one gives way to one of the rows.
     pub fn lacks(&self, rows: &[String]) -> bool {
-        let key = |row: &String| {
-            let id = row
-                .strip_prefix("agent:")
-                .or_else(|| row.strip_prefix("agents:"));
-            key_of(id.unwrap_or(row))
-        };
-        rows.iter().any(|row| !self.records.contains_key(&key(row)))
+        let held = |row: &String| self.records.contains_key(&key_as_laid(row));
+        !rows.iter().all(held)
     }
 
     /// Takes a making in place of the last, each row given its `order`

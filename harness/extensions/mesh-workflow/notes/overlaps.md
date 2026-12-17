@@ -192,12 +192,31 @@ for cells whose unmerged heads git can't join, `outcome` for
 the cells nearest a new hypha, and otherwise the cells' own words
 for what two quests share, each side written in its own quest's
 record. `found` is `harness`
-where a `told` line of the session came first, and else what the
-cell said, `cells` when it said nothing.
+where a `told` line came first that names the cells it settles
+with, the session's own or one of theirs naming this session,
+whatever the cell said: a cell told by its harness that said a
+hub found it would count a hub's finding where none was. Else it
+is what the cell said, `cells` when it said nothing.
 
 Each saying is a Journey entry too, so the record reads without
-the file. The time an overlap took to settle is its last `holds`
-line less its first `told`.
+the file.
+
+## The Day's Count
+
+`scripts/overlaps-day.ts` reads every hypha a machine keeps and
+says one UTC day of the record, as a section of the daily measure
+and by hand with `--day`: the hyphae whose sessions were told that
+day that they share it, settled by the day's end or not, with the
+sessions told and silent; the day's tellings by what each is
+about; each saying of the day by who found it; and the seconds
+from a telling to its cell's first saying, in the middle and at
+the longest. A saying is the harness's finding where a telling
+that names the two came before it, whatever it was about and
+whatever the cell said, so a line written before `found` was held
+to the record counts as it should have read. Home keeps every
+machine's lines, so home's measure is the whole count; a worker's
+is of the hyphae its node was sent. It prints counts, ids,
+addresses and fixed words, never what a cell said it holds.
 
 ## mesh_settle
 

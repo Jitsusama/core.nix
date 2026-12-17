@@ -49,6 +49,20 @@ fn a_makers_word_that_is_none_of_the_three_or_says_nobody_is_no_ask() {
     }
 }
 
+// A later maker's program may say more than the three keys this
+// build knows, and its word reads as the three alone.
+#[test]
+fn a_makers_word_with_a_key_from_later_reads_as_the_three_it_knows() {
+    let known = r#"{"MadeSaid":{"place":"tern-place","said":"stopped","by":"a hand"}}"#;
+    let more = r#"{"MadeSaid":{"place":"tern-place","said":"stopped","by":"a hand","later":1}}"#;
+    let ask: Request = serde_json::from_str(more).expect("a later program's word reads");
+    assert_eq!(
+        serde_json::to_string(&ask).expect("it writes"),
+        known,
+        "the three keys are kept, and the key from later is not"
+    );
+}
+
 // One shell reads a bare word that opens with an equals sign as a
 // command's path, so a place that opens with one is written between
 // quotes; one within a place is plain.

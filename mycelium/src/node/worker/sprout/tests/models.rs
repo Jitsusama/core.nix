@@ -142,10 +142,9 @@ async fn a_lane_beside_is_handed_the_models_its_asker_said_the_person_named_in_i
     assert!(!given.exists(), "nothing was started on skiff");
 }
 
-// Below its asker's hold a lane is a bare pi told its first words,
-// which hands its session nothing else. One whose asker named
-// models runs a sprout's own command there, the seed in it, as one
-// naming the id for its quest does.
+// Below its asker's hold a lane whose asker named models runs a
+// sprout's own command, the models in its seed, as one naming the
+// id for its quest holds that id there.
 #[tokio::test]
 async fn a_lane_below_its_hold_whose_asker_named_models_runs_a_sprouts_own_command_with_them() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -175,7 +174,7 @@ async fn a_lane_below_its_hold_whose_asker_named_models_runs_a_sprouts_own_comma
 
 /// What the log said while `sprouting`, the sprout of one `how`,
 /// ran to its end, which starts all the same: its holder, which
-/// keeps `given`, is handed no seed and no model.
+/// keeps `given`, is handed no model.
 async fn handed_none<Lane>(
     sprouting: impl Future<Output = Result<Lane, String>>,
     given: &Path,
@@ -187,10 +186,7 @@ async fn handed_none<Lane>(
         .unwrap_or_else(|why| panic!("one {how} sprouts all the same: {why}"));
     let logged = crate::lines::said().split_off(before);
     let ran = fs::read_to_string(given).expect("the holder was started");
-    assert!(
-        !ran.contains(SEED) && !ran.contains(KEY),
-        "one {how} is handed no seed and no model: {ran}"
-    );
+    assert!(!ran.contains(KEY), "one {how} is handed no model: {ran}");
     logged
 }
 
@@ -199,7 +195,7 @@ async fn handed_none<Lane>(
 // itself the person's choice. The models are kept only of a process
 // that session's pi started itself and fenced in nothing, as what
 // was typed is: of any other the lane starts as one that said none,
-// handed no seed, and the log says which words went.
+// its seed holding no model, and the log says which words went.
 #[tokio::test]
 async fn a_lane_keeps_the_models_only_from_a_process_its_pi_started_unfenced() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -220,9 +216,9 @@ async fn a_lane_keeps_the_models_only_from_a_process_its_pi_started_unfenced() {
 // How a hold stood and what its session said of the person are
 // kept together or not at all, so of a hold whose holder is from
 // before the count the models go with the rest, said in the one
-// line; and a lane that names the quest it works makes none, so it
-// is handed no seed of the shape a harness reads them of, and the
-// log says its session is told of none.
+// line, its seed holding none; and a lane that names the quest it
+// works makes none, so it is handed no seed of the shape a harness
+// reads them of, and the log says its session is told of none.
 #[tokio::test]
 async fn a_lane_handed_no_seed_that_holds_the_models_starts_and_the_log_says_it_is_told_of_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -244,6 +240,13 @@ async fn a_lane_handed_no_seed_that_holds_the_models_starts_and_the_log_says_it_
             times(&logged, line),
             1,
             "said once of one {how}: {logged:?}"
+        );
+        let ran = fs::read_to_string(&given).expect("the holder was started");
+        let last = ran.lines().rfind(|word| word.starts_with(SEED));
+        assert_eq!(
+            last.is_some(),
+            !counted,
+            "only one naming its quest is handed no seed, and this is one {how}: {ran}"
         );
     }
 }

@@ -46,6 +46,24 @@ on it acts on the network.
   owes an answer and whom it waits on, two by name, the rest counted,
   and how long the oldest has waited. A hold is no question and has no
   ring, and what a question says never reaches the page.
+- **A cap above a cell** is work it landed today: a cell whose work
+  reached its branch has fruited. Opened, it says how many changes it
+  landed today and when the last landed. A cap stays until midnight, by
+  his clock, and says nothing of what landed or where.
+- **A bud on a cell** is a cell just made: a new tip of the mycelium, a
+  short curved hypha out of its mark's lower right edge that ends
+  round. It stays for the first ten minutes after the cell began, and
+  opened, where nothing names its maker, the cell says how long ago.
+- **Two small ember chevrons on a line** point into a cell put more
+  this hour than one cell can take: sixty messages or more from five
+  cells or more, no one cell counted past twelve, and four times what
+  the median other cell was put, the bar a cell's own harness reads
+  itself by. They stand on each tie that put it something, past any
+  ring, so many lines pressing on one show where flow piles up. Opened,
+  and to a screen reader, the cell says how many messages from how many
+  cells. A tie counts every message one end sent the other, so the map
+  may read a little more than the harness, which counts only those put
+  by address.
 - **The map can be opened on one network,** at `#network=` and the
   network's name, as the launcher opens it: the view is fitted to that
   network's cells, every other cell and tie is dimmed, the keys stand on
@@ -92,6 +110,20 @@ on it acts on the network.
   Closer, the view follows the keys: where they land on a cell out of
   sight, by an arrow past the window's edge, a find or stepping out of
   a cell, it moves just far enough to show that cell and its name.
+- **The day can be played back.** At the map's left edge stands a
+  scale of the day, a hair for each hour since midnight, now at its
+  head. A drag down it, or `[`, draws the map as it stood then, ten
+  minutes a step: the cells that were there, one that has ended since
+  by its address, the pairs that had talked and how strong, the
+  questions that waited, the work landed by then and a bud on a cell
+  just made. The title and the foot say the moment. How a cell stood
+  then the node doesn't keep: one that sent a message in those ten
+  minutes is drawn at work, every other as waiting, and none as needing
+  him; the foot still counts who needs him now. No mark moves as the
+  day is played. A cell is opened at now alone, the outline is of now,
+  and Escape or the scale's head comes back to it. The node folds the
+  day when it is first asked and keeps nothing after; a phone draws no
+  scale.
 - **A cell opens where it lies.** The map goes in to it and the cells it
   talks with, the rest falls back, and its outline hangs beside it: its
   name, whole; under it what it asks of him, where it needs him or is
@@ -159,6 +191,8 @@ on it acts on the network.
 | /                | Find a cell by its name; Return goes to the first found      |
 | Esc              | Let go of a name being found, then of the keys' cell         |
 | m                | Hide every name on the map, or bring them back               |
+| [ and ]          | Play the day back ten minutes, or on toward now              |
+| { and }          | The same by an hour                                          |
 | .                | The same cells as an outline, and back to the map            |
 | o                | Talk to the open cell in the launcher                        |
 | g                | Go to the open cell's own window                             |
@@ -193,7 +227,9 @@ one's row.
 
 The page watches the machine's mycelium node through the sites' server,
 which core.nix's local-sites module carries: its `cell`, `machine`,
-`tie`, `fed`, `forage`, `unanswered`, `builder` and `balance` kinds. The server passes
+`tie`, `fed`, `forage`, `unanswered`, `landing`, `builder` and `balance`
+kinds, and asks it once for the day's talk, `talked`, when the day is
+first played back. The server passes
 cells whole and of the rest only the fields the page reads, never what a
 message said. The foot's line says whether it is live and since when,
 and when the node or the server can't be reached it keeps the last map
@@ -219,6 +255,9 @@ and says so. What it draws holds:
   an answer: who asked, who owes it, since when, and how many such
   questions the pair has open. Only questions: the node's holds are
   read and left out.
+- `landed`: each cell that landed work today, how many changes and when
+  the last landed, from the newest 500 landings, of which the page is
+  told only when each landed and which cell landed it.
 - `machines`: each machine's state, memory, disk, power and pressure,
   a basin's machines as one; read only for the foot's line and the
   outline.
@@ -234,8 +273,6 @@ plans, whole.
 
 ## Not Drawn Yet
 
-A cap for work that landed, ember on an overloaded tie and a bud for a
-cell just made; and a line from a receptor to each cell that holds a
-sense on what it reads, which waits on the node saying which cell does:
-until then a receptor's lines run to the cells on its network and to
-those it fed.
+A line from a receptor to each cell that holds a sense on what it
+reads, which waits on the node saying which cell does: until then a
+receptor's lines run to the cells on its network and to those it fed.

@@ -19,7 +19,7 @@ fn carrying(dir: &Path, store: &Memory) -> (Shared<Memory>, PathBuf) {
     skiff.carries = dir.join("carries.jsonl");
     let scratch = scratch_in(dir);
     skiff.scratch = Some(scratch.clone());
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("the handover");
     (skiff, handover)
 }

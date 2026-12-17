@@ -22,6 +22,14 @@ that day, in the look he took for Code (the web-design skill's
 | `looks.ts`     | his looks that wait, each under the cell that pointed him   |
 | `talks.ts`     | the newest thing he said to each session, and how it stands |
 | `waits.ts`     | each question waiting between two cells, and its ring       |
+| `landed.ts`    | the work each cell landed today, and the cap it wears       |
+| `buds.ts`      | which cells were just made, and the bud each one grows      |
+| `strains.ts`   | which cells are overloaded, and the chevrons on their ties  |
+| `talked.ts`    | the day's talk as the node tells it, and a moment read of it |
+| `past.ts`      | a reading as it stood at an earlier moment of the day       |
+| `once.ts`      | one read of the node, asked once and held by nothing after  |
+| `day.ts`       | the scale of the day, at the map's other edge               |
+| `playing.ts`   | the day played back: the moment drawn, and the day read     |
 | `names.ts`     | what each cell is called, and its repository and tree       |
 | `web.ts`       | the web of a reading: marks, pairs, makings, receptors      |
 | `layout.ts`    | the web laid out whole once, by pushes and pulls            |
@@ -48,8 +56,15 @@ that day, in the look he took for Code (the web-design skill's
 | `spots.ts`     | the spots a name is tried at, by its mark and off it        |
 | `hairs.ts`     | the hair to a name stood off its mark, and what it crosses  |
 | `lines.ts`     | a line knocked out round a name, and the lines as said      |
+| `lit.ts`       | the lines a cell lights, read alone, the rings and chevrons |
 | `paint.ts`     | the lines painted on the canvas                             |
-| `stage.ts`     | the map written into the page: marks, names, what is open   |
+| `dots.ts`      | a mark painted on the canvas, as the sheet draws its element |
+| `layer.ts`     | one painting of the lines and one of the marks, in slices   |
+| `painted.ts`   | a web past 400 marks painted from layers kept, its glide too |
+| `pointed.ts`   | which painted mark a pointer is on                          |
+| `stage.ts`     | the map written into the page: its marks, and what is open  |
+| `labels.ts`    | the names written into the page, and an opened cell's thread |
+| `made.ts`      | an element of the drawing, made                             |
 | `opened.ts`    | what a cell opens to: what it asks, its ways out, the rest  |
 | `rows.ts`      | an opened cell and the outline's rows as markup, bars too   |
 | `walk.ts`      | how the arrows walk the marks in sight                      |
@@ -78,6 +93,7 @@ that day, in the look he took for Code (the web-design skill's
 | `index.html`   | the page, its styles `site.css`, `rows.css`, `outline.css`  |
 | `marks.css`    | a cell's mark wherever it is drawn: map, row, group's line  |
 | `scale.css`    | the scale of the view's steps as it is drawn at its edge    |
+| `day.css`      | the scale of the day as it is drawn at the other edge       |
 | `loads.css`    | the balance's figure set: its columns, its bars, its inks   |
 | `index.md`     | its Markdown twin, with `llms.txt` for a model              |
 | `favicon.svg`  | its icon, tinted by the theme as the page is built          |
@@ -165,6 +181,32 @@ thing that has stopped.
   cell says "owes 2 cells an answer" and "waits on 1 cell for one";
   opened, it says whom, two by name, and how long the oldest waited. The
   canvas says how many rings it drew (`data-rings`).
+- A cap, a low dome above a mark clear of every ring it may wear, on each
+  living cell that landed work on the reading's own day (`landed.ts`), as
+  the node's `landing` kind tells it: when each landed and by which cell,
+  never what or where. It is drawn in the mark's own strong ink, told
+  from the rings by its shape. A husk and a receptor have none. To a
+  screen reader a cell says "landed 3 changes today"; opened, its facts
+  say how many and when the last landed.
+- A bud, a short curved hypha out of a mark's lower right edge ending in
+  a round tip past every ring it may wear, on each cell the map can see
+  that began less than ten minutes before the reading (`buds.ts`), by
+  its own record's `since`, receptors too; none on a husk or a cell out
+  of reach. It is drawn in the mark's strong ink, told from a tie by its
+  curl and its round end, and the page draws again as the first falls.
+  To a screen reader a cell says "just made"; opened, where no line
+  names its maker and when, its facts say how long ago it was made.
+- Two small ember chevrons on each tie into a living cell overloaded
+  (`strains.ts`), pointing at it, from each cell that sent it something
+  this hour, as the ties' `hour` counts tell it: sixty or more from five
+  cells or more, no sender counted past twelve, and four times the
+  median other living cell, harness/lib/mesh/strain.ts's bar. They are
+  painted on the canvas over the lines, 16 and 20 px past the cell's
+  edge, clear of a question's ring; none where the two marks crowd. They
+  step back with their line while another cell is open. A husk has
+  none. To a screen reader, and opened, a cell says "overloaded by 75
+  messages from 5 cells this hour". The canvas says how many chevrons
+  it drew (`data-barbs`).
 - Names only beside the cell the keys or the pointer are on, each cell
   that needs him or is stuck, and the eight busiest others; a phone names
   two and the one he is on. Marks
@@ -246,6 +288,86 @@ thing that has stopped.
   on one only where it came closer with him, or at the closest view. No
   name stands down where the ground thins out under
   the foot's line. Every line is knocked out round a name.
+
+## A Web Past 400 Marks
+
+Up to 400 marks (`stage.ts`'s `ELEMENTS`) the map is drawn as above: an
+element a mark, and every line stroked at each drawing. That is a day's
+250 marks and a fleet's 131, the drawing Joel said yes to. Past it the
+page can't answer a key in time that way. At ten thousand cells and
+twenty thousand ties a key took a second: each drawing wrote ten thousand
+elements and stroked every line again, and the browser spends a tenth of
+a second or more of its own each time every mark's element moves, steps
+back or is shown. At a thousand, Return already took 88 to 106 ms.
+
+So a web past 400 marks is painted (`painted.ts`). Its marks go on the
+canvas with its lines, each painted as `marks.css` draws its element
+(`dots.ts`, which says the same shapes a second time and must follow that
+sheet). The lines and the marks are each painted once into a layer
+(`layer.ts`) and kept for as long as nothing they are a painting of has
+changed: the web, its places, the window, the view, the cell open, what
+is found and the look. Where the keys are is none of those, so the keys
+walking the marks paint nothing again: the lines the keys' cell lights
+(`lit.ts`) are stroked over the layer's lines once for each cell, with
+the rings of the questions waiting and the chevrons into a cell
+overloaded. Two
+layers are kept, the view
+he has and the one before or the one a cell opens to.
+
+A layer is painted in slices, 8 ms beside a drawing and 12 ms in a frame
+that does nothing else, each slice read back from the canvas so the
+clock counts painting and not the listing of it. Until a layer is whole
+the last whole one stands in, moved to the view, and the map says
+`settling`. A glide moves the layer it began on, as one painting, and
+once the layer of where it goes is painted fades the one into the other,
+each added by its share, so a mark and a line are exactly as they stand
+at both ends and a frame of it is two paintings laid, with no line
+stroked and no mark painted. A glide's first drawing, made in the key's
+own turn, is left undrawn, since the one after it is the first seen; the
+first seen lays the one layer; the next works out the layer of where it
+goes, which at ten thousand cells is a frame's work by itself, and
+paints none of it.
+
+Only the mark the keys hold is an element then: its ring and what a
+screen reader is told the keys are on, which says how many marks the map
+holds (`aria-setsize`). The map is a `listbox` while a mark is held and a
+`group` that takes the keys otherwise. A pointer finds a painted mark by
+where it stands (`pointed.ts`), the one painted last where several lie
+under it, and the map says `data-pointed` while it is on one, which sets
+the hand. The soft clearings under the head and an opened cell's outline
+are painted once and laid on each drawing, where each was a blur made
+again.
+
+Measured on 17 December 2026 in headless Chromium, 1440 by 900, on a
+cloud machine of 48 cores, on a made-up web of 10,000 cells and 20,000
+ties (`map_live.grown`): from Return to the next paint, by the browser's
+own event timing, 24 to 40 ms over thirty presses with the machine
+quiet, 32 the median, and 32 to 48 ms with it busy, where it had been
+920 to 1,456 ms, 996 the median; and the laying of the web 35 s where it
+had been 60, since open ground is asked of a grid (`layout.ts`'s
+`Placed`). At 3,000 cells the median went from 356 ms to 32, and at
+1,000 from 180 to 32. A web of 250 marks, drawn as elements before and
+after, was 104 ms on that machine, which rasters without a graphics
+card. What is still slow at 10,000 cells, and wrong:
+
+- An arrow is 55 to 75 ms, and the first onto a cell of 800 ties 170 to
+  215 ms: each is a drawing at rest, which places the names and weighs
+  every line for them.
+- One frame of a glide, the one that works out the layer of where it
+  goes, is 50 to 100 ms late.
+- The layer of the busiest cell opened takes about 280 ms of painting,
+  so the map is `settling` for over half a second after its glide, and
+  then changes to the exact picture with no fade.
+- Every reading is a new web, so each layer is painted again, in slices;
+  a find typed shows the old picture until its layer is painted.
+- A screen reader is told one mark, where the outline lists every cell.
+- A press that begins on a painted mark may begin a drag in a closer
+  view, since a drag asks for a mark's element.
+- Under a lit line lies the same line unlit, of which a quarter shows
+  through at the most, where a web drawn as elements draws only the lit.
+- About five paintings as large as the window are kept at rest, and two
+  more in a glide.
+- Nothing was measured on a browser that paints on a graphics card.
 
 ## Holding a Cell, and Letting Go
 
@@ -664,6 +786,79 @@ leaves out the pairs and when it was read, as a phone's does, each with
 the dot before it, so a fleet's line stands beside the words at its
 right in two lines at the most, down to 640 px.
 
+## The Day Played Back
+
+The map can be drawn as it stood at any ten minutes of today. At its
+left edge, in the edge the ground keeps clear of marks as the scale of
+the view's steps has the right, stands a scale of the day (`day.ts`,
+`day.css`): a hair for each hour since midnight, the first at its
+foot and every sixth longer, so it grows through the day and now is its
+head; a whole day is as tall as the other scale. The moment drawn is a
+short stroke in the page's ink, at rest on now. A drag down it goes
+back through the day and the map follows; its head is now again. `[`
+and `]` go ten minutes earlier and later, `{` and `}` an hour,
+from any moment and from now. Tab reaches the scale after the map,
+where it is one slider to a screen reader, "The day, 14:10", which the
+arrows move ten minutes, Page Up and Page Down an hour, Home to
+midnight and End to now. The title's turn says the moment in place of
+"Now", the foot says "as it stood at 14:10" where it says when it was
+read, and beside the stroke the time is said while an earlier moment is
+drawn, or the pointer or the keys are on the scale. Escape, with no
+cell and no network held, comes back to now, and so does minus, as its
+last layer before it goes up. A phone draws no scale.
+
+What is drawn of a moment is only what the node's record says of then,
+from no log of the page's (`past.ts`, `talked.ts`):
+
+- **The cells that were there:** each living cell from when its record
+  says it began, or from its first talk of the day where it began again
+  since. A cell that has ended since has no record now: it stands from
+  its first talk of the day to its last, named by its address alone.
+- **The ties, their hour and their strains:** the node folds the day's
+  messages into spans of ten minutes when it is asked (its `talked`
+  read): which pairs talked, how many messages each end sent the other,
+  how strong the pair stood at the span's end, and who waited on whom
+  for an answer. A tie at a moment is its pair's last span by then,
+  faded to the moment as the node fades one; what each end sent in the
+  hour before is the six spans before, so a cell overloaded then wears
+  its chevrons then. The node folds only the day before the ask, so a
+  tie in the earliest spans reads a little weaker than it stood.
+- **The questions waiting** at the end of those ten minutes, each a
+  ring; **the caps**, for work landed by then on that day; and **a
+  bud** on a cell made in the ten minutes before.
+- **Not how a cell stood.** What a cell asked, whether it was stuck and
+  what its turn did the node keeps of now alone. A cell that sent a
+  message in the ten minutes drawn is filled, as at work, every other
+  hollow, and none is ringed as needing him. The foot still counts who
+  needs him and which looks wait as of now, since those are his to act
+  on now, and `n` comes back to now to open the next.
+- **Not a receptor's feedings,** nor his looks and talks, which are of
+  now alone.
+
+Nothing moves as the day is played. A moment's web is drawn on the
+places the web keeps now (`placing.ts`): a cell that has ended since
+is lent a place beside them, settled once among the cells of the whole
+day, and the web's own places stand as they were when it is now again.
+A day's ended cells are several hundred and settling them all costs
+about a second, so past a handful they are settled in slices between
+frames, as the first laying is, and drawn once the last has its place;
+a place once lent is lent again as it was while the window stands, so
+only the first step back pays. A step then costs what a reading does.
+An earlier moment is drawn of the reading as it stood when he left now,
+so no reading that arrives meanwhile moves anything under it either.
+
+The day is read from the node once, as the scale is first moved, by one
+ask over the sites' server that nothing holds after (`once.ts`), and
+after a minute a further step asks only for the spans since. The foot
+says "Reading the day from the node." until it answers, and where the
+node tells no day's talk, as an older one doesn't, why the day can't be
+played, the map left at now.
+
+A cell is opened, and acted on, at now alone: at an earlier moment
+Return or a press on a mark takes the keys to it and the foot says so,
+and playing the day with a cell open steps out of it first. The outline
+is of now: turning to it comes back first.
+
 ## The Outline
 
 The same cells as rows are walked by the kit's walk
@@ -828,7 +1023,10 @@ quiet sentence and draws no figure.
 ## What the Page Says to a Test
 
 - `#web` is the map, `data-map`, its `data-state` `settled` once a
-  drawing has come to rest and `gliding` while the view moves, its
+  drawing has come to rest and `gliding` while the view moves, and of a
+  painted web `settling` while it is at rest with its painting still
+  going on; its `data-pointed` is there while a pointer is on a painted
+  mark; its
   `data-marks` how many marks it drew, and its `data-closer` how many
   times in the view he has of the web is, to two places, absent at the
   whole web and kept while a cell is open, since stepping out comes back
@@ -838,7 +1036,9 @@ quiet sentence and draws no figure.
   hold or the pointer is on, on none while neither is on a mark, and
   `data-within` on those of an opened cell's own the arrows
   reach, the ones in sight; the rest of its own are the marks without
-  the class `recedes`.
+  the class `recedes`. Past 400 marks only the mark the keys hold is
+  such an element, its `aria-setsize` how many marks the map holds, and
+  the map a `group` while none is held.
 - `#lines` is the canvas, `data-lines`: its `lines()` answers every
   line as a polyline of `{x, y}` in the viewport's CSS px, a line knocked
   out round a name said as two; `data-strokes` is how many it painted and
@@ -849,7 +1049,13 @@ quiet sentence and draws no figure.
   no wider than nothing where a line breaks there; the foot's words for
   the view are `#near-way` and `#far-way`; the scale of the view's steps
   is `#scale`, a slider, each tick an `i[data-step]`, the one he is at
-  of the class `at`, and its ends `span[data-by]`; the
+  of the class `at`, and its ends `span[data-by]`; the scale of the day
+  is `#day`, a slider whose `aria-valuetext` is the moment drawn or
+  `now`, as tall as the day has run at 8 px an hour, its hours'
+  hairs painted and no element, the moment its `.at` holding the time
+  as its `.when`, of the class `past` while an earlier moment is drawn,
+  when the root says which as `data-past`, an ISO time, and the title's
+  `em` says it; the
   opened cell's outline is
   `#opened`, what it asks its `.ask`, of the class `asks` or `alert`,
   holding since when as its `.since`, what it is for its `.for`, and a

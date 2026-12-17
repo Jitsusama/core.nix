@@ -367,8 +367,8 @@ of the record, not whether it names another or none, and the same
 whatever is held where, since its node is asked of no session for
 it. A WORKER whose node doesn't say its folders, one of a build from
 before it said them or one that answers nothing within 4 seconds,
-reads no record: it says that plainly to any key, the maker's among them,
-and keeps no refusal, since it refused no key for what it is and
+reads no record: it says that plainly to any key, the maker's among
+them, and keeps no refusal, since it refused no key for what it is and
 it passes once the node is started or answers. So no worker machine
 beside WORKER is given a road through it,
 but for one case no build can tell apart: a record kept on a first
@@ -720,8 +720,8 @@ which the quests' record must name too; or, where no open quest goes
 by it, the one the record of ended quests names. Where more than one
 open quest goes by it, or none does and more than one ended quest
 does, nobody but the person ends it. A hold two living sessions
-claim has no one starter, as every reader of the book holds it. Either way the
-asker must be that orchestrator by every record:
+claim has no one starter, as every reader of the book holds it. Either
+way the asker must be that orchestrator by every record:
 this node's record says its session goes by that address
 and heads that orchestrator's open quest, whose record holds the
 session, and the mesh puts it in that orchestrator's group. The
@@ -954,12 +954,12 @@ was started with, keeping only the holder's `PWD`,
 `OLDPWD`, `SHLVL`, `_` and `TERM`, and its own `PATH` first, with only
 the manager's folders it lacks after it, since the shell it was started
 from puts there what the manager never hears of, such as a developer's
-own tools a program runs as it starts. A holder can be started hours before
-its program, by a node at login or by a hold from a window whose opener
-began long ago, and a variable the person's configuration gained since
-would otherwise never reach it. A manager that doesn't answer within two
-seconds, or a Mac, which has none that lists it, leaves the holder's
-own. The program is told its id in `MYCELIUM_HELD`, and loses
+own tools a program runs as it starts. A holder can be started hours
+before its program, by a node at login or by a hold from a window whose
+opener began long ago, and a variable the person's configuration gained
+since would otherwise never reach it. A manager that doesn't answer
+within two seconds, or a Mac, which has none that lists it, leaves the
+holder's own. The program is told its id in `MYCELIUM_HELD`, and loses
 the variables naming the window it started in. It is in the realm it
 is held in, told in `MYCELIUM_REALM` after the login shell's profile
 runs, since a profile says the machine's own realm: a session started
@@ -1059,9 +1059,9 @@ link; one that is none of those is passed over and taken away. A
 command named from outside, in `<id>.next`,
 wins over it, since a program names itself: a pi held on an old
 conversation would otherwise write that one over a newer one named for
-it while it ran. `mycelium holds <id> again -- <command>` writes that file
-whole and wakes the program if it is parked. A command its node named
-in `<id>.resume`, as a fork's is, is started only where neither of
+it while it ran. `mycelium holds <id> again -- <command>` writes that
+file whole and wakes the program if it is parked. A command its node
+named in `<id>.resume`, as a fork's is, is started only where neither of
 those was named, and is taken away once read all the same. Whichever
 it starts, the hold gives the command no sprout's seed of its own,
 though its first command said one (see The Socket, where a sprout's
@@ -1070,17 +1070,17 @@ may also write
 `<id>.steers` as it parks, whole, told its path in `MYCELIUM_STEERS`:
 `{"inboxes": [<folder>, ...], "wakes": {"acts": [<act>, ...], "talk":
 <bool>, "resumeWithWords": <bool>}}`, the steer inboxes it reads and
-which steers wake it. While it is parked its holder watches each of those
-folders, not recursively, and wakes it as a steer lands there whose `act`
-is one of `acts`, a `resume` with `text` when `resumeWithWords`, or `text`
-with no `act` when `talk`; it looks once as the watch begins, and the
-look a second watches for an inbox made later. The steer stays for the
-program to take, and the file is taken away once it has woken the
-program; a holder that finds none, or can't read it, wakes it as before.
-Where a program may write nothing beside its hold, as a session of a
-machine whose sessions run as an account of their own, its node
-writes the file for it as it marks the hold parked (`ParkOwn`, see
-The Worker Socket).
+which steers wake it. While it is parked its holder watches each of
+those folders, not recursively, and wakes it as a steer lands there
+whose `act` is one of `acts`, a `resume` with `text` when
+`resumeWithWords`, or `text` with no `act` when `talk`; it looks once as
+the watch begins, and the look a second watches for an inbox made later.
+The steer stays for the program to take, and the file is taken away once
+it has woken the program; a holder that finds none, or can't read it,
+wakes it as before. Where a program may write nothing beside its hold,
+as a session of a machine whose sessions run as an account of their own,
+its node writes the file for it as it marks the hold parked (`ParkOwn`,
+see The Worker Socket).
 A program a node started
 runs through the login shell at every start, not only its first, since
 its holder has only the node's environment, where a bare `pi` isn't
@@ -1196,8 +1196,8 @@ them drops nothing typed and not yet read, since a person types
 on while a program starts again; from then the terminal takes
 keys as it does at a first start, but for that echo, so a Ctrl+C
 typed before the program has set modes of its own is taken for a
-signal and not read. A Mac's holder opens the child end anew at each start and
-sets no modes on it, at a start or at an end: what was typed
+signal and not read. A Mac's holder opens the child end anew at each
+start and sets no modes on it, at a start or at an end: what was typed
 between two starts may be dropped there, and whether a start
 there finds the modes a killed
 program left has not been run. One such quit with three others in
@@ -1368,8 +1368,8 @@ first, so a program that reads its size at a key typed after the
 terminal changed reads the new one; one from before this says the two
 in either order.
 Tag 2 is the window the terminal is, as JSON in a session's `window`
-shape, once on joining when it can say: `mycelium holds <id> attach` in a kitty
-window says its id and kitty's socket.
+shape, once on joining when it can say: `mycelium holds <id> attach` in
+a kitty window says its id and kitty's socket.
 Tag 3 is the names of what the terminal's viewer draws, a comma between
 as `MYCELIUM_VIEWER_FEATURES` has them, once on joining and before its
 size: the holder counts the terminal and keeps its names in one writing
@@ -1889,9 +1889,9 @@ sessions from both.
 
 Where the move stops. A node first told a folder while holds stand lays
 their lines there anew as it starts, and reads nothing of the folder it
-kept them in before, so the tree each such session ran in, kept beside its
-line as `<id>.tree`, stays behind. A line with no tree is begun in the
-folder its session last said it stood in, where that lies within its
+kept them in before, so the tree each such session ran in, kept beside
+its line as `<id>.tree`, stays behind. A line with no tree is begun in
+the folder its session last said it stood in, where that lies within its
 hold's folder or its machine's sessions run as an account of their
 own, and else in its hold's folder, and in no tree. Each such
 file is its keeper's to copy beside the line, as the node's account

@@ -104,13 +104,14 @@ async fn a_sprouts_line_keeps_how_its_hold_stood_and_what_its_asker_says_was_typ
     let asked = &line["asked"];
     assert_eq!(asked["by"], json!({"cell": "7WRKR1"}), "{line}");
     assert_eq!(line["at"], asked["at"], "counted when its line was: {line}");
-    // Its command hands the lane no seed, so the hash is of what the
-    // lane is told first, which its seat can hash as handed.
+    // Its command hands the lane a seed, so the hash is of the words
+    // that seed says, which its seat hashes as handed.
     let ran = fs::read_to_string(&given).expect("the holder was started");
-    let told = ran.lines().rfind(|word| word.starts_with("The cell "));
+    let told = ran.lines().rfind(|word| word.contains("=The cell "));
     let first = told.expect("its first words");
     assert!(first.contains("\"Read the change\""), "{first}");
-    assert_eq!(asked["words"], hash_of(first), "of those words: {line}");
+    let hashed = hash_of("Read the change");
+    assert_eq!(asked["words"], hashed, "of its seed's words: {line}");
     assert_eq!(asked["joined"], 0, "nobody was joined to it: {line}");
     assert_eq!(asked["unjoined_since"], "2026-12-11T15:38:00Z", "{line}");
     assert_eq!(asked["typed"], Value::Null, "and it said nothing typed");
@@ -655,8 +656,11 @@ async fn a_sprout_whose_line_says_what_was_typed_twice_starts_and_keeps_none_of_
 // machine whose sessions run as its node's account asks; and what
 // a line there says typed in a shape the node's read keeps none
 // of, which its command leaves out before it asks and another
-// client may not, is said in the log too. Held to Linux, as the
-// cases above that read a start kept at this socket are.
+// client may not, is said in the log too. Each sprout names the
+// cell it comes from, since the node keeps nothing it says typed
+// and an agent's that says nothing of the person starts only as a
+// cell's. Held to Linux, as the cases above that read a start kept
+// at this socket are.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_sprout_at_the_nodes_own_socket_says_what_its_line_said_typed_that_it_reads_none_of() {
@@ -666,7 +670,12 @@ async fn a_sprout_at_the_nodes_own_socket_says_what_its_line_said_typed_that_it_
     let (stop, node) = at_its_own_socket(dir.path(), &socket, &store).await;
     stands(dir.path(), 1, None);
     let typed = json!({"line": "7e".repeat(32), "at": 1, "changes": ["harbour#12"]});
-    let sprout = sprout_here(dir.path(), "harbour#12", &typed);
+    let from_a_cell = |change: &str, typed: &Value| {
+        let mut sprout = sprout_here(dir.path(), change, typed);
+        sprout["Sprout"]["from"] = json!("HARBOR");
+        sprout
+    };
+    let sprout = from_a_cell("harbour#12", &typed);
     let twice = format!("a sprout at the node's own socket {TWICE}");
 
     let before = crate::lines::said().len();
@@ -680,7 +689,7 @@ async fn a_sprout_at_the_nodes_own_socket_says_what_its_line_said_typed_that_it_
     let unfit = json!({"line": "7e".repeat(32), "at": 1, "changes": []});
     let shapeless = format!("a sprout at the node's own socket {SHAPELESS}");
     let before = crate::lines::said().len();
-    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#13", &unfit)).await;
+    let line = kept_of(&socket, from_a_cell("harbour#13", &unfit)).await;
     let logged = crate::lines::said().split_off(before);
     assert_eq!(line["asked"]["typed"], Value::Null, "none of it: {line}");
     assert_eq!(line["asked"]["joined"], 1, "its hold's count stands");

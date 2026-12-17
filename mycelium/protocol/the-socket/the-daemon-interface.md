@@ -3,9 +3,9 @@
 A client that opens with `{"id": 1, "ask": "hello"}` speaks version 1
 of the daemon interface instead, which every daemon on a machine speaks
 alike; any other first line keeps the requests above. Each ask is a JSON
-line with the client's `id`, and every answer to it carries that `id`, so
-several asks share one connection. A direct answer also carries `took`,
-in milliseconds.
+line with the client's `id`, and every answer to it carries that `id`,
+so several asks share one connection. A direct answer also carries
+`took`, in milliseconds.
 
 | Ask | Answer |
 | --- | --- |
@@ -28,18 +28,19 @@ A record carries `key` (`session:<id>`, `machine:<name>`,
 `receptor:<source>`, `builder:<name>`, `forage:<address>`,
 `murmur:<cell>:<at>`, `tie:<cell>~<cell>`, `tie:<cell>`,
 `ended:<session>`, `hub:<subject>`, `woven:<name>`,
-`wanted:<unit>`, `leaves:<id>` or `hypha:<id>`), `kind`,
+`wanted:<unit>`, `leaves:<id>`, `talked:<start>` or
+`hypha:<id>`), `kind`,
 `heard` (milliseconds since the epoch)
 and the fields `Sessions`, `Machines` and `Messages` give it. A field
 its source named `key`, `kind` or `heard`, such as a
 job's own `kind`, is kept under `source` rather than lost beneath the
 interface's, beside the record's own `source` where it has one. A
 session also says
-whether it runs `here`, and how it stands, as `standing`: `running` while
-its process runs, here or on a machine heard of this boot; `parked` here,
-ended for its holder to start again, its park marked this boot (where
-the machine names its boot, a presence naming none counts as this
-boot's; where it names none, as a Mac doesn't, its session changed
+whether it runs `here`, and how it stands, as `standing`: `running`
+while its process runs, here or on a machine heard of this boot;
+`parked` here, ended for its holder to start again, its park marked this
+boot (where the machine names its boot, a presence naming none counts as
+this boot's; where it names none, as a Mac doesn't, its session changed
 since the boot began, its record gives no time that can be read, or
 the machine can't say when it began) and still its holder's to wake
 (a marker naming the wake file of a hold, kept in the node's own
@@ -374,18 +375,18 @@ or U+3000, nor a braille blank), so what this pass drops between them
 parts nothing, and a joiner (U+200C or U+200D) only between two such,
 the first perhaps followed by its selector and the second the very
 next character left, so one dropped in this pass after a joiner parts
-it, though a direction mark or noncharacter, gone before, doesn't; and at most
-three zero-width joiners (U+200D) from the start or from one
+it, though a direction mark or noncharacter, gone before, doesn't; and
+at most three zero-width joiners (U+200D) from the start or from one
 character, other than a skin tone or any regional indicator (U+1F1E6
-to U+1F1FF, paired as a flag or not), given a cell by unicode-width 0.2.3's
-per-character width (most spacing marks are, though none extending a
-grapheme, such as U+09BE; no nonspacing mark, conjoining jamo vowel or
-final, or selector is) and following no zero-width joiner kept, to the
-next, the rest dropped, a non-joiner (U+200C) never counted, nor a
-zero-width joiner before a letter (any character Unicode gives
-Alphabetic, as in Devanagari's half forms, by the Unicode tables the
-node's Rust toolchain carries for `char::is_alphabetic`, which a newer
-toolchain may widen), each
+to U+1F1FF, paired as a flag or not), given a cell by unicode-width
+0.2.3's per-character width (most spacing marks are, though none
+extending a grapheme, such as U+09BE; no nonspacing mark, conjoining
+jamo vowel or final, or selector is) and following no zero-width joiner
+kept, to the next, the rest dropped, a non-joiner (U+200C) never
+counted, nor a zero-width joiner before a letter (any character Unicode
+gives Alphabetic, as in Devanagari's half forms, by the Unicode tables
+the node's Rust toolchain carries for `char::is_alphabetic`, which a
+newer toolchain may widen), each
 judged against what is kept so far; and then is trimmed of such
 spaces and braille blanks (U+2800), and cut to its first 120 characters,
 then, cut or not, cleaned again, so it ends in no space, no joiner or
@@ -591,8 +592,8 @@ of ties this node's weaving names it among, as that `woven` record is
 keyed, said whether or not a `ties.<name>` network formed of it here,
 and left out for a session tied closely to nobody. It moves as the
 talk does, so `woven` is among the fields that change while a cell
-lives, and a reader keys nothing lasting on it. A session's `quest` is the
-quest it works on, a field like any other; a cell is known by its
+lives, and a reader keys nothing lasting on it. A session's `quest` is
+the quest it works on, a field like any other; a cell is known by its
 name alone. A builder is no cell: the machines' network names it among
 its `builders`, and it is a `builder` record. A cell is heard when its
 session's, machine's or receptor's record was, and its records change
@@ -674,9 +675,9 @@ address is as freely said as a listed one, so a machine that says a
 live session at a brought cell's name stands that cell down, a
 holder's here too, and its session goes by the name meanwhile: the
 node takes that over telling one cell's talk as another's, until a
-session's address is the node's to give. Sessions that share an address are one
-cell to the tie kind all the same, so what any of them says is that
-cell's talk.
+session's address is the node's to give. Sessions that share an address
+are one cell to the tie kind all the same, so what any of them says is
+that cell's talk.
 A session's own address is the first name its presence lists that
 is an address: a name that is none is passed over where the node
 reads the presence, so a session goes by none in a tie, in a cell's
@@ -706,9 +707,9 @@ and no one is tied to it. A group's name never holds one. A tie
 says each end's messages on it in the last hour as `hour` and in the
 last day as `today`, in the order of its key, the `intents` and
 `groups` its messages had, sorted, and its `strength`, and is heard at
-its last message. Each message adds one to the strength, which halves every two
-hours, said as it stood when the tie was heard rather than now, so a
-tie changes only as its talk does; a reader fades it to now by
+its last message. Each message adds one to the strength, which halves
+every two hours, said as it stood when the tie was heard rather than
+now, so a tie changes only as its talk does; a reader fades it to now by
 2^-((now - heard) / 2 h). A cell that talked or was talked to has a
 record of its own, keyed by it, `tie:<A>`, saying every message it
 sent in the last `hour` and `today`, to any group, and how many `ties`
@@ -1512,32 +1513,32 @@ Where none does, no node is asked and every tree is kept. A session that
 ended before its node's record of ends began is `unknown` for good, so
 its tree is never said free here and is the harness's to judge by what
 else it knows. An end by `own` alone frees no tree for the one end its
-node couldn't tell from a true one: where sessions ran as that node's own
-account, a session carried away whose hold there ended more than an hour
-after its carry was ordered, once no other machine said anything of it,
-was noted ended by `own`, and is told as it was noted for as long as it
-is kept. So such an end frees no tree here, whichever session it is of,
-as the command's help says. Every end a node noted before it said `seen`
-reads so for as long as the node keeps it, and as no end taken once it
-doesn't, those that flaw never touched among them, so their trees are
-never said free here: each is said `lesser` once nothing else keeps it,
-for what removes trees to weigh as above. So is an end by `own` then
-`seen` and no more, which a node noted before it said `leaving`, or
-notes of a session it didn't watch: one it never saw running, as after
-the node started, or couldn't read at a look since. Such an end may be
-wrong of a session that left more than an hour after its carry was
-ordered, whose hold outlived it. An end by all three is still wrong of a
-session whose leaving its node read nothing of, where sessions run as the
-node's own account: one whose leaving came and went between two looks of
-its node, what said it left cleared away before the second, its quest's
-handover folder whole among that; one that took up another quest and left
-under it inside one look, with no carry kept there, so the node read under
-the quest it named before; one the node let go, as its presence went, and
-saw running again, of which nothing from before is kept; and any on a node
-whose scratch folder is one it can open and not the one its sessions write
-under. Each is noted ended, and is told so while no machine's word of it
-has reached this node since. Only the grace stands between such an end and
-a tree said free.
+node couldn't tell from a true one: where sessions ran as that node's
+own account, a session carried away whose hold there ended more than an
+hour after its carry was ordered, once no other machine said anything of
+it, was noted ended by `own`, and is told as it was noted for as long as
+it is kept. So such an end frees no tree here, whichever session it is
+of, as the command's help says. Every end a node noted before it said
+`seen` reads so for as long as the node keeps it, and as no end taken
+once it doesn't, those that flaw never touched among them, so their
+trees are never said free here: each is said `lesser` once nothing else
+keeps it, for what removes trees to weigh as above. So is an end by
+`own` then `seen` and no more, which a node noted before it said
+`leaving`, or notes of a session it didn't watch: one it never saw
+running, as after the node started, or couldn't read at a look since.
+Such an end may be wrong of a session that left more than an hour after
+its carry was ordered, whose hold outlived it. An end by all three is
+still wrong of a session whose leaving its node read nothing of, where
+sessions run as the node's own account: one whose leaving came and went
+between two looks of its node, what said it left cleared away before the
+second, its quest's handover folder whole among that; one that took up
+another quest and left under it inside one look, with no carry kept
+there, so the node read under the quest it named before; one the node
+let go, as its presence went, and saw running again, of which nothing
+from before is kept; and any on a node whose scratch folder is one it
+can open and not the one its sessions write under. Each is noted ended,
+and is told so while no machine's word of it has reached this node
+since. Only the grace stands between such an end and a tree said free.
 
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:
@@ -1575,6 +1576,42 @@ this as each message comes, never reading the messages it holds again,
 and changes it with the messages: a session taking another address,
 or a question passing two hours, shows with the next message. Ten
 thousand cells' two hours of messages are judged within 100 ms.
+
+The `talked` kind is the day's talk by ten-minute spans, which the
+node answers when asked and holds nothing of: a `list` or a `get` of
+it folds the messages the node holds at that ask, and a `watch` of it
+is `refused`, its message naming those two asks. A span begins on one
+of UTC's ten minutes and is keyed by its start, `talked:<START>`, an
+RFC 3339 time in UTC to the second, which ends `0:00Z`. A `list`
+answers each span of the last day that has a record, the earliest
+first, the day being the 24 hours before the ask, as long as a tie
+lives; a span in which no pair talked and no question waited at its
+end has none. A record says `at`, its start again, `pairs` and
+`waits`. `pairs` holds each two cells that talked in the span as
+`[A, B, a, b, strength]`: the cells named and ordered as their tie's
+key names them, how many messages each sent the other in the span,
+counted as the tie counts them, and their tie's `strength` as it
+stands at the record's `heard`, to three places. `waits` holds each
+peer a question still waited on at the span's end as
+`[from, waiting_on, since]`, judged as the `unanswered` kind judges
+one at that moment and named as its record names them, the oldest
+question first, and never a hold. A span's `heard` is its end, and
+the open span's is the ask, so a reader fades a strength from `heard`
+as it does a tie's. A strength counts the messages of the 24 hours
+before the ask alone, in the order they were sent: the open span's is
+its tie's own, and a span early in those hours says less than the tie
+stood at then, by what was said before them. What waits is judged of
+the two hours before each span's end, those before the day among
+them. A span says who, when and how many, never a word said, a
+message's id, a group or an intent. Each cell is named, and each
+peer's addresses are folded, as the sessions the node holds at the
+ask say, whatever they said when a message was sent. The node takes
+the messages under its lock and folds them once the lock is let go,
+and keeps nothing of the fold once it has answered: two asks fold
+twice, a `get` folds the day whole for the spans it names, and a node
+started again answers the same of the same messages. A day of twenty
+thousand messages is folded in about 130 ms on one core, and the
+answer to a `list` of it is a little over 1 MB.
 
 The `said` kind holds what the person said to sessions through this
 machine's node, keyed by its talk's id: each `steer` claiming the
@@ -1665,24 +1702,24 @@ that isn't one, is `not-an-ask`.
 
 A watch naming `fields` reads them as a list does: its first answer
 holds only those fields of each record, with its `key` and `kind`, and
-each change after it only those of them that moved, a path the record
-no longer has as null. A change that moves none of them is not sent.
+each change after it only those of them that moved, a path gone from
+the record as null. A change that moves none of them is not sent.
 What `when` holds back and what `deep` says are judged of the records
-whole, so a field held back still comes once it is let through. A
-watch naming a `limit` holds what a list of that limit would answer
-now: its first answer is the first so many records in the order its
-kind is listed, a record that comes among them is sent whole, one
-pushed out of them is `gone`, and a change to a record outside them is
-not sent.
+whole, so a field held back comes once it is let through. A watch
+naming a `limit` holds what a list of that limit would answer now: its
+first answer is the first so many records in the order its kind is
+listed, a record that comes among them is sent as a first answer
+sends it, cut to any fields asked, one pushed out of them is `gone`,
+and a change to a record outside them is not sent.
 
 A watch sends what
-changed by key, with only the fields that differ, a dropped one as null; nothing
-while nothing changes; and no sooner than a second after its last send,
-so a reader too slow for it is sent the latest rather than a backlog.
-Every watch of a kind shares one reading of its records each second,
-so while they change steadily a change may reach a watch up to two
-seconds after it was made; a lone change still goes within a second. A
-watch asked `when` some fields move, as a shut launcher asks for a
+changed by key, with only the fields that differ, a dropped one as null;
+nothing while nothing changes; and no sooner than a second after its
+last send, so a reader too slow for it is sent the latest rather than a
+backlog. Every watch of a kind shares one reading of its records each
+second, so while they change steadily a change may reach a watch up to
+two seconds after it was made; a lone change still goes within a second.
+A watch asked `when` some fields move, as a shut launcher asks for a
 session's `told`, sends only the records whose change moves one of
 them, and those brought or taken, each with all that moved in it since
 it was last sent; the rest wait for their own. Asked again under its
@@ -1790,13 +1827,13 @@ machine's, before anything is asked. A quest is carried between a pair
 of worker machines one session at a time, and the pair carries sixteen
 quests' at once, whichever way round. A second ask of a quest whose
 carry is out is `refused`, saying that the quest holds the turn, since
-when, that it is held an hour at most and when to ask again; a seventeenth
-quest's is `refused`, saying which quest holds the oldest turn, since
-when, that sixteen are a pair's most and when to ask again. Both open with
-the quest that holds the turn, are said before anything is waited for,
-and the log says that ask: at most one line for each ask refused,
-fewer where the words repeat inside the 256 lines the node keeps. It
-gives no machine the quest. Where it shares quests, a
+when, that it is held an hour at most and when to ask again; a
+seventeenth quest's is `refused`, saying which quest holds the oldest
+turn, since when, that sixteen are a pair's most and when to ask again.
+Both open with the quest that holds the turn, are said before anything
+is waited for, and the log says that ask: at most one line for each ask
+refused, fewer where the words repeat inside the 256 lines the node
+keeps. It gives no machine the quest. Where it shares quests, a
 `to` given the quest here neither to write nor as a seat, as its
 gifts read then, is `refused` before any worker machine is asked, since
 what a session wrote of the quest there wouldn't come here; the refusal
@@ -2262,8 +2299,8 @@ that entry: the page before one that began with it. Any ask may say
 is left out where it isn't said, as
 `{"Entries": {"session", "after", "follow", "last", "before",
 "lean"}}`.
-The node answers none of the three itself. It hands the reader each as the
-ask said it, on the one line, beside `session`, `after` and
+The node answers none of the three itself. It hands the reader each as
+the ask said it, on the one line, beside `session`, `after` and
 `follow`, and the reader is what counts, bounds and lightens: the
 entries it prints of a page, and what it says of the entries
 earlier than a page, are its own lines, sent on as any are. The
@@ -2654,8 +2691,8 @@ read are still served. A kind the node holds itself, `session`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
-`wanted`, `hypha`, `leaves`, `gone` or `start`, can't be served, and
-a node told to serve one doesn't start.
+`wanted`, `hypha`, `leaves`, `gone`, `start` or `talked`, can't be
+served, and a node told to serve one doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the

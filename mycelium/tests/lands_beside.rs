@@ -211,8 +211,15 @@ impl Log {
 
     /// Whether it has said `words`, or says them within [`PATIENCE`].
     fn says(&self, words: &str) -> bool {
+        self.says_one_of(&[words])
+    }
+
+    /// Whether a line of it holds one of `any`, or one does within
+    /// [`PATIENCE`].
+    fn says_one_of(&self, any: &[&str]) -> bool {
         let (lines, more) = &*self.0;
-        let unsaid = |lines: &mut Vec<String>| !lines.iter().any(|line| line.contains(words));
+        let held = |line: &String| any.iter().any(|words| line.contains(*words));
+        let unsaid = |lines: &mut Vec<String>| !lines.iter().any(held);
         let waited = more
             .wait_timeout_while(lines.lock().expect("the lines"), PATIENCE, unsaid)
             .expect("the lines");
@@ -645,13 +652,23 @@ fn lands(linked: &Linked) -> (u32, String) {
         *fence, "strict",
         "strict on a machine of one account: {arrived:?}"
     );
-    // For that cause and no other: tern's node took the asker for
-    // its link's end, so it weighed the fence the start declared.
-    let weighed = "which isn't kept, as this machine's agent fence may open something of the \
-                   person's, so it is taken as a strictly fenced agent's";
+    // For one of two causes and no other. Where nothing bars tern's
+    // node, it took the asker for its link's end, so it weighed the
+    // fence the start declared. Where the node itself runs barred
+    // from gaining privileges, as a build's sandbox bars all it
+    // runs, it can't tell a link's end from a fenced process and
+    // says so. Whatever runs this program is the cause of neither.
+    let strict = |cause: &str| {
+        format!("which isn't kept, as {cause}, so it is taken as a strictly fenced agent's")
+    };
+    let weighed = strict("this machine's agent fence may open something of the person's");
+    let barred = strict(
+        "its asker isn't a link's end, since it is barred from gaining privileges, as this node \
+         is too",
+    );
     linked.holds(
-        tern.log.says(weighed),
-        "tern's node says why the arrival's fence is strict",
+        tern.log.says_one_of(&[weighed.as_str(), barred.as_str()]),
+        "tern's node says why the arrival's fence is strict, by a cause of its own machine",
     );
     assert!(
         prompt.starts_with("[Automated message, no human input: pi-carry carried this session")

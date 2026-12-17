@@ -73,6 +73,13 @@ export interface Need {
 	readonly askedSince?: string;
 	readonly machine?: string;
 	readonly quest?: string;
+	/** The id of the cell's session, where the line says one. */
+	readonly session?: string;
+	/**
+	 * The machine its ask is answered on, where this machine's node
+	 * holds only a relayed record of its session (relayed-sessions.ts).
+	 */
+	readonly answeredOn?: string;
 }
 
 /**
@@ -123,6 +130,7 @@ function needOf(line: string): Need | undefined {
 	const askedSince = zonedTimeOf(cell.asks_since) ?? wantSinceOf(cell.want);
 	const machine = said(cell.machine);
 	const quest = said(cell.quest);
+	const session = said(cell.id);
 	const asked = wholeOf(cell.asked);
 	const choices = labelsOf(cell.choices);
 	return {
@@ -137,6 +145,7 @@ function needOf(line: string): Need | undefined {
 		...(askedSince !== undefined ? { askedSince } : {}),
 		...(machine !== undefined ? { machine } : {}),
 		...(quest !== undefined ? { quest } : {}),
+		...(session !== undefined ? { session } : {}),
 	};
 }
 

@@ -555,7 +555,7 @@ async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_i
     skiff.carries = dir.path().join("carries.jsonl");
     let scratch = dir.path().join("scratch");
     skiff.scratch = Some(scratch.clone());
-    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
     fs::create_dir_all(&handover).expect("the handover");
     let said = (id.as_str(), &json!({}));
     said_in((&store, &held), ("5e551089", &["pi"]), said, &mut let_go);

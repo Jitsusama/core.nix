@@ -613,12 +613,15 @@ impl Guard {
         let spending = trees.spending();
         let spent = trees.spent.iter().filter(|tree| spending.spends(tree));
         let mut spent: BTreeSet<PathBuf> = spent.filter(|tree| tree.exists()).cloned().collect();
+        // What says which sessions go on, read short, rules no tree
+        // nobody's or idle, and takes every hypha going as lived on.
+        let short = !trees.unlisted.is_empty();
         let (unread, lived) = (trees.unread, trees.lived);
         self.said.quests.finished(trees.over);
         // What a record's holder keeps now, read by the same processes
         // where a quest says nothing, for what is carried below.
         let held = match unread.as_slice() {
-            [] => Vec::new(),
+            [] => Ok(Vec::new()),
             _ => held_trees(&self.config, running, &parks),
         };
         // The look is where a quest that says nothing first stops a
@@ -635,13 +638,23 @@ impl Guard {
         // record's holder has taken up since isn't spent, nor one a
         // session that lives works in, which has no record where its
         // quest alone lists it: kept as found, the end of who took it
-        // up during the stop would never be new.
+        // up during the stop would never be new. While what says
+        // which sessions go on reads short they stay as found too,
+        // each one still there: a folder that failed one look left
+        // none of them spent, and every one read as newly ended at
+        // the next. Such a reading says of no tree that it was
+        // taken up, since it takes every tree as one.
         if let Some(before) = self.memory.owners.as_ref()
-            && !unread.is_empty()
+            && (short || !unread.is_empty())
             && before.boot == tick.boot
         {
+            // Records unread say of no tree that it was taken up: a
+            // look out of open files reads no quest and no record, and
+            // dropped for it each tree spent before would be walked
+            // again once the files read.
             let taken_up = |tree: &PathBuf| {
-                held.contains(tree) || lived.iter().any(|(lived, _)| lived == tree)
+                let held = held.as_ref().is_ok_and(|held| held.contains(tree));
+                !short && (held || lived.iter().any(|(lived, _)| lived == tree))
             };
             let still = |tree: &&PathBuf| tree.exists() && !taken_up(tree);
             spent.extend(before.spent.iter().filter(still).cloned());

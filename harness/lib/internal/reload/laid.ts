@@ -94,6 +94,30 @@ export const BEGINS_CARRIED: LauncherWord = {
 	began: BEGINS_CARRIED_ENV,
 };
 
+/**
+ * That it starts a session on a harness tree of the session's own, in
+ * place of the harness its node laid, where the start names one
+ * (`--harness-tree` and the tree's harness folder), and on the laid
+ * harness again at the next start that names none. Only a launcher
+ * that says so is asked: any other refuses a word it doesn't know.
+ */
+export const TAKES_TREE: LauncherWord = {
+	laid: "takes-harness-tree",
+	began: "PI_ROOM_TAKES_HARNESS_TREE",
+};
+
+/** The word a start names a harness tree after. */
+const HARNESS_TREE_FLAG = "--harness-tree";
+
+/**
+ * Whether `why` holds a node's refusal of a command it doesn't take,
+ * as one from before it took a harness tree answers a start that
+ * names one.
+ */
+export function fromBeforeTree(why: string): boolean {
+	return why.includes("a command named for a hold is pi");
+}
+
 /** What a seat on such a room puts the launcher's question with. */
 export interface BeginsCarried {
 	/** The id the start made again will name its session by. */
@@ -115,6 +139,11 @@ const NEEDED = [
 	"extensions/shell-workflow/index.ts",
 	"extensions/secret-scrub-interceptor/index.ts",
 ];
+
+/** The first of those that the harness at `root` lacks, or nothing. */
+export function lacksNeeded(root: string): string | undefined {
+	return NEEDED.find((file) => !existsSync(join(root, file)));
+}
 
 /**
  * The harness `link` leads to, when it is another than the one
@@ -676,11 +705,14 @@ const NAMED_FLAGS = new Set([
  * session's bare id, then each model flag at most once with its value
  * as a word of its own. `carried` is those flags as this pi was started
  * with them (`restartCommand`'s), where one may be said twice or as
- * `--flag=value`: the last said wins, as pi reads them.
+ * `--flag=value`: the last said wins, as pi reads them. A harness
+ * `tree` the start is to load is named last, where the node's screen
+ * takes it and from where the launcher takes it out ({@link TAKES_TREE}).
  */
 export function againCommand(
 	session: string,
 	carried: readonly string[],
+	tree?: string,
 ): string[] {
 	const flags = new Map<string, string>();
 	for (let at = 0; at < carried.length; at += 1) {
@@ -696,7 +728,13 @@ export function againCommand(
 			at += 1;
 		}
 	}
-	return ["pi", "--session", session, ...[...flags].flat()];
+	return [
+		"pi",
+		"--session",
+		session,
+		...[...flags].flat(),
+		...(tree === undefined ? [] : [HARNESS_TREE_FLAG, tree]),
+	];
 }
 
 /** Whether a refusal is a node's from before it took the ask. */

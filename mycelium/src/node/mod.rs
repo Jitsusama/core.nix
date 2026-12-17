@@ -254,6 +254,7 @@ mod unattended;
 mod unbegun;
 mod uncounted;
 mod unfenced_asking;
+mod waited;
 mod waiting_here;
 mod watched;
 mod watches;
@@ -365,10 +366,6 @@ const NO_AGENT_LAUNCHER: &str =
 /// log.
 const NAMING_UNTAKEN: &str = "no start naming a session is taken on ";
 const CARRIES_UNREAD: &str = ", as its carries can't be read";
-
-/// How the node says what settling carries came to can't be read, the
-/// reader's error after it.
-const SETTLED_UNREAD: &str = "what settling carries came to can't be read";
 
 /// The words a machine, named after the first, answers a start of a
 /// session another start holds, and how each of its other refusals of
@@ -6698,9 +6695,6 @@ struct Shared<S> {
     /// The quests' scratch folders, where each machine's sessions hand
     /// over as they leave or refuse, or none where it shares no quests.
     scratch: Option<PathBuf>,
-    /// This machine's hostname, read once at start, which names its
-    /// sessions' handover folder as the harness names it.
-    hostname: Arc<str>,
     /// The refusals in that handover that couldn't be read, each said on
     /// the node's stderr once.
     unreadable: Arc<through::Unreadable>,
@@ -7392,6 +7386,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             forage::KIND => Some(self.forage_records()),
             murmur::KIND => Some(self.murmur_records()),
             tie::KIND => return Some(self.tie_records()),
+            tie::spans::KIND => return Some(self.talked_records()),
             ended::KIND => Some(self.ended_records()),
             ended::every::KIND => Some(self.end_records()),
             ended::gone::KIND => Some(self.let_gone.records(&self.lock().state.sessions())),
@@ -7484,6 +7479,10 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             starts::KIND => Some(self.starts.told()),
             _ => self.served.told(kind),
         }
+    }
+
+    fn unwatched(&self, kind: &str) -> Option<String> {
+        (kind == tie::spans::KIND).then(|| tie::spans::unwatched(&self.machine))
     }
 
     fn built(&self) -> Option<&daemon::Built> {
@@ -9971,7 +9970,6 @@ impl<S: Store> Shared<S> {
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
             scratch: sharing.as_ref().map(|places| places.scratch.clone()),
-            hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
             begun_again: Arc::default(),
             kept_sessions: Arc::default(),
@@ -10443,49 +10441,6 @@ impl<S: Store> Shared<S> {
         held
     }
 
-    /// The questions waiting and holds standing on the mesh as the daemon
-    /// interface holds them, a peer going by each address its sessions'
-    /// presences give it.
-    fn unanswered_records(&self) -> BTreeMap<String, serde_json::Value> {
-        let now = jiff::Timestamp::now().as_millisecond();
-        let inner = self.lock();
-        let mut aliases: HashMap<String, Vec<String>> = HashMap::new();
-        for session in inner.state.each_session() {
-            let mut addresses: Vec<String> = session.presence["addresses"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(serde_json::Value::as_str)
-                .map(str::to_ascii_uppercase)
-                .collect();
-            addresses.push(session.address.to_ascii_uppercase());
-            for address in &addresses {
-                aliases
-                    .entry(address.clone())
-                    .or_default()
-                    .extend(addresses.iter().cloned());
-            }
-        }
-        let open = inner.state.unanswered(
-            |address| {
-                aliases
-                    .get(&address.to_ascii_uppercase())
-                    .cloned()
-                    .unwrap_or_default()
-            },
-            now,
-        );
-        drop(inner);
-        open.iter()
-            .map(|open| {
-                let (id, fields) = open.fields();
-                let heard = millis_at(&open.message.at);
-                let record = daemon::record(unanswered::KIND, &id, heard, fields);
-                (daemon::key(unanswered::KIND, &id), record)
-            })
-            .collect()
-    }
-
     /// The carries this node ordered over the last day, as the daemon
     /// interface holds them, each standing as `kept::judged` says from
     /// what is seen of its session: where it, and its quest, run now or
@@ -10530,45 +10485,6 @@ impl<S: Store> Shared<S> {
                 (daemon::key(kept::KIND, &id), record)
             })
             .collect()
-    }
-
-    /// The carries this node ordered that are shown at `since`
-    /// (`kept::shown`), newest first; none where they can't be read.
-    fn carries_here(&self, since: jiff::Timestamp) -> Vec<kept::Kept> {
-        self.carries_here_read(since).unwrap_or_default()
-    }
-
-    /// As [`Shared::carries_here`], or why they can't be read.
-    fn carries_here_read(&self, since: jiff::Timestamp) -> io::Result<Vec<kept::Kept>> {
-        let settled = match self.settles.as_ref().map(|settler| settler.settled()) {
-            Some(Ok(settled)) => {
-                // Read, so a later outage of it is said again, though its
-                // error be the same.
-                self.unreadable.read_again(SETTLED_UNREAD);
-                settled
-            }
-            Some(Err(error)) => {
-                let error = format!("{SETTLED_UNREAD}: {error}");
-                if self.unreadable.first(&error) {
-                    said!("{error}");
-                }
-                HashMap::new()
-            }
-            None => HashMap::new(),
-        };
-        Ok(self
-            .carries_looked_at_read()?
-            .into_iter()
-            .map(|mut carry| {
-                if let (Some(said), Some(line)) =
-                    (settled.get(&carry.id), carry.line.as_object_mut())
-                {
-                    line.insert("settle".to_owned(), said.clone());
-                }
-                carry
-            })
-            .filter(|carry| kept::shown(carry, since))
-            .collect())
     }
 
     /// Settles each carry ordered from here that is due (`settle::due`),
@@ -11493,7 +11409,7 @@ impl<S: Store> Shared<S> {
             let Some(scratch) = &self.scratch else {
                 break;
             };
-            let handover = through::handover(scratch, quest, &self.hostname);
+            let handover = through::handover(scratch, quest, &self.machine);
             if let Some(at) = through::left_at(&handover, session) {
                 said.extend(since.sign(at, LEFT_WITHIN, None));
             } else {
@@ -14360,8 +14276,9 @@ impl<S: Store> Shared<S> {
             Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
             Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
-            Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
+            Request::CarryAsked(_) | Request::Settle(_) => Err(carried::ANSWERED_BY.into()),
             Request::Unbegun(_)
+            | Request::SettleAsked(_)
             | Request::Secret(_)
             | Request::Stops(_)
             | Request::StartsOf(_)
@@ -18679,7 +18596,6 @@ impl<S: Store> Shared<S> {
         // agent runs, so it is judged in the session's fence and in the
         // stricter of the two, for the ground it lands on as well.
         let declared = there.as_ref().and_then(|machine| machine.declared.as_ref());
-        let system = there.as_ref().and_then(|machine| machine.system.as_deref());
         let look = |kind| ground::refused_there(to, there.as_ref(), kind);
         let raised = kind.zip(asks).map(|(kind, asks)| kind.max(asks));
         let refused = look(kind).or_else(|| {
@@ -18703,10 +18619,10 @@ impl<S: Store> Shared<S> {
                  be refused: {why}"
             ));
         }
-        // Every carry a node makes is an agent's or its own to ease, never
-        // the person's, so a strict session goes only within this machine's
-        // system, judged again here whatever a look saw.
-        if let Some(why) = ground::alike(kind, (this, Some(facts::SYSTEM)), (to, system)) {
+        // A strict session goes nowhere a system can't be told, and to another
+        // system's fence only as this node eases itself, whatever a look saw.
+        let eases = matches!(for_whom, ForWhom::Itself);
+        if let Some(why) = ground::between(kind, eases, this, (to, there.as_ref())) {
             return Err(format!("{address} isn't carried to {to}: {why}"));
         }
         let tainted = |there| arrival_tainted(&address, there);
@@ -24223,6 +24139,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(of @ (Request::BulkSend(_) | Request::BulkFared(_))) => {
             shared.bulk_asked(of).await.into()
         }
+        Ok(Request::Settle(asked)) => shared.settle_for_asker(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Fared(word)) => shared.fared(word).await.into(),
         Ok(Request::Hypha {
@@ -25612,8 +25529,8 @@ mod tests {
     const P7006: i32 = crate::stand_in::pid(7006);
     const P7009: i32 = crate::stand_in::pid(7009);
     const P7100: i32 = crate::stand_in::pid(7100);
-    const P7101: i32 = crate::stand_in::pid(7101);
-    const P7102: i32 = crate::stand_in::pid(7102);
+    pub(super) const P7101: i32 = crate::stand_in::pid(7101);
+    pub(super) const P7102: i32 = crate::stand_in::pid(7102);
     const P7999: i32 = crate::stand_in::pid(7999);
 
     // And those a hold's record names its program by, which the
@@ -25682,6 +25599,8 @@ mod tests {
     mod carried_beside;
     // And one a program on the room's maker asks of that seat.
     mod asked_carry;
+    // And the trees a carry left, asked let go by its session.
+    mod asks_left;
     // And one the room's own node makes of it, to ease its machine.
     mod worker_machine_eases;
     // Held to what its own disk says the room beside would refuse.
@@ -25721,6 +25640,8 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
+    // And the day's talk by ten-minute spans, folded when asked.
+    mod talked;
     // And a machine shown at its maker's cost and by its maker's name.
     mod shown_as_made;
     // And a room saying how the take of the build it runs went.
@@ -25792,6 +25713,8 @@ mod tests {
     mod every_end;
     // And what that record can't know, held where a fault lived.
     mod every_end_known;
+    // And under which machine's name a node reads a handover.
+    mod handover_named;
     // And that one that record keeps as ended is reopened here.
     mod ended_reopens;
     // And how the hold each ended in ended, said with its end.
@@ -30935,7 +30858,7 @@ esac
 
     /// Tells the stand-in for /proc beside `socket` that the client, this
     /// process, runs below process `parent`, a pi's.
-    fn asks_below(socket: &Path, parent: i32) {
+    pub(super) fn asks_below(socket: &Path, parent: i32) {
         crate::stand_in::no_process_has(parent);
         let procs = procs_of(socket);
         let client = procs.join(std::process::id().to_string());
@@ -30963,7 +30886,7 @@ esac
     /// each started after its parent, that the kernel lets a process be
     /// traced only by its forebears, and that the host's node shuts its
     /// inspector, as a host's unit starts it.
-    fn asks_below_spawner(socket: &Path, spawner: i32, host: i32) {
+    pub(super) fn asks_below_spawner(socket: &Path, spawner: i32, host: i32) {
         crate::stand_in::no_process_has(spawner);
         let procs = procs_of(socket);
         fs::write(
@@ -31046,7 +30969,7 @@ esac
     }
 
     /// When the test's pi `pid` started, in clock ticks since boot.
-    fn started_at(pid: i32) -> u64 {
+    pub(super) fn started_at(pid: i32) -> u64 {
         crate::stand_in::no_process_has(pid);
         u64::try_from(pid).expect("a pid") * 10
     }
@@ -31256,7 +31179,7 @@ esac
     /// Opens, for the test's pi `pid`, the log pi keeps of `session` in the
     /// logs beside `socket`, as a link in its `fd` folder in the stand-in
     /// for /proc.
-    fn holds_log(socket: &Path, pid: i32, session: &str) {
+    pub(super) fn holds_log(socket: &Path, pid: i32, session: &str) {
         crate::stand_in::no_process_has(pid);
         let log = socket
             .with_file_name("sessions")
@@ -31274,7 +31197,7 @@ esac
 
     /// Writes the record the pi host `pid` keeps, beside `socket`, of the
     /// `sessions` it holds.
-    fn hosts_sessions(socket: &Path, pid: i32, sessions: &[&str]) {
+    pub(super) fn hosts_sessions(socket: &Path, pid: i32, sessions: &[&str]) {
         let hosts = socket.with_file_name("hosts");
         fs::create_dir_all(&hosts).expect("its folder is made");
         let sessions: Vec<Value> = sessions.iter().map(|id| json!({"id": id})).collect();
@@ -35064,7 +34987,7 @@ esac
     }
 
     /// The places a node under `dir` shares, and HARBOR's quest's
-    /// handover on this machine in them, made.
+    /// handover on skiff in them, made.
     fn shares_harbours_handover(dir: &Path) -> (Places, PathBuf) {
         let places = dir.join("places");
         let sharing = Places {
@@ -35073,11 +34996,7 @@ esac
             home: places.join("home"),
             state: places.join("state"),
         };
-        let host = rustix::system::uname()
-            .nodename()
-            .to_string_lossy()
-            .into_owned();
-        let handover = through::handover(&sharing.scratch, "QEST-20261115-HARBOR", &host);
+        let handover = through::handover(&sharing.scratch, "QEST-20261115-HARBOR", "skiff");
         fs::create_dir_all(&handover).expect("its handover is made");
         (sharing, handover)
     }
@@ -36309,7 +36228,7 @@ esac
         };
         // Looked at here first, as the node's watch of the quest does.
         let shared = places.quest(quest, &held.ledger);
-        if held.ledger.scan(&shared, &skiff.hostname).is_err() {
+        if held.ledger.scan(&shared, &skiff.machine).is_err() {
             return;
         }
         let all = held.ledger.states();
@@ -38348,14 +38267,13 @@ esac
             .expect("what it said is kept");
     }
 
-    /// Why HARBOR, strictly fenced on skiff, isn't carried to a Mac.
+    /// Why HARBOR, strictly fenced on skiff, doesn't carry itself to a Mac.
     const ACROSS: &str = "HARBOR isn't carried to tern: tern runs macos, whose strict fence reads \
-                          and writes other than linux's, so only the person carries a strict \
-                          session there";
+                          and writes other than linux's: ask this session's starter, or else \
+                          the person, to start the work there";
 
-    // Our council, round 1 of #393 (2026-11-23): easing alone kept a
-    // strict session on its system, so a session could carry itself
-    // across by asking.
+    // A session that read a stranger's text may choose itself no fence
+    // that reads more, so its own ask takes it to no other system.
     #[tokio::test]
     async fn an_ordered_carry_takes_a_strict_session_only_within_its_system() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -38389,7 +38307,7 @@ esac
                  carries a strict session there"
                     .to_owned()
             ),
-            "a node too old to say is taken as another system's"
+            "a node too old to say its system can't be judged"
         );
         assert_eq!(
             held_in(&inboxes(&socket).join("HARBOR")),
@@ -39604,11 +39522,7 @@ esac
 
         // Its session refuses, as the harness writes it: whole, beside
         // its name, and renamed into place.
-        let host = rustix::system::uname()
-            .nodename()
-            .to_string_lossy()
-            .into_owned();
-        let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", &host);
+        let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", "skiff");
         fs::create_dir_all(&handover).expect("its handover");
         let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
                              "at": jiff::Timestamp::now().to_string()});
@@ -40209,11 +40123,7 @@ esac
             "and once, not on skiff too"
         );
 
-        let host = rustix::system::uname()
-            .nodename()
-            .to_string_lossy()
-            .into_owned();
-        let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &host);
+        let handover = through::handover(&scratch, "QEST-20261115-HARBOR", "kestrel");
         fs::create_dir_all(&handover).expect("its handover is made");
         let refused = json!({"session": "s-harbour", "why": "a push is running",
                              "at": jiff::Timestamp::now().to_string()});

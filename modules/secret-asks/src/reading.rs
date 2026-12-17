@@ -203,6 +203,7 @@ mod tests {
             given: "TOKEN".to_owned(),
             minutes: 1,
             from: None,
+            sealed_to: None,
         }
     }
 

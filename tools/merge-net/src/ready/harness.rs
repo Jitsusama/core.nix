@@ -502,12 +502,42 @@ pub fn here(
         (None, Some(moved), Some(gate)) => {
             join::left_in(repo, gate, head, main).map_err(|why| {
                 let shown = super::plainly(&gate.display().to_string());
-                let why = format!(
-                    "the folder {FOLDER} names, {shown}, is no pass of it: {why}; that \
-                     file is read in the place of the head's own pass, so it is taken out \
-                     of the folder for a pass at the head itself to be read"
-                );
-                refusal(head, moved, &why)
+                match why {
+                    join::Unjoined::Word(why) => {
+                        let why = format!(
+                            "the folder {FOLDER} names, {shown}, is no pass of it: {why}; \
+                             that file is read in the place of the head's own pass, so it \
+                             is taken out of the folder for a pass at the head itself to \
+                             be read"
+                        );
+                        refusal(head, moved, &why)
+                    }
+                    // Council 000077, B: the word is at no fault and
+                    // no run mends this, so neither is told: the one
+                    // thing named to take out is what the why names.
+                    join::Unjoined::Here(why) => owed(
+                        head,
+                        moved,
+                        &format!(
+                            "the folder {FOLDER} names, {shown}, holds a {}, and no join \
+                             is made in this repository: {why}",
+                            join::FILE
+                        ),
+                    ),
+                    // Council 000078, D: what couldn't be read is no
+                    // standing fact of the repository, so it isn't
+                    // told as one, and nothing is named to take out.
+                    join::Unjoined::Unread(why) => owed(
+                        head,
+                        moved,
+                        &format!(
+                            "the folder {FOLDER} names, {shown}, holds a {}, and whether a \
+                             join is made in this repository couldn't be read: {why}; \
+                             nothing is taken out for that, and the next ask reads it anew",
+                            join::FILE
+                        ),
+                    ),
+                }
             })?
         }
         _ => None,

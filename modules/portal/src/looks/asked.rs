@@ -128,11 +128,13 @@ fn body(panel: &Value) -> Option<(Vec<String>, usize)> {
 /// is, carrying answers to pick from, that the list of looks takes
 /// none of and something here names to its session. `cell` is the
 /// address and the name of that session's cell, and `now` is in
-/// seconds since 1970.
+/// seconds since 1970. A session only heard of here asks none: no
+/// answer of it is taken from here (elsewhere.rs).
 fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look> {
     let wants = &session["wants"];
     let ask = &wants["ask"];
-    if wants["kind"] != QUESTION || super::pointed(session).is_some() {
+    let heard = super::elsewhere::machine(session).is_some();
+    if wants["kind"] != QUESTION || super::pointed(session).is_some() || heard {
         return None;
     }
     let choices = choices(ask)?;

@@ -3,7 +3,7 @@
 
 use crate::daemon::{CALM, tick};
 use crate::unmeasured::Does::{self, Beats, Goes, Leaves, Steps, Unwritten};
-use crate::unmeasured::{all_said_through, held, said_through};
+use crate::unmeasured::{all_said_through, held, measures_said, said_through};
 use crate::weighed::{said_of_failed, stepped_as_its_pass_closes};
 use disk_guard::clock::Tick;
 
@@ -69,19 +69,57 @@ fn a_beat_that_failed_before_a_step_did_is_counted_in_the_steps_outage() {
 }
 
 // A device that goes fails its beats first, and the step that then
-// finds its folder gone holds no outage of it to say.
+// finds its folder gone holds no outage of it to say. The line of
+// what the beats missed says the disk went, and no other does.
 #[test]
 fn what_the_beats_missed_of_a_disk_watched_no_longer_is_said_as_it_goes() {
     let name = "beats_told::what_the_beats_missed_of_a_disk_watched_no_longer_is_said_as_it_goes";
     let does = [Steps(0.0, 10), Beats(0), Goes, Steps(5.0, 10)];
-    let Some(said) = said_through(name, &does) else {
+    let Some(all) = all_said_through(name, &does) else {
         return;
     };
+    let said = measures_said(&all);
+    let goings = all
+        .lines()
+        .filter(|line| line.contains(" watched no longer"));
     let (lasted, gone) = ("1 beat went unread, at ", ", and it is watched no longer");
     assert!(
         said.len() == 1 && said[0].0 && said[0].1.starts_with(lasted) && said[0].1.ends_with(gone),
         "a beat that couldn't measure a disk watched no longer by the next step wasn't \
          said once, as a warning, with that the disk is watched no longer: {said:?}"
+    );
+    assert_eq!(
+        goings.count(),
+        1,
+        "its going was said in a second line: {all}"
+    );
+}
+
+// A disk another answers in the place of leaves the watch as one
+// whose folder went does, but its place is watched still, by the
+// other: said to hold no folder of the guard's, a place the status
+// goes on showing read as one left unguarded, and nothing said that
+// a disk is watched there.
+#[test]
+fn a_disk_another_answers_in_the_place_of_is_said_to_give_way_to_it() {
+    let name = "beats_told::a_disk_another_answers_in_the_place_of_is_said_to_give_way_to_it";
+    let does = [Steps(0.0, 10), Leaves, Steps(5.0, 10), Steps(10.0, 10)];
+    let Some(all) = all_said_through(name, &does) else {
+        return;
+    };
+    let told = |words: &str| all.lines().filter(|line| line.contains(words)).count();
+    let gave = " is watched no longer: another disk answers there now, and is watched in \
+                its place";
+    assert_eq!(
+        (
+            told(" watched no longer"),
+            told(gave),
+            told(" again: a folder")
+        ),
+        (1, 1, 0),
+        "a disk another took the place of, with nothing of it failing, wasn't said \
+         once to be watched no longer with another watched in its place, or its place \
+         was said to be watched again: {all}"
     );
 }
 

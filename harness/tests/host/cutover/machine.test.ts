@@ -451,6 +451,55 @@ describe("releaseFacts", () => {
 		}
 	});
 
+	it("asks the node it is given to steer a move, and no node where its inboxes are a test's", async () => {
+		const { root, places } = releasePlaces("taken");
+		const asked: unknown[] = [];
+		try {
+			const steered = releaseFacts({
+				...places,
+				node: join(root, "node.sock"),
+				hear: async (socket, request) => {
+					asked.push({ socket, request });
+					return {
+						kind: "answered",
+						line: JSON.stringify({ Ok: { Steered: { machine: "kestrel" } } }),
+					};
+				},
+			});
+			expect(await steered.tell("HOPPER"), "the node steered it").toBe(
+				undefined,
+			);
+			expect(asked).toEqual([
+				{
+					socket: join(root, "node.sock"),
+					request: {
+						Steer: {
+							address: "HOPPER",
+							steer: expect.objectContaining({
+								act: "move",
+								to: "pi",
+								from: "joel",
+							}),
+						},
+					},
+				},
+			]);
+			expect(await waitingSteers(join(places.steer, "HOPPER"))).toEqual([]);
+
+			expect(
+				await releaseFacts(places).tell("HOPPER"),
+				"inboxes of a test's, which no node writes",
+			).toBe("no mycelium node runs here to lay it");
+			expect(
+				(await waitingSteers(join(places.steer, "HOPPER"))).map(
+					({ act, to, from, text }) => ({ act, to, from, text }),
+				),
+			).toEqual([{ act: "move", to: "pi", from: "joel", text: "" }]);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
 	it("calls a move off as the person at the desk would", async () => {
 		const { root, places } = releasePlaces("taken");
 		try {

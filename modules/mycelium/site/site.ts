@@ -21,36 +21,34 @@ import { hearKeys } from "./keymap.ts";
 import type { Now } from "./model.ts";
 import { holdingOf, NETWORK_LET_GO, networkWords, ownOf, untoldWords } from "./network.ts";
 import { Outlining } from "./outlining.ts";
-import { element, footStands, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
+import { browsers, footStands, frameOf, pageParts, turnTo, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
+import { PAST_OPENS_NONE, Playing } from "./playing.ts";
 import { busiest } from "./said.ts";
 import { stepBy } from "./scale.ts";
 import { Seeing } from "./seeing.ts";
 import { Stage } from "./stage.ts";
 import { type Step, walked, wayOf } from "./walk.ts";
-import { needing, type Web, webOf } from "./web.ts";
+import { needing, type Web } from "./web.ts";
 import { Talking } from "./talking.ts";
 import { Work } from "./work.ts";
 
 const root = document.documentElement;
-const map = element("#web", HTMLDivElement);
-const tree = element("#outline", HTMLDivElement);
-const asof = element("#asof", HTMLSpanElement);
-const keys = element("#keys", HTMLDivElement);
-const outlineWay = element("#outline-way", HTMLButtonElement);
-const nearWay = element("#near-way", HTMLButtonElement);
-const farWay = element("#far-way", HTMLButtonElement);
+const parts = pageParts();
+const { map, tree, asof, keys, outlineWay, nearWay, farWay, hung } = parts;
 
-const hung = element("#opened", HTMLElement);
-
-const stage = new Stage(mapParts(map, hung));
+const stage = new Stage(parts.drawn);
 
 let now: Now | undefined;
 let web: Web | undefined;
 // The cell the keys hold, none until a key or a press takes one and none once Escape lets
 // it go, and the pointer, whose mark is drawn as theirs while it is on one (held.ts).
 let cursor: string | null = null;
-const pointer = new Pointer(map, () => draw());
+const pointer = new Pointer(
+  map,
+  () => draw(),
+  (event) => stage.markAt(event),
+);
 // The cell opened.
 let open: string | null = null;
 // What the page last had to say of an act, kept at the foot until the next.
@@ -79,11 +77,17 @@ const outlined = (): boolean => root.dataset["view"] === "outline";
 const back = (): void => (outlined() ? tree : map).focus({ preventScroll: true });
 
 const placing = new Placing(() => draw());
+// The day played back: the moment the map is drawn at, by its scale and its keys.
+const playing = new Playing(parts.day, {
+  landed: (at) => watches?.landed(at) ?? null,
+  show: (words) => show(words),
+  back,
+});
 // How the map is seen (seeing.ts). The scale of the view's steps goes where a press or a
 // key on it says, as plus and minus do. What is found is worked out where a draw reads it,
 // not at each ask of the pointer's or a glide's.
 const seeing = new Seeing(
-  { map, ways: [nearWay, farWay], scale: element("#scale", HTMLElement), stage, placing, pointer },
+  { map, ways: [nearWay, farWay], scale: parts.scale, stage, placing, pointer },
   () => ({ now, web, open, cursor, found: foundOf, outlined: outlined() }),
   (by) => nearer(by > 1, true, by),
 );
@@ -99,6 +103,8 @@ function sayFoot(): void {
     home: root.dataset["home"],
     unread: watches?.unread() ?? [],
     tieless: watches?.tieless() ?? false,
+    past: playing.past,
+    live: playing.live?.web,
     // A name the node, having said its networks, tells none by is said so while it is waited on.
     note: untoldWords(now?.networks, network) ?? note,
   });
@@ -121,6 +127,7 @@ const foundOf = (): ReadonlySet<string> | null =>
 /** Draws the page as it stands: its foot, and the map or the outline in its place. */
 function draw(arrived = false): void {
   sayFoot();
+  playing.say(open !== null || outlined());
   const { places, frame } = placing;
   if (now === undefined || web === undefined || places === undefined || frame === undefined) {
     return;
@@ -146,18 +153,27 @@ function draw(arrived = false): void {
   land();
 }
 
-/** Opens the cell `id` on the map, the cursor on it, or shuts what is open for none. */
-function openCell(id: string | null): void {
+/** Opens the cell `id`, the cursor on it, or shuts what is open for none; `his`, by his act. */
+function openCell(id: string | null, his = true): void {
   if (id !== null) {
     cursor = id;
   }
-  // What the foot last said was of the view before: it goes with the reason for it.
-  say("");
+  // What the foot said was of the view before his act, which takes it; the page's own doesn't.
+  if (his) {
+    say("");
+  }
+  // An earlier moment is looked at whole: a cell is opened, and acted on, at now alone.
+  if (id !== null && playing.past) {
+    say(PAST_OPENS_NONE);
+    draw();
+    return;
+  }
   if (open === id) {
     return;
   }
   open = id;
   last = undefined;
+  playing.say(open !== null);
   addressing.says(open, network);
   // Stepping out comes back to the view he had, moved to hold the cell where it is out of it.
   hands.hold(cursor);
@@ -174,7 +190,7 @@ function land(): void {
   const at = laid && held !== undefined ? addressing.lands(held) : undefined;
   if (at?.kind === "cell") {
     showOutline(false);
-    openCell(at.id);
+    openCell(at.id, false);
   } else if (at?.kind === "row") {
     showOutline(true);
     outlining.landOn(at.id);
@@ -200,21 +216,14 @@ function takeNetwork(name: string): void {
   draw();
 }
 
-/** A key that is the browser's by itself: Shift, and a function key, as F5 is. */
-const BROWSERS = /^(Shift|F\d+)$/u;
-
 /**
  * Ends the wait on a network the node doesn't tell, at his first act, a key, a press or a
  * turn of the wheel: word of it that came later would aim again a view his hands have
- * since moved. A key the browser takes is no act on the map: one held with another, or a
- * function key, as either way of loading the page again is.
+ * since moved. A key the browser takes is no act on the map (page.ts).
  */
 function acted(event: Event): void {
-  const aside =
-    event instanceof KeyboardEvent &&
-    (event.altKey || event.ctrlKey || event.metaKey || BROWSERS.test(event.key));
   const waits = network !== null && now !== undefined && web !== undefined;
-  if (!aside && waits && holding() === undefined) {
+  if (!browsers(event) && waits && holding() === undefined) {
     network = null;
     addressing.says(open, network);
     sayFoot();
@@ -233,16 +242,11 @@ function showOutline(shown: boolean): void {
   if (shown === outlined()) {
     return;
   }
+  // The outline is of now: turning to it from an earlier moment comes back first.
   if (shown) {
-    root.dataset["view"] = "outline";
-  } else {
-    root.removeAttribute("data-view");
+    playing.toNow();
   }
-  tree.hidden = !shown;
-  map.hidden = shown;
-  // An opened cell's outline hangs from the map, so it goes with it, and is drawn again with it.
-  hung.hidden = true;
-  outlineWay.firstChild?.replaceWith(shown ? "As a map " : "As an outline ");
+  turnTo(parts, shown);
   seeing.sayNear();
   draw();
   (shown ? tree : map).focus({ preventScroll: true });
@@ -285,15 +289,18 @@ function letGo(): boolean {
     dropNetwork();
     return true;
   }
+  // With no cell and no network held, it lets go of the earlier moment shown: now again.
+  if (cursor === null && playing.past) {
+    playing.go(null);
+    return true;
+  }
   [cursor, last, note] = [null, undefined, LET_GO];
   draw();
   return false;
 }
 
 /** Steps back out of the cell that is open. */
-function stepOut(): void {
-  openCell(null);
-}
+const stepOut = (): void => openCell(null);
 
 /**
  * Goes a step `closer` about the mark a key acts on, where in sight, or one back out, each
@@ -323,6 +330,8 @@ function nextNeeding(): void {
     outlining.nextNeeding();
     return;
   }
+  // Who needs him is of now: from an earlier moment the map comes back to it first.
+  playing.toNow();
   const ids = web === undefined ? [] : needing(web);
   const at = open === null ? -1 : ids.indexOf(open);
   const next = ids[(at + 1) % Math.max(1, ids.length)];
@@ -342,26 +351,22 @@ function way(key: string): void {
   }
 }
 
-const finder = new Finder(
-  element("#finding", HTMLParagraphElement),
-  element("#find", HTMLInputElement),
-  {
-    changed: () => draw(),
-    // Return goes to the first cell found, the busiest, which the keys then open.
-    first: () => {
-      const [first] = web === undefined ? [] : busiest(web, foundOf() ?? []);
-      if (outlined()) {
-        outlining.toFirst();
-        return;
-      }
-      if (first !== undefined) {
-        cursor = first;
-      }
-      draw(first !== undefined);
-    },
-    back,
+const finder = new Finder(...parts.find, {
+  changed: () => draw(),
+  // Return goes to the first cell found, the busiest, which the keys then open.
+  first: () => {
+    const [first] = web === undefined ? [] : busiest(web, foundOf() ?? []);
+    if (outlined()) {
+      outlining.toFirst();
+      return;
+    }
+    if (first !== undefined) {
+      cursor = first;
+    }
+    draw(first !== undefined);
   },
-);
+  back,
+});
 
 // In the outline, stepping out with nothing open lets go of a name being found, as on Code,
 // and then of the network held.
@@ -373,31 +378,20 @@ const outlining = new Outlining(tree, [
 /** What the cell at `address` is called. */
 const nameOf = (address: string): string => web?.marks.get(address)?.cell?.short ?? address;
 
-const talking = new Talking(
-  {
-    line: element("#talking", HTMLFormElement),
-    words: element("#talk", HTMLInputElement),
-    to: element("#talk-to", HTMLSpanElement),
-  },
-  { nameOf, send: (address, words) => sayTo(address, words, say), say, back },
-);
+const talking = new Talking(parts.talk, {
+  nameOf,
+  send: (address, words) => sayTo(address, words, say),
+  say,
+  back,
+});
 
-const work = new Work(
-  {
-    line: element("#sprouting", HTMLFormElement),
-    words: element("#sprout", HTMLInputElement),
-    fromLine: element("#sprout-from-line", HTMLLabelElement),
-    from: element("#sprout-from", HTMLInputElement),
-    fromWords: element("#sprout-from-words", HTMLSpanElement),
-  },
-  {
-    open: () => (outlined() ? outlining.openCell : open),
-    stands: (address) => web?.marks.get(address)?.cell !== undefined,
-    nameOf,
-    say,
-    back,
-  },
-);
+const work = new Work(parts.work, {
+  open: () => (outlined() ? outlining.openCell : open),
+  stands: (address) => web?.marks.get(address)?.cell !== undefined,
+  nameOf,
+  say,
+  back,
+});
 
 // Which key does each of these, on the map and in the outline, is keymap.ts's.
 hearKeys(keys, {
@@ -415,7 +409,9 @@ hearKeys(keys, {
     finder.layer,
     [() => hands.closer, () => nearer(false)],
     [() => network !== null, dropNetwork],
+    [() => playing.past, () => playing.go(null)],
   ],
+  play: (spans) => playing.step(spans),
   // Escape lets go: of a name being found, then, with nothing open, of the cell the keys
   // hold, and then of the network held.
   letGo: () => (finder.query === "" && open === null ? letGo() : finder.letGo()),
@@ -433,7 +429,7 @@ hearKeys(keys, {
 });
 
 map.addEventListener("click", (event) => {
-  const id = markAt(event.target);
+  const id = stage.markAt(event);
   // A press on a mark goes in to it, or back out of the one open; one on open ground shuts
   // what is open, and with nothing open lets go of the cell the keys hold, then of the
   // network. That last clears and leaves the view as it is, so its press is half of no
@@ -453,16 +449,37 @@ asof.addEventListener("click", (event) => {
     nextNeeding();
   }
 });
-element("#sprout-way", HTMLButtonElement).addEventListener("click", () => work.show());
+parts.sproutWay.addEventListener("click", () => work.show());
 outlineWay.addEventListener("click", () => showOutline(!outlined()));
 nearWay.addEventListener("click", () => (open === null ? nearer : whole)());
 farWay.addEventListener("click", () => nearer(false));
 
-/** Takes the web as it stands in the window as it is now. */
+/** Takes the web as it stands now in the window as it is now, whatever moment is shown. */
 function place(): void {
-  if (web !== undefined) {
-    placing.take(web, frameOf());
+  const live = playing.live?.web;
+  if (live !== undefined) {
+    placing.take(live, frameOf());
   }
+}
+
+/**
+ * Takes what is drawn, the reading now or as it stood at the moment the day is played to
+ * (playing.ts), saying `note` at the foot. A cell that wasn't there then is held no more.
+ */
+function show(words = note): void {
+  ({ now, web } = playing.drawn ?? { now: undefined, web: undefined });
+  placing.lend(playing.whole);
+  if (playing.past) {
+    // An earlier moment is looked at whole: what is open is shut, and its view let go.
+    openCell(null, false);
+    [cursor, last] = [
+      cursor !== null && web?.marks.has(cursor) === true ? cursor : null,
+      undefined,
+    ];
+  }
+  note = words;
+  sayFoot();
+  place();
 }
 
 // A window resized keeps the picture; the faces arriving change how wide a name draws and
@@ -476,7 +493,7 @@ windowChanges({
   look: () => draw(),
   keys,
 });
-footStands(element(".foot", HTMLParagraphElement));
+footStands(parts.foot);
 hearActs({
   root,
   redraw: () => {
@@ -499,12 +516,10 @@ for (const act of ["keydown", "pointerdown", "wheel"]) {
 
 watches = watch({
   reading: (reading) => {
-    now = reading;
-    web = webOf(reading);
-    if (web === undefined) {
-      sayFoot();
-    } else {
-      place();
+    playing.hear(reading);
+    // An earlier moment is drawn of the reading held as he left now: nothing moves under it.
+    if (!playing.past) {
+      show();
     }
   },
   stands: sayFoot,

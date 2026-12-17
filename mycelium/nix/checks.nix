@@ -78,7 +78,9 @@ let
   # where a builder has a second core; each suite of that run is said as
   # it is asked, so a red there names the suite and how to ask it again.
   # The layout script's cases run once: it reads no repository, so where
-  # the crate lies in one changes nothing it does.
+  # the crate lies in one changes nothing it does. So do those of the
+  # script that holds a head's counts to its base, which lay the crate
+  # both ways themselves.
   # The rise cases, the cases of the lists and of the files no head
   # lengthens and the red-first check's run again under the one true
   # awk, a Mac's own, since the gate weighs a rise, the counts read each
@@ -107,7 +109,9 @@ let
         scripts/red-first-reads-rust.sh scripts/red-first-laid-cases.sh \
         scripts/writers-gate-stale-test.sh scripts/writers-gate-address.sh \
         scripts/writers-gate-format-test.sh scripts/rust-is-formatted.sh \
-        scripts/rust-is-formatted-test.sh scripts/writers-gate-watched.sh
+        scripts/rust-is-formatted-test.sh scripts/writers-gate-watched.sh \
+        scripts/head-keeps-counts.sh scripts/head-keeps-counts-test.sh \
+        scripts/writers-gate-stands-test.sh
       under() {
         echo "GATE_TEST_UNDER='held in/the crate' bash $*"
         GATE_TEST_UNDER='held in/the crate' bash "$@"
@@ -123,6 +127,7 @@ let
           under scripts/writers-gate-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-address-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-silent-test.sh scripts/writers-gate.sh &&
+          under scripts/writers-gate-stands-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-stale-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-pins-test.sh scripts/writers-gate.sh &&
           under scripts/writers-gate-held-test.sh scripts/writers-gate.sh &&
@@ -139,11 +144,13 @@ let
       bash scripts/writers-gate-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-address-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-silent-test.sh scripts/writers-gate.sh
+      bash scripts/writers-gate-stands-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-stale-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-pins-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-held-test.sh scripts/writers-gate.sh
       bash scripts/writers-gate-format-test.sh scripts/writers-gate.sh
       bash scripts/rust-is-formatted-test.sh scripts/rust-is-formatted.sh
+      bash scripts/head-keeps-counts-test.sh scripts/head-keeps-counts.sh nix/counts.sh
       mkdir "$TMPDIR/bwk"
       ln -s ${pkgs.nawk}/bin/nawk "$TMPDIR/bwk/awk"
       [[ $(PATH="$TMPDIR/bwk:$PATH" awk --version) == "awk version "* ]]

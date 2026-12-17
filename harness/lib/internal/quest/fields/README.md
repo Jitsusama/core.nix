@@ -13,4 +13,7 @@ mycelium's node reads them. A hypha whose session a cell started also
 says when the start was counted (`split-at`) and the telling it came
 after (`split-told`), written once as it is made by
 `extensions/quest-workflow/sessions/split-at-birth.ts` and read by no
-verb here.
+verb here. A hypha says how its realm came too (`realm-chosen-by`):
+the word of the starter that chose it, written once as it is made
+and left out where its maker only took the realm its machine starts
+in, which the road of a typed line reads.

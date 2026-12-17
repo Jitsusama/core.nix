@@ -42,6 +42,46 @@ loads the install and the install is `main`.
     that list others and not this one keep the usual rule. On
     16 December five sessions on one such machine were told to
     reload onto their tree and each was refused (`rules.ts`).
+  - On a room whose launcher says it takes a harness tree on a
+    start (`takes-harness-tree` in the file it lays), a reload onto
+    a tree is answered by a start: the seat asks its node, as the
+    run that called ends, to start it again with
+    `--harness-tree` and the tree's harness folder named last, by
+    the checks and steps a start for a harness laid goes by
+    (`room.ts`, `tree-start.ts`). The launcher takes the pair out
+    and starts pi on the tree; nothing is kept between starts, so
+    one made for any other reason, a park and a wake included,
+    runs the harness laid again, and a session last told it runs a
+    tree is then told, quietly, that it no longer does.
+    - Before it is queued the tree must hold what the launcher
+      needs of a harness and load in a pi of its own; a seat kept
+      for good (no conversation kept across a start, a record its
+      start wouldn't find) is told so as it calls.
+    - It is the session's order, so it waits out nobody at its
+      window. It is tried once: where something keeps the seat (a
+      command out that a start can't carry, text typed and unsent,
+      a node that refuses), the session is told why as a turn,
+      since it ended its run to be started again. A run its person
+      stopped drops it.
+    - The pi the start makes says, as a turn, that it runs the
+      tree, or that its launcher did not take it and why, by the
+      two variables the launcher sets (`PI_ROOM_HARNESS_TREE`,
+      `PI_ROOM_HARNESS_TREE_REFUSED`) and, where it set neither,
+      by the folder it loaded from. A launcher that refuses a tree
+      starts the harness laid, so the conversation is kept.
+    - `installed`, called by a pi its launcher started on a tree,
+      starts it again with no tree named.
+    - The harness's guards inside pi are the tree's from that
+      start until the next: what a tree may be is the launcher's
+      to judge, outside pi, and this side adds only the two checks
+      above. A session whose commands run in pi's own fence is
+      refused before any of this, as above.
+    - Not held: a node from before a start could name a tree
+      refuses the command, and the session is told so with the
+      command that tries the tree in a pi of its own. Not proved
+      by a test: a real launcher taking the pair; the tests stand
+      in for the node and the quit, and no room's launcher says
+      the word yet.
   - The reload waits for the run to end, then runs. When it lands, a
     turn says what was asked, which code now runs, from where and at
     which commit, and the agent carries on. Away mode keeps going
@@ -493,6 +533,21 @@ loads the install and the install is `main`.
     A seat whose quit didn't hold says so in a second entry, takes
     its parked exit, its bus ask and its node's naming back, and
     follows again ten minutes later.
+  - The pi that comes up answers that entry with one of its own,
+    `reload-came-up`, naming the harness asked for and the one it
+    runs (`came-up.ts`, `lib/internal/reload/came-up.ts`): the pi
+    that went can't say whether another came. It writes none where
+    it began before the ask, as the pi that asked did, or where the
+    entry is answered or says the session stayed.
+    `scripts/restarts-came-up.ts` counts a machine's logs by the
+    two, for each harness laid: starts begun, came up, and what
+    became of the rest, with the starts asked onto a tree counted
+    apart from any harness. Known wrongs: a harness from before the
+    mark writes none, so starts onto it are said as not read; and
+    a session that asks and then takes a turn in the same pi, as
+    one did on 17 December 2026 in the instant a compaction
+    resumed it, is counted as having gone on, and nothing here
+    mends it.
   - It says the start on the bus (`session:restart-ask:v1`, already
     `restarting`) so the mesh keeps its talks for the start to carry
     on with, as for a restart in place, and says it as a park too

@@ -6,8 +6,56 @@
  * quotes a session's own line.
  */
 
+import type { Askings } from "../../../lib/internal/session/askings.ts";
 import { plainQuotes } from "../../../lib/mesh/one-line.ts";
 import type { WroteEarlier } from "../steer.ts";
+
+/** What handing an answer on reads of a session's memory of its askings. */
+export type AskingsRead = Pick<Askings, "of" | "standing">;
+
+/** What their words were written to, where it was an approval and the session asks one now, which still waits for a pick. */
+export const TO_APPROVAL = { asking: "approval" } as const;
+
+/** What their words were written to, where it was an approval and the session asks none now. */
+export const TO_APPROVAL_OVER = { asking: "approval-over" } as const;
+
+/** What their words were written to, where it was an approval now over and the session asks another, which waits for a pick. */
+export interface ToOtherApproval {
+	readonly asking: "approval-other";
+	/** The id of the approval they wrote to. */
+	readonly over: string;
+	/** The id of the approval the session asks now. */
+	readonly stands: string;
+}
+
+/** What words written to an approval, which answer none, were written to. */
+export type ToApproval =
+	| typeof TO_APPROVAL
+	| typeof TO_APPROVAL_OVER
+	| ToOtherApproval;
+
+/**
+ * What words written to the approval `want` were written to: one that
+ * was over where the session asks none (`asks`), and where it asks
+ * one, that one only where it goes by the id they wrote to. `stands`
+ * is the id of the approval the session says now, as its memory of
+ * its askings heard it; where that heard none, nothing tells the two
+ * apart and the line says an approval waits, theirs or one asked
+ * since.
+ */
+export function writtenToApproval(
+	want: string,
+	asks: boolean,
+	stands: string | undefined,
+): ToApproval {
+	if (!asks) return TO_APPROVAL_OVER;
+	if (stands === undefined || stands === want) return TO_APPROVAL;
+	return { asking: "approval-other", over: want, stands };
+}
+
+/** When the want `id` began, to the second, as its id says it. */
+const began = (id: string): string =>
+	id.slice(id.indexOf("@") + 1).replace(/\.\d+(?=Z$)/, "");
 
 /** A session's own line as the frame quotes it: with no bracket to close the frame early, nor a mark a reader may take to end the quotation. */
 const quoted = (line: string): string =>
@@ -24,6 +72,13 @@ const quoted = (line: string): string =>
  * learned since they were shown it changes what the ask rested on
  * (VV0WMB, the same day); where it holds none, it has no ask to take
  * them as answering, and they are leave for nothing.
+ *
+ * Words written to an approval answer it in no case, since only a
+ * pick does: the frame says so, and whether the session asks one now,
+ * which stands for their pick whatever they wrote (DM2UB0, 17 December
+ * 2026). Where the one it asks now is not the one they wrote to, the
+ * frame says theirs was over and another waits, each by when it
+ * began, and never that the one they wrote to still waits.
  */
 export function earlierFrame({ to, asks }: WroteEarlier): string {
 	const none = to.asking === "none";
@@ -32,6 +87,15 @@ export function earlierFrame({ to, asks }: WroteEarlier): string {
 		"Tell them first, in one sentence, that their line came for an earlier ask and what you did with it.";
 	if (to.asking === "over") {
 		return `, in a line written to an ask of yours that was over by the time it came: answered already, or what it asked done, ended or asked anew. Take their line as their word to you and not as the answer to anything you ask now: it is leave for nothing. ${tell}`;
+	}
+	if (to.asking === "approval") {
+		return ", in a line written to an approval you asked them for, while an approval of yours still waits for their pick: that one, or one you asked since. Only their pick answers an approval, so their words approve nothing and refuse nothing: run nothing it holds on them, answer it for them in no way and take it back on their words only where they plainly ask that. Take their line as their word to you. Tell them first, in one sentence, that the approval still waits for their pick and what you did with their line.";
+	}
+	if (to.asking === "approval-other") {
+		return `, in a line written to an approval of yours, asked at ${began(to.over)}, that was over by the time it came: answered, taken back or given way. Another approval of yours, asked at ${began(to.stands)}, waits for their pick, and their line was not written to it. Only their pick answers an approval, so their words approve nothing and refuse nothing: run nothing it holds on them, answer it for them in no way and take it back on their words only where they plainly ask that. Take their line as their word to you, and as leave for nothing. Tell them first, in one sentence, that the approval they wrote to was over, that another waits for their pick and what you did with their line.`;
+	}
+	if (to.asking === "approval-over") {
+		return `, in a line written to an approval of yours that was over by the time it came: answered, taken back or asked before this session was opened anew. Their words approve nothing and answer nothing you ask now: take them as their word to you, and as leave for nothing. ${tell}`;
 	}
 	if (to.was === undefined) {
 		const stands = none

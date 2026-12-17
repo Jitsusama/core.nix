@@ -20,6 +20,7 @@ import {
 	quietWanted,
 } from "../quiet.ts";
 import { meshLines, type Shown } from "../render.ts";
+import { toDosHere } from "../tools/person.ts";
 import type { Handing } from "./handing.ts";
 import type { MeshState } from "./mesh.ts";
 
@@ -87,12 +88,14 @@ export function registerCommands(m: MeshState, f: Handing) {
 	// What waits on the person, acted on as he types it (needs-command.ts).
 	m.pi.registerCommand?.("needs", {
 		description:
-			"/needs: what waits on you across the machine, the cells that need you and your look list; pick one to go to its cell, or to open or clear a look.",
+			"/needs: what waits on you across the machine, the cells that need you, your look list and the to-dos sessions have for you; pick one to go to its cell, to open or clear a look, or to mark a to-do done or put it off.",
 		handler: (_args, at) =>
 			needsCommand({
 				exec: (command, args, options) => m.pi.exec(command, args, options),
 				looks: m.paths.looks,
 				ui: at.ui,
+				env: m.env,
+				toDos: toDosHere(m.env),
 			}),
 	});
 	// Another cell, gone to, held or woken as he types it (cell-command.ts).

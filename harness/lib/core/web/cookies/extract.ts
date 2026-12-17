@@ -72,6 +72,16 @@ function findCookiesDb(): string | null {
 }
 
 /**
+ * Whether this machine holds a browser profile of the person's: a
+ * Chrome profile with a cookie file. A machine made for the work holds
+ * none, so no setup there brings a sign-in, and its read of a page
+ * behind one is asked of the person's own machine (`../at-home.ts`).
+ */
+export function holdsProfile(): boolean {
+	return findCookiesDb() !== null;
+}
+
+/**
  * What came of opening one cookie: its value, no key for its
  * version, or a key that would not open it.
  */
@@ -186,12 +196,19 @@ function removeCopy(folder: string): void {
  * fenced command would read it or lay a link at its name first.
  * Nothing where that folder can't be made: no cookie is read then. A
  * copy a pi killed mid-query left there goes with the next one made.
+ *
+ * A reader that runs with the person's home hidden, as the program the
+ * person's own machine runs for another's read does, names the folder
+ * itself, `into`: one no other account's command reads, as a
+ * temporary folder of its run's own, made the reader's alone here.
  */
 export function copiedAside(
 	dbPath: string,
+	into?: string,
 ): { db: string; remove: () => void } | undefined {
 	removeFormerCopies();
-	const copies = sealedFolder("cookies");
+	if (into !== undefined) fs.mkdirSync(into, { recursive: true, mode: 0o700 });
+	const copies = into ?? sealedFolder("cookies");
 	if (copies === undefined) return undefined;
 	for (const left of fs.readdirSync(copies)) {
 		const at = path.join(copies, left);
@@ -217,8 +234,9 @@ export function copiedAside(
 async function queryCookies(
 	dbPath: string,
 	hostKeys: string[],
+	into?: string,
 ): Promise<CookieRow[]> {
-	const copy = copiedAside(dbPath);
+	const copy = copiedAside(dbPath, into);
 	if (copy === undefined) return [];
 
 	const placeholders = hostKeys.map(() => "?").join(", ");
@@ -263,10 +281,12 @@ const SAMESITE_MAP: Record<number, "Strict" | "Lax" | "None" | undefined> = {
  * Read Chrome cookies for a URL, decrypt them, and return in
  * puppeteer-compatible format. Returns an empty array if the key
  * hasn't been set up, the profile can't be found, or decryption
- * fails.
+ * fails. `into` names the folder the cookie file is copied into, for
+ * a reader that has no sealed one ({@link copiedAside}).
  */
 export async function getCookiesForUrl(
 	url: string,
+	into?: string,
 ): Promise<PuppeteerCookie[]> {
 	const dbPath = findCookiesDb();
 	if (!dbPath) return [];
@@ -277,7 +297,7 @@ export async function getCookiesForUrl(
 	const parsed = new URL(url);
 	const hostKeys = cookieHostKeys(parsed.hostname);
 
-	const rows = await queryCookies(dbPath, hostKeys);
+	const rows = await queryCookies(dbPath, hostKeys, into);
 	if (rows.length === 0) return [];
 
 	let decryptFailures = 0;

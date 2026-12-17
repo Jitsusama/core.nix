@@ -224,10 +224,10 @@ impl Arrivals {
             let running = runs(id);
             waited.ran |= running;
             let held = running || now.saturating_sub(waited.carry.at) < WAITED;
-            // A leaving machine names its folder by its hostname, and
-            // this node reads the one its link names, so where the two
-            // differ a carry's session runs without its cell, and only
-            // this says so. Quoted, since a linked node said them.
+            // A leaving machine names its folder as its node goes by in
+            // the realm, and this node reads the one its link names, so
+            // where none stood there a carry's session runs without its
+            // cell, and only this says so. Quoted, since a linked node said them.
             if !held && waited.ran && !waited.stood {
                 let Carried { from, quest, .. } = &waited.carry;
                 said!(

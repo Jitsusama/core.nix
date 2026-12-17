@@ -549,6 +549,59 @@ fn moved_past(name: &str) -> (PathBuf, String, String) {
     (repo, head, main)
 }
 
+// Council 000077, B: where no plain merge is made in the repository
+// the join's word is at no fault and no run mends it, so the head is
+// told that apart: the one thing named to take out is what keeps the
+// merge from being made, never the word, and no run is told. Council
+// 000078, D: where whether one is made couldn't be read, here a list
+// of attributes that is a folder, that is no standing fact of the
+// repository and names nothing to take out, and is told so.
+#[test]
+fn a_join_no_plain_merge_is_made_for_is_told_apart_from_a_fault_of_its_word() {
+    let (repo, head, main) = moved_past("harness-unmade");
+    let files = change(&["harness/heads.ts"]);
+    let made = git_in(&repo, &["merge-tree", "--write-tree", &main, &head]);
+    let folder = folder("unmade-join", &Left { log: None });
+    let word = format!("main {main}\nhead {head}\ntree {made}\n");
+    fs::write(folder.join(join::FILE), word).unwrap();
+    let ask = || {
+        here(&repo, &head, &main, &files, &|word| {
+            (word == FOLDER).then(|| folder.clone().into_os_string())
+        })
+    };
+    git_in(&repo, &["config", "merge.text.name", "x"]);
+    let said = ask();
+    git_in(&repo, &["config", "--unset", "merge.text.name"]);
+    fs::create_dir_all(repo.join(".git/info/attributes")).unwrap();
+    let unread = ask();
+    fs::remove_dir_all(&folder).unwrap();
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        said.as_ref().is_err_and(|why| {
+            why.contains(
+                "holds a join.txt, and no join is made in this repository: this tree's \
+                 git sets merge.text.name,",
+            ) && why.ends_with("names the file to take it out of")
+                && !why.contains("that file")
+        }),
+        "a head whose join isn't made, for a key its repository's git sets, was told \
+         to take the join's word out or to run the gate again, or wasn't told the \
+         key: {said:?}"
+    );
+    assert!(
+        unread.as_ref().is_err_and(|why| {
+            why.contains(
+                "holds a join.txt, and whether a join is made in this repository \
+                 couldn't be read: reading ",
+            ) && why.ends_with("nothing is taken out for that, and the next ask reads it anew")
+                && !why.contains("no join is made in this repository")
+        }),
+        "a head whose repository's list of attributes couldn't be read was told that \
+         as a standing fact of the repository, or given something to take out: \
+         {unread:?}"
+    );
+}
+
 #[test]
 fn a_pass_at_a_join_is_read_in_the_place_of_a_head_main_moved_past() {
     let (repo, head, main) = moved_past("harness-joined");

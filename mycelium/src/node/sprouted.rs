@@ -20,6 +20,7 @@ use crate::sprout;
 use crate::store::Store;
 use crate::wire::{Answer, By, Response, Sprout, Start};
 
+mod its_cell;
 mod off_home;
 
 /// `start`, sprouted by `by`, declaring the fence it runs in where it
@@ -273,28 +274,43 @@ impl<S: Store> Shared<S> {
     }
 
     /// Sprouts as [`Self::sprout`] does, waiting `patience` for a session
-    /// of its start to be present.
+    /// of its start to be present. The person's own that no cloud
+    /// machine took is asked again naming this machine
+    /// ([`Self::or_here_for_the_person`]).
     pub(in crate::node) async fn sprouted_within(
         &self,
         asked: Sprout,
         patience: Duration,
     ) -> Answer {
-        self.sprouted_fed(asked, patience, None).await
+        // Each ask is boxed, so what waits on a sprout holds little
+        // for it, though its ask is kept to be asked again.
+        let answered = Box::pin(self.sprouted_fed(asked.clone(), patience, None)).await;
+        self.or_here_for_the_person(asked, answered, patience).await
     }
 
     /// Who asks the sprout `asked`, whether it asks for the strict
     /// fence, whose word is taken from it, and the node's home folder.
     /// The fence is held to the strict one, and to an agent's sprout,
-    /// before anything more of it is judged.
+    /// before anything more of it is judged. An agent's that says
+    /// nothing of who asks it is laid the cell that does
+    /// ([`Self::names_its_cell`]), but for one the node asks itself
+    /// for a desk, `fed`, whose session is told its feeding.
     ///
     /// # Errors
     ///
     /// In the words its asker hears, where its asker can't be judged,
-    /// its fence is refused ([`strict_asked`]) or the node has no
-    /// home folder.
-    async fn sprouts_asker(&self, asked: &mut Sprout) -> Result<(By, bool, PathBuf), String> {
+    /// its fence is refused ([`strict_asked`]), no cell is known to
+    /// ask it or the node has no home folder.
+    async fn sprouts_asker(
+        &self,
+        asked: &mut Sprout,
+        fed: bool,
+    ) -> Result<(By, bool, PathBuf), String> {
         let (by, _) = self.judged().await?;
         let strictly = strict_asked(asked.fence.take().as_deref(), by, &self.machine)?;
+        if !fed {
+            self.names_its_cell(asked, by).await?;
+        }
         let home = std::env::home_dir().ok_or("the node has no home folder")?;
         Ok((by, strictly, home))
     }
@@ -314,7 +330,7 @@ impl<S: Store> Shared<S> {
         if let Some(refused) = self.refused_unread(&asked) {
             return refused;
         }
-        let (by, strictly, home) = match self.sprouts_asker(&mut asked).await {
+        let (by, strictly, home) = match self.sprouts_asker(&mut asked, fed.is_some()).await {
             Ok(judged) => judged,
             Err(why) => return self.refused_said(Answer::Err(why)),
         };
@@ -342,9 +358,9 @@ impl<S: Store> Shared<S> {
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
             let known = crate::declared::known(&declared_at);
-            let peer = (client, started);
+            let (peer, asks) = ((client, started), (client, &*processes));
             let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
-            let login = super::marks::started::Login::of(&asked, by, client, &processes);
+            let login = super::marks::started::Login::of(&asked, by, asks, surface.as_ref());
             let connected = client.zip(started);
             let known = (&known, &guarded, reached);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);

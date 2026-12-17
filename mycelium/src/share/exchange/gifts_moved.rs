@@ -80,9 +80,10 @@ impl Looks {
         }
     }
 
-    /// Whether the next look reads the marks whatever it finds.
-    #[cfg(test)]
-    pub(super) fn reads_next(&self) -> bool {
+    /// Whether the next look that looks reads the marks whatever
+    /// it finds: the one that judges on what a look left to judge
+    /// of who reaches what.
+    pub(super) const fn reads_next(&self) -> bool {
         self.taken == 0
     }
 }
