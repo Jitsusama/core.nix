@@ -11,8 +11,8 @@ import {
 	existsSync,
 	readFileSync,
 	renameSync,
-	rmSync,
 	symlinkSync,
+	unlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -293,7 +293,7 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 		expect(recorded(one.scratch).scratchOwed, "the word is owed").toBe(true);
 		expect(one.lays(), "off a room nothing is owed a word").toBeUndefined();
 
-		rmSync(dirname(home));
+		unlinkSync(dirname(home));
 		const did = one.lays(true);
 
 		expect(did).toEqual({ did: "home", unsaid: [] });
