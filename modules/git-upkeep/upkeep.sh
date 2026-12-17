@@ -582,9 +582,11 @@ borrows() {
 # waited for as git is (maintain says how), so a stop of this program
 # reaches it at once, where one read through a pipe would hold the
 # program its whole minute; what it found is said by how its shell
-# ends, 3 for a link, and that shell outlasts a stop until find has
+# ends, 65 for a link, which neither find nor timeout ends with, and
+# that shell outlasts a stop until find has
 # ended, so the wait's end is find's.
 unlooked=
+looks_for_a_link="trap : TERM; found=\$(\"\$@\") || exit; [[ -z \${found} ]] || exit 65"
 holds_a_link() {
 	local at status=0
 	local -a where=()
@@ -595,8 +597,7 @@ holds_a_link() {
 	((${#where[@]} > 0)) || return 1
 	for _ in 1 2; do
 		status=0
-		# shellcheck disable=SC2016 # The inner shell reads its own words.
-		timeout --kill-after=10 60 "${BASH}" -c 'trap : TERM; found=$("$@") || exit; [[ -z ${found} ]] || exit 3' find-a-link \
+		timeout --kill-after=10 60 "${BASH}" -c "${looks_for_a_link}" find-a-link \
 			"${find}" "${where[@]}" -ignore_readdir_race -type l -print -quit >/dev/null 2>&1 &
 		worker=$!
 		# A stop that came before the worker had a name is passed on now.
@@ -609,14 +610,14 @@ holds_a_link() {
 			wait "${worker}" 2>/dev/null || status=$?
 		done
 		worker=
-		((status != 0 && status != 3 && status != 124)) && [[ -z ${stopping} ]] || break
+		((status != 0 && status != 65 && status != 124)) && [[ -z ${stopping} ]] || break
 	done
 	if ((status == 124)); then
 		unlooked="find didn't end in 60 s, so no link in it could be ruled out"
-	elif ((status != 0 && status != 3)); then
+	elif ((status != 0 && status != 65)); then
 		unlooked="find ended ${status}, so no link in it could be ruled out"
 	fi
-	((status == 3)) || [[ -n ${unlooked} ]]
+	((status == 65)) || [[ -n ${unlooked} ]]
 }
 
 # Why the disk has no room to repack a repository, or nothing where it
