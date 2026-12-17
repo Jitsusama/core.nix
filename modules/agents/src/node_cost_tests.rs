@@ -299,6 +299,66 @@ fn past_half_the_nodes_read_over_only_footprints_part_wears_the_warning() {
 }
 
 #[test]
+fn one_node_over_alone_keeps_its_warning_and_a_node_unrated_is_one_of_those_read() {
+    let (over, under) = (node(0.12, 40_000, 0), node(0.004, 40_000, 0));
+    let words = "12.0% of a core, over its bar of 5.00%";
+    let worn = json!({"said": words, "hue": "warning", "keep": 5});
+    let alone = json!({"said": "1 over the bar", "hue": "warning", "keep": 5});
+    assert_eq!(
+        warned(&[("harbour", over.clone())]),
+        [alone, worn.clone(), worn.clone()],
+        "the one node read is over: it is said once on its row already, so the row keeps \
+         its warning and the part counts it as it does half or fewer"
+    );
+    // A node from before the bar rode in its record says none, and one
+    // just begun says its bar and no rate yet: neither can be over.
+    let mut unbarred = under.clone();
+    unbarred.as_object_mut().expect("a node").remove("bar");
+    let mut unrated = under.clone();
+    for key in ["processor", "read", "written"] {
+        unrated.as_object_mut().expect("a node").remove(key);
+    }
+    let both = [("harbour", over.clone()), ("heron", over.clone())];
+    assert_eq!(
+        warned(&both),
+        [
+            json!({"said": "2 of 2 over their bar", "hue": "warning", "keep": 5}),
+            json!({"said": words, "keep": 5}),
+            json!({"said": words, "keep": 5}),
+        ],
+        "two read and both over is more than half: the part warns once for the two"
+    );
+    let mixed = [
+        ("harbour", over.clone()),
+        ("heron", over.clone()),
+        ("osprey", unbarred.clone()),
+        ("tern", unrated),
+    ];
+    assert_eq!(
+        warned(&mixed),
+        [
+            json!({"said": "2 over the bar", "hue": "warning", "keep": 5}),
+            worn.clone(),
+            worn
+        ],
+        "a node read that says no bar or no rate isn't over and is one of those read: \
+         two of four is half, and each over keeps its warning"
+    );
+    let most = [
+        ("harbour", over.clone()),
+        ("heron", over.clone()),
+        ("osprey", over),
+        ("tern", unbarred),
+        ("lighthouse", under),
+    ];
+    assert_eq!(
+        warned(&most)[0],
+        json!({"said": "3 of 5 over their bar", "hue": "warning", "keep": 5}),
+        "and the part says them of all it read, the one that says no bar among them"
+    );
+}
+
+#[test]
 fn a_key_the_record_leaves_out_says_unread_and_never_nought() {
     let read = Read::new();
     let first = json!({"since": 1_797_249_560_u64, "seconds": 40, "memory": 41_000_000,

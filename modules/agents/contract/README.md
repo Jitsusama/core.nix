@@ -439,24 +439,34 @@ reason in the row's note:
    question of its goes unanswered · [4c1d09aa] to TIDE01"):
 
    | `why`            | By      | Said                                                     |
-   | ---------------- | ------- | -------------------------------------------------------- |
-   | `gone`           | node    | "its process went without saying it ended"               |
-   | `carry-stuck`    | node    | "its carry neither arrived nor came back"                |
-   | `not-presenting` | node    | "its connection closed and nothing presents in its hold" |
-   | `turn-failed`    | session | "its turn ended on a failed call"                        |
-   | `calls-refused`  | session | "its calls keep being refused"                           |
-   | `call-held`      | session | "a call of its is held for you"                          |
-   | `peer-silent`    | session | "a question of its goes unanswered"                      |
-   | `job-late`       | session | "a job it waits on is past its time"                     |
-   | `step-silent`    | session | "its step has gone silent"                               |
+   | ---------------- | ------- | ----------------------------------------------------------- |
+   | `gone`           | node    | "its process went without saying it ended"                  |
+   | `carry-stuck`    | node    | "its carry neither arrived nor came back"                   |
+   | `not-presenting` | node    | "its program still runs, but its session stopped answering" |
+   | `turn-failed`    | session | "its turn ended on a failed call"                           |
+   | `calls-refused`  | session | "its calls keep being refused"                              |
+   | `call-held`      | session | "a call of its is held for you"                             |
+   | `peer-silent`    | session | "a question of its goes unanswered"                         |
+   | `job-late`       | session | "a job it waits on is past its time"                        |
+   | `step-silent`    | session | "its step has gone silent"                                  |
 
    A `why` that is none of these is said as "why is said in a word that
    isn't read here", with its `of` after it, and its key is never drawn:
-   the set grows with the nodes and harnesses that say it. A `stuck`
-   that says no `why` holds its cell stuck and notes nothing. Where the
-   word is `carry-stuck` and the carry is among those of the third rule,
-   the note is that rule's, so the fact reads the same on the cell and
-   on Carried's row.
+   the set grows with the nodes and harnesses that say it. The page's
+   Waiting On and the drawer say the same sentence, whole. A `stuck`
+   that says no `why` holds its cell stuck and says no reason: its row
+   notes what it would at rest. A node's three are read on the record
+   alone: a session writes its own presence, so one saying there what
+   only a node can know says nothing and holds no cell stuck. Where the
+   word is `carry-stuck` and the carry is among those of the third
+   rule, the note is that rule's and the cell stands since the carry
+   was ordered, not the word's `since` (the node counts a carry stuck
+   half an hour after its order), so the fact reads the same on the
+   cell and on Carried's row; a machine whose node keeps no such carry
+   says the word itself, since its `since`. Where the word is
+   `job-late` and the job is past its time by the second rule, the
+   note and the time are that rule's, so one late job reads one way
+   whether or not its session says so itself.
 2. **A job past its time**: a `waits` entry of the presence whose
    `until` is more than five minutes behind the clock, the longest past
    where several are. A wait with no `until` is never judged. The note
@@ -1494,10 +1504,12 @@ A sum that fewer machines say than the node reaches is a floor and
 wears the plus ("0.326+ cores"); one no machine says is "…"; and while
 some reached say no `node` the side ends with how many do ("4 of 5
 machines read"). Where any node is over its bar the side leads, in
-`warning`, with how many ("2 over the bar"), and where more than half
-of the nodes read are over, with how many of those read ("35 of 36
-over their bar"): the one warning said of them, since each row's own
-then tells him nothing. The three furthest
+`warning`, with how many ("2 over the bar"), and where more than one
+is over and those are more than half of the nodes read, with how many
+of those read ("35 of 36 over their bar"): the one warning said of
+them, since each row's own then tells him nothing. A node read that
+says no bar yet, or no rate, isn't over and is one of those read. The
+three furthest
 over are figures under the part, `row:footprint:node:machine:<name>`,
 each saying what is furthest over ("10.7 MB written a minute, over its
 bar of 1.00 MB"). The part steps to `footprint/node`. Where no reached
@@ -1511,8 +1523,8 @@ and a figure it holds first, the furthest over or nearest it leading,
 then the rest, by name. A row's side is its processor ("1.20% of a core"),
 memory, sent and disk, led by what is furthest over its bar where one
 is: in `warning` while half the nodes read or fewer are over theirs,
-and in no hue where more than half are, which the part alone then
-warns of. A machine's page says its own node's row the same way. Its acts are a step to the machine's page and
+or one alone is, and in no hue where more than half are, which the
+part alone then warns of. A machine's page says its own node's row the same way. Its acts are a step to the machine's page and
 `verb:details`, and its `drawer` holds every figure: Processor, Memory,
 Read, Written, Read Calls, Sent, Received (a least as Sent is, and "…"
 of a node that doesn't count it), Disk, Busy Sessions, Measured Over

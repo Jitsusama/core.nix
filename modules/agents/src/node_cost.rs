@@ -20,11 +20,13 @@
 //! least by the node's own word, so it wears the plus wherever said.
 //!
 //! A node over its bar wears the warning on its own row while half the
-//! nodes read or fewer are over. Where more than half are, a warning on
-//! every row tells him nothing: each row keeps its words and wears no
-//! hue, and Footprint's one row for the node itself says how many of
-//! those read are over and wears the warning once (his lead cell's
-//! rule, 17 December, when 35 of 36 read over).
+//! nodes read or fewer are over, or one alone is. Where more than half
+//! are, a warning on every row tells him nothing: each row keeps its
+//! words and wears no hue, and Footprint's one row for the node itself
+//! says how many of those read are over and wears the warning once
+//! (his lead cell's rule, 17 December, when 35 of 36 read over). A
+//! node read that says no bar yet, or no rate, isn't over, and is one
+//! of those read all the same.
 
 use std::cmp::Ordering;
 
@@ -180,12 +182,14 @@ impl<'a> Cost<'a> {
     }
 }
 
-/// How many of `costs` are over their bar, and whether those are more
-/// than half of them: where they are, no row wears the warning but
-/// Footprint's one.
+/// How many of `costs` are over their bar, and whether a warning on
+/// each would tell him nothing: more than one is over, and those are
+/// more than half of them. Where that is so, no row wears the warning
+/// but Footprint's one; a node over alone keeps it on its own row,
+/// where it is one warning already.
 fn over_of(costs: &[Cost]) -> (usize, bool) {
     let over = costs.iter().filter(|cost| cost.over().is_some()).count();
-    (over, over * 2 > costs.len())
+    (over, over > 1 && over * 2 > costs.len())
 }
 
 /// The nodes of the machines the node reaches whose record says `node`.

@@ -761,7 +761,7 @@
         "stuckCarry": "its carry neither arrived nor came back",
         "stuckGone": "its process went without saying it ended",
         "stuckJobLate": "a job it waits on is past its time",
-        "stuckNotPresenting": "its connection closed and nothing presents in its hold",
+        "stuckNotPresenting": "its program still runs, but its session stopped answering",
         "stuckPeerSilent": "a question of its goes unanswered",
         "stuckStepSilent": "its step has gone silent",
         "stuckTurnFailed": "its turn ended on a failed call",

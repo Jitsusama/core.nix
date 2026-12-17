@@ -466,17 +466,28 @@ mod tests {
 
     // The nine reasons said today: three by a node of a session
     // (mycelium's record/stuck.rs), six by a session of itself (the
-    // harness's presence-stuck.ts), each with the line it may say after.
+    // harness's presence-stuck.ts and own-stuck.ts), each with the line
+    // it may say after, and each laid where its writer says it: a
+    // node's on the session's record, a session's in its presence.
     #[test]
     fn a_stuck_cells_row_says_each_reason_in_words_and_never_its_key() {
         let noted = |why: &str, by: &str, of: Option<&str>| {
-            let mut stuck = serde_json::json!({"why": why, "by": by,
-                "since": 1_797_248_880_000_i64});
+            let mut stuck = serde_json::json!({"by": by, "since": 1_797_248_880_000_i64});
+            if !why.is_empty() {
+                stuck["why"] = serde_json::json!(why);
+            }
             if let Some(of) = of {
                 stuck["of"] = serde_json::json!(of);
             }
-            let inputs =
-                contract::inputs_but(|realm| realm["session"]["s-nets01"]["stuck"] = stuck.clone());
+            let inputs = contract::inputs_but(|realm| {
+                let session = &mut realm["session"]["s-nets01"];
+                if by == "node" {
+                    session["presence"]["stuck"] = Value::Null;
+                    session["stuck"] = stuck.clone();
+                } else {
+                    session["presence"]["stuck"] = stuck.clone();
+                }
+            });
             let place = "lens/standing/stuck";
             let made = contract::made_of(&inputs, place, &[]);
             let note = &made[&format!("row:{place}:cell:NETS01")]["row"]["note"];
@@ -501,11 +512,17 @@ mod tests {
                 "its carry neither arrived nor came back \u{b7} tern never answered",
             ),
             (
+                "gone",
+                "node",
+                Some("killed by signal 9"),
+                "its process went without saying it ended \u{b7} killed by signal 9",
+            ),
+            (
                 "not-presenting",
                 "node",
-                Some("its hold has run a program 900 s with nothing presenting"),
-                "its connection closed and nothing presents in its hold \u{b7} its hold has run \
-                 a program 900 s with nothing presenting",
+                Some("the hold 7a0c68f0 has run a program 900 s with nothing presenting"),
+                "its program still runs, but its session stopped answering \u{b7} the hold \
+                 7a0c68f0 has run a program 900 s with nothing presenting",
             ),
             (
                 "turn-failed",
@@ -556,10 +573,34 @@ mod tests {
                 None,
                 "why is said in a word that isn't read here",
             ),
+            (
+                "lid-closed",
+                "session",
+                None,
+                "why is said in a word that isn't read here",
+            ),
         ];
         for (why, by, of, want) in cases {
             assert_eq!(noted(why, by, of), want, "{why}, said by its {by}");
         }
+        for by in ["node", "session"] {
+            assert_eq!(
+                noted("", by, Some("left over")),
+                "mends the nets before the run",
+                "one its {by} says is stuck for no reason said notes what it would at rest"
+            );
+        }
+        // A session writes its own presence, so its line is held to one
+        // as any word from outside is.
+        let of = format!("first line\nsec\u{202e}ond {}", "x".repeat(220));
+        assert_eq!(
+            noted("step-silent", "session", Some(&of)),
+            format!(
+                "its step has gone silent \u{b7} first line second {}\u{2026}",
+                "x".repeat(182)
+            ),
+            "a line that breaks, turns text round and runs on is said on one, cut"
+        );
     }
 
     #[test]
