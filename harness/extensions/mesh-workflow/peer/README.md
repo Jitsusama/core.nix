@@ -74,7 +74,9 @@ add a level every import then names.
   of the other live sessions on its hypha, and the line its
   hypha's record keeps of the telling. `overlap/heads.ts` is what
   a session is told of the cells whose pushed heads git can't join
-  with its own, asked beside its runs.
+  with its own, asked beside its runs. `overlap/neighbours.ts` is
+  what a new hypha's session is told, once, of the live cells whose
+  titles read closest to its own.
 - `looks.ts`: asking hosts about the person's looks, and resolving
   those whose change or hypha ended.
 - `looks-again.ts`: the looks a rollover's handing on left

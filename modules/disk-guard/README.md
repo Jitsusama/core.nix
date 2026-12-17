@@ -506,7 +506,14 @@ name.
   boot is its clock's zero, so there the week alone ends one. Known
   and left: the week is counted on the wall clock, so a clock stepped
   forward by a week less a park's age still ends a park the harness
-  holds, and a marker that can't be opened is judged by its time. What
+  holds. A marker that a fault of the moment keeps from being opened,
+  the guard out of open files say, says nothing of itself: it holds
+  whatever its time, until its week, and is counted with those that
+  told less, as the harness's reading of a marker's boot leaves one
+  untold. It holds the trees cut for its session; its quest is held
+  only where the session's own record reads. Known and left: the same
+  fault at the folder's listing reads no marker at all, so the guard
+  keeps what one that read none kept. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five

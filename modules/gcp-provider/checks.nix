@@ -557,9 +557,10 @@ onLinux {
     '';
 
   # The person alone keeps a machine made for him, until its release: it
-  # becomes a standard VM with no end, its end put off in the metadata,
-  # labelled as his, started again with the host key kept, and answered
-  # as the node reads it; a stockout leaves it stopped for keep to go on
+  # becomes a standard VM with no end, its end put off in the metadata
+  # with its own room-keep saying yes, labelled as his, started again
+  # with the host key kept, and answered as the node reads it; a
+  # stockout leaves it stopped for keep to go on
   # (modules/gcp-provider/a-kept-machine-is-the-persons.sh).
   a-kept-machine-is-the-persons = pkgs.runCommandLocal "a-kept-machine-is-the-persons" inputs ''
     ${keeps ./keep.sh}

@@ -4,10 +4,16 @@
 
 use crate::link::End;
 use crate::link::presence::heard::past_few::{PastFew, past};
+use crate::link::said_together::{Kind, say_beside};
 use crate::store::{self, Store};
 use std::collections::HashSet;
 use std::io;
+use std::path::{Path, PathBuf};
 use tokio::time::Instant;
+
+/// A link's two ends as its refusals are counted: the other end,
+/// and the node this end runs beside, where it runs beside one.
+pub(in crate::link) type Ends<'a> = (&'a str, Option<&'a Path>);
 
 /// What a count says of the presences refused for the first time of
 /// their sessions, past the few said whole.
@@ -47,13 +53,19 @@ const HELD: &str = "as living on machines it links that this node holds or held 
 /// first few in a while are said whole and the rest counted
 /// ([`PastFew`]), as are the words of sessions living on machines the
 /// other end links that are let go as of sessions this node holds,
-/// which a link says once a session too.
+/// which a link says once a session too. Each line of a word let
+/// go so, whole or a count, is said with those of the other links
+/// of its node ([`say_beside`]), so a node whose every link hears
+/// a few says one link's in a while and counts the rest behind it.
 #[derive(Default)]
 pub(in crate::link) struct Refusals {
     /// The sessions whose refusal the log was told of.
     told: HashSet<String>,
     /// The other end, once a refusal of its went unsaid.
     other: String,
+    /// The node this link runs beside, where it runs beside one and
+    /// a word of the other end's was let go.
+    node: Option<PathBuf>,
     /// How many presences it said that were refused and left unsaid.
     unsaid: u64,
     /// Whether every session told was still held back when room was
@@ -111,6 +123,15 @@ impl Refusals {
         }
     }
 
+    /// Keeps the link's `ends` to name in what is counted, and to
+    /// say it beside, as the link ends.
+    fn between(&mut self, (other, node): Ends<'_>) {
+        self.named(other);
+        if self.node.is_none() {
+            self.node = node.map(Path::to_owned);
+        }
+    }
+
     /// Whether the refusal of `session`'s presence, the first told of
     /// it, is said whole at `now`, or counted as past the few `other`'s
     /// link says whole in a while.
@@ -119,17 +140,23 @@ impl Refusals {
         self.first.whole(session, now)
     }
 
-    /// Whether `other`'s word of `session`, let go as of a session
-    /// this node holds, is said whole at `now`, or counted as past the
-    /// few its link says whole in a while.
-    pub(in crate::link) fn held_whole(&mut self, other: &str, session: &str, now: Instant) -> bool {
-        self.named(other);
+    /// Whether the other end's word of `session`, let go as of a
+    /// session this node holds, is said whole at `now`, or counted as
+    /// past the few the link between `ends` says whole in a while.
+    pub(in crate::link) fn held_whole(
+        &mut self,
+        ends: Ends<'_>,
+        session: &str,
+        now: Instant,
+    ) -> bool {
+        self.between(ends);
         self.held.whole(session, now)
     }
 
     /// The lines the log is owed at `now` of those counted, one of
-    /// each kind whose time is up.
-    pub(in crate::link) fn owed(&mut self, now: Instant) -> Vec<String> {
+    /// each kind whose time is up: of the presences refused, and of
+    /// the words let go with how many sessions it counts.
+    pub(in crate::link) fn owed(&mut self, now: Instant) -> (Option<String>, Option<Counted>) {
         let other = &self.other;
         let refused = self.first.owed(now).map(|unsaid| {
             let (many, span) = (unsaid.many, unsaid.span);
@@ -137,12 +164,13 @@ impl Refusals {
         });
         let held = self.held.owed(now).map(|unsaid| {
             let (many, span) = (unsaid.many, unsaid.span);
-            format!(
+            let line = format!(
                 "{other} told of {many} more sessions {HELD}; {span}, {}",
                 past()
-            )
+            );
+            (counted(many), line)
         });
-        refused.into_iter().chain(held).collect()
+        (refused, held)
     }
 
     /// Forgets that `session` was refused, as its presence was kept or
@@ -173,7 +201,7 @@ impl Drop for Refusals {
                 Self::MOST
             );
         }
-        let other = &self.other;
+        let (other, node) = (self.other.as_str(), self.node.as_deref());
         if let Some(unsaid) = self.first.left() {
             let (many, span) = (unsaid.many, unsaid.span);
             said!(
@@ -183,12 +211,22 @@ impl Drop for Refusals {
         }
         if let Some(unsaid) = self.held.left() {
             let (many, span) = (unsaid.many, unsaid.span);
-            said!(
+            let line = format!(
                 "{other}'s link ended with {many} more sessions it told of {HELD}; {span}, {}",
                 past()
             );
+            say_beside(node, Kind::Held, (other, counted(many)), line);
         }
     }
+}
+
+/// A count line of words let go: how many sessions it counts, and
+/// the line.
+pub(in crate::link) type Counted = (usize, String);
+
+/// `many` sessions as a line said together counts them.
+fn counted(many: u64) -> usize {
+    usize::try_from(many).unwrap_or(usize::MAX)
 }
 
 impl<S: Store> End<S> {
@@ -210,10 +248,15 @@ impl<S: Store> End<S> {
     }
 
     /// Says each count of refusals and of words let go that the log
-    /// is owed at `now`.
+    /// is owed at `now`, that of the words let go with the other
+    /// links of this end's node.
     pub(in crate::link) fn say_refusals_owed(&mut self, now: Instant) {
-        for line in self.refusals.owed(now) {
+        let (refused, held) = self.refusals.owed(now);
+        if let Some(line) = refused {
             said!("{line}");
+        }
+        if let Some((many, line)) = held {
+            self.say_together(Kind::Held, many, line);
         }
     }
 }

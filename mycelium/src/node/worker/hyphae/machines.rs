@@ -13,6 +13,7 @@ use std::time::Duration;
 use super::super::super::hyphae::{Hyphae, KIND};
 use super::MOST_BESIDE;
 use crate::link::NO_QUEST_ASKED;
+use crate::link::hyphae::tagged;
 use crate::link::starts::{AskedFor, Asks, NONE_HELD, QUEST_ANSWERED_WITHIN, Unsent};
 use crate::wire::{Document, Hypha, Response};
 
@@ -593,7 +594,8 @@ fn lenders(
 }
 
 /// The answer `machine` gave for `quest` in `said`, taken only as
-/// that quest's own; else why it is none.
+/// that quest's own, the one a tag names among them
+/// ([`tagged::names`]); else why it is none.
 fn answered(
     machine: &str,
     quest: &str,
@@ -606,7 +608,9 @@ fn answered(
     };
     // The link holds an answer to the id asked; the key is what a
     // reader of the kind knows the record by.
-    if answer.record.get("key").and_then(|key| key.as_str()) != Some(&format!("{KIND}:{quest}")) {
+    let key = answer.record.get("key").and_then(|key| key.as_str());
+    let id = key.and_then(|key| key.strip_prefix(KIND)?.strip_prefix(':'));
+    if !id.is_some_and(|id| tagged::names(quest, id)) {
         return Err(format!("{machine} answered another hypha than was asked"));
     }
     Ok((machine.to_owned(), answer))

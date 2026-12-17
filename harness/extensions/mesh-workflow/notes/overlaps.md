@@ -90,6 +90,25 @@ they agree with `mesh_settle`. Only a pushed head is seen; a
 session at rest is named, since its head still lands; one that
 ended for good is not.
 
+## A Newcomer's Neighbours
+
+A session on a hypha that began this UTC day or the one before is
+told once, at the first prompt its presence says its work, of at
+most three live cells on other hyphae whose titles read closest
+to its own (`lib/mesh/neighbours.ts`, standing context
+`mesh-neighbours`). Two titles are near where they share two
+words few titles say and a quarter of their rare words' weight.
+Family is left out: a pair where one's line of work names the
+other, both name one cell, or both open alike, as cells made
+from one brief do.
+
+It is a guess from titles, right about half the time in a hand
+run over 249 hyphae, and the note says so. Only the newcomer is
+told; the older cell hears of it where the newcomer reads its
+record and writes to it. The note stands six hours, names only
+cells that still run, and is never made a second time for a
+hypha: a cell that starts later beside it is the one told then.
+
 ## The Record
 
 `attachments/overlaps-from-<machine>.jsonl` in the quest's folder,
@@ -99,7 +118,8 @@ two of them changed. Every reader lays all of a quest's files
 together, oldest first, and passes over a torn line.
 
 - `told`: the harness told this session of other live sessions on
-  its quest, or of cells whose heads clash with its own.
+  its quest, of cells whose heads clash with its own, or of the
+  cells nearest a new hypha, none where none read close.
   `{ kind, at, quest, cell, session, about, with }`, written once
   for each session or cell it had not been told of.
 - `holds`: a cell said what it holds. The same fields, with `how`
@@ -108,8 +128,10 @@ together, oldest first, and passes over a torn line.
   `harness`, `cells`, `hub`, `person` or `merge`).
 
 `about` is `quest` for sessions sharing the quest itself, `heads`
-for cells whose unmerged heads git can't join, and otherwise the cells' own words for what two quests share, each
-side written in its own quest's record. `found` is `harness`
+for cells whose unmerged heads git can't join, `outcome` for
+the cells nearest a new hypha, and otherwise the cells' own words
+for what two quests share, each side written in its own quest's
+record. `found` is `harness`
 where a `told` line of the session came first, and else what the
 cell said, `cells` when it said nothing.
 
