@@ -1519,17 +1519,19 @@ program as it's typed, so its exits and inks count as the program's.
 The check reads names and never evaluates, so a wrapper says its own:
 
 - **A name worked out in part**, as `name = "act-${name}"` over a list,
-  makes a family. Each program the check is given to run, or that waits,
-  whose name fits it is one of its commands, and a text it reads by a
-  path Nix works out is read from that program as built. Told of none,
-  the family is one command, `act-NAME`, which breaks `helps` until its
+  makes a family, whatever file the wrapper reads first. Each program
+  the check is given to run, or that waits, whose name fits it is one of
+  its commands, and its text is read from that program as built too,
+  since what each reads is worked out as its name is. Told of none, the
+  family is one command, `act-NAME`, which breaks `helps` until its
   programs are given or it waits. One the check isn't told of is held by
   nothing, so a family is given whole, from the list that builds it.
 - **A name not spelled at all**, as `inherit name` or a wrapper called
-  with a name passed to it, leaves nothing to be told by. Such wrappers
-  in a file are one command, by the file's path, which breaks `helps`
-  until a name is spelled, at least the part every program shares, or it
-  waits.
+  with a name passed to it, is the name of the file its text reads by a
+  path. Where it reads none, nothing it builds can be told to the check:
+  such wrappers in a file are one command, by the file's path, which
+  breaks `helps` until a name is spelled, at least the part every
+  program shares, or it waits.
 
 `commands-agree-refuses-an-unlisted-unit-option` shows both go red on
 planted wrappers, and a family's programs held by name once given.

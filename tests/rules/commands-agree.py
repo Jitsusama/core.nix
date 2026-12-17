@@ -67,22 +67,23 @@ src/main.rs, its src/bin or a [[bin]] it declares. It agrees when:
 
 A script is a command too: a program a Nix file outside the tests builds
 with writeShellApplication or writeShellScriptBin, named by the wrapper, or
-by the file it reads when its name is worked out. Its text is the files its
-wrapper's text reads and the strings it spells, or, where the check can
+by the file it reads when it spells none of its name. Its text is the files
+its wrapper's text reads and the strings it spells, or, where the check can
 follow none of it, the program it's given to run, as built. Where only
-part of the name is worked out and the wrapper reads no file by its path,
-as `name = "act-${name}"` over a list of them, the wrapper builds a family:
-each program the check is given to run, or that waits, whose name fits and
-no wrapper spells, is a command of it; told of none, the family is one
-command, by its name with NAME where it's worked out, as act-NAME, which
-nothing can run, so it breaks helps until its programs are given or it
-waits. One of a family the check isn't told of is held by nothing, so a
-family is given whole, from the list that builds it. A wrapper that spells
-no part of its name, as `inherit name` or one called with a name passed to
-it, can be told of nothing it builds: all such in a file are one command,
-by the file's path, which breaks helps until a name is spelled or it
-waits. A script keeps the convention by hand, since the kit is Rust, and
-agrees when:
+part of the name is worked out, as `name = "act-${name}"` over a list of
+them, whatever file it reads first, the wrapper builds a family: each
+program the check is given to run, or that waits, whose name fits and no
+wrapper spells, is a command of it, its text the program's as built too,
+since what each reads is worked out as its name is; told of none, the
+family is one command, by its name with NAME where it's worked out, as
+act-NAME, which nothing can run, so it breaks helps until its programs are
+given or it waits. One of a family the check isn't told of is held by
+nothing, so a family is given whole, from the list that builds it. A
+wrapper that spells no part of its name and reads no file by its path, as
+`inherit name` or one called with a name passed to it, can be told of
+nothing it builds: all such in a file are one command, by the file's path,
+which breaks helps until a name is spelled or it waits. A script keeps the
+convention by hand, since the kit is Rust, and agrees when:
 
 - exits: every exit it spells with a number is one of the table's;
 - inks: it spells no escape sequence and sets no colour with tput;
@@ -298,8 +299,9 @@ WORKED_NAME = re.compile(r'\bname\s*=\s*"((?:[^"$]|\$\{[^{}"]*\})+)"\s*;')
 HOLE = re.compile(r"\$\{[^{}\"]*\}")
 EACH = "NAME"
 # A wrapper called with something other than what the two above read: a
-# name or a set of arguments passed to it, which the check can't follow.
-CALLED = re.compile(r"\b(?:writeShellApplication|writeShellScriptBin)\s+(?=[\w(])")
+# name or a set of arguments passed to it, or a name whose worked-out part
+# is more than a word, none of which the check can follow.
+CALLED = re.compile(r"\b(?:writeShellApplication|writeShellScriptBin)\s+(?=[\w(\"])")
 # Where the statement a word stands in opens.
 STATEMENT = re.compile(r"[;{}]")
 TEXT = re.compile(r"\btext\s*=\s*")
@@ -328,6 +330,8 @@ class Command:
     # For the wrappers of one Nix file that spell no name, which stand as
     # one command by the file's path: the lines they're written at.
     unnamed: tuple[int, ...] = ()
+    # Whether it's one program of a family, which reads what Nix works out.
+    member: bool = False
 
     @property
     def is_script(self) -> bool:
@@ -437,18 +441,22 @@ def wrappers(nix: Path, text: str) -> list[tuple[int, str | None, str]]:
         said = TEXT.search(block)
         body, read = spelled(nix, block[said.end() :] if said else "")
         plain, worked = NAME.search(block), WORKED_NAME.search(block)
-        # A file read by its path names what a worked-out name can't.
+        # The part of a name that's spelled says more of what's built than
+        # the file read first, which names only a wrapper that spells none.
         written = (
             plain.group(1)
             if plain
-            else read[0].stem
-            if read
             else worked.group(1)
             if worked
+            else read[0].stem
+            if read
             else None
         )
         out.append((match.start(), written, body))
-    out.extend((match.start(), None, "") for match in CALLED.finditer(text))
+    read_at = {at for at, _, _ in out}
+    out.extend(
+        (match.start(), None, "") for match in CALLED.finditer(text) if match.start() not in read_at
+    )
     return [wrapper for wrapper in out if wrapper[1] is not None or called(text, wrapper[0])]
 
 
@@ -495,7 +503,7 @@ def members(found: list[Command], told: set[str]) -> list[Command]:
             for name in told - plain - {command.name}
             if command.family is not None and re.fullmatch(command.family, name)
         )
-        out.extend(replace(command, name=name, family=None) for name in names)
+        out.extend(replace(command, name=name, family=None, member=True) for name in names)
         if not names:
             out.append(command)
     return out
@@ -802,7 +810,10 @@ def script_broken(command: Command, runs: dict[str, Run]) -> dict[str, list[str]
     """Give the points a script breaks, each with what was seen."""
     run = runs.get(command.name)
     # A text the wrapper reads by a path Nix works out is read as built.
-    out = spelled_breaks(command.text or (built(run.program) if run else ""), "it")
+    text = command.text or ""
+    if run is not None and (command.member or not text):
+        text = f"{text}\n{built(run.program)}"
+    out = spelled_breaks(text, "it")
     if run is not None:
         wrong = script_helps(command.name, run.program)
         if wrong:

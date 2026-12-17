@@ -1127,9 +1127,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # lists itself without end, and with no name another that does. And a
   # wrapper whose programs' names Nix works out, which the tree's own are
   # too few to show: over commands-agree-planted.nix, the programs of one
-  # given to it are held by name, to what they exit with as built too, one
-  # given none of and two that spell no name fail it, and all three pass
-  # once the programs agree and the rest wait.
+  # given to it are held by name, whatever file it reads first, to what
+  # they exit with as built, one given none of and two that spell no name
+  # fail it, and all three pass once the programs agree and the rest wait.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1262,8 +1262,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         "stand-in deep x deep x deep x deep x deep x lists commands deeper than the check walks"
         "stand-in far far far far far far far far far lists commands deeper than the check walks"
       ];
-      # The planted wrappers' own programs, each running `text`, and the
-      # check over a tree that holds their file alone.
+      # The planted wrappers' own programs, each ending with `text`, and
+      # the check over a tree that holds their file and the script it reads.
       planted =
         text:
         (import ./commands-agree-planted.nix {
@@ -1278,12 +1278,13 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
             src = pkgs.runCommandLocal "planted-wrappers" { } ''
               mkdir $out
               cp ${./commands-agree-planted.nix} $out/planted.nix
+              cp ${./commands-agree-planted-act.sh} $out/commands-agree-planted-act.sh
             '';
           }
           // given
         );
       named = wrapped "named-wrappers-agree" {
-        commands = planted (builtins.readFile ./commands-agree-planted-act.sh);
+        commands = planted "exit 64";
         waiting = {
           planted-door-NAME = [ "helps" ];
           "planted.nix" = [ "helps" ];
@@ -1294,7 +1295,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       );
       unseen = [
         "planted-act-one (planted.nix) breaks exits; it exits 3"
-        "planted-act-two (planted.nix) breaks helps; --help exited 3, not 0"
+        "planted-act-two (planted.nix) breaks exits; it exits 3"
         "planted-door-NAME (planted.nix) breaks helps; it's each program its wrapper builds"
         "planted.nix breaks helps; it's what a wrapper builds at lines"
       ];
