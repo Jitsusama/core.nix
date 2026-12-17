@@ -746,7 +746,12 @@ The harness mesh's messages and presence, carried between machines:
   line: for each act, how many there were and how many failed, the
   middle, the ninetieth and the worst of the whole and of each step, and
   the slowest step. PROTOCOL.md says what each line in its `timings`
-  folder holds.
+  folder holds. With `--moves` it says the moves of those hours
+  instead, each a session carried from one machine to another, from
+  the carries this machine kept and those the machines it made laid
+  for it: one line of how many there were, how many software began,
+  the middle and the slowest with its slowest step, and how many
+  landed whole, then a line a move; nothing where there were none.
 - `mycelium placements` judges in hindsight how well this node placed
   work over the last hour (`--hours` for more), from the placements it
   kept and the balance kept beside them, as one JSON line: each start
