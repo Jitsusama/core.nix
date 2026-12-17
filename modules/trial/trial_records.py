@@ -86,6 +86,8 @@ def write(path: Path, held: dict[str, object]) -> None:
 def lay(into: Path, files: dict[str, bytes]) -> None:
     """Lay a folder whole or not at all: made beside where it goes, and moved there."""
     beside = into.with_name(f".{into.name}.{os.getpid()}")
+    # What a run that was killed left there, should its number come round again.
+    shutil.rmtree(beside, ignore_errors=True)
     try:
         for name, held in files.items():
             path = beside / name
@@ -93,9 +95,11 @@ def lay(into: Path, files: dict[str, bytes]) -> None:
             path.write_bytes(held)
         beside.rename(into)
     except OSError as why:
-        # Half a folder would be taken for a whole one, so what was laid of it goes.
-        shutil.rmtree(beside, ignore_errors=True)
         raise FailedError(FAILED, f"{into} couldn't be laid", str(why)) from why
+    finally:
+        # Half a folder would be taken for a whole one, so what wasn't moved in goes, however
+        # the laying ended: by a failure or by Ctrl+C.
+        shutil.rmtree(beside, ignore_errors=True)
 
 
 def set_aside(records: Path, path: Path, held: dict[str, object]) -> Path:

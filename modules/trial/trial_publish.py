@@ -13,8 +13,7 @@ material long enough to be somebody's own is looked for in it, a file named unde
 as much as any other, and one found stops the whole publishing with nothing laid. A run is
 found wherever it stands, in the middle of a paragraph or across a line's end, and in a
 string as its file writes it or as it reads. That is a check and no proof: a sentence
-reworded passes it, and so does one shorter than a run, or a word shorter than one that
-stands alone, as a short address or a key does.
+reworded passes it, and so does one shorter than a run, or a short address or key.
 """
 
 from __future__ import annotations
@@ -34,11 +33,16 @@ if TYPE_CHECKING:
 
     from trial_folder import Trial
 
-# A run opens a word and reaches this many letters on, or to the end of this many words where
-# that is further: so much is somebody's own and no rule or heading, and is looked for in
-# what is published. One word of as many letters, an address or a key, is a run by itself.
+# A run opens a word and reaches this many letters on, or to where the last of this many
+# words opens where that is further: so much is somebody's own and no rule or heading, and
+# is looked for in what is published. How its last word ends is no part of it, so a copy
+# that ends in another mark is still found.
 SENTENCE = 40
 WORDS = 5
+# An address or a key is a run by itself: as many letters with no gap and none of the marks
+# such a thing is written against, and of enough kinds that no rule of a table is one.
+ALONE = re.compile(rf"""[^\s"'`()\[\]{{}}<>=,;|]{{{SENTENCE},}}""")
+KINDS = 10
 # How a file that may not be text is read and laid again byte for byte.
 BYTES = "surrogateescape"
 
@@ -46,14 +50,21 @@ BYTES = "surrogateescape"
 def _runs(text: str) -> Iterator[str]:
     """Give each run of a text, however its lines were broken."""
     flat = " ".join(text.split())
-    words = [(word.start(), word.end()) for word in re.finditer(r"\S+", flat)]
-    for place, (start, end) in enumerate(words):
-        if end - start >= SENTENCE:
-            yield flat[start : start + SENTENCE]
-        if place + WORDS <= len(words):
-            last = max(start + SENTENCE, words[place + WORDS - 1][1])
-            if last <= len(flat):
-                yield flat[start:last]
+    opens = [word.start() for word in re.finditer(r"\S+", flat)]
+    for place, start in enumerate(opens[: len(opens) - WORDS + 1]):
+        last = max(start + SENTENCE, opens[place + WORDS - 1] + 1)
+        if last <= len(flat):
+            yield flat[start:last]
+    for word in ALONE.finditer(flat):
+        run = word.group()[:SENTENCE]
+        if len(set(run)) >= KINDS:
+            yield run
+
+
+def _changed(patch: str) -> str:
+    """Give a session's change without the mark that opens each of its lines."""
+    lines = patch.splitlines()
+    return "\n".join(line[1:] for line in lines if line.startswith(("+", "-", " ")))
 
 
 def _private(trial: Trial) -> Iterator[tuple[str, str]]:
@@ -79,8 +90,8 @@ def _private(trial: Trial) -> Iterator[tuple[str, str]]:
     for path in sorted(pieces.rglob("*.json")) if pieces.is_dir() else []:
         held = records.read(path) or {}
         # What a call said, and what a session said last and changed.
-        for part in ("text", "patch"):
-            yield str(path.relative_to(trial.folder)), records.text_in(held, part)
+        yield str(path.relative_to(trial.folder)), records.text_in(held, "text")
+        yield str(path.relative_to(trial.folder)), _changed(records.text_in(held, "patch"))
 
 
 def _strings(held: object) -> Iterator[str]:
