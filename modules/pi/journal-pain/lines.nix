@@ -57,6 +57,22 @@
     words = "Lanes ended with no end asked";
   }
   {
+    # A way the node keeps dialling has had no link for five minutes or
+    # more: the node says so once a stretch, by a clock that stands
+    # still while the machine sleeps. Only the side that dials says it,
+    # and the way's name is left out of the words told, so every way is
+    # one pain here.
+    program = "mycelium";
+    comm = "mycelium";
+    unit = "mycelium";
+    slice = "agents";
+    said = ../../../mycelium/src/node/stayed_down.rs;
+    opens = "the link over ";
+    holds = [ " has stayed down " ];
+    kind = "failed";
+    words = "A link's way stayed down";
+  }
+  {
     # A kind of refusal reached the machine's bar for a day: the node
     # counts each and says this once a kind a day. The line opens with
     # the kind's name, which the words told leave out, so every kind is
