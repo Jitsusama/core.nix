@@ -24,12 +24,9 @@ import {
 	declareGuards,
 	GUARDS,
 } from "../../../lib/internal/guardian/guards.ts";
-import {
-	boundWithNoScreen,
-	forgetNoScreen,
-} from "../../../lib/internal/session/no-screen.ts";
 import { fakeExec } from "../../support/fake-exec.ts";
 import { commandsIn, refusal } from "../../support/index-found.ts";
+import { bindNoScreen } from "../../support/no-screen.ts";
 
 type Ctx = Parameters<typeof riskyHistoryGuardian.review>[1];
 const ctx = { hasUI: false } as unknown as Ctx;
@@ -176,7 +173,7 @@ describe("a risky command", () => {
 	it("is refused in a session bound with no screen of pi's, in words that say it could not ask", async () => {
 		declareGuards(GUARDS.history);
 		setSessionMode(GUARDS.history.name, "block");
-		boundWithNoScreen();
+		bindNoScreen();
 		try {
 			const result = await riskyHistoryGuardian.review(
 				parsedBy(riskyHistoryGuardian, "git rebase main"),
@@ -192,7 +189,6 @@ describe("a risky command", () => {
 			});
 			expect(JSON.stringify(result)).not.toContain("cancelled");
 		} finally {
-			forgetNoScreen();
 			restoreSessionModes({});
 		}
 	});

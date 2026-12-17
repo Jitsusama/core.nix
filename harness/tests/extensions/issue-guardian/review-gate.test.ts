@@ -7,11 +7,8 @@ import {
 	type GuardReport,
 	setGuardReportSink,
 } from "../../../lib/guardian/report.ts";
-import {
-	boundWithNoScreen,
-	forgetNoScreen,
-} from "../../../lib/internal/session/no-screen.ts";
 import { fakePi } from "../../support/fake-pi.ts";
+import { bindNoScreen } from "../../support/no-screen.ts";
 
 // Derive the context type from the factory, so it stays whatever the
 // guardian's review step is handed.
@@ -45,10 +42,7 @@ async function review(title: string, body: string, ctx: Ctx) {
 	);
 }
 
-afterEach(() => {
-	setGuardReportSink(undefined);
-	forgetNoScreen();
-});
+afterEach(() => setGuardReportSink(undefined));
 
 describe("issue guardian parse", () => {
 	it("reads a body the command names by path, so the gates see it", () => {
@@ -103,7 +97,7 @@ describe("issue guardian review gate", () => {
 	});
 
 	it("reports the issue it lets through in a session bound with no screen of pi's", async () => {
-		boundWithNoScreen();
+		bindNoScreen();
 		const seen: GuardReport[] = [];
 		setGuardReportSink((r) => seen.push(r));
 

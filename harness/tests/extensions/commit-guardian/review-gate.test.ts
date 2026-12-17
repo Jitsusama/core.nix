@@ -18,14 +18,11 @@ import {
 	GUARDS,
 } from "../../../lib/internal/guardian/guards.ts";
 import {
-	boundWithNoScreen,
-	forgetNoScreen,
-} from "../../../lib/internal/session/no-screen.ts";
-import {
 	provideVerificationCheck,
 	type VerificationScope,
 } from "../../../lib/internal/verification/signal.ts";
 import { fakePi } from "../../support/fake-pi.ts";
+import { bindNoScreen } from "../../support/no-screen.ts";
 
 /** A verification check that finds `problems`, keeping each scope asked. */
 function failingWith(problems: string[]): VerificationScope[] {
@@ -66,7 +63,6 @@ afterEach(() => {
 	restoreSessionModes({});
 	setGuardReportSink(undefined);
 	forgetRedirects();
-	forgetNoScreen();
 });
 
 describe("commit guardian review gate", () => {
@@ -256,7 +252,7 @@ describe("commit guardian review gate", () => {
 	// been shown this commit on pi's screen.
 	it("reports the commit it lets through in a session bound with no screen of pi's", async () => {
 		setSessionMode(GUARDS.commit.name, "block");
-		boundWithNoScreen();
+		bindNoScreen();
 		const seen: GuardReport[] = [];
 		setGuardReportSink((r) => seen.push(r));
 

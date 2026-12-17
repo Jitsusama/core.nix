@@ -11,7 +11,8 @@ to, a fake pi for handing to an extension and a tool as a test calls the one an 
 to an extension, a throwaway git repository per test, a stub
 review provider, a carry held as carried whose session's mark says it never left, the machine's disk read as a room's or as no room's, a runtime of its own for job-workflow, jobs as a job host hands them out that are stopped when their case ends, a sense watcher, job host and
 clock a case of a watch for word drives by hand, a stand-in for a
-node's worker socket with a link opened to it, a scratch folder a test
+node's worker socket with a link opened to it, a session bound with no
+screen of pi's until its case ends, a scratch folder a test
 and the lines of the firings file kept in one, and a two-session host for
 conversation isolation tests.
 
