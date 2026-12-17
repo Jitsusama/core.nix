@@ -178,6 +178,7 @@ import {
 	processCwds,
 	settle,
 } from "../lib/internal/carry/settle.ts";
+import { shedsHere } from "../lib/internal/carry/settle-temp.ts";
 import {
 	type Act,
 	keepTiming,
@@ -336,6 +337,7 @@ if (settling) {
 		forget: (folder) => createTreeMemory(treeRecordDir()).forget(folder),
 		say,
 		room: roomShared(),
+		...shedsHere(workspaces),
 	});
 	process.exit(settled ? 0 : 1);
 }
