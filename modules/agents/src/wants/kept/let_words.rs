@@ -13,23 +13,67 @@
 //! go when he answers that ask again and when its session asks it no
 //! more, and by no clock: an undelivered thing is not closed without
 //! his say (the person, 2026-12-17).
+//!
+//! They are kept whole, his own words being dropped for no count
+//! (VV0WMB, 2026-12-17): the answer they were is held whole while
+//! it is owed, in the same two places, and nothing here or in the
+//! launcher bounds what he types. The record says beside them that
+//! they are not cut (`answerWordsCut`, false), since a row lays
+//! them before him to send as his answer. A daemon from before this
+//! cut them at six hundred characters and said nothing of it, so
+//! words it handed over are served with no word of their cut, which
+//! a reader takes as not known to be whole.
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-/// The most of his words kept, in characters: what a row can lay
-/// before him to change, where a longer answer is one to write anew.
-const CUT_AT: usize = 600;
-
-/// `words` as they are kept: cut at `CUT_AT` characters, and none
-/// where they say nothing.
-pub(super) fn cut(words: &str) -> Option<String> {
-    (!words.trim().is_empty()).then(|| words.chars().take(CUT_AT).collect())
+/// His own words of an answer let go.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Words {
+    said: String,
+    /// Whether they are known to be all he typed: not so only of
+    /// words a daemon from before this handed over.
+    whole: bool,
 }
 
-/// His own words in `answer`, as they are kept once it is let go:
-/// none of an answer by a choice, which the row offers him still.
-pub(super) fn of(answer: Option<&Value>) -> Option<String> {
-    cut(answer?["other"].as_str()?)
+impl Words {
+    /// His own words in `answer`, whole, as they are kept once it
+    /// is let go: none of an answer by a choice, which the row
+    /// offers him still, and none of words that say nothing.
+    pub(super) fn of(answer: Option<&Value>) -> Option<Self> {
+        let said = answer?["other"].as_str()?;
+        (!said.trim().is_empty()).then(|| Self {
+            said: said.to_owned(),
+            whole: true,
+        })
+    }
+
+    /// The words the hand-over's entry `kept` bears, whole only
+    /// where it says so; none where it bears none.
+    pub(super) fn handed(kept: &Value) -> Option<Self> {
+        let said = kept["words"].as_str()?;
+        (!said.trim().is_empty()).then(|| Self {
+            said: said.to_owned(),
+            whole: kept["whole"] == true,
+        })
+    }
+
+    /// Says them on `entry`, one of the hand-over's, as `handed`
+    /// reads them.
+    pub(super) fn hand(&self, entry: &mut Value) {
+        entry["words"] = json!(self.said);
+        if self.whole {
+            entry["whole"] = json!(true);
+        }
+    }
+
+    /// Says them on `record`, the one served of their ask, and that
+    /// they are not cut where that is known.
+    pub(super) fn say(&self, record: &mut Value) {
+        record["answerWords"] = json!(self.said);
+        if self.whole {
+            record["answerWordsCut"] = json!(false);
+        }
+    }
 }
 
 #[cfg(test)]
