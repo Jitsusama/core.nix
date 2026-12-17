@@ -390,23 +390,17 @@ struct Session {
 
 impl Session {
     /// The record `entry` holds, with the name its file goes by, or
-    /// the fault of the moment that kept it from being read, as
-    /// `parks::passing` tells one, where it says nothing. On 17
+    /// why nobody can say what it holds (`whole::told_at`), read as
+    /// a roster is: through no link, waited on by nobody. On 17
     /// December a guard out of open files read a parked session's
     /// marker as none; a record it can't open so said its session,
     /// running or parked, was nobody's, and its hypha's scratch and
     /// its trees' builds went by age.
     fn recorded(entry: &fs::DirEntry) -> std::io::Result<Option<Self>> {
         let path = entry.path();
-        // One that can't be read for a fault that stays, or holds no
-        // record, is no session's: the harness writes each whole,
-        // and a session that runs has one.
-        let read = match fs::read(&path) {
-            Ok(read) => read,
-            Err(error) if crate::parks::passing(&error) => return Err(error),
-            Err(_) => return Ok(None),
-        };
-        let Ok(mut session) = serde_json::from_slice::<Self>(&read) else {
+        // One that holds no record is no session's: the harness
+        // writes each whole, and a session that runs has one.
+        let Some(mut session) = whole::told_at::<Self>(&path)? else {
             return Ok(None);
         };
         session.file = path

@@ -37,12 +37,12 @@ pub(super) fn within(file: fs::File) -> io::Result<Option<Vec<u8>>> {
 }
 
 /// What the JSON file at `path` holds: none where it is torn, gone
-/// or can't be read; and why it says nothing where nobody can say
-/// what it holds: the fault of the moment that kept it from being
-/// read, as `parks::passing` tells one, or what it is in a file's
-/// place, a link, a pipe or more than a roster. Read through or
-/// waited on (`opened`), a pipe left there stopped the guard at that
-/// step with nothing in its log.
+/// or a folder; and why it says nothing where nobody can say what it
+/// holds: the fault that kept it from being read, one of the moment
+/// bare (`parks::passing`) and one that stays by the entry's name,
+/// or what it is in a file's place, a link, a pipe or more than a
+/// roster. Read through or waited on (`opened`), a pipe left there
+/// stopped the guard at that step with nothing in its log.
 pub(super) fn told_at<T: DeserializeOwned>(path: &Path) -> io::Result<Option<T>> {
     let refused = |what: &str| {
         let name = Path::new(path.file_name().unwrap_or(path.as_os_str()));
@@ -59,15 +59,17 @@ pub(super) fn told_at<T: DeserializeOwned>(path: &Path) -> io::Result<Option<T>>
         Err(error) if error.raw_os_error() == Some(libc::ELOOP) => {
             return Err(refused("a link, which nobody reads through"));
         }
+        // One gone since it was listed holds nothing.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => Err(error),
     };
     match read {
         Ok(Some(read)) => Ok(serde_json::from_slice(&read).ok()),
         Ok(None) => Err(refused(&format!("more than {READ} bytes"))),
         Err(error) if crate::parks::passing(&error) => Err(error),
-        // One refused by a fault that stays holds nothing a later try
-        // would read: the harness writes each file whole.
-        Err(_) => Ok(None),
+        // What one a fault that stays keeps unread holds nobody can
+        // say either, and it is the same file at each try.
+        Err(error) => Err(refused(&format!("unread: {error}"))),
     }
 }
 
