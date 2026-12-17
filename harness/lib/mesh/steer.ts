@@ -92,9 +92,9 @@ import {
 } from "./steer-laid.ts";
 import {
 	type AsksSteered,
+	answerAsked,
 	askedOf,
 	asksVouch,
-	namesNoTalk,
 	type SteerVouch,
 	steerJudged,
 	type Vouching,
@@ -673,7 +673,7 @@ export async function takenSteers(
 	const address = basename(inbox);
 	const judged = await Promise.all(
 		held.map(({ name, raw, steer }) =>
-			vouches(askedOf(address, name, raw), namesNoTalk(steer)).catch(
+			vouches(askedOf(address, name, raw), answerAsked(steer)).catch(
 				(): Vouching => ({ kind: "unreached" }),
 			),
 		),

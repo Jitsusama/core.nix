@@ -196,9 +196,21 @@ export function wordsSought(
 	return numbers ? undefined : words;
 }
 
-/** How an outline says to read further into its document. */
+/**
+ * How an outline says to read further into its document. It names the
+ * search for any of several words, since an outline that didn't was
+ * followed, five seconds on, by a shell search of the file for eight.
+ */
 const READ_FURTHER =
-	"Read one section with `title`, or one item and its notes with `query` (its number or its first words); `query` with words no item reads lists the lines holding them.";
+	"Read one section with `title`, or one item and its notes with `query` (its number or its first words); `query` with words no item reads (`a|b` for either) lists the lines holding them.";
+
+/**
+ * What heads a hypha's list of its documents. The list is where a
+ * session picks a sibling's document to read, and one that named no
+ * verb was followed by `ls` for the files and a shell search of them.
+ */
+export const DOCUMENTS_LISTED =
+	"Documents, each read by `show` with its id, and searched with `query` beside it (`a|b` for either word):";
 
 /**
  * What {@link read} says of a document's text, wherever it was read

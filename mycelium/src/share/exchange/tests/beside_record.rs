@@ -424,3 +424,119 @@ fn the_makers_word_of_who_writes_is_kept_as_a_mark_and_taken_out_as_it_says() {
         "given it only to read now, tern is kept as writing it no more"
     );
 }
+
+/// The file a session of skiff's packed for a carry, in skiff's own
+/// folder of the handover.
+const PACKED: &str = "handover/skiff/session.jsonl";
+
+/// Skiff's session packs its file and skiff gives tern the quest, as
+/// a carry gives it.
+fn packed_and_given(skiff: &Machine) {
+    left_in_scratch(skiff, QUEST, PACKED, b"its talk\n");
+    skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+    let given = skiff.places.give("tern", QUEST);
+    given.expect("given, as a carry gives it");
+}
+
+// An emptying gives each hypha to the machine landed on before it
+// carries the session there, so the two workers share the hypha's
+// record first: the leaving one's link looks at the handover with
+// the record and keeps it back. What stands there is said once the
+// carry gives the hypha.
+#[test]
+fn a_handover_that_stood_before_the_carrys_gift_crosses_once_the_hypha_is_given() {
+    let (_osprey, skiff, tern) = made_two(true);
+    left_in_scratch(&skiff, QUEST, PACKED, b"its talk\n");
+    skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, PACKED),
+        None,
+        "the control: given the quest for no carry, tern is said none of its handover"
+    );
+
+    packed_and_given(&skiff);
+    let marked = tern.places.take_for_a_carry("skiff", QUEST);
+    marked.expect("marked, as an arrival marks it");
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, PACKED).as_deref(),
+        Some(&b"its talk\n"[..]),
+        "what stood in skiff's own folder of the handover before the gift lands on tern"
+    );
+    let (by_skiff, _) = talk_heard(&mut ends.0, &mut ends.1);
+    assert_eq!(
+        files_named(&by_skiff),
+        BTreeSet::new(),
+        "and it is said once: a look that finds nothing changed names no file again"
+    );
+}
+
+// A carry gives the hypha and then asks the arrival, so the landing
+// hears of the handover before its mark is made, and may look
+// between the two. The two workers sharing the hypha's record
+// already, what it kept of the handover waits for the mark.
+#[test]
+fn a_handover_said_before_its_mark_lands_though_the_landing_looked_between() {
+    let (_osprey, skiff, tern) = made_two(true);
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    packed_and_given(&skiff);
+    talk_beside(&mut ends);
+    let looked = ends.1.look().expect("tern looks before its mark is made");
+    carry(looked, &mut ends.1, &mut ends.0);
+    assert_eq!(
+        in_scratch(&tern, QUEST, PACKED),
+        None,
+        "the control: unmarked, tern takes none of what skiff said of its handover"
+    );
+
+    let marked = tern.places.take_for_a_carry("skiff", QUEST);
+    marked.expect("marked, as an arrival marks it");
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, PACKED).as_deref(),
+        Some(&b"its talk\n"[..]),
+        "what skiff said before the mark lands once tern is marked as taking it"
+    );
+    let later = "handover/skiff/session.started";
+    left_in_scratch(&skiff, QUEST, later, b"started\n");
+    talk_beside(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, later).as_deref(),
+        Some(&b"started\n"[..]),
+        "and so does a file skiff's session wrote there after"
+    );
+}
+
+// A handover named and given before anything is packed in it: the
+// landing hears that the leaving worker shares it before the mark
+// is made, with nothing of it to keep. Marked, it takes the
+// handover up, so what is packed after lands.
+#[test]
+fn a_handover_packed_after_its_mark_lands_where_it_was_shared_before_the_mark() {
+    let (_osprey, skiff, tern) = made_two(true);
+    let mut ends = beside(&skiff, &tern);
+    talk_beside(&mut ends);
+    let own = skiff.places.scratch.join(QUEST).join("handover/skiff");
+    fs::create_dir_all(own).expect("skiff's own folder of the handover");
+    skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+    let given = skiff.places.give("tern", QUEST);
+    given.expect("given, as a carry gives it");
+    talk_beside(&mut ends);
+    let marked = tern.places.take_for_a_carry("skiff", QUEST);
+    marked.expect("marked, as an arrival marks it");
+    talk_beside(&mut ends);
+
+    left_in_scratch(&skiff, QUEST, PACKED, b"its talk\n");
+    talk_beside(&mut ends);
+    talk_beside(&mut ends);
+    assert_eq!(
+        in_scratch(&tern, QUEST, PACKED).as_deref(),
+        Some(&b"its talk\n"[..]),
+        "what skiff packed after tern was marked lands, the handover taken up at the mark"
+    );
+}

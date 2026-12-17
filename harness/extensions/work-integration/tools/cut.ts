@@ -11,11 +11,13 @@ import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { treeRequestFrom } from "../../../lib/core/work/ask.ts";
 import { besideHeld } from "../../../lib/core/work/beside-held.ts";
 import type { TreeBroker } from "../../../lib/core/work/broker.ts";
+import { withKeptCheckout } from "../../../lib/core/work/kept-checkout.ts";
 import { satisfies, treeIdentity } from "../../../lib/core/work/tree.ts";
 import { repoRulesNote } from "../../../lib/internal/session/repo-rules.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { treeDir } from "../broker.ts";
 import { GLYPH } from "../render.ts";
+import { repositoryHomesHere } from "../repository-homes.ts";
 import { candidatesFor, machineSeams, warmStart } from "../warm-start.ts";
 import { type Answer, refuse, say } from "./shared.ts";
 
@@ -45,13 +47,21 @@ export async function cutTree(
 			`${GLYPH.refused} Name the repo to cut from, as a repo key like github:owner/repo.`,
 		);
 	}
-	const outcome = treeRequestFrom({
-		intent: action === "tree" ? "worktree" : "snapshot",
-		repo: {
+	// A repo named by its key alone is cut from the checkout the machine
+	// keeps of it, found here rather than left to the provider so that a
+	// branch that checkout holds, and its target/, are seen as they are
+	// for a checkout the ask named.
+	const repo = withKeptCheckout(
+		{
 			key: args.repo,
 			...(args.checkout ? { localPath: args.checkout } : {}),
 			...(args.remote ? { remoteUrl: args.remote } : {}),
 		},
+		repositoryHomesHere,
+	);
+	const outcome = treeRequestFrom({
+		intent: action === "tree" ? "worktree" : "snapshot",
+		repo,
 		purpose: args.purpose ?? "",
 		...(args.branch ? { branch: args.branch } : {}),
 		...(action === "tree" && args.from ? { from: args.from } : {}),
@@ -88,7 +98,7 @@ export async function cutTree(
 		action === "tree"
 			? await warmStart(
 					held.path,
-					candidatesFor(held.path, args.checkout),
+					candidatesFor(held.path, repo.localPath),
 					machineSeams(exec),
 				)
 			: undefined;

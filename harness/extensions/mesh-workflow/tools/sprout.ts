@@ -153,13 +153,13 @@ const SPROUT_SAYS = {
 		folder: Type.Optional(
 			Type.String({
 				description:
-					"The folder it works in: a repository's, or one within it such as a zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, never left out, since nothing of this session's is there and a start that names none is refused: the zone alone, as a path within that machine's checkout, never an absolute folder, or none for work with no repository, which begins there in a folder of its own. Or another repository by its host, as <host>:<owner>/<repo>, such as github:owner/repo, with a machine or none. From a session on a cloud machine the lane begins in a tree that machine cuts of its own checkout of the repository, and is refused where it cuts none or holds no checkout of it; from any other session it begins in the checkout here, or with no repository where none here is of it.",
+					"The folder it works in: a repository's, or one within it such as a zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, never left out, since nothing of this session's is there and a start that leaves it out is refused: the zone alone, as a path within that machine's checkout, never an absolute folder, or the word none for work with no repository, which begins there in a folder of its own. Or another repository by its host, as <host>:<owner>/<repo>, such as github:owner/repo, with a machine or none. From a session on a cloud machine the lane begins in a tree that machine cuts of its own checkout of the repository, and is refused where it cuts none or holds no checkout of it; from any other session it begins in the checkout here, or with no repository where none here is of it.",
 			}),
 		),
 		machine: Type.Optional(
 			Type.String({
 				description:
-					"The machine it starts on, by its mycelium node's name; left out, a cloud machine the node chooses, so name this one to keep the work here. From a session on a cloud machine, one beside its own is named with a folder, which says what the work begins in there.",
+					"The machine it starts on, by its mycelium node's name; left out, a cloud machine the node chooses, so name this one to keep the work here. From a session on a cloud machine, a cloud machine beside its own is named with a folder, which says what the work begins in there.",
 			}),
 		),
 		name: Type.Optional(
@@ -244,7 +244,12 @@ export async function sproutFrom(
 		const outside =
 			folderRefused(answered, params, seat) ??
 			folderOwed(answered, params, seat);
-		if (outside) return answer(`⊘ Nothing was sprouted: ${outside}`, {});
+		if (outside) {
+			return answer(
+				`⊘ Nothing was sprouted: ${outside}${given ? keptUnder(given) : ""}`,
+				given ? { name: given } : {},
+			);
+		}
 		const said = unstarted(
 			fell === undefined
 				? answered
@@ -437,8 +442,9 @@ const SPELLS_REPOSITORY = /^[^:/\s]+:[^/\s]+\/[^/\s]+$/u;
  * `params` names for a lane on its own machine: the node's own words
  * of what was wrong with it, then what to ask in its place. Nothing
  * where the refusal is of anything else, which is said as any is.
- * No name goes back with it: the node judged the folder before it
- * started anything, and the ask that works is another ask.
+ * No name is made for it: the node judged the folder before it
+ * started anything, and the ask that works is another ask. A name
+ * the call brought is said on by its caller ({@link keptUnder}).
  */
 function folderRefused(
 	answered: Extract<SproutAnswer, { ok: false }>,
@@ -457,10 +463,25 @@ function folderRefused(
 }
 
 /**
- * The words only a node says, and only where a start on a machine
- * beside its asker's names nothing that machine cuts a tree of. A
- * node of 17 December 2026 goes on to name a repository too and
- * keeps these, so they are all that is matched.
+ * What goes after such an answer where the call brought the name
+ * `given`, an earlier answer's: that earlier ask may have begun a
+ * lane, which only an ask under its name joins, so the name stays in
+ * the words and in the details, and a next ask draws no fresh one
+ * that would begin a second lane beside it.
+ */
+function keptUnder(given: string): string {
+	return ` This ask came under name: "${given}", an earlier answer's: ask under it again only with what that earlier ask named, so a lane it began is joined and none begun twice.`;
+}
+
+/**
+ * Words a node says where a start on a machine beside its asker's
+ * names nothing that machine cuts a tree of, as mycelium writes them
+ * (`names_none` in its node's worker/sprout/repository.rs). It says
+ * them of a folder named that is no zone too, so they answer a start
+ * with no folder only by {@link folderOwed}'s own guard on the
+ * folder. A node of 17 December 2026 goes on to name a repository
+ * too and keeps these, so they are all that is matched; reworded
+ * there, the refusal is said as it came.
  */
 const NAMES_NOTHING_BESIDE =
 	" names a zone, a path of plain parts within its checkout";
@@ -474,7 +495,7 @@ const NAMES_NOTHING_BESIDE =
  * machine, and no refusal named the word for no repository.
  */
 const NAME_ONE_OF_THREE =
-	"Don't ask again with folder left out. With a cloud machine beside this one named, folder says what the lane begins in there, since nothing of this session's is on that machine, and it is one of three: a zone, as a path within that machine's checkout, which it cuts a tree for; a repository by its host, such as github:owner/repo, where that machine cuts trees of one; or none, for work with no repository, which begins there in a folder of its own. To begin it on this machine, leave machine out too.";
+	"Don't ask again with folder left out. With a cloud machine beside this one named, folder says what the lane begins in there, since nothing of this session's is on that machine, and it is one of three: a zone, as a path within that machine's checkout, which it cuts a tree for; a repository by its host, such as github:owner/repo, where that machine cuts trees of one; or the word none, for work with no repository, which begins there in a folder of its own. To keep it on this machine, name this machine in machine with folder left out; with machine left out too, the node chooses a cloud machine.";
 
 /**
  * What is said where the node of a worker's `seat` refused a start
@@ -482,8 +503,9 @@ const NAME_ONE_OF_THREE =
  * that machine begins a lane in: the node's own words, then what to
  * name. Nothing where a folder was named, which the node's words
  * judge as it is, or where the refusal is of anything else. No name
- * goes back with it: the node judged the start before it began
- * anything, and the ask that works is another ask.
+ * is made for it: the node judged the start before it began
+ * anything, and the ask that works is another ask. A name the call
+ * brought is said on by its caller ({@link keptUnder}).
  */
 function folderOwed(
 	answered: Extract<SproutAnswer, { ok: false }>,

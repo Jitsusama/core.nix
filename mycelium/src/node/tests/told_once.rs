@@ -56,12 +56,8 @@ fn put_back(said: &[(PathBuf, Option<Vec<u8>>)]) {
 /// harness writes it: whole, beside its name, and renamed into
 /// place.
 fn its_session_refuses(dir: &Path) {
-    let host = rustix::system::uname()
-        .nodename()
-        .to_string_lossy()
-        .into_owned();
     let scratch = dir.join("places").join("scratch");
-    let handover = through::handover(&scratch, QUEST, &host);
+    let handover = through::handover(&scratch, QUEST, "skiff");
     fs::create_dir_all(&handover).expect("its handover");
     let refusal = json!({"session": "01b2", "why": "it holds a lease",
                          "at": jiff::Timestamp::now().to_string()});

@@ -4,7 +4,17 @@
  * should be directly engagable to a meaningful level"). He picks a cell
  * that needs him, reads its want whole with the answers it offers, and
  * goes to it on his yes, where he answers it as the launcher lets him;
- * or picks a look and opens or clears it.
+ * or picks a look and opens or clears it; or picks a to-do a session
+ * has waiting on him and marks it done, puts it off or goes to its
+ * session.
+ *
+ * A to-do's done is given as the launcher's row gives it, by the ask
+ * the desktop's to-do daemon laid on that to-do's record, so the
+ * daemon keeps it and hands it to the to-do's session
+ * (lib/mesh/to-do-desk.ts). A machine with no such daemon offers no
+ * done: he goes to the to-do's session and says it there. A put-off
+ * is kept in a file here, on every machine, and given to the daemon
+ * too where its record offers it (lib/mesh/to-dos-put-off.ts).
  *
  * Only he runs it: a command is typed, never called by the model, and
  * the model's own tool for this (person_needs) only reads. Answering a
@@ -23,11 +33,20 @@ import { clearLook, type Look, openLook } from "../../lib/mesh/looks/looks.ts";
 import { outsideTargetRefusal } from "../../lib/mesh/looks/target.ts";
 import type { Need } from "../../lib/mesh/needs.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
+import type { PersonToDo } from "../../lib/mesh/person-to-dos.ts";
 import type { SaidTo } from "../../lib/mesh/said-to.ts";
+import {
+	type DeskToDo,
+	deskActs,
+	deskTells,
+} from "../../lib/mesh/to-do-desk.ts";
+import { keepPutOff } from "../../lib/mesh/to-dos-put-off.ts";
 import {
 	lookLine,
 	needLine,
 	saidLine,
+	type ToDosAt,
+	toDoLine,
 	whatWaits,
 	whollyRead,
 	YOU_SAID_ELSEWHERE,
@@ -47,12 +66,24 @@ export interface NeedsDeps {
 	readonly machine?: string;
 	/** The environment, which says whether this machine names a worker socket. */
 	readonly env?: NodeJS.ProcessEnv;
+	/** Where his word on a to-do is kept and given on this machine. */
+	readonly toDos?: ToDosAt;
 }
 
-/** One row he can pick: a cell's want, a look, or what he said to one. */
+/** A to-do he can pick, with what this machine's to-do daemon tells of it. */
+interface ToDoRow {
+	readonly toDo: PersonToDo;
+	readonly told: DeskToDo | undefined;
+}
+
+/**
+ * One row he can pick: a cell's want, a look, a to-do a session has
+ * waiting on him, or what he said to one.
+ */
 type Row =
 	| { readonly label: string; readonly need: Need }
 	| { readonly label: string; readonly look: Look }
+	| ({ readonly label: string } & ToDoRow)
 	| { readonly label: string; readonly said: SaidTo };
 
 /** The acts a look offers. */
@@ -60,6 +91,17 @@ const OPEN = "Open it";
 const GO = "Go to the session that pointed";
 const CLEAR = "Clear it";
 const LEAVE = "Leave it";
+
+/** The acts a to-do offers, named as the launcher's row names them. */
+const MARK_DONE = "Mark it done";
+const PUT_OFF = "Put it off";
+const GO_TO_DO = "Go to its session";
+
+/**
+ * The to-do daemon's refusals that say the list he picked from is
+ * stale: another saying stands under the key, or none does.
+ */
+const STALE: ReadonlySet<string> = new Set(["changed", "unknown-item"]);
 
 /** Show what waits on the person, and take the act he picks. */
 export async function needsCommand(deps: NeedsDeps): Promise<void> {
@@ -71,6 +113,7 @@ export async function needsCommand(deps: NeedsDeps): Promise<void> {
 		undefined,
 		undefined,
 		deps.env,
+		deps.toDos,
 	);
 	// A read that failed is said, never shown as nothing waiting.
 	if (!waits.needs.ok) {
@@ -96,11 +139,23 @@ export async function needsCommand(deps: NeedsDeps): Promise<void> {
 			);
 		}
 	}
+	if (waits.toDos && !waits.toDos.ok) {
+		deps.ui.notify(
+			`The sessions' to-dos couldn't be read: ${waits.toDos.reason}`,
+			"warning",
+		);
+	}
 	const needs = waits.needs.ok ? waits.needs.needs : [];
 	const looks = waits.looks.ok ? waits.looks.looks : [];
+	const toDos = waits.toDos?.ok ? waits.toDos : undefined;
 	const rows: Row[] = [
 		...needs.map((need) => ({ label: needLine(need, now), need })),
 		...looks.map((look) => ({ label: `Look: ${lookLine(look)}`, look })),
+		...(toDos?.toDos ?? []).map((toDo) => ({
+			label: `To-do: ${toDoLine(toDo, now)}`,
+			toDo,
+			told: deskTells(toDos?.desk, toDo),
+		})),
 		...(waits.said.ok ? waits.said.said : []).map((said) => ({
 			label: `You said ${saidLine(said, now)}`,
 			said,
@@ -125,7 +180,91 @@ export async function needsCommand(deps: NeedsDeps): Promise<void> {
 		await goTo(deps, row.said.address, row.said.machine);
 		return;
 	}
+	if ("toDo" in row) {
+		await actOnToDo(deps, row);
+		return;
+	}
 	await actOnLook(deps, row.look);
+}
+
+/**
+ * Take the act he picks on a to-do. Where this machine can keep no
+ * word of his on it, neither a done nor a put-off, the row goes to
+ * the to-do's session as a cell's want does.
+ */
+async function actOnToDo(deps: NeedsDeps, row: ToDoRow): Promise<void> {
+	const { toDo, told } = row;
+	const done = deps.toDos?.desk ? told?.asks.done : undefined;
+	const words = deps.toDos?.words;
+	if (done === undefined && words === undefined) {
+		await goTo(deps, toDo.saidBy, toDo.saidOn);
+		return;
+	}
+	const why = toDo.toDo.why ? `: ${toDo.toDo.why}` : "";
+	const act = await deps.ui.select(`${toDo.toDo.title}${why}`, [
+		...(done ? [MARK_DONE] : []),
+		...(words === undefined ? [] : [PUT_OFF]),
+		GO_TO_DO,
+		LEAVE,
+	]);
+	if (act === GO_TO_DO) {
+		await goTo(deps, toDo.saidBy, toDo.saidOn);
+	} else if (act === MARK_DONE && done && deps.toDos?.desk) {
+		const acted = await deskActs(deps.toDos.desk, done);
+		if (acted.ok) {
+			deps.ui.notify(
+				`Marked done: this machine's to-do daemon keeps it and tells ${toDo.saidBy}.`,
+				"info",
+			);
+		} else if (STALE.has(acted.code ?? "")) {
+			// The list is read again for him, never left for him to ask for.
+			deps.ui.notify(
+				"It wasn't marked done: the to-do changed or left since this list was read. Here is the list as it stands now.",
+				"warning",
+			);
+			await needsCommand(deps);
+		} else {
+			deps.ui.notify(`It wasn't marked done: ${acted.reason}.`, "warning");
+		}
+	} else if (act === PUT_OFF && words !== undefined) {
+		await putOff(deps, row, words);
+	}
+}
+
+/**
+ * Put a to-do off: kept in the file `words`, and given to this
+ * machine's to-do daemon where its record offers the act, so the
+ * launcher's list drops it too. The daemon's refusal changes nothing
+ * here, where the word is kept already, and is said, since the
+ * launcher's row then stands.
+ */
+async function putOff(
+	deps: NeedsDeps,
+	{ toDo, told }: ToDoRow,
+	words: string,
+): Promise<void> {
+	try {
+		const at = new Date(deps.now?.() ?? Date.now());
+		keepPutOff(words, toDo.key, toDo.toDo, at);
+	} catch (error) {
+		deps.ui.notify(`It wasn't put off: ${oneLine(String(error))}`, "warning");
+		return;
+	}
+	const acted =
+		deps.toDos?.desk && told?.asks.notNow
+			? await deskActs(deps.toDos.desk, told.asks.notNow)
+			: undefined;
+	if (acted === undefined || acted.ok) {
+		deps.ui.notify(
+			"Put off: it stays off this list until its session says it anew.",
+			"info",
+		);
+	} else {
+		deps.ui.notify(
+			`Put off on this list alone, until its session says it anew: ${acted.reason}.`,
+			"warning",
+		);
+	}
 }
 
 /**

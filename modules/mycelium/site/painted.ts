@@ -229,6 +229,7 @@ class Painted {
         shown,
         strokes: lines?.strokes ?? unlitOf(scene, shown),
         rings: lines?.rings ?? [],
+        barbs: lines?.barbs ?? [],
         dots: dotsOf(shown.values(), picture.furthest),
         inks: picture.inks,
         dotInks: picture.dotInks,

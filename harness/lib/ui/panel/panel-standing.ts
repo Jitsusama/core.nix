@@ -67,6 +67,8 @@ export interface Standing {
 	readonly closer: PromptCloser;
 	/** It stands no longer, whatever took it down. */
 	leave(): void;
+	/** Whether the stop or the end of its call took it down. */
+	stopped(): boolean;
 }
 
 /**
@@ -79,7 +81,8 @@ export function standingBy(asked: Asked): Standing | undefined {
 	const call = callSignal();
 	if (call?.aborted) return undefined;
 	const closer = asked.closer;
-	if (closer?.listed) return { closer, leave: () => undefined };
+	if (closer?.listed)
+		return { closer, leave: () => undefined, stopped: () => false };
 	const taken = new AbortController();
 	let cause: keyof typeof VERDICT | undefined;
 	let down = false;
@@ -113,6 +116,7 @@ export function standingBy(asked: Asked): Standing | undefined {
 			...(closer?.touched ? { touched: closer.touched } : {}),
 			...(closer?.shown ? { shown: closer.shown } : {}),
 		},
+		stopped: () => cause === "stopped",
 		leave: () => {
 			down = true;
 			call?.removeEventListener("abort", callStopped);

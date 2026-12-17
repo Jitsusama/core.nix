@@ -39,6 +39,13 @@
 //! reads a worker's question to a group it is in from its own watch, as
 //! any session's, and whether that starts its turn is its harness's to
 //! judge.
+//!
+//! A marker that a fault of the moment keeps from being read, as in a
+//! node out of open files, says nothing of its park, so nobody is woken
+//! by it for that message and the log says how many were left unread
+//! ([`unread`]): its session reads the message at its next start.
+
+mod unread;
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -48,6 +55,7 @@ use serde_json::{Value, json};
 
 use crate::store::Presence;
 use crate::store::folder::Folder;
+use unread::{Unread, told, unless_passing};
 
 /// The group every peer hears.
 const ALL: &str = "#all";
@@ -72,50 +80,79 @@ pub struct Parked {
 /// account wrote, in a folder no other account may write, is read.
 #[must_use]
 pub fn parked(park: &Path, booted: Option<i64>) -> Vec<Parked> {
-    let Ok(folder) = Folder::open(park, &[]) else {
-        return Vec::new();
+    marked(park, booted).0
+}
+
+/// The sessions [`parked`] answers, with what a fault of the moment
+/// kept unread of them, their folder or markers in it.
+fn marked(park: &Path, booted: Option<i64>) -> (Vec<Parked>, Option<Unread>) {
+    let listed = Folder::open(park, &[]).and_then(|folder| {
+        let names = folder.own().then(|| folder.names()).transpose()?;
+        Ok(names.map(|names| (folder, names)))
+    });
+    let (folder, names) = match unless_passing(listed) {
+        Ok(Some(listed)) => listed,
+        Ok(None) => return (Vec::new(), None),
+        Err(why) => return (Vec::new(), Some(Unread { markers: 0, why })),
     };
-    if !folder.own() {
-        return Vec::new();
-    }
     let boot = crate::store::folders::boot_id();
-    let names = folder.names().unwrap_or_default();
-    names
-        .into_iter()
-        // The harness names markers in lower case, so a name ending
-        // otherwise is no marker.
-        .filter(|(name, _)| name.strip_suffix(".json").is_some() && !name.starts_with('.'))
-        .filter_map(|(name, _)| marker(&folder, &name, booted, boot.as_deref()))
-        .collect()
+    // The harness names markers in lower case, so a name ending
+    // otherwise is no marker.
+    let markers = (names.iter())
+        .filter(|(name, _)| name.strip_suffix(".json").is_some() && !name.starts_with('.'));
+    told(markers.map(|(name, _)| marker(&folder, name, booted, boot.as_deref())))
+}
+
+/// When the marker `name` in `folder` was written, in milliseconds
+/// since the epoch, and what it holds, if it is this account's.
+fn written(folder: &Folder, name: &str) -> io::Result<Option<(i64, Vec<u8>)>> {
+    use std::os::unix::fs::MetadataExt;
+    let Some(file) = folder.file(name)? else {
+        return Ok(None);
+    };
+    let found = file.metadata()?;
+    if found.uid() != rustix::process::geteuid().as_raw() {
+        return Ok(None);
+    }
+    let since = found.modified()?.duration_since(UNIX_EPOCH).ok();
+    let Some(written) = since.and_then(|since| i64::try_from(since.as_millis()).ok()) else {
+        return Ok(None);
+    };
+    Ok(folder.read(name)?.map(|said| (written, said)))
 }
 
 /// The marker `name` in `folder`, if it is this account's, made this
-/// boot, and says what a marker says. One that names its boot is held
-/// to `boot`, this boot's id, alone, as its harness holds it: the
-/// boot's time is the wall clock less the time since boot, which a
-/// clock stepped forward puts after a live park's file. One that
-/// names none, or any while `boot` isn't known, is this boot's where
-/// written since `booted` (milliseconds since the epoch), if known.
-fn marker(folder: &Folder, name: &str, booted: Option<i64>, boot: Option<&str>) -> Option<Parked> {
-    use std::os::unix::fs::MetadataExt;
-    let file = folder.file(name).ok()??;
-    let found = file.metadata().ok()?;
-    if found.uid() != rustix::process::geteuid().as_raw() {
-        return None;
-    }
-    let written = found
-        .modified()
-        .ok()?
-        .duration_since(UNIX_EPOCH)
-        .ok()
-        .and_then(|since| i64::try_from(since.as_millis()).ok())?;
-    let said: Value = serde_json::from_slice(&folder.read(name).ok()??).ok()?;
-    let named = said.get("boot").and_then(Value::as_str);
-    let this_boot = match (named.filter(|named| !named.is_empty()), boot) {
-        (Some(named), Some(boot)) => named == boot,
-        _ => booted.is_none_or(|booted| written >= booted),
+/// boot, and says what a marker says; a failure where a fault of the
+/// moment kept it from being read ([`unless_passing`]). One that
+/// names its boot is held to `boot`, this boot's id, alone, as its
+/// harness holds it: the boot's time is the wall clock less the time
+/// since boot, which a clock stepped forward puts after a live
+/// park's file. While `boot` isn't known nothing judges such a
+/// marker, so it stands, as its harness lets it. One that names
+/// none is this boot's where written since `booted` (milliseconds
+/// since the epoch), if known.
+fn marker(
+    folder: &Folder,
+    name: &str,
+    booted: Option<i64>,
+    boot: Option<&str>,
+) -> io::Result<Option<Parked>> {
+    let Some((written, said)) = unless_passing(written(folder, name))? else {
+        return Ok(None);
     };
-    if !this_boot {
+    Ok(said_by(&said, name, |named| match (named, boot) {
+        (Some(named), Some(boot)) => named == boot,
+        (Some(_), None) => true,
+        (None, _) => booted.is_none_or(|booted| written >= booted),
+    }))
+}
+
+/// The park the marker `name` holding `said` says, where `this_boot`
+/// takes the boot it names, or that it names none, as this boot's.
+fn said_by(said: &[u8], name: &str, this_boot: impl Fn(Option<&str>) -> bool) -> Option<Parked> {
+    let said: Value = serde_json::from_slice(said).ok()?;
+    let named = said.get("boot").and_then(Value::as_str);
+    if !this_boot(named.filter(|named| !named.is_empty())) {
         return None;
     }
     let session = said.get("session")?.as_str()?.to_owned();
@@ -322,7 +359,11 @@ pub fn wake_for(
         return (Vec::new(), 0);
     }
     let (mut woken, mut left) = (Vec::new(), 0);
-    for one in parked(park, booted) {
+    let (parks, unread) = marked(park, booted);
+    if let Some(unread) = unread {
+        said!("{}", unread.left(id));
+    }
+    for one in parks {
         let groups: Vec<String> = presences
             .iter()
             .find(|presence| presence.elsewhere.is_none() && presence.session == one.session)
@@ -353,6 +394,7 @@ pub fn wake_for(
 #[cfg(test)]
 mod tests {
     mod boots;
+    mod unread;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
 

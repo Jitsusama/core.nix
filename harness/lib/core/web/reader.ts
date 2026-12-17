@@ -28,9 +28,10 @@ import {
 	type ExtractOptions,
 	extractArticle,
 } from "./article.ts";
+import type { AsksHome } from "./at-home.ts";
 import { abortError } from "./bound.ts";
 import { isPidAlive, withTab } from "./browser.ts";
-import { injectCookies, isSetUp } from "./cookies/index.ts";
+import { holdsProfile, injectCookies, isSetUp } from "./cookies/index.ts";
 import {
 	BUNDLE_ROOT,
 	type BundleSink,
@@ -43,18 +44,31 @@ import { captureTiles, preparePage, type TiledCapture } from "./screenshot.ts";
 import { sendToken, type TokenFor } from "./token.ts";
 
 /**
- * Thrown when a page redirects to an auth provider and Chrome
- * cookie injection hasn't been set up yet.
+ * Thrown when a page sends the read to a sign-in on a machine that
+ * holds the person's browser profile and has not yet read the key its
+ * cookies are sealed with. A machine that holds no profile of theirs
+ * asks the person's own machine for the page instead (`at-home.ts`).
  */
 export class AuthSetupNeeded extends Error {
 	constructor() {
 		super(
-			"This page requires authentication. Ask the person to run " +
-				"Chrome cookie setup to enable access using their Chrome " +
-				"sign-ins, then retry.",
+			"This machine has not yet read the key Chrome seals its cookies " +
+				"with, so the page was asked for with none of the person's " +
+				"sign-ins and answered with a sign-in. /setup-chrome-cookies " +
+				"reads that key once, at a prompt the person answers: say so " +
+				"to the person once, and read the page again after it.",
 		);
 		this.name = "AuthSetupNeeded";
 	}
+}
+
+/** A piece of a page the person's own machine left out or cut short. */
+export type Cut = "tiles" | "dom" | "text";
+
+/** That a page was read on the person's own machine, and what it cut. */
+export interface ReadAtHome {
+	/** The pieces left out or cut short to fit what that machine sends back. */
+	readonly cut: readonly Cut[];
 }
 
 /**
@@ -81,6 +95,8 @@ export interface PageBundle {
 	screenshotPaths: string[];
 	/** True when the page ran past the screenshot tile budget and was cut short. */
 	truncated: boolean;
+	/** Set when the person's own machine read the page for this one. */
+	home?: ReadAtHome;
 }
 
 /** Extracted article from defuddle: markdown content, title and word count. */
@@ -101,6 +117,8 @@ export interface Captured {
 	/** Base64 PNG tiles, top to bottom. */
 	tiles: string[];
 	truncated: boolean;
+	/** Set when the person's own machine read the page for this one. */
+	home?: ReadAtHome;
 }
 
 /**
@@ -247,6 +265,7 @@ export function assembleBundle(
 		domPath,
 		screenshotPaths,
 		truncated: captured.truncated,
+		...(captured.home ? { home: captured.home } : {}),
 	};
 }
 
@@ -452,6 +471,29 @@ export async function capturePage(
 }
 
 /**
+ * The page a read hands back: the one the person's own machine read,
+ * where the read here was sent to a sign-in it was not asked for and
+ * this machine holds no browser profile of the person's; otherwise
+ * the one read here. With no `atHome`, as for a session that may not
+ * ask, and where no machine made this one, it is the one read here, a
+ * sign-in page read as the page, as it was before a read could ask.
+ * A page the person's own machine did not hand back rejects with why
+ * (`at-home.ts`).
+ */
+export async function fromHomeWhere(
+	url: string,
+	captured: Captured,
+	atHome: AsksHome | undefined,
+	signal?: AbortSignal,
+	holds: () => boolean = holdsProfile,
+): Promise<Captured> {
+	if (atHome === undefined) return captured;
+	if (isAuthRedirect(url) || !isAuthRedirect(captured.url)) return captured;
+	if (holds()) return captured;
+	return (await atHome(url, signal)) ?? captured;
+}
+
+/**
  * Fetch a URL and capture it as a bundle of representations on disk:
  * article markdown, rendered inner text, DOM and screenshot tiles.
  *
@@ -460,15 +502,19 @@ export async function capturePage(
  * naming the URL.
  *
  * Where `token` gives one for the URL, the page sends it to the URL's
- * own origin (token.ts).
+ * own origin (token.ts). Where `atHome` is given and the read meets a
+ * sign-in on a machine with no browser profile of the person's, the
+ * bundle is laid from the page the person's own machine read
+ * ({@link fromHomeWhere}).
  */
 export async function readPage(
 	url: string,
 	signal?: AbortSignal,
 	ref?: SessionRef,
 	token?: TokenFor,
+	atHome?: AsksHome,
 ): Promise<PageBundle> {
-	const captured = await withTab(
+	const here = await withTab(
 		{ signal, wallMs: READ_WALL_MS, what: `reading ${url}` },
 		async (page) => {
 			await injectCookies(page, url);
@@ -477,6 +523,7 @@ export async function readPage(
 			return capturePage(page, url, signal);
 		},
 	);
+	const captured = await fromHomeWhere(url, here, atHome, signal);
 	const sink = diskSink(undefined, ref);
 	try {
 		return assembleBundle(captured, sink);
