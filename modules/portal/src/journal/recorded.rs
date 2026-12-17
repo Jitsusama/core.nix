@@ -12,11 +12,11 @@
 //! `PORTAL_RECORDED` which of these it is, a word to filter by,
 //! and in `PORTAL_AFTER_MS` how long after the record was asked
 //! for. Each thing is said the once, however often it is found
-//! to be so.
+//! to be so. A record its node didn't give is a pain (`pained`).
 
 use std::time::Instant;
 
-use super::{Journal, Weight, kept};
+use super::{Journal, Weight, kept, pained};
 
 /// What is said of one record, and what of it was said already.
 pub struct Recorded {
@@ -81,7 +81,7 @@ impl Recorded {
         if self.refused.as_ref() != Some(&why) {
             let said = format!("isn't given by the node {}: {why}", self.after());
             // He ended nothing, and reads a page that says no.
-            self.says(Weight::Odd, "refused", &said);
+            self.pains(Weight::Odd, "refused", &said, &pained::of_a_refusal());
             self.refused = Some(why);
         }
     }
@@ -118,8 +118,14 @@ impl Recorded {
     }
 
     fn says(&self, weight: Weight, word: &str, said: &str) {
+        self.pains(weight, word, said, &[]);
+    }
+
+    /// Says `said` of it under `word`, the fields of its `pain`
+    /// after its own.
+    fn pains(&self, weight: Weight, word: &str, said: &str, pain: &[(&'static str, String)]) {
         let message = format!("the record of {} {said}", self.session);
-        let fields = [
+        let own = [
             ("PORTAL_RECORD", self.session.clone()),
             ("PORTAL_RECORDED", word.to_owned()),
             (
@@ -127,7 +133,8 @@ impl Recorded {
                 self.asked.elapsed().as_millis().to_string(),
             ),
         ];
-        self.journal.send(weight, &message, &fields);
+        self.journal
+            .send(weight, &message, &[own.as_slice(), pain].concat());
     }
 }
 
