@@ -54,6 +54,10 @@ declare -A out_until=() out_said=() out_why=()
 # Whether the carry last looked at is kept though its session says
 # it refused (`stands_by`).
 waits_on=0
+# The sessions of the list a look read, each as `judged` says it
+# (judges.sh), made at the first order that look finds standing, and
+# the quests whose order that look took back (`fits_still`).
+look_judged="" look_back=" "
 
 # Asks the node the carry of a quest, whose session an address names,
 # and keeps how that ended (`carried`), what was said (`answer`) and
@@ -205,6 +209,34 @@ stands_by() {
 	later "${out_address[$id]}" "${out_quest[$id]}" "${out_why[$id]}"
 }
 
+# Judges the session of an id again while its order stands, from the
+# list a look read, as it was judged before its asking: it may have
+# put a question to the person since, and a carry onto a machine that
+# doesn't say it lays that again would ring them for it twice. One
+# the judge now passes over is said so, with that it was read again
+# while its order stood, and the order of its quest is taken back, a
+# quest once a look (cordons.sh). Only one that still says it refused
+# is judged: one that took the order up leaves all the same.
+fits_still() {
+	local id=$1 barred address quest
+	if [[ -z "$look_judged" ]]; then
+		look_judged=$(judged <<<"$2")
+	fi
+	barred=$(awk -F '\t' -v id="$id" '$2 == id && $1 == "pass" { print $8 }' <<<"$look_judged")
+	if [[ -z "$barred" ]]; then
+		return 0
+	fi
+	address=${out_address[$id]} quest=${out_quest[$id]}
+	stands_no_more "$address" "$quest"
+	comes_in "$id"
+	asked_of["$id"]=refused
+	pass "$address" "$quest" "$barred, read again while its order stood"
+	if [[ "$look_back" != *" $quest "* ]]; then
+		look_back+="$quest "
+		withdraws "$quest" "$to"
+	fi
+}
+
 # Takes from those left what was said of a session while its order
 # stood, with what the run counted for it, as its carry ends another
 # way: it went, its order's time passed or the run ends.
@@ -262,6 +294,7 @@ looks() {
 	done
 	sleep "$pace"
 	listed=$("${asks[@]}" sessions -o json </dev/null) || listed=""
+	look_judged="" look_back=" "
 	for id in "${out[@]+"${out[@]}"}" "${standing[@]+"${standing[@]}"}"; do
 		looks_at "$id" "$pace" "$listed"
 	done
@@ -272,13 +305,13 @@ looks() {
 # What the session says of this carry is read from the same list as
 # where it stands: one that says it refused it moved nothing and is
 # waited for no longer, unless its order stands (`stands_by`): then
-# it is looked at on, as any carry once its session took the order
-# up. Where a folder of arrivals is named its
-# arrival's file is read too. A session stands on the landing machine
-# only once its arrival ended, so one whose file says the arrival is
-# under way is waited for an hour from its asking where the bound is
-# shorter, and one whose file says it didn't come whole is waited for
-# no longer.
+# it is judged again (`fits_still`) and, still fit, looked at on, as
+# any carry once its session took the order up. Where a folder of
+# arrivals is named its arrival's file is read too. A session
+# stands on the landing machine only once its arrival ended, so one
+# whose file says the arrival is under way is waited for an hour
+# from its asking where the bound is shorter, and one whose file
+# says it didn't come whole is waited for no longer.
 looks_at() {
 	local id=$1 look stood its whole
 	look=$(stands_on "$id" "$3")
@@ -286,7 +319,10 @@ looks_at() {
 	its=$(of_this_carry "${out_before[$id]}" "${look#*"$tab"}")
 	if [[ "$stood" != "$to" && "$its" == refused"$tab"* ]]; then
 		stands_by "$id" "${its#*"$tab"}"
-		((waits_on == 0)) || return 0
+		if ((waits_on == 1)); then
+			fits_still "$id" "$3"
+			return 0
+		fi
 	fi
 	if [[ "$stood" == "$to" || "$its" == refused"$tab"* ]]; then
 		ends_one "$id" "$stood" "$its"
