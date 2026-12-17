@@ -63,6 +63,18 @@ describe("a loop that polls a remote", () => {
 			"until git ls-remote origin main | grep -q $SHA; do read -t 60 _ < <(tail -f /dev/null); done",
 		],
 		[
+			"a pull request's head listed each round",
+			'until [ "$(git ls-remote origin refs/pull/12/head | cut -f1)" = "$SHA" ]; do sleep 60; done',
+		],
+		[
+			"a ref no sense watches listed beside a branch",
+			"while sleep 120; do git ls-remote origin refs/judged/main refs/heads/main | grep -q $SHA && break; done",
+		],
+		[
+			"a ref no sense watches fetched beside a branch",
+			"while sleep 120; do git fetch -q origin main refs/judged/main; git merge-base --is-ancestor $SHA FETCH_HEAD && break; done",
+		],
+		[
 			"a wait for a branch to appear",
 			"until git ls-remote --exit-code origin refs/heads/topic; do sleep 30; done",
 		],
@@ -150,6 +162,14 @@ describe("what is no poll of a remote", () => {
 		[
 			"a fetch only inside an if a local test opens",
 			"until [ -f $TMPDIR/stop ]; do if ! git cat-file -e $(cat $TMPDIR/commit); then\n  git fetch -q origin main\nelse\n  echo held\nfi; sleep 30; done",
+		],
+		[
+			"a listing of a ref no sense watches",
+			'M=abc123; for i in $(seq 1 96); do j=$(git ls-remote origin refs/judged/main 2>/dev/null | cut -f1); [ -n "$j" ] && git fetch -q --no-tags origin refs/judged/main 2>/dev/null; git merge-base --is-ancestor $M FETCH_HEAD && break; sleep 300; done',
+		],
+		[
+			"a fetch of a ref no sense watches",
+			"while sleep 120; do git fetch -q --no-tags origin +refs/mycelium/green:refs/remotes/origin/green > /dev/null; git merge-base --is-ancestor $SHA origin/green && break; done",
 		],
 		[
 			"a fetch only where a test in brackets passes",
