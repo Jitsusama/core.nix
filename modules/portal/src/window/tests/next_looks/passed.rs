@@ -33,9 +33,12 @@ fn counted(opened: &Opened) -> String {
 }
 
 /// A window on the gate, the mirror alone needing him, with what
-/// its line counts before the node says what the mirror wants.
+/// its line counts before the node says what the mirror wants. Its
+/// theme holds a mark for a look, which the count of looks wears.
 fn before_the_mirror_says() -> (Opened, Instant) {
     let mut opened = opened_in(ONCE, (60, 15));
+    let marks = [("separator", "\u{b7}"), ("waitsOnJoel", "W"), ("look", "L")];
+    opened.window.theme = Theme::of(&[], &marks);
     opened.until("ready");
     assert_eq!(counted(&opened), "W 1", "the mirror wasn't counted");
     (opened, Instant::now() + Duration::from_secs(60))
