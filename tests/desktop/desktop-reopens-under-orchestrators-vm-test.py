@@ -973,6 +973,22 @@ def test_new_work_that_starts_nothing_is_told_once_the_launcher_is_shut(
         # The test's own reports (report[...]), off on his machine, show the line as typed.
         kept = [line for line in said.splitlines() if "report[" not in line]
         assert not [line for line in kept if link in line], "the journal kept his words"
+        # A notice goes, so For You holds the start too, by the words he gave it, until he
+        # clears it: d, asked and given, and the shell's own file of them keeps it no more.
+        desktop.machine.send_key("meta_l-n")
+        desktop.launcher_ready()
+        desktop.step_into("Might Interest You")
+        desktop.step_into("To Look At")
+        desktop.launcher_until(lambda shown: link in shown["rows"])
+        desktop.down_to(link)
+        desktop.normal()
+        desktop.machine.send_chars("d")
+        desktop.launcher_until(lambda shown: shown["modeWord"].startswith("d \u00b7 clear"))
+        desktop.machine.send_chars("d")
+        desktop.machine.wait_until_succeeds(
+            desktop.in_session(f"test \"$({STARTS_KEPT})\" = '[]'"),
+            timeout=dt.timedelta(seconds=30),
+        )
     finally:
         desktop.as_account("systemctl --user kill --signal=CONT mycelium")
         desktop.launcher_left_closed()
@@ -1089,8 +1105,6 @@ def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop
     You, by its address: Return on it goes to it, its window opened holding the keys, and once
     he's been to it For You holds it no more, as the shell's own file of them says.
     """
-    # The cells started and left, as each shell keeps them through its restarts.
-    left = "cat ~/.local/state/quickshell/by-shell/*/agents-starts-left.json 2>/dev/null"
     machine = desktop.machine
     words = "count the harbour buoys"
     own = "/home/jitsusama/.local/state/mycelium-sprouts/"
@@ -1137,7 +1151,8 @@ def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop
         machine.send_key("ret")
         opened_focused(desktop, before)
         machine.wait_until_succeeds(
-            desktop.in_session(f"test \"$({left})\" = '[]'"), timeout=dt.timedelta(seconds=30)
+            desktop.in_session(f"test \"$({STARTS_KEPT})\" = '[]'"),
+            timeout=dt.timedelta(seconds=30),
         )
         # Its notice is kept in For You's History all the same.
         machine.send_key("meta_l-n")
@@ -1535,6 +1550,8 @@ NOTICE_LANDS = dt.timedelta(seconds=3)
 # and from the start's asking (its ASKER_ANSWERS_MS).
 START_SETTLES = dt.timedelta(seconds=5)
 ASKER_ANSWERS = dt.timedelta(seconds=75)
+# The starts he gave, as each shell keeps them through its restarts until they're seen through.
+STARTS_KEPT = "cat ~/.local/state/quickshell/by-shell/*/agents-starts-left.json 2>/dev/null"
 STARTS_NOTICED = '.notices[]? | select(.app == "Agents" and .summary == "Start New Work")'
 UNANSWERED = (
     "the node didn't answer in time; it may still start it, so look in Agents before asking again"
