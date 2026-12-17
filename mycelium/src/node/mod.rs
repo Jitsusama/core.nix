@@ -10309,15 +10309,15 @@ impl<S: Store> Shared<S> {
         }))
     }
 
-    /// Reads the messages the store holds that the node doesn't yet, the
-    /// newest [`crate::state::KEPT_MESSAGES`] at most, since the node
-    /// keeps no more and would let go of the oldest as it read them, by
+    /// Reads the messages the store holds that the node doesn't yet, those
+    /// it keeps ([`crate::state::kept`]): the last day's and, past them,
+    /// the newest, since it would let go of an older one as it read it, by
     /// several readers where they are many ([`abreast::read`]). A message
     /// is written once by its id and never changes, so one held isn't read
     /// again: a rescan after a watch overflowed lists the messages rather
     /// than reading them all, whose every open a Linux watch hears, which
-    /// would overflow it again. The node holds far more messages than the
-    /// mesh keeps, its week, so none it let go is read again.
+    /// would overflow it again. One the node let go is older than those it
+    /// keeps, so none is read again.
     fn read_messages(&self) {
         let began = std::time::Instant::now();
         // This node's clock before it lists: a line the list holds
@@ -10328,11 +10328,11 @@ impl<S: Store> Shared<S> {
         // An id opens with when it was sent, in milliseconds, so the
         // newest sort last, by that time rather than as text.
         ids.sort_by_cached_key(|id| (store::folders::sent_at(id), id.clone()));
-        // The newest the node keeps, held or not: an older one would be
-        // let go as soon as read, so a rescan with every kept message
-        // held opens none. A message older than all those, waiting to
-        // cross to another realm, isn't read again after a restart.
-        let newest = ids.split_off(ids.len().saturating_sub(crate::state::KEPT_MESSAGES));
+        // Those the node keeps, held or not: an older one would be let
+        // go as soon as read, so a rescan with every kept message held
+        // opens none. A message older than all those, waiting to cross
+        // to another realm, isn't read again after a restart.
+        let newest = crate::state::kept::newest(ids, listing);
         let unread: Vec<String> = {
             let refused = self.refused_ids();
             let inner = self.lock();

@@ -1,4 +1,4 @@
-//! Seven of the numbers the page of ending an idle cell says a node
+//! Nine of the numbers the page of ending an idle cell says a node
 //! holds, read against what the crate holds.
 //!
 //! The page says in words, laid by hand, how often a node looks for
@@ -20,8 +20,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use mycelium::idle_bounds::{
-    IDLE_AFTER, LEASE_READS_AS_WORK_FOR, LOOKS_FOR_IDLE_EVERY, MESSAGE_KEPT_FOR,
-    MESSAGES_IN_MEMORY, TIDIED_EVERY, TIE_LIVES_FOR,
+    IDLE_AFTER, LEASE_READS_AS_WORK_FOR, LOOKS_FOR_IDLE_EVERY, MESSAGE_IN_MEMORY_FOR,
+    MESSAGE_KEPT_FOR, MESSAGES_IN_MEMORY, MESSAGES_IN_MEMORY_AT_MOST, TIDIED_EVERY, TIE_LIVES_FOR,
 };
 
 /// The page that says what a rule for ending an idle cell would read,
@@ -93,7 +93,20 @@ fn what_is_written_of_how_often_the_messages_are_tidied_is_what_the_tidy_holds()
 #[test]
 fn what_is_written_of_the_messages_held_in_memory_is_what_the_node_holds() {
     assert_eq!(MESSAGES_IN_MEMORY, 50_000, "written as fifty thousand");
-    said_once("The node holds the newest fifty thousand in memory");
+    assert_eq!(
+        MESSAGES_IN_MEMORY_AT_MOST, 250_000,
+        "written as a quarter of a million"
+    );
+    assert_eq!(
+        MESSAGE_IN_MEMORY_FOR,
+        DAY + 60 * 1000,
+        "written as the last day, which is held a minute past"
+    );
+    said_once(
+        "The node holds in memory every message of the last day and, past those, the newest \
+         fifty thousand, a quarter of a million at most",
+    );
+    said_once("Where a day is more than a quarter of a million the memory is shorter than the day");
 }
 
 #[test]
