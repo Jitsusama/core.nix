@@ -383,6 +383,10 @@ reader.
   flag after `--by`, two dashes or nothing refused naming the call
   that joins them, which is run, and its help leading with the call
   that is taught
+- `moves.rs`: `mycelium timings --moves` reading its machine's
+  timings and its quests' scratch folders: the hour's carries it
+  keeps and those a machine it made laid for it said as one line and
+  a line a move, oldest first, and an hour with none printing nothing
 - `murmurs.rs`: ten thousand cells' murmurs read within 30 MB, in time
   that grows with the cells, and read again after one more in a small
   share of it, the memory counted as `networks.rs` counts it
