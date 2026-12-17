@@ -43,9 +43,7 @@
 //! and as little as 0.44 from another's, which is why fewer than
 //! `LEAST_PIECES` name nobody and keep nobody.
 //!
-//! This is the rule alone. Where the voices are kept on a machine is
-//! kept/store.rs, what a call does with them kept/call.rs, and how well
-//! the rule names kept/measured.rs.
+//! This is the rule alone. How well it names is kept/measured.rs.
 
 use dictation::voices::{self, Heard, LEAST_SHARE};
 use serde::{Deserialize, Serialize};
@@ -198,17 +196,6 @@ fn people(kept: &[Kept]) -> Vec<(&str, Sound)> {
         }
     }
     people
-}
-
-/// How far `voice` is from each person `kept`, nearest first: what `who`
-/// weighs, for saying why a voice took a name or kept its number.
-pub fn nearest(voice: &Sound, kept: &[Kept]) -> Vec<f32> {
-    let mut near: Vec<f32> = people(kept)
-        .iter()
-        .filter_map(|(_, sound)| voice.apart(sound))
-        .collect();
-    near.sort_by(f32::total_cmp);
-    near
 }
 
 /// How each voice of a call sounds, by its number: the sound of the
