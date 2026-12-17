@@ -307,8 +307,10 @@ impl Holdings {
     /// again ([`Self::tell_held_back`]), whether or not any stands,
     /// and has the judge of what presents nothing count the holds
     /// nothing presented in and settle what it keeps
-    /// ([`Self::sees_unnamed`], [`Self::settle`]). One look is made
-    /// at a time ([`Self::looking`]).
+    /// ([`Self::sees_unnamed`], [`Self::settle`]), then weighs again
+    /// each record only parked sessions raised
+    /// ([`Self::weighs_parked_again`]). One look is made at a time
+    /// ([`Self::looking`]).
     pub(in crate::node) fn let_go_ended<S: Store>(&self, shared: &Shared<S>) {
         let looking = self.looking();
         let _one = looking.lock().unwrap_or_else(PoisonError::into_inner);
@@ -325,7 +327,9 @@ impl Holdings {
         if !standing.is_empty() && crate::hold::can_be_read(&shared.held) {
             self.let_go_stood(shared, standing);
         }
+        self.regrows_still(shared);
         self.settle(shared);
+        self.weighs_parked_again(shared);
     }
 
     /// Judges each of `standing`, a connection that stands, its
@@ -495,7 +499,9 @@ impl<S: Store> Present<'_, S> {
     }
 
     /// Lets go what this connection holds, its leases before its
-    /// presence, and closes it; the session it held, if any.
+    /// presence, and closes it; the session it held, if any. A
+    /// presence that says its session ended stands on a while for
+    /// its last word ([`Self::lets_presence_go`]).
     pub(super) fn let_go(&self) -> Option<String> {
         if let Some(holding) = self.holdings.of(self.id) {
             self.unlease(&holding.session);
@@ -503,12 +509,7 @@ impl<S: Store> Present<'_, S> {
         let wake = (self.holdings.lock().connections.get(&self.id))
             .and_then(|connection| connection.wake.clone());
         let holding = self.holdings.close(self.id)?;
-        if let Err(error) = self.shared.store.remove_own_presence(&holding.session) {
-            said!(
-                "a worker's presence of {} couldn't be let go: {error}",
-                holding.session
-            );
-        }
+        self.lets_presence_go(&holding.session);
         unmark(wake.as_deref(), &holding.session);
         Some(holding.session)
     }

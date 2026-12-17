@@ -1,5 +1,5 @@
 //! A cell that may be fed, as the node holds it: where it runs, and
-//! what its quest's README says of it and claims.
+//! what its quest's record says of it and claims.
 
 use super::{Item, Named};
 
@@ -28,7 +28,9 @@ pub struct Claimant {
     pub changes: Vec<String>,
     /// The calendar events its quest claims, by id.
     pub events: Vec<String>,
-    /// The sessions its quest lists as active, by id.
+    /// The sessions its quest lists as active for one that runs on
+    /// its machine, by id: by its README and by that machine's own
+    /// file beside it.
     pub sessions: Vec<String>,
 }
 

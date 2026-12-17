@@ -4,7 +4,7 @@
  *
  * Apart from `offer.ts` because a close ends a branch's work as a
  * merge does, and shares with the merge what is asked of the forge
- * before a branch goes (`endedChange` in offer-merge.ts).
+ * before a branch goes (`endedChange` in offer-ends-branch.ts).
  */
 
 import type { BoundTarget, Change } from "../../../lib/core/review/index.ts";
@@ -15,7 +15,7 @@ import {
 } from "../../../lib/core/work/closed-ending.ts";
 import type { BranchEnding } from "../../../lib/core/work/merged-ending.ts";
 import { branchEndExec } from "../commands.ts";
-import { endedChange } from "./offer-merge.ts";
+import { endedChange } from "./offer-ends-branch.ts";
 import type { hostedChange } from "./shared.ts";
 
 type Hosted = NonNullable<ReturnType<typeof hostedChange>>;
@@ -39,6 +39,9 @@ function closedChange(
 	return {
 		...endedChange(bound, change, read),
 		keptUnder: keptUnder(bound, change),
+		...(bound.capabilities.authoring?.keepsClosedHead === true
+			? { keptByHost: true as const }
+			: {}),
 	};
 }
 

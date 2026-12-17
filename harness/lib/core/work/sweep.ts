@@ -128,6 +128,13 @@ import {
 	KEPT_BRANCHES,
 	keepBranch,
 } from "./sweep-kept-branches.ts";
+import {
+	keptStanding,
+	letGoBy,
+	saidOfPinned,
+	staysForIgnored,
+	stillLetGo,
+} from "./sweep-let-go.ts";
 import { lightReads, type Walked, whyTooHeavy } from "./sweep-light.ts";
 import {
 	type HeldSweepLock,
@@ -503,8 +510,10 @@ const LOCK_WAIT_EVERY_MS = 10 * 1000;
  * take: a worktree a day idle in its open session, clean and pushed, is
  * taken by them only when it is named there, and every other one held
  * until spent stays. A snapshot held until spent stays either way
- * while a session that holds it is open; once its sessions have all
- * ended, another provider's goes as that provider's other snapshots do.
+ * while a session that holds it is open, unless `idleMayTakePinned`
+ * names it: then it is judged as a snapshot nobody claims. Once its
+ * sessions have all ended, another provider's goes as that provider's
+ * other snapshots do.
  */
 export type SweepClaims =
 	| readonly string[]
@@ -512,6 +521,8 @@ export type SweepClaims =
 			held: readonly string[];
 			untilSpent: readonly string[];
 			idleMayTake?: readonly string[];
+			/** Those whose claim keeps a snapshot pinned to a commit no more. */
+			idleMayTakePinned?: readonly string[];
 			/** The ids of the quests that list each tree held until spent. */
 			claimedBy?: ReadonlyMap<string, readonly string[]>;
 			/** Why the quests' claims couldn't all be read, where they couldn't. */
@@ -654,6 +665,12 @@ export interface SweepOutcome {
 	 * `idleWithinMs` stopped it with some left.
 	 */
 	idleProvidedLeft?: number;
+	/**
+	 * How many aged snapshots, git's and other providers', a claim kept
+	 * from being judged, whatever else would have kept them, so a run
+	 * says the most its holders' lists keep.
+	 */
+	idleClaimed?: number;
 	/**
 	 * How many such snapshots it passed over unasked, their provider
 	 * having kept each at a use that still reads the same.
@@ -1046,7 +1063,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 		const asked = await ask();
 		const claims = "held" in asked ? asked.held : asked;
 		const untilSpent = "held" in asked ? asked.untilSpent : [];
-		const idleMayTake = new Set("held" in asked ? asked.idleMayTake : []);
+		const first = letGoBy(asked);
 		const facts = deps.facts ?? systemFacts;
 		const using = await inUseWithNode(deps, deps.memory.recall());
 		if (using.node !== undefined) outcome.node = using.node;
@@ -1740,13 +1757,14 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 		// of trees held, so none of them is among these.
 		othersNow();
 		stepEnds("readied");
-		const letGo = await stillLetGo(
+		const { trees: letGo, pinned } = await stillLetGo(
 			deps.claims,
 			ask,
 			untilSpent,
-			idleMayTake,
+			first,
 			outcome,
 		);
+		const sessionless = saidOfPinned(pinned);
 		stepEnds("heldAgain");
 		const { idleWithinMs } = deps;
 		// Read as the idle phase begins, not as the run does: the ended trees
@@ -1767,10 +1785,15 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 			const askedAt = (path: string, key?: string) =>
 				deps.memory.askedAt(path, key);
 			// A snapshot a quest claims stays, spent or not, as its session
-			// stands open and may come back to it.
+			// stands open and may come back to it, unless its holders say
+			// their claim keeps no snapshot (sweep-let-go.ts).
 			const choice: IdleChoice = {
 				...deps,
-				claims: [...claims, ...untilSpent],
+				claims: [...claims, ...untilSpent.filter((path) => !pinned.has(path))],
+				claimKept: (count: number) => {
+					outcome.idleClaimed = (outcome.idleClaimed ?? 0) + count;
+				},
+				staysClean: staysForIgnored(deps.exec, sessionless),
 				now,
 				askedAt,
 				spent,
@@ -1797,7 +1820,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 				if (!keptStood.some((path) => !existsSync(path))) return false;
 				outcome.kept.push({
 					path: tree.path,
-					why: "a tree its holders kept went during this sweep, so this one may be its quest's only one now",
+					why: "a tree its holders kept went during this sweep, so this one may be its hypha's only one now",
 				});
 				return true;
 			};
@@ -1868,7 +1891,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 				// Any failure but a held lock, which every take may meet or which
 				// may leave a tree moved aside, ends the run unjudged, so the run
 				// says so and leaves no stamp.
-				await takeIdle(deps, facts, idle, now, outcome);
+				await takeIdle(deps, facts, idle, now, outcome, sessionless(idle.tree));
 			}
 			// The other providers' snapshots live sessions hold, a share of
 			// their own, so neither a backlog of them nor of git's starves
@@ -1927,6 +1950,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 							now,
 							outcome,
 							(why) => restStanding(providedKept, idle, why),
+							sessionless(idle.tree),
 						))
 					) {
 						break;
@@ -2167,68 +2191,6 @@ async function byRepository(
 		repositories.set(main, [...(repositories.get(main) ?? []), tree]);
 	}
 	return { byMain: repositories, orphans };
-}
-
-/**
- * What idle rules may take of `idleMayTake`, the trees holders let them
- * take as the run began. Holders chose before the trees above went, and
- * minutes may pass before the idle phase: a tree they kept from those
- * rules may go meanwhile, taken or stuck aside by this run, or released
- * by its own session, and leave an older tree its only one. So holders
- * that can be asked again always are, and only what both answers name
- * may go, since a holder judges again by what stands. Claims that are a
- * list, which can't be asked again, let none go once this run took or
- * refused a tree they kept, and an ask that fails lets none go.
- */
-async function stillLetGo(
-	claims: SweepDeps["claims"],
-	ask: () => Promise<SweepClaims>,
-	untilSpent: readonly string[],
-	idleMayTake: ReadonlySet<string>,
-	outcome: SweepOutcome,
-): Promise<ReadonlySet<string>> {
-	const keptFromIdle = new Set(
-		untilSpent.filter((path) => !idleMayTake.has(path)).map(resolved),
-	);
-	const touched = [...outcome.taken, ...outcome.refused].some((tree) =>
-		keptFromIdle.has(resolved(tree.path)),
-	);
-	if (idleMayTake.size === 0) return idleMayTake;
-	if (typeof claims !== "function") {
-		if (!touched) return idleMayTake;
-		outcome.idleLetGoNone =
-			"this run took or refused a tree a list of claims kept, and a list can't be asked again";
-		return new Set();
-	}
-	try {
-		const again = await ask();
-		const fresh = new Set("held" in again ? again.idleMayTake : []);
-		const both = new Set([...idleMayTake].filter((path) => fresh.has(path)));
-		if (both.size === 0) {
-			outcome.idleLetGoNone = "asked again, the holders let none of them go";
-		}
-		return both;
-	} catch (error) {
-		// Nobody answered again, so nobody let anything go again.
-		outcome.idleLetGoNone = `asking the holders again failed: ${messageOf(error)}`;
-		return new Set();
-	}
-}
-
-/**
- * The trees holders claim and keep from idle rules that stand as the
- * idle phase begins. Holders let an older tree go because its quest's
- * newest stood; the phase takes one tree after another for minutes,
- * and that newest may go meanwhile, released by its own session. So
- * once any of these is gone, no tree a holder let go is taken in this
- * run, and the next run asks the holders afresh.
- */
-function keptStanding(
-	untilSpent: readonly string[],
-	letGo: ReadonlySet<string>,
-): string[] {
-	if (letGo.size === 0) return [];
-	return untilSpent.filter((path) => !letGo.has(path) && existsSync(path));
 }
 
 /**
@@ -2545,8 +2507,8 @@ async function removeMarked(
 }
 
 /**
- * Take a snapshot another provider cut that a live session holds and
- * nothing has used since `idle.usedAt`, through its provider, unless a
+ * Take a snapshot another provider cut that a live session or nobody
+ * holds, unused since `idle.usedAt`, through its provider, unless a
  * session asks for it meanwhile. Marked going first, under this run's
  * `lock`, since its provider's removal outlasts what a record's lock may
  * be held for: a session asking for it then waits and cuts it afresh.
@@ -2570,6 +2532,7 @@ async function takeIdleProvided(
 	now: number,
 	outcome: SweepOutcome,
 	rests: (why: string) => void,
+	said = "",
 ): Promise<boolean> {
 	const { tree, commit, usedAt, provider } = idle;
 	// What the log says of it, made before the mark, so nothing between
@@ -2581,7 +2544,7 @@ async function takeIdleProvided(
 			? { sessions: [...tree.sessions] }
 			: {}),
 		commit,
-		why: `unasked for ${hours} h while its session stayed open`,
+		why: `unasked for ${hours} h${heldAs(tree)}`,
 	};
 	// Who works in it is read again just before the mark, since the takes
 	// before it may have taken minutes. A reading that can't say keeps it.
@@ -2626,7 +2589,9 @@ async function takeIdleProvided(
 	// next the same way. One it left standing whole rests instead.
 	const refusedBefore = outcome.refused.length;
 	const stood = outcome.kept.length;
-	await releaseMarked(deps, lock, tree, provider, outcome, taken);
+	// Said with what let it go, where a claim that kept it does no more.
+	const told = said === "" ? taken : { ...taken, why: `${taken.why}${said}` };
+	await releaseMarked(deps, lock, tree, provider, outcome, told);
 	const standing = outcome.kept[stood];
 	if (standing !== undefined) rests(standing.why);
 	return outcome.refused.length === refusedBefore;
@@ -3367,7 +3332,7 @@ async function sweepRepository(
 				left: () => left,
 				why: () =>
 					regained !== undefined
-						? `its quest claims it again: ${regained}`
+						? `its hypha claims it again: ${regained}`
 						: left && offer.unpushed
 							? "it left the branch and head it was read at"
 							: undefined,
@@ -3469,6 +3434,7 @@ async function takeIdle(
 	idle: IdleSnapshot,
 	now: number,
 	outcome: SweepOutcome,
+	said = "",
 ): Promise<void> {
 	const { tree, commit, usedAt } = idle;
 	const main = await mainCheckoutOf(deps.exec, tree.path);
@@ -3477,7 +3443,7 @@ async function takeIdle(
 	const sessions = tree.sessions?.length
 		? { sessions: [...tree.sessions] }
 		: {};
-	const why = `unused for ${hours} h${heldAs(tree)}${idle.emptied ? IDLE_EMPTIED : ""}`;
+	const why = `unused for ${hours} h${heldAs(tree)}${idle.emptied ? IDLE_EMPTIED : ""}${said}`;
 	let unread = false;
 	await takeBack(
 		deps,

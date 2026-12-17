@@ -46,11 +46,11 @@ const HOSTED =
 
 /** What a reading says where a roster couldn't be read. */
 const DOUBT =
-	"a host's roster here couldn't be read (/state/host-rosters/work-background.json), so whether a host keeps a session of this quest can't be told until each is mended by hand or moved away, which has its host forget what it kept";
+	"a host's roster here couldn't be read (/state/host-rosters/work-background.json), so whether a host keeps a session of this hypha can't be told until each is mended by hand or moved away, which has its host forget what it kept";
 
 /** What a tree's line says of a session a doubt leaves it with. */
 const doubted = (session: string) =>
-	`session ${session} of this quest holds it and wrote no done file, and a host's roster here couldn't be read; the failed line says what ends that`;
+	`session ${session} of this hypha holds it and wrote no done file, and a host's roster here couldn't be read; the failed line says what ends that`;
 
 /** The why of the last line said, where it is the failed one. */
 function failedWhy(said: readonly { kind: string; why?: string }[]): string {
@@ -58,7 +58,7 @@ function failedWhy(said: readonly { kind: string; why?: string }[]): string {
 	return last?.kind === "failed" ? (last.why ?? "") : "";
 }
 
-describe("carrying what a quest's steered sessions left, beside a host", () => {
+describe("carrying what a hypha's steered sessions left, beside a host", () => {
 	it("leaves a session a host keeps, and the trees it holds, where they are", async () => {
 		const { home, trees, into } = await homeWith("kept", "listed");
 		await worked(trees.kept ?? "");
@@ -74,7 +74,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 			}),
 		);
 
-		expect(whole, "a quest with a session left here is not whole").toBe(false);
+		expect(whole, "a hypha with a session left here is not whole").toBe(false);
 		expect(said).toEqual([
 			{
 				kind: "tree",
@@ -117,7 +117,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 			}),
 		);
 
-		expect(whole, "a quest with a session left here is not whole").toBe(false);
+		expect(whole, "a hypha with a session left here is not whole").toBe(false);
 		expect(said.map((line) => line.kind)).toEqual(["tree", "done", "failed"]);
 		expect(failedWhy(said)).toBe(
 			`2 things were refused, so the carry isn't whole: sessions s-one, s-two stay here: ${HOSTED}; session s-other stays here: ${HOSTED.replaceAll("work-background", "home-attended")}`,
@@ -149,7 +149,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 		]);
 	});
 
-	it("leaves a hosted session whose done file is another quest's", async () => {
+	it("leaves a hosted session whose done file is another hypha's", async () => {
 		const { home, trees, into } = await homeWith("kept");
 		await carryAway({
 			exec,
@@ -169,7 +169,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 			}),
 		);
 
-		expect(whole, "another quest's done file excuses no session").toBe(false);
+		expect(whole, "another hypha's done file excuses no session").toBe(false);
 		expect(failedWhy(said)).toContain(`session s-hosted stays here: ${HOSTED}`);
 	});
 
@@ -229,7 +229,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 			}),
 		);
 
-		expect(whole, "a quest with a session left here is not whole").toBe(false);
+		expect(whole, "a hypha with a session left here is not whole").toBe(false);
 		expect(said).toEqual([
 			{
 				kind: "tree",
@@ -274,7 +274,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 			}),
 		);
 
-		expect(whole, "a quest with a session left here is not whole").toBe(false);
+		expect(whole, "a hypha with a session left here is not whole").toBe(false);
 		expect(said).toEqual([
 			{
 				kind: "tree",
@@ -287,7 +287,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 			{ kind: "done", files: [join(into, `${QUEST}.done.json`)] },
 			{
 				kind: "failed",
-				why: `one thing was refused, so the carry isn't whole: session s-rest stays and one tree a session of this quest holds stays here: ${DOUBT}`,
+				why: `one thing was refused, so the carry isn't whole: session s-rest stays and one tree a session of this hypha holds stays here: ${DOUBT}`,
 			},
 		]);
 		expect(
@@ -322,7 +322,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 		);
 
 		expect(failedWhy(said)).toBe(
-			`one thing was refused, so the carry isn't whole: sessions s-one, s-two stay and 3 trees sessions of this quest hold stay here: ${DOUBT}`,
+			`one thing was refused, so the carry isn't whole: sessions s-one, s-two stay and 3 trees sessions of this hypha hold stay here: ${DOUBT}`,
 		);
 	});
 
@@ -357,7 +357,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 			{ kind: "done", files: [join(into, `${QUEST}.done.json`)] },
 			{
 				kind: "failed",
-				why: `one thing was refused, so the carry isn't whole: one tree a session of this quest holds stays here: ${DOUBT}`,
+				why: `one thing was refused, so the carry isn't whole: one tree a session of this hypha holds stays here: ${DOUBT}`,
 			},
 		]);
 	});
@@ -447,7 +447,7 @@ describe("carrying what a quest's steered sessions left, beside a host", () => {
 		]);
 	});
 
-	it("carries a quest's own trees whole while a roster can't be read", async () => {
+	it("carries a hypha's own trees whole while a roster can't be read", async () => {
 		const { home, trees, into } = await homeWith("listed");
 
 		const { whole, said } = await carry(

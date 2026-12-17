@@ -28,6 +28,7 @@ move is tested beside that step, pause or move.
 | `carries-on.test.ts`    | the session it says its own log rolled from             |
 | `outgrown.test.ts`      | when its session was last told its work outgrew a cell  |
 | `scrubbed-once.test.ts` | one listing of the environment's credentials a record read |
+| `reread.test.ts`        | what a file replaced keeps of the presence it read as   |
 
 - `support/`: what they share, this session's id, a peer's presence and
   the surroundings its own peer runs in.

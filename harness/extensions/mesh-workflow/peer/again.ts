@@ -11,6 +11,13 @@
  * nothing in it can ask its node for a start, as off a room; and, at
  * a start, that it is back, to each asker the process before left
  * for or still held an ask of.
+ *
+ * Two things an asker might choose are held here, before a follower
+ * hears of the ask (HBZALA's read, 16 December). An answer says the
+ * ask's time back, in this session's name, to whatever address the
+ * steer names, so that time is always one this harness wrote. And any
+ * cell may ask any session as often as it sends steers, each ending a
+ * process, so a session leaves for cells' asks only so often an hour.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -22,10 +29,12 @@ import {
 	beginAgainNote,
 	beginAgainOf,
 	beginAgainWords,
+	leftSince,
 	onBeginAgainSaid,
 	owedAsksIn,
 	processBegan,
 } from "../../../lib/internal/reload/begin-again.ts";
+import { HOUR_MS } from "../../../lib/mesh/damping.ts";
 import type { Steer } from "../../../lib/mesh/steer.ts";
 import { FROM_PERSON, isAddress } from "../../../lib/mesh/steer-who.ts";
 import { tellAgainAsker } from "../tells.ts";
@@ -51,6 +60,43 @@ const NO_SEAT: BeginAgainSaid = {
 	mends:
 		"What would satisfy it: the ask reaches a room's seat alone; such a session begins again by its person's own restart in its window, or its host's",
 };
+
+/**
+ * The most times in an hour a session leaves to begin again for
+ * cells' asks: what a node's regrow allows a session, since each ends
+ * a process and costs whoever waits on it the same.
+ */
+export const LEAVES_AN_HOUR = 3;
+
+/**
+ * When `at` says an ask was made, as a time this harness wrote. One
+ * that reads as no time is taken as made at `now`, and one that reads
+ * is written anew: the answer is then never words of its asker's.
+ */
+function askedAt(at: string | undefined, now: number): string {
+	const read = at === undefined ? Number.NaN : Date.parse(at);
+	return new Date(Number.isNaN(read) ? now : read).toISOString();
+}
+
+/**
+ * Why a session whose log is `branch` stays for one more cell's ask
+ * at `now`, and when it would leave for one again, or nothing where
+ * it has left fewer than {@link LEAVES_AN_HOUR} times in the hour.
+ */
+function leftTooOften(
+	branch: readonly unknown[],
+	now: number,
+): BeginAgainSaid | undefined {
+	const left = leftSince(branch, now - HOUR_MS);
+	const frees = left[left.length - LEAVES_AN_HOUR];
+	if (frees === undefined) return undefined;
+	const after = `${new Date(frees + HOUR_MS).toISOString().slice(0, 19)}Z`;
+	return {
+		is: "stays",
+		why: `it has left to begin again ${left.length} times in the hour before this ask, and leaves for cells' asks ${LEAVES_AN_HOUR} times an hour at most`,
+		mends: `What would satisfy it: an ask made after ${after}; its person's own ask is held to no count`,
+	};
+}
 
 /** Send `said` to whoever made `ask`, or keep it until this session is a peer. */
 function send(m: MeshState, { ask, said }: Answer): void {
@@ -111,9 +157,10 @@ export function hearAgainSaid(m: MeshState): void {
 export function takeAgain(m: MeshState, one: Steer): void {
 	const ctx = m.ctx;
 	if (!ctx) return;
+	const now = Date.now();
 	const ask: BeginAgainAsk = {
 		by: one.from ?? FROM_PERSON,
-		at: one.at ?? new Date().toISOString(),
+		at: askedAt(one.at, now),
 	};
 	const began = processBegan();
 	if (beganSince(ask, began)) {
@@ -126,8 +173,15 @@ export function takeAgain(m: MeshState, one: Steer): void {
 		return;
 	}
 	const follower = beginAgainOf(ctx);
-	if (follower === undefined) answer(m, ask, NO_SEAT);
-	else follower.ask(ask);
+	if (follower === undefined) {
+		answer(m, ask, NO_SEAT);
+		return;
+	}
+	const often = isAddress(ask.by.toUpperCase())
+		? leftTooOften(ctx.sessionManager.getBranch?.() ?? [], now)
+		: undefined;
+	if (often === undefined) follower.ask(ask);
+	else answer(m, ask, often);
 }
 
 /**

@@ -9,6 +9,7 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTreeMemory } from "../../../../lib/core/work/memory.ts";
+import { heldToRealm } from "../../../../lib/internal/carry/above-realm.ts";
 import {
 	questHere,
 	type Stores,
@@ -29,7 +30,7 @@ const STILL = {
 	hosts: () => ({ holds: new Map<string, string>(), unread: [] }),
 };
 
-/** Empty stores in a folder of their own. */
+/** Empty stores in a folder of their own, on a machine made to work. */
 function stores(): Stores & { root: string } {
 	const root = mkdtempSync(join(tmpdir(), "quest-here-"));
 	const at = (name: string) => {
@@ -44,6 +45,7 @@ function stores(): Stores & { root: string } {
 		treeRecords: at("cut"),
 		sessionStore: at("sessions"),
 		workspaces: at("scratches"),
+		aboveStays: undefined,
 	};
 }
 
@@ -355,6 +357,35 @@ describe("what a quest has on this machine", () => {
 	});
 });
 
+describe("what a hypha has on a machine nothing made", () => {
+	const hub = "QEST-20261102-HUBQQQ";
+	const lead = "QEST-20261101-LEADQQ";
+	const readme = (id: string, fields: string) =>
+		`---\nid: ${id}\n${fields}kind: quest\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-11-01\nupdated: 2026-11-01\n---\n\n# ${id}\n`;
+
+	// What rests is carried by `pi-carry`, which tells no session what it
+	// left: the README of another realm's hypha goes with none of them.
+	it("names no README above it that doesn't name the node's realm", () => {
+		const at = { ...stores(), aboveStays: heldToRealm("work") };
+		const own = readme(
+			QUEST,
+			`realm: work\nworks-to: ${hub}\nparent: ${lead}\n`,
+		);
+		for (const [id, text] of [
+			[QUEST, own],
+			[hub, readme(hub, "realm: home\n")],
+			[lead, readme(lead, "realm: work\n")],
+		] as const) {
+			mkdirSync(join(at.quests, id), { recursive: true });
+			writeFileSync(join(at.quests, id, "README.md"), text);
+		}
+
+		expect(questHere(QUEST, at, STILL).above).toEqual([
+			{ quest: lead, readme: readme(lead, "realm: work\n") },
+		]);
+	});
+});
+
 describe("what a quest has on a room, whose sessions lie beside the README", () => {
 	afterEach(() => {
 		vi.unstubAllEnvs();
@@ -478,7 +509,7 @@ describe("what a quest has on this machine beside a host", () => {
 		expect(here.resting.map((one) => one.id)).toEqual(["s-rest"]);
 		expect(here.hosted).toEqual([]);
 		expect(here.doubt).toBe(
-			"a host's roster here couldn't be read (/r/a-attended.json, /r/b-attended.json and 1 more), so whether a host keeps a session of this quest can't be told until each is mended by hand or moved away, which has its host forget what it kept",
+			"a host's roster here couldn't be read (/r/a-attended.json, /r/b-attended.json and 1 more), so whether a host keeps a session of this hypha can't be told until each is mended by hand or moved away, which has its host forget what it kept",
 		);
 	});
 
@@ -551,7 +582,7 @@ describe("what a quest has on this machine beside a host", () => {
 
 		expect(here.resting.map((one) => one.id)).toEqual(["s-rest"]);
 		expect(here.doubt).toBe(
-			"the hosts' rosters here couldn't be read, so whether a host keeps a session of this quest can't be told until they read again: EMFILE: too many open files",
+			"the hosts' rosters here couldn't be read, so whether a host keeps a session of this hypha can't be told until they read again: EMFILE: too many open files",
 		);
 	});
 });

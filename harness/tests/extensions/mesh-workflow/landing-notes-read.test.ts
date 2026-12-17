@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	landingNoted,
+	saidByMesh,
 	tellRepository,
 } from "../../../extensions/mesh-workflow/landing-notes.ts";
 import type { Landing } from "../../../lib/internal/session/landings.ts";
@@ -90,6 +91,38 @@ describe("a landing's note, read back", () => {
 		});
 
 		expect(landingNoted(note)).toEqual(SAID);
+	});
+});
+
+describe("a note the mesh wrote of a merge by itself", () => {
+	it.each([
+		["said as landed", noteOf(LANDING)],
+		["said as found, which nobody said", noteOf({ ...LANDING, untold: true })],
+		[
+			"said by a quest that keeps its words home",
+			noteOf(LANDING, "GEC99M", true),
+		],
+		[
+			"carried in from another machine",
+			{
+				...noteOf(LANDING),
+				text: `[said on a-cloud-worker-17, a worker machine] ${noteOf(LANDING).text}`,
+			},
+		],
+	])("is one %s", (_, note) => {
+		expect(saidByMesh(note), "the mesh's own note").toBe(true);
+	});
+
+	it.each([
+		["a question in its words", { intent: "question" as const }],
+		["sent beyond the one network", { to: ["#repo/widgets", "#harness"] }],
+		["sent by another than it names", { from: "XL4N3E" }],
+		["a cell's own line on the change", { text: "GEC99M: widgets#7 is in." }],
+	])("is not %s", (_, over) => {
+		expect(
+			saidByMesh({ ...noteOf(LANDING), ...over }),
+			"the mesh's own note",
+		).toBe(false);
 	});
 });
 

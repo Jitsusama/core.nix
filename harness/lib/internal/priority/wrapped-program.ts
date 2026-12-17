@@ -1,13 +1,13 @@
 /**
  * The program a step runs, read past the programs that run a later word
- * here, word by word: `/usr/bin/nice tec build`, `env -C /x nix build`
- * and `jobs-broker run --quest X -- tec test` each run the build. A
+ * here, word by word: `/usr/bin/nice forge make`, `env -C /x nix build`
+ * and `jobs-broker run --quest X -- forge prove` each run the build. A
  * wrapper's own options may take words, so past one every word naming a
  * program asked about is read as a program that may be run, whatever
  * comes between; that doubt reads as running it, since over-refusing is
  * the safe way for the home line's guards to fail (1OGSE7, 4 December).
  * A word names a program only bare or in a `bin` folder, so an option's
- * folder, as `env -C ~/src/nix tec build` gives, hides nothing after it
+ * folder, as `env -C ~/src/nix forge make` gives, hides nothing after it
  * (round 000020 on #2764, A).
  */
 
@@ -196,8 +196,8 @@ const WORKING_DIRECTORY =
 /**
  * Wrappers whose first word past their options is their own, never a
  * program: the lock `flock` takes (round 000015 on #2768, C) and the
- * duration `timeout` takes, so `timeout --foreground ssh room tec build`
- * runs tec here (the same round's F6).
+ * duration `timeout` takes, so `timeout --foreground ssh room forge make`
+ * runs forge here (the same round's F6).
  */
 const FIRST_WORD_THEIRS: ReadonlySet<string> = new Set(["flock", "timeout"]);
 
@@ -221,7 +221,7 @@ const PROGRAM_FOLDER = /(?:^|\/)\.?s?bin$/;
 /**
  * Whether a word may be an option's value: it follows an option given
  * alone that `wrapper` may take a value for, as `ssh` follows `-C` in
- * `env -C ssh tec build`. A group of short options takes none where
+ * `env -C ssh forge make`. A group of short options takes none where
  * none of its letters does (`flock -xn`). Past `--` nothing is an
  * option's.
  */

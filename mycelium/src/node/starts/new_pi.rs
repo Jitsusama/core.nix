@@ -1,9 +1,16 @@
 //! Whether a start's command opens a new session of pi named bare,
-//! and whether a program is named pi at all.
+//! whether a program is named pi at all, and whether it is the
+//! person's pi.
 
 use std::path::Path;
 
 use super::PI;
+
+/// Where a pi named by its path is the person's own: folders only the
+/// system's own build points, so no agent can put a program of its own
+/// there named `pi`. The store is not one, since anyone may build into it.
+pub(super) const PIS_FOLDERS: [&str; 2] =
+    ["/run/current-system/sw/bin/", "/etc/profiles/per-user/"];
 
 /// Whether `program` is named pi, by any path.
 pub(super) fn named_pi(program: &str) -> bool {
@@ -11,6 +18,16 @@ pub(super) fn named_pi(program: &str) -> bool {
         .file_name()
         .and_then(|name| name.to_str())
         == Some(PI)
+}
+
+/// Whether `program` is the person's pi: named bare, as the person's
+/// login finds it, or by a path in [`PIS_FOLDERS`].
+#[must_use]
+pub fn persons_pi(program: &str) -> bool {
+    let persons = program == PI
+        || (PIS_FOLDERS.iter().any(|folder| program.starts_with(folder))
+            && !program.contains("/../"));
+    named_pi(program) && persons
 }
 
 /// Whether `command` opens a new session of pi named bare, as a

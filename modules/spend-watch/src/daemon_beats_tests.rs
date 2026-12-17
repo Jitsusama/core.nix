@@ -726,7 +726,7 @@ fn the_loop_wakes_for_a_beat_half_a_minute_after_the_last() {
         owed: Vec::new(),
         until: Instant::now(),
     };
-    let wait = |beat: Duration| wait_for(&[], &refresh, false, Instant::now(), secs(0), beat);
+    let wait = |beat: Duration| wait_for(&[], &refresh, secs(300), beat);
     assert_eq!(
         [wait(secs(30)), wait(secs(10)), wait(secs(0))],
         [secs(30), secs(10), Duration::from_millis(100)],

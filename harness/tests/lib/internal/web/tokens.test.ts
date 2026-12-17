@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
-import { lending, tokenRules } from "../../../../lib/internal/web/tokens.ts";
+import {
+	browserLending,
+	lending,
+	tokenRules,
+} from "../../../../lib/internal/web/tokens.ts";
 
 /** A config whose `web` section is `web`, as its loader answers it. */
 const holding = (web: unknown) => async (): Promise<ConfigLoadResult> => ({
 	ok: true,
 	path: "/config.json",
 	config: { version: 1, sections: { web } },
+});
+
+/** A config that is there and can't be read, as its loader answers it. */
+const unreadable = async (): Promise<ConfigLoadResult> => ({
+	ok: false,
+	path: "/config.json",
+	error: "Could not parse package config at /config.json: it isn't JSON",
+	how: "parse",
 });
 
 const RULES = {
@@ -55,7 +67,7 @@ describe("the token a read is lent", () => {
 
 		expect(sent).toBeUndefined();
 		expect(asked).toEqual([]);
-		expect(lent.said("the page")).toBe("the page");
+		expect(await lent.said("the page")).toBe("the page");
 	});
 
 	it("says under the read's answer that the command gave none", async () => {
@@ -64,7 +76,7 @@ describe("the token a read is lent", () => {
 		const sent = await lent.tokenFor("https://pages.example/a");
 
 		expect(sent).toBeUndefined();
-		expect(lent.said("the page")).toBe(
+		expect(await lent.said("the page")).toBe(
 			"the page\n\nNote: pages.example is read with a token this machine hands out, and `mint` gave none, so the page was asked for without one. A sign-in page or a refusal below may be for want of it.",
 		);
 	});
@@ -77,17 +89,19 @@ describe("the token a read is lent", () => {
 
 		expect(sent).toBeUndefined();
 		expect(asked).toEqual([]);
-		expect(lent.said("the page")).toBe(
+		expect(await lent.said("the page")).toBe(
 			"the page\n\nNote: Web read: web.tokens must be a list; no page is sent a token.",
 		);
 	});
 
-	it("says nothing more of a read whose token was given", async () => {
+	it("says under the read's answer that a token was sent", async () => {
 		const lent = lending(holding(RULES), minting("abc").mint);
 
 		await lent.tokenFor("https://pages.example/a");
 
-		expect(lent.said("the page")).toBe("the page");
+		expect(await lent.said("the page")).toBe(
+			"the page\n\nNote: pages.example was sent a token this machine hands out.",
+		);
 	});
 
 	it("reads the config at each read, not once", async () => {
@@ -101,6 +115,91 @@ describe("the token a read is lent", () => {
 		expect(await lent.tokenFor("https://pages.example/a")).toEqual({
 			token: "abc",
 		});
+	});
+});
+
+describe("what a read says of a token it was not lent", () => {
+	it("says a config that can't be read, and asks no command", async () => {
+		const { asked, mint } = minting("abc");
+		const lent = lending(unreadable, mint);
+
+		const sent = await lent.tokenFor("https://pages.example/a");
+
+		expect(sent).toBeUndefined();
+		expect(asked).toEqual([]);
+		expect(await lent.said("the page")).toBe(
+			"the page\n\nNote: Web read: Could not parse package config at /config.json: it isn't JSON; no page is sent a token.",
+		);
+	});
+
+	it("says a section that can't be taken though the read failed before it asked", async () => {
+		const lent = lending(holding({ tokens: "pages.example" }));
+
+		expect(await lent.said("why none")).toBe(
+			"why none\n\nNote: Web read: web.tokens must be a list; no page is sent a token.",
+		);
+	});
+
+	it("says nothing of a read that failed before it asked, where the section is taken", async () => {
+		const lent = lending(holding(RULES));
+
+		expect(await lent.said("why none")).toBe("why none");
+	});
+
+	it("asks no command where the home folder can't be had, and blames no program", async () => {
+		const { asked, mint } = minting("abc");
+		const lent = lending(holding(RULES), mint, "read", () => false);
+
+		const sent = await lent.tokenFor("https://pages.example/a");
+
+		expect(sent).toBeUndefined();
+		expect(asked).toEqual([]);
+		expect(await lent.said("the page")).toBe(
+			"the page\n\nNote: pages.example is read with a token this machine hands out, and `mint` could not be asked for one: this account's home folder, where it is run, can't be had. So the page was asked for without one. A sign-in page or a refusal below may be for want of it.",
+		);
+	});
+});
+
+describe("the token a browser is lent", () => {
+	const OPEN = {
+		tokens: [
+			{ host: "open.example", browser: true, command: ["mint", "open"] },
+			...RULES.tokens,
+		],
+	};
+
+	it("is the command's of a rule that says a browser may be lent it", async () => {
+		const { asked, mint } = minting("abc");
+		const lent = browserLending(holding(OPEN), mint);
+
+		const sent = await lent.tokenFor("https://open.example/a");
+
+		expect(sent).toEqual({ token: "abc" });
+		expect(asked).toEqual([["mint", "open"]]);
+		expect(await lent.said("the page")).toBe(
+			"the page\n\nNote: open.example was sent a token this machine hands out.",
+		);
+	});
+
+	it("is none, with no command asked, where the host's rule lends to page reads alone", async () => {
+		const { asked, mint } = minting("abc");
+		const lent = browserLending(holding(OPEN), mint);
+
+		const sent = await lent.tokenFor("https://pages.example/a");
+
+		expect(sent).toBeUndefined();
+		expect(asked).toEqual([]);
+		expect(await lent.said("the page")).toBe(
+			"the page\n\nNote: pages.example's token is lent to page reads alone on this machine, since its rule does not say `browser`, so the browser was sent there without one. A sign-in page or a refusal below may be for want of it.",
+		);
+	});
+
+	it("says nothing of a host no rule names", async () => {
+		const lent = browserLending(holding(OPEN), minting("abc").mint);
+
+		await lent.tokenFor("https://elsewhere.example/");
+
+		expect(await lent.said("the page")).toBe("the page");
 	});
 });
 
@@ -133,14 +232,14 @@ describe("the rules a machine's config holds", () => {
 		});
 	});
 
-	it("are none, with nothing said, where the config won't load", async () => {
-		const read = await tokenRules(async () => ({
-			ok: false,
-			path: "/config.json",
-			error: "no such file",
-		}));
+	it("are none, with each read told and no window, where the config can't be read", async () => {
+		const read = await tokenRules(unreadable);
 
-		expect(read).toEqual({ rules: [] });
+		expect(read).toEqual({
+			rules: [],
+			unread:
+				"Web read: Could not parse package config at /config.json: it isn't JSON; no page is sent a token.",
+		});
 	});
 
 	it("are the section's, with nothing said, where it is taken", async () => {

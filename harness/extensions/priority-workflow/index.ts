@@ -63,15 +63,16 @@ import {
 	queueFolder,
 } from "../../lib/internal/priority/folder.ts";
 import { gateLineIn } from "../../lib/internal/priority/gate-line.ts";
+import { homeSearchWords } from "../../lib/internal/priority/heavy-walks.ts";
 import { jobsProcs, placeChildren } from "../../lib/internal/priority/place.ts";
 import { skippedHooksRefusal } from "../../lib/internal/priority/pushes.ts";
 import {
 	CLASS_OF,
 	type Job,
 	kindOf,
-	mayBeTimed,
 	type Rules,
 	runsChangedChecks,
+	type Told,
 } from "../../lib/internal/priority/queue.ts";
 import { claimReading } from "../../lib/internal/priority/reading-claim.ts";
 import {
@@ -100,8 +101,9 @@ import {
 	takesKnown,
 	takesNow,
 } from "../../lib/internal/priority/send.ts";
-import { ownMachineOf } from "../../lib/internal/priority/told-own-machine.ts";
+import { sharedGit } from "../../lib/internal/priority/told.ts";
 import {
+	heavyOf,
 	type ToldWorkplace,
 	toldWorkplace,
 } from "../../lib/internal/priority/told-workplace.ts";
@@ -116,7 +118,6 @@ import {
 	uplinkSentIn,
 } from "../../lib/internal/priority/uplink.ts";
 import { waitedResults } from "../../lib/internal/priority/waited-results.ts";
-import { homeSearchWords } from "../../lib/internal/priority/world-walk.ts";
 import {
 	buildsShouldYield,
 	keepYield,
@@ -130,15 +131,23 @@ import { meansPresence } from "../../lib/ui/terminal-reports.ts";
 import { refuseWorkOnOwnMachine } from "./own-machine.ts";
 
 /**
- * Refuse a push of World that skips dev's pre-push hooks, on any
- * platform, since the queue's own push hooks already spare a push that
- * holds no LFS file its scan.
+ * Refuse a push from a heavy checkout that skips its pre-push hooks,
+ * on any platform, since the queue's own push hooks already spare a
+ * push that holds no LFS file its scan. `place` is what this
+ * machine's config tells, which says where its heavy checkouts are.
  */
-export function refuseSkippedPushHooks(pi: Pick<ExtensionAPI, "on">): void {
+export function refuseSkippedPushHooks(
+	pi: Pick<ExtensionAPI, "on">,
+	place: ToldWorkplace,
+): void {
 	declareGuards(GUARDS.worldPushHooks);
 	pi.on("tool_call", async (event, ctx) => {
 		if (!isToolCallEventType("bash", event)) return;
+		// Asked of every command: a push can be spelt through a quote,
+		// which only the reading below sees through.
+		const { heavyCheckouts } = await place(ctx);
 		const reason = skippedHooksRefusal(event.input.command, {
+			...(heavyCheckouts === undefined ? {} : { heavyCheckouts }),
 			cwd: ctx.cwd,
 			home: homedir(),
 		});
@@ -206,12 +215,12 @@ function ownCgroup(): string | undefined {
 }
 
 export default function priorityWorkflow(pi: ExtensionAPI) {
-	refuseSkippedPushHooks(pi);
-	refuseHomeSearches(pi);
 	// One reader of where this machine works for all that ask, so a
 	// config that can't be read is said once between them.
 	const told = toldWorkplace();
-	refuseWorkOnOwnMachine(pi, { own: ownMachineOf(told) });
+	refuseSkippedPushHooks(pi, told);
+	refuseHomeSearches(pi);
+	refuseWorkOnOwnMachine(pi, { place: told });
 	if (process.platform === "darwin") {
 		// A Mac takes turns too, with its own room reading and no cgroups:
 		// a session there already runs at Utility QoS from its launchd job,
@@ -514,8 +523,9 @@ function placeWork(pi: ExtensionAPI, own: string | undefined) {
 /**
  * Keeps the machine's queue from this session, and holds the session's
  * heavy work to its turns, once a queue folder can be named. `told`
- * reads where this machine works: the projects whose runs are timed,
- * which the package holds no name of.
+ * reads where this machine works: the projects whose runs are timed
+ * and the heavy builders and checkouts, which the package holds no
+ * name of.
  */
 export function keepQueue(
 	pi: ExtensionAPI,
@@ -523,14 +533,22 @@ export function keepQueue(
 	told: ToldWorkplace,
 ) {
 	const { cgroupFor } = machine;
-	// The timed projects as the config last told this session. It is
-	// read as the session starts and again before each shell call that
-	// may be a timed run or a stamp, so one set or mended since counts
-	// for that call. A command another tool runs is read by the list as
-	// it then stands.
-	let timed: readonly string[] = [];
-	const timedNow = async (ctx: AsideContext) => {
-		timed = (await told(ctx)).timedProjects ?? [];
+	// The place as the config last told this session: its timed
+	// projects and its heavy builders and checkouts. It is read as the
+	// session starts and again before each shell call, so one set or
+	// mended since counts for that call. A command another tool runs is
+	// read by the lists as they then stand.
+	// Until the first read lands, the heavy work is as the queue knew it
+	// before a config told any, so a command queued in between is given
+	// its turn.
+	let heard: Told = heavyOf({});
+	const hearNow = async (ctx: AsideContext) => {
+		const { timedProjects, heavyBuilders, heavyCheckouts } = await told(ctx);
+		heard = {
+			...(timedProjects === undefined ? {} : { timedProjects }),
+			...(heavyBuilders === undefined ? {} : { heavyBuilders }),
+			...(heavyCheckouts === undefined ? {} : { heavyCheckouts }),
+		};
 	};
 	// A Mac names its folder through getconf, which can fail under load,
 	// so a session that found none looks again on each tick, rather than
@@ -546,7 +564,7 @@ export function keepQueue(
 			machine.rules,
 			join(stateDir("priority-workflow"), "outcomes.jsonl"),
 			undefined,
-			undefined,
+			() => sharedGit({ ...heard, home: homedir() }),
 			recordCopy(),
 		);
 		return folder;
@@ -634,10 +652,8 @@ export function keepQueue(
 			room: recent,
 			cgroupFor,
 			sendsWholeRun: (command, cwd) =>
-				sendsWholeRun(command, cwd, takesKnown(), undefined, undefined, {
-					timedProjects: timed,
-				}),
-			timedProjects: () => timed,
+				sendsWholeRun(command, cwd, takesKnown(), undefined, undefined, heard),
+			told: () => heard,
 		});
 	};
 
@@ -659,7 +675,7 @@ export function keepQueue(
 		// one on a later tick then holds the words, and a config that
 		// can't be read is said as the session starts.
 		found();
-		await timedNow(ctx);
+		await hearNow(ctx);
 	});
 
 	pi.on("session_shutdown", async () => stop());
@@ -675,9 +691,8 @@ export function keepQueue(
 		if (!found()) return;
 		const { command } = event.input;
 		if (runsChangedChecks(command)) await takesNow();
-		const here = { cwd: ctx.cwd, home: homedir() };
-		if (mayBeTimed(command)) await timedNow(ctx);
-		const where = { ...here, timedProjects: timed };
+		await hearNow(ctx);
+		const where = { ...heard, cwd: ctx.cwd, home: homedir() };
 		if (kindOf(command, where) !== undefined)
 			await readNow().catch(() => undefined);
 	});

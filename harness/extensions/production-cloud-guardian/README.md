@@ -5,6 +5,10 @@ sign-in, which may be able to change or delete production
 projects. This guardian makes the changes that can't be taken
 back ask first, and records the rest without stopping the work.
 
+A head that loosens this guard keeps the five terms in
+[the note beside its source](../../lib/core/internal/guardian/README.md)
+before it goes to its merge gate.
+
 ## What It Does
 
 - **Asks:** a shell command that reaches a production project and
@@ -97,7 +101,10 @@ back ask first, and records the rest without stopping the work.
 - **Reads the script a command runs:** `bash deploy.sh`,
   `sh -eu FILE`, `source FILE`, `. FILE` and a file run by its
   path, `./deploy.sh`, past `sudo`, `env`, `timeout` and the
-  like, and after `then`, `do`, `else`, `!` or `{`, are judged
+  like, past a program that runs its words, `xargs`, `watch`,
+  `flock FILE`, `systemd-run`, `find -exec` and their like, and
+  after `then`, `do`, `else`, `!`, `{`, `coproc` or bash's own
+  `time` before any of those, are judged
   with the file's text read as shell, and the scripts that file
   runs, four deep and sixteen in all, the command's own first. A
   relative path after a plain `cd DIR` is read under `DIR`, and
@@ -913,7 +920,8 @@ gets past. It also misses:
   a command may stand in; a script
   found by its bare name on `PATH`, or run through `uv run`,
   `npx` and the like; one fed on standard input, `bash < FILE`,
-  or to a runner, `xargs bash FILE`; one on another machine,
+  or named by what a runner reads or fills in, `ls | xargs
+  bash` and `find -exec bash {} \;`; one on another machine,
   `ssh host bash FILE`; a file over 256 KB; a script first met
   past four deep or sixteen files, or the thousand and
   twenty-fifth path

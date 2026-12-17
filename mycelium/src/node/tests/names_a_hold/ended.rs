@@ -6,6 +6,7 @@
 use std::os::unix::process::ExitStatusExt;
 use std::process::ExitStatus;
 
+use super::super::comes_back::goes;
 use super::*;
 use crate::hold::outcome;
 
@@ -16,6 +17,10 @@ const TORN: &str = "b70a2c55";
 /// A hold skiff's book began on skiff that ends after its node
 /// first judged its sessions.
 const LATER: &str = "91f0e6a4";
+
+/// A hold skiff's book began on skiff whose holder still runs as
+/// its node starts again.
+const STILL: &str = "c2d85b19";
 
 /// The outcome a holder keeps of the hold `held`, whose program
 /// left with `code` four seconds after the hold began.
@@ -212,5 +217,45 @@ async fn a_node_started_again_says_at_its_first_judgement_the_holds_that_ended_u
         ended_in(&book, LATER),
         None,
         "the node looked once: a hold that ends from then on is told by its holder"
+    );
+}
+
+// Only the node that began a hold is handed its holder's end, and
+// a holder outlives its node. So a hold that still ran as a node
+// started again, and ended later, was told by nobody: the node
+// started again says its end at its first judgement after that
+// holder is gone, by what the holder kept.
+#[tokio::test]
+async fn a_node_started_again_says_the_end_of_a_hold_that_still_ran_once_its_holder_is_gone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = dir.path().join("starts.jsonl");
+    let held = dir.path().join("held");
+    let processes = || Processes::Folder("/nowhere/proc".into());
+    let before = holding_skiff(dir.path(), Memory::default(), None, processes());
+    began(&before, the_persons(), ("skiff", STILL));
+    drop(before);
+    holds(dir.path(), STILL, &json!({}));
+    let mut again = holding_skiff(dir.path(), Memory::default(), None, processes());
+    again.held.clone_from(&held);
+
+    again.read_sessions();
+
+    assert_eq!(
+        ended_in(&book, STILL),
+        None,
+        "a hold whose holder still runs says no end"
+    );
+
+    // As a holder does: how its program ended is kept, then its
+    // record goes.
+    outcome::write(&held, &left_with(STILL, 1)).expect("how its program ended is kept");
+    goes(dir.path(), STILL);
+    again.read_sessions();
+
+    assert_eq!(
+        ended_in(&book, STILL),
+        Some(json!({"machine": "skiff", "held": STILL, "after_ms": 4000, "exit": 1})),
+        "the hold that ended after the node's first judgement says how, by what its \
+         holder kept, once its holder is gone"
     );
 }

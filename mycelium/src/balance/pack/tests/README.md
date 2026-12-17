@@ -19,10 +19,19 @@ aside, reads back with no pack; and that runs which asked much and
 use little fill their machine by what they use, one core at the
 least.
 
+`in_hand.rs` holds the heavy runs the emptiest machine says it has
+in hand: its room's count, running and waiting summed, and none
+said as none.
+
 `machines.rs` holds the machines the cases weigh: one that costs
 money and takes work, which shows as many cores busy as its runs
 said since such a machine is weighed by what it measures, the same
 busy on fewer, of another size, and under pressure.
+
+`out_of_reach.rs` holds which machines a reading counts while one
+is out of reach: by the last it said for a look, and no longer than
+facts may be placed by; never one stopped or said to have left; one
+that refuses named so still; and what it holds unplaced summed.
 
 `runs.rs` holds the machines that take runs and no session: each is
 weighed and leads those that could go when idle, one holding
@@ -40,3 +49,10 @@ those that could go together are fewer by what is held; a watch
 spares one fewer through the ten readings after a long wait, and
 while a machine that said what it held says it no more; and the
 sentence and an hour's line say them.
+
+`unplaced/whose_word.rs` holds whose words made what is held
+unplaced and what a word on no list may ask: a reading names each
+ready machine
+that said it, one that says nothing else of itself among them;
+cores held on no list ask for one more and raise the number by
+none; and the sentence says what the lists are short of.

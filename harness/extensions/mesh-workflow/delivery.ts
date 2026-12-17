@@ -48,6 +48,15 @@ export const UNVOUCHED = "mesh-unvouched";
 export const HELD_ELSEWHERE = "mesh-held-elsewhere";
 
 /**
+ * The customType of the log entry for a steer that claims the person
+ * and isn't read on this machine's node's vouch: one no node vouched
+ * for, whose words came under the harness's header, once a file; and,
+ * once a session, that no node here knows the word, so steers are
+ * read by the name their file claims (peer/steer-vouched.ts).
+ */
+export const STEER_UNVOUCHED = "mesh-steer-unvouched";
+
+/**
  * The customType of the log entry for what a start's catch-up couldn't
  * take or route, and why: held, the marker stays behind it, so the next
  * start has it. Written whatever the screen, since a session with none
@@ -96,14 +105,15 @@ const TOLD_HERE =
  * session's own presence (look-want.ts), with its choices, and the
  * pick comes back as a message. So where its run carries on or they
  * are away it points a look, and where it has nothing to open the
- * look opens the session's own window. Looks fold on what they open
+ * look opens the session's own window, which show_person takes only
+ * with choices (tools/look-only-window.ts). Looks fold on what they open
  * (lib/mesh/looks/looks.ts), so two that open that window are one,
  * the later in the earlier's place: the note says so, since an ask
  * replaced unsaid is an ask lost. Until 10 December it asked whoever
  * was above it, and one cell carried every room's asks.
  */
 const TOLD_FROM_A_ROOM =
-	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
+	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person (load it with tool_search) and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target, which is taken only with choices; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
 
 /**
  * Whose it is to tell the person what a message holds for them in its
@@ -201,9 +211,9 @@ export function advisory(
 	const steward = person !== undefined && "steward" in person;
 	const self = person !== undefined && "stewards" in person;
 	const otherwise = self
-		? "otherwise in your next reply, since your quest is the person's steward"
+		? "otherwise in your next reply, since your hypha is the person's steward"
 		: !steward && above === undefined
-			? "otherwise in your next reply, since no orchestrator is above your quest"
+			? "otherwise in your next reply, since no orchestrator is above your hypha"
 			: onARoom
 				? TOLD_FROM_A_ROOM
 				: TOLD_HERE;
@@ -220,7 +230,7 @@ export function advisory(
 		passer === undefined
 			? "the person, said to you"
 			: `the person, said to you or passed on by ${passer}`;
-	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
+	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
 }
 
 /**

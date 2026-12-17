@@ -7,6 +7,7 @@
 
 import {
 	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
@@ -17,6 +18,7 @@ import { join } from "node:path";
 import { createEventBus, type EventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	keepsNone,
 	mayPark,
 	noteNeverParks,
 	OWES_PARK,
@@ -47,13 +49,15 @@ import { quietFor, until } from "../../support/until.ts";
 
 const SESSION = "01a1af3c-26bc-7b80-990f-37848859ff67";
 /**
- * A room whose launcher keeps a seat's conversation across a start.
- * It says nothing of where a wake begins, and the seat's folder is not
- * there, either of which holds the idle clock and neither its person.
+ * A room whose launcher keeps a seat's conversation across a start
+ * and begins a wake where the conversation was made. The seat's folder
+ * is not there, which holds the idle clock and not its person. A room
+ * that says nothing of where a wake begins is worker-asked.test.ts's.
  */
 const ROOM = {
 	MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock",
 	PI_ROOM_KEEPS_SESSIONS: "1",
+	PI_ROOM_BEGINS_WHERE_HELD: "1",
 };
 /** What its node answers stands once the hold is named and marked. */
 const STANDS = "its hold here is marked parked and named";
@@ -115,9 +119,13 @@ const keepOwn: typeof keepOwnHold = async ({ command, cwd }) => {
 const watching = (
 	env: NodeJS.ProcessEnv = ROOM,
 	args: readonly string[] = [],
+	// Where its machine's launcher lays what it says: nothing, unless a
+	// case lays it, and never the path of the machine this runs on.
+	saysAt: string = join(folder, "launcher-says"),
 ) =>
 	watch(session(), events, {
 		env,
+		saysAt,
 		args,
 		switchPath: parkSwitch(folder),
 		folder,
@@ -629,12 +637,52 @@ describe("a room's seat parking as its person asks", () => {
 	it("refuses on a room that keeps no conversation across a start, which a wake would open empty", () => {
 		watching({ MYCELIUM_WORKER_SOCKET: ROOM.MYCELIUM_WORKER_SOCKET });
 
-		expect(ask().why).toBe(ROOM_KEEPS_NONE);
+		expect(ask().why).toBe(
+			"this machine's launcher did not say, as this session began, that it keeps a conversation across a start, so a wake would open an empty one",
+		);
 		expect(ask(true)).toEqual({
 			session: SESSION,
 			check: true,
 			why: ROOM_KEEPS_NONE,
 		});
+		expect(kept).toEqual([]);
+	});
+
+	it("parks once the file its machine lays says it keeps one, though its environment says nothing", async () => {
+		const saysAt = join(folder, "says");
+		watching(
+			{ MYCELIUM_WORKER_SOCKET: ROOM.MYCELIUM_WORKER_SOCKET },
+			[],
+			saysAt,
+		);
+		expect(ask(true).why, "with no file laid").toBe(ROOM_KEEPS_NONE);
+
+		// A person's Park is held too to where its wake begins, so the
+		// file says that word beside the one that it keeps a conversation.
+		writeFileSync(saysAt, "keeps-sessions\nbegins-where-held\n");
+
+		expect(ask()).toEqual({ session: SESSION, parked: true });
+		await until("it to exit as parked", () => exits.length > 0);
+	});
+
+	it("refuses where that file says nothing, though its environment says it keeps one", () => {
+		const saysAt = join(folder, "says");
+		writeFileSync(saysAt, "begins-where-held\n");
+		watching(ROOM, [], saysAt);
+
+		expect(ask().why).toBe(
+			"this machine's launcher does not say, in the file it lays, that it keeps a conversation across a start, so a wake would open an empty one",
+		);
+		expect(kept).toEqual([]);
+	});
+
+	it("refuses where what is laid there can't be read, which says nothing", () => {
+		const saysAt = join(folder, "says");
+		mkdirSync(saysAt);
+		watching(ROOM, [], saysAt);
+
+		expect(ask().why).toBe(keepsNone("nowhere"));
+		expect(ask().why).toContain("can't be read");
 		expect(kept).toEqual([]);
 	});
 

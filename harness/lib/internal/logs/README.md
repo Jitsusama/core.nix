@@ -32,4 +32,5 @@ distiller and the session's own search.
   found by reading the log back from its end.
 - **`record-lean.ts`**: the little of an entry a history page
   shows, as a list of what is kept, which a record says in the
-  entry's place where asked to.
+  entry's place where asked to. An entry it left nothing out of
+  says so (`leanWhole`), for whoever opens one in place.

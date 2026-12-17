@@ -6,7 +6,10 @@
 //! and each sprout whose line is read names a machine no link
 //! reaches, so none starts. And what the book of starts keeps of a
 //! surface: the word beside who asked, of a sprout begun here whose
-//! surface was proved, and of no other.
+//! surface was proved, and of no other. And the one word a sprout's
+//! asker is proved of by less: `command`, the person's own command's,
+//! kept of any process of the person's that is still the one that
+//! connected.
 
 use std::os::unix::fs::symlink;
 
@@ -111,8 +114,8 @@ async fn said_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> V
     crate::lines::said_holding("surface")
 }
 
-// Most sprouts name no surface: a session's, the command's, a
-// surface of a build from before the word. The log says nothing of
+// Most sprouts name no surface: a session's, one the command says
+// a cell asks, a surface of a build from before the word. The log says nothing of
 // a surface for one, though everything would prove its asker.
 #[tokio::test]
 async fn a_sprout_that_names_no_surface_says_nothing_of_one() {
@@ -555,5 +558,155 @@ async fn a_sprout_whose_surface_is_proved_keeps_the_word_on_its_starts_line() {
         hashed,
         Some(64),
         "wanted the hash of its seed beside it: {asked}"
+    );
+}
+
+/// The unit a terminal's shell runs in, which skiff declares nothing
+/// of.
+const TERMINAL: &str = "app.slice/app-kitty-2830.scope";
+
+/// The one line the log says of the word `command` proved.
+const COMMANDED: &str = "a sprout is asked by the surface command: its asker is a process of \
+                         the person's own, which is all the word says of it";
+
+/// Has the stand-in kernel under `dir` tell that [`ASKER`] is the
+/// command typed at a terminal: in [`TERMINAL`], running a program
+/// skiff declares nothing of.
+fn typed_at_a_terminal(dir: &Path) {
+    grouped(
+        dir,
+        &format!("/user.slice/user-1000.slice/user@1000.service/{TERMINAL}"),
+    );
+    running(dir, "mycelium-in-the-store");
+}
+
+// `mycelium sprout` typed at a terminal says the one word `command`.
+// Whatever program of the person's says it to the node's own socket
+// is a command of theirs, so the node proves it of the person's own
+// process alone, in whatever unit that runs and whatever program it
+// is, and says so in one line.
+#[tokio::test]
+async fn the_word_command_is_said_proved_of_the_persons_own_process_in_any_unit() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    typed_at_a_terminal(&dir);
+    let said = said_of(&skiff, &dir, Some("command")).await;
+    assert_eq!(
+        said,
+        [COMMANDED],
+        "wanted the one line of the command's word proved"
+    );
+}
+
+// One rule on every machine: the word is proved the same where the
+// machine declares nothing as proving its surfaces.
+#[tokio::test]
+async fn the_word_command_is_proved_on_a_machine_that_declares_nothing_as_proving_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    typed_at_a_terminal(&dir);
+    declaring(&dir, None);
+    assert_eq!(
+        said_of(&skiff, &dir, Some("command")).await,
+        [COMMANDED],
+        "wanted the word proved on a machine that declares nothing"
+    );
+}
+
+// And where the kernel names no unit of a process, as on a Mac,
+// whose node proves no other surface.
+#[tokio::test]
+async fn the_word_command_is_proved_where_the_kernel_names_no_unit_of_a_process() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    skiff.processes = Arc::new(Processes::Listed(dir.join("nowhere")));
+    assert_eq!(
+        said_of(&skiff, &dir, Some("command")).await,
+        [COMMANDED],
+        "wanted the word proved where the kernel names no unit"
+    );
+}
+
+// The process that connected is the one proved. One that began at
+// another time took a dead asker's number, and its word is dropped
+// for that, not for the unit it runs in, which this word asks
+// nothing of.
+#[tokio::test]
+async fn the_word_command_is_dropped_of_a_process_that_took_the_askers_number() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    typed_at_a_terminal(&dir);
+    skiff.client_started = Some(BEGAN - 1);
+    let said = said_of(&skiff, &dir, Some("command")).await;
+    assert_eq!(
+        said,
+        [format!(
+            "a sprout says the surface command asks it, and the word is dropped: the process \
+             that asked can't be told from one that took its number since{GOES_ON}"
+        )],
+        "wanted a process that began at another time left unproved, saying so"
+    );
+}
+
+// A session may run the command too, and its process is an agent's
+// by the node's own marks: the word says the person asked, so it is
+// dropped of it, as any surface's is.
+#[tokio::test]
+async fn the_word_command_said_by_an_agents_process_is_dropped_as_an_agents() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Agent(crate::declared::Kind::Fence));
+    typed_at_a_terminal(&dir);
+    let said = said_of(&skiff, &dir, Some("command")).await;
+    assert_eq!(
+        said,
+        [format!(
+            "a sprout says the surface command asks it, and the word is dropped: its asker is \
+             an agent's process{GOES_ON}"
+        )],
+        "wanted a session's word of the command dropped as an agent's"
+    );
+}
+
+// A connection the kernel names no process at has no asker the word
+// could be proved of.
+#[tokio::test]
+async fn the_word_command_is_dropped_where_nothing_names_the_process_that_asks() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_proving(&dir, By::Person);
+    skiff.client = None;
+    let said = said_of(&skiff, &dir, Some("command")).await;
+    assert_eq!(
+        said,
+        [format!(
+            "a sprout says the surface command asks it, and the word is dropped: nothing \
+             names the process that asks it{GOES_ON}"
+        )],
+        "wanted it said that nothing names its asker"
+    );
+}
+
+// The session the command's sprout begins asks its node who asked
+// its start, and is answered from the book: the word is kept on the
+// start's line beside who asked, as a launcher's is.
+#[tokio::test]
+async fn a_sprout_the_command_asks_keeps_the_word_on_its_starts_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    typed_at_a_terminal(&dir);
+    let kept = kept_of(&skiff, &dir, Some("command")).await;
+    let [asked] = &kept[..] else {
+        panic!("wanted one line keeping who asked: {kept:?}");
+    };
+    assert_eq!(
+        (asked.get("surface"), asked.get("by")),
+        (Some(&json!("command")), Some(&json!("person"))),
+        "wanted the command's word kept beside who asked: {asked}"
     );
 }

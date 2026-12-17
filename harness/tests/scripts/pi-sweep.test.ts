@@ -246,6 +246,52 @@ it(
 	CASE_MS,
 );
 
+// Run wherever the processes can be seen or not, since it won't sweep
+// anywhere: its git won't run. Not as root, which says no pain, since
+// root's files in the count are ones the sessions couldn't use.
+everywhere.skipIf(process.getuid?.() === 0)(
+	"says its own pain when it won't sweep, with no program on its PATH",
+	async () => {
+		// Thinner than a system unit starts it: no XDG folder named, no
+		// realm, nothing of a session's, and a PATH that holds nothing, so
+		// a mark that came to need node, a script or a shell found by PATH
+		// would say none.
+		const home = mkdtempSync(join(tmpdir(), "pi-sweep-"));
+		made.push(home);
+		mkdirSync(join(home, "bin"));
+		const thin = { PATH: join(home, "bin"), HOME: home };
+		const pi = join(home, ".local", "state", "pi", "agentic-harness.pi");
+
+		const ran = await run(
+			process.execPath,
+			["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT],
+			{ env: thin, timeout: 20_000 },
+		).catch((error: { code?: unknown }) => error);
+
+		expect(ran, "how the run ended").toMatchObject({ code: 1 });
+		expect(
+			logLines(join(pi, "work")).map((line) => String(line.failed)),
+			"its log, one line saying why it didn't sweep",
+		).toEqual([expect.stringContaining("git won't run")]);
+		const pains = join(pi, "own-pain", "pains.jsonl");
+		expect(
+			(existsSync(pains) ? readFileSync(pains, "utf8") : "")
+				.split("\n")
+				.filter((line) => line !== "")
+				.map((line) => JSON.parse(line) as Record<string, unknown>),
+			"the machine's count of its own pains",
+		).toEqual([
+			expect.objectContaining({
+				kind: "failed",
+				tool: "program:tree-sweep",
+				words: "A sweep failed before its end",
+				session: "program",
+			}),
+		]);
+	},
+	CASE_MS,
+);
+
 it("waits its turn behind another sweep rather than standing down", async () => {
 	const { home, work } = freshHome();
 	// A lock it can't take or read, as one another sweep is making, let
@@ -387,7 +433,7 @@ it(
 );
 
 it(
-	"counts quests' scratch folders by the quests it read, removing none",
+	"counts hyphae's scratch folders by the hyphae it read, removing none",
 	async () => {
 		const { home } = freshHome();
 		const quests = join(
@@ -431,16 +477,16 @@ it(
 
 		expect(code, "the code it exited with").toBe(0);
 		expect(journal).toContain(
-			`pi-sweep: quests' scratch folders under ${scratch}, counted and not weighed: 2 of 2; ` +
-				"of a quest concluded or retired 1 (0 top a week quiet, 1 a checkout within three folders); " +
-				"of a quest under way 0 (0 top a week quiet, 0 a checkout within three folders); " +
-				"of no quest read 1 (0 top a week quiet, 0 a checkout within three folders); " +
-				"quests not read whole 0 (0 top a week quiet, 0 a checkout within three folders); " +
-				"not a quest's folder 0; would not list 0; not reached in time 0",
+			`pi-sweep: hyphae's scratch folders under ${scratch}, counted and not weighed: 2 of 2; ` +
+				"of a hypha autolysed or regressed 1 (0 top a week quiet, 1 a checkout within three folders); " +
+				"of a hypha under way 0 (0 top a week quiet, 0 a checkout within three folders); " +
+				"of no hypha read 1 (0 top a week quiet, 0 a checkout within three folders); " +
+				"hyphae not read whole 0 (0 top a week quiet, 0 a checkout within three folders); " +
+				"not a hypha's folder 0; would not list 0; not reached in time 0",
 		);
 		expect(
 			existsSync(join(scratch, done, "clone", ".git")),
-			"the finished quest's scratch still stands",
+			"the finished hypha's scratch still stands",
 		).toBe(true);
 	},
 	CASE_MS,

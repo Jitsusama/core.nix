@@ -10,7 +10,8 @@
  * real runs through bubblewrap and landrun, where this machine has both:
  * sockets served in a runtime folder of the test's own, a named and an
  * abstract one, are reached outside and refused inside, a home's secrets
- * can't be read, and only the folder can be written.
+ * can't be read, and only the folder can be written. Last, the user
+ * manager's own program through the agent fence, where one answers.
  *
  * Long because each part drives the one run through the same laid fence
  * and the helpers below it, which split files would each carry again.
@@ -39,9 +40,10 @@ function foldsCase(): boolean {
 	}
 }
 
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { loginRuntimeFolder } from "../../../../lib/internal/fence/compile-cache-place.ts";
 import { ARGS_FD } from "../../../../lib/internal/fence/fence-command.ts";
 import {
 	FENCE_RUN_HELP,
@@ -364,13 +366,17 @@ describe("refusing to run where the fence can't hold", () => {
 	// keeps read-only deeper in the home's state it keeps too, by a
 	// path's rule where Linux has a mount: the path itself from writes,
 	// and each folder above it from being moved with it.
-	it("keeps what programs outside every fence act on in the home's state from writes on a Mac too, and the folders above from being moved", () => {
+	it("keeps what programs outside every fence act on in the home's state and data from writes on a Mac too, and the folders above from being moved", () => {
 		const state = join(home, ".local/state");
+		// The quest backup's hourly run asks git of a repository in the
+		// home's data, on a Mac as on Linux.
+		const share = join(home, ".local/share");
 		const kept = [
 			"pain-points",
 			"sense-reader",
 			"cadence/core.git",
 			"to-do",
+			"../share/quest-backup",
 		].map((entry) => join(state, entry));
 		for (const path of kept) mkdirSync(path, { recursive: true });
 		const made = fenceRunText(asking(join(base, "plain")), {
@@ -388,7 +394,7 @@ describe("refusing to run where the fence can't hold", () => {
 				`(deny file-write* (subpath "${path}"))`,
 			);
 		}
-		for (const above of [state, join(state, "cadence")]) {
+		for (const above of [state, join(state, "cadence"), share]) {
 			expect(lines, `${above} can't be moved away`).toContain(
 				`(deny file-write-unlink (literal "${above}"))`,
 			);
@@ -477,6 +483,11 @@ describe("refusing to run where the fence can't hold", () => {
 			["linux", "darwin"],
 		],
 		["the to-do daemon's folder", ".local/state/to-do", ["linux", "darwin"]],
+		[
+			"the folder of the quest backup's repository",
+			".local/share/quest-backup",
+			["linux", "darwin"],
+		],
 	] as const) {
 		for (const platform of platforms) {
 			it(`refuses a folder inside ${what}, on ${platform}`, () => {
@@ -929,18 +940,20 @@ interface Ran {
 
 /**
  * Runs `program` in `cwd` without blocking, since the sockets it
- * connects to are served by this same process.
+ * connects to are served by this same process; with this process's
+ * variables unless `env` names its own.
  */
 function ran(
 	program: string,
 	args: readonly string[],
 	cwd: string,
+	env: NodeJS.ProcessEnv = process.env,
 ): Promise<Ran> {
 	return new Promise((settle) => {
 		execFile(
 			program,
 			[...args],
-			{ cwd, timeout: 30_000, encoding: "utf8" },
+			{ cwd, env, timeout: 30_000, encoding: "utf8" },
 			(error, stdout, stderr) => {
 				const code =
 					error && typeof error.code === "number"
@@ -1091,5 +1104,95 @@ describe.skipIf(curl === undefined || !fenceLaid())(
 		it("passes the command's own status back", async () => {
 			expect((await fencedRun(["bash", "-c", "exit 3"])).status).toBe(3);
 		});
+	},
+);
+
+/** Whether `program` is on this machine's `PATH`. */
+function onPath(program: string): boolean {
+	return spawnSync("bash", ["-c", `command -v ${program}`]).status === 0;
+}
+
+/**
+ * The account's user manager starts a unit as the person, outside every
+ * fence, for whatever reaches its bus or its private socket. This runs
+ * the manager's own program through the agent fence as pi-fence lays it
+ * on this machine, in the account's own home and against its login's
+ * runtime folder, never the run's own, wherever a manager starts a unit
+ * for this account outside the fence: a fence that let it through would
+ * start `true` as a unit, and nothing worse. With `--wait` the program
+ * goes by the session bus, and without it by the manager's private
+ * socket first, so both doors are tried. Two machines refused it each
+ * way on 16 December, by the emptied runtime folder or, where that
+ * folder stays in sight, by Landlock.
+ */
+describe.skipIf(!onPath("systemd-run") || !fenceLaid())(
+	"starting a unit of the user manager's through pi-fence's agent fence",
+	() => {
+		const login = loginRuntimeFolder();
+		const bus = join(login ?? "/", "bus");
+		const byPrivate = ["systemd-run", "--user", "--collect", "true"];
+		const byBus = [...byPrivate.slice(0, -1), "--wait", "true"];
+		const address = `DBUS_SESSION_BUS_ADDRESS=unix:path=${bus}`;
+		const { XDG_RUNTIME_DIR: _, ...unnamed } = process.env;
+		const named = { ...unnamed, XDG_RUNTIME_DIR: login };
+		const inSight = ["env", `XDG_RUNTIME_DIR=${login}`, address];
+		let folder: string;
+
+		/**
+		 * Runs `words` through the agent fence, under a pi with `env`, or
+		 * nothing where pi-fence refuses to lay one on this machine's home.
+		 */
+		const fencedRun = (words: readonly string[], env: NodeJS.ProcessEnv) => {
+			const made = fenceRunText(
+				{ kind: "fence", folder, words },
+				{ env, home: homedir() },
+			);
+			return "refused" in made
+				? undefined
+				: ran("bash", ["-c", made.text], made.folder, env);
+		};
+
+		beforeAll(() => {
+			folder = mkdtempSync(join(tmpdir(), "fu-"));
+		});
+
+		afterAll(() => {
+			rmSync(folder, { recursive: true, force: true });
+		});
+
+		it("starts none, by the bus or the private socket: as it is, with the bus's address set back, or with the runtime folder in sight", async (context) => {
+			// Only where the manager starts one for this account outside the
+			// fence, so a refusal inside is the fence's and not one met
+			// anyway, as in a build's sandbox or a test run already fenced.
+			const outside = await ran(byBus[0] ?? "", byBus.slice(1), folder, named);
+			if (login === undefined || outside.status !== 0) context.skip();
+			const runs: [string, readonly string[], NodeJS.ProcessEnv][] = [
+				["as it is, by the bus", byBus, named],
+				["as it is, by the private socket", byPrivate, named],
+				["the address set back", ["env", address, ...byBus], named],
+				["in sight, by the bus", [...inSight, ...byBus], unnamed],
+				[
+					"in sight, by the private socket",
+					[...inSight, ...byPrivate],
+					unnamed,
+				],
+			];
+			for (const env of [named, unnamed]) {
+				// The fence runs the program itself there, so what follows is
+				// the manager kept out, not a fence or a program that never
+				// started; a machine whose home pi-fence refuses shows nothing.
+				const control = await fencedRun(["systemd-run", "--version"], env);
+				if (control === undefined) context.skip();
+				expect(control?.status, control?.stderr).toBe(0);
+			}
+			for (const [how, words, env] of runs) {
+				const tried = await fencedRun(words, env);
+				const said = `${tried?.stdout}${tried?.stderr}`;
+				expect(said, `${how}: a fenced command started a unit`).not.toContain(
+					"Running as unit",
+				);
+				expect(tried?.status, `${how}: ${said}`).toBeGreaterThan(0);
+			}
+		}, 180_000);
 	},
 );

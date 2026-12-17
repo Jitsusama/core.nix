@@ -31,6 +31,7 @@ import {
 	inSharedSlice,
 	SLICE_GIVEN_UP,
 } from "../../../../lib/internal/priority/shared-slice.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 import {
 	queuedCommand,
 	queueHeavyWork,
@@ -78,6 +79,7 @@ function queueing(room: Reading) {
 		session: "session-a",
 		room: () => room,
 		cgroupFor: () => join(root, "timed"),
+		told: () => BEFORE_TOLD,
 	});
 	return folder;
 }
@@ -150,6 +152,7 @@ function queueingAfterRuns(
 		session: "session-a",
 		room: () => ROOMY,
 		cgroupFor: () => undefined,
+		told: () => BEFORE_TOLD,
 		...more,
 	});
 }

@@ -11,12 +11,14 @@ use std::collections::BTreeSet;
 
 use super::*;
 use crate::stimuli::Table;
-use words::{arranged_at, beside, claimed, claimed_by, desks_words, grounded, unclaimed};
+use words::{SILENT, arranged_at, beside, claimed, claimed_by, desks_words, grounded, unclaimed};
 
 // Kept apart for this file's length, as `desked/README.md` tells each.
 mod afar;
 mod asked;
+mod listed;
 mod rested;
+mod starts;
 mod woken;
 mod words;
 
@@ -30,11 +32,7 @@ const OSPREY: &str = "QEST-20261118-OSPREY";
 /// intent and its words.
 type Line = (String, String, String, String);
 
-/// No line at all.
-const SILENT: [Line; 0] = [];
-
-/// A machine's node with its quests' folder and its receptors', kept
-/// while the folder is.
+/// A machine's node, kept while its quests' and receptors' folder is.
 struct Machine {
     dir: tempfile::TempDir,
     receptors: PathBuf,

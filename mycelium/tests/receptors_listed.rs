@@ -1,8 +1,9 @@
-//! `mycelium receptors` alone and `mycelium receptors list`, each run
-//! as its own process against a stand-in node: the rows `mycelium
-//! cells` draws under its receptors through a pipe, the lines it
-//! prints for them with `-o json`, a table at a terminal, and one
-//! line where no receptor says how it stands.
+//! `mycelium receptors list`, run as its own process against a
+//! stand-in node: the rows `mycelium cells` draws under its receptors
+//! through a pipe, the lines it prints for them with `-o json`, a
+//! table at a terminal, and one line where no receptor says how it
+//! stands. What the group says typed with none of its commands is
+//! `asked.rs`'s and `helped.rs`'s.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -162,8 +163,8 @@ fn the_cells_draw_each_receptor_under_their_heading_and_print_a_line_of_json_for
 }
 
 #[test]
-fn the_group_alone_lists_the_rows_the_cells_draw_under_their_receptors() {
-    for words in [&["receptors"][..], &["receptors", "list"], &["receptor"]] {
+fn the_list_is_the_rows_the_cells_draw_under_their_receptors() {
+    for words in [&["receptors", "list"], &["receptor", "list"]] {
         let (code, listed, said) = piped(RECEPTORS, words);
 
         assert_eq!(code, Some(0), "{words:?} ends well: {said}");
@@ -179,9 +180,8 @@ fn the_group_alone_lists_the_rows_the_cells_draw_under_their_receptors() {
 fn asked_for_json_it_prints_the_lines_the_cells_print_for_their_receptors() {
     let of_the_cells = format!("{}\n{}\n", LINES[0], LINES[1]);
     for words in [
-        &["receptors", "-o", "json"][..],
-        &["receptors", "list", "-o", "json"],
-        &["receptors", "--json"],
+        &["receptors", "list", "-o", "json"][..],
+        &["receptors", "list", "--json"],
     ] {
         let (code, listed, said) = piped(RECEPTORS, words);
 
@@ -192,10 +192,10 @@ fn asked_for_json_it_prints_the_lines_the_cells_print_for_their_receptors() {
 
 #[test]
 fn where_no_receptor_says_how_it_stands_it_says_so_in_one_line() {
-    let (code, listed, said) = piped("", &["receptors"]);
+    let (code, listed, said) = piped("", &["receptors", "list"]);
     assert_eq!((code, listed.as_str()), (Some(0), NONE), "{said}");
 
-    let (code, listed, said) = piped("", &["receptors", "-o", "json"]);
+    let (code, listed, said) = piped("", &["receptors", "list", "-o", "json"]);
     assert_eq!(
         (code, listed.as_str()),
         (Some(0), ""),
@@ -203,7 +203,7 @@ fn where_no_receptor_says_how_it_stands_it_says_so_in_one_line() {
     );
 
     let home = realm_with("");
-    let command = asking(home.path(), &["receptors"]);
+    let command = asking(home.path(), &["receptors", "list"]);
     let (code, shown) = terminal::ran(command, Some(100), PATIENCE);
     assert_eq!((code, shown.as_str()), (Some(0), NONE), "at a terminal too");
 }
@@ -211,7 +211,7 @@ fn where_no_receptor_says_how_it_stands_it_says_so_in_one_line() {
 #[test]
 fn at_a_terminal_the_receptors_are_a_table_each_count_under_its_words() {
     let home = realm_with(RECEPTORS);
-    let command = asking(home.path(), &["receptors"]);
+    let command = asking(home.path(), &["receptors", "list"]);
 
     let (code, shown) = terminal::ran(command, Some(100), PATIENCE);
 

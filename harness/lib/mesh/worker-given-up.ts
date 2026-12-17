@@ -30,6 +30,18 @@ export function heldAwayIn(refusal: Refused): string | undefined {
 		: name.toUpperCase();
 }
 
+/**
+ * What the session is told of an address it gave up, since another
+ * session answers to it: it is still found, by the addresses it keeps,
+ * and the address is offered again, so nothing here is for it to mend.
+ */
+export function givenUpText(refusal: Refused): string | undefined {
+	const name = heldAwayIn(refusal);
+	return name === undefined
+		? undefined
+		: `${name} is another session's, here or elsewhere, so this session no longer answers to it; it is found by its other addresses and offers ${name} again in a minute.`;
+}
+
 /** How long an address given up for a refused presence waits to be offered again. */
 export const OFFER_AGAIN_FIRST_MS = 60 * 1000;
 

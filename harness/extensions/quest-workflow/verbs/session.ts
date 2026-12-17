@@ -49,11 +49,13 @@ import {
 	spawnedWords,
 } from "../../../lib/internal/quest/sessions/first-words.ts";
 import { deriveLiveness } from "../../../lib/internal/quest/sessions/session-liveness.ts";
+import { REACHED } from "../../../lib/internal/quest/sessions/spawn-started.ts";
 import { strictStartsIn } from "../../../lib/internal/sandbox/unfenced-folder.ts";
 import { hostHold } from "../../../lib/internal/session/host-holds.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
 import { settledWorkplace } from "../../../lib/internal/workplace/workplace.ts";
 import { runsAsAsked } from "../../../lib/mesh/node.ts";
+import { realmHandedOn } from "../../../lib/mesh/presence-realm.ts";
 import { startFromARoom, withRoomsRoad } from "../../../lib/mesh/rooms-road.ts";
 import {
 	limitSaid,
@@ -73,6 +75,7 @@ import { terminalOptions } from "../terminal.ts";
 import { trustPromptNote, trustPromptWaits } from "../trust-prompt.ts";
 import {
 	handedPlaceFor,
+	presenceHere,
 	presencesHere,
 	windowPlaceFor,
 } from "../window-place.ts";
@@ -185,7 +188,7 @@ export async function spawn(
 	if (!result.ok) {
 		return {
 			...result,
-			guidance: `${result.guidance} The quest was still named for budget ${said.budget.name}, which ${namedBy(said.budget)} says its folder's work draws on; \`quest budget\` names another.`,
+			guidance: `${result.guidance} The hypha was still named for budget ${said.budget.name}, which ${namedBy(said.budget)} says its folder's work draws on; \`hypha budget\` names another.`,
 		};
 	}
 	return {
@@ -207,9 +210,6 @@ function thenTheHost(result: QuestResult, failed: string): QuestResult {
 				guidance: `${result.guidance} ${failed}, and its pi host couldn't take it either.`,
 			};
 }
-
-/** How an answer says a session was reached where it already runs. */
-const REACHED: ReadonlySet<string> = new Set(["hosted", "running", "woken"]);
 
 /**
  * A spawn's answer saying the fence it runs in, which it told the node
@@ -335,8 +335,8 @@ function withLeftIdle(
 		? `\`cd ${leftIdle.cwd} && pi --session ${leftIdle.id}\``
 		: `\`pi --session ${leftIdle.id}\`, from the folder it ran in,`;
 	const left = planned
-		? `It would start fresh there, leaving the quest's idle session ${leftIdle.id} unreopened on ${here}`
-		: `It started fresh there, leaving the quest's idle session ${leftIdle.id} unreopened on ${here}`;
+		? `It would start fresh there, leaving the hypha's idle session ${leftIdle.id} unreopened on ${here}`
+		: `It started fresh there, leaving the hypha's idle session ${leftIdle.id} unreopened on ${here}`;
 	return {
 		...result,
 		message: `${result.message} ${left}; ${back} on ${here} reopens it.`,
@@ -383,11 +383,11 @@ async function spawnNaming(
 	// We resolve through discovery so a typo fails fast.
 	const targetId = params.id ?? state.questId ?? undefined;
 	if (!targetId) {
-		return refuse("Load a quest first, or pass an explicit `id`.");
+		return refuse("Extend a hypha first, or pass an explicit `id`.");
 	}
 	const entry = getQuestEntry(state, targetId);
 	if (!entry) {
-		return refuse(`No quest with id "${targetId}".`);
+		return refuse(`No hypha with id "${targetId}".`);
 	}
 	const questIdForSpawn = entry.doc.frontMatter.id;
 	const fm = entry.doc.frontMatter;
@@ -530,7 +530,7 @@ async function spawnNaming(
 				away: chosen,
 			}) === undefined
 				? undefined
-				: `the node chose ${chosen}, and from inside this session's sandbox a spawn gives another machine only the quest it was started on`,
+				: `the node chose ${chosen}, and from inside this session's sandbox a spawn gives another machine only the hypha it was started on`,
 	});
 	if (
 		placedByNode &&
@@ -768,6 +768,14 @@ async function spawnNaming(
 		(spawnsPi || startsPi(spawned.command)) && !params.dryRun
 			? spawnedWords(questIdForSpawn, params.note, reopens)
 			: undefined;
+	// The new pi is in this session's realm, so a choice of that realm is
+	// handed on with it, under this start's own word; a session that only
+	// took its realm hands on none (presence-realm.ts). Only to a pi, which
+	// takes the word out of what its own children get.
+	const realmChosen =
+		(spawnsPi || startsPi(spawned.command)) && currentId !== undefined
+			? realmHandedOn(reopens ? "reopen" : "inoculate", presenceHere(currentId))
+			: {};
 	const leftUnder = (key: string): string | undefined => {
 		if (!firstWords) return undefined;
 		try {
@@ -851,6 +859,7 @@ async function spawnNaming(
 			fence,
 			...(sandbox ? { sandbox } : {}),
 			...(staged && local ? { stage: staged } : {}),
+			chosen: realmChosen,
 			command,
 			...(names
 				? { namesSession: (id: string) => namingSession(command, id) }
@@ -931,7 +940,7 @@ async function spawnNaming(
 	const token = leftUnder(forLauncher?.id ?? uuidv7());
 	if (token) env[FIRST_WORDS_VARIABLE] = token;
 	if (staged) env[STAGE_VARIABLE] = staged;
-	Object.assign(env, declaredSandbox(sandbox));
+	Object.assign(env, declaredSandbox(sandbox), realmChosen);
 	if (staged && forLauncher?.fresh) stagedById(forLauncher.id, stage);
 	// The command is typed into a login shell the terminal opens, so the
 	// person's startup files put the right pi on PATH; handed to the
@@ -973,7 +982,7 @@ async function spawnNaming(
 	if (forLauncher && (handed === "taken" || handed === "unanswered")) {
 		const what = forLauncher.fresh
 			? `a new session, ${forLauncher.id}, which loads ${questIdForSpawn} as it starts`
-			: `session ${forLauncher.id}, which brings back its own quest`;
+			: `session ${forLauncher.id}, which brings back its own hypha`;
 		// The launcher's window can die where one opened from here lives:
 		// from 11-10 04:27 its holder ran pi without the PATH the work's
 		// wrapper fetches its key by, and every session it started exited.

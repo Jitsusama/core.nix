@@ -311,7 +311,9 @@ in the first four, and the graphical role the last two:
 
 - **[`btrfs`][btrfs]:** the kernel gives nearly empty chunks back once
   unallocated space runs short, so metadata always has room to grow and a
-  write never fails while space is free.
+  write never fails while space is free. An administrator can have the root
+  filesystem commit every one, two or five minutes rather than thirty
+  seconds, with no password, to measure what that saves the disk.
 - **[`memory`][memory]:** swap to zstd-compressed RAM, kill a runaway process
   before the machine thrashes, and write to disk steadily rather than in
   stalls, so a linking build never freezes the desktop. An account's pipes

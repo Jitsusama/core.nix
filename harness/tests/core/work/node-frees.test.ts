@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	type ClaimSaid,
 	claimsIn,
+	endedByNodes,
 	judgedByNode,
 	type SessionSaid,
 	spentByNode,
@@ -634,5 +635,113 @@ describe("the trees every node says nothing of", () => {
 				real: (path) => path.replace("/link/", "/trees/"),
 			}),
 		).toEqual(["/trees/a"]);
+	});
+});
+
+describe("the sessions the nodes' word counts ended", () => {
+	it("are those a record said free names, each end watched leaving", () => {
+		const ended = endedByNodes([
+			[said("/trees/a", { gone: watched, "gone-too": watched })],
+		]);
+
+		expect([...ended].sort()).toEqual(["gone", "gone-too"]);
+	});
+
+	it.each([
+		[
+			"no record said free names it, as one kept by a session beside it",
+			[[said("/trees/a", { gone: watched, runs: { is: "runs" } }, "kept")]],
+		],
+		[
+			"its end was noted by fewer rules than a watched leaving",
+			[[said("/trees/a", { gone: { is: "ended", by: ["own"] } })]],
+		],
+		[
+			"a record said lesser names it",
+			[[said("/trees/a", { gone: watched }, "lesser")]],
+		],
+		[
+			"another record says it runs",
+			[
+				[
+					said("/trees/a", { gone: watched }),
+					said("/trees/b", { gone: { is: "runs" } }, "kept"),
+				],
+			],
+		],
+		[
+			"another realm's node says it is parked",
+			[
+				[said("/trees/a", { gone: watched })],
+				[said("/trees/a", { gone: { is: "parked" } }, "kept")],
+			],
+		],
+		[
+			"another realm's node says it was carried",
+			[
+				[said("/trees/a", { gone: watched })],
+				[said("/trees/a", { gone: { is: "carried" } }, "kept")],
+			],
+		],
+		[
+			"another realm's node keeps a record of it through its own wait after the end",
+			[
+				[said("/trees/a", { gone: watched })],
+				[said("/trees/a", { gone: watched }, "kept")],
+			],
+		],
+		[
+			"another realm's node noted its end by fewer rules",
+			[
+				[said("/trees/a", { gone: watched })],
+				[said("/trees/a", { gone: { is: "ended", by: ["own"] } }, "lesser")],
+			],
+		],
+		[
+			"a record kept by another beside it notes its end by fewer rules",
+			[
+				[said("/trees/a", { gone: watched })],
+				[
+					{
+						...said("/trees/b", { gone: { is: "ended", by: ["own"] } }, "kept"),
+						why: "shared",
+					},
+				],
+			],
+		],
+		[
+			"a record names no tree, as it may be of any",
+			[
+				[
+					said("/trees/a", { gone: watched }),
+					said(undefined, {}, "kept", "nowhere.json"),
+				],
+			],
+		],
+		["no node answered", []],
+	])("are none where %s", (_, answers) => {
+		expect([...endedByNodes(answers)]).toEqual([]);
+	});
+
+	it.each([
+		[
+			"another realm's node says nothing of",
+			said("/trees/a", { gone: { is: "unknown" } }, "kept"),
+		],
+		[
+			"another record names beside a session that runs",
+			said("/trees/b", { gone: watched, here: { is: "runs" } }, "kept"),
+		],
+		[
+			"another record names, kept only by a record beside it",
+			{ ...said("/trees/b", { gone: watched }, "kept"), why: "shared" },
+		],
+	])("still hold one %s", (_, other) => {
+		const ended = endedByNodes([
+			[said("/trees/a", { gone: watched })],
+			[other],
+		]);
+
+		expect([...ended]).toEqual(["gone"]);
 	});
 });

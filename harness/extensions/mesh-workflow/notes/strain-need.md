@@ -27,9 +27,20 @@ one need, with no turn of its model and nobody's word
   session that started again judges by the same count, and judges
   nothing while more than a twentieth of them can't be read.
 - **The need:** a finding in fixed words that only the cell's
-  address and the two counts fill, about the cell's quest title and
-  declared subjects, with the cell itself named among those the
-  need passes over. Routing then takes the cell's own hold of a word
+  address and its counts fill: what it was put and by how many
+  cells, the median, and how much of it asks something of the cell
+  (a question or a finding) against how much is news. It asks its
+  taker first for what feeds the flood, said once to the cell and
+  to whoever's rule or habit sends the most, and only then for
+  work a waiting question names: on 16 December a cell started for
+  a lead's need found 87 of the hour's 110 were reports asking
+  nothing, sent by a rule of the lead's own, which the lead took
+  away eighteen minutes after the strain was sensed. No cell could
+  have taken any of that load. The need is about the cell's hypha
+  title, its stated mission and its declared subjects: that lead's
+  title named work it had left, and its need went to two cells of
+  that work before a cell was started. The cell itself is named
+  among those the need passes over. Routing then takes the cell's own hold of a word
   for nothing, so the need goes to another cell that works on some
   of it, found from the cell's own ties, and never comes back as its
   own. The line kept of the need, and the words its taker reads,
@@ -46,8 +57,13 @@ one need, with no turn of its model and nobody's word
   The cell it reached may turn it away, and it goes on as any need
   does ([A Need Sent On](need-sent-on.md)), past two cells and not
   three: the asker's pass over itself takes one of the three places
-  a need carries. It is an offer: it orders nothing, and asks no
-  answer.
+  a need carries. It goes on only while the cell is still put as
+  much: turned away once the cell's hour reads as eased, it is sent
+  to nobody and starts no cell, and a line says so, kept as held.
+  On 16 December a need two cells had turned away started a cell
+  two hours after it was put, when what it named had ended, and
+  that cell found nothing to take up. It is an offer: it orders
+  nothing, and asks no answer.
 - **What holds it:** one need in twenty-four hours for a cell, and
   only while both bars are met again; three tries in a day that the
   network answered with none, then it is left until the next; none

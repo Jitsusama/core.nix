@@ -15,6 +15,7 @@ use super::mib;
 use super::once::Once;
 use super::out::{Left, REFUSED, UNREAD, cut_short, nothing};
 use super::rows::{Floor, Row};
+use crate::lists::Lists;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -218,6 +219,9 @@ pub(super) struct Groups {
     jobs: String,
     /// The groups never asked, by name.
     never: Vec<String>,
+    /// The lists the kernel ranks pages by, which say what a group
+    /// counts of idle cache: the generations until it is told other.
+    lists: Lists,
     /// Each group left alone, by name: for `AGAIN` after a short
     /// answer or a floor taken from, doubled by each in a row up to
     /// `ALONE`, as the jobs slice's own cache is. Of the jobs slice
@@ -247,6 +251,7 @@ impl Groups {
             once: Once::new(&jobs),
             jobs,
             never: never.to_vec(),
+            lists: Lists::Generations,
             rows: BTreeMap::new(),
             lent: None,
             refused: BTreeSet::new(),
@@ -256,6 +261,12 @@ impl Groups {
     /// Never asks the groups named `never`.
     pub(super) fn never(&mut self, never: &[String]) {
         self.never = never.to_vec();
+    }
+
+    /// Counts each group's idle cache as a kernel that ranks pages by
+    /// `lists` does.
+    pub(super) fn counting(&mut self, lists: Lists) {
+        self.lists = lists;
     }
 
     /// What an ask's line calls the group named `name`.
@@ -451,7 +462,7 @@ impl Groups {
                     continue;
                 }
             }
-            match floors::own(&path) {
+            match floors::own(&path, self.lists) {
                 Ok(own) => read.push((name, path, own)),
                 Err(Unread::Gone) => {}
                 Err(Unread::Why(why)) => {

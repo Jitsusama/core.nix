@@ -9,6 +9,14 @@
  * sprout sent is read from its `tool_result`, the one event that
  * carries a call's input beside its answer.
  *
+ * A program's own pain has no session to tell (`sore.ts`), so a
+ * session that could put a need looks, as a call of its own ends that
+ * met no pain and no oftener than {@link LOOK_EVERY_MS}, whether one
+ * stands on the machine with nobody told, and is told of it.
+ *
+ * A sore pain's moves are also kept as lines of the mesh's record of
+ * strains (`strained.ts`), for a count of a day's strains to read.
+ *
  * It hurts nothing: each event is answered at once and with nothing,
  * so no call waits on a file; no model is called and no entry written.
  * Whatever fails is dropped, and what is kept after it goes on being
@@ -34,9 +42,17 @@ import { type Pain, painsFolder } from "../../lib/internal/pain/kept.ts";
 import { painOf } from "../../lib/internal/pain/met.ts";
 import {
 	countPain,
+	markKept,
 	painPut,
+	programPainFor,
+	type Sore,
 	tellingBack,
 } from "../../lib/internal/pain/sore.ts";
+import {
+	keepPainMove,
+	type Strained,
+	soreWhy,
+} from "../../lib/internal/pain/strained.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { tellSore } from "./telling.ts";
 
@@ -54,6 +70,13 @@ const OPENING_MAX = 2048;
 
 /** The longest a session's end waits on what is still being kept. */
 const END_WAIT_MS = 2000;
+
+/**
+ * How long a session leaves between its looks for a program's pain
+ * that stands with nobody told: a look lists one folder, and a pain a
+ * program said waits at most this long on a session that is working.
+ */
+const LOOK_EVERY_MS = 5 * 60_000;
 
 /** The reading, as far as anything outside follows it. */
 export interface OwnPain {
@@ -143,7 +166,9 @@ function reachedBy(details: unknown): string[] {
 export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 	let keeping: Promise<void> = Promise.resolve();
 	/** The pains this session was told of and has not yet put. */
-	const told = new Set<string>();
+	const told = new Map<string, Strained>();
+	/** When this session last looked for a program's pain. */
+	let looked = 0;
 
 	/** Do `next` once all before it is kept; what it throws is dropped. */
 	const then = (next: () => Promise<void>) => {
@@ -152,21 +177,60 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		});
 	};
 
+	/** Tell `session` of `sore`, which its mark says it is the one told of. */
+	const tell = async (sore: Sore, session: string, ctx: ExtensionContext) => {
+		if (sore.fresh) {
+			await keepPainMove(sore, { moved: "stands", why: soreWhy(sore) });
+		}
+		// A run that ended meanwhile reads nothing: the telling is unmade.
+		if (atRest(ctx) || !tellSore(pi, sore)) {
+			await tellingBack(painsFolder(), sore.sign, session, "unread");
+			return;
+		}
+		told.set(sore.sign, { kind: sore.kind, sign: sore.sign });
+	};
+
 	/** Count `row`, and tell this session where it makes its pain sore. */
 	const counted = async (row: Pain, puts: boolean, ctx: ExtensionContext) => {
 		const sore = await countPain(painsFolder(), row, puts);
-		if (!sore) return;
-		// A run that ended meanwhile reads nothing: the telling is unmade.
-		if (!atRest(ctx) && tellSore(pi, sore)) told.add(sore.sign);
-		else await tellingBack(painsFolder(), sore.sign, row.session, "unread");
+		if (sore) await tell(sore, row.session, ctx);
+	};
+
+	/** Tell `session` of a program's pain that stands with nobody told. */
+	const lookedFor = async (session: string, ctx: ExtensionContext) => {
+		const sore = await programPainFor(painsFolder(), session, Date.now());
+		if (sore) await tell(sore, session, ctx);
 	};
 
 	/** Give back what `session` was told of and did not put. */
 	const givenBack = async (session: string) => {
-		for (const sign of [...told]) {
-			await tellingBack(painsFolder(), sign, session);
+		for (const [sign, pain] of [...told]) {
+			// Nothing is given back of a pain another session put meanwhile,
+			// or was told of in this one's place.
+			if (!(await tellingBack(painsFolder(), sign, session))) continue;
+			await keepPainMove(pain, {
+				moved: "unneeded",
+				why: "the session told of it ended its run with nothing put",
+			});
 		}
 		told.clear();
+	};
+
+	/** Keep `put` as the send that put the pain `sign`, where it is sore. */
+	const putKept = async (
+		sign: string,
+		put: { at: string; session: string; to: string[] },
+	) => {
+		const before = await markKept(painsFolder(), sign);
+		if (!(await painPut(painsFolder(), sign, put))) return;
+		told.delete(sign);
+		// The first send is the put; one after it says nothing new.
+		if (before === undefined || before.put !== undefined) return;
+		const took = put.to[0];
+		await keepPainMove(before, {
+			moved: "needed",
+			...(took !== undefined && { took }),
+		});
 	};
 
 	pi.on("tool_execution_end", async (event, ctx) => {
@@ -179,10 +243,23 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 				isRecord(event.result) ? event.result.content : undefined,
 			),
 		});
-		const session = met === undefined ? undefined : sessionOf(ctx);
-		if (met === undefined || session === undefined) return undefined;
-		const row = { ...met, at: new Date().toISOString(), session };
 		const puts = canPut(pi);
+		const now = Date.now();
+		// A call that went as asked is the moment to look for a program's
+		// pain: one that met a pain may be told of its own.
+		const looks =
+			met === undefined &&
+			puts &&
+			!stopping(ctx) &&
+			now - looked >= LOOK_EVERY_MS;
+		const session = met !== undefined || looks ? sessionOf(ctx) : undefined;
+		if (session === undefined) return undefined;
+		if (met === undefined) {
+			looked = now;
+			then(() => lookedFor(session, ctx));
+			return undefined;
+		}
+		const row = { ...met, at: new Date(now).toISOString(), session };
 		then(() => counted(row, puts, ctx));
 		return undefined;
 	});
@@ -206,11 +283,7 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 			session,
 			to: reachedBy(event.details),
 		};
-		for (const sign of new Set(signs)) {
-			then(async () => {
-				if (await painPut(painsFolder(), sign, put)) told.delete(sign);
-			});
-		}
+		for (const sign of new Set(signs)) then(() => putKept(sign, put));
 		return undefined;
 	});
 

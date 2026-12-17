@@ -141,7 +141,7 @@ export function loadQuest(
 	if (!entry) {
 		return {
 			ok: false,
-			guidance: `No quest with id "${id}" under ${state.questsRoot}.`,
+			guidance: `No hypha with id "${id}" under ${state.questsRoot}.`,
 		};
 	}
 	state.questDir = entry.dir;
@@ -461,7 +461,7 @@ export function retryPendingQuest(
 	}
 	letPendingGo(state);
 	process.stderr.write(
-		`[quest-workflow] a session lets go of ${pending.questId}, which its log names: ${tries} tries found no such quest\n`,
+		`[quest-workflow] a session lets go of ${pending.questId}, which its log names: ${tries} tries found no such hypha\n`,
 	);
 	return "gone";
 }

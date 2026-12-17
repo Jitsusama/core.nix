@@ -97,7 +97,7 @@ pub(super) fn sent(
 ) -> Result<Sent, Missing> {
     let (folder, readme) = opened(store, quest)?;
     let record = record.ok_or(Missing::Index)?;
-    if marked_home(readme)? {
+    if marked_home(store, readme)? {
         return Ok(Sent::Home(record));
     }
     let text = match text_asked(&folder, &record, name, MOST_WHOLE)? {

@@ -19,7 +19,10 @@
 //! It lets a head by where it names that head, a main whose
 //! `harness/` is origin's main's still, the folder git makes here of
 //! origin's main and the head, and the id git gives origin's main's
-//! copy of the rules. That the two moved no path of the folder both,
+//! copy of the rules, and where origin's main has moved nothing its
+//! gate judges by main's own copy since the main named (`stacked.rs`).
+//! A run with a main that origin's main has moved `harness/` past
+//! stands too, as `since` below says. That the two moved no path of the folder both,
 //! and that every path of the folder git makes is as one of them left
 //! it, is asked of git here as well, though the run refuses such a
 //! pair: the file is all that is read of the run. A path git follows
@@ -29,9 +32,13 @@
 //! out of both askings, and counted in what a head let by is told.
 //!
 //! It stands beside the head's own pass and never in its place: that
-//! is read from `HARNESS_GATE_OUT` as ever, over a base main holds,
-//! since which main moved nothing its gate judges by main's own copy
-//! (`stacked.rs`). What neither weighs is the tests a change on one side
+//! is read from `HARNESS_GATE_OUT` as ever, over a base main holds.
+//! The judges are asked from the run's main and not from that base:
+//! the run ran main's rules as they stood at its main, so a rule main
+//! moved between the two met the head there. A judge that is no rule,
+//! a script of the gate's or a linter's config, moved between the two
+//! never ran against the head, which the net after the merge is the
+//! first to see. What neither weighs is the tests a change on one side
 //! reaches through a file the other moved, which the net runs after
 //! the merge. A main that holds no such rules offers no such run, and
 //! a head is then told what it was before there was one.
@@ -44,7 +51,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-use super::{JUDGED, by_rules, folder_at};
+use super::{JUDGED, by_rules, folder_at, stacked};
 use crate::state::short;
 
 /// The word naming the `out` folder a merged run left.
@@ -220,16 +227,68 @@ fn made_of(repo: &Path, commit: &str, main: &str) -> Result<Option<(String, Stri
     Ok(Some((tree, folder)))
 }
 
+/// What a run merged with `older`, a main that origin's `main` has
+/// moved the harness's folder past, still speaks for in the repository
+/// at `repo`: the folder git makes of `older` and `commit`, and how
+/// many paths of the folder main has moved since. What is wrong with
+/// the run where it speaks for nothing that would land.
+///
+/// Until 16 December such a run let no head by, and every landing
+/// under `harness/` sent each head waiting beside it back for another
+/// run: twelve heads that day were passed by the keeper's hand on a
+/// run made with an older main. The run stands where `older` is a
+/// commit origin's main was at since the head left it, and main has
+/// since moved no path of the folder that the head moved. Each file
+/// that lands is then as the run weighed it or as a later landing's
+/// own gate judged it. A path main's list gives to the rules alone
+/// (`by_rules.rs`) is not left out here: the rules read the head's
+/// copy beside main's at `older`, never beside the one main has now.
+///
+/// What this gives up is a rule that reads the folder whole and fails
+/// only on the head's files beside a later landing's, each passing
+/// alone. The net after the merge is the first to see that.
+fn since(
+    repo: &Path,
+    (commit, main): (&str, &str),
+    older: &str,
+) -> Result<(String, usize), String> {
+    let unread = |why: String| format!("git didn't say what one would: {why}");
+    let left = crate::git_at(repo, &["merge-base", main, commit]).map_err(unread)?;
+    if !stacked::on_line(repo, older, (&left, main)).map_err(unread)? {
+        return Err(format!(
+            "the main it names, {}, is no commit origin's main was at since the head left it",
+            short(older)
+        ));
+    }
+    let mains = moved(repo, older, main, &[]).map_err(unread)?;
+    let both = shared(&mains, &moved(repo, &left, commit, &[]).map_err(unread)?);
+    if let Some(such) = both.first() {
+        return Err(format!(
+            "it was merged with the main {}, and origin's main has since moved {} path(s) \
+             of {JUDGED}/ that the head moved too, such as {}, which no rules read beside \
+             the head's: lay the run again",
+            short(older),
+            both.len(),
+            super::super::plainly(such)
+        ));
+    }
+    let Some((_, made)) = made_of(repo, commit, older).map_err(unread)? else {
+        return Err("git makes no one tree of the main it names and the head".to_owned());
+    };
+    Ok((made, mains.len()))
+}
+
 /// Whether `weighed`, what a merged run's file names, is of `commit`
 /// and of what would land on `main` in the repository at `repo`, by
-/// main's `rules` and the folder git `made` of the two: what is wrong
-/// with it where it isn't.
+/// main's `rules` and the folder git `made` of the two: how many paths
+/// of the folder main has moved since the run's own main, where it has
+/// moved any, and what is wrong with the run where it isn't.
 fn stands(
     repo: &Path,
     (commit, main): (&str, &str),
     (rules, made): (&str, &str),
     weighed: &Weighed,
-) -> Result<(), String> {
+) -> Result<Option<usize>, String> {
     if weighed.head != commit {
         return Err(format!(
             "it names the head {}, not this one",
@@ -243,13 +302,11 @@ fn stands(
             short(weighed.main)
         )
     })?;
-    if weighs != mains {
-        return Err(format!(
-            "it was merged with the main {}, and origin's main has moved {JUDGED}/ since, so \
-             it weighed a folder that would no longer land: lay the run again",
-            short(weighed.main)
-        ));
-    }
+    let past = if weighs == mains {
+        None
+    } else {
+        Some(since(repo, (commit, main), weighed.main)?)
+    };
     if weighed.rules != rules {
         return Err(format!(
             "it ran the rules git names {}, and origin's main's copy is {}",
@@ -257,15 +314,25 @@ fn stands(
             short(rules)
         ));
     }
+    let (made, of) = match &past {
+        None => (made, "origin's main"),
+        Some((made, _)) => (made.as_str(), "the main it names"),
+    };
     if weighed.made != made {
         return Err(format!(
-            "it weighed the folder {}, and what git makes here of origin's main and the head \
+            "it weighed the folder {}, and what git makes here of {of} and the head \
              holds {JUDGED}/ as {}",
             short(weighed.made),
             short(made)
         ));
     }
-    Ok(())
+    stacked::judged_alike(repo, weighed.main, main).map_err(|why| {
+        format!(
+            "{why}; {} is the main it was merged with",
+            short(weighed.main)
+        )
+    })?;
+    Ok(past.map(|(_, moved)| moved))
 }
 
 /// Whether a merged run lets `commit`, which `main` moved the harness
@@ -327,7 +394,19 @@ pub fn lets(
              merged TREE`, `rules ID` and `rc=0`"
         ))
     })?;
-    stands(repo, (commit, main), (&rules, &made), &weighed).map_err(not)?;
+    let past = stands(repo, (commit, main), (&rules, &made), &weighed).map_err(not)?;
+    let (over, after) = past.map_or_else(
+        || ("the two".to_owned(), String::new()),
+        |moved| {
+            (
+                format!("main {} and the head", short(weighed.main)),
+                format!(
+                    ", since which origin's main has moved {moved} path(s) of {JUDGED}/, \
+                     none of them the head's nor what its gate judges by"
+                ),
+            )
+        },
+    );
     let too = if by_rules == 0 {
         "no path of it the head moved too".to_owned()
     } else {
@@ -339,8 +418,8 @@ pub fn lets(
     };
     Ok(format!(
         "origin's main has moved {JUDGED}/ since the head left it, {too}, and main's rules \
-         passed over the folder git makes of the two, {} \
-         ({shown}); that main's copies ran, of the gate and of the rules, is its writer's \
+         passed over the folder git makes of {over}, {} \
+         ({shown}){after}; that main's copies ran, of the gate and of the rules, is its writer's \
          word, and the tests one side's change reaches through a file the other moved are \
          the net's to run after the merge",
         short(weighed.made)

@@ -10,6 +10,7 @@
 .pragma library
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
+.import "MarginCatRests.js" as Rests
 .import "MarginCatTrots.js" as Trots
 
 // The longest its way in or out by the end on her other side may take, in
@@ -144,8 +145,8 @@ function falls(to) {
 // It drops in `at` its { x, facing } from over the screen's top,
 // gathering speed all the way down, a frame a step: legs out, then down
 // for the ground; it lands in a squash and, where it `trots` on from
-// there, settles with one wag as it sets off, so it never stops dead
-// (where it lands at the bag's place its stand there has that wag).
+// there, is up out of it onto its feet as it sets off, so it never
+// stops dead and wags at nobody: its wag is its hail beside her.
 function drops(to, at, bears, trots) {
     const drawn = bears ? ALOFT.both : ALOFT.bag;
     const { fall, frames } = falls(to);
@@ -155,9 +156,10 @@ function drops(to, at, bears, trots) {
         return held(to, 1, Object.assign({ pose: drawn.drops[part],
             y: Math.round(fall * (1 - share * share)), jaws: drawn.jaws.drops?.[part] }, at));
     });
-    steps.push(held(to, AIRS.lands, Object.assign({ pose: drawn.lands, jaws: drawn.jaws.lands },
-        at)));
-    const settle = held(to, AIRS.settles, Object.assign({ pose: drawn.settles }, at));
+    steps.push(held(to, Rests.spread(to, AIRS.lands, 1),
+        Object.assign({ pose: drawn.lands, jaws: drawn.jaws.lands }, at)));
+    const settle = held(to, AIRS.settles,
+        Object.assign({ pose: gaited(bears).gait[Trots.STOOD] }, at));
     return trots ? steps.concat([settle]) : steps;
 }
 
@@ -262,7 +264,7 @@ function ended(to, out) {
 // nothing said of the screen it trots, as ever. Facing away from her at
 // the bag's place, it stands short of it by its turn.
 function passes(to, end, inward, bears) {
-    const paced = Object.assign(gaited(bears), { stops: inward, slowdown: to.slow });
+    const paced = Object.assign(gaited(bears, to), { stops: inward, slowdown: to.slow });
     const away = inward ? end.out < 0 : end.out > 0 && end.past > Mail.OVER;
     const near = away ? Mail.OVER - Mail.TURNS : Mail.OVER;
     const land = end.past - (end.out * Letters.SQUARE) / 2;
@@ -303,11 +305,12 @@ function way(to, along, inward, bears) {
 }
 
 // The drawings it goes in with its bag on, as Trots.way takes them: its
-// trot, and its gallop far off; or, as it `bears` a letter in its jaws
-// too, those drawn with both.
-function gaited(bears) {
-    return bears ? { gait: Mail.DRAWN.bears, gallops: Mail.DRAWN.rushes }
-        : { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops };
+// trot, and its gallop far off, or those drawn with a letter in its jaws
+// too as it `bears` one; and the glass the script `to` plays on.
+function gaited(bears, to) {
+    const glass = to?.glass ?? 1;
+    return bears ? { gait: Mail.DRAWN.bears, gallops: Mail.DRAWN.rushes, glass }
+        : { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, glass };
 }
 
 // It stands with its bag on at `x`, facing as said, the letter it bears
@@ -386,7 +389,7 @@ function loads(to, seen, hurried) {
     stood(to, Mail.OVER, -1);
     to.now.seen = seen;
     if (!hurried) {
-        Mail.halts(to, "loads", {});
+        Mail.show(to, Mail.HELD.halts, "loads", {});
         to.steps[to.steps.length - 1].rest = true;
     }
 }
@@ -425,7 +428,7 @@ function comes(to, along, waited) {
         about(to);
     }
     if (steps.length > 0) {
-        Mail.halts(to, "hails", {});
+        Rests.halts(to, "hails", {});
     }
     unloads(to);
 }
@@ -440,7 +443,8 @@ function comes(to, along, waited) {
 function follows(to) {
     const before = to.steps.length;
     const bears = to.now.held !== null;
-    const paced = Object.assign(gaited(bears), { starts: true, stops: true, slowdown: to.slow });
+    const paced = Object.assign(gaited(bears, to),
+        { starts: true, stops: true, slowdown: to.slow });
     const trots = out => {
         const steps = Trots.way(to.now.puppy.x, out, paced);
         if (steps.length === 0) {
@@ -465,7 +469,7 @@ function follows(to) {
     }
     if (to.steps.length > before) {
         stood(to, Mail.OVER, -1);
-        Mail.halts(to, "hails", {});
+        Rests.halts(to, "hails", {});
         to.steps[to.steps.length - 1].rest = true;
     }
 }

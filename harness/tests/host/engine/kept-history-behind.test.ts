@@ -10,6 +10,11 @@
  * conversation, so no roll's record carried it either. A review they
  * asked for was then refused once the conversation compacted between
  * the ask and the post.
+ *
+ * The mesh reads the same log at a start for whether a person drives
+ * the session and when they last wrote in it, and a hosted
+ * conversation's presence is gone by then, so the view says those
+ * under the mesh's name as a roll would.
  */
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -26,6 +31,10 @@ import {
 	WITHDRAWN_ENTRY,
 } from "../../../lib/internal/session/approvals.ts";
 import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
+import {
+	drivenBeforeRoll,
+	spokenBeforeRoll,
+} from "../../../lib/mesh/own-window.ts";
 
 let dir: string;
 
@@ -124,6 +133,29 @@ describe("a conversation held from a compacted log", () => {
 		});
 
 		expect(spoke(held), "no line of theirs is anywhere in the log").toBe(false);
+	});
+
+	it("says to the mesh that they wrote, and when, their line left on disk", () => {
+		const from = Date.now();
+		const held = heldAfter((sessions) => {
+			sessions.appendMessage(user("review the pool change"));
+		});
+
+		expect(drivenBeforeRoll(held.getEntries()), "a person drives it").toBe(
+			true,
+		);
+		const wrote = spokenBeforeRoll(held.getEntries());
+		expect(wrote, "as their line is dated").toBeGreaterThanOrEqual(from);
+		expect(wrote).toBeLessThanOrEqual(Date.now());
+	});
+
+	it("says nothing of them to the mesh where the log holds no line of theirs", () => {
+		const held = heldAfter((sessions) => {
+			sessions.appendMessage(reported("a start's words"));
+		});
+
+		expect(drivenBeforeRoll(held.getEntries()), "nobody drives it").toBe(false);
+		expect(spokenBeforeRoll(held.getEntries())).toBeUndefined();
 	});
 
 	it("says they spoke since an approval was taken back, their line left on disk", () => {

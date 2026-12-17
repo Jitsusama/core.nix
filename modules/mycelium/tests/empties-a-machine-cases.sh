@@ -4,9 +4,9 @@
 # whom the program asks and where it lands them, what it makes of an
 # arrival under way, what it says a carry brought, what it keeps of
 # what stayed, how it goes round again, how many carries it has out
-# at once, how it moves the sessions of one quest together and what
-# it says of a carry that failed at a step. The files are those
-# beside this one.
+# at once, how it moves the sessions of one quest together, what it
+# says of a carry that failed at a step and what it makes of a
+# scratch laid late. The files are those beside this one.
 #
 # Usage: tests/empties-a-machine-cases.sh EMPTIES [NODE [KIT]]
 #
@@ -14,6 +14,7 @@
 set -euo pipefail
 
 here=$(dirname "$0")
-for cases in "" -asks -arrives -brings -keeps -again -at-once -together -refused; do
+for cases in "" -asks -arrives -brings -keeps -again -at-once -together -refused \
+	-laid-late; do
 	bash "$here/empties-a-machine$cases.sh" "$@"
 done

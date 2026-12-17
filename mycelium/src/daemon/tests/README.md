@@ -1,0 +1,12 @@
+# The Daemon Interface's Tests, by Area
+
+The daemon interface's tests past those in `../tests.rs`, each file
+a module of it that shares its imports:
+
+- `paced.rs`: watches of two kinds, each told on its own, on a clock
+  the test moves. Neither kind is built twice within the time
+  between two sends, however the two kinds' words fall, and each
+  watch is sent its kind's last change within twice that time.
+  Kinds whose words fall apart are built at one moment, and a
+  watch woken while another kind's waits is sent its change at
+  that one's moment, not a wait of its own later.

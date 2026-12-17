@@ -1,0 +1,24 @@
+# The kinds of frame that bear what a session wrote or read, or what a
+# command it asked for answered, past no judge of what leaves a machine:
+# a kind a line, in the order the link lists them, as
+# tests/sources/leaves.rs classes them. The list only shrinks: the merge
+# gate refuses a head whose list holds a line main's lacks, and a kind
+# leaves it as it comes to pass the judge.
+Message
+Presence
+Patch
+Start
+Steer
+Weigh
+Carry
+Replies
+Run
+Ran
+Feed
+Lend
+Lent
+Hypha
+Senses
+Chemosense
+Started
+Carries

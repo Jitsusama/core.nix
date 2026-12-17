@@ -9,6 +9,13 @@
  * for it, what it took, kept and was refused, and the commonest reason
  * it kept a tree.
  *
+ * An idle snapshot a claim kept was passed over unjudged and named
+ * nowhere, so nobody could read from a run how many its holders' lists
+ * kept: on 16 December one benched hypha's list named 75 that stood on
+ * a Mac. The line counts those a claim kept from being judged, some of
+ * which a change or a process would have kept anyway, and none that
+ * another rule set aside before the claims were read.
+ *
  * A run its moment stopped leaves trees for the next, and says so
  * here: left out, a run cut short reads as one that finished, which
  * is what the line is asked. A wait is said beside the turn's own
@@ -105,6 +112,9 @@ function did(outcome: SweepOutcome, run: SweepRun): string {
 			? []
 			: [`was refused ${outcome.refused.length}`]),
 		...(idle === 0 ? [] : [`left ${idle} idle unjudged`]),
+		...(outcome.idleClaimed === undefined
+			? []
+			: [`left ${count(outcome.idleClaimed, "idle snapshot")} a claim keeps`]),
 		...heldOnNoWord(outcome),
 		...stopped(outcome),
 	].join(", ");

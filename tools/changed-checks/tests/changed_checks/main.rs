@@ -4,7 +4,7 @@
 //! writes, and records what it's asked to build. The stand-ins and what
 //! the tests share are here, but nix-store's and strace's, each in a file
 //! of its own; the tests are beside this, a file to each of building, evaluating, a
-//! base got beside its tree, keeping a base, carrying one past a record,
+//! base got beside its tree, checks built first, keeping a base, carrying one past a record,
 //! sharing one between machines, what each check read alone, and the command.
 
 mod aging;
@@ -18,6 +18,8 @@ mod costing;
 mod evaluating;
 mod holding;
 mod keeping;
+mod landing;
+mod leading;
 mod leaving;
 mod lending;
 mod nix_store;

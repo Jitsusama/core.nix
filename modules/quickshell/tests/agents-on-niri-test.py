@@ -5987,14 +5987,14 @@ def test_super_s_line_says_the_answer_and_takes_it_back_inside_itself(
     sent = steered(lambda text: "\n\nAttached:\n- window: " in text and said_over in text)
     # The answer takes sent's place, where it went first, its undo offered in the foot.
     undo = a_fixed_minute("04:58")
-    replied(sent, f"\u2192 Delta \u00b7 undo {undo}\nFiled under the cut title's fix.")
+    replied(sent, f"\u2192 Ridge \u00b7 undo {undo}\nFiled under the cut title's fix.")
     shell.launcher_until(
         lambda shown: (
             shown["line"]["talk"] == "answered"
             and [":take", "take it back"] in shown["line"]["footKeys"]
         )
     )
-    assert shell.showing()["line"]["standing"].startswith("\u2192 Delta\n"), shell.showing()
+    assert shell.showing()["line"]["standing"].startswith("\u2192 Ridge\n"), shell.showing()
     shoot("answered")
     # :take in normal tells the void to undo it, and its undone reads taken back, in the line.
     shell.send_key("esc")
@@ -6247,8 +6247,8 @@ def test_super_s_line_shows_every_line_still_open_after_a_restart_an_earlier_day
     day = datetime.now().astimezone().strftime("%Y-%m-%d")
     before = yesterday.astimezone().strftime("%Y-%m-%d")
     events = [
-        {"line": f"{before} 09:05", "msg": "y1", "who": "Delta", "event": "routed"},
-        {"line": f"{before} 09:05", "msg": "y2", "who": "Delta", "event": "answered",
+        {"line": f"{before} 09:05", "msg": "y1", "who": "Ridge", "event": "routed"},
+        {"line": f"{before} 09:05", "msg": "y2", "who": "Ridge", "event": "answered",
          "at": "09:20", "text": "Fixed, and merged."},
         {"line": f"{day} 07:50", "msg": "w1", "who": "your orchestrator", "event": "routed"},
     ]  # fmt: skip
@@ -6265,7 +6265,7 @@ def test_super_s_line_shows_every_line_still_open_after_a_restart_an_earlier_day
     )
     talks = shell.showing()["line"]["talks"]
     assert talks[0]["waiting"] == "waiting on your orchestrator", talks
-    assert (talks[1]["answers"], talks[1]["by"]) == (["Fixed, and merged."], "Delta"), talks
+    assert (talks[1]["answers"], talks[1]["by"]) == (["Fixed, and merged."], "Ridge"), talks
     assert re.fullmatch(r"\S+ \d\d:\d\d", talks[1]["side"]), talks
     assert talks[2]["answers"] == ["The cat's clips, and the void."], talks
     shoot("restarted")
@@ -6333,7 +6333,7 @@ def test_super_s_line_fits_the_screen_and_scrolls_a_line_at_a_time(
         key = f"{at.strftime('%Y-%m-%d')} {clock}"
         events += [
             {"line": key, "msg": f"r{back}", "who": "your orchestrator", "event": "routed"},
-            {"line": key, "msg": f"a{back}", "who": "Delta", "event": "answered",
+            {"line": key, "msg": f"a{back}", "who": "Ridge", "event": "answered",
              "at": clock, "text": "Done, merged, and live after the next switch. " * 4},
         ]  # fmt: skip
     with (STATE / "void" / "answers.jsonl").open("a") as file:

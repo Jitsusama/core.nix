@@ -5,16 +5,31 @@
  * mark, and decides who is told next. Sessions that meet the pain in
  * the same moment never both get one telling, and none writes over
  * what another kept.
+ *
+ * A program's own pain has no session in it: the program says it, the
+ * fifth alike in a day leaves a mark that names nobody told, and the
+ * next session to look is told in a meeting session's place. The
+ * seeded program is a machine's update whose first copy failed, which
+ * a standing watcher read off one laptop for a week of December 2026.
  */
 
-import { writeFileSync } from "node:fs";
+import { rmSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { keepPain, type Pain } from "../../../../lib/internal/pain/kept.ts";
+import {
+	keepPain,
+	type Pain,
+	painsFile,
+} from "../../../../lib/internal/pain/kept.ts";
+import { signOf } from "../../../../lib/internal/pain/met.ts";
 import {
 	countPain,
+	countProgramPain,
 	markKept,
+	PROGRAM_LINES_AN_HOUR,
+	PROGRAM_SORE_A_DAY,
 	PUT_WITHIN_MS,
 	painPut,
+	programPainFor,
 	SAID_FOR_MS,
 	SORE_AFTER,
 	soreMark,
@@ -23,7 +38,19 @@ import {
 	tellingBack,
 } from "../../../../lib/internal/pain/sore.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
-import { BODY_SIGN, BODY_WORDS, HOUR, NOON, pain } from "./support/seeded.ts";
+import {
+	BODY_SIGN,
+	BODY_WORDS,
+	COPY_PROGRAM,
+	COPY_SIGN,
+	COPY_WORDS,
+	copyFailed,
+	HOUR,
+	NOON,
+	pain,
+	painsIn,
+	saidBy,
+} from "./support/seeded.ts";
 
 const folder = scratchFolder("pain-sore-");
 
@@ -42,6 +69,14 @@ async function nearlySore(): Promise<void> {
 /** The seeded pain met `minutes` after noon by `session`. */
 const later = (minutes: number, session: string): Pain =>
 	pain(-minutes / 60, { session });
+
+/** The seeded program's pain said five times, the last at noon. */
+async function programSore() {
+	for (const hoursAgo of [4, 3, 2, 1]) {
+		await countProgramPain(folder(), copyFailed(hoursAgo));
+	}
+	return countProgramPain(folder(), copyFailed(0));
+}
 
 /** How many of `sessions`, meeting the pain together at `minutes`, are told. */
 async function toldOf(
@@ -371,5 +406,234 @@ describe("what a told session does with it", () => {
 		expect((await markKept(folder(), BODY_SIGN))?.told).toEqual([
 			{ at: "2026-12-16T12:00:00.000Z", session: "session-a" },
 		]);
+	});
+});
+
+describe("a pain a program says of itself", () => {
+	it("is sore at the fifth alike in a day, with no session told", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			expect(
+				await countProgramPain(folder(), copyFailed(hoursAgo)),
+				`the saying ${hoursAgo} hours before noon`,
+			).toEqual({ kept: true });
+		}
+
+		expect(await countProgramPain(folder(), copyFailed(0))).toMatchObject({
+			kept: true,
+			sore: {
+				sign: COPY_SIGN,
+				tool: COPY_PROGRAM,
+				met: 5,
+				sessions: 0,
+				program: true,
+				fresh: true,
+			},
+		});
+		expect(await markKept(folder(), COPY_SIGN)).toEqual({
+			sign: COPY_SIGN,
+			kind: "failed",
+			tool: COPY_PROGRAM,
+			words: COPY_WORDS,
+			since: "2026-12-16T08:00:00.000Z",
+			soreAt: "2026-12-16T12:00:00.000Z",
+			met: 5,
+			sessions: 0,
+			told: [],
+			program: true,
+		});
+	});
+
+	it("is found sore once while its mark lasts, and the mark told it is sore still", async () => {
+		await programSore();
+
+		expect(await countProgramPain(folder(), copyFailed(-1))).toEqual({
+			kept: true,
+		});
+		expect(painsIn(folder())).toHaveLength(6);
+		expect(await markKept(folder(), COPY_SIGN)).toMatchObject({
+			soreAt: "2026-12-16T12:00:00.000Z",
+			stillAt: "2026-12-16T13:00:00.000Z",
+			met: 6,
+		});
+	});
+
+	it("is found sore by one of two sayings that make it so together", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await countProgramPain(folder(), copyFailed(hoursAgo));
+		}
+
+		const said = await Promise.all([
+			countProgramPain(folder(), copyFailed(0)),
+			countProgramPain(folder(), copyFailed(0)),
+		]);
+
+		expect(said.map((one) => one.kept)).toEqual([true, true]);
+		expect(said.filter((one) => one.sore !== undefined)).toHaveLength(1);
+	});
+
+	it("takes no line at the program's door that a session is named in", async () => {
+		expect(
+			await countProgramPain(folder(), pain(0, { session: "session-a" })),
+		).toEqual({ kept: false });
+		expect(painsIn(folder())).toEqual([]);
+	});
+
+	it("keeps thirty lines an hour of all the machine's programs, and no more", async () => {
+		for (let said = PROGRAM_LINES_AN_HOUR; said > 0; said--) {
+			await countProgramPain(folder(), saidBy(`unit-${said % 7}`, said / 100));
+		}
+
+		expect(await countProgramPain(folder(), copyFailed(0))).toEqual({
+			kept: false,
+			paced: true,
+		});
+		expect(painsIn(folder())).toHaveLength(PROGRAM_LINES_AN_HOUR);
+		expect(
+			await countProgramPain(folder(), copyFailed(-1)),
+			"a line said once the hour has passed",
+		).toMatchObject({ kept: true });
+	});
+
+	it("marks three programs' pains sore in a day, and keeps a fourth unmarked", async () => {
+		const sore = async (named: string) => {
+			let said = await countProgramPain(folder(), saidBy(named, 6));
+			for (const hoursAgo of [5, 4, 3, 2]) {
+				said = await countProgramPain(folder(), saidBy(named, hoursAgo));
+			}
+			return said;
+		};
+		for (const named of ["unit-a", "unit-b", "unit-c"]) {
+			expect((await sore(named)).sore, named).toBeDefined();
+		}
+
+		expect(await sore("unit-d")).toEqual({ kept: true, unmarked: true });
+		expect(await markKept(folder(), saidBy("unit-d", 0).sign)).toBeUndefined();
+		expect(PROGRAM_SORE_A_DAY).toBe(3);
+	});
+
+	it("counts no line of a program toward a tool's pain of the same words", async () => {
+		for (const hoursAgo of [4, 3, 2, 1]) {
+			await countProgramPain(folder(), copyFailed(hoursAgo));
+		}
+
+		const met = pain(0, {
+			kind: "failed",
+			tool: "machine-update",
+			words: COPY_WORDS,
+			sign: signOf("failed", "machine-update", COPY_WORDS),
+		});
+
+		expect(await countPain(folder(), met, true)).toBeUndefined();
+	});
+
+	it("is told to the next session that looks, and to no other meanwhile", async () => {
+		await programSore();
+
+		expect(
+			await programPainFor(folder(), "session-b", NOON + 60_000),
+		).toMatchObject({ sign: COPY_SIGN, met: 5, program: true });
+		expect(
+			await programPainFor(folder(), "session-c", NOON + 2 * 60_000),
+			"what a second session is told while the first has its time",
+		).toBeUndefined();
+		expect((await markKept(folder(), COPY_SIGN))?.told).toEqual([
+			{ at: "2026-12-16T12:01:00.000Z", session: "session-b" },
+		]);
+	});
+
+	it("is told to one of the sessions that look in the same moment", async () => {
+		await programSore();
+
+		const told = await Promise.all(
+			["session-b", "session-c", "session-d"].map((session) =>
+				programPainFor(folder(), session, NOON + 60_000),
+			),
+		);
+
+		expect(told.filter((sore) => sore !== undefined)).toHaveLength(1);
+	});
+
+	it("is told to another once the first gave it back, and to none once put", async () => {
+		await programSore();
+		await programPainFor(folder(), "session-b", NOON + 60_000);
+		await tellingBack(folder(), COPY_SIGN, "session-b");
+
+		expect(
+			await programPainFor(folder(), "session-c", NOON + 2 * 60_000),
+		).toMatchObject({ sign: COPY_SIGN });
+		await painPut(folder(), COPY_SIGN, {
+			at: "2026-12-16T12:03:00.000Z",
+			session: "session-c",
+			to: ["PPXNM0"],
+		});
+		expect(
+			await programPainFor(folder(), "session-d", NOON + 4 * 60_000),
+			"what a session is told of a pain already put",
+		).toBeUndefined();
+	});
+
+	it("is told to nobody once its program has not said it sore for a day", async () => {
+		await programSore();
+
+		expect(
+			await programPainFor(folder(), "session-b", NOON + 24 * HOUR),
+			"what a session is told a day after the program last said it",
+		).toBeUndefined();
+		expect((await markKept(folder(), COPY_SIGN))?.told).toEqual([]);
+	});
+
+	it("is told for as long as its program goes on saying it sore", async () => {
+		await programSore();
+		await countProgramPain(folder(), copyFailed(-20));
+
+		expect(
+			await programPainFor(folder(), "session-b", NOON + 30 * HOUR),
+		).toMatchObject({ sign: COPY_SIGN, met: 6, sessions: 0 });
+	});
+
+	it("is told by its mark alone, though its lines have left the file", async () => {
+		await programSore();
+		rmSync(painsFile(folder()));
+
+		expect(
+			await programPainFor(folder(), "session-b", NOON + 60_000),
+		).toMatchObject({ sign: COPY_SIGN, met: 5, lines: [] });
+	});
+
+	it("takes away at a look a mark found sore a fortnight before", async () => {
+		await nearlySore();
+		await countPain(folder(), pain(0), true);
+
+		await programPainFor(folder(), "session-z", NOON + 2 * SAID_FOR_MS - 1);
+		expect(
+			await markKept(folder(), BODY_SIGN),
+			"the mark a moment short of a fortnight",
+		).toBeDefined();
+
+		await programPainFor(folder(), "session-z", NOON + 2 * SAID_FOR_MS);
+		expect(await markKept(folder(), BODY_SIGN)).toBeUndefined();
+	});
+
+	it("leaves a session's own sore pain to the sessions that meet it", async () => {
+		await nearlySore();
+		await countPain(folder(), pain(0), true);
+		await tellingBack(folder(), BODY_SIGN, "session-a");
+
+		expect(
+			await programPainFor(folder(), "session-z", NOON + 60_000),
+		).toBeUndefined();
+	});
+
+	it("says a session's pain found afresh as fresh, and one told again as not", async () => {
+		await nearlySore();
+
+		expect(await countPain(folder(), pain(0), true)).toMatchObject({
+			fresh: true,
+		});
+		await tellingBack(folder(), BODY_SIGN, "session-a");
+		expect(
+			(await countPain(folder(), later(5, "session-d"), true))?.fresh,
+			"whether a pain told a second session is fresh",
+		).toBeUndefined();
 	});
 });

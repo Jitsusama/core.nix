@@ -32,6 +32,7 @@ mod held;
 mod hops;
 mod house;
 mod icmp;
+mod kernel;
 mod lanes;
 mod links;
 mod live;
@@ -272,11 +273,12 @@ fn sh(words: &[String]) -> Result<String, String> {
     }
 }
 
-/// A device's queues, as `tc -j qdisc show` gives them, or nothing when
+/// A device's queues, as `tc -j qdisc show` gives them, read from the
+/// kernel (src/kernel/), or nothing when
 /// the read says nothing of them, which is said, since a read failing
 /// every time would otherwise leave a queue unrepaired without a word.
 fn queues_of(device: &str) -> Option<String> {
-    let read = sh(&words(&format!("tc -j qdisc show dev {device}")));
+    let read = kernel::qdiscs(device);
     let seen = seen_queues(read.clone());
     if let (None, Err(e)) = (&seen, &read) {
         eprintln!("{e}: {device}'s queues are left as they are");
@@ -441,11 +443,7 @@ impl Shaped {
     /// puts the split on the link's classes when one moved. Answers the
     /// VPN's class's rate, in kbit/s.
     fn share_lanes(&mut self, inside: (f64, lanes::Agents), relay: (f64, f64), t: f64) -> f64 {
-        let json = sh(&words(&format!(
-            "tc -s -j qdisc show dev {}",
-            self.uplink.name
-        )))
-        .unwrap_or_default();
+        let json = kernel::qdiscs(&self.uplink.name).unwrap_or_default();
         let tins = qdisc::tins(&json);
         self.straight_tins
             .take(tins.iter().map(|tin| tin.bytes).collect(), t);
@@ -522,7 +520,7 @@ impl Shaped {
     /// dropped. It is read five times a second, so a moment's burst through
     /// it isn't taken for a queue.
     fn read_upload(&mut self) {
-        let read = |dev: &str| sh(&words(&format!("tc -s -j qdisc show dev {dev}"))).ok();
+        let read = |dev: &str| kernel::qdiscs(dev).ok();
         let up = read(&self.uplink.name);
         if let Some(now) = up.as_deref().and_then(held::holding) {
             let read = (now, Instant::now());
@@ -1101,17 +1099,16 @@ impl Pinner {
         while let Ok((end, read)) = self.read.try_recv() {
             let timeout = fs::read_to_string("/proc/sys/net/netfilter/nf_conntrack_udp_timeout");
             let from = now + pin::settle(&timeout.unwrap_or_default());
+            let let_go = self.pinning.found(end, &read, from);
+            let again = self.pinning.again_in(now);
             if read.len() < pin::HEARD {
-                eprintln!(
-                    "a round toward the VPN's server heard {} of {} ports, too few to choose a pair",
-                    read.len(),
-                    pin::PORTS
-                );
+                eprintln!("{}", pin::too_few(read.len(), again));
             }
-            if let Some(first) = self.pinning.found(end, &read, from) {
+            if let Some(first) = let_go {
                 eprintln!("{}", pin::let_go(first, pin::UNJUDGED));
             }
-            if let Some(line) = pin::unchosen(&read).filter(|_| self.pinning.pinned.is_none()) {
+            let unchosen = pin::unchosen(&read, again);
+            if let Some(line) = unchosen.filter(|_| self.pinning.pinned.is_none()) {
                 eprintln!("{line}");
             }
             self.last = read;
@@ -1124,9 +1121,7 @@ impl Pinner {
             && self.looked.is_none_or(|at| now - at >= pin::LOOK)
         {
             self.looked = Some(now);
-            let counted = sh(&words(&format!(
-                "nft -j list counter inet {TABLE} pinretried"
-            )));
+            let counted = kernel::counter(TABLE, "pinretried");
             match counted.ok().as_deref().and_then(pin::retried) {
                 Some(retried) => {
                     self.unread = false;
@@ -1225,8 +1220,7 @@ fn run_all(commands: Vec<Vec<String>>) -> bool {
 /// The uplinks the default routes name, or what failed when a read of
 /// them did.
 fn uplinks() -> Result<Vec<links::Uplink>, String> {
-    let routes = |family: &str| sh(&words(&format!("ip {family} -j route show default")));
-    routes_seen(routes("-4"), routes("-6"))
+    routes_seen(kernel::defaults(kernel::V4), kernel::defaults(kernel::V6))
 }
 
 /// The uplinks two reads of the default routes name, IPv4's and IPv6's. A
@@ -1287,7 +1281,7 @@ fn local(shaped: &BTreeMap<String, Shaped>, vpns: &BTreeMap<String, Vpn>) -> cla
     local.marks.dedup();
     for name in shaped.keys() {
         local.links.push(name.clone());
-        let json = sh(&words(&format!("ip -j addr show dev {name}"))).unwrap_or_default();
+        let json = kernel::addresses(name).unwrap_or_default();
         let (v4, v6) = links::local_networks(&json);
         local.v4.extend(v4);
         local.v6.extend(v6);
@@ -2019,7 +2013,7 @@ fn read_vpns(
     let mut dropped = 0;
     let mut sent: Vec<u64> = Vec::new();
     for name in vpns.keys() {
-        let json = sh(&words(&format!("tc -s -j qdisc show dev {name}"))).unwrap_or_default();
+        let json = kernel::qdiscs(name).unwrap_or_default();
         let these: Vec<u64> = qdisc::tins(&json).iter().map(|tin| tin.bytes).collect();
         if sent.is_empty() {
             sent = these;
@@ -2042,9 +2036,8 @@ fn read_vpns(
     // With no VPN all it sends is direct, and none of it is the VPN's to
     // carry, so neither is read.
     let counted = |name: &str| {
-        let counter = format!("nft -j list counter inet {TABLE} {name}");
         (!vpns.is_empty())
-            .then(|| sh(&words(&counter)).ok())
+            .then(|| kernel::counter(TABLE, name).ok())
             .flatten()
             .as_deref()
             .and_then(cost::counter_bytes)
@@ -2061,14 +2054,14 @@ fn read_vpns(
 /// What every counter in the shaper's table has counted, as nft prints
 /// it, read in one call, or none where nft couldn't say.
 fn counters() -> Option<String> {
-    sh(&words(&format!("nft -j list counters table inet {TABLE}"))).ok()
+    kernel::counters(TABLE).ok()
 }
 
 /// The mark a VPN's own packets carry, read from the routing rules.
 fn vpn_mark(name: &str) -> Option<String> {
-    let rules = sh(&words("ip -j rule show")).unwrap_or_default();
+    let rules = kernel::rules().unwrap_or_default();
     cost::mark_of(&rules, name, |table| {
-        sh(&words(&format!("ip -j route show table {table}"))).unwrap_or_default()
+        kernel::in_table(table).unwrap_or_default()
     })
 }
 
@@ -2125,14 +2118,11 @@ fn follow_vpns(
     let mut every_read = true;
     let read: Vec<String> = applied
         .keys()
-        .map(|name| sh(&words(&format!("tc -s -j qdisc show dev {name}"))).unwrap_or_default())
+        .map(|name| kernel::qdiscs(name).unwrap_or_default())
         .collect();
     let counted: Option<u64> = read.iter().map(|json| qdisc::counted_bytes(json)).sum();
     let agents = bulk_of(&read);
-    let carried = sh(&words(&format!(
-        "nft -j list counter inet {TABLE} {}",
-        cost::COUNTER
-    )));
+    let carried = kernel::counter(TABLE, cost::COUNTER);
     let extra = match (
         carried.ok().as_deref().and_then(cost::counter_bytes),
         counted,
@@ -2379,10 +2369,7 @@ fn watch_real_time(shaped: &mut BTreeMap<String, Shaped>, t: f64, typed_lifted: 
     for (name, s) in shaped {
         let packets = [&s.uplink.name, &s.ifb]
             .iter()
-            .map(|dev| {
-                sh(&words(&format!("tc -s -j qdisc show dev {dev}")))
-                    .map_or(0, |json| qdisc::video_packets(&json))
-            })
+            .map(|dev| kernel::qdiscs(dev).map_or(0, |json| qdisc::video_packets(&json)))
             .sum();
         let was = s.real_time.flowing();
         let flowing = s.real_time.count(packets, t, typed_lifted);

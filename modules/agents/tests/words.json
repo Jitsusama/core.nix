@@ -810,7 +810,8 @@
         "eyebrow": "on {realm} · cells",
         "lastAsked": "last asked: {ask}",
         "toFind": "{count} more · type to find",
-        "toReopen": "{count} to reopen"
+        "toReopen": "{count} to reopen",
+        "writtenTo": "written to {time} · waiting for its reply"
       },
       "term": "Agents/cell",
       "verb": "more"
@@ -1036,6 +1037,26 @@
       "id": "agents:last-spoke",
       "in": "agents",
       "name": "Last Spoke"
+    },
+    {
+      "id": "agents:ask-led-to",
+      "in": "agents",
+      "name": "Led to It"
+    },
+    {
+      "id": "agents:ask-options",
+      "in": "agents",
+      "name": "Options"
+    },
+    {
+      "id": "agents:ask-choice",
+      "in": "agents",
+      "name": "Its Choice"
+    },
+    {
+      "id": "agents:ask-holds-up",
+      "in": "agents",
+      "name": "Holds Up"
     },
     {
       "id": "agents:mission",

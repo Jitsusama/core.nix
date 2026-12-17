@@ -12,7 +12,7 @@ use serde_json::json;
 use tokio::time::Instant;
 
 use super::acts::{asked, line, may, osprey, outside, skiff_beside_osprey, skiff_that_made_osprey};
-use super::empties::{kept_line, looks};
+use super::empties::{looks, only_kept_line};
 use crate::balance::Act;
 use crate::facts::{self, Readiness};
 use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting};
@@ -316,7 +316,7 @@ async fn a_machine_made_beside_the_book_is_started_where_the_arming_file_says() 
         Some("start osprey-vm TERN02\n"),
         "its provider is asked to start its place, told whom it was made for"
     );
-    let line = kept_line(&folder);
+    let line = only_kept_line(&folder);
     assert_eq!(line["machine"], json!("skiff"));
     assert_eq!(line["word"], json!("armed"));
     assert_eq!(line["start"], json!("osprey"));
@@ -348,7 +348,7 @@ async fn a_machine_its_provider_does_not_start_stays_one_it_stopped() {
     let folder = looks(dir.path());
     keep_stopped(&folder, "osprey").expect("osprey is kept as stopped");
     let (_, started) = asked_started(&skiff, &folder, By::Look).await;
-    let line = kept_line(&folder);
+    let line = only_kept_line(&folder);
     assert_eq!(line["start"], json!("osprey"));
     let refused = line["ended"]["refused"].as_str().unwrap_or_default();
     assert!(refused.contains("no such machine"), "{line}");
@@ -405,7 +405,7 @@ async fn a_machine_another_stopped_is_started_only_where_its_record_says_this_no
         Some("start osprey-vm TERN02\n"),
         "its provider is asked to start the place, told the asker, root's file names"
     );
-    let line = kept_line(&folder);
+    let line = only_kept_line(&folder);
     assert_eq!(
         (&line["start"], &line["ended"]),
         (&json!("osprey"), &json!("started")),

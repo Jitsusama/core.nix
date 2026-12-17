@@ -37,7 +37,9 @@ COUNTED = "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 hyphae"
 RECORD = f"{COUNTED}\n\n  1. What you type in\n{ENDS}"
 NOT_WHOLE = "it does not end as a whole record does"
 UNWRITTEN = "open-work-page: the page can't be written: "
-PART = "DRIVING OR ACTIVE AMONG THEM: "
+PART = "APICAL OR VEGETATIVE AMONG THEM: "
+# The same line as a writer from before the hypha tool's words wrote it.
+PART_BEFORE = "DRIVING OR ACTIVE AMONG THEM: "
 NO_PART = "the record's second line counts no part of its first, so none is said\n"
 LAID = "4 lines laid as a page\n"
 STANDS = "the page stands: 4 lines\n"
@@ -624,11 +626,16 @@ def a_second_line_that_counts_the_driving_or_active_among_them_is_said(sent: Sen
         assert (ran.returncode, ran.stdout) == (0, LAID), f"{among!r} of {whole!r} was refused"
         assert sent.part() == (int(whole.split()[0]), active), f"{among!r} was not said"
         assert opens in sent.page.read_text()
+    # A record an older writer left on a machine still says its part.
+    older = "OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests"
+    sent.came(f"{older}\n{PART_BEFORE}19 items in 3 quests\n\n{ENDS}")
+    assert sent.run().returncode == 0
+    assert sent.part() == (49, 19), "an older writer's second line was not said"
 
 
 def a_second_line_that_is_no_part_of_the_first_gives_none_and_is_said(sent: Sent) -> None:
     lines = (
-        "DRIVING OR ACTIVE: 19 items in 3 hyphae",
+        "APICAL OR VEGETATIVE: 19 items in 3 hyphae",
         f"{PART}19 items",
         f"{PART}1 9 items in 3 hyphae",
         f"{PART}-19 items in 3 hyphae",

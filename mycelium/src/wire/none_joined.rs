@@ -41,7 +41,7 @@ impl<'de> Deserialize<'de> for NoneJoined {
     /// of a shape this build doesn't know costs the start that word
     /// alone, as what it says of who asked it does.
     fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        let said = serde_json::Value::deserialize(said)?;
+        let said = crate::heard::word(said)?;
         Ok(matches!(said, serde_json::Value::Bool(true)).into())
     }
 }

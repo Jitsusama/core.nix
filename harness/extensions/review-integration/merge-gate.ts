@@ -14,6 +14,9 @@
  *     "github:Jitsusama/core.nix": "merge-net ready"
  *   } } } }
  *
+ * A repository says its own gate too, in a file of its checkout, read
+ * where a machine's config names none for it (repo-gate.ts).
+ *
  * The command runs through the shell, with the sha as its last word, in
  * a local checkout of the repo. Exit 0 lets the merge go on; any other
  * exit refuses it, with what the gate said as the reason. A gate that
@@ -189,6 +192,15 @@ export function gateFor(review: unknown, repo: string): GateFor {
 			problem: `review.merge.gates names ${repo} twice, as ${[key, ...others].map((one) => `"${one}"`).join(" and ")}, with gates that differ, and ${forgeOf(repo)} reads a repo's name without case, so which gate is its can't be told: keep one.`,
 		};
 	}
+	return gateNamed(named, repo, `review.merge.gates["${key}"]`);
+}
+
+/**
+ * The gate `named` says for `repo`, in either of a gate's two forms,
+ * or why it can't be read as one: `at` is how a refusal names where
+ * it was written, a key of a machine's config or a repository's file.
+ */
+export function gateNamed(named: unknown, repo: string, at: string): GateFor {
 	const stray = isRecord(named)
 		? Object.keys(named).filter((key) => !GATE_KEYS.has(key))
 		: [];
@@ -204,10 +216,10 @@ export function gateFor(review: unknown, repo: string): GateFor {
 				: "";
 		return {
 			kind: "malformed",
-			problem: `review.merge.gates["${key}"] should be ${GATE_FORMS}.${unknown}`,
+			problem: `${at} should be ${GATE_FORMS}.${unknown}`,
 		};
 	}
-	const queued = queuedOf(isRecord(named) ? named.base : undefined, repo, key);
+	const queued = queuedOf(isRecord(named) ? named.base : undefined, repo, at);
 	if (typeof queued === "string") return { kind: "malformed", problem: queued };
 	const minutes = isRecord(named) ? named.minutes : undefined;
 	if (minutes === undefined) {
@@ -226,7 +238,7 @@ export function gateFor(review: unknown, repo: string): GateFor {
 	) {
 		return {
 			kind: "malformed",
-			problem: `review.merge.gates["${key}"].minutes should be a whole number from 1 to ${MOST_GATE_MINUTES}, not ${JSON.stringify(minutes) ?? String(minutes)}.`,
+			problem: `${at}.minutes should be a whole number from 1 to ${MOST_GATE_MINUTES}, not ${JSON.stringify(minutes) ?? String(minutes)}.`,
 		};
 	}
 	return { kind: "gate", command: command.trim(), minutes, ...queued };
@@ -258,15 +270,15 @@ function keysNaming(gates: Record<string, unknown>, repo: string): string[] {
 /**
  * What a gate's `base` says: nothing when it names none, `queued` on a
  * forge that merges through a queue, and otherwise why it is refused,
- * naming the gate by its `key` as written.
+ * naming the gate by where it was written, `gate`.
  */
 function queuedOf(
 	base: unknown,
 	repo: string,
-	key: string,
+	gate: string,
 ): { readonly queued?: true } | string {
 	if (base === undefined) return {};
-	const at = `review.merge.gates["${key}"].base`;
+	const at = `${gate}.base`;
 	if (base !== "queued") {
 		return `${at} may only be "queued", not ${JSON.stringify(base) ?? String(base)}.`;
 	}
@@ -409,7 +421,7 @@ export function gateRunner(): RunGate {
 }
 
 /** Whether `path` is a folder a gate can run in. */
-async function isFolder(path: string): Promise<boolean> {
+export async function isFolder(path: string): Promise<boolean> {
 	try {
 		return (await stat(path)).isDirectory();
 	} catch {
@@ -420,7 +432,7 @@ async function isFolder(path: string): Promise<boolean> {
 }
 
 /** A single-quoted word the shell reads as it is. */
-function quoted(word: string): string {
+export function quoted(word: string): string {
 	return `'${word.replaceAll("'", `'\\''`)}'`;
 }
 

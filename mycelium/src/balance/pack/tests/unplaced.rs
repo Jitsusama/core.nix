@@ -9,6 +9,9 @@ use super::{Followed, Machine, Session, goes, machine, now, pack, pressed, read,
 use crate::balance::{over, said, stretch_said};
 use crate::facts::Readiness;
 
+mod short_of_none;
+mod whose_word;
+
 /// A machine that costs nothing and places runs, saying `age`
 /// seconds before now that it holds `runs` of `cores` cores
 /// unplaced, the one held longest for `longest` seconds.
@@ -88,14 +91,16 @@ fn what_is_held_is_summed_over_each_ready_machine_that_says_it_weighed_or_not() 
     weighed.unplaced = hub(1, 8, 120, 0).unplaced;
     let mut gone = hub(4, 50, 700, 0);
     gone.name = "egret".to_owned();
-    gone.state = Readiness::Unreachable;
+    gone.state = Readiness::Stopped;
     let mut machines = four(0, vec![hub(2, 16, 30, 0), gone]);
     machines[0] = weighed;
     assert_eq!(
         pack(&machines)["unplaced"],
-        json!({"runs": 3, "cores": 24, "longest_seconds": 120}),
+        json!({
+            "runs": 3, "cores": 24, "longest_seconds": 120, "said_by": ["osprey", "heron"]
+        }),
         "the hub that costs nothing and the machine weighed are summed, the longest wait \
-         of the two said, and one out of reach counts as none"
+         of the two said, and one stopped counts as none"
     );
     assert_eq!(
         pack(&four(0, Vec::new())).get("unplaced"),
@@ -140,7 +145,10 @@ fn a_word_of_what_is_held_said_too_long_ago_stops_one_fewer_and_is_said_as_stale
                 (json!("as_is"), Some(json!(true)))
             ],
             json!("as_is"),
-            json!({"runs": 1, "cores": 8, "longest_seconds": 60, "stale": true})
+            json!({
+                "runs": 1, "cores": 8, "longest_seconds": 60, "stale": true,
+                "said_by": ["heron"]
+            })
         ),
         "six hundred seconds either way is gone by; past it, or said at no time read, \
          what is held may have grown, so its cores still count and nothing goes"
@@ -149,7 +157,8 @@ fn a_word_of_what_is_held_said_too_long_ago_stops_one_fewer_and_is_said_as_stale
 
 #[test]
 fn one_more_says_how_many_machines_worth_the_cores_are_short() {
-    let more = |held: u32| pack(&four(21, vec![hub(1, held, 900, 0)]))["more"].clone();
+    let listed = |held: u32| listing(hub(1, held, 900, 0), "heron", 9);
+    let more = |held: u32| pack(&four(21, vec![listed(held)]))["more"].clone();
     assert_eq!(
         [27, 76, 123, 124, 172].map(more),
         [Value::Null, json!(1), json!(1), json!(2), json!(3)],
@@ -190,15 +199,16 @@ fn one_more_is_held_to_what_the_placers_lists_are_short_of() {
             ]),
         ],
         [
-            one_more(10, None),
+            one_more(1, None),
             one_more(3, Some(3)),
-            one_more(0, Some(0)),
+            (json!("as_is"), Value::Null, Some(json!(0))),
             one_more(2, Some(5)),
             one_more(3, Some(3)),
         ],
-        "four hundred and seventy-seven cores short are ten machines by cores; a list \
-         three short holds that to three and one short of none to none; a list short \
-         of more than the cores are raises nothing; and two lists are summed"
+        "four hundred and seventy-seven cores short on no list say one and no number; \
+         a list three short says three, where the cores alone are ten machines, and \
+         one short of none asks for no machine; a list short of more than the cores are raises \
+         nothing; and two lists are summed"
     );
 }
 
@@ -283,7 +293,8 @@ fn the_sentence_says_what_is_held_unplaced_after_the_figures() {
 
 #[test]
 fn the_sentence_says_how_many_more_are_wanted_and_what_the_held_want() {
-    let two = sentence(&four(21, vec![hub(5, 124, 900, 0)]));
+    let listed = listing(hub(5, 124, 900, 0), "heron", 9);
+    let two = sentence(&four(21, vec![listed]));
     assert!(
         two.contains(
             "want 2 more, since 21 of their 384 cores are taken and runs held unplaced \

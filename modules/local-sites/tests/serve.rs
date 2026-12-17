@@ -182,7 +182,7 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
     let [nobody, mute, full] =
         ["nobody.sock", "mute.sock", "full.sock"].map(|name| folder.join(name));
     let machine = json!({"machine": {}});
-    let every = json!(acts::EVERY);
+    let every = json!(acts::TAKEN);
     let word = Some(folder.join(proving::WORD)).filter(|word| word.symlink_metadata().is_ok());
     let opener = word.as_ref().map(|_| folder.join(proving::OPENER));
     let config = json!({
@@ -194,6 +194,7 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
         "documents": documents,
         "mounts": {"kit": kit},
         "feeds": {
+            "agents": {"socket": folder.join(acts::AGENTS), "kinds": {}},
             "node": {"socket": socket, "kinds": {"session": {"fields": ["title"], "latest": 20}}},
             "prompt": {"socket": socket, "kinds": {"session": {}}, "silent": LATER},
             "away": {"socket": nobody, "kinds": machine},

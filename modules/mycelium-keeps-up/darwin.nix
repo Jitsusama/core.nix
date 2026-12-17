@@ -159,11 +159,18 @@ in
         the line on its standard input: the commit and what became of
         it, which is the failed tests' names, how the ask ended or that
         the green was set back behind it, and for the first two where
-        the words are kept. It is given a minute,
+        the words are kept. It is given a minute, killed five seconds
+        on where it doesn't end when told to,
         and what it answers is kept with the commit's words; it is
         judged by how it ends alone, so name one that ends
         unsuccessfully where nothing was sent, which `mycelium send`
-        by itself doesn't. Empty, each is kept in the record alone.
+        by itself doesn't. An ask given up after a switch began is
+        told once more, in words that open by saying so, where the
+        first telling ended unsuccessfully and `reads` has read the
+        node since, unless that read found it silent and what was
+        told of that failed too; so one that was stopped at its
+        minute may be told twice. Empty, each is kept in the record
+        alone.
       '';
     };
     reads = mkOption {
