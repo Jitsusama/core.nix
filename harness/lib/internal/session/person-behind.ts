@@ -84,6 +84,7 @@ import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
 import { noPersonHere } from "./no-person.ts";
 import { rolledFrom } from "./rollover.ts";
+import { personLastWroteAt } from "./said-line.ts";
 
 /** The log entry that keeps what a command line handed a session. */
 export const START_HANDED = "session-start-handed";
@@ -299,6 +300,12 @@ export function startHandedFor(
 		: handed;
 }
 
+/** A log entry that is a line of the person's own, with its words. */
+interface OwnLine {
+	readonly entry: unknown;
+	readonly text: string;
+}
+
 /**
  * The person's own lines in the log `branch`, oldest first. A line
  * `args`, pi's command line, handed it is whoever started pi's and is
@@ -312,11 +319,11 @@ export function startHandedFor(
  * account can lay a pause and a resume in a session's inbox, so a
  * session they never typed in would read as theirs by it.
  */
-function personsLines(
+function ownLines(
 	branch: readonly unknown[],
 	args: readonly string[],
 	doubted: boolean,
-): string[] {
+): OwnLine[] {
 	const kept = handedIn(branch);
 	const starts = [startWords(args), ...kept];
 	let unread = doubted && kept.length === 0;
@@ -331,8 +338,60 @@ function personsLines(
 				takeStartWords({ ...start, later: [...start.later] }, text),
 			)
 			? []
-			: [text];
+			: [{ entry, text }];
 	});
+}
+
+/** The words of {@link ownLines}, oldest first. */
+function personsLines(
+	branch: readonly unknown[],
+	args: readonly string[],
+	doubted: boolean,
+): string[] {
+	return ownLines(branch, args, doubted).map((line) => line.text);
+}
+
+/**
+ * Whether a node can be asked who asked the start of a pi whose
+ * environment is `env`, so that a log of its that keeps no start is
+ * doubted: what {@link personSpokeIn} and its kin read by when told
+ * nothing else.
+ */
+export function startDoubted(env: NodeJS.ProcessEnv = process.env): boolean {
+	return nodeToAsk(env) !== undefined;
+}
+
+/**
+ * When the person last wrote a line of their own in the log `branch`,
+ * read as {@link personSpokeIn} reads its lines, so whatever marks
+ * when they spoke and whatever asks whether they are behind the
+ * session never say otherwise: `at` as that entry is dated, left out
+ * where its date can't be read, and nothing where the log holds no
+ * line of theirs. What a roll says of the log it left is not read.
+ */
+export function personLastSpoke(
+	branch: readonly unknown[],
+	args: readonly string[] = commandLine(),
+	doubted: boolean = startDoubted(),
+): { readonly at?: number } | undefined {
+	const lines = ownLines(branch, args, doubted);
+	if (lines.length === 0) return undefined;
+	const at = personLastWroteAt(lines.map((line) => line.entry));
+	return at === undefined ? {} : { at };
+}
+
+/**
+ * Whether `text`, a line pi reads now, is one {@link personSpokeIn}
+ * will read as the person's own once the log holds it: theirs by how
+ * it opens, and none `args`, pi's command line, handed this start. A
+ * line typed later in a start's very words is left out too, as it is
+ * when the log is read.
+ */
+export function personSpeaksNow(
+	text: string,
+	args: readonly string[] = commandLine(),
+): boolean {
+	return isPersonsOwnText(text) && !takeStartWords(startWords(args), text);
 }
 
 /**
@@ -343,7 +402,7 @@ function personsLines(
 export function personsNewestLine(
 	branch: readonly unknown[],
 	args: readonly string[] = commandLine(),
-	doubted: boolean = nodeToAsk(process.env) !== undefined,
+	doubted: boolean = startDoubted(),
 ): string | undefined {
 	return personsLines(branch, args, doubted).at(-1);
 }

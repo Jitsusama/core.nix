@@ -11,9 +11,9 @@ import {
 import { restMirrors } from "../../../lib/internal/files/mirrors-running.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { contextUsageOf } from "../../../lib/internal/session/context-usage.ts";
-import { isPersonText } from "../../../lib/internal/session/driven.ts";
 import { runStarted } from "../../../lib/internal/session/first-prompt.ts";
 import { isParked } from "../../../lib/internal/session/park.ts";
+import { personSpeaksNow } from "../../../lib/internal/session/person-behind.ts";
 import {
 	leaveInParentLog,
 	ROLLOVER_CARRY,
@@ -172,10 +172,11 @@ export function onRuns(
 	// what they typed is the run, never ended as it starts.
 	m.pi.on("input", async (event) => {
 		// As the log is read at start: a launcher talk or an RPC client's
-		// prompt is a person's too. Only a line they said is dated: the
-		// two the harness writes under no header (said-line.ts) come as an
-		// extension's too, and are no writing of theirs.
-		if (isPersonText(event.text)) {
+		// prompt is a person's too, and a line pi's command line handed
+		// this start is whoever started pi's. Only a line they said is
+		// dated: the two the harness writes under no header (said-line.ts)
+		// come as an extension's too, and are no writing of theirs.
+		if (personSpeaksNow(event.text)) {
 			m.peer?.setDriven(isSaidLine(event.text) ? Date.now() : undefined);
 		}
 		// His first line may make the window his own (own-window.ts).
