@@ -200,6 +200,9 @@ use node_awaited::{REALM_AWAITED, unserved};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/attaching.rs"]
+mod attaching;
+use attaching::Attaching;
 #[path = "main/bulk_landing.rs"]
 mod bulk_landing;
 #[path = "main/helped.rs"]
@@ -2427,58 +2430,6 @@ struct ForageAsked {
     cell: Option<String>,
     #[command(flatten)]
     output: Output,
-}
-
-/// Which session `attach` joins, and where.
-#[derive(clap::Args)]
-struct Attaching {
-    /// A held session's id, as `holds` lists it; or a cell's name, its
-    /// address or words of its title, as `cells` finds it. None joins
-    /// the cell that has needed you longest.
-    #[arg(conflicts_with = "host")]
-    id: Vec<String>,
-    /// The pi host holding the conversation, by its key, such as
-    /// `work-attended`.
-    #[arg(long, requires = "session")]
-    host: Option<String>,
-    /// The conversation's pi session id within that host.
-    #[arg(long, requires = "host")]
-    session: Option<String>,
-    /// The machine it runs on, when it isn't this one.
-    #[arg(long)]
-    on: Option<String>,
-    /// With `--on`, the words that join it from here, after `--`.
-    #[arg(last = true, requires = "on")]
-    words: Vec<String>,
-    /// With `--on`, the first wait to join again, in milliseconds.
-    #[arg(long, hide = true, requires = "on")]
-    first_wait: Option<u64>,
-    /// A machine this node's link reaches, to open the cell named through
-    /// while no link of this node's reaches the machine that holds it.
-    #[arg(long, conflicts_with_all = ["on", "host"])]
-    through: Option<String>,
-    /// With `--on` and a hold's id, joins it by the words this
-    /// machine's node says join it over its own link, as a machine
-    /// that reaches this one by its provider's program asks it to
-    /// for `attach --through`. It is that machine's word and no
-    /// person's, so the help lists it nowhere.
-    #[arg(
-        long,
-        hide = true,
-        requires = "on",
-        conflicts_with_all = ["words", "host", "first_wait"]
-    )]
-    through_here: bool,
-    /// Joins the hold named for a terminal on another machine: this
-    /// command's input goes to its holder and what the holder shows
-    /// comes out. A node's word, never the person's.
-    #[arg(
-        long,
-        hide = true,
-        requires = "id",
-        conflicts_with_all = ["on", "host", "through"]
-    )]
-    piped: bool,
 }
 
 /// What is asked of the sessions held on this machine, by the words after

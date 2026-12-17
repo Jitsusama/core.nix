@@ -15,6 +15,8 @@ than fewer, longer ones.
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
   placed, run or started.
+- `attaching.rs`: what `mycelium attach` takes: which session it
+  joins, and where.
 - `balancing.rs`: what `mycelium balance` takes and prints, the
   realm's balance now, each minute or over the hours kept, and, asked
   of its providers' programs, what they rent against the node's book.
