@@ -13,6 +13,10 @@
 # store keeps free, by the root disk's size, at each boot
 # (room-nix-free.sh), and one collector takes a pass once less than
 # that is free (room-store-collects.sh).
+#
+# The store writes a file once and links every later copy of it to the
+# first, since most of what a machine adds is a tree it already holds
+# with a few files changed.
 {
   config,
   lib,
@@ -75,6 +79,19 @@ in
     nix.extraOptions = ''
       !include ${laidTrusted}
     '';
+
+    # A file the store already holds is linked, not written again.
+    # Every head of core a machine evaluates lays its 290 MB tree in the
+    # store, and trees cut from it beside, though a head changes a few
+    # files: of 28.9 GB of source folders one machine added in six
+    # hours on 17 December 2026, 0.7 GB was content it didn't already
+    # hold. That day one of the two machines that keep main's base, set
+    # so, added 119 source folders in an hour that took 0.8 GB, where
+    # the other added 118 that took 11.8 GB, and its lanes ran no
+    # slower. It costs each add a hash of its files, 1.3 s more for that
+    # tree, and each collecting pass a walk of the links, two seconds a
+    # million names.
+    nix.settings.auto-optimise-store = true;
 
     # Written before either Nix daemon opens. Neither daemon requires
     # it: where it fails, nothing is written and the collector keeps a
