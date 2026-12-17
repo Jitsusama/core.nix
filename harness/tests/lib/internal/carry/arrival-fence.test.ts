@@ -8,22 +8,14 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Exec } from "../../../../lib/core/exec/index.ts";
 import {
 	arrivalFence,
 	arrivalFenceKind,
 } from "../../../../lib/internal/carry/arrival-fence.ts";
 import { arriveTree } from "../../../../lib/internal/carry/arrive-tree.ts";
-import type { HandedTree } from "../../../../lib/internal/carry/handover.ts";
 import { sandboxFor } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { git } from "../../../support/git-fixture.ts";
-import {
-	bareOrigin,
-	cloneAhead,
-	exec,
-	folder,
-	removeAll,
-} from "./support/machines.ts";
+import { handedAhead, ranAsItself, removeAll } from "./support/machines.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -89,38 +81,12 @@ describe.skipIf(!laysHere())(
 	"a tree arriving through the fence this machine lays",
 	() => {
 		it("is cloned and stands at its head, with no git run outside", async () => {
-			const origin = await bareOrigin(made);
-			const leaving = await cloneAhead(
-				origin,
-				join(folder(made, "leaving"), "app"),
-				"app",
+			// Deep in its home, so no repository lies beside it to read.
+			const { head, from, home, tree } = await handedAhead(
+				made,
+				"~/state/work/pi/trees/app-topic",
 			);
-			const head = await git(leaving, "rev-parse", "HEAD");
-			const from = folder(made, "handover");
-			await git(
-				leaving,
-				"bundle",
-				"create",
-				"-q",
-				join(from, "app.bundle"),
-				"origin/main..topic-app",
-			);
-			const home = folder(made, "arriving");
-			const tree: HandedTree = {
-				// Deep in its home, so no repository lies beside it to read.
-				path: "~/state/work/pi/trees/app-topic",
-				origin,
-				branch: "topic-app",
-				head,
-				needs: [],
-				bundle: "app.bundle",
-				own: true,
-			};
-			const outside: string[] = [];
-			const asItself: Exec = (command, args) => {
-				outside.push([command, ...args].join(" "));
-				return exec(command, args);
-			};
+			const { outside, asItself } = ranAsItself();
 
 			const came = await arriveTree(asItself, tree, from, {
 				home,

@@ -18,7 +18,6 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Exec } from "../../../../lib/core/exec/index.ts";
 import type { Grants } from "../../../../lib/internal/carry/arrival-holds.ts";
 import { arriveTree } from "../../../../lib/internal/carry/arrive-tree.ts";
 import type { FenceAt } from "../../../../lib/internal/carry/fenced-git.ts";
@@ -28,11 +27,10 @@ import { shellHere } from "../../../../lib/internal/shell/shell-here.ts";
 import { SSH_GUARD_OFF } from "../../../../lib/internal/shell/ssh-guard.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
-	bareOrigin,
-	cloneAhead,
 	cloneAt,
-	exec,
 	folder,
+	handedAhead,
+	ranAsItself,
 	removeAll,
 } from "./support/machines.ts";
 
@@ -58,37 +56,11 @@ async function carried(
 	fence?: FenceAt,
 	unheld: (path: string) => string | undefined = () => undefined,
 ) {
-	const origin = await bareOrigin(made);
-	const leaving = await cloneAhead(
-		origin,
-		join(folder(made, "leaving"), "app"),
-		"app",
+	const { origin, head, from, home, tree } = await handedAhead(
+		made,
+		"~/.local/state/pi/agentic-harness.pi/work/trees/app-topic",
 	);
-	const head = await git(leaving, "rev-parse", "HEAD");
-	const from = folder(made, "handover");
-	await git(
-		leaving,
-		"bundle",
-		"create",
-		"-q",
-		join(from, "app.bundle"),
-		"origin/main..topic-app",
-	);
-	const home = folder(made, "arriving");
-	const tree: HandedTree = {
-		path: "~/.local/state/pi/agentic-harness.pi/work/trees/app-topic",
-		origin,
-		branch: "topic-app",
-		head,
-		needs: [],
-		bundle: "app.bundle",
-		own: true,
-	};
-	const outside: string[] = [];
-	const asItself: Exec = (command, args) => {
-		outside.push([command, ...args].join(" "));
-		return exec(command, args);
-	};
+	const { outside, asItself } = ranAsItself();
 	const stood: string[] = [];
 	const placed = join(treesOf(home), "app-topic");
 	const order: string[] = [];
