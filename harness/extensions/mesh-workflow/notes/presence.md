@@ -129,7 +129,18 @@ that names one keeps its row on the person's list whatever
 its `state`;
 their answer is a steer that wakes a parked session, which
 raises the row as the ask it was before the answer is given
-to it. Missing while it holds none, never an empty list;
+to it. The asks of one kind share a want, begun by the
+first of them raised, and a start raises a look laid on
+disk before its rows where the look's extension starts
+first: until 17 December the row then stood under the
+look's start, its name went, and the answer that woke the
+session was taken by nothing. So a row raised again through
+a start brings the start its want was kept under, the want
+takes it, and an ask that stood before keeps the start it
+was said under, said under it again once it is the ask its
+want says (`lib/internal/session/wants.ts`,
+`WantMore.through`). Missing while it holds none, never an
+empty list;
 none is said once the session ends; a reader takes the first
 50 and each pair once. Known wrong: a row beneath another
 ask of its session was never said, so a reader that knows an
@@ -140,13 +151,20 @@ session about to go; a restart in place says no park, so
 its rows are named by nothing and the first records of the
 process that follows lack both until its start raises them;
 where another approval of the session, as a look, is raised
-before its rows at the wake, a row stands under that one's
-start, its name goes, and the answer that woke the session
-is taken by nothing; nothing takes a name back for a parked
+before its rows at the wake, the records until the rows
+stand say that one alone, under its own start, beside the
+rows' names, and an answer that names only that start once
+a row stands over it is taken by nothing, which their list
+says, though the ask waits on beneath: one that names the
+look's record is taken by it; a row of a session whose log
+rolled, kept under another start than the first of its rows
+raised, joins that one's want and its name goes; nothing
+takes a name back for a parked
 session no wake reaches, as one parked before its machine
 booted, and its answer waits in its inbox until the session
 is next started; the file a parked session's rows are kept
-in goes after thirty days unwritten, its names standing; in
+in goes thirty days after its session last started or its
+rows last changed, its names standing; in
 a host, a session woken in another process than the one it
 parked in reads what the park left from a mirror, as it
 reads `paused` and its senses, and names nothing where the
