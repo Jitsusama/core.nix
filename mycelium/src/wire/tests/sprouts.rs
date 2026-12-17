@@ -1,9 +1,11 @@
 //! A sprout as a node reads it: one saying more than the node
-//! knows is refused, and the model it names is the one word read as
-//! one.
+//! knows is refused, the model it names is the one word read as
+//! one, and the fence it says is written as it was read.
+
+use serde_json::json;
 
 use crate::placement::Need;
-use crate::wire::Request;
+use crate::wire::{Request, Sprout};
 
 #[test]
 fn a_sprout_saying_more_than_this_node_knows_is_refused() {
@@ -52,4 +54,28 @@ fn a_sprout_says_the_model_it_names_and_reads_no_other_word_as_one() {
             "{why}: {refused}"
         );
     }
+}
+
+// A cell's session that asks for the strict fence says so by one
+// key, and a node that takes the sprout on to another writes it
+// as it read it. Which words the key takes is the node's to
+// judge, so the shape alone is held here.
+#[test]
+fn a_sprout_says_the_fence_its_lane_is_declared_and_is_written_as_it_was_read() {
+    let said = json!({"words": ["make", "tea"], "fence": "strict"});
+    let read = serde_json::from_value::<Sprout>(said.clone());
+    let read = read.expect("a sprout may say the fence its lane is declared");
+    assert_eq!(
+        serde_json::to_value(&read).expect("a sprout writes"),
+        said,
+        "wanted the fence written back under its key"
+    );
+    let none = json!({"words": ["make", "tea"]});
+    let read = serde_json::from_value::<Sprout>(none).expect("a sprout may say no fence");
+    let written = serde_json::to_value(&read).expect("a sprout writes");
+    assert_eq!(
+        written.get("fence"),
+        None,
+        "wanted no key of a fence where none is said"
+    );
 }
