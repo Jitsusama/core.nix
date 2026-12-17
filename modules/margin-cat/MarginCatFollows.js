@@ -252,14 +252,22 @@ function jumps(to, steps, gaps, bears) {
         }
         const from = off > 0 ? run[off - 1].x : to.now.puppy.x;
         const before = off > 1 ? run[off - 2].x : to.now.puppy.x;
-        const pace = off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick) : 0;
+        // A bound over more than a gap between tops, as between her top
+        // and the screen's edge (Comes.bounds), is as long in the air as
+        // its pace takes, its gallop's where it's in the air from the
+        // first, and rises as far as there's room.
+        const long = gap.to - gap.from > Rounds.LEAPS + 0.5;
+        const bolt = run.length > 1 ? Math.abs(run[1].x - run[0].x) / (run[1].ms / tick) : 0;
+        const pace = off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick)
+            : long ? bolt : 0;
         const ground = from - land;
         const most = Math.round(2 * Math.sqrt((2 * LEAPS.rises) / LEAPS.gravity) * 60);
         const frames = Math.max(LEAPS.frames,
-            Math.min(most, Math.ceil(ground / Math.max(pace, Rounds.BOUNDS))));
+            Math.min(long ? ground : most, Math.ceil(ground / Math.max(pace, Rounds.BOUNDS))));
         const fallen = (LEAPS.gravity * (frames / 60) * (frames / 60)) / 8;
         const room = Math.max(0, (to.screen?.top ?? Infinity) - Letters.SQUARE);
-        const high = Math.min(LEAPS.rises, Math.max(LEAPS.least, fallen));
+        const high = long ? Math.max(LEAPS.rises, Math.min(fallen, room + LEAPS.clear))
+            : Math.min(LEAPS.rises, Math.max(LEAPS.least, fallen));
         const facing = run[off].facing;
         const air = Array.from({ length: frames }, (_, frame) => {
             const share = (frame + 0.5) / frames;
