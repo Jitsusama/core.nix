@@ -148,7 +148,7 @@ describe("a call that asks the one above it to move", () => {
 		const work = controllable();
 		const running = script(bus, work.run, { nested: true });
 
-		expect(askMoveAbove(bus, "t1/2", WHY)).toBe(false);
+		expect(askMoveAbove(bus, "t1/2", WHY), "taken by nobody").toBe(false);
 		work.end(said("done"));
 
 		expect(await answered(running)).toBe("done");
@@ -162,6 +162,6 @@ describe("a call that asks the one above it to move", () => {
 		work.end(said("done"));
 		await answered(running);
 
-		expect(askMoveAbove(bus, "t1/2", WHY)).toBe(false);
+		expect(askMoveAbove(bus, "t1/2", WHY), "taken by nobody").toBe(false);
 	});
 });
