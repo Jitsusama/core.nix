@@ -138,6 +138,42 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"asker-strict",
 		"worker-not-given-it",
 	],
+	"talk-sorted": [
+		// Its columns: a day's messages, those a program wrote and those to
+		// or from the busiest five; then what a cell heard, by what it asks.
+		"kind",
+		"day",
+		"messages",
+		"by-program",
+		"through-five",
+		"cell",
+		"count",
+		"heard",
+		"alone",
+		"said",
+		"askers",
+		"most-in-an-hour",
+		"news",
+		"errand",
+		"ruling",
+		"question",
+		"other",
+		"line",
+		// What a row is, beside a day and a cell.
+		"busiest",
+		// A sender that is no session, and a cell under an address of other
+		// than six characters.
+		"a program",
+		"another cell",
+		// A program's lines, by what each tells.
+		"run-taken",
+		"run-ended",
+		"run-not-placed",
+		"lane-idle",
+		"stands-as",
+		"landing-note",
+		"other-line",
+	],
 	"waits-on-one": [
 		// Its columns.
 		"kind",
