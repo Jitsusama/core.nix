@@ -7,9 +7,10 @@ of a source outside
 ([Receptors](receptors.md#receptors)).
 Each node answers of its own machine's records, and a worker
 machine's node asks the machine that made it besides, and the
-workers beside it where that machine says nothing; a machine asked
-passes the ask to no other. No document crosses a machine to be
-searched,
+workers beside it where that machine says nothing; a node that
+hangs from no machine asks each machine its links reach, for a
+session in a hold; a machine asked passes the ask to no other. No
+document crosses a machine to be searched,
 since a store sent whole is more than a network carries: what is
 said is a few rows, each a quest, a document's name and a short
 passage.
@@ -17,11 +18,13 @@ passage.
 An ask reaches two machines while the machine that made a worker
 answers: the asker's own, and that machine, which holds what its
 workers keep. Where that machine says nothing the workers beside the
-asker are asked in its place. One asked on a person's own machine
-reaches that machine alone, so of a person's two machines and three
-workers an ask at a worker reads two of the five, or its own and the
-two workers beside it while their maker sleeps, and an ask at home
-one.
+asker are asked in its place. So of a person's two machines and
+three workers an ask at a worker reads two of the five, or its own
+and the two workers beside it while their maker sleeps. An ask a
+session in a hold puts at a machine that hangs from none reaches
+that machine and each machine its links reach, all five where it
+links the other four; one a process in no hold puts there reaches
+that machine alone.
 
 On the node's own socket
 `{"Chemosense": {"words": ["night", "repack", "pr-42"], "most": 5}}`
@@ -37,9 +40,17 @@ ask that keeps it:
   by `PR 42`; a part alone says none of it.
 - `most`: 1 to 5, the most rows a machine answers. It is never left
   out.
+- `of_realm`: `true` where only the quests that say they are of
+  this node's realm are read
+  ([Of the Realm Alone](#of-the-realm-alone)), and else left out.
+  The end of a link says it, for a machine its link proves that
+  this machine gave nothing; an ask that says it is passed on to
+  no machine.
 
 A key this ask doesn't know refuses it whole, naming the key, and a
-node from before the ask answers `not a request: …`.
+node from before the ask answers `not a request: …`. A node from
+before `of_realm` refuses an ask that says it so too, naming the
+key.
 
 The answer is `{"Ok": {"Chemosense": {"machines": [one, …]}}}`, one
 for each machine asked, the asking node's own first. Each is
@@ -107,6 +118,21 @@ what the id was kept from saying. For the same reason `more` counts
 only quests whose rows could have been said. A README that can't be
 read keeps its quest's documents home here too.
 
+#### Of the Realm Alone
+
+An ask that says `of_realm` is put for a machine this one gave
+nothing, so no word shows a quest to be its realm's but the quest's
+own. The node reads for it only the quests whose README names this
+node's realm and no other, on one line of a front matter that
+closes, and surely bears no mark that keeps its documents home. A
+README that names no realm may be the person's own, and is read for
+no such ask; a node of no realm reads none. Each other quest the
+node holds is counted in `kept_home` with those that keep their
+documents home, and `quests`, `saying`, `more` and `unread` are of
+the quests read alone, so every count is the same whatever words
+are asked. A quest is judged again as its document is opened for a
+passage.
+
 The node keeps a map of which words each document says and none of its
 text: for each word a small key, so two words of one key are taken as
 one, which costs a document opened for a passage it then doesn't hold
@@ -124,6 +150,7 @@ time; ask again`, and one whose reading hasn't ended ten seconds after
 its turn came is refused as a store slow to answer, to ask again; the
 reading goes on to its end, holding its turn (RETRIES.md). The node's
 log says who asked, how many words and how many rows were answered,
+and `hyphae that name its realm` of an ask that says `of_realm`,
 once a minute for the same line, and never a word that was asked or
 answered.
 
@@ -143,8 +170,9 @@ steers anything. A hold is answered 12 asks in any minute, counted by
 the hold the node proved and never by a word of the ask, and one more
 is refused `this node answers one asker 12 chemosenses a minute, and
 this is one more; ask again in N s`; an ask refused for anything isn't
-counted. The node's own socket counts none: its clients are the
-person's own programs.
+counted. The node's own socket counts only the asks it sends on to
+other machines, below: its other clients are the person's own
+programs.
 
 A worker machine's node, asked so, asks the machine that made it the
 same words at the same time, over the link that machine dialled
@@ -184,12 +212,40 @@ name the asking node's link knows that machine by, whatever the
 answer called itself. An answer that is no chemosense's is said as
 `MACHINE answered a chemosense as none is answered`.
 
-A node asked on its own socket asks no other machine.
+A node that hangs from no machine holds what its workers share with
+it and no more, so a record a worker alone keeps is no file there.
+It asks each machine its links reach the same words, once, at the
+same time as it reads its own records: 32 at the most, the first by
+name, 8 at a time, all inside 45 seconds. It tells each the hold
+and the session as a worker tells its maker, and each answers it as
+a machine its link proves that it gave nothing
+([A Link](../a-link.md#a-link), frame 39): by its own book of
+starts, and of the quests that say they are of its realm alone.
+They stand after the node's own in `machines`, 6 at the most, in
+the order the workers beside a worker stand in, and each answer is
+held to the bounds above.
+
+Such a node asks so for a session in a hold and for no other asker.
+On the worker socket that is every ask it answers. On its own
+socket, which sessions ask where the node serves no worker socket,
+it is the asker a quest is asked of other machines for
+([One Document of a Quest](hyphae.md#one-document-of-a-quest)): a
+process judged an agent in a fence looser than the strict one, in
+one hold the node keeps, which it started in no strict fence. Such
+an asker is answered 12 asks in any minute there too, counted with
+what its hold asks on the worker socket, and one more is refused in
+the words above. Any other client of the node's own socket is
+answered of this machine alone and counted as nothing: a strict
+session; a process in no hold, the end of a link among them, which
+asks there for another machine; the person's own login; and an ask
+that says `of_realm`. A node that hangs from a machine asks no
+other machine on its own socket.
 
 Known wrong: a worker asks the workers beside it only where its
-maker says nothing, and names six of them at the most, so a record
-a seventh alone keeps goes unnamed. A machine answers no chemosense
-for the machine that made it or for the person's other machines, so
-a person's two own machines don't answer each other, and a session
-at home is told nothing of a record only a worker holds. A worker
-made by a worker asks its own maker and no further.
+maker says nothing, and a node names six of the machines it asked
+at the most, so a record a seventh alone keeps goes unnamed. A
+quest whose README names no realm is read for its machine's own
+sessions, its workers and the workers beside it, and for no other
+machine. A process in no hold, as a person's own shell, is told
+nothing of a record only another machine holds. A worker made by a
+worker asks its own maker and no further.

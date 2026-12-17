@@ -11,6 +11,7 @@ import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { onCode } from "../../../lib/internal/session/code.ts";
 import { onDid } from "../../../lib/internal/session/events.ts";
 import { onFooter } from "../../../lib/internal/session/footer.ts";
+import { onHeldAsks } from "../../../lib/internal/session/held-asks.ts";
 import {
 	onClosed,
 	onLanded,
@@ -353,6 +354,19 @@ export function onBus(m: MeshState, f: Handing) {
 			m.codes ??= new Map();
 			m.codes.set(said.session, said.code);
 			if (said.session === m.peer?.session) m.peer.setCode(said.code);
+		});
+	}
+
+	// The asks it holds for its person's word and says no more, as
+	// whoever keeps its held rows says them: named in its presence, so
+	// a row lowered for a park stays on their list and their answer
+	// wakes the session. Kept for each session until the peer is made,
+	// as what it runs is.
+	if (m.pi.events) {
+		onHeldAsks(m.pi.events, (said) => {
+			m.heldAsks ??= new Map();
+			m.heldAsks.set(said.session, said.held);
+			if (said.session === m.peer?.session) m.peer.holds(said.held);
 		});
 	}
 

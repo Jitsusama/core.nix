@@ -713,10 +713,12 @@ shipped and tested.
   named as it is. One that can't be made
   leaves the start in `/world/trees`, said in the answer, and
   the lane is told to make its own. Its quest is shared to the
-  room with `mycelium share --seat`, so what the lane writes
-  of its record comes home and no more than a read share's
-  files go out; a mycelium that doesn't know the word shares
-  it to read alone, and the answer says so. It is never asked
+  room with `mycelium share --for-a-session`, so what the lane
+  writes of its record comes home and no more than a read
+  share's files go out; a mycelium that doesn't know the word
+  is asked by its older one, `--seat`, and one that knows
+  neither shares it to read alone, and the answer says so. A
+  plan names both words. It is never asked
   for `--write`, which sends the quest's whole scratch. Where
   the share lifted a taking back of the quest from that
   machine, as the node's line says, the answer says so and
@@ -980,7 +982,8 @@ while it waits its turn leaves without running.
   keeps its own refusal and says where such a quest is read,
   asking nothing, and names word for word the share that lets
   a session work on it there (`mycelium share ID --to MACHINE
-  --seat`), since a share without `--seat` gives it to read
+  --for-a-session`, and `--seat` for a mycelium that knows
+  only that), since a share without it gives it to read
   only. The ask is made after the tool's shared
   turn, since a node may wait a minute and three quarters on
   the machine it hangs from, and a stopped call ends it.
@@ -998,8 +1001,18 @@ while it waits its turn leaves without running.
   nothing. A
   refusal says the node's own words, on one line; a node from
   before the ask leaves the room's own refusal as it was. A
-  list or a `find` is still the room's own files alone. On a
-  machine that names no worker socket nothing is asked.
+  list or a `find` is still the room's own files alone. A
+  machine that names no worker socket, as a person's laptop,
+  asks its realm's node at that node's own socket instead, the
+  same way, and its words say this machine and no room. Where
+  the node says which machine's copy it read, `show` names it.
+  The verbs that only read say of such a hypha where it is
+  kept: `locate` answers it with the
+  call that reads it, `ancestors` the hypha its record names
+  above it, and `sessions` and `expand`, which read what only
+  the keeping machine's files say, are refused in words that
+  name that machine and `hypha show ID`. On a machine that
+  names neither a worker socket nor a realm nothing is asked.
 - The gates are guards under the guard policy:
   `quest-record`, `quest-owned-fields` and
   `quest-plan-stage` block. `quest-document-read` and
@@ -1160,6 +1173,10 @@ while it waits its turn leaves without running.
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
   raised again dated and worded as it was, and answered once.
+  Where the session parks, the row is named in its presence and
+  lowered (`heldAsks`, `lib/internal/session/held-asks.ts`), so
+  it stays on their list, and their answer wakes the session,
+  which raises the row before it takes the answer.
   Where the changes it merged that no machine of theirs holds
   are all that is open, no row is raised, with a `reason` or
   without, since no word of theirs puts a change on a machine,

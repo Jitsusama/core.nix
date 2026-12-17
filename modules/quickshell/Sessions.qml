@@ -7989,10 +7989,15 @@ Singleton {
     // no line (a council, 2026-12-12).
     property var raisings: ({})
     // The newest want the bell rang for, while it stands and Joel hasn't
-    // gone to its window: by its raising, which it keeps whatever the
+    // gone to its window or been at its session from the launcher
+    // (visit): by its raising, which it keeps whatever the
     // daemon names it next, and by the daemon's name where it counts
     // none (WantRaisings.js's wantKeptBy).
     property string rung: ""
+    // Whether that want stood as the shell last weighed what rings
+    // (onStoppedChanged): its notice was up then, so one that stands
+    // on is told from one coming up again (WantRaisings.js's wantBack).
+    property bool rungStood: false
     // The wants that ring, as the daemon serves them, by their session's
     // address, each session's oldest first: none while it doesn't answer,
     // so the shell judges none.
@@ -8039,13 +8044,36 @@ Singleton {
     // behind one, moved, ended or on a machine that stopped, so For You
     // makes its row of the record alone (Now.qml's unheardRow); before,
     // what a session asked left his list for as long as its move took
-    // (his desktop, 2026-12-15, seven minutes).
+    // (his desktop, 2026-12-15, seven minutes). With them, marked
+    // `beyondReach`, what a session asks from a machine out of reach
+    // past its ride (beyondAsking), whatever its record says of its
+    // session: nothing can be handed that one either, and its ask left
+    // his list at the ride's end for as long as its machine stayed out.
     readonly property var unheardAsks: {
         void reopenKind.revision;
+        const beyond = beyondAsking === "" ? [] : beyondAsking.split(" ");
+        const far = one => beyond.includes(String(one.address).toUpperCase());
         return Object.values(reopenKind.held).filter(one => one.kind === "want"
-            && one.unheard === true && one.putOff !== true
-            && !WantsLeft.isLeft(wantsLeft, one.address, one, one));
+            && (one.unheard === true || far(one)) && one.putOff !== true
+            && !WantsLeft.isLeft(wantsLeft, one.address, one, one))
+            .map(one => far(one) ? Object.assign({}, one, { beyondReach: true }) : one);
     }
+    // Those that ask him from a machine out of reach past its ride, by address, whose ask
+    // stands on his list as a row made of its record: one he could act on while its machine
+    // was in reach (Rides.js's hisInReach), or one the daemon says unheard, which judges
+    // the same by the node's mark. Never one that only shows him something, listed out of
+    // reach by its session (shownBeyondReach). Words, so the lists that read it are made
+    // again when one comes or goes and not at a session's every move.
+    readonly property string beyondAsking: running.concat(parked)
+        .filter(session => asks(session) && session.reachable === false
+            && !Shows.only(session.presence?.wants) && notReached(session) === 0)
+        .filter(session => {
+            const address = String(session.address ?? "");
+            const served = wants[address.toUpperCase()];
+            return served?.unheard === true
+                || Rides.hisInReach(session, served?.answers ?? null, earlierOf(address));
+        })
+        .map(session => String(session.address).toUpperCase()).sort().join(" ")
     // His answer to one of them, `fields` naming its want with the value
     // he chose or his own words: the daemon keeps it and hands it on once
     // that session says the ask again, so it is asked, never steered at
@@ -8211,9 +8239,13 @@ Singleton {
     }
     // Those that ask but that Joel can't act on from here, by address, so the journal says
     // which wants were left off what waits on him and the bell: without it a far want gone
-    // from For You reads the same as one never asked.
+    // from For You reads the same as one never asked. Not one whose ask stands there as a
+    // row of its record, its machine out of reach (unheardAsks), which is left off nothing
+    // but the bell; one of those he put off is no such row, and is named here as before.
     readonly property string unreached: running.concat(parked)
-        .filter(session => asks(session) && !reachable(session) && notReached(session) === 0)
+        .filter(session => asks(session) && !reachable(session) && notReached(session) === 0
+            && !unheardAsks.some(one => one.beyondReach === true && String(one.address)
+                .toUpperCase() === String(session.address).toUpperCase()))
         .map(session => String(session.address)).sort().join(" ")
     // Said as each is left off and as each is no longer, back in reach or no longer asking, by
     // address, so a machine that flaps says only what moved rather than the whole list again.
@@ -8239,6 +8271,7 @@ Singleton {
         // What the window with the keys shows, read once a pass and only
         // for a want that is new: a file's read, so never in a binding.
         let cell = null;
+        const stood = rungStood;
         for (const session of stopped) {
             for (const thing of things(session)) {
                 const known = String(thing.known ?? "");
@@ -8258,7 +8291,21 @@ Singleton {
                 // lock, held notices or a call is spent as one rung is,
                 // and sounds at no later start.
                 const again = WantRaisings.wantAgain(raisings, session.address, thing);
-                rung = WantRaisings.wantCarried(raisings, session.address, thing, rung);
+                const carried = WantRaisings.wantCarried(raisings, session.address, thing, rung);
+                // A notice is for what rang where he wasn't. One coming
+                // up again, its ask back after its record left or said
+                // again by a later start, for a session the window with
+                // his keys shows, its own or a portal on its cell, is
+                // let go, as a bell rings for nothing there: an ask he
+                // answered in that window, said again by its session,
+                // named the raising that rang and put its notice up a
+                // second time. Not in a handler of `ringing`, which the
+                // binding it would change cannot hear.
+                const back = WantRaisings.wantBack(rung, carried, stood,
+                    WantRaisings.wantKeptBy(session.address, thing));
+                if (back)
+                    cell = cell ?? focusCell();
+                rung = back && focusShows(session, cell) ? "" : carried;
                 // Gone by the bell, whatever comes of it below: what
                 // comes up from beneath this one is asked of that. What
                 // the journal is told of this one is asked of what was
@@ -8313,6 +8360,7 @@ Singleton {
                 root.sounds(session, thing);
             }
         }
+        rungStood = rung !== "" && stopped.some(session => key(session) === rung);
     }
     // The sound of one thing a session asks him, new and not before him, and its line.
     // Never while notices are held, and Arrivals holds its card; nor while his desktop marks
@@ -9197,12 +9245,14 @@ Singleton {
     // or answered something to it. What he took out of For You for it is
     // held to the ask that stood then, and no longer to any it raises
     // (Now.qml's cellVisited), and so is an ask of its he put off
-    // (wantSeen).
+    // (wantSeen). And he has been brought to what rang there, so its
+    // notice is let go (WantRaisings.js's wantVisited).
     signal visited(string address)
     function visit(address) {
         const upper = PiSource.capitals(address);
         if (upper === "")
             return;
+        rung = WantRaisings.wantVisited(rung, upper);
         wantSeen(upper);
         visited(upper);
     }

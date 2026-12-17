@@ -295,6 +295,14 @@ data_type=${GCP_PROVIDER_DATA_TYPE:?package.nix names the kind of the data disk}
 # package.nix says it on every build, blank where it names none, so a
 # provider never takes one from whoever runs it.
 room_bar=${GCP_PROVIDER_ROOM_BAR?package.nix names the startup script, or says there is none}
+# Files each machine made here is given as keys of its metadata, as
+# KEY=FILE words with commas between, passed beside the startup script,
+# where package.nix names any: what its image reads at its first boot,
+# as a room's door, which no image holds either. Said on every build,
+# blank where none is named, and looked for before a place is kept, as
+# the startup script is. package.nix refuses a key the make writes
+# itself, and a key or a file with a comma, `=` or space in it.
+metadata_files=${GCP_PROVIDER_METADATA_FILES?package.nix names the files a make gives as metadata, or says there are none}
 # The snapshot each machine's data disk is made of, as "NAME ID" on one
 # line, kept by the hand that snapshotted the disk it was filled on, or
 # no file. As with the image, it's taken only by the id kept: described
@@ -812,6 +820,13 @@ make_machine() {
   # A comma would end the file's name where gcloud reads the next key.
   [[ -z "${room_bar}" || (-f "${room_bar}" && -r "${room_bar}" && "${room_bar}" != *,*) ]] ||
     fail "${room_bar} is no file to read as the startup script package.nix names, so nothing is made"
+  local -a given=()
+  local each
+  IFS=, read -r -a given <<<"${metadata_files}"
+  for each in "${given[@]}"; do
+    [[ -f "${each#*=}" && -r "${each#*=}" ]] ||
+      fail "${each#*=} is no file to read as the metadata ${each%%=*} package.nix names, so nothing is made"
+  done
   if is_room "${shape}"; then
     [[ "${seconds}" -le "${room_lasts}" ]] || seconds=${room_lasts}
   else
@@ -963,7 +978,7 @@ make_machine() {
       "${account[@]}" \
       "--labels=${made_labels}" \
       "--metadata=block-project-ssh-keys=TRUE,enable-oslogin=FALSE,enable-guest-attributes=TRUE,mycelium-realm=${realm},mycelium-from=${from},mycelium-leaves-at=${leaves_said},mycelium-carries=${carries}${room_words}" \
-      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}" \
+      "--metadata-from-file=mycelium-link-key=${dir}/key.pub,mycelium-run-key=${dir}/run.pub${room_bar:+,startup-script=${room_bar}}${metadata_files:+,${metadata_files}}" \
       --quiet --format='value(id)' 2>"${dir}/answer") ||
       made_id=$(still_making "$?" "${name}" "${zone}"); then
       # Its end counts from now, the create, not from before the wait.
@@ -1543,26 +1558,38 @@ tunnel_keeps='k=; { echo "start $(date -u -Iseconds)" >>"$0"; } 2>/dev/null && e
 # 300: a tunnel's bash and its gcloud hold its file, and a master its
 # own, for as long as they live, and a tunnel writes last as it starts,
 # so one standing for hours was swept while it stood and its last words
-# went with it (20JEF4 c8fa78ea). Where no /proc lists what is open, as
-# on a Mac, every file is swept as before.
+# went with it (20JEF4 c8fa78ea). Nor is a file that says how its
+# WebSocket closed, or an error, swept before its day or counted among
+# the 300: nine tunnels reset together one night had their files
+# swept within hours, under a morning's dials, before anyone read why
+# (JS1WM0 51cdbbca). Such files still count to the 3,000.
+# Where no /proc lists what is open, as on a Mac, every file is swept
+# as before.
 # One sweep runs at a time, so a herd of dials reads /proc once rather
 # than once a dial; one that finds another under way leaves it to that.
 sweep_tunnels() {
-  local open
+  local open told
   if command -v flock >/dev/null 2>&1; then
     { exec 9>>"${tunnels}/.sweeping" && flock -n 9; } 2>/dev/null || return 0
   fi
   open=$(open_tunnel_files)
+  # Named as find names them, the folder's path then the file's.
+  told=$(grep -l -s -E 'Close message|^ERROR:' -- "${tunnels}"/*.log) || told=
   # -H follows the folder named, where it is a link, and no link in it.
   find -H "${tunnels}" -maxdepth 1 -type f -name '*.log' -mmin +1440 -printf '%p\n' 2>/dev/null |
     awk -v open="${open}" 'BEGIN { n = split(open, o, "\n"); for (i = 1; i <= n; i++) held[o[i]] } !($0 in held)' |
     xargs -r -d '\n' rm -f -- 2>/dev/null || true
   find -H "${tunnels}" -maxdepth 1 -type f -name '*.log' -printf '%T@ %p\n' 2>/dev/null |
-    sort -rn | awk -v open="${open}" -v before="$(($(date +%s) - 10800))" '
-      BEGIN { n = split(open, o, "\n"); for (i = 1; i <= n; i++) held[o[i]] }
+    sort -rn | awk -v open="${open}" -v told="${told}" -v before="$(($(date +%s) - 10800))" '
+      BEGIN {
+        n = split(open, o, "\n"); for (i = 1; i <= n; i++) held[o[i]]
+        n = split(told, s, "\n"); for (i = 1; i <= n; i++) says[s[i]]
+      }
       { t = $1; sub(/^[^ ]+ /, "") }
       $0 in held { next }
-      ++kept > 300 && (kept > 3000 || t < before) { print }' |
+      { ++all }
+      $0 in says { if (all > 3000) print; next }
+      ++kept > 300 && (all > 3000 || t < before) { print }' |
     xargs -r -d '\n' rm -f -- 2>/dev/null || true
 }
 

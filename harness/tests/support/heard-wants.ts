@@ -4,7 +4,8 @@
  * the tests of a session whose pi draws nothing, where the want said is
  * all its person's window has to draw, and answered as that window
  * would answer it. And a process's wants of a test's own making, for
- * the tests of the rows a session holds for its person's word.
+ * the tests of the rows a session holds for its person's word, with
+ * such a row as its session says it.
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
@@ -96,4 +97,24 @@ export function forgetHeard(): void {
 	closeEveryPanel();
 	forgetWants();
 	forgetNoScreen();
+}
+
+/**
+ * The close of a hypha held for the person's word since `since`, as
+ * its session's wants say the row while it stands, raised `raised`
+ * times.
+ */
+export function heldCloseSaid(since: string, raised: number) {
+	return {
+		kind: "approval" as const,
+		since,
+		said: "Held for your word: concluding Calm Water",
+		ask: {
+			choices: [
+				{ value: "yes:1", label: "Conclude It" },
+				{ value: "leave:1", label: "Keep It Open" },
+			],
+			raised,
+		},
+	};
 }

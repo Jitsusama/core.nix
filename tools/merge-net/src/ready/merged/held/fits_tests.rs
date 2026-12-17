@@ -102,11 +102,14 @@ fn a_rise_that_fitted_at_its_gates_main_merges_though_other_merges_took_the_room
              38421 at the merge, 6 over the figure 38415, and merges all the same: its \
              rise fits the room of 9 at 0df854d3adcd, the main its gate was joined on, \
              the figure less the 38406 counted there. Main counts over a figure from \
-             this merge until a fold or the figure's keeper brings it back under"
+             this merge until a fold or the figure's keeper brings it back under, and \
+             the fold of what this head adds is its writer's to cut: put it up as a \
+             change after this merge"
                 .to_owned()
         ),
         "a head whose rise of 8 fitted the room of 9 at its gate's main was held to the \
-         room of 2 origin's main has now, or wasn't told so"
+         room of 2 origin's main has now, or wasn't told so, or wasn't told that the \
+         fold that brings main back under is its own writer's"
     );
 }
 

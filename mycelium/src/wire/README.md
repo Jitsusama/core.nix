@@ -39,13 +39,15 @@ What `../wire.rs` keeps apart from itself for its length:
 - `fork.rs`: a session to fork and the session forked, as a socket
   is asked for one and answers it.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
-  it, one document of it as that answer says it, whole, kept or a
-  piece, the ask for a piece, and who asked over a link with how
-  that is read; where a node keeps the quests it shares, as it says
-  among the folders it was started with; and the hyphae a node took
-  up from the workers that began them, as it answers whoever asks
-  for them: each with the worker that began it, when it was taken
-  up, when its ledger last moved and the sessions that name it.
+  it, and as a node's own socket says one a machine beside it
+  answered; one document of it as that answer says it, whole, kept
+  or a piece, the ask for a piece, and who asked over a link with
+  how that is read; where a node keeps the quests it shares, as it
+  says among the folders it was started with; and the hyphae a node
+  took up from the workers that began them, as it answers whoever
+  asks for them: each with the worker that began it, when it was
+  taken up, when its ledger last moved and the sessions that name
+  it.
 - `joined.rs`: what a join says of itself to its machine's node.
 - `kept_hold.rs`: a session a node keeps a line of, so that it comes
   back after a boot, and how it stands now, with the words it
@@ -103,7 +105,7 @@ What `../wire.rs` keeps apart from itself for its length:
   said in a terminal, and the ask a node takes to ask it of another
   machine.
 - `start.rs`: a program to start held, and where, as a client or a
-  node asks it of a node.
+  node asks it of a node, and the title a start may name.
 - `started.rs`: a program started held, as a node answers the start
   that began it, and the words a link's end opens with where a
   carried session's arrival started nothing.

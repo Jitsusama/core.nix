@@ -55,6 +55,7 @@
   guide = ./modules/guide/nixos.nix;
   hang-panic = ./modules/hang-panic/nixos.nix;
   hardening = ./modules/hardening/nixos.nix;
+  hardware-report = ./modules/hardware-report/nixos.nix;
   hibernate = ./modules/hibernate/nixos.nix;
   home-manager = moduleFrom ./modules/home-manager/nixos.nix { inherit home-manager; };
   house-report = ./modules/house-report/nixos.nix;

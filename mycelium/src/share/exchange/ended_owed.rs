@@ -15,7 +15,8 @@
 //! that machine has ended the quest too or names it no more, no other
 //! link's look stops the share, and each passes it over. A link
 //! shares [`OWED_AT_ONCE`] quests so at most, and the rest as those
-//! stop.
+//! stop. A worker that keeps a quest for its end alone is shared
+//! it again by the same road ([`Exchange::frees_ends`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -24,7 +25,7 @@ use super::{Exchange, Ledgers, README, Standing, State, Theirs};
 
 /// The most quests a link shares again at once for the end its other
 /// end missed: each has its record read and said whole.
-const OWED_AT_ONCE: usize = 8;
+pub(super) const OWED_AT_ONCE: usize = 8;
 
 /// What a link keeps of the quests ended here that its other end
 /// names live.
@@ -38,7 +39,18 @@ pub(super) struct Ended {
     /// each until it is shared no longer.
     shared: BTreeSet<String>,
     /// Those it shares so once fewer than [`OWED_AT_ONCE`] are.
-    next: BTreeSet<String>,
+    pub(super) next: BTreeSet<String>,
+    /// The quests the other end, a worker, last said it shares and
+    /// didn't say ended there ([`Exchange::hears_live`]): none until
+    /// it has said what it shares on this link.
+    pub(super) live_there: Option<BTreeSet<String>>,
+    /// The quests the other end, a worker, keeps for their end alone
+    /// and still writes ([`Exchange::frees_ends`]), as this link's
+    /// last whole look found them.
+    pub(super) writes: BTreeSet<String>,
+    /// Those the other end keeps so that couldn't be taken back from
+    /// it, which the log said once on this link.
+    pub(super) stuck: BTreeSet<String>,
 }
 
 impl Exchange {
@@ -167,6 +179,7 @@ impl Exchange {
     /// shared so to be shared no longer, a ledger's going, which no
     /// look rests over.
     pub(super) fn shares_ended_again(&mut self) {
+        self.frees_ends();
         if self.ended.next.is_empty() {
             return;
         }
@@ -197,9 +210,12 @@ impl Exchange {
     /// other end as the machine it is shared for. Judged again first,
     /// and under the ledger's hold: a quest live here again, shared
     /// since, stopped by a person since, or that the other end names
-    /// live no longer is let be.
+    /// live no longer is let be. Of a worker that keeps the quest for
+    /// its end alone ([`Self::owes_worker_its_end`]) the log says so,
+    /// with how many this link then shares so.
     fn shares_as_ended(&self, ledgers: &Ledgers, id: &str) -> io::Result<bool> {
-        if !self.names_live(id) || !self.places.ended(id) {
+        let worker = self.owes_worker_its_end(id);
+        if !(worker || self.names_live(id)) || !self.places.ended(id) {
             return Ok(false);
         }
         let mut held = ledgers.hold(id)?;
@@ -209,6 +225,11 @@ impl Exchange {
         held.ledger.ends_for = Some(self.other.clone());
         self.starts_again(id, &mut held.ledger);
         held.keep()?;
+        if worker {
+            let so = self.ended.shared.len() + 1;
+            said!("{}", super::ended_given::shared_for(id, &self.other, so));
+            return Ok(true);
+        }
         said!(
             "{id} has ended here, and {other} names it live with a README that lacks a \
              change the one that ended it holds, so it is shared again from here, as \

@@ -1,5 +1,6 @@
 //! The workers beside this one, asked a chemosense where the machine
-//! this node hangs from said nothing.
+//! this node hangs from said nothing; and every machine a link here
+//! reaches, where this node hangs from none.
 //!
 //! That machine holds every worker's records, so while it answers no
 //! other machine is asked: each would read its records for rows the
@@ -11,6 +12,13 @@
 //! as it answers a worker of its own, by its own book of starts
 //! ([`crate::link::hyphae::chemosense`]), and passes the ask on to
 //! none.
+//!
+//! A node that hangs from no machine is sent what its workers share
+//! and no more, so a record a worker alone keeps is found only by
+//! asking that worker. Such a node asks each machine its links
+//! reach, in the same numbers and inside the whole wait, and each
+//! answers it as an end its link proves alone: of the quests whose
+//! README names its realm.
 
 use std::time::Duration;
 
@@ -31,13 +39,14 @@ const MOST_ASKED: usize = 32;
 /// one at the most, and this node and its maker are two.
 const MOST_NAMED: usize = 6;
 
-/// What each machine a link of `asks` reaches, `maker` aside, says
-/// of its own records to `sought`, or why it says nothing, each
-/// asked once and all inside `within`: [`MOST_ASKED`] asked,
-/// [`AT_ONCE`] at a time, and [`MOST_NAMED`] named ([`named`]).
+/// What each machine a link of `asks` reaches, `maker` aside where
+/// the node hangs from one, says of its own records to `sought`,
+/// or why it says nothing, each asked once and all inside `within`:
+/// [`MOST_ASKED`] asked, [`AT_ONCE`] at a time, and [`MOST_NAMED`]
+/// named ([`named`]).
 pub(super) async fn asked(
     asks: &Asks,
-    maker: &str,
+    maker: Option<&str>,
     sought: &Sought,
     within: Duration,
 ) -> Vec<OneMachine> {
@@ -45,7 +54,7 @@ pub(super) async fn asked(
     let reached = asks.reached();
     let mut reached = reached
         .iter()
-        .filter(|machine| machine.as_str() != maker)
+        .filter(|machine| Some(machine.as_str()) != maker)
         .take(MOST_ASKED);
     let mut asking = JoinSet::new();
     let mut heard = Vec::new();

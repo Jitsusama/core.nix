@@ -25,6 +25,7 @@ import { keepOfCommit } from "../../../lib/mesh/looks/trunk-held.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import {
 	type OwnRecordPlaces,
+	ownLeft,
 	ownMission,
 	ownRecordCounted,
 	putHereUnanswered,
@@ -391,6 +392,17 @@ describe("how far a quest's landings came", () => {
 			machines: { read: ["kestrel"], unknown: [] },
 			open: 1,
 		});
+	});
+
+	// The seal counts five kinds open, and what a session leaves as it
+	// ends unfinished is said by the same count.
+	it("says what a session ending unfinished leaves merged and on no machine held against, and nothing of it where none is held against", () => {
+		const id = landedTwice();
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON - 2 * HOUR, NOON);
+		const reach = { trunkHeld: held(), built: [machine("kestrel", KESTREL)] };
+
+		expect(ownLeft(places(), id, reach).open.undelivered).toBe(1);
+		expect(ownLeft(places(), id).open).not.toHaveProperty("undelivered");
 	});
 
 	it("counts every landing as not known, names no machine and counts none open, where nothing is held against or no machine says its build", () => {

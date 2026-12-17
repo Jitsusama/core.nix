@@ -1,7 +1,7 @@
 /**
  * Warming a parked conversation's cache from its carry: the host takes
  * on the schedule the session's own warming kept, 54 minutes after the
- * entry was last refreshed and at most four warms in all, and records
+ * entry was last refreshed and at most twelve warms in all, and records
  * each warm for the session's next start. Fake timers stand in for the
  * hours; the carries are real files, read and written through the sync
  * functions so each step lands in turn, apart from the cases that drive
@@ -182,15 +182,15 @@ describe("warming a parked conversation", () => {
 		expect(sent).toHaveLength(1);
 	});
 
-	it("stops at four warms in all, counting the session's own", async () => {
+	it("stops at twelve warms in all, counting the session's own", async () => {
 		parkedCarry({ warms: 1 });
 		const { warming, sent } = warmer();
 
 		warming.start("s2");
-		await wait(10 * WARM_EVERY);
+		await wait(20 * WARM_EVERY);
 
 		expect([sent.length, readWarmingCarry(carries, "s2")?.warms]).toEqual([
-			3, 4,
+			11, 12,
 		]);
 	});
 

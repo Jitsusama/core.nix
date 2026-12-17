@@ -45,6 +45,11 @@ in its own `tests`, under `tests/`, and:
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
+- `ended_given.rs`: a quest that ends here while a worker is given
+  it: its share stops on that worker's link once the worker's own
+  word says it ended there too or names it no more, a stop leaves
+  each other worker the quest for its end alone, and that worker's
+  link takes it back or shares the quest again, as ended.
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
 - `ended_owed.rs`: a quest ended here and shared here no longer that
@@ -73,8 +78,9 @@ in its own `tests`, under `tests/`, and:
   ever shared, which its node shares itself as its link to the
   machine that made it looks.
 - `marking.rs`: the mark an arrival judged let is made on, kept to
-  be made away from where it was judged, and what it keeps first
-  for one let on the asking machine's own word.
+  be made away from where it was judged, what it keeps first
+  for one let on the asking machine's own word, and that alone for
+  a start on that word that brings no handover.
 - `on_its_word.rs`: a quest this machine holds on the word of a
   worker machine beside it, the machine that made both having said
   nothing of it: the mark that says so, read as that maker's word by
