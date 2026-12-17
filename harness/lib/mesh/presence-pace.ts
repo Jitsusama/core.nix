@@ -12,9 +12,8 @@
  * judgement on such a telling still pays for hearing it, so the
  * telling itself is held, here, where it starts.
  *
- * The words are a footer's words, the usage, the count of its load
- * and the step, in short and in full. A telling made for them alone
- * goes at most once in
+ * The words are a footer's words, the usage and the step, in short
+ * and in full. A telling made for them alone goes at most once in
  * {@link WORDS_EVERY_MS}: at once where none went in that long, and
  * otherwise when that long is up, as they then stand, so a run of
  * changes is told as its first and its last. Anything else that moves
@@ -29,14 +28,11 @@
  * holds another key here, or judges a running session by its usage,
  * has that to keep.
  *
- * A load is counted at each model call and each note handed over
- * (load.ts), so its count is words as usage is, and a count that
- * only moved starts no telling at all. What of it a reader acts on
- * is not: a sender reads a cell's room before it sends the next, so
- * its first word of a load, an hour that turned, its room run out
- * or back and a bar passed or come back within are told at once.
- * Which those are is load.ts's to say (`tellsAnew`), asked here of
- * the load last told and the load to tell.
+ * A load is no word of these, though it is counted at each model
+ * call and each note handed over (load.ts): a presence carries it as
+ * last told, which moves only at an edge a sender acts on and at a
+ * run's end (peer.ts `setLoad`, `setBusy`). So wherever it moves it
+ * is told at once, and a telling made for words carries it unmoved.
  *
  * A footer is not all words. Who draws the line, each part's rank
  * and tone and which parts there are, are read back by the session
@@ -56,7 +52,6 @@
  */
 
 import type { SaidFooter } from "../internal/session/footer.ts";
-import { type SaidLoad, tellsAnew } from "./load.ts";
 import type { Presence } from "./presence.ts";
 import type { Footer, FooterPart } from "./presence-footer.ts";
 
@@ -105,12 +100,11 @@ function partActedOn(byHand: ReadonlySet<number>) {
 
 /**
  * `said` with its words taken out: what is told at once when it
- * moves. Its load is left out whole, and judged beside it.
+ * moves.
  */
 function actedOn(said: SaidPresence, byHand: ReadonlySet<number>): string {
 	const {
 		footer,
-		load: _load,
 		usage: _usage,
 		step: _step,
 		stepDetail: _stepDetail,
@@ -128,14 +122,6 @@ function actedOn(said: SaidPresence, byHand: ReadonlySet<number>): string {
 	});
 }
 
-/** Whether the load `next` tells a reader something `told`, the load last told, does not. */
-function loadTellsAnew(
-	told: SaidLoad | undefined,
-	next: SaidLoad | undefined,
-): boolean {
-	return next === undefined ? told !== undefined : tellsAnew(told, next);
-}
-
 /**
  * A pace for one session's tellings, on the clock `now` reads.
  * `byHand` answers the ranks of its footer's parts that its person
@@ -146,16 +132,12 @@ export function wordsPace(
 	byHand: () => ReadonlySet<number>,
 ): WordsPace {
 	let acted: string | undefined;
-	// The load last told, which the next is judged against.
-	let load: SaidLoad | undefined;
 	// When a telling was last made for words alone: none yet, so a
 	// session's first goes at once.
 	let wordsAt = Number.NEGATIVE_INFINITY;
-	const movesMore = (said: SaidPresence, next: string) =>
-		next !== acted || loadTellsAnew(load, said.load);
 	return {
 		holdsFor(said) {
-			if (movesMore(said, actedOn(said, byHand()))) return 0;
+			if (actedOn(said, byHand()) !== acted) return 0;
 			const since = now() - wordsAt;
 			// A clock set back reads as a time before any telling.
 			return since < 0 ? 0 : Math.max(0, WORDS_EVERY_MS - since);
@@ -163,9 +145,8 @@ export function wordsPace(
 		told(said) {
 			const next = actedOn(said, byHand());
 			// One that moved more than words is no telling of theirs.
-			if (!movesMore(said, next)) wordsAt = now();
+			if (next === acted) wordsAt = now();
 			acted = next;
-			load = said.load;
 		},
 	};
 }

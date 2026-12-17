@@ -3,5 +3,5 @@
 	"where": "lib/mesh/presence-pace.ts",
 	"number": 30,
 	"unit": "s",
-	"why": "How long after a session made a telling to its node for the words of its presence alone (its footer's words, its usage, the count of its load, its step) before it makes the next: at once where none went in that long, else when it is up, as the words then stand. Half a minute is the pace a step always had and the age usage already reached mid-run; a working session moved such words about three times a minute, and each telling costs the node a round of every watch. Longer, a row names a tool that ended a minute ago."
+	"why": "How long after a session made a telling to its node for the words of its presence alone (its footer's words, its usage, its step) before it makes the next: at once where none went in that long, else when it is up, as the words then stand. Half a minute is the pace a step always had and the age usage already reached mid-run; a working session moved such words about three times a minute, and each telling costs the node a round of every watch. Longer, a row names a tool that ended a minute ago."
 }
