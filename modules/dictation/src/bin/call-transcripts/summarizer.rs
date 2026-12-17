@@ -1292,10 +1292,41 @@ mod tests {
         };
         book.lock().put(unread);
         let (again, _asked) = mpsc::channel();
+        let before = pain::said().len();
         assert_eq!(
             readable(&book, "call:e1", &again).err(),
             Some(Ended::GivenUp { can_pass: false }),
             "a call whose transcript can't be read is tried again by itself"
+        );
+        assert_eq!(
+            pain::said()[before..],
+            [Pain::NotSummed],
+            "a call given up on wasn't said once as the daemon's own failure"
+        );
+    }
+
+    #[test]
+    fn a_try_that_failed_is_said_as_the_daemons_own_failure_and_no_other_ending_is() {
+        let before = pain::said().len();
+        for unfailed in [
+            Tried::Summed("- A line.".to_owned()),
+            Tried::Stopped(Stop::Call),
+            Tried::Stopped(Stop::Battery),
+            Tried::Stopped(Stop::Sleep),
+            Tried::Short(Short::Unasked),
+            Tried::Short(Short::Spent),
+        ] {
+            let _ = told(unfailed);
+        }
+        assert!(
+            pain::said()[before..].is_empty(),
+            "a try that summed up, was stopped or waits for memory was said as a failure"
+        );
+        let _ = told(Tried::Failed("it died".to_owned()));
+        assert_eq!(
+            pain::said()[before..],
+            [Pain::SummaryFailed],
+            "a try that failed wasn't said once as the daemon's own failure"
         );
     }
 
