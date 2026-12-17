@@ -239,6 +239,16 @@ describe("the model that reads every line first", () => {
 		);
 	});
 
+	it("is none for a session still on a kind of work, whose provider lists only kinds that price nothing", () => {
+		const kinds = [
+			{ id: "find", provider: "role", cost: cost(0) },
+			{ id: "build", provider: "role", cost: cost(0) },
+		];
+		expect(
+			lightModel([...models, ...kinds], { provider: "role", id: "find" }),
+		).toBeUndefined();
+	});
+
 	it("is the one the machine's config names, of any provider", () => {
 		expect(
 			lightModel(models, OWN, { provider: "tern", model: "tiny-1" }),
