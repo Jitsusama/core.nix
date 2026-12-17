@@ -51,6 +51,8 @@ fn held(home: &Path, own: &Value, laid: &Value) {
 fn asked(home: &Path, hours: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args([
+            "--realm",
+            "work",
             "timings",
             "--moves",
             "--hours",
