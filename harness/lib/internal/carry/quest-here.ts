@@ -221,7 +221,7 @@ function keptByHosts(hosts: () => RostersRead): {
 	readonly doubt?: string;
 } {
 	const untold =
-		"so whether a host keeps a session of this quest can't be told until";
+		"so whether a host keeps a session of this hypha can't be told until";
 	try {
 		const { holds, unread } = hosts();
 		return unread.length === 0

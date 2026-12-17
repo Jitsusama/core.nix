@@ -470,7 +470,7 @@ export function ownFlowSaid(flow: OwnFlow): string {
 		holdsSaid(flow.holds),
 		webSaid(flow.web),
 		...signsSaid(flow.signs),
-		`Things its quest's record holds open: ${whole(flow.open)}.`,
+		`Things its hypha's record holds open: ${whole(flow.open)}.`,
 		"What it does on reading this is its own. A cell that still has work does it, or names what it waits on. A cell that has none ends itself with mesh_end on its own address (tool_search declares it where it is not yet), which first puts what it holds to the cells live on its mission, or to the network as a need where none is. Answer from what this session holds; run no search.",
 	].join("\n");
 }

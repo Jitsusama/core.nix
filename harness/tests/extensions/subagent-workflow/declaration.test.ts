@@ -13,7 +13,7 @@ import {
 describe("the fleet's own words", () => {
 	it("send a piece of work with an outcome of its own to a cell, never to a fleet", () => {
 		expect(SUBAGENT_DESCRIPTION).toContain(
-			"Never in a cell's place: a piece of work with an outcome of its own goes to a cell (mesh_sprout, or quest spawn where it starts one), never to a fleet.",
+			"Never in a cell's place: a piece of work with an outcome of its own goes to a cell (mesh_sprout, or hypha inoculate where it starts one), never to a fleet.",
 		);
 		expect(SUBAGENT_PROMPT_SNIPPET).toContain("Never in a cell's place");
 	});

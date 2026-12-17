@@ -268,7 +268,7 @@ function sharedNotesIn(
 		return "it isn't JSON";
 	}
 	if (!isRecord(parsed)) return "it isn't an object";
-	if (parsed.quest !== quest) return "it names another quest, or none";
+	if (parsed.quest !== quest) return "it names another hypha, or none";
 	if (parsed.machine !== machine) {
 		return "it names another machine than its name does, or none";
 	}
@@ -361,7 +361,7 @@ function composed(
 	} else if (tagged !== undefined) {
 		why = `fact #${tagged.id} carries ${tagged.tags.length} tags, past the ${SHARED_TAGS_MOST} a note may`;
 	} else if (notes.length > SHARED_NOTES_MOST) {
-		why = `the quest keeps ${notes.length} facts, past the ${SHARED_NOTES_MOST} a file may hold`;
+		why = `the hypha keeps ${notes.length} facts, past the ${SHARED_NOTES_MOST} a file may hold`;
 	}
 	return why === undefined
 		? { notes, outcome: { kind: "written", notes: notes.length } }

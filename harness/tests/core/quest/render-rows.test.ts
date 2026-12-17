@@ -28,7 +28,7 @@ const baseBrief: QuestRowBrief = {
 describe("renderRowBrief", () => {
 	it("renders id and parsable kind, status, priority words and title", () => {
 		expect(renderRowBrief(baseBrief)).toBe(
-			"QEST-20260603-AAA111 kind=quest status=active priority=active Quest Workflow UX Iteration",
+			"QEST-20260603-AAA111 kind=hypha status=growing priority=vegetative Quest Workflow UX Iteration",
 		);
 	});
 
@@ -40,7 +40,7 @@ describe("renderRowBrief", () => {
 
 	it("carries the priority word", () => {
 		expect(renderRowBrief({ ...baseBrief, priority: "driving" })).toContain(
-			"priority=driving",
+			"priority=apical",
 		);
 	});
 });
@@ -67,8 +67,8 @@ describe("questGlyphLegend", () => {
 	it("maps the kind and status glyphs to their words", () => {
 		const legend = questGlyphLegend();
 		expect(legend).toContain("\u25c6");
-		expect(legend).toContain("quest");
-		expect(legend).toContain("active");
+		expect(legend).toContain("hypha");
+		expect(legend).toContain("growing");
 	});
 });
 
@@ -84,15 +84,15 @@ describe("renderRowExpanded", () => {
 		const out = renderRowExpanded(base);
 		const [first, second] = out.split("\n");
 		expect(first).toBe(renderRowGlyph(base));
-		expect(second).toContain("priority: driving");
-		expect(second).toContain("parent: none");
+		expect(second).toContain("priority: apical");
+		expect(second).toContain("leading: none");
 		expect(second).toContain("updated: 2026-06-03");
 	});
 
 	it("emits a parent id when the row has one", () => {
 		const out = renderRowExpanded({ ...base, parent: "QEST-20260603-PRT777" });
-		expect(out).toContain("parent: QEST-20260603-PRT777");
-		expect(out).not.toContain("parent: none");
+		expect(out).toContain("leading: QEST-20260603-PRT777");
+		expect(out).not.toContain("leading: none");
 	});
 
 	it("includes summary, cast, documents and recent journey when supplied", () => {
@@ -202,8 +202,8 @@ describe("renderListingExpanded", () => {
 		};
 		const out = renderListingExpanded(details);
 		expect(out).toContain("QEST-20260603-AAA111");
-		expect(out).toContain("priority: active");
-		expect(out).toContain("parent: none");
+		expect(out).toContain("priority: vegetative");
+		expect(out).toContain("leading: none");
 		expect(out).toContain("updated: 2026-06-03");
 		expect(out).toContain("summary: A short summary.");
 	});
@@ -276,8 +276,8 @@ describe("renderRowExpanded", () => {
 			updated: "",
 		};
 		const out = renderRowExpanded(row);
-		expect(out).toContain("priority: someday");
-		expect(out).toContain("parent: none");
+		expect(out).toContain("priority: latent");
+		expect(out).toContain("leading: none");
 		expect(out).not.toContain("updated:");
 	});
 

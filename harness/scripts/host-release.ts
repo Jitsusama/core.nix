@@ -72,7 +72,7 @@ facts.say(
 			.filter((one) => !one.journaled)
 			.map(
 				(one) =>
-					`not journaled: ${one.address}, ${one.quest ? `no README for ${one.quest}` : "no quest"}`,
+					`not journaled: ${one.address}, ${one.quest ? `no README for ${one.quest}` : "no hypha"}`,
 			),
 		...report.waiting.map(
 			(one) =>

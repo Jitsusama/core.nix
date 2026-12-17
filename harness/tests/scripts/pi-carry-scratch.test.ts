@@ -125,7 +125,7 @@ describe("pi-carry arriving with an archive of its quest's scratch", () => {
 		expect(record.scratch).toMatchObject({ laid: false, files: 0, bytes: 0 });
 		expect(arrived.stderr).toMatch(
 			new RegExp(
-				`^pi-carry: its quest's scratch wasn't laid whole: ${ARCHIVE} \\(entry 1 of the archive can't be laid .*\\); what wasn't laid is on ${thisMachine()} while that machine stands$`,
+				`^pi-carry: its hypha's scratch wasn't laid whole: ${ARCHIVE} \\(entry 1 of the archive can't be laid .*\\); what wasn't laid is on ${thisMachine()} while that machine stands$`,
 				"m",
 			),
 		);

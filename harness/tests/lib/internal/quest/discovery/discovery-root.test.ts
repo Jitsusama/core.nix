@@ -23,7 +23,7 @@ import { discoverQuests } from "../../../../../lib/internal/quest/discovery/disc
 import { newPass } from "../../../../../lib/internal/quest/discovery/discovery-reads.ts";
 import { discoverQuestsUncached } from "../../../../../lib/internal/quest/discovery/discovery-walk.ts";
 
-const FAULT = "Quests root is not a readable directory.";
+const FAULT = "Hyphae root is not a readable directory.";
 
 let dir: string;
 

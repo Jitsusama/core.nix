@@ -117,7 +117,7 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		expect(noted).toEqual([
 			{
 				text: [
-					`[Automated message, no human input: a carry takes none of these.] A carry to skiff takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on ${thisMachine()}:`,
+					`[Automated message, no human input: a carry takes none of these.] A carry to skiff takes what git tracks or would add in each tree, the hypha's facts and its scratch folder but for what is named here. These stay on ${thisMachine()}:`,
 					`- ${tree}: 2 paths git ignores: ".env", "node_modules/"`,
 					`Make again on skiff whatever of these is needed, or have it copied from ${thisMachine()} while that machine stands.`,
 				].join("\n"),
@@ -170,7 +170,7 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 
 		expect(noted).toEqual([
 			[
-				`[Automated message, no human input: a carry takes none of these.] A carry to skiff takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on ${thisMachine()}:`,
+				`[Automated message, no human input: a carry takes none of these.] A carry to skiff takes what git tracks or would add in each tree, the hypha's facts and its scratch folder but for what is named here. These stay on ${thisMachine()}:`,
 				`- ${SCRATCHED}'s scratch folder, ${at}, outside its handover: 1 entry a carry takes none of: "labs/.env"`,
 				`Make again on skiff whatever of these is needed, or have it copied from ${thisMachine()} while that machine stands.`,
 			].join("\n"),
@@ -200,7 +200,7 @@ describe("what a carry says in its conversation of what stays unsaid", () => {
 		expect(asked, "asked of the session's own folder").toEqual([tree]);
 		expect(noted).toHaveLength(1);
 		expect(noted[0]).toContain(
-			`but for what is named here. These stay on ${thisMachine()}:\n- 3 facts remembered in ${tree} while no quest was loaded\nMake again`,
+			`but for what is named here. These stay on ${thisMachine()}:\n- 3 facts remembered in ${tree} while the session extended no hypha\nMake again`,
 		);
 	});
 

@@ -161,7 +161,7 @@ export function tooLateLine(
 ): string {
 	const plain = (word: string) => word.replace(/\p{Cc}/gu, " ");
 	const quest =
-		request.quest !== undefined ? ` for quest ${plain(request.quest)}` : "";
+		request.quest !== undefined ? ` for hypha ${plain(request.quest)}` : "";
 	return `Request ${plain(request.id)}${quest}: ${tooLateWords(spentMs, withinMs, cause)}`;
 }
 

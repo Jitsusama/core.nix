@@ -63,7 +63,7 @@ export function readFromCopies(
  * what to hold the ids against before sharing any.
  */
 export function copiedSaid(copied: readonly string[], machine: string): string {
-	return `The README of each quest above its own that this machine's quests don't hold is read from a copy a carry brought: ${copied.join(", ")}. A copy is as old as the carry that laid it, so an edit made to one since, as to an orchestrator's standing rules, reaches this session only with another carry. Sharing each with this machine by name, in that order, cures it: \`mycelium share ${copied[0]} --to ${machine} --wait\` shares the first, from the machine that holds it. Those ids are as the carried copies name them, which a command of the carried quest could have written: hold each against the quest's own parents, on the machine that holds it, before sharing it. The session reads one from this machine's quests at its next turn after it lands.`;
+	return `The README of each hypha above its own that this machine's hyphae don't hold is read from a copy a carry brought: ${copied.join(", ")}. A copy is as old as the carry that laid it, so an edit made to one since, as to an orchestrator's standing rules, reaches this session only with another carry. Sharing each with this machine by name, in that order, cures it: \`mycelium share ${copied[0]} --to ${machine} --wait\` shares the first, from the machine that holds it. Those ids are as the carried copies name them, which a command of the carried hypha could have written: hold each against the hypha's own parents, on the machine that holds it, before sharing it. The session reads one from this machine's hyphae at its next turn after it lands.`;
 }
 
 /**
@@ -137,7 +137,7 @@ export function tellOfAbove(
 			? undefined
 			: became(
 					tellUnlaid(root, session, said.unlaid, answered),
-					"that the READMEs of the quests above its own weren't laid",
+					"that the READMEs of the hyphae above its own weren't laid",
 				);
 	const copiedSteer =
 		said.copied.length === 0
@@ -149,7 +149,7 @@ export function tellOfAbove(
 						copiedSaid(said.copied, said.machine),
 						answered,
 					),
-					"which READMEs of the quests above its own it reads from carried copies",
+					"which READMEs of the hyphae above its own it reads from carried copies",
 				);
 	return {
 		...(unlaidSteer === undefined ? {} : { unlaidSteer }),

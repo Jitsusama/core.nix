@@ -62,13 +62,13 @@ function put(quest: string, text: string): void {
 /** What the session is told of `lines`, each a quest left, by a carry to skiff. */
 const told = (lines: readonly string[]) =>
 	[
-		`[Automated message, no human input: a carry leaves these READMEs.] A carry to skiff takes the README of each quest above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of 1 quest, and reads no further up from it:`,
+		`[Automated message, no human input: a carry leaves these READMEs.] A carry to skiff takes the README of each hypha above this one, since what a session is told of its place, its lead's standing rules and the groups above it is read from them. It takes none of 1 hypha, and reads no further up from it:`,
 		...lines,
-		"Where skiff holds a README of its own for it, that one is read there. Where it holds none, this session is told nothing there of that quest's standing rules or of any quest above it: ask its lead there for what it needs of them.",
+		"Where skiff holds a README of its own for it, that one is read there. Where it holds none, this session is told nothing there of that hypha's standing rules or of any hypha above it: ask its lead there for what it needs of them.",
 	].join("\n");
 
 describe("what a carry says in its conversation of the READMEs above it leaves", () => {
-	it("names each quest left and why, before its done file is written", async () => {
+	it("names each hypha left and why, before its done file is written", async () => {
 		const home = folder(made, "home");
 		const { tree, file } = await holdingTree(made, QUEST, "a-left", home);
 		const noted: { text: string; done: boolean }[] = [];
@@ -120,7 +120,7 @@ describe("what a carry says in its conversation of the READMEs above it leaves",
 	// Read from this machine's own quests, as a carry with nothing given
 	// reads them, each held to the realm its node is asked in: the
 	// nearest README goes, the one kept home is named.
-	it("names a quest this machine's quests keep home, taking what is below it", async () => {
+	it("names a hypha this machine's hyphae keep home, taking what is below it", async () => {
 		const home = folder(made, "home");
 		const { tree, file } = await holdingTree(made, QUEST, "a-here", home);
 		vi.stubEnv("MYCELIUM_REALM", REALM);

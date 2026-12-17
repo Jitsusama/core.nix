@@ -127,7 +127,7 @@ export function carriedParts(carried: Carried | undefined) {
  * that holds the quest only to read never sees happen.
  */
 function liesSaid(copy: LookCopy): string {
-	return ` ${placeSaid(copy)}. It reaches the person's machine by that quest's share, where this machine holds the quest to write, and their row opens it whole only once it has.`;
+	return ` ${placeSaid(copy)}. It reaches the person's machine by that hypha's share, where this machine holds the hypha to write, and their row opens it whole only once it has.`;
 }
 
 /** Where the whole of a look's file is in a quest's record here. */
@@ -146,8 +146,8 @@ function placeSaid(copy: LookCopy): string {
 function listSaid(kept: Kept | undefined): string {
 	if (kept === undefined) return "";
 	return "copy" in kept
-		? ` ${placeSaid(kept.copy)}: a list of looks there, which carries no words, opens it from that quest's record once its share has taken it.`
-		: ` The whole file is kept in no quest's record, since ${kept.none}: a list of looks on another machine, which carries no words, has nothing of it to open.`;
+		? ` ${placeSaid(kept.copy)}: a list of looks there, which carries no words, opens it from that hypha's record once its share has taken it.`
+		: ` The whole file is kept in no hypha's record, since ${kept.none}: a list of looks on another machine, which carries no words, has nothing of it to open.`;
 }
 
 /** What an address by https opens on another machine, as it is. */
@@ -195,7 +195,7 @@ export function carriedSaid(look: Look, carried: Carried | undefined): string {
 	const lies = kept !== undefined && "copy" in kept ? liesSaid(kept.copy) : "";
 	const unkept =
 		kept !== undefined && "none" in kept
-			? ` The whole file is kept in no quest's record, since ${kept.none}.`
+			? ` The whole file is kept in no hypha's record, since ${kept.none}.`
 			: "";
 	if (text !== undefined && !text.cut) {
 		const words =
@@ -211,7 +211,7 @@ export function carriedSaid(look: Look, carried: Carried | undefined): string {
 		const shut = kept !== undefined && "none" in kept && kept.shut === true;
 		const rest = lies
 			? `${lies} Until then it opens the words that went.`
-			: `${unkept} To show the rest, point at ${shut ? "" : "a file within the quest's folder, or at "}shorter files.`;
+			: `${unkept} To show the rest, point at ${shut ? "" : "a file within the hypha's folder, or at "}shorter files.`;
 		return ` Only its first ${most} characters go with it${of}.${rest}`;
 	}
 	const leads = "heir row leads only to this session's window.";
