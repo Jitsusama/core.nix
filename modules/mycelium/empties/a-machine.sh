@@ -46,11 +46,6 @@
 # still out are read back, and the run says which session and ends 1,
 # so no more carries than are out at once are ever in doubt.
 #
-# A quest that ended is shared no longer by the machine that asks,
-# so its giving ends saying so (`reason`, `ended`) and its carry is
-# asked with no gift, made on the machine left's own word, and read
-# back by the list alone, no row of its scratch kept (carries.sh).
-#
 # The node keeps a turn of the two machines for each carry until it
 # sees that carry's session, as many as it says and an older node
 # one. Refused one more while carries of its own are out, the run
@@ -665,9 +660,7 @@ while :; do
 		rm -f "$beside"
 		said=$(ungiven_for "$given")
 		if ((gave != 0)) && [[ "$said" == ended ]]; then
-			ungiven[$quest]=1
-			say "gives nothing of $quest to $to: it ended, and this machine shares it no" \
-				"longer, so its carry is asked with no gift"
+			gives_none "$quest"
 		elif ((gave != 0)); then
 			said=$(last_of "${noted:-$given}")
 			each pass "$quest" "its quest wasn't given to $to: $said"

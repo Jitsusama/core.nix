@@ -40,6 +40,16 @@ declare -A out_waited=() out_bound=() out_under=()
 # the list alone.
 declare -A ungiven=()
 
+# Notes a quest whose giving ended saying it ended (`reason`,
+# `ended`) as given to no machine, and says so. Its session isn't
+# passed over: the carry is asked with no gift, which the machine
+# left makes on its own word.
+gives_none() {
+	ungiven[$1]=1
+	say "gives nothing of $1 to $to: it ended, and this machine shares it no longer, so" \
+		"its carry is asked with no gift"
+}
+
 # How many seconds the order of a carry stands through its session's
 # refusal (RETRIES.md), and whether the node's answer to the carry
 # last asked said until when it does (`standsUntil`): a session that
