@@ -647,7 +647,10 @@ describe("a warm spare", () => {
 		);
 		listen.settle();
 		await Promise.all([first, second]);
-	});
+		// Longer than the two waits above together, so one that runs out
+		// says what it waited on, where the case's own bound, as long as one
+		// of them, would only say that it timed out.
+	}, 12_000);
 
 	it("still warming as its host closes during a take, is stopped once the take passes it over", async () => {
 		keepingSpares();
