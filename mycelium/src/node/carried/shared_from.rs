@@ -5,7 +5,9 @@
 use std::sync::Arc;
 
 use super::super::Shared;
+use crate::record::Session;
 use crate::share::exchange::Places;
+use crate::steer::Steer;
 use crate::store::Store;
 
 impl<S: Store> Shared<S> {
@@ -38,7 +40,48 @@ impl<S: Store> Shared<S> {
         (address, to): (&str, &str),
     ) -> Result<(), String> {
         let quest = extra.get("quest").and_then(serde_json::Value::as_str);
-        let (Some(shares), Some(quest)) = (self.shares.as_deref(), quest) else {
+        quest.map_or(Ok(()), |quest| self.shares_the_quest(quest, (address, to)))
+    }
+
+    /// [`Self::shares_what_it_carries`] of a carry this node makes
+    /// none of: one `steer` tells the `sessions` at its address, which
+    /// the steps of the command that asked it make, the person's
+    /// typed carry among them. That command asks whether the quest's
+    /// record waits and never whether it has a folder here, so the
+    /// node asks both as it is told to tell, of the quest the carry's
+    /// line is kept in ([`Self::keep_persons_carry`]): the one whose
+    /// record holds a session told here, else the one `claimed` for
+    /// a session no record holds. It is asked before the carry is
+    /// judged to leave, which writes a line of the day's record, and
+    /// before anything is kept. A steer that tells no carry, a carry
+    /// to this machine and one of sessions no quest is known of are
+    /// asked nothing.
+    pub(in crate::node) fn shares_what_it_tells_to_carry(
+        &self,
+        steer: &Steer,
+        sessions: &[Session],
+        claimed: Option<(&Session, &str)>,
+    ) -> Result<(), String> {
+        let said = |word: &str| steer.body.get(word).and_then(serde_json::Value::as_str);
+        let (Some("carry"), Some(to)) = (said("act"), said("to")) else {
+            return Ok(());
+        };
+        if to == self.machine {
+            return Ok(());
+        }
+        let recorded = self.kept_of_a_tell(sessions, &self.served_quests());
+        let quest = recorded
+            .map(|(.., quest)| quest)
+            .or_else(|| claimed.map(|(_, quest)| quest.to_owned()));
+        quest.map_or(Ok(()), |quest| {
+            self.shares_the_quest(&quest, (&steer.address, to))
+        })
+    }
+
+    /// Whether this machine could share `quest`, for the carry to
+    /// `to` of the session at `address`, as both of the above ask it.
+    fn shares_the_quest(&self, quest: &str, (address, to): (&str, &str)) -> Result<(), String> {
+        let Some(shares) = self.shares.as_deref() else {
             return Ok(());
         };
         if !shares.record(quest).is_dir() {
@@ -47,6 +90,15 @@ impl<S: Store> Shared<S> {
         shares
             .shareable(quest)
             .map_err(|why| format!("{address} isn't carried to {to}: {why}"))
+    }
+
+    /// The quests' records the node serves, as a carry's quest is read
+    /// of them; none where they can't be read.
+    pub(in crate::node) fn served_quests(&self) -> Vec<serde_json::Value> {
+        self.served
+            .records("quest")
+            .map(|records| records.into_values().collect())
+            .unwrap_or_default()
     }
 }
 

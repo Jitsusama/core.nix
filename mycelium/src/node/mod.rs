@@ -16004,8 +16004,9 @@ impl<S: Store> Shared<S> {
         // line is this carry's.
         let began = jiff::Timestamp::now();
         let beside = self.carries_beside(&steer, &sessions).await?;
-        self.told_carry_may_go(&steer, said, &sessions).await?;
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
+        self.shares_what_it_tells_to_carry(&steer, &sessions, claimed)?;
+        self.told_carry_may_go(&steer, said, &sessions).await?;
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
         let surface = self.steer_here_or_nowhere(&mut steer, &sessions, asked)?;
         self.keep_told(&steer, &machine, None, person);
@@ -17120,15 +17121,6 @@ impl<S: Store> Shared<S> {
         self.said.sessions_said();
         self.tell_carries();
         Ok(())
-    }
-
-    /// The quests' records the node serves, as a carry's quest is read
-    /// of them; none where they can't be read.
-    fn served_quests(&self) -> Vec<serde_json::Value> {
-        self.served
-            .records("quest")
-            .map(|records| records.into_values().collect())
-            .unwrap_or_default()
     }
 
     /// The session a carry told to the address `sessions` go by keeps
