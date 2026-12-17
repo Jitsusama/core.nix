@@ -22,7 +22,7 @@ fn meminfo(root: &Path, says: &str) {
 /// figures a reader mustn't take for it.
 fn with_free(kb: u64) -> String {
     format!(
-        "MemTotal:       32559044 kB\nMemFree:        {kb:>8} kB\n\
+        "MemTotal:       32559044 kB\nMemFree:          {kb} kB\n\
          MemAvailable:   12001000 kB\nSwapFree:        8000000 kB\n"
     )
 }
