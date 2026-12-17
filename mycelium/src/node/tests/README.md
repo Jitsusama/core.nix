@@ -488,7 +488,9 @@ areas sharing one would hide one from a reader:
   reopened here, though the node let its presence go as its hold
   ended and none of its sessions says it ended. One that went on to
   another machine, and one that never stood here, is refused as
-  never ended here. On a machine whose work disk takes no new work,
+  never ended here. A reopening goes to its machine though that
+  machine's work disk takes no new work, taken there weighed ahead
+  and asked of it tolerating the one key that disk lays; there still,
   a reopening is refused where its disk guard says critically full,
   new work on a session is kept off it, and a reopening where the
   work disk reads under its line says no toleration.

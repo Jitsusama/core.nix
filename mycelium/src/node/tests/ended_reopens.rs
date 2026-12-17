@@ -3,8 +3,10 @@
 //! go as its hold ends, so none of its sessions says the session
 //! ended; its own record of every end is what says so.
 //!
-//! And what a start on a machine whose work disk takes no new work
-//! is held to whatever it reopens: one whose disk guard says
+//! A reopening goes to its machine though that machine's work disk
+//! takes no new work: it is taken there weighed ahead, and asked of
+//! it tolerating the one key that disk lays. What a start there is
+//! held to whatever it reopens stays: one whose disk guard says
 //! critically full takes none, new work on a session is kept off it,
 //! and a reopening where the work disk reads under its line says no
 //! toleration.
@@ -169,11 +171,43 @@ async fn asked_of_osprey(osprey: facts::Machine, command: &[&str]) -> (Reply, Ve
     (answered, tolerated)
 }
 
-// A machine whose work disk is seven tenths used takes no new work,
-// and a reopening is weighed there by what else its machine says. A
-// disk its guard says critically full takes no write, a reopened
-// session's either, so a reopening there is refused in the guard's
-// words whatever its work disk reads.
+// A machine whose work disk is seven tenths used takes no new work.
+// A session that ended there is no new work: its log lies on that
+// disk and pi finds it nowhere else, so its reopening names that
+// machine alone, and was refused in the words that keep new work
+// off it, which left the session closed until its disk was cleared.
+// A reopening weighed ahead of its ask is told it would be taken
+// there.
+#[tokio::test]
+async fn a_reopening_weighed_ahead_is_taken_where_the_work_disk_takes_no_new_work() {
+    let answered = weighed_ahead(with_a_work_disk("osprey", 70), &CLOSED).await;
+    let Ok(Response::Placement(Placement::Placed { machine, .. })) = &answered else {
+        panic!("a reopening on osprey, whose work disk is 70% used, is refused: {answered:?}");
+    };
+    assert_eq!(machine, "osprey", "it is taken by another machine");
+}
+
+// And the reopening itself is asked of that machine, tolerating the
+// one key its work disk lays, so the machine's own node, which holds
+// a reopening to a session that ended there, takes it past that key
+// as the node asking does.
+#[tokio::test]
+async fn a_reopening_is_asked_of_its_machine_though_the_work_disk_takes_no_new_work() {
+    let (answered, tolerated) = asked_of_osprey(with_a_work_disk("osprey", 70), &CLOSED).await;
+    let Ok(Response::Started(started)) = &answered else {
+        panic!("a reopening on osprey, whose work disk is 70% used, is refused: {answered:?}");
+    };
+    assert_eq!(started.machine, "osprey", "it began on another machine");
+    assert_eq!(
+        tolerated,
+        [json!(["disk-full"])],
+        "osprey is asked it once, tolerating the key its work disk lays and no other"
+    );
+}
+
+// What stays as it was. A disk its guard says critically full takes
+// no write, a reopened session's either, so a reopening there is
+// refused in the guard's words whatever its work disk reads.
 #[tokio::test]
 async fn a_reopening_is_refused_where_the_disk_guard_says_critically_full() {
     let mut osprey = with_a_work_disk("osprey", 70);
