@@ -118,3 +118,32 @@ async fn a_made_machine_tells_the_machine_that_made_it_of_the_carries_its_node_o
         "and the one told since beside them: {again:?}"
     );
 }
+
+// What a machine owes the one that made it is told to that machine
+// alone: an end no key proved made it is any machine beside it, and
+// hears what every link is told and no more.
+#[tokio::test(start_paused = true)]
+async fn an_end_no_key_proved_made_a_machine_hears_of_no_carry_owed_the_one_that_did() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let own = left_for("skiff", "tern", "s1");
+    skiff
+        .put_told_carries("skiff", std::slice::from_ref(&own))
+        .expect("the carries are kept");
+    owes(dir.path(), &[left_days_ago("s9")]);
+    let (reading, _kestrel, _link) =
+        says_it_made_skiff_let_in(&skiff, dir.path(), ("kestrel", "walgit"), false).await;
+    let tells = |frame: &Frame| matches!(frame, Frame::Carries { .. });
+    let heard = heard_until(&mut BufReader::new(reading).lines(), tells).await;
+    assert!(
+        matches!(heard.last(), Some(Frame::Carries { carries }) if *carries == [own]),
+        "an end no key proved hears of the day's alone: {heard:?}"
+    );
+    assert!(
+        !places_in(dir.path())
+            .state
+            .join("carries-told-home.jsonl")
+            .exists(),
+        "and nothing is kept as told the machine that made skiff"
+    );
+}
