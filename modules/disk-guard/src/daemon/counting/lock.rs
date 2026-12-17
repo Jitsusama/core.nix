@@ -35,6 +35,11 @@ impl Drop for Under {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Busy;
 
+/// Why a lock whose path is a link, or passes through one, isn't
+/// held: said in the guard's words, since the kernel's own name only
+/// a count of links, and a Mac's `/tmp` and `/var` are links.
+const LINKED: &str = "it is a link or is reached through one: name the file by its real path";
+
 /// Asks for the lock on the file at `path`, without waiting for it.
 /// The file is opened to read, never made, through no link anywhere
 /// along its path and never waited on: its folder is its account's to
@@ -46,6 +51,7 @@ pub(super) fn ask(path: &Path) -> Result<Under, Busy> {
     let file = match unlinked(path) {
         Ok(file) => File::from(file),
         Err(rustix::io::Errno::NOENT) => return Ok(Under::Absent),
+        Err(rustix::io::Errno::LOOP) => return Ok(Under::Refused(io::Error::other(LINKED))),
         Err(error) => return Ok(Under::Refused(error.into())),
     };
     match file.metadata() {
@@ -157,6 +163,15 @@ mod tests {
             is(&ask(&aside.join("none"))),
             "refused",
             "nothing, through one"
+        );
+        let said = |asked: &Result<Under, Busy>| match asked {
+            Ok(Under::Refused(error)) => error.to_string(),
+            other => is(other).to_owned(),
+        };
+        assert_eq!(
+            (said(&ask(&link)), said(&ask(&aside.join("file")))),
+            (LINKED.to_owned(), LINKED.to_owned()),
+            "a link and a path through one weren't said as that, in the guard's words"
         );
         // A pipe nobody writes: opened to read and waited on, it would
         // never answer.

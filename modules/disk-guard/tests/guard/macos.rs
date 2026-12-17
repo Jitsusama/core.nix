@@ -313,12 +313,19 @@ fn this_mac_s_one_count_walks_a_disk_and_takes_no_path_through_a_link() {
         counted.notes
     );
     let (through, gone) = (link.join("file"), root.join("never made"));
-    let none = [&link, &through, &gone, Path::new("/dev/null")];
+    // A pipe nobody writes: opened to read and waited on, it would
+    // never answer.
+    let pipe = link.with_file_name("pipe");
+    let named = CString::new(pipe.as_os_str().as_bytes()).unwrap();
+    // SAFETY: it reads a path that ends in a nought, and makes a pipe
+    // there.
+    assert_eq!(unsafe { libc::mkfifo(named.as_ptr(), 0o600) }, 0, "no pipe");
+    let none = [&link, &through, &gone, &pipe, Path::new("/dev/null")];
     let answered = none.map(|path| answer(&count(path).unwrap_err()));
     assert_eq!(
         answered,
-        [Some(Answer::NoRoot); 4],
-        "a link, a path through one, one that isn't there and a device"
+        [Some(Answer::NoRoot); 5],
+        "a link, a path through one, one that isn't there, a pipe and a device"
     );
 }
 
@@ -342,53 +349,68 @@ fn this_mac_places_a_root_through_no_link() {
 }
 
 // macOS says 1 of a thread in the background band and 0 of one that
-// isn't. The night's count lowers its own thread and no other.
+// isn't, and says the same of a process whole. The night's count
+// lowers its own thread, and the process is left as it was: lowered
+// whole, the guard's passes would slow with the count.
 #[test]
 fn a_thread_of_this_mac_s_guard_lowers_itself_alone() {
-    // SAFETY: it reads the calling thread's own band and nothing else.
+    // SAFETY: each reads a band of the caller's own and nothing else.
     let band = || unsafe { libc::getpriority(libc::PRIO_DARWIN_THREAD, 0) };
+    let whole = || unsafe { libc::getpriority(libc::PRIO_DARWIN_PROCESS, 0) };
+    let process = whole();
     let lowers = std::thread::spawn(move || {
         let before = band();
         disk_guard::commands::idle_thread();
         (before, band())
     });
     assert_eq!(
-        (lowers.join().unwrap(), band()),
-        ((0, 1), 0),
-        "the thread that asked wasn't lowered, or this one was with it"
+        (lowers.join().unwrap(), whole() == process),
+        ((0, 1), true),
+        "the thread that asked wasn't lowered, or the process was with it"
     );
 }
-
-/// Where every Mac mounts a home kept on a network, when one is first
-/// opened: a mount served from elsewhere that no case has to make.
-const HOMES: &str = "/System/Volumes/Data/home";
 
 // A walk opens a root a folder at a time from the top, and an open of
 // a mount whose server is gone waits as long as the mount does. The
 // kernel's own list says which mounts are served from elsewhere, and
-// asks nothing of them.
+// asks nothing of them. Most Macs mount homes kept on a network under
+// their data volume when one is first opened, which is such a mount;
+// a Mac with none has nothing here to refuse.
 #[test]
 fn this_mac_s_walk_opens_no_root_under_a_mount_served_from_elsewhere() {
     let (_dir, root, _link) = rooted();
+    let mounts = disk_guard::pool::mounts().unwrap();
+    let own = |at: &str| {
+        let found = mounts.iter().rev().find(|(on, _)| on == Path::new(at));
+        found.map(|(_, own)| *own)
+    };
+    assert_eq!(
+        (own("/"), own("/dev")),
+        (Some(true), Some(true)),
+        "the root's filesystem and the devices' weren't read as this Mac's own"
+    );
     let said = "which is served from elsewhere, and the guard opens no such mount";
     let refused = |path: &Path| {
         let asked = disk_guard::pool::unserved(path).and(disk_guard::pool::placed(path));
         asked.is_err_and(|error| error.to_string().ends_with(said))
     };
-    let away = Path::new(HOMES).join("anyone");
+    let away = mounts.iter().filter(|(_, own)| !own);
+    let away: Vec<_> = away.map(|(on, _)| on.join("anyone")).collect();
     assert_eq!(
-        [refused(&away), refused(&root), refused(Path::new("/dev"))],
-        [true, false, false],
-        "a home's mount wasn't refused as served from elsewhere, or this disk or the \
-         devices' filesystem was"
+        (away.iter().find(|path| !refused(path)), refused(&root)),
+        (None, false),
+        "a path under a mount served from elsewhere wasn't refused as that, or this \
+         disk's was"
     );
-    let classes = all_of(&[&root, &away]);
+    let mut roots = vec![root.as_path()];
+    roots.extend(away.iter().map(std::path::PathBuf::as_path));
+    let classes = all_of(&roots);
     let state = tempfile::tempdir().unwrap();
     let counted = disk_guard::counting::of_any_kind(&root, &classes, &[], state.path(), &|| false);
     let counted = counted.unwrap().unwrap();
     assert!(
-        counted.notes.iter().any(|note| note.contains(said)),
-        "the root under the homes' mount wasn't said as one a walk never opens: {:?}",
+        away.is_empty() || counted.notes.iter().any(|note| note.contains(said)),
+        "a root under such a mount wasn't said as one the guard never opens: {:?}",
         counted.notes
     );
 }

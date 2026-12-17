@@ -42,9 +42,6 @@ mod by_night {
     use crate::daemon::routine::Powered;
     use crate::disk_reads::Walk;
     use crate::journal::Line;
-    #[cfg(target_os = "linux")]
-    use crate::linux::placed;
-    #[cfg(target_os = "macos")]
     use crate::pool::placed;
     use std::collections::{BTreeMap, BTreeSet};
     use std::io;
@@ -72,7 +69,7 @@ mod by_night {
     /// night `walks`, and of a Btrfs disk's trees alone where it
     /// doesn't, a disk of another kind then answered as one no count
     /// reads and passed by.
-    fn own(walks: bool) -> Counter {
+    pub(super) fn own(walks: bool) -> Counter {
         if walks {
             Arc::new(crate::counting::of_any_kind)
         } else {
@@ -354,8 +351,8 @@ mod by_night {
             std::thread::Builder::new()
                 .name("account".to_owned())
                 .spawn(move || {
-                    // At idle priority, as the measure of the holders is
-                    // where a machine can lower one thread.
+                    // At idle priority, as a Linux machine's measure of
+                    // the holders is.
                     lowered();
                     let counter = counter.unwrap_or_else(|| own(walks));
                     let lost =
@@ -739,5 +736,31 @@ mod by_night {
                 }
             }
         }
+    }
+}
+
+// No case runs a night on a Mac, so its night is held only as far as
+// its own two answers go: this one, and where a root lies.
+#[cfg(all(test, target_os = "macos"))]
+mod on_a_mac {
+    use crate::counting::said::{Answer, answer};
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    #[test]
+    fn a_mac_s_night_unasked_answers_every_disk_as_one_of_another_kind() {
+        let count = super::by_night::own(false);
+        let asked = count(
+            Path::new("/"),
+            &BTreeMap::new(),
+            &[],
+            Path::new("/"),
+            &|| false,
+        );
+        assert_eq!(
+            asked.err().as_ref().and_then(answer),
+            Some(Answer::AnotherKind),
+            "so a night passes the disk by, and says nothing was amiss"
+        );
     }
 }

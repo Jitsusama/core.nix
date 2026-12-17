@@ -178,7 +178,7 @@ fn container(stat: &rustix::fs::StatFs) -> Option<u64> {
 /// nothing of a mount, so one whose server is gone is answered for as
 /// any other, where a question put to the mount itself would wait.
 #[cfg(target_os = "macos")]
-fn mounts() -> io::Result<Vec<libc::statfs>> {
+fn listed() -> io::Result<Vec<libc::statfs>> {
     // SAFETY: handed no buffer, the kernel only counts its mounts.
     let listed = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
     let listed = usize::try_from(listed).map_err(|_| io::Error::last_os_error())?;
@@ -214,7 +214,7 @@ fn mounted_on(mount: &libc::statfs) -> Vec<u8> {
 #[cfg(target_os = "macos")]
 pub fn container_mounted(path: &Path) -> io::Result<Option<u64>> {
     use std::os::unix::ffi::OsStrExt;
-    let mounts = mounts()?;
+    let mounts = listed()?;
     let named = path.as_os_str().as_bytes();
     let at = |mount: &&libc::statfs| mounted_on(mount) == named;
     // The last listed is the one in sight where one lies over another.
@@ -224,6 +224,24 @@ pub fn container_mounted(path: &Path) -> io::Result<Option<u64>> {
             "a filesystem is mounted on it, and the machine lists no mount by its name",
         )),
     }
+}
+
+/// Each mount the kernel lists, by where it is mounted and whether its
+/// filesystem is the machine's own, which the kernel says of one it
+/// reads from a disk of the machine's.
+///
+/// # Errors
+///
+/// Where the kernel won't list its mounts.
+#[cfg(target_os = "macos")]
+pub fn mounts() -> io::Result<Vec<(std::path::PathBuf, bool)>> {
+    use std::os::unix::ffi::OsStringExt;
+    let own = libc::MNT_LOCAL.cast_unsigned();
+    let each = |mount: &libc::statfs| {
+        let on = std::ffi::OsString::from_vec(mounted_on(mount));
+        (std::path::PathBuf::from(on), mount.f_flags & own != 0)
+    };
+    Ok(listed()?.iter().map(each).collect())
 }
 
 /// Refuses a path on or under a mount served from elsewhere, as a
@@ -238,16 +256,7 @@ pub fn container_mounted(path: &Path) -> io::Result<Option<u64>> {
 /// mounts.
 #[cfg(target_os = "macos")]
 pub fn unserved(path: &Path) -> io::Result<()> {
-    use std::os::unix::ffi::OsStringExt;
-    let own = libc::MNT_LOCAL.cast_unsigned();
-    let listed: Vec<_> = mounts()?
-        .iter()
-        .map(|mount| {
-            let on = std::ffi::OsString::from_vec(mounted_on(mount));
-            (std::path::PathBuf::from(on), mount.f_flags & own != 0)
-        })
-        .collect();
-    match served(&listed, path) {
+    match served(&mounts()?, path) {
         None => Ok(()),
         Some(mount) => Err(io::Error::other(format!(
             "it lies on {}, which is served from elsewhere, and the guard opens no such mount",
@@ -315,6 +324,18 @@ pub fn placed(path: &Path) -> io::Result<Option<u64>> {
     held_unlinked(path)?
         .map(|held| pool_held(&held))
         .transpose()
+}
+
+/// The pool `path` is on where a count may go through it, read through
+/// one handle taken without following a link: none for a path that is
+/// a link or reached through one.
+///
+/// # Errors
+///
+/// Where nothing is there, or it won't say its filesystem.
+#[cfg(target_os = "linux")]
+pub fn placed(path: &Path) -> io::Result<Option<u64>> {
+    crate::linux::placed(path)
 }
 
 /// Anywhere else, the device.
