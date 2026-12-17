@@ -190,8 +190,10 @@ export function hearTypedWords(pi: ExtensionAPI): void {
 		const text = event.text.trim();
 		// A command is said to pi, not to the session.
 		if (text.startsWith("/") || text.startsWith("!")) return;
-		// Kept for the guards that take a typed line as the person's yes.
-		keepTypedLine(ctx, text, Date.now());
+		// Kept for the guards that take a typed line as the person's yes,
+		// and told to what takes one as it comes: a line typed into a run
+		// under way answers nothing that run has yet said.
+		keepTypedLine(ctx, text, Date.now(), event.streamingBehavior !== undefined);
 		const lines = linesOf(state);
 		lines.push({ text, at: Date.now() });
 		if (lines.length > LINES_MOST) lines.shift();

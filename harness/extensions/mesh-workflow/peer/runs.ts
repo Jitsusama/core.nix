@@ -35,6 +35,7 @@ import {
 import { GLANCE, NOTED, noted } from "../delivery.ts";
 import { parkHeavyCalls, parkWaitingCalls, reloading } from "../leases.ts";
 import { assistantText, endsForGood, userText } from "../talks.ts";
+import { typedRunEnded } from "../tools/end-typed.ts";
 import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
 import { endAsks } from "./asks-end.ts";
 import type { Handing } from "./handing.ts";
@@ -279,7 +280,9 @@ export function onRuns(
 			}
 		});
 	});
-	m.pi.on("agent_end", async () => {
+	m.pi.on("agent_end", async (event, ended) => {
+		// Only a run that ended on a reply told the person its hold stands.
+		typedRunEnded(m, ended, event.messages);
 		f.lookAgain();
 		void m.tidy();
 		m.peer?.setBusy(false);
