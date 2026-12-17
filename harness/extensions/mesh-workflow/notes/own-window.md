@@ -16,7 +16,7 @@ All of these, judged each time a message is handed over:
 - on no worker machine, where nobody sits;
 - a person has written in it;
 - its log's first words are no start's, so no program started it
-  with a message (a sprout's ask or a quest spawn's); a log that
+  with a message (a sprout's ask or a hypha spawn's); a log that
   rolled over holds none of its first words, so the mesh carries
   across each roll whether a start opened it, and a rolled log
   that says neither is taken as a start's;

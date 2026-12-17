@@ -80,7 +80,7 @@ folder. All but `advisor`, `convention-context` and
   model calls a line off the session's loop, and where the person's
   words may travel, which a machine's config says. A line that
   stays, and a carried line a cell is handed, is kept whole in the
-  record of the quest whose work it is, which `quest lines` reads.
+  record of the hypha whose work it is, which `hypha lines` reads.
   It adds no tool and no prompt text; it adds one log entry a line
   judged and one message to the session for a line that asks beyond.
 
@@ -271,8 +271,8 @@ folder. All but `advisor`, `convention-context` and
   `compaction-workflow`, which walks its providers as a chain,
   or summary contributions appended to what they write, as
   `compaction-selection-provider` quotes the paragraphs a
-  compaction drops, or a `BudgetProvider` saying what a quest's
-  budget means to the quest workflow, as `budget-file-provider`
+  compaction drops, or a `BudgetProvider` saying what a hypha's
+  budget means to the hypha workflow, as `budget-file-provider`
   reads it from a file of the person's own. Distinct from a `*-widget`, which adds standalone UI, and from
   an `*-integration`, which hosts a service. The seam is the
   bus, so a provider can live in a different package from its
@@ -297,7 +297,7 @@ folder. All but `advisor`, `convention-context` and
 
   `packs/budget-entry` registers no tool either. It writes the
   budget a subagent inherited into the subagent's own log, as
-  the quest workflow does in a person's session, so spend read
+  the hypha workflow does in a person's session, so spend read
   from the logs bills a reviewer's run to its budget; it is
   loaded into every subagent.
 

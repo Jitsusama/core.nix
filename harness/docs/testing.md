@@ -329,7 +329,7 @@ same run at the base raises them as well. Then it runs `scripts/host-gate.sh`: a
 vitest config, every extension, since a host loads every one and its
 parity cases compare what each one's hooks leave in a hosted
 conversation with what they leave in pi, and the libraries whose tools
-and turns the host cases drive: jobs, mesh, quest, reload, session
+and turns the host cases drive: jobs, mesh, hypha, reload, session
 and subagent; and, past those folders, any module the host's own
 program on main reaches through its imports, by the walk a running host
 fingerprints to know it must restart, `scripts/host-reach.ts`; a

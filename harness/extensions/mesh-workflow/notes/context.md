@@ -34,7 +34,7 @@ in `mesh_groups` the owner of one neither finds an owner for
 and asking it by address, never a cell above,
 settle work shared with a peer between the two (a yes, ruling
 or grant still comes only from the person or from the work's
-owner, the peer whose own quest holds it, as `mesh_groups`
+owner, the peer whose own hypha holds it, as `mesh_groups`
 names it, by address; only the person's steward, or with none
 the mark's orchestrator, passes on the person's yes), and
 take the rest as context, with no acknowledgement. A session

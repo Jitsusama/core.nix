@@ -1,22 +1,22 @@
 # Wiring
 
-What the quest workflow registers with pi and the events it answers,
+What the hypha workflow registers with pi and the events it answers,
 one file per reason to change. `../index.ts` builds the state and calls
 each in turn, so it reads as the extension's table of contents.
 
-- `parameters.ts`: the quest tool's arguments and what each means to
+- `parameters.ts`: the hypha tool's arguments and what each means to
   each action.
-- `tool.ts`: the quest tool as pi sees it: its guidelines, how a call
+- `tool.ts`: the hypha tool as pi sees it: its guidelines, how a call
   runs and answers, and how its call and result are drawn.
 - `commands.ts`: the `/quest` and `/quest-resume` slash commands.
-- `calls.ts`: the guards each tool call is held to, and the quest
+- `calls.ts`: the guards each tool call is held to, and the hypha
   records, pointers and desktop lists it leaves behind.
 - `turns.ts`: what's kept current turn by turn: the plan's progress for
-  away-workflow, the loaded quest's slice and the budget.
-- `session.ts`: a session's life on its quest, from its start's
+  away-workflow, the loaded hypha's slice and the budget.
+- `session.ts`: a session's life on its hypha, from its start's
   loading, recording and hint to its shutdown's stamps and release.
-- `scoreboard.ts`: the loaded quest's one line on screen.
+- `scoreboard.ts`: the loaded hypha's one line on screen.
 - `on-top.ts`: what the person put on top, said to every session as a
   standing context.
-- `mission-told.ts`: what the loaded quest's cell is for and what ends
-  it, or that the quest states neither, said as a standing context.
+- `mission-told.ts`: what the loaded hypha's cell is for and what ends
+  it, or that the hypha states neither, said as a standing context.

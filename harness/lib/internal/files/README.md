@@ -29,7 +29,7 @@ without being led out of it.
 - **`move-file.ts`**: a file or a link moved whole, by rename, or by a
   copy renamed in beside its new place where a rename can't cross, as
   from outside a btrfs subvolume into it, so a carry's staging reaches a
-  quest's scratch.
+  hypha's scratch.
 - **`pass.ts`**: how much one pass that takes old things off the
   disk may take before it stops, 20,000 entries or 256 MiB, and when
   the next may begin: an hour after one that stopped full or never

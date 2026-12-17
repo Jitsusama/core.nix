@@ -1,7 +1,7 @@
 # Guard Policy Workflow
 
 One control for every guard in the package: the guardians, the
-interceptors, the quest gates and the confirmation gates on the
+interceptors, the hypha gates and the confirmation gates on the
 review, Slack and Google tools.
 
 ## Modes

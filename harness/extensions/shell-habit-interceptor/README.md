@@ -12,7 +12,7 @@ test output with tail or head, 13 waited with sleep, and 5 ran
   saves the rest to a file, so the pipe only held the output back until
   the command ended, and hid the command's own exit status.
 - **`stash`** lets a `git stash` that saves work run, and its result
-  says that no other session and no quest can see a stash, how to bring
+  says that no other session and no hypha can see a stash, how to bring
   it back, and that work to be found later belongs on a branch. Until
   2026-12-08 it refused the command once and let the same command
   through when sent again, which held work the person asked for until

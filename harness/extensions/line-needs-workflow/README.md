@@ -7,7 +7,7 @@ whole, sent by the harness and not by a model.
 ## Why It Exists
 
 A line the person typed lived only in the session it was typed to.
-Where it asked for something that session's quest was not for, the
+Where it asked for something that session's hypha was not for, the
 session reworded it smaller into a plan line or a message to a peer, a
 compaction cut it again, and the cell that did the work read a summary
 of a summary. On 16 December 2026 Joel asked where his repeated stated
@@ -43,7 +43,7 @@ listens, and nothing system-wide is kept.
    session's note and counted.
 3. **It is judged** off the session's own loop, so the session reads
    the line with no delay. The judge is given the session's mission
-   (its quest's title and summary, read then), the end of what the
+   (its hypha's title and summary, read then), the end of what the
    session last said, and the line. The lightest model of the
    session's provider reads every line; a line it would send is put
    to the session's own model, and both must say it asks beyond
@@ -53,7 +53,7 @@ listens, and nothing system-wide is kept.
    other model in its place: the prompt holds the person's line.
 4. **It is carried** where it asks beyond: `lib/mesh/line-need.ts`
    builds the need's text from the record (the words whole between
-   two marks, when, the session and quest typed to, the machine, how
+   two marks, when, the session and hypha typed to, the machine, how
    it came, the sha256 of the words) and the need's road
    (`lib/mesh/need-road.ts`) sends it as a finding to the one live
    cell that works on what it is about, the road `mesh_send` takes
@@ -95,15 +95,15 @@ realm, so a machine says which realms' lines travel:
   realm's machine. On a machine a person sits at, nothing is carried
   until its config names the realms.
 - A session that names no realm sends nothing.
-- A quest that keeps its documents home has none of its lines read
+- A hypha that keeps its documents home has none of its lines read
   for a need.
 - `"off": true` stops it; `"judge": "PROVIDER/MODEL-ID"` names the
   model that reads every line first.
 - The config is read at each line, so a change holds from the next
   line typed. A section written beside `sections` rather than in it
   settles nothing, and nothing is carried.
-- A session whose quest's record can't be read has none of its lines
-  read either: it may be a quest kept home.
+- A session whose hypha's record can't be read has none of its lines
+  read either: it may be a hypha kept home.
 
 None of this settles what the machine's own node is told and asked:
 a line's sum never leaves the machine by it, so every line on the
@@ -122,9 +122,9 @@ carries the message as any other.
 
 A line that holds what reads as a secret, by the scrub every tool's
 answer passes (`lib/internal/secrets/secrets.ts`), is carried
-nowhere and kept in no quest's record, typed here or carried in: a
+nowhere and kept in no hypha's record, typed here or carried in: a
 need lands in a mesh message on other machines and in another
-cell's log, and a record travels wherever its quest is read. The
+cell's log, and a record travels wherever its hypha is read. The
 session is told the line is its own to pass on with the secret left
 out, and the count says why.
 
@@ -134,23 +134,23 @@ the session is told to say so to the person and to send nothing.
 
 ## Where a Line Is Kept Whole
 
-The quest whose work a line is holds it, in its own record, and
+The hypha whose work a line is holds it, in its own record, and
 nothing system-wide does (`held.ts`,
 `lib/internal/quest/documents/person-lines.ts`). The harness writes
 it as the message is read, so no session's summary stands between
-the person's words and the quest:
+the person's words and the hypha:
 
 - **A line that stays** with the session it was typed to is kept in
-  that session's quest: one judged its own, one nothing could judge,
+  that session's hypha: one judged its own, one nothing could judge,
   and one that asked beyond and went nowhere.
-- **A line that went** is kept by the quest whose cell it reaches,
+- **A line that went** is kept by the hypha whose cell it reaches,
   when that cell is handed the need by the mesh or is started with
   it, read back from the need's own text with its sum checked. A
-  cell started for a need reads the line before it has a quest, so
+  cell started for a need reads the line before it has a hypha, so
   the line waits, eight at the most, until the session has one.
   Beside it goes the mesh's own word of who sent the message that
   brought it, and that message's id, read from what the delivery
-  carries and never from the text; `quest lines` says the sender
+  carries and never from the text; `hypha lines` says the sender
   after the session the line names.
 
 Each is an entry in this machine's file for the day beside the
@@ -158,16 +158,16 @@ Journey's, `attachments/journey/lines-DAY-from-MACHINE.md`: its
 sha256, when and to which session it was typed, how, by what it came,
 what the machine's node said of it where one was asked (`node`: its
 mark, that it doesn't vouch and why, or the machine it was typed on)
-and the words in a fence. A line is held once in a quest, by its
+and the words in a fence. A line is held once in a hypha, by its
 sum. No session writes the file by hand: the record's gate refuses
-it. The quest's cell sets one thing beside a line, a state, with
-`quest lines`: `live`, naming the machine a behaviour was read on,
+it. The hypha's cell sets one thing beside a line, a state, with
+`hypha lines`: `live`, naming the machine a behaviour was read on,
 when, and the check that read it, or `dropped`, naming why and whose
-word. `quest show` says how many lines the quest holds and how many
+word. `hypha show` says how many lines the hypha holds and how many
 have nothing live against them. `hypha lines` says the node's word
 beside each line and counts them: marked, not marked, not asked.
 
-A line typed to a session with no quest, to a quest kept home, or to
+A line typed to a session with no hypha, to a hypha kept home, or to
 a session whose lines may not be carried is kept nowhere.
 
 ## What Is Counted
@@ -205,10 +205,10 @@ and whom it reached.
   where work stands rather than for work. A missed line stays with
   its session, as every line did before.
 - The need proves nothing of who typed. Any session can send the same
-  frame, and the quest it reaches keeps it among the person's lines;
+  frame, and the hypha it reaches keeps it among the person's lines;
   a reader weighs it by who the mesh says sent it, kept beside the
   session it names. The two differ for a true line too where its
-  session signs with its quest's address, since the line names the
+  session signs with its hypha's address, since the line names the
   one a session always has, and a need passed on shows who passed
   it. A line a cell was started with has no sender to keep.
 - A need nobody works on is refused by the mesh unless the machine
@@ -256,10 +256,10 @@ and whom it reached.
   count and no note, and stays with its session as every line did.
 - What the need is about is said to the session in its note, in the
   judge's words, which are drawn from the line.
-- A quest holds a carried line only where its cell was handed the
+- A hypha holds a carried line only where its cell was handed the
   need whole. One the mesh showed it as a glance, cut short, is not
   kept, and neither is one that reached a session that never came to
-  have a quest.
+  have a hypha.
 - A cell that passes a need on as not its own holds the line still,
   until it sets it dropped.
 - A secret is known by its shape or by being one the machine holds.

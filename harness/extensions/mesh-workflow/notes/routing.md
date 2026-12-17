@@ -25,10 +25,10 @@ turn in every member, see [mesh_send](mesh-send.md)):
   and 1.0 for two reboots, but 0.92 for "going to lunch".
 - **a rule:** a hold holds the whole machine; anything else
   goes to this peer's scopes that another peer is in; failing
-  those, to the nearest quest above this peer's own that
-  another peer hears, since a subquest alone on its scope is
+  those, to the nearest hypha above this peer's own that
+  another peer hears, since a ramus alone on its scope is
   still its parent's work; failing that, to this peer's own
-  orchestration, quest or repository group, where it waits for
+  orchestration, hypha or repository group, where it waits for
   whoever joins. Only a hold, or a message from a peer on no
   work at all, goes to the whole machine.
 

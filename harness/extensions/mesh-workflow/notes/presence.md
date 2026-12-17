@@ -46,7 +46,7 @@ parts are read at all. A session that ended says none, and
 neither does a parked one, whose pi has gone until it is
 woken. It is said as a strip is, and kept for each session
 that said one until its peer is made. Its `looks` are the
-looks it or its quest has standing on the person's list
+looks it or its hypha has standing on the person's list
 (`lib/mesh/presence-looks.ts`), longest
 standing first, said on every machine so a list of looks is
 drawn from presences alone. Each has the look's own `id`,
@@ -56,13 +56,13 @@ back, its `kind`, `target` and `title`, and where it has
 them its `thread`, `raised` count, `happened`, `matters`,
 `act`, `choices` (each a `value`, a `label` and where it has
 one a `description`), `words` when he may answer in his
-own, and for a file kept whole in a quest's record its `copy`
-(the quest's id, a `path` within that quest's folder and the
+own, and for a file kept whole in a hypha's record its `copy`
+(the hypha's id, a `path` within that hypha's folder and the
 file's `sha256`; see [show-person.md](show-person.md)). A look
 is no want: it rings nothing. One he cleared,
 one resolved without him and one past its time are left
 out; the newest 16 are said; an ended session says none, and
-none is said of a quest kept home, judged by that quest's
+none is said of a hypha kept home, judged by that hypha's
 README. A look is held to what a want's look is held to as
 it is said and again as it is read: a target its kind opens
 and nothing in its id or target a list wouldn't show; a
@@ -76,7 +76,7 @@ and `target`, so a reader of both folds them by those, and
 there the want rings. Known wrong: a parked session's looks
 stay as it last said them until it wakes, since no clock of
 its own runs. Its `toDos` are what it has waiting on the person
-for the quest it has loaded (`lib/mesh/presence-to-dos.ts`),
+for the hypha it has loaded (`lib/mesh/presence-to-dos.ts`),
 said on every machine so a launcher elsewhere lists them from
 presences alone. Each has its `quest` and `id`, its `title`,
 `minutes`, whether it is `ready`, `said` (the number of its
@@ -91,18 +91,18 @@ it has them `why`, `when`, `at`, `deadline`, `machine`,
 as its machine reads it. When it was last checked is not
 said: it would write the presence anew each minute.
 A to-do is no want: it rings nothing. Those ready are said
-first and 16 at most; a reader takes one for each quest and
+first and 16 at most; a reader takes one for each hypha and
 id from the first 64 entries; an item out of shape is left
-out, and none is said of a quest kept home. A session says
-its loaded quest's alone, and one that ended says none: its
+out, and none is said of a hypha kept home. A session says
+its loaded hypha's alone, and one that ended says none: its
 list would stand as it last was, a settled item in it. They
 are said as a session starts, the moment `mesh_wait` changes
 one, and within a minute of anything else; a file that can't
 be read leaves what was said. Known wrong: no machine gives
 the reader its node yet, so one raised on a worker machine
 still reaches the person only by its steward's line or a
-look; what a session that ended or put its quest down had
-waiting is said by nobody until one takes its quest up;
+look; what a session that ended or put its hypha down had
+waiting is said by nobody until one takes its hypha up;
 `mesh_wait` does not say when an item is left out for its
 shape. Its `code` is what its harness runs and whether
 it follows its install, as the reload workflow's follower says
@@ -239,22 +239,22 @@ only where its owner holds that log
 it, never proves it: any of the person's processes could
 open the log.
 
-A quest whose README says `stands-at-top: {name, keywords}`
+A hypha whose README says `stands-at-top: {name, keywords}`
 puts `standsAtTop` in its session's presence, so the launcher's
 Agents shows that session at its top under the name, never
 folded, found by the keywords; an optional `what`, a sentence,
 says in its drawer what it is for. Presence leaves the key out
 otherwise.
 
-A quest whose README states a mission (`quest mission`) puts
+A hypha whose README states a mission (`hypha mission`) puts
 `mission` in its session's presence, in the five keys a node
 reads: `purpose`, what its cell is for; `end`, either
 `{"when": "..."}` or `{"standing": "keeper"}` (or `owner`, or
 `lead`); `by`, `starter` or `cell`; `at`, when it was last
 stated; `changes`, how many times anew since the first
 (`lib/internal/quest/fields/mission.ts`). Presence leaves the
-key out, never null, where the quest states none or none
-whole, on no quest, and of a quest kept home. Its two texts
+key out, never null, where the hypha states none or none
+whole, on no hypha, and of a hypha kept home. Its two texts
 are said as every peer may read them
 (`lib/mesh/presence-mission.ts`): a direction mark, a
 zero-width or a tag character as one blank, a credential as
@@ -293,26 +293,26 @@ here. A tree gone from this machine is not named, since a
 carry leaves it; one on no branch still is, though a carry
 leaves that too, since only the carry asks git.
 
-A carry takes its quest's trees with it, all or none, so they
-are judged too: the trees the quest's README lists on this
+A carry takes its hypha's trees with it, all or none, so they
+are judged too: the trees the hypha's README lists on this
 machine, each by the folder its checkout stands in, and those
 the records say a session the README lists holds. Where every
 tree of its own is one a room takes and one of those is not,
 it says
 `its quest holds ~/src/app, which no room takes, and a carry takes its quest's trees too`,
 its own tree first where both refuse, since that is the one
-its person can release. The quest is read as each refresh
+its person can release. The hypha is read as each refresh
 last read its README, and judged again when the README lists
 other trees or sessions or the half minute is up; a tree
-another session of the quest took up or let go, and what a room
-keeps of the quest's sessions beside the README, are seen that
+another session of the hypha took up or let go, and what a room
+keeps of the hypha's sessions beside the README, are seen that
 late. Only where a tree lies is judged, never whether git can
 carry it.
 
-This line is the only word of a quest's trees before a carry.
+This line is the only word of a hypha's trees before a carry.
 Nothing at the ask judges them: a person's Carry, or an ordered
 one, is refused where it stands only for the session's own
-trees, so a session this line names for its quest's tree still
+trees, so a session this line names for its hypha's tree still
 goes when asked, and what becomes of that tree is settled on
 arrival, after the session has ended where it left. The line
 may say more than a room would refuse: it judges a place with
@@ -320,30 +320,30 @@ no room's own folders in hand, so a tree under a room's shared
 trees reads as one no room takes though a room that keeps that
 folder takes it, and a tree on no branch is named though a
 carry leaves it here. Two kinds of
-session the carry counts as the quest's are not counted here,
+session the carry counts as the hypha's are not counted here,
 since finding them would read every session's record at each
-judging: one whose record names the quest and that the README
-doesn't list, and one that moved on to another quest. Their
-trees are settled on arrival too. A quest kept home says this
+judging: one whose record names the hypha and that the README
+doesn't list, and one that moved on to another hypha. Their
+trees are settled on arrival too. A hypha kept home says this
 line as any other: the path of a tree, never its README's
 words. A README is a file a share brings and any session of
-the quest edits, so a path it lists is named only whole, from
+the hypha edits, so a path it lists is named only whole, from
 the root, and where something is seen to stand at it. The line
 still tells its reader that such a path stands, and it is read
-from afar and said for every session of the quest on the
+from afar and said for every session of the hypha on the
 machine: whoever edits the README, from any machine, learns
 whether a path of their choosing stands here, whether a
 checkout lies in its `src`, and by the count how many of a list
 do, and chooses up to the line's length of words said in those
 sessions' presence. Listing a path no room takes keeps the
-quest's sessions here, which is what the carry itself would do
+hypha's sessions here, which is what the carry itself would do
 with such a tree. The sessions the README lists are taken as
-its quest's on its word too: listing the id of a session of
-another quest names a tree that session holds here outside the
-places a room takes, and counts the rest, in this quest's
+its hypha's on its word too: listing the id of a session of
+another hypha names a tree that session holds here outside the
+places a room takes, and counts the rest, in this hypha's
 sessions' presence. And the line
-stands only while the quest's README reads: one that can't be
-read at a refresh drops what was said of the quest's trees
+stands only while the hypha's README reads: one that can't be
+read at a refresh drops what was said of the hypha's trees
 until it reads again, and nothing is said of them before the
 process has first read the records.
 
@@ -355,7 +355,7 @@ Mesh Lives:
 
 `presence/`: one file per peer, by session id, so its groups
 survive a reload and a restore. It is written when something
-in it changes (the quest, the groups, a run starting or
+in it changes (the hypha, the groups, a run starting or
 ending), never on a clock. Where a worker socket is named and
 another account keeps this folder, as the node does on a cloud
 room, a session writes nothing in it: it says each presence to
@@ -388,11 +388,11 @@ some is shown as that, not as every group counting, since an
 older node answers the same bare word. Its `title` is the exact window
 title pi sets, so the desktop finds a peer's window by it
 rather than by parsing the title, which carries no address.
-Its `questInfo` is the loaded quest as the launcher draws it
+Its `questInfo` is the loaded hypha as the launcher draws it
 (`id`, `title`, `short` and `status`), beside `quest`, which
 stays the id alone; `cwd` is its folder and `repo` the
 repository that folder is a checkout of. The launcher reads
-these rather than the quest's README or the session's log.
+these rather than the hypha's README or the session's log.
 Its `doing` is what quest-workflow last said the session is
 doing (`plan`, the next `item` and its text as `next`, the
 newest Journey line as `chose`, and `at`), read from
@@ -434,6 +434,6 @@ then. The standing strip's extension says each telling on
 pi's bus and the peer keeps the last through a reload and a
 rollover, and says it once ended too, since a cell the
 session started may read it after. It is the harness's word
-about its own session, which grants nothing: the first quest
+about its own session, which grants nothing: the first hypha
 a started session makes reads it from the presence of the
 cell it split from, and says it as `split-told`.
