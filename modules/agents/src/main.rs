@@ -523,13 +523,25 @@ fn hear(
     Ok(said)
 }
 
+/// The asks kept, and what a read on the socket is held to with his
+/// answers that reached nobody among it: read before the socket
+/// listens, as the starts are, so the shell's first clearing of one
+/// finds it. What the reading left out, or why none is, is said here.
+fn kept_and_reads(args: &Args, landings: Landings) -> (wants::kept::Kept, Reads) {
+    let kept_wants = args.kept.with_file_name(wants::kept::FILE);
+    let (kept_wants, unread) = wants::kept::Kept::read(&kept_wants);
+    for line in unread {
+        eprintln!("{line}");
+    }
+    let ungiven = kept_wants.ungiven();
+    let reads = Reads::of(landings, args.reads_from_any);
+    (kept_wants, Reads { ungiven, ..reads })
+}
+
 /// The inputs as the daemon starts: what it keeps read from its own
 /// files, or from the shell's where it has kept none yet.
-fn started(
-    words: Words,
-    paths: &Paths,
-    (starts, kept_wants): (Keeping, wants::kept::Kept),
-) -> Inputs {
+fn started(words: Words, paths: &Paths, kept: (Keeping, wants::kept::Kept)) -> Inputs {
+    let (starts, kept_wants) = kept;
     // What the reading of the wants put off left out is said here, the
     // once it is read: nothing else tells why one he put off rang again.
     let put_off = paths.kept.with_file_name(wants::PUT_OFF_FILE);
@@ -663,16 +675,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     // Read before the socket listens, so a shell's first ask of which are
     // kept is answered from them, though no record is served yet.
     let keeping = Keeping::read(&args.kept.with_file_name(starts::FILE), clock::now_ms());
-    // As are the asks kept, for the answers that reached nobody, which
-    // the shell clears on this socket; what their reading left out, or
-    // why none is, is said here, the once they are read.
-    let kept_wants = args.kept.with_file_name(wants::kept::FILE);
-    let (kept_wants, unread) = wants::kept::Kept::read(&kept_wants);
-    unread.iter().for_each(|line| eprintln!("{line}"));
-    let reads = Reads {
-        ungiven: kept_wants.ungiven(),
-        ..Reads::of(landings.clone(), args.reads_from_any)
-    };
+    let (kept_wants, reads) = kept_and_reads(&args, landings.clone());
     sprouts_for_the_shell(
         &shared,
         args.node.clone(),

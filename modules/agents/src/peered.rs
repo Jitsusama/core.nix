@@ -345,16 +345,8 @@ pub fn sprouts_for_the_shell(
                     eprintln!("{line}");
                 }
             };
-            if said["ask"] == read::ASK {
-                let now = i64::try_from(clock::now_ms()).unwrap_or(0);
-                let shell = || (reads.shell)(stream);
-                let landings = &reads.landings;
-                return Some(read::answer(said, shell, landings, (&told, now), journal));
-            }
-            if said["ask"] == ungiven::READ {
-                let moved = || drop(told.send(Heard::UngivenRead));
-                let shell = || (reads.shell)(stream);
-                return Some(reads.ungiven.answer(said, shell, moved, journal));
+            if [read::ASK, ungiven::READ].contains(&said["ask"].as_str().unwrap_or("")) {
+                return Some(reads.answer(said, stream, &told, journal));
             }
             if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
                 // A page's words first, whatever they say of a key: the

@@ -662,10 +662,13 @@ impl Inputs {
 
     /// Takes what was heard of an ask kept (wants/kept.rs) and writes
     /// the file where that moved it: his answer to one whose session
-    /// is unheard, and how handing the node such an answer went, said
-    /// where it didn't go.
+    /// is unheard, how handing the node such an answer went, said
+    /// where it didn't go, and that he cleared answers that reached
+    /// nobody, which takes what he answered of them out of what the
+    /// service manager is handed.
     fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
         match heard {
+            Heard::UngivenRead => self.kept_wants.ungiven_cleared(),
             Heard::KeptAnswer(address, answer, now) => {
                 let (kept, line) = self.kept_wants.laid(address, answer, *now);
                 if let Some(line) = line {
@@ -959,12 +962,10 @@ impl Inputs {
                 self.kept_wants.put_off(&known);
                 self.write_kept_wants(paths);
             }
-            Heard::KeptAnswer(..) | Heard::WantGiven(..) => self.kept_want_heard(&heard, paths),
-            Heard::StartsMoved => {}
-            Heard::UngivenRead => {
-                self.kept_wants.ungiven_cleared();
-                self.write_kept_wants(paths);
+            Heard::KeptAnswer(..) | Heard::WantGiven(..) | Heard::UngivenRead => {
+                self.kept_want_heard(&heard, paths);
             }
+            Heard::StartsMoved => {}
             Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => return false,
         }
         true
@@ -2797,7 +2798,8 @@ pub(crate) mod tests {
         let shown = served
             .get(&key)
             .map(|one| (one["kind"].clone(), one["answerRefused"].clone()));
-        let cleared = inputs.kept_wants.ungiven().cleared(&[key.clone()]).ok();
+        let records = inputs.kept_wants.ungiven();
+        let cleared = records.cleared(std::slice::from_ref(&key)).ok();
         let moved = inputs.hear(Heard::UngivenRead, &paths);
         let light = inputs.made_light(u128::try_from(NOON + 2).unwrap_or(0), &served);
         let gone = light.map(|made| {

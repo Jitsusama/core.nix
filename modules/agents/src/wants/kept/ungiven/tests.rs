@@ -260,7 +260,7 @@ fn the_records_are_served_beside_the_wants_and_stand_as_no_ask() {
     let buoy = asks("BUOY", "2026-12-15T11:00:00.000Z", "aa");
     assert_eq!(
         kept.standing(vec![buoy.clone()]),
-        [buoy.clone()],
+        std::slice::from_ref(&buoy),
         "a record that asks nothing stands among the asks"
     );
     assert_eq!(
@@ -641,12 +641,12 @@ const HOUR: i64 = 3_600_000;
 /// The journal's line of an hour: how many answers reached nobody in
 /// it, `by_why`, and then how many were `served` first, `cleared`
 /// by him, `stand` unread and were let go for the count (`gone`).
-fn hour(by_why: &str, (served, cleared, stand, gone): (u32, u32, u32, u32)) -> Option<String> {
-    Some(format!(
+fn hour(by_why: &str, (served, cleared, stand, gone): (u32, u32, u32, u32)) -> String {
+    format!(
         "agents: answers of the person's that reached nobody, in 60 min: {by_why}; served \
          as a row: {served}; cleared by the person: {cleared}; standing unread: {stand}; \
          let go unread for the count: {gone}"
-    ))
+    )
 }
 
 /// Each hour in which an answer reached nobody, he cleared one or
@@ -673,19 +673,19 @@ fn the_journal_counts_each_hour_what_reached_nobody_and_what_stands() {
     assert_eq!(all.cleared(&keys[..1]).ok(), Some(1));
     assert_eq!(all.said(NOON + HOUR - 1), None, "the hour was said short");
     let by_why = format!("3, by why: 2 \"{NEVER_TAKEN}\", 1 \"SKIFF takes no talk\"");
-    assert_eq!(all.said(NOON + HOUR), hour(&by_why, (3, 1, 2, 0)));
+    assert_eq!(all.said(NOON + HOUR), Some(hour(&by_why, (3, 1, 2, 0))));
     // Nothing moves, and two stand: each hour says so.
     let _ = all.records();
     assert_eq!(all.said(NOON + 2 * HOUR - 1), None);
     assert_eq!(
         all.said(NOON + 2 * HOUR),
-        hour("0, by why: none", (0, 0, 2, 0)),
+        Some(hour("0, by why: none", (0, 0, 2, 0))),
         "an hour with answers standing unread says nothing"
     );
     assert_eq!(all.cleared(&keys).ok(), Some(2));
     assert_eq!(
         all.said(NOON + 3 * HOUR),
-        hour("0, by why: none", (0, 2, 0, 0))
+        Some(hour("0, by why: none", (0, 2, 0, 0)))
     );
     assert_eq!(
         all.said(NOON + 4 * HOUR),
@@ -704,7 +704,7 @@ fn the_hours_line_counts_what_was_let_go_unread_for_the_count() {
     }
     assert_eq!(all.said(NOON), None);
     let by_why = format!("201, by why: 201 \"{NEVER_TAKEN}\"");
-    assert_eq!(all.said(NOON + HOUR), hour(&by_why, (0, 0, 200, 1)));
+    assert_eq!(all.said(NOON + HOUR), Some(hour(&by_why, (0, 0, 200, 1))));
 }
 
 /// The keep says that line among its own as the rows are made.
@@ -717,7 +717,7 @@ fn the_keep_says_the_hours_line_as_the_rows_are_made() {
     let by_why = format!("1, by why: 1 \"{OLD_YES}\"");
     assert_eq!(
         lines.last().cloned(),
-        hour(&by_why, (0, 0, 1, 0)),
+        Some(hour(&by_why, (0, 0, 1, 0))),
         "the keep doesn't say the hour's line: {lines:?}"
     );
 }

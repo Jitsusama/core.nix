@@ -28,9 +28,10 @@ use std::sync::mpsc;
 use serde_json::{Value, json};
 
 use crate::asker;
+use crate::clock;
 use crate::feedback::Landings;
 use crate::sources::Heard;
-use crate::wants::kept::ungiven::Ungiven;
+use crate::wants::kept::ungiven::{self, Ungiven};
 
 /// The ask, as the launcher sends it: `{"ask": "read", "keys": [..]}`.
 pub const ASK: &str = "read";
@@ -72,6 +73,28 @@ impl Reads {
                 asker::the_shell
             },
         }
+    }
+
+    /// What the shell's word of what he read is answered, on the
+    /// connection `stream` it came on: a read of landings (`answer`),
+    /// at this moment, or a clearing of answers of his that reached
+    /// nobody (ungiven.rs's `READ`), which tells the loop only that
+    /// some went. Each is held to `shell` and says to `journal` what
+    /// it refused that may be his own.
+    pub fn answer(
+        &self,
+        said: &Value,
+        stream: &UnixStream,
+        told: &mpsc::Sender<Heard>,
+        journal: impl FnOnce(String, &str),
+    ) -> Value {
+        let shell = || (self.shell)(stream);
+        if said["ask"] == ungiven::READ {
+            let moved = || drop(told.send(Heard::UngivenRead));
+            return self.ungiven.answer(said, shell, moved, journal);
+        }
+        let now = i64::try_from(clock::now_ms()).unwrap_or(0);
+        answer(said, shell, &self.landings, (told, now), journal)
     }
 }
 
