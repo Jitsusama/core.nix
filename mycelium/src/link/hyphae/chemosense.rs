@@ -90,6 +90,19 @@ pub(in crate::link) struct Stands {
     pub(in crate::link) node: Option<PathBuf>,
 }
 
+#[cfg(test)]
+impl Stands {
+    /// As a worker of this machine stands whose word of a hold is
+    /// taken, over a link that reaches its node at `node`.
+    pub(in crate::link) const fn of_a_worker(node: PathBuf) -> Self {
+        Self {
+            given: true,
+            untaken: None,
+            node: Some(node),
+        }
+    }
+}
+
 /// Whether a link's answer `reply` held a turn that is let go as its
 /// line is written ([`Answering::crossed`]), and whether it is a
 /// chemosense's.

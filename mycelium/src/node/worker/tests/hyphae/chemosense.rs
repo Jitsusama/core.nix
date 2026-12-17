@@ -8,6 +8,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
+use tokio::io::{BufReader, Lines};
+use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
 use super::super::far::{asking, dialled, handed, said};
 use super::super::presence;
@@ -205,6 +207,14 @@ fn carry(carries: bool) -> Value {
     }})
 }
 
+/// What a link a worker beside skiff dialled says as it connects,
+/// `machine` its name, carrying a chemosense.
+fn beside(machine: &str) -> Value {
+    json!({"Carry": {
+        "machine": machine, "reopens": true, "hyphae": true, "chemosense": true,
+    }})
+}
+
 /// What skiff's node says of its own records to night and repack.
 fn skiffs() -> Value {
     json!({
@@ -395,5 +405,139 @@ async fn a_maker_that_answers_no_chemosense_is_said_silent_beside_this_machines_
         refused,
         silent(&shown),
         "its refusal is said on one line of 200 letters at the most"
+    );
+}
+
+/// Asks skiff's node night and repack, and has osprey, whose link
+/// `osprey` and `to_osprey` are the far end of, refuse it as asleep:
+/// the asker's run, and what osprey's link was handed.
+async fn asked_of_a_maker_asleep(
+    machine: &Shared<Memory>,
+    (osprey, to_osprey): (&mut Lines<BufReader<OwnedReadHalf>>, &mut OwnedWriteHalf),
+) -> (tokio::task::JoinHandle<Value>, Value) {
+    let mut read = asking(machine, chemosense(&["night", "repack"], 5));
+    let asked = handed(osprey, &mut read).await;
+    let asleep = json!({"ask": asked["ask"], "reply": {"Err": "osprey is asleep"}});
+    said(to_osprey, &asleep).await;
+    (read, asked)
+}
+
+// The maker holds every worker's records, and it sleeps: a cell on
+// a worker would then find no record another worker keeps. So where
+// the maker says nothing, the workers beside this one are asked the
+// same words, each of its own records.
+#[tokio::test]
+async fn a_worker_whose_maker_is_silent_asks_the_workers_beside_it_the_same_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut osprey, mut to_osprey) = dialled(&machine, &carry(true)).await;
+    let (mut tern, mut to_tern) = dialled(&machine, &beside("tern")).await;
+    let (mut kestrel, mut to_kestrel) = dialled(&machine, &beside("kestrel")).await;
+
+    let osprey = (&mut osprey, &mut to_osprey);
+    let (mut read, asked) = asked_of_a_maker_asleep(&machine, osprey).await;
+    let of_kestrel = handed(&mut kestrel, &mut read).await;
+    let of_tern = handed(&mut tern, &mut read).await;
+    let busy = "kestrel answers skiff one chemosense at a time; ask again";
+    let refused = json!({"ask": of_kestrel["ask"], "reply": {"Err": busy}});
+    said(&mut to_kestrel, &refused).await;
+    let answered = json!({"ask": of_tern["ask"], "reply": answer_of("tern", &ospreys())});
+    said(&mut to_tern, &answered).await;
+
+    assert_eq!(
+        (&of_kestrel["asked"], &of_tern["asked"]),
+        (&asked["asked"], &asked["asked"]),
+        "each is asked what the maker was: the words, the bound and the hold"
+    );
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()},
+            {"machine": "osprey", "silent": "osprey is asleep"},
+            {"machine": "tern", "said": ospreys()},
+            {"machine": "kestrel", "silent": busy},
+        ]}}}),
+        "its own, its maker's silence, then the worker that named a quest ahead of the one \
+         that said nothing"
+    );
+}
+
+// A maker that answers holds what the workers beside hold, so asking
+// them too would cost each a reading for nothing.
+#[tokio::test]
+async fn a_worker_whose_maker_answers_asks_no_worker_beside_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut osprey, mut to_osprey) = dialled(&machine, &carry(true)).await;
+    let (mut tern, mut to_tern) = dialled(&machine, &beside("tern")).await;
+
+    let mut read = asking(&machine, chemosense(&["night", "repack"], 5));
+    let asked = handed(&mut osprey, &mut read).await;
+    let answered = json!({"ask": asked["ask"], "reply": answer_of("osprey", &ospreys())});
+    said(&mut to_osprey, &answered).await;
+
+    assert_eq!(
+        read.await.expect("the asker's run"),
+        json!({"Ok": {"Chemosense": {"machines": [
+            {"machine": "skiff", "said": skiffs()},
+            {"machine": "osprey", "said": ospreys()},
+        ]}}}),
+        "its own and its maker's, and no other machine's"
+    );
+
+    // The first ask tern's link is ever handed is the one after,
+    // which the maker refuses: the one it answered reached tern not
+    // at all.
+    let osprey = (&mut osprey, &mut to_osprey);
+    let (mut read, _) = asked_of_a_maker_asleep(&machine, osprey).await;
+    let first = handed(&mut tern, &mut read).await;
+    assert_eq!(first["ask"], json!(0), "tern's link was handed none before");
+    let refused = json!({"ask": 0, "reply": {"Err": "tern is asleep too"}});
+    said(&mut to_tern, &refused).await;
+    read.await.expect("the asker's run");
+}
+
+// A session reads eight machines of an answer at the most, so the
+// answer names six beside its own and its maker: those that named a
+// quest first, then those that named none, then the silent.
+#[tokio::test]
+async fn an_answer_names_six_workers_beside_at_the_most_those_that_named_a_quest_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path());
+    let (mut osprey, mut to_osprey) = dialled(&machine, &carry(true)).await;
+    let names = [
+        "avocet", "bittern", "curlew", "dunlin", "egret", "fulmar", "godwit", "heron",
+    ];
+    let mut links = Vec::new();
+    for name in names {
+        links.push(dialled(&machine, &beside(name)).await);
+    }
+    let none = json!({"rows": [], "kept_home": 0, "unread": 0, "quests": 3, "saying": [0, 0]});
+
+    let osprey = (&mut osprey, &mut to_osprey);
+    let (mut read, _) = asked_of_a_maker_asleep(&machine, osprey).await;
+    for (name, (lines, writing)) in names.iter().zip(&mut links) {
+        let asked = handed(lines, &mut read).await;
+        let reply = match *name {
+            "avocet" => json!({"Err": "avocet is asleep"}),
+            "bittern" => answer_of(name, &none),
+            _ => answer_of(name, &ospreys()),
+        };
+        said(writing, &json!({"ask": asked["ask"], "reply": reply})).await;
+    }
+
+    let reply = read.await.expect("the asker's run");
+    let answered: Vec<&str> = (reply["Ok"]["Chemosense"]["machines"].as_array())
+        .expect("its machines")
+        .iter()
+        .filter_map(|one| one["machine"].as_str())
+        .collect();
+    assert_eq!(
+        answered,
+        [
+            "skiff", "osprey", "curlew", "dunlin", "egret", "fulmar", "godwit", "heron"
+        ],
+        "the six that named a quest, by name; the one that named none and the silent one \
+         are left out: {reply}"
     );
 }
