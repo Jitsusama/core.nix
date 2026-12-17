@@ -26,6 +26,8 @@ What `../ledger.rs` keeps in files of their own:
   moved under a map's keys, and a whole's number.
 - `stamp.rs`: what tells one written ledger's file from another
   without reading it.
+- `tried.rs`: when a ledger held back because its write failed
+  is tried again.
 - `workers.rs`: what a worker given a quest says it holds of this
   machine's copies: which copy its next write is built on, and
   which file it holds cut to nothing; and which files of the record
