@@ -6,6 +6,11 @@ loads, then hands it to each part in turn; a part reads and changes
 that state and calls only the parts made before it, so none imports
 another in a circle.
 
+Many entries because each file is one thing the peer answers for that
+changes for its own reason (its runs, its looks, its waits, its start),
+and `index.ts` hands the one state to each by name; folders would only
+add a level every import then names.
+
 - `mesh.ts`: the paths and settings a peer runs with, its shared
   state (`MeshState`), and the shapes its parts pass along.
 - `state.ts`: the state as the extension loads, before any session
