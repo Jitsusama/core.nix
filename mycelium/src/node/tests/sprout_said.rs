@@ -7,6 +7,7 @@
 use super::*;
 
 mod fenced;
+mod its_cell;
 mod off_home;
 pub(super) mod surface;
 
@@ -650,7 +651,11 @@ async fn a_sprout_naming_a_forge_unknown_here_says_one_line_and_not_the_word() {
 #[tokio::test]
 async fn an_agents_sprout_whose_folders_cant_be_read_says_one_line_in_the_refusals_words() {
     let agent = By::Agent(crate::declared::Kind::Strict);
-    let (answered, said) = answered_and_said(agent, sprout_on_skiff).await;
+    let from_a_cell = |dir: &Path| Sprout {
+        from: Some("HARBOR".to_owned()),
+        ..sprout_on_skiff(dir)
+    };
+    let (answered, said) = answered_and_said(agent, from_a_cell).await;
     let Answer::Err(why) = answered else {
         panic!("an agent's sprout whose folders can't be read is refused: {answered:?}");
     };

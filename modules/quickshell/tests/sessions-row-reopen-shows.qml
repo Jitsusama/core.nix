@@ -767,6 +767,15 @@ ShellRoot {
         Expect.same("a start's row is given its realm to draw only where two or more are"
             + " linked: this machine's, or the one whose node is asked",
             drawn, [["", ""], ["", ""], ["harbour", "cove"]]);
+        // A line typed to no session is a disclosure and no choice, so the realm it
+        // speaks to is said however many are linked, one above all (Y2YBTS,
+        // 2026-12-17 [4c2abebf]).
+        Expect.same("the realm a line to no session speaks to is this machine's, said"
+            + " whether none, one or two are linked",
+            [0, 1, 2].map(linked => {
+                Sessions.realmsLinked = linked;
+                return Sessions.realmSpokenTo;
+            }), ["harbour", "harbour", "harbour"]);
         Expect.same("with two linked a start is left the word only by a press that showed"
             + " the realm it goes into, first",
             [Sessions.chose({ noted: "cove \u00b7 ready" }, "cove"),

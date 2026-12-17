@@ -7,7 +7,8 @@
 # memory and the disk the other needs.
 #
 # A build is on where a cargo, a rustc or a `nix build` runs, as the
-# Mac's builder tells them, or where mycelium-keeps-up's lock is held:
+# Mac's builder tells them, where root runs a nix, or where
+# mycelium-keeps-up's lock is held:
 # LOCK, a symbolic link whose words open with its holder's process
 # number (../mycelium-keeps-up/README.md). The lock is read as a link
 # and never opened, so nothing laid at its name can hang this, and it
@@ -17,6 +18,16 @@
 # would hold it for good. A process the system won't let this signal,
 # as another account's, still runs. A cargo and a rustc are told by
 # their own names and by the names nixpkgs gives the ones it wraps.
+#
+# Root's nix is asked for by its name alone, since a build root starts
+# hides its words from the account: read on a Mac on 17 December 2026,
+# while the machine's own updater built, `pgrep -f 'nix build'` found
+# nothing and `pgrep -u 0 -x nix` found the client, and with no build
+# on both found nothing. So it is the sign of a system's build whoever
+# asked root for it. It is also a root's nix that builds nothing, as
+# one that deletes from the store, which is as good a reason to keep
+# a repack off the disk; the daemon's own name is another and is no
+# sign.
 #
 # It asks once and at once, since git-upkeep asks it before every
 # repository: a build between two of its steps runs none of the three
@@ -36,7 +47,8 @@ git-upkeep-a-build-is-on says whether a build is on here.
 Usage: git-upkeep-a-build-is-on [LOCK]
 
 A build is on where a cargo, a rustc or a `nix build`
-runs, or where LOCK is held: a symbolic link whose words
+runs, where root runs a nix, or where LOCK is held: a
+symbolic link whose words
 open with its holder's process number, which is
 mycelium-keeps-up's own where none is given. It asks
 once: a build between two steps shows for a moment as
@@ -84,25 +96,30 @@ if lock_held; then
 	says "a build holds ${lock//[^[:print:]]/?}"
 	exit 0
 fi
-# The three a build runs, each as pgrep is asked for it and as it is
-# said: a cargo and a rustc by their whole names, which nixpkgs' own
-# wrappers run as .cargo-wrapped and .rustc-wrapped, and a nix build by
-# its command line.
-signs=('-x \.?cargo(-wrapped)?' '-x \.?rustc(-wrapped)?' "-f nix build")
-said=("a cargo" "a rustc" "a nix build")
+# Asks pgrep for one sign of a build, said as its first word says it,
+# and ends this where it is found. One pgrep can't say of is kept, the
+# last of them, so the others are still asked.
 unknown=
-for sign in "${!signs[@]}"; do
-	status=0
-	"${pgrep}" "${signs[sign]%% *}" "${signs[sign]#* }" >/dev/null 2>&1 || status=$?
+sign() {
+	local said=$1 status=0
+	shift
+	"${pgrep}" "$@" >/dev/null 2>&1 || status=$?
 	case ${status} in
 	0)
-		says "${said[sign]} runs here"
+		says "${said} runs here"
 		exit 0
 		;;
 	1) ;;
-	*) unknown="it can't tell whether ${said[sign]} runs here (pgrep exited ${status})" ;;
+	*) unknown="it can't tell whether ${said} runs here (pgrep exited ${status})" ;;
 	esac
-done
+}
+# The four a build shows by: a cargo and a rustc by their whole names,
+# which nixpkgs' own wrappers run as .cargo-wrapped and .rustc-wrapped,
+# a nix build by its command line, and root's nix by its name.
+sign "a cargo" -x '\.?cargo(-wrapped)?'
+sign "a rustc" -x '\.?rustc(-wrapped)?'
+sign "a nix build" -f "nix build"
+sign "root's nix" -u 0 -x nix
 if [[ -n ${unknown} ]]; then
 	says "${unknown}"
 	exit 69

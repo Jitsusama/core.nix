@@ -130,16 +130,22 @@ git's config sets under `merge.text`, by which git would start a program for
 a file both sides moved, or for one both wrote where a head and main meet at
 more than one commit, or make no merge of it; and a line in the repository's
 own `info/attributes` that says how a file merges (`merge`, `binary` or
-`conflict-marker-size`, or a mark the list makes of its own), which git
+`conflict-marker-size`, a `diff` set with no driver named or unset, by
+which a merge weighs a renamed file as text or not, or a mark the list
+makes of its own), which git
 reads whatever it is told (`tools/merge-net/src/earlier/unpinned.rs`). A
-line there that says nothing of a merge, as one naming how a file is shown
-or filtered, refuses nothing. What is not pinned stays the
+line there that says nothing of a merge, as one naming a driver a file is
+shown by or a filter, refuses nothing; known and not yet held: a driver
+so named that the config marks as binary has a merge miss a renamed file
+as an unset `diff` does, and starts no program. What is not pinned stays the
 asker's: how many renames git looks for and the repository's replace refs.
 No head can write one of them, and
 the host makes the merge itself after any yes. The harness's join alone is
 made by its run's own words, which leave the repository's own config and
 its `info/attributes` read: so it is made only where a plain merge is, and
 where that config names no driver for a file nothing marks (`merge.default`)
+other than `text` and doesn't have a merge make each file anew by its
+filters (`merge.renormalize`), which would start a filter's program
 (`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
 into a writer's tree has no merge of the host's after it, so a tree set to
 merge another way is left to its writer and told what sets it so: one of
@@ -316,6 +322,15 @@ lands under.
 Where main's list of judges can't say, a head that moves a path under
 `harness/` is let go where the list may hide a judge among main's
 moves, and no other head is.
+A head that moves a path under `mycelium/` or `modules/mycelium/`, and
+no other head, is let go too where main has since moved what the
+crate's gates are made of: `mycelium/scripts/merge-gate.sh`,
+`mycelium/nix/counts.sh`, `mycelium/scripts/writers-gate.sh`,
+`mycelium/scripts/writers-gate-address.sh`,
+`mycelium/scripts/writers-gate-watched.sh`,
+`mycelium/scripts/writers-gate-held.sh` or
+`tools/merge-net/left-to-the-gate.txt`.
+A head that adds a script to one of those gates adds it to that list.
 
 What that gives up: the status is taken at its word, and any login that
 may push can write one, so a yes written with no ask stands here too.
@@ -331,6 +346,10 @@ A move under `tests/rules/` alone lets no yes go, since a held figure
 moves with every fold and a stop there would let go nearly every kept
 yes: main's own run says a red there after the merge, and one revert
 cures it.
+Nor does a move of merge-net's own source, though a newer `ready` may
+refuse what an older one passed: it moves many times a day, a head that
+moves it merges with no other merge under way, and one revert cures a
+yes the newer tool would have refused.
 A yes of any age stands, and a pull request made a draft since the yes
 isn't marked ready again.
 

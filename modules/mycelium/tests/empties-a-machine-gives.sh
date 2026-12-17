@@ -8,8 +8,10 @@
 # landing machine holds more of at the end of a wait is waited for
 # once more, and one it holds no more of is passed over in the words
 # a giving that failed always had; and a gift still waited for as the
-# asking stops is told to end, its session said left. How a session
-# is moved is held in empties-a-machine.sh.
+# asking stops is told to end, its session said left; and a gift
+# whose wait ended and left no answer is passed over, the run going
+# on to the next. How a session is moved is held in
+# empties-a-machine.sh.
 #
 # Usage: tests/empties-a-machine-gives.sh EMPTIES [NODE [KIT]]
 #
@@ -24,7 +26,8 @@ set -euo pipefail
 one=$(session skiff kestrel Q-ONE)
 other=$(session tern kestrel Q-TWO)
 lacks="files at kestrel's versions after"
-ungiven="passes over skiff: its quest wasn't given to osprey: osprey holds"
+ungiven_to="passes over skiff: its quest wasn't given to osprey"
+ungiven="$ungiven_to: osprey holds"
 
 # The first asking that opens with some words came before the first
 # that opens with others.
@@ -115,5 +118,18 @@ says "STOPS: the node carried wren with tern" "$case"
 closes "left: skiff (Q-ONE): not asked, the asking stopped before osprey said it holds its quest" \
 	"$case"
 never_says "moved skiff" "$case"
+
+# A gift whose wait was ended from outside, so that it left no
+# answer, is passed over as a quest that wasn't given, and the run
+# goes on to the next quest: it waits for no answer that can't come.
+case="a gift whose wait ended and left no answer"
+fresh
+listing "$one" "$other"
+: >"$WORK/share-dies.Q-ONE"
+run --all
+ends 0 "$case"
+ordered "share Q-ONE share Q-ONE share Q-TWO carry Q-TWO" "$case"
+says "$ungiven_to: the gift's wait ended and left no answer" "$case"
+says "moved tern to osprey" "$case"
 
 echo "empties-a-machine-gives: every case held"
