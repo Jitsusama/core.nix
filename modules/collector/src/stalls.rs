@@ -166,6 +166,7 @@ pub fn span(place: &str, stall: &Stall, ids: (String, String)) -> Span {
             ("refaults".into(), json!(counted.refaults)),
             ("major_faults".into(), json!(counted.major_faults)),
             ("ceiling_hits".into(), json!(counted.ceiling_hits)),
+            ("disk_wait_us".into(), json!(counted.disk_wait_us)),
             (
                 "free_mib".into(),
                 json!(stall.after.free_kib.map(|kib| kib / 1024)),
@@ -355,6 +356,7 @@ mod tests {
                 refaults: 374,
                 major_faults: 5,
                 ceiling_hits: 0,
+                disk_wait_us: 4100,
             },
             before,
             after,
@@ -382,6 +384,7 @@ mod tests {
                 "refaults": 374,
                 "major_faults": 5,
                 "ceiling_hits": 0,
+                "disk_wait_us": 4100,
                 "free_mib": 644,
                 "grew_over_ms": 9500,
             })

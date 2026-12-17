@@ -17,7 +17,7 @@
 //! slice's own, and the cgroup whose memory grew in the seconds leading
 //! up to it is whom the slice's tasks reclaimed behind.
 //!
-//! The counts are three files, cheap enough to read every second, so a
+//! The counts are four files, cheap enough to read every second, so a
 //! stalled second is set against the second before it. What every cgroup
 //! holds is a file a cgroup, 1.9 ms over the 105 of a machine in the
 //! cloud, and is read only when asked (src/stalls.rs says when).
@@ -54,6 +54,10 @@ pub struct Counts {
     /// Times the slice or a cgroup in it met its own ceiling: its
     /// memory.events' `high` and `max`.
     pub ceiling_hits: u64,
+    /// How long the slice has waited for the disk, in microseconds: its
+    /// io.pressure's `some`. No kind of memory wait, it says what a page
+    /// read back cost: one read from a busy disk is the whole stall.
+    pub disk_wait_us: u64,
 }
 
 impl Counts {
@@ -78,6 +82,8 @@ impl Counts {
                 + count(&own, "workingset_refault_file"),
             major_faults: count(&own, "pgmajfault"),
             ceiling_hits: count(&events, "high") + count(&events, "max"),
+            disk_wait_us: pressure::totals(&text(slice.join("io.pressure")))
+                .map_or(0, |waited| waited.some),
         }
     }
 
@@ -99,6 +105,7 @@ impl Counts {
             refaults: of(self.refaults, other.refaults),
             major_faults: of(self.major_faults, other.major_faults),
             ceiling_hits: of(self.ceiling_hits, other.ceiling_hits),
+            disk_wait_us: of(self.disk_wait_us, other.disk_wait_us),
         }
     }
 
@@ -315,7 +322,8 @@ mod tests {
             .says(
                 &format!("{app}/memory.events"),
                 "low 0\nhigh 6\nmax 1\noom 0\n",
-            );
+            )
+            .says(&format!("{app}/io.pressure"), &pressure(250_000));
 
         let counts = Counts::of(machine.0.path(), &machine.apps());
 
@@ -328,6 +336,7 @@ mod tests {
                 refaults: 42,
                 major_faults: 4,
                 ceiling_hits: 7,
+                disk_wait_us: 250_000,
             }
         );
     }
@@ -340,6 +349,7 @@ mod tests {
             refaults: from + 3,
             major_faults: from + 4,
             ceiling_hits: from + 5,
+            disk_wait_us: from + 6,
         }
     }
 
@@ -354,6 +364,7 @@ mod tests {
             refaults: 4,
             major_faults: 5,
             ceiling_hits: 6,
+            disk_wait_us: 7,
         };
 
         assert_eq!(counts(10).with(rise).since(counts(10)), rise);
@@ -555,6 +566,7 @@ mod tests {
             refaults: 1,
             major_faults: 0,
             ceiling_hits: 1,
+            disk_wait_us: 0,
         };
         assert_eq!(
             named(every, &[("system.slice", 64 * MIB)]),
@@ -567,12 +579,14 @@ mod tests {
         assert_eq!(named(faulted, &[]), "pages read back");
     }
 
-    // A huge page given says what a compaction was for, and is no kind of
-    // wait itself; nor is a cgroup that grew while no count rose.
+    // A huge page given says what a compaction was for, and a wait for
+    // the disk what reading pages back cost: neither is a kind of memory
+    // wait itself, nor is a cgroup that grew while no count rose.
     #[test]
     fn a_stall_beside_which_no_kinds_count_rose_is_unnamed() {
         let given = Counts {
             huge_pages: 9,
+            disk_wait_us: 6012,
             ..Counts::default()
         };
         assert_eq!(named(given, &[("system.slice", 640 * MIB)]), "unnamed");
