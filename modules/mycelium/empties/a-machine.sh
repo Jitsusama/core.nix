@@ -14,6 +14,9 @@
 # It asks `mycelium`, the first of that name on its path, and runs on
 # the machine that made both machines, in the person's login or a unit
 # of theirs, since only there may a quest be given to a machine.
+# Asked of a worker's node, which is told some sessions without what
+# they hold for the person, it judges nothing: it says which machine
+# made the node's own and to run there, and ends 78 (judges.sh).
 #
 # For each session it asks, in turn: the quest is given to the landing
 # machine (`share QUEST --to MACHINE --for-a-session --wait`), the
@@ -138,14 +141,14 @@
 # Asked with a word it doesn't take, or without two machines and which
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it
 # ends 77, where a list of the node's can't be read, or is answered
-# with no list in it, 69, and stopped short for a turn the node
-# keeps, 75. It reads seven parts of itself from its own folder
-# (judges.sh, reads-back.sh, ends.sh, carries.sh, a-quest.sh,
-# laid-late.sh and cordons.sh), and one it can't
-# read ends it 69 with nothing asked. Its last lines count the sessions
-# moved, those read back whole by an arrival's file apart from those
-# read back by the list alone, and are said however a run that began
-# to read the node's lists ends.
+# with no list in it, 69, stopped short for a turn the node
+# keeps, 75, and asked of a worker's node, 78. It reads seven
+# parts of itself from its own folder (judges.sh, reads-back.sh,
+# ends.sh, carries.sh, a-quest.sh, laid-late.sh and cordons.sh),
+# and one it can't read ends it 69 with nothing asked. Its last
+# lines count the sessions moved, those read back whole by an
+# arrival's file apart from those read back by the list alone, and
+# are said however a run that began to read the node's lists ends.
 #
 # Its help takes the shape every command of ours does (docs/commands.md),
 # by hand.
@@ -235,6 +238,9 @@ EXIT
         when to ask again
   77    a machine isn't fit: not ready, older than this
         carry, or with no place for an arrival
+  78    the node asked is a worker's, which is told some
+        sessions without what they hold for the person:
+        nothing is judged, and the line says where to run
 EOF
 }
 
@@ -438,11 +444,19 @@ fi
 # How many rows the file that keeps what stayed and may be needed
 # may hold, a session adding 65 at the most (RETRIES.md).
 kept_most=4096
-taken=$(unready)
-if [[ "$taken" == unlisted ]]; then
+# The list of machines is read once for the node asked and the
+# machine left.
+machines=$(listed machines)
+if [[ -z "$machines" ]]; then
 	unlisted=1
 	closes
 fi
+taken=$(judged_elsewhere <<<"$machines")
+if [[ -n "$taken" ]]; then
+	say "$taken"
+	exit 78
+fi
+taken=$(unready <<<"$machines")
 if [[ -n "$taken" ]]; then
 	say "nothing is moved, and $from is left as it is: $taken"
 	exit 77
