@@ -305,6 +305,12 @@ fn left_one_descriptor<T>(read: impl FnOnce() -> T) -> T {
         ..kept
     };
     assert_eq!(limited(short), 0, "lowered");
+    // One and no second: with none a folder's listing fails, which
+    // most readers answer as they answer a file they can't open.
+    let open = || std::fs::File::open("/dev/null");
+    let left = (open(), open());
+    assert!(left.0.is_ok() && left.1.is_err(), "left one: {left:?}");
+    drop(left);
     let read = read();
     assert_eq!(limited(kept), 0, "raised");
     read

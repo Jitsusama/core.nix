@@ -4,7 +4,7 @@
 
 use disk_guard::parks::Parks;
 use disk_guard::snapshots::Boot;
-use disk_guard::workspaces::{Quests, idle_trees, names_a_quest, worked_on};
+use disk_guard::workspaces::{Quests, idle_trees, names_a_quest, session_trees, worked_on};
 use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
@@ -59,22 +59,38 @@ fn a_record_no_file_could_be_opened_for_rules_no_hypha_out() {
         let rests = (None, &parks);
         let idle = idle_trees(&read, &sessions, rests, "boot", |_, _| false);
         let worked = worked_on(&sessions, rests, &[], &boot);
-        (idle, worked, names_a_quest(Some(&unnamed), None))
+        let lived = session_trees(&read, Some(&sessions), rests, "boot", |_, _| false);
+        let made = names_a_quest(Some(&unnamed), None);
+        (idle, worked, made, (lived.trees, lived.unlisted))
     };
     let whole = found();
     let starved = crate::left_one_descriptor(found);
-    let lived = HashSet::from(["ABC123".to_owned()]);
+    let (lived, tree) = (HashSet::from(["ABC123".to_owned()]), PathBuf::from);
     assert_eq!(
         whole,
-        (vec![PathBuf::from("/t/idle")], Some(lived), false),
+        (
+            vec![tree("/t/idle")],
+            Some(lived),
+            false,
+            (vec![tree("/t/lived")], None)
+        ),
         "read whole, a parked session's record didn't keep its hypha's tree from \
-         the idle and name it as worked on, or a record on no hypha said one was made"
+         the idle and name it as worked on and lived on, or a record on no hypha \
+         said one was made"
     );
+    // The why names the folder, and no record: which record fails
+    // is another at each try, and the line is said as its why changes.
+    let why = disk_guard::quoted(&sessions) + ": Too many open files (os error 24)";
     assert_eq!(
         starved,
-        (vec![], None, true),
+        (
+            vec![],
+            None,
+            true,
+            (vec![tree("/t/idle"), tree("/t/lived")], Some(why))
+        ),
         "with a record no file could be opened for, a tree was idle by the records \
-         that read, or the hyphae worked on were told from them, or no hypha was \
-         taken as made; or the case's process had a file to open one with"
+         that read, or the hyphae worked on or lived on were told from them, or no \
+         hypha was taken as made, or why wasn't told by the folder alone"
     );
 }
