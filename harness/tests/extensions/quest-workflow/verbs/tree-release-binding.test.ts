@@ -197,6 +197,23 @@ describe("tree-release of a tree whose folder is gone", () => {
 		);
 	});
 
+	it("says the commit of one that stood on no branch, whole", async () => {
+		repo ??= await freshRepo("gone-tree");
+		const path = join(realpathSync(tmpRoot), "detached");
+		await git(repo, "worktree", "add", "-q", "--detach", path);
+		const commit = await git(repo, "rev-parse", "HEAD");
+		gone(path);
+		const state = await hypha();
+
+		const result = succeeded(await release(state, path));
+
+		expect(result.message).toContain(
+			`as a prune would. It stood at ${commit}, on no branch; a branch made there keeps it.`,
+		);
+		expect(commit).toMatch(/^[0-9a-f]{40}$/);
+		expect(await listed()).not.toContain(path);
+	});
+
 	/** A hypha tracking one tree that stands, in the same repository. */
 	async function hyphaWithATree() {
 		const state = await hypha();

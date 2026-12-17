@@ -37,6 +37,8 @@
  * Gone is as git judges it, the folder not standing at that path: a
  * tree moved by hand and never repaired, or one on a disk not mounted,
  * loses its entry and the staged work it holds, as a prune takes it.
+ * That work, and a commit the entry alone named, stay in the store
+ * until git collects them, and the commit is said in the answer.
  *
  * Known wrong, each a read that fails toward the word: an entry of the
  * quest's sessions that won't parse is left out of a read that still
@@ -56,8 +58,8 @@ import {
 } from "../../../lib/core/tree/index.ts";
 import { oneLine } from "../../../lib/core/work/stranded.ts";
 import {
-	branchHeldAt,
 	forgetGoneEntry,
+	headHeldAt,
 } from "../../../lib/core/work/tree-entries.ts";
 import { logInUseAmong } from "../../../lib/internal/carry/log-in-use.ts";
 import {
@@ -675,15 +677,22 @@ export function goneEntryCleared(
 		const common = start ? gitCommonDirOf(start) : null;
 		if (!common || asked.has(common)) continue;
 		asked.add(common);
-		const branch = branchHeldAt(common, path);
+		const held = headHeldAt(common, path);
 		if (!forgetGoneEntry(common, path)) continue;
 		const within = displayPath(common);
 		logHarnessEntry(
 			state,
 			`Cleared git's entry in ${within} for the gone tree at ${displayPath(path)}.`,
 		);
-		const stays = branch === undefined ? "" : `; its branch ${branch} stays`;
-		return ` Git's entry for it in ${within} was cleared${too}, that one alone, as a prune would${stays}.`;
+		// A commit on no branch had the entry as its only name, so it is
+		// said whole: a branch made there keeps what git would collect.
+		const stays =
+			held === undefined
+				? "."
+				: "branch" in held
+					? `; its branch ${held.branch} stays.`
+					: `. It stood at ${held.commit}, on no branch; a branch made there keeps it.`;
+		return ` Git's entry for it in ${within} was cleared${too}, that one alone, as a prune would${stays}`;
 	}
 	return "";
 }

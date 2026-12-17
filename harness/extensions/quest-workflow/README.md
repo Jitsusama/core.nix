@@ -293,7 +293,9 @@ shipped and tested.
   repository and is refused. Gone is the folder not standing at
   that path, as git judges it, so a tree moved by hand and never
   repaired, or one on a disk not mounted, loses its entry and the
-  staged work that entry holds, as a prune would take it. A conclude or a retire of the
+  staged work that entry holds, as a prune would take it; an entry
+  at a commit on no branch has that commit said whole in the
+  answer, since the entry was its only name. A conclude or a retire of the
   loaded quest tells the provider of each tree it prunes that the
   tree's work has `ended`, and so does a `tree-release` with no
   force of a tree whose quest reads sealed (`verbs/tree-ended.ts`):
