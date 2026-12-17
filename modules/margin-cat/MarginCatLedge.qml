@@ -277,8 +277,9 @@ Item {
     // it nearer her than the bag's place is from her seat as it runs
     // after her, or before her: what her plan said of her way is only a
     // plan, and she may tarry on it. It's held in the drawing it's in
-    // until she's on, never in the air. On its own top yet, striding
-    // after her to the end she leaves by, it's held the same, whichever
+    // until she's on, never in the air. On its own top yet, another
+    // than hers and she not on hers, striding after her to the end she
+    // leaves by, it's held the same, whichever
     // way that is, until she's a whole square over that top or under
     // it: until she has passed it, and then the bag's place behind
     // her, so its square and hers never touch as she goes over the
@@ -293,6 +294,8 @@ Item {
         const inward = next.puppy.x < puppyAt && next.puppy.x < her + Mail.OVER;
         if (up === 0)
             return inward;
+        if (perch === null || landed(doing.place, one))
+            return false;
         const way = Math.sign(next.puppy.x - puppyAt);
         if (next.puppy.set !== "afoot" || way !== (trail.way * lies.side > 0 ? 1 : -1)
             || Math.abs((drawnAt.y - doing.place.y) / lies.pixel - up) >= Letters.SQUARE)
