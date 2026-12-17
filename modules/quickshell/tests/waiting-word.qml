@@ -270,6 +270,7 @@ QtObject {
             backChangedPutOff: "{changed} changed since you put it off",
             backUnreadDone: "what it asked when you said done can't be read",
             backUnreadPutOff: "what it asked when you put it off can't be read",
+            backTurned: "its session turned your done back",
             askTitle: "its title", askSteps: "its steps", askAt: "its time",
             askDeadline: "its deadline", askDone: "how it's known done",
             askAnd: "{all} and {last}" };
@@ -295,6 +296,30 @@ QtObject {
                 NeedsYou.backWhy({ how: "done", anew: false, changed: [] }, phrases)],
             ["what it asked when you put it off can't be read",
                 "what it asked when you said done can't be read"]);
+        // One whose session turned his done back (modules/to-do's
+        // acts/turned.rs) says so in that session's own why, which the
+        // journal is never told.
+        const turnedBack = (why, times) => ({ how: "done", at, anew: false, changed: [],
+            turned: { why, times } });
+        const noted = why => NeedsYou.note(folder({ back: turnedBack(why, 1) }), phrases, told);
+        expect("one whose session turned his done back says so, and that session's why last",
+            [NeedsYou.backWhy(turnedBack("nothing here waits\n for it", 1), phrases),
+                noted("nothing here waits\n for it"), noted(" "), noted("it costs $& more")],
+            ["its session turned your done back",
+                "back \u00b7 its session turned your done back \u00b7 waiting 15 h"
+                    + " \u00b7 nothing here waits for it",
+                "back \u00b7 its session turned your done back \u00b7 waiting 15 h",
+                "back \u00b7 its session turned your done back \u00b7 waiting 15 h"
+                    + " \u00b7 it costs $& more"]);
+        expect("it is back silent, and the journal is told how often and none of the why",
+            [Word.letter({ back: turnedBack("its own words", 1) }, at),
+                Word.backLine(cable, { back: turnedBack("its own words", 1) },
+                    { which: "b", first: false, still: false }),
+                Word.backLine(cable, { back: turnedBack("", 3) },
+                    { which: "b", first: false, still: true })],
+            ["b", `${cable} waits again, the person's done turned back by its session (b), silent`,
+                `${cable} still waits, the person's done turned back by its session, 3 times (b),`
+                    + " silent"]);
         expect("one that isn't back says nothing of it",
             [NeedsYou.note(folder({}), phrases, told), NeedsYou.backWhy(null, phrases),
                 NeedsYou.backWhy(undefined, phrases)], ["waiting 15 h", "", ""]);

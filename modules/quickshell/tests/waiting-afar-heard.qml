@@ -89,6 +89,13 @@ ShellRoot {
         why: "Said another way." })
     readonly property var editAsksMore: far("edit", { minutes: 9, said: 5,
         why: "Said another way.", steps: ["Open it", "Sign it"] })
+    // The same once he has said it done and its session has turned that
+    // done back, at a time past any this test's clock reads.
+    readonly property var editTurned: Object.assign({}, editAsksMore, { turnedBack: {
+        at: "2099-01-01T00:00:00.000Z", last: "2099-01-01T00:00:00.000Z",
+        why: "nothing here waits for it", times: 1 } })
+    // How many acts the daemon had been asked as that record was told.
+    property int asked: 0
     // One he says done, and as its session raises it anew after.
     readonly property var anew: far("anew", { minutes: 7 })
     readonly property var anewRaised: far("anew", { minutes: 7, said: 4,
@@ -390,6 +397,18 @@ ShellRoot {
         "his done on it to be kept": () => {
             if (served("edit")?.far.done !== true)
                 return false;
+            root.waiting = "a done its session turned back to wait again";
+            root.asked = acts.length;
+            tell(toDoWatch, [editTurned]);
+            return true;
+        },
+        "a done its session turned back to wait again": () => {
+            if (acts.length === asked && !ids(WaitingOnYou.now).includes("edit"))
+                return false;
+            const back = item("edit")?.back;
+            Expect.same("turned back by its session, it waits again under his done and says so,"
+                + " and the daemon is asked for nothing", [back?.how, back?.turned, acts.length],
+                ["done", { why: "nothing here waits for it", times: 1 }, asked]);
             root.waiting = "another to ring and be said done";
             tell(toDoWatch, [anew]);
             return true;

@@ -348,6 +348,34 @@ QtObject {
             ["a to-do whose key is no plain name of the session KTT752, an end left unfinished,"
                 + " is held back from For You while that session's ask stands there"]);
 
+        // A done its session turned back (modules/to-do's acts/turned.rs)
+        // holds no longer: its row waits again under it, saying so, and
+        // the daemon is asked nothing for it until he answers again.
+        const mark = { at: "2026-12-17T04:10:00.000Z", last: "2026-12-17T04:30:00.000Z",
+            why: "nothing here waits for it", times: 2 };
+        const turned = servedOf([record("sign", {}, { turnedBack: mark })])[0];
+        const backs = lists => lists.now.concat(lists.later).map(one => one.back);
+        expect("the record's mark is read: when it was last turned back, why and how often",
+            [turned.far.turned, item.far.turned,
+                servedOf([record("sign", {}, { turnedBack: { last: "soon" } })])[0].far.turned],
+            [{ last: at + 30 * 60 * 1000, why: mark.why, times: 2 }, null, null]);
+        expect("a done given before it was turned back holds no longer, and its row waits again",
+            [Afar.stands(done[item.far.key], turned),
+                ids(Afar.weighed(none, [], [turned], done).now)], [false, ["sign"]]);
+        expect("back under his done, saying its session turned it back, why and how often",
+            backs(Afar.weighed(none, [], [turned], done)),
+            [{ how: "done", at: at, anew: false, changed: [],
+                turned: { why: mark.why, times: 2 } }]);
+        expect("the daemon is asked nothing for it, which would send his done again",
+            Afar.owed(done, [turned], {}), []);
+        const since = Afar.worded({}, turned, "done", at + 31 * 60 * 1000);
+        expect("a done given since stands, is asked of the daemon, and its row is away",
+            [Afar.stands(since[item.far.key], turned), Afar.weighed(none, [], [turned], since),
+                Afar.owed(since, [turned], {}).map(one => one.how)], [true, none, ["done"]]);
+        expect("a put-off stands whenever it was given: only a done is turned back",
+            [Afar.stands(put[item.far.key], turned),
+                backs(Afar.weighed(none, [], [turned], put))], [true, [null]]);
+
         // A check its own session runs is a check in words, as the
         // daemon's own words say it (modules/to-do's worded.rs).
         expect("a far to-do waiting on its session's check waits on a check",
