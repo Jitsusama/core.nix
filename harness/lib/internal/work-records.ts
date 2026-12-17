@@ -56,14 +56,6 @@ export function cutTreeDir(): string {
  */
 export const CARRIED = "carried";
 
-/**
- * Who cut a tree its hypha added, as its record says: the hypha's own
- * tree layer, which no broker loads, so no sweep and no release of
- * the work tool's takes it. Unlike a carried tree it is the harness's
- * own cut, and is trusted as one.
- */
-export const ADDED = "hypha";
-
 /** A tree the broker cut, still on disk, and the sessions its record names. */
 export interface RecordedTree {
 	readonly path: string;

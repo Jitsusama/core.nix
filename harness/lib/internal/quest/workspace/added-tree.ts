@@ -1,55 +1,62 @@
 /**
- * A tree a hypha added, written down in the work tool's records for
- * the session that added it.
+ * A tree a hypha added, written down for the session that added it,
+ * in a folder of this machine's own that only this record lies in.
  *
- * A hypha's README lists its trees, and a README says nothing of who
- * works in one. A carry takes the trees the records name its session
- * on, and of those its hypha lists, only one whose record names
- * sessions that all left
- * (`harness/lib/internal/carry/quest-trees-along.ts`): so a tree only
- * the README lists stays behind when the session that asked for it
- * is carried, with what is committed in it since. The record is what
- * says whose it is, to the carry and to everything else that reads
- * one.
+ * A hypha's README lists its trees, and a README is a file a share
+ * brings and any session of the hypha writes: by its word alone no
+ * folder leaves a machine. The hypha's last session to leave takes a
+ * listed tree only where a record of this machine's says which
+ * sessions hold it (`harness/lib/internal/carry/quest-trees-along.ts`),
+ * and a tree `tree-add` cut had none, so it stayed behind with what
+ * was committed in it since. This is that record.
  *
- * What the record changes besides. The tree is judged as the
- * session's own by the room its carry goes to: one that room refuses
- * keeps the session here, running, where a hypha's tree it refused
- * was left behind and the carry went. The fence grants a session the
- * trees the records name it on, off a room always and on a room only
- * below its own trees folder
- * (`harness/lib/internal/sandbox/sandbox-trees.ts`), so a fenced
- * session writes in the tree it added; its presence names the tree
- * among what it holds. The record says the hypha cut the
- * tree ({@link ADDED}), which no broker loads, so no sweep and no
- * release of the work tool's takes it: the hypha gives it back
- * (`hypha tree-release`, or its end). It names the session and no
- * process, as an arrival's does, since a hypha's tree is held for as
- * long as its hypha lists it, by whichever pi runs the session: so
- * the work tool never takes it for the one worktree a call that names
- * none means.
+ * It lies apart from the work tool's records, which a sweep, the
+ * fence, pi's folder trust and the work tool's own listing all read:
+ * a hypha's tree is none of theirs, and a record among them would be
+ * read as a tree the session holds to write in, to be trusted in and
+ * to answer for. Only the carry reads this one, and only for a tree
+ * the hypha's README lists too. The folder lies in pi's own state,
+ * which a fenced command can't write.
  *
- * A record that names the folder already, as where a tree was given
- * back and one cut at its place again, keeps its key and gains the
- * session. It is filed under a name made of its place, never one the
- * broker would file a tree of its own by
- * (`harness/lib/internal/carry/arrival-holds.ts`).
+ * The record names the folder the tree's checkout stands in, by the
+ * path the disk has it at, and which folder that was. It says
+ * nothing once anything else stands there: a link put in its place,
+ * or along the way to it, or a folder made anew. What it can't tell:
+ * a folder made anew that the disk gave the same number. A tree
+ * added again at a place replaces the record, so only the session
+ * that added what stands there is named. `tree-adopt` writes none:
+ * what it takes up may be the person's own checkout, which a README
+ * line must not send anywhere.
  */
 
-import { homedir } from "node:os";
+import { createHash } from "node:crypto";
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	statSync,
+} from "node:fs";
+import { join } from "node:path";
 import type { QuestResult } from "../../../core/quest/verbs/shared.ts";
-import type { HeldTree } from "../../../core/work/broker.ts";
-import { createTreeMemory } from "../../../core/work/memory.ts";
 import { oneLine } from "../../../mesh/one-line.ts";
-import { keyOf, NO_PROCESS } from "../../carry/arrival-holds.ts";
 import { messageOf } from "../../carry/message.ts";
-import { ADDED, treeRecordDir } from "../../work-records.ts";
+import { stateDir } from "../../paths.ts";
+import { writeWhole } from "../../write-whole.ts";
+import { checkoutFolder } from "./tree-place.ts";
 
-/** Where an added tree is written down. */
-export interface AddedPlaces {
-	/** The folder of the work broker's records. */
-	readonly records: string;
-	readonly home: string;
+/** A tree a hypha added, as its record names it. */
+export interface AddedTree {
+	/** The folder its checkout stands in, as the disk has it. */
+	readonly path: string;
+	/** The sessions the record names: the one that added it. */
+	readonly sessions: readonly string[];
+}
+
+/** The folder of the records of the trees hyphae added on this machine. */
+export function addedTreeDir(): string {
+	return join(stateDir("work"), "added");
 }
 
 /**
@@ -58,11 +65,11 @@ export interface AddedPlaces {
  * be. A refusal is answered as it was, and so is an answer to a
  * session with no id, which nothing carries.
  */
-export async function withAddedHeld(
+export function withAddedHeld(
 	result: QuestResult,
 	session: string | undefined,
-	places?: AddedPlaces,
-): Promise<QuestResult> {
+	dir?: string,
+): QuestResult {
 	if (!result.ok || session === undefined) return result;
 	const tree = result.details?.tree;
 	const path =
@@ -70,36 +77,100 @@ export async function withAddedHeld(
 			? tree.path
 			: undefined;
 	if (typeof path !== "string") return result;
-	const unheld = await holdAddedTree(path, session, places);
+	const unheld = holdAddedTree(path, session, dir);
 	return unheld === undefined
 		? result
 		: { ...result, message: `${result.message}\n\n${unheld}` };
 }
 
 /**
- * Write the tree a hypha added at `path` down as held by `session`.
- * Answers nothing once the records name the session on it, and else
- * what a carry then does with the tree, and why.
+ * Write the tree a hypha added at `path` down in `dir` as added by
+ * `session`, in place of any record of that folder, and take away
+ * each record there of a tree that no longer stands. Answers nothing
+ * once it is written, and else what a carry then does with the tree,
+ * and why.
  */
-export async function holdAddedTree(
+export function holdAddedTree(
 	path: string,
 	session: string,
-	places: AddedPlaces = { records: treeRecordDir(), home: homedir() },
-): Promise<string | undefined> {
+	dir: string = addedTreeDir(),
+): string | undefined {
 	try {
-		const memory = createTreeMemory(places.records, {
-			sessions: () => [session],
-		});
-		const found = memory.recall().find((tree) => tree.path === path);
-		if (found?.sessions?.includes(session)) return undefined;
-		const held: HeldTree = found ?? {
-			identity: { key: keyOf(path, places.home, ADDED), shareable: false },
-			path,
-			providerId: ADDED,
+		const folder = realpathSync(checkoutFolder(path));
+		mkdirSync(dir, { recursive: true });
+		for (const name of recordsIn(dir)) {
+			if (read(join(dir, name)) === undefined) {
+				rmSync(join(dir, name), { force: true });
+			}
+		}
+		const record = {
+			path: folder,
+			sessions: [session],
+			folder: numberOf(folder),
 		};
-		await memory.rememberHeldByUs(held, NO_PROCESS);
+		writeWhole(join(dir, fileFor(folder)), JSON.stringify(record, null, 2));
 		return undefined;
 	} catch (error) {
-		return `A carry of this session leaves this tree here: the work tool's records couldn't be written to say the session holds it (${oneLine(messageOf(error))}). Push what is committed in it before the session is carried.`;
+		return `This machine couldn't write down that this session added the tree (${oneLine(messageOf(error))}), so a carry of its hypha's sessions leaves the tree here. Push what is committed in it before the last of them is carried.`;
+	}
+}
+
+/**
+ * The trees the records in `dir` name that still stand as they were
+ * added; none where there is no such folder. A record that can't be
+ * read, or whose tree is gone or is another folder now, names none.
+ */
+export function addedTreesRead(dir: string = addedTreeDir()): AddedTree[] {
+	return recordsIn(dir).flatMap((name) => {
+		const tree = read(join(dir, name));
+		return tree === undefined ? [] : [tree];
+	});
+}
+
+/** The records' file names in `dir`; none where it can't be listed. */
+function recordsIn(dir: string): string[] {
+	try {
+		return readdirSync(dir).filter((name) => name.endsWith(".json"));
+	} catch {
+		// No folder yet, or one out of reach: no record says anything.
+		return [];
+	}
+}
+
+/** The file a record of `folder` is written as. */
+function fileFor(folder: string): string {
+	return `${createHash("sha256").update(folder).digest("hex").slice(0, 32)}.json`;
+}
+
+/** Which folder stands at `path`, as the disk numbers it. */
+function numberOf(path: string): string {
+	const at = statSync(path);
+	return `${at.dev}:${at.ino}`;
+}
+
+/**
+ * The record at `file`, where its tree still stands as it was added:
+ * at a path with no link in it, the same folder as then.
+ */
+function read(file: string): AddedTree | undefined {
+	try {
+		const said: unknown = JSON.parse(readFileSync(file, "utf8"));
+		if (typeof said !== "object" || said === null) return undefined;
+		const { path, sessions, folder } = said as Record<string, unknown>;
+		if (typeof path !== "string" || typeof folder !== "string") {
+			return undefined;
+		}
+		if (!Array.isArray(sessions) || sessions.length === 0) return undefined;
+		const named = sessions.filter(
+			(one): one is string => typeof one === "string",
+		);
+		if (named.length !== sessions.length) return undefined;
+		if (realpathSync(path) !== path || numberOf(path) !== folder) {
+			return undefined;
+		}
+		return { path, sessions: named };
+	} catch {
+		// Half written, gone since the listing, or its tree gone: unsaid.
+		return undefined;
 	}
 }

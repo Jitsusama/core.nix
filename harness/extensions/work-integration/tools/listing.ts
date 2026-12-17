@@ -51,7 +51,7 @@ import {
 	real,
 	within,
 } from "../../../lib/internal/sandbox/tree-git.ts";
-import { ADDED, CARRIED } from "../../../lib/internal/work-records.ts";
+import { CARRIED } from "../../../lib/internal/work-records.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { treeDir } from "../broker.ts";
 import { GLYPH, treeLine } from "../render.ts";
@@ -147,10 +147,6 @@ export function takenWhileIdle(went: readonly KeptBranch[]): string {
  * under that provider a tree it only found standing, so the path on
  * such a record is believed as said, not known as the arrival's own.
  *
- * A tree a hypha added is filed for its session the same way, naming
- * no process (harness/lib/internal/quest/workspace/added-tree.ts), and
- * lists unmarked to each session its record names.
- *
  * A record is a file anybody can edit, so what it says of its
  * sessions and processes is read as said: sessions that are no list
  * name nobody, and processes said as anything but none keep the mark.
@@ -160,9 +156,7 @@ function namedOn(tree: HeldTree, session: string | undefined): boolean {
 	const unheld =
 		owners === undefined || (Array.isArray(owners) && owners.length === 0);
 	if (!unheld || !Array.isArray(sessions)) return false;
-	if (tree.arrived !== undefined || tree.providerId === ADDED) {
-		return sessions.includes(session);
-	}
+	if (tree.arrived !== undefined) return sessions.includes(session);
 	return (
 		tree.providerId === CARRIED &&
 		sessions.length === 1 &&
@@ -227,9 +221,8 @@ export async function releaseTree(
 	signal: AbortSignal | undefined,
 ): Promise<Answer> {
 	// A tree a quest holds goes back through the quest, which
-	// keeps its record and knows what pruning it means: one found by
-	// the quest's claim, or by the record the quest filed as it added it.
-	if (found.providerId === CLAIMED_PROVIDER || found.providerId === ADDED) {
+	// keeps its record and knows what pruning it means.
+	if (found.providerId === CLAIMED_PROVIDER) {
 		return refuse(
 			`${GLYPH.refused} ${found.path} is held by a hypha, not by this tool. Give it back with hypha tree-release, passing it as cwd.`,
 		);

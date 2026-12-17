@@ -210,18 +210,6 @@ export async function claimedTree(
 	};
 }
 
-/**
- * A tree a hypha added, as its record files it, at the checkout git
- * runs in: the folder the record names, or the one checkout that
- * folder holds, as {@link claimedTree} finds a claim's. It keeps the
- * record's key and says the hypha cut it, so it is never released
- * from here.
- */
-export function addedTree(filed: HeldTree): HeldTree {
-	const folder = resolved(filed.path);
-	return { ...filed, path: checkoutWithin(folder, folder) ?? filed.path };
-}
-
 /** The nearest claim in `claims` holding the resolved path `asked`. */
 function holding(claims: TreeClaims, asked: string): string | undefined {
 	return [...claims.paths, ...(claims.untilSpent ?? [])]
