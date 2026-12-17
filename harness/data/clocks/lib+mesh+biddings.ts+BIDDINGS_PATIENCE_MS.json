@@ -1,0 +1,7 @@
+{
+	"name": "BIDDINGS_PATIENCE_MS",
+	"where": "lib/mesh/biddings.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long a node gets to list what the person bid or arranged of a review. A node that hasn't answered by then is read as listing nothing, so the posting rule goes on as it did before any bidding and the call is held no longer than this for each list."
+}

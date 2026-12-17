@@ -308,12 +308,20 @@ it("tells the node the session its own became, on a new word, and drops the old"
 	expect(told, "the dropped word is not said again").toHaveLength(2);
 });
 
-it("tends on where the node refuses its word or isn't there, saying why once", async () => {
+// The second is what a node from before its worker socket took the word
+// answers: no ask it knows. The lane it is said from lives on all the same.
+it.each([
+	["its word", "skiff: this process runs in no hold here"],
+	[
+		"the word as no ask it knows",
+		"not an ask of the worker socket: unknown variant `Tends`, expected one of `Presence`, `Send`",
+	],
+])("tends on where the node refuses %s, saying why once", async (_, why) => {
 	const ended = tending("a", ["--node", nodePath]);
 	const first = await ask(0);
 	first.ok({ sessionId: "a" });
 
-	answered(await word(0), { Err: "skiff: this process runs in no hold here" });
+	answered(await word(0), { Err: why });
 	await until(
 		"the tender says the node refused",
 		() => wrote.includes("names no hold for a"),
@@ -322,7 +330,7 @@ it("tends on where the node refuses its word or isn't there, saying why once", a
 	first.say({ type: "ended" });
 
 	expect(await ended, wrote).toBe(0);
-	expect(wrote).toContain("skiff: this process runs in no hold here");
+	expect(wrote).toContain(why);
 	expect(wrote).toContain("the session runs on");
 	expect(told, "a refused word is not said again at once").toHaveLength(1);
 });

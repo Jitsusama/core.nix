@@ -1617,8 +1617,11 @@ def test_a_word_a_dozen_cells_share_makes_one_row_at_home_and_each_once_in_agent
         shell.launcher_until(all_found)
         shell.made_settled("agents")
         listed = made_by_agents(shell) - before
+        # The last of them named, so a run that makes more says which: a count of 26 for a
+        # dozen cells told nothing of the two past each cell's row and its Return.
         assert listed <= ROW_AND_RETURN * len(cells), (
-            f"a letter more in Agents made {listed} rows for {len(cells)} cells found"
+            f"a letter more in Agents made {listed} rows for {len(cells)} cells found, "
+            f"the last of them: {made_lately(shell)}"
         )
         before = made_by_agents(shell)
         lay("DRFT01", cells["DRFT01"], {**quiet, "usage": {**FULL, "day": today}})

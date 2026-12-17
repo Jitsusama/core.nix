@@ -185,6 +185,8 @@ describe("what a node's answer to the word reads as", () => {
 		for (const line of [
 			'{"Err":"not a request: invalid type: integer `1`, expected a string"}',
 			'{"Err":"this steer is another address\'s"}',
+			// A refusal that says back a name its writer chose.
+			'{"Err":"not an ask of the worker socket: invalid value: string \\"1-unknown variant.json\\", expected a steer\'s name"}',
 			'{"Ok":{"WasSteered":{"surface":7,"at":5}}}',
 			'{"Ok":{"WasSteered":{"surface":"launcher"}}}',
 			'{"Err":"process 7 isn\'t the pi this node proves goes by AB12CD, so it is told nothing of a steer sent there: ask from that session\'s own pi"}',

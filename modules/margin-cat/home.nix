@@ -93,6 +93,7 @@
     # the ledge beside each: its letters and the puppy that brings them.
     xdg.configFile."quickshell/surfaces/MarginCatScreen.qml".source = ./MarginCatScreen.qml;
     xdg.configFile."quickshell/surfaces/MarginCatLedge.qml".source = ./MarginCatLedge.qml;
+    xdg.configFile."quickshell/surfaces/MarginCatRow.qml".source = ./MarginCatRow.qml;
     # Quickshell makes a folder's types known only for folders it found
     # by following imports, and a surface is loaded by its path, so
     # MarginCat.qml would find no MarginCatScreen type beside it, nor
@@ -100,6 +101,7 @@
     xdg.configFile."quickshell/surfaces/qmldir".text = ''
       MarginCatScreen 1.0 MarginCatScreen.qml
       MarginCatLedge 1.0 MarginCatLedge.qml
+      MarginCatRow 1.0 MarginCatRow.qml
     '';
     xdg.configFile."quickshell/surfaces/MarginCat.js".source = ./MarginCat.js;
     xdg.configFile."quickshell/surfaces/MarginCatCarried.js".source = ./MarginCatCarried.js;

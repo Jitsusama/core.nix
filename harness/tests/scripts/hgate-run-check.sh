@@ -5,7 +5,8 @@
 # record of it), the runtime and whether it was told it is judging,
 # leaves the logs the gate leaves under the state folder, and ends as
 # the commit says. The commit's `host` file says what became of
-# test:host (`ran`, `unowed`, or no file where the gate says neither);
+# test:host (`ran`, `unowed`, or no file where the gate says neither),
+# and a `hostsays` file, lines its log holds after its counts;
 # its `ends` file, how the check ends; a `nolog` file, that the check
 # left no log of its own; a `spoils` file, what it wrote into the
 # folder it was run from (`file`, one more there; `line`, one more
@@ -46,6 +47,7 @@ esac
 case $(cat host 2> /dev/null) in
   ran)
     printf ' Test Files  56 passed (56)\n      Tests  248 passed (248)\n' > "$state/$sha.test-host.log"
+    [[ ! -f hostsays ]] || cat hostsays >> "$state/$sha.test-host.log"
     echo "host-gate: test:host passed here at $sha"
     ;;
   unowed)

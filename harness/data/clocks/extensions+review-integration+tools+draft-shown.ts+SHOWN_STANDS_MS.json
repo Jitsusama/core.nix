@@ -1,0 +1,7 @@
+{
+	"name": "SHOWN_STANDS_MS",
+	"where": "extensions/review-integration/tools/draft-shown.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "How long a held review's showing stands for its row. A row with choices leaves the person's list a day after they open it unanswered, so past a day the same review is shown again and inside it never twice."
+}
