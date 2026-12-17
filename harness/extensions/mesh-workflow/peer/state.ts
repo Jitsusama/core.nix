@@ -724,6 +724,7 @@ export function createState(
 		restartAsked: undefined,
 		prompts: 0,
 		atRunEnd: [],
+		atLoadEnd: [],
 		keyedAt: Number.NEGATIVE_INFINITY,
 		unhearKeys: undefined,
 		keepAfterMove: undefined,
