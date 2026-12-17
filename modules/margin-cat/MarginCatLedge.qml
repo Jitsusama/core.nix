@@ -382,6 +382,12 @@ Item {
             return;
         const [hid, now] = [unseen(false),
             Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt)];
+        // Caught as she walked off, she rides the scroll that caught her,
+        // the row hers no longer: what the puppy was about plays on where
+        // the ledge went over with the strip, off the glass with it where
+        // that goes, and it's settled as her ride ends.
+        if (!read && now.riding && up)
+            return;
         // Carrying her row herself as she rides, all else goes with it.
         if (now.carried && Math.abs(now.place.x - drawnAt.x) >= 0.5)
             bears(now.place.x - drawnAt.x);
@@ -513,8 +519,11 @@ Item {
         // She's off for another window, or sat by now at a seat that isn't
         // along its top: the puppy goes after her at once (Posts.leaves).
         const off = now.departing || (lay.laid !== null && onward === null);
+        // Off for a seat that's said, the seat she left may be nowhere, its
+        // window scrolled off the glass: the ground it's drawn on stands.
         const wanted = Letters.wants(up, { here: set.here && hops === null && !apart, waited,
-            stands: Letters.grounded(now) || behind !== null,
+            stands: Letters.grounded(now) || behind !== null
+                || (Boolean(now.departing) && to !== null),
             left: wentBy, came, off, along }, { held: lies, free });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor) {
