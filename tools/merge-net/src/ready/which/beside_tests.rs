@@ -9,8 +9,8 @@
 
 use std::fs;
 
-use super::here;
-use super::tests::{KEPT, LINKS, bound_id, change, id_by, kept_prose, laid};
+use super::tests::{KEPT, LINKS, TREE, bound_id, change, id_by, kept_prose, laid, said, shared};
+use super::{Own, Shared, here};
 use crate::tests::{git_in, scratch};
 
 /// Nine lines. Each head changes the last and each main the seventh,
@@ -93,6 +93,47 @@ fn a_line_main_laid_beside_a_heads_own_keeps_its_gate_in_rust_and_in_prose() {
              asked and, of prose, that no run reads the sense of what main laid: {road}"
         );
     }
+}
+
+/// `file` as it is read where main laid a line beside the head's
+/// own: its id moved over the merge, and its own lines' didn't.
+fn beside(file: &str) -> Shared {
+    let own = Some("9999999999999999".to_owned());
+    Shared {
+        own: Some(Own {
+            at_head: own.clone(),
+            merged: own,
+        }),
+        ..shared(file, "aaaaaaaaaaaaaaaa", "ffffffffffffffff")
+    }
+}
+
+#[test]
+fn prose_main_laid_lines_beside_is_named_file_by_file_and_rust_with_it_left_to_its_run() {
+    let [binding, page, rust] = [
+        "mycelium/AGENTS.md",
+        "mycelium/RETRIES.md",
+        "mycelium/src/lib.rs",
+    ]
+    .map(beside);
+    let prose = said(3, &[binding.clone(), page.clone()], Some(TREE));
+    let mixed = said(3, &[binding, page, rust], Some(TREE));
+    let named = "the landing line saying both ids both ways; no run reads the sense of what \
+                 main laid beside the change in mycelium/AGENTS.md; mycelium/RETRIES.md, \
+                 which are prose no program runs, so the landing line names each; ";
+    let to_run = "still to run, on that tree, on a machine lent for builds, unless it ran";
+    assert!(
+        prose.contains(&format!("{named}{to_run}")),
+        "a head whose two files of prose main laid lines beside wasn't told that no run \
+         reads the sense of them, each named for its landing line: {prose}"
+    );
+    assert!(
+        mixed.contains(&format!(
+            "{named}what lies beside any other change is judged by what is {to_run}"
+        )),
+        "a head whose prose and Rust main laid lines beside wasn't told which of them no \
+         run reads the sense of, and that a run judges the rest: {mixed}"
+    );
 }
 
 #[test]
