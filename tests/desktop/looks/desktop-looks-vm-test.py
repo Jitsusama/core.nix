@@ -748,7 +748,9 @@ def booked(desktop: Desktop) -> None:
     stands in a hold, as the parked one in desktop-launcher-finds-sessions does, its record
     naming the process its window runs and a holder that lasts the test, and the book keeps a
     line for that hold: an agent's start, for the cell over it. The node reads its book once,
-    as it starts, so it starts again over the lines.
+    as it starts, so it starts again over the lines. A held session is in the window joined
+    to its hold and in no other, so each hold says its session's own window joined, which
+    keeps Go To among its acts.
     """
     machine = desktop.as_account(f"cat {NODES}/machine 2>/dev/null || uname -n").strip()
     holder = int(desktop.as_account("pgrep -o -u jitsusama -x systemd").strip())
@@ -757,10 +759,11 @@ def booked(desktop: Desktop) -> None:
     laid = [f"mkdir -p {HOLDS} {NODES}"]
     for address, _, under, _ in ORCHESTRATION[1:]:
         name = address.lower()
-        pid = int(desktop.as_account(f"cat $XDG_RUNTIME_DIR/{name}-owner").split()[0])
+        pid, scope, window = desktop.as_account(f"cat $XDG_RUNTIME_DIR/{name}-owner").split()
         hold = {
             "id": name, "command": ["pi"], "folder": "/home/jitsusama", "holder": holder,
-            "pid": pid, "since": began,
+            "pid": int(pid), "since": began, "joined": 1,
+            "windows": [{"terminal": "kitty", "id": window, "within": scope}],
         }  # fmt: skip
         line = {
             "at": at, "by": {"Agent": "fence"}, "started_by": under, "machine": machine,
