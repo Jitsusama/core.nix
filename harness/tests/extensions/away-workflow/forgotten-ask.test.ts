@@ -180,8 +180,10 @@ describe("a session that starts on a log whose absence kept an ask", () => {
 			earlier: (ran: RunSummary) =>
 				ran.earlierAsk && { ...ran.earlierAsk, asked: LINE, stood: false },
 			earlierBlocked: () => undefined,
-			settled: (_ctx: unknown, text: string, at?: number) => {
-				listed.push([text, at]);
+			// A judged ask is handed whole, with what its settling may
+			// have changed; these cases read its words alone.
+			settled: (_ctx: unknown, ran: { lastText: string }, at?: number) => {
+				listed.push([ran.lastText, at]);
 			},
 		};
 		const ctx = {

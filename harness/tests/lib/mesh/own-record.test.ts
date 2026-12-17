@@ -444,6 +444,42 @@ describe("how far a quest's landings came", () => {
 		});
 	});
 
+	// A session read its own change to the harness as «merged and not
+	// reached» while it ran that very change.
+	it("counts a change to the harness alone by the code a machine's living sessions run, and as not known where none says any", () => {
+		const id = quest("QEST-20261215-ABC123", { asker: "person" });
+		proposed(id, pull(1), {
+			state: "merged",
+			onTrunk: true,
+			base: "main",
+			mergedAt: NOON - HOUR,
+			moves: "code",
+		});
+		const code = "3".repeat(40);
+		keepOfCommit(held(), KESTREL, WIDGETS, NOON - 4 * HOUR, NOON);
+		keepOfCommit(held(), code, WIDGETS, NOON, NOON);
+		const running = {
+			...machine("kestrel", KESTREL),
+			code: [{ commit: code, loaded: NOON }],
+		};
+
+		expect(
+			[against(id, running), against(id, machine("kestrel", KESTREL))],
+			"with a living session running it, and with none saying its code, which is open as the seal holds on it",
+		).toEqual([
+			{
+				landed: { reached: 1, mergedOnly: 0, unknown: 0 },
+				machines: { read: ["kestrel"], unknown: [] },
+				open: 0,
+			},
+			{
+				landed: { reached: 0, mergedOnly: 0, unknown: 1 },
+				machines: { read: [], unknown: ["kestrel"] },
+				open: 1,
+			},
+		]);
+	});
+
 	it("names no machine for a quest that has landed nothing", () => {
 		const id = quest("QEST-20261215-ABC123", { asker: "person" });
 		keepOfCommit(held(), KESTREL, WIDGETS, NOON, NOON);

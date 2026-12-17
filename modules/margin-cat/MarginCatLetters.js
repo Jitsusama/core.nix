@@ -407,16 +407,16 @@ function unsettled(home, now) {
 }
 
 // What she does `now` as the ledge takes it, from where it `lay` and is
-// `drawn`. Riding her window sat at her seat, as niri scrolls the strip
-// or moves her column, the row drawn beside her, she's `carried` and not
-// riding: the row goes with her at once (lays()), whole, and her screen
-// draws it her lag short of there (Joel, 2026-12-16 06:17Z: "staying
-// fixed on the window it is perched on, same with the dog & mail &etc").
-// A ride that finds the row elsewhere is the ground gone yet (grounded()).
+// `drawn`. Riding her window sat on the row's line, as niri scrolls the
+// strip, the row drawn where it lay, she's `carried` and not riding, her
+// `home` where she rides to (her seat is the middle of what's seen of a
+// window part off the glass): the row goes with her at once (lays()),
+// and her screen draws it her lag short (Joel, 2026-12-16 06:19Z: "fixed
+// on the window it is perched on, same with the dog & mail &etc").
 function reads(now, lay, drawn) {
-    const beside = Boolean(now.riding && now.sitting) && there(now.place, now.home)
-        && there(lay, drawn);
-    return beside ? Object.assign({}, now, { riding: false, carried: true }) : now;
+    const beside = Boolean(now.riding && now.sitting && now.place) && there(lay, drawn)
+        && Math.abs(now.place.y - lay.y) < 0.5;
+    return beside ? Object.assign({}, now, { riding: false, carried: true, home: now.place }) : now;
 }
 
 // Whether two places are one, to half a pixel. A place that's null is

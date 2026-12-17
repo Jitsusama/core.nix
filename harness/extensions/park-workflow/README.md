@@ -142,7 +142,7 @@ It is off until one of these turns it on:
 - **A cache it keeps warm itself** holds a plain pi from the clock,
   since its warming ends with its process and no host warms its
   carry on: it parks once its warms are done and the entry has
-  lapsed, about four and a half hours idle, and its awake note says
+  lapsed, about twelve hours idle, and its awake note says
   `it keeps its prompt cache warm`. A session the switch names parks
   at its two minutes all the same, one its node asked to ease parks
   at the usual wait, and a host's conversation is not held.
@@ -227,12 +227,13 @@ a session that always held one, grown past 1,300 MB, was refused its
 start for that wait and kept what it held. The quit ends the pi's
 presence, so its node lets go of what it kept of the session's senses
 and takes each anew as the pi that starts says it, told how it stands
-with nothing marked as changed. So the wait is written without what
-it had read, and the pi that starts is told once how each sense
-stands: one turn after a start, and no change made between the quit
-and the start is missed. A park that keeps bash calls in a host takes
-no wait with it. Known wrong: a room's seat still writes its wait
-with what it had read, so a seat is open to that miss. A
+with nothing marked as changed. So the wait is written without its
+marks of the node's records and with what each unit held as it last
+read it, and the pi that starts is told how a sense stands only
+where a unit holds something else: no turn for a start, and no
+change made between the quit and the start is missed. A room's seat
+writes what each unit held the same way. A park that keeps bash
+calls in a host takes no wait with it. A
 fleet, a review round, a heavy run, a call a day old or past its
 time limit, and an end not yet said hold it as before, and so does
 every job where the start is on another log, as a rollover's is,

@@ -51,9 +51,9 @@
  * pause for coffee.
  *
  * Warming comes first (`warm.ts`): an idle session's last request is
- * sent again with a one-token cap every 54 minutes, up to four times,
- * which keeps its cache entry for nearly five hours at a twentieth of
- * the price of writing it. While warming runs, idle compaction waits;
+ * sent again with a one-token cap every 54 minutes, up to twelve times,
+ * which keeps its cache entry for nearly twelve hours at a fortieth of
+ * the price of writing it or less. While warming runs, idle compaction waits;
  * once it ends with the session still idle, idle compaction falls due
  * five minutes before the entry's last refresh expires.
  *

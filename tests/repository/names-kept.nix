@@ -56,13 +56,7 @@
     vm-apps-come-first = "app is systemd's app.slice, by its name";
   };
 
-  # Names waiting on a rename, each with the hypha that owns it. The two
-  # that say quest wait on the hypha that renames the quest system
-  # (QEST-20261216-O4Z7Q7): each is an option a machine's configuration
-  # sets, so it is renamed with its readers, in a change of its own.
-  waiting = {
-    "jitsusama.open-quests.into" = "O4Z7Q7: the open-quests list's option, renamed with the list";
-    "jitsusama.spend-watch.paths.quests" =
-      "O4Z7Q7: spend-watch's path to the hyphae's folder, renamed with the folder";
-  };
+  # Names waiting on a rename, each with the hypha that owns it. None
+  # waits now.
+  waiting = { };
 }
