@@ -285,7 +285,7 @@ fn read_noting(ledgers: &Ledgers, world: &World) -> Shared {
         let mut notes = world.ledger_notes.borrow_mut();
         if let Some(unread) = one.unread() {
             let tail = format!(
-                "can't be read ({}), so all its quest left is kept until it can",
+                "can't be read ({}), so all its hypha left is kept until it can",
                 unread.why
             );
             let place = unread.at.map_or_else(String::new, |(line, column)| {
@@ -312,7 +312,7 @@ fn note_missing(ledgers: &[PathBuf], world: &World) {
         // Only a folder plainly not there is said: one that can't be
         // read has each of its ledgers fail too, which keeps their quests.
         if fs::metadata(folder).is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
-            let tail = "isn't there, so no quest is read as shared through it".to_owned();
+            let tail = "isn't there, so no hypha is read as shared through it".to_owned();
             let note = LedgerNote {
                 keeps: false,
                 tail,

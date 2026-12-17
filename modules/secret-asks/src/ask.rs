@@ -111,10 +111,10 @@ impl Ask {
         let quest = match &said["quest"] {
             Value::Null => None,
             quest => Some((
-                quest["id"].as_str().ok_or("a quest with no id")?.to_owned(),
+                quest["id"].as_str().ok_or("a hypha with no id")?.to_owned(),
                 quest["title"]
                     .as_str()
-                    .ok_or("a quest with no title")?
+                    .ok_or("a hypha with no title")?
                     .to_owned(),
             )),
         };

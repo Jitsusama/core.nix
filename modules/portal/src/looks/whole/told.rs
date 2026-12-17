@@ -189,7 +189,7 @@ pub fn said(title: &str, whole: &Kept, code: i32) -> String {
         NOT_HERE => format!(
             "{opened}{file} isn't on his machine. {STANDS} It may have been on its way, and \
              then that press opens it with nothing done. Where the file is yours alone to \
-             read, `chmod 644` it; where the quest was never shared from your machine, \
+             read, `chmod 644` it; where the hypha was never shared from your machine, \
              `mycelium share {quest}` shares it where your machine's node and program are \
              new enough; else {TELL} that {file} did not reach the machine he pressed on."
         ),
@@ -207,7 +207,7 @@ pub fn said(title: &str, whole: &Kept, code: i32) -> String {
                  the look again, so the look names the bytes that stand now. Where it \
                  gives the same and the file is past 5 MiB, no press opens it either: lay \
                  a look of a smaller file. Where it gives the same and the file is \
-                 smaller, his machine holds an older copy, which the quest's share brings \
+                 smaller, his machine holds an older copy, which the hypha's share brings \
                  by itself, and a later press opens it; if none does, {TELL} what this \
                  line says."
             )
@@ -266,7 +266,7 @@ mod tests {
              nothing at that press, and the look stayed on his list unseen; a later press \
              of his tries it again. It may have been on its way, and then that press opens \
              it with nothing done. Where the file is yours alone to read, `chmod 644` it; \
-             where the quest was never shared from your machine, `mycelium share U30BT9` \
+             where the hypha was never shared from your machine, `mycelium share U30BT9` \
              shares it where your machine's node and program are new enough; else tell \
              your orchestrator, as a finding, that attachments/plan.md of U30BT9 did not \
              reach the machine he pressed on."
@@ -287,7 +287,7 @@ mod tests {
              read it, lay the look again, so the look names the bytes that stand now. \
              Where it gives the same and the file is past 5 MiB, no press opens it either: \
              lay a look of a smaller file. Where it gives the same and the file is \
-             smaller, his machine holds an older copy, which the quest's share brings by \
+             smaller, his machine holds an older copy, which the hypha's share brings by \
              itself, and a later press opens it; if none does, tell your orchestrator, as \
              a finding, what this line says."
         );

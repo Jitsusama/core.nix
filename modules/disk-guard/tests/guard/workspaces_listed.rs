@@ -152,12 +152,12 @@ fn a_folder_of_quests_that_wont_list_clears_no_tree_and_one_not_there_holds_no_q
     for adrift in ["volume/quests", "quests"] {
         let adrift = root.path().join(adrift);
         let why = format!(
-            "{}: it isn't there, where a quest was made once: mount what holds it, or make it \
-             again, empty, where its quests are gone for good",
+            "{}: it isn't there, where a hypha was made once: mount what holds it, or make it \
+             again, empty, where its hyphae are gone for good",
             disk_guard::quoted(&adrift)
         );
         let held = (Vec::new(), vec![why]);
-        assert_eq!(lost(&adrift, true), held, "where a quest was made");
+        assert_eq!(lost(&adrift, true), held, "where a hypha was made");
         assert_eq!(lost(&adrift, false), all, "where none is known of");
     }
     let unheld = || {
