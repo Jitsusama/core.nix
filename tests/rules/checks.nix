@@ -711,6 +711,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         timers = pkgs.callPackage ../../modules/quickshell/timers/package.nix { };
         to-do = pkgs.callPackage ../../modules/to-do/package.nix { };
         transcripts-people = pkgs.callPackage ../../modules/call-transcripts/package.nix { };
+        try-lines = pkgs.callPackage ../../modules/try-lines/try-lines.nix { };
         tuple-call = pkgs.callPackage ../../modules/tuple/call/package.nix { };
         update-to-main = pkgs.callPackage ../../modules/update-to-main/package.nix { };
         vm-first = pkgs.callPackage ../../modules/nix-daemon/vm-first/package.nix { };
