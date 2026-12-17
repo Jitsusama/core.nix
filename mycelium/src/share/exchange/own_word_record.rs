@@ -70,7 +70,8 @@ impl Exchange {
     /// Whether this end takes what the worker beside it says of quest
     /// `id`'s record on that machine's own word: this machine holds
     /// the quest on it ([`Places::held_on_its_word`]), the mark a
-    /// session's own arrival from that machine made and nothing else
+    /// session's own arrival from that machine made, or a lane that
+    /// machine sprouted here of a quest it gave, and nothing else
     /// makes. So no other machine's say of the quest is taken by it,
     /// and none where the mark can't be looked for.
     ///
