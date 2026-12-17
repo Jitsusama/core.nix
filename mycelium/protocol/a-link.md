@@ -1041,14 +1041,21 @@ The lines are:
    The end of a link that runs apart from its node says to it how
    each line fared there, on the node's socket and apart from the
    link's other work: `{"Fared": {"machine", "lines": [[id,
-   fare]], "made"}}`, where `machine` is the link's far end, `fare`
-   is `"sent"`, `"there"` for a line the far end holds already, or
-   `"held"` for one the end held back, as one nobody there answers
+   fare]], "made", "stuck"}}`, where `machine` is the link's far end,
+   `fare` is `"sent"`, `"there"` for a line the far end holds already,
+   or `"held"` for one the end held back, as one nobody there answers
    to, and `made` is when the end made the word, by the wall clock
-   in milliseconds. It says a word as it begins and each minute,
+   in milliseconds. `stuck` is what the end heard `machine` say
+   each of its sessions is stuck on, by the session's id (item 4):
+   all of them in each word, so one that names no session says none
+   is stuck, and a word without the key says nothing of them, as an
+   end from before the key says its lines. It says a word as it
+   begins and each minute,
    naming no line
    where none moved, and one with what is new as soon as the last
-   is answered, 512 lines a word; a line it still holds back is
+   is answered, 512 lines a word, or as what it heard of the
+   sessions stuck differs from what its node last took; a line it
+   still holds back is
    named again every 30 seconds at most, and one whose id says it
    was sent over ten minutes ago is left out, as a catch-up's are.
    The link never waits on its node: one word is out at a time, its
@@ -1665,6 +1672,33 @@ The lines are:
    such watch stands, as while the node restarts, it tells no
    session stuck, and says so once in its log. An end older than the
    key passes over it, as over any it doesn't know, and says none.
+   What an end that runs apart from its node hears is in its own
+   memory, where its node reads nothing, so it says to its node all
+   it holds of the other machine's sessions that aren't read out of
+   reach, in the `stuck` of the word it says of how its lines fared
+   (item 3). The node keeps that in its own memory alone, by the
+   machine and in place of all that end said before, and its
+   records say it of a session whose presence that machine says.
+   Where the word names a session this machine runs, the node's own
+   word of it is read and the end's is not, since a machine's word
+   is read only of a session whose presence that machine says; and
+   where an end in the node's own process keeps a word of the
+   session, that one is read, since it came by a link the node
+   holds itself. The node lets go of what an end said once the end
+   has said nothing of the sessions for two minutes, which is as
+   long as it counts that end's word of a line held back; and it
+   lets go of what was said of a session as that session reads out
+   of reach. A `stuck` that is no object, that names more than 1024
+   sessions, or that holds an id of more than 96 bytes or one that
+   could be no session's, or a word that is no object or is of more
+   than 1024 bytes, is read as left out, whole, since a part would
+   say the rest are not stuck; the lines beside it are noted all
+   the same. A node from before the key reads none of it and
+   answers `"Noted"`, so the end takes it as taken. An end of a
+   link with the machine that keeps this one's copies says no such
+   word, and what an end hears of a session a third machine runs is
+   not said. What a node keeps so is said in its records alone: no
+   link of its own tells another machine of it.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
    "started_by", "held_before", "returning"}}`: `set` holds each

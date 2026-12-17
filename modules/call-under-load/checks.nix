@@ -56,6 +56,28 @@ onLinux {
       "call-under-load's run isn't told its timer's UTC minute, the timer isn't held to 1min, or the run asks systemd of a timer or unit the account hasn't."
       (minute != "" && ticks == "*:${minute} UTC" && accurate == "1min" && read && asked);
 
+  # A machine holds the test call to a least of memory free by an option,
+  # and the run reads it under the name its unit gives it: under another,
+  # a machine's least would hold nothing, and each run would say it's held
+  # to none. A machine that names none tells the run none.
+  call-under-load-is-told-a-machine-s-least-of-memory =
+    let
+      named = "CALL_UNDER_LOAD_LEAST_FREE_MIB=";
+      told =
+        machine:
+        lib.filter (lib.hasPrefix named) (
+          (account machine).systemd.user.services.call-under-load.Service.Environment or [ ]
+        );
+      held = graphical.extendModules {
+        modules = [ { home-manager.users.someone.jitsusama.call-under-load.leastFreeMib = 1280; } ];
+      };
+      # The run reads it by the name the unit gives it under.
+      read = lib.hasInfix "\"${lib.removeSuffix "=" named}\"" (builtins.readFile ./src/memory.rs);
+    in
+    holds "call-under-load-is-told-a-machine-s-least-of-memory"
+      "call-under-load's run is told a least of memory no machine named, isn't told the one a machine names, or reads it under another name."
+      (told graphical == [ ] && told held == [ "${named}1280" ] && read);
+
   # Only the test call, whose Chromes must get what his apps get, sits in
   # Joel's apps' slice; every other unit of call-under-load's, which only
   # asks and reads, sits in its probes' slice at an app's weight. In his
@@ -87,6 +109,9 @@ onLinux {
   # can't be told under three a side or from a journal not read whole,
   # a run on battery rests before its tick is asked of and keeps the
   # hours unrested for cadence, a rest adding none and a gap at most one,
+  # a run says the memory free as it begins and one held to a least is
+  # passed over under it, after the battery and the tick, and the call's
+  # display and two Chromiums each start once the one before is up,
   # the hour is written in cadence's shape, and Joel's own calls' sending
   # waits are summed into a line the hour reads and no test run is taken for,
   # and the camera is checked once, 18 to 22 minutes before each meeting and

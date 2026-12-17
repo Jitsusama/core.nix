@@ -8,6 +8,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { sessionCwd } from "../../../lib/core/session/identity.ts";
 import { createGitHistory } from "../../../lib/core/work/history.ts";
 import { chooseTree, treeInPlay } from "../../../lib/core/work/inplay.ts";
 import { createGitRebaser } from "../../../lib/core/work/rebase.ts";
@@ -17,6 +18,7 @@ import { unattendedExec } from "../../../lib/internal/sandbox/unattended-exec.ts
 import { treeBroker, treeExec } from "../broker.ts";
 import { GLYPH } from "../render.ts";
 import { makeBranch, record } from "./author.ts";
+import { begunIn } from "./begun-in.ts";
 import { carryHome } from "./carry.ts";
 import { cutTree } from "./cut.ts";
 import { claimedTree, heldByName, ownWorktrees } from "./held.ts";
@@ -126,7 +128,12 @@ export async function answerWork(
 				`${GLYPH.refused} ${inPlay.key} isn't where it was: a sweep may have taken it after it went unused. Ask for it again with action 'tree' or 'snapshot', which finds it if it stands.`,
 			);
 		}
-		const found = named ?? (await claimedTree(pi, inPlay.key, signal));
+		// A claim first, so a checkout a hypha has since taken in is
+		// its hypha's to give back, and then the session's own folder.
+		const found =
+			named ??
+			(await claimedTree(pi, inPlay.key, signal)) ??
+			begunIn(sessionCwd(ctx), inPlay.key);
 		if (!found) {
 			// Naming what is held turns a typo into a correction
 			// rather than a second guess.

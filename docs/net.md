@@ -883,8 +883,25 @@ head moves it or a file on it: a line the head adds, or whose file it takes
 away, must name a path the head holds, or end with a `~` of its own that
 marks it as still to come, and the head is refused with the lines that
 wouldn't.
-Statuses that can't be read are no yes. What this gives up: a head made
-again on a newer main is a new commit and is read again, no more than ten
+Statuses that can't be read are no yes.
+
+A head made again on a newer main, stacked anew or squashed is a new
+commit with none of its own under it, so no status is found for it. Its
+yes is carried to it with `merge-net his-side-read NEW ID --carried OLD`,
+both commits by their forty hex digits, which anyone may run and the tool
+holds: the yes is written on the new head, saying the id and the commit it
+was carried from, only where the old head's own newest status is a yes,
+the listed files the new head moves are those the old one moved, each the
+same in both, and main has moved none of them since the old head left it.
+Otherwise it is refused with which of those fails, and the head is read
+again. Git must hold the old head, which it does where it was fetched
+(`tools/merge-net/src/ready/pull/his_side/carry.rs`).
+
+What this gives up: a carry is asked by hand, since nothing but GitHub's
+own record of a push names the commit a head was before; the files are
+told by the list as main has it now, so a file listed after the read,
+which the head moves, is covered by a yes that was never asked of it; no
+more than ten
 commits are asked of GitHub, newest first, and a head with more is told
 that none of those bears a read, and a checkout
 whose origin isn't the watched repository reads no status, so such a head

@@ -177,7 +177,7 @@ const APART_WITHIN: i64 = 2 * 1000 * link::KEEP_EVERY.as_secs().cast_signed();
 /// How long the word of an end apart from the node counts for a
 /// line: such an end says again of one it holds back within a keep,
 /// and a second keep is allowed for a word that came late.
-const SAID_WITHIN: Duration = Duration::from_secs(2 * link::KEEP_EVERY.as_secs());
+pub(super) const SAID_WITHIN: Duration = Duration::from_secs(2 * link::KEEP_EVERY.as_secs());
 
 /// The most ends apart whose words are kept at once; the word of one
 /// past them is refused, so it marks that it stands apart instead.
@@ -480,7 +480,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// as a link of this node's notes it ([`Store::note_far_has`]),
     /// and when it said of one that it held it back is kept, for
     /// the line's judging ([`Self::tell_of`]). A word naming no line
-    /// still says the link stands.
+    /// still says the link stands. What it says that machine's
+    /// sessions are stuck on is kept too ([`Self::end_says_stuck`]).
     ///
     /// # Errors
     ///
@@ -489,11 +490,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// once in [`REFUSAL_SAID_EVERY`], or [`ENDS_MOST`] ends said so
     /// lately.
     pub(super) async fn fared(&self, word: wire::Fared) -> Reply {
-        let wire::Fared {
-            machine,
-            lines,
-            made,
-        } = word;
+        let (machine, lines, made, stuck) = (word.machine, word.lines, word.made, word.stuck);
         // Proved apart from the node's one thread and before its
         // lock is taken: it is files, as many as the asker opened.
         let process = match self.judged_noting().await {
@@ -552,6 +549,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 end.said.insert(id, (now, heard));
             }
         }
+        self.end_says_stuck(&machine, stuck);
         Ok(Response::Noted)
     }
 
@@ -726,6 +724,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let mut looks = super::ticking(LOOKS_EVERY);
         loop {
             looks.tick().await;
+            self.lapse_stuck();
             let Some(due) = self.due_lines() else {
                 continue;
             };

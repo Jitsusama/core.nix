@@ -715,10 +715,10 @@ async function dispatch(
 			return tree(state, params);
 		case "tree-add": {
 			const cwd = params.cwd ?? ctx.cwd;
-			const added = await treeAdd(state, { ...params, cwd }, signal);
+			const session = currentSessionId(ctx, undefined);
+			const added = await treeAdd(state, { ...params, cwd }, signal, session);
 			// Written down as this session's adding, so the hypha's last
 			// session to leave this machine takes the tree.
-			const session = currentSessionId(ctx, undefined);
 			return withRepoRules(withAddedHeld(added, session), ctx);
 		}
 		case "tree-adopt": {

@@ -52,6 +52,10 @@ const USAGE =
 /** How long a run may take unless told, in minutes. */
 const BY_HAND_MINUTES = 20;
 
+/** Whether an option's value is a number that bounds something: past nought, and not without end. */
+const bounds = (value: string | undefined): boolean =>
+	Number.isFinite(Number(value)) && Number(value) > 0;
+
 /** What a run by hand was asked, or what it can't take. */
 export function shedArguments(
 	args: readonly string[],
@@ -66,9 +70,9 @@ export function shedArguments(
 		const arg = args[i];
 		const next = args[i + 1];
 		if (arg === "--agree") agree = true;
-		else if (arg === "--minutes" && Number(next) > 0) {
+		else if (arg === "--minutes" && bounds(next)) {
 			minutes = Number(args[++i]);
-		} else if (arg === "--cap" && Number(next) > 0) {
+		} else if (arg === "--cap" && bounds(next)) {
 			capBytes = Number(args[++i]);
 		} else if (arg === "--dir" && next !== undefined) {
 			dir = args[++i];

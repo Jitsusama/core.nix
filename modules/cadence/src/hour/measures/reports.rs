@@ -3,7 +3,10 @@
 //! cleared once seen, and the hour saw none of it. A look is read from
 //! this machine's look folder and from the presences of the sessions the
 //! node names, since one laid on another machine is only there
-//! (`with_carried`).
+//! (`with_carried`). A report whose own «Needed from you:» line says only
+//! nothing or none isn't counted (`asks::needs_him`): on 16 and 17 December he
+//! said a row that only reports wastes his time, so a finished report
+//! that asks nothing is told in a reply and rightly lays no look.
 
 use std::collections::BTreeMap;
 
@@ -12,15 +15,24 @@ use serde_json::Value;
 use super::cells::{Quest, short_id};
 use super::{Class, Measure, count, seconds};
 use crate::axes::plans::{field, front};
+use crate::hour::lines::NAMED;
 
-/// A report or review a quest wrote, as its frontmatter says it, and when
-/// its file was last written.
+mod asks;
+
+/// The most characters of a left-off report's name the hour says.
+const NAME_MOST: usize = 48;
+
+use asks::needs_him;
+
+/// A report or review a quest wrote, as its frontmatter says it, when
+/// its file was last written, and whether its own words need Joel.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
     pub id: String,
     pub quest: String,
     pub stage: String,
     pub written: i64,
+    pub asks: bool,
 }
 
 /// The report a document's text describes, written at `written`; none for
@@ -34,6 +46,7 @@ pub fn report(text: &str, written: i64) -> Option<Report> {
         quest: field(front, "quest")?.to_owned(),
         stage: field(front, "stage").unwrap_or_default().to_owned(),
         written,
+        asks: needs_him(text),
     })
 }
 
@@ -132,10 +145,10 @@ pub fn with_carried(here: Option<Vec<Value>>, sessions: &[(String, String)]) -> 
     Some(all)
 }
 
-/// Reports and reviews still in draft, written at least 2 hours ago and in
-/// the last 3 days, by a quest still active, that no look on Joel's list
-/// asks him about. `looks` and `quests` are none where the look list or
-/// the quests' store couldn't be read.
+/// Reports and reviews still in draft that don't say they need nothing of
+/// Joel, written at least 2 hours ago and in the last 3 days, by a quest
+/// still active, that no look on his list asks him about. `looks` and `quests` are none
+/// where the look list or the quests' store couldn't be read.
 #[must_use]
 pub fn unasked(
     reports: &[Report],
@@ -144,12 +157,21 @@ pub fn unasked(
     now: i64,
     fallback: &str,
 ) -> Measure {
-    let says = "drafted reports and reviews no look on Joel's list asks him about \
-                within 2 hours (a post on the change itself isn't read)";
+    // The words go whole into the hour's line, each owner's ask and the
+    // ledger, with the count straight after them, so what is named as
+    // left off is said inside the bracket and never last.
+    let says = |left_off: &str| {
+        format!(
+            "drafted reports and reviews no look on Joel's list asks him about \
+             within 2 hours (one whose \"Needed from you:\" line says only \
+             \"nothing\" or \"none\" isn't counted{left_off}; a post on the change \
+             itself isn't read)"
+        )
+    };
     let unread = |why: &str| Measure {
         key: "reports-unasked".to_owned(),
         class: Class::Cells,
-        says: format!("{says} ({why})"),
+        says: format!("{} ({why})", says("")),
         now: 0.0,
         target: None,
         owner: fallback.to_owned(),
@@ -178,27 +200,56 @@ pub fn unasked(
             (named || of_quest) && puts
         })
     };
-    let behind: Vec<String> = reports
+    let drafted: Vec<(&Report, &Quest)> = reports
         .iter()
         .filter(|r| matches!(r.stage.as_str(), "draft" | "build"))
         .filter(|r| (ASKED_WITHIN..=REPORTS_SINCE).contains(&(now - r.written)))
         .filter_map(|r| {
-            let quest = readme.get(r.quest.as_str())?;
-            (quest.status == "active" && !asked(r)).then(|| {
-                let owner = quest.parent.as_deref().map_or(fallback, short_id);
-                format!(
-                    "{}'s {}, drafted {} h ago, asked nothing · {owner}",
-                    short_id(&r.quest),
-                    r.id,
-                    (now - r.written) / 3600
-                )
-            })
+            let quest = *readme.get(r.quest.as_str())?;
+            (quest.status == "active" && !asked(r)).then_some((r, quest))
         })
         .collect();
+    let behind: Vec<String> = drafted
+        .iter()
+        .filter(|(r, _)| r.asks)
+        .map(|(r, quest)| {
+            let owner = quest.parent.as_deref().map_or(fallback, short_id);
+            format!(
+                "{}'s {}, drafted {} h ago, asked nothing · {owner}",
+                short_id(&r.quest),
+                r.id,
+                (now - r.written) / 3600
+            )
+        })
+        .collect();
+    // A report left off is named, so a line misread as nothing can be
+    // seen from the hour and not only from the report: the first few by
+    // name, as a row's are, and the rest by their count. A name is its
+    // report's own frontmatter, so it is said in quotes as outside words
+    // are, and can't read as cadence's.
+    let left_off: Vec<String> = drafted
+        .iter()
+        .filter(|(r, _)| !r.asks)
+        .map(|(r, _)| {
+            let name = format!("{}'s {}", short_id(&r.quest), r.id);
+            format!("\"{}\"", crate::card::quoted(&name, NAME_MOST))
+        })
+        .collect();
+    let says = match left_off.len() {
+        0 => says(""),
+        all => {
+            let named = left_off[..all.min(NAMED)].join(", ");
+            let more = match all.saturating_sub(NAMED) {
+                0 => String::new(),
+                rest => format!(" and {rest} more"),
+            };
+            says(&format!(", here {named}{more}"))
+        }
+    };
     Measure {
         key: "reports-unasked".to_owned(),
         class: Class::Cells,
-        says: says.to_owned(),
+        says,
         now: count(behind.len()),
         target: Some(0.0),
         owner: fallback.to_owned(),
@@ -217,20 +268,61 @@ mod tests {
     fn a_document_says_its_report_by_its_kind() {
         let text = "---\nid: RPRT-1\nkind: report\nquest: QEST-20261116-AAAAAA\n\
                     stage: draft\nupdated: 2026-11-16\n---\n# A Review\n";
+        let read = Report {
+            id: "RPRT-1".to_owned(),
+            quest: "QEST-20261116-AAAAAA".to_owned(),
+            stage: "draft".to_owned(),
+            written: NOW,
+            asks: true,
+        };
         assert_eq!(
             report(text, NOW),
+            Some(read.clone()),
+            "a report's fields were lost, or one that doesn't say what it needs was left off"
+        );
+        let needing = format!("{text}\n## For the Reader\n\n8. **Needed from you:** nothing.\n");
+        assert_eq!(
+            report(&needing, NOW),
             Some(Report {
-                id: "RPRT-1".to_owned(),
-                quest: "QEST-20261116-AAAAAA".to_owned(),
-                stage: "draft".to_owned(),
-                written: NOW,
+                asks: false,
+                ..read
             }),
-            "a report's fields were lost"
+            "a report that says it needs nothing was read as needing him"
         );
         assert_eq!(
             report(&text.replace("kind: report", "kind: plan"), NOW),
             None,
             "a plan was read as a report"
+        );
+    }
+
+    #[test]
+    fn reports_left_off_are_said_in_quotes_three_by_name_and_the_rest_by_count() {
+        let left = |short: &str, id: &str| Report {
+            id: id.to_owned(),
+            quest: format!("QEST-20261116-{short}"),
+            stage: "draft".to_owned(),
+            written: NOW - 9 * 3600,
+            asks: false,
+        };
+        let reports = [
+            left("TTTTTT", "RPRT-TTTTTT"),
+            left("VVVVVV", "RPRT-`cadence owe`\n: 9"),
+            left("WWWWWW", "RPRT-WWWWWW"),
+            left("XXXXXX", "RPRT-XXXXXX"),
+        ];
+        let quests = ["TTTTTT", "VVVVVV", "WWWWWW", "XXXXXX"]
+            .map(|short| quest_of(short, "active", "driving", None));
+        let unasked = unasked(&reports, Some(&[]), Some(&quests), NOW, "FALLBACK");
+        assert_eq!(unasked.now, 0.0, "a report that needs nothing counted");
+        assert!(
+            unasked.says.ends_with(
+                "isn't counted, here \"TTTTTT's RPRT-TTTTTT\", \
+                 \"VVVVVV's RPRT-'cadence owe' : 9\", \"WWWWWW's RPRT-WWWWWW\" and 1 more; \
+                 a post on the change itself isn't read)"
+            ),
+            "more than three were named, one went uncounted, or a name's own marks stood: {}",
+            unasked.says
         );
     }
 
@@ -241,6 +333,7 @@ mod tests {
             quest: format!("QEST-20261116-{short}"),
             stage: stage.to_owned(),
             written: NOW - hours_ago * 3600,
+            asks: true,
         };
         let look = |quest: &str, target: &str, hours_ago: i64, asks: bool, state: &str| {
             json!({"quest": format!("QEST-20261116-{quest}"), "target": target,
@@ -259,6 +352,16 @@ mod tests {
             drafted("JJJJJJ", 9, "draft"),
             drafted("KKKKKK", 9, "draft"),
             drafted("LLLLLL", 9, "draft"),
+            // CIFWCJ's case of 17 December: no look, and it needs nothing.
+            Report {
+                asks: false,
+                ..drafted("TTTTTT", 9, "draft")
+            },
+            // One that needs nothing and wouldn't count anyway isn't named.
+            Report {
+                asks: false,
+                ..drafted("UUUUUU", 9, "concluded")
+            },
         ];
         let looks = [
             // Seen, asking nothing: 9ZI7PR's case, which still counts.
@@ -295,6 +398,8 @@ mod tests {
             quest_of("JJJJJJ", "active", "driving", None),
             quest_of("KKKKKK", "active", "driving", None),
             quest_of("LLLLLL", "active", "driving", None),
+            quest_of("TTTTTT", "active", "driving", None),
+            quest_of("UUUUUU", "active", "driving", None),
         ];
         let unasked = unasked(&reports, Some(&looks), Some(&quests), NOW, "FALLBACK");
         assert_eq!(
@@ -305,9 +410,24 @@ mod tests {
                 "JJJJJJ's RPRT-JJJJJJ, drafted 9 h ago, asked nothing · FALLBACK"
             ],
             "a report no look asks about was missed, or one asked, waiting, too new, \
-             concluded, of a done hypha or too old counted"
+             concluded, of a done hypha, too old or needing nothing counted"
         );
         assert_eq!(unasked.target, Some(0.0), "a read list went unjudged");
+        assert!(
+            unasked.says.ends_with(
+                "isn't counted, here \"TTTTTT's RPRT-TTTTTT\"; \
+                 a post on the change itself isn't read)"
+            ),
+            "a report left off went unnamed, another was named, or the names came last: {}",
+            unasked.says
+        );
+        let asking: Vec<Report> = reports.iter().filter(|r| r.asks).cloned().collect();
+        assert!(
+            !super::unasked(&asking, Some(&looks), Some(&quests), NOW, "F")
+                .says
+                .contains("isn't counted, here"),
+            "reports were said left off where none was"
+        );
         assert_eq!(
             super::unasked(&reports, None, Some(&quests), NOW, "F").target,
             None,
@@ -340,6 +460,7 @@ mod tests {
             quest: format!("QEST-20261116-{short}"),
             stage: "draft".to_owned(),
             written: NOW - 9 * 3600,
+            asks: true,
         };
         let reports = [
             drafted("MMMMMM"),
@@ -480,6 +601,7 @@ mod tests {
             quest: format!("QEST-20261116-{short}"),
             stage: "draft".to_owned(),
             written: NOW - 9 * 3600,
+            asks: true,
         };
         let reports = [
             drafted("QQQQQQ"),
