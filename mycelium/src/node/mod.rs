@@ -6698,9 +6698,6 @@ struct Shared<S> {
     /// The quests' scratch folders, where each machine's sessions hand
     /// over as they leave or refuse, or none where it shares no quests.
     scratch: Option<PathBuf>,
-    /// This machine's hostname, read once at start, which names its
-    /// sessions' handover folder as the harness names it.
-    hostname: Arc<str>,
     /// The refusals in that handover that couldn't be read, each said on
     /// the node's stderr once.
     unreadable: Arc<through::Unreadable>,
@@ -9971,7 +9968,6 @@ impl<S: Store> Shared<S> {
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
             scratch: sharing.as_ref().map(|places| places.scratch.clone()),
-            hostname: rustix::system::uname().nodename().to_string_lossy().into(),
             unreadable: Arc::default(),
             begun_again: Arc::default(),
             kept_sessions: Arc::default(),
@@ -11493,7 +11489,7 @@ impl<S: Store> Shared<S> {
             let Some(scratch) = &self.scratch else {
                 break;
             };
-            let handover = through::handover(scratch, quest, &self.hostname);
+            let handover = through::handover(scratch, quest, &self.machine);
             if let Some(at) = through::left_at(&handover, session) {
                 said.extend(since.sign(at, LEFT_WITHIN, None));
             } else {
