@@ -544,7 +544,7 @@ fn a_sign_in_of_another_workspace_than_the_machine_names_reads_nothing_for_cells
     };
     let sensing = Sensing::odd("named", &named, WANTS, odd);
     until("the workspace the machine names was never read", || {
-        sensing.found().len() == 3
+        sensing.found() == handed()
     });
 }
 

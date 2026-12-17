@@ -1,0 +1,7 @@
+{
+	"name": "AWAY_MS",
+	"where": "extensions/mesh-workflow/tools/sense-cut.ts",
+	"number": 1,
+	"unit": "min",
+	"why": "How long a wait for word leaves a node that stopped answering before it reads the tray again. A node that restarts is back within seconds, so a minute spares a read of a node still starting, and a wait made by reading keeps the same pause after a read that failed."
+}

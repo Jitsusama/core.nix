@@ -2,17 +2,24 @@
 # The check that a made machine keeps what its metadata says, once, as
 # the node reads it (node-said.sh, checks.nix). Given node-said as
 # node-said.nix builds it, over a stand-in metadata server
-# (metadata-stands-in.sh) and a declaration of no agents, the locale the
-# machine gives its units, and node-said built over a system that
-# declares otherwise, it keeps what that server says, as root does at
-# boot, over metadata of each kind and over folders kept before; all of
-# it in that locale, whose [a-z] takes in more than a to z.
+# (metadata-stands-in.sh), a stand-in for the drop to worker that
+# answers for the machine's pi-carry (setpriv-stands-in.sh) and a
+# declaration of no agents, the locale the machine gives its units,
+# node-said built over a system that declares otherwise, and node-said
+# built giving the pi-carry three seconds, it keeps what that server
+# says, as root does at boot, over metadata of each kind and over
+# folders kept before, and beside it the one line the pi-carry says its
+# arrival takes; all of it in that locale, whose [a-z] takes in more
+# than a to z.
 set -euo pipefail
 
 keeps=${1:?node-said}
 # node-said as it is built over a system that declares otherwise, as a
 # machine switched in place to a newer system runs it.
 following=${3:?node-said over a system that declares otherwise}
+# node-said as it is built giving the machine's pi-carry three seconds
+# to say what its arrival takes.
+hurried=${4:?node-said giving the pi-carry three seconds}
 # As LANG, which is how the machine gives it its units, from its
 # locale.conf, so what node-said runs is in it too unless it says
 # otherwise, as it does for itself alone.
@@ -39,7 +46,20 @@ accented=ö
 # REALM, else work, as the realm, END, else a plain one, as the end,
 # CARRIES, else none, as what it carries, and STARTS, where given, as
 # whether it starts carried sessions, keeping into the folder NAME; what
-# it says in says and how it ended in ended.
+# it says in says and how it ended in ended. The room's pi-carry, asked
+# what its arrival takes, prints takesSaid's bytes where given, else
+# carrySays and a line's end, ends as takesEnds says where given, with
+# takesStays given never answers, with takesDeaf given never answers
+# and stays through a TERM, and with takesLingers given leaves a
+# process holding its output, and with takesMeanwhile given lays a
+# file in what's kept while it is asked, as a room's bar does; with
+# only given, node-said is asked by that word. Its lock is lockAt where
+# given, else a file of this test's. A run is given a minute and a half,
+# far past every limit of
+# its own, and what it says is kept in a file, so one whose limits
+# broke fails here, whatever it left running, rather than holding the
+# build.
+carrySays='{"takes":1,"roomTrees":false,"standsIn":true}'
 asked() {
   local answers=${work}/metadata-$1
   rm -rf -- "${answers}"
@@ -51,11 +71,20 @@ asked() {
   [[ $2 == - ]] || printf '%s' "$2" >"${answers}/attributes/mycelium-from"
   printf '%s' "${5-none}" >"${answers}/attributes/mycelium-carries"
   [[ -z ${roomKept+said} ]] || printf '%s' "${roomKept}" >"${answers}/attributes/room-kept"
+  printf '%s' "${takesSaid-${carrySays}$'\n'}" >"${answers}/pi-carry-takes"
+  [[ -z ${takesEnds+said} ]] || printf '%s' "${takesEnds}" >"${answers}/pi-carry-ends"
+  [[ -z ${takesStays+said} ]] || : >"${answers}/pi-carry-stays"
+  [[ -z ${takesDeaf+said} ]] || : >"${answers}/pi-carry-deaf"
+  [[ -z ${takesMeanwhile+said} ]] || : >"${answers}/pi-carry-meanwhile"
+  [[ -z ${takesLingers+said} ]] || : >"${answers}/pi-carry-lingers"
   : >"${work}/restarted"
   set +e
-  says=$(answers=${answers} said=${work}/$1 restarted=${work}/restarted "${keeps}" 2>&1)
+  answers=${answers} said=${work}/$1 said_lock=${lockAt-${work}/node-said.lock} \
+    restarted=${work}/restarted \
+    timeout -k 5 90 "${keeps}" ${only:+"${only}"} >"${work}/says" 2>&1
   ended=$?
   set -e
+  says=$(<"${work}/says")
 }
 # again TIMES WHEN: the run before started the node again TIMES times,
 # by the lines its stand-in wrote.
@@ -99,9 +128,10 @@ asked carried home work 2026-11-23T04:00:00Z takes
 ((ended == 0)) || fail "node-said refused a machine that takes carries: ${says}"
 took=$(jq '.takes_carries' "${work}/carried/declared.json")
 [[ ${took} == true ]] || fail "node-said didn't declare carries for the person's machine"
-# Beside the declaration it keeps what the image's pi-carry's arrival
-# takes, as the one line mycelium reads strictly: a plain file of
-# root's, read alone, holding that line and its end and nothing else.
+# Beside the declaration it keeps what the room's pi-carry says its
+# arrival takes, asked of it and written nowhere here, as the one line
+# mycelium reads strictly: a plain file of root's, read alone, holding
+# that line and its end and nothing else.
 for folder in told carried; do
   [[ -f ${work}/${folder}/takes && ! -L ${work}/${folder}/takes ]] ||
     fail "node-said kept no plain takes beside the declaration"
@@ -109,9 +139,94 @@ for folder in told carried; do
   [[ ${mode} == 444 ]] ||
     fail "node-said kept takes other than for reading alone: ${mode}"
   bytes=$(od -An -c "${work}/${folder}/takes")
-  [[ ${bytes//[$' \n']/} == '{"takes":1,"roomTrees":true}\n' ]] ||
-    fail "node-said kept takes other than its one line: ${bytes}"
+  [[ ${bytes//[$' \n']/} == "${carrySays}"'\n' ]] ||
+    fail "node-said kept takes other than the one line the room's pi-carry said: ${bytes}"
 done
+# The pi-carry is asked once a run, as worker, the account a room's
+# sessions run as, in its groups and never to gain a right again, with
+# nothing of root's environment, by exactly these words: the room's own
+# pi-carry, by its store path, and `takes` alone.
+drop=(--reuid=worker --regid=worker --init-groups --no-new-privs -- env -i
+  HOME=/home/worker USER=worker LOGNAME=worker PATH=/run/current-system/sw/bin)
+dropMeant=$(printf '%q ' "${drop[@]}")
+mapfile -t drops <"${work}/metadata-carried.dropped"
+[[ ${#drops[@]} == 1 && ${drops[0]} == "${dropMeant}"/nix/store/*-pi-carry/bin/pi-carry' takes ' ]] ||
+  fail "node-said asked the room's pi-carry other than once, as worker, what it takes: $(printf '%s\n' "${drops[@]}")"
+# node-said holds its lock while it asks, a file open to no account
+# but its own, so none but root takes it on a machine, and hands it
+# to nothing worker runs: a process of worker's that held it, or kept
+# it open, would hold every later run at its start.
+[[ $(<"${work}/metadata-carried.lock") == held ]] ||
+  fail "node-said asked the room's pi-carry holding no lock: $(<"${work}/metadata-carried.lock")"
+mode=$(stat -c %a "${work}/node-said.lock")
+[[ ${mode} == 600 ]] ||
+  fail "node-said made its lock open to more than its own account: ${mode}"
+[[ -s ${work}/metadata-carried.handed ]] ||
+  fail "the stand-in for the drop to worker kept no list of what it was handed open"
+! grep -qxF -- "${work}/node-said.lock" "${work}/metadata-carried.handed" ||
+  fail "node-said handed the pi-carry it asks as worker its lock"
+# A lock that can't be opened ends the run, nothing asked or kept.
+lockAt=${work}/no-folder/node-said.lock asked unlocked home
+((ended == 1)) && [[ ! -e ${work}/unlocked && ! -e ${work}/metadata-unlocked.dropped ]] ||
+  fail "node-said went on with a lock it couldn't open (${ended}): ${says}"
+[[ ${says} == "node-said: its lock, ${work}/no-folder/node-said.lock, could not be opened, so nothing is changed" ]] ||
+  fail "node-said didn't say its lock couldn't be opened: ${says}"
+# What that pi-carry prints is taken only as exactly one line and its
+# end, of 400 bytes at most, printable ASCII alone, that is one JSON
+# object, since a session of worker's can reach a process of worker's.
+# One that fails, never answers or prints anything else keeps the line
+# said before any pi-carry was asked, and the run says why.
+unasked='{"takes":1,"roomTrees":true}'
+# untaken WHAT WHY [BYTES]: a first boot over a pi-carry printing BYTES,
+# or one WHAT says of the words before the call, keeps that line,
+# saying WHY.
+untaken() {
+  rm -rf -- "${work}/untaken"
+  if (($# > 2)); then
+    takesSaid=$3 asked untaken home
+  else
+    asked untaken home
+  fi
+  ((ended == 0)) || fail "node-said refused a machine whose pi-carry $1: ${says}"
+  [[ $(<"${work}/untaken/takes") == "${unasked}" ]] ||
+    fail "node-said kept, of a pi-carry that $1, other than the line said before one was asked: $(<"${work}/untaken/takes")"
+  [[ ${says} == *"node-said: pi-carry takes $2, so what it takes is kept as the line said before it was asked, ${unasked}"* ]] ||
+    fail "node-said didn't say why it took no line of a pi-carry that $1: ${says}"
+}
+unlined='printed other than one line and its end'
+untaken 'printed nothing' "${unlined}" ''
+untaken 'printed a line with no end' "${unlined}" "${carrySays}"
+untaken 'printed two lines' "${unlined}" "${carrySays}"$'\n'"${carrySays}"$'\n'
+untaken 'printed a line and a blank one' "${unlined}" "${carrySays}"$'\n\n'
+filling=$(printf 'k%.0s' {1..393})
+untaken 'printed a line of 401 bytes' 'printed a line past 400 bytes' "{\"k\":\"${filling}\"}"$'\n'
+unplain='printed other than printable ASCII between braces'
+untaken 'printed an accented letter' "${unplain}" '{"k":"ö"}'$'\n'
+untaken 'ended its line as Windows ends one' "${unplain}" "${carrySays}"$'\r\n'
+untaken 'printed a list' "${unplain}" '[1]'$'\n'
+unread='printed no one JSON object'
+untaken 'printed braces around no JSON' "${unread}" '{nope}'$'\n'
+untaken 'printed two objects on its line' "${unread}" '{} {}'$'\n'
+takesEnds=3 untaken 'said its line and failed' 'ended 3'
+keeps=${hurried} takesStays=yes untaken 'never answered' 'ended 124'
+# One that stays through the TERM its time's end sends is killed five
+# seconds on, so it holds the run, and the lock, no longer.
+keeps=${hurried} takesDeaf=yes untaken 'never answered and heard no TERM' 'ended 137'
+# A pi-carry that said its line and ended well, leaving a process that
+# holds its output open, holds the run no longer than its own time and
+# a few seconds, and its line is taken; and none of what a pi-carry
+# says on stderr is said on.
+rm -rf -- "${work}/untaken"
+keeps=${hurried} takesLingers=yes asked untaken home
+((ended == 0)) && [[ $(<"${work}/untaken/takes") == "${carrySays}" ]] ||
+  fail "node-said took no line of a pi-carry that left a process holding its output (${ended}): ${says}"
+[[ ${says} != *'a word of its own on stderr'* ]] ||
+  fail "node-said said on what the room's pi-carry said on stderr: ${says}"
+# A line of 400 bytes is taken as it was printed.
+rm -rf -- "${work}/untaken"
+takesSaid="{\"k\":\"${filling:1}\"}"$'\n' asked untaken home
+((ended == 0)) && [[ $(<"${work}/untaken/takes") == "{\"k\":\"${filling:1}\"}" ]] ||
+  fail "node-said took no line of 400 bytes of the room's pi-carry (${ended}): ${says}"
 # A machine made without mycelium-starts-carried, as every one was,
 # starts no carried session at any level, and keeps no list of names.
 # The word is counted by its path, so one written false or null under
@@ -179,7 +294,7 @@ declaredEnd=$(jq -r .leaves_at "${work}/later/declared.json")
 [[ $(<"${work}/later/from") == home && $(<"${work}/later/realm") == work ]] ||
   fail "node-said over an end put off kept the metadata's maker or realm"
 mode=$(stat -c %a "${work}/later/takes")
-[[ $(<"${work}/later/takes") == '{"takes":1,"roomTrees":true}' && ${mode} == 444 ]] ||
+[[ $(<"${work}/later/takes") == "${carrySays}" && ${mode} == 444 ]] ||
   fail "node-said over an end put off lost what the arrival takes"
 for sooner in 2026-11-23T05:00:00Z 2026-11-31T04:00:00Z '9999-12-31T00:00:00Z --x'; do
   asked later home work "${sooner}"
@@ -241,8 +356,7 @@ older='{"agents":[],"fence":{"strict":{},"fence":{},"none":{}},"leaves_at":"2026
 [[ ${laidBack} == "${older}" ]] ||
   fail "node-said back on the older system kept other than its declaration: ${laidBack}"
 # A folder a boot kept before node-said wrote takes holds none: a later
-# run lays it once, saying so and starting no node for it alone, and a
-# line the machine keeps already stands.
+# run lays it once, saying so and starting no node for it alone.
 rm -f "${work}/follows/takes"
 asked follows home
 ((ended == 0)) || fail "node-said over a folder kept with no takes refused: ${says}"
@@ -262,18 +376,84 @@ for lacks in leaves-at carries; do
     fail "node-said over a folder kept with no ${lacks} didn't say it stays as kept: ${says}"
 done
 takesMode=$(stat -c %a "${work}/follows/takes")
-[[ $(<"${work}/follows/takes") == '{"takes":1,"roomTrees":true}' && ${takesMode} == 444 ]] ||
-  fail "node-said laid takes other than its one line, for reading alone (${takesMode})"
+[[ $(<"${work}/follows/takes") == "${carrySays}" && ${takesMode} == 444 ]] ||
+  fail "node-said laid takes other than the pi-carry's one line, for reading alone (${takesMode})"
 laidWithTakes=$(jq -c . "${work}/follows/declared.json")
 [[ ${laidWithTakes} == "${older}" ]] ||
   fail "node-said laying takes moved the declaration: ${laidWithTakes}"
-rm -f "${work}/follows/takes"
-printf '%s\n' '{"takes":2}' >"${work}/follows/takes"
-asked follows home
-((ended == 0)) && [[ $(<"${work}/follows/takes") == '{"takes":2}' && ${says} != *'takes laid'* ]] ||
-  fail "node-said laid takes over the line the machine keeps (${ended}): ${says}"
-rm -f "${work}/follows/takes"
-asked follows home
+# What's kept follows the machine's pi-carry too: a later run over a
+# line it no longer says, as when the machine was laid a harness that
+# says more, lays the line it says now, saying so, moving no
+# declaration and starting no node; over the line it still says it lays
+# nothing; and one that fails then lays the line said before any was
+# asked. What was laid in the kept folder while the pi-carry was asked,
+# as a machine's maker lays its carried starts under no lock of
+# node-said's, is kept: the folder is copied only once the pi-carry has
+# answered.
+more='{"takes":1,"roomTrees":true,"more":true}'
+takesMeanwhile=yes takesSaid=${more}$'\n' asked follows home
+((ended == 0)) || fail "node-said over a pi-carry that says more refused: ${says}"
+[[ -e ${work}/follows/meanwhile ]] ||
+  fail "node-said laid its line over what was laid in the kept folder while it asked the pi-carry"
+rm -f -- "${work}/follows/meanwhile"
+[[ ${says} == *"follows/takes laid again, now saying ${more}"* && ${says} != *'follows the system'* && ${says} != *'started again'* ]] ||
+  fail "node-said over a pi-carry that says more didn't say it laid takes alone: ${says}"
+takesMode=$(stat -c %a "${work}/follows/takes")
+[[ $(<"${work}/follows/takes") == "${more}" && ${takesMode} == 444 ]] ||
+  fail "node-said kept the line before over a pi-carry that says more, or one open to write (${takesMode}): $(<"${work}/follows/takes")"
+laidWithTakes=$(jq -c . "${work}/follows/declared.json")
+[[ ${laidWithTakes} == "${older}" ]] ||
+  fail "node-said laying takes again moved the declaration: ${laidWithTakes}"
+takesSaid=${more}$'\n' asked follows home
+((ended == 0)) && [[ ${says} != *'takes laid'* ]] ||
+  fail "node-said laid again the line the machine's pi-carry still says (${ended}): ${says}"
+takesEnds=70 asked follows home
+((ended == 0)) && [[ $(<"${work}/follows/takes") == "${unasked}" ]] ||
+  fail "node-said over a pi-carry that failed kept other than the line said before one was asked (${ended}): ${says}"
+[[ ${says} == *'node-said: pi-carry takes ended 70, so'* && ${says} == *"follows/takes laid again, now saying ${unasked}"* ]] ||
+  fail "node-said over a pi-carry that failed didn't say why it laid the line said before: ${says}"
+# Asked for the line alone, by the word `takes`, it lays the line the
+# pi-carry says now over what's kept and does nothing else: it asks the
+# metadata nothing, lays no declaration though its system declares
+# otherwise, and starts no node. Over the line it still says it lays
+# nothing; before anything is kept it keeps nothing and says so; and
+# any other word is refused, with nothing asked or kept.
+mapfile -t asks <"${work}/metadata-follows.asked"
+asksBefore=${#asks[@]}
+keeps=${following} only=takes asked follows else shop 2026-11-24T04:00:00Z none
+((ended == 0)) || fail "node-said asked for the line alone refused: ${says}"
+[[ $(<"${work}/follows/takes") == "${carrySays}" && ${says} == *"follows/takes laid again, now saying ${carrySays}"* ]] ||
+  fail "node-said asked for the line alone didn't lay what the machine's pi-carry says now: ${says}"
+takesMode=$(stat -c %a "${work}/follows/takes")
+[[ ${takesMode} == 444 ]] || fail "node-said asked for the line alone laid it open to write: ${takesMode}"
+mapfile -t asks <"${work}/metadata-follows.asked"
+((${#asks[@]} == asksBefore)) ||
+  fail "node-said asked for the line alone asked the metadata: ${asks[*]:asksBefore}"
+laidWithTakes=$(jq -c . "${work}/follows/declared.json")
+[[ ${laidWithTakes} == "${older}" && ${says} != *'follows the system'* && ${says} != *'started again'* ]] ||
+  fail "node-said asked for the line alone laid a declaration or started the node: ${says}"
+[[ $(<"${work}/follows/leaves-at") == 2026-11-23T04:00:00Z && $(<"${work}/follows/from") == home ]] ||
+  fail "node-said asked for the line alone took an end or a maker of the metadata"
+only=takes asked follows home
+((ended == 0)) && [[ -z ${says} ]] ||
+  fail "node-said asked for the line the machine's pi-carry still says laid or said something (${ended}): ${says}"
+only=takes asked unkeptyet home
+((ended == 0)) && [[ ! -e ${work}/unkeptyet && ! -e ${work}/metadata-unkeptyet.asked ]] ||
+  fail "node-said asked for the line alone before anything was kept kept or asked something (${ended}): ${says}"
+[[ ${says} == *'unkeptyet is not kept yet, so what a carry takes there is laid when it is'* ]] ||
+  fail "node-said asked for the line alone before anything was kept didn't say so: ${says}"
+for word in declared '' 'takes twice'; do
+  read -ra words <<<"${word}"
+  [[ -n ${word} ]] || words=('')
+  set +e
+  says=$(answers=${work}/metadata-worded said=${work}/worded "${keeps}" "${words[@]}" 2>&1)
+  ended=$?
+  set -e
+  ((ended == 64)) && [[ ${says} == *'node-said: asked with no word, or with takes alone'* ]] ||
+    fail "node-said asked by the words '${word}' didn't refuse them as asked wrongly (${ended}): ${says}"
+  [[ ! -e ${work}/worded && ! -e ${work}/metadata-worded.asked && ! -e ${work}/metadata-worded.dropped ]] ||
+    fail "node-said asked by the words '${word}' kept or asked something"
+done
 leftBeside=$(compgen -G "${work}/follows.later-*" || true)
 [[ -z ${leftBeside} ]] || fail "node-said left a declaration it laid beside it: ${leftBeside}"
 left=$(compgen -G "${work}/later.later-*" || true)

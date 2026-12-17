@@ -358,6 +358,22 @@ export interface Size {
 /** A document, by its name's end. */
 const DOCUMENT = /\.(md|mdx|txt|rst|adoc)$/i;
 
+/**
+ * Whether `diff` changes documents alone: at least one file, and each
+ * a document on both its sides, so a program file renamed to a
+ * document, or one deleted beside them, is not prose alone.
+ */
+export function documentsAlone(diff: DiffModel): boolean {
+	return (
+		diff.files.length > 0 &&
+		diff.files.every((file) =>
+			[file.oldPath, file.newPath].every(
+				(path) => path === undefined || DOCUMENT.test(path.replace(/\t$/, "")),
+			),
+		)
+	);
+}
+
 /** A test, by a folder it lies in or by how its name opens or ends. */
 const TEST =
 	/(^|\/)(tests?|__tests__|spec)\/|(\.(test|spec)|_test|_spec)\.[^/.]+$|(^|\/)test_[^/]+\.py$/i;

@@ -24,11 +24,13 @@ pub(super) fn carries(machine: &str, copies: bool) -> Request {
         unbegun: true,
         weighs: true,
         stands: true,
+        uses: true,
         stops: true,
         starts_of: true,
         entries: true,
         feeds: true,
         entries_as: true,
         chemosense: true,
+        regrows: true,
     }
 }

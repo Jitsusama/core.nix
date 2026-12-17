@@ -164,12 +164,7 @@ import { findJobHost } from "../../lib/jobs/host.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { type Asked, answersAsks, type Refused } from "./asked-again.ts";
 import { LOADED } from "./code-said.ts";
-import {
-	type Follower,
-	isSubagent,
-	RESTARTING_ENTRY,
-	WAITING_ENTRY,
-} from "./follow.ts";
+import { type Follower, isSubagent, WAITING_ENTRY } from "./follow.ts";
 import { HELD_MS } from "./held.ts";
 import {
 	askedMends,
@@ -181,6 +176,7 @@ import {
 	telling,
 	toldBefore,
 } from "./kept-said.ts";
+import { RESTARTING_ENTRY } from "./start-over.ts";
 
 /** How often the seat reads its node's harness link. */
 const LOOK_EVERY_MS = 30_000;

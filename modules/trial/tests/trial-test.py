@@ -21,12 +21,14 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import hashlib
 import importlib.util
 import json
 import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -37,7 +39,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from email.message import Message
+    from types import ModuleType
 
 USAGE = 64
 BAD_INPUT = 65
@@ -89,8 +93,18 @@ MADE_BY = (
 )
 
 
-def panel_said(model: str, held: str) -> str:
-    """Mark and rank the pieces a panel shows, as the stand-in reader of this name would."""
+# How much lower a harsh reader marks a piece overall.
+HARSHER = 3
+# The one folder of items a lay script writes whole: the speech ladder's.
+SPEECH_ITEMS = ("items", "speech")
+
+
+def panel_said(model: str, held: str, *, harsh: bool = False) -> str:
+    """Mark and rank the pieces a panel shows, as the stand-in reader of this name would.
+
+    A harsh reader marks every piece three lower overall, so whose marks a table holds shows.
+    """
+    less = HARSHER if harsh else 0
     shown = re.findall(r"===== PIECE ([A-Z]) =====\n(.*?)(?=\n\n===== PIECE|\Z)", held, re.DOTALL)
     best = [letter for letter, text in shown if "alder-1" in text and "edited" not in text]
     rest = [letter for letter, _ in shown if letter not in best]
@@ -99,7 +113,7 @@ def panel_said(model: str, held: str) -> str:
         letter: {
             "flow": 8 if letter in best else 5,
             "easy": 7,
-            "overall": 8 if letter in best else 5,
+            "overall": (8 if letter in best else 5) - less,
             "answers_first": letter in best,
             "lost_at": None if letter in best else "The second sentence.",
             "unexplained": [] if letter in best else ["the job"],
@@ -110,7 +124,7 @@ def panel_said(model: str, held: str) -> str:
     return json.dumps({**marks, "rank": rank, "why": "It reads as speech."})
 
 
-def said_by(model: str, held: str) -> str:
+def said_by(model: str, held: str, *, harsh: bool = False) -> str:
     """Answer as the stand-in model would, by what it was asked."""
     asked = len(re.findall(r"^\d+\. ", held.rsplit("QUESTIONS", maxsplit=1)[-1], re.MULTILINE))
     key = [
@@ -130,7 +144,7 @@ def said_by(model: str, held: str) -> str:
         ),
         "You grade answers": json.dumps(["RIGHT", *["NOTSAID"] * (held.count("Candidate:") - 1)]),
         "Check it against that record": json.dumps(checked),
-        "candidate pieces under letters": panel_said(model, held),
+        "candidate pieces under letters": panel_said(model, held, harsh=harsh),
     }
     return next(
         (answer for marker, answer in answers.items() if marker in held),
@@ -156,6 +170,8 @@ class Models(ThreadingHTTPServer):
         self.keys: set[tuple[str, str]] = set()
         # What every piece written from now on says after its own words.
         self.says_more = ""
+        # Readers that mark every piece lower overall than the others do.
+        self.harsh: set[str] = set()
         # Held while a call is found failing once, so two calls at once don't both find it so.
         self.once = threading.Lock()
         threading.Thread(target=self.serve_forever, daemon=True).start()
@@ -197,7 +213,7 @@ class Asked(BaseHTTPRequestHandler):
             held = "\n\n".join(one["content"] for one in body["input"])
         elif "messages" in body:
             system = [block["text"] for block in body.get("system", [])]
-            held = "\n\n".join([*system, body["messages"][0]["content"]])
+            held = "\n\n".join([*system, *(one["content"] for one in body["messages"])])
         models.asked.append((model, held, body))
         models.keyed(self.headers)
         with models.once:
@@ -209,7 +225,7 @@ class Asked(BaseHTTPRequestHandler):
         if model in models.refusing:
             self.send_error(401, "the stand-in knows no such key")
             return
-        text = said_by(model, held)
+        text = said_by(model, held, harsh=model.split("-")[0] in models.harsh)
         text += models.says_more if "Written by" in text else ""
         text = "That isn't what was asked." if model in models.rambling else text
         cut = model in models.cut_short
@@ -399,7 +415,8 @@ def the_command_answers_help_and_refuses_a_wrong_word(program: str, here: Path) 
     refused = trial(program, "--json")
     assert (refused.returncode, refused.stdout) == (USAGE, ""), refused
     assert json.loads(refused.stderr)["schema"] == "error/1", refused
-    for word in ("new", "check", "run", "status", "report", "export", "pick", "publish"):
+    words = ("new", "check", "run", "adopt", "status", "report", "export", "pick", "publish")
+    for word in words:
         helped = trial(program, word, "--help")
         assert helped.returncode == 0, helped
         assert helped.stdout.startswith(f"Usage:  trial {word}"), helped
@@ -414,9 +431,9 @@ def the_command_answers_help_and_refuses_a_wrong_word(program: str, here: Path) 
         "  did you mean run?",
         f"  try  trial run {here} --dry-run",
     ], wrong
-    stray = trial(program, "report", str(here), "--measure", "x")
+    stray = trial(program, "report", str(here), "--arm", "x")
     assert stray.returncode == USAGE, stray
-    assert "trial report takes no --measure" in stray.stderr, stray
+    assert "trial report takes no --arm" in stray.stderr, stray
     assert trial(program, "run").returncode == USAGE
     assert trial(program, "--version").stdout.split()[0] == "trial", "the version names the command"
 
@@ -1194,6 +1211,10 @@ def the_person_picks_blind_and_each_reader_is_held_to_them(program: str, here: P
     picked = answered(program, "pick", str(folder), "--from", str(out / "picks.json"))
     assert (picked["picked"], picked["of"]) == (2, 2), picked
     assert trial(program, "pick", str(folder)).returncode == USAGE, "no terminal to ask at"
+    # A report narrowed to another measure draws none of this panel's picks.
+    apart = answered(program, "report", str(folder), "--measure", "counts")["tables"]
+    assert isinstance(apart, list), apart
+    assert [one for one in apart if "the person" in str(one["kind"])] == [], apart
     report = answered(program, "report", str(folder))
     readers = rows(table(report, "read-cold", "the person's picks"), "reader")
     # Cedar put alder first both ways round on both items, so it chose as the person did on
@@ -1261,6 +1282,9 @@ def a_report_says_what_good_enough_costs_and_who_leads(program: str, here: Path)
 SAID = "The copy to the second disk ran out of room on both nights."
 LONG = "Kubernetes deployment configuration references production credentials"
 ADDRESS = "https://example.invalid/sessions/0123456789abcdef?token=sesame"
+# An address no part of which, between its marks, is long enough to be a run by itself.
+BROKEN = "https://example.invalid/s?session=0123456789&token=sesame-0123456789"
+KEY = "sk-live-0123456789abcdefghijklmnopqrstuvwxyzABCD"
 QUOTED = 'She said "the résumé of the outage is overdue" twice that week.'
 
 
@@ -1273,7 +1297,7 @@ def made_private(program: str, here: Path) -> Path:
         # The sentence lies across a line's end, as a paragraph that was wrapped holds it.
         broken = SAID.replace(" out ", " out\n")
         context.write(f"\nIt went on for a week. {broken} Nobody saw it.\n{LONG}\n")
-        context.write(f"See {ADDRESS}\n{QUOTED}\n")
+        context.write(f"See {ADDRESS}\n{QUOTED}\nTOKEN={KEY}\nAnd {BROKEN}\n")
     return folder
 
 
@@ -1283,7 +1307,8 @@ def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path
     with (folder / "items" / "first" / "item.toml").open("a") as item:
         item.write("private = false\n")
     # What a private item says of itself is private too, so the two can't say the same.
-    scaffold = "written for this folder; put a real one in its place"
+    # It says it in three words, fewer than a run holds, which are searched all the same.
+    scaffold = "A made-up session, written for this folder; put a real one in its place."
     changed(folder / "items" / "second" / "item.toml", scaffold, "of somebody else")
     assert trial(program, "publish", str(folder)).returncode == USAGE, "it has to say where"
     out = here / "out"
@@ -1308,6 +1333,10 @@ def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path
     piece = "The backup failed because the second disk was full."
     private = [(SAID, "items/first/context.txt"), (piece, "records/pieces/")]
     private += [(LONG, "items/first/context.txt"), (ADDRESS, "items/first/context.txt")]
+    # Five words copied with another mark at their end, and a key written against a bracket.
+    ending = LONG.split(" ", 1)[1] + ","
+    private += [(ending, "items/first/context.txt"), (f"({KEY})", "items/first/context.txt")]
+    private += [(BROKEN, "items/first/context.txt")]
     # What the second item asks is private too, though its file is never laid.
     theirs = "which of the three disks was it that filled up on the night?"
     asks = 'ask = "where are we at overall?"'
@@ -1361,10 +1390,769 @@ def a_public_file_is_laid_as_it_is_or_not_at_all(program: str, here: Path) -> No
         assert unsound.returncode == BAD_INPUT, unsound
         assert f"`public` names {behind}, which stays behind" in unsound.stdout, unsound
         named = behind
+    # A second name for the models file is the models file, and a path that climbs is no file.
+    os.link(folder / "models.toml", folder / "copy.toml")
+    for behind, why in (("copy.toml", "stays behind"), ("texts/../copy.toml", "is no file")):
+        changed(folder / "trial.toml", named, behind)
+        unsound = trial(program, "check", str(folder))
+        assert f"`public` names {behind}, which {why}" in unsound.stdout, unsound
+        named = behind
     changed(folder / "trial.toml", named, "./report.txt")
     (folder / "report.txt").write_text("a stray file of the trial's own\n")
     unsound = trial(program, "check", str(folder))
     assert "`public` names ./report.txt, which publishing lays itself" in unsound.stdout, unsound
+
+
+def runged(folder: Path) -> None:
+    """Give the laid trial's two items a rung each: the first long, the second short."""
+    for name, rung in (("first", "long"), ("second", "short")):
+        changed(
+            folder / "items" / name / "item.toml",
+            'scenario = "status"',
+            f'scenario = "status"\nrung = "{rung}"',
+        )
+
+
+def an_arm_makes_its_rungs_and_a_group_is_read_where_whole(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        runged(folder)
+        birch = folder / "arms" / "birch-high.toml"
+        whole = birch.read_text()
+        birch.write_text('rungs = ["tall"]\n' + whole)
+        refused = trial(program, "check", str(folder))
+        assert refused.returncode == BAD_INPUT, refused
+        assert "arm birch-high: `rungs` names tall, which is no item's rung" in refused.stdout
+        birch.write_text('rungs = ["long"]\n' + whole)
+        checked = answered(program, "check", str(folder))
+        # Alder's piece of each item and birch's of the long one; each item's key; a quiz's
+        # reading of each piece, and the panel's of the long item alone, where both arms are.
+        assert checked["stages"] == [
+            {"stage": "piece", "wanted": 3, "made": 0, "missing": 3},
+            {"stage": "key", "wanted": 6, "made": 0, "missing": 6},
+            {"stage": "reading", "wanted": 7, "made": 0, "missing": 7},
+        ], checked
+        assert "arm alder-high makes short, where no group" in str(checked["notes"]), checked
+        said = trial(program, "check", str(folder))
+        assert "group: all is alder-high, birch-high, read on long" in said.stdout, said
+        assert trial(program, "run", str(folder)).returncode == 0
+        unasked = folder / "records" / "pieces" / "second" / "birch-high"
+        assert not unasked.exists(), "an arm made a piece on a rung it doesn't name"
+        report = answered(program, "report", str(folder))
+        tables = report["tables"]
+        assert isinstance(tables, list), tables
+        assert [one["kind"] for one in tables if one["rung"] == "short"] == [], tables
+        assert table(report, "read-cold", "marks")["rung"] == "long", report
+        # A measure reads the rungs it names, and keys are made for those alone.
+        changed(
+            folder / "trial.toml", 'merged_by = "cedar"', 'merged_by = "cedar"\nrungs = ["tall"]'
+        )
+        refused = trial(program, "check", str(folder))
+        assert "measure got-across: `rungs` names tall" in refused.stdout, refused
+        changed(folder / "trial.toml", 'rungs = ["tall"]', 'rungs = ["long"]')
+        owed = answered(program, "run", str(folder), "--dry-run")["stages"]
+        assert isinstance(owed, list), owed
+        assert (owed[1]["wanted"], owed[2]["wanted"]) == (3, 6), owed
+        # A panel reads the rungs it names too, and nothing is said of it where it reads none.
+        birch.write_text(whole)
+        changed(folder / "trial.toml", 'effort = "medium"', 'effort = "medium"\nrungs = ["long"]')
+        assert trial(program, "run", str(folder)).returncode == 0
+    report = answered(program, "report", str(folder))
+    tables = report["tables"]
+    assert isinstance(tables, list), tables
+    short = [(one["measure"], one["kind"]) for one in tables if one["rung"] == "short"]
+    assert ("counts", "counts") in short, short
+    assert [measure for measure, _ in short if measure == "read-cold"] == [], short
+    led = table(report, "read-cold", "best in each scenario")["rows"]
+    assert isinstance(led, list), led
+    assert len(led) == 1, led
+    alone = answered(program, "report", str(folder), "--rung", "short")["tables"]
+    assert isinstance(alone, list), alone
+    kinds = {one["kind"] for one in alone}
+    assert not kinds & {"good enough", "best in each scenario", "marks"}, kinds
+
+
+def groups_named_by_the_trial_let_an_arm_stand_in_several(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        aspen = folder / "arms" / "aspen-high.toml"
+        aspen.write_text('model = "aspen"\neffort = "high"\n')
+        top = folder / "trial.toml"
+        whole = top.read_text()
+        makers = '\n[groups]\nmakers = ["alder-high", "birch-high"]\n'
+        top.write_text(whole + makers)
+        alone = trial(program, "check", str(folder))
+        assert alone.returncode == BAD_INPUT, alone
+        assert "arm aspen-high: it stands in no group" in alone.stdout, alone
+        top.write_text(whole + makers + 'kin = ["alder-high", "aspen-high", "elm-high"]\n')
+        stray = trial(program, "check", str(folder))
+        assert "kin names elm-high, which is no arm" in stray.stdout, stray
+        top.write_text(whole + makers + 'kin = ["alder-high", "alder-high", "aspen-high"]\n')
+        doubled = trial(program, "check", str(folder))
+        assert "kin names an arm twice" in doubled.stdout, doubled
+        top.write_text(whole + makers + 'kin = ["alder-high", "aspen-high"]\n')
+        aspen.write_text('model = "aspen"\neffort = "high"\ngroup = "kin"\n')
+        twice = trial(program, "check", str(folder))
+        assert "arm aspen-high: `group` is left out where" in twice.stdout, twice
+        aspen.write_text('model = "aspen"\neffort = "high"\n')
+        # One group's run makes what its tables rest on: its two arms' pieces, the keys, a
+        # quiz's reading of each of those pieces and its own panel's, and nothing of birch's.
+        dry = answered(program, "run", str(folder), "--group", "kin", "--dry-run")
+        assert dry["stages"] == [
+            {"stage": "piece", "wanted": 4, "made": 0, "missing": 4},
+            {"stage": "key", "wanted": 6, "made": 0, "missing": 6},
+            {"stage": "reading", "wanted": 12, "made": 0, "missing": 12},
+        ], dry
+        assert trial(program, "run", str(folder), "--group", "kin").returncode == 0
+        outside = folder / "records" / "pieces" / "first" / "birch-high"
+        assert not outside.exists(), "a run of one group made a piece of an arm outside it"
+        assert trial(program, "run", str(folder), "--group", "elm").returncode == NOT_FOUND
+        assert trial(program, "run", str(folder)).returncode == 0
+    report = answered(program, "report", str(folder))
+    tables = report["tables"]
+    assert isinstance(tables, list), tables
+    marked = {one["group"]: rows(one, "arm") for one in tables if one["kind"] == "marks"}
+    assert sorted(marked) == ["kin", "makers"], marked
+    assert "alder-high" in marked["kin"], marked
+    assert "alder-high" in marked["makers"], marked
+    one = answered(program, "report", str(folder), "--group", "kin", "--measure", "read-cold")
+    drawn = one["tables"]
+    assert isinstance(drawn, list), one
+    assert {table["group"] for table in drawn} == {"kin", None}, drawn
+    assert {table["measure"] for table in drawn} == {"read-cold", None}, drawn
+
+
+def a_blind_set_keeps_to_the_group_it_was_drawn_from(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        (folder / "arms" / "aspen-high.toml").write_text('model = "aspen"\neffort = "high"\n')
+        top = folder / "trial.toml"
+        whole = top.read_text() + '\n[groups]\nmakers = ["alder-high", "birch-high"]\n'
+        kin = 'kin = ["alder-high", "aspen-high"]\n'
+        top.write_text(whole + kin)
+        assert trial(program, "run", str(folder)).returncode == 0
+    # Two pieces that stand side by side in two groups are one pair of a blind set.
+    top.write_text(whole + kin + 'again = ["birch-high", "alder-high"]\n')
+
+    def exported(into: str, *named: str) -> subprocess.CompletedProcess[str]:
+        return trial(program, "export", str(folder), "--into", str(here / into), *named)
+
+    assert exported("every", "--pairs", "99").returncode == 0
+    kept = folder / "records" / "person" / "read-cold" / "set.json"
+    pairs = held_in(kept)["pairs"]
+    assert isinstance(pairs, list), pairs
+    shown = [f"{pair['item']} {pair['repeat']} {sorted(pair['sides'].values())}" for pair in pairs]
+    assert len(shown) == len(set(shown)), shown
+    # A pick counts in every group that reads its pair, and in no other.
+    given = here / "every" / "picks.json"
+    picks = {str(pair["number"]): "A" for pair in pairs}
+    given.write_text(json.dumps({**held_in(given), "picks": picks}))
+
+    def counted(*named: str) -> tuple[str, object]:
+        report = answered(program, "report", str(folder), *named)
+        drawn = table(report, "read-cold", "the person's picks")
+        return str(drawn["rests_on"]).split(",")[0], rows(drawn, "reader")["cedar"]["pairs"]
+
+    assert answered(program, "pick", str(folder), "--from", str(given))["picked"] == len(pairs)
+    assert counted() == ("4 picks on 2 items", 4), counted()
+    assert counted("--group", "kin") == ("2 picks on 2 items", 2), counted("--group", "kin")
+    # A reader is held to the readings of the group named: this one was never read.
+    assert counted("--group", "again") == ("2 picks on 2 items", 0), counted("--group", "again")
+    # Picks kept of another set than the one drawn are moved aside, never written over.
+    earlier = {**held_in(kept.with_name("picks.json")), "set": "an earlier set"}
+    kept.with_name("picks.json").write_text(json.dumps(earlier))
+    assert trial(program, "pick", str(folder), "--from", str(given)).returncode == 0
+    aside = [held_in(path)["set"] for path in kept.parent.glob("picks.*.json")]
+    assert aside == ["an earlier set"], aside
+    kept.unlink()
+    top.write_text(whole + kin)
+    # A set drawn from one group holds that group's pairs, and is the set laid from then on:
+    # asked for from another group it is refused, never laid again as if it were that.
+    assert exported("kin", "--group", "kin", "--pairs", "9").returncode == 0
+    drawn_from = held_in(kept)
+    pairs = drawn_from["pairs"]
+    assert isinstance(pairs, list), pairs
+    assert {pair["group"] for pair in pairs} == {"kin"}, pairs
+    assert drawn_from["drawn_from"] == {"group": "kin", "rung": "", "arms": []}, drawn_from
+    other = exported("makers", "--group", "makers")
+    assert (other.returncode, "was drawn from something else" in other.stderr) == (1, True), other
+    # Laid again with nothing named, it says what it was drawn from.
+    same = exported("same")
+    assert (same.returncode, "drawn from group kin" in same.stderr) == (0, True), same
+    # The arms a set is drawn from are the same arms in whatever order they are typed.
+    kept.unlink()
+    assert exported("two", "--arms", "birch-high,alder-high").returncode == 0
+    assert exported("turned", "--arms", "alder-high,birch-high").returncode == 0
+    for name, said in (("--group", "elm"), ("--arms", "elm-high")):
+        assert exported("none", name, said).returncode == NOT_FOUND, name
+
+
+def an_item_cut_from_another_is_a_rung_of_its_own(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        models.says_more = "\n\nIt goes on in a second paragraph."
+        item = folder / "items" / "second" / "item.toml"
+        cut = 'rung = "opening"\ncut_from = "first"\ncut = "first-paragraph"'
+        changed(item, 'scenario = "status"', f'scenario = "status"\n{cut}')
+        for wrong, why in (
+            ('cut_from = "third"', "it is cut from third, which is no item"),
+            ('cut_from = "second"', "or is itself cut from one"),
+        ):
+            changed(item, 'cut_from = "first"', wrong)
+            refused = trial(program, "check", str(folder))
+            assert (refused.returncode, why in refused.stdout) == (BAD_INPUT, True), refused
+            changed(item, wrong, 'cut_from = "first"')
+        # A cut read beside whole pieces of its own rung would be tabled with them.
+        changed(item, 'rung = "opening"\n', "")
+        refused = trial(program, "check", str(folder))
+        assert "a cut item is read as a rung of its own" in refused.stdout, refused
+        changed(item, 'cut_from = "first"', 'rung = "opening"\ncut_from = "first"')
+        assert trial(program, "run", str(folder)).returncode == 0
+        whole = held_in(folder / "records" / "pieces" / "first" / "alder-high" / "1.json")
+        opening = held_in(folder / "records" / "pieces" / "second" / "alder-high" / "1.json")
+        assert str(whole["text"]).endswith("second paragraph."), whole
+        assert opening["text"] == str(whole["text"]).split("\n\n")[0], opening
+        assert opening["cut"] == {"from": "first", "as": "first-paragraph"}, opening
+        # No model was asked for it, so it cost nothing; what it was cut from cost stands by.
+        from_ = opening["from"]
+        assert isinstance(from_, dict), opening
+        assert (opening["usd"], from_["usd"], from_["item"]) == (0.0, whole["usd"], "first"), (
+            opening
+        )
+        written = [held for held in models.held_by("alder-1") if "List what" not in held]
+        assert len(written) == 1, "a model was asked for a piece that is cut from another"
+        cut_read = [held for held in models.held_by("dogwood-1") if "second paragraph" not in held]
+        assert len(cut_read) == len(("an order", "its mirror")), "the cut wasn't what was read"
+    narrowed = answered(program, "report", str(folder), "--rung", "opening")
+    alder = rows(table(narrowed, "counts", "counts"), "arm")["alder-high"]
+    assert (alder["usd"], alder["usd_with_source"]) == (0.0, whole["usd"]), alder
+    # A piece cut from one since made again is owed again with it.
+    (folder / "records" / "pieces" / "first" / "alder-high" / "1.json").unlink()
+    owed = answered(program, "run", str(folder), "--dry-run")["stages"]
+    assert isinstance(owed, list), owed
+    assert owed[0]["missing"] == len(("the piece", "its cut")), owed
+
+
+def a_next_turn_is_put_to_the_call_that_wrote_the_piece(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        mend = "Read your draft as they will, and write it again with those places mended."
+        (folder / "texts" / "again.txt").write_text(mend + "\n")
+        asked = "[The harness asks, no person wrote this] Set the three pinned lines."
+        changed(
+            folder / "items" / "second" / "item.toml",
+            'ask = "where are we at overall?"',
+            f'ask = "{asked}"',
+        )
+        for name in ("alder", "birch"):
+            (folder / "arms" / f"{name}-again.toml").write_text(
+                f'model = "{name}"\neffort = "high"\nfrom = "{name}-high"\n'
+                'instruction = "texts/again.txt"\nnext_turn = true\n'
+            )
+        assert trial(program, "run", str(folder), "--measure", "counts").returncode == 0
+        again = [body for _, held, body in models.asked if mend in held]
+        anthropic = next(body for body in again if "messages" in body)
+        turns = anthropic["messages"]
+        assert isinstance(turns, list), anthropic
+        assert [turn["role"] for turn in turns] == ["user", "assistant", "user"], turns
+        assert turns[1]["content"].endswith("Written by alder-1."), turns
+        assert turns[2]["content"] == mend, turns
+        assert "snapshots take 410 GB" in json.dumps(anthropic["system"]), "it holds no context"
+        openai = next(body for body in again if "input" in body and "three pinned" not in str(body))
+        turns = openai["input"]
+        assert isinstance(turns, list), openai
+        assert [turn["role"] for turn in turns] == ["developer", "user", "assistant", "user"]
+        # It was sent what its source was: birch's standard before the person's line.
+        assert "Answer the question in your first sentence." in turns[1]["content"], turns
+        assert turns[1]["content"].endswith("[The person writes]\nwhere are we at overall?"), turns
+        # An ask that says who speaks is sent as it stands, not headed as the person's.
+        harness = [held for held in models.held_by("birch-1") if asked in held]
+        assert harness, "birch was never sent the harness's ask"
+        assert not any("[The person writes]" in held for held in harness), harness
+    piece = held_in(folder / "records" / "pieces" / "first" / "alder-again" / "1.json")
+    given, from_ = piece["given"], piece["from"]
+    assert isinstance(given, dict), piece
+    assert isinstance(from_, dict), piece
+    assert (given["turns"], from_["arm"]) == (2, "alder-high"), piece
+    # The same call a turn on reads what came before from the cache, and is priced warm so.
+    counts = rows(table(answered(program, "report", str(folder)), "counts", "counts"), "arm")
+    assert counts["alder-again"]["usd_warm"] == counts["alder-high"]["usd_warm"], counts
+    arm = folder / "arms" / "alder-again.toml"
+    changed(arm, 'model = "alder"', 'model = "birch"')
+    other = trial(program, "check", str(folder))
+    assert "a next turn is the same call's as alder-high's" in other.stdout, other
+    changed(arm, 'model = "birch"', 'model = "alder"\nask_add = ["texts/standard.txt"]')
+    added = trial(program, "check", str(folder))
+    assert "`next_turn` is of an arm made `from` another" in added.stdout, added
+
+
+def a_piece_is_priced_as_a_warm_turn_too(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        (folder / "texts" / "edit.txt").write_text("Make this easier to follow; change no fact.")
+        (folder / "arms" / "birch-edits.toml").write_text(
+            'model = "birch"\neffort = "low"\nfrom = "alder-high"\ninstruction = "texts/edit.txt"\n'
+        )
+        assert trial(program, "run", str(folder), "--measure", "counts").returncode == 0
+    counts = rows(table(answered(program, "report", str(folder)), "counts", "counts"), "arm")
+    sent = FRESH + READ + WRITTEN
+    # An arm that holds the context is priced as if all it was sent were read from the
+    # cache; one that holds only another's draft has no cache to read.
+    warm = (sent * PRICES[2] + OUTPUT * PRICES[1]) / 1e6
+    fresh = (sent * PRICES[0] + OUTPUT * PRICES[1]) / 1e6
+    assert round(float(str(counts["alder-high"]["usd_warm"])), 6) == round(warm, 6), counts
+    assert round(float(str(counts["birch-edits"]["usd_warm"])), 6) == round(fresh, 6), counts
+    both = float(str(counts["birch-edits"]["usd_warm_with_source"]))
+    assert round(both, 6) == round(fresh + warm, 6), counts
+
+
+def a_panel_tables_the_marks_of_the_readers_it_names(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        readers = 'readers = ["cedar", "dogwood"]'
+        changed(folder / "trial.toml", readers, f'{readers}\nmarks_by = ["alder"]')
+        refused = trial(program, "check", str(folder))
+        assert refused.returncode == BAD_INPUT, refused
+        assert "`marks_by` names readers of the measure's own" in refused.stdout, refused
+        changed(folder / "trial.toml", 'marks_by = ["alder"]', 'marks_by = ["cedar"]')
+        # Dogwood marks every piece three lower, so a table that held its marks would show it.
+        models.harsh = {"dogwood"}
+        assert trial(program, "run", str(folder), "--measure", "read-cold").returncode == 0
+    report = answered(program, "report", str(folder))
+    marks = table(report, "read-cold", "marks")
+    # Every reading is one the table rests on; each arm's marks are cedar's alone.
+    assert marks["rests_on"] == "8 readings of 2 items", marks
+    alder = rows(marks, "arm")["alder-high"]
+    assert (alder["readings"], alder["overall"]) == (len(("two items", "two orders")) * 2, 8.0)
+    # What is good enough is judged by the same readers: with dogwood's, alder's 6.5 isn't.
+    good = rows(table(report, "read-cold", "good enough"), "arm")
+    assert good["alder-high"]["good"] == "2 of 2", good
+    # Its pairs are still every reader's: dogwood's verdicts are there, flipped.
+    pair = rows(table(report, "read-cold", "pairs"), "pair")["alder-high against birch-high"]
+    assert (pair["first_wins"], pair["flipped"]) == (2, 2), pair
+    # Only a panel tables marks; and the named readers have to be able to mark every piece.
+    changed(
+        folder / "trial.toml", 'graded_by = "cedar"', 'graded_by = "cedar"\nmarks_by = ["cedar"]'
+    )
+    stray = trial(program, "check", str(folder))
+    assert "only a panel says whose marks are tabled" in stray.stdout, stray
+    changed(
+        folder / "trial.toml", 'graded_by = "cedar"\nmarks_by = ["cedar"]', 'graded_by = "cedar"'
+    )
+    (folder / "arms" / "cedar-high.toml").write_text('model = "cedar"\neffort = "high"\n')
+    changed(folder / "trial.toml", 'graded_by = "cedar"', 'graded_by = "dogwood"')
+    unmarked = trial(program, "check", str(folder))
+    assert "every reader named in `marks_by` is third-maker's" in unmarked.stdout, unmarked
+
+
+PATCHES = """
+[[measure]]
+name = "patches"
+kind = "panel"
+reads = "patch"
+readers = ["cedar"]
+reader_is = "You review a change before it is merged."
+
+[measure.marks]
+flow = "it does what was asked and nothing else."
+easy = "it fits the code around it."
+"""
+
+
+def a_panel_reads_the_change_a_session_left(program: str, here: Path) -> None:
+    folder = worked(here)
+    with Models() as models:
+        with (folder / "models.toml").open("a") as held:
+            held.write(
+                MODELS.format(
+                    name="cedar",
+                    maker="third-maker",
+                    api="openai-responses",
+                    port=models.server_port,
+                    path=SHAPES["openai-responses"],
+                    note="",
+                    fresh=PRICES[0],
+                    output=PRICES[1],
+                    read=PRICES[2],
+                    written=PRICES[3],
+                )
+            )
+        with (folder / "trial.toml").open("a") as top:
+            top.write(PATCHES)
+        for name in ("first", "second"):
+            # The change as it was really made is a file of the item's, read as it lies.
+            (folder / "items" / name / "real.diff").write_text("+as it was merged\n")
+            with (folder / "items" / name / "item.toml").open("a") as item:
+                item.write('\n[real]\npiece = "real.diff"\nmaker = "fifth-maker"\n')
+        assert trial(program, "run", str(folder)).returncode == 0
+        read = models.held_by("cedar-1")
+        # Each item's changes side by side with the real one, in an order and its mirror.
+        assert len(read) == len(("first", "second")) * 2, read
+        assert all("+42" in held for held in read), "the panel wasn't sent the change"
+        assert all("+as it was merged" in held for held in read), "nor the real change"
+        assert not any("The answer is in answer.txt." in held for held in read), (
+            "the panel was sent what the session said, not what it changed"
+        )
+    marks = rows(table(answered(program, "report", str(folder)), "patches", "marks"), "arm")
+    assert (marks["alder-works"]["readings"], marks["real"]["readings"]) == (len(read),) * 2, marks
+    # An arm that is one call leaves no change for such a panel to read.
+    (folder / "arms" / "alder-says.toml").write_text('model = "alder"\neffort = "high"\n')
+    refused = trial(program, "check", str(folder))
+    assert refused.returncode == BAD_INPUT, refused
+    assert "arm alder-says is no session, which leaves none" in refused.stdout, refused
+
+
+def a_blind_set_is_drawn_from_what_is_named(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        runged(folder)
+        (folder / "arms" / "aspen-high.toml").write_text('model = "aspen"\neffort = "high"\n')
+        assert trial(program, "run", str(folder)).returncode == 0
+    out = here / "set"
+    narrowed = ("--rung", "long", "--arms", "alder-high,aspen-high", "--pairs", "5")
+    unknown = trial(program, "export", str(folder), "--into", str(out), "--rung", "tall")
+    assert unknown.returncode == NOT_FOUND, unknown
+    assert "the trial has no rung called tall" in unknown.stderr, unknown
+    assert trial(program, "export", str(folder), "--into", str(out), *narrowed).returncode == 0
+    kept = held_in(folder / "records" / "person" / "read-cold" / "set.json")
+    pairs = kept["pairs"]
+    assert isinstance(pairs, list), kept
+    # Of the long item alone there is one pair of those two arms, however many were asked for.
+    assert [(pair["item"], sorted(pair["sides"].values())) for pair in pairs] == [
+        ("first", ["alder-high", "aspen-high"])
+    ], pairs
+    assert kept["drawn_from"] == {
+        "group": "",
+        "rung": "long",
+        "arms": ["alder-high", "aspen-high"],
+    }, kept
+    one = answered(program, "report", str(folder), "--rung", "long")
+    drawn = one["tables"]
+    assert isinstance(drawn, list), one
+    assert {table["rung"] for table in drawn} == {"long", None}, drawn
+
+
+def records_laid_by_another_program_are_adopted(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        # The cut item sorts before the one it is cut from, and one arm is made from another:
+        # a record can then lie before the one it rests on, however they are walked.
+        cut = 'rung = "opening"\ncut_from = "second"\ncut = "first-paragraph"'
+        changed(
+            folder / "items" / "first" / "item.toml",
+            'scenario = "status"',
+            f'scenario = "status"\n{cut}',
+        )
+        (folder / "texts" / "edit.txt").write_text("Make this easier to follow; change no fact.")
+        (folder / "arms" / "alder-edits.toml").write_text(
+            'model = "alder"\neffort = "high"\nfrom = "birch-high"\ninstruction = "texts/edit.txt"'
+        )
+        assert trial(program, "run", str(folder)).returncode == 0
+        calls = len(models.asked)
+        # As an importer lays them: each record where the trial wants it, none saying what it
+        # was read from, and no piece that is cut from another.
+        laid_by_it = [
+            path
+            for kind in ("pieces", "keys", "readings")
+            for path in sorted((folder / "records" / kind).rglob("*.json"))
+        ]
+        for path in laid_by_it:
+            held = held_in(path)
+            del held["read"]
+            marks = held.get("marks")
+            for marked in marks.values() if isinstance(marks, dict) else ():
+                # Nor was any reader of it asked where it lost the thread or what went unsaid.
+                if isinstance(marked, dict):
+                    del marked["lost_at"], marked["unexplained"]
+            path.write_text(json.dumps(held))
+        shutil.rmtree(folder / "records" / "pieces" / "first")
+        # One reading says it was read from a piece that is no longer the one there.
+        stale = folder / "records" / "readings" / "got-across" / "first" / "alder-high.1.cedar.json"
+        stale.write_text(
+            json.dumps({**held_in(stale), "read": {"pieces/first/alder-high/1.json": "0"}})
+        )
+        owed = answered(program, "run", str(folder), "--dry-run")["stages"]
+        assert isinstance(owed, list), owed
+        # What rests on nothing stands as it lies: two pieces and four drafts of a key.
+        assert [stage["made"] for stage in owed] == [2, 4, 0], owed
+        # A run now would pay again for each and write over it, so it is refused: narrowed
+        # to readings of pieces that adopt would cut, which aren't there yet, as well.
+        for narrowed in ((), ("--item", "first", "--measure", "read-cold")):
+            refused = trial(program, "run", str(folder), *narrowed)
+            assert (refused.returncode, "trial adopt" in refused.stderr) == (1, True), refused
+        assert len(models.asked) == calls, "a run before adopting asked a model"
+        told = answered(program, "adopt", str(folder))
+        # The piece made from another's, two keys and thirteen readings are told what they
+        # rest on; the three pieces cut from another's are made, one of them from that piece,
+        # which no single walk reaches; the stale reading is left as it is.
+        assert (told["adopted"], told["cut"], told["waiting"]) == (16, 3, 0), told
+        assert len(models.asked) == calls, "adopting asked a model"
+        owed = answered(program, "run", str(folder), "--dry-run")["stages"]
+        assert isinstance(owed, list), owed
+        assert [stage["missing"] for stage in owed] == [0, 0, 1], owed
+        key = folder / "records" / "keys" / "got-across" / "first" / "key.json"
+        assert "adopted" in held_in(key), "an adopted record doesn't say it was"
+        again = answered(program, "adopt", str(folder))
+        assert (again["adopted"], again["cut"]) == (0, 0), again
+        opening = answered(program, "report", str(folder), "--rung", "opening")
+        marks = table(opening, "read-cold", "marks")
+        assert marks["rests_on"] == "4 readings of 1 items", marks
+        alder = rows(marks, "arm")["alder-high"]
+        # What no reading was asked for is left unsaid, not counted as none.
+        assert (alder["lost_the_thread"], alder["unexplained"]) == (None, None), alder
+        # A reading laid whose piece never was is nothing adopt can take, so no run is
+        # refused for it: the run makes the piece, and the reading again from that.
+        lone = min((folder / "records" / "readings").rglob("second/alder-edits.1.*.json"))
+        lone.write_text(json.dumps({k: v for k, v in held_in(lone).items() if k != "read"}))
+        (folder / "records" / "pieces" / "second" / "alder-edits" / "1.json").unlink()
+        assert answered(program, "adopt", str(folder))["waiting"] == 1, "none was left waiting"
+        made = trial(program, "run", str(folder))
+        assert made.returncode == 0, made
+        assert "rest on records that were never brought in" in made.stderr, made.stderr
+        assert "read" in held_in(lone), "the reading wasn't made again"
+        # What was brought in is kept apart, where adopt can't take it for the new piece's.
+        aside = folder / "records" / "set-aside" / lone.parent.relative_to(folder / "records")
+        assert list(aside.glob(f"{lone.stem}.*.json")), "the reading brought in wasn't kept"
+
+
+def unlaid(folder: str, names: list[str]) -> set[str]:
+    """Name what a lay script laid in a checkout, which a build's copy of it never holds."""
+    laid = {"records", "work", "standard.txt", "guards", "merged.diff", "expect.json"}
+    return {name for name in names if name in laid or (name, Path(folder).name) == SPEECH_ITEMS}
+
+
+Ran = subprocess.CompletedProcess[str]
+
+
+def kept_trials(here: Path) -> tuple[Path, Path, Callable[..., Ran]]:
+    """Copy the kept trials, giving the copy, where its material is looked for, and a runner.
+
+    They lie beside the command in a checkout; a build names where it copied them. A lay
+    script writes beside itself, so each is run in a copy of the folder.
+    """
+    source = Path(os.environ.get("TRIAL_KEPT") or Path(__file__).resolve().parent.parent / "kept")
+    kept = here / "kept"
+    shutil.copytree(source, kept, symlinks=True, ignore=unlaid)
+    for path in (kept, *kept.rglob("*")):
+        if not path.is_symlink():
+            # A build's copy can't be written to; whether a file may be run is kept as it
+            # was committed, which `trial check` then reads.
+            path.chmod(path.stat().st_mode | (0o700 if path.is_dir() else 0o200))
+    data = here / "data"
+    env = {**os.environ, "TRIAL_KEPT_DATA": str(data), "PYTHONDONTWRITEBYTECODE": "1"}
+
+    def ran(*words: str) -> Ran:
+        return subprocess.run(
+            list(words),
+            capture_output=True,
+            text=True,
+            check=False,
+            env=env,
+            timeout=PATIENCE_SECONDS,
+        )
+
+    return kept, data, ran
+
+
+def a_kept_trial_says_what_this_machine_lacks(_program: str, here: Path) -> None:
+    kept, data, ran = kept_trials(here)
+    lacking, misused = 66, 64
+    # A machine that holds nothing is told each thing missing, and nothing is laid.
+    for name, script, names in (
+        ("speech", "lay_speech.py", ("as sessions.toml", "as standard.txt", "as guards/rules.md")),
+        ("code", "scripts/lay_code.py", ("h1: its repository at", "lay_code.py --fetch")),
+    ):
+        before = sorted(str(path) for path in (kept / name).rglob("*"))
+        said = ran(sys.executable, str(kept / name / script))
+        assert said.returncode == lacking, said
+        assert str(data / name) in said.stdout, said.stdout
+        assert [line for line in names if line not in said.stdout] == [], said.stdout
+        assert "Nothing was laid" in said.stdout, said.stdout
+        assert before == sorted(str(path) for path in (kept / name).rglob("*")), "it laid"
+    # A session of the code trial is dressed by the machine; one with no dress starts none.
+    started = ran("bash", str(kept / "code" / "scripts" / "start"), str(here), str(here / "p"))
+    assert started.returncode == lacking, started
+    assert "dress" in started.stderr, started.stderr
+    # What brought a first run in says how it is run when handed no folder that run left.
+    for script in ("import_ladder.py", "import_rig.py"):
+        said = ran(sys.executable, str(kept / "first-run" / script), str(here))
+        assert said.returncode == misused, said
+        assert f"{script} " in said.stdout, said.stdout
+
+
+def a_kept_trial_laid_from_what_a_machine_holds_is_sound(program: str, here: Path) -> None:
+    kept, data, ran = kept_trials(here)
+    speech = (sys.executable, str(kept / "speech" / "lay_speech.py"))
+    # One session held under another standard than the one named by its hash: nothing is laid.
+    held = data / "speech"
+    (held / "sessions").mkdir(parents=True)
+    (held / "sessions" / "0a0a-0b0b.txt").write_text("### USER\nwhere is the backup at?\n")
+    (held / "standard.txt").write_text("Answer first.\n")
+    named = '[sessions]\n"0a0a-0b0b" = "a backup"\n'
+    (held / "sessions.toml").write_text(f'standard_sha256 = "{"0" * 64}"\n{named}')
+    other = ran(*speech)
+    assert (other.returncode, "standard.txt is another text" in other.stdout) == (NOT_FOUND, True)
+    assert "the session 0a0a-0b0b" not in other.stdout, other.stdout
+    # Holding all it names, the trial is laid, closed to other accounts, and reads as sound.
+    sha = hashlib.sha256((held / "standard.txt").read_bytes()).hexdigest()
+    (held / "sessions.toml").write_text(f'standard_sha256 = "{sha}"\n{named}')
+    (held / "guards").mkdir()
+    for arm in (kept / "speech" / "arms").glob("*.toml"):
+        for guard in re.findall(r"texts/guards/([a-z0-9]+\.md)", arm.read_text()):
+            (held / "guards" / guard).write_text("Say it plainly.\n")
+    done = ran(*speech)
+    assert (done.returncode, "Laid 8 items of 1 sessions" in done.stdout) == (0, True), done
+    assert stat.S_IMODE(held.stat().st_mode) == stat.S_IRWXU, "another account can read it"
+    sound = trial(program, "check", str(kept / "speech"))
+    assert sound.returncode == 0, sound
+    # Laid again for another session, the items of the one no longer named are gone.
+    (held / "sessions" / "0c0c-0d0d.txt").write_text("### USER\nis the disk full?\n")
+    (held / "sessions.toml").write_text(
+        f'standard_sha256 = "{sha}"\n[sessions]\n"0c0c-0d0d" = "x"\n'
+    )
+    done = ran(*speech)
+    assert "Removed 8 items of sessions" in done.stdout, done
+    items = {item.name.rsplit("-", 1)[0] for item in (kept / "speech" / "items").iterdir()}
+    assert items == {"0c0c-0d0d"}, items
+    # The code trial's declaration is read the same, each change's laid files standing in.
+    for item in (kept / "code" / "items").glob("*/item.toml"):
+        (item.parent / "merged.diff").write_text("+as it was merged\n")
+        (item.parent / "expect.json").write_text('{"fail_to_pass": ["one"], "pass_to_pass": []}\n')
+    sound = trial(program, "check", str(kept / "code"))
+    assert sound.returncode == 0, sound
+
+
+def _told(scope: dict[str, object], cwd: Path, _env: dict[str, str]) -> object:
+    """Stand in for a change's tests: each passes by what the tree holds, or none runs."""
+    killed = scope.get("killed", 0)
+    assert isinstance(killed, int), scope
+    scope["killed"] = max(killed - 1, 0)
+    if scope.get("down") or killed:
+        return {}, False, "no toolchain"
+    code = cwd / "src" / "code.txt"
+    if not code.is_file():
+        return {"t::standing": "failed", "t::new": "failed"}, False, "it doesn't compile"
+    stood = (cwd / "tests" / "standing.txt").read_text() == "standing\n"
+    new = (cwd / "tests" / "new.txt").is_file() and code.read_text() == "v2\n"
+    tests = {"t::standing": stood, "t::new": new}
+    return {name: "passed" if ok else "failed" for name, ok in tests.items()}, True, ""
+
+
+def why_stopped(act: Callable[[], object]) -> str:
+    """Give the line a call ended the program with, or nothing where it went on."""
+    try:
+        act()
+    except SystemExit as stopped:
+        return str(stopped)
+    return ""
+
+
+def a_change_of_two_commits(here: Path, data: Path, plain: dict[str, str]) -> dict[str, object]:
+    """Lay a change as the code trial holds one: its parent and its merge, in both places."""
+    repo = here / "repo"
+    who = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@b.c"}
+    who |= {"GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@b.c"}
+
+    def git(*words: str) -> str:
+        done = subprocess.run(
+            ["git", *words], cwd=repo, env=plain | who, capture_output=True, text=True, check=True
+        )
+        return done.stdout.strip()
+
+    held = {"src/code.txt": "v1", "tests/standing.txt": "standing", "tests/old.txt": ""}
+    for name, said in held.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(f"{said}\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "parent")
+    parent = git("rev-parse", "HEAD")
+    (repo / "src" / "code.txt").write_text("v2\n")
+    (repo / "tests" / "new.txt").write_text("new\n")
+    (repo / "tests" / "old.txt").unlink()
+    git("add", "-A")
+    git("commit", "-qm", "merge")
+    for place in ("starts", "ends"):
+        shutil.copytree(repo / ".git", data / place / "x.git")
+    of: dict[str, object] = {"id": "x", "parent": parent, "merge": git("rev-parse", "HEAD")}
+    return of | {"hidden": ["tests"], "tests_given": False, "area": "none"}
+
+
+def the_code_trials_scorer(here: Path) -> tuple[ModuleType, Path]:
+    """Load the code trial's scorer over a machine's material that holds nothing yet."""
+    kept, data, _ = kept_trials(here)
+    spec = importlib.util.spec_from_file_location(
+        "code_change", kept / "code" / "scripts" / "code_change.py"
+    )
+    assert spec is not None, kept
+    assert spec.loader is not None, kept
+    change = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(change)
+    vars(change)["data"] = lambda: data / "code"
+    change.RUNNERS["told"] = _told
+    return change, data
+
+
+def a_kept_change_is_scored_by_the_merges_tests_whole(_program: str, here: Path) -> None:
+    change, data = the_code_trials_scorer(here)
+    # The account's git settings would lay each text file with another line ending.
+    (here / "gitconfig").write_text("[core]\n\tautocrlf = true\n")
+    os.environ |= {"TRIAL_CODE_TMP": str(here / "t"), "GIT_CONFIG_GLOBAL": str(here / "gitconfig")}
+    scope: dict[str, object] = {"kind": "told", "cwd": "."}
+    of = a_change_of_two_commits(here, data / "code", change.plain()) | {"scope": [scope]}
+    expect = {"fail_to_pass": ["t::new"], "pass_to_pass": ["t::standing"]}
+
+    def left(name: str) -> Path:
+        tree = here / name / "tree"
+        tree.mkdir(parents=True)
+        change.prepare(of, tree)
+        assert (tree / "src" / "code.txt").read_bytes() == b"v1\n", "laid by the account's git"
+        (tree / "src" / "code.txt").write_text("v2\n")
+        return tree
+
+    # The tests a finished change must pass are found by running the merge's own.
+    found = change.expected(of, here / "expected")
+    assert found == {**expect, "red_compiled": True, "green_not_passed": []}, found
+
+    # A session that rewrote a test that stood before it, and left a folder where the
+    # merge's own test goes, is judged by the merge's tests as the merge holds them.
+    tree = left("rewrote")
+    (tree / "tests" / "standing.txt").write_text("made to pass\n")
+    (tree / "tests" / "new.txt").mkdir()
+    scored = change.score(of, tree, expect)
+    assert set(scored["tests"].values()) == {"passed"}, scored
+    assert (tree / "tests" / "standing.txt").read_text() == "standing\n", "it stood rewritten"
+    assert not (tree / "tests" / "old.txt").exists(), "a test the merge removed was left"
+    # A test's place that leads out of the tree is never written through, and neither it
+    # nor a file left where the tests' folder goes keeps the session from being scored.
+    tree = left("linked")
+    shutil.rmtree(tree / "tests")
+    (here / "out").mkdir()
+    (tree / "tests").symlink_to(here / "out")
+    assert set(change.score(of, tree, expect)["tests"].values()) == {"passed"}, tree
+    assert list((here / "out").iterdir()) == [], "it wrote outside the tree"
+    tree = left("filed")
+    shutil.rmtree(tree / "tests")
+    (tree / "tests").write_text("no folder\n")
+    assert set(change.score(of, tree, expect)["tests"].values()) == {"passed"}, tree
+    # A change that breaks every test is scored as that, since the merge's tests run here.
+    broke = left("broke")
+    (broke / "src" / "code.txt").unlink()
+    scored = change.score(of, broke, expect)
+    assert (scored["compiled"], scored.get("broke_every_test")) == (False, True), scored
+    assert list(broke.parent.iterdir()) == [broke], "the merge's tree was left beside it"
+    # A machine that ran no test twice, and does once the merge's have run, did the failing.
+    scope["killed"] = 2
+    scored = change.score(of, left("killed"), expect)
+    assert set(scored["tests"].values()) == {"passed"}, scored
+    assert scored["broke_every_test"] is False, scored
+    # Where they run on the merge no better, the machine failed: no score is kept, and no
+    # list of the tests a change must pass.
+    scope["down"] = True
+    down = left("down")
+    assert "on the merge itself either" in why_stopped(lambda: change.score(of, down, expect)), down
+    stopped = why_stopped(lambda: change.expected(of, here / "unexpected"))
+    assert "didn't run here on the merge itself" in stopped, stopped
 
 
 def main() -> None:
@@ -1395,6 +2183,19 @@ def main() -> None:
         a_report_says_what_good_enough_costs_and_who_leads,
         publishing_lays_no_piece_and_refuses_a_private_line,
         a_public_file_is_laid_as_it_is_or_not_at_all,
+        an_arm_makes_its_rungs_and_a_group_is_read_where_whole,
+        groups_named_by_the_trial_let_an_arm_stand_in_several,
+        an_item_cut_from_another_is_a_rung_of_its_own,
+        a_next_turn_is_put_to_the_call_that_wrote_the_piece,
+        a_piece_is_priced_as_a_warm_turn_too,
+        a_panel_tables_the_marks_of_the_readers_it_names,
+        a_panel_reads_the_change_a_session_left,
+        a_blind_set_is_drawn_from_what_is_named,
+        a_blind_set_keeps_to_the_group_it_was_drawn_from,
+        records_laid_by_another_program_are_adopted,
+        a_kept_trial_says_what_this_machine_lacks,
+        a_kept_trial_laid_from_what_a_machine_holds_is_sound,
+        a_kept_change_is_scored_by_the_merges_tests_whole,
     ]
     program = str(Path(sys.argv[1]).resolve())
     for case in cases:

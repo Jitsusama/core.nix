@@ -11,13 +11,11 @@
  * The typecheck is the first guard: tsconfig.json's `paths` maps the
  * root and those entries to `lib/google/apis/googleapis-root.d.ts`, which
  * exports nothing, so a type taken from one fails `pnpm typecheck` on
- * every check. That catches it where this file would not run, since
- * `pnpm check` runs only the tests a changed file reaches. This file
- * checks that the mapping is still there, though an edit to tsconfig.json
- * alone does not run it there either. Dropping the mapping is a
- * deliberate edit, left to review and a full run, since naming tsconfig
- * among the files that rerun everything is a change to vitest.config.ts,
- * which pi hosts run. It also catches what `paths`
+ * every check. This file checks that the mapping is still there. An
+ * edit to tsconfig.json alone reaches it by no import, so `pnpm check`
+ * runs it with the rest of tests/package, as the gates do; naming
+ * tsconfig among the files that rerun everything would be a change to
+ * vitest.config.ts, which pi hosts run. It also catches what `paths`
  * cannot: `/// <reference types>`, `declare module`, and a path into
  * `node_modules` itself.
  *

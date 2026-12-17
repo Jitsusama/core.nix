@@ -6,7 +6,13 @@
  * takes its quest's trees with it, so a tree of the quest no room
  * takes is said too.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,6 +29,13 @@ import {
 } from "../../../../lib/mesh/presence-rooms.ts";
 
 let root: string;
+
+/**
+ * `line` as a presence says it: under the key a node reads first and
+ * under its older one, which is all a node from before the first reads.
+ */
+const under = (line: string) => ({ refusesCarry: line, refusesRooms: line });
+
 const session = "01a1e0aa-0000-7000-8000-000000000301";
 const other = "01a1e0aa-0000-7000-8000-000000000998";
 
@@ -138,6 +151,22 @@ describe("what a peer's presence says of rooms", () => {
 		peer.dispose();
 	});
 
+	// A node reads the newer key first and the older where that says
+	// nothing; one from before the newer reads the older alone.
+	it("says it in the file under the key a node reads first and under its older one", async () => {
+		record("app", treeAt("src", "app"), [session]);
+		const { peer } = await peerHavingRead();
+		const written = JSON.parse(
+			readFileSync(join(root, "presence", `${session}.json`), "utf8"),
+		);
+
+		expect(written.refusesCarry, "the newer key").toBe(
+			"it holds ~/src/app, which no room takes",
+		);
+		expect(written.refusesRooms, "the older key").toBe(written.refusesCarry);
+		peer.dispose();
+	});
+
 	it("names the first such tree by its path and counts the rest, the same at every publish", async () => {
 		record("z-first-read", treeAt("src", "lib"), [session]);
 		record("a-last-read", treeAt("src", "zed"), [session]);
@@ -159,6 +188,18 @@ describe("what a peer's presence says of rooms", () => {
 			Object.keys(presences.of(session) ?? {}),
 			"absent, never null",
 		).not.toContain("refusesRooms");
+		expect(
+			Object.keys(presences.of(session) ?? {}),
+			"under neither key",
+		).not.toContain("refusesCarry");
+		// The reader drops a null, so the file itself is read too.
+		const written = Object.keys(
+			JSON.parse(
+				readFileSync(join(root, "presence", `${session}.json`), "utf8"),
+			),
+		);
+		expect(written, "the file says no older key").not.toContain("refusesRooms");
+		expect(written, "nor the newer").not.toContain("refusesCarry");
 		peer.dispose();
 	});
 
@@ -196,7 +237,7 @@ describe("what a peer's presence says of rooms", () => {
 
 	// A room makes such a tree in the trees its sessions share, so a quest
 	// working in World's trees is one a mover may take.
-	it("is nothing of a World tree of its hypha, which a room makes at that name", async () => {
+	it("is nothing of a Wharf tree of its hypha, which a room makes at that name", async () => {
 		const tree = treeAt("world", "trees", "app");
 		mkdirSync(join(tree, "src", ".git"), { recursive: true });
 		record("theirs", treeAt("world", "trees", "lib"), [other]);
@@ -409,9 +450,9 @@ describe("what a session says of rooms, asked again and again", () => {
 		const soon = says();
 		clock.at += 2_000;
 
-		expect(first, "judged").toEqual({
-			refusesRooms: "it holds ~/src/app, which no room takes",
-		});
+		expect(first, "judged").toEqual(
+			under("it holds ~/src/app, which no room takes"),
+		);
 		expect(soon, "not judged again yet").toEqual(first);
 		expect(says(), "judged again").toEqual({});
 	});
@@ -428,12 +469,10 @@ describe("what a session says of rooms, asked again and again", () => {
 		says();
 		await whenRefreshed(cut);
 
-		expect(first).toEqual({
-			refusesRooms: "it holds ~/src/app, which no room takes",
-		});
-		expect(says()).toEqual({
-			refusesRooms: "it holds ~/src/app and 1 more, which no room takes",
-		});
+		expect(first).toEqual(under("it holds ~/src/app, which no room takes"));
+		expect(says()).toEqual(
+			under("it holds ~/src/app and 1 more, which no room takes"),
+		);
 	});
 
 	/**
@@ -492,7 +531,7 @@ describe("what a session says of rooms, asked again and again", () => {
 		const soon = says();
 		clock.at += 2_000;
 
-		expect(first, "judged").toEqual({ refusesRooms: QUESTS_TREE });
+		expect(first, "judged").toEqual(under(QUESTS_TREE));
 		expect(soon, "not judged again yet").toEqual(first);
 		expect(says(), "judged again").toEqual({});
 	});
@@ -515,7 +554,7 @@ describe("what a session says of rooms, asked again and again", () => {
 		lists.trees = [treeAt("src", "listed")];
 
 		expect(first, "nothing refuses yet").toEqual({});
-		expect(says(), "the tree listed").toEqual({ refusesRooms: QUESTS_TREE });
+		expect(says(), "the tree listed").toEqual(under(QUESTS_TREE));
 	});
 
 	it("judges at once a hypha whose README lists another session", async () => {
@@ -537,7 +576,7 @@ describe("what a session says of rooms, asked again and again", () => {
 		lists.sessions = [other];
 
 		expect(first, "nothing refuses yet").toEqual({});
-		expect(says(), "its holder listed").toEqual({ refusesRooms: QUESTS_TREE });
+		expect(says(), "its holder listed").toEqual(under(QUESTS_TREE));
 	});
 
 	// Its own trees and its README read the same, so nothing tells it of
@@ -566,7 +605,7 @@ describe("what a session says of rooms, asked again and again", () => {
 
 		expect(first, "nothing refuses yet").toEqual({});
 		expect(soon, "not judged again yet").toEqual({});
-		expect(says(), "judged again").toEqual({ refusesRooms: QUESTS_TREE });
+		expect(says(), "judged again").toEqual(under(QUESTS_TREE));
 	});
 
 	// A room keeps its own sessions beside the README, so the folder the
@@ -597,9 +636,7 @@ describe("what a session says of rooms, asked again and again", () => {
 		lists.dir = seated;
 
 		expect(first, "nothing refuses yet").toEqual({});
-		expect(says(), "its room's session counted").toEqual({
-			refusesRooms: QUESTS_TREE,
-		});
+		expect(says(), "its room's session counted").toEqual(under(QUESTS_TREE));
 	});
 });
 
@@ -607,7 +644,7 @@ describe("what a presence read from disk says of rooms", () => {
 	it("is its words on one line", () => {
 		expect(
 			refusesRoomsSaid("it holds ~/src/a\nb, which no room takes"),
-		).toEqual({ refusesRooms: "it holds ~/src/a b, which no room takes" });
+		).toEqual(under("it holds ~/src/a b, which no room takes"));
 	});
 
 	it.each([
@@ -646,6 +683,59 @@ describe("what a presence read from disk says of rooms", () => {
 
 		expect(read).toBe("it holds ~/src/a, which no room takes");
 		expect(presences.of(session)?.refusesRooms).toBeUndefined();
+		peer.dispose();
+	});
+
+	// The newer where it is a line and the older otherwise. A node
+	// keeps a session whose newer key is in a shape that is no line,
+	// reading no older; the older's line is held here, so a park's
+	// rewrite of the file leaves a node a refusal to read.
+	it.each([
+		["the newer key alone", { refusesCarry: "it holds a" }, "it holds a"],
+		["the older key alone", { refusesRooms: "it holds b" }, "it holds b"],
+		[
+			"the newer over the older",
+			{ refusesCarry: "it holds a", refusesRooms: "it holds b" },
+			"it holds a",
+		],
+		[
+			"the older where the newer is null",
+			{ refusesCarry: null, refusesRooms: "it holds b" },
+			"it holds b",
+		],
+		[
+			"the older where the newer is no line",
+			{ refusesCarry: false, refusesRooms: "it holds b" },
+			"it holds b",
+		],
+		[
+			"the older where the newer is blank",
+			{ refusesCarry: " \n", refusesRooms: "it holds b" },
+			"it holds b",
+		],
+		[
+			"nothing where the newer is empty and no older is said",
+			{ refusesCarry: "" },
+			undefined,
+		],
+		[
+			"nothing where neither is a line",
+			{ refusesCarry: 7, refusesRooms: ["it holds b"] },
+			undefined,
+		],
+	])("reads from a peer's file %s", (_, said, read) => {
+		const presences = createPresences(join(root, "presence"));
+		const peer = peerOn(presences);
+		const own = presences.of(session);
+		if (own === undefined) throw new Error("the peer published nothing");
+		writeFileSync(
+			join(root, "presence", `${session}.json`),
+			JSON.stringify({ ...own, ...said }),
+		);
+		const held = presences.of(session);
+
+		expect(held?.refusesCarry, "under the newer key").toBe(read);
+		expect(held?.refusesRooms, "under the older key").toBe(read);
 		peer.dispose();
 	});
 });

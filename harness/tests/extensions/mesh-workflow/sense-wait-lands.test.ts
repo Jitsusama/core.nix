@@ -5,7 +5,9 @@
  * took how its unit stands, naming no change. A wait run again from
  * another node's reading would take that first word for one it had
  * read, and a change made while its session was carried would never
- * be said.
+ * be said. What each unit held is any node's to say, so that goes
+ * with the wait, and the first word where it lands ends it only where
+ * a unit holds something else.
  */
 import { describe, expect, it } from "vitest";
 import { takeUpWait } from "../../../extensions/mesh-workflow/tools/sense.ts";
@@ -54,6 +56,37 @@ describe("a wait for word, as another machine takes it up", () => {
 			cell: peer.signature,
 			own: [FIRST],
 		});
+	});
+
+	// What a unit held is the node's to say and no one node's own, as
+	// its count is: the node where the wait lands tells the same of a
+	// unit that stands as it stood, and that is no word there.
+	it("leaves what each unit it read held, and waits on where the node it lands at tells the same", async () => {
+		const { call, carries, settled } = cell({
+			read: holding(stands(7)),
+			waits: [new Promise(() => {})],
+		});
+		await call({ action: "want", said: UNIT });
+		await call({ action: "read" });
+		await call({ action: "wait", seconds: 120 });
+		await settled();
+		const work = carries[0]?.anywhere?.();
+
+		expect(work).toEqual(
+			expect.objectContaining({
+				stood: { [FIRST]: { [UNIT]: expect.stringMatching(/^[0-9a-f]+$/u) } },
+			}),
+		);
+		expect(work, "no mark of its node's records").not.toHaveProperty("seen");
+
+		const landed = cell({
+			read: holding(stands(2)),
+			waits: [new Promise(() => {})],
+		});
+		takeUpWait(work ?? { kind: "none" }, landed.sensing)?.start(landed.start());
+		await until("it waits where it landed", () => landed.waited().length > 0);
+
+		expect(landed.finished, "no turn for landing").toEqual([]);
 	});
 
 	it("ends where it lands on the node's first word there, of how the unit stands", async () => {

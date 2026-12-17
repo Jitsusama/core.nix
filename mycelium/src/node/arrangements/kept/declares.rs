@@ -16,7 +16,7 @@ use std::collections::BTreeSet;
 use jiff::{SignedDuration, Timestamp};
 
 use super::super::declared::BY;
-use super::{Arrangements, MOST, WORDS, ended_longest_ago, here, made_here};
+use super::{Arrangements, MOST, WORDS, ended_longest_ago, here};
 use crate::record::arrangement::{Arrangement, Key, State};
 
 impl Arrangements {
@@ -94,8 +94,8 @@ impl Arrangements {
         let moved = !here(&held).eq(here(&next));
         *held = next;
         if moved && let Some(tell) = &self.tell {
-            // Handed under the lock, as any made here is.
-            tell(made_here(&held));
+            // Handed under the lock, as any made here is, the bearing kept after them.
+            tell(self.handed(&held));
         }
         drop(held);
         self.said.send_modify(|said| *said += 1);

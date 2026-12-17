@@ -86,10 +86,6 @@ extensions/mesh-workflow/peer/waits-swept.ts UNHEARD_OWNER_MS
 extensions/mesh-workflow/talks.ts CAME_MS
 extensions/mesh-workflow/talks.ts READING_MS
 extensions/mesh-workflow/talks.ts REPLYING_MS
-extensions/mesh-workflow/tools/above.ts HUB_KEEP_MS
-extensions/mesh-workflow/tools/above.ts HUB_LEAST_WAIT_MS
-extensions/mesh-workflow/tools/above.ts HUB_RETRY_MS
-extensions/mesh-workflow/tools/above.ts HUB_TRUST_MS
 extensions/mesh-workflow/tools/asks-true.ts RESTATES_AFTER_MS
 extensions/mesh-workflow/tools/groups.ts STEP_SAID_AFTER_MS
 extensions/mesh-workflow/tools/person.ts NEEDS_TIMEOUT_MS
@@ -100,7 +96,6 @@ extensions/mesh-workflow/tools/send.ts SPOKE_AHEAD_MS
 extensions/mesh-workflow/tools/send.ts SPOKE_LATELY_MS
 extensions/mesh-workflow/tools/sense-carried.ts FIRST_AGAIN_MS
 extensions/mesh-workflow/tools/sense-judged.ts READ_AGAIN_MS
-extensions/mesh-workflow/tools/sense.ts AWAY_MS
 extensions/mesh-workflow/tools/strain-need.ts AHEAD_MS
 extensions/mesh-workflow/tools/strain-need.ts JUDGED_AGAIN_MS
 extensions/mesh-workflow/tools/strain-need.ts RESTED_AGAIN_MS
@@ -132,10 +127,6 @@ extensions/quest-workflow/first-turn-watch.ts FIRST_TURN_WATCH_MS
 extensions/quest-workflow/first-turn-watch.ts MOST_START_MS
 extensions/quest-workflow/lifecycle.ts PENDING_RETRY_MS
 extensions/quest-workflow/liveness.ts TERMINAL_PROBE_TIMEOUT_MS
-extensions/quest-workflow/orchestration/claim.ts CLAIM_END_WAIT_MS
-extensions/quest-workflow/orchestration/claim.ts CLAIM_LOOKED_AGAIN_MS
-extensions/quest-workflow/orchestration/claim.ts CLAIM_RETRIED_AFTER_START_MS
-extensions/quest-workflow/orchestration/claim.ts CLAIM_TICK_MS
 extensions/quest-workflow/session-registry.ts HEARTBEAT_INTERVAL_MS
 extensions/quest-workflow/sessions/reopen.ts REOPEN_CONFIRM_MS
 extensions/quest-workflow/sessions/reopen.ts REOPEN_PACE_MS
@@ -546,7 +537,6 @@ lib/internal/calls/watch.ts CALL_LOOK_EVERY_MS
 lib/internal/carry/arrival-from.ts AHEAD_MS
 lib/internal/carry/arrival-home.ts CLOCKS_DIFFER_MS
 lib/internal/carry/arrive.ts ARRIVAL_WAIT_MS
-lib/internal/carry/arrive.ts LOOK_MS
 lib/internal/carry/arrive.ts LOST_LOOK_MS
 lib/internal/carry/arrive.ts WAITING_SAID_MS
 lib/internal/carry/beside-record.ts AHEAD_MOST_MS
@@ -814,7 +804,6 @@ lib/mesh/footer-tone.ts TONE_READ_EVERY_MS
 lib/mesh/footer-tone.ts TONE_READ_PATIENCE_MS
 lib/mesh/gone-elsewhere.ts GONE_FOR_MS
 lib/mesh/hand-lines.ts HAND_LINE_LASTS_MS
-lib/mesh/hub-from-use.ts HUB_TIE_AGE_MS
 lib/mesh/hyphae.ts HYPHA_PATIENCE_MS
 lib/mesh/landing-history.ts LANDINGS_KEPT_FOR_MS
 lib/mesh/lease.ts HEAVY_MS
@@ -848,7 +837,6 @@ lib/mesh/node.ts PLACE_PATIENCE_MS
 lib/mesh/node.ts START_PATIENCE_MS
 lib/mesh/node.ts TIES_PATIENCE_MS
 lib/mesh/node.ts TIE_HALF_LIFE_MS
-lib/mesh/orchestrates.ts CLAIM_PATIENCE_MS
 lib/mesh/owed.ts ASK_AGAIN_MS
 lib/mesh/owed.ts OWED_FOR_MS
 lib/mesh/own-flow.ts PACE_MS

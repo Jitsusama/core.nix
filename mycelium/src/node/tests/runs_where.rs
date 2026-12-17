@@ -23,6 +23,7 @@ use super::*;
 
 mod named;
 mod said_most;
+mod waited;
 
 /// A cell's run on skiff of `pwd -P`, asked of its own node and
 /// naming `folder`.

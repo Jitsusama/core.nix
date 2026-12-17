@@ -9,7 +9,9 @@ use crate::state::{State, short};
 /// Say where the net is: the head its next round compares with, which
 /// is the last it judged, passed or not, and is printed as `passed`,
 /// as it was while each round ended whole; the newest head that is
-/// green (`green.rs`); what it looked at last, any hold, how many
+/// green (`green.rs`), each with the count it passed but for where
+/// that is one over its figure (`watch/over.rs`); what it looked at
+/// last, any hold, how many
 /// findings it has written, and the count it last started at with what
 /// was wrong with the one its environment said.
 pub fn say() -> ExitCode {
@@ -18,8 +20,12 @@ pub fn say() -> ExitCode {
     let name = |head: Option<String>| {
         head.map_or_else(|| "none".to_owned(), |head| short(&head).to_owned())
     };
-    println!("passed  {}", name(passed));
-    println!("green   {}", name(crate::green::newest(&state)));
+    let but_for = |head: Option<String>| {
+        let said = |head: String| crate::watch::over::in_status(&state, &head);
+        head.map_or_else(|| "none".to_owned(), said)
+    };
+    println!("passed  {}", but_for(passed));
+    println!("green   {}", but_for(crate::green::newest(&state)));
     println!("seen    {}", name(seen));
     match state.hold() {
         // One its search couldn't settle leaves switches alone, and says so.

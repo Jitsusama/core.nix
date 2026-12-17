@@ -1,5 +1,4 @@
 # shellcheck shell=bash # package.nix reads it into provider.sh, before its dispatch.
-# shellcheck disable=SC2154 # provider.sh, which holds it, sets project, shapes and the rest.
 # gcp-provider's keep, asked as mycelium's node asks it once the person
 # keeps a machine where it stands (KP0L6A's contract, 1371701c):
 #
@@ -18,6 +17,11 @@
 # leaves the VM stopped and fails; keep asked again goes on from where it
 # stands. It answers one line of JSON, the place, the machine, its end
 # and shape, and its cost an hour, now at the standard price.
+
+# What provider.sh, which holds this, sets above it, each asked for
+# here, so shellcheck takes any other name left unset for a mistake.
+: "${project:?provider.sh sets it}" "${shapes[0]:?provider.sh sets it}" \
+  "${kept_said:?provider.sh sets it}" "${kept_until:?provider.sh sets it}"
 
 # Each machine type's hourly cost in USD at the standard (on-demand) list
 # price in us-central1, rounded up, with the 0.05 of its two disks, as
@@ -113,8 +117,12 @@ keep_place() {
       --maintenance-policy=MIGRATE --restart-on-failure --quiet --format=none ||
       fail "${name}'s scheduling wasn't changed; it's stopped, and keep asked again goes on"
   fi
+  # Its own room-keep attribute says yes with the end, over any no its
+  # maker set there: a machine whose image reads that word over root's
+  # mark would otherwise find the person's keep laid under it, and
+  # declare a machine he keeps one to empty.
   gcloud compute instances add-metadata "${name}" --project="${project}" --zone="${zone}" \
-    "--metadata=mycelium-leaves-at=${kept_said}" --quiet --format=none ||
+    "--metadata=mycelium-leaves-at=${kept_said},room-keep=yes" --quiet --format=none ||
     fail "${name}'s end wasn't put off; keep asked again goes on"
   gcloud compute instances add-labels "${name}" --project="${project}" --zone="${zone}" \
     --labels=mycelium-machine=joel --quiet --format=none ||

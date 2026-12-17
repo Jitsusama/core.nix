@@ -5,6 +5,7 @@
 
 use crate::link::before::Before;
 use crate::link::presence::heard::names::without_names;
+use crate::link::said_together::Kind;
 use crate::link::{End, Frame, LOOK_EVERY, Refused, carried_in, set_aside, stubs, told_carries};
 use crate::mesh;
 use crate::store::{Reading, Store};
@@ -175,7 +176,7 @@ impl<S: Store> End<S> {
                 let put = Err(error);
                 (self.refusals).room_for(&session, |told| self.unkept.contains_key(told));
                 if stub && self.refusals.first(&session, &put) {
-                    self.kept(&session, put);
+                    self.kept_or_counted(&session, put);
                 }
                 if let Some((_, whole, _)) = named {
                     self.unkept.insert(session, (whole, leases));
@@ -375,9 +376,13 @@ impl<S: Store> End<S> {
     /// Says how many of the presences the other end said this link
     /// holds unkept, to be put again ([`Self::put_unkept`]), where it
     /// holds any and the count moved since the log last said so or
-    /// [`set_aside::SAID_EVERY`] has passed. Nothing said how many a
-    /// link held, so what it put again at each look was a guess.
+    /// [`set_aside::SAID_EVERY`] has passed, as one line in a minute
+    /// of all the links of its node ([`Self::say_together`]). Nothing
+    /// said how many a link held, so what it put again was a guess. A
+    /// keep asks it, so what the link counted of its refusals past
+    /// the few it says whole is said by the clock here too.
     pub(in crate::link) fn say_unkept(&mut self) {
+        self.say_refusals_owed(tokio::time::Instant::now());
         let held = self.unkept.len();
         if held == 0 {
             self.unkept_said = None;
@@ -391,11 +396,11 @@ impl<S: Store> End<S> {
             return;
         }
         self.unkept_said = Some((held, at));
-        said!(
+        let line = format!(
             "the link with {} holds {held} of the presences {} said unkept here, each to be put \
              again once the store here takes it",
-            self.other,
-            self.other
+            self.other, self.other
         );
+        self.say_together(Kind::Unkept, held, line);
     }
 }

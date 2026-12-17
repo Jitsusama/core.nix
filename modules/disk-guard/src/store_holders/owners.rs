@@ -54,10 +54,12 @@ fn of_an_id(part: &str, count: usize) -> bool {
     part.len() == count && part.bytes().all(letter)
 }
 
-/// Whether `part` is a quest's whole id, as `QEST-20261023-Y2YBTS`.
+/// Whether `part` is a quest's whole id, as `QEST-20261023-Y2YBTS`, or
+/// the same under `HYPH-`, as a hypha's id is minted.
 fn quest(part: &str) -> bool {
     let Some((day, short)) = part
         .strip_prefix("QEST-")
+        .or_else(|| part.strip_prefix("HYPH-"))
         .and_then(|rest| rest.split_once('-'))
     else {
         return false;

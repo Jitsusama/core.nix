@@ -1,0 +1,7 @@
+{
+	"name": "LOOK_SOON_MS",
+	"where": "lib/internal/carry/arrival-looks.ts",
+	"number": 100,
+	"unit": "ms",
+	"why": "How often an arrival looks for its handover in the first ten seconds it waits, when a share on its way lands: at a look a second, 11 of 33 arrivals on one machine on 17 December waited 15 seconds between them, 8 of them one whole look."
+}

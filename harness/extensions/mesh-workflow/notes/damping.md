@@ -20,8 +20,7 @@ afford, so no sender and no conversation wears it out:
   since a note read mid-run costs as much reading as a turn.
   An fyi its sender put to this peer by address is handed
   over in full all the same, up to thirty in the hour, and
-  starts no turn: it wakes no peer blocked on its sender and
-  no idle orchestrator.
+  starts no turn: it wakes no peer blocked on its sender.
 - **Room:** once an hour has handed a peer 15 messages it had
   not asked for, an fyi that bears on nothing it holds is a
   glance until the hour ends. Every other limit here is on one
@@ -105,9 +104,14 @@ for want of room.
 A count that only moved lays no presence. The hour under way
 is said when it tells a reader something it acts on: a cell's
 first word of a load, an hour that turned, its room run out or
-back, a bar passed or come back within. Between those, `now`
-is as it stood at the last record laid, which any other change
-to the presence brings up to the minute. On 16 December a cell
+back, a bar passed or come back within. A run's end says it as
+it stands, in the record that end lays anyway. Between those,
+`now` is as last told, and a record laid for any other reason,
+a step or a footer, carries it unmoved: on 17 December `load`
+differed in 15 of 29 writes of one busy session that followed
+each other, so every copy of its record read as changed at each.
+A day read from presences can so trail a cell gone quiet by what
+it heard at rest since its last run. On 16 December a cell
 at rest laid its whole record again for each message it heard,
 and every session on its machine parsed it again: 87 of 225
 records at rest on one machine moved that way in 65 seconds.

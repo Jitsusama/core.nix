@@ -179,7 +179,7 @@ export function formatRgb(colour: Rgba): string {
  * That is the right answer to "can text be read on this" and the
  * wrong answer to "are these one colour".
  *
- * Delta E is the measure for the second question. Roughly, 1 is
+ * That delta E measures the second question. Roughly, 1 is
  * the smallest difference an eye can catch under ideal
  * conditions, 2 to 3 is a just-noticeable difference in
  * practice, and anything past about 10 reads as two colours.

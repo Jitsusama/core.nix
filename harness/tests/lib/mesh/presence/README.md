@@ -11,24 +11,27 @@ move is tested beside that step, pause or move.
 | `store.test.ts`         | presences kept on disk and read back                    |
 | `sweep.test.ts`         | the sweep of files no reader can read, and what it kept |
 | `window.test.ts`        | the window title and terminal window the desktop finds  |
-| `quest.test.ts`         | what its quest and folder say, and the groups they give |
+| `quest.test.ts`         | what its hypha and folder say, and the groups they give |
 | `orchestration.test.ts` | its place in an orchestration                           |
 | `activity.test.ts`      | what it is doing, and what it waits on its person for   |
 | `panel.test.ts`         | the panel a want carries, whole where a node reads it   |
+| `words.test.ts`         | the words only a person reads, told at most once in 30 s |
 | `moves.test.ts`         | what a node needs to move it                            |
 | `kept.test.ts`          | the groups, stops and landings it keeps across a reload |
+| `landings-withdrawn.test.ts` | the landings it took back from its person's list   |
 | `trees.test.ts`         | the trees its session holds, named by repository        |
 | `subjects.test.ts`      | the subjects it says it works on, owned and declared    |
-| `serves.test.ts`        | the needs its quest took, as the node reads them        |
-| `lineage.test.ts`       | the cell its quest split from, as the node reads it     |
-| `mission.test.ts`       | what its quest's cell is for, as the node reads it      |
+| `serves.test.ts`        | the needs its hypha took, as the node reads them        |
+| `lineage.test.ts`       | the cell its hypha split from, as the node reads it     |
+| `mission.test.ts`       | what its hypha's cell is for, as the node reads it      |
 | `signs-as-itself.test.ts` | what it signs with and holds on a far node's word     |
 | `strip.test.ts`         | the strip its session says, held and read strictly      |
-| `kept-home.test.ts`     | a quest that keeps its documents home saying its id alone |
+| `kept-home.test.ts`     | a hypha that keeps its documents home saying its id alone |
 | `carries-on.test.ts`    | the session it says its own log rolled from             |
 | `outgrown.test.ts`      | when its session was last told its work outgrew a cell  |
 | `scrubbed-once.test.ts` | one listing of the environment's credentials a record read |
 | `reread.test.ts`        | what a file replaced keeps of the presence it read as   |
+| `stuck.test.ts`         | its own stuck word, held still and never said of a pause |
 
 - `support/`: what they share, this session's id, a peer's presence and
   the surroundings its own peer runs in.

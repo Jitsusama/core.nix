@@ -187,7 +187,7 @@ impl Handing {
     fn refuse_unmarked(&self, ask: u64, opens: &str, what: &str, error: &str) {
         let (here, machine) = &self.named;
         let why = format!(
-            "its quest's handover can't be marked here as taken from {machine} for {what}: \
+            "its hypha's handover can't be marked here as taken from {machine} for {what}: \
              {error}"
         );
         said!("carry: refused an arrival {machine}, a sibling room, asked: {why}");
@@ -323,19 +323,19 @@ impl<S: Store> End<S> {
     /// carry. A proven sibling room's goes whole to this machine's
     /// node ([`Self::starts_for_a_sibling`]), never as the person's
     /// carry: a sibling's word is no carry's but for the arrival its
-    /// maker told of ([`Self::answer_arrival`]). A worker's is
+    /// maker told of ([`Self::answer_arrival`]), nor of any quest but
+    /// one it gives ([`Self::answer_beside`]). A worker's is
     /// answered by the gates alone ([`Self::answer_gate`]), but for
     /// the arrival of a carry this end asked back
     /// ([`Self::answer_back`]) and a lane it sprouts here
     /// ([`Self::answer_sprouted`]); any other's goes whole to the node.
-    fn answer_start(&mut self, ask: u64, mut start: Start) {
+    fn answer_start(&mut self, ask: u64, start: Start) {
         if self.carried_back(&start) {
             self.answer_back(ask, start);
         } else if self.sprouts_as_its_worker(&start) {
             self.answer_sprouted(ask, start);
         } else if self.starts_for_a_sibling() {
-            start.carries = false;
-            self.answer(ask, start);
+            self.answer_beside(ask, start);
         } else if self.hears_a_worker() {
             self.answer_gate(ask, &start);
         } else {
@@ -400,11 +400,7 @@ impl<S: Store> End<S> {
     /// log says which it was once the mark is made or refused, as
     /// `arrival` names it.
     fn hand_on_marked(&self, ask: u64, start: Start, arrival: String, marking: Marking) {
-        let opens = if self.said.seats {
-            crate::wire::NOTHING_STARTED
-        } else {
-            ""
-        };
+        let opens = self.opens_unstarted();
         let handing = self.handing();
         let what = if marking.is_a_sessions_own() {
             "its seat's own"
@@ -531,11 +527,7 @@ impl<S: Store> End<S> {
                 said!("carry: refused an arrival {machine}, a sibling room, asked: {why}{besides}");
                 // Only to an end that reads the words: nothing was
                 // handed to this machine's node, so nothing started.
-                let opens = if self.said.seats {
-                    crate::wire::NOTHING_STARTED
-                } else {
-                    ""
-                };
+                let opens = self.opens_unstarted();
                 let refused = Err(format!(
                     "{opens}{here} starts no arrival for {machine}: {why}"
                 ));
@@ -564,7 +556,7 @@ impl<S: Store> End<S> {
                 // refused sooner costs no read of what was told.
                 let shares = self.exchange.as_ref().map(Exchange::places);
                 let places = shares.ok_or_else(|| {
-                    format!("this link shares no quests, so it reads no end as having made {here}")
+                    format!("this link shares no hyphae, so it reads no end as having made {here}")
                 })?;
                 let made = places
                     .maker()
@@ -608,7 +600,7 @@ impl<S: Store> End<S> {
                 // taking back, looked for again as the mark is made;
                 // and the mark is made away from this link's work
                 // ([`Self::hand_on_marked`]).
-                let marking = places.marking(machine, quest, taken_back, own);
+                let marking = self.marking_let(places, quest, taken_back, own);
                 let arrival = format!("the arrival of {session} in {quest}, {word}");
                 Ok((arrival, marking))
             })
@@ -633,8 +625,9 @@ impl<S: Store> End<S> {
     /// its quest ([`Places::sibling_given`]), the word a run for a
     /// room beside goes by ([`Self::lets_a_run`]): its maker's, kept
     /// on this machine's disk, and never the asking room's. That word
-    /// names so many rooms a quest and no more, so a room past that
-    /// count is refused as one given nothing. And this machine shares
+    /// names so many machines a quest and no more, so one past that
+    /// count, as one that word never named, is let only on its own
+    /// word ([`Self::let_on_its_word`]). And this machine shares
     /// the quest itself, as a sibling's read of one holds it to
     /// ([`hyphae::reaches_beside`]): that word is kept for a quest
     /// this machine only reaches too, holding none of it, and one a
@@ -674,9 +667,8 @@ impl<S: Store> End<S> {
             ))
         })?;
         if !given {
-            return Err(NotItsOwn::Kept(format!(
-                "{here} keeps no word of the machine that made it that {machine} was given {quest}"
-            )));
+            let on_its_word = self.let_on_its_word(places, quest, cell, taken_back);
+            return on_its_word.map_err(NotItsOwn::Kept);
         }
         let shared = hyphae::shared_in_its_own_right(&places.ledgers(), quest)
             .map_err(|error| NotItsOwn::Kept(format!("{quest}'s ledger can't be read: {error}")))?;
@@ -690,13 +682,13 @@ impl<S: Store> End<S> {
         {
             return Err(NotItsOwn::Said(format!(
                 "{here} took {quest} back from {machine} at {at} (mycelium unshare --from), and \
-                 no person has given {machine} that quest on {here} since (mycelium share \
+                 no person has given {machine} that hypha on {here} since (mycelium share \
                  {quest} --to {machine})"
             )));
         }
         Ok(format!(
             "its seat's own, which it says {cell} ordered, on the word of the machine that \
-             made this one that {machine} was given that quest"
+             made this one that {machine} was given that hypha"
         ))
     }
 
@@ -729,6 +721,7 @@ impl<S: Store> End<S> {
         let reply = match admitted {
             Err(why) => {
                 said!("gate: refused a start from {worker}, a worker: {why}");
+                self.counted_gate(why);
                 let next = roads::of_a_gate(why, &self.here, &worker);
                 Err(format!(
                     "{} starts nothing for a worker but a gate or lend it answers: {why}: {next}",

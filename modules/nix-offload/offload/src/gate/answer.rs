@@ -259,7 +259,7 @@ pub fn gated(
 ) -> Result<u8, Refusal> {
     if request.commit != commit || request.quest != quest {
         return Err(refused(
-            "the request asks for another commit or quest than it was started for",
+            "the request asks for another commit or hypha than it was started for",
         ));
     }
     if !places.repos.contains(&request.repo) {
@@ -543,11 +543,11 @@ fn said_of(exit: u8) -> String {
 /// request.
 pub fn answer(arguments: &[String], state: &Path) -> Result<(), Failure> {
     let [quest, commit] = arguments else {
-        return Err(crate::ended::usage("answer takes a quest and a commit").try_this(HELP));
+        return Err(crate::ended::usage("answer takes a hypha and a commit").try_this(HELP));
     };
     if !super::plain_quest(quest) || !super::plain_commit(commit) {
         return Err(
-            crate::ended::usage("answer takes a quest's id and a full commit hash").try_this(HELP),
+            crate::ended::usage("answer takes a hypha's id and a full commit hash").try_this(HELP),
         );
     }
     let Some(scratches) = super::scratches() else {

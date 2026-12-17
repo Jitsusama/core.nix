@@ -81,12 +81,15 @@ alone, so it's given a graphical machine's account too, and runs on Linux.
 `commands-agree` runs each command on the terminal kit for its help, so it's
 given those commands built, and runs on Linux, where the first builds. It
 reads the scripts Nix wrappers build as well as the crates' programs, and
+is given only the files it reads (`commands-agree-reads.nix`), so a change
+to any other file leaves it as built; and
 `commands-agree-refuses-an-unlisted-unit-option` sees its reading of what
 starts a command fail on stand-in units and a Mac's stand-in jobs, and on
 the levels of `commands-agree-stand-in.sh` it can't reach. It plants
 `commands-agree-planted.nix` too, wrappers whose names Nix works out or
 never spells, and sees the check hold the programs given it of one, each
-opening with `commands-agree-planted-act.sh`, and fail on the rest.
+opening with `commands-agree-planted-act.sh`, and fail on the rest, and on
+a tree that lacks that script, which a tree narrowed too far would.
 `every-rules-file-can-be-said-whole` holds each folder's AGENTS.md to the
 16 KB core's harness says to a session whole, since every session working in
 a folder reads its rules first and nothing but a limit takes a rule out; its
@@ -95,7 +98,7 @@ the files of a planted tree that are too long, grown or no longer waiting.
 Every rule but `every-ruff-exception-hides-a-finding`,
 `every-rules-file-can-be-said-whole` and `every-timed-step-allows-for-load`,
 which are core's alone, is also given to other
-repositories built on core, through `core.lib` in `flake.nix`, each but
+repositories built on core, through `core.lib` in `lib-outputs.nix`, each but
 `every-script-finds-what-it-imports` and `no-change-raises-a-held-count`
 with a waiting list of their own. The first judges only what their treefmt
 hands mypy, so it phases in by their excludes, and nothing fails an exclude

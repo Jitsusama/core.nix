@@ -19,7 +19,7 @@ import { REVIEW_COMMANDS, reviewExec } from "../commands.ts";
 import { isOwnRepository, withOwnListUnread } from "../own.ts";
 import { GLYPH, proposalLine } from "../render.ts";
 import { councilBeforeReady, councilFirst } from "../reviewed-first.ts";
-import { sizeLine } from "./change-size.ts";
+import { draftSize, sizeLine, whyKeptOn } from "./change-size.ts";
 import { checkoutFacts } from "./offer-checkout.ts";
 import { confirmWrite, missingMethod, proposePanel } from "./offer-gates.ts";
 import type { OfferParams } from "./offer-request.ts";
@@ -142,7 +142,7 @@ export async function propose(
 
 	sayDid(bus, { kind: "pr", where: bound.repo.key, title: made.title });
 	sayProposed(bus, [made.url]);
-	const size = await sizeLine(async () => {
+	const diff = async () => {
 		const changes = bound.provider.changes;
 		if (changes === undefined) {
 			throw new Error(
@@ -150,14 +150,21 @@ export async function propose(
 			);
 		}
 		return changes.diff(made.ref);
-	});
+	};
+	// A draft is marked ready later, and is told here what ready will
+	// ask of its size, by ready's own judge, rather than hearing of it
+	// there as a refusal. A change that goes up for review is marked
+	// ready by nothing after, so only its size is said.
+	const sized = params.draft
+		? await draftSize(diff, whyKeptOn(bound, made.ref, made.headCommit))
+		: { line: await sizeLine(diff) };
+	const why = sized.ahead === undefined ? "" : `\n   ${sized.ahead}`;
 	// A draft that asked no council is told of the one ready waits on,
-	// where ready would ask people, rather than hearing of it there as
-	// a refusal.
-	const ahead =
+	// where ready would ask people, for the same reason.
+	const council =
 		others && !asksPeople ? `\n   ${councilBeforeReady(base, head)}` : "";
 	return say(
-		`${GLYPH.lands} ${proposalLine(made)}${asking}\n   ${size}${ahead}`,
+		`${GLYPH.lands} ${proposalLine(made)}${asking}\n   ${sized.line}${why}${council}`,
 		{
 			ok: true,
 			change: made.ref.label,

@@ -4,8 +4,10 @@
 //! and its mark says unfenced always; a steer that crossed the link
 //! with the machine that made this one is marked for that link's
 //! end alone, at the node's own socket; its mark is told once, on
-//! the connection that holds a presence going by its address; and
-//! all the marks together stop at the node's whole bound.
+//! the connection that holds a presence going by its address; a
+//! start's mark is told once, on the connection that holds the
+//! session asked for; and all the marks together stop at the node's
+//! whole bound.
 
 use super::super::super::worker::Holdings;
 use super::super::super::worker::tests::reads::client_with;
@@ -238,6 +240,69 @@ async fn a_steer_that_crossed_is_marked_for_the_end_of_the_makers_link_and_told_
     assert_eq!(second, &none_of("WasSteered"), "wanted it told once");
 }
 
+// Which of the person's surfaces asked a steer is proved by the
+// node of the machine it was asked on, and crosses the link with
+// it: the end says the word on, and the mark bears it, so a session
+// on a machine the person's own made reads which surface steered
+// it. Said as `null` it is none, as a mark says none. A word that
+// is no surface is refused in the page's words and lays no mark,
+// since an end says on only a word that is one.
+#[tokio::test]
+async fn a_steer_that_crossed_is_marked_by_the_surface_its_end_says_and_by_no_other_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = skiff_worker_machine(dir.path(), &Memory::default());
+    let sha = sum_of(b"carry on");
+    let crossed = |name: &str, surface: &Value| {
+        json!({"SteerCrossed": {"from": "kestrel", "address": "7wrkr1", "name": name,
+                                "sha": sha, "typed": false, "surface": surface}})
+    };
+    let was_steered =
+        |name: &str| json!({"WasSteered": {"address": SESSION.1, "name": name, "sha": sha}});
+    let own = i32::try_from(std::process::id()).expect("a pid");
+    let mut makers = ends_link(&machine, "kestrel");
+    (makers.client, makers.client_started) = (Some(own), Some(4242));
+    let no_surface = [
+        json!(7),
+        json!(["launcher"]),
+        json!(""),
+        json!("Launcher"),
+        json!("the launcher"),
+        json!("a".repeat(33)),
+    ];
+    let surfaces = [json!("launcher"), json!(null)];
+    let said_by = no_surface.iter().chain(&surfaces);
+    let mut asks = Vec::new();
+    for (nth, word) in said_by.clone().enumerate() {
+        let name = format!("{nth}-a.json");
+        let answer = said(&makers, &crossed(&name, word)).await;
+        if surfaces.contains(word) {
+            let marked = json!({"Ok": "SteerCrossed"});
+            assert_eq!(answer, marked, "wanted a steer by {word} marked");
+        } else {
+            let refusal = words::naming(words::SURFACE, 0, "skiff");
+            refused_as(&answer, &refusal, &format!("the surface {word}"));
+        }
+        asks.push(was_steered(&name));
+    }
+    let answers = asked_present(&machine, asks).await;
+    assert_eq!(answers.len(), 8, "wanted each steer answered: {answers:?}");
+    for (word, answer) in said_by.zip(&answers) {
+        if surfaces.contains(word) {
+            assert_eq!(
+                answer.pointer("/Ok/WasSteered/surface"),
+                Some(word),
+                "wanted the mark to bear the surface {word}, as its end said it: {answer}"
+            );
+        } else {
+            assert_eq!(
+                answer,
+                &none_of("WasSteered"),
+                "wanted no mark laid of a steer said crossed by the surface {word}"
+            );
+        }
+    }
+}
+
 /// How many marks a node keeps in all, as the page says.
 const ALL_MOST: usize = 4096;
 
@@ -304,4 +369,34 @@ async fn marks_past_the_whole_bound_lose_the_oldest_of_all_whichever_kind() {
         marked(None),
         "wanted the line itself kept: {line}"
     );
+}
+
+// A worker's door proves which connection holds a session, so a
+// start's mark is told there only on the connection that holds the
+// session asked for, and once. Any other is refused, saying where
+// it is asked, and a refusal drops no mark.
+#[tokio::test]
+async fn a_starts_mark_is_told_once_on_the_connection_that_holds_the_session_asked_for() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = steered::skiff_listening(&dir);
+    let (sha, _held) = started::begun(&skiff, &dir, json!({"surface": "launcher"})).await;
+    let ask = started::was_started(SESSION.0, &sha);
+    let not_held = words::naming(words::NOT_HELD_STARTED, 0, SESSION.0);
+    let answer = asked_alone(&skiff, ask.clone()).await;
+    refused_as(&answer, &not_held, "a connection that holds no presence");
+    let anothers = words::naming(words::NOT_HELD_STARTED, 0, "s-quay");
+    let asks = vec![started::was_started("s-quay", &sha), ask.clone(), ask];
+    let answers = asked_present(&skiff, asks).await;
+    let [refused, first, second] = answers.as_slice() else {
+        panic!("wanted three answers: {answers:?}");
+    };
+    refused_as(refused, &anothers, "a session the connection doesn't hold");
+    let at = first.pointer("/Ok/WasStarted/at").and_then(Value::as_i64);
+    assert_eq!(
+        first,
+        &json!({"Ok": {"WasStarted": {"surface": "launcher", "at": at, "typed": false}}}),
+        "wanted the mark whole, after two refusals that dropped nothing"
+    );
+    assert_eq!(second, &none_of("WasStarted"), "wanted it told once");
 }

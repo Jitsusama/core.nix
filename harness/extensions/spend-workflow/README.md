@@ -22,7 +22,7 @@ rebuilt ledger hears each session's latest day only.
 ## What It Answers
 
 The `spend` tool reports the overall total, or spend grouped by repo,
-quest, model, day, session or kind. Grouped by budget it quotes
+hypha, model, day, session or kind. Grouped by budget it quotes
 spend-watch's bill alone, since only spend-watch reads which budget each
 turn drew on; `/budget` says how the session's budget stands. Each slice carries its turn count and
 its cost per turn, which is the figure worth watching: cost per turn is
@@ -48,16 +48,16 @@ fixing" in one call, held against the week before:
   directory. It also says how many sessions declared tools or
   sections again before their third answer, and the median size of
   what they declared, since the prefix keeps both copies until a
-  compaction. From 3 to 4 November 2026 every session a quest spawn
+  compaction. From 3 to 4 November 2026 every session a hypha spawn
   started did, about 21,700 tokens a turn.
-- **Quest files read:** how much of each kind of quest file
+- **Hypha files read:** how much of each kind of hypha file
   (documents, READMEs, Journeys, the rest) sessions read with `read`,
   a share of every session active that week against the week before's,
   since a file read whole is paid for again on every later turn and
-  `quest show` answers in a fraction of it. Divided by every active
+  `hypha show` answers in a fraction of it. Divided by every active
   session, not only those that read, so a busier week does not read as
   a worse one, and a week where most sessions stopped reading reads as
-  better. Shell reads of quest files carry no path in the ledger
+  better. Shell reads of hypha files carry no path in the ledger
   and are left out; the learning sensor counts those.
 - **Failures:** the tools whose calls failed most, with their rates.
 
@@ -82,15 +82,15 @@ came after their maker was told its work had outgrown one cell
 
 Joel, 12 November: "is every dollar giving me value." 16 December:
 "every time i try we make tiny progress and then burn tokens on not
-delivering anything." The ledger knew what each quest cost and the
-record of what each quest proposed knew what it merged; nothing set
+delivering anything." The ledger knew what each hypha cost and the
+record of what each hypha proposed knew what it merged; nothing set
 one against the other, or said whether a merge had reached a machine
 he works at.
 
-`spend` with `missions` sets them side by side, a row a quest with
+`spend` with `missions` sets them side by side, a row a hypha with
 spend in the last seven days: its dollars in this machine's logs, its
 dollars as sessions on other machines said them, and the changes it
-landed in the same seven days by how far each has come. The quests
+landed in the same seven days by how far each has come. The hyphae
 with nothing live come first, the one that spent most first.
 
 A landing is **live** when it merged onto trunk no later than the
@@ -104,32 +104,42 @@ when that was made, asked once a commit and kept
 a change in a repository no machine is built from, a host that gave no
 time, a node that didn't answer.
 
+The harness is laid apart from a machine's system, so a change is held
+against what it moved (`lib/mesh/looks/grounds.ts`). One that moved
+only `harness/` is live once a living session on a machine he works at
+runs a harness built from a commit that holds it, as the sessions'
+presences say (`lib/mesh/code-run.ts`); a parked session counts for
+nothing, and where no living session there says its code the change is
+not known. One that moved none of it is held against the system, as
+above. One that also moved the system, or whose files couldn't be read
+whole, is live when both hold it. The head names the code each machine runs.
+
 The report says what it can't see rather than leaving a row to read as
 whole:
 
 - Spend on other machines is each session's own count, as it said it
   on the mesh.
-- The record of what a quest proposed is kept on the machine its
+- The record of what a hypha proposed is kept on the machine its
   sessions ran on when they proposed. Each machine writes what it
-  keeps for a quest beside the quest's record, as
+  keeps for a hypha beside the hypha's record, as
   `attachments/changes-from-<machine>.json`, and a row reads the
   changes only other machines' files name after this machine's own
   (`lib/mesh/looks/changes-shared.ts`), standing as that machine
   said; the gathering itself writes this machine's file for each
-  quest that spent here. A row with spend said from a machine whose
+  hypha that spent here. A row with spend said from a machine whose
   file isn't here, or says it holds less than its sessions proposed,
   or whose sessions called the proposing tool here while this
   machine keeps no change of theirs, reads "in part" and says which:
   it may have landed more than it says. A machine that is gone wrote
-  no file, so its quests stay in part. The head counts the rows this
+  no file, so its hyphae stay in part. The head counts the rows this
   machine's record is the whole of.
 - A merge later undone by another reads as live once the machine holds
   both, and a machine's system holding a merge is not every program on
   it running it: a session runs the harness it started with.
 
-It asks GitHub how the pull requests of those quests stand where this
+It asks GitHub how the pull requests of those hyphae stand where this
 machine has not read them or read them as open, four asks at the most,
-since a quest whose sessions have ended has nobody asking any more.
+since a hypha whose sessions have ended has nobody asking any more.
 
 The daily measure prints the same rows as a section and keeps them as
 data, a file a UTC day in the state directory's `missions/`
@@ -139,13 +149,13 @@ held against the next.
 
 ## Disk Is a Cost Too
 
-`spend` with `disk` reports what each quest holds on disk, heaviest
+`spend` with `disk` reports what each hypha holds on disk, heaviest
 first: its scratch folder and the trees it scaffolded, never its record.
-A finished quest's scratch folder is counted as able to go now. Trees a
-finished quest left behind are named apart, since their release was
+A finished hypha's scratch folder is counted as able to go now. Trees a
+finished hypha left behind are named apart, since their release was
 refused for work not yet safe, and only a release may take them. Trees
-quests adopted are your own checkouts, so they are measured once each
-and never counted as any quest's to free.
+hyphae adopted are your own checkouts, so they are measured once each
+and never counted as any hypha's to free.
 
 It walks directories with `du` at the lowest priority, one path at a
 time, under one 60-second deadline; a figure the deadline cut short is
@@ -155,7 +165,7 @@ rather than a flow of turns.
 ## So Are CPU, Disk I/O and Memory
 
 `spend` with `resources` reports the CPU time, the bytes read from and
-written to storage, and the most memory pi held, for each quest's
+written to storage, and the most memory pi held, for each hypha's
 sessions, heaviest CPU first. CPU is split between pi itself and what
 it ran: the commands, builds and subagents it started.
 
@@ -164,7 +174,7 @@ recorded rather than derived. At every turn's end, a session with a
 person at it reads the kernel's counters for its process (about 11 µs)
 and appends what was used since the last turn's end to a file named
 after its session log, under `observability/resources/`. It records
-no quest: the report asks the ledger which quest that session's turns
+no hypha: the report asks the ledger which hypha that session's turns
 were booked to at the time, so money and machine time follow one rule.
 
 A file is kept ninety days past its last write. The keeper's pass
@@ -177,7 +187,7 @@ In a shared host, counters belong to the process rather than a
 conversation. Each hosted turn end advances one shared baseline and
 writes a sample to a host log, named by host key and process identity.
 The report gives each host its own row, never distributing its CPU or
-memory over quests. Its load count includes conversation starts and
+memory over hyphae. Its load count includes conversation starts and
 reloads. Plain pi keeps its existing session files and format.
 
 On Linux the counters include every child pi waited for, wherever it
@@ -195,10 +205,10 @@ An aggregate that cannot say what it missed is not evidence, so:
 - Turns that carried no usage are counted but never priced at zero. A
   turn whose provider died cost an unknown amount, and pricing it as free
   cannot be told apart from a turn that was genuinely free.
-- Spend whose session named no repo or quest stays a visible slice with
+- Spend whose session named no repo or hypha stays a visible slice with
   its share named, rather than being dropped by an inner join. Only a
-  quarter of logs name a quest, so hiding the remainder would make every
-  quest's share a fraction of a total that excluded most of the money.
+  quarter of logs name a hypha, so hiding the remainder would make every
+  hypha's share a fraction of a total that excluded most of the money.
 - Unreadable lines are counted and reported, never fatal.
 - Every figure is priced as pi priced each request, which is list price
   for most models and not the bill. The report says so under the total.
@@ -208,7 +218,7 @@ An aggregate that cannot say what it missed is not evidence, so:
 - Where spend-watch is installed, a report also quotes its bill, which
   is billed where a feed gives one, under a heading saying which
   figure it is. It covers a period (`period`, 30 days unless named) and
-  the same grouping where spend-watch has one (repo, quest, model, day
+  the same grouping where spend-watch has one (repo, hypha, model, day
   or session); a row it worked out rather than billed reads "about".
   Without spend-watch, or when it doesn't answer, the report is the
   ledger's alone.
@@ -231,7 +241,7 @@ dim while there's room, the warning colour past the allowance's warning
 (80% where its feed sets none), and the error colour once it's spent or
 a turn is refused. The budget is
 the one that claims the session's provider (the Claude plan claims
-`claude-code`), else the one the session draws on by name (its quest's,
+`claude-code`), else the one the session draws on by name (its hypha's,
 or one inherited in `PI_BUDGET`), else the machine's default, which shows
 only once it warns. Under Claude Code the plan's windows come from what
 the provider said after the last turn, so they move with each turn.
@@ -386,8 +396,102 @@ eight hours old as if they were current. So a pi also keeps it:
   writes the ledger cuts it back to that when a write starts it again
   from its top. Before, it kept the size of the largest pass that
   ever went through it.
-- The run store beside the ledger, `runs.db`, is neither shrunk nor
-  swept: the spend watch reads it whole.
+- The run store beside the ledger, `runs.db`, is neither shrunk,
+  swept nor shed: the spend watch reads it whole.
+
+### Shedding What Is Old
+
+The ledger kept every row it was ever given, and at home that came to
+6.86 GB on 16 December 2026, most of it November's calls and turns,
+against a bound of 4 GiB for the file and its log. No program reads a
+call past thirty days or a turn past sixty (asked of each reader on
+16 December), so those go ([`shed.ts`](shed.ts), over the ledger's own
+`shed.ts`):
+
+- **Calls past thirty days**: tool calls, the calls one tool made to
+  another and dropped calls' marks. The table `calls_shed` keeps how
+  many calls of each tool each day held, and how many failed.
+- **Turns past sixty days** are rolled: one row a day, session, model,
+  kind and quest stands for them in `turns`, their tokens and cost
+  summed and `rolled` saying how many turns it is. Totals and spend by
+  model, session, kind, day, repo and quest read as they did. What
+  goes is the turn itself: a rolled row has no document, thinking
+  level, run or cache facts, so spend by document or thinking level
+  shows it in the unnamed slice, and `misses`, `cycles`, `runs` and
+  `compaction_moments` hold nothing older, and a run that began
+  before the sixty days reads from its first kept turn. Turns with no
+  cost are rolled apart from those with one, so how many had none
+  holds. A day is the machine's own, and a rolled row is stamped at
+  that day's noon by the machine's own clock.
+- **A row whose time reads as no day** (a log entry with none is kept
+  with an empty one) is never shed and never turned away.
+- **Never shed**: a session, a rolled row, a day's counts, and a
+  session's days said from another machine.
+- **A shed row does not come back.** The time rows were shed before is
+  kept in `shed_marks`, moved with the first rows it speaks for, and
+  a trigger on each table ignores an insert older than its mark, so a
+  log read whole again adds nothing, on older code too. The cost: a
+  log older than the mark that the ledger first meets after a
+  shedding adds nothing either, and nothing says so. The session logs
+  still hold every row: indexing them into a new ledger gives all of
+  them again.
+- **In pieces.** Each table is walked from its lowest rowid, 2,000
+  rows at a time. A piece is read, written to the capture, then taken
+  in one transaction with what it leaves, so the write lock is held
+  for one piece: 224 ms at the longest, 52 ms on average, shedding
+  267,000 of 400,000 calls on a cloud machine, against the five
+  seconds a writer waits. Each row taken costs about 5 KB of writes,
+  since every index's page it stood on is written again. The walk ends at
+  the first piece of rows all young enough to keep, so a row out of
+  time's order behind it waits until the rows before it are old too.
+- **Captured first.** A piece's rows are written to
+  `ledger-shed/<time>.jsonl.gz` beside the ledger, a line a row under
+  its table's name, and are on the disk before they are taken. A
+  capture goes thirty days after it was written.
+- **In one place**, the daily measure's unit, after its report: in the
+  background slice, its memory bound, in no session, five minutes at
+  the most, the rest left to the next morning. It takes nothing by
+  itself until a first run by hand has shed and left its record in
+  `ledger-shed.json`; a refusal's record or a failure's alone opens
+  nothing: `node scripts/shed-ledger.ts [--shrink] [--minutes N]`.
+- **A copy first**: `--dir FOLDER --agree` sheds a ledger copied to
+  another folder and reads its sums on either side: the whole, and
+  spend by model, day, session, kind, repo and hypha, with the rows
+  old enough to take. It ends 1 where a sum came apart by a cent or a
+  turn, so a real ledger is shed only after its copy agreed.
+- **It refuses** without room beside the ledger for three times what
+  the ledger keeps and 256 MiB, saying the figure, and leaves the
+  ledger to a pass that holds the keepers' lease.
+- **It pauses at a piece's end** ([`shed-stops.ts`](shed-stops.ts))
+  when the kernel's reclaim has given up on a node or when the apps'
+  memory stalled more than 100,000 us in the minute before. The
+  record says why.
+- **It rests between pieces** while the apps' disk wait, over the
+  run's own last ten seconds, passes twice what it was in the five
+  minutes before the run, which is as far back as the kernel keeps
+  it, and never less than twice one percent. A shedding's own deletes
+  make the apps wait: on a ledger of 9 GB four pieces took an idle
+  machine's apps to 2.9%. So it reads the wait again each second,
+  holding nothing, and takes its next piece once the wait is under
+  the bar; a wait that a minute of rests leaves there is somebody
+  else's, and the run ends on it. The record says `rests`, how many
+  and how long in all.
+- **`ledger-shed.json`** says the last run: the times shed before,
+  each table's rows, pieces and lock time, the file and log before
+  and after, the capture, the room, the process's peak memory and
+  bytes written, its rests, the three stops as last read, and
+  `overBound` where
+  the ledger keeps more than 4 GiB with everything old enough shed.
+  A run refused or failed since adds `refused` or `failed` to it, with
+  why, and the next whole run takes that away. Lock time is counted
+  from when a piece had the lock, not from when it began to wait.
+- **A shrink at its end** only when a run by hand asks, once the walk
+  is whole, whatever share of the file is free. Where it stalled the
+  apps' memory more than 10,000 us it writes `ledger-shrink-held.json`,
+  and the keeper's own shrink stays off until that file is removed.
+- The reports over calls (`repeats`, `regret`, `verify`) and the
+  payback's replay say the day they reach back to, and the total says
+  the day turns stand rolled before.
 - A grown log is read from where the last pass stopped. Beside the
   ledger, `ledger-resume/` keeps, for each log a pass read, the byte
   it stopped after and what its scan knew there. A pass trusts that
@@ -403,7 +507,7 @@ eight hours old as if they were current. So a pi also keeps it:
 The ledger is read from this machine's session logs, and a session on
 another machine writes its log there. On 3 December 2026 this machine
 held no turn of any of the 394 sessions other machines were running or
-had run, so a quest worked mostly elsewhere read as costing a fraction
+had run, so a hypha worked mostly elsewhere read as costing a fraction
 of what it did.
 
 Each session says its day's turns and cost in its presence, which the
@@ -411,13 +515,13 @@ node carries to every machine. Every pass, the keeper's or the tool's,
 takes those into the ledger's `days_said_elsewhere` table, a row a session
 and day: a few numbers, never a log. A report says them apart, under
 `On other machines`, cut the way the report is where a presence says
-it (quest, day, model or session) and by machine otherwise. They are
+it (hypha, day, model or session) and by machine otherwise. They are
 never added to the ledger's total, which is read from logs, and a
 query reads them from the `spend_elsewhere` view.
 
 - It is each session's own word, counted as each assistant message of
   its own loop ends. A day is the day on the session's machine, and
-  its quest the one its presence names; one naming none stays an
+  its hypha the one its presence names; one naming none stays an
   unattributed slice. What that machine's run store holds of subagents
   and review rounds isn't in it.
 - A figure is as fresh as the last pass that heard it. What a session
@@ -450,10 +554,10 @@ query reads them from the `spend_elsewhere` view.
   earlier day of that session already covers comes off that day
   alone. It lasts until that machine runs a version that says
   `since`.
-- A session, a machine, a model or a quest is kept only where it is
+- A session, a machine, a model or a hypha is kept only where it is
   shaped as its name is: a report prints them to a model, and another
   machine's presence is its own word. A session or machine that isn't
-  is not heard; a model or quest that isn't is an unnamed slice.
+  is not heard; a model or hypha that isn't is an unnamed slice.
 - A pass that can't hear other machines still reads this machine's
   logs, and says why in its stamp (`unheard`), so the report says it
   whichever session ran the pass. A presence folder that is there and
@@ -508,13 +612,34 @@ handle. The views are recreated each time the ledger opens, so their
 definitions always match the code reading them.
 
 One ask comes from the harness itself and not from a session: at a
-landing, a session's own reading asks what its quest spent in seven
+landing, a session's own reading asks what its hypha spent in seven
 days (`quest-spent.ts`, over `lib/internal/session/quest-spent.ts`).
 It is answered from that read-only connection alone, as the sum of
-the quest's turns in this machine's logs and of what sessions on
+the hypha's turns in this machine's logs and of what sessions on
 other machines said they took, so a landing opens no store and
 indexes nothing. A ledger that is missing, or was made before these
 views, answers nothing, and the reading goes without the figure.
+
+A second is asked as a run ends (`bar.ts`), at most once in half an
+hour for a quest: what the session's quest spent in seven days, set
+against what it merged in them that a machine the person works at
+holds (`lib/mesh/looks/undelivered.ts`). Joel, 16 December: «every
+time i try we make tiny progress and then burn tokens on not
+delivering anything». A quest at or past a bar, 100 dollars and each
+double of it, with nothing live is said one line
+(`lib/mesh/past-the-bar.ts`): «QUEST has spent $150.00 in seven
+days, and by this machine's record it merged nothing in them.», or
+the changes it merged with the machine each is not on. The line is
+kept for the quest, so each of its sessions on the machine hears it
+once as its next run starts, as a standing context (`lib/prompt`),
+and the session that crossed the bar says it on pi's bus, where its
+peer tells the quest's own group and nobody wider. It is a reading
+and asks nothing: what a cell does about its row is the cell's to
+decide. It is taken back once something the quest merged is on a
+machine of theirs or its spend falls under the first bar, and the
+next line waits for a higher bar. A quest whose merges can't be
+placed (a repository no machine of theirs is built from, a node that
+doesn't answer) is told nothing rather than that none is live.
 
 For the week from 2026-09-24, these views gave the same turns, spend,
 compactions and aborted requests as the scripts they replaced, and
@@ -552,9 +677,14 @@ dependency, and it is DuckDB doing the retrospecting either way.
   `carried.ts` keeps where each pass stopped in a log, over
   `lib/ledger/carry.ts`, which writes a scan's state as JSON.
 - `report.ts`: pure formatting, tested without loading pi.
-- `quest-spent.ts`: what one quest spent since a time, answered to a
+- `grouping.ts`: what the tool groups by and the word each is said
+  by: the ledger keeps a hypha under `quest`, the tool's `by` says
+  hypha, and a call that says the older word groups the same.
+- `quest-spent.ts`: what one hypha spent since a time, answered to a
   session's own reading; `quest-spent-here.sql` and
   `quest-spent-elsewhere.sql` are its two statements.
+- `bar.ts`: a session told once when its quest is past a bar with
+  nothing live, read as each run ends.
 - `elsewhere.ts`: what other machines' sessions took, read from their
   presences at each pass, over the ledger's own `elsewhere.ts`.
 - `budget.ts`: which budget the session spends, the footer's mark for
@@ -562,6 +692,9 @@ dependency, and it is DuckDB doing the retrospecting either way.
   current and registers `/budget`, over
   `lib/internal/spend/spend-watch-budgets.ts` and
   `lib/internal/spend/claude-plan.ts`.
+- `shed.ts`: one run of the ledger's shedding, its room, lease,
+  capture and record; `shed-stops.ts`: what pauses it on its machine;
+  `shed-said.ts`: what a report says of it.
 - `bound.ts`: what the keeper's pass does to keep the ledger's folder
   within a bound; `shrink.ts` decides when the ledger's file is
   rewritten without its free pages and says what that did, over the
@@ -572,7 +705,7 @@ dependency, and it is DuckDB doing the retrospecting either way.
   `lib/internal/spend/resources.ts`, which reads the kernel's counters.
 - `missions.ts`: the missions' rows and how they read, pure;
   `missions-input.ts` gathers them from the ledger (the three
-  `missions-*.sql`), the record of what each quest proposed and what
+  `missions-*.sql`), the record of what each hypha proposed and what
   the machines are built from, over `lib/mesh/looks/reach.ts`.
 
 The store, the turn and session types live in `agentic-harness.core`'s

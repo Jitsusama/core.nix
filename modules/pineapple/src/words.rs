@@ -20,6 +20,14 @@ pub fn own_lines(text: &str) -> String {
     own_with(text, '\u{2060}')
 }
 
+/// Whether none of what `text` says is a word of its writer's own:
+/// quoted, fenced or in quotation marks throughout, as a message that
+/// only repeats another is. Neither way when it says nothing at all.
+#[must_use]
+pub fn only_repeats(text: &str) -> Option<bool> {
+    (!tokens(text).is_empty()).then(|| tokens(&own_words(text)).is_empty())
+}
+
 /// `text`'s own words, each span taken out left as `filler`.
 fn own_with(text: &str, filler: char) -> String {
     let unfenced = without_between(text, "```", "```", filler);

@@ -29,7 +29,7 @@ import trial_panel as panel
 import trial_records as records
 import trial_run as run
 import trial_says as says
-from trial_report import SHARE, Column, Drawn
+from trial_report import SHARE, Column, Drawn, Narrowed
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -47,6 +47,15 @@ EVEN = 0.5
 CLEARS = 0.05
 
 Candidate = tuple[str, str, int, str, str]
+
+
+@dataclass(frozen=True)
+class Within:
+    """What a set is drawn from: one group, one rung and some arms, each every one if unsaid."""
+
+    group: str = ""
+    rung: str = ""
+    arms: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -88,22 +97,46 @@ def _cells(trial: Trial, measure: Measure) -> dict[str, panel.Cell]:
     """Give each group's readings that stand, of every item."""
     sound = frozenset(run.stands(run.steps(trial), trial.records))
     return {
-        group: panel.gather(trial, measure, (list(trial.items), group), sound)
+        group: panel.gather(trial, measure, (_read(trial, measure, group), group), sound)
         for group in trial.groups()
     }
 
 
-def _candidates(trial: Trial) -> list[Candidate]:
-    """Give every pair of pieces that could be shown: two arms' pieces of one item, both made."""
+def _read(trial: Trial, measure: Measure, group: str) -> list[str]:
+    """Give the items a panel reads a group on."""
+    return [
+        item
+        for item in trial.items
+        if trial.covers(measure, item, group) and trial.read_on(group, item)
+    ]
+
+
+def _candidates(trial: Trial, measure: Measure, of: Within) -> list[Candidate]:
+    """Give every pair of pieces that could be shown: two arms' pieces of one item, both made.
+
+    Only of the items and groups the panel reads, and within what the set is drawn from.
+    Two pieces that stand side by side in several groups are one pair, of the first group
+    taken that reads them: shown twice, one judgment would count twice.
+    """
     found = []
-    for item, group in itertools.product(trial.items, trial.groups()):
-        for repeat in range(1, trial.repeats + 1):
-            made = [
-                arm
-                for arm in trial.candidates(group, item)
-                if makes.piece_text(trial, item, arm, repeat)
-            ]
-            found += [(item, group, repeat, *pair) for pair in itertools.combinations(made, 2)]
+    seen = set()
+    for group in trial.groups():
+        if of.group not in {"", group}:
+            continue
+        for item in _read(trial, measure, group):
+            if of.rung not in {"", trial.items[item].rung}:
+                continue
+            for repeat in range(1, trial.repeats + 1):
+                made = [
+                    arm
+                    for arm in trial.candidates(group, item)
+                    if (not of.arms or arm in of.arms)
+                    and makes.read_text(trial, measure, makes.Of(item, arm, repeat))
+                ]
+                for pair in itertools.combinations(made, 2):
+                    if (item, repeat, frozenset(pair)) not in seen:
+                        seen.add((item, repeat, frozenset(pair)))
+                        found.append((item, group, repeat, *pair))
     return found
 
 
@@ -124,12 +157,17 @@ def _split(cells: dict[str, panel.Cell], every: list[Candidate]) -> set[Candidat
     return split
 
 
-def _sha(trial: Trial, item: str, arm: str, repeat: int) -> str:
-    """Give the mark of a piece's text, by which a piece made again is told from this one."""
-    return records.sha(makes.piece_text(trial, item, arm, repeat) or "")
+def _sha(trial: Trial, measure: Measure, of: makes.Of) -> str:
+    """Give the mark of what is shown of a piece, by which one made again is told from this."""
+    return records.sha(makes.read_text(trial, measure, of) or "")
 
 
-def draw(trial: Trial, measure: Measure, count: int) -> dict[str, object]:
+def _within(of: Within) -> dict[str, object]:
+    """Give what a set is drawn from as its record keeps it, the arms in one order."""
+    return {"group": of.group, "rung": of.rung, "arms": sorted(of.arms)}
+
+
+def draw(trial: Trial, measure: Measure, count: int, of: Within) -> dict[str, object]:
     """Draw a blind set and keep it: half evenly from every pair, the rest from the split ones.
 
     The order is a hash of the trial's seed and each pair, so the same trial draws the same
@@ -138,21 +176,38 @@ def draw(trial: Trial, measure: Measure, count: int) -> dict[str, object]:
     path = _folder(trial, measure) / "set.json"
     kept = records.read(path)
     if kept is not None:
-        if any(_texts(trial, pair) for pair in _pairs(kept)):
+        if any(_texts(trial, measure, pair) for pair in _pairs(kept)):
+            was = records.table_in(kept, "drawn_from")
+            arms = sorted(str(arm) for arm in records.list_in(was, "arms"))
+            if of != Within() and _within(of) != {**was, "arms": arms}:
+                # Laid again in silence, the set would pass for one of what is now named.
+                says.fail(
+                    says.FAILED,
+                    f"the set drawn at {kept['drawn_at']} was drawn from something else",
+                    "picks are of one set, so a set once drawn is the one laid",
+                    f"name nothing to lay it again, or move {path} and its picks aside",
+                )
+            named = [f"{name} {was[name]}" for name in ("group", "rung") if was.get(name)]
+            named += [f"arms {', '.join(arms)}"] if arms else []
+            says.note(
+                f"the set drawn at {kept['drawn_at']} is laid again, drawn from "
+                + (", ".join(named) or "every pair there was")
+            )
             return kept
         # No pair of it stands any more: it is kept under its time with the picks made from
         # it, which the next pick would write over, and another is drawn.
+        # The picks go first: stopped between the two, the set is still theirs.
         stamp = records.stamp()
-        path.rename(path.with_name(f"set.{stamp}.json"))
         picks = path.with_name("picks.json")
         if picks.is_file():
             picks.rename(path.with_name(f"picks.{stamp}.json"))
-    every = _candidates(trial)
+        path.rename(path.with_name(f"set.{stamp}.json"))
+    every = _candidates(trial, measure, of)
     if not every:
         says.fail(
             says.NOT_FOUND,
             "no pair of pieces stands to be shown",
-            "a pair is two arms' pieces of one item",
+            "a pair is two arms' pieces of one item, of a group the panel reads on it",
             f"trial run {trial.folder}",
         )
     seed = f"{trial.seed}|person|{measure.name}"
@@ -180,13 +235,18 @@ def draw(trial: Trial, measure: Measure, count: int) -> dict[str, object]:
                 "repeat": repeat,
                 "sides": sides,
                 "drawn": how,
-                "sha": {side: _sha(trial, item, arm, repeat) for side, arm in sides.items()},
+                "sha": {
+                    side: _sha(trial, measure, makes.Of(item, arm, repeat))
+                    for side, arm in sides.items()
+                },
             }
         )
     held: dict[str, object] = {
         "schema": "trial.person-set/1",
         "measure": measure.name,
         "drawn_at": records.now(),
+        # What it was narrowed to, each empty where it was drawn from all there is.
+        "drawn_from": _within(of),
         "could_be_shown": len(order),
         "drawn_evenly": even,
         "pairs": pairs,
@@ -215,7 +275,7 @@ def _pairs(held: dict[str, object]) -> list[Pair]:
     return pairs
 
 
-def _texts(trial: Trial, pair: Pair) -> dict[str, str] | None:
+def _texts(trial: Trial, measure: Measure, pair: Pair) -> dict[str, str] | None:
     """Give a pair's two pieces by letter, or nothing where it is no longer the pair drawn.
 
     It isn't where a piece was made again, or where the item, the group or an arm of it is
@@ -227,26 +287,28 @@ def _texts(trial: Trial, pair: Pair) -> dict[str, str] | None:
         return None
     texts = {}
     for side, arm in pair.sides.items():
-        text = makes.piece_text(trial, pair.item, arm, pair.repeat) or ""
+        text = makes.read_text(trial, measure, makes.Of(pair.item, arm, pair.repeat)) or ""
         if records.sha(text) != pair.sha.get(side):
             return None
         texts[side] = text
     return texts
 
 
-def export(trial: Trial, measure: Measure, into: Path, count: int) -> list[str]:
+def export(
+    trial: Trial, measure: Measure, into: Path, count: int, within: Within | None = None
+) -> list[str]:
     """Lay the blind set out in a folder for the person: each pair a page, and a list to fill."""
     if into.exists():
         says.fail(says.FAILED, f"{into} is already there", "a set is laid in a folder of its own")
     before = records.read(_folder(trial, measure) / "set.json") or {}
-    held = draw(trial, measure, count)
+    held = draw(trial, measure, count, within or Within())
     if held.get("drawn_at") == before.get("drawn_at"):
         # Picks are of one set, so a set once drawn is laid again whatever is asked for.
         says.note(f"the set drawn at {held['drawn_at']} is laid again, as it was drawn")
     shown = []
     picks = {}
     for pair in _pairs(held):
-        texts = _texts(trial, pair)
+        texts = _texts(trial, measure, pair)
         if texts is None:
             says.note(f"pair {pair.number} is left out: it is no longer the pair drawn")
             continue
@@ -307,7 +369,10 @@ def _shown(text: str) -> str:
 
 
 def _asked(
-    trial: Trial, pairs: list[Pair], done: dict[int, str], keep: Callable[[dict[int, str]], None]
+    shown: tuple[Trial, Measure],
+    pairs: list[Pair],
+    done: dict[int, str],
+    keep: Callable[[dict[int, str]], None],
 ) -> dict[int, str]:
     """Ask the person at the terminal for each pair not yet picked, until they stop.
 
@@ -321,10 +386,11 @@ def _asked(
             "picks are asked for one pair at a time",
             "trial pick DIR --from picks.json",
         )
+    trial, measure = shown
     picks: dict[int, str] = {}
     left = [pair for pair in pairs if pair.number not in done]
     for place, pair in enumerate(left, start=1):
-        texts = _texts(trial, pair)
+        texts = _texts(trial, measure, pair)
         if texts is None:
             continue
         says.note(f"\n===== Pair {pair.number}, {place} of {len(left)} left =====")
@@ -361,7 +427,10 @@ def pick(trial: Trial, measure: Measure, source: Path | None) -> dict[str, objec
     of = (measure.name, records.text_in(kept, "drawn_at"))
     path = _folder(trial, measure) / "picks.json"
     before = records.read(path) or {}
-    # Picks of a set since drawn again are of pairs this set doesn't hold.
+    # Picks of a set since drawn again are of pairs this set doesn't hold. They cost the
+    # person a sitting, so they are kept under their own set's time, not written over.
+    if before and before.get("set") != of[1]:
+        path.rename(path.with_name(f"picks.{records.stamp()}.json"))
     earlier = records.table_in(before, "picks") if before.get("set") == of[1] else {}
     done = {int(number): str(said) for number, said in earlier.items()}
 
@@ -375,7 +444,7 @@ def pick(trial: Trial, measure: Measure, source: Path | None) -> dict[str, objec
         }
         records.write(path, held)
 
-    done |= _given(source, pairs, of) if source else _asked(trial, pairs, done, keep)
+    done |= _given(source, pairs, of) if source else _asked((trial, measure), pairs, done, keep)
     keep(done)
     return {"schema": "trial.pick/1", "picked": len(done), "of": len(pairs)}
 
@@ -431,8 +500,20 @@ class _Tally:
         }
 
 
-def _picked(trial: Trial, measure: Measure) -> list[tuple[Pair, str]]:
-    """Give each pair the person picked from whose two pieces still stand, with the pick."""
+def _picked(trial: Trial, measure: Measure, of: Within) -> list[tuple[Pair, str]]:
+    """Give each pair the person picked from whose two pieces still stand, with the pick.
+
+    Only the pairs of the group and rung a report is narrowed to. A pair is kept under the
+    first group that reads both its pieces side by side, and is a pair of every group that
+    does.
+    """
+
+    def reads(pair: Pair) -> bool:
+        if of.group in {"", pair.group}:
+            return True
+        on = trial.covers(measure, pair.item, of.group) and trial.read_on(of.group, pair.item)
+        return on and set(pair.sides.values()) <= set(trial.candidates(of.group, pair.item))
+
     folder = _folder(trial, measure)
     kept, said = records.read(folder / "set.json"), records.read(folder / "picks.json")
     if kept is None or said is None or said.get("set") != kept.get("drawn_at"):
@@ -441,13 +522,16 @@ def _picked(trial: Trial, measure: Measure) -> list[tuple[Pair, str]]:
     return [
         (pair, str(picks[str(pair.number)]))
         for pair in _pairs(kept)
-        if str(pair.number) in picks and _texts(trial, pair) is not None
+        if str(pair.number) in picks
+        and _texts(trial, measure, pair) is not None
+        and reads(pair)
+        and of.rung in {"", trial.items[pair.item].rung}
     ]
 
 
-def agreement(trial: Trial, measure: Measure) -> Drawn | None:
+def agreement(trial: Trial, measure: Measure, of: Within) -> Drawn | None:
     """Draw how often each model reader chose as the person did, beside what clears a coin."""
-    picked = _picked(trial, measure)
+    picked = _picked(trial, measure, of)
     if not picked:
         return None
     cells = _cells(trial, measure)
@@ -456,7 +540,10 @@ def agreement(trial: Trial, measure: Measure) -> Drawn | None:
     for pair, said in picked:
         if said == NEITHER:
             continue
-        verdicts = panel.verdicts(cells[pair.group], pair.sides["A"], pair.sides["B"])
+        # Of the group a report is narrowed to: a reader's verdict is of one group's
+        # reading, and another group's would make the table rest on readings not its own.
+        cell = cells[of.group or pair.group]
+        verdicts = panel.verdicts(cell, pair.sides["A"], pair.sides["B"])
         own = {
             reader: verdict
             for (item, repeat, reader), verdict in verdicts.items()
@@ -500,9 +587,9 @@ def agreement(trial: Trial, measure: Measure) -> Drawn | None:
     return drawn
 
 
-def chosen(trial: Trial, measure: Measure) -> Drawn | None:
+def chosen(trial: Trial, measure: Measure, of: Within) -> Drawn | None:
     """Draw how often the person picked each arm's piece, of the pairs it stood in."""
-    picked = [(pair, said) for pair, said in _picked(trial, measure) if said != NEITHER]
+    picked = [(pair, said) for pair, said in _picked(trial, measure, of) if said != NEITHER]
     if not picked:
         return None
     stood: dict[str, list[float]] = {}
@@ -531,10 +618,15 @@ def chosen(trial: Trial, measure: Measure) -> Drawn | None:
     return drawn
 
 
-def tables(trial: Trial) -> list[Drawn]:
-    """Draw what the person's picks show, for each panel they picked from."""
+def tables(trial: Trial, only: Narrowed | None = None) -> list[Drawn]:
+    """Draw what the person's picks show, for each panel they picked from.
+
+    Narrowed as the report is: one measure's picks, and of them one group's or one rung's.
+    """
+    only = only or Narrowed()
+    of = Within(only.group, only.rung)
     drawn = []
     for measure in trial.measures.values():
-        if measure.kind == "panel":
-            drawn += [agreement(trial, measure), chosen(trial, measure)]
+        if measure.kind == "panel" and only.measure in {"", measure.name}:
+            drawn += [agreement(trial, measure, of), chosen(trial, measure, of)]
     return [one for one in drawn if one]

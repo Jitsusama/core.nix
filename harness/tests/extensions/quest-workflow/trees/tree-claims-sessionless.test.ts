@@ -28,6 +28,7 @@ import {
 	openRecord,
 } from "../../../../lib/internal/quest/sessions/session-registry.ts";
 import { installTestHost } from "../../../support/session-host.ts";
+import { type Listed, writeHypha } from "../support/listed-hypha.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-12-16T12:00:00.000Z");
@@ -57,13 +58,6 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
-/** A session as a hypha's README lists it. */
-interface Listed {
-	id: string;
-	started: string;
-	status?: "active" | "detached";
-}
-
 /** Write hypha `id`, begun 1 November, listing `sessions` and `trees`. */
 function hypha(
 	id: string,
@@ -71,29 +65,7 @@ function hypha(
 	trees: readonly string[],
 	status = "active",
 ): void {
-	mkdirSync(join(root, id), { recursive: true });
-	const said = sessions
-		.map(
-			(one) =>
-				`  - id: ${one.id}\n    started: ${one.started}\n` +
-				`    status: ${one.status ?? "detached"}\n`,
-		)
-		.join("");
-	const listed = trees
-		.map(
-			(path) =>
-				`  - path: ${path}\n    providerId: git-worktree\n` +
-				`    repoRoot: ${path}\n    origin: adopted\n`,
-		)
-		.join("");
-	writeFileSync(
-		join(root, id, "README.md"),
-		`---\nid: ${id}\nkind: quest\nstatus: ${status}\npriority: active\n` +
-			"rank: 1\nstarted: 2026-11-01\nupdated: 2026-11-01\n" +
-			(said === "" ? "sessions: []\n" : `sessions:\n${said}`) +
-			(listed === "" ? "" : `trees:\n${listed}`) +
-			"---\n\n# A hypha\n\n## Summary\n\nA hypha with trees.\n",
-	);
+	writeHypha(root, id, sessions, trees, status);
 }
 
 /** Where this machine keeps a realm's own folders, beside the home realm's. */

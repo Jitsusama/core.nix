@@ -363,6 +363,74 @@ pub fn in_place(folder: &Path, name: &str) -> std::io::Result<Option<Value>> {
     }
 }
 
+/// What follows a stop's key in the key each unconfirmed copy of it is
+/// kept under, before what tells that copy's words from another's.
+pub const UNCONFIRMED: &str = ":unconfirmed:";
+
+/// The unconfirmed copies kept in `folder` of the stop whose key is
+/// `key`, each with the name it's kept under, in the order of their
+/// names, whatever words each held: a gateway's wording changes a text,
+/// so the copy kept while answers couldn't be read may hold other words
+/// than the stop read whole. Only those saying `by` said them, as an
+/// unconfirmed record names its writer: a copy naming another is a typed
+/// one's, and none of this stop's. None where there is no folder; what
+/// reads as no record, as one torn, is left out, as it stands for no
+/// stop.
+///
+/// # Errors
+///
+/// Why the folder couldn't be listed or a copy there couldn't be read:
+/// that one may stand, so nothing is said of the stop by the rest.
+pub fn copies(folder: &Path, key: &str, by: &str) -> std::io::Result<Vec<(String, Value)>> {
+    let opening = file_name(&format!("{key}{UNCONFIRMED}"));
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let mut found = Vec::new();
+    for entry in entries {
+        let file = entry?.path();
+        let name = file.file_stem().and_then(|name| name.to_str());
+        if file.extension().is_some_and(|kind| kind == "json")
+            && let Some(name) = name.filter(|name| name.starts_with(&opening))
+            && let Some(record) = in_place(folder, name)?
+            && record["said_by"] == by
+        {
+            found.push((name.to_owned(), record));
+        }
+    }
+    found.sort_by(|(one, _), (other, _)| one.cmp(other));
+    Ok(found)
+}
+
+/// The resume a stop's unconfirmed `copies` say of it: the last one's,
+/// where each has been resumed. None where there are none, or where one
+/// still stands, as the stop then does.
+#[must_use]
+pub fn resumed_in(copies: &[(String, Value)]) -> Option<&Value> {
+    let ended = |copy: &Value| !copy.get("resumed").is_none_or(Value::is_null);
+    let (_, last) = copies.last()?;
+    copies
+        .iter()
+        .all(|(_, copy)| ended(copy))
+        .then(|| &last["resumed"])
+}
+
+/// Whether `copy`, an unconfirmed copy of `stop`, stays once `stop` is
+/// kept whole, where every other goes: one standing that holds more than
+/// `stop` does. That is one Joel widened beside a `stop` that stands,
+/// which reaches only what it named, and one kept live where `stop` is
+/// kept in shadow, which holds nothing. A stop standing is never taken
+/// away for less; Joel's resume ends both.
+#[must_use]
+pub fn stays(copy: &Value, stop: &Value) -> bool {
+    let ended = |record: &Value| !record.get("resumed").is_none_or(Value::is_null);
+    let shadow = |record: &Value| record["shadow"] == true;
+    let widened = !ended(stop) && !copy["widened"].is_null();
+    !ended(copy) && (widened || (shadow(stop) && !shadow(copy)))
+}
+
 /// Takes away the record kept under `name`, if there is one.
 ///
 /// # Errors

@@ -53,10 +53,11 @@ module does not change pi-ai's environment-key authentication. Different
 model-provider keys still require the separate host/provider solution.
 
 launchHints(ctxOrId?) consumes Host.hints in a host. Plain pi consumes
-QUEST_WORKFLOW_AUTOLOAD_ID, QUEST_WORKFLOW_ORCHESTRATE (true only at 1)
+QUEST_WORKFLOW_AUTOLOAD_ID, QUEST_WORKFLOW_ORCHESTRATE (taken out of
+the environment and read by nothing, while the launcher still sets it),
 QUEST_WORKFLOW_FIRST_WORDS, QUEST_WORKFLOW_FIRST_TEXT and
 QUEST_WORKFLOW_SPROUT. FIRST_WORDS is a file token, returned as
-firstWordsToken, not prompt text. The existing quest first-words reader
+firstWordsToken, not prompt text. The existing hypha first-words reader
 must resolve that token. Hosted firstWords are literal text. SPROUT is
 a sprouted session's seed, returned as sprout and read as data by
 quest-workflow (sprout-seed.ts), never as words to say. Each is deleted
@@ -80,10 +81,10 @@ Host supplies:
   just that conversation.
 - stamp(id, how): emit SESSION_STAMP_EVENT on that conversation\'s
   pi.events bus inside withSession. The payload is SessionStamp:
-  session (the pi id) and how (signalled or closed). The quest workflow
+  session (the pi id) and how (signalled or closed). The hypha workflow
   records the ending and releases its lease. Emit before runner shutdown;
   reload and viewer detach emit neither ending. Remove subscriptions on
-  runner shutdown so reload does not keep an old quest state.
+  runner shutdown so reload does not keep an old hypha state.
 - park(id), optionally: park one idle conversation, as park-workflow
   asks once its rule holds. The host stops it as at a host stop,
   keeping it held, and wakes it in place when the file its

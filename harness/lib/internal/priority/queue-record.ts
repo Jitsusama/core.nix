@@ -31,6 +31,7 @@ import {
 } from "./queue.ts";
 import type { Reading } from "./room.ts";
 import type { TurnedAway } from "./turned-away.ts";
+import { WALK } from "./walk-kind.ts";
 
 /**
  * The heavy runs a machine has in hand: how many run on it now, by
@@ -339,9 +340,7 @@ export function queueRecord(
 				what: job.what,
 				memoryGib: needsGibOf(job),
 				...(cores !== undefined ? { cores } : {}),
-				...(job.kind === "world-walk"
-					? { pushClass: pushClassOfJob(job) }
-					: {}),
+				...(job.kind === WALK ? { pushClass: pushClassOfJob(job) } : {}),
 				since: job.started ?? job.since,
 				...(job.started === undefined && !job.planning
 					? { place: waiting.indexOf(job) + 1 }

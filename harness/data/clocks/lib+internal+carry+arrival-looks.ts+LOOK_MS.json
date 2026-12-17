@@ -1,0 +1,7 @@
+{
+	"name": "LOOK_MS",
+	"where": "lib/internal/carry/arrival-looks.ts",
+	"number": 1000,
+	"unit": "ms",
+	"why": "How often an arrival that has waited ten seconds for its handover looks for it again: a wait may go on for hours, and each look reads the done file and asks after every file it names."
+}

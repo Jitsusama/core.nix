@@ -3,9 +3,6 @@
 Cases of the pack's reading of runs held unplaced that came after
 its first: they share the machines `../unplaced.rs` builds.
 
-- `short_of_none.rs`: runs held long on a list short of no machine
-  ask for none.
-- `whose_word.rs`: a reading names each ready machine whose word
-  made the sum, one that says nothing else of itself among them;
-  cores held on no list ask for one more and raise the number by
-  none; and the sentence says what the lists are short of.
+Each file is named for what its cases share and says what it holds
+in its own opening comment. This note lists no file and no case,
+so a new one adds no line here.

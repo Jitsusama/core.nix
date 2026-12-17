@@ -2,7 +2,7 @@
  * Whether attaching a change says where its tree stands.
  *
  * The behaviour being pinned is a negative one, which is why it needs
- * a test at all: attaching must not cut a tree. A World tree costs
+ * a test at all: attaching must not cut a tree. A Wharf tree costs
  * minutes and most readers only want the diff, so paying at attach
  * time bills everybody for what few of them need. What it must do
  * instead is say where things stand and name the call that would

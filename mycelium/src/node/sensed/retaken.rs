@@ -5,7 +5,7 @@
 use std::sync::{Arc, PoisonError};
 
 use super::Tray;
-use crate::sense::Open;
+use crate::sense::{Open, Unit};
 
 impl Tray {
     /// The person's table of open units as the node last read it;
@@ -13,6 +13,18 @@ impl Tray {
     pub(in crate::node) fn open(&self) -> Option<Arc<Open>> {
         let table = self.open.read().unwrap_or_else(PoisonError::into_inner);
         table.clone()
+    }
+
+    /// What says whether a unit holds a name, by that table as it
+    /// stands now, read before the tray is locked: a sense newly taken
+    /// is told such a unit only where it is the sense's very unit. No
+    /// unit holds one until the node has read its table.
+    pub(super) fn names(&self) -> impl Fn(&Unit) -> bool {
+        let open = self.open();
+        move |unit| {
+            open.as_deref()
+                .is_some_and(|open| open.sources().named(unit))
+        }
     }
 
     /// Takes `open` in place of the table the node read before, as its

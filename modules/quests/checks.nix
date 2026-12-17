@@ -18,19 +18,23 @@ onLinux {
   # row in Quests' order, open before ended by priority and rank, then
   # the newest, then A to Z with numbers as numbers; a row says its kind,
   # its priority or the day it ended, and the session holding it, running
-  # before parked; a quest in both lists is the open one; the summary says
-  # how many are open and driving; a change tells a watch only the rows
-  # that read differently; and a session said again makes no row unless
-  # it moves who holds a quest, and then the rows of the quests whose
-  # holder moved alone, as an ask moved or a date come due makes only
-  # What Moved.
-  quests-makes-the-launchers-rows = pkgs.callPackage ./package.nix { };
+  # before parked; one open that no session works on comes last of those
+  # open, says so with the day it last moved in place of its priority, and
+  # counts as driving nothing; a quest in both lists is the open one; the
+  # summary says how many are open and driving; a change tells a watch
+  # only the rows that read differently; and a session said again makes
+  # no row unless it moves who holds a quest, and then the rows of the
+  # quests whose holder moved alone, as an ask moved or a date come due
+  # makes only What Moved.
+  the-launchers-hyphae-daemon-makes-its-rows = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the quests daemon, its tests included.
-  quests-passes-clippy = passesClippy "quests-passes-clippy" (pkgs.callPackage ./package.nix { });
+  the-launchers-hyphae-daemon-passes-clippy =
+    passesClippy "the-launchers-hyphae-daemon-passes-clippy"
+      (pkgs.callPackage ./package.nix { });
   # The daemon runs in each account of a machine in a realm, following
   # that realm's node, its socket systemd's, and a switch restarts it; a
   # machine in no realm, with no quests to show, runs none.
-  quests-runs-in-each-account =
+  the-launchers-hyphae-daemon-runs-in-each-account =
     let
       home = account (bareNixos [
         self.nixosModules.workstation
@@ -42,7 +46,7 @@ onLinux {
       # Home Manager keeps a unit's ExecStart as a list of its lines.
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
     in
-    holds "quests-runs-in-each-account"
+    holds "the-launchers-hyphae-daemon-runs-in-each-account"
       "The quests daemon lacks its words, node or socket, outlives a switch, or runs with no realm."
       (
         lib.hasInfix "-words.json" started

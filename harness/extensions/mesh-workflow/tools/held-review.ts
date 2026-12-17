@@ -38,7 +38,7 @@ import {
 	refusalOf,
 } from "../../../lib/mesh/looks/looks.ts";
 import { cutWhole, oneLine } from "../../../lib/mesh/one-line.ts";
-import { crossingRefusal, looksCross, whereSaid } from "../look-want.ts";
+import { crossingRefusal, listedSaid, looksCross } from "../look-want.ts";
 import { sayLookCopy, sayLooks } from "../looks-clock.ts";
 import { lookTold, type Told } from "./ask.ts";
 import type { Local } from "./local.ts";
@@ -151,7 +151,7 @@ export async function layLook(
 		? await raisedShared(look, tellPick, ctx, quest, signal, (copy) =>
 				sayLookCopy(at.peer, dir, pointer, look, copy),
 			)
-		: whereSaid(look.title, true);
+		: listedSaid(look);
 	return { look, told, where };
 }
 

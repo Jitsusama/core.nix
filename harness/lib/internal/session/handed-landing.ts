@@ -33,7 +33,7 @@
 
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
-import { oneLine } from "./wants.ts";
+import { oneLine, SAID_CHARS } from "./wants.ts";
 
 /** A landing's line as its writer leaves it for whoever merges the change. */
 export interface HandedLine {
@@ -58,10 +58,21 @@ const OPENS = {
  */
 export const LOOP_MARK = /^Merged-By-Loop: [A-Za-z0-9]+ for [A-Za-z0-9]+$/;
 
-/** One part as a single bounded line with no credential in it, or none where it says nothing. */
+/** The ellipsis character, as its writer gave it or as a cut line ends on it. */
+const ELLIPSIS = "\u2026";
+
+/**
+ * One part as a single bounded line with no credential in it, or none
+ * where it says nothing. It holds three plain dots wherever an
+ * ellipsis character would stand, a cut's own included: the block is
+ * written into a description, whose judge refuses that character of
+ * whoever edits a section of it next.
+ */
 function part(value: unknown): string | undefined {
 	if (typeof value !== "string") return undefined;
-	return oneLine(scrubSecrets(value).text) || undefined;
+	const line = oneLine(scrubSecrets(value).text.replaceAll(ELLIPSIS, "..."));
+	if (!line.endsWith(ELLIPSIS)) return line || undefined;
+	return `${line.slice(0, SAID_CHARS - 3).trimEnd()}...`;
 }
 
 /** A line bound as it is written and as it is read: one line each, a kind a session may say. */

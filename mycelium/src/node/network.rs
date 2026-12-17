@@ -22,7 +22,7 @@ pub(super) use super::session_read::{lean, reads_the_same, reads_the_same_but_ow
 use super::{json_of, millis_at};
 use crate::daemon;
 use crate::networks::woven::Woven;
-use crate::networks::{self, Mycelium, Shape};
+use crate::networks::{self, Mycelium, OfSession, Shape};
 use crate::receptor::Source;
 use crate::record::Session;
 use crate::swarm;
@@ -175,16 +175,18 @@ pub(super) struct Made {
 /// the tree and files networks formed told how many cells hold each now.
 pub(super) fn made(held: &Holding<'_, impl Borrow<Session>>, standing: &Standing<'_>) -> Made {
     let each = (held.sessions.iter().map(Borrow::borrow))
-        .map(|session: &Session| lean(session, held.machine, standing(session)));
+        .map(|session: &Session| lean(session, held.machine, standing(session)))
+        .map(|lean| OfSession::of(&lean));
     made_of(held, each)
 }
 
-/// The mycelium [`made`] makes of `held`, of what the networks read
-/// of each of its sessions in turn as `read` gives it ([`lean`]),
-/// which a caller that kept it from the last making hands on.
+/// The mycelium [`made`] makes of `held`, of what each of its
+/// sessions in turn makes for the networks as `read` gives it (its
+/// [`lean`] record's [`OfSession`]), which a caller that kept it
+/// from the last making hands on.
 pub(super) fn made_of(
     held: &Holding<'_, impl Borrow<Session>>,
-    read: impl IntoIterator<Item = impl Borrow<Value>>,
+    read: impl IntoIterator<Item = OfSession>,
 ) -> Made {
     let heard = heard_of(held.teams, held.machines, held.receptors, held.sessions);
     let teams: Vec<Value> = held.teams.values().cloned().collect();
@@ -195,7 +197,7 @@ pub(super) fn made_of(
     let now = jiff::Timestamp::now().as_millisecond();
     let formed = held.formed.names(now);
     let mycelium =
-        Mycelium::of_records("", &teams, read, &machines, &receptors, &builders, &formed)
+        Mycelium::of_sessions("", &teams, read, &machines, &receptors, &builders, &formed)
             .with_ties(held.woven);
     let holding: BTreeMap<String, usize> = mycelium
         .networks

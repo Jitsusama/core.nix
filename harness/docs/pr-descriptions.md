@@ -31,7 +31,7 @@ The order is TL;DR, Problem, Solution, Validation, and nothing else.
   claim more when it comes with its limit, and the limit a reader
   needs is the one about the checks, not about the author.
 
-The research behind each point, with the papers, is in the quest's
+The research behind each point, with the papers, is in the hypha's
 research reports; the ones that bear on a rule are cited in the
 skill itself.
 

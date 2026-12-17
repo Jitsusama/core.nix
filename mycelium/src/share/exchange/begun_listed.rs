@@ -5,14 +5,18 @@
 //! workers' folders 6,679 times a minute while it read one quest
 //! at a time: once for each quest a round of its links' judging
 //! asked of, each worker's folder then asked for that quest's mark.
+//! And the hyphae those marks say were taken up whole, each with
+//! the worker that began it and when, for a reader that tells what
+//! this machine took up from what it made itself.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
-use super::{Places, is_quest, may_be_machine};
+use super::{Places, TAKEN_UP, is_quest, may_be_machine};
 
 /// A fault met looking at the workers' marks, kept to be said again:
 /// its kind and its words, which name what couldn't be looked at.
@@ -89,6 +93,32 @@ impl BegunListed {
             self.workers.push(Ok((folder, listed)));
         }
     }
+}
+
+/// A hypha a worker began that this machine took up whole, as its
+/// mark and its ledger's files stood when they were looked at
+/// ([`Places::taken_up`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TookUp {
+    /// The worker that began it: the one whose mark of it was
+    /// written first, where a carry marked a second worker as
+    /// having begun it too.
+    pub began_on: String,
+    /// When that worker's mark was written, which is as the hypha
+    /// was shared here.
+    pub taken_up: SystemTime,
+    /// When this machine's ledger of it or the ledger's lines were
+    /// last written, whichever is later; none where it keeps no
+    /// ledger of it, as of a hypha shared here no longer.
+    pub last_write: Option<SystemTime>,
+}
+
+/// When the file at `path` was last written, if it is there and
+/// `holds` its length.
+fn written(path: &Path, holds: impl Fn(u64) -> bool) -> Option<SystemTime> {
+    let found = fs::metadata(path).ok()?;
+    let is_it = found.is_file() && holds(found.len());
+    found.modified().ok().filter(|_| is_it)
 }
 
 /// `error`, met looking at `path`, said with where `path` lies under
@@ -225,5 +255,62 @@ impl Places {
             state: self.state.clone(),
             workers: workers.collect(),
         }
+    }
+
+    /// Every hypha a worker began that this machine took up whole,
+    /// by its id, as the workers' marks stand now: none of a begin
+    /// that failed part way, whose mark holds nothing. No mark is
+    /// opened: one as long as the word a taking up ends on is read
+    /// as holding it, since a mark holds that word or nothing. A
+    /// folder or a mark that can't be looked at is passed over, so
+    /// what is said is what could be read and never a fault: a
+    /// reader of this draws a list, and nothing is shared, stopped
+    /// or taken away by it. It lists each worker's folder and asks
+    /// the disk of each mark and of two files a hypha taken up, and
+    /// a mark is kept for good: what it costs grows with the marks
+    /// kept.
+    #[must_use]
+    pub fn taken_up(&self) -> BTreeMap<String, TookUp> {
+        let whole = |length: u64| length == TAKEN_UP.len() as u64;
+        let mut taken: BTreeMap<String, TookUp> = BTreeMap::new();
+        for folder in self.begun_folders().into_iter().flatten() {
+            let worker = folder.file_name().and_then(OsStr::to_str);
+            let Some(worker) = worker.filter(|worker| may_be_machine(worker)) else {
+                continue;
+            };
+            for mark in named(&folder).unwrap_or_default() {
+                let Some(id) = mark.to_str().filter(|id| is_quest(id)) else {
+                    continue;
+                };
+                let Some(at) = written(&folder.join(id), whole) else {
+                    continue;
+                };
+                let first = (at, worker);
+                match taken.get_mut(id) {
+                    Some(held) if (held.taken_up, held.began_on.as_str()) <= first => {}
+                    Some(held) => (held.taken_up, held.began_on) = (at, worker.to_owned()),
+                    None => {
+                        let last_write = self.last_written(id);
+                        let began_on = worker.to_owned();
+                        let took = TookUp {
+                            began_on,
+                            taken_up: at,
+                            last_write,
+                        };
+                        taken.insert(id.to_owned(), took);
+                    }
+                }
+            }
+        }
+        taken
+    }
+
+    /// When this machine's ledger of hypha `id` or the ledger's
+    /// lines were last written, whichever is later; none where
+    /// neither file is there.
+    fn last_written(&self, id: &str) -> Option<SystemTime> {
+        let ledger = self.ledgers().lies(id);
+        let lines = written(&ledger.with_extension("since"), |_| true);
+        written(&ledger, |_| true).max(lines)
     }
 }

@@ -2,8 +2,8 @@
  * What a machine's owner adds to the strict profile, for a machine whose
  * work lives outside the folder a session starts in.
  *
- * A World cloud node keeps its World git folder and trees on a disk of
- * their own, and its Delta token, package token and signing key in
+ * A cloud machine keeps its bare repository and trees on a disk of
+ * their own, and its change host's token, package token and signing key in
  * memory, all outside the working folder, so a strict command reaches
  * none of them and no lane can fetch, build, sign or push. Only the
  * machine knows those paths, so the machine says them, in a file only

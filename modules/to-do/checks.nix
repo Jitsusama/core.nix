@@ -36,7 +36,11 @@ onLinux {
   # its kinds and leaves out another daemon's keys; each to-do is in the
   # list For You puts it in, by its verdict, its owner's word and Joel's,
   # put off only while it says what it said; each look is held whole and
-  # counted by its state, read only from the file named for its id; and
+  # counted by its state, read only from the file named for its id; the
+  # journal is told once of each look that waited and waits no more,
+  # with why in the daemon's own words and its id quoted, one past its
+  # time by the clock with its file unchanged, one gone for a cause not
+  # known, and none that was done with as it was first read; and
   # over its socket a watch is told each to-do,
   # look and word of Joel's as it changes, and a to-do gone as it goes;
   # each to-do is worded for For You from the launcher's words, its note's
@@ -83,8 +87,23 @@ onLinux {
   # unsent with its record saying it is owed, its check
   # worded as its session's with no command read whatever the item
   # says, a key the folder says left the folder's, one said twice heard
-  # from the session that still runs, and gone once its session says it
-  # no more.
+  # from the session that still runs, each kept in a file of this
+  # account's alone while no session is heard saying it, its owner told
+  # as ended, as unheard, or as it was where its session is heard in no
+  # state to say it, gone only once its own session, running with its
+  # hypha loaded, has twice said its to-dos without it, or said them
+  # without it once and then ended, parked or was heard no more, its
+  # first saying after a start counting for nothing, and judged by what
+  # its session names as held wherever its presence names that, kept
+  # whatever its session names or says once carried to another machine
+  # until it says or names it there, told
+  # still by a daemon started where its session is gone, his done on
+  # it kept beside it and told from the first by a daemon started
+  # after, resting only for a session that has ended and handed to one
+  # that says that saying as its own, nothing read back from that file
+  # naming a check or a file to look for, no more than 256 kept that no
+  # session says, and the journal told of each that is listed, kept,
+  # said again and gone by its id, its hypha's and its address alone.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });

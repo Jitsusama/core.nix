@@ -254,3 +254,64 @@ fn the_screen_word_is_a_sprouts_own_only_once_just_before_pi_with_its_one_value(
     twice.insert(pi, "PI_SCREEN=none".to_owned());
     assert!(!is_a_sprouts(&twice), "said twice: {twice:?}");
 }
+
+// A session says which kind of starter chose its realm from one
+// variable of its pi. A sprout's command that sets it to a sprout's
+// own word, last before pi and after the word that leaves it no
+// screen, is a sprout's own still, so a machine that takes such a
+// start keeps the fence it declares. Another word of that variable,
+// or that word anywhere else, is no sprout's.
+#[test]
+fn the_word_that_a_sprout_chose_its_realm_is_a_sprouts_own_only_last_before_pi() {
+    const SEED: &str = r#"{"v":1}"#;
+    let ending = |seed: Option<&str>, last: &str| {
+        let mut said = command("hello", seed);
+        said.pop();
+        said.extend(last.split(' ').map(str::to_owned));
+        said
+    };
+    for (seed, last, why) in [
+        (None, "PI_REALM_CHOSEN_BY=sprout pi", "with no seed"),
+        (Some(SEED), "PI_REALM_CHOSEN_BY=sprout pi", "after its seed"),
+        (
+            Some(SEED),
+            "PI_SCREEN=none PI_REALM_CHOSEN_BY=sprout pi",
+            "after the word that leaves it no screen",
+        ),
+        (
+            None,
+            "PI_REALM_CHOSEN_BY=sprout pi --model anthropic/claude-fable-5-2",
+            "before the model it names",
+        ),
+    ] {
+        let said = ending(seed, last);
+        assert!(is_a_sprouts(&said), "wanted the word taken {why}: {said:?}");
+    }
+    for (last, why) in [
+        (
+            "PI_REALM_CHOSEN_BY=launcher pi",
+            "a starter of the person's",
+        ),
+        ("PI_REALM_CHOSEN_BY= pi", "no value"),
+        ("PI_REALM_CHOSEN_BY=sprouts pi", "another word"),
+        ("PI_REALM_CHOSEN=sprout pi", "another variable"),
+        (
+            "PI_REALM_CHOSEN_BY=sprout PI_REALM_CHOSEN_BY=sprout pi",
+            "said twice",
+        ),
+        (
+            "PI_REALM_CHOSEN_BY=sprout PI_SCREEN=none pi",
+            "before the screen's word",
+        ),
+        ("pi PI_REALM_CHOSEN_BY=sprout", "after pi"),
+    ] {
+        let said = ending(Some(SEED), last);
+        assert!(!is_a_sprouts(&said), "{why} is no sprout's own: {said:?}");
+    }
+    let mut early = command("hello", Some(SEED));
+    early.insert(early.len() - 2, "PI_REALM_CHOSEN_BY=sprout".to_owned());
+    assert!(
+        !is_a_sprouts(&early),
+        "before its seed is no sprout's own: {early:?}"
+    );
+}

@@ -1,0 +1,7 @@
+{
+	"name": "KEPT_WORK_HOLDS_MS",
+	"where": "lib/core/work/sweep-numbers.ts",
+	"number": 30,
+	"unit": "d",
+	"why": "How long work kept for a session that ended stands, counted from its making, before the work sweep takes it for good: a ref under refs/pi-aside, or a folder of what a tree set aside held that was no checkout's. Thirty days, as a bundle of an ended lane's commits is kept, so work picked up after a month away is still there and a machine holds a month of it and no more."
+}

@@ -40,13 +40,17 @@
  * extensions/mesh-workflow/ordered-carry.ts). A carry mycelium's node
  * chose itself, to ease a machine whose kernel says it is stalling, comes
  * the same way with `node@<machine>` as `by` and `from`, kept as written,
- * so it reads as that node's, never an orchestrator's. Two acts are
+ * so it reads as that node's, never an orchestrator's. Either may name
+ * a time it stands until (`"standsUntil"`), and is taken back by
+ * `{"act": "ordered-carry-withdrawn", "to", "by"}`, read as `ordered`
+ * too (extensions/mesh-workflow/peer/order-stands.ts). Two acts are
  * taken from the machine: an `answer` in words to a want that is a
  * secret ask sent home (`secret-ask@…`), since how such an ask ended
  * is the home node's to say (one naming the person or nobody is not
  * taken); and, with `to-do` as `by`, an `answer` to a want that is a
  * to-do (`to-do:QUEST:ID`), its finding that the item is done or
- * ready. A cell may sign a `pause` or a `resume`, to hold a session or
+ * ready. That program alone says `laid`, its word that such an item
+ * stands at the person's side (steer-laid.ts). A cell may sign a `pause` or a `resume`, to hold a session or
  * wake it, and no other act (`cellMay`). Anything running
  * as the person that reaches the inbox can write either, so the name says
  * whom the steer claims, not who wrote it: a talk, an answer, a close
@@ -79,6 +83,13 @@ import {
 } from "../internal/session/wants.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 import { saysRegrown } from "./regrown-word.ts";
+import {
+	LAID,
+	laidSteer,
+	saysLaid,
+	TO_DO_PROGRAM,
+	TO_DO_WANT,
+} from "./steer-laid.ts";
 import {
 	type AsksSteered,
 	asksVouch,
@@ -129,6 +140,7 @@ export const STEER_ACTS = [
 	"move",
 	"answer",
 	"again",
+	LAID,
 ] as const;
 
 /** One of STEER_ACTS. */
@@ -170,6 +182,13 @@ export const RESUMED_TEXT =
 
 /** What follows the asker in the words a session is given for a steer from outside its window. */
 export const ASKING_FROM_OUTSIDE = " is asking from outside this window";
+
+/**
+ * What follows {@link ASKING_FROM_OUTSIDE} or {@link ANSWERED_A_LOOK}
+ * in the words a session is given for a steer a page said, which
+ * whatever reads who is behind a session knows it by (steer-whose.ts).
+ */
+export const FROM_A_PAGE = ", from a page";
 
 /** What follows the asker in the words a session is given for an answer to a look. */
 export const ANSWERED_A_LOOK =
@@ -223,15 +242,7 @@ function answersSecretAsk(parsed: object): boolean {
 	return answersA(parsed, SECRET_ASK_WANT);
 }
 
-/**
- * How the id of a want that is a to-do opens: what a session has
- * waiting on its person, as its presence says it to other machines,
- * named `to-do:QUEST:ID`.
- */
-export const TO_DO_WANT = "to-do:";
-
-/** The machine's program that judges what waits on the person. */
-const TO_DO_PROGRAM = "to-do";
+export { TO_DO_WANT };
 
 /**
  * Whether a steer is the machine's own finding of a to-do, that it is
@@ -325,6 +336,13 @@ export interface Steer {
 	 * vouched for it. Its `from` is then `FROM_UNVOUCHED`.
 	 */
 	readonly unvouched?: string;
+	/**
+	 * Whether a page said it: its node vouched that surface, or, read
+	 * by its name, its own file says so (steer-vouch.ts). Its words
+	 * are the person's to the session, and nothing is done in their
+	 * name on them alone.
+	 */
+	readonly page?: true;
 	/** The file it came in, for what is said about it on screen. */
 	readonly file: string;
 }
@@ -401,6 +419,8 @@ export function steerFrom(
 			file,
 		};
 	}
+	// The to-do program's word alone, and no steer from any other sender.
+	if (saysLaid(parsed)) return laidSteer(parsed, from, program, file);
 	// Only the person may stop, park, close, carry or move a session; a
 	// cell may hold or wake one or ask it to begin again, and only the machine may say how a secret
 	// ask sent home ended or what it found of a to-do.
@@ -648,9 +668,9 @@ export async function takenSteers(
 			),
 		),
 	);
-	held.forEach(({ name, taking, steer }, at) => {
+	held.forEach(({ name, raw, taking, steer }, at) => {
 		const vouching = judged[at] ?? { kind: "unreached" };
-		settle(inbox, name, taking, steerJudged(steer, vouching), taken);
+		settle(inbox, name, taking, steerJudged(steer, vouching, raw), taken);
 	});
 	return { ...taken, steers: inWrittenOrder(taken.steers) };
 }

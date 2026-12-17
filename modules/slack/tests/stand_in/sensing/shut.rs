@@ -205,7 +205,11 @@ fn a_groups_direct_message_slack_lists_is_read_for_no_cell_however_it_is_lettere
         0,
         "nor is Slack asked what it is, the list having said: {heard:?}"
     );
-    assert_eq!(sensing.found(), handed, "and nothing of it was handed on");
+    assert_eq!(
+        sensing.found(),
+        handed,
+        "and nothing of it was handed on but that it is direct"
+    );
 }
 
 #[test]
@@ -213,12 +217,12 @@ fn no_word_of_a_message_shows_in_anything_the_daemon_writes_or_says() {
     let stand_in = StandIn::new(planted);
     let sensing = Sensing::started("plant", &stand_in, WANTS);
     until("what was read was never handed to the node", || {
-        sensing.found().len() == 3
+        sensing.found() == handed()
     });
     // The receptor was said beside it, naming the change the message
     // links to, and the journal says how the round went.
     until("the receptor never named the change", || {
-        sensing.kept("asked").contains("acme/world#7")
+        sensing.kept("asked").contains("acme/wharf#7")
     });
     until("the round was never said in the journal", || {
         sensing.journalled(ROUND) > 0

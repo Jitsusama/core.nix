@@ -4,7 +4,7 @@
  * One substrate for the activity of reviewing code changes,
  * whatever hosts them and whether anything hosts them at
  * all. A change, its stack, its reviews, its threads and its
- * messages are one neutral model; GitHub, Meteorite, GitLab
+ * messages are one neutral model; GitHub, GitLab, a forge of a place's own
  * and a bare git repo are providers behind it.
  *
  * The vocabulary is git's wherever git has a word for the
@@ -233,6 +233,7 @@ export type {
 	Check,
 	CheckState,
 	ChecksRollup,
+	CommitStatus,
 	RerunOutcome,
 } from "./checks.ts";
 export type {

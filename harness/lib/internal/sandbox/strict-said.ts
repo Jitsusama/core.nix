@@ -2,8 +2,8 @@
  * What a strict session is told its sandbox holds.
  *
  * The strict profile hands a command no credential of the session's,
- * but a machine's owner may grant it more (`machine-grants.ts`): a World
- * cloud node grants its Delta token, for git's credential helper, and
+ * but a machine's owner may grant it more (`machine-grants.ts`): a cloud
+ * machine grants its change host's token, for git's credential helper, and
  * its signing key, so a lane can fetch and push. A session told "no
  * credentials" there finds git pushing anyway, and either pushes against
  * its own rule text or refuses the work the grant exists for. So where
@@ -73,5 +73,5 @@ export function strictSaid(grants: MachineGrants): string {
 		return `${STRICT} no credentials, ${KEPT_OUT}${network} ${REFUSAL}`;
 	}
 	const paths = count === 1 ? "1 path" : `${count} paths`;
-	return `${STRICT} no credentials of the session's, ${KEPT_OUT} This machine grants the profile ${paths} more, which can hold credentials, such as a World node's Delta token and signing key for git. ${GRANTED_RULES}${network} ${REFUSAL}`;
+	return `${STRICT} no credentials of the session's, ${KEPT_OUT} This machine grants the profile ${paths} more, which can hold credentials, such as a cloud machine's change-host token and signing key for git. ${GRANTED_RULES}${network} ${REFUSAL}`;
 }

@@ -205,7 +205,10 @@ holding a space, as one broken across two lines does, is counted too.
   back, so a session that never leaves one file has another piece for every fifteen, the
   oldest holding what is left over.
   The files unlike changes move join none: a lock file, `Cargo.toml`, `package.json`,
-  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix`, a program's `good.md`, and anything
+  `checks.nix`, `AGENTS.md`, a `README.md`, `flake.nix`, the three lists of modules it
+  reads (`home-modules.nix`, `darwin-modules.nix`, `nixos-modules.nix`) and its `lib`
+  outputs (`lib-outputs.nix`), a program's
+  `good.md`, and anything
   in a `docs` or `check-descriptions` folder. A file many unlike changes move that is none
   of those still joins them, which is why the line says each piece's landings and how long
   ago it began.
@@ -709,6 +712,16 @@ holding a space, as one broken across two lines does, is counted too.
   work that got auto-paused and is slowing down progress."
 - Over costs him: nothing judged. It shows what a count of idle sessions is made of: those
   between turns, waiting, holding a step, a day without a turn, parked, or on a benched quest.
+
+## Idle Sessions Asked
+
+- Measures: `idle-asked`
+- Target: none, shown and never judged.
+- Joel, 16 Dec 20:22Z: "work should be constantly moving towards done. we need flow, not
+  scheduling"
+- Over costs him: nothing judged. It shows how many idle sessions each machine's tick asked
+  in the last whole hour and how each ended: at work, parked, answered and sat, or
+  unanswered, a row a machine.
 
 ## Open Work Nobody Carries
 

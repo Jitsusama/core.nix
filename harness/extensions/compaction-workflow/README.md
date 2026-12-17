@@ -182,10 +182,13 @@ reading the same prompts would have.
 
 So once a run settles, `warm.ts` sends the session's last request again
 with `max_tokens: 1`, 54 minutes after it went out (nine tenths of the
-hour) and every 54 minutes after a warm, at most four times. A warm
+hour) and every 54 minutes after a warm, at most twelve times. A warm
 reads the prompt from cache, which refreshes the entry for another hour
-at the read price, a twentieth of a write: about $0.04 for 188k tokens
-of Opus 5.5.
+at the read price, a fortieth of an hour's write: about $0.04 for 188k
+tokens of Opus 5.5. It was four warms until 17 December: on one worker
+machine's rests of 16 and 17 December, warming twelve times in place
+of four cost $12 more in warms and spared 20 wakes that wrote $61 of
+whole prompts, at list prices.
 
 - **What is sent:** the request as `before_provider_request` saw it for
   the session's own last turn (pi's `context` event marks those), and
@@ -202,7 +205,7 @@ of Opus 5.5.
   gives up rather than pay for a full write.
 - **Across a reload:** an install move reloads every idle session,
   which is not work, so warming carries on in the reloaded extension,
-  on its old timing and with its warms so far counted toward the four;
+  on its old timing and with its warms so far counted toward the twelve;
   one that had already ended hands idle compaction its remaining time.
   What is carried stays in memory. Should the reload change what the
   next request sends, a carried warm only reads the old entry.
@@ -212,6 +215,15 @@ of Opus 5.5.
   no header that could hold a credential, and the session's next start
   takes it back once while its entry can still be warm.
   `PI_COMPACTION_KEEP_REQUEST=off` keeps nothing on disk.
+- **While it is parked:** a pi host warms on the carries of the
+  conversations it parks. A session no host runs is warmed on by its
+  live neighbours: every such session on the machine looks each 45
+  seconds for a parked one's carry that has fallen due and draws on
+  its own budget, takes a claim on that warm so only one sends it,
+  sends it through its own model runtime and writes the carry on, up
+  to the same twelve warms. Each warm waits for the parked session's
+  next start to record it. A session its person quit is left to
+  lapse, and one that woke while its warm was out keeps its carry.
 - **The safety stop:** a warm that writes more than 2,000 tokens to the
   cache did not find its prefix there. Warming that session stops and
   a `compaction-cache-warm-stopped` entry says why, as it does for a
@@ -405,7 +417,7 @@ quotes take it for something you typed. pi 0.87.1
 started a run from a custom message without running the
 `before_agent_start` hooks, so a resume sent that way went out on the
 base system prompt, without the captured conventions or the loaded
-quest that extensions add. Your next message put them back, and
+hypha that extensions add. Your next message put them back, and
 because the system prompt sits right after the tool definitions, that
 rewrote the whole context at the cache-write price once per compaction.
 Measured on pi 0.87.1: the resumed request's system prompt was 4,813
@@ -789,6 +801,9 @@ and keeps sessions its own way:
   compaction.
 - `idle.ts`: the timer that waits out an idle session.
 - `warm.ts`: warming an idle session's cache, and what stops it.
+- `warm-neighbours.ts`: warming the carries of parked sessions no
+  host runs, from every live session on their budget.
+- `warming.ts`: both warmings, registered together.
 - `still.ts`: the still moment a landed compaction offers, held
   until it comes back or its wait is over.
 - `notice.ts`: what the user is told when a compaction fires or fails.

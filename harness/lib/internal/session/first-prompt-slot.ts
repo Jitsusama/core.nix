@@ -4,9 +4,16 @@
  * module aliases, can admit a conversation's first words and say when it
  * has handed them on. first-prompt.ts reads the same record to say
  * whether that prompt is still on its way.
+ *
+ * A host's open hands a conversation its first words as text, which
+ * the host's own command line never holds, so the record keeps them:
+ * whoever reads whose a line is (person-behind.ts) takes them for the
+ * start's until the machine's node vouches that the person typed them
+ * (lib/mesh/typed-mark.ts), which is kept here too.
  */
 
 import {
+	ambientSession,
 	hosted,
 	type SessionRef,
 	sessionSlot,
@@ -17,6 +24,10 @@ export interface FirstPromptSlot {
 	/** A run started, or the host handed its first words to pi. */
 	ran: boolean;
 	hasInitialWords?: boolean;
+	/** The first words a host's open handed it, whole and as they came. */
+	words?: string;
+	/** Its node vouched those words as ones the person typed. */
+	theirs?: true;
 }
 
 /**
@@ -36,6 +47,34 @@ export function noteFirstPrompt(words: string | undefined): void {
 	const current = firstPromptSlot();
 	current.hasInitialWords = words !== undefined;
 	current.ran = false;
+	if (words === undefined) delete current.words;
+	else current.words = words;
+	delete current.theirs;
+}
+
+/**
+ * The first words a host's open handed `session`, or none: none on a
+ * pi of its own, whose start hands it words by its command line or
+ * its environment, and none where nothing names the conversation.
+ */
+export function openedWith(session?: SessionRef): string | undefined {
+	if (!hosted()) return undefined;
+	if (session === undefined && ambientSession() === undefined) return undefined;
+	return firstPromptSlot(session).words;
+}
+
+/** Whether its node vouched the words {@link openedWith} says as the person's. */
+export function openedTheirs(session?: SessionRef): boolean {
+	return (
+		openedWith(session) !== undefined &&
+		firstPromptSlot(session).theirs === true
+	);
+}
+
+/** `session`'s node vouched the first words its host's open handed it; no-op on pi. */
+export function noteOpenedTheirs(session: SessionRef): void {
+	if (!hosted()) return;
+	firstPromptSlot(session).theirs = true;
 }
 
 /**

@@ -7,17 +7,19 @@
 //! connection that holds its session's presence and of that session
 //! alone, its mark says `fenced: false` always, and a steer's mark is
 //! answered only on the connection that holds a presence going by
-//! the address the steer was sent to. Whether a line was typed is
-//! answered to any asker. A line's mark counts against the hold its
-//! connection's process runs in, which is what the node proves of an
-//! asker here, and against its session where it runs in none.
+//! the address the steer was sent to, and a start's only on the
+//! connection that holds the session asked for. Whether a line was
+//! typed is answered to any asker. A line's mark counts against the
+//! hold its connection's process runs in, which is what the node
+//! proves of an asker here, and against its session where it runs in
+//! none.
 
 use super::super::super::Shared;
 use super::super::super::marks::{Share, named, within_the_clock};
 use super::super::{Asked, Present, Reply, Said};
 use super::asker_record;
 use crate::store::Store;
-use crate::wire::marked::{self, TypedLine, TypedMark, WasSteered};
+use crate::wire::marked::{self, TypedLine, TypedMark, WasStarted, WasSteered};
 
 /// Why a line is marked on no connection that holds no presence.
 const NO_PRESENCE: &str = "a line is said typed on the connection that holds its session's \
@@ -31,6 +33,16 @@ fn none_goes_by(address: &str) -> String {
         "this connection holds no presence that goes by {}, so it is told nothing of a steer \
          sent there: ask on the connection that holds that session's presence",
         named(address)
+    )
+}
+
+/// Why a start's mark is answered on no connection but the one that
+/// holds the presence of `session`.
+fn not_held(session: &str) -> String {
+    format!(
+        "{} isn't the session this connection holds, so it is told nothing of its start: ask \
+         on the connection that holds its presence",
+        named(session)
     )
 }
 
@@ -50,6 +62,10 @@ pub(in crate::node::worker) fn alone<S: Store>(shared: &Shared<S>, asked: &Asked
             let asked = said.0.as_ref().map_err(|why| (*why).to_owned())?;
             Err(none_goes_by(&asked.address))
         }
+        Asked::WasStarted(said) => {
+            let asked = said.0.as_ref().map_err(|why| (*why).to_owned())?;
+            Err(not_held(&asked.session))
+        }
         _ => Err("only an ask to lay a mark or of one is answered so".to_owned()),
     }
 }
@@ -57,12 +73,14 @@ pub(in crate::node::worker) fn alone<S: Store>(shared: &Shared<S>, asked: &Asked
 impl<S: Store> Present<'_, S> {
     /// Answers an ask of a mark on the connection that holds a
     /// presence: a line of its session said typed, a steer sent to
-    /// an address its session goes by asked of, and each other as a
-    /// connection that holds none is answered ([`alone`]).
+    /// an address its session goes by asked of, its session's start
+    /// asked of, and each other as a connection that holds none is
+    /// answered ([`alone`]).
     pub(in crate::node::worker) fn marks(&self, asked: Asked) -> Reply {
         match asked {
             Asked::Typed(said) => self.typed(said.0?),
             Asked::WasSteered(said) => self.was_steered(&said.0?),
+            Asked::WasStarted(said) => self.was_started(&said.0?),
             other => alone(self.shared, &other),
         }
     }
@@ -114,5 +132,18 @@ impl<S: Store> Present<'_, S> {
         }
         let mark = (self.shared.marks).was_steered(&asked.address, &asked.name, &asked.sha);
         Ok(Said::WasSteered(mark))
+    }
+
+    /// Answers the mark of the start that handed its session the
+    /// first words `asked` sums, and drops it, where this connection
+    /// holds the presence of the session `asked` names. A refusal
+    /// drops no mark.
+    fn was_started(&self, asked: &WasStarted) -> Reply {
+        let holds =
+            (self.holdings.of(self.id)).is_some_and(|holding| holding.session == asked.session);
+        if !holds {
+            return Err(not_held(&asked.session));
+        }
+        Ok(Said::WasStarted(self.shared.marks.was_started(&asked.sha)))
     }
 }

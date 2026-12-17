@@ -182,3 +182,28 @@ async fn messages_read_while_an_earlier_one_waits_are_kept_in_the_order_of_their
         "the first message, read last, is kept ahead of all read before it"
     );
 }
+
+// A node that reads the newest fifty thousand its store holds,
+// whatever the day holds, reads fifteen hours of a day of seventy
+// thousand, so the ties it says of the last day are made of fifteen
+// hours from its first second.
+#[tokio::test]
+async fn a_read_of_a_day_of_more_messages_than_are_kept_whatever_their_age_reads_the_day_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let many = crate::state::KEPT_MESSAGES + 10;
+    let ids = held_before(&store, many);
+    let shared = skiff_over(dir.path(), &store);
+    shared.read_messages();
+    let held = kept(&shared);
+    assert_eq!(
+        held.len(),
+        many,
+        "every message the store holds of the last day is read and held"
+    );
+    assert_eq!(
+        held.first(),
+        ids.first(),
+        "the oldest of the day among them"
+    );
+}

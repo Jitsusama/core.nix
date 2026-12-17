@@ -135,6 +135,19 @@ pub struct Sprout {
     /// naming the field, so its asker asks again without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<String>,
+    /// Whether its asker says the person typed its words where it
+    /// was asked, as a surface that takes their words says: the
+    /// start's mark then says `typed`
+    /// ([`super::marked::WasStarted`]), and nothing else comes of
+    /// it. The person's sprout of words alone says it: one that
+    /// names its `asker`, one of a link alone and one whose asker
+    /// the node can't see as the person's own login are each
+    /// refused with it. On the wire `true`, and left out where it
+    /// says nothing. A node from before it refuses a sprout that
+    /// says it, as any field it doesn't know, naming the field, so
+    /// its asker asks again without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub typed_here: bool,
     /// The screen its session has ([`Screen`]): on the wire `"none"`
     /// where pi is to draw nothing of it, since what asks draws it
     /// itself, and left out where pi draws it as it draws any. Its
@@ -160,6 +173,17 @@ pub struct Sprout {
     /// session is up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest_as: Option<String>,
+    /// The fence its session is declared, where its asker says one:
+    /// `"strict"` alone, so the word tightens a lane and never
+    /// loosens one, and any other is refused. An agent's sprout that
+    /// says it starts as a strict agent's whatever fence its asker
+    /// runs in; the person's own that says it is refused, since the
+    /// node begins the person's starts in no fence. Left out where
+    /// it says none. A node from before it refuses a sprout that
+    /// says it, as any field it doesn't know, naming the field, so
+    /// none begins a lane looser than the one asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fence: Option<String>,
 }
 
 impl Sprout {
@@ -293,6 +317,20 @@ mod tests {
             serde_json::to_value(&read).expect("a sprout writes"),
             said,
             "wanted nothing written beyond what was said"
+        );
+    }
+
+    // A surface that takes the person's words says they were typed
+    // at it by one key, which a node writes as it read it.
+    #[test]
+    fn a_sprout_says_its_words_were_typed_where_it_was_asked_and_is_written_as_it_was_read() {
+        let said = json!({"words": ["make", "tea"], "typed_here": true});
+        let read = serde_json::from_value::<Sprout>(said.clone());
+        let read = read.expect("a sprout may say its words were typed where it was asked");
+        assert_eq!(
+            serde_json::to_value(&read).expect("a sprout writes"),
+            said,
+            "wanted the word written back under its key"
         );
     }
 

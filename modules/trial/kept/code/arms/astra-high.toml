@@ -1,0 +1,11 @@
+# GPT-6.3 Astra at high effort.
+model = "astra"
+effort = "high"
+way = "session"
+start = "scripts/start"
+
+# The most a session may take before it is stopped and kept as capped.
+[caps]
+turns = 80
+usd = 10.0
+minutes = 90.0

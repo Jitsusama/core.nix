@@ -23,6 +23,7 @@ fn saying(asker: Option<&str>, from: Option<&str>, at: i64) -> Kept {
         words: Some("0".repeat(64)),
         surface: None,
         asking_session: Some(asker.to_owned()),
+        gives: None,
         asker: None,
     };
     Kept {

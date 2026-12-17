@@ -365,9 +365,12 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # that broke a point before the check held it wait in
   # tests/rules/commands-agree-waiting/, with the points each still
   # breaks, and the check fails once one keeps a point it waits on, so the
-  # list only shrinks after the change that adds a point.
+  # list only shrinks after the change that adds a point. It's given only
+  # what it reads of the tree (commands-agree-reads.nix), so a change that
+  # moves none of that, and none of the commands, leaves it as built, where
+  # the whole tree had every change build it again, with every command.
   commands-agree = self.lib.commandsAgree pkgs {
-    src = ../..;
+    src = import ./commands-agree-reads.nix { inherit (pkgs) lib; } ../..;
     commands =
       let
         deviceCheck = pkgs.callPackage ../../modules/device-check/package.nix { };
@@ -432,6 +435,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           words = "/usr/bin/find ${../../modules/ripgrep/ignore} /System/Volumes/Data";
         };
         firmware-errors-keep = script "firmware-errors-keep" ../../modules/firmware-errors/keep.sh { };
+        git-upkeep = script "git-upkeep" ../../modules/git-upkeep/upkeep.sh { };
+        git-upkeep-may-start = script "git-upkeep-may-start" ../../modules/git-upkeep/may-start.sh { };
         gnome-keyring-unlock = script "gnome-keyring-unlock" ../../modules/gnome-keyring/unlock.sh { };
         google-opens = script "google-opens" ../../modules/google/opens.sh {
           words = "a-window an-opener";
@@ -457,7 +462,18 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
             { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
+        mycelium-health = script "mycelium-health" ../../modules/gcp-node/health/node-health.sh { };
+        mycelium-lend = script "mycelium-lend" ../../modules/gcp-node/lend-serves.sh { };
         mycelium-node = script "mycelium-node" ../../modules/gcp-node/node-starts.sh { };
+        mycelium-taken-publish =
+          script "mycelium-taken-publish" ../../modules/gcp-node/taken/mycelium-taken-publish.sh
+            { };
+        mycelium-way = script "mycelium-way" ../../modules/gcp-node/ways/node-way.sh { };
+        mycelium-ways-read = script "mycelium-ways-read" ../../modules/gcp-node/ways/node-ways-read.sh { };
+        room-nix-free = script "room-nix-free" ../../modules/gcp-node/store/room-nix-free.sh { };
+        room-store-collects =
+          script "room-store-collects" ../../modules/gcp-node/store/room-store-collects.sh
+            { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
@@ -467,6 +483,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-lays-a-commit" ../../modules/mycelium-repositories/lays-a-commit.sh
             { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
+        mycelium-tells-moved = script "mycelium-tells-moved" ../../modules/mycelium/tells/moved.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
         mycelium-tells-unlisted =
           script "mycelium-tells-unlisted" ../../modules/mycelium/tells/unlisted.sh
@@ -497,8 +514,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-claude = script "pi-claude" ../../modules/pi/claude/claude.sh { };
         pi-compress-logs = script "pi-compress-logs" ../../modules/pi/timers/compress-logs.sh { };
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
+        pi-journal-pain = script "pi-journal-pain" ../../modules/pi/journal-pain/heard.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
+        pi-unit-pain = script "pi-unit-pain" ../../modules/pi/unit-pain/said.sh { };
         roots-its-kit = script "roots-its-kit" ../../modules/mycelium/kits/roots-its-kit.sh { };
         qt-javascript-lint = script "qt-javascript-lint" ../../modules/treefmt/qt-javascript-lint.sh { };
         quickshell-starts-warm =
@@ -598,6 +617,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         google-rows = google;
         google-senses = google;
         guide = pkgs.callPackage ../../modules/guide/package.nix { };
+        hardware-report = pkgs.callPackage ../../modules/hardware-report/package.nix { };
         health = pkgs.callPackage ../../modules/health/package.nix { };
         hibernate-unlock = pkgs.callPackage ../../modules/hibernate/unlock/package.nix { };
         house-report = pkgs.callPackage ../../modules/house-report/package.nix { };
@@ -692,6 +712,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         timers = pkgs.callPackage ../../modules/quickshell/timers/package.nix { };
         to-do = pkgs.callPackage ../../modules/to-do/package.nix { };
         transcripts-people = pkgs.callPackage ../../modules/call-transcripts/package.nix { };
+        try-lines = pkgs.callPackage ../../modules/try-lines/try-lines.nix { };
         tuple-call = pkgs.callPackage ../../modules/tuple/call/package.nix { };
         update-to-main = pkgs.callPackage ../../modules/update-to-main/package.nix { };
         vm-first = pkgs.callPackage ../../modules/nix-daemon/vm-first/package.nix { };
@@ -1133,6 +1154,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # given to it are held by name, whatever file it reads first, to what
   # they exit with as built, one given none of and two that spell no name
   # fail it, and all three pass once the programs agree and the rest wait.
+  # And a tree that lacks the script a wrapper reads fails it by the
+  # script's name, so a tree narrowed too far is never read as whole.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1296,6 +1319,19 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       unnamed = pkgs.testers.testBuildFailure (
         wrapped "unnamed-wrappers-agree" { commands = planted "exit 3"; }
       );
+      # A tree given without the script the planted wrappers read.
+      unheld = pkgs.testers.testBuildFailure (
+        wrapped "unheld-wrappers-agree" {
+          src = pkgs.runCommandLocal "planted-wrappers-alone" { } ''
+            mkdir $out
+            cp ${./commands-agree-planted.nix} $out/planted.nix
+          '';
+          commands = planted "exit 64";
+        }
+      );
+      lacked = [
+        "planted.nix has a wrapper read ./commands-agree-planted-act.sh, which the tree the check"
+      ];
       unseen = [
         "planted-act-one (planted.nix) breaks exits; it exits 3"
         "planted-act-two (planted.nix) breaks exits; it exits 3"
@@ -1350,6 +1386,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       ${says unreached lost}
       test -e ${named}
       ${says unnamed unseen}
+      ${says unheld lacked}
       ${says noUnits [ (none "a machine's units" "machine") ]}
       ${says noJobs [ (none "a Mac's jobs" "mac") ]}
       ${says noJobsBeside [ (none "a Mac's jobs" "mac") ]}

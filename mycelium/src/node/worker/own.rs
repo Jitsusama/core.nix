@@ -22,6 +22,7 @@ mod arriving;
 pub(super) mod marks;
 mod started;
 mod steers;
+mod timed;
 pub(super) use started::{Started, started, tell_started};
 
 /// The most a command named for a hold may be, in bytes, as a sprout's
@@ -433,10 +434,12 @@ pub(super) fn named<S: Store>(
             naming.name(&shared.held, client, &shared.processes, apart, &said)
         }
         Asked::UnnameOwn {} => unnamed(shared, client),
-        Asked::ParkOwn {} => park(shared, client),
+        Asked::ParkOwn { wakes_at } => park(shared, client, wakes_at),
         Asked::StoodOwn {} => stood(shared, client),
         Asked::HeldOwn {} => held(shared, client),
-        Asked::Typed(_) | Asked::WasTyped(_) | Asked::WasSteered(_) => marks::alone(shared, asked),
+        Asked::Typed(_) | Asked::WasTyped(_) | Asked::WasSteered(_) | Asked::WasStarted(_) => {
+            marks::alone(shared, asked)
+        }
         _ => Err("a hold's next program is named or taken back, and nothing else".to_owned()),
     }
 }
@@ -574,9 +577,16 @@ fn unnamed<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
 /// log says which hold was marked. The steers that wake the session
 /// presenting in that hold are told its holder then too, before the
 /// program quits ([`steers::tell`]).
-pub(super) fn park<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
+/// The time the ask names is kept first ([`timed::keep`]) and
+/// taken away where the mark can't be written.
+pub(super) fn park<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    wakes_at: &serde_json::Value,
+) -> Reply {
     let held = &shared.held;
     let id = asker_hold(held, client, &shared.processes)?;
+    timed::keep(held, &id, wakes_at);
     let marking = OFlags::WRONLY
         | OFlags::CREATE
         | OFlags::NOFOLLOW
@@ -585,6 +595,7 @@ pub(super) fn park<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> 
         | OFlags::CLOEXEC;
     let mark = crate::hold::parked(held, &id);
     if let Err(error) = rustix::fs::open(&mark, marking, Mode::RUSR | Mode::WUSR) {
+        timed::forget(held, &id);
         said!("{id}, held here, couldn't be marked parked: {error}");
         return Err(format!("{id} couldn't be marked parked: {error}"));
     }

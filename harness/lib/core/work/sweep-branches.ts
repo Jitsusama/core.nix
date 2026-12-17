@@ -23,7 +23,7 @@ import { mainCheckoutOf } from "./sweep-idle.ts";
  * this sweep judged, and those of the git worktrees still held, whose
  * checkouts gather branches from trees released before their pull
  * request merged. `heldWorktrees` holds git worktrees only: another
- * provider's tree, such as a World dev tree, keeps its branches by its
+ * provider's tree, such as a heavy checkout's, keeps its branches by its
  * own rules, so the caller leaves it out. `kept` names, by checkout, the
  * branches whose worktrees went from sessions still live, which stay
  * however settled (`sweep-kept-branches.ts`).

@@ -27,6 +27,11 @@
  * an unread answer would go as soon as it came.
  */
 
+import { saidStage, saidStatus } from "../../lib/core/quest/said.ts";
+import {
+	documentKindOf,
+	opensAsHyphaId,
+} from "../../lib/internal/quest/creation/id.ts";
 import type { Steer } from "../../lib/mesh/steer.ts";
 import {
 	overTalks,
@@ -103,7 +108,7 @@ export interface Talks {
 	settled(aborted: boolean): void;
 	/**
 	 * Something came of the talks answered since the last one opened,
-	 * within CAME_MS, such as a plan concluded: one answered early in a
+	 * within CAME_MS, such as a plan sporulated: one answered early in a
 	 * run and those its run's end closed alike.
 	 */
 	came(what: string, ref?: string): void;
@@ -392,24 +397,19 @@ function textAs(message: unknown, role: string): string {
 		.join("");
 }
 
-const KINDS: Record<string, string> = {
-	QEST: "quest",
-	PLAN: "plan",
-	HYPH: "quest",
-	RSCH: "research",
-	BRIF: "brief",
-	RPRT: "report",
-};
-
 /** What the session's screen says of a talk whose lines can't be written. */
 export function talkUnwritten(id: string, inbox: string, why: string): string {
 	return `Talk: ${id} was heard, but a line of it couldn't be written back to ${inbox} (${why}), so whoever sent it may not read how it went.`;
 }
 
-/** What ending a quest or document reads as in a talk: "plan concluded". */
+/**
+ * What ending a hypha or document reads as in a talk, in the words the
+ * hypha tool says for the ending its record keeps: "plan sporulated".
+ */
 export function ended(id: string, how: string): string {
-	const kind = KINDS[id.split("-")[0] ?? ""];
-	return kind ? `${kind} ${how}` : how;
+	if (opensAsHyphaId(id)) return `hypha ${saidStatus(how)}`;
+	const kind = documentKindOf(id);
+	return kind ? `${kind} ${saidStage(how)}` : how;
 }
 
 /** How long, as the desktop says it: seconds under a minute, then minutes. */

@@ -30,7 +30,7 @@ the question by a short id one recent message alone has, answers it,
 so the asker's turn starts though the line was sent as an fyi, the
 asker is told of nothing stuck, and the peer is not asked again
 ([`lib/mesh/named-answer.ts`](../../../lib/mesh/named-answer.ts)). The
-id must stand alone, so the date in a quest's id names nothing. A line
+id must stand alone, so the date in a hypha's id names nothing. A line
 put to somebody else answers nothing there, nor does one from a peer
 the question didn't name, a proposal, a question or a hold of its own,
 or a line naming more than sixteen ids. A question is answered so

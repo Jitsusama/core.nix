@@ -20,16 +20,34 @@
  */
 
 import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import type {
 	KeptWant,
 	TakenAsk,
 } from "../../lib/internal/session/kept-wants.ts";
+import { sayWithTurn } from "./told.ts";
 
 /** The message that tells a session its person wrote while its ask stood. */
-export const WRITTEN_TO_MESSAGE = "away-written-to";
+const WRITTEN_TO_MESSAGE = "away-written-to";
 
 /** What a session is told with a line of theirs that came while `ask` stood. */
 export function writtenToText(ask: string): string {
 	return `Harness note: this line of the user's came while your ask to them stands: "${ask}". If their line does not answer it, end your reply on that same \`Needs you:\` line, word for word, with the lines under it: the ask stays on their list as it was and rings nothing. If their line answers it, end without that line, and the ask is read as answered. A different \`Needs you:\` line is a new ask, which ends this one and rings.`;
+}
+
+/**
+ * Tell the session of `ctx`, where it has one, that a line of its
+ * person's came while `ask` stood: with that line where the session
+ * rests, and alongside the run under way where it does not.
+ */
+export function tellWritten(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext | undefined,
+	ask: string,
+): void {
+	if (ctx) sayWithTurn(pi, ctx, WRITTEN_TO_MESSAGE, writtenToText(ask));
 }
 
 /**
@@ -71,6 +89,16 @@ export interface WrittenOutcome {
 	readonly over?: string;
 	/** What left the ask standing, or ended it. */
 	readonly cause?: KeptCause | OverCause;
+	/**
+	 * Set where the reply kept the ask by asking it in other words,
+	 * after a run that changed nothing: `asked` is the line it stood
+	 * on and `askedAs` the line the reply asked it on, each whole, so
+	 * every one kept so can be read for a new question taken as the
+	 * old (VV0WMB, 17 December 2026).
+	 */
+	readonly reworded?: true;
+	/** The line the reply asked it on, where that is `reworded`. */
+	readonly askedAs?: string;
 }
 
 /** What a session's log says became of an ask their line was written to. */
@@ -83,12 +111,14 @@ interface WrittenRecord extends WrittenOutcome {
 
 /**
  * The log's record of what became of `wrote` at `now`, by `cause`, or
- * none where no line of theirs was written to it.
+ * none where no line of theirs was written to it. `askedAs` is the
+ * line a reply asked it on in other words, where it kept it so.
  */
 export function outcomeOf(
 	wrote: KeptWant,
 	cause: KeptCause | OverCause,
 	now: Date,
+	askedAs?: string,
 ): WrittenRecord | undefined {
 	const { said, since, writtenTo: at, firstSince } = wrote;
 	if (at === undefined) return undefined;
@@ -96,5 +126,7 @@ export function outcomeOf(
 	const taken: TakenAsk = { said, since, at, ...stood, by: "word" };
 	const when = now.toISOString();
 	const ended = keeps(cause) ? { kept: when } : { over: when };
-	return { asked: said, taken, ...ended, cause };
+	const other =
+		askedAs === undefined ? {} : { reworded: true as const, askedAs };
+	return { asked: said, taken, ...ended, cause, ...other };
 }

@@ -568,14 +568,14 @@ describe("an act held for the person's word, as a row they answer anywhere", () 
 			expect(() => rowsHoldPark(SESSION)("not an ask")).not.toThrow();
 		});
 
-		it("lowers a row that waited half a day, and waits on it no longer", () => {
+		it("waits no longer on a row that stood half a day, which stands until the park itself", () => {
 			const { wants, standing } = rows();
 			holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false);
 			clock = NOON + 12 * HOUR;
 
 			expect(park()).toEqual([]);
 
-			expect(standing(), "a row half a day old stood").toBeUndefined();
+			expect(standing(), "an ask to park lowered it").toBeDefined();
 			expect(
 				holds(wants, "merge:a#1", "merging a#1", "Merge a#1", false, clock),
 				"the act is asked anew",

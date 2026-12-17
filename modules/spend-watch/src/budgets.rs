@@ -197,7 +197,7 @@ mod tests {
                  "default": true},
                 {"name": "claude", "label": "Claude Pro", "kind": "plan", "whose": "own",
                  "providers": ["claude-code"]},
-                {"name": "delta", "label": "Delta team token", "kind": "team", "whose": "team"},
+                {"name": "delta", "label": "Ridge team token", "kind": "team", "whose": "team"},
             ],
             "feeds": [{"name": "meter", "label": "the AI proxy", "command": ["f"]}],
         }))

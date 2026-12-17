@@ -38,7 +38,7 @@ async fn a_machine_says_what_kept_a_quests_trees_inside_its_count_once_an_hour()
     tokio::time::advance(Duration::from_secs(60 * 60)).await;
     let refused = trees_relayed(&link, dir.path(), &fenced, QUEST).await;
     let unsaid = "hold \"hharbor\" runs an arrival of its trees already; said once an hour \
-                  for each quest and cause, 2 more unsaid since the last";
+                  for each hypha and cause, 2 more unsaid since the last";
     assert!(
         refused.is_err() && weighed_said("hold ") == 2 && said_weighed(QUEST, unsaid),
         "the hour on it is said again, with how many went unsaid: {:?}",

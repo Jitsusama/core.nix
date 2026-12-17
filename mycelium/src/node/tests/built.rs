@@ -99,6 +99,26 @@ async fn a_node_says_the_build_it_started_as_though_its_link_names_another_since
     assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
 }
 
+// Whoever would write a machine a hypha's id under HYPH asks the
+// machine first whether its node reads one. A node of this build
+// does, so it says so in its machine's facts, as true.
+#[tokio::test]
+async fn a_node_says_in_its_machine_s_facts_that_it_reads_a_hyphas_id() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    its_folder(&socket);
+    let (stop, node) = alone(&Memory::default(), "skiff", &socket);
+    let said = says_of_its_machine(&socket).await;
+    assert_eq!(
+        said["takes_hyph"],
+        json!(true),
+        "the node's build reads a hypha's id, and the node says so: {said}"
+    );
+    drop(stop);
+    let stopped = node.await.expect("the node runs to its end");
+    assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+}
+
 // A node a person built by hand, or one run from a checkout, lies in
 // no build of its store: it says no revision, and the view counts it
 // among those that say none.

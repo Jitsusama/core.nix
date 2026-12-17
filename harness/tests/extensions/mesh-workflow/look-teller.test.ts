@@ -14,6 +14,7 @@ import {
 	raiseLook,
 } from "../../../extensions/mesh-workflow/look-want.ts";
 import { registerTools } from "../../../extensions/mesh-workflow/tools.ts";
+import type { Took } from "../../../lib/internal/session/took.ts";
 import {
 	createWants,
 	onWants,
@@ -52,7 +53,7 @@ function aLoad() {
 }
 
 /** A look raised as a want told to `stale`, and its pick from away. */
-function raised(stale: string[]): () => boolean | "line" | undefined {
+function raised(stale: string[]): () => Took | undefined {
 	const bus = createEventBus();
 	const heard: WantEvent[] = [];
 	onWants(bus, (want) => heard.push(want));
