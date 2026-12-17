@@ -135,7 +135,7 @@ describe("what a need asks of the cell it reached", () => {
 		const said = needAsks({ ...PUT, by: [], passed: ["OSPREY"] }, "1a2b3c4d");
 
 		expect(said).toMatch(
-			/ or a cell of its own\. A need finds a cell by the words of its hypha's title and subjects, and those led this one to another cell, which named you\. Where work of this kind is yours, add a few words of the kind to your hypha's subjects \(hypha config, ref subjects= naming those it has and the new ones\), and the next need like it reaches you on its first way\.$/,
+			/ or a cell of its own\. A need finds a cell by the words of its hypha's title and subjects, and those led this one to another cell, which named you\. Where work of this kind is yours, add it in a few plain words to your hypha's subjects \(hypha config, ref subjects= naming those it has and the new one\), and the next need like it reaches you on its first way\.$/,
 		);
 	});
 
