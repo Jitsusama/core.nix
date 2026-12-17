@@ -146,8 +146,7 @@ pub struct Pack {
     /// How many from the front of those could go together.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fewer: Option<usize>,
-    /// Those a reader passed that stood before the emptiest, beside
-    /// any verdict ([`emptiest_first::read_past`]): said on no line.
+    /// Those a reader passed before the emptiest: said on no line.
     #[serde(skip)]
     pub passed: Vec<String>,
     /// What machines say they hold unplaced, summed: its cores count
@@ -390,13 +389,14 @@ struct Weighed<'a> {
 /// with the `sessions` the mesh knows and the `loads` this reading made
 /// of them, or nothing where [`reached::paid`] counts none. One whose
 /// row says it refuses, and takes no runs, is named and not weighed;
-/// where each does, the pack is of none weighed and names them, so a
-/// reading says why it holds no verdict.
+/// where each does, the pack names them and weighs none. None a
+/// reader `passed` is the one to go ([`emptiest_first::read_past`]).
 pub(super) fn read(
     machines: &[Machine],
     sessions: &[Session],
     loads: &[Load],
     now: jiff::Timestamp,
+    passed: &[String],
 ) -> Option<Pack> {
     let counts = |machine: &&Machine| reached::paid(machine, now);
     let load_of = |machine: &Machine| loads.iter().find(|load| load.machine == machine.name);
@@ -413,6 +413,7 @@ pub(super) fn read(
         names
     };
     let roomy = |machine: &Machine| load_of(machine).is_some_and(|load| load.room);
+    let cores_of = emptiest_first::cores_of;
     let shown: Option<Vec<u32>> = counted.iter().map(|one| cores_of(one)).collect();
     let laden = laden::read(&apart, sessions, now);
     let mut pack = Pack {
@@ -455,7 +456,7 @@ pub(super) fn read(
         }
     }
     if let Some(overhead) = pack.overhead_cores.filter(|_| !unheard) {
-        judge(&mut pack, &weighed, &laden, overhead, silent);
+        judge(&mut pack, &weighed, &laden, (overhead, silent), passed);
     }
     Some(waited::asking(pack.roomy == 0, pack, now))
 }
@@ -468,8 +469,9 @@ pub(super) fn read(
 /// largest of the rest and the unsaid, `silent`, set aside; any other
 /// verdict would be a guess at what the unsaid hold, so nothing is
 /// said but whether those that say hold more than they may fill
-/// alone ([`Pack::short`]).
-fn judge(pack: &mut Pack, weighed: &[Weighed], laden: &Laden, overhead: u32, silent: u32) {
+/// alone ([`Pack::short`]). The emptiest is none kept or `passed`.
+fn judge(pack: &mut Pack, weighed: &[Weighed], laden: &Laden, free: (u32, u32), passed: &[String]) {
+    let (overhead, silent) = free;
     let sum = |of: fn(&Weighed) -> u64| {
         weighed
             .iter()
@@ -478,7 +480,7 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], laden: &Laden, overhead: u32, sil
     let cores = u32::try_from(sum(|one| u64::from(one.cores))).unwrap_or(u32::MAX);
     let taken: f64 = weighed.iter().map(|one| one.taken).sum();
     let (memory, used) = (sum(|one| one.memory), sum(|one| one.used));
-    let ranked = emptiest_first::ranked(weighed, &pack.kept);
+    let (ranked, before) = emptiest_first::ranked(weighed, &pack.kept, passed);
     let emptiest = ranked.first().copied();
     let unplaced = pack.unplaced.clone();
     let held = unplaced::Unplaced::wanted(unplaced.as_ref());
@@ -507,19 +509,13 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], laden: &Laden, overhead: u32, sil
     pack.memory = Some(memory);
     pack.memory_used = Some(used);
     pack.emptiest = emptiest.map(Emptiest::of);
+    pack.passed = before;
     if verdict == Verdict::OneFewer {
         (pack.emptiest_first, pack.fewer) = laden.said(weighed, &ranked, silent, held);
     } else if verdict == Verdict::OneMore {
         let cores = weighed.iter().map(|one| one.cores);
         pack.more = Some(unplaced::more(unplaced.as_ref(), taken - most, cores));
     }
-}
-
-/// The cores work on `machine` may use, as placement counts them: those
-/// it declares, else those it shows.
-fn cores_of(machine: &Machine) -> Option<u32> {
-    let declared = machine.declared.as_ref().and_then(|said| said.cores);
-    declared.or(machine.cpu.cores)
 }
 
 /// What `machine` says now, with whether it is `roomy`, or each thing
@@ -538,7 +534,7 @@ fn weigh<'a>(
     let fresh = reached::fresh(machine, now);
     let declares = machine.declared.as_ref().and_then(|said| said.cores);
     let busy = declares.is_some() || machine.cpu.busy.is_some_and(f64::is_finite);
-    let cores = cores_of(machine);
+    let cores = emptiest_first::cores_of(machine);
     let taken = placement::cores_taken(machine, now);
     let memory = machine.memory.filter(|&memory| memory > 0);
     let free = machine.room.as_ref().map(|room| room.memory_available);
