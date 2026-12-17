@@ -357,7 +357,7 @@ fn a_room_isnt_begun_under_the_least_free_the_machine_names() {
                 .to_owned()
         )
     );
-    assert!(memory.asked.is_empty());
+    assert_eq!(memory.asked, [] as [u64; 0]);
 }
 
 #[test]
