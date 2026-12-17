@@ -9,8 +9,21 @@
 //! says it, yet a row he saw is gone, and someone asked why must be
 //! able to tell him from the journal which of the four it was
 //! (DM2UB0, 2026-12-17).
+//!
+//! Two things made the line say other than what happened. A look
+//! that only shows him something is served as an approval so that
+//! it reaches his launcher at all, is kept as every ask is, and so
+//! left as an approval, which reads as a yes of his that went: it
+//! is said as a look (`kind`). And his answer to a session that is
+//! heard is steered at once, the keep told nothing of it, so an ask
+//! he had answered left as one its session asks no more, which
+//! reads as its sender's taking back: the keep is told of each
+//! steer the node took (`Kept::took`), and what he answered so
+//! leaves as answered (`Steered`).
 
-use super::{Kept, Stood, quoted};
+use serde_json::{Value, json};
+
+use super::{Kept, Stood, capitals, id, quoted, raised, same};
 
 /// How it left: the node took his answer and its session read it.
 pub(super) const TAKEN: &str = "answered by the person and taken";
@@ -30,12 +43,11 @@ impl Stood {
     /// and on the one line (`quoted`). Nothing of what it asked or of
     /// what he answered.
     pub(super) fn left(&self, how: &str) -> String {
-        let said = |field: &str| quoted(self.record[field].as_str().unwrap_or(""));
         format!(
             "agents: {}'s {} at {} left: {how}",
             self.address,
-            said("wants"),
-            said("since")
+            quoted(kind(&self.record)),
+            quoted(self.record["since"].as_str().unwrap_or(""))
         )
     }
 
@@ -47,11 +59,86 @@ impl Stood {
     }
 }
 
+/// The kind a line says a `thing` kept by: a look where it only
+/// shows him something (wants.rs's `shown_alone`), whatever kind it
+/// is served as, and else the kind its session says.
+pub(super) fn kind(thing: &Value) -> &str {
+    if super::super::shown_alone(thing) {
+        "look"
+    } else {
+        thing["wants"].as_str().unwrap_or("")
+    }
+}
+
+/// His answers the node took as they were steered to a session that
+/// is heard, each by its session's address and the ask it was to as
+/// that then stood: its id, what it summed to and which raising it
+/// was (`same`). An ask said otherwise since, or raised anew, is
+/// another, which he has not answered. Held in memory alone, as
+/// `let_go::Handing` is, so it is no part of whether two keeps are
+/// the same: past a start nothing says which asks he answered so,
+/// and one leaves as its session asking it no more.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Steered(Vec<(String, Value)>);
+
+impl PartialEq for Steered {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Steered {
+    /// Whether the node took his answer to `one` as it stands.
+    pub(super) fn holds(&self, one: &Stood) -> bool {
+        let held = |(address, asked): &(String, Value)| {
+            *address == one.address && same(asked, &one.record)
+        };
+        self.0.iter().any(held)
+    }
+
+    /// How `one` leaves: answered, where the node took his answer
+    /// to it as it stands, and else as `unanswered` says.
+    pub(super) fn how(&self, one: &Stood, unanswered: &'static str) -> &'static str {
+        if self.holds(one) { TAKEN } else { unanswered }
+    }
+
+    /// Lets go each that is to none of `asks` as it stands now, so
+    /// what is held is bounded by what is kept.
+    pub(super) fn kept(&mut self, asks: &[Stood]) {
+        let stands = |(address, asked): &(String, Value)| {
+            let alike = |one: &Stood| *address == one.address && same(asked, &one.record);
+            asks.iter().any(alike)
+        };
+        self.0.retain(stands);
+    }
+}
+
 impl Kept {
     /// Takes that the node took his answer to the thing `want` names,
-    /// steered to the session heard at `address`.
+    /// steered to the session heard at `address`: the ask kept of
+    /// that session under that want, as it stands now, leaves as
+    /// answered from here on (`Steered`). Only an ask served of
+    /// itself is marked, the one a session's record is of: a thing
+    /// beside it leaves with no line, and one kept beside for an
+    /// answer owed has a road of its own.
     pub fn took(&mut self, address: &str, want: &str) {
-        let _ = (&self.asks, address, want);
+        let address = capitals(address);
+        let named = |one: &&Stood| {
+            let offered = one.record["answers"]["want"].as_str();
+            let names = offered == Some(want) || id(&one.record) == want;
+            one.address == address && !one.beside() && names
+        };
+        self.steered.kept(&self.asks);
+        let Some(one) = self.asks.iter().find(named) else {
+            return;
+        };
+        if self.steered.holds(one) {
+            return;
+        }
+        let said = |part: &str| one.record[part].clone();
+        let asked = json!({"wants": said("wants"), "since": said("since"), "sum": said("sum"),
+            "answers": {"raised": raised(&one.record)}});
+        self.steered.0.push((address, asked));
     }
 }
 

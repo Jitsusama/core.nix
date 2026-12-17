@@ -122,6 +122,13 @@ pub fn said(asked: &Value, answered: Value) -> Value {
 /// `told` to keep it with the node's why beside it (`unreached`,
 /// which wants/kept.rs reads and keeps nowhere); else `answered`
 /// itself, said in the journal where it didn't go ([`said`]).
+///
+/// Where the node took it, the loop is told which want of which
+/// session he answered (`Heard::WantTaken`), so the keep says that
+/// want's leaving as answered and not as its session's taking back
+/// (wants/kept/left.rs). Only the node's taking tells it, never a
+/// send alone: one the node never answered may have gone, which is
+/// no word that it did.
 #[must_use]
 pub fn kept(
     wants: &Wants,
@@ -133,6 +140,13 @@ pub fn kept(
     let held =
         why(&answered).and_then(|why| Some((why.to_owned(), wants.answer_told(asked, now)?)));
     let Some((why, (address, mut answer))) = held else {
+        let took = answered.get("error").is_none();
+        let told_of = took.then(|| wants.answer_told(asked, now)).flatten();
+        if let Some((address, answer)) = told_of
+            && let Some(want) = answer["want"].as_str()
+        {
+            let _ = told.send(Heard::WantTaken(address, want.to_owned()));
+        }
         return said(asked, answered);
     };
     answer["unreached"] = json!(why);

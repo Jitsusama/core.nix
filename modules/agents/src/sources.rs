@@ -701,8 +701,10 @@ impl Inputs {
     /// Takes what was heard of an ask kept (wants/kept.rs) and writes
     /// the file where that moved it: his answer to one whose session
     /// is unheard, and how handing the node such an answer went, said
-    /// where it didn't go.
-    fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
+    /// where it didn't go. Gives whether what is served may have
+    /// moved: not for which want the node took an answer steered to
+    /// a session heard, which the keep only knows from then.
+    fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) -> bool {
         match heard {
             Heard::KeptAnswer(address, answer, now) => {
                 let (kept, line) = self.kept_wants.laid(address, answer, *now);
@@ -718,9 +720,14 @@ impl Inputs {
                     eprintln!("{line}");
                 }
             }
+            Heard::WantTaken(address, want) => {
+                self.kept_wants.took(address, want);
+                return false;
+            }
             _ => {}
         }
         self.write_kept_wants(paths);
+        true
     }
 
     /// Writes the asks kept beside the daemon's other files, where they
@@ -997,11 +1004,8 @@ impl Inputs {
                 self.kept_wants.put_off(&known);
                 self.write_kept_wants(paths);
             }
-            Heard::KeptAnswer(..) | Heard::WantGiven(..) => self.kept_want_heard(&heard, paths),
-            // What the keep knows of one answered moves nothing served.
-            Heard::WantTaken(address, want) => {
-                self.kept_wants.took(&address, &want);
-                return false;
+            Heard::KeptAnswer(..) | Heard::WantGiven(..) | Heard::WantTaken(..) => {
+                return self.kept_want_heard(&heard, paths);
             }
             Heard::StartsMoved => {}
             Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => return false,
