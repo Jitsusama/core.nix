@@ -911,6 +911,7 @@ mod tests {
     };
     use crate::carry::kept::{Kept, State};
 
+    mod arrived;
     mod back;
     mod told;
 
