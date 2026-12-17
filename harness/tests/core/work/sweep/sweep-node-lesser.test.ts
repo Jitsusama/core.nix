@@ -27,7 +27,7 @@ import {
 afterEach(disposeAll);
 
 /** What kept a claimed tree on a branch no remote holds before. */
-const CLAIMED = "its quest claims it, and no remote holds its branch";
+const CLAIMED = "its hypha claims it, and no remote holds its branch";
 
 /** A record's line of `tree`, said lesser by itself, its one session ended. */
 function lesser(tree: string): ClaimSaid {
@@ -103,7 +103,7 @@ describe("a sweep weighing a claimed tree the node says lesser", () => {
 		expect(outcome.node?.spent).toBe(1);
 	});
 
-	it("asks of its session with every quest that lists it", async () => {
+	it("asks of its session with every hypha that lists it", async () => {
 		const { sweep } = await lesserAndLeft();
 		const asked: string[] = [];
 
@@ -121,7 +121,7 @@ describe("a sweep weighing a claimed tree the node says lesser", () => {
 
 	// A quest may list the tree by a link to it: both spellings are one
 	// tree, and each quest's handover is asked for.
-	it("asks with the quests that list it by a link as well", async () => {
+	it("asks with the hyphae that list it by a link as well", async () => {
 		const { made, tree, sweep } = await lesserAndLeft();
 		const link = join(made.lockPath, "..", "a-link-to-it");
 		symlinkSync(tree, link);
@@ -143,7 +143,7 @@ describe("a sweep weighing a claimed tree the node says lesser", () => {
 		expect(new Set(asked)).toEqual(new Set(["QEST-ONE and QEST-TWO"]));
 	});
 
-	it("asks with no quest where none is named for it, and the tree stands", async () => {
+	it("asks with no hypha where none is named for it, and the tree stands", async () => {
 		const { tree, sweep } = await lesserAndLeft();
 		const asked: number[] = [];
 
@@ -152,7 +152,7 @@ describe("a sweep weighing a claimed tree the node says lesser", () => {
 				leftUnseen: (_session, quests) => {
 					asked.push(quests.length);
 					return quests.length === 0
-						? "no quest is known to list it"
+						? "no hypha is known to list it"
 						: undefined;
 				},
 			},

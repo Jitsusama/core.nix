@@ -167,6 +167,9 @@ export {
 	waitReasons,
 	waitsWithRoom,
 } from "./next-turn.ts";
+
+import { WALK } from "./walk-kind.ts";
+
 export { stepsOf } from "./steps.ts";
 export type { Told } from "./told.ts";
 
@@ -411,7 +414,7 @@ function kindWithin(
 	}
 	// A dry push with its hooks off walks nothing, so it waits behind none.
 	if (onlyPushesDry(command)) return undefined;
-	return heavyWalks(marked, where).length > 0 ? "world-walk" : undefined;
+	return heavyWalks(marked, where).length > 0 ? WALK : undefined;
 }
 
 /**
@@ -580,7 +583,7 @@ export const KIND_SAID: Readonly<Record<Kind, string>> = {
 	"vm-check": "a VM check",
 	benchmark: "a benchmark",
 	build: "a build",
-	"world-walk": "a walk of a heavy checkout's git objects",
+	[WALK]: "a walk of a heavy checkout's git objects",
 	stamp: "a deploy stamp",
 	"timed-run": "a timed run",
 };

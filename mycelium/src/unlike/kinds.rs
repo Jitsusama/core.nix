@@ -44,6 +44,12 @@ pub enum Kind {
     /// session of the machine would hear as steering it. A session on
     /// a machine made for the person answers there.
     Steer,
+    /// A message that names a program as what says it, for a process
+    /// that is no session (`mycelium send --program`). A program a
+    /// session runs on a machine made for the person says one at its
+    /// node's own socket. A line kept with the name let go would read
+    /// as one no program said.
+    SayProgram,
     /// A run of a command on a machine named that is no worker machine
     /// beside this one and that this node asks through no other: this
     /// machine itself, or any other where this node reads no machine
@@ -57,10 +63,31 @@ pub enum Kind {
     /// beside this one, as [`Self::RunThere`] says. A session on a
     /// machine made for the person starts one on any machine.
     SproutThere,
+    /// A run of a command on a machine beside this one, asked from a
+    /// hold this node doesn't say it started looser than strict: one
+    /// it started strict, one it said no fence of, or any where its
+    /// sessions run as the node's own account. It is refused before
+    /// any machine is named. A session on a machine made for the
+    /// person asks its node's own socket, which asks no such word of
+    /// its hold.
+    RunFence,
+    /// A session started on a machine beside this one from such a
+    /// hold, as [`Self::RunFence`] says: its lane would be strict, and
+    /// a strict start that names no folder begins nowhere. A session
+    /// on a machine made for the person is asked no such word.
+    SproutFence,
+    /// A session started in a folder that isn't within its asker's
+    /// own tree. A session on a machine made for the person starts
+    /// one in any folder there.
+    SproutFolder,
     /// A start of a session on the machine asked, over a link, that is
     /// no gate, lend or arrival it answers a worker. A machine made
     /// for the person has any machine of its realm start one.
     LinkStart,
+    /// A gate or a lend of a quest the machine asked didn't give the
+    /// worker that asks. A session on a machine made for the person
+    /// runs the gate of any quest its machine holds.
+    LinkGate,
     /// A steer of a session on the machine asked: the person's words
     /// carried to it. A machine made for the person steers any session
     /// of its realm.
@@ -94,6 +121,12 @@ pub enum Kind {
     /// A command run on the machine asked for a session waiting on it.
     /// A machine made for the person runs one on any machine.
     LinkRun,
+    /// The record of a quest, or a document of one, asked of the
+    /// machine that holds it, which gave the asking machine no such
+    /// quest and whose book of starts doesn't read the asking session
+    /// as one of its own. A session on a machine made for the person
+    /// reads any quest its machine holds.
+    LinkQuestRead,
     /// A model call or a push of a machine cut off from the lend
     /// (`mycelium lend cut`). A machine made for the person holds its
     /// own keys, so nothing cuts it off. It guards against a made
@@ -163,16 +196,21 @@ pub enum Kind {
 
 impl Kind {
     /// Every kind, in the order the list above gives them.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 38] = [
         Self::SayIntent,
         Self::EndHold,
         Self::SayToMachine,
         Self::SayToKind,
         Self::SayToReceptors,
         Self::Steer,
+        Self::SayProgram,
         Self::RunThere,
         Self::SproutThere,
+        Self::RunFence,
+        Self::SproutFence,
+        Self::SproutFolder,
         Self::LinkStart,
+        Self::LinkGate,
         Self::LinkSteer,
         Self::LinkUpdate,
         Self::LinkBrake,
@@ -183,6 +221,7 @@ impl Kind {
         Self::LinkCarry,
         Self::LinkEnd,
         Self::LinkRun,
+        Self::LinkQuestRead,
         Self::LendCutOff,
         Self::LendNotNamed,
         Self::LendBudget,
@@ -219,9 +258,14 @@ impl Kind {
             Self::SayToKind => "socket:say-to-kind",
             Self::SayToReceptors => "socket:say-to-receptors",
             Self::Steer => "socket:steer",
+            Self::SayProgram => "socket:say-program",
             Self::RunThere => "socket:run-there",
             Self::SproutThere => "socket:sprout-there",
+            Self::RunFence => "socket:run-fence",
+            Self::SproutFence => "socket:sprout-fence",
+            Self::SproutFolder => "socket:sprout-folder",
             Self::LinkStart => "link:start",
+            Self::LinkGate => "link:gate",
             Self::LinkSteer => "link:steer",
             Self::LinkUpdate => "link:update",
             Self::LinkBrake => "link:brake",
@@ -232,6 +276,7 @@ impl Kind {
             Self::LinkCarry => "link:carry",
             Self::LinkEnd => "link:end",
             Self::LinkRun => "link:run",
+            Self::LinkQuestRead => "link:quest-read",
             Self::LendCutOff => "lend:cut-off",
             Self::LendNotNamed => "lend:not-named",
             Self::LendBudget => "lend:budget",
@@ -258,9 +303,14 @@ impl Kind {
             Self::SayToKind => &["message", "group", "kind"],
             Self::SayToReceptors => &["message", "receptors", "group"],
             Self::Steer => &["message", "steer", "machine", "answer"],
+            Self::SayProgram => &["message", "program", "send", "node"],
             Self::RunThere => &["run", "command", "machine", "named"],
             Self::SproutThere => &["sprout", "session", "machine", "named"],
+            Self::RunFence => &["run", "command", "fence", "strict"],
+            Self::SproutFence => &["sprout", "session", "fence", "strict"],
+            Self::SproutFolder => &["sprout", "session", "folder", "tree"],
             Self::LinkStart => &["link", "start", "session", "machine"],
+            Self::LinkGate => &["link", "gate", "lend", "quest", "given"],
             Self::LinkSteer => &["link", "steer", "session"],
             Self::LinkUpdate => &["link", "update", "machine", "build"],
             Self::LinkBrake => &["link", "brake", "starts", "mark"],
@@ -271,6 +321,7 @@ impl Kind {
             Self::LinkCarry => &["link", "carry", "quest", "session"],
             Self::LinkEnd => &["link", "end", "session"],
             Self::LinkRun => &["link", "run", "command", "machine"],
+            Self::LinkQuestRead => &["link", "quest", "read", "record", "document"],
             Self::LendCutOff => &["lend", "cut", "machine", "model"],
             Self::LendNotNamed => &["lend", "machine", "named", "budget"],
             Self::LendBudget => &["lend", "budget", "model", "cap"],

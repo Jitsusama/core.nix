@@ -213,13 +213,188 @@ describe("a comment or review whose change can't be told from the person's own",
 	});
 });
 
+describe("a comment whose verb is written another way", () => {
+	it.each([
+		"gh pr -R Harbour/world comment 3561 -b x",
+		"gh pr 'comment' 3561 -b x",
+		"gh pr \\\ncomment 3561 -b x",
+	])("is refused as the plain one is: %s", async (command) => {
+		const { types, refusals } = over([3561]);
+
+		expect(await types(command)).toMatch(
+			/^Not run: morgan wrote Harbour\/world#3561, and no comment is posted on a change the person did not write/,
+		);
+		expect(refusals).toEqual([{ guard: "review-say", kind: "refused" }]);
+	});
+});
+
+describe("a comment said as an issue's", () => {
+	/** The host saying a number is no pull request. */
+	const AN_ISSUE = {
+		code: 1,
+		stderr:
+			"GraphQL: Could not resolve to a PullRequest with the number of 3572. (repository.pullRequest)",
+	};
+
+	it.each([
+		["its number", "gh issue comment 3571 --body 'Two things.'"],
+		[
+			"its page",
+			`gh issue comment ${link(3571).replace("/pull/", "/issues/")} -b x`,
+		],
+	])(
+		"is refused where it goes on another's pull request, named by %s",
+		async (_by, command) => {
+			const { types, refusals, stub } = over([3571], {
+				"pr view": { stdout: `${link(3571)}\n` },
+			});
+
+			expect(await types(command)).toMatch(
+				/^Not run: morgan wrote Harbour\/world#3571, and no comment is posted on a change the person did not write/,
+			);
+			expect(refusals).toEqual([{ guard: "review-say", kind: "refused" }]);
+			expect(stub.commands.map((one) => one.join(" "))).toContainEqual(
+				expect.stringMatching(/^gh pr view 3571 /),
+			);
+		},
+	);
+
+	it("runs where its number is an issue and no pull request", async () => {
+		const { types, refusals } = over([], { "pr view": AN_ISSUE });
+
+		expect(await types("gh issue comment 3572 --body x")).toBeUndefined();
+		expect(refusals).toEqual([]);
+	});
+
+	it("runs on the person's own pull request", async () => {
+		const { types } = over([3573], {
+			...AS_MORGAN,
+			"pr view": { stdout: `${link(3573)}\n` },
+		});
+
+		expect(await types("gh issue comment 3573 --body x")).toBeUndefined();
+	});
+
+	it("is refused where the host doesn't say which it is", async () => {
+		const { types } = over([], {
+			"pr view": { code: 1, stderr: "HTTP 502: Bad Gateway" },
+		});
+
+		const refused = await types("gh issue comment 3574 --body x");
+
+		expect(refused).toMatch(
+			/^Not run: whose change this comment would go on couldn't be told \(the host didn't say whether 3574 is a pull request or an issue: HTTP 502: Bad Gateway\)/,
+		);
+		expect(refused).toContain(
+			"A comment on an issue that is no pull request is not held: run it again once the host answers.",
+		);
+	});
+});
+
+describe("a close typed in the shell that carries a comment", () => {
+	it("is refused on a change the person did not write, with the tool that closes as the way", async () => {
+		const { types, refusals } = over([3581]);
+
+		const refused = await types("gh pr close 3581 --comment 'Not this way.'");
+
+		expect(refused).toMatch(
+			/^Not run: morgan wrote Harbour\/world#3581, and no comment is posted on a change the person did not write, a close's among them/,
+		);
+		expect(refused).toContain("review_offer close");
+		expect(refused).toContain("nothing here waits on the person");
+		expect(refusals).toEqual([{ guard: "review-offer", kind: "refused" }]);
+	});
+
+	it("runs on the person's own change", async () => {
+		const { types } = over([3582], AS_MORGAN);
+
+		expect(
+			await types("gh pr close 3582 -c 'Folded into another.'"),
+		).toBeUndefined();
+	});
+
+	it("runs with no comment, and whose the change is, is not asked", async () => {
+		const { types, stub } = over([3583]);
+
+		expect(await types("gh pr close 3583 --delete-branch")).toBeUndefined();
+		expect(stub.commands).toEqual([]);
+	});
+});
+
+describe("a reopening typed in the shell that carries a comment", () => {
+	it("is refused on a change the person did not write, with the tool that reopens as the way", async () => {
+		const { types, refusals } = over([3585]);
+
+		const refused = await types("gh pr reopen 3585 --comment 'Once more.'");
+
+		expect(refused).toMatch(
+			/^Not run: morgan wrote Harbour\/world#3585, and no comment is posted on a change the person did not write, a reopening's among them/,
+		);
+		expect(refused).toContain("review_offer reopen");
+		expect(refused).toContain("nothing here waits on the person");
+		expect(refusals).toEqual([{ guard: "review-offer", kind: "refused" }]);
+	});
+
+	it("runs on the person's own change", async () => {
+		const { types } = over([3586], AS_MORGAN);
+
+		expect(await types("gh pr reopen 3586 -c 'Once more.'")).toBeUndefined();
+	});
+
+	it("runs with no comment, and whose the change is, is not asked", async () => {
+		const { types, stub } = over([3587]);
+
+		expect(await types("gh pr reopen 3587")).toBeUndefined();
+		expect(stub.commands).toEqual([]);
+	});
+});
+
+describe("an edit typed in the shell", () => {
+	it.each([
+		"gh pr edit 3591 --body 'Another account of it.'",
+		"gh pr edit 3591 --title 'A title' -F body.md",
+		"gh pr edit 3591 --title 'A title'",
+		"gh pr edit 3591 --add-label bug",
+		"gh pr edit 3591 --add-reviewer joel --base main",
+	])(
+		"is refused on a change the person did not write, with the tool that edits as the way: %s",
+		async (command) => {
+			const { types, refusals } = over([3591]);
+
+			const refused = await types(command);
+
+			expect(refused).toMatch(
+				/^Not run: morgan wrote Harbour\/world#3591, and a change the person did not write is not edited from the shell/,
+			);
+			expect(refused).toContain("review_offer edit");
+			expect(refused).toContain("review_offer reviewers");
+			expect(refused).toContain("nothing here waits on the person");
+			expect(refusals).toEqual([{ guard: "review-offer", kind: "refused" }]);
+		},
+	);
+
+	it("runs on the person's own change", async () => {
+		const { types } = over([3592], AS_MORGAN);
+
+		expect(
+			await types("gh pr edit 3592 --body 'Mine to say.'"),
+		).toBeUndefined();
+	});
+
+	it("runs on the person's own change whatever it edits", async () => {
+		const { types } = over([3593], AS_MORGAN);
+
+		expect(await types("gh pr edit 3593 --add-label bug")).toBeUndefined();
+	});
+});
+
 describe("a line that posts nothing", () => {
 	it.each([
 		"gh pr view 3551 --json comments",
 		"grep -n 'gh pr review' notes.md",
 		"echo 'walk whether gh pr comment is guarded' >> notes.md",
 		"GH_HOST=git.example.com gh pr comment 3551 --body x",
-		"gh issue comment 3551 --body x",
+		"gh issue list",
 	])("runs, and nothing is asked of any host: %s", async (command) => {
 		const { types, stub, refusals } = over([3551]);
 

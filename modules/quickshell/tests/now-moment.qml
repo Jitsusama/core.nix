@@ -5987,9 +5987,14 @@ ShellRoot {
                 actsOf(parkedGone ?? { verbs: () => [] })]));
         Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: false })];
         const wakingGone = goneRow();
-        expect("one held by a session on its way back says it is waking, his answer taken there",
+        // Its side says what an answer meets, and nothing of one given: it read
+        // "your answer waits for it" on a row he had not answered (DM2UB0's
+        // reading, 2026-12-16).
+        expect("one held by a session on its way back says it is waking and what an answer "
+            + "meets there, with no word of one given",
             wakingGone !== parkedGone
-                && wakingGone?.side === "its session is waking \u00b7 your answer waits for it"
+                && wakingGone?.side
+                    === "its session is waking \u00b7 an answer now reaches it as it wakes"
                 && wakingGone?.verbs()[2]?.ask
                     === "your answer \u00b7 its session wakes to take it",
             JSON.stringify([wakingGone?.side, wakingGone?.verbs()[2]?.ask]));
@@ -6018,23 +6023,30 @@ ShellRoot {
         expect("an ask kept of a session unheard is a thing of the pile's, with no session",
             keptLetter !== undefined, JSON.stringify(pile.things().map(thing => thing.is)));
         const goneSays = pile.saysOf(keptLetter);
-        same("its letter says its session's title, its line, what led to it and since when",
-            [goneSays.triggered, goneSays.is, goneSays.led, goneSays.holds, goneSays.since],
-            ["Session Gone", "Which way?", "The road forks past the mill.", "Session Gone",
-                goneAt]);
+        // Each compared as what it says whole: `same` in this function is
+        // the comparer of two runs of rows above, which asserts nothing.
+        const goneSaid = JSON.stringify([goneSays.triggered, goneSays.is, goneSays.led,
+            goneSays.holds, goneSays.since]);
+        expect("its letter says its session's title, its line, what led to it and since when",
+            goneSaid === JSON.stringify(["Session Gone", "Which way?",
+                "The road forks past the mill.", "Session Gone", Date.parse(goneAt)]),
+            goneSaid);
         const pileWasOn = pile.on;
         pile.on = keptLetter.is;
         const keptRows = pile.rows();
-        same("its place is named for that session, and what it is stands still, saying "
+        const keptPlace = JSON.stringify([pile.named(), keptRows[0].name, keptRows[0].still,
+            keptRows[0].stillWhy]);
+        expect("its place is named for that session, and what it is stands still, saying "
             + "what he can do is below",
-            [pile.named(), keptRows[0].name, keptRows[0].still, keptRows[0].stillWhy],
-            ["Session Gone", "Which way?", true,
-                "nowhere to go for this \u00b7 what you can do is below"]);
-        same("under it stand the answers its record offers, the first saying what follows "
+            keptPlace === JSON.stringify(["Session Gone", "Which way?", true,
+                "nowhere to go for this \u00b7 what you can do is below"]),
+            keptPlace);
+        const keptUnder = JSON.stringify(keptRows.slice(1).map(row => [row.name, row.note ?? ""]));
+        expect("under it stand the answers its record offers, the first saying what follows "
             + "it, then his own words and Put It Off",
-            keptRows.slice(1).map(row => [row.name, row.note ?? ""]),
-            [["North", "it takes the ridge"], ["South", ""], ["In Your Own Words", ""],
-                ["Put It Off", ""]]);
+            keptUnder === JSON.stringify([["North", "it takes the ridge"], ["South", ""],
+                ["In Your Own Words", ""], ["Put It Off", ""]]),
+            keptUnder);
         pile.on = pileWasOn;
         Sessions.unheardAsks = [];
         expect("kept no longer, as once the daemon holds his answer, its row and count are gone",
@@ -8928,8 +8940,17 @@ ShellRoot {
         // off is let back first, these having stood since the same moment.
         now.givenLeaves({});
         const driven = stuck({ weight: { started: 0, orchestrates: 0, quest: "driving" } });
+        // Twenty minutes back are said as the day where they reach past
+        // midnight (ForYou.js's reason: how long ago within the day, before
+        // it the day), as a run in a day's first twenty minutes meets (red
+        // so on 17 December 2026). The day is read on each side of the
+        // row's making, since midnight may turn between.
+        const dayOf = at => Qt.formatDate(new Date(at), "yyyy-MM-dd");
+        const agoOn = day => (day === dayOf(since) ? "20 min ago" : "yesterday");
+        const agoBefore = agoOn(dayOf(Date.now()));
         Sessions.running = [lead(driven)];
         const alone = row();
+        const agoMeant = alone?.side === agoBefore ? agoBefore : agoOn(dayOf(Date.now()));
         const aloneLies = now.letters.things()
             .find(thing => thing.is === `stands:VEASWG:${since}`);
         const aloneSays = [alone?.side, alone?.note, ForYouHolds.count, ForYouHolds.asks,
@@ -8944,7 +8965,7 @@ ShellRoot {
         root.same("one whose quest is driven is listed with nobody waiting, one parked as "
             + "one running, and one nothing hangs on or stuck another way isn't",
             [aloneSays, parked, unweighed],
-            [["20 min ago", "", 1, 0, ""], ["blocks 2 sessions", 1], [true, 0]]);
+            [[agoMeant, "", 1, 0, ""], ["blocks 2 sessions", 1], [true, 0]]);
         delete agents.rows.VEASWG;
         WaitingOnYou.now = stoodBefore[0];
         Sessions.wanting = stoodBefore[1];

@@ -19,6 +19,10 @@ use super::*;
 mod lanes;
 // And where a run handed on for one says it was asked.
 mod asked_on;
+// And a run at a commit, which any machine asks.
+mod at_commit;
+// And a stranger's run, which any machine asks too.
+mod strangers;
 
 /// A worker skiff dialled.
 pub(super) const WORKER: &str = "osprey";

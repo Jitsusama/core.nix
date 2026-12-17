@@ -116,13 +116,18 @@ pub(super) fn answered<'a>(
 
 impl Record {
     /// A sense newly taken at `seq`, told how each of `units` beneath
-    /// it stands `at` that time.
+    /// it stands `at` that time; but nothing of one that lay unsensed
+    /// ([`super::unsensed`]), whose source may have moved since it
+    /// was read: of that it is told once a receptor says it again
+    /// ([`Self::stood`]). Of one that holds a name, as `named` says,
+    /// it is told only where it is the sense's very unit.
     pub(super) fn taken(
         cell: &str,
         sense: &Sense,
         units: &BTreeMap<Unit, Kept>,
         seq: u64,
         at: &str,
+        named: &dyn Fn(&Unit) -> bool,
     ) -> Self {
         let mut record = Self {
             cell: cell.to_owned(),
@@ -134,30 +139,101 @@ impl Record {
             told: BTreeMap::new(),
             read: Read::No,
         };
-        // How a change stands is judged by the sense's terms for what
-        // it holds alone: `on` asks what moves, and nothing has.
-        let moved: BTreeSet<String> = sense.fields().map(str::to_owned).collect();
         for (unit, kept) in units {
-            if !sense.unit().holds(unit) || record.told.len() >= MOST_TOLD {
+            let held = !kept.unsensed && sense.unit().holds(unit);
+            if !held || record.told.len() >= MOST_TOLD {
                 continue;
             }
-            let stood = Event {
-                unit: Some(unit.clone()),
-                changed: moved.clone(),
-                fields: kept.fields.clone(),
-            };
-            if sense.takes(&stood) {
+            if unit != sense.unit() && named(unit) {
+                continue;
+            }
+            if let Some(fields) = standing(sense, unit, &kept.fields) {
                 let told = Told {
                     seq,
                     at: at.to_owned(),
                     changed: BTreeSet::new(),
-                    fields: told_of(unit, &kept.fields, sense),
+                    fields,
                 };
                 record.told.insert(unit.clone(), told);
             }
             record.ended |= kept.ended && unit == sense.unit();
         }
         record
+    }
+
+    /// Tells this record how `unit` stands `at` that time, holding
+    /// `fields` and ended or not as `ends` says, as a sense newly
+    /// taken is told ([`Self::taken`]): where its sense is of the
+    /// unit, it was told nothing of it, and its terms take what the
+    /// unit holds. A receptor has then said again a unit that lay
+    /// unsensed as the sense was taken ([`super::unsensed`]). Whether
+    /// the record moved, which it then did at `seq`, and by a saying
+    /// that may wake its cell where it `rouses`.
+    pub(super) fn stood(
+        &mut self,
+        unit: &Unit,
+        (fields, ends): (&Fields, bool),
+        at: &str,
+        seq: u64,
+        rouses: bool,
+    ) -> bool {
+        let Stands::Taken(sense) = &self.stands else {
+            return false;
+        };
+        if !sense.unit().holds(unit) || self.told.contains_key(unit) {
+            return false;
+        }
+        let (stands, own) = (standing(sense, unit, fields), sense.unit() == unit);
+        let mut moved = false;
+        if let Some(fields) = stands {
+            let told = Told {
+                seq,
+                at: at.to_owned(),
+                changed: BTreeSet::new(),
+                fields,
+            };
+            self.tell(unit, told);
+            moved = true;
+        }
+        self.settled(moved, (own, ends), seq, rouses)
+    }
+
+    /// Ends the record as `ends` says where what it was told of is
+    /// its sense's `own` unit, and counts it moved at `seq`, by a
+    /// saying that may wake its cell where it `rouses`, where that or
+    /// what it was told `moved` it; whether it moved.
+    fn settled(&mut self, moved: bool, (own, ends): (bool, bool), seq: u64, rouses: bool) -> bool {
+        let ended = own && self.ended != ends;
+        if ended {
+            self.ended = ends;
+        }
+        if moved || ended {
+            self.moved_at(seq, rouses);
+        }
+        moved || ended
+    }
+
+    /// Holds `told` as what its cell was last told of `unit`, the
+    /// unit told longest ago going where that is more than a record
+    /// tells of.
+    fn tell(&mut self, unit: &Unit, told: Told) {
+        self.told.insert(unit.clone(), told);
+        if self.told.len() > MOST_TOLD {
+            let oldest = self.told.iter().min_by_key(|(_, told)| told.seq);
+            if let Some(oldest) = oldest.map(|(unit, _)| unit.clone()) {
+                self.told.remove(&oldest);
+            }
+        }
+    }
+
+    /// Marks this record as moved at `seq`, unread by its cell, and
+    /// by a saying that may wake its cell where it `rouses`.
+    fn moved_at(&mut self, seq: u64, rouses: bool) {
+        self.seq = seq;
+        self.read = Read::No;
+        if rouses {
+            self.roused = seq;
+        }
     }
 
     /// A sense `refused` at `seq`.
@@ -278,6 +354,12 @@ impl Record {
         matches!(&self.stands, Stands::Taken(sense) if sense.unit().holds(unit))
     }
 
+    /// Whether this is a sense taken of `unit` itself, which alone is
+    /// told a unit that holds a name.
+    pub(super) fn names(&self, unit: &Unit) -> bool {
+        matches!(&self.stands, Stands::Taken(sense) if sense.unit() == unit)
+    }
+
     /// Tells this record of `event`, a change that moved, and whether
     /// it `ends`, where its sense takes it; whether the record moved,
     /// which it then did at `seq`, and by a saying that may wake its
@@ -296,6 +378,7 @@ impl Record {
         if !sense.unit().holds(unit) {
             return false;
         }
+        let own = sense.unit() == unit;
         let mut moved = false;
         // What a cell is told changed is cut to the fields it is shown,
         // so a change of names it isn't shown is no word to it.
@@ -313,27 +396,10 @@ impl Record {
                 changed,
                 fields,
             };
-            self.told.insert(unit.clone(), told);
-            if self.told.len() > MOST_TOLD {
-                let oldest = self.told.iter().min_by_key(|(_, told)| told.seq);
-                if let Some(oldest) = oldest.map(|(unit, _)| unit.clone()) {
-                    self.told.remove(&oldest);
-                }
-            }
+            self.tell(unit, told);
             moved = true;
         }
-        if sense.unit() == unit && self.ended != ends {
-            self.ended = ends;
-            moved = true;
-        }
-        if moved {
-            self.seq = seq;
-            self.read = Read::No;
-            if rouses {
-                self.roused = seq;
-            }
-        }
-        moved
+        self.settled(moved, (own, ends), seq, rouses)
     }
 
     /// The record as its cell reads it, the sense going by `want`; or,
@@ -498,6 +564,19 @@ impl Record {
             ..Self::refused(cell, refused, seq)
         })
     }
+}
+
+/// What a sense newly told of `unit`, which holds `fields`, is told
+/// it holds, where the sense takes it: how a unit stands is judged
+/// by the sense's terms for what it holds alone, since `on` asks
+/// what moves, and nothing has.
+fn standing(sense: &Sense, unit: &Unit, fields: &Fields) -> Option<Fields> {
+    let stood = Event {
+        unit: Some(unit.clone()),
+        changed: sense.fields().map(str::to_owned).collect(),
+        fields: fields.clone(),
+    };
+    sense.takes(&stood).then(|| told_of(unit, fields, sense))
 }
 
 /// How far `rested` says its record was read: read where it says so

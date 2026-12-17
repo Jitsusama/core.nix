@@ -48,19 +48,29 @@ the commit it stood at, so a wrong one can be put back by it. A
 branch that can't be ended never fails the merge, and its host
 is waited on for twenty seconds a question, no longer.
 
+A merge a queue only accepted, or one handed to another to make,
+lands after its call has answered, so its branch is ended when
+the session's look finds it merged (`queued-ending.ts`): by the
+same rule, from the checkout the merge was asked in, tried once,
+and told to the session in one line beside the landing. A change
+queued by a `/merge` comment names no checkout, and its branch
+is left for whatever keeps the remote.
+
 A close ends its branch the same way, held to all of that, and
 to one thing more, since a closed change's commits are on no
 trunk: the branch goes from origin only where the change's host
 keeps its head under a ref of the change's own (`keptHead`,
 GitHub's `refs/pull/N/head`), and origin shows that ref at the
-very head that closed. The checkout's own branch always stays:
-nothing merged it. A reopen of a change that reads as closed
-puts the branch back on origin from that ref first, since a host
-opens no change whose branch is gone. It is held to what the
-delete was: origin is the change's repository where the checkout
-fetches and where it pushes, the ref stands at the change's own
-head, and the push is taken only while origin has no such
-branch. A change no tool here proposed has no branch looked for,
+very head that closed, or where the host keeps the head it
+recorded under no ref the remote shows and hands that commit to
+a fetch that names it (`keepsClosedHead`). The checkout's own
+branch always stays: nothing merged it. A reopen of a change
+that reads as closed puts the branch back on origin first, from
+that ref or that commit, since a host opens no change whose
+branch is gone. It is held to what the delete was: origin is the
+change's repository where the checkout fetches and where it
+pushes, what is pushed is the change's own head, and the push is
+taken only while origin has no such branch. A change no tool here proposed has no branch looked for,
 and one that merged has none put back. What became of the branch
 is said even where the host then refuses the reopen. Each gate
 says it before the yes: the close's that the branch may go, the
@@ -401,10 +411,33 @@ command, as a search for it does. In the seven days before this
 was written no session on the machine it was written on had
 typed one, in 140 logs and 122,746 bash calls.
 
-Not asked either question yet: a raw `gh api` call that posts a
-comment or a review, any other program that reaches a host, and
-a merge typed in the shell beyond what is said under What a
-Merge Tells the Person. And the rule holds a session to the lists as they are
+Each is read as the shell would run it: its words unquoted, and
+its verb found past a flag that stands before it, as `gh pr -R
+OWNER/REPO comment`. The other commands that act on a change in
+the person's name are asked the same question. A `gh issue comment` goes on
+a pull request by its number as on an issue, so the host is asked
+which the number is: an issue that is no pull request is no
+change and runs, a pull request is asked whose it is, and where
+the host doesn't say which, the comment is refused until it
+does. A `gh pr close` or `gh pr reopen` that carries a comment
+is refused on another's change and sent to `review_offer close`
+or `review_offer reopen`; one with no comment is not read. Any
+`gh pr edit` is refused on another's change, its title, labels
+and reviewers no more the session's to set than its description,
+and sent to `review_offer edit` and `review_offer reviewers`.
+Each of those tools acts on another's change only at the
+person's word.
+
+A guard on a shell narrows a road and walls none. Not asked
+either question yet: a raw `gh api` call that posts, any other
+program that reaches a host, what `xargs` runs, a verb that
+comes from a variable or an alias, a close's comment or an edit
+inside another command's words, a `gh issue close` or `gh issue
+edit` on a pull request's number, and a merge typed in
+the shell beyond what is said under What a Merge Tells the
+Person. What posts in the person's name through the review tools
+is held by their own gate, whatever the shell lets by. And the
+rule holds a session to the lists as they are
 written, not the lists to the person: where a session can write
 the package config, nothing here stops it adding an author or
 calling an account the person's own, so keep the config where
@@ -826,6 +859,51 @@ and the full head) as what to run where that is what writes the
 status. Where a gate did pass and the status is still wanted, the
 refusal says the gate left none.
 
+A gate that writes its yes on the head as a commit status need not
+run twice. A repository says which status that is, and how long a
+yes stands, in a file beside its gate's:
+
+```json
+{ "status": "merge-net/ready", "minutes": 2 }
+```
+
+in `.pi/merge-gate-yes.json`, with `minutes` from 1 to 60. It is a
+file of its own, not a key of the gate's, because a session that
+reads no such key refuses every merge of a gate file that holds
+one. It is read from the commit of origin's own branch the gate was
+read at, so under the same rules: never in a sandboxed session, and
+never where the machine's config names the gate. Before the gate
+runs, the merge asks the host for the head's statuses, and goes to
+the merge with the gate not run again where a yes stands
+(`tools/offer-yes-stands.ts`):
+
+- The newest status of that name on the head, by its whole name, is
+  a success.
+- It was written no more than `minutes` ago, after which the gate is
+  asked again.
+- Its words name the base it was said with, as `with main at` and
+  twelve characters of a commit, for a change bound for `main`.
+- That commit is where the base stands on origin now, or an ancestor
+  of it with no path moved since that the change moves too. The
+  checkout is asked this of its own objects, nothing fetched.
+
+The answer then says the gate was not run again here, with the
+status's own words and the minute it was written, and its details
+carry `mergeGate: "standing"`. The host still judges the merge, and
+the base is read once more after the merge is approved, as for any
+gate. Anything else runs the gate as before: no such status, a
+failure or a pending one, a yes past its minutes, a base that moved
+a path of the change's, a checkout that lacks one of the commits, a
+host that can't be read or reads no statuses, or a file that can't
+be read as one. Where the gate then refuses, the refusal opens with
+why the yes wasn't taken. It reads paths alone, not what a moved
+neighbour means to the change, which is why a yes stands for
+minutes only. Whoever holds the host's token can write the status
+by hand, as they could merge by hand: the host holds the gate, and
+this spares a second run of it. It came of 17 December, when a
+worker machine's gate program was older than its repository's own
+branch builds and twice refused a head that already held its yes.
+
 A machine's entry is written under the repo's key as that sentence
 writes it. On `github:`, which reads a repo's name without
 case, a key that differs from the repo's only by case names the same
@@ -903,8 +981,12 @@ compared, while its head is read again as any gate's is:
   { "command": "zone-gate ready", "base": "queued" } } } }
 ```
 
-Only a forge known here to land every change through a queue may
-say it, and today that is `delta` alone. On any other the gate is
+Only a gate on a repo whose provider says a queue lands every
+change may say it: `landsByQueue`, among what a provider can author
+(`queueLands` in `merge-gate.ts`), since the package holds no
+forge's name for it. A forge read so before a provider could say it
+is read so still, from the one list that file keeps until that
+provider says it on every machine. On any other the gate is
 refused as unreadable when a merge is asked, since the base its
 gate read may be the one the change lands on. A queued change that
 names no base is still refused.
@@ -1083,7 +1165,8 @@ looked at every five minutes, or on the node's word where it senses
 the change (above), and said landed once it shows merged,
 or closed once it shows closed; one still queued after a week is
 let go. On 8 November the record held 320 landings and none of
-World's.
+World's. One that merged has its branch ended then, where its
+merge was asked through `review_offer` (above).
 
 A merge may say which of the person's kinds of notice its landing
 is, as `noticeKind`: `important`, `interest` or `none`

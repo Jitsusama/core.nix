@@ -173,6 +173,42 @@ The reading is given a minute, as any ask of those records is. One
 that runs past it leaves the session's next ask refused until it
 ends, five minutes at most, and that ask may be a carry's.
 
+A session that came on without its scratch's archive lays it once it
+has landed (`lib/internal/carry/scratch-late.ts`). An arrival waits a
+minute for that archive alone, then starts the session told the size
+it lacks; a slow share brings it minutes later, and nothing else
+looks for it. So as each run of the session begins, a pi that didn't
+turn it away looks beside the done file its newest arrival here read:
+once the archive is there, at the size that done file gives it, the
+pi asks `pi-carry lays --session ID` and holds the run two seconds
+for it at the most. That program lays the archive as the arrival
+would have, writes the arrival's record anew with what was laid and
+when (`scratchLate`), and on a room says the same home. It is a
+program of its own because a laying reads and writes on its caller's
+thread, and under a host a pi's thread is every conversation's.
+
+The session is told from that record, in a message of its own
+(`carry-scratch-laid-late`), by the first run to begin once the
+laying has ended, and once for each time the record names: a pi that
+laid nothing itself tells it too, unless the session's log holds
+that telling. It is told as the record's word, since the record is a
+file a fenced command can write. An archive that didn't hold up is
+recorded with why and when (`scratchTried`), the session is told
+what it still lacks, and no pi asks for it again: a hand does, with
+the same command, once what kept it is mended.
+
+What it gives: the session's notes and labs minutes after a slow
+share, and a record that stops saying its scratch wasn't laid. What
+it costs: one look for a record in each hypha's scratch as a pi's
+first run of a session begins, one look for the archive at each run
+until it is asked for, and the laying itself, in a process of its
+own for as long as ten minutes. What it doesn't do: look while the
+session takes no run, so an idle session's archive lies unlaid until
+its next one; lay where the machine's `pi-carry` is from before
+this; or end the row that keeps the machine it left from being
+emptied, which nothing there reads yet, so the session is told which
+row a hand ends.
+
 It says, and writes no record. The records are what a fence grants a
 session its trees by, and an arrival's record lies in the quest's
 scratch, where a fenced command can write one. So what a start does

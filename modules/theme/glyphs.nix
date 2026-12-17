@@ -1934,9 +1934,10 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingDOn;
   };
-  # Turning about with his pack on: his seat down as he settles, three quarters round,
-  # the pack's end seen past him on the side his trunk is still on, shown as drawn and
-  # then mirrored between a stride one way and a stride the other.
+  # Turning about with his pack on, stood square on to him as puppyWaiting is, the pack
+  # seen end on behind him with an end at each flank on the rows he wears it (21 to 28),
+  # his tail behind him: his top ink is the veers' either side of it, row 11, so he
+  # neither dips nor loses his pack as he turns.
   puppyPostingAbout = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2033,10 +2034,11 @@ in
     pixels = animals.puppyUnslingingB;
   };
   # Turning about with both: square to him between a stride one way and a stride the
-  # other, as puppyCarryingFacing is, whose head and jaws these are, so the letter is
-  # laid OVER him where that one has it (the middle of its top edge at column 16, row
-  # 19). The pack's end is seen behind his tail, on the side his trunk is still on and
-  # clear of the letter, so neither is lost as he turns: shown as drawn, then mirrored.
+  # other, puppyCarryingFacing's head and jaws a row higher, his top ink the veers'
+  # either side of it (row 7), and the letter laid OVER him where that one has it (the
+  # middle of its top edge at column 16, row 19), now right under his chin. The pack is
+  # seen end on behind him, three columns of it clear of the letter at each flank, so
+  # neither is lost as he turns.
   puppyBearingAbout = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2526,11 +2528,14 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBearingReaching;
   };
-  # Him sat side on with his pack on, waiting in sight while she climbs where he can't
-  # follow yet (a dog that waits sits): his head, chest and fore legs as he stands, his
-  # hind end down on its haunch with a paw out under it, his back sloping and his pack
-  # slid down it to rest level on the ground behind his fore legs. Sitting down is half
-  # way there; the wag lifts his tail off the ground.
+  # Him sat with his pack, waiting in sight while she climbs where he can't follow yet (a
+  # dog that waits sits), and a sit is a dog made taller, not longer: he's puppyOffering
+  # with his jaws shut, its head rows, chest, fore legs and haunch, four columns nearer
+  # his front so his nose is on column 0. His pack has slid off to lie level on the ledge
+  # behind him against his back, eleven of its columns in sight with its flap and clasp,
+  # and his tail runs under it, its knob on the pack's lower far corner. Sitting down is
+  # half way: his head a row lower and a column less far over, the pack still leaning on
+  # his back. The wag lifts the knob two rows.
   puppyPostingSittingDown = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2549,8 +2554,9 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingSatWag;
   };
-  # The same three with a letter in his jaws, his head up as he bears one, so the letter
-  # rides where it does as he stands.
+  # The same three with a letter in his jaws, which are apart as in puppyOffering: the
+  # letter's top edge is on row 19 and ends at column 8 (row 20, column 9 sitting down),
+  # so it lies past his square's near edge as it does there.
   puppyBearingSittingDown = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2571,9 +2577,9 @@ in
   };
   # Sat so and looking up at her as she goes over him (Joel, 2026-12-16 06:19Z: "the
   # puppy needs more attention on the quality of its animations and natural flow of what
-  # it does"): puppyLookingUp's head on that sit, his nose over his eyes; and with a
-  # letter, that head a row higher, the letter's top edge ending at column 10, row 18, as
-  # it does where he's sat with one.
+  # it does"): puppyLookingUp's head on that sit, his nose over his eyes and his eyes on
+  # the rows they're on as he sits; with a letter his chin is bitten for it, the letter's
+  # top edge on row 18 and ending at column 7.
   puppyPostingSatLooking = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2585,6 +2591,32 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBearingSatLooking;
+  };
+  # His blink where he sits with his pack, with a letter and without, as he blinks with
+  # it off: lids half down (Lidded), then shut to a line (Shut), his eyes alone.
+  puppyBearingSatLidded = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSatLidded;
+  };
+  puppyBearingSatShut = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSatShut;
+  };
+  puppyPostingSatLidded = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSatLidded;
+  };
+  puppyPostingSatShut = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSatShut;
   };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy

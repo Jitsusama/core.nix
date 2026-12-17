@@ -33,6 +33,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { useSecretStore } from "../../lib/core/internal/keyring/secrets.ts";
+import { useLauncherFileForTests } from "../../lib/internal/reload/launcher-says.ts";
 import { memorySecretStore } from "../support/memory-secret-store.ts";
 import { dropHeldSession } from "./held-session.ts";
 
@@ -88,3 +89,8 @@ dropHeldSession(process.env);
 // Nor may a test read or write the developer's keyring: credentials
 // go to a keyring in memory, fresh for each test file.
 useSecretStore(memorySecretStore());
+// Nor is a test's session judged by the launcher of the machine it
+// runs on: a worker machine lays what its launcher says at a fixed
+// path, read before the environment a suite gives its sessions.
+// Nothing is laid at this one, and a case about the file names its own.
+useLauncherFileForTests(join(sandbox, "launcher-says"));

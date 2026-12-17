@@ -4,13 +4,21 @@
  * it, ending each merge as the case says.
  */
 
-import type { Change, ReviewProvider } from "../../../lib/core/review/index.ts";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import type {
+	Change,
+	CommitStatus,
+	ReviewProvider,
+} from "../../../lib/core/review/index.ts";
+import { packageConfigPath } from "../../../lib/internal/paths.ts";
 import {
 	MERGES_ONLY,
 	signedInAs,
 	stubProvider,
 	unused,
 } from "../../support/stub-provider.ts";
+import { activate, HEADLESS, toolNamed } from "./review-extension.ts";
 
 /** The repo the change is of, as its backend keys it. */
 const KEY = "delta:quay/world";
@@ -43,11 +51,14 @@ export function panelChange(headCommit: string, body = ""): Change {
  * A backend of quay/world whose every change reads as `change` and
  * whose merge ends as `ending` says. `merges` keeps what each merge
  * that went through was asked with, its trailer left out, and `edits`
- * what each edit of the change was asked with.
+ * what each edit of the change was asked with. Given `statuses`, it
+ * answers for a commit's statuses as that says; given none, it is a
+ * host that reads no commit's statuses.
  */
 export function mergingBackend(
 	change: Change,
 	ending: MergeEnding,
+	statuses?: (commit: string) => Promise<CommitStatus[]>,
 ): { provider: ReviewProvider; merges: unknown[]; edits: unknown[] } {
 	const merges: unknown[] = [];
 	const edits: unknown[] = [];
@@ -67,6 +78,11 @@ export function mergingBackend(
 			changes: {
 				fetch: async () => change,
 				diff: unused("diff a change"),
+				...(statuses === undefined
+					? {}
+					: {
+							statuses: (_ref: unknown, commit: string) => statuses(commit),
+						}),
 			},
 			authoring: {
 				propose: unused("propose a change"),
@@ -89,4 +105,50 @@ export function mergingBackend(
 		},
 	});
 	return { provider, merges, edits };
+}
+
+/**
+ * Keep `review` as the review section of this machine's package
+ * config. The suite that keeps one removes the file after each case.
+ */
+export function reviewIs(review: unknown): void {
+	mkdirSync(dirname(packageConfigPath()), { recursive: true });
+	writeFileSync(
+		packageConfigPath(),
+		JSON.stringify({ version: 1, sections: { review } }),
+	);
+}
+
+/**
+ * Merge 438 from `checkout` with nobody watching, answering what the
+ * tool said, or what it threw where the host's merge failed, and the
+ * details beside it.
+ */
+export async function mergeAsked(
+	checkout: string,
+): Promise<{ text: string; details: unknown }> {
+	const stub = activate();
+	try {
+		const answer = (await toolNamed(stub, "review_offer").execute(
+			"1",
+			{
+				action: "merge",
+				person: "The bar keeps its branch.",
+				change: "438",
+				repo: checkout,
+			},
+			undefined,
+			undefined,
+			HEADLESS,
+		)) as { content: { text: string }[]; details?: unknown };
+		return {
+			text: answer.content.map((part) => part.text).join(""),
+			details: answer.details,
+		};
+	} catch (error) {
+		return {
+			text: error instanceof Error ? error.message : String(error),
+			details: undefined,
+		};
+	}
 }

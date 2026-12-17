@@ -12,7 +12,10 @@
  * for a stranger's text, and on 16 December 2026 a strict command on
  * a cloud machine listed the mesh's sessions and read its messages
  * through this socket. The session's mesh tools run in pi's process,
- * outside that command's fence, and reach the node as they did. Nor
+ * outside that command's fence, and reach the node as they did. A pi
+ * inside pi-fence's strict run is told it is strict (`fence-run.ts`),
+ * so each command it runs is such a command too, fenced once more
+ * and shut from this socket, while the pi itself asks its node. Nor
  * is pi-fence's strict run let through where the machine's grants
  * close the network (`fence-run.ts`), the mesh being a road out.
  *

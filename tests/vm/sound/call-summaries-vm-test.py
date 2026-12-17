@@ -51,6 +51,8 @@ SAID = (
     "**Others**, 0:04: Thursday morning works for everyone.\n\n"
     "**Me**, 0:09: Perfect, thank you so much.\n"
 )
+# What the daemon says where a call's summary waits for a model's next look.
+WAITS = "summing up waits 5 min for memory, no cache asked for"
 # What a summary says of itself, by the model that made it, as summary.rs has it.
 BY_THE_LARGER = "These are the lines a language model on this laptop picked"
 BY_THE_SMALLER = "These are the lines a smaller language model on this laptop picked"
@@ -100,6 +102,14 @@ class Desk:
         """Wait until a notice with that heading is raised."""
         self.machine.wait_until_succeeds(
             f"grep -qxF {shlex.quote(heading)} {TOLD}", timeout=ANSWERS_WITHIN
+        )
+
+    def says(self, words: str) -> None:
+        """Wait until the daemon has said those words."""
+        journal = "journalctl --user -u call-transcripts --no-pager"
+        said = f"export XDG_RUNTIME_DIR=/run/user/1000; {journal} | grep -qF {shlex.quote(words)}"
+        self.machine.wait_until_succeeds(
+            f"su - joel -c {shlex.quote(said)}", timeout=ANSWERS_WITHIN
         )
 
     def summary(self, name: str) -> str | None:
@@ -204,10 +214,10 @@ def sync(desk: Desk, standup: str | None) -> str | None:
 
 @pytest.fixture(scope="module")
 def review(desk: Desk, sync: str | None) -> str | None:
-    """Wait for the last call's wait for memory to be said."""
+    """Wait for the last call's wait for memory to be said in the journal."""
     del sync
     try:
-        desk.told("Summary of Review Waits for Memory")
+        desk.says(WAITS)
     except Exception:
         print(desk.journal())
         raise
@@ -274,6 +284,11 @@ def test_a_call_neither_model_has_memory_for_waits_and_asks_the_larger_no_new_ro
     assert "the larger model is asked no more for" in its_own, (
         "the daemon doesn't say the larger model is in its rest"
     )
-    assert "summing up waits 5 min for memory, no cache asked for" in its_own, (
+    assert WAITS in its_own, (
         "the daemon doesn't say the call waits for the smaller model's next look"
+    )
+    # A first wait is over in minutes more often than not, so no notice says it: one comes
+    # once the call's rests for memory come to half an hour (summarizer.rs's cases).
+    assert "Waits for Memory" not in desk.run(f"cat {TOLD}"), (
+        "a wait one look old was said in a notice"
     )

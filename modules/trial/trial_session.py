@@ -24,7 +24,9 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -42,7 +44,7 @@ from trial_makes import Made, opening
 from trial_says import BAD_INPUT, FailedError
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from trial_folder import Item, Measure, Model, Trial
     from trial_makes import Of
@@ -72,8 +74,19 @@ COUNTS = {
 }
 # The file that says a folder is the trial's to work and delete in.
 MARK = ".trial-work"
-# Where a caller may have pointed git, which a session is started without.
-GIT_PLACES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+# Where a caller may have pointed git, which a session and the trial's scripts are started
+# without: their git is to find the tree they are run in.
+GIT_PLACES = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+)
+# How git says a folder is a repository with nothing committed, which it won't take in.
+EMPTY_NESTED = re.compile(rb"^error: '(.+?)/?' does not have a commit checked out$", re.MULTILINE)
+# How a script's exit reads that was ended at its time.
+LATE = 124
 # The process groups of the scripts and sessions under way, ended first by a run that leaves.
 UNDER_WAY: set[int] = set()
 
@@ -144,7 +157,7 @@ def _ran(
         complained.seek(0)
         said, also = printed.read(), complained.read()
     if late:
-        return 124, f"it ran past {minutes:.2f} minutes: {_tail(said + also)}".encode()
+        return LATE, f"it ran past {minutes:.2f} minutes: {_tail(said + also)}".encode()
     return cell.returncode, (said + also if cell.returncode else said)
 
 
@@ -152,6 +165,8 @@ def _apart() -> dict[str, str]:
     """Give what git is run with: the caller's own, without any word of theirs to git."""
     env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
     return env | {
+        # Its complaints are read, so they are said in the one tongue they are known in.
+        "LC_ALL": "C",
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_TERMINAL_PROMPT": "0",
@@ -170,9 +185,12 @@ def _git(where: Path, *words: str) -> tuple[int, bytes]:
 
 
 def _plain(trial: Trial) -> dict[str, str]:
-    """Give what a script that makes or scores a tree is run with: no model's key."""
-    keys = {model.key_env for model in trial.models.values()}
-    return {name: value for name, value in os.environ.items() if name not in keys}
+    """Give what a script that makes or scores a tree is run with: no model's key.
+
+    Nor where the caller had pointed git, which such a script runs over the tree it is given.
+    """
+    left = {*GIT_PLACES, *(model.key_env for model in trial.models.values())}
+    return {name: value for name, value in os.environ.items() if name not in left}
 
 
 def _unlocked(folder: Path) -> None:
@@ -225,7 +243,9 @@ def _fresh(trial: Trial, item: Item, where: Path) -> tuple[str, str]:
     if not (tree / ".git").exists():
         # A repository of the session's own, so its git finds this tree and no folder above.
         for own in (("init", "-q"), ("add", "-A")):
-            _ran(["git", *own], tree, GIT_MINUTES, _apart())
+            code, said = _ran(["git", *own], tree, GIT_MINUTES, _apart())
+            if code:
+                return "", f"git couldn't give its tree a repository: {_tail(said)}"
     for words in (("init", "-q"), ("add", "-A"), ("write-tree",)):
         code, said = _git(where, *words)
         if code:
@@ -272,15 +292,25 @@ def _words(message: dict[str, object]) -> str:
     return "\n".join(texts)
 
 
+def _counted(held: dict[str, object], name: str) -> float:
+    """Give a count a session's stream said, nothing where it is no count at all.
+
+    The stream is the session's own words: a count below nothing would lower what its caps
+    weigh, and one that is no number would lose all it spent.
+    """
+    said = records.number_in(held, name) or 0.0
+    return said if math.isfinite(said) and said > 0 else 0.0
+
+
 def _turn_ended(watch: _Watch, message: dict[str, object], model: Model) -> None:
     """Count one turn's tokens, dollars and duration, and keep its words as the last."""
     usage = records.table_in(message, "usage")
-    counts = {ours: int(records.number_in(usage, theirs) or 0) for ours, theirs in COUNTS.items()}
+    counts = {ours: int(_counted(usage, theirs)) for ours, theirs in COUNTS.items()}
     for name, count in counts.items():
         watch.usage[name] += count
-    watch.usage["reasoning"] += int(records.number_in(usage, "reasoning") or 0)
-    watch.usd_said += records.number_in(records.table_in(usage, "cost"), "total") or 0.0
-    took = records.number_in(message, "durationMs") or 0.0
+    watch.usage["reasoning"] += int(_counted(usage, "reasoning"))
+    watch.usd_said += _counted(records.table_in(usage, "cost"), "total")
+    took = _counted(message, "durationMs")
     watch.model_ms += took
     watch.turns += 1
     watch.last_stop = records.text_in(message, "stopReason")
@@ -337,7 +367,7 @@ def _lines(cell: subprocess.Popen[str]) -> Iterator[str]:
     """Give a session's lines as it prints them, to its end.
 
     Once it has ended it is read no longer than a look more: what still holds its output open
-    is something it started that left its group, which would otherwise be waited on for ever.
+    is something it started, which would otherwise be waited on for as long as it prints.
     """
     held: SimpleQueue[str | None] = SimpleQueue()
 
@@ -347,18 +377,31 @@ def _lines(cell: subprocess.Popen[str]) -> Iterator[str]:
         held.put(None)
 
     threading.Thread(target=read, daemon=True).start()
-    ended = False
+    until = None
     while True:
         try:
             line = held.get(timeout=LOOK_SECONDS)
         except Empty:
-            if ended:
-                return
-            ended = cell.poll() is not None
-            continue
+            line = ""
+        if until is None and cell.poll() is not None:
+            until = time.monotonic() + LOOK_SECONDS
         if line is None:
             return
-        yield line
+        if line:
+            yield line
+        # What it had said by its end is read to the last line, however far behind; only
+        # the wait for more is bounded, and outright for what never stops printing.
+        late = until is not None and time.monotonic() >= until
+        if late and (held.empty() or time.monotonic() >= (until or 0.0) + GRACE_SECONDS):
+            return
+
+
+def _heeds_stop(stop: Callable[[str], None], over: threading.Event) -> None:
+    """Tell a session to end when the run is told to stop, for as long as the session lasts."""
+    while not over.is_set():
+        if queue.STOP.wait(LOOK_SECONDS):
+            stop(STOPPED)
+            return
 
 
 @dataclass
@@ -398,8 +441,9 @@ def _session(run: _Run, env: dict[str, str], watch: _Watch) -> tuple[int, str]:
         def stop(why: str) -> None:
             if over.is_set() or cell.poll() is not None:
                 return
-            # One that had said its last when its time came isn't capped, only waited on no more.
-            if why == STOPPED or watch.last_stop != FINISHED:
+            # One that had said its last when its time came, or when the run was told to
+            # stop, isn't capped or stopped, only waited on no more.
+            if watch.last_stop != FINISHED:
                 watch.capped = watch.capped or why
             watch.let_go = not watch.capped
             # Its whole group goes, so what the session started stops with it; and outright,
@@ -408,16 +452,14 @@ def _session(run: _Run, env: dict[str, str], watch: _Watch) -> tuple[int, str]:
             timers.append(threading.Timer(GRACE_SECONDS, _signalled, [cell.pid, signal.SIGKILL]))
             timers[-1].start()
 
-        def stopped() -> None:
-            queue.STOP.wait()
-            stop(STOPPED)
-
         timers.append(threading.Timer(caps.minutes * 60, stop, ["minutes"]))
         timers[0].start()
-        threading.Thread(target=stopped, daemon=True).start()
+        threading.Thread(target=_heeds_stop, args=(stop, over), daemon=True).start()
         try:
             for line in _lines(cell):
                 kept.write(line)
+                # On disk as it is said, so a session under way can be looked at.
+                kept.flush()
                 event = _event(line)
                 if event is not None:
                     _seen(watch, event, model)
@@ -493,6 +535,16 @@ def _change(where: Path, made_as: str) -> tuple[str, str]:
     """Give what a session changed, as a patch against its tree as made, or why git couldn't."""
     diff = ("diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", made_as)
     code, said = _git(where, "add", "-A")
+    left: list[bytes] = []
+    while code and (nested := [name for name in EMPTY_NESTED.findall(said) if name not in left]):
+        # A repository the session made and committed nothing to holds no change git can
+        # keep, and would lose the whole session: it is left out, and the rest kept. Git
+        # names one at a time, and each is written so that it names that folder alone.
+        left += nested
+        (where / "base.git" / "info").mkdir(exist_ok=True)
+        lines = [b"/" + re.sub(rb"([\\*?\[#! ])", rb"\\\1", name) + b"/\n" for name in left]
+        (where / "base.git" / "info" / "exclude").write_bytes(b"".join(lines))
+        code, said = _git(where, "add", "-A")
     code, said = (code, said) if code else _git(where, *diff)
     with contextlib.suppress(UnicodeDecodeError):
         return ("", f"git couldn't keep its change: {_tail(said)}") if code else (said.decode(), "")
@@ -557,11 +609,9 @@ def piece(trial: Trial, of: Of) -> Made:
     if why:
         # What it left is kept to be looked at, until the piece is tried again.
         return Made(record | {"left_at": str(where)}, why)
-    # Its change is all that is kept of the tree, which goes as soon as that is in hand; one
+    # Its change is all that is kept of the tree, which goes once the record is written; one
     # that won't go is left for the next try to remove, and the piece stands.
-    with contextlib.suppress(OSError):
-        _gone(where)
-    return Made(record | {"patch": patch})
+    return Made(record | {"patch": patch}, after=lambda: _gone(where))
 
 
 def _remade(trial: Trial, item: Item, piece_of: dict[str, object], where: Path) -> str:
@@ -630,6 +680,9 @@ def score(trial: Trial, measure: Measure, of: Of) -> Made:
         {**_plain(trial), "TMPDIR": str(where / "tmp")},
     )
     _left_if_stopped()
+    if code == LATE or code < 0:
+        # What it had written when it was ended is a score of the tests it had reached.
+        return Made(record, f"its scoring didn't end by itself: {_tail(said)}")
     scored, expect, why = _scored(out, item.tests.expect)
     if why:
         return Made(record, f"{why} (its script ended with code {code}): {_tail(said)}")

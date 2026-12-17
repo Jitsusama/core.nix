@@ -20,7 +20,7 @@ in
     example = lib.literalExpression ''
       [
         "''${pkgs.nodejs}/bin/node"
-        "''${harness}/scripts/pi-room-ask.ts"
+        "''${harness}/scripts/pi-machine-ask.ts"
         "file"
       ]
     '';
@@ -28,7 +28,7 @@ in
       The command the home realm's node runs once for each secret a session
       on another machine asks this one for, as its words, the program first
       and by its absolute path. The node hands it the ask on its input and
-      adds `--from ROOM --session ADDRESS` and the quest to its words; the
+      adds `--from MACHINE --session ADDRESS` and the quest to its words; the
       first line it prints answers the ask. It runs as the node's account,
       outside any session's fence, so name each path by its store path.
       Null, as it is unless the machine sets it, gives the node no command,

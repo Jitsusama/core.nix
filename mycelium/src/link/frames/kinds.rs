@@ -161,7 +161,7 @@ pub enum Frame {
     /// presence that node's own process kept, which this end can
     /// say neither living nor ended until the node answers. It is
     /// owed only an end whose hello says `away` ([`Hello::away`]),
-    /// and no end says it yet.
+    /// and said by an end as `presence/told/going.rs` tells.
     Away {
         /// When this end first found its node gone, by its own
         /// clock, in milliseconds since 1970.
@@ -230,6 +230,19 @@ pub enum Frame {
         /// person's own; an end older than this never says so.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         checked: bool,
+        /// Which of the person's surfaces asked it, as this end's
+        /// node proved: a word of 32 bytes at the most, of lowercase
+        /// letters. Said only of a steer that node checked and
+        /// proved a surface of, and believed only as `checked` is.
+        /// Anything else said in its place, a longer word among
+        /// them, reads as none said; an end built before the word
+        /// says none and drops it unread.
+        #[serde(
+            default,
+            deserialize_with = "text_said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        surface: Option<String>,
     },
     /// Update the other end's machine to its configuration's main.
     Update {
@@ -664,6 +677,28 @@ impl Frame {
         );
         alone
     }
+
+    /// A steer numbered `ask` for `address` saying `steer`, whose
+    /// asker's node `checked` who asked or didn't: what the cases
+    /// of a link say a steer by.
+    pub(crate) fn steer(ask: u64, address: &str, steer: Value, checked: bool) -> Self {
+        Self::Steer {
+            ask,
+            address: address.to_owned(),
+            steer,
+            checked,
+            surface: None,
+        }
+    }
+}
+
+/// The text `said` is, and none where it is anything else, so a
+/// word an end says in another shape costs its frame nothing.
+fn text_said<'de, D>(said: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    crate::heard::word(said).map(|said| said.as_str().map(str::to_owned))
 }
 
 /// Whether a presence says no lease: an end says a stub with a list of

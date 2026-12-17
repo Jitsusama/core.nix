@@ -16,8 +16,13 @@
 //! no conflict. Five moves have the head weighed again whatever they
 //! reach:
 //!
-//! - Under a head that moves a file of `harness/`, whose gate reads
-//!   main for itself.
+//! - Of a file of `harness/`, or of anything else the harness's gate
+//!   reads of main or that changes the folder git lands, under a head
+//!   that moves a file of `harness/` (`ready/harness/met.rs`). Past
+//!   any other move the folder lands as it was weighed. Until 17
+//!   December such a head was weighed again at every move: 22 of the
+//!   30 weighings made again in three days' kept runs were its, and
+//!   under none had main moved a path of the folder.
 //! - Of a file of `mycelium/` or `modules/mycelium/`, under a head
 //!   that moves a file of `mycelium/`. The crate's gates read both
 //!   folders and compile what the two make, so a move of either is
@@ -51,10 +56,12 @@ use std::process::ExitCode;
 
 use super::{heard_through, named, reached_since};
 use crate::ready::built::FOLDER;
+use crate::ready::harness;
 use crate::ready::plainly;
 use crate::state::{State, now, short};
 
-/// The folder whose heads are weighed again whatever main moved.
+/// The harness's folder: a head of it is weighed again where main
+/// moved a file of it, or met its gate another way (`left_alone`).
 const GATED: &str = "harness/";
 
 /// The crate's folder and its module's: a head of the first is
@@ -90,48 +97,65 @@ fn under(files: &[String], folder: &str) -> bool {
 }
 
 /// Whether a head that moves `head` may stand past a main that moved
-/// `main`, by their names alone: the head moves a file and none under
-/// [`GATED`], main moved none of this program's own, and none of
-/// [`CRATE`] under a head of the crate's.
+/// `main`, by their names alone: the head moves a file, main moved
+/// none of this program's own, none of [`CRATE`] under a head of the
+/// crate's, and none of [`GATED`] under a head of the harness's.
 fn may_stand(head: &[String], main: &[String]) -> bool {
     let met = under(head, CRATE[0]) && CRATE.iter().any(|folder| under(main, folder));
-    !head.is_empty() && !under(head, GATED) && !met && !under(main, FOLDER)
+    let gated = under(head, GATED) && under(main, GATED);
+    !head.is_empty() && !gated && !met && !under(main, FOLDER)
 }
 
+/// How many files a head moves, whether one is the crate's and
+/// whether one is the harness's.
+type Moves = (usize, bool, bool);
+
 /// What is said of a head that moves `files` files, one `of_crate`
-/// where it moves the crate's, and isn't weighed again though main,
-/// `at` as it was weighed, is now `is`.
-fn line((files, of_crate): (usize, bool), at: &str, is: &str) -> String {
+/// where it moves the crate's and one `gated` where it moves the
+/// harness's, and isn't weighed again though main, `at` as it was
+/// weighed, is now `is`.
+fn line((files, of_crate, gated): Moves, at: &str, is: &str) -> String {
     let reached = if files == 1 {
         "the one file the head moves".to_owned()
     } else {
         format!("the {files} files the head moves")
     };
-    let (nor, built) = if of_crate {
-        (
-            format!(", nor any file of {} or {}", CRATE[0], CRATE[1]),
-            format!(
-                ": its gates were read on {}, the crate's folder lands as it was weighed \
-                 there",
-                short(at)
-            ),
-        )
+    let nor_crate = if of_crate {
+        format!(", nor any file of {} or {}", CRATE[0], CRATE[1])
     } else {
-        (String::new(), String::new())
+        String::new()
+    };
+    let nor_gated = if gated {
+        format!(", nor any file of {GATED} or that its gate judges by")
+    } else {
+        String::new()
+    };
+    let on = short(at);
+    let built = match (of_crate, gated) {
+        (false, false) => String::new(),
+        (true, false) => format!(
+            ": its gates were read on {on}, the crate's folder lands as it was weighed there"
+        ),
+        (false, true) => format!(
+            ": its gate was read on {on}, the harness's folder lands as it was weighed there"
+        ),
+        (true, true) => format!(
+            ": its gates were read on {on}, the crate's folder and the harness's land as \
+             they were weighed there"
+        ),
     };
     format!(
         "origin's main moved from {} to {} while this was weighed, and with it nothing that \
-         reaches {reached}{nor}; git merges the two with no conflict, so the head isn't \
-         weighed again{built}, and what the two make together is the net's to judge after \
-         the merge",
+         reaches {reached}{nor_crate}{nor_gated}; git merges the two with no conflict, so \
+         the head isn't weighed again{built}, and what the two make together is the net's \
+         to judge after the merge",
         short(at),
         short(is),
     )
 }
 
-/// A head main left alone: how many files it moves and whether one
-/// is the crate's, and what main moved.
-type Alone = ((usize, bool), String);
+/// A head main left alone, and what main moved.
+type Alone = (Moves, String);
 
 /// The head at `commit` and what main moved from `at` to `is`, in the
 /// repository at `repo`, where main left that head alone; nothing
@@ -146,7 +170,16 @@ fn left_alone(repo: &Path, commit: &str, at: &str, is: &str) -> Result<Option<Al
         && may_stand(&head, &main)
         && reached_since(repo, commit, is, at)?.files.is_empty()
         && crate::earlier::merged_tree(repo, is, commit).is_some();
-    Ok(alone.then(|| ((head.len(), under(&head, CRATE[0])), named(&main))))
+    let gated = under(&head, GATED);
+    // Asked last, and only of a head of the harness's: it has git
+    // merge the head with both mains.
+    let meets = alone
+        && gated
+        && harness::met::by_main(repo, commit, (at, is), &main, &|word| {
+            std::env::var_os(word)
+        })?;
+    let moves = (head.len(), under(&head, CRATE[0]), gated);
+    Ok((alone && !meets).then(|| (moves, named(&main))))
 }
 
 /// The move of main that one ask's yes, of the head at `commit` in
@@ -348,9 +381,23 @@ mod tests {
             ),
             (
                 "apart-harness",
-                &["docs/b.md"][..],
+                &["harness/c.ts"][..],
                 &["harness/b.ts"][..],
-                "under a head of the harness's folder",
+                "a file of the harness's folder under a head of the harness's",
+            ),
+            // By its name: the list the merged run's rules are given.
+            (
+                "apart-harness-list",
+                &["harness/scripts/both-moved-by-rules.txt"][..],
+                &["harness/b.ts"][..],
+                "a list of the harness's gate under a head of the harness's",
+            ),
+            // Met by no name of the folder's: the attributes above it.
+            (
+                "apart-harness-met",
+                &[".gitattributes"][..],
+                &["harness/b.ts"][..],
+                "what the harness's gate refuses under a head of the harness's",
             ),
             // F4, F8, F16 and F23: the ask goes to main's program.
             (
@@ -388,6 +435,29 @@ mod tests {
             ),
             "a crate's head was weighed again though main moved a page alone, or the line \
              doesn't say which main its gates were read on"
+        );
+    }
+
+    // As on 17 December: a head of one test file of the harness's,
+    // under a main that moved the crate, a module and a page.
+    #[test]
+    fn a_harness_head_stands_past_a_main_that_moved_nothing_its_gate_reads() {
+        assert_eq!(
+            told("apart-harness-stands", &["docs/b.md"], &["harness/b.ts"]),
+            (
+                Some(
+                    "origin's main moved from AT to IS while this was weighed, and with it \
+                     nothing that reaches the one file the head moves, nor any file of \
+                     harness/ or that its gate judges by; git merges the two with no \
+                     conflict, so the head isn't weighed again: its gate was read on AT, \
+                     the harness's folder lands as it was weighed there, and what the two \
+                     make together is the net's to judge after the merge"
+                        .to_owned()
+                ),
+                vec![]
+            ),
+            "a harness head was weighed again though main moved a page alone, or the line \
+             doesn't say which main its gate was read on"
         );
     }
 
@@ -497,7 +567,8 @@ mod tests {
                 stands(&["a", "mycelium/b"], &["c", "modules/mycelia/d"]),
                 stands(&["a", "mycelium/b"], &["mycelium/c"]),
                 stands(&["mycelium/b"], &["modules/mycelium/c.nix"]),
-                stands(&["harness/a"], &["c"]),
+                stands(&["harness/a"], &["harness/scripts/merge-gate.sh"]),
+                stands(&["harness/a"], &["c", "mycelium/d"]),
                 stands(&["a"], &["c", "tools/merge-net/src/main.rs"]),
                 stands(&[], &["b"]),
                 // A folder named alike is no file under the gated one.
@@ -506,11 +577,12 @@ mod tests {
                     &["tools/merge-nets/c"]
                 ),
             ],
-            [true, true, false, false, false, false, false, true],
-            "a head outside the harness, under a main that left this program and, for a \
-             crate's head, the crate's folders alone, isn't read as one that may stand, \
-             or a head of the harness, a crate's head main moved the crate under, a head \
-             of no file, or one under a main that moved this program, is"
+            [true, true, false, false, false, true, false, false, true],
+            "a head under a main that left this program and, for a crate's head or the \
+             harness's, that folder alone, isn't read as one that may stand, or a head \
+             of the harness main moved a script of its gate under, a crate's head main \
+             moved the crate under, a head of no file, or one under a main that moved \
+             this program, is"
         );
     }
 }

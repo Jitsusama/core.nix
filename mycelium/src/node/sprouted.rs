@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use super::feeding::DeskStart;
 use super::proved::Unproved;
 use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
 use crate::declared::{Declared, NotKnown, controls_escaped};
@@ -205,22 +206,26 @@ impl<S: Store> Shared<S> {
     /// of its start to be present.
     pub(in crate::node) async fn sprouted_within(
         &self,
-        mut asked: Sprout,
+        asked: Sprout,
         patience: Duration,
     ) -> Answer {
-        // One refused before who asks is read says its line here,
-        // since no line after says it: the quest's by a clause that
-        // says no letter of the word, the taints' whole.
-        let here = sprout::RefusedAt::Node;
-        if let Some(refused) = sprout::quest_refused(&asked, &self.realm) {
-            self.logs(|log| here.tell(sprout::RefusedAt::NO_QUEST, log));
-            return Answer::Refused(refused);
-        }
-        // Held to what a sprout may name before who asks is read, so
-        // one that names too much costs no reading and logs no key.
-        if let Some(why) = sprout::keys_refused(&asked.tolerates, &self.realm) {
-            self.logs(|log| here.tell(&why, log));
-            return Answer::Err(why);
+        self.sprouted_fed(asked, patience, None).await
+    }
+
+    /// Sprouts as [`Self::sprouted_within`] does. Where the node asks
+    /// it itself for a desk that had no cell, `fed` is what it was
+    /// fed: its session is told the feeding first, not that the
+    /// person sprouted it, and its start's line of the book keeps
+    /// what was fed. One whose first words can't be told so is
+    /// refused, and starts nothing.
+    pub(in crate::node) async fn sprouted_fed(
+        &self,
+        mut asked: Sprout,
+        patience: Duration,
+        fed: Option<DeskStart>,
+    ) -> Answer {
+        if let Some(refused) = self.refused_unread(&asked) {
+            return refused;
         }
         let by = match self.judged().await {
             Ok((by, _)) => by,
@@ -254,7 +259,7 @@ impl<S: Store> Shared<S> {
             // Read as it starts, so a switch's new word counts from then.
             let known = crate::declared::known(&declared_at);
             let peer = (client, started);
-            let surface = super::asker::surface::read(surface, by, peer, &processes, &known);
+            let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
             let connected = client.zip(started);
             let known = (&known, &guarded);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
@@ -267,17 +272,19 @@ impl<S: Store> Shared<S> {
             // Said whether the sprout starts or not: what is proved
             // is its asker, and a word dropped is dropped either way.
             if let Some(surface) = &surface {
-                said!("{}", surface.line("sprout"));
+                said!("{}", surface.line());
             }
             (
-                surface.and_then(super::asker::surface::Read::proved),
+                surface.and_then(super::asker::surface::OfASprout::proved),
                 judged,
             )
         });
         let (
             (
                 sprout::Sprouted {
-                    start, left_out, ..
+                    mut start,
+                    left_out,
+                    ..
                 },
                 moved,
             ),
@@ -291,6 +298,9 @@ impl<S: Store> Shared<S> {
                 return self.refused_said(Answer::Err(why));
             }
         };
+        if let Some(why) = DeskStart::untold(fed.as_ref(), &mut start.command, &self.machine) {
+            return self.refused_said(Answer::Err(why));
+        }
         // Said once the sprout is judged one that starts, so a sprout
         // refused says nothing of what it would have kept.
         if let Some(dropped) = dropped {
@@ -319,6 +329,7 @@ impl<S: Store> Shared<S> {
             surface,
             session,
             no_machine: false.into(),
+            fed: fed.map(|fed| fed.fed),
         });
         asking.sprout_asking = Some(Arc::clone(&read));
         let named = once.is_some();
@@ -339,6 +350,24 @@ impl<S: Store> Shared<S> {
             }
             other => unbegun(other, &read),
         }
+    }
+
+    /// What refuses `asked` before who asks is read, where anything
+    /// does.
+    fn refused_unread(&self, asked: &Sprout) -> Option<Answer> {
+        // One refused before who asks is read says its line here,
+        // since no line after says it: the quest's by a clause that
+        // says no letter of the word, the taints' whole.
+        let here = sprout::RefusedAt::Node;
+        if let Some((refused, said)) = sprout::quest_refused(asked, &self.realm, &self.machine) {
+            self.logs(|log| here.tell(said, log));
+            return Some(Answer::Refused(refused));
+        }
+        // Held to what a sprout may name before who asks is read, so
+        // one that names too much costs no reading and logs no key.
+        let why = sprout::keys_refused(&asked.tolerates, &self.realm)?;
+        self.logs(|log| here.tell(&why, log));
+        Some(Answer::Err(why))
     }
 
     /// `refused`, what a sprout refused here once who asks is read is
