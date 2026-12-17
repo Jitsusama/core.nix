@@ -417,7 +417,7 @@ quotes take it for something you typed. pi 0.87.1
 started a run from a custom message without running the
 `before_agent_start` hooks, so a resume sent that way went out on the
 base system prompt, without the captured conventions or the loaded
-quest that extensions add. Your next message put them back, and
+hypha that extensions add. Your next message put them back, and
 because the system prompt sits right after the tool definitions, that
 rewrote the whole context at the cache-write price once per compaction.
 Measured on pi 0.87.1: the resumed request's system prompt was 4,813

@@ -1,4 +1,4 @@
-# Quest Orchestration
+# Hypha Orchestration
 
 The standing rules a hypha's sessions read in their prompt: the
 Context of the hypha its own README names (`works-to`), and its own
