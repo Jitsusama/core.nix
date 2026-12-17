@@ -77,7 +77,9 @@
 //! With `--revive`, a cgroup gives memory back when the kernel's reclaim
 //! thread gives up, after the idle cache each group beside it holds
 //! above its floors, but those `--revive-never` names, as
-//! `src/revive.rs` says why and how.
+//! `src/revive.rs` says why and how. With `--pain` too, each such give-up
+//! is said into the count the agents' harness keeps of the machine's own
+//! pains, as `src/pain.rs` and `src/revive/watch.rs` say why and how.
 //!
 //! With `--orchestrators`, a window holding a session others report to,
 //! as the mesh's presence folder there says, keeps a memory floor and is
@@ -133,6 +135,7 @@ mod lists;
 mod low;
 mod oom;
 mod own;
+mod pain;
 mod power;
 mod probe;
 mod quests;
@@ -184,6 +187,9 @@ struct Settings {
     revive: Option<String>,
     /// The slices beside that cgroup never asked for their idle cache.
     revive_never: Vec<String>,
+    /// Each script a give-up is said into the machine's count of its
+    /// pains by, and the node that runs it (src/pain.rs).
+    pain: Vec<(PathBuf, PathBuf)>,
     orchestrators: Option<PathBuf>,
     door: Option<String>,
     /// The slice whose memory ceiling follows the room, and the ceiling it
@@ -3078,6 +3084,7 @@ fn settings(mut args: impl Iterator<Item = String>) -> Result<Settings, Failure>
                 let slice = slice_from("--revive-never", &value()?)?;
                 settings.revive_never.push(slice);
             }
+            "--pain" => settings.pain.push(pain_from(&value()?)?),
             "--door" => settings.door = Some(value()?),
             "--ceiling" => settings.ceiling = Some(ceiling_from(&value()?)?),
             "--spare" => settings.spare.push(slice_from("--spare", &value()?)?),
@@ -3141,6 +3148,7 @@ fn unset() -> Settings {
         weigh: Vec::new(),
         revive: None,
         revive_never: Vec::new(),
+        pain: Vec::new(),
         orchestrators: None,
         door: None,
         ceiling: None,
@@ -3229,6 +3237,13 @@ fn paired(settings: Settings) -> Result<Settings, Failure> {
             )));
         }
     }
+    // The one pain said so far is the give-up the reviver reads, so a
+    // script alone would be run for nothing, unseen.
+    if !settings.pain.is_empty() && settings.revive.is_none() {
+        return Err(wrongly(
+            "--pain says the give-ups the --revive cgroup is asked at, and none is given",
+        ));
+    }
     // A ceiling that nothing's wait could bring down would only ever rise.
     if settings.ceiling.is_some() == settings.spare.is_empty() {
         return Err(wrongly(
@@ -3314,6 +3329,20 @@ fn elsewhere_from(given: &str) -> Result<(PathBuf, PathBuf), Failure> {
         )
     })?;
     Ok((PathBuf::from(sockets), PathBuf::from(mycelium)))
+}
+
+/// `--pain`'s value, the harness's script that takes a program's pain
+/// and the node that runs it, or the refusal saying what it is.
+fn pain_from(given: &str) -> Result<(PathBuf, PathBuf), Failure> {
+    match given.split_once('=') {
+        Some((script, node)) if !script.is_empty() && !node.is_empty() => {
+            Ok((PathBuf::from(script), PathBuf::from(node)))
+        }
+        _ => Err(cli::wrongly(
+            "jobs-sorter",
+            "--pain is the harness's own-pain script, =, then the node that runs it",
+        )),
+    }
 }
 
 /// A flag's value read as a number, or the refusal saying what it is.
@@ -3663,6 +3692,51 @@ mod settings_tests {
                 "--keep {longer} was refused for another reason"
             );
         }
+    }
+
+    #[test]
+    fn a_pain_is_said_by_a_script_and_its_node_beside_the_cgroup_that_revives() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        let got = parsed(
+            "--revive jobs.slice --pain /one/own-pain.ts=/bin/node --pain /two/own-pain.ts=node",
+        )
+        .expect("each script with its node is taken, beside --revive");
+        assert_eq!(
+            got.pain,
+            [
+                (
+                    Path::new("/one/own-pain.ts").into(),
+                    Path::new("/bin/node").into()
+                ),
+                (
+                    Path::new("/two/own-pain.ts").into(),
+                    Path::new("node").into()
+                ),
+            ],
+            "each account's script and node, in the order given"
+        );
+        assert!(
+            parsed("--revive jobs.slice").unwrap().pain.is_empty(),
+            "a sorter told of no script says no pain"
+        );
+        for halved in ["/one/own-pain.ts", "/one/own-pain.ts=", "=/bin/node"] {
+            let Err(refusal) = parsed(&format!("--revive jobs.slice --pain {halved}")) else {
+                panic!("--pain {halved}, which names no script or no node, was taken");
+            };
+            assert_eq!(
+                refusal.what,
+                "--pain is the harness's own-pain script, =, then the node that runs it",
+                "--pain {halved} was refused for another reason"
+            );
+        }
+        let Err(refusal) = parsed("--pain /one/own-pain.ts=/bin/node") else {
+            panic!("--pain with no --revive, which would say nothing unseen, was taken");
+        };
+        assert_eq!(
+            refusal.what,
+            "--pain says the give-ups the --revive cgroup is asked at, and none is given",
+            "--pain alone was refused for another reason"
+        );
     }
 
     #[test]
@@ -4031,12 +4105,30 @@ fn reviver(root: &Path, settings: &Settings, lists: lists::Lists) -> Option<revi
 
 /// The lists the kernel whose switch is the file at `switch` ranks pages
 /// by, which say what a group counts of idle cache (src/lists.rs): read
-/// once, for the reviver and the giver of ended work's cache alike, with
-/// the line that names the count taken where `settings` have either ask.
+/// as the sorter starts, for the reviver and the giver of ended work's
+/// cache alike, with the line that names the count taken where
+/// `settings` have either ask. Each of the two reads the switch again at
+/// its looks (`lists::Followed`).
 fn ranked_by(settings: &Settings, switch: &Path) -> (lists::Lists, Option<String>) {
     let (lists, line) = lists::Lists::read(switch);
     let asks = settings.revive.is_some() || settings.ceiling.is_some();
     (lists, asks.then_some(line))
+}
+
+/// Starts the sorter's two askers for idle cache under `root`, each
+/// where `settings` have it: the reviver and the giver of ended work's
+/// cache, both counting by `lists`, as read at the start, and by what
+/// the kernel's switch reads at each of their looks after. The reviver
+/// says the give-ups it meets by the settings' `--pain` (src/pain.rs).
+fn ask_for_idle_cache(root: &Path, settings: &Settings, lists: lists::Lists) {
+    let ranked = lists::Followed::from(Path::new(lists::SWITCH), lists);
+    if let Some(reviver) = reviver(root, settings, lists) {
+        let pain = pain::Pain::by(settings.pain.clone());
+        revive::watch(reviver, lists, ranked.clone(), pain);
+    }
+    if let Some((held_down, _)) = &settings.ceiling {
+        leftovers::watch(&root.join(held_down), lists, ranked);
+    }
 }
 
 fn run(settings: &Settings) -> Result<(), String> {
@@ -4057,12 +4149,7 @@ fn run(settings: &Settings) -> Result<(), String> {
     if let Some(line) = counted {
         eprintln!("{line}");
     }
-    if let Some(reviver) = reviver(&root, settings, lists) {
-        revive::watch(reviver);
-    }
-    if let Some((held_down, _)) = &settings.ceiling {
-        leftovers::watch(&root.join(held_down), lists);
-    }
+    ask_for_idle_cache(&root, settings, lists);
     let mut sorter = Sorter {
         last: uptime_ticks().unwrap_or(0),
         ..Sorter::default()

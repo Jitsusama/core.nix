@@ -74,6 +74,7 @@ mod held;
 mod reached;
 pub(super) mod unplaced;
 
+pub use emptiest_first::Emptiest;
 pub use held::VerdictHeld;
 
 /// Whether the machines that cost money and take work pack. Each part
@@ -345,19 +346,6 @@ pub enum Lacks {
     Room,
 }
 
-/// The machine that would be drained first.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Emptiest {
-    /// The machine.
-    pub machine: String,
-    /// The sessions it holds, which would move.
-    pub sessions: usize,
-    /// The cores work may use on it.
-    pub cores: u32,
-    /// How many of those are taken, in whole cores.
-    pub cores_taken: f64,
-}
-
 /// What one minute says of the machines weighed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -379,6 +367,8 @@ struct Weighed<'a> {
     memory: u64,
     used: u64,
     sessions: usize,
+    /// The heavy runs it says it has in hand, running and waiting.
+    in_hand: Option<u32>,
     space: bool,
     /// Whether sessions go there, as they don't where runs alone do.
     takes_sessions: bool,
@@ -495,12 +485,7 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     pack.cores_taken = Some(taken);
     pack.memory = Some(memory);
     pack.memory_used = Some(used);
-    pack.emptiest = emptiest.map(|one| Emptiest {
-        machine: one.machine.name.clone(),
-        sessions: one.sessions,
-        cores: one.cores,
-        cores_taken: one.taken,
-    });
+    pack.emptiest = emptiest.map(Emptiest::of);
     if verdict == Verdict::OneFewer {
         (pack.emptiest_first, pack.fewer) = emptiest_first::said(weighed, &ranked, silent, held);
     } else if verdict == Verdict::OneMore {
@@ -575,6 +560,7 @@ fn weigh<'a>(
     let held = machine
         .holds
         .map_or(0, |holds| usize::try_from(holds).unwrap_or(usize::MAX));
+    let in_hand = machine.room.as_ref().and_then(|room| room.in_hand);
     Ok(Weighed {
         machine,
         cores,
@@ -582,6 +568,7 @@ fn weigh<'a>(
         memory,
         used: memory.saturating_sub(free),
         sessions: known.max(held),
+        in_hand: in_hand.map(|runs| runs.running.saturating_add(runs.waiting)),
         space: roomy,
         takes_sessions: true,
     })
@@ -613,6 +600,7 @@ mod tests {
 
     mod emptiest_first;
     mod half;
+    mod in_hand;
     mod machines;
     mod out_of_reach;
     mod runs;
@@ -653,6 +641,7 @@ mod tests {
                 "memory": 1536 * GIB, "memory_used": 300 * GIB,
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
+                    "in_hand": 0,
                 },
                 "emptiest_first": ["skiff", "osprey", "wren", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
@@ -931,6 +920,7 @@ mod tests {
                 "memory": 3 * 384 * GIB, "memory_used": 120 * GIB,
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
+                    "in_hand": 0,
                 },
                 "emptiest_first": ["skiff", "osprey", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
@@ -1162,7 +1152,9 @@ mod tests {
         let line = serde_json::to_value(read(&known, &sessions, now())).expect("a reading");
         assert_eq!(
             line["pack"]["emptiest"],
-            json!({"machine": "tern", "sessions": 1, "cores": 96, "cores_taken": 0.0}),
+            json!({
+                "machine": "tern", "sessions": 1, "cores": 96, "cores_taken": 0.0, "in_hand": 0,
+            }),
             "a machine holds the more of what its node counts and the mesh knows there"
         );
     }
@@ -1527,7 +1519,6 @@ mod tests {
     // machine could say of another. A host is kept by its own word.
     #[test]
     fn a_kept_machine_is_weighed_and_said_and_a_guests_word_keeps_no_host() {
-        // Kept with work on it, its work and its room still count.
         let mut free = pack(&packing_without("skiff"));
         let mut kept = pack(&keeping(packing_without("skiff"), &["tern", "osprey"]));
         assert_eq!(
@@ -1541,7 +1532,8 @@ mod tests {
             "and says nothing of it with none kept"
         );
         kept.as_object_mut().expect("a pack").remove("kept");
-        free["emptiest_first"] = json!(["skiff"]);
+        let all = std::mem::replace(&mut free["emptiest_first"], json!(["skiff"]));
+        assert_eq!(all, json!(["skiff", "osprey", "tern"]), "all three may go");
         assert_eq!(kept, free, "weighed as any other, and may not go");
 
         let mut unsaid = keeping(packing_without("skiff"), &["tern"]);

@@ -140,8 +140,8 @@ area, each a module of `tests.rs` that shares its helpers:
   of that hold, read by the session in it whatever its fence, and no
   other hold's. `park/` holds its tests of which session a hold's
   own is, where its program names the command the hold starts next,
-  and of a pi host asking who is joined to a conversation it holds
-  (`park/hosted.rs`).
+  and of an ask of a start that names a conversation
+  (`park/names_nothing.rs`).
 - `reads.rs`: the realm a worker machine's session reads. A hold the
   node started looser than strict reads every session and machine,
   where work would go and what a read of the cells lists, each as the

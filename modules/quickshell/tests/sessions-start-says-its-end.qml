@@ -172,16 +172,16 @@ ShellRoot {
         node.tell({ changed: [root.told(id, address, started)] });
     }
     function keel() {
-        Sessions.start("QEST-KEEL", root.folder, false, "Keel");
+        Sessions.start("QEST-KEEL", root.folder, "Keel");
     }
     function adrift() {
-        Sessions.start("QEST-ADRIFT", `${root.folder}-given-back`, false, "Adrift");
+        Sessions.start("QEST-ADRIFT", `${root.folder}-given-back`, "Adrift");
     }
     function yard() {
-        Sessions.start("QEST-YARD", root.folder, false, "Yard");
+        Sessions.start("QEST-YARD", root.folder, "Yard");
     }
     function wharf() {
-        Sessions.start("QEST-WHARF", root.folder, false, "Wharf");
+        Sessions.start("QEST-WHARF", root.folder, "Wharf");
     }
 
     // Each press in turn: `does` presses it or lays what ends it, `meant`
@@ -199,7 +199,7 @@ ShellRoot {
         { path: "the same start pressed while the first is due begins nothing, said",
             does: root.keel, meant: root.meant(["Keel: heldAlready"], { due: 1 }) },
         { path: "a start on another quest is begun beside it",
-            does: () => Sessions.start("QEST-LEAD", root.folder, true, "Lead"),
+            does: () => Sessions.start("QEST-LEAD", root.folder, "Lead"),
             meant: root.meant(["Lead: heldBegun"], { started: 1, due: 2 }) },
         // Laid as pressed a moment short of a start's time, so the line
         // comes of the shell's own clock, which looks as that time ends.
@@ -335,7 +335,7 @@ ShellRoot {
         { path: "with the machine's pi found not to run a start opens a window of its own",
             does: () => {
                 Sessions.piRuns = false;
-                Sessions.start("QEST-PIER", root.folder, false, "Pier");
+                Sessions.start("QEST-PIER", root.folder, "Pier");
             },
             meant: root.meant([], { windows: 1, due: 2 }),
             after: () => {
@@ -346,7 +346,7 @@ ShellRoot {
         { path: "pressed again it opens another, nothing held for the first",
             does: root.adrift, meant: root.meant([], { windows: 1, due: 2 }) },
         { path: "one more start is begun with no window",
-            does: () => Sessions.start("QEST-MOOR", root.folder, false, "Moor"),
+            does: () => Sessions.start("QEST-MOOR", root.folder, "Moor"),
             meant: root.meant(["Moor: heldBegun"], { started: 1, due: 3 }) },
         // He doesn't want anything stopping his typing (Joel, 2026-12-14),
         // in whatever window. His keys are laid gone still a millisecond
@@ -485,14 +485,14 @@ ShellRoot {
         // Those due are looked at as any of them moves, which here is
         // while the first press's folder is still looked for: the press
         // stands all the same, and the same start begins nothing.
-        { path: "a start to orchestrate a quest is begun beside one on it, pressed twice",
+        { path: "a start on another quest is begun beside one pressed twice",
             does: () => {
-                Sessions.start("QEST-SPAR", root.folder, false, "Spar");
+                Sessions.start("QEST-SPAR", root.folder, "Spar");
                 root.aged(root.minted[5], 1000);
-                Sessions.start("QEST-SPAR", root.folder, false, "Spar");
-                Sessions.start("QEST-SPAR", root.folder, true, "Spar");
+                Sessions.start("QEST-SPAR", root.folder, "Spar");
+                Sessions.start("QEST-BOOM", root.folder, "Boom");
             },
-            meant: root.meant(["Spar: heldAlready", "Spar: heldBegun", "Spar: heldBegun"],
+            meant: root.meant(["Spar: heldAlready", "Spar: heldBegun", "Boom: heldBegun"],
                 { started: 2, due: 4 }) },
         // Said never up, as it was across a sleep, his next press began
         // a second beside it.
@@ -539,7 +539,7 @@ ShellRoot {
                 Sessions.rowsDue[root.minted[9]].at - 2000),
             meant: root.meant([], { raised: [51], due: 0 }) },
         { path: "one more start is begun, which a host of pi's takes up",
-            does: () => Sessions.start("QEST-HOST", root.folder, false, "Host"),
+            does: () => Sessions.start("QEST-HOST", root.folder, "Host"),
             meant: root.meant(["Host: heldBegun"], { started: 1, due: 1 }) },
         // A session a host runs never sits in its start's hold, its
         // process being the host's: it is listed in none, or in the
@@ -553,7 +553,7 @@ ShellRoot {
             },
             meant: root.meant([], { raised: [51], due: 0 }) },
         { path: "one more start is begun, whose pi is a child of what its hold runs",
-            does: () => Sessions.start("QEST-WRAP", root.folder, false, "Wrap"),
+            does: () => Sessions.start("QEST-WRAP", root.folder, "Wrap"),
             meant: root.meant(["Wrap: heldBegun"], { started: 1, due: 1 }) },
         // The node finds a pi in the hold whose program it is. Where
         // that program stays and runs pi as its child, pi is listed in

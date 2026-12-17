@@ -38,7 +38,9 @@ lines taken away: where it has no whole that names a number, or
 one that names a file beside it for two of its parts; where the
 shared folders of its scratch moved, which the disk guard
 reads from the whole alone, or its journey, the machines carrying
-its README alone, or what it waits on or was ended by, or a
+its README alone, or what it waits on or was ended by, or whether
+it is shared only as a quest above another or its own record still
+waits to move aside, or a
 machine is first named as holding some of the quest or as having
 changed a file of its record or of its scratch; where its lines
 would pass the larger of half the whole's bytes and 65,536 bytes;
@@ -274,7 +276,12 @@ not, is answered from its first piece, so none but the record's own
 places are made portable, is read whole to be sent. A file crossing
 in pieces is still read whole to be hashed: as it starts to cross,
 at most twice a minute while its size and time stand, and at each
-`Want` of it while they change. A worker older than `at`, if one is
+`Want` of it while they change. One longer than 10,000,000 bytes is
+named in the log, with its quest, its length and the machine it
+goes to, as it begins to cross: at its first piece where the node
+keeps no crossing of it at that length, and where it begins again
+from its start, which it does twice at most at one length until it
+has crossed whole. A worker older than `at`, if one is
 linked, is so sent a `Piece` of such a file where it was sent the
 file whole.
 At most 16 paths a link are named so, and one named again is said
@@ -1562,7 +1569,25 @@ The second counts from a look's end so that a look which runs long
 still leaves the link that second to hear and to send in. It is a
 second of
 time and no measure of work: hearing one share that takes as long
-spends it. A look walks a quest's
+spends it. A look that finds nothing moved rests: it asks nothing
+of the disk and says nothing. Each machine keeps, for its state
+folder, what moved of the quests it shares, in order: each ledger
+and each mark of who was given what as any program writes it,
+heard by one watch of the folders that hold them. Where that
+watch can't hear them all, no look rests and the log says so
+once. A look rests where its link's last whole
+look said nothing, nothing was heard on the link since, nothing it
+asked, owes or put off is left, no ledger is held back unwritten,
+both that watch and the watch of the quests' files hear, the
+machines the node's links reach are the same, and nothing moved
+since that the link minds: a link with a worker minds any mark
+and the ledgers of the quests it said to that worker or passed
+over, those given to it and those it began; a link with another
+machine minds every ledger. A
+whole look comes a minute after the last whole one all the same,
+and where it finds something to say that a rest would have kept
+back, the log says so once a link, since something moved that
+told nothing. A look that does not rest walks a quest's
 record, or a named scratch folder, only when a watch heard it change,
 when it is first looked at or newly named, or when it can't be watched;
 a watch that fails or overflows has every record and folder walked.

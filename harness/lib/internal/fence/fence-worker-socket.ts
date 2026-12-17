@@ -1,9 +1,23 @@
 /**
  * The node's worker socket, the one socket of the mycelium node's a
- * fenced or strict command may reach, on a machine with no mesh of its
- * own, such as a cloud VM (`lib/mesh/worker-link.ts`). Landlock refuses
- * every socket it isn't told of, so on S99IA2's VM trial (24 November) a
- * strict start found no node at all.
+ * fenced command or pi-fence's strict run may reach, on a machine with
+ * no mesh of its own, such as a cloud VM (`lib/mesh/worker-link.ts`).
+ * Landlock refuses every socket it isn't told of, so on S99IA2's VM
+ * trial (24 November) a strict start found no node at all: a node
+ * starts a strict agent's pi inside pi-fence's strict run, and that
+ * pi's own mesh reaches its node through this socket alone.
+ *
+ * A strict session's own command is another matter and is never let
+ * through (`wrapFor` in `../sandbox/sandbox.ts`): strict is the fence
+ * for a stranger's text, and on 16 December 2026 a strict command on
+ * a cloud machine listed the mesh's sessions and read its messages
+ * through this socket. The session's mesh tools run in pi's process,
+ * outside that command's fence, and reach the node as they did. A pi
+ * inside pi-fence's strict run is told it is strict (`fence-run.ts`),
+ * so each command it runs is such a command too, fenced once more
+ * and shut from this socket, while the pi itself asks its node. Nor
+ * is pi-fence's strict run let through where the machine's grants
+ * close the network (`fence-run.ts`), the mesh being a road out.
  *
  * Let through by what it is, never by what it isn't: the node serves it
  * as `/run/mycelium/<realm>-worker.sock` (KP0L6A, 24 November), in a
@@ -33,8 +47,9 @@
  * so a command started then reaches the node once it is back.
  *
  * The command learns the path from the variable, handed on only when the
- * socket is let through and never to a language server's sandbox, which
- * runs no one's ask; every other value of it is left out.
+ * socket is let through, and never to a language server's sandbox, which
+ * runs no one's ask, nor to a strict session's own command; every other
+ * value of it is left out.
  */
 
 import { lstatSync, realpathSync } from "node:fs";

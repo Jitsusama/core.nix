@@ -52,7 +52,9 @@ fn both_keys() -> Value {
 
 a_sprout_read_before!(
     /// At a node's own socket, before a sprout said what it tolerates.
-    OwnBeforeTolerate { words, folder, from, on, needs, cwd, model, typed, quest, unattended }
+    OwnBeforeTolerate {
+        words, folder, from, on, needs, cwd, model, typed, quest, unattended, surface
+    }
 );
 a_sprout_read_before!(
     /// At a worker socket, before a sprout said what it tolerates.

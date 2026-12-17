@@ -112,14 +112,20 @@ function sessionHolding(looks: string) {
 	return { m, sent, said, emitted };
 }
 
-/** Raise `look` as the session's want, answering what its wants then say. */
-function raisedAsWant(look: Look): WantEvent[] {
+/**
+ * Raise `look` as the session's want, answering what its wants then
+ * say; `tell` hears what its session is told of a pick.
+ */
+function raisedAsWant(
+	look: Look,
+	tell: (text: string) => void = () => undefined,
+): WantEvent[] {
 	const bus = createEventBus();
 	const heard: WantEvent[] = [];
 	onWants(bus, (want) => heard.push(want));
 	withSession(SESSION, () => {
 		sessionWants().bind(bus);
-		raiseLook(look, () => undefined);
+		raiseLook(look, tell);
 	});
 	return heard;
 }
@@ -331,11 +337,15 @@ describe("an answer from away that names a look also said as a want", () => {
 });
 
 describe("an answer from away that names the want a session's bus last said", () => {
-	/** Hand the session his answer to the want `heard` last said standing. */
+	/**
+	 * Hand the session an answer to the want `heard` last said standing:
+	 * his, or one `from` signed.
+	 */
 	function answeredWant(
 		one: ReturnType<typeof sessionHolding>,
 		heard: readonly WantEvent[],
 		given: GivenAnswer,
+		from = "joel",
 	): void {
 		const standing = [...heard].reverse().find((want) => "since" in want);
 		const since = standing && "since" in standing ? standing.since : "";
@@ -343,7 +353,7 @@ describe("an answer from away that names the want a session's bus last said", ()
 			{
 				text: "",
 				act: "answer",
-				from: "joel",
+				from,
 				want: wantId("approval", since),
 				given,
 				at: "2026-12-14T16:01:47.000Z",
@@ -366,6 +376,52 @@ describe("an answer from away that names the want a session's bus last said", ()
 			said: null,
 		});
 		expect(one.emitted).toEqual([PERSON_ANSWERED]);
+	});
+
+	// No inbox hands a session an answer a cell or the machine signed
+	// to an approval (lib/mesh/steer.ts reads none), so these hold the
+	// steerer's own guard, should one ever come: by the want's own id a
+	// look told its session that the person had picked, whoever signed.
+	it.each(["P9R1KI", "machine"])(
+		"gives a look's want no pick that %s signed",
+		(from) => {
+			const looks = folder();
+			const told: string[] = [];
+			const heard = raisedAsWant(
+				pointAt(looks, asking, { session: SESSION }),
+				(text) => told.push(text),
+			);
+			const left = lowerings();
+			const one = sessionHolding(looks);
+
+			answeredWant(one, heard, { value: "Keep It" }, from);
+
+			expect(told, "its session was told the person picked").toEqual([]);
+			expect(left, "the look was lowered as answered").toEqual([]);
+			expect(heard.at(-1), "the look still waits for the person").toMatchObject(
+				{
+					said: "Look: The tie",
+				},
+			);
+			expect(one.emitted).toEqual([]);
+		},
+	);
+
+	it("tells the session of a pick of the person's own as theirs", () => {
+		const looks = folder();
+		const told: string[] = [];
+		const heard = raisedAsWant(
+			pointAt(looks, asking, { session: SESSION }),
+			(text) => told.push(text),
+		);
+		const left = lowerings();
+
+		answeredWant(sessionHolding(looks), heard, { value: "Keep It" }, "person");
+
+		expect(told).toEqual([
+			`The person picked "Keep It" on the look "The tie" (${asking.target}).`,
+		]);
+		expect(left).toEqual([`${asking.target}: answered`]);
 	});
 
 	/** Raise a gate's approval over what the session's wants say. */
@@ -393,6 +449,16 @@ describe("an answer from away that names the want a session's bus last said", ()
 
 		expect(gate.took, "the gate took it").toEqual([{ value: "yes" }]);
 		expect(one.emitted).toEqual([]);
+	});
+
+	it("gives a gate's approval no yes that a cell signed", () => {
+		const looks = folder();
+		const heard = raisedAsWant(pointAt(looks, asking, { session: SESSION }));
+		const gate = gateRaised();
+
+		answeredWant(sessionHolding(looks), heard, { value: "yes" }, "P9R1KI");
+
+		expect(gate.took, "the gate took a cell's yes").toEqual([]);
 	});
 
 	it("says a pick on the look's want once the gate over it is lowered", () => {

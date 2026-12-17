@@ -1,0 +1,7 @@
+{
+	"name": "RESAY_MS",
+	"where": "lib/internal/shell/spawner.ts",
+	"number": 30,
+	"unit": "s",
+	"why": "How often a running spawner's session is said again to its node, the pace the node's protocol has a host say it."
+}
