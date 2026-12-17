@@ -12,19 +12,24 @@ import { noteReload } from "../../../../lib/internal/reload/rest.ts";
 
 describe("a process grown by reloading in place", () => {
 	it("is one past the bound that has reloaded in place since it began", () => {
-		expect(grown({ resident: GROWN_BYTES + 1, reloadedInPlace: true })).toBe(
-			true,
-		);
+		expect(
+			grown({ resident: GROWN_BYTES + 1, reloadedInPlace: true }),
+			"a byte past the bound is grown",
+		).toBe(true);
 	});
 
 	it("is not one at the bound or under it", () => {
-		expect(grown({ resident: GROWN_BYTES, reloadedInPlace: true })).toBe(false);
+		expect(
+			grown({ resident: GROWN_BYTES, reloadedInPlace: true }),
+			"the bound itself is not past it",
+		).toBe(false);
 	});
 
 	it("is not one that never reloaded in place, however much it holds", () => {
-		expect(grown({ resident: GROWN_BYTES * 4, reloadedInPlace: false })).toBe(
-			false,
-		);
+		expect(
+			grown({ resident: GROWN_BYTES * 4, reloadedInPlace: false }),
+			"a start reads back what it holds",
+		).toBe(false);
 	});
 
 	it("is not one that holds little more than at its first lay, which a start gives little back to", () => {
@@ -35,6 +40,7 @@ describe("a process grown by reloading in place", () => {
 				reloadedInPlace: true,
 				atFirstLay,
 			}),
+			"the gain itself is not past it",
 		).toBe(false);
 	});
 
@@ -46,6 +52,7 @@ describe("a process grown by reloading in place", () => {
 				reloadedInPlace: true,
 				atFirstLay,
 			}),
+			"a byte past the gain is grown",
 		).toBe(true);
 	});
 
