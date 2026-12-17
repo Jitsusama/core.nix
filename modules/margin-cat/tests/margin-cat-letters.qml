@@ -661,6 +661,27 @@ QtObject {
                 Letters.trails({ x: 388, way: 1 }, doing({ place: null })),
                 Letters.trails({ x: null, way: 0 }, walked[1])],
             [[0, 0, 1, 1, -1], { x: 388, way: 0 }, { x: null, way: 0 }, { x: 392, way: 0 }]);
+        // niri scrolls the strip 233 with her sat on her window: her seat's
+        // tile is said moved, and a report later her ride, her place set
+        // to her seat at once (Joel, 2026-12-16 06:17Z: "staying fixed on
+        // the window it is perched on, same with the dog & mail &etc").
+        const along = { x: 621, y: 0 };
+        const aboard = doing({ home: along, place: along, riding: true });
+        const carried = Letters.reads(aboard, home, home);
+        const relaid = Letters.lays({ laid: home, drawn: home, up: true }, carried);
+        expect("riding her window sat at her seat, the row beside her: it goes with her whole",
+            [carried.riding, relaid, Letters.grounded(carried),
+                Letters.trails({ x: 388, way: -1 }, carried)],
+            [false, { laid: along, drawn: along, here: true }, true, { x: 621, way: -1 }]);
+        expect("a ride that finds the row elsewhere, or her off her seat, is the ground gone",
+            [Letters.reads(aboard, null, home).riding, Letters.reads(aboard, home, along).riding,
+                Letters.reads(doing({ home: along, riding: true }), home, home).riding],
+            [true, true, true]);
+        expect("her seat unsaid, or moved under her and her ride not yet said, is unsettled",
+            [Letters.unsettled(null, doing()), Letters.unsettled(along, doing()),
+                Letters.unsettled(along, aboard), Letters.unsettled(home, doing()),
+                Letters.unsettled(along, doing({ sitting: false }))],
+            [true, true, false, false, false]);
         const top = Letters.laid(Ledge.sat({ count: 2 }));
         const walks = x => doing({ place: { x, y: 0 }, sitting: false, departing: true });
         expect("he sets off only once she's off his top: past an end, off its line, sat elsewhere",
