@@ -700,13 +700,30 @@ start by and too little to tell a session the person asked it, so
 `by` never says the person, and a reader takes anything it doesn't
 know there as it takes `"unknown"`. Where the book's line keeps who
 the node that relayed the start said asked it (a start's `asked`,
-told of its maker's relay alone), the answer says it too, as
+The Socket), the answer says it too. Of its maker's relay it says
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "surface": "<word>", "from":
 "<machine>"}`: `by`, `at` and `words` as that node said them, `at`
 by its own clock, `surface` only where that node proved which of
 the person's surfaces asked (a start's `asked`, The Socket), and
-`from` the machine that said so, the one that made this one. It is
+`from` the machine that said so, the one that made this one. Of a
+relay it took as an agent's, as a worker beside this one relays a
+lane one of its sessions sprouts here or its node places here, it
+says `"asked": {"by": {"cell": "<address>"}, "at": <milliseconds>,
+"words": "<hash>", "from": "<machine>"}` and no other key: the
+cell whose session asked, on the word of that machine's node and
+never the person; `at` and `words` as this node read them as it
+counted the start; and `from` the machine that relayed it, the one
+`relayed_from` names. It says that only where the link's key
+proved the relay as its own end's and the line keeps which session
+asked, which a node keeps only of a session it listed on the
+relaying machine, answering to that cell, as it counted the start
+(a start's `asked`, The Socket). `by` beside it is this node's own
+count still, `"unknown"` where no session here claimed the start,
+and the answer says no `asked_of`, `typed` or `behind` of such a
+relay, since this node keeps nothing of how its asking hold stood.
+So a cell begun for another cell's sprout or need on a worker
+beside reads there which cell asked for it. `asked` is
 there to tell a seed by, so it is left out of a start whose line
 keeps no hash of one. Of the person's sprout this node counted
 itself and proved the surface of, the answer says `asked` too, with
