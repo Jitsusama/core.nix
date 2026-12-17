@@ -25,6 +25,7 @@ use super::super::hyphae::machines::{Unanswered, far, hung_then_beside, unnamed}
 use super::far::{
     LATER, PLAN, asking, dialled, handed, hanging, hanging_to_wait, heard, read_of, record_of, said,
 };
+use super::hyphae::older::{ANSWERS_NONE, TOO_OLD_TO_CARRY};
 use crate::link::starts::Asks;
 use crate::share::exchange::Places;
 use crate::wire::{Hypha, Reply, Response};
@@ -551,11 +552,10 @@ async fn a_worker_machine_beside_is_asked_as_soon_as_the_machine_hung_from_cant_
     assert_eq!(reading.await.expect("tern answered").0, "tern");
 
     // It says it can't answer now, or its link is too old to ask.
-    for cant in [
-        "osprey answers skiff 2 hyphae at a time; ask again",
-        "osprey's link here is too old to carry a quest's ask",
-        "osprey's link here is too old to carry a hypha's ask",
-    ] {
+    for cant in ["osprey answers skiff 2 hyphae at a time; ask again"]
+        .into_iter()
+        .chain(TOO_OLD_TO_CARRY)
+    {
         let began = tokio::time::Instant::now();
         let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
         let mut reading = std::pin::pin!(reading);
@@ -587,12 +587,7 @@ async fn a_worker_machine_beside_is_asked_where_the_machine_hung_from_answers_no
     let asks = Asks::default();
     let mut tern = asks.quests_asked_of("tern");
     let mut osprey = asks.quests_asked_of("osprey");
-    for cant in [
-        "osprey's mycelium is too old to answer a quest asked of it",
-        "osprey answers no quest over this link",
-        "osprey's mycelium is too old to answer a hypha asked of it",
-        "osprey answers no hypha over this link",
-    ] {
+    for cant in ANSWERS_NONE {
         let began = tokio::time::Instant::now();
         let reading = far(&asks, ("osprey", &beside), (BOTH, None, BY), AFTER);
         let mut reading = std::pin::pin!(reading);

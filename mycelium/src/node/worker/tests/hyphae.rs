@@ -18,6 +18,7 @@ use crate::store::memory::Memory;
 
 mod cell_view;
 mod chemosense;
+pub(super) mod older;
 mod viewed;
 
 const KESTRL: &str = "QEST-20261116-KESTRL";
