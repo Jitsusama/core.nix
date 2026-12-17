@@ -246,6 +246,51 @@ describe("a gate whose panel can't be laid away from its screen", () => {
 	});
 });
 
+describe("a gate its guard keeps to its session's window", () => {
+	/** A gate whose asker's guard is answered at its window alone. */
+	const kept = () => gate({ closer: { ...closer(), atWindow: true } });
+
+	it("offers no choices and says none of its panel, only where to answer", async () => {
+		const answer = asked(kept());
+
+		const want = standingWant(heard);
+		expect(want.ask, "no choices").toBeUndefined();
+		expect(want.panel, "no panel").toBeUndefined();
+		expect(want.asked).toBe(
+			"This approval is answered in its session's window alone, so it offers no choice here: answer it in its session's window.",
+		);
+		expect(JSON.stringify(want), "none of its body").not.toContain("#widgets");
+		panel.resolve(null);
+		await answer;
+	});
+
+	it("takes no pick, vouched or not, and a key on its panel answers it still", async () => {
+		const answer = asked(kept());
+
+		for (const value of ["approve", "r"])
+			expect(answerStanding(heard, { value }), value).toBe(false);
+
+		panel.resolve({ type: "action", key: "__enter__" });
+		expect(await answer).toEqual({ type: "action", key: "__enter__" });
+	});
+
+	it("never lays its panel to be said, so one that can't be laid costs nothing", async () => {
+		let laid = 0;
+		const answer = asked({
+			...kept(),
+			content: () => {
+				laid += 1;
+				return BODY;
+			},
+		});
+
+		expect(standingWant(heard).ask).toBeUndefined();
+		expect(laid, "times its body was laid for a row").toBe(0);
+		panel.resolve(null);
+		await answer;
+	});
+});
+
 describe("a prompt that is no guard's gate", () => {
 	it("says its row by its title alone where its asker gave nothing to take it back, as before", async () => {
 		const { closer: _none, ...plain } = gate();
