@@ -38,6 +38,14 @@
 //! held back that is older than the mark. It marks so too, for
 //! [`LOST_FOR`], where a bound made it drop such a word or forget
 //! a line it said it held back.
+//!
+//! The same word bears what this end heard its far end say each
+//! of that machine's sessions is stuck on ([`Fared::hears`]), which
+//! the end keeps in a store its node reads nothing of: all of them
+//! in each word, so the word of each minute says them again, which
+//! is as long as its node keeps them for. A word goes at once, with
+//! no line to name, as what was heard differs from what the node
+//! last took.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -99,6 +107,18 @@ pub(super) struct Fared {
     again: Option<Instant>,
     /// The lines of the word that is out.
     out: Vec<(String, Fare)>,
+    /// What the far end says each of its sessions is stuck on, as
+    /// this end last read it; none while that is more than one word
+    /// may say ([`wire::stuck_within`]), when a word says nothing of
+    /// them.
+    stuck: Option<wire::Stuck>,
+    /// What the word that is out says of them.
+    stuck_out: Option<wire::Stuck>,
+    /// What the last word the node took said of them: none stuck
+    /// until it takes one, which is what a node keeps of an end it
+    /// took no word of, so an end that hears of none sends no word
+    /// the sooner for it to a node that takes none.
+    stuck_taken: Option<wire::Stuck>,
     /// Whether a line said as held back was sent or is there since,
     /// and no word that could say so is out or taken yet.
     unsaid: bool,
@@ -140,6 +160,9 @@ impl Fared {
             said: None,
             again: None,
             out: Vec::new(),
+            stuck: Some(wire::Stuck::new()),
+            stuck_out: None,
+            stuck_taken: Some(wire::Stuck::new()),
             unsaid: false,
             lost: None,
             told: BTreeSet::new(),
@@ -182,6 +205,29 @@ impl Fared {
         self.wait(id, fare, now) || marks
     }
 
+    /// Keeps `said` as what the far end says each of its sessions
+    /// is stuck on now, for each word from here on to bear whole.
+    /// More than one word may say is borne by none, which the log
+    /// says as it comes to be so: its node then lets go what it took
+    /// before, and reads none of them stuck.
+    pub(super) fn hears(&mut self, said: wire::Stuck) {
+        let said = wire::stuck_within(said);
+        if said.is_none() && self.stuck.is_some() {
+            said!(
+                "mycelium: {} says of its sessions stuck what one word to this machine's \
+                 node can't hold, so the node is told of none until what it says fits a word",
+                self.machine
+            );
+        }
+        self.stuck = said;
+    }
+
+    /// Whether what the far end says of its sessions stuck differs
+    /// from what the node last took of it.
+    fn stuck_moved(&self) -> bool {
+        self.stuck.is_some() && self.stuck != self.stuck_taken
+    }
+
     /// Puts among what waits that the line `id` fared as `fare`,
     /// unless what waits of it says more, dropping the oldest at
     /// [`WAITING_MOST`]; whether what was dropped said more than
@@ -213,8 +259,9 @@ impl Fared {
 
     /// Says what waits to the node, in a task of its own, unless a
     /// word is out already, one the node didn't take went within
-    /// [`SAID_AGAIN_AFTER`], or nothing waits and the last went
-    /// within [`SAID_EVERY`]; its answer comes out where
+    /// [`SAID_AGAIN_AFTER`], or nothing waits, the node took what
+    /// is heard of the sessions stuck and the last went within
+    /// [`SAID_EVERY`]; its answer comes out where
     /// [`Self::new`] said. The word says it was made at `wall`, the
     /// clock [`Self::answered`] marks by, so its node counts a line
     /// held back from then and not from when the word reached it.
@@ -224,7 +271,7 @@ impl Fared {
             return;
         }
         let lately = |said: Instant| now.duration_since(said) < SAID_EVERY;
-        if self.waiting.is_empty() && self.said.is_some_and(lately) {
+        if self.waiting.is_empty() && !self.stuck_moved() && self.said.is_some_and(lately) {
             return;
         }
         let mut lines = Vec::new();
@@ -238,6 +285,7 @@ impl Fared {
             self.unsaid = false;
         }
         self.out.clone_from(&lines);
+        self.stuck_out.clone_from(&self.stuck);
         self.saying = true;
         self.said = Some(now);
         let node = self.node.clone();
@@ -245,6 +293,7 @@ impl Fared {
             machine: self.machine.clone(),
             lines,
             made: Some(wall),
+            stuck: self.stuck.clone(),
         };
         let answers = self.answers.clone();
         tokio::spawn(async move {
@@ -264,10 +313,12 @@ impl Fared {
         self.saying = false;
         self.taken = answer.is_ok();
         let out = std::mem::take(&mut self.out);
+        let stuck_out = self.stuck_out.take();
         let machine = self.machine.clone();
         let marked = match answer {
             Ok(()) => {
                 self.again = None;
+                self.stuck_taken = stuck_out;
                 if !std::mem::take(&mut self.told).is_empty() {
                     said!(
                         "mycelium: this machine's node takes the word of how lines fare with \
