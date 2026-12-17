@@ -418,7 +418,7 @@ describe("a start's first words its node was asked of", () => {
 	it("are a line of the person's where the node vouched their sum as typed", () => {
 		const log = [handed(WORDS), VOUCHED, line];
 
-		expect(personSpokeIn(log, [], false)).toBe(true);
+		expect(personSpokeIn(log, [], false), "a line of theirs").toBe(true);
 		expect(personsNewestLine(log, [], false)).toBe(WORDS);
 		expect(personLastSpoke(log, [], false), "dated as the line is").toEqual({
 			at: Date.parse(WROTE),

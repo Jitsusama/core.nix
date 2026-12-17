@@ -564,8 +564,10 @@ describe("the first text a start handed a session, asked of its node", () => {
 		expect(asks(), "asked once, by its session and the text's sum").toEqual([
 			{ WasStarted: { session, sha: SUM } },
 		]);
-		expect(presences.of(session)?.driven).toBe(true);
-		expect(presences.of(session)?.spoken_at).toBe(new Date(AT).toISOString());
+		expect(presences.of(session)).toMatchObject({
+			driven: true,
+			spoken_at: new Date(AT).toISOString(),
+		});
 	});
 
 	it.each([
@@ -586,7 +588,7 @@ describe("the first text a start handed a session, asked of its node", () => {
 
 		expect(await kept()).toMatchObject({ sha: SUM, answer: said });
 		expect(asks()).toHaveLength(1);
-		expect(presences.of(session)?.driven).toBe(false);
+		expect(presences.of(session)).toMatchObject({ driven: false });
 		expect(presences.of(session)?.spoken_at).toBeUndefined();
 	});
 
@@ -620,9 +622,10 @@ describe("the first text a start handed a session, asked of its node", () => {
 		});
 
 		// The second ask comes a node's patience after the first.
-		await vi.waitFor(() => expect(presences.of(session)?.driven).toBe(true), {
-			timeout: 5_000,
-		});
+		await vi.waitFor(
+			() => expect(presences.of(session)).toMatchObject({ driven: true }),
+			{ timeout: 5_000 },
+		);
 		expect(refusals, "asked twice, and no more").toBe(2);
 	});
 
@@ -650,8 +653,10 @@ describe("the first text a start handed a session, asked of its node", () => {
 			[vouched],
 		);
 
-		expect(presences.of(session)?.driven).toBe(true);
-		expect(presences.of(session)?.spoken_at).toBe(new Date(AT).toISOString());
+		expect(presences.of(session)).toMatchObject({
+			driven: true,
+			spoken_at: new Date(AT).toISOString(),
+		});
 		// An ask of the session's would have reached the node before this one.
 		const probe = { session: "a-probe", sha: SUM };
 		await askWasStartedAt(join(runtime, "mycelium", "work.sock"), probe);

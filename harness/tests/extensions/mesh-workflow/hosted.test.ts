@@ -392,12 +392,11 @@ it("asks its node of the first words its open handed it, and reads them as the p
 
 	const presences = createPresences(join(hosted.paths.mesh, "presence"));
 	await vi.waitFor(() =>
-		expect(presences.of("alpha-AAAAAAAA")?.driven).toBe(true),
+		expect(
+			presences.of("alpha-AAAAAAAA"),
+			"driven, from when the node saw them ask",
+		).toMatchObject({ driven: true, spoken_at: new Date(at).toISOString() }),
 	);
-	expect(
-		presences.of("alpha-AAAAAAAA")?.spoken_at,
-		"from when the node saw them ask",
-	).toBe(new Date(at).toISOString());
 	expect(
 		node.heard
 			.flat()
