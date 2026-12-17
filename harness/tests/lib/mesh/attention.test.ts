@@ -455,6 +455,67 @@ describe("attention", () => {
 	});
 });
 
+describe("a line the person typed, carried as a need", () => {
+	const idle = { ...standing, idle: true };
+	const carried = message({
+		intent: "finding",
+		to: ["@5GV2AH"],
+		text: "A line the person typed asks: does a carry keep its tree?",
+		bears: "typed-line",
+	});
+	const acts = {
+		attention: "act",
+		why: "a line the person typed, carried as a need",
+		carried: true,
+	};
+
+	it("starts an idle peer's turn once the mesh settles, put to it by its address", () => {
+		// Neither addressed nor awaited, so damping holds this turn to no
+		// hour: the one a finding starts, bounded by what sends it.
+		expect(attend(carried, idle)).toEqual(acts);
+		expect(
+			attend(carried, { ...idle, concern: "other" }),
+			"whatever a classifier made of its words",
+		).toEqual(acts);
+		expect(
+			attend(carried, { ...idle, led: true }),
+			"from a session it leads too, counted as his line",
+		).toEqual(acts);
+	});
+
+	it("is a note to a peer mid-run, which reads it before its next step", () => {
+		expect(attend(carried, standing)).toEqual({
+			attention: "note",
+			why: "sent to this peer",
+		});
+	});
+
+	it("leaves a finding that bears no such line waiting for the next turn", () => {
+		const { bears: _, ...plain } = carried;
+		expect(attend(plain, idle)).toEqual({
+			attention: "note",
+			why: "sent to this peer",
+		});
+	});
+
+	it("starts nothing where it was not put to this peer", () => {
+		const group = { ...carried, to: ["#quest/5gv2ah"] };
+		expect(
+			attend(group, { ...idle, concern: "receiver" }).attention,
+			"sent to a group it is in",
+		).toBe("note");
+		const many = ["@5GV2AH", "@AAAAA1", "@AAAAA2", "@AAAAA3", "@AAAAA4"];
+		expect(
+			attend({ ...carried, to: [...many, "@AAAAA5"] }, idle).attention,
+			"one of a long list of addresses spelled out",
+		).toBe("note");
+	});
+
+	it("is news that starts nothing, whatever it bears", () => {
+		expect(attend({ ...carried, intent: "fyi" }, idle).attention).toBe("note");
+	});
+});
+
 describe("a peer resting blocked on the sender", () => {
 	const sent = Date.parse("2026-10-22T02:22:00.000Z");
 	const blocked: Standing = {

@@ -89,6 +89,22 @@ describe("waking a parked peer", () => {
 		).toBe(false);
 	});
 
+	it("wakes it for a line the person typed, carried to it as a need", () => {
+		const carried = message({ intent: "finding", bears: "typed-line" });
+		expect(
+			wakes(carried, parked, nothing),
+			"his ask rests on no next start",
+		).toBe(true);
+		expect(
+			wakes(carried, { ...parked, paused: true }, nothing),
+			"parked paused, it takes no turn for it",
+		).toBe(false);
+		expect(
+			wakes({ ...carried, to: ["#quest/wcjqsg"] }, parked, nothing),
+			"sent to its group and not to it",
+		).toBe(false);
+	});
+
 	it("wakes an orchestrator for what a session it leads finds or lands", () => {
 		const sender: Presence = {
 			...parked,
