@@ -86,7 +86,8 @@ const quest = async (pulls: Readonly<Record<number, PullState>> | "down") => {
 	});
 	const { state, act, row } = theirSession(
 		place.root(),
-		["make it so"],
+		// The first is the words its start handed it, which a node doubts.
+		["You are started for calm water.", "make it so"],
 		true,
 		pi,
 	);

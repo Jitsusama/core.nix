@@ -722,3 +722,47 @@ async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
         );
     }
 }
+
+// A session at home reads any quest home holds; a worker's is
+// refused each its machine wasn't given, unless home's book reads
+// its session as one here. The end is told the same of every such
+// quest and the log's lines are paced, so how often it happens is
+// known only where each is counted as it is refused. One home
+// answers is counted as nothing.
+#[tokio::test]
+async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine() {
+    let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
+    std::fs::create_dir_all(&home.here.state).expect("skiff's own folder");
+    let began = jiff::Timestamp::now().as_second();
+    let runs = json!({"held": HELD, "session": SESSION});
+    assert_eq!(
+        home.answers(1, &json!({})).await,
+        (Err(UNREACHED.to_owned()), Vec::new()),
+        "an ask that names no hold is refused a quest tern wasn't given"
+    );
+    assert_eq!(
+        home.answers(2, &runs).await,
+        (
+            Err(not_as_here("that hold was started strict")),
+            vec![of_the_book(HELD)]
+        ),
+        "as is one of a hold skiff's book started strict"
+    );
+    let ledger = home.here.ledgers().hold(OURS).expect("its ledger held");
+    ledger.keep().expect("the quest shared");
+    home.here.give("tern", OURS).expect("the quest given");
+    let (given, _) = home.answers(3, &runs).await;
+    assert!(
+        matches!(given, Ok(Response::Hypha(_))),
+        "the quest is answered once tern was given it: {given:?}"
+    );
+    let kept = crate::unlike::kept_in(&home.here.state, "work");
+    let counts: Vec<(String, u64)> = (crate::unlike::read(&kept, began).kinds.into_iter())
+        .map(|(name, counted)| (name, counted.count))
+        .collect();
+    assert_eq!(
+        counts,
+        [("link:quest-read".to_owned(), 2)],
+        "each refusal is counted in skiff's own folder, and the answer as none"
+    );
+}
