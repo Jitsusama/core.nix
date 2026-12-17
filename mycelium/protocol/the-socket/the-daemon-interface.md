@@ -134,7 +134,7 @@ A session says six words of itself, in the `stuck` of its own
 presence, in the same four keys with `by` as `session`:
 `turn-failed`, a run of its ended on a model call that failed;
 `calls-refused`, a guard refused its calls in a row; `call-held`, a
-call of its is held for its person while they are away, and it
+call of its is held for the person while they are away, and it
 rests; `peer-silent`, a question it put to peers by name went
 unanswered, and it rests; `job-late`, a job of its own is past the
 limit it was given; and `step-silent`, a run of its is under way
@@ -272,11 +272,11 @@ without regard to case: the living sessions answering to it as
 its `title` as a served `quest` names it (else its lead's), the name it
 goes by in the swarm as `swarm` where that quest gives one, the team it
 sits `within` by its lead's orchestrator, and `counts` of its members
-as `needs-you` (wanting their person), `stuck` (parked by a hold
-while its record says it runs), `paused` (its person, or a cell for
+as `needs-you` (wanting the person), `stuck` (parked by a hold
+while its record says it runs), `paused` (the person, or a cell for
 them, paused it, as its presence says by a `state` of `paused`, or by
 `paused` true, which one that parked since says beside its `state` of
-`parked`), `moving` and `quiet`, one that runs and wants its person
+`parked`), `moving` and `quiet`, one that runs and wants the person
 counted `needs-you` though it is paused. A session that parked while
 paused stays a member, counted `paused`: on the node's own machine
 while a hold is left to wake it, on any other by its presence's word.
@@ -473,13 +473,13 @@ a list of cells drawn says `out of reach` on such a cell's line,
 while the tables head no column for it and `--standing` names no
 `unreachable`; a session in reach whose presence says it is paused,
 by either word a team reads, stands `paused`, one that runs and
-wants its person `needs-you` first, and one that parked while paused
+wants the person `needs-you` first, and one that parked while paused
 `paused` and not `dormant`; one standing `paused` says as its `doing`
 what it was at, where it says; however such a cell stands it says
 `paused`, true and said of no other cell, so a reader offers a
 resume by that key and not by `standing`; beside it the cell says
 `paused_by`, the address in upper case of the cell that paused it,
-left out where its person did and where its presence's `pausedBy` is
+left out where the person did and where its presence's `pausedBy` is
 no address or the node was told none, as of a session a link told it
 as a stub, and `parked`, true and said only of one that parked
 since; a list of cells drawn says `paused` on the line of a cell
