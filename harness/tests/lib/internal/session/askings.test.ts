@@ -11,6 +11,7 @@ import {
 	askingsOf,
 	createAskings,
 	earlierIn,
+	unshown,
 } from "../../../../lib/internal/session/askings.ts";
 import { LINE_ASK } from "../../../../lib/internal/session/line-ask.ts";
 import {
@@ -172,6 +173,164 @@ describe("the asking an answer was written to, once it gave way", () => {
 			asking: "again",
 			kind: "question",
 		});
+	});
+});
+
+// Words that name no asking, to a want that has said more than one
+// ask: nothing shows which they read, whatever kind the want is of.
+describe("what is said of words that named no asking", () => {
+	it.each([
+		["question", wantId("question", SINCE)],
+		["blocked", wantId("blocked", SINCE)],
+		["approval", wantId("approval", SINCE)],
+		["question", "no-kind-at-all"],
+	] as const)("is unshown, of the kind %s, for the want %s", (kind, id) => {
+		expect(unshown(id)).toEqual({ asking: "unshown", kind });
+	});
+
+	it.each(["blocked", "approval"] as const)(
+		"is read from a talk as it was said, of the kind %s",
+		(kind) => {
+			const earlier = unshown(wantId(kind, SINCE));
+
+			expect(earlierIn({ at: SINCE, earlier })).toEqual(earlier);
+		},
+	);
+});
+
+// An ask said less than a minute before their words came can't be
+// shown read (VV0WMB, 17 December 2026): a line that would answer the
+// ask before it alike is then held to neither, once.
+describe("the ask a want said before the one it says, where that one was said within the minute", () => {
+	const MINUTE = 60_000;
+	const AGAIN = `${OTHER.slice(0, -1)}, or shall it wait?`;
+	const THIRD = "the merge, or the region?";
+
+	/**
+	 * A memory on a clock its case moves. `came` has words that name
+	 * no ask come for a want and be handed on, and answers the ask
+	 * before it where they are held; `peek` reads that and hands
+	 * nothing on.
+	 */
+	function clocked() {
+		let now = Date.parse(SINCE);
+		const askings = createAskings(() => now);
+		const pass = (ms: number) => {
+			now += ms;
+		};
+		const peek = (id = ID, written?: number, page = false) =>
+			askings.unread(
+				id,
+				written === undefined ? undefined : new Date(written).toISOString(),
+				page,
+			);
+		const came = (id = ID, written?: number, page = false) => {
+			const held = peek(id, written, page);
+			expect(held?.handedOn() ?? "unshown-in-the-minute").toBe(
+				"unshown-in-the-minute",
+			);
+			return held?.before;
+		};
+		return { askings, pass, peek, came, at: () => now };
+	}
+
+	it("is the line said before it, once, and never for the words that come next where it is asked again in place", () => {
+		const { askings, pass, came } = clocked();
+		askings.heard(asks(FIRST, 1));
+		pass(5 * MINUTE);
+		askings.heard(asks(OTHER, 4));
+		pass(MINUTE - 1);
+
+		expect(came()).toBe(FIRST);
+		askings.heard(asks(AGAIN, 4));
+		expect(came(), "the answer to the ask made anew").toBeUndefined();
+		askings.heard(asks(THIRD, 6));
+		expect(came(), "another ask, held to its newest line").toBe(AGAIN);
+	});
+
+	it("is never for the words that come next where it is asked anew under another count", () => {
+		const { askings, came } = clocked();
+		askings.heard(asks(FIRST, 1));
+		askings.heard(asks(OTHER, 4));
+
+		expect(came()).toBe(FIRST);
+		askings.heard(asks(THIRD, 6));
+		expect(came(), "the answer to the ask made anew").toBeUndefined();
+		expect(came(), "the words after those").toBe(OTHER);
+	});
+
+	it("holds again words not handed on, as where the session took none", () => {
+		const { askings, peek } = clocked();
+		askings.heard(asks(FIRST, 1));
+		askings.heard(asks(OTHER, 4));
+
+		expect(peek()?.before).toBe(FIRST);
+		expect(peek()?.before, "sent again").toBe(FIRST);
+	});
+
+	it("is nothing with no ask before it, for another want, or a minute on", () => {
+		const { askings, pass, came } = clocked();
+		const later = wantId("question", "2026-12-14T13:00:00.000Z");
+		askings.heard(asks(OTHER, 4));
+
+		expect(came(), "none before it").toBeUndefined();
+		askings.heard(asks(FIRST, 6));
+		expect(came(wantId("blocked", SINCE)), "another kind").toBeUndefined();
+		expect(came(later), "another start").toBeUndefined();
+		pass(MINUTE);
+		expect(came(), "a minute on").toBeUndefined();
+	});
+
+	it("keeps an ask's time where it is said again, in place or from beneath another, and holds the next to the line it took the place of", () => {
+		const { askings, pass, came } = clocked();
+		askings.heard(asks(FIRST, 1));
+		pass(5 * MINUTE);
+		askings.heard(asks(OTHER, 4));
+		pass(MINUTE);
+		askings.heard(asks(AGAIN, 4));
+
+		expect(came(), "said again in place").toBeUndefined();
+		askings.heard(asks(FIRST, 1));
+		expect(came(), "said again from beneath").toBeUndefined();
+		askings.heard(asks(THIRD, 6));
+		expect(came()).toBe(FIRST);
+	});
+
+	it("holds to the ask said last where the want ended, or said a line that asks nothing, between the two", () => {
+		const { askings, came } = clocked();
+		const said = "Three questions, in its window";
+		askings.heard(asks(FIRST, 1));
+		askings.heard({ kind: "question", said: null });
+
+		expect(came(), "ended").toBeUndefined();
+		askings.heard({ kind: "question", since: SINCE, said });
+		expect(came(), "asking nothing").toBeUndefined();
+		askings.heard(asks(OTHER, 6));
+		expect(came()).toBe(FIRST);
+	});
+
+	it("reads words written before the ask was said as unread, however late they come", () => {
+		const { askings, pass, came, at } = clocked();
+		askings.heard(asks(FIRST, 1));
+		pass(MINUTE);
+		const written = at() - 1;
+		askings.heard(asks(OTHER, 4));
+		pass(5 * MINUTE);
+
+		expect(came(ID, at() - MINUTE), "written a minute after").toBeUndefined();
+		expect(came(ID, written)).toBe(FIRST);
+	});
+
+	it("tells a page's words the same, which neither spend the once nor are spared by it", () => {
+		const { askings, came } = clocked();
+		askings.heard(asks(FIRST, 1));
+		askings.heard(asks(OTHER, 4));
+
+		expect(came(ID, undefined, true), "a page's").toBe(FIRST);
+		expect(came(), "their own, after it").toBe(FIRST);
+		expect(came(ID, undefined, true), "spared by no once").toBe(FIRST);
+		expect(came(), "the answer to the ask made anew").toBeUndefined();
+		expect(came()).toBe(FIRST);
 	});
 });
 

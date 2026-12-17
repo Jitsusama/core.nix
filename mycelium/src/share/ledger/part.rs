@@ -61,18 +61,6 @@ impl<V> From<BTreeMap<String, V>> for Part<Stretches<V>> {
     }
 }
 
-impl<V: Clone> Part<Stretches<V>> {
-    /// Keeps what `keep` answers for, and answers whether any went:
-    /// a part that keeps all it holds is copied by nothing.
-    pub fn keep_only(&mut self, mut keep: impl FnMut(&String, &V) -> bool) -> bool {
-        if self.0.iter().all(|(key, held)| keep(key, held)) {
-            return false;
-        }
-        self.retain(|key, held| keep(key, held));
-        true
-    }
-}
-
 impl<T> Deref for Part<T> {
     type Target = T;
 
@@ -235,21 +223,6 @@ impl<V: Clone> Columns<V> {
     /// Keeps the columns `keep` answers for.
     pub fn retain(&mut self, mut keep: impl FnMut(&String, &Column<V>) -> bool) {
         self.0.retain(|machine, column| keep(machine, column));
-    }
-
-    /// Keeps of each machine's column what `keep` answers for, and
-    /// answers whether any went: a column that keeps all it holds is
-    /// copied by nothing.
-    pub fn keep_only_in_each(&mut self, mut keep: impl FnMut(&String, &V) -> bool) -> bool {
-        let mut all = |column: &Column<V>| column.iter().all(|(key, held)| keep(key, held));
-        let named = self.0.iter().filter(|(_, column)| !all(column));
-        let losing: Vec<String> = named.map(|(machine, _)| machine.clone()).collect();
-        for machine in &losing {
-            if let Some(column) = self.get_mut(machine) {
-                column.retain(|key, held| keep(key, held));
-            }
-        }
-        !losing.is_empty()
     }
 
     /// Takes `key` from each machine's column that holds it, and

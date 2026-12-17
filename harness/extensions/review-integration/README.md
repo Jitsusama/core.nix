@@ -155,9 +155,14 @@ machines need to be treated the same").
   says `decline` holds them too, and tells the session to write for
   the person alone.
 - A bidding that says `post` lets go one thing, once: a
-  `review_draft` publish of the draft they were shown before they
-  pressed, item for item, with its verdict and summary, none added
-  and none taken away (`lib/core/review/posting/shown.ts`). A
+  `review_draft` publish of the draft their press was made on,
+  item for item, with its verdict and summary, none added and none
+  taken away (`lib/core/review/posting/shown.ts`). The press says
+  which: the row's choices carry one mark of what the row shows,
+  `showing`, their node keeps it with the bidding, and the draft
+  of that mark goes and no other. A bidding that names none, from
+  a launcher or a node before the mark, is read by its time, as
+  the newest draft shown before they pressed. A
   publish it lets go keeps what was left of the draft once it
   ended, and the press then lets that remainder go and nothing
   else, so the rest of a review that landed in part still goes and
@@ -247,7 +252,8 @@ folder, which a fenced session's commands can't write, and is
 taken away thirty days on.
 The row's words and its two choices, Post It and Don't Post It, are
 the harness's own, and each choice carries what a press on it bids
-of the change; the person's surface asks that of their node and
+of the change and the mark of the review the row shows; the
+person's surface asks that of their node and
 then tells the session, which publishes again and is let go by the
 gate's own read of the node. Nothing the session is told opens the
 gate. One row stands for a change, the same review is shown once
@@ -256,7 +262,26 @@ could not be read as made on it, and none is laid for a change they
 declined, for a plan, in the strict sandbox, in a session started
 with no person, or where no node that stands apart lists their
 biddings, since no press could come back. Where no row is laid the
-refusal says what it said before.
+refusal says what it said before. A row that comes back says why in
+its own words:
+their press to post could not be matched to the review, the review
+changed since it was shown, or its row left their list unanswered.
+The same review is laid no row again while its first still stands
+on their list, or where the list can't be read: the mesh, which
+keeps the list, says so, and the review waits on its row as before.
+
+The person's surface asks their node to keep a press before it
+tells the session, and tells no session of a press the node did not
+keep. A session told they pressed to post, whose own node holds no
+such press when it publishes, is held as before, says so once, and
+keeps a `review-press-unkept` entry in its log naming the change
+(`bidden/press-unkept.ts`), once for each telling: an answer of
+theirs the session did not get. A row they pressed on is never said
+to have gone unanswered. Tried again a day on, the same review comes
+back after such a press to post as one whose press could not be
+matched; after a press not to post that the session was told of, no
+row is laid for the change's review again, changed or not, and the
+session is told to leave it a draft.
 
 Known wrong, 17 December. A worker machine's node serves a session
 neither kind until it runs the node's change of 16 December, so a
@@ -265,13 +290,33 @@ any machine whose node runs as the person's own account, no press
 and no arrangement posts and no row is laid, until the node there
 runs as an account of its own as a worker machine's does. No
 surface asks a node to keep an arrangement; the list root declares
-is the one maker of a standing say with no press. A press is read as made after a showing by two
-machines' clocks, the node's that kept the press and the session's
-that dated the showing; where they disagree by more than the time
-they took to press, the review is shown again, once; where the
-session's clock runs behind, a draft changed and shown again just
-after a press can read as shown before it, since a press names its
-change and not the showing it was made on. A line is read as
+is the one maker of a standing say with no press. A press kept at
+the person's own node that a worker machine's node hears late finds
+the session's publish held: nothing publishes again by itself, so
+the review waits until the session next tries. A row leaves the
+list as its session ends, as any look does, and a press after that
+reaches no session. A press that
+names no showing, which a press is where their launcher or their
+node is from before the mark, is read
+as made after a showing by two machines' clocks, the node's that
+kept the press and the session's that dated the showing; where
+they disagree by more than the time they took to press, the
+review is shown again, once; where the session's clock runs
+behind, a draft changed and shown again just after such a press
+can read as shown before it. A row laid by a harness that says
+the mark, pressed at a launcher from before it, keeps no bidding:
+that launcher can't read the bid and refuses the pick. A press
+that names a showing lets go the draft of that mark in whichever
+session's log holds a showing of it, made before the press or
+after, and what one session's publish left is kept in that
+session's log alone. So a press posts by one session of a
+machine: the gate reads the machine's record of posts
+(`lib/core/review/posting/posted.ts`), and where another session
+there posted a review of the change by that press, this one's is
+held. Two sessions on two machines that each showed the same
+review of one change can still each post it on the one press,
+since no record is shared between them. A line
+is read as
 typed after a hold by the same two clocks. The later line, the
 showing and what a press's publish left are read from the
 session's own log, which the session's shell can write, as whether
@@ -279,8 +324,13 @@ they are behind it is; and on a machine made for agents no command
 is fenced, so the document can be rewritten there. A line typed
 before the session's log was rolled is not read. On a machine made
 for agents the node's file of biddings lies where sessions hold
-root, so there a bidding is that machine's own word. A node that
-is there and answers late is read as one that lists nothing, so a
+root, so there a bidding is that machine's own word. A session
+whose commands run unfenced asks the node's own socket, which lies
+in the account's folder: a command of that session can listen there
+in the node's place, so no say that lets a post go is read from
+it, and a line forged in its log is the one such road. A fenced session
+asks the worker socket alone, which its commands can't replace. A
+node that is there and answers late is read as one that lists nothing, so a
 decline it holds is not heard and the list and the person behind
 the session decide as before. And a change whose label holds a
 word of six capitals is laid no row, since no look may say one.

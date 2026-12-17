@@ -94,6 +94,7 @@ fn shaped(stands: &Stands) -> bool {
             since,
             by,
             how,
+            code: _,
             asked_by,
         } => {
             let rules = by.len() <= RULES_MOST && by.iter().all(|rule| worded(rule));

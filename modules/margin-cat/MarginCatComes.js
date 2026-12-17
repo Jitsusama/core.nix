@@ -34,6 +34,10 @@ const EACH = 6;
 // letters, the last of them lies still inside the eight and a half
 // seconds no coming's news may take.
 const LONGEST = 5000;
+// How long, in ms, its way in or out waits on her screen to say every
+// top on the glass (seeks()): a daemon slow to answer leaves it the way
+// it had before, and a coming's news inside its eight and a half seconds.
+const SCOUTS = 400;
 
 // Whether it can come in behind her, her square at `place` on her way
 // to her seat to be, the ledge laid `at` it (as Letters.laid takes it):
@@ -150,6 +154,120 @@ function enters(lies, at, tiles) {
         }
     }
     return null;
+}
+
+// Whether the ledge as it `lies` has its room on her own top and that
+// top goes to the screen's edge on the pile's side, or within a bound
+// of it: its way in and out is over that end, and no other top's.
+function owns(lies) {
+    return Boolean(lies) && lies.ends >= Letters.REACH && !lies.closed.ends
+        && lies.screen.ends <= Rounds.LEAPS + 0.5;
+}
+
+// Whether its way must be sought over other tops than hers: its way out,
+// the pile lying as `held`, where that end of her top is out in the
+// screen; its way in, with none lying (`held` null), where her own top
+// reaches the edge on neither side (`rows`, as sided() takes them). Her
+// screen hears every tile of the glass only while one of the two asks
+// (MarginCat.travels; 2026-11-12: at rest the shell hears her own tile
+// alone), so the ledge asks for as long as this and its way last, and
+// plans the way once they're heard. On his laptop's two halves her own
+// top reaches an edge, and nothing is asked.
+function seeks(rows, held) {
+    return held ? !held.closed.ends && held.screen.ends > Rounds.LEAPS + 0.5
+        : !(owns(rows[1]) || owns(rows[-1]));
+}
+
+// The side of her the pile is laid on at a coming with none lying, of
+// the ledge as it would lie on her right and on her left (`rows`, each
+// Letters.laid there) at her seat `at`: the side a way in reaches the
+// screen's edge by, since it comes over that edge to her and never
+// round her. She sits at her top's middle, so both sides had the room
+// and the pile was ever on her right, and wherever that end was out in
+// the screen, as a lone column's is, it dropped in (Joel, 2026-12-16
+// 19:24Z: "he jumps up and down from the top"). A side serves where
+// the pile has its room and her own top goes to the edge or within a
+// bound of it, or a top beside does (enters()); both serving, it's the
+// one whose edge is nearer her; 0 where neither does, and it's laid as
+// ever (Letters.laid) and comes from above.
+function sided(rows, at, tiles) {
+    const serves = lies => owns(lies) || (Boolean(lies) && lies.ends >= Letters.REACH
+        && !lies.closed.ends && enters(lies, at, tiles) !== null);
+    const edge = lies => lies.ends + lies.screen.ends;
+    const [right, left] = [serves(rows[1]), serves(rows[-1])];
+    if (right && left) {
+        return edge(rows[1]) <= edge(rows[-1]) ? 1 : -1;
+    }
+    return right ? 1 : left ? -1 : 0;
+}
+
+// Its way out along the tops with nothing left for him, from the bag's
+// place on the ledge as it `lies`, laid `at` her seat, over the `tiles`
+// on the glass: null where her own top goes to the screen's edge on the
+// pile's side or within a bound of it, since it goes out over that end
+// (Rounds.way), and where no run of tops level with hers, each a leap
+// from the last, ends at that edge or within a bound of it, and it
+// springs out as ever. Else how far `out` it runs, its drawing whole
+// past the edge and on unseen for as far as it would slow in, so it's
+// at its gallop as it leaves the glass; the `gaps` it jumps, the last
+// the one to the edge; and her `pace`.
+function exits(lies, at, tiles) {
+    if (!lies || !at.seat || !at.column || !tiles || lies.closed.ends
+        || lies.screen.ends <= Rounds.LEAPS + 0.5) {
+        return null;
+    }
+    const out = px => ((px - lies.middle) * lies.side) / lies.pixel;
+    const edge = lies.ends + lies.screen.ends;
+    const spans = tiles.filter(tile => !tile.floats && Math.abs(tile.top - at.column.top) < 1)
+        .map(tile => [out(tile.left), out(tile.left + tile.width)])
+        .map(ends => ({ from: Math.min(ends[0], ends[1]),
+            to: Math.min(edge, Math.max(ends[0], ends[1])) }))
+        .filter(span => span.from > lies.ends - 0.5 && span.to - span.from >= Hops.WIDE)
+        .sort((one, other) => one.from - other.from);
+    const gaps = [];
+    let ended = lies.ends;
+    for (const span of spans) {
+        if (span.from - ended > Rounds.LEAPS + 0.5) {
+            break;
+        }
+        gaps.push({ from: ended, to: span.from });
+        ended = span.to;
+    }
+    if (gaps.length === 0 || edge - ended > Rounds.LEAPS + 0.5) {
+        return null;
+    }
+    return { out: Math.round(edge) + Letters.SQUARE + Trots.HURRIES,
+        gaps: gaps.concat([{ from: ended, to: edge }]).filter(gap => gap.to - gap.from >= 1),
+        pace: Trots.hers(lies.pixel) };
+}
+
+// It goes out along the tops by its `way` (exits()), its bag on:
+// turned from her through a step, from its stand into its gallop as it
+// hurries after her, over each gap in a jump as it came in over them,
+// and off over the screen's edge, never up to the screen's top (Joel,
+// 2026-12-16 19:24Z: "he jumps up and down from the top"). Its jumps
+// are those of its way in (Follows.jumps), which is told a way toward
+// her, so this one is turned about for it and back.
+function departs(to, way) {
+    const bears = to.now.held !== null;
+    const turned = to.now.puppy.faces < 0;
+    if (turned) {
+        Rounds.about(to, Mail.TURNED.away);
+    }
+    const from = to.now.puppy.x;
+    const flip = x => from + way.out - x - Letters.SQUARE;
+    const flipped = run => run.map(step => Object.assign({}, step, { x: flip(step.x) }));
+    const paced = Object.assign(Rounds.gaited(bears, to), { stops: false, slowdown: to.slow,
+        turned, trails: { from: Trots.HURRIES, pace: way.pace } });
+    const shim = Object.assign({}, to, { now: Object.assign({}, to.now,
+        { puppy: Object.assign({}, to.now.puppy, { x: flip(from) }) }) });
+    const gaps = way.gaps.map(gap => ({ from: flip(gap.to) + Letters.SQUARE,
+        to: flip(gap.from) + Letters.SQUARE }));
+    const steps = flipped(Follows.jumps(shim, flipped(Trots.way(from, way.out, paced)), gaps,
+        bears));
+    to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps, bears, past: 1,
+        stands: Mail.copied(to.now), rest: false });
+    Object.assign(to.now, { puppy: null, held: null, seen: to.now.seen + (bears ? 1 : 0) });
 }
 
 // It comes to her along the tops by its `way` in (enters()), the

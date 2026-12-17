@@ -41,7 +41,7 @@ import {
 } from "../../lib/core/observability/ledger/index.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
-import { drivesWrote } from "./drives.ts";
+import { drivesNamed, drivesWrote } from "./drives.ts";
 import { claimLease, LEDGER_NAME, ledgerBytes } from "./keeper.ts";
 import { homeStops, type StopsRead } from "./shed-stops.ts";
 import { freeBeside, SHRINK_SPARE_BYTES } from "./shrink.ts";
@@ -84,6 +84,8 @@ export interface ShedDeps {
 	readonly capBytes?: number;
 	/** What the machine's drives have written, in bytes; nothing where it doesn't say. */
 	readonly drivesWrote?: () => number | undefined;
+	/** The drives that count is over, by name. */
+	readonly drivesNamed?: () => readonly string[];
 	/** The machine's stops, asked wherever the run may end and again after each rest. */
 	readonly pause?: () => string | undefined;
 	/** Why the run rests before it goes on, asked until it says nothing. */
@@ -115,8 +117,15 @@ export interface ShedRecord {
 	readonly kept: readonly [number, number];
 	/** The room the run asked for, and what the disk had. */
 	readonly room: { readonly needed: number; readonly had: number };
-	/** The bytes the drives might write, and what they wrote while it ran. */
-	readonly drives: { readonly cap: number; readonly wrote: number };
+	/**
+	 * The bytes the drives might write, what they wrote while it ran,
+	 * and the drives that was counted over, by name.
+	 */
+	readonly drives: {
+		readonly cap: number;
+		readonly wrote: number;
+		readonly counted: readonly string[];
+	};
 	readonly ms: number;
 	/** How long the ledger was held against writers while the new file went in. */
 	readonly heldMs?: number;
@@ -216,6 +225,7 @@ export async function settleShed(
 	const wrote = deps.drivesWrote ?? drivesWrote;
 	const drivesBefore = wrote();
 	if (drivesBefore === undefined) return refused(dir, now, NO_COUNT);
+	const counted = (deps.drivesNamed ?? drivesNamed)();
 	let drivesTook = 0;
 	/**
 	 * What the drives have written since the run began; nothing once
@@ -324,7 +334,7 @@ export async function settleShed(
 			},
 			kept: [keptBefore, keptAfter],
 			room: { needed, had },
-			drives: { cap, wrote: took() ?? drivesTook },
+			drives: { cap, wrote: took() ?? drivesTook, counted },
 			ms: clock() - began,
 			...(shed.heldMs === undefined ? {} : { heldMs: shed.heldMs }),
 			peakRssBytes: process.resourceUsage().maxRSS * 1024,

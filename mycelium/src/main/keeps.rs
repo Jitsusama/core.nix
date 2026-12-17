@@ -19,7 +19,20 @@ use mycelium::{itself, link, place};
 /// hyphae a node of 35 links shares, changed 2,000 times, leave
 /// 1,483 MiB held at rest under glibc's, and 352 MiB with jemalloc
 /// loaded before the bench and its thread running, 232 MiB in use
-/// under either (`benches/shared`). It is every process's of the
+/// under either (`benches/shared`). A node that never rests holds what
+/// it freed since that thread last gave it back, in every arena a
+/// thread of it freed in, so the command's is built to keep it one
+/// second where jemalloc keeps it ten, and in two arenas where
+/// jemalloc makes four a processor (`.cargo/config.toml`). While those
+/// changes land, on 16 processors and 40 threads, the bench with
+/// jemalloc loaded before it holds 732 to 809 MiB as jemalloc comes,
+/// 400 to 508 MiB told the second alone, 382 to 409 MiB told the two
+/// arenas alone and 328 to 363 MiB told both, 236 to 287 MiB in use
+/// under each. By the clock the changes took 60, 59, 67 and 61
+/// seconds, and 65 told the second in one arena, on a machine others
+/// loaded: a thread's wait for an arena is in those seconds. A node
+/// of more threads that allocate at once was not measured. It is
+/// every process's of the
 /// command, a session's holder and a short verb too, since a program
 /// has one allocator. The command built for a Mac, for aarch64 or
 /// linked statically keeps its system's, which no such measure was

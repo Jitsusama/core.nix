@@ -472,6 +472,9 @@ call past thirty days or a turn past sixty (asked of each reader on
 - **Not carried into the new file**: `sqlite_stat1`, an
   `application_id` and an `AUTOINCREMENT` table's highest id. The
   ledger has none of the three.
+- **Not on a machine the person works at until its disk's owner says.**
+  No session runs a shedding there, at any cap, before that machine's
+  disk owner has given a cap for it by the sha it runs.
 - **By hand, under a cap**:
   `node scripts/shed-ledger.ts --cap BYTES [--minutes N]`. The cap
   is how many bytes the machine's drives may write while it runs, by
@@ -520,8 +523,8 @@ call past thirty days or a turn past sixty (asked of each reader on
   ends on it. The record says `rests`, how many and how long in all.
 - **`ledger-shed.json`** says the last run: the times shed before,
   each table's rows, the file and log before and after, what the
-  ledger kept, the room, the cap and what the drives wrote, how long
-  the ledger was held, the
+  ledger kept, the room, the cap, what the drives wrote
+  and which drives were counted, how long the ledger was held, the
   process's peak memory and bytes written, its rests, the stops as
   last read, and `overBound` where the ledger keeps more than 4 GiB
   once shed. A run refused or failed since adds `refused` or

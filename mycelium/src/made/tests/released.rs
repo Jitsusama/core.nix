@@ -2,6 +2,9 @@
 //! machine a release named, and none where a make stands at the
 //! place, where a line cut short may hide one there, where the
 //! book keeps no line of it, and where the line is another realm's.
+//!
+//! And the newest make of each name a realm's book keeps, released
+//! or not: what a line sworn for a machine long let go is judged by.
 
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -583,5 +586,97 @@ fn a_release_another_realms_book_wrote_is_none_of_this_realms() {
         released_at(&home, "tern-place"),
         None,
         "and a realm that shares the file reads none of it"
+    );
+}
+
+/// Each name `book` says a newest make of, with that make's place,
+/// in the order of the names.
+fn newest_places(book: &Book) -> Vec<(String, String)> {
+    let newest = book.newest_made().expect("the book reads");
+    let placed = |(name, made): (String, Made)| (name, made.place);
+    newest.into_iter().map(placed).collect()
+}
+
+/// `places` as [`newest_places`] says them.
+fn placed(places: &[(&str, &str)]) -> Vec<(String, String)> {
+    let owned = |(name, place): &(&str, &str)| ((*name).to_owned(), (*place).to_owned());
+    places.iter().map(owned).collect()
+}
+
+// A machine long let go is still judged by what it was booked with,
+// so a release takes no make from this reading, and of two makes of
+// one name the later is the one said.
+#[test]
+fn the_newest_make_of_each_name_is_said_released_or_not() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_with_tern_released(dir.path());
+    let now = jiff::Timestamp::now();
+    for place in ["gull-place", "gull-elsewhere"] {
+        let gull = made_at("gull", place, now);
+        book.made(&gull).expect("its making is kept");
+    }
+
+    assert_eq!(
+        newest_places(&book),
+        placed(&[("gull", "gull-elsewhere"), ("tern", "tern-place")]),
+        "tern's released make is said still, and of gull's two the later"
+    );
+}
+
+// Two realms' nodes on one machine keep one file, and a line kept
+// before lines named a realm is no realm's: neither is a make this
+// realm's node booked, however much newer.
+#[test]
+fn a_newer_make_of_another_realm_or_of_none_is_no_newest_make_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let work = book_with_tern_released(dir.path());
+    let now = jiff::Timestamp::now();
+    let home = Book::at(dir.path().join("made.jsonl")).of_realm("home");
+    let homes = made_at("tern", "tern-at-home", now);
+    home.made(&homes).expect("the other realm's make is kept");
+    let unnamed = Book::at(dir.path().join("made.jsonl"));
+    let nobodys = made_at("tern", "tern-of-no-realm", now);
+    unnamed.made(&nobodys).expect("a make of no realm is kept");
+
+    assert_eq!(
+        newest_places(&work),
+        placed(&[("tern", "tern-place")]),
+        "the work realm reads its own make of tern alone"
+    );
+    assert_eq!(
+        newest_places(&home),
+        placed(&[("tern", "tern-at-home")]),
+        "and the realm that shares the file reads its own"
+    );
+}
+
+// A crash can cut the newest make's line short. It names no machine
+// a node could have dialled whole, so the reading goes past it to
+// the make of that name before it.
+#[test]
+fn a_newest_make_cut_short_leaves_the_make_before_it_the_newest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_with_tern_released(dir.path());
+    let torn = made_at("tern", "tern-torn", jiff::Timestamp::now());
+    made_cut_short(&book, &torn, "\"tern-torn\"");
+
+    assert_eq!(
+        newest_places(&book),
+        placed(&[("tern", "tern-place")]),
+        "the make cut short is read past"
+    );
+}
+
+// A node that has made no machine has no book, which is no failed
+// read: it says no make of any name.
+#[test]
+fn a_book_not_there_says_no_newest_make() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+
+    assert_eq!(
+        newest_places(&book),
+        placed(&[]),
+        "no book says no make, and no error"
     );
 }
