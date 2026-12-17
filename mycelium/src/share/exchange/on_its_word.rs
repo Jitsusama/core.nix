@@ -290,3 +290,8 @@ fn named(path: &Path, error: &io::Error) -> io::Error {
         format!("{}: {error}", name.unwrap_or_default()),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    mod lifted;
+}
