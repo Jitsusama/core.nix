@@ -12,9 +12,10 @@
 import { afterEach, vi } from "vitest";
 import { runCommandsWith } from "../../../extensions/review-integration/commands.ts";
 import reviewIntegration from "../../../extensions/review-integration/index.ts";
-import { witnessCouncilsWith } from "../../../extensions/review-integration/reviewed-first.ts";
-import { startCouncilsWith } from "../../../extensions/review-integration/tools/offer-council.ts";
-import { refuse } from "../../../extensions/review-integration/tools/shared.ts";
+import {
+	startCouncilsWith,
+	witnessCouncilsWith,
+} from "../../../extensions/review-integration/reviewed-first.ts";
 import { cleanupSessionResults } from "../../../lib/core/result/location.ts";
 import { resultSession } from "../../support/result-session.ts";
 
@@ -177,7 +178,7 @@ export function activateWith(
 	witnessCouncilsWith(async () => true);
 	// A proposal held for a council starts one, and no case may start a
 	// real round: one about that start puts its own stand-in here.
-	startCouncilsWith(async () => refuse("a test starts no council"));
+	startCouncilsWith(async () => ({ refused: "a test starts no council" }));
 	// The stub is structural: the extension only uses the parts modelled
 	// here, and a real ExtensionAPI is unavailable outside a session.
 	extension(stub.pi as never);

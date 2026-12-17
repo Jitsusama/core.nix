@@ -16,16 +16,16 @@ import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { sayDid } from "../../../lib/internal/session/events.ts";
 import { sayProposed } from "../../../lib/internal/session/landings.ts";
 import { REVIEW_COMMANDS, reviewExec } from "../commands.ts";
-import { isOwnRepository, withOwnListUnread } from "../own.ts";
+import { isOwnRepository } from "../own.ts";
 import { GLYPH, proposalLine } from "../render.ts";
-import {
-	type CouncilWait,
-	councilBeforeReady,
-	councilOwed,
-} from "../reviewed-first.ts";
+import { councilBeforeReady, councilOwed } from "../reviewed-first.ts";
 import { draftSize, sizeLine, whyKeptOn } from "./change-size.ts";
 import { checkoutFacts } from "./offer-checkout.ts";
-import { startOwnCouncil } from "./offer-council.ts";
+import {
+	beginCouncil,
+	type StartableWait,
+	staysRefused,
+} from "./offer-council.ts";
 import { confirmWrite, missingMethod, proposePanel } from "./offer-gates.ts";
 import type { OfferParams } from "./offer-request.ts";
 import { type Answer, declined, messageOf, refuse, say } from "./shared.ts";
@@ -37,6 +37,7 @@ export async function propose(
 	authoring: NonNullable<BoundTarget["provider"]["authoring"]>,
 	params: OfferParams,
 	pi: ExtensionAPI,
+	signal?: AbortSignal,
 ): Promise<Answer> {
 	const bus = pi.events;
 	if (params.draft === undefined) {
@@ -81,21 +82,17 @@ export async function propose(
 		);
 	// A wait that a council started at the head would end is ended here,
 	// once the gate below has shown it, rather than handed back as a
-	// refusal naming the call to make (offer-council.ts). One the
-	// person's own list was meant to lift, had it read, is still said:
-	// a round there would be spent on a slip.
-	let waits: CouncilWait | undefined;
+	// refusal naming the call to make (offer-council.ts).
+	let waits: StartableWait | undefined;
 	if (asksPeople) {
-		waits = await owed();
-		if (waits) {
-			const said = await withOwnListUnread(waits.said);
-			if (waits.start === undefined || said !== waits.said) return refuse(said);
-		}
+		const held = await owed();
+		const kept = held && (await staysRefused(bound, held, named));
+		if (kept !== undefined) return refuse(kept);
+		if (held?.start) waits = { ...held, start: held.start };
 	}
-	const starts = waits?.start;
-	const starting = starts
+	const starting = waits
 		? [
-				`No council of ours has read ${starts.base}..${starts.head}, so one is started over it first.`,
+				`No council of ours has read ${waits.start.base}..${waits.start.head}, so one is started over it first.`,
 			]
 		: [];
 
@@ -119,23 +116,14 @@ export async function propose(
 	if (!decision.approved) return declined(decision, "Not proposed.");
 
 	let begun = "";
-	if (waits && starts) {
-		const range = `${starts.base}..${starts.head}`;
-		const started = await startOwnCouncil(pi, ctx, { checkout, ...starts });
-		if ("refused" in started) {
-			return refuse(
-				`${waits.said} This proposal started that council itself, over ${range}, and the start was refused, so nothing was proposed: ${started.refused}`,
-			);
-		}
-		// Judged again rather than taken on trust: a round that read
-		// something other than this change's own commits lifts nothing.
-		const still = await owed();
-		if (still) {
-			return refuse(
-				`A council of ours was started over ${range} (${started.said}), and it still doesn't count for this change, so nothing was proposed. ${still.said}`,
-			);
-		}
-		begun = `\n   No council of ours had read ${range}, so one was started over it first: ${started.said} Its findings land as the next change: read them with review_ask collect over that base and head.`;
+	if (waits) {
+		const council = await beginCouncil(
+			{ pi, ctx, signal, checkout },
+			waits,
+			owed,
+		);
+		if ("refusal" in council) return refuse(council.refusal);
+		begun = council.begun;
 	}
 
 	// Where the reviewers go depends on when the backend can take them. One

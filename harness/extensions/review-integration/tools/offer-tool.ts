@@ -220,9 +220,9 @@ export function registerOfferTool(pi: ExtensionAPI): void {
 			return renderAnswer(result, theme, options, context?.lastComponent);
 		},
 
-		async execute(_id, params, _signal, _onUpdate, ctx): Promise<Answer> {
+		async execute(_id, params, signal, _onUpdate, ctx): Promise<Answer> {
 			const { runOffer } = await offerModule();
-			return runOffer(pi, params, ctx);
+			return runOffer(pi, params, ctx, signal);
 		},
 	});
 }

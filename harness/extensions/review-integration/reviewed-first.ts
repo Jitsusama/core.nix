@@ -373,15 +373,52 @@ function hasCode(error: unknown, code: string): boolean {
 	);
 }
 
-let judge: Witnesses | undefined;
+/** The range a council is started over, in the checkout that reads it. */
+export interface CouncilRange {
+	readonly checkout: string;
+	readonly base: string;
+	readonly head: string;
+}
+
+/** Starts a council over a range: what the start said, or why it was refused. */
+export type StartsCouncil = (
+	range: CouncilRange,
+	signal?: AbortSignal,
+) => Promise<{ said: string } | { refused: string }>;
+
+/**
+ * What a test puts in the gate's place: who judges whether a council
+ * read a change, and who starts the council a proposal waits on
+ * (tools/offer-council.ts). One value, so only a test replaces either.
+ */
+let standIns: { witnesses?: Witnesses; starts?: StartsCouncil } = {};
 
 /** Judge councils by `witnesses` instead of the ledgers, for a test. */
 export function witnessCouncilsWith(witnesses: Witnesses | undefined): void {
-	judge = witnesses;
+	const { starts } = standIns;
+	standIns = {
+		...(witnesses === undefined ? {} : { witnesses }),
+		...(starts === undefined ? {} : { starts }),
+	};
+}
+
+/** Start councils by `starts` instead of `review_ask`, for a test. */
+export function startCouncilsWith(starts: StartsCouncil | undefined): void {
+	const { witnesses } = standIns;
+	standIns = {
+		...(witnesses === undefined ? {} : { witnesses }),
+		...(starts === undefined ? {} : { starts }),
+	};
+}
+
+/** A test's stand-in for starting a council, where it set one. */
+export function councilStartStandIn(): StartsCouncil | undefined {
+	return standIns.starts;
 }
 
 /** The ledgers a judgement asks: a test's stand-in, or the realm's. */
 function ledgersNow(): Ledgers {
+	const judge = standIns.witnesses;
 	return judge === undefined
 		? realmLedgers()
 		: { witnessed: judge, readOn: async () => [], said: async () => "" };

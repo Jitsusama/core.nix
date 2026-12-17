@@ -264,10 +264,15 @@ repositories it waits on a council of ours having read the change,
 as below. Where none has, the proposal starts one itself in the
 background, over the range as the checkout reads it, and goes on: its
 answer names the round, so call no `review_ask start` before it. It
-is refused only where that start is, or where the wait is for
-something no round mends, as a branch not pushed. Put it up with
-`draft:true`, which needs no council unless it names reviewers, when
-no round is wanted yet.
+is still refused, with no round started, where the wait is for
+something no round mends, as a branch not pushed; where the person's
+list of their own repositories didn't read; and where that list keeps
+the repository to folders and the proposal names no reviewers, since
+a change wholly under them goes up with `draft:true` and is marked
+ready with no council. It is refused after the start where the start
+was, or where the round it started doesn't count for the change. Put
+it up with `draft:true`, which needs no council unless it names
+reviewers, when no round is wanted yet.
 
 **Our own council reads it first.** A proposal that isn't a draft, a
 move to ready and a request for reviewers each wait until a
