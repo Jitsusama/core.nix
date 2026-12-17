@@ -159,6 +159,10 @@ an area, each a module of that `tests` that shares its helpers:
   whatever its size, and no other worker is; a name said as a path
   names no file; and a done file that says its scratch in another
   shape still names its trees' bundles.
+- `took_said.rs`: the line of the files an end takes from its
+  worker, said once a minute a link at the most: the first as it is
+  taken, the rest of the minute as how many once the minute has
+  passed, and one left over as a file taken alone is said.
 - `watcher_asked.rs`: what a link's looks ask of the watcher of its
   shared quests, counted by a stand-in watcher. A look puts every
   quest new to it to the watcher together, and what that costs where

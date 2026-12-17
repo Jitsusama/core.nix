@@ -324,14 +324,17 @@ fn an_answer_the_node_took_is_taken_still_past_a_start() {
     let path = scratch("took").join(FILE);
     kept.write(&path).expect("the asks written");
     let after = |answers: Option<&Value>| {
-        let (read, lines) = Kept::read_with(&path, answers);
-        (lines.len(), read.standing(asked.to_vec()).len())
+        let (mut read, lines) = Kept::read_with(&path, answers);
+        let _ = served(&mut read, &asked, Heard::Unheard, NOON + 4);
+        let stand = read.standing(asked.to_vec()).len();
+        (lines.len(), stand, read.to_give(NOON + 4).len())
     };
     assert_eq!(
         (handed, before, after(Some(&said)), after(None)),
-        (1, 0, (0, 0), (0, 1)),
+        (1, 0, (0, 0, 0), (0, 1, 0)),
         "an answer the node took, as (how many were handed it, how many asks stand on \
          his list before the start, then a daemon started again handed it back and \
-         handed nothing, each as the journal's lines and how many asks stand)"
+         handed nothing, each as the journal's lines, how many asks stand and how \
+         many answers it would hand a session once more)"
     );
 }

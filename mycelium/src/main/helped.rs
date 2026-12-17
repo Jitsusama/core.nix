@@ -51,7 +51,7 @@ const HEADINGS: &[(&str, &[&str])] = &[
     ),
     (
         "Messages",
-        &["messages", "send", "unanswered", "web", "flows"],
+        &["messages", "send", "unanswered", "web", "flows", "bearing"],
     ),
     (
         "Networks",

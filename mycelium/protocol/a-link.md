@@ -45,7 +45,8 @@ The lines are:
    "senses", "views", "ways", "many", "seats", "stood", "stays",
    "brakes", "homes", "lists", "unbegun", "secrets", "stops",
    "weighs", "stands", "starts_of", "entries", "unattended",
-   "watched", "entries_as", "away", "chemosense"}}`,
+   "watched", "entries_as", "away", "chemosense",
+   "steers_surface"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -217,6 +218,11 @@ The lines are:
    the answer to one it asked; an end older than it would skip the
    frame and would end its link at an answer, so none is asked of
    it and none it asks is answered.
+   `steers_surface` says it reads the `surface` a steer's frame says
+   (`Steer`, frame 10) and has its node mark the steer by it; an
+   end older than it drops the word unread and delivers the steer
+   with no mark, which its session reads as the person's own line,
+   so no steer a page asked is sent to an end that doesn't say it.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -1926,7 +1932,8 @@ The lines are:
 9. `{"Started": {"ask", "reply"}}`: the other end's reply to the ask
    of that number: its node's, as its socket answered, for a start, and
    its own for a steer.
-10. `{"Steer": {"ask", "address", "steer", "checked"}}`: put what the
+10. `{"Steer": {"ask", "address", "steer", "checked", "surface"}}`:
+    put what the
     person says into the inbox of the session going by `address` on the
     other end's machine, as a `"Steer"` request says it. The other end
     writes it there itself, since a steer is only a file. `checked`,
@@ -1939,7 +1946,42 @@ The lines are:
     made this one, over a link a key proved, as a here-mark is kept;
     from any other end, or without `checked`, it is refused whole,
     saying so, and nothing of it written. An end from before this
-    writes the steer without the word. A steer with an `id`
+    writes the steer without the word. `surface`, left out where
+    there is none, is which of the person's surfaces asked the
+    steer, as the sending end's node proved it (The Socket, `Steer`):
+    one word of 1 to 32 lowercase letters, so 32 bytes at the most,
+    said only of a steer that node checked. The other end believes
+    it only as it believes `checked`, and only from the machine that
+    made this one, over a link a key proved. There it has its node
+    mark each steer said `checked` before any of the steer's file is
+    written (The Socket, The Person's Marks), waiting on it 2 s at
+    the most, and asking it of no steer for 60 s once it answered
+    nothing, and the mark bears this word where the steer is the
+    person's own words; its reply says `"surface": WORD` once the
+    mark is laid. Said without `checked`, from any other end, of a
+    steer that names another writer, or in any other shape, a longer
+    word among them, it is dropped as one left out is and refuses
+    nothing. It raises nothing: whose words a steer is stays what
+    `checked` and the mark say. One surface is held closer, since a
+    session reads a steer that claims the person and bears no mark
+    as the person's own line, and a page writes in their name. A
+    steer whose surface is `page` is sent to no end whose hello
+    doesn't say `steers_surface`, checked or not, and its asker is
+    answered `this machine's link with M is from before a steer
+    could say its surface, so a page's words stay here: say them
+    from the launcher`, M the other machine. And the other end
+    refuses one that claims the person of which no mark bearing the
+    word was laid, whyever none was, and writes nothing of it: `HERE
+    laid no mark of a steer a page asked on M, so a page's words
+    aren't delivered: say them from the launcher`. So a page's words
+    reach no session on a machine the sending one didn't make. Every
+    other steer, by another surface or by none, crosses and is
+    delivered as before. The word is the sending node's to
+    say and nothing here proves it again, so it tells which surface
+    a steer came by and guards nothing against a node that lies. An
+    end built before the word says none and drops it unread, so its
+    reply names no surface and its steer is written as before. A
+    steer with an `id`
     opens a talk, which the other end follows from then on. Words with
     `"now": true` go into the session's turn under way; without it,
     they wait for that turn to end. A steer may be heard ahead of the
@@ -4025,6 +4067,21 @@ The lines are:
     shares before it, it crosses no link with the machine that keeps
     copies, and a body that can't be read is let go as an `Away`'s
     is.
+
+    The frame bears the realm's bearing too
+    ([A Realm's Bearing](the-socket/a-realms-bearing.md#a-realms-bearing)):
+    `arrangement` is then `{"bearing": {"text", "sha256", "at"}}`,
+    the one key no arrangement holds. It goes after the arrangements,
+    as the link opens and each time the node keeps another, to the
+    ends an arrangement goes to, and is handed to the hearing end's
+    node as `Arranged` as one is. Unlike an arrangement, the one a
+    node sends is the one it keeps, whether laid there or told it
+    by the machine that made it, so a bearing goes down every link
+    from the machine it was laid at. One is 16,384 bytes of text at
+    the most, and a byte of it is two written as JSON at the most,
+    so it is under the 49,152 an end drops one past. An end built before the bearing hands it on
+    all the same, and its node refuses it as what reads as no
+    arrangement.
 
 39. `{"Chemosense": {"ask", "asked": {"words", "most"}, "by", "held",
     "below", "session"}}`: say which of the other end's machine's

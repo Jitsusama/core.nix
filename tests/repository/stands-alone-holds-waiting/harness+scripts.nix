@@ -1,1 +1,1 @@
-{ "harness/scripts" = 6; }
+{ "harness/scripts" = 2; }

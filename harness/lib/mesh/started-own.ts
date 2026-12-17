@@ -478,6 +478,29 @@ export async function cellAskedStart(
 }
 
 /**
+ * Ask the node at `socket` whether the person may have asked the start
+ * of the hold this process runs in, or stood behind it: its answer
+ * says an ask that isn't a cell's ({@link mayBePersonsIn}), or the
+ * asking session's word that they are behind it. False where it says
+ * neither, whatever cell it names or none, where it gives no answer,
+ * and where the start is still going when its time is up.
+ *
+ * It is read to ring the person as work that names nobody closes, so
+ * a start nothing says is theirs is not: the narrow side of
+ * {@link cellAskedStart}, which takes that same silence as no cell.
+ */
+export async function personMayHaveAskedStart(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<boolean> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (!("said" in kept)) return false;
+	return mayBePersonsIn(kept.said) || saidBehindIn(kept.said) !== undefined;
+}
+
+/**
  * What the node at `socket` says of this process's start once its
  * line is kept, where the start has a person. One with none is
  * nobody's, whoever the node says asked it or stood behind it: the

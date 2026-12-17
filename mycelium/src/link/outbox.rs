@@ -869,12 +869,7 @@ mod tests {
 
     /// A steer, which needs no file said before it either.
     fn steer(ask: u64) -> Frame {
-        Frame::Steer {
-            ask,
-            address: "heron".to_owned(),
-            steer: serde_json::json!({}),
-            checked: true,
-        }
+        Frame::steer(ask, "heron", serde_json::json!({}), true)
     }
 
     /// A start, which must find the files said before it written.

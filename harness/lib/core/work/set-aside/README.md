@@ -24,4 +24,7 @@ moved out first.
   which a sweep names and takes nothing of. The names it does write
   are the rows of `../work-names.ts`.
 
+What is moved out stands thirty days from its making and is then
+taken by the rule in `../kept-work/`.
+
 The numbers they go by are rows of `../sweep-numbers.ts`.

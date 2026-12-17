@@ -29,6 +29,12 @@ use crate::store::{Changes, Store};
 const WITHIN: Duration = Duration::from_secs(30);
 
 /// A store whose changes are watched, with what keeps them coming.
+/// Each case that asks for one runs in a runtime: a Mac, where no
+/// process can be watched, judges the sessions from a task as a
+/// store's changes are read, and refuses the read where no runtime
+/// stands. That task is never run, since the runtime has the one
+/// thread and no case awaits, so a Mac's case is told what a
+/// Linux's is: what the folder's watch tells.
 fn watched() -> (tempfile::TempDir, Folders, Changes) {
     let (dir, store) = store();
     let changes = store.changes().expect("the store tells its changes");
@@ -83,8 +89,8 @@ fn holds(store: &Folders, session: &str) -> bool {
 
 // Its own fault: a write of the store's that names no file, so the
 // reading after it lists the folder to find what was written.
-#[test]
-fn a_presence_this_store_writes_is_read_by_its_name_with_no_listing() {
+#[tokio::test]
+async fn a_presence_this_store_writes_is_read_by_its_name_with_no_listing() {
     let (_dir, store, _changes) = watched();
     for session in ["s-one", "s-two", "s-three"] {
         put(&store, session, "first");
@@ -119,8 +125,8 @@ fn a_presence_this_store_writes_is_read_by_its_name_with_no_listing() {
 // Its own fault: a file the watch names that isn't looked at, so
 // another process's write waits for the minute's listing; or a
 // removal that keeps what was kept of its file.
-#[test]
-fn a_file_another_process_writes_or_takes_away_is_read_by_its_name() {
+#[tokio::test]
+async fn a_file_another_process_writes_or_takes_away_is_read_by_its_name() {
     let (dir, store, _changes) = watched();
     let presence = dir.path().join("mesh/presence");
     put(&store, "s-own", "first");
@@ -149,8 +155,8 @@ fn a_file_another_process_writes_or_takes_away_is_read_by_its_name() {
 
 // Its own fault: a staged name taken for an event that names no
 // file of the folder, so each staged write lists the folder whole.
-#[test]
-fn a_staged_name_names_nothing_and_its_rename_names_the_file() {
+#[tokio::test]
+async fn a_staged_name_names_nothing_and_its_rename_names_the_file() {
     let (dir, store, _changes) = watched();
     let presence = dir.path().join("mesh/presence");
     put(&store, "s-own", "first");
@@ -183,8 +189,8 @@ fn a_staged_name_names_nothing_and_its_rename_names_the_file() {
 // Its own fault: a watch that failed, overflowed, told of the folder
 // itself or named nothing at all, read as having named every file
 // that moved, so what it missed waits for the minute's listing.
-#[test]
-fn a_watch_that_may_have_missed_a_change_has_the_folder_listed_whole() {
+#[tokio::test]
+async fn a_watch_that_may_have_missed_a_change_has_the_folder_listed_whole() {
     let (dir, store, _changes) = watched();
     let presence = dir.path().join("mesh/presence");
     put(&store, "s-own", "first");
@@ -230,8 +236,8 @@ fn a_watch_that_may_have_missed_a_change_has_the_folder_listed_whole() {
 // Its own fault: a folder listed whole at no time but its first
 // reading, so a change no watch told of is never found; or one
 // listed again before its minute has passed.
-#[test]
-fn the_folder_is_listed_whole_a_minute_after_its_last_listing_and_not_before() {
+#[tokio::test]
+async fn the_folder_is_listed_whole_a_minute_after_its_last_listing_and_not_before() {
     let (_dir, store, _changes) = watched();
     put(&store, "s-one", "first");
     put(&store, "s-two", "first");

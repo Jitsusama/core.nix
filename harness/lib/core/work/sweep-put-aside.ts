@@ -56,6 +56,7 @@ import { readPlainAll } from "./plain-file.ts";
 import { plainWords } from "./stranded.ts";
 import { madeAgain } from "./sweep-idle.ts";
 import { unanswered } from "./sweep-idle-kept.ts";
+import { SWEEP_NUMBERS } from "./sweep-numbers.ts";
 
 /**
  * The most bytes of untracked and ignored files one tree's work may
@@ -648,6 +649,17 @@ function recordOf(
 					"in place of switch, which makes the branch again where it stood.",
 				]),
 		"Then delete the ref: git update-ref -d REF",
+		"",
+		...(ask.claim === undefined
+			? [
+					`pi's sweep deletes it itself ${SWEEP_NUMBERS.keptWorkDays} days after it was made.`,
+				]
+			: [
+					`pi's sweep deletes it itself ${SWEEP_NUMBERS.keptWorkDays} days after it was made, once no hypha`,
+					"named above has a session living on that machine. Where the line",
+					"names none, or more than it lists, the ref stays until someone",
+					"deletes it.",
+				]),
 	].join("\n");
 }
 

@@ -644,16 +644,15 @@ describe("the stretch of quiet a mission states", () => {
 });
 
 describe("a mission that can't be said whole", () => {
+	const BOTH = "states no mission yet, so give both";
+
 	it.each([
+		["a purpose with no end where none stands", { note: PURPOSE }, BOTH],
+		["an end with no purpose where none stands", { until: UNTIL }, BOTH],
 		[
-			"a purpose with no end where none stands",
-			{ note: PURPOSE },
-			"states no mission yet, so give both",
-		],
-		[
-			"an end with no purpose where none stands",
-			{ until: UNTIL },
-			"states no mission yet, so give both",
+			"an end given as the word a change is let on, where none stands",
+			{ note: PURPOSE, reason: UNTIL },
+			" states no mission yet: give `note` what its cell is for, and beside it `until` what ends it or `role` keeper, owner or lead. `reason` is left out, since it is never what ends one.",
 		],
 		[
 			"an end both said and standing",
@@ -678,7 +677,7 @@ describe("a mission that can't be said whole", () => {
 		[
 			"a purpose left blank beside an end",
 			{ note: " \n ", until: UNTIL },
-			"states no mission yet, so give both",
+			BOTH,
 		],
 		[
 			"a purpose of nothing a line keeps",
