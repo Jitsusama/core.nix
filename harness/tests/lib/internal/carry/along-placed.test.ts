@@ -29,17 +29,15 @@ import { linkedTree } from "./support/along.ts";
 import {
 	bareOrigin,
 	cloneAhead,
-	cloneAt,
-	commit,
 	exec,
 	folder,
 	removeAll,
 } from "./support/machines.ts";
 
+const QUEST = "QEST-20261210-PLACED";
+
 const made: string[] = [];
 afterEach(() => removeAll(made));
-
-const QUEST = "QEST-20261210-PLACED";
 
 const placed: AlongPlaced = {
 	folder: "/home/kestrel/src/app/.worktrees/added",
@@ -115,11 +113,11 @@ describe("how a done file names a hypha's tree carried to a place of its own", (
 describe("a carry of a hypha's tree named at a place of its own", () => {
 	it("writes a done file naming the tree and the session's folder there, its files under that place's name", async () => {
 		const home = folder(made, "home");
-		const added = await cloneAt(
+		const added = await cloneAhead(
 			await bareOrigin(made),
 			join(home, "src", "app", ".worktrees", "added"),
+			"added",
 		);
-		await commit(added, "new.txt", "a commit no remote has\n");
 		const file = join(folder(made, "sessions"), "2026-12-10_s-1.jsonl");
 		writeFileSync(file, '{"type":"session","id":"s-1"}\n');
 		const place = join(home, "state", "trees", "added-0123");
