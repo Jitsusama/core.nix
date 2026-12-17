@@ -120,9 +120,17 @@ second telling opens by saying that it is one, and its answer is kept
 apart from the first's, as `<commit>.again.tell.log`, which the
 commit's next giving up removes where it can. One that stays is said,
 and so is a put-off that can't be removed, and neither ends the look
-before the giving up is told. A telling whose answer can't be written,
+before the giving up is told. Nor does a record that can't be written
+by then: the look says so, tells, and only then ends as any look that
+can't write its record does. A telling whose answer can't be written,
 as where a folder lies at its name, is made all the same and its answer
-kept nowhere, which the look says. Whether a node that answers the read
+kept nowhere, which the look says under the shell's own words for why;
+nothing then says afterwards whether one that ended well was sent. A
+read's words that can't be written are kept nowhere the same way, the
+read made all the same. A build's or an ask's end the look before
+either is run, saying which file: the shell runs no command whose
+words it can't open a file for, and its ending would be kept as a red
+check or a switch that failed. Whether a node that answers the read
 can yet deliver a telling is unread: the telling's own ending says. A
 telling that ends 124 or 137, as one
 stopped at its limit does, is said as one that may have been sent, and
