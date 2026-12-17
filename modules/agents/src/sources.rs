@@ -2100,9 +2100,12 @@ pub(crate) mod tests {
     // The loop's weighing and its making, run as it runs them. A
     // record new to a watch is told at once whatever its pace
     // (daemon-serve's change.rs), so only how sessions held do is made
-    // light, and not where that brings a row.
+    // light, and where that brings a row the rows are made with it;
+    // the rest waits for the whole making owed, ahead of the telling.
     #[test]
     fn how_sessions_do_is_made_light_until_it_brings_a_row() {
+        use crate::served::Tier;
+
         let paths = paths_in(&std::env::temp_dir().join("agents-made-light"));
         let mut inputs = Inputs::default();
         let (mut still, mut floor) = (Still::default(), Floor::default());
@@ -2115,19 +2118,19 @@ pub(crate) mod tests {
             json!({"key": format!("session:{address}"), "standing": "running",
                 "here": true, "presence": presence})
         };
-        // Whether the making a batch calls for is whole, and the rows
-        // it moved.
-        let mut turn = |sessions: Vec<Value>, after: u64| {
+        // How much the making a batch calls for makes, a watch next
+        // told so long on, and the rows and drawers it moved.
+        let mut turn = |sessions: Vec<Value>, (after, told_in): (u64, u64)| {
             let at = (start + Duration::from_millis(after), ms);
             let said = vec![Heard::Sessions(json!({"changed": sessions}))];
-            floor.paced(Some(Duration::from_secs(10)));
+            floor.paced(Some(Duration::from_millis(told_in)));
             inputs.weighed(said, (&mut still, &mut floor), &paths, at)?;
             let moved = served.take(inputs.made_by(&mut floor, &served));
             let keys = moved.changed.iter().filter_map(|one| one["key"].as_str());
             let rows = keys
-                .filter(|key| key.starts_with("row:"))
+                .filter(|key| key.starts_with("row:") || key.starts_with("drawer:"))
                 .map(str::to_owned);
-            Some((floor.whole(), rows.collect::<Vec<_>>()))
+            Some((floor.tier(), rows.collect::<Vec<_>>()))
         };
         let works = |step: &str| json!({"orchestratedBy": "O", "busy": true, "step": step});
         let listens = |step: &str| json!({"orchestratedBy": "O", "step": step});
@@ -2137,25 +2140,31 @@ pub(crate) mod tests {
                 session("P", works("reading")),
                 session("R", works("reading")),
             ],
-            0,
+            (0, 10_000),
         );
-        let stepped = turn(vec![session("P", works("writing"))], 2000);
+        let stepped = turn(vec![session("P", works("writing"))], (2000, 8000));
         let folded = turn(
             vec![
                 session("P", listens("writing")),
                 session("R", listens("reading")),
             ],
-            4000,
+            (4000, 6000),
         );
-        let begun = turn(vec![session("Q", json!({"busy": true}))], 6000);
-        let after = turn(vec![session("P", listens("waiting"))], 8000);
+        let begun = turn(vec![session("Q", json!({"busy": true}))], (6000, 4000));
+        let after = turn(vec![session("P", listens("waiting"))], (8000, 2000));
         // Its machine lost, which says which sessions are offered again.
         let mut lost = session("P", listens("waiting"));
         lost["state"] = json!("unreachable");
-        let away = turn(vec![lost], 10_000);
-        let moved = |made: &Option<(bool, Vec<String>)>, row: &str| {
-            let (whole, rows) = made.clone().unwrap_or_default();
-            (whole, rows.iter().any(|one| one == row))
+        let away = turn(vec![lost], (9300, 700));
+        // The watch's telling half a second off, with nothing heard.
+        let owed = turn(Vec::new(), (9500, 500));
+        let moved = |made: &Option<(Tier, Vec<String>)>, row: &str| {
+            let (tier, rows) = made.clone().unwrap_or_default();
+            (tier, rows.iter().any(|one| one == row))
+        };
+        let drawn = |made: &Option<(Tier, Vec<String>)>| {
+            let (_, rows) = made.clone().unwrap_or_default();
+            rows.iter().any(|one| one.starts_with("drawer:"))
         };
         assert_eq!(
             (
@@ -2164,20 +2173,28 @@ pub(crate) mod tests {
                 moved(&folded, "row:agents:fold:O"),
                 moved(&begun, "row:agents:Q"),
                 after,
-                moved(&away, "row:agents:P")
+                moved(&away, "row:agents:P"),
+                moved(&owed, "drawer:agents:Q")
             ),
             (
-                (true, true),
-                Some((false, Vec::new())),
-                (true, true),
-                (true, true),
-                Some((false, Vec::new())),
-                (true, true)
+                (Tier::Whole, true),
+                Some((Tier::Light, Vec::new())),
+                (Tier::Rows, true),
+                (Tier::Rows, true),
+                Some((Tier::Light, Vec::new())),
+                (Tier::Rows, true),
+                (Tier::Whole, true)
             ),
             "the first making whole; a step made light, no row moved; two that stop \
-             working fold, a row to come, so every record is made; a session begun is \
-             made whole with its row; a step after is light again; and one out of \
-             reach is made whole"
+             working fold, a row to come, so the rows are made; a session begun is \
+             made with the rows; a step after is light again; one out of reach is \
+             made with the rows; and the whole making owed is made ahead of the \
+             telling, the begun session's drawer with it"
+        );
+        assert_eq!(
+            [&folded, &begun, &away].map(drawn),
+            [false; 3],
+            "a making of the rows draws no drawer"
         );
     }
 

@@ -197,7 +197,7 @@ impl Gone {
 
 /// `why` as an ask says it and the journal quotes it: on one line
 /// (`quoted`), and `NO_REASON` where that leaves nothing.
-pub(super) fn said_why(why: &str) -> String {
+pub(crate) fn said_why(why: &str) -> String {
     let said = quoted(why);
     if said.is_empty() {
         return NO_REASON.to_owned();

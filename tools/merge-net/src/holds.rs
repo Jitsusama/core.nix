@@ -92,7 +92,7 @@ const NETS_WORK: [&str; 41] = [
 const NETS_PHRASES: [&str; 5] = ["on main", "to main", "goes down", "go down", "going down"];
 
 /// Short words naming the net's work, matched whole, since their starts
-/// begin everyday words too, as "gate" begins the Tool Gateway.
+/// begin everyday words too, as "gate" begins a gateway.
 const NETS_WORDS: [&str; 10] = [
     "nix", "vm", "vms", "cpu", "net", "gate", "gates", "ci", "ram", "kvm",
 ];

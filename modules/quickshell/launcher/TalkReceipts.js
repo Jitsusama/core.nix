@@ -10,9 +10,23 @@ const WHY_KEPT = 120;
 const NODE_SAID = { sent: "hadn't yet said it put", unheard: "never said it put",
     failed: "said it hadn't put", answered: "said it put" };
 
+// Each run of space in a session's why, a line end among them: said on one line.
+const GAPS = /\s+/gu;
+
+// The why a session gave for taking nothing of the answer that named `talk`, by that talk's
+// receipt among `receipts`, on one line and whole: "" where it gave none, or one that is
+// no text, which the agents daemon serves as none (its receipts.rs).
+function gaveOf(receipts, talk) {
+    const gave = (receipts ?? []).find(heard => heard?.id === talk)?.why;
+    return typeof gave === "string" ? gave.replace(GAPS, " ").trim() : "";
+}
+
 // A session's answers (`list`) once it has said what came of them (`receipts`, the agents
 // daemon's `{ id, stage, why }`, by the talk each answer named): one it took nothing of is
-// not delivered, `why`, whatever the node said of putting it, since the node says an answer
+// not delivered, with the why its session gave (`gave`, gaveOf's) and, where it gave none,
+// `why`, the launcher's own words: his Talk read the launcher's alone, and what the session
+// said went to the journal, so a press it turned back told him nothing of why (VV0WMB,
+// 2026-12-17). Not delivered whatever the node said of putting it, since the node says an answer
 // is put as its steer is written and its session reads it after, taking nothing of one to
 // an ask it has raised again or lowered by then. Let go already, so its words are never
 // given back to answer what it asks since. One it took reads answered, whatever the node
@@ -31,12 +45,25 @@ function receipted(list, receipts, why) {
     }
     return list.map(one => {
         if (untaken(one)) {
-            return Object.assign({}, one, { stage: "failed", why: String(why ?? ""),
-                letGo: true, untaken: true });
+            const gave = gaveOf(receipts, one.talk);
+            return Object.assign({}, one, { stage: "failed", why: gave || String(why ?? ""),
+                gave, letGo: true, untaken: true });
         }
         return taken(one) ? Object.assign({}, one, { stage: "answered", why: "", taken: true })
             : one;
     });
+}
+
+// The answers of `now` its session took nothing of that `before` didn't say so of: the
+// `want` each was to, the why its session gave (`gave`, "" for none) and whether the node
+// had spoken of it by then (`late`). One the node hasn't spoken of is told to whoever gave
+// it as the node does (TalkAnswers.js's laid); one it had is heard by nobody but this, and
+// its row read answered on (F31DTY's read of 2026-12-17).
+function turnedBack(before, now) {
+    return (now ?? []).map((one, at) => ({ one, was: (before ?? [])[at] }))
+        .filter(each => each.one.untaken === true && each.was?.untaken !== true)
+        .map(each => ({ want: String(each.one.want ?? ""), gave: String(each.one.gave ?? ""),
+            late: (each.was?.stage ?? "sent") !== "sent" }));
 }
 
 // The answers receipted turned, `now` against `before`, of the session at `to`: the talk

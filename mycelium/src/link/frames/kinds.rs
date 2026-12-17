@@ -13,7 +13,7 @@ use crate::link::steers::Replies;
 use crate::link::{before, path_read, ways};
 use crate::record::Returning;
 use crate::run::fed::Feed;
-use crate::share::exchange::Say;
+use crate::share::exchange::{Say, carried_beside::sworn, carried_beside::sworn::SwornBy};
 use crate::wire::relayed_ended::HoldEnded;
 use crate::wire::{Entered, Ran, Reply, Run, Start};
 use serde::{Deserialize, Serialize};
@@ -714,6 +714,18 @@ pub enum Frame {
         /// The carries, at most [`kept::MOST_TOLD`].
         ///
         /// [`kept::MOST_TOLD`]: crate::carry::kept::MOST_TOLD
+        carries: Vec<Value>,
+    },
+    /// The key the other end's machine, a worker this end's made,
+    /// swears its carries by (`asks/sworn.rs`): in no log.
+    SwearBy {
+        /// The key.
+        key: SwornBy,
+    },
+    /// The lines of carries a worker swore to (`asks/sworn.rs`).
+    Sworn {
+        /// The lines.
+        #[serde(deserialize_with = "sworn::heard")]
         carries: Vec<Value>,
     },
 }

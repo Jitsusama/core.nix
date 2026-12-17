@@ -31,20 +31,20 @@ async fn a_start_a_machine_was_started_again_for_waits_for_it_to_be_fed() {
         dialled.is_ok_and(|dialled| dialled.is_some()),
         "once its provider started it, the node's loop is told to dial it"
     );
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let refused = tokio::time::timeout(PATIENCE, &mut placed)
         .await
         .expect("it waits no longer than a machine has to be fed")
         .expect_err("a machine never fed takes no start");
     assert!(
         refused.contains("osprey was started again, but doesn't take the work now")
-            && refused.contains("would lack delta")
+            && refused.contains("would lack atoll")
             && refused.contains("osprey was given 1s to be handed what it lacks"),
         "the refusal says what the machine lacks still, and how long it was given: {refused}"
     );
     assert!(
         told(
-            "osprey linked, its own record saying a session there would lack delta, so the \
+            "osprey linked, its own record saying a session there would lack atoll, so the \
              start it linked for waits 1s at most for it to be handed that"
         ) && told(&format!(
             "osprey {UNFED} within 1s, so the start it linked for is judged on what it \
@@ -68,7 +68,7 @@ async fn a_start_a_machine_was_started_again_for_goes_on_once_it_is_fed() {
         dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
     };
     assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-    osprey_links_lacking(&skiff, &["delta", "github"]);
+    osprey_links_lacking(&skiff, &["atoll", "github"]);
     let waited = turn(&mut placed).await;
     assert!(
         waited.is_none() && told(WAITS_FOR_BOTH),
@@ -93,7 +93,7 @@ async fn a_start_a_machine_was_started_again_for_goes_on_once_it_is_fed() {
         "it was placed on osprey and asked there: {said}"
     );
     assert!(
-        told("osprey's own record no longer says a session there would lack delta and github, ")
+        told("osprey's own record no longer says a session there would lack atoll and github, ")
             && told("s on, so the start it linked for goes on")
             && !told(UNFED),
         "the log is told what the machine says no longer: {:?}",
@@ -109,14 +109,14 @@ async fn a_start_tolerating_what_a_machine_lacks_waits_for_no_feeding() {
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     let at = jiff::Timestamp::now().as_millisecond();
     let mut start = start_of_osprey(true);
-    start.work.tolerates.push("lacks-delta".to_owned());
+    start.work.tolerates.push("lacks-atoll".to_owned());
     let mut placed = std::pin::pin!(skiff.placed((start, at), None, Screen::Ground, false));
     let dialled = tokio::select! {
         reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
         dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
     };
     assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let asked = tokio::time::timeout(PATIENCE, &mut placed)
         .await
         .expect("a start that tolerates the lack is asked, with no wait to be fed");
@@ -150,7 +150,7 @@ async fn a_start_something_else_refuses_too_waits_for_no_feeding() {
     };
     assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
     osprey_reads(&skiff, |osprey| {
-        links_lacking(osprey, &["delta"]);
+        links_lacking(osprey, &["atoll"]);
         osprey.declared.as_mut().expect("declared").taints = vec![crate::declared::Taint {
             key: "bare".to_owned(),
             effect: crate::declared::Effect::Never,
@@ -162,7 +162,7 @@ async fn a_start_something_else_refuses_too_waits_for_no_feeding() {
         .expect("no feed mends a taint it declares, so it is refused with no wait")
         .expect_err("a machine that refuses for its own reason takes no start");
     assert!(
-        refused.contains("would lack delta")
+        refused.contains("would lack atoll")
             && refused.contains("it carries no tools")
             && !refused.contains("was given"),
         "the refusal says both, and nothing of a time it was never given: {refused}"

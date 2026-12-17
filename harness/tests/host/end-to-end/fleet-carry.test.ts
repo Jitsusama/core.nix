@@ -9,6 +9,9 @@
  * E22 is the move that fails: the host refuses the log, the move is
  * taken back as the window's join takes it back, and plain pi, opened
  * on the same log as the join opens it, says the summary the same way.
+ * The take-up /host started ends itself there, saying why, since no
+ * note will come again: until 17 December 2026 it waited out its hour,
+ * and one stood on a run machine long after its run had passed.
  *
  * Runs on the host's pi, as support/host-pi.ts finds it, skipped saying
  * why without one.
@@ -35,6 +38,7 @@ import {
 import { itOnlyOn, SCRIPT_REFUSES_A_SOCKET } from "./support/only-on.mts";
 import { CARRIED_FLEET, SCRIPTED } from "./support/scripted-model.ts";
 import { type Seal, seal } from "./support/seal.ts";
+import { endTakeUps, takeUpSaid, takeUpsIn } from "./support/take-ups.ts";
 import { startTerminalPi, type TerminalPi } from "./support/terminal-pi.ts";
 
 const PROVIDER = resolve(import.meta.dirname, "support/scripted-provider.ts");
@@ -66,10 +70,14 @@ beforeEach(async () => {
 	reopened = undefined;
 });
 afterEach(async () => {
-	await reopened?.stop();
-	await plain?.stop();
-	await host?.kill();
-	await sealed.dispose();
+	try {
+		await reopened?.stop();
+		await plain?.stop();
+		await host?.kill();
+	} finally {
+		await endTakeUps(sealed);
+		await sealed.dispose();
+	}
 });
 
 /** What the host and the plain pis wrote, for a failure. */
@@ -214,6 +222,16 @@ onLinux(
 				((await host.list()) ?? []).some((one) => one.sessionId === session),
 				"the host refused the log",
 			).toBe(false);
+			await untilAnswered(
+				"the take-up /host started ends itself, its move taken back",
+				async () => takeUpsIn(sealed).length === 0,
+				MOVE_MS,
+			).catch((failed: unknown) => {
+				throw new Error(`${String(failed)}\n${takeUpSaid(sealed, session)}`);
+			});
+			expect(takeUpSaid(sealed, session), "its log says why").toContain(
+				"left nothing to adopt, its note gone and no host holding it: taken back in its own window",
+			);
 
 			reopened = await startTerminalPi({
 				seal: sealed,

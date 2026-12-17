@@ -579,7 +579,7 @@ pub fn harness(history: &History, config: &Config, runs: &mut crate::runs::Kept)
     match crate::quests::read(&config.quests) {
         Ok(quests) => {
             if let Err(error) = history.within(|| crate::quests::store(history, &quests)) {
-                eprintln!("keeping quests: {error}");
+                eprintln!("keeping hyphae: {error}");
             }
         }
         Err(error) => eprintln!("{error}"),

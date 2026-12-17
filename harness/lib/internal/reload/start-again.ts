@@ -4,10 +4,13 @@
  * The seat's own follower starts it again by itself once it is idle,
  * each seat waiting its place in a spread (the reload extension's
  * room.ts). An ordered carry can't wait that out: its node waits on
- * the carry, and a seat that goes on the harness it runs leaves with
- * whatever the laid one's leaving side does differently undone. So the
- * carry asks the follower to start the seat again at once, and carries
- * from the start that follows.
+ * the carry, and a seat that goes on a harness its node left long ago
+ * leaves with whatever the laid one's leaving side does differently
+ * undone. So the carry asks the follower to start the seat again at
+ * once, and carries from the start that follows; a seat its follower
+ * saw fall behind no longer ago than the bar an install's session
+ * carries inside stays, and the carry goes on the code it runs
+ * (lacked.ts).
  *
  * The two live in extensions that may not import each other, so the
  * follower leaves what answers the ask here, in a session cell, and
@@ -34,7 +37,8 @@ export type StartAgainAnswer =
 	/**
 	 * It stays as it is: for `why`, a clause of its own, or, with none,
 	 * because it runs the harness laid and has nothing to start again
-	 * for. `by` says a reload was what it couldn't do.
+	 * for, or is a seat inside the bar a carry goes inside. `by` says
+	 * a reload was what it couldn't do.
 	 */
 	| {
 			readonly leaving: false;
@@ -46,7 +50,9 @@ export type StartAgainAnswer =
 export interface StartAgain {
 	/**
 	 * Start the seat again on the laid harness now, whatever its place
-	 * in the spread. `before` runs once every check has passed and just
+	 * in the spread, where it is past the bar a carry goes inside or
+	 * can't be placed against it; inside it the seat stays, with no
+	 * why. `before` runs once every check has passed and just
 	 * before the seat is asked to quit, with no wait between, so what it
 	 * leaves is there for the start to find; where it throws the seat
 	 * stays, and its words are in the answer's why. Asked of a seat
@@ -55,8 +61,9 @@ export interface StartAgain {
 	 * too far behind its install to go as it is, or why it couldn't read
 	 * how far behind it is: a follower that reloads a session onto what
 	 * its install has now does so only when told either, since inside
-	 * that bar the carry goes on the code it runs; a room's seat starts
-	 * again whatever it is told.
+	 * that bar the carry goes on the code it runs; a room's seat is
+	 * placed against the bar by its own follower, whatever it is told,
+	 * since its carry can read no installer's record of a store folder.
 	 */
 	now(before?: () => void, behind?: string): Promise<StartAgainAnswer>;
 	/**

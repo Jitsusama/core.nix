@@ -1940,7 +1940,7 @@ fn only_a_word_shaped_like_a_repository_names_one_cadence_cant_read() {
         "Landed agentic-harness-pi #1958.",
         "Landed agentic-harness #1958.",
         "Landed Jitsusama/core.nix#6000.",
-        "Landed shop/world#2507636.",
+        "Landed quay/wharf#2507636.",
     ] {
         assert!(
             !names_unreadable(note, &repos),

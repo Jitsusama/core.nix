@@ -26,6 +26,7 @@ import {
 	fixture,
 	fromElsewhere,
 	onQuest,
+	ownPresence,
 	sentOut,
 	session,
 	startSession,
@@ -401,5 +402,60 @@ describe("a session ending itself over the mesh", () => {
 		await expect
 			.poll(() => fallow().at(-1))
 			.toMatchObject({ kind: "carried-on", why: "its close failed" });
+	});
+});
+
+describe("the to-dos a session's last presence says it still holds", () => {
+	it("lack the row the person's yes settled, which it held while it waited on them", async () => {
+		onQuest();
+		const { end, fire, quits } = await ending(await node([asker], []));
+		const folder = fixture.paths.waiting ?? "";
+		await end({ undelivered: "The ferry timetable page is not live." });
+		const waited = ownPresence()?.toDosHeld;
+
+		// Their press, taken where it is given: the session says nothing.
+		const [row] = waitingOf(folder, QUEST);
+		answerToDo(
+			{
+				folder,
+				quest: () => QUEST,
+				window: () => undefined,
+				owner: () => ({ session, address: "7M6JKG" }),
+			},
+			{
+				want: `to-do:${QUEST}:${ROW}`,
+				given: { value: "done" },
+				raised: row?.said,
+				from: "joel",
+			},
+		);
+		await end({ undone: ["The east route is unchecked."] });
+		await fire("agent_end");
+		await expect.poll(() => quits.length).toBe(1);
+		await fire("session_shutdown", { reason: "quit" });
+
+		expect(waited, "held while it waited").toEqual([`${QUEST}:${ROW}`]);
+		expect(ownPresence()?.ended, "it ended for good").toBeTypeOf("string");
+		expect(ownPresence()?.toDosHeld).toEqual([]);
+	});
+
+	it("name a to-do that still stands as it quits", async () => {
+		onQuest();
+		const { wait, fire } = await ending();
+		const kept = await wait({
+			id: "eero-login",
+			title: "Log in to eero",
+			why: "Only they have the account",
+			minutes: 2,
+			steps: ["Open the app", "Sign in"],
+			doneWhen: { by: "person" },
+		});
+		expect(kept).not.toMatch(/^Nothing was kept/u);
+
+		await fire("session_shutdown", { reason: "quit" });
+
+		expect(ownPresence()?.ended, "it ended for good").toBeTypeOf("string");
+		expect(ownPresence()?.toDosHeld).toEqual([`${QUEST}:eero-login`]);
+		expect(ownPresence()).not.toHaveProperty("toDos");
 	});
 });
