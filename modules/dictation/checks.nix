@@ -368,24 +368,33 @@
   # ten minutes are a call with everyone there from its start, so who was
   # in the Meet names nobody and only known.rs can. Of the speech given a
   # name at least `right` is that person's, at least `named` of the
-  # speech is given one, and no voice is given a name not its own, with
-  # everyone's voice kept or with any one person's not, as someone on a
-  # call for the first time. Each floor sits half a point under what was
-  # measured on 2026-12-16, 94.1% and 72.7%, with no voice named wrongly
-  # either way: what is named and not right is another's words in a
-  # voice that is mostly the one named. A voice was 0.04 to 0.26 from its
-  # own person's kept voice and 0.50 or more from anyone else's. What goes
-  # unnamed: IS1009b and IS1009c, where one talker holds all but a
-  # twentieth of the far end, so no voices are told apart to name; and
-  # TS3003d's second voice, whose person said too little alone, eight
-  # pieces, to be kept.
+  # speech is given one, and no voice is given a name not its own: with
+  # every kept voice to choose from, with only those of the call's own
+  # people, and with any one of those not kept, as someone on a call for
+  # the first time. Each floor sits half a point under what was measured
+  # on 2026-12-17, 96.2% and 48.0%, with no voice named wrongly in any of
+  # the three: what is named and not right is another's words in a voice
+  # that is mostly the one named. Nine voices were named, the smallest
+  # heard in 28 pieces, each 0.04 to 0.26 from its own person's kept
+  # voice and 0.50 or more from anyone else's. What goes unnamed: three
+  # of the twelve people aren't kept, ES2004 C and TS3003 B for a second
+  # group of pieces holding a tenth or more of what they said alone and
+  # TS3003 C for being heard in eight pieces, and ES2004 C says most of
+  # that series' far ends; and IS1009b and IS1009c, where one talker
+  # holds all but a twentieth of the far end, so no voices are told
+  # apart to name. The people sit in one room at headsets, days apart at
+  # most, which is kinder than calls weeks apart over other microphones.
+  # The service doesn't name from kept voices yet; this holds the rule
+  # it will name by. It runs on the CPU, a little over two minutes on
+  # eight cores, and a store without the recordings fetches them first
+  # (ami.nix).
   call-transcripts-names-kept-voices-as-well-as-it-did =
     let
       dictation = pkgs.callPackage ./package.nix { };
       voices = pkgs.callPackage ./titanet.nix { };
       series = pkgs.callPackage ./series.nix { };
-      right = "93.6";
-      named = "72.2";
+      right = "95.7";
+      named = "47.5";
     in
     pkgs.runCommand "call-transcripts-names-kept-voices-as-well-as-it-did" { } ''
       ${dictation}/bin/call-transcripts known ${voices} ${series} \

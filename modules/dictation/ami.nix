@@ -160,7 +160,12 @@ rec {
   # the rest, so no two are asked for at once however many checks are
   # built together, and the first meetings, all that meetings.nix lays
   # out, wait on none of the rest. What a recording waits for is no part
-  # of what it is, so one fetched before stays as it was.
+  # of what it is, so one fetched before stays as it was. A store with
+  # none of them fetches all forty-eight whole, 3.0 GB, though only the
+  # first meetings are heard past their first ten minutes. Each waits a
+  # quarter of an hour at most while the mirror refuses and the whole has
+  # no such bound, so a build may sit at its fetches for hours; what
+  # came stays in the store for the next try.
   recordings =
     let
       names = lib.attrNames headsets;
