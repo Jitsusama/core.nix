@@ -2818,7 +2818,7 @@ mod tests {
         );
         assert_eq!(
             draw(&[], None, 30),
-            "No cell works on a quest, so\nnone has a forage.\n"
+            "No cell works on a hypha, so\nnone has a forage.\n"
         );
     }
 

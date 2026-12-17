@@ -7126,7 +7126,7 @@ mod tests {
     const STOPS: &str = "the carry stops rather than be said whole without them, and what \
                          else was carried waits in the handover; a person's carry taken \
                          again goes on without a session that has ended on skiff, and stops \
-                         so again while the quest's own done file starts nothing";
+                         so again while the hypha's own done file starts nothing";
 
     /// How many done files a carry of HARBOR from skiff to tern gathers
     /// in `realm`, having told the sessions at `addresses`, or why it
@@ -7543,7 +7543,7 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains(&format!(
-                "tern hasn't said it holds the done file of the quest's own work, NAPS02 \
+                "tern hasn't said it holds the done file of the hypha's own work, NAPS02 \
                  as it stands on skiff, so its arrival on tern may have nothing whole to begin \
                  from; {back}"
             )),
@@ -7555,7 +7555,7 @@ mod tests {
         let (done, lines) = carried(&mut untold, "tern");
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         let unheld = format!(
-            "whether tern holds the done file of NAPS02, the quest's own work can't be \
+            "whether tern holds the done file of NAPS02, the hypha's own work can't be \
              told (its ledger can't be read: denied), so its arrival on tern may have \
              nothing whole to begin from; {back}"
         );

@@ -31767,7 +31767,7 @@ esac
         assert_eq!(
             carries(&mut client, 2, "QEST-20261115-HARBOR", "osprey").await["error"]["message"],
             json!(
-                "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't carry a quest: \
+                "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't carry a hypha: \
                  only the person's own login does"
             ),
             "an agent carries nothing in the person's one act"
@@ -31856,7 +31856,7 @@ esac
         assert_eq!(
             typed("QEST-20261115-FARAWY").await,
             Err(
-                "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't carry a quest: \
+                "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't carry a hypha: \
                  only the person's own login does"
                     .to_owned()
             ),
@@ -31890,7 +31890,7 @@ esac
         assert_eq!(
             frees(&socket, "QEST-20261115-HARBOR").await,
             Err(
-                "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't free a quest: \
+                "this asks from mycelium-pi-f3d9.scope, an agent's, so it can't free a hypha: \
                  only the person's own login does"
                     .to_owned()
             ),
@@ -33292,7 +33292,7 @@ esac
         let refused = ends_e0d4_saying(&socket, P7005, Some(hold::end::Tree::Pushed)).await;
         assert!(
             refused.as_ref().is_err_and(|why| why.contains(
-                "says FORGER orchestrates QEST-20261120-KESTRL, but the quests' record says OSPHT4"
+                "says FORGER orchestrates QEST-20261120-KESTRL, but the harness's list of hyphae says OSPHT4"
             )),
             "FORGER claimed KESTRL's quest, which the quests' record gives OSPHT4: {refused:?}"
         );
@@ -33673,7 +33673,7 @@ esac
             refused
                 .as_ref()
                 .is_err_and(|why| why.contains("all go by KESTRL, so which is its own")),
-            "two open quests go by KESTRL: {refused:?}"
+            "two open hyphae go by KESTRL: {refused:?}"
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
     }
@@ -33698,7 +33698,7 @@ esac
         let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Clean)).await;
         assert!(
             refused.as_ref().is_err_and(|why| why.contains(
-                "no open quest goes by KESTRL, and the ended QEST-20261120-KESTRL and \
+                "no open hypha goes by KESTRL, and the ended QEST-20261120-KESTRL and \
                  QEST-20261125-KESTRL all do, so which was its own"
             )),
             "two ended quests go by KESTRL: {refused:?}"
@@ -33741,14 +33741,14 @@ esac
         .await;
         assert!(
             read.is_ok(),
-            "the node reads the emptied record of ended quests"
+            "the node reads the emptied record of ended hyphae"
         );
 
         let refused = ends_e0d4_saying(&socket, P7002, Some(hold::end::Tree::Clean)).await;
         assert!(
             refused
                 .as_ref()
-                .is_err_and(|why| why.contains("no quest's record, open or ended, goes by KESTRL")),
+                .is_err_and(|why| why.contains("no hypha's record, open or ended, goes by KESTRL")),
             "nothing goes by KESTRL: {refused:?}"
         );
         assert!(held.join("e0d4.json").exists(), "HARBOR is still held");

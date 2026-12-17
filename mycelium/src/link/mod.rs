@@ -36216,7 +36216,7 @@ mod tests {
             "skiff's node has yet to say what it is, so tern, which declares itself a \
              worker, is served nothing though its hello says it made skiff: {shared:?}"
         );
-        let waits = said_holding("so its end shares no quest with tern").await;
+        let waits = said_holding("so its end shares no hypha with tern").await;
         assert!(
             waits.contains("this machine's node has yet to say what it declares")
                 && waits.contains("is judged again as that node answers"),
@@ -37878,7 +37878,7 @@ mod tests {
         );
         let said = said_holding("by a way in that makes it a worker").await;
         assert!(
-            said.contains("this end, a worker's, shares with it the quests given to it, whatever"),
+            said.contains("this end, a worker's, shares with it the hyphae given to it, whatever"),
             "the log says which way in began it, and what this end is: {said}"
         );
         let no_worker = vec![tern_declaring(Some(declares(false)))];
@@ -41357,8 +41357,8 @@ mod tests {
             (
                 4,
                 Err(format!(
-                    "skiff runs nothing for tern: it names no quest: {NO_MADE}tern asked \
-                     skiff a run under no quest"
+                    "skiff runs nothing for tern: it names no hypha: {NO_MADE}tern asked \
+                     skiff a run under no hypha"
                 )),
             ),
             (5, refused("carries nothing for")),
@@ -42099,7 +42099,7 @@ mod tests {
                      nothing else of one";
         let prefers = "it prefers or tolerates something of a machine: ask it again preferring \
                        and tolerating nothing";
-        let unnamed = format!("it names no quest: {NO_MADE}tern asked skiff a run under no quest");
+        let unnamed = format!("it names no hypha: {NO_MADE}tern asked skiff a run under no hypha");
         let no_id = format!(
             "the hypha it names is no hypha's id: {NO_MADE}tern asked skiff a run under what \
              is no hypha's id"
@@ -42184,7 +42184,7 @@ mod tests {
         );
         let unshared = (
             "this link shares no hyphae, so skiff keeps no word of what tern was given",
-            "skiff shares no quests over its link with tern",
+            "skiff shares no hyphae over its link with tern",
         );
         for (word, reached, (why, told)) in [
             (Word::Given, Reached::Unproven, unproven),
@@ -43045,7 +43045,7 @@ mod tests {
         assert_eq!(
             answers,
             the_start_alone(&handed_on),
-            "all but a proven sibling's start is refused, its run for naming no quest"
+            "all but a proven sibling's start is refused, its run for naming no hypha"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");
 
@@ -43094,7 +43094,7 @@ mod tests {
         assert_eq!(
             answers,
             the_start_alone(&handed_on),
-            "all but the start of a sibling dialled so is refused, its run for no quest"
+            "all but the start of a sibling dialled so is refused, its run for no hypha"
         );
         assert!(relayed.is_some(), "and skiff's node is asked its start");
 
@@ -49209,7 +49209,7 @@ mod tests {
         let (answers, handed, marked) =
             arrivals_asked_own(made(), true, &before, keyed, (asked(), taken)).await;
         let [Err(why)] = answers.as_slice() else {
-            panic!("a carry ordered before its quest was taken back lets no arrival: {answers:?}");
+            panic!("a carry ordered before its hypha was taken back lets no arrival: {answers:?}");
         };
         let spent = "skiff starts no arrival for tern: a carry of QEST-20261124-SKIFF1 from \
                      tern that the end that made skiff told of is passed over: it was ordered \
@@ -49219,7 +49219,7 @@ mod tests {
                       QEST-20261124-SKIFF1 from tern to it";
         assert!(
             why.starts_with(spent)
-                && why.contains(", no later than skiff took that quest back from tern at ")
+                && why.contains(", no later than skiff took that hypha back from tern at ")
                 && why.ends_with(untold),
             "it is refused as outranked by the taking back, with both times: {why}"
         );
@@ -50215,7 +50215,7 @@ mod tests {
              QEST-20261124-SKIFF1 back from tern at ",
             crate::wire::NOTHING_STARTED
         );
-        let closes = " (mycelium unshare --from), and no person has given tern that quest on \
+        let closes = " (mycelium unshare --from), and no person has given tern that hypha on \
                       skiff since (mycelium share QEST-20261124-SKIFF1 --to tern)";
         // With the handover marked before or not, just now or a
         // while ago: the maker's word that tern was given the quest
@@ -50239,7 +50239,7 @@ mod tests {
                 arrivals_asked_own(made(), true, &[], keyed, (asked(), took(how))).await;
             let after = jiff::Timestamp::now();
             let [Err(why)] = answers.as_slice() else {
-                panic!("a quest taken back by hand starts no seat's own: {how:?} {answers:?}");
+                panic!("a hypha taken back by hand starts no seat's own: {how:?} {answers:?}");
             };
             // The time it tells is the one skiff kept.
             let ago = jiff::SignedDuration::from_secs(match how {
@@ -50285,7 +50285,7 @@ mod tests {
     // a carry's, and an empty one kept before read as any.
     #[tokio::test]
     async fn what_was_kept_of_an_older_taking_back_starts_no_sessions_own_arrival() {
-        let since = "no person has given tern that quest on skiff since";
+        let since = "no person has given tern that hypha on skiff since";
         for how in [Took::Outlived, Took::GivenUntimed] {
             let took = SessionOwn {
                 took: how,
@@ -50334,7 +50334,7 @@ mod tests {
             assert!(marked, "and its handover is marked: {how:?}");
         }
         let (answers, handed, marked) = arrives(Took::GivenBackCarried).await;
-        let since = "no person has given tern that quest on skiff since";
+        let since = "no person has given tern that hypha on skiff since";
         assert!(
             matches!(answers.as_slice(), [Err(why)] if why.contains(since)),
             "taken back again, a carry's gift lifts none: {answers:?}"

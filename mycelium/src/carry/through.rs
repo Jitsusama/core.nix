@@ -8777,7 +8777,7 @@ mod tests {
         assert!(
             said.len() == 1
                 && !said[0].contains("takes it back if")
-                && said[0].contains("; it stays so until the quest ends or"),
+                && said[0].contains("; it stays so until the hypha ends or"),
             "of one a person made, only that it stays: {said:?}"
         );
     }

@@ -906,22 +906,22 @@ mod tests {
         for (asked, why) in [
             (
                 "kestrel --names",
-                "Kestrel's quest gives it that name, held back as it hands swarm a flag when \
+                "Kestrel's hypha gives it that name, held back as it hands swarm a flag when \
                  typed as it's drawn; ask for it by its address, KESTRL",
             ),
             (
                 "osprey pause",
-                "Osprey's quest gives it that name, held back as it's drawn as one of swarm's \
+                "Osprey's hypha gives it that name, held back as it's drawn as one of swarm's \
                  acts; ask for it by its address, OSPREY",
             ),
             (
                 "skiff;plan",
-                "Skiff's quest gives it that name, held back as it can't be typed as it's \
+                "Skiff's hypha gives it that name, held back as it can't be typed as it's \
                  drawn; ask for it by its address, SKIFFS",
             ),
             (
                 "wren",
-                "the quests of Heron and Wren each give their team that name, held back as \
+                "the hyphae of Heron and Wren each give their team that name, held back as \
                  it's drawn as another team's name too; ask for one by its address, HERONS or \
                  WRENS1",
             ),
