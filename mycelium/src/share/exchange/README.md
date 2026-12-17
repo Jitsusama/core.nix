@@ -41,8 +41,9 @@ in its own `tests`, under `tests/`, and:
   that word outlives a worker gone before this machine hears it.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
-  files: its session's file, each tree's bundle and patch, and the
-  archive of its quest's scratch.
+  files: its session's file, the log that file was rolled from,
+  each tree's bundle and patch, and the archive of its quest's
+  scratch.
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.

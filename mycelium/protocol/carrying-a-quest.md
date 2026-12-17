@@ -148,7 +148,16 @@ in order and says each step:
    with the paths that stayed behind named, and as `timed` how long
    its packing took, as How Long Each Act Took says), and ends.
    Once each has, `pi-carry QEST-... --to <machine>` carries what no
-   session held. A cell is read only with the done file it sits beside,
+   session held.
+   A done file may say as `sessionParent` the log its session's file
+   was rolled from: that key's `file` names it beside the done file,
+   and the key's `bytes` say how large it is. A harness says so where
+   the session's file it lays is a rolled one, which holds only what
+   the session needs to go on: little crosses before the session
+   starts, and the whole log follows. The node reads the key for one
+   thing, to send that log to a worker the carry goes to (A Shared
+   Quest); a done file without the key says its session's file is the
+   whole log. A cell is read only with the done file it sits beside,
    as that session starts there. A carry taken again here takes away
    the cells of sessions an earlier attempt started, so the node there
    should read a cell as soon as it has the done file beside it.
