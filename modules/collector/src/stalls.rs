@@ -167,6 +167,7 @@ pub fn span(place: &str, stall: &Stall, ids: (String, String)) -> Span {
             ("major_faults".into(), json!(counted.major_faults)),
             ("ceiling_hits".into(), json!(counted.ceiling_hits)),
             ("disk_wait_us".into(), json!(counted.disk_wait_us)),
+            ("free_huge_blocks".into(), json!(stall.after.huge_blocks)),
             (
                 "free_mib".into(),
                 json!(stall.after.free_kib.map(|kib| kib / 1024)),
@@ -335,12 +336,14 @@ mod tests {
         let before = Reading {
             at: 0,
             free_kib: Some(900_000),
+            huge_blocks: Some(40),
             held: [(backup.clone(), 88 * mib)].into(),
             waited: [(chrome.clone(), 40)].into(),
         };
         let after = Reading {
             at: 9 * SECOND + SECOND / 2,
             free_kib: Some(660_332),
+            huge_blocks: Some(3),
             held: [(backup, 1400 * mib), (chrome.clone(), 100 * mib)].into(),
             waited: [(chrome, 5941)].into(),
         };
@@ -385,6 +388,7 @@ mod tests {
                 "major_faults": 5,
                 "ceiling_hits": 0,
                 "disk_wait_us": 4100,
+                "free_huge_blocks": 3,
                 "free_mib": 644,
                 "grew_over_ms": 9500,
             })

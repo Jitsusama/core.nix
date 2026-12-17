@@ -35,6 +35,10 @@ const GREW: u64 = 16 << 20;
 /// How many cgroups that grew, and programs that waited, a stall names.
 const NAMED: usize = 3;
 
+/// The order of the smallest block a huge page fits in: 2 MiB of 4 KiB
+/// pages.
+const HUGE: usize = 9;
+
 /// The counts that tell one kind of memory stall from another.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Counts {
@@ -140,6 +144,11 @@ pub struct Reading {
     /// /proc/meminfo's `MemFree`, in KiB, or none when it couldn't be
     /// read.
     pub free_kib: Option<u64>,
+    /// The free blocks of memory a huge page fits in, in every zone:
+    /// /proc/buddyinfo's orders 9 and up, or none when it couldn't be
+    /// read. With memory free and few of these, a task that wants a huge
+    /// page reclaims and compacts for it all the same.
+    pub huge_blocks: Option<u64>,
     /// The bytes each cgroup holds that none below it does, by its path:
     /// a program's own memory, or what programs that ended left their
     /// slice, as the cache of the files they read.
@@ -159,6 +168,10 @@ impl Reading {
             free_kib: fs::read_to_string(root.join("proc/meminfo"))
                 .ok()
                 .map(|meminfo| count(&meminfo, "MemFree:")),
+            // Unread, so are the blocks: none said, rather than none free.
+            huge_blocks: fs::read_to_string(root.join("proc/buddyinfo"))
+                .ok()
+                .map(|zones| huge_blocks(&zones)),
             ..Reading::default()
         };
         let cgroups = root.join("sys/fs/cgroup");
@@ -247,6 +260,16 @@ fn most(
 pub fn short(cgroup: &str) -> String {
     let parts: Vec<&str> = cgroup.rsplit('/').take(2).collect();
     parts.into_iter().rev().collect::<Vec<_>>().join("/")
+}
+
+/// The free blocks of orders 9 and up that /proc/buddyinfo's `zones`
+/// count: the tenth and eleventh figures after each zone's name.
+fn huge_blocks(zones: &str) -> u64 {
+    zones
+        .lines()
+        .flat_map(|zone| zone.split_whitespace().skip(4 + HUGE))
+        .filter_map(|blocks| blocks.parse::<u64>().ok())
+        .sum()
 }
 
 /// The number a line of `text` gives `name`, or 0 when none does.
@@ -387,7 +410,25 @@ mod tests {
 
     #[test]
     fn a_machine_whose_free_memory_cant_be_read_says_none_rather_than_nought() {
-        assert_eq!(Machine::new().reading().free_kib, None);
+        let reading = Machine::new().reading();
+
+        assert_eq!((reading.free_kib, reading.huge_blocks), (None, None));
+    }
+
+    // The Normal zone at 14:12Z on 17 December: 1,863 MiB free, and one
+    // block a huge page fits in. Each line's last two figures are its
+    // zone's free blocks of orders 9 and 10.
+    #[test]
+    fn a_reading_says_the_free_blocks_a_huge_page_fits_in_over_every_zone() {
+        let machine = Machine::new();
+        machine.says(
+            "proc/buddyinfo",
+            "Node 0, zone      DMA     3     3     3     1     2     2    2    2    3  0  0 \n\
+             Node 0, zone    DMA32     4     3     5     8     3     6    4    5    6  2  5 \n\
+             Node 0, zone   Normal 39965 22044 26590 33410 24042 23226 9703 4380 1292  1  0 \n",
+        );
+
+        assert_eq!(machine.reading().huge_blocks, Some(8));
     }
 
     // A slice's figure holds its children's, so what it holds itself is
