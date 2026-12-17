@@ -142,7 +142,7 @@ It is off until one of these turns it on:
 - **A cache it keeps warm itself** holds a plain pi from the clock,
   since its warming ends with its process and no host warms its
   carry on: it parks once its warms are done and the entry has
-  lapsed, about four and a half hours idle, and its awake note says
+  lapsed, about twelve hours idle, and its awake note says
   `it keeps its prompt cache warm`. A session the switch names parks
   at its two minutes all the same, one its node asked to ease parks
   at the usual wait, and a host's conversation is not held.
