@@ -1488,7 +1488,15 @@ other terms each name a value the change now holds. What a sense is
 told changed is cut to the fields it is shown, so a change of names it
 isn't shown is no word to it. A sense newly taken is told at once how
 each change beneath it stands, where its terms take what the change
-holds, with nothing marked as changed. A sense of one change is ended
+holds, with nothing marked as changed. Of a change nothing here sensed
+at some time since a receptor last said it, a sense is told nothing
+as it is taken: what the node holds of it was read for an earlier
+asker, no receptor reads what nothing senses, and the change may have
+moved since. Such a sense is told how that change stands, the same
+way, once a receptor next says it, moved or not, by a saying that may
+wake its cell as a move does; a sense told of the change before is
+told then only what moved. Every change that rested is such a one as
+a node starts. A sense of one change is ended
 once that change is; a sense above it goes on. A sense its source can
 never answer is refused as it is gathered, saying why.
 
@@ -1499,8 +1507,9 @@ record goes with its sense. A change that ended is kept as it ended,
 so said again it is no change, and a line of it that says no state
 opens nothing again: only a state that goes on does. What a change
 holds outlasts its senses, which come and go with each gathering, so
-one said again is told how the change stands and its receptor's next
-line is no change. It goes once no receptor has said it for a day, as
+its receptor's next line is no change, and a sense said again is told
+by that line how the change stands. It goes once no receptor has said
+it for a day, as
 where its receptor stopped reading it without saying it ended, judged
 at each gathering and each saying; and a node that holds as many
 changes as it may lets go those no sense is of before it refuses one.

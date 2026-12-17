@@ -1,5 +1,5 @@
 # The constants named like a clock (_MS, _AN_HOUR, _A_DAY) that have no
-# row in data/clocks.json yet, as they stood on 16 December 2026: the file,
+# row under data/clocks/ yet, as they stood on 16 December 2026: the file,
 # a space, the name, as LC_ALL=C sort orders them. One file's name is
 # not this folder's to say (tests/repository's stands-alone-holds), so
 # its three lines say its folder, ending "/", which stands for the one
@@ -91,7 +91,6 @@ extensions/mesh-workflow/tools/above.ts HUB_LEAST_WAIT_MS
 extensions/mesh-workflow/tools/above.ts HUB_RETRY_MS
 extensions/mesh-workflow/tools/above.ts HUB_TRUST_MS
 extensions/mesh-workflow/tools/asks-true.ts RESTATES_AFTER_MS
-extensions/mesh-workflow/tools/behind.ts NODE_WITHIN_MS
 extensions/mesh-workflow/tools/groups.ts STEP_SAID_AFTER_MS
 extensions/mesh-workflow/tools/person.ts NEEDS_TIMEOUT_MS
 extensions/mesh-workflow/tools/person.ts SAID_WITHIN_MS

@@ -19,6 +19,7 @@ import {
 import type { NodeStarted } from "../../../lib/mesh/node.ts";
 import {
 	callsName,
+	type DeclaredFence,
 	freshName,
 	type Lane,
 	type RunProgram,
@@ -38,6 +39,8 @@ export interface SproutParams {
 	readonly machine?: string;
 	/** The name an earlier answer said to ask again under. */
 	readonly name?: string;
+	/** The fence the session it starts must run its commands in. */
+	readonly fence?: "strict";
 }
 
 /** Where the session asking sits, as far as a sprout must know. */
@@ -83,7 +86,7 @@ export async function seatOf(
 	const name = (again = "") =>
 		callsName(session.sessionManager.getSessionId(), `${call}${again}`);
 	if (sandboxName() === STRICT) return { worker, name, strict: true };
-	const behind = await personBehind(session, {
+	const { behind } = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
 	return { worker, name, ...(handsOn(behind) ? { behind: true } : {}) };
@@ -148,6 +151,12 @@ const SPROUT_SAYS = {
 					"Only when asking again: the name an earlier answer said to ask again under, with the same words, folder and machine, which joins the start if it began and begins no second. Left out on a first ask",
 			}),
 		),
+		fence: Type.Optional(
+			Type.Literal("strict", {
+				description:
+					"Say strict when the session it starts will read what a stranger wrote, or build or run it: its node is asked to declare the strict fence for it, so its commands run in the strict sandbox or it doesn't start. Nothing starts where this machine's mycelium or its node takes no such word. The answer says the fence its node declared; hand a stranger's text only to one it says is strict. Left out, the node chooses, and the answer says what it chose where it says",
+			}),
+		),
 	}),
 };
 
@@ -187,6 +196,7 @@ export async function sproutFrom(
 		once: name,
 		...(seat.worker ? { worker: true } : {}),
 		...(seat.behind && !seat.strict ? { behind: true } : {}),
+		...(params.fence === "strict" ? { fence: "strict" } : {}),
 	};
 	// A node weighs how new a machine's kit is only for work that needs a
 	// cloud machine, so a start it places says the need. A worker's start
@@ -230,8 +240,12 @@ export async function sproutFrom(
 		if (seat.strict) return saying(said, STRICT_UNSAID);
 		return answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
 	};
+	const asked = params.fence === "strict";
 	if ("sprouted" in answered) {
-		return whole(began(answered.sprouted, waited ? name : undefined));
+		const lane = answered.sprouted;
+		const said = began(lane, waited ? name : undefined);
+		const fence = fenceSaid(lane.fence, asked);
+		return whole(fence ? saying(said, fence) : said);
 	}
 	// A worker's ask names no cell to tie to, and its seat has no launcher.
 	const said = started(
@@ -239,11 +253,47 @@ export async function sproutFrom(
 		seat.worker ? undefined : address,
 		seat,
 	);
-	return whole(
+	// A session's start answers no fence, so one asked strict is said
+	// to be one nobody's word holds strict.
+	const fence = fenceSaid(undefined, asked);
+	const landed =
 		fell === undefined
 			? said
-			: saying(said, fell.landed(answered.started.machine)),
-	);
+			: saying(said, fell.landed(answered.started.machine));
+	return whole(fence ? saying(landed, fence) : landed);
+}
+
+/** How an answer names each fence a node declares. */
+const FENCE_NAMED = {
+	strict: "the strict fence",
+	fence: "the agent fence",
+	none: "no fence",
+} as const;
+
+/**
+ * What a start's answer says of the fence its node `declared` for it,
+ * where the call `asked` strict or not: the node's word of what it
+ * asked of the machine that begins the session, which runs it so or
+ * refuses it. A start asked strict that its node declared anything
+ * else for, or said no fence of, is said to be one no stranger's text
+ * goes to, since nothing then says its commands run strict. Nothing
+ * where no fence was asked and none said.
+ */
+function fenceSaid(
+	declared: DeclaredFence | undefined,
+	asked: boolean,
+): string | undefined {
+	if (declared === "strict") {
+		return "Its node declared the strict fence for its start, so its session's commands run in the strict sandbox or it doesn't start: that is its node's word, and the session is told its own sandbox as it starts, so it can say it when asked.";
+	}
+	if (asked) {
+		const why = declared
+			? `its node declared ${FENCE_NAMED[declared]} for its start`
+			: "its node's answer says no fence";
+		return `It was asked strict and ${why}, so nothing says its commands run strict: give it no stranger's text and nothing a stranger wrote to build or run, and end it if that is what it was for.`;
+	}
+	if (declared === undefined) return undefined;
+	return `Its node declared ${FENCE_NAMED[declared]} for its start, not the strict one: give it no stranger's text to read, build or run.`;
 }
 
 /** What the answer to a strict session's start says, where it began or may have. */

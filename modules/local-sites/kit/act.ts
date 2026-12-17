@@ -24,15 +24,34 @@ interface Offered {
   readonly prove: string | null;
 }
 
-/** An act a page asks: its name, and the address of the session it is for. */
+/**
+ * An act a page asks: its name, the address of the session it is for,
+ * and of an answer what it `picks`.
+ */
 interface Asked {
   readonly act: string;
   readonly address: string;
+  readonly picks?: Picked;
 }
 
-/** What became of an act: done, on which machine, or not, and why in the refuser's words. */
+/**
+ * What an answer picks: the want it answers, by the id the session's own
+ * record says it by, the raising of it the page was shown, or null where
+ * it was shown none, and the value of the choice.
+ */
+interface Picked {
+  readonly want: string;
+  readonly raised: number | null;
+  readonly value: string;
+}
+
+/**
+ * What became of an act: done, on which machine, or not, and why in the
+ * refuser's words. An answer `kept` went to no session yet: nothing hears
+ * its session now, and it is given the answer when it asks again.
+ */
 type Outcome =
-  | { readonly acted: true; readonly machine: string | null }
+  | { readonly acted: true; readonly machine: string | null; readonly kept?: true }
   | { readonly acted: false; readonly why: string };
 
 /** How long the server has to answer, twice what it gives the node (../src/act.rs). */
@@ -122,11 +141,21 @@ function outcomeOf(answer: Fields | null): Outcome {
   const acted = answer?.["acted"];
   if (isObject(acted)) {
     const machine = acted["machine"];
-    return { acted: true, machine: typeof machine === "string" ? machine : null };
+    const kept = acted["kept"] === true ? { kept: true as const } : {};
+    return { acted: true, machine: typeof machine === "string" ? machine : null, ...kept };
   }
   const error = answer?.["error"];
   const why = isObject(error) ? error["message"] : undefined;
   return { acted: false, why: typeof why === "string" && why !== "" ? why : UNANSWERED };
+}
+
+/** What an ask says of the choice it `picks`: its raising only where the page was shown one. */
+function pickOf(picks: Picked | undefined): object {
+  if (picks === undefined) {
+    return {};
+  }
+  const { want, raised, value } = picks;
+  return raised === null ? { want, value } : { want, value, raised };
 }
 
 /** Asks `feed` to do `asked`, and tells `then` what became of it. */
@@ -138,10 +167,10 @@ function act(
 ): void {
   const asks = [
     { id: HELLO, ask: "hello" },
-    { id: ACT, ask: "act", act: asked.act, address: asked.address },
+    { id: ACT, ask: "act", act: asked.act, address: asked.address, ...pickOf(asked.picks) },
   ];
   once(feed, { asks, id: ACT }, (answer) => then(outcomeOf(answer)), reaching);
 }
 
-export type { Asked, Offered, Outcome };
+export type { Asked, Offered, Outcome, Picked };
 export { act, offered, UNANSWERED, WAIT };

@@ -53,20 +53,20 @@ const SETTLED: [&str; 2] = ["done", "unchanged"];
 /// The words of a machine's own health that ask for a person's look.
 const AILING: [&str; 2] = ["watch", "bad"];
 
-/// What each machine's row says, column by column.
+/// What each machine's row says, column by column, its heads in capitals.
 const MACHINE_COLUMNS: [&str; 7] = [
-    "machine",
-    "state",
-    "busy",
-    "memory free",
-    "disk free",
-    "power",
-    "updated",
+    "MACHINE",
+    "STATE",
+    "BUSY",
+    "MEMORY FREE",
+    "DISK FREE",
+    "POWER",
+    "UPDATED",
 ];
 
 /// What the column of how many machines each links itself is headed,
 /// drawn only where a machine in reach says it links one.
-const LINKS: &str = "links";
+const LINKS: &str = "LINKS";
 
 /// Where that column stands: after a machine's name and state, so a
 /// terminal too narrow for a whole row still shows it.
@@ -77,7 +77,7 @@ const LINKS_AT: usize = 2;
 const OLDER_NAMED: usize = 4;
 
 /// What each builder's row says, column by column.
-const BUILDER_COLUMNS: [&str; 4] = ["builder", "state", "jobs", "systems"];
+const BUILDER_COLUMNS: [&str; 4] = ["BUILDER", "STATE", "JOBS", "SYSTEMS"];
 
 /// `machines`, this machine's own first as its node answers them, then
 /// `builders`, drawn as `look` says: a heading, a row each, the net's
@@ -884,14 +884,14 @@ mod tests {
         let drawn = table(&[kestrel(), osprey()], &[skiff()], &look(120));
         assert_eq!(
             drawn,
-            "machine  state  busy  memory free   disk free                power         updated\n\
+            "MACHINE  STATE  BUSY  MEMORY FREE   DISK FREE                POWER         UPDATED\n\
              kestrel  ready  42%   20 of 64 GiB  160 of 1000 GB, filling  mains 76%     done 16:29\n\
              osprey   ready        ? of 48 GiB   130 of 994 GB            battery 100%  failed 16:29\n\
              \n\
              kestrel is at its queue's memory limit, so it starts no more heavy work\n\
              osprey's update failed at 16:29: building the system failed (exit status: 1)\n\
              \n\
-             builder  state    jobs     systems\n\
+             BUILDER  STATE    JOBS     SYSTEMS\n\
              skiff    unknown  4, lent  x86_64-linux, aarch64-linux\n\
              skiff: it is reached through a jump host\n"
         );
@@ -1142,7 +1142,7 @@ mod tests {
                 "a line passed {width}:\n{drawn}"
             );
             for (start, word) in [
-                ("machine", "  state"),
+                ("MACHINE", "  STATE"),
                 ("kestrel", "  ready"),
                 (name.as_str(), "  ready"),
             ] {
@@ -1161,7 +1161,7 @@ mod tests {
         // read later or elsewhere.
         assert_eq!(
             table(&[osprey()], &[], &look(crate::swarm::WHOLE)),
-            "machine  state  busy  memory free  disk free      power         updated\n\
+            "MACHINE  STATE  BUSY  MEMORY FREE  DISK FREE      POWER         UPDATED\n\
              osprey   ready        ? of 48 GiB  130 of 994 GB  battery 100%  failed Thu 12 Nov \
              2026 16:29 UTC (+00:00)\n\
              \n\
@@ -1252,7 +1252,7 @@ mod tests {
     fn a_narrow_terminal_shows_whole_columns_and_wraps_whats_worth_a_look() {
         assert_eq!(
             table(&[osprey()], &[], &look(40)),
-            "machine  state  busy  memory free\n\
+            "MACHINE  STATE  BUSY  MEMORY FREE\n\
              osprey   ready        ? of 48 GiB\n\
              \n\
              osprey's update failed at 16:29:\n\
@@ -1724,7 +1724,7 @@ mod tests {
             .collect();
         assert!(long.is_empty(), "lines past 20 columns: {long:?}");
         assert!(
-            drawn.starts_with("machine\na-machine-named-pas…\n"),
+            drawn.starts_with("MACHINE\na-machine-named-pas…\n"),
             "{drawn}"
         );
     }
@@ -1821,8 +1821,8 @@ mod tests {
         assert_eq!(
             head,
             [
-                "machine         state        links  busy  memory free   disk free                \
-                 power         updated",
+                "MACHINE         STATE        LINKS  BUSY  MEMORY FREE   DISK FREE                \
+                 POWER         UPDATED",
                 "kestrel         ready               42%   20 of 64 GiB  160 of 1000 GB, filling  \
                  mains 76%     done 16:29",
                 "tern (worker)   ready        2            ? of 48 GiB   130 of 994 GB            \
@@ -1856,7 +1856,7 @@ mod tests {
         assert_eq!(
             lines[..5],
             [
-                "machine                                  state  links  busy  memory free",
+                "MACHINE                                  STATE  LINKS  BUSY  MEMORY FREE",
                 "kestrel                                  ready         42%   20 of 64 GiB",
                 "tern-provider-skiff-1796532548 (worker)  ready  1            ? of 48 GiB",
                 "wren-provider-skiff-1796532548 (worker)  ready  1            ? of 48 GiB",
@@ -1872,7 +1872,7 @@ mod tests {
         let drawn = table(&machines, &[], &look(60));
         let lines: Vec<&str> = drawn.lines().collect();
         assert!(
-            lines[0].starts_with("machine                                  state  links")
+            lines[0].starts_with("MACHINE                                  STATE  LINKS")
                 && lines[2].starts_with("tern-provider-skiff-1796532548 (worker)  ready  1")
                 && lines[3].starts_with("wren-provider-skiff-1796532548 (worker)  ready  1"),
             "{drawn}"
@@ -1901,7 +1901,7 @@ mod tests {
         );
         let lines: Vec<&str> = drawn.lines().collect();
         assert!(
-            lines[0].starts_with("machine        state  busy  memory free "),
+            lines[0].starts_with("MACHINE        STATE  BUSY  MEMORY FREE "),
             "{drawn}"
         );
         assert_eq!(
@@ -1921,7 +1921,7 @@ mod tests {
         ] {
             let drawn = table(&machines, &[], &look(120));
             assert!(
-                !drawn.contains("Worker machines in reach") && !drawn.contains("links"),
+                !drawn.contains("Worker machines in reach") && !drawn.contains("LINKS"),
                 "{drawn}"
             );
         }

@@ -33,11 +33,11 @@ QtObject {
                 { line: "2026-11-13 20:29", msg: "x", who: "Elsewhere", event: "routed" },
                 { line: "2026-11-13 20:30", msg: "m2", re: "m1", who: "Your orchestrator",
                     event: "taken", at: "20:31", text: "On it." },
-                { line: "2026-11-13 20:30", msg: "m3", re: "m1", who: "Delta", event: "answered",
+                { line: "2026-11-13 20:30", msg: "m3", re: "m1", who: "Ridge", event: "answered",
                     at: "20:40", text: "Not yet." },
-                { line: "2026-11-13 20:30", msg: "m4", re: "m1", supersedes: "m3", who: "Delta",
+                { line: "2026-11-13 20:30", msg: "m4", re: "m1", supersedes: "m3", who: "Ridge",
                     event: "landed", at: "20:52", text: "Merged." },
-                { line: "2026-11-13 20:30", msg: "m5", who: "Delta", event: "let-go",
+                { line: "2026-11-13 20:30", msg: "m5", who: "Ridge", event: "let-go",
                     at: "20:53" }
             ];
             const thread = Thread.threadOf(threaded, threadEvents, threadWords);
@@ -47,17 +47,17 @@ QtObject {
                 ["is the fix in?", "20:30", [
                     ["Your orchestrator has it", "", "20:30", false],
                     ["On it.", "Your orchestrator", "20:31", true],
-                    ["Not yet.", "Delta", "20:40", true],
-                    ["Merged.", "Delta", "20:52", true],
-                    ["Delta let it go", "", "20:53", false]]]);
+                    ["Not yet.", "Ridge", "20:40", true],
+                    ["Merged.", "Ridge", "20:52", true],
+                    ["Ridge let it go", "", "20:53", false]]]);
             Expect.same("its fold names the line's key, and each event's kind and messages",
                 [thread.nerd, thread.steps[0].nerd, thread.steps[3].nerd],
                 ["line 2026-11-13 20:30", "routed \u00b7 msg m1 \u00b7 to WCJQSG",
                     "landed \u00b7 msg m4 \u00b7 re m1 \u00b7 replaces m3"]);
             Expect.same("taken up with no words, it says who took it up",
                 Thread.threadOf(threaded, [{ line: "2026-11-13 20:30", event: "taken",
-                    who: "Delta", at: "20:31" }], threadWords).steps[0].text,
-                "Delta took it up");
+                    who: "Ridge", at: "20:31" }], threadWords).steps[0].text,
+                "Ridge took it up");
             Expect.same("a line the void hasn't written of holds only his words",
                 [Thread.threadOf(Said.begun("VOID", "hi", "hi", when(21, 0)), threadEvents,
                     threadWords).steps, Thread.threadOf(Said.begun("VOID", "hi", "hi",
@@ -74,10 +74,10 @@ QtObject {
                 [Thread.replying(replyKey, "and now?"),
                     Thread.threadKeyOf("reply 2026-11-13 20:30\nand now?"),
                     Thread.threadKeyOf("is the fix in?"),
-                    Thread.threadKeyOf("reply to Delta\nplease")],
+                    Thread.threadKeyOf("reply to Ridge\nplease")],
                 ["reply 2026-11-13 20:30\nand now?", replyKey, "", ""]);
             const replyWritten = { line: replyKey, msg: "r1", re: "m4", owner: "WCJQSG",
-                who: "Delta", event: "replied", at: "21:00", text: "and now?" };
+                who: "Ridge", event: "replied", at: "21:00", text: "and now?" };
             const repliedStep = Thread.threadOf(threaded, threadEvents.concat([replyWritten]),
                 threadWords).steps[5];
             Expect.same("a reply the void wrote shows as his own words, its fold its messages",
@@ -112,8 +112,8 @@ QtObject {
                 [held, threadEvents, routedFirst].map(events => Thread.threadOf(threaded,
                     events.concat([replyWritten]), threadWords).steps.slice(-1)
                     .map(step => [step.text, step.mine])[0]),
-                [["waiting on Delta", false], ["waiting on Delta", false],
-                    ["waiting on Delta", false]]);
+                [["waiting on Ridge", false], ["waiting on Ridge", false],
+                    ["waiting on Ridge", false]]);
             // In the list his reply neither holds open nor leaves waiting a line whose
             // answers he has seen, or a thanks nobody answers would read as work left for
             // good (Joel, 2026-11-13 23:39: "tons of things still waiting"); the thread
@@ -125,19 +125,19 @@ QtObject {
                 [Said.open(threaded, held, seenAll), Said.open(threaded, repliedTo, seenAll),
                     Said.past(repliedTo, lineKey).waiting], [false, false, ""]);
             Expect.same("his reply to a line nobody has answered waits on whom it went to",
-                Said.past(routedFirst.concat([replyWritten]), replyKey).waiting, "Delta");
+                Said.past(routedFirst.concat([replyWritten]), replyKey).waiting, "Ridge");
             // A cell the void began for a line has it as one routed to does, by the name the
             // void gave it, so in the list the line stays open and waits on that cell rather
             // than on nobody; one begun after its answers, as the void writes one it learns
             // of late, leaves the line as it was, as his reply does.
             const begunFor = { line: replyKey, event: "spawned", cell: "FXLDGN",
-                who: "Delta deploy", at: "20:35" };
+                who: "Ridge deploy", at: "20:35" };
             const begunLast = routedFirst.concat([begunFor]);
             Expect.same("a line a cell was begun for stays open, waiting on that cell",
                 [Said.open(threaded, [begunFor], {}), Said.past([begunFor], lineKey).waiting,
                     Said.open(threaded, begunLast, {}), Said.past(begunLast, lineKey).waiting,
                     Said.exchange(threaded, begunLast, threadWords).waiting],
-                [true, "Delta deploy", true, "Delta deploy", "waiting on Delta deploy"]);
+                [true, "Ridge deploy", true, "Ridge deploy", "waiting on Ridge deploy"]);
             // The list reads the events as listedOf gives them, a finished line's beginnings
             // left out, so one landed and let go since, as this thread is, reads as it was
             // too (council 000002 over #8517).
@@ -159,7 +159,7 @@ QtObject {
                     Said.exchange(threaded, begunSince, threadWords).waiting,
                     Said.exchange(threaded, begunSince, threadWords).answers,
                     Thread.finished(lineKey, begunSince), begunSince.includes(begunFor)],
-                ["your orchestrator", "Delta deploy", "waiting on Delta deploy", ["On it."],
+                ["your orchestrator", "Ridge deploy", "waiting on Ridge deploy", ["On it."],
                     false, true]);
             // Those words read, the line rests among the kept as any taken up does, naming
             // its wait still: an answer unseen holds a line open, a holder alone only one
@@ -184,16 +184,16 @@ QtObject {
                 [passed([since("let-go")]), passed([since("undone")]),
                     passed([since("taken", { text: "On it." }), since("let-go")]),
                     passed([since("replied")]),
-                    passed([since("let-go"), since("routed", { who: "Delta" })]),
+                    passed([since("let-go"), since("routed", { who: "Ridge" })]),
                     passed([since("answered", { text: "Done." })])],
-                [["Delta deploy", "", true, false], ["Delta deploy", "", true, false],
-                    ["Delta deploy", "", true, false], ["your orchestrator", "", true, false],
-                    ["Delta", "", true, false], ["", "", true, true]]);
+                [["Ridge deploy", "", true, false], ["Ridge deploy", "", true, false],
+                    ["Ridge deploy", "", true, false], ["your orchestrator", "", true, false],
+                    ["Ridge", "", true, false], ["", "", true, true]]);
             // An answer ends the cell's hold for good: his thanks let go since, or a later
             // routing let go or taken back, leaves the line finished, where it once went
             // back to the cell begun before its answer and waited on it for as long as
             // that session stayed (council 000006 over #8517).
-            const handedOn = since("routed", { who: "Delta", owner: "B1" });
+            const handedOn = since("routed", { who: "Ridge", owner: "B1" });
             Expect.same("an answered line let go since never goes back to a cell begun before it",
                 [passed([done, since("replied"), since("let-go")]),
                     passed([done, handedOn, since("let-go")]),
@@ -202,7 +202,7 @@ QtObject {
                 [["", "your orchestrator let it go", true, true],
                     ["", "your orchestrator let it go", true, true],
                     ["", "taken back", true, true],
-                    ["", "", true, false], ["Delta", "", true, false]]);
+                    ["", "", true, false], ["Ridge", "", true, false]]);
             // His thanks on an answered line leaves it waiting on nobody though a cell begun
             // before it is still here: the reply went to whoever answered, never to the
             // cell (council 000005 over #8517). A cell written after his reply has the line,
@@ -212,7 +212,7 @@ QtObject {
             Expect.same("a thanks on an answered line waits on no cell begun before it",
                 [thanked([done, begunFor, since("replied")]),
                     thanked([begunFor, done, since("replied")]),
-                    thanked([done, since("replied"), begunFor])], ["", "", "Delta deploy"]);
+                    thanked([done, since("replied"), begunFor])], ["", "", "Ridge deploy"]);
             // The void writes of a cell's end only when its owner answers on the line, so a
             // line waits on a cell begun only while its session is still here, running or
             // parked, and closes once it's gone (8GYNJ6 [ccf26d10]): the list reads the
@@ -221,7 +221,7 @@ QtObject {
             const begunGone = Object.assign({}, begunFor, { cell: "gone1", who: "Gone" });
             const begunAll = [begunFor, begunGone,
                 Object.assign({}, begunGone, { line: "2026-11-13 20:29" }), routedFirst[0]];
-            const hereOnly = address => (address === "FXLDGN" ? { title: "Delta" } : null);
+            const hereOnly = address => (address === "FXLDGN" ? { title: "Ridge" } : null);
             const gone = Thread.goneSaid(begunAll, hereOnly, true);
             const asListed = Thread.listedOf(begunAll, gone);
             Expect.same("the cells begun that have gone are said once each, as text",
@@ -286,11 +286,11 @@ QtObject {
                     agreeing(routedFirst.concat([begunFor, done, since("replied"),
                         since("let-go")])),
                     agreeing(routedFirst.concat([begunFor, done, handedOn, since("undone")]))],
-                [["Delta deploy", false, "FXLDGN"], ["Delta deploy", false, "FXLDGN"],
-                    ["", true, "WCJQSG"], ["Delta deploy", false, "FXLDGN"],
+                [["Ridge deploy", false, "FXLDGN"], ["Ridge deploy", false, "FXLDGN"],
+                    ["", true, "WCJQSG"], ["Ridge deploy", false, "FXLDGN"],
                     ["your orchestrator", false, "WCJQSG"],
-                    ["Delta deploy", false, "FXLDGN"], ["Delta deploy", false, "FXLDGN"],
-                    ["", true, ""], ["Delta deploy", false, "FXLDGN"],
+                    ["Ridge deploy", false, "FXLDGN"], ["Ridge deploy", false, "FXLDGN"],
+                    ["", true, ""], ["Ridge deploy", false, "FXLDGN"],
                     ["your orchestrator", false, "WCJQSG"],
                     ["your orchestrator", false, "WCJQSG"],
                     ["", true, "FXLDGN"], ["", true, "FXLDGN"]]);
@@ -307,9 +307,9 @@ QtObject {
                 [Said.past(listedHere(away), lineKey).waiting, goes(away),
                     goes(routedFirst.concat([begunFor])), stepOf(goes(away)),
                     stepOf(goes(routedFirst.concat([begunFor])))],
-                ["Delta", { address: "FXLDGN", who: "Delta", passed: true },
-                    { address: "FXLDGN", who: "Delta" }, ["Delta hasn't ended"],
-                    ["Delta is on it now"]]);
+                ["Ridge", { address: "FXLDGN", who: "Ridge", passed: true },
+                    { address: "FXLDGN", who: "Ridge" }, ["Ridge hasn't ended"],
+                    ["Ridge is on it now"]]);
             const goneLast = routedFirst.concat([begunGone]);
             const goneListed = Thread.listedOf(goneLast,
                 Thread.goneSaid(goneLast, hereOnly, true));
@@ -324,7 +324,7 @@ QtObject {
                 { text: Said.said("and now?", [{ kind: "clip", sent: "a note" }]) });
             Expect.same("a reply written with what was attached still counts as written",
                 Thread.threadOf(threaded, threadEvents.concat([withAttached]), threadWords,
-                    { replies: [replyHere] }).steps.slice(-1)[0].text, "waiting on Delta");
+                    { replies: [replyHere] }).steps.slice(-1)[0].text, "waiting on Ridge");
             Expect.same("a holder's name goes in as written, $ and all",
                 Said.worded(threadWords, "waiting", "$& $'"), "waiting on $& $'");
             Expect.same("a reply written in a thread nobody has waits on the void",
@@ -333,7 +333,7 @@ QtObject {
                 ["and now?", "waiting on the void"]);
             Expect.same("anything after his reply ends its standing",
                 Thread.threadOf(threaded, threadEvents.concat([replyWritten, { line: replyKey,
-                    msg: "r2", who: "Delta", event: "answered", at: "21:02",
+                    msg: "r2", who: "Ridge", event: "answered", at: "21:02",
                     text: "Now." }]), threadWords).steps.slice(-1).map(step => step.text),
                 ["Now."]);
             Expect.same("a reply said here shows once when the void has written it",
@@ -420,10 +420,10 @@ QtObject {
             const began = (cell, who) => ({ line: "2026-11-13 20:30", event: "spawned", cell,
                 who, at: "20:35" });
             const spawning = threadEvents.concat([began("t1he7s", "Tern's fix"),
-                began("FXLDGN", "Delta deploy"),
+                began("FXLDGN", "Ridge deploy"),
                 { line: "2026-11-13 20:29", event: "spawned", cell: "OTHER1", who: "Other" }]);
             // Go To's reach as Agents answers it: the title of a session here, else nothing.
-            const titles = { T1HE7S: "Tern", FXLDGN: "Delta Deploy", WCJQSG: "Orchestration",
+            const titles = { T1HE7S: "Tern", FXLDGN: "Ridge Deploy", WCJQSG: "Orchestration",
                 OTHER1: "Other", A1: "Alpha", B1: "Beta" };
             const hereAre = addresses => address => (addresses.includes(address)
                 ? titles[address] : null);
@@ -431,15 +431,15 @@ QtObject {
                 [Thread.followed("2026-11-13 20:30", spawning,
                     hereAre(["T1HE7S", "FXLDGN", "WCJQSG", "OTHER1"])),
                 Thread.followed("2026-11-13 20:30", spawning, hereAre(["T1HE7S", "WCJQSG"]))],
-                [{ address: "FXLDGN", who: "Delta Deploy" },
+                [{ address: "FXLDGN", who: "Ridge Deploy" },
                     { address: "T1HE7S", who: "Tern" }]);
             // A line as the void wrote one on 4 December, word for word.
             const wroteBegun = { line: "2026-12-04 16:34", event: "spawned", cell: "FXLDGN",
-                who: "Delta deploy", at: "16:15", by: "WCJQSG",
+                who: "Ridge deploy", at: "16:15", by: "WCJQSG",
                 note: "backfilled from the owner's reply" };
             Expect.same("a cell is followed as the void writes its beginning",
                 Thread.followed("2026-12-04 16:34", [wroteBegun], hereAre(["FXLDGN"])),
-                { address: "FXLDGN", who: "Delta Deploy" });
+                { address: "FXLDGN", who: "Ridge Deploy" });
             // Who has the line now, as the thread says it: the last routing, taking up or
             // reply names them, and nobody has it once it's let go or taken back.
             const onLine = (event, owner) => ({ line: "2026-11-13 20:30", event, owner,
@@ -491,20 +491,20 @@ QtObject {
             const lastOf = events => Thread.followed("2026-11-13 20:30", events,
                 hereAre(["A1", "FXLDGN"]));
             Expect.same("it goes to whichever of a cell begun and whoever has it came last",
-                [lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy"),
+                [lastOf([onLine("routed", "A1"), began("FXLDGN", "Ridge deploy"),
                     onLine("taken", "A1")]),
-                    lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy")]),
-                    lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "B1")]),
-                    lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "A1"),
+                    lastOf([onLine("routed", "A1"), began("FXLDGN", "Ridge deploy")]),
+                    lastOf([began("FXLDGN", "Ridge deploy"), onLine("routed", "B1")]),
+                    lastOf([began("FXLDGN", "Ridge deploy"), onLine("routed", "A1"),
                         onLine("undone")]),
-                    lastOf([onLine("routed", "A1"), began("FXLDGN", "Delta deploy"),
+                    lastOf([onLine("routed", "A1"), began("FXLDGN", "Ridge deploy"),
                         onLine("let-go", "A1")]),
-                    lastOf([began("FXLDGN", "Delta deploy"), onLine("routed", "A1"),
+                    lastOf([began("FXLDGN", "Ridge deploy"), onLine("routed", "A1"),
                         began("GONE1", "Gone")])],
-                [alpha, { address: "FXLDGN", who: "Delta Deploy" },
-                    { address: "FXLDGN", who: "Delta Deploy", passed: true },
-                    { address: "FXLDGN", who: "Delta Deploy" },
-                    { address: "FXLDGN", who: "Delta Deploy" }, alpha]);
+                [alpha, { address: "FXLDGN", who: "Ridge Deploy" },
+                    { address: "FXLDGN", who: "Ridge Deploy", passed: true },
+                    { address: "FXLDGN", who: "Ridge Deploy" },
+                    { address: "FXLDGN", who: "Ridge Deploy" }, alpha]);
             Expect.same("and where Go To can't go, or there's no line, it goes nowhere",
                 [Thread.followed("2026-11-13 20:30", spawning, hereAre(["OTHER1"])),
                     Thread.followed("2026-11-13 20:30", [onLine("routed", "A1")], () => ""),
@@ -534,11 +534,11 @@ QtObject {
             // Its fold names the cell by its address, in capitals, and who began it, where
             // the void wrote either (council 000001 over #8470).
             Expect.same("a cell begun from the line is said in the thread, its address folded",
-                Thread.threadOf(threaded, [began("fxldgn", "Delta deploy"),
+                Thread.threadOf(threaded, [began("fxldgn", "Ridge deploy"),
                     Object.assign({}, wroteBegun, { line: "2026-11-13 20:30" })], threadWords)
                     .steps.map(step => [step.text, step.side, step.answer, step.nerd]),
-                [["Delta deploy began from it", "20:35", false, "spawned \u00b7 at FXLDGN"],
-                    ["Delta deploy began from it", "16:15", false,
+                [["Ridge deploy began from it", "20:35", false, "spawned \u00b7 at FXLDGN"],
+                    ["Ridge deploy began from it", "16:15", false,
                         "spawned \u00b7 at FXLDGN \u00b7 by WCJQSG"]]);
             // Go To's reach as Agents answers it, over a stand-in holding the void and two
             // sessions, one with no title.
@@ -594,7 +594,7 @@ QtObject {
             // one after the line's last word, as its four backfilled on 4 December were
             // (8GYNJ6 [ccf26d10]), so the last word is read without them.
             const finishedOf = events => Thread.finished("2026-11-13 20:30", events);
-            const delta = began("FXLDGN", "Delta deploy");
+            const delta = began("FXLDGN", "Ridge deploy");
             Expect.same("a line is finished once its last word is an answer or a landing",
                 [finishedOf([delta, onLine("answered", "A1")]),
                     finishedOf([onLine("routed", "A1"), delta, onLine("landed", "A1")]),
@@ -702,7 +702,9 @@ QtObject {
             // Go To's telling waits while the launcher is up, so the key is offered only in
             // an open thread with the launcher neither open nor opening.
             const launcherAt = (open, opening) => ({ open, opening });
-            Expect.same("Ctrl+] is offered only in an open thread with the launcher down",
+            // A line of the list to go from is asked the same way, by its key
+            // (tests/talk-void.qml).
+            Expect.same("Ctrl+] is offered only from a thread or a line, with the launcher down",
                 [Thread.followable(null, launcherAt(false, false)),
                     Thread.followable({ key: "k" }, launcherAt(true, false)),
                     Thread.followable({ key: "k" }, launcherAt(false, true)),
@@ -710,14 +712,17 @@ QtObject {
                 [false, false, false, true]);
             // Its word is the key's own, as every key's is: the thread above says who began
             // from the line or has it, and a name beside the other keys outgrows the foot.
-            Expect.same("in a thread that follows somewhere, the foot says Ctrl+] follows it",
+            // Over the lines it's offered too, after how to open the one picked, since the
+            // line itself names the cell it goes to.
+            Expect.same("where Ctrl+] goes somewhere, the foot says it follows",
                 [footed({ threadOpen: true, typing: false, follows: true }),
                     footed({ threadOpen: true, follows: true }),
                     footed({ threadOpen: true, follows: false }),
                     footed({ threadOpen: false, opens: true, follows: true })],
                 [[["-", "back to the lines"], ["Ctrl+]", "follows it"]],
                     [["Esc -", "back to the lines"], ["Esc Ctrl+]", "follows it"]],
-                    [["Esc -", "back to the lines"]], [["\u21b5", "opens it"]]]);
+                    [["Esc -", "back to the lines"]],
+                    [["\u21b5", "opens it"], ["Esc Ctrl+]", "follows it"]]]);
             // The widest foot, all three, in order, typing and in normal.
             const widest = typing => footed({ threadOpen: true, typing, follows: true,
                 takes: "Take It Back" });

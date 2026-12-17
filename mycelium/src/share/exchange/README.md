@@ -44,6 +44,11 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `rests.rs`: a look that rests: one that finds nothing moved
+  since its link's last whole look, and nothing waiting on it,
+  asks nothing of the disk and says nothing; a whole look comes
+  a minute after the last all the same, and says in the log
+  once a link what a rest would have kept back.
 - `session_shared.rs`: how a quest stands once a session of its
   worker asked the worker's node to share it, and what that session
   is told of it.

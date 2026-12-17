@@ -20,6 +20,10 @@
 // stands is said under a key no row of the launcher's has.
 const KEY = "agents:line:start";
 
+// The door such a start is asked at, as the agents daemon names the talk line's
+// (modules/agents/src/asker.rs's LINE) and Agents' sprout is told.
+const DOOR = "line";
+
 // How a line being started is said in the list until the void is told of it.
 const STARTING = "starting";
 
@@ -182,7 +186,7 @@ function zonesNamed(places) {
 // none or several. They name one only where they put it as the place, never
 // by a path or a name that only stands in the task: read wherever it stood,
 // a file's path or a link in the task stopped a start that had a place, and
-// a repository's name after any "in" moved one ("in the world", a council,
+// a repository's name after any "in" moved one ("in the wharf", a council,
 // 2026-12-10). So a //path names it right after the thing they start, a word
 // that puts a place and whose it is between or not (TalkPuts.js's putAfter),
 // whatever its shape, so one mistyped is said and never started somewhere
@@ -198,7 +202,7 @@ function zonesNamed(places) {
 // checkouts hold is passed by its name alone, and the node begins it in the
 // checkout whose folder sorts first (KP0L6A [de459e3c]). A line that starts
 // nothing names no place, and what a colon sets off is all task, after the
-// thing or after the place: "start a cell: //areas/reef/main.rs won't
+// thing or after the place: "start a cell: //atoll/reef/main.rs won't
 // build" put none (TalkPuts.js's endsAt).
 // What's named and isn't a place is kept as it's said (TalkPuts.js's told).
 // Said over Slack, a start whose words named its zone's //path outright was

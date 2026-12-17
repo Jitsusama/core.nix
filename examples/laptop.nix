@@ -79,6 +79,7 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.session-backup
           core.homeModules.slack
           core.homeModules.sudo
+          core.homeModules.trial
           core.homeModules.wifid
           core.homeModules.zoom
         ];

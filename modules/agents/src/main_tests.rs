@@ -61,10 +61,7 @@ fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
     let shared = Shared::new(DOMAIN, Box::new(|_| None));
     let (told, heard) = mpsc::channel();
     openings_for_the_shell(&shared, told);
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
-    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut asking = asking_at(&folder, shared);
     let mut reading = BufReader::new(asking.try_clone().expect("the connection read too"));
     // Asks are answered in turn, so once health is, the watch before it
     // was taken.
@@ -92,6 +89,15 @@ fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
         "nothing heard as the shut launcher's watch began, then the opening, his, once"
     );
     let _ = std::fs::remove_dir_all(&folder);
+}
+
+/// The daemon's own socket in `folder`, served over `shared` as `serve`
+/// serves it, and a connection to it that isn't the shell's: the test's.
+fn asking_at(folder: &Path, shared: Arc<Shared>) -> UnixStream {
+    let socket = folder.join("agents.sock");
+    let listener = serve::listen(&socket).expect("the daemon's socket");
+    serve::accept(shared, listener);
+    UnixStream::connect(&socket).expect("the daemon takes a connection")
 }
 
 /// Presses answered nothing, for a case that makes none.
@@ -260,11 +266,9 @@ fn the_daemons_socket_takes_no_sprout_from_what_it_cant_prove() {
         told,
         (stood, Said::default()),
         no_presses(),
+        None,
     );
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
-    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut asking = asking_at(&folder, shared);
     let ask = json!({"id": 1, "ask": sprout::ASK, "text": "https://github.com/o/r/issues/7",
         "start": "a-1"});
     writeln!(asking, "{ask}").expect("the sprout is asked");
@@ -343,11 +347,9 @@ fn the_daemons_socket_lets_no_one_but_the_shell_lift_the_stop() {
         told,
         (stood, words.starts),
         no_presses(),
+        None,
     );
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
-    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut asking = asking_at(&folder, shared);
     writeln!(asking, "{}", json!({"id": 1, "ask": starts_stopped::ASK}))
         .expect("Let Them Start is asked");
     let mut line = String::new();
@@ -395,11 +397,9 @@ fn the_daemons_socket_lists_no_places_for_anyone_but_the_shell() {
         told,
         (stood, Said::default()),
         no_presses(),
+        None,
     );
-    let socket = folder.join("agents.sock");
-    let listener = serve::listen(&socket).expect("the daemon's socket");
-    serve::accept(shared, listener);
-    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let mut asking = asking_at(&folder, shared);
     writeln!(asking, "{}", json!({"id": 1, "ask": places::ASK})).expect("places are asked");
     let mut line = String::new();
     BufReader::new(&asking)

@@ -143,7 +143,7 @@
           "actions": [
             {
               "name": "list",
-              "runs": ["mycelium", "receptors"],
+              "runs": ["mycelium", "receptors", "list"],
               "about": "how each receptor stands"
             }
           ]

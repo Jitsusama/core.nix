@@ -31,17 +31,20 @@
  * all trees lie in, a sprout begun under the worker's home, and a
  * cut that made no tree all come back in the worker's home.
  *
- * The room's word is read from what the seat was started with, so a
- * seat that stays is not freed by a word its room says later: it
- * follows once it is started again under that word. So a harness
- * holding this is laid on a room only once its launcher says the
- * word, or the sound seats there (a hold begun in a tree's folder,
- * which comes back where it was) stay too, on this code for good.
+ * The launcher's word is read as the session judges, from the file
+ * its machine lays (launcher-says.ts), so one that stays follows at
+ * its next look once a launcher that says the word is laid. Where the
+ * machine lays no file the word is what the session was started with,
+ * and one started without it follows only once it is started again
+ * under the word, or once a file is laid that says it. So a harness
+ * holding this is laid on a machine only once its launcher says the
+ * word, or the sound sessions there (a hold begun in a tree's folder,
+ * which comes back where it was) stay too.
  *
- * A seat the idle clock parks is held to the same, since its wake
- * begins the same way (session/worker-clock.ts). Not held: one
- * its person parks. Not
- * seen: a tree's folder and its name are the session's own to make,
+ * A seat that parks is held to the same, since its wake begins the
+ * same way: one the idle clock parks (session/worker-clock.ts) and
+ * one its person parks (park-workflow's worker-asked.ts).
+ * Not seen: a tree's folder and its name are the session's own to make,
  * so a seat can make itself look vouched for; it then follows as
  * every seat did before this, and harms no seat but itself. Nor is
  * the holder's launcher itself seen from inside the fence: the word
@@ -52,6 +55,11 @@
 
 import { recordSays } from "../carry/begins.ts";
 import { type BeginsCarried, START_MISSES, startMisses } from "./laid.ts";
+import {
+	type LauncherWord,
+	launcherFile,
+	launcherSays,
+} from "./launcher-says.ts";
 import { inSproutsTree } from "./sprout-tree.ts";
 
 /**
@@ -60,16 +68,24 @@ import { inSproutsTree } from "./sprout-tree.ts";
  */
 export const BEGINS_WHERE_HELD_ENV = "PI_ROOM_BEGINS_WHERE_HELD";
 
+/** That, as a launcher says it in the file its machine lays too. */
+const BEGINS_WHERE_HELD: LauncherWord = {
+	laid: "begins-where-held",
+	began: BEGINS_WHERE_HELD_ENV,
+};
+
 /** Why a seat nothing vouches for asks for no start made again. */
 export const BEGINS_UNTOLD =
 	"nothing says a start made again would begin in the folder its conversation was made in, and one begun elsewhere stops at a question nobody answers";
 
 /**
- * How that stay ends: by another's hand, since the word is read as
- * the seat starts and nothing the session does says it.
+ * How that stay ends: by another's hand, since the word is the
+ * launcher's to say and nothing the session does says it. A launcher
+ * laid with the word in its file is read at the next look, with no
+ * start between.
  */
 export const BEGINS_ROADS =
-	"Nothing this session does ends that: its room's word is read as a seat starts. It follows once whoever keeps its room starts it again under a launcher that says a start made again begins where the conversation was made, or moves its work to a room that says so; ending a run changes nothing";
+	"Nothing this session does ends that: the word is its machine's launcher's to say. It follows once whoever keeps its machine lays a launcher that says, in the file it lays, that a start made again begins where the conversation was made, or starts it again under one that says so, or moves its work to a machine that says so; ending a run changes nothing";
 
 /**
  * What a seat nothing vouches for can say of where its start would
@@ -81,6 +97,17 @@ export function beginsSaid(seat: Begun): string {
 	const said = (folder: string | undefined) =>
 		folder ?? "a folder it can't read";
 	return `its hold was begun in ${said(seat.heldIn)}, its conversation was made in ${said(made)}, it runs in ${said(seat.folder)}, and its launcher said no word that a start by its id begins where the conversation was made`;
+}
+
+/**
+ * The folder `seat`'s hold was begun in, where its node said and its
+ * conversation is known to have been made in another: where a start
+ * by its id would begin instead.
+ */
+export function begunApart(seat: Begun): string | undefined {
+	const made = madeIn(seat.record);
+	if (seat.heldIn === undefined || made === undefined) return undefined;
+	return bare(seat.heldIn) === bare(made) ? undefined : seat.heldIn;
 }
 
 /** What a seat's start made again is judged by. */
@@ -100,13 +127,15 @@ export interface Begun {
 /**
  * Why a start made again may begin elsewhere than `seat`'s
  * conversation was made, or nothing where something says it would
- * begin there.
+ * begin there. Its launcher's word is read now, from the file at
+ * `saysAt` or, where none is laid, from `env`.
  */
 export function beginsElsewhere(
 	seat: Begun,
 	env: NodeJS.ProcessEnv = process.env,
+	saysAt: string = launcherFile(),
 ): string | undefined {
-	if (env[BEGINS_WHERE_HELD_ENV] === "1") return undefined;
+	if (launcherSays(BEGINS_WHERE_HELD, env, saysAt)) return undefined;
 	if (carriedWhere(seat)) return undefined;
 	if (inSproutsTree(seat.folder)) return undefined;
 	return heldWhereMade(seat) ? undefined : BEGINS_UNTOLD;

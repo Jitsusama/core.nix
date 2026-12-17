@@ -29,7 +29,19 @@ loads the install and the install is `main`.
     only onto `installed`: a reload runs the code it loads outside
     the fence, and a tree is a folder the fenced commands may have
     written. To try a tree there, run it as a fenced command
-    (`pi -p -e <tree>`).
+    (`pi -p --no-session --no-extensions -e <tree> "<what to try>"`,
+    which loads the tree alone, as the load check does).
+  - Where pi's settings name no package at all, as on a cloud
+    machine, whose pi is started with `-e` on a store path, there is
+    no install to swap a tree for, and a reload onto a tree is
+    refused. The tool's rule there says so before it is called,
+    with what does try a tree: the same command, in a pi of its
+    own, `<tree>` being the worktree's harness folder. It asks
+    only whether the settings list any package, which needs no
+    package manager to answer as the extension loads, so settings
+    that list others and not this one keep the usual rule. On
+    16 December five sessions on one such machine were told to
+    reload onto their tree and each was refused (`rules.ts`).
   - The reload waits for the run to end, then runs. When it lands, a
     turn says what was asked, which code now runs, from where and at
     which commit, and the agent carries on. Away mode keeps going
@@ -69,6 +81,39 @@ loads the install and the install is `main`.
     Background work is no reason to wait: it keeps running
     through a reload, and their results arrive in the reloaded
     session (see [job-workflow](../job-workflow/#through-a-reload)).
+  - A session at rest that has made no run since it last reloaded
+    leaves what its install has now until that has been laid an
+    hour (`lib/internal/reload/rest.ts`, `REST_MS`). Every lay
+    reloaded every idle session: on 16 December a machine with a
+    dozen idle sessions took three lays in an hour, and in the four
+    minutes after one of them five idle sessions each cost 5.9 to
+    10.9% of a core, against 4.75 for one that did not reload. Code
+    a session doesn't run can wait, since nothing in it is used
+    until the session next makes a run. So an idle session reloads
+    at most once an hour however many lays land, and one that works
+    takes each lay as its run ends, as before.
+    The hour is counted from the first lay it lacks, so later lays
+    don't move it: its installer's own mark of leaving the version
+    the session runs (`retired/`), else the time of the install's
+    link, and never later than when this runtime heard of the move.
+    Where that reads as older than the session's last reload, as
+    for a reload that took no lay, it is counted from the reload,
+    so no reading has an idle session reload twice in the hour. At
+    the hour it still waits its place in the spread. When it last
+    began a run and when it last reloaded in place are kept with
+    the session, since a host's conversations share the code they
+    loaded; on plain pi they are the process's, so a new session
+    begun in it counts the last one's run. One that never reloaded
+    in place counts from when its code was loaded. So a pi that starts has nothing to forget: it
+    begins on what is laid, with no run made. It says
+    why once, in a `reload-waiting` entry naming the time, and its
+    presence says `waiting`. Not held: a run's end, a carry's ask
+    to reload now, a reload somebody asked for, and a start over
+    extension links that moved, with a lay or without. Known wrong: a session that is at
+    rest because it waits on a peer's word runs the older code for
+    up to the hour and its place after the lay, though the word,
+    when it comes, is read by that code; the run it starts ends in
+    the reload.
   - An ordered carry can't wait out the spread, and a session that
     goes on code its install left long ago may lack the fix for what
     its carry meets. So a carry whose first look finds the session
@@ -193,10 +238,23 @@ loads the install and the install is `main`.
   (mycelium's `AgainOwn`), and quits with the code that says it
   parked, so its hold starts that command at once, on the laid
   harness.
+  - What its launcher says, each of the four words named below, is
+    read as the session judges, from the file its machine lays at
+    `/etc/pi-launcher/says` (`lib/internal/reload/launcher-says.ts`):
+    a word alone on a line, `keeps-sessions`, `begins-carried`,
+    `begins-where-held` or `cut-takes-moved`, with empty lines and
+    lines opening `#` skipped. So a launcher laid under a running
+    session is followed at its next look, with no start between.
+    Where the file stands it alone is read, and a word it lacks is
+    taken back whatever the session began with. Where none is laid
+    the variables below are read, as the session began with them.
+    Something laid there that can't be read says nothing, and the
+    session's log says so once for a harness laid.
   - It asks only where its launcher set `PI_ROOM_KEEPS_SESSIONS=1`,
-    which says the room keeps a seat's conversation across a start. A
-    room that doesn't would start it on an empty conversation, so
-    there the seat keeps the code it runs and says why once, in a
+    which says it keeps a session's conversation across a start. A
+    launcher that didn't say so as the session began may start it on an
+    empty conversation, so there it keeps the code it runs and says
+    that its machine's launcher did not say it, once, in a
     `reload-waiting` entry.
   - It asks only where its record lies directly in pi's sessions
     folder, which is the one folder a room's start made again reads.
@@ -305,9 +363,22 @@ loads the install and the install is `main`.
     which: a room's pi runs in a pid space of its own that ends
     with it, so a call there can't be known to outlive its quit.
     So does every job where the job workflow on its bus is from
-    before it carried. Known wrong: a session that keeps a command
-    out, laid again as each ends, still keeps the code it runs; no
-    pi was started again with a wait out on a real machine; a wait
+    before it carried. A session that keeps a command out, laid
+    again as each ends, was busy at every look, since each end
+    started a turn at once: on 16 December 2026 such sessions ran
+    harnesses many lays old. So the job workflow asks, before it
+    says a result that would start a turn, whether the session
+    starts again ahead of it (`startsAhead`, in the same file), and
+    at the end of its last command out it does, by the same checks
+    and whatever its place in the spread: the result stays unsent,
+    the quit writes it in the log, and the start says it, once, so
+    its turn runs on the harness laid. An end that finds another
+    command out, its person at its window or its node unwilling is
+    said as before, a second later at most. Known wrong: a command
+    that never ends and two that overlap for good leave no such
+    moment, so a session with either still keeps the code it runs;
+    no pi was started again at a command's end on a real machine,
+    nor with a wait out; a wait
     still holds a park, and the park watch's own start again; and
     a record that can't be written at the quit leaves a wait
     stopped and unsaid, where a bash call's end would be said.
@@ -376,6 +447,19 @@ loads the install and the install is `main`.
   - A seat's place among its room's seats is counted from when it
     heard of the harness now laid, so one that stayed through an
     earlier lay does not ask the moment the next is laid.
+  - A seat at rest that has made no run since its pi began leaves
+    the harness laid until it has been laid an hour, as a session
+    following its install does (`lib/internal/reload/rest.ts`): a
+    start made again costs more than a reload, and an idle seat
+    took one at every lay. The hour is counted from the link's own
+    time as the seat first saw it lead elsewhere, which a later lay
+    leaves unless a look between found nothing laid elsewhere, and
+    from when its pi's code was loaded where the link reads as
+    older. At the hour it waits its place among its room's
+    seats. It writes why once for a lay, in a `reload-waiting`
+    entry naming the time, and its session is told nothing, since
+    the rest passes by itself. Not held: a run's end, an ordered
+    carry's ask and an ask from outside to begin again.
   - A `reload-restarting` entry names the harness it went for. A
     seat that finds itself started for the harness still laid, and
     not running it, stays as it is rather than start again each look.

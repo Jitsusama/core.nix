@@ -1,0 +1,7 @@
+{
+	"name": "NEEDS_SERVED_FOR_MS",
+	"where": "lib/mesh/needs-served.ts",
+	"number": 3,
+	"unit": "d",
+	"why": "How long a need stays in the file a node serves as the kind need: the UTC day being counted and the one before it, whole, at any hour of the day, so a count of yesterday's needs read today finds each of them."
+}

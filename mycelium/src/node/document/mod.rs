@@ -66,6 +66,7 @@ mod asks;
 mod attached;
 pub(super) mod cells;
 mod chemosense;
+mod chosen;
 mod folders;
 mod front;
 mod judged;

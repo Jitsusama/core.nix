@@ -78,7 +78,7 @@ import {
 } from "../lookup.ts";
 import { livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
-import { splitAtBirth } from "../sessions/split-at-birth.ts";
+import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
 import { STATE_IT_FIRST } from "./mission.ts";
 import { askerAtBirth } from "./seal-asked.ts";
@@ -200,6 +200,7 @@ export async function create(
 	ctx: ExtensionContext,
 	params: QuestToolParams,
 	signal?: AbortSignal,
+	under?: string,
 ): Promise<QuestResult> {
 	const kind = (params.kind ?? "sidequest") as QuestKind;
 	if (!QUEST_KINDS_SET.has(kind)) {
@@ -248,7 +249,7 @@ export async function create(
 		);
 	}
 	ensureQuestsRoot(state);
-	const id = mintId("QEST");
+	const id = under ?? mintId("QEST");
 
 	const parent = params.parent ?? null;
 	// Validate the priority before it reaches disk: an unchecked cast
@@ -306,7 +307,7 @@ export async function create(
 	// waits out the other's time where a start is still going.
 	const [asker, split] = await Promise.all([
 		askerAtBirth(ctx, state.questId),
-		splitAtBirth(state.questId),
+		splitAtBirth(state.questId, ctx),
 	]);
 	const said = {
 		...(born.name ? { budget: born.name } : {}),
@@ -363,6 +364,7 @@ export async function create(
 	}
 	mkdirSync(dir, { recursive: true });
 	atomicWriteFile(path, body);
+	splitWasSaid(pi, said);
 	// The scaffold writes its first entry into the README, as core's
 	// does; move it to the Journey file so the quest is born in shape.
 	sweepJourney(dir);

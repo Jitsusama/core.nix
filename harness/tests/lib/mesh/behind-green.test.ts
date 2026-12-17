@@ -12,8 +12,9 @@ import {
 
 const NOON = Date.parse("2026-12-16T12:00:00Z");
 const MINUTE_MS = 60_000;
-/** The commit times of an older build and a newer, in seconds. */
+/** The commit times of an older build, one between and a newer, in seconds. */
 const OLD = Date.parse("2026-12-15T09:00:00Z") / 1000;
+const MID = Date.parse("2026-12-16T08:00:00Z") / 1000;
 const NEW = Date.parse("2026-12-16T10:00:00Z") / 1000;
 
 function made(name: string, revision: number | undefined, holds = 0): Machine {
@@ -64,15 +65,90 @@ describe("the machines behind the newest build", () => {
 		expect(count.onTheWay).toEqual([]);
 	});
 
-	it("holds a machine as on the way while the newest build is under an hour taken", () => {
+	it("holds a machine as on the way where it took its own build within the hour", () => {
 		const count = behindOf({
 			machines: [made("kestrel", NEW), made("osprey", OLD)],
-			stood: [took("kestrel", 59)],
+			stood: [took("kestrel", 20), took("osprey", 60, "0ld")],
 			now: NOON,
 		});
 
 		expect(count.behind).toEqual([]);
+		expect(count.notTold).toEqual([]);
 		expect(count.onTheWay.map((one) => one.machine)).toEqual(["osprey"]);
+	});
+
+	it("says as not told a machine that took its build long ago where every machine ahead took theirs within the hour", () => {
+		const count = behindOf({
+			machines: [made("kestrel", NEW), made("osprey", OLD), made("tern", OLD)],
+			stood: [took("kestrel", 59), took("osprey", 2000, "0ld")],
+			now: NOON,
+		});
+
+		expect(count.behind).toEqual([]);
+		expect(count.onTheWay).toEqual([]);
+		expect(count.notTold.map((one) => one.machine)).toEqual(["osprey", "tern"]);
+	});
+
+	it("counts a machine a build before the newest passed over an hour ago, however new the newest", () => {
+		const count = behindOf({
+			machines: [made("kestrel", NEW), made("tern", MID), made("osprey", OLD)],
+			stood: [took("kestrel", 10), took("tern", 120)],
+			now: NOON,
+		});
+
+		expect(count.behind.map((one) => one.machine)).toEqual(["osprey"]);
+		expect(count.notTold.map((one) => one.machine)).toEqual(["tern"]);
+	});
+
+	it("goes by a build's commit time where no machine on it said when it took it, build by build", () => {
+		const count = behindOf({
+			machines: [made("kestrel", NEW), made("tern", MID), made("osprey", OLD)],
+			stood: [took("kestrel", 10)],
+			now: NOON,
+		});
+
+		expect(count.behind.map((one) => one.machine)).toEqual(["osprey"]);
+		expect(count.notTold.map((one) => one.machine)).toEqual(["tern"]);
+	});
+
+	it("takes the list's word of a machine's last take where it didn't say how its take went", () => {
+		const at = new Date(NOON - 90 * MINUTE_MS).toISOString();
+		const count = behindOf({
+			machines: [
+				{
+					...made("kestrel", NEW),
+					taken: { kind: "mycelium", ended: "took", at },
+				},
+				made("osprey", OLD),
+			],
+			stood: [],
+			now: NOON,
+		});
+
+		expect(count.newest?.since).toBe("2026-12-16T10:30:00Z");
+		expect(count.behind.map((one) => one.machine)).toEqual(["osprey"]);
+	});
+
+	it("reads no time from a last take of another kind, or one that didn't end in a take", () => {
+		const at = new Date(NOON - 5 * MINUTE_MS).toISOString();
+		const count = behindOf({
+			machines: [
+				{
+					...made("kestrel", NEW),
+					taken: { kind: "harness", ended: "took", at },
+				},
+				{
+					...made("tern", NEW),
+					taken: { kind: "mycelium", ended: "refused", at },
+				},
+				made("osprey", OLD),
+			],
+			stood: [],
+			now: NOON,
+		});
+
+		expect(count.newest?.since).toBeUndefined();
+		expect(count.behind.map((one) => one.machine)).toEqual(["osprey"]);
 	});
 
 	it("goes by the earliest take of the newest build", () => {
@@ -169,6 +245,35 @@ describe("the machines behind the newest build", () => {
 		]);
 	});
 
+	it("says a machine the list says pointed back from a node's build", () => {
+		const count = behindOf({
+			machines: [
+				{
+					...made("kestrel", NEW),
+					taken: {
+						kind: "mycelium",
+						ended: "pointed back",
+						path: "/nix/store/bad-node",
+					},
+				},
+				{
+					...made("tern", NEW),
+					taken: {
+						kind: "harness",
+						ended: "pointed back",
+						path: "/nix/store/bad-harness",
+					},
+				},
+			],
+			stood: [],
+			now: NOON,
+		});
+
+		expect(count.wentBack).toMatchObject([
+			{ machine: "kestrel", wentBack: "/nix/store/bad-node" },
+		]);
+	});
+
 	it("has no newest build where no ready machine says one", () => {
 		const count = behindOf({
 			machines: [made("osprey", undefined)],
@@ -214,6 +319,24 @@ describe("the count as a report's section", () => {
 
 		expect(section).toContain("more than an hour behind: **none** of 1");
 		expect(section).not.toContain("| Machine |");
+	});
+
+	it("says apart, with its table, what one look can't tell", () => {
+		const section = renderBehind(
+			behindOf({
+				machines: [made("kestrel", NEW), made("osprey", OLD, 3)],
+				stood: [took("kestrel", 20), took("osprey", 2000, "0ld")],
+				now: NOON,
+			}),
+		);
+
+		expect(section).toContain("more than an hour behind: **none** of 2");
+		expect(section).toContain(
+			"Not told by one look, so not none: **1** on an older build",
+		);
+		expect(section).toContain(
+			"| osprey | 0ld000000000 | 2026-12-15T09:00:00Z | 3 |",
+		);
 	});
 
 	it("says whether green reads the newest build's commit", () => {

@@ -111,8 +111,8 @@ when it isn't.
   beside its end or no further than two of its widths from where the bag
   goes. It gathers speed all the way, 150 ms for a fall of its own
   height and by the root of the height past that, never over 0.6 s, so a
-  long fall is a fast one; it lands in a squash, settles with one wag
-  and trots to her.
+  long fall is a fast one; it lands in a squash, is up out of it onto
+  its feet and trots to her, its wag kept for its hail beside her.
 
 It goes out the same ways: a gather and a push off into the bound, or a
 gather and a spring up until it's whole over the screen's top. Only the
@@ -130,9 +130,11 @@ wide top the trot ran to 9.2, and there it drops in now.
 It trots along her top, stops over two shorter steps where the bag
 goes, its tail going on a drawing as it stops, and sets the bag down.
 
-The bag is a satchel wider and taller than a letter (Joel, 2026-12-16:
-"the mailbag is smaller than the letters"). Worn, it hides none of the
-puppy; it comes down the puppy's far side as its head goes down, and
+The bag is a canvas pack, laid wider and taller than a letter (Joel,
+2026-12-16: "the mailbag is smaller than the letters"). Worn, it hangs
+across the puppy's trunk under its back's line, its head, back, tail
+and legs its own (19:24Z: "the bag on his back doesn't look great");
+it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
 pile, so no layer changes as it goes by. A letter in its jaws is drawn
 over the puppy, whole: under it the end at its chest was hidden, up to
@@ -164,6 +166,45 @@ and turned to her as it sits, square on to him for one drawing of each
 turn and never held so (Joel, 2026-12-15: "he just starees at me"). It
 sits side on, turned to her and the pile, wags, and looks up at her.
 
+Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
+a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
+rests 2.5 to 6 seconds and never on a beat. At ease most are small: a
+blink of 150 ms, two, an ear's twitch, up and back and one time in
+three twice, or a breath, which is one drawing in, a hold of under a
+second with no frame drawn, and one drawing out, about one rest in
+five, since at this size a breath is a sigh. About one in four is
+larger: a wag, a look up at her, a scratch, or lying down, which is a
+slide from its sit, its fore paws out under its head and its chest
+down after them, never a stand. A dog that lies down stays down: at
+its first rest its lids go half down and stay so most of a second, a
+rest of their own with no frame drawn, since lids that droop in a
+blink's time are a blink, and then shut, a doze held as one drawing,
+for 25 seconds at the least. Then, at one rest in six, so mostly
+after half a minute to a minute, it stirs: its lids half up for half
+a second, its eyes open, and up through its slide the other way
+about. For a letter, her leaving or a hail its eyes open at once and
+it's up. After a larger one its next is small and its rest from the
+longer half, so no two come back to back. Holding a letter
+out it blinks and breathes the same, the letter a row up with its
+mouth on the breath, and wags about once a minute and never within 25
+seconds of its last, since a letter held out must not nag. All of it
+clocks about 165 frames a minute at ease and 136 with a letter out,
+where its idles before clocked 504 and 226.
+
+Its head goes after her as she plays in sight of it, sat at ease: up at
+her once her square is 20 pixels over her ground and down under 8; and
+about on its seat once her middle is 24 pixels past its own, through
+the square-on drawing for five frames, back once she's 8 short of it.
+Turned about it does only the small things; looking up, none; and
+anything new that's wanted turns it back to the pile first. Its wag
+at a stop is kept for its hail beside her and for its waits; the
+fixed times of its round, a wait's sit-down and wags, a landing and a
+squat, are spread by a roll for each showing, a fifth either way or a
+frame; and a long shove of the pile is slower in its first drawing and
+over its last two pixels. Known wrong: holding a letter out its head
+doesn't go after her; sat with its bag on it has no blink or breath;
+and called from lying it gets to its feet through its old crouch.
+
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,
 and sits up holding the letter out inside two and a half seconds of
@@ -171,9 +212,12 @@ getting there; a forepaw flicks the others out of the bag, drawn back
 and then reached, and they slide out all together inside a third of a
 second as it goes to sit (`MarginCatFollows.js`'s `sweeps`). Those that
 come later, as it sits holding one out, still slide out by themselves
-as it wags. Come by her other side, it turns to her where the
-bag goes with both, the letter laid over it for the one drawing square
-on. Where it has no way in, her top ending short of the bag's place, or
+as it wags, and a pile that waited to close up, its top letters dealt
+with while its jaws were full, closes up as they come, two pixels a
+frame with them, so they lie where the pile's next letters do however
+often letters go and come. Come by her other side, it turns to her
+where the bag goes with both, the letter laid over it for the one
+drawing square on. Where it has no way in, her top ending short of the bag's place, or
 its bag is on beside her with no letter held, that letter is the first
 thing out of the bag. It backs no more than eight pixels: for a longer
 way it turns about and trots forwards. A letter he reads or answers is
@@ -205,14 +249,14 @@ jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
 whole on the nearer, rising, tucked for a fifth of it about the top and
 reaching down, ten pixels up and 64 over the ground in 19 frames from
-its trot, flatter and sooner from its gallop, then its landing. The
-three are drawn low in their square, legs folded flat and the bag
-pressed to its back, ten rows clear over each as her leap's have: on
+its trot, flatter and sooner from its gallop, then its landing. Its
+pack hangs across its trunk, so nothing stands over its head and the
+three have eleven rows clear over each with a letter in its jaws: on
 his laptop a top window's top is one of its squares under the screen's,
-and it rises all the same. It leaves five pixels up, its bag where its
-trot had it, and climbs half her arc more (`Follows.LEAPS`), so its
-paws clear what hers do and its bag comes to the screen's edge at the
-tuck and is never cut off by it. While
+and it rises its whole arc all the same (`Follows.LEAPS`), from the
+ground up with no step as it leaves, held where it would pass those
+rows so its head is never cut off. A case reads the rows off the
+drawings, so a redrawn pack can't leave the rule behind. While
 she walks it trails her at her walk's pace (`Trots.hers`): two of its
 pixels a frame on his laptop's screen and three on his desk's, where a
 pixel of its is two thirds of one, its trot's drawings turning by the

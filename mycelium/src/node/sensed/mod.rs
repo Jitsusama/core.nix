@@ -23,7 +23,9 @@
 //! unit stands, where its terms take what the change holds, with
 //! nothing marked as changed: a cell that says a sense needn't read
 //! the source itself to know where it starts. From then on it is told
-//! what moves.
+//! what moves. Of a change nothing here sensed since a receptor last
+//! said it, it is told so only once a receptor says it again, since
+//! what is held of it may be behind its source ([`unsensed`]).
 //!
 //! Records are numbered by one count a node, so a cell that has read
 //! up to a number asks only for what came after. What changes hold,
@@ -120,6 +122,13 @@ struct Kept {
     /// milliseconds since the epoch: none where only the machine that
     /// made this one has since the node began.
     here: Option<i64>,
+    /// Whether nothing here sensed it at some time since a receptor
+    /// last said it, so it is told to nothing new until one says it
+    /// again ([`unsensed`]).
+    unsensed: bool,
+    /// The node's count as a receptor last said it again, holding
+    /// what it held, after it lay unsensed; nought where none did.
+    said_anew: u64,
 }
 
 /// Lets go of each of `units` no receptor said within a [`SAID_WITHIN`]
@@ -333,18 +342,19 @@ impl Tray {
             again,
             aside,
             gone,
+            machines,
+            asking,
             unrested,
             ..
         } = &mut *held;
-        *unrested |= let_go(units, now);
-        *unrested |= again.let_go(now);
+        machines.let_go();
+        *unrested |= let_go(units, now) | again.let_go(now);
         gone.lapse(now);
         let before = (*seq, records.len(), again.len());
         // A unit yet to be judged is none a record that rested was
         // told of, so no sense that may hold one takes its record up.
         let judged = |sense: &Sense| !unjudged.keys().any(|unit| sense.unit().holds(unit));
-        let mut held_anew = false;
-        let mut standing = BTreeSet::new();
+        let (mut held_anew, mut standing) = (false, BTreeSet::new());
         let mut left = rekeyed::Left::of(records, cells, asked);
         for (session, cell) in cells {
             let from = (cell.rolled_from.as_deref()).filter(|from| !cells.contains_key(*from));
@@ -355,6 +365,11 @@ impl Tray {
                         && record.stands == Stands::Taken(wanted.sense.clone())
                 });
                 let (cell, sense) = (&cell.address, &wanted.sense);
+                if !stands {
+                    // What nothing sensed until this sense came is
+                    // behind its source for all the tray knows.
+                    unsensed::lay(units, records, (&*machines, &*asking), sense.unit());
+                }
                 let mut back = (!stands).then(|| aside.taken(&key, cell, sense, units));
                 if let (Some(None), Some(from)) = (&back, from) {
                     back = Some(gone.taken((from, &wanted.id), session, cell, sense, units));
@@ -739,6 +754,7 @@ mod source;
 #[cfg(test)]
 mod tests;
 mod tied;
+mod unsensed;
 mod wait;
 pub(super) use self::{
     asked::{Reads, Through},

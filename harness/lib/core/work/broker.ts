@@ -24,6 +24,7 @@ import {
 	type GoingMark,
 	waitWhileGoing,
 } from "./going.ts";
+import { heldByOthers } from "./holders.ts";
 import { TreeGoing, TreeHalfGone, type TreeMemory } from "./memory.ts";
 import { chooseTreeProvider, type TreeProviderInfo } from "./provider.ts";
 import { StuckAside } from "./stranded.ts";
@@ -59,8 +60,8 @@ export interface HeldTree {
 	 * Optional because a record written before this existed has none,
 	 * and because a machine that will not report a start time gives
 	 * half an identity, which is worse than none: a pid alone reads as
-	 * whoever holds that number next. Absent means "nobody can say",
-	 * which every reader here treats as still held.
+	 * whoever holds that number next. Absent means "nobody can say": no
+	 * rule reads it as ended, and the idle rules judge it by its use.
 	 */
 	owners?: Owner[];
 	/**
@@ -541,10 +542,7 @@ export function createTreeBroker(
 				if (!found.identity.shareable && !ours) {
 					const others = await memory.otherHolders(found.path);
 					if (others.length > 0) {
-						const pids = others.map((owner) => `pid ${owner.pid}`).join(", ");
-						throw new Error(
-							`${found.path} is the worktree for this branch, and another running session (${pids}) is working in it. A worktree is one session's at a time, so name a different branch for this work.`,
-						);
+						throw new Error(heldByOthers(found.path, others));
 					}
 				}
 				// Taking a tree is holding it, however it was obtained. A

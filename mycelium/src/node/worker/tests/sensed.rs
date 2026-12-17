@@ -382,7 +382,7 @@ async fn a_hold_whose_cells_go_by_no_address_is_told_no_call() {
 
 // A tray lanes once said into stays theirs: the mark rests with what
 // changes hold, so a node that starts again tells how a change stood
-// as the worker account's word still, though nothing was said since.
+// as the worker account's word still, once it is said as it rested.
 #[tokio::test]
 async fn a_tray_lanes_said_into_marks_what_it_tells_after_its_node_starts_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -404,11 +404,13 @@ async fn a_tray_lanes_said_into_marks_what_it_tells_after_its_node_starts_again(
     tokio::task::spawn_blocking(move || {
         let _present = lane(&worker);
         covered(&socket, 1);
+        let said = json!({"Found": {"source": "changes", "lines": [line(TERN, "draft", "no")]}});
+        let same = Client::connect(&worker).ask(&said)["Ok"]["Found"]["same"].clone();
         let read = Client::connect(&worker).ask(&json!({"Sensed": {"cell": "7WRKR1"}}));
         let told = &read["Ok"]["Sensed"][0]["told"][0];
         assert_eq!(
-            [&told["unit"], &told["by"]],
-            [&json!(TERN), &json!("worker")],
+            [&same, &told["unit"], &told["by"]],
+            [&json!(1), &json!(TERN), &json!("worker")],
             "{read}"
         );
     })
