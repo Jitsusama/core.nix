@@ -54,12 +54,15 @@ use crate::wire::{Entered, Ran, Reply, Response, Run, Start};
 mod again;
 mod crossed;
 mod feeds;
+pub(super) mod moved;
+mod node_said;
 mod readers;
 mod said;
 mod says;
 mod unread;
 
 use crossed::Crossed;
+use node_said::{node_answered, node_away_still};
 use readers::Readers;
 pub use said::{Carries, Newer};
 use says::carries;
@@ -382,6 +385,8 @@ enum ToLink {
     Took { took: u64 },
     /// A piece of the input of the fed run of this ask, or its end.
     Feed { feed: u64, piece: Feed },
+    /// What the node's machine says of itself moved ([`moved`]).
+    MachineMoved { machine_moved: moved::Said },
 }
 
 /// A line the link writes to the node.
@@ -460,6 +465,7 @@ pub async fn to_link<R, W>(
     }
     let (gone, mut let_go) = mpsc::unbounded_channel();
     let (of_runs, mut run_said) = mpsc::unbounded_channel();
+    let mut moves = moved::Moves::of(asks, &said);
     let mut handing = Handing {
         machine,
         reaching: &reaching,
@@ -488,6 +494,7 @@ pub async fn to_link<R, W>(
             }
             Some(ask) = let_go.recv() => handing.unlend(ask, &mut writing).await,
             Some(said) = run_said.recv() => handing.of_run(said, &mut writing).await,
+            line = moves.next() => write(&mut writing, &line).await,
             line = lines.next_line() => {
                 let Ok(Some(line)) = line else { return };
                 handing.heard(&line, &taking, &mut writing).await
@@ -895,7 +902,7 @@ impl Drop for Carrying {
 pub(super) fn from_node(
     node: PathBuf,
     (machine, copies): (&str, bool),
-    (mut handed, mut twice): (watch::Receiver<Option<Hands>>, watch::Receiver<Vec<String>>),
+    (mut handed, mut twice, woke): moved::FromEnd,
 ) -> (
     mpsc::UnboundedReceiver<Ask>,
     Carrying,
@@ -909,7 +916,7 @@ pub(super) fn from_node(
     let leaving = left.clone();
     let task = tokio::spawn(async move {
         let mut said = None;
-        let mut taken = (Some(taken), took);
+        let mut taken = (Some(taken), took, woke);
         let mut wait = ASKED_AGAIN_AFTER;
         loop {
             // Each new reason is said once, so a node that stays away for
@@ -953,61 +960,6 @@ pub(super) fn from_node(
     (asked, Carrying(task, taking, left), first_taken)
 }
 
-/// Tells the log, where it wasn't told since a node last answered,
-/// that the node this link asks for `machine` is away
-/// ([`from_node`]): that it went away, or, of a link no node has
-/// answered yet, that none answers it, since a link begun while
-/// its node was down saw none go. Whatever waits on the node is
-/// told nothing by it.
-fn node_away_still(taken: &watch::Sender<Node>, machine: &str) {
-    let was = *taken.borrow();
-    if was.told_away {
-        return;
-    }
-    if was.answered == 0 {
-        said!(
-            "mycelium: this link carries its node's asks of {machine}, and no node answers \
-             it yet"
-        );
-    } else {
-        said!("mycelium: this link carries its node's asks of {machine}, and its node went away");
-    }
-    taken.send_if_modified(|node| {
-        node.told_away = true;
-        false
-    });
-}
-
-/// Counts in `taken` that a node answered this link's asking of what
-/// it asks of `machine`, and tells the log first that one answers
-/// again, or of the first to answer that one does, with how long
-/// none did, where it was told none was there ([`node_away_still`]):
-/// whatever reads the count reads a log that already holds the line.
-fn node_answered(taken: &watch::Sender<Node>, machine: &str) {
-    let was = *taken.borrow();
-    if was.told_away
-        && let Some(since) = was.away
-    {
-        let ms = since.elapsed().as_millis();
-        if was.answered == 0 {
-            said!(
-                "mycelium: this link carries its node's asks of {machine}, and a node answers \
-                 it, after {ms} ms"
-            );
-        } else {
-            said!(
-                "mycelium: this link carries its node's asks of {machine}, and its node \
-                 answers again, after {ms} ms"
-            );
-        }
-    }
-    taken.send_modify(|node| {
-        node.answered += 1;
-        node.away = None;
-        node.told_away = false;
-    });
-}
-
 /// Says to a node that has just taken this link's asks what `machine`
 /// last `handed` this one and the sessions held twice, where there are
 /// any: a node that started again holds neither until it hears.
@@ -1035,12 +987,14 @@ async fn say_held(
 /// changes, the last alone, so an older lend never follows a newer one;
 /// the sessions held twice go likewise. Where the log was told the
 /// node went away it is told, as a node answers, that one does again
-/// and how long none did ([`node_answered`]).
+/// and how long none did ([`node_answered`]). A move of its machine
+/// the node writes wakes the link's end, through the last of `taken`
+/// ([`moved::Taken`]).
 async fn carry(
     node: &Path,
     (machine, copies): (&str, bool),
     asks: &mpsc::UnboundedSender<Ask>,
-    taken: &mut (Option<oneshot::Sender<()>>, watch::Sender<Node>),
+    taken: &mut moved::Taken,
     (handed, twice): (
         &mut watch::Receiver<Option<Hands>>,
         &mut watch::Receiver<Vec<String>>,
@@ -1096,7 +1050,8 @@ async fn carry(
                 let Some(Some(line)) = line.transpose()? else { return Ok(()) };
                 let said = serde_json::from_str(&line)
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
-                let Some(Handed { ask, asked, within }) = readers.told(said) else { continue };
+                let handed = readers.told(said, &taken.2);
+                let Some(Handed { ask, asked, within }) = handed else { continue };
                 let (asked, pieces) = asked.asked();
                 let asked = readers.feeding(ask, asked);
                 let (answer, answered) = oneshot::channel();
@@ -1183,6 +1138,27 @@ mod tests {
     use crate::wire::{Entered, Entries, Request};
 
     use super::*;
+
+    /// What a link's asking of its node tells, with `taken` alone
+    /// read: what it knows of its node and each move go nowhere.
+    fn only_taken(taken: oneshot::Sender<()>) -> moved::Taken {
+        (
+            Some(taken),
+            watch::Sender::default(),
+            watch::Sender::default(),
+        )
+    }
+
+    /// What a link's end gives its asking of its node, with what
+    /// the other machine `handed` alone: no session is held twice
+    /// and no move is read.
+    fn only_handed(handed: watch::Receiver<Option<Hands>>) -> moved::FromEnd {
+        (
+            handed,
+            watch::channel(Vec::new()).1,
+            watch::Sender::default(),
+        )
+    }
 
     /// A take of a build of mycelium, as it is asked and as the node
     /// hands a link it: the take, and the line.
@@ -1347,7 +1323,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -1794,7 +1770,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -2213,7 +2189,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -2350,7 +2326,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -2417,7 +2393,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -2487,7 +2463,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -2557,7 +2533,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -2703,7 +2679,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -3333,7 +3309,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -3937,7 +3913,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -3973,7 +3949,7 @@ mod tests {
                 &path,
                 ("tern", false),
                 &asks,
-                &mut (Some(taken), watch::channel(Node::default()).0),
+                &mut only_taken(taken),
                 (
                     &mut watch::channel(None).1,
                     &mut watch::channel(Vec::new()).1,
@@ -4088,11 +4064,7 @@ mod tests {
         let path = folder.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let (_handing, handed) = watch::channel(None);
-        let (_asked, _carrying, _taken) = from_node(
-            path,
-            ("tern", false),
-            (handed, watch::channel(Vec::new()).1),
-        );
+        let (_asked, _carrying, _taken) = from_node(path, ("tern", false), only_handed(handed));
         let mut asked_at = Vec::new();
         for nth in 0..5 {
             let (stream, _) = listener.accept().await.expect("the link asks its node");
@@ -4136,11 +4108,8 @@ mod tests {
         let path = folder.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let (_handing, handed) = watch::channel(None);
-        let (_asked, carrying, _taken) = from_node(
-            path.clone(),
-            ("tern", false),
-            (handed, watch::channel(Vec::new()).1),
-        );
+        let (_asked, carrying, _taken) =
+            from_node(path.clone(), ("tern", false), only_handed(handed));
         let mut node = carrying.node();
         tokio::time::timeout(PATIENCE, carries_and_hangs_up(&listener))
             .await
@@ -4212,11 +4181,7 @@ mod tests {
         let path = folder.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let (_handing, handed) = watch::channel(None);
-        let (_asked, carrying, _taken) = from_node(
-            path,
-            ("tern", false),
-            (handed, watch::channel(Vec::new()).1),
-        );
+        let (_asked, carrying, _taken) = from_node(path, ("tern", false), only_handed(handed));
         let mut node = carrying.node();
         for _ in 0..2 {
             tokio::time::timeout(PATIENCE, carries_and_hangs_up(&listener))
@@ -4248,11 +4213,8 @@ mod tests {
         let path = folder.path().join("node.sock");
         let mut listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let (_handing, handed) = watch::channel(None);
-        let (_asked, carrying, _taken) = from_node(
-            path.clone(),
-            ("tern", false),
-            (handed, watch::channel(Vec::new()).1),
-        );
+        let (_asked, carrying, _taken) =
+            from_node(path.clone(), ("tern", false), only_handed(handed));
         let mut node = carrying.node();
         tokio::time::timeout(PATIENCE, carries_and_hangs_up(&listener))
             .await
@@ -4305,11 +4267,8 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         let path = folder.path().join("node.sock");
         let (_handing, handed) = watch::channel(None);
-        let (_asked, carrying, _taken) = from_node(
-            path.clone(),
-            ("tern", false),
-            (handed, watch::channel(Vec::new()).1),
-        );
+        let (_asked, carrying, _taken) =
+            from_node(path.clone(), ("tern", false), only_handed(handed));
         let mut node = carrying.node();
         let unanswered =
             tokio::time::timeout(PATIENCE, node.wait_for(|node| node.away.is_some())).await;

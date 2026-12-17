@@ -44,7 +44,9 @@ pub(in crate::link) const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// What `machine` hands this one, as `handed` says it last, goes to the
 /// node the way its asks come: over the node's socket from the node's own
 /// process, for a link it keeps, and over the connection carrying its
-/// asks, for one `machine` dialled. The node takes it from nowhere else.
+/// asks, for one `machine` dialled, where each move of its machine the
+/// node writes comes back to wake this end
+/// ([`carried::moved`]). The node takes it from nowhere else.
 /// Each bidding `machine` tells goes to the node over its socket
 /// either way ([`biddings::to_node`]): from the node's own process
 /// for a link it keeps, and from this end's for one `machine`
@@ -99,7 +101,7 @@ pub(in crate::link) async fn asked_of(
             let bidding = biddings::to_node(starting.node.clone(), machine, handed.biddings);
             let arranging =
                 arrangements::to_node(starting.node.clone(), machine, handed.arrangements);
-            let handed = (handed.hands, twice);
+            let handed = (handed.hands, twice, handed.woke);
             let (asked, carrying, taken) =
                 carried::from_node(starting.node.clone(), (machine, copies), handed);
             match tokio::time::timeout(ASKS_TAKEN_WITHIN, taken).await {
