@@ -27,7 +27,22 @@ whole and names no file.
 A keep of the ledger writes what moved in it, as one line added to
 the node's journal, `ledgers.since` in the folder of its ledgers,
 under the quest's lock: for each map of the ledger, each key that
-moved with what it now holds, or `null` where it went. One journal
+moved with what it now holds, or `null` where it went. A line
+leaves out each value it would say under a file's key of `read`,
+`theirs`, `held_by` or `sent` where that value is the file's own
+as `files` holds it once the line is laid: its hash and version,
+its hash, or its hash as the one copy sent. It names each in
+`as_files` instead, by machine and then by the file's key, with a
+letter for the map it is of: `r`, `t`, `h` or `s`. A read lays the
+line's other parts and makes each such value again from `files`;
+a line whose `as_files` names a file the ledger then holds none
+of, or a letter that is none of the four, is one whose `moved`
+doesn't read. Known wrong: a node from before `as_files` reads
+past it. So a node stepped back to such a build holds nothing of
+what a line named so, until a worker says again what it holds or
+until the ledger's next whole: the worker's writes are kept beside
+and not taken, files go to that worker a second time, and a file
+deleted here meanwhile comes back from it. One journal
 holds the lines of every ledger, so the keeps of many quests add to
 one file. The ledger's own file, the whole, is one line that opens
 with its number, `"whole"`, made anew each time it is written. A
@@ -1242,8 +1257,10 @@ handover stays where a carry reads it.
 An end on a
 build before this one shares nothing with another worker and lets go
 what one says of a quest. Two things this leaves as they are: a
-machine whose hostname differs from the name its link gives it hands
-nothing over so; and a taking end that held no
+machine whose name in the realm holds `_` or `@` hands nothing over
+so, since its sessions' harness takes no such name and writes the
+folder under the system's hostname instead; and a taking end that
+held no
 ledger of the quest shares it from then, so says it to its home,
 which takes nothing of a quest it never gave that worker. A home
 that asked the carry itself gave that worker a seat first, as A

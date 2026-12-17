@@ -50,8 +50,9 @@ and each judgement, is asked every time.
 
 `reach.rs` holds by which of this machine's records an end reaches
 a quest, and the one that is no mark of a quest given: for a session
-the asking end's node says runs in a hold, this machine's own book of
-starts, asked of its node once. A hold the book began as no strict
+the asking end's node says runs in a hold, or proved asks where it
+runs in none, this machine's own book of starts, asked of its node
+once. A hold the book began as no strict
 one is read any quest that doesn't keep its documents home, as the
 same session would be here, on a worker, a machine made or a
 machine beside this one alike, and on any other machine its link

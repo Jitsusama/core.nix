@@ -38,6 +38,9 @@ of every session is here.
 - `held-by-id.ts`: a hypha closed by id, from a session that doesn't
   have it loaded, is held for their word as a close by its own
   session is, and not closed where another session holds its row.
+- `answered-in-log.ts`: on a session with no window, a plain yes or
+  no of theirs in its log answers the row that holds a close, where
+  the session says they answered with `answered`.
 - `put-down.ts`: a session that puts a hypha down lowers the row it
   raised for its close, and keeps their answer where they left it
   open.

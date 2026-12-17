@@ -1,0 +1,7 @@
+{
+	"name": "ASK_WALL_MS",
+	"where": "lib/internal/web/home.ts",
+	"number": 3,
+	"unit": "min",
+	"why": "The longest one ask of the person's own machine for a page may take before its mycelium is stopped. A read there starts a Chrome and loads the page behind a proxy, a minute at most by its own machine's bound; past three the answer is not coming, and the read says it failed rather than holding its job."
+}

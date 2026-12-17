@@ -10,7 +10,9 @@
 # held to; the yes says it is none of the gate's; a word given ends 2;
 # a checkout that shares no commit with main, or holds no main by its
 # name, ends 4 on a line of the script's own; and the folder the base
-# was written out in is gone once the script ends.
+# was written out in is gone once the script ends. A run in which each
+# held closes on one line that says so, for a log to be counted by; a
+# run in which one failed says that case alone.
 #
 #   head-keeps-counts-test.sh RUN COUNTS
 set -euo pipefail
@@ -161,4 +163,7 @@ cases() {
 
 cases ""
 cases "held in/the crate"
+if ((failed == 0)); then
+  echo "head-keeps-counts-test: every case held"
+fi
 exit "${failed}"

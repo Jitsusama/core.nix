@@ -109,17 +109,18 @@ the most, so no word of a line makes a path.
 ### What a Machine Takes
 
 The landing end takes a part only as a done file names it, which its
-machine holds already: `<scratch>/<quest>/handover/<machine>/<session>.done.json`,
-with `<machine>` the machine its key proved. That file crossed by the
-share, as the hypha's handover does, before the carry asked for a
-stream. It must be the session's own (its `session` is the part's),
-and its `scratch.parts` must name the part's `file` with the same
-`bytes` and `sha256`, among parts whose bytes add to the part's `sum`.
-The file is read through no link and no further than 4 MiB. A part no
-such file names so is refused in one sentence, the same whatever is
-unlike, so a refusal tells a sender nothing of what the machine holds.
-So a pinned key lays no file on a machine that a carry of that hypha
-from that machine didn't say first, and no more of one than was said.
+machine holds already:
+`<scratch>/<quest>/handover/<machine>/<session>.done.json`, with
+`<machine>` the machine its key proved. That file crossed by the share,
+as the hypha's handover does, before the carry asked for a stream. It
+must be the session's own (its `session` is the part's), and its
+`scratch.parts` must name the part's `file` with the same `bytes` and
+`sha256`, among parts whose bytes add to the part's `sum`. The file is
+read through no link and no further than 4 MiB. A part no such file
+names so is refused in one sentence, the same whatever is unlike, so a
+refusal tells a sender nothing of what the machine holds. So a pinned
+key lays no file on a machine that a carry of that hypha from that
+machine didn't say first, and no more of one than was said.
 
 A part lies at `<scratch>/<quest>/bulk/<machine>/<file>`, outside the
 handover, so no share weighs it. The two folders are made where they

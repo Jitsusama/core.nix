@@ -197,6 +197,18 @@ export interface Landed {
 export const landedWords = (landed: Landed | undefined): string[] =>
   landed === undefined ? [] : [`landed ${plural(landed.count, "change")} today`];
 
+/** What an overloaded cell was put in the last hour: how many messages, by how many cells. */
+export interface Strain {
+  readonly heard: number;
+  readonly by: number;
+}
+
+/** What `strain` comes to in words: what the cell was put this hour; nothing where none. */
+export const strainWords = (strain: Strain | undefined): string[] =>
+  strain === undefined
+    ? []
+    : [`overloaded by ${plural(strain.heard, "message")} from ${strain.by} cells this hour`];
+
 /** What a mark is, in words a screen reader says as the keys land on it. */
 export const described = (mark: {
   readonly cell: Cell | null;
@@ -205,6 +217,7 @@ export const described = (mark: {
   readonly owing?: Owing;
   readonly landed?: Landed;
   readonly budded?: true;
+  readonly strained?: Strain;
 }): string => {
   const { cell } = mark;
   if (cell === null) {
@@ -214,7 +227,8 @@ export const described = (mark: {
   const talks = alone ? ["talks with no one"] : tiesOf(mark);
   const stands = cell.receptor ? "a receptor" : STANDING_WORD[cell.standing];
   const made = mark.budded === true ? ["just made"] : [];
-  const said = [...made, ...owingWords(mark.owing), ...landedWords(mark.landed)];
+  const strained = strainWords(mark.strained);
+  const said = [...made, ...strained, ...owingWords(mark.owing), ...landedWords(mark.landed)];
   return [cell.short, stands, ...talks, ...said].join(", ");
 };
 

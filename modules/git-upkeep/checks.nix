@@ -28,9 +28,12 @@ in
 
   # A Mac's night starts once no bar holds it, and a build is told by
   # its processes and by the lock of the one that keeps the Mac up
-  # (git-upkeep-waits-for-a-free-machine.sh).
+  # (git-upkeep-waits-for-a-free-machine.sh). The test asks the
+  # machine's own pgrep one thing itself, which a Mac has of its own
+  # and Linux takes from procps, as the command does.
   git-upkeep-waits-for-a-free-machine =
-    pkgs.runCommandLocal "git-upkeep-waits-for-a-free-machine" { }
+    pkgs.runCommandLocal "git-upkeep-waits-for-a-free-machine"
+      { nativeBuildInputs = lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.procps; }
       ''
         "$BASH" ${./git-upkeep-waits-for-a-free-machine.sh} ${program "a-build-is-on"} ${program "once-free"}
         touch $out

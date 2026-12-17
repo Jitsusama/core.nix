@@ -26,9 +26,10 @@ pub(super) struct Trees {
     /// Each entry a finished or an idle quest lists that is no tree
     /// to clear by, as its README spells it.
     pub(super) refused: BTreeSet<PathBuf>,
-    /// Why each folder of sessions' records or hosts' rosters that
-    /// wouldn't read whole didn't: its source's every going quest
-    /// is among the lived.
+    /// Why what says which sessions go on wouldn't read whole, the
+    /// first folder of each source that didn't, its sessions'
+    /// records, its hosts' rosters or its markers: that source's
+    /// every going quest is among the lived.
     pub(super) unlisted: Vec<String>,
 }
 

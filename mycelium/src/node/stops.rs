@@ -10,7 +10,8 @@
 //! machine that made it, which the link's key proved and this node
 //! believes as it believes a brake asked of it
 //! ([`Shared::makers_word`]). Where the person works, the node takes
-//! the ask only from an asker it judges the person, and puts it to
+//! the ask only from the person's own login or an agent shown
+//! unfenced ([`Shared::person_or_unfenced`]), and puts it to
 //! the link that reaches the room now: it dials none, holds nothing
 //! and asks nothing again, since what asks holds the stop itself.
 
@@ -29,13 +30,18 @@ use serde_json::Value;
 use super::Shared;
 use super::asker::Processes;
 use super::braked::ItsMakers;
+use super::machines_stopped::said_by::Of;
+use super::unfenced_asking::Asks;
 use crate::stop_kept::{
     AN_OLDER_END_CANNOT, AN_OLDER_LINK_CARRIES_NO, Act, Answered, Asked, CARRIED_FROM, Ended,
     MAKES_ROOM_AT, MOST_RECORDS, Record, UNREAD_BY_AN_OLDER_NODE, is_an_id,
 };
 use crate::store::Store;
 use crate::take::told;
-use crate::wire::{By, Reply, Response};
+use crate::wire::{Reply, Response};
+
+/// What a refusal says only the person or an unfenced agent has.
+const HAD: &str = "a stop's record kept or dropped on a machine";
 
 /// Held while a record is kept or dropped, so two asks of one id
 /// never write the one name a record is staged under.
@@ -159,31 +165,47 @@ impl<S: Store> Shared<S> {
 
     /// Asks `machine`, a room this machine made, to keep or drop a
     /// record, through the link that reaches it now, where the asker
-    /// is judged the person: a stop is the person's to say, and one
-    /// an agent could have kept or dropped on a room would hold or
-    /// free whichever sessions it chose there. An asker it doesn't
-    /// take is answered before the link is tried
+    /// is the person's own login or an agent shown unfenced: one a
+    /// fenced agent could have kept or dropped on a machine would hold
+    /// or free whichever sessions it chose there. An agent lifts no
+    /// stop the person laid, so it drops only a record an agent's
+    /// word kept and keeps no copy over one the person's did
+    /// ([`super::machines_stopped::said_by`]). An asker or an ask it
+    /// doesn't take is answered before the link is tried
     /// ([`Ended::Unasked`]), so what asks never reads that refusal
     /// as the room in reach.
     async fn stop_there(&self, machine: &str, act: Act) -> Ended {
-        match self.judged().await {
-            Ok((By::Person, _)) => {}
-            Ok((by, _)) => {
-                return Ended::Unasked {
-                    why: format!(
-                        "only the person has a stop's record kept or dropped on a room, and \
-                         this asks as {by}"
-                    ),
-                };
-            }
-            Err(why) => {
-                return Ended::Unasked {
-                    why: format!(
-                        "who asks couldn't be judged, so it is taken as no person's: {why}"
-                    ),
-                };
-            }
+        let by = match self.person_or_unfenced(HAD).await {
+            Ok(by) => by,
+            Err(why) => return Ended::Unasked { why },
+        };
+        let (machines, here) = (&self.machines_stopped, &self.machine);
+        let (keeps, id) = (matches!(act, Act::Keep(_)), act.id().to_owned());
+        let of = Of::Record(machine, &id);
+        let lifts = match (by, keeps) {
+            (Asks::Person, _) => None,
+            (Asks::Unfenced, true) => machines.agent_keeps_none(here, machine, &id),
+            (Asks::Unfenced, false) => machines.agent_drops_none(here, machine, &id),
+        };
+        if let Some(why) = lifts {
+            return Ended::Unasked { why };
         }
+        let ended = self.stop_put(machine, act).await;
+        // Whose word it was is kept of a keep that was put to the
+        // link, and taken away with the record.
+        match (keeps, &ended) {
+            (true, Ended::Kept | Ended::Unknown { .. }) => {
+                self.word_written(of, machines.word_kept(of, by));
+            }
+            (false, Ended::Dropped) => self.word_written(of, machines.word_undone(of)),
+            _ => {}
+        }
+        ended
+    }
+
+    /// Puts `act` to the link that reaches `machine` now and says
+    /// how that ended, judging nobody.
+    async fn stop_put(&self, machine: &str, act: Act) -> Ended {
         match self.asks.stops(machine, act).await {
             Ok(Ok(Response::Stops(Answered { ended, .. }))) => ended,
             // It says nothing of the record, which may be kept by now.

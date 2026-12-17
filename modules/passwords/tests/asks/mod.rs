@@ -25,6 +25,7 @@ mod history;
 mod journal;
 mod managers;
 mod own;
+mod sealed;
 mod steered;
 mod walked;
 mod watch;

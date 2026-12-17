@@ -9,13 +9,17 @@
 //! saw: which login asked the sprout, which surface it proved, and
 //! the words it handed on, by their sum. That those words were typed
 //! is kept of less: a process of the account arranges what tells it
-//! as the person's login, so a sprout says so only from a session
-//! signed in to at the machine's own screen and keys, and is
-//! refused from anywhere else. It is laid before the start
-//! is asked, so a session quick to ask finds it, and taken back
+//! as the person's login, so a sprout says so from a session signed
+//! in to at the machine's own screen and keys, or as the program
+//! the node proves asks for the surface it names, by which a typed
+//! steer is vouched, and is refused from anywhere else. That second
+//! way holds against habit and mistake alone, not against a process
+//! of the account that no fence holds. The mark is laid before the
+//! start is asked, so a session quick to ask finds it, and taken back
 //! where the start began nothing on this machine: a start a link
 //! takes to another machine bears none.
 
+use super::super::asker::surface::OfASprout;
 use super::super::{FIRST_TEXT, Processes, asker};
 use super::Marks;
 use crate::sprout::Seed;
@@ -24,8 +28,9 @@ use crate::wire::{Answer, By, Response, Sprout};
 
 /// Why a sprout is refused that says its words were typed, where
 /// the node can't see the person's own login ask it, or sees it ask
-/// from no session signed in to at the machine itself. It says no
-/// more of what asks, so it stays one line whatever asks.
+/// from no session signed in to at the machine itself and as no
+/// program proved to ask for a surface. It says no more of what
+/// asks, so it stays one line whatever asks.
 const UNSEEN: &str = "`typed_here` says the person typed a sprout's words where it was \
                       asked, which only the person's own login says, and the node can't see \
                       that login ask this one, so nothing was started: leave `typed_here` \
@@ -63,22 +68,29 @@ pub(in crate::node) struct Login {
 impl Login {
     /// Reads it of `sprout`: its asker judged `by` the person, and
     /// the process `client` at its connection told so by
-    /// `processes`. That its words were typed is taken of a login
-    /// seen so that asks from a session signed in to at the machine
-    /// itself ([`asker::signed_in`]), and of no other.
+    /// `processes`, which tell no asker so on a machine no person
+    /// works on. That its words were typed is taken of a login seen
+    /// so that asks from a session signed in to at the machine
+    /// itself ([`asker::signed_in`]), or that the node proved the
+    /// program this machine declares as asking for the `surface`
+    /// the sprout names ([`OfASprout::by_the_declared`]), and of no
+    /// other.
     pub(in crate::node) fn of(
         sprout: &Sprout,
         by: By,
-        client: Option<i32>,
-        processes: &Processes,
+        (client, processes): (Option<i32>, &Processes),
+        surface: Option<&OfASprout>,
     ) -> Self {
         let seen = match by {
             By::Agent(_) => Err(AN_AGENTS),
             By::Person => asker::persons_own(client, processes, "").map_err(|_| UNSEEN),
         };
+        let vouched = || {
+            asker::signed_in(client, processes) || surface.is_some_and(OfASprout::by_the_declared)
+        };
         let typed = match seen {
             _ if !sprout.typed_here => Ok(false),
-            Ok(()) if asker::signed_in(client, processes) => Ok(true),
+            Ok(()) if vouched() => Ok(true),
             Ok(()) => Err(UNSEEN),
             Err(why) => Err(why),
         };
@@ -87,7 +99,7 @@ impl Login {
 
     /// What the sprout is refused with, where it says its words
     /// were typed and the node doesn't see the person's own login
-    /// ask it from such a session.
+    /// ask it in either such way.
     pub(in crate::node) fn refused(&self) -> Option<Answer> {
         Some(Answer::Err(self.typed.err()?.to_owned()))
     }

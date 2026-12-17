@@ -1,6 +1,8 @@
 //! Whether the agent that asks is shown unfenced, and by which
 //! sessions: what lets a start it asks go where only an unfenced
-//! session's may, and lets it lay the realm's bearing.
+//! session's may, lets it lay the realm's bearing, and lets it have
+//! done at a machine this one made what the person has done there
+//! ([`Shared::person_or_unfenced`]).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -10,7 +12,67 @@ use crate::placement::DeclaredFence;
 use crate::store::Store;
 use crate::wire::By;
 
+/// Who has a thing done at a machine this one made: the two askers
+/// a node takes such an ask from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Asks {
+    /// The person's own login.
+    Person,
+    /// An agent shown unfenced ([`Shared::unfenced_asking`]).
+    Unfenced,
+}
+
+impl Asks {
+    /// Who said a word, as the log names them.
+    pub(super) const fn who(self) -> &'static str {
+        match self {
+            Self::Person => "the person",
+            Self::Unfenced => "an unfenced agent",
+        }
+    }
+
+    /// Whose a word is, as the log says it.
+    pub(super) const fn whose(self) -> &'static str {
+        match self {
+            Self::Person => "the person's",
+            Self::Unfenced => "an unfenced agent's",
+        }
+    }
+}
+
+/// The way that works, which a refusal of an agent ends on.
+const WAY: &str = "ask from a session begun outside every fence";
+
 impl<S: Store> Shared<S> {
+    /// Who asks for `has`, what a refusal says is had, where the
+    /// asker may: the person's own login, or an agent the judge names
+    /// short of strictly fenced that the second reading shows
+    /// unfenced ([`Self::unfenced_asking`]), as a bearing is laid.
+    /// Else why not, which ends on the way that works for an agent.
+    pub(super) async fn person_or_unfenced(&self, has: &str) -> Result<Asks, String> {
+        use crate::declared::Kind;
+        let by = match self.judged().await {
+            Ok((by, _)) => by,
+            Err(why) => {
+                return Err(format!(
+                    "who asks couldn't be judged, so it is taken as no person's: {why}"
+                ));
+            }
+        };
+        let only = format!("only the person or an unfenced agent has {has}");
+        match by {
+            By::Person => Ok(Asks::Person),
+            By::Agent(Kind::Strict) => Err(format!("{only}, and this asks as {by}; {WAY}")),
+            By::Agent(_) => match self.unfenced_asking(by, None).await {
+                Some(_) => Ok(Asks::Unfenced),
+                None => Err(format!(
+                    "{only}, and the agent that asks isn't shown unfenced, by each session \
+                     claiming it and by the kernel; {WAY}"
+                )),
+            },
+        }
+    }
+
     /// The sessions claiming the agent that asks `by` for a held start
     /// declaring `declared`, each with the quest its presence names, where
     /// a Mac may take that start by ISXEG8's terms of 21 November: the

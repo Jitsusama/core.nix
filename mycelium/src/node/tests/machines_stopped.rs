@@ -15,6 +15,8 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use super::carried::{asks_to_carry, carried, handed, heard, said};
 use super::*;
 
+#[path = "stopped_by_agents.rs"]
+mod by_agents;
 #[path = "stop_read_back.rs"]
 mod read_back;
 

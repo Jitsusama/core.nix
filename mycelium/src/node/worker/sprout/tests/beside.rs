@@ -562,7 +562,9 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
     assert!(refused.contains("no folder"), "{refused}");
     let no_zone = json!({"words": ["hello"], "on": "tern"});
     let refused = sprouts(&shared, no_zone).await.expect_err("no zone");
-    assert!(refused.contains("names a zone"), "{refused}");
+    // The harness reads the refusal by these words.
+    let read = " names a zone, a path of plain parts within its checkout";
+    assert!(refused.contains(read), "{refused}");
     for zone in [
         "../rows",
         "/abs/rows",
@@ -575,7 +577,7 @@ async fn a_sprout_beside_is_refused_what_it_may_not_name_and_asks_nothing() {
         let refused = sprouts(&shared, asked)
             .await
             .expect_err("no zone a cut is given");
-        assert!(refused.contains("names a zone"), "{zone:?}: {refused}");
+        assert!(refused.contains(read), "{zone:?}: {refused}");
     }
     // Its own machine named is this machine, though a link reached
     // one saying its name: it is asked over no link, and here cuts

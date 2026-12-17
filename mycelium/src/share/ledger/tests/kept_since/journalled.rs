@@ -12,7 +12,7 @@ const OTHER: &str = "QEST-20261216-OTHER1";
 const README: &str = "record/README.md";
 
 /// The number the quest's whole under `dir` names itself by.
-fn whole_named(dir: &Path) -> String {
+pub(super) fn whole_named(dir: &Path) -> String {
     let whole = fs::read_to_string(whole_at(dir)).expect("the whole read");
     let named = number_in(&whole, "{\"whole\":").map(str::to_owned);
     named.expect("the whole names itself by a number")
@@ -21,7 +21,7 @@ fn whole_named(dir: &Path) -> String {
 /// A line of the journal as a build that keeps one writes it: of
 /// `quest`, following the whole numbered `follows`, the `count`th
 /// to follow it, saying `moved` moved.
-fn line_saying(quest: &str, follows: &str, count: u64, moved: &str) -> String {
+pub(super) fn line_saying(quest: &str, follows: &str, count: u64, moved: &str) -> String {
     format!(
         "\n{{\"quest\":\"{quest}\",\"follows\":{follows},\"line\":{count},\"moved\":{moved}}}\n"
     )
@@ -36,7 +36,7 @@ fn line_of(quest: &str, follows: &str, count: u64, text: &str) -> String {
 }
 
 /// Adds `text` to the journal under `dir`, as another process would.
-fn journalled(dir: &Path, text: &str) {
+pub(super) fn journalled(dir: &Path, text: &str) {
     use std::io::Write as _;
     let journal = fs::OpenOptions::new()
         .append(true)

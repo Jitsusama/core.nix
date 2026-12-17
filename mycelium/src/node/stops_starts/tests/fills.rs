@@ -30,7 +30,7 @@ fn fills_at(dir: &Path) -> PathBuf {
 
 /// A program under `dir` that keeps what it was asked in `filled`,
 /// a word a line, and ends as `ends` says.
-fn program(dir: &Path, ends: &str) -> PathBuf {
+pub(super) fn program(dir: &Path, ends: &str) -> PathBuf {
     let program = dir.join("fills-a-machine");
     crate::stand_in::program(
         &program,
@@ -44,7 +44,7 @@ fn program(dir: &Path, ends: &str) -> PathBuf {
 
 /// What the program under `dir` was asked, a word a line, none where
 /// it wasn't run.
-fn filled_with(dir: &Path) -> Option<Vec<String>> {
+pub(super) fn filled_with(dir: &Path) -> Option<Vec<String>> {
     let asked = fs::read_to_string(dir.join("filled")).ok()?;
     Some(asked.lines().map(str::to_owned).collect())
 }
@@ -67,7 +67,7 @@ fn naming(names: &[&str]) -> Hands {
 /// and the filling of each as root's file says `with`, its lines
 /// kept in `folder`: by hand, since no case runs the look's loop.
 /// Answers whether any was due.
-async fn fills(
+pub(super) async fn fills(
     skiff: &Shared<Memory>,
     hands: &Hands,
     with: Filling,
@@ -83,7 +83,7 @@ async fn fills(
 
 /// What the program was asked where it ran `times` for osprey: the
 /// machine's name once for each, none where it never ran.
-fn osprey_times(times: usize) -> Option<Vec<String>> {
+pub(super) fn osprey_times(times: usize) -> Option<Vec<String>> {
     (times > 0).then(|| vec!["osprey".to_owned(); times])
 }
 
@@ -305,7 +305,7 @@ async fn only_a_machine_roots_file_names_or_the_book_holds_is_filled() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = skiff_that_made_osprey(dir.path(), &osprey(Some(0), 0, 0), "exit 0");
     let folder = looks(dir.path());
-    let names = skiff.to_fill(&may(&["tern", "skiff"])).await;
+    let names = skiff.to_fill(&may(&["tern", "skiff"]), &[]).await;
     assert_eq!(
         names,
         ["osprey", "tern"],

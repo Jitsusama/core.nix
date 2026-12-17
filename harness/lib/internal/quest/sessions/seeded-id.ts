@@ -19,10 +19,7 @@
  * words have the session say so to who asked and do nothing more.
  */
 
-import { dateOf, isId, prefixOf } from "../creation/id.ts";
-
-/** The prefix a start mints a hypha's id under (verbs/lifecycle.ts's create). */
-const MINTED_PREFIX = "QEST";
+import { dateOf, isHyphaId, isId } from "../creation/id.ts";
 
 /**
  * What a seed's id came to: the id to make under, why it is left and
@@ -62,7 +59,9 @@ const dayBefore = (at: Date): Date =>
  * the one before passed.
  */
 export function seededId(under: string, here: SeededIdHere): SeededId {
-	if (!isId(under) || prefixOf(under) !== MINTED_PREFIX) {
+	// Either prefix a hypha's id opens with: the starter and the session
+	// it starts may run harnesses that mint under different ones.
+	if (!isHyphaId(under)) {
 		return { unused: "it isn't an id as a start mints one" };
 	}
 	const days = [here.now, dayBefore(here.now)].map(ymd);

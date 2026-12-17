@@ -159,10 +159,10 @@ async fn a_zone_no_cut_may_be_given_is_refused_here_as_the_word_it_is() {
             .expect_err("no zone a cut is given");
         assert_eq!(
             refused,
-            "a sprout on skiff names a zone, a path of plain parts within its checkout, or \
-             a repository, as <host>:<owner>/<repo>, which skiff cuts a tree of its own \
-             for, so 5e551011 sprouts nothing there",
-            "naming {on:?}, it is told what a zone is"
+            "a sprout on skiff names a zone, a path of plain parts within its checkout, a \
+             repository, as <host>:<owner>/<repo>, or no repository, as `none`, so 5e551011 \
+             sprouts nothing there",
+            "naming {on:?}, it is told the three things a sprout names there"
         );
     }
     assert!(!given.exists(), "and nothing began");

@@ -39,6 +39,23 @@ const LAUNCH_BACKOFF_MS = [500, 1500];
 const sleep = (ms: number) =>
 	new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** The variable a process names the proxy its Chrome is started with in. */
+export const PROXY_VARIABLE = "PI_WEB_PROXY_SERVER";
+
+/**
+ * The arguments that tell a Chrome its proxy outright, where its
+ * process names one in {@link PROXY_VARIABLE}, and none otherwise. A
+ * read the person's own machine makes for another's runs where the
+ * network is one proxy alone, which answers only for the hosts that
+ * machine lists (`scripts/pi-page-at-home.ts`); what Chrome makes of
+ * the proxy variables every program reads differs by platform, so
+ * that program names its proxy here and no other Chrome is changed.
+ */
+export function proxyArguments(env: NodeJS.ProcessEnv = process.env): string[] {
+	const proxy = env[PROXY_VARIABLE]?.trim();
+	return proxy ? [`--proxy-server=${proxy}`] : [];
+}
+
 /** Launch headless Chrome once, against a freshly reset profile. */
 async function launchOnce(executablePath: string): Promise<Browser> {
 	const profileDir = ownProfileDir();
@@ -67,6 +84,7 @@ async function launchOnce(executablePath: string): Promise<Browser> {
 			// browser: it reads files by file://, writes downloads anywhere
 			// and signs with the device's certificate.
 			"--remote-debugging-pipe",
+			...proxyArguments(),
 		],
 		dumpio: false,
 		// Off the session bus, so Chrome can't move itself into the

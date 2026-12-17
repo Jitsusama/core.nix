@@ -112,10 +112,12 @@ pub struct Parks {
     /// holding nothing: one written since this boot that names
     /// another. A survey's line counts them all and names the first.
     pub untold: Vec<PathBuf>,
-    /// Whether the folder's listing failed, or stopped part way: the
-    /// markers it didn't reach say nothing, so what a reading before
-    /// held is missed by none such (`Lingering::hold`).
-    pub short: bool,
+    /// Why the folder's listing failed, or stopped part way, by the
+    /// folder: the markers it didn't reach say nothing, so what a
+    /// reading before held is missed by none such
+    /// (`Lingering::hold`), and no session a record names is ruled
+    /// out as parked (`workspaces::resting`).
+    pub short: Option<String>,
 }
 
 /// What the markers in `parked` say is parked now, each a JSON file
@@ -158,9 +160,9 @@ pub fn read(
         // markers than there are, which the folder is counted for. It
         // is short whichever, and reads no marker: one way for both,
         // as no folder stops part way on demand to show the other.
-        Err(_) => {
+        Err(error) => {
             found.untold.push(parked.to_path_buf());
-            found.short = true;
+            found.short = Some(format!("{}: {error}", crate::quoted(parked)));
             return found;
         }
     };
@@ -383,7 +385,7 @@ impl Lingering {
             }
         }
         let read_now = |source: &str| read.get(source);
-        let short = |source: &str| read_now(source).is_some_and(|parks| parks.short);
+        let short = |source: &str| read_now(source).is_some_and(|parks| parks.short.is_some());
         self.sessions.retain(|(source, session), missed| {
             let held = read_now(source).is_some_and(|parks| parks.sessions.contains(session));
             held || short(source) || now - *missed.get_or_insert(now) <= LINGERS

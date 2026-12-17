@@ -10,14 +10,14 @@ use super::super::carry_failed::{
     judged_as_told, told_orderer, word_seen,
 };
 use super::super::*;
-use super::kept_as_its_own;
+use super::{kept_as_its_own, named_osprey};
 
 /// Osprey's node holding HARBOR's session, whose carry to tern
 /// WCJQSG ordered and its record keeps as osprey's own, with the
 /// session as the carry held it and when the carry began.
 fn osprey_carrying(dir: &Path) -> (Shared<Memory>, Session, jiff::Timestamp) {
     let (mut osprey, session, began) = carried_on(dir, "WCJQSG");
-    osprey.machine = "osprey".to_owned();
+    named_osprey(&mut osprey);
     kept_as_its_own(&osprey);
     (osprey, session, began)
 }
@@ -25,7 +25,7 @@ fn osprey_carrying(dir: &Path) -> (Shared<Memory>, Session, jiff::Timestamp) {
 /// The handover HARBOR's done file lies in on osprey.
 fn handover(osprey: &Shared<Memory>) -> PathBuf {
     let scratch = osprey.scratch.as_ref().expect("it shares a scratch");
-    through::handover(scratch, QUEST, &osprey.hostname)
+    through::handover(scratch, QUEST, &osprey.machine)
 }
 
 /// What `osprey` does once the carry `of` HARBOR's session, by the

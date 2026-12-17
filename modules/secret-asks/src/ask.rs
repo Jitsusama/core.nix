@@ -11,10 +11,27 @@
 //! all the same is no ask, so none is ever written that a releaser from
 //! before such asks, which reads every ask as asked here, would run in
 //! the tree it names: that releaser refuses an ask with no tree.
+//!
+//! An ask from another machine may instead have its command run there,
+//! on the machine it names, in a tree of that machine's. It says so by
+//! naming both the tree and `sealed_to`, the key of the session that
+//! asked: nothing runs here on its yes, and the value is answered
+//! sealed to that key (seal.rs). Neither is said without the other, nor
+//! either without `from`, and its tree is an absolute path, since no
+//! folder here stands for it to be read from, of a path's plain
+//! characters alone, since the line says it as written beside the
+//! machine's name and must read as nothing but a path. A releaser from before
+//! such asks reads one as an ask that names a tree, which is no ask to
+//! it, so none is run here that was written to run there.
 
 use serde_json::{Value, json};
 
-use crate::told;
+use crate::{seal, told};
+
+/// Whether `byte` may stand in a tree another machine's ask names.
+fn plain_there(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"/._-+@".contains(&byte)
+}
 
 /// The shape's version this reads.
 pub const VERSION: u64 = 1;
@@ -41,13 +58,18 @@ pub struct Ask {
     pub item: String,
     pub why: String,
     pub argv: Vec<String>,
-    /// The folder it runs in; empty where it was asked on another
-    /// machine, which has none here.
+    /// The folder it runs in: on this machine, or on the machine it
+    /// was asked on where its value is sealed to go there; empty where
+    /// it was asked on another machine and runs here, kept apart.
     pub tree: String,
     pub given: String,
     pub minutes: u64,
     /// The machine it was asked on, where that isn't this one.
     pub from: Option<String>,
+    /// The key its value is sealed to, where its command runs on the
+    /// machine it was asked on and nothing runs here: that session's
+    /// public key, as its file says it.
+    pub sealed_to: Option<String>,
 }
 
 /// Whether `name` can name a machine on a line Joel reads: a host's
@@ -159,11 +181,36 @@ impl Ask {
             Value::String(machine) if names_a_machine(machine) => Some(machine.clone()),
             _ => return Err("a from that names no machine".to_owned()),
         };
-        // An ask from another machine names no tree here.
-        let tree = match from {
-            Some(_) if said["tree"].is_null() => String::new(),
-            Some(_) => return Err("a tree named by an ask from another machine".to_owned()),
-            None => text_of("tree")?,
+        let sealed_to = match (&said["sealed_to"], &from) {
+            (Value::Null, _) => None,
+            (_, None) => return Err("a sealed_to on an ask from this machine".to_owned()),
+            (Value::String(key), Some(_)) if seal::key_of(key).is_some() => Some(key.clone()),
+            _ => return Err("a sealed_to that is no key".to_owned()),
+        };
+        // An ask from another machine names no tree here, and one whose
+        // value is sealed to go there names the tree it runs in there.
+        let tree = match (&from, &sealed_to) {
+            (Some(_), None) if said["tree"].is_null() => String::new(),
+            (Some(_), None) => {
+                return Err("a tree named by an ask from another machine".to_owned());
+            }
+            (Some(_), Some(_)) => match said["tree"].as_str() {
+                Some(tree) if !tree.starts_with('/') => {
+                    return Err("a tree on another machine that is no absolute path".to_owned());
+                }
+                // The line says this tree as written, ahead of the
+                // machine's name, and nothing here can read it: a
+                // space or a brace in it could read as more of the
+                // line, as another machine's name.
+                Some(tree) if tree.len() > 1024 || !tree.bytes().all(plain_there) => {
+                    return Err("a tree on another machine that holds more than letters, \
+                                digits and /._-+@, or more than 1024 bytes"
+                        .to_owned());
+                }
+                Some(tree) => tree.to_owned(),
+                None => return Err("a sealed_to with no tree to run in".to_owned()),
+            },
+            (None, _) => text_of("tree")?,
         };
         Ok(Ask {
             id: id.to_owned(),
@@ -177,12 +224,20 @@ impl Ask {
             given,
             minutes,
             from,
+            sealed_to,
         })
+    }
+
+    /// The machine its command runs on and the key its value is sealed
+    /// to, where it runs on the machine it was asked on.
+    pub fn sealed(&self) -> Option<(&str, &str)> {
+        Some((self.from.as_deref()?, self.sealed_to.as_deref()?))
     }
 
     /// The ask as its file says it; one asked here says no `from`, as
     /// every ask did before one could, and one from another machine
-    /// says no `tree`, as its file must to be read as an ask.
+    /// says no `tree`, as its file must to be read as an ask, unless
+    /// it says `sealed_to` with it.
     pub fn said(&self) -> Value {
         let mut said = json!({
             "version": VERSION, "id": self.id, "asked_ms": self.asked_ms,
@@ -191,9 +246,14 @@ impl Ask {
             "item": self.item, "why": self.why, "argv": self.argv,
             "given": self.given, "minutes": self.minutes,
         });
-        match &self.from {
-            Some(machine) => said["from"] = json!(machine),
-            None => said["tree"] = json!(self.tree),
+        match (&self.from, &self.sealed_to) {
+            (Some(machine), None) => said["from"] = json!(machine),
+            (Some(machine), Some(key)) => {
+                said["from"] = json!(machine);
+                said["tree"] = json!(self.tree);
+                said["sealed_to"] = json!(key);
+            }
+            (None, _) => said["tree"] = json!(self.tree),
         }
         said
     }
@@ -299,6 +359,86 @@ mod tests {
         assert_eq!(ask.said(), elsewhere, "it didn't read back as said");
         let here = Ask::read(ID, &said().to_string()).expect("the ask reads");
         assert_eq!(here.from, None);
+    }
+
+    /// An X25519 public key as an ask says one (RFC 9180, A.2.1's).
+    const KEY: &str = "QxDul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio";
+
+    #[test]
+    fn an_ask_sealed_to_run_on_its_own_machine_names_its_tree_there_and_its_key() {
+        let mut there = said();
+        there["from"] = json!("room-8.example");
+        there["tree"] = json!("/rooms/trees/core");
+        there["sealed_to"] = json!(KEY);
+        let ask = Ask::read(ID, &there.to_string()).expect("the ask reads");
+        assert_eq!(ask.sealed(), Some(("room-8.example", KEY)));
+        assert_eq!(ask.tree, "/rooms/trees/core", "its tree there was dropped");
+        assert_eq!(ask.said(), there, "it didn't read back as said");
+        // Neither a tree nor a key without the other, neither without
+        // the machine, and the tree whole from that machine's root.
+        let without = |field: &str| {
+            let mut less = there.clone();
+            less.as_object_mut().unwrap().remove(field);
+            Ask::read(ID, &less.to_string()).err()
+        };
+        assert_eq!(
+            without("sealed_to").as_deref(),
+            Some("a tree named by an ask from another machine")
+        );
+        assert_eq!(
+            without("tree").as_deref(),
+            Some("a sealed_to with no tree to run in")
+        );
+        assert_eq!(
+            without("from").as_deref(),
+            Some("a sealed_to on an ask from this machine")
+        );
+        let mut relative = there.clone();
+        relative["tree"] = json!("trees/core");
+        assert_eq!(
+            Ask::read(ID, &relative.to_string()).err().as_deref(),
+            Some("a tree on another machine that is no absolute path")
+        );
+        // A tree that could read as more of the line is no tree.
+        let long = format!("/{}", "a".repeat(1024));
+        for tree in [
+            "/trees/core on optimus",
+            "/trees/{machine}",
+            "/trees/core\n",
+            "/trees/caf\u{e9}",
+            "/trees/'core'",
+            long.as_str(),
+        ] {
+            let mut odd = there.clone();
+            odd["tree"] = json!(tree);
+            assert_eq!(
+                Ask::read(ID, &odd.to_string()).err().as_deref(),
+                Some(
+                    "a tree on another machine that holds more than letters, digits and \
+                     /._-+@, or more than 1024 bytes"
+                ),
+                "the tree {tree:?}"
+            );
+        }
+        let mut plain = there.clone();
+        plain["tree"] = json!("/rooms/trees/core.nix/.worktrees/a_b-c+d@e");
+        assert!(Ask::read(ID, &plain.to_string()).is_ok(), "a plain tree");
+        for key in [
+            json!(""),
+            json!(&KEY[1..]),
+            json!(format!("{KEY}=")),
+            json!(8),
+        ] {
+            let mut keyed = there.clone();
+            keyed["sealed_to"] = key.clone();
+            assert_eq!(
+                Ask::read(ID, &keyed.to_string()).err().as_deref(),
+                Some("a sealed_to that is no key"),
+                "{key} was read as a key"
+            );
+        }
+        let here = Ask::read(ID, &said().to_string()).expect("the ask reads");
+        assert_eq!(here.sealed(), None, "an ask from here was sealed");
     }
 
     #[test]
