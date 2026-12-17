@@ -66,8 +66,12 @@ afterEach(() => {
 	rmSync(dir, { recursive: true, force: true });
 });
 
-/** A hold as its node keeps it: what it was started with, and named since. */
-async function held(first: readonly string[]) {
+/**
+ * A hold as its node keeps it: what it was started with, and named
+ * since. Its node says the hold's own session where `own` is given,
+ * as a node from before that word never does.
+ */
+async function held(first: readonly string[], own?: string) {
 	const hold = {
 		named: undefined as readonly string[] | undefined,
 		asked: [] as string[],
@@ -77,9 +81,9 @@ async function held(first: readonly string[]) {
 	await node((asked) => {
 		hold.asked.push(...Object.keys(asked));
 		if ("HeldOwn" in asked) {
-			return [
-				JSON.stringify({ Ok: { HeldOwn: { id: "h1", command: first } } }),
-			];
+			const record = { id: "h1", command: first };
+			const says = own === undefined ? record : { ...record, own_session: own };
+			return [JSON.stringify({ Ok: { HeldOwn: says } })];
 		}
 		if ("UnnameOwn" in asked) {
 			hold.named = undefined;
@@ -172,6 +176,17 @@ describe("a held pi names the command that carries its record on", () => {
 		await quietFor(10);
 		expect(hold.asked).toEqual(["HeldOwn"]);
 		expect(hold.begins()).toEqual(["pi", SEED]);
+		await pi.ends();
+	});
+
+	it("names a sprout's first pi where its node says its hold's own session is it", async () => {
+		const hold = await held(["pi", SEED], SESSION);
+		const pi = begun([SEED]);
+
+		await pi.runs();
+
+		await until("its hold is named", () => hold.named !== undefined, 2_000);
+		expect(hold.begins()).toEqual(CARRIES_ON);
 		await pi.ends();
 	});
 
