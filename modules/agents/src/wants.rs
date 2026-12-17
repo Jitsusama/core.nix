@@ -1693,11 +1693,16 @@ fn raising(said: &Value) -> Option<u64> {
 /// yes to whatever its session led with, an `Allow bash?` among them
 /// (a council, 2026-12-12). None for any other ask.
 ///
-/// One naming the raising he was shown, `raised`, is refused the same way
-/// where its session's ask now counts another, and is steered with the
+/// One naming the raising he was shown, `raised`, is steered with the
 /// count it named, which the session checks against the one standing as
 /// the answer arrives: the id alone held his answer to a session's first
-/// ask to be one to its next. One naming none goes naming none: which
+/// ask to be one to its next. A pick naming one is refused the same way
+/// here where its session's ask now counts another. His own words are
+/// not: a raising moves where what is asked does not, as at a session's
+/// start, and which ask his words answer is the session's to read, by
+/// the count beside what it asked then, so none of his words are turned
+/// back for a count (VV0WMB's ruling, 2026-12-17). One naming none goes
+/// naming none: which
 /// raising he read is its asker's to say, the row that drew it, and the
 /// count this ask says here by the time he presses is only what stands
 /// now. Filled in here, as it was, it told the session he had read a
@@ -1762,9 +1767,16 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
     };
     let standing = raising(&offered["raised"]);
     let other_want = named.is_some_and(|named| named != want);
-    let other_raising = raised
-        .zip(standing)
-        .is_some_and(|(named, now)| named != now);
+    // Only a pick is held to the raising standing: his words go on
+    // with the count they name, and its session reads which ask they
+    // answer.
+    let picks = said["value"]
+        .as_str()
+        .is_some_and(|value| !value.is_empty());
+    let other_raising = picks
+        && raised
+            .zip(standing)
+            .is_some_and(|(named, now)| named != now);
     if other_want || other_raising {
         return Some(Err(format!("{address} asks something else now")));
     }
@@ -4802,6 +4814,25 @@ mod tests {
             ))),
             "his own words to an unheard line that offers no answers weren't kept"
         );
+        // Words naming the raising their row drew are kept as any are: a row
+        // drawn while its session was heard names one (own_words.rs), and
+        // one beside choices may name a raising the ask counts no more.
+        let mut counted = said("other");
+        counted["raised"] = json!(2);
+        let mut listed = skiff_raised(&json!(3));
+        listed[0]["unheard"] = json!(true);
+        let beside = Wants::default();
+        let _ = beside.hold(listed.iter(), 0);
+        for wants in [&held, &beside] {
+            assert_eq!(
+                wants.kept_answer(&counted, 0),
+                Some(Ok((
+                    "SKIFF".to_owned(),
+                    json!({"want": want, "other": "the blue key"})
+                ))),
+                "his words naming a raising weren't kept, or were kept naming it"
+            );
+        }
         assert_eq!(
             held.kept_answer(&said("value"), 0),
             Some(Err(
