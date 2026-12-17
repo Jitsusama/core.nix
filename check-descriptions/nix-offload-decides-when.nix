@@ -41,6 +41,7 @@
   takes it, else tells changed-checks to run here, and after a run gives the other lent
   builder the checks and reads its base kept, whole and never over its own; a change whose
   base no lent builder keeps is checked replayed onto the newest main one does, saying so,
+  with no program run that the tree's config or attributes name for a merge or a signature,
   never when it holds a merge, a commit doesn't apply or main moved a file beside it or one
   every check reads, though its own files may move onto a newer main, and onto an older
   where ready reads their lines apart, and runs again on its own base should the replay fail; and `relay`

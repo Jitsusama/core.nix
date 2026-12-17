@@ -25,16 +25,23 @@ QtObject {
                 { shape: "small" }], unoffered: "", journal: null });
         Expect.same("none offered is an answer, so In the Cloud goes",
             Cloud.heard("why", { offers: [] }), { offers: [], unoffered: "", journal: null });
-        Expect.same("a refusal keeps the last offers, its why journalled once",
+        Expect.same("a refusal keeps the last offers, its why journalled once, quoted",
             [Cloud.heard("", { error: { message: "no node" } }),
                 Cloud.heard("no node", { error: { message: "no node" } }),
                 Cloud.heard("", null).unoffered],
-            [{ offers: null, unoffered: "no node", journal: "no node" },
+            [{ offers: null, unoffered: "no node", journal: "\"no node\"" },
                 { offers: null, unoffered: "no node", journal: null },
                 "the agents daemon isn't answering"]);
         Expect.same("a node that can't take the cloud's need takes back what it offered",
             Cloud.heard("", { error: { code: "untaken", message: "can't yet" } }),
-            { offers: [], unoffered: "can't yet", journal: "can't yet" });
+            { offers: [], unoffered: "can't yet", journal: "\"can't yet\"" });
+        Expect.same("a why of the daemon's is journalled whole as JSON says it, on one line, "
+            + "and the shell's own words for none stand bare",
+            [Cloud.heard("", { error: { message: "no \"node\"\nat C:\\" } }).journal,
+                Cloud.heard("", { error: { message: "" } }).journal,
+                Cloud.heard("", null).journal],
+            ["\"no \\\"node\\\"\\nat C:\\\\\"", "the agents daemon gave no reason",
+                "the agents daemon isn't answering"]);
         // In the Cloud's drawer says the cheapest by the hour, the figure Joel reads
         // before a machine that costs money is made, so a new price is news.
         const standard = { shape: "standard", hourly: "0.38", currency: "USD" };
@@ -65,8 +72,8 @@ QtObject {
             [Cloud.answered(kept, { error: { message: "down" } }, 5000),
                 Cloud.answered(Object.assign({}, kept, { unoffered: "down" }),
                     { error: { message: "down" } }, 5000).journal],
-            [{ offers: [standard], at: 1000, unoffered: "down", changed: false, journal: "down" },
-                null]);
+            [{ offers: [standard], at: 1000, unoffered: "down", changed: false,
+                journal: "\"down\"" }, null]);
         Expect.same("and no daemon to answer is heard as no answer",
             Cloud.answered({ offers: [], at: 0, unoffered: "" }, null, 5000).unoffered,
             "the agents daemon isn't answering");
@@ -78,7 +85,7 @@ QtObject {
             [untaken, Cloud.refused("core.nix", "cloud",
                 Cloud.offeredNow(untaken.at, untaken.offers, untaken.unoffered), words)],
             [{ offers: [], at: 5000, unoffered: "can't yet", changed: true,
-                journal: "can't yet" }, "unoffered: can't yet"]);
+                journal: "\"can't yet\"" }, "unoffered: can't yet"]);
         // A Return asks before it reads, so what a daemon answers at once is said on
         // it, as Daemon.qml's sent answers null at once with no daemon connected.
         // Each read is a copy, as Agents' offersKept builds one each call, so a

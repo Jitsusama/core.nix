@@ -70,6 +70,7 @@ import { looksToSay, MOST_LOOKS_SAID } from "../../mesh/presence-looks.ts";
 import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
 import { isSaidNoticeKind } from "../session/notice-kind.ts";
+import { isLay } from "../session/wants.ts";
 import { writeWhole } from "../write-whole.ts";
 import type { WaitingHandover } from "./arrived-wants.ts";
 import { messageOf } from "./message.ts";
@@ -229,6 +230,7 @@ const isWants = (part: unknown): boolean =>
  * file names.
  */
 const PARTS: Readonly<Record<string, (part: unknown) => boolean>> = {
+	lay: isLay,
 	ask: isWords,
 	choices: isChoices,
 	happened: (part) => isWords(part) && part.length <= HAPPENED_CHARACTERS,
@@ -321,6 +323,9 @@ function ownRecord(look: Look, quest: string | undefined): Look {
 		v: 1,
 		id: look.id,
 		at: look.at,
+		// Kept as it left, a lay or none: its want there says the ask it
+		// said here, so an answer kept for it still meets it.
+		...said("lay", look.lay),
 		session: look.session,
 		...ownedBy(look, quest),
 		kind: look.kind,

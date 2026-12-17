@@ -484,7 +484,7 @@ async fn no_other_unit_moves_a_session_off_and_none_where_no_unit_is_declared() 
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (socket, places, _held) = skiff_left_by_its_unit(dir.path(), &store, NONE).await;
-    let persons = "this asks from mover.service, an agent's, so it can't carry a quest: only \
+    let persons = "this asks from mover.service, an agent's, so it can't carry a hypha: only \
                    the person's own login does";
     declares(&socket, Some("another.service"));
     let another = asks_carried(&socket, "tern").await;
@@ -545,7 +545,7 @@ async fn the_declared_unit_moves_no_session_onto_its_machine() {
     let answered = tern.client.next().await;
     assert_eq!(
         message(&answered),
-        "this asks from mover.service, an agent's, so it can't carry a quest: only the \
+        "this asks from mover.service, an agent's, so it can't carry a hypha: only the \
          person's own login does",
         "a session on tern is carried onto skiff by no program: {answered}"
     );

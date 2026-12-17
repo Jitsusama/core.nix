@@ -20,7 +20,10 @@
 //! its own, but an earlier commit of the same change does, and `ready`
 //! already merges it on that run (`ready::Before::Clean`). At 09:09 on 16
 //! November `needs` at #5018, so rebased, evaluated for 534 seconds what
-//! its earlier pass had named, so that run is read for it too.
+//! its earlier pass had named, so that run is read for it too. So is
+//! the run of an earlier head whose second step `ready` lends the head
+//! across pages and notes main has moved since, and `needs` then says
+//! which head lent it (`ready/writers/lent.rs`).
 //!
 //! Each `needs` keeps a line in `needs.jsonl` under the net's state folder,
 //! `{at, head, seconds, asked, list}`: when, the head, how long it took,

@@ -421,11 +421,14 @@ Provider {
             console.info(`launcher: power profile ${picked.option} taken`);
         } else {
             // A hold's program names itself with any words it likes, so with
-            // reports off the journal says it as a window's app is.
+            // reports off the journal says it as a window's app is. A profile
+            // the daemon said that the launcher has no name for is the
+            // daemon's text, so the journal quotes it whole.
             const holds = told.holds.map(hold => ({ profile: hold.profile,
                 app: Presented.appShown(hold.app, Options.reports) }));
-            const whySaid = Power.profileRefusal(picked.daemon, heard,
-                Object.assign({}, told, { holds }));
+            const named = heard === "" || Object.keys(told.named).includes(heard);
+            const whySaid = Power.profileRefusal(picked.daemon,
+                named ? heard : Presented.quoted(heard), Object.assign({}, told, { holds }));
             console.warn(`launcher: power profile ${picked.option} not taken: ${whySaid}`);
             provider.profileRefused = { daemon: picked.daemon, why };
             // Said while the pick's still held, so the foot says it too.

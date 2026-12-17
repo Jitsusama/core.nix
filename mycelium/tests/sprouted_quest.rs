@@ -27,7 +27,7 @@ const QUEST: &str = "QEST-20261207-K3STR1";
 /// named its quest.
 const BEFORE_QUEST: &str = "the node here is older than --quest, so nothing was started: \
                             `mycelium sprout -- WORDS`, with no --quest, starts a lane that \
-                            makes a quest of its own";
+                            makes a hypha of its own";
 
 /// Runs the call `words` say between their backticks, letter for
 /// letter, from `cwd` as a worker's session held in the realm `work`

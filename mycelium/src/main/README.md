@@ -45,7 +45,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `keeper.rs`: the machine that keeps copies of the quests a node
   shares, as `--ssh-keeps-copies` names it.
 - `keeps.rs`: what a node keeps going for as long as it runs, beside
-  what it serves: its probing, its ways and its counting of itself.
+  what it serves: its probing, its ways, its counting of itself and,
+  built for x86_64 Linux with glibc, the allocator whose thread gives the
+  memory it frees back to its machine.
 - `laying.rs`: what `mycelium run --lay` and `mycelium ran` take,
   the laying and the ask each puts to its node's own socket or the
   worker socket it was told, and the holder a node starts for a

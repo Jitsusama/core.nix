@@ -27,11 +27,27 @@ pragma ComponentBehavior: Bound
 // age. Nothing is said, or withdrawn, until the node has answered for
 // every kind, so nothing is said of an ended quest, or of one the to do
 // daemon found done, in the moment before the node says so.
+//
+// A session on another machine writes no file here: what it needs him
+// for it says in its presence, which the to-do daemon reads and serves
+// as `to-do` records marked `far` (modules/to-do's far.rs). Those are
+// heard here from the daemon itself and stand among the folder's own
+// (WaitingAfar.js), each a row, one of the count and a notice as the
+// folder's is. His word on one is written here, in the shell's own
+// waiting-afar.json, before its row goes, and the daemon, which keeps it
+// in memory alone, is asked again for it whenever it tells that to-do as
+// waiting still. None is said as a notice of those that stood the first
+// time the daemon's were ever heard here: they had waited unseen, some
+// for days, and would all have rung at once. The daemon is told each one
+// drawn, since it tells that session its to-do is laid here only on that
+// word; and the to-do a session raised as it ended unfinished is held
+// back while that session asks him itself, so one hold shows once.
 import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
 import "Waiting.js" as Waiting
+import "WaitingAfar.js" as Afar
 
 Singleton {
     id: root
@@ -116,9 +132,20 @@ Singleton {
         return Waiting.kept(toldLast, "verdicts",
             verdictKind?.answered ? Waiting.verdictsOf(verdictKind.held) : null);
     }
+    // Each to-do a session on another machine says, as the to-do daemon
+    // serves them (WaitingAfar.js), kept while they're told the same.
+    readonly property var afar: {
+        void toDo.revision;
+        return Waiting.kept(toldLast, "afar", Afar.served(toDo.held));
+    }
+    // Whether those held are a whole answer of the daemon's watch now
+    // running, so one they lack is told no longer rather than not read.
+    readonly property bool afarNow: toDo.answeredThisWatch === true
     // The quests the items name, as one string, so the items heard again
-    // naming the same leave their owners as they were.
-    readonly property string named: Waiting.quests(asked).join(" ")
+    // naming the same leave their owners as they were. One said on
+    // another machine names its quest for its title alone: the index may
+    // never hold it, and nothing of it is judged by that.
+    readonly property string named: Waiting.quests(asked.concat(afar)).join(" ")
     // Each named quest's status and title as the index says, by its id:
     // null once the index no longer holds it, and absent until the node
     // has answered.
@@ -140,20 +167,40 @@ Singleton {
 
     // What waits on Joel, as Waiting.js weighs it: `now`, what he can do
     // now, and `later`, what he can't yet or has put off, each anything for
-    // a time first, then the quickest.
-    readonly property var weighed: Waiting.sorted(asked, owners, settled, verdicts)
+    // a time first, then the quickest. The folder's own are weighed first
+    // (weighedHome), and those said on other machines stand among them
+    // as the daemon and his word say each (WaitingAfar.js).
+    readonly property var weighedHome: Waiting.sorted(asked, owners, settled, verdicts)
+    readonly property var weighed: Afar.weighed(weighedHome, asked, afarParted.stand, afarWords)
+    readonly property var afarParted: Afar.parted(afar, wantsHeard ? wantedBy.split(" ") : null)
+    // The addresses of the sessions the agents daemon serves a want of, in
+    // capitals, as one string, so the wants said again for the same
+    // sessions weigh nothing anew; and whether it has said its wants at
+    // all. A session that ended unfinished and asks him itself has its
+    // to-do for that held back while its want is served, and none of
+    // those is weighed until the wants are heard (WaitingAfar.js).
+    readonly property string wantedBy: Object.keys(Sessions.wants ?? {}).sort().join(" ")
+    readonly property bool wantsHeard: Sessions.wantsKind?.answered === true
     readonly property var now: weighed.now
     readonly property var later: weighed.later
     readonly property var items: now.concat(later)
     // The first Joel can do now, or else the first.
     readonly property var foremost: now[0] ?? later[0] ?? null
     // Who has something Joel can do now, so a session's want to the same
-    // end is true (Sessions.qml).
-    readonly property var standing: Waiting.standing(now)
+    // end is true (Sessions.qml): by the folder's own alone. A to-do said
+    // on another machine names its quest and its owner in its session's
+    // own words, and counted by those names a session that said another's
+    // quest made every session of that quest read as waiting on him
+    // (0AC8C136, 2026-12-14); the agents daemon weighs such a one by pi's
+    // id for its sayer (modules/agents' joels.rs), which nothing here has.
+    readonly property var standing: Waiting.standing(weighedHome.now)
 
-    // The quest an item is from, by its title in the index, else its id.
+    // The quest an item is from, by its title in the index, else its id;
+    // one said on another machine, whose quest the index may not hold, by
+    // its session's title before its id.
     function questOf(item) {
-        return owners[item.quest]?.title || item.quest;
+        return owners[item.quest]?.title || (item.far === undefined ? "" : session(item)?.title)
+            || item.quest;
     }
 
     // Any quest's status and title as the index says, by its id, as a look
@@ -171,8 +218,15 @@ Singleton {
     // by the to-do daemon, which writes settled.json from then on (Y2YBTS,
     // 2026-11-10), so the shell writes no file for it. One the daemon
     // can't keep, as while it's down or for an item it doesn't hold, is
-    // written here as before, so nothing he said is lost.
+    // written here as before, so nothing he said is lost. His word on one
+    // a session on another machine says is kept apart (settleAfar): in
+    // settled.json, read by key, it would stand for the folder's to-do
+    // that later takes the key (modules/to-do's acts.rs).
     function settle(item, how) {
+        if (item.far !== undefined) {
+            settleAfar(item, how);
+            return;
+        }
         settled = Waiting.settle(settled, item, how, Date.now());
         const word = settled;
         toDo.ask({ ask: "act", act: how, item: identity(item) }, said => {
@@ -181,14 +235,218 @@ Singleton {
         });
     }
 
-    // The to-do daemon, asked only to keep Joel's word, so never watched
-    // here: what waits on him is heard above as it was.
+    // The to-do daemon, asked to keep Joel's word, and watched for the
+    // to-dos sessions on other machines say, which only it serves; the
+    // folder's own are heard from the node above as they were, and its
+    // records of them here are read by nothing. Its watch is every to-do
+    // it tells, so one held that it no longer says went while it wasn't
+    // heard. Each whole answer is a daemon heard again, perhaps started
+    // again with his word forgotten, so what it refused is asked anew.
     Daemon {
         id: toDo
 
         socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/to-do.sock`
         kind: "to-do"
-        live: false
+        readBy: "to-dos said elsewhere"
+        answersWhole: true
+        onTold: answer => {
+            if (answer.id !== "all" || !Array.isArray(answer.records))
+                return;
+            for (const key of Object.keys(root.afarRefused))
+                delete root.afarRefused[key];
+            for (const key of Object.keys(root.afarShown))
+                delete root.afarShown[key];
+            Qt.callLater(root.afarTend);
+        }
+    }
+
+    // Joel's word on each to-do a session on another machine says, by its
+    // key: { how, raised, steady, at }, the saying it was given on and
+    // when (WaitingAfar.js), and when the daemon's were first ever heard
+    // whole here, null until they are. Both are kept in waiting-afar.json.
+    property var afarWords: ({})
+    property var afarHeard: null
+    property bool afarRemembered: false
+    // The keys whose ask is with the daemon now, and those whose ask it
+    // refused as its record stood, by the `said` of that ask. Plain, so
+    // changing them notifies nothing.
+    readonly property var afarAsking: ({})
+    readonly property var afarRefused: ({})
+    // The saying of each one the daemon was told is drawn, by key, since
+    // its watch last answered whole: a daemon heard again may have
+    // started again, and is told anew of each that stands.
+    readonly property var afarShown: ({})
+    // What the journal was last told of how many are served and drawn,
+    // who said each of those drawn then, by key, and each end hold held
+    // back for its session's own ask, as it was named.
+    readonly property var afarTold: ({ counted: "", drawn: {}, held: {} })
+
+    // Said when the daemon refuses his word on one as no press mends:
+    // its row stands again, and Now says so.
+    signal unkept(var item, string how)
+
+    // His word in the journal's words.
+    function afarSaid(how) {
+        return how === "done" ? "done" : "put-off";
+    }
+
+    // Writes his words down, and only then holds them, so a row goes
+    // only once his word on it is on disk.
+    function afarKeep(words) {
+        afarMemory.setText(JSON.stringify({ heard: afarHeard, words: words }));
+        afarWords = words;
+    }
+
+    // His word on a to-do a session on another machine says: written
+    // here first, shown at once, and then asked of the daemon.
+    function settleAfar(item, how) {
+        afarKeep(Afar.worded(afarWords, item, how, Date.now()));
+        delete afarRefused[item.far.key];
+        console.info(`waiting: the person's ${afarSaid(how)} on a to-do of ${Afar.sayer(item)}`
+            + " was written at their side");
+        afarAsks();
+    }
+
+    // Asks the daemon for each word of his its record doesn't say, one
+    // ask a key at a time, with the record's own ask for that act.
+    function afarAsks() {
+        for (const one of Afar.owed(afarWords, afar, afarRefused)) {
+            if (afarAsking[one.key] === true)
+                continue;
+            afarAsking[one.key] = true;
+            toDo.ask(one.ask, said => root.afarAnswered(one, said));
+        }
+    }
+
+    // Tells the daemon each one For You draws, once a saying, so it can
+    // tell that session its to-do is laid at his side: it says so only
+    // on this word. A daemon not there to ask is told once it is heard.
+    // One that refuses, as a daemon from before it took the word does,
+    // is left be: nothing here hangs on its answer.
+    function afarShows() {
+        if (!afarNow)
+            return;
+        for (const one of Afar.shown(weighed, afarShown)) {
+            afarShown[one.key] = one.ask.said;
+            toDo.ask(one.ask, said => {
+                if (said === null && root.afarShown[one.key] === one.ask.said)
+                    delete root.afarShown[one.key];
+            });
+        }
+    }
+
+    // What the daemon answered an ask of his word. Kept, it is said with
+    // how long that took. Not there to ask, it is asked again once it is
+    // heard. A record gone or changed under the ask is judged as it is
+    // next heard, and not asked again as it stands. Any other refusal is
+    // one no press mends: his word can't be kept, so it is let go, its
+    // row stands again, and both the journal and Now say so.
+    function afarAnswered(one, said) {
+        delete afarAsking[one.key];
+        const who = Afar.sayer(one.item);
+        if (said?.done === true) {
+            const seconds = ((Date.now() - one.at) / 1000).toFixed(1);
+            console.info(`waiting: the person's ${afarSaid(one.how)} on a to-do of ${who} was`
+                + ` kept by the to-do daemon ${seconds} s after it was given`);
+            return;
+        }
+        if (said === null)
+            return;
+        const code = String(said?.error?.code ?? "").replace(/[^a-z-]/g, "");
+        if (code === "unknown-item" || code === "changed") {
+            afarRefused[one.key] = one.ask.said;
+            return;
+        }
+        if (afarWords[one.key]?.at === one.at)
+            afarKeep(Afar.unworded(afarWords, one.key));
+        console.warn(`waiting: the to-do daemon refused the person's ${afarSaid(one.how)} on a`
+            + ` to-do of ${who} as ${code === "" ? "nothing it names" : code}, which no press`
+            + " mends, so its row stands again");
+        unkept(one.item, one.how);
+    }
+
+    // Weighs his words against what the daemon tells now: one whose
+    // to-do is another saying is let go, one told no longer is marked,
+    // each word the daemon doesn't say is asked of it, and the journal
+    // is told what moved.
+    function afarTend() {
+        if (!afarRemembered)
+            return;
+        const tended = Afar.tended(afarWords, afar, afarNow, Date.now());
+        for (const one of tended.returned)
+            console.info(`waiting: a to-do of ${Afar.sayer(one.item)} waits again, raised anew`
+                + ` or said in other words than the person's ${afarSaid(one.how)} was given on`);
+        for (const one of tended.left.filter(left => left.how === "done"))
+            console.info("waiting: a to-do the person said done left the to-do daemon's list "
+                + `${(one.after / 1000).toFixed(1)} s after their word`);
+        if (tended.words !== afarWords)
+            afarKeep(tended.words);
+        afarAsks();
+        afarShows();
+        afarCount();
+    }
+    onAfarChanged: Qt.callLater(afarTend)
+    onWantedByChanged: Qt.callLater(afarTend)
+    onWantsHeardChanged: Qt.callLater(afarTend)
+    onAfarRememberedChanged: {
+        Qt.callLater(afarTend);
+        Qt.callLater(notice);
+    }
+
+    // Tells the journal how many the daemon serves and how many of them
+    // are drawn, when that moves, and each one drawn that went with no
+    // word of his: taken back by its session, or gone with its session's
+    // presence, which the daemon's list can't tell apart (DM2UB0,
+    // 2026-12-17: "absence alone never ends an ask"; counted until the
+    // daemon keeps one through it). And each end hold held back for its
+    // session's own ask, as it is held back and as it is drawn after or
+    // goes undrawn, so each can be counted as one hold shown once.
+    function afarCount() {
+        if (!afarNow)
+            return;
+        const lists = weighed;
+        const counts = Afar.counted(afar, lists);
+        const counted = JSON.stringify(counts);
+        if (counted !== afarTold.counted) {
+            afarTold.counted = counted;
+            console.info(`waiting: ${Afar.countedSaid(counts)}`);
+        }
+        for (const who of Afar.gone(afarTold.drawn, afar, afarWords))
+            console.info(`waiting: a to-do ${who} said on another machine left For You with`
+                + " no word of the person's on it");
+        afarTold.drawn = Afar.drawnBy(lists);
+        if (!wantsHeard)
+            return;
+        const held = Afar.heldTold(afarTold.held, afarParted.held, lists, afar);
+        for (const line of held.lines)
+            console.info(`waiting: ${line}`);
+        afarTold.held = held.held;
+    }
+
+    FileView {
+        id: afarMemory
+        path: Quickshell.statePath("waiting-afar.json")
+        printErrors: false
+        atomicWrites: true
+        // Read before anything is weighed by it, and a word of his is on
+        // disk before its row goes.
+        blockLoading: true
+        blockWrites: true
+        onLoaded: {
+            let read = null;
+            try {
+                read = JSON.parse(afarMemory.text());
+            } catch (error) {
+                read = null;
+            }
+            const words = read?.words;
+            root.afarHeard = typeof read?.heard === "number" ? read.heard : null;
+            // A word given before this was read stays over what it held.
+            root.afarWords = Object.assign({}, typeof words === "object" && words !== null
+                && !Array.isArray(words) ? words : {}, root.afarWords);
+            root.afarRemembered = true;
+        }
+        onLoadFailed: root.afarRemembered = true
     }
 
     FileView {
@@ -298,20 +556,39 @@ Singleton {
 
     // Nothing is said until the node has answered for every kind, so an
     // ended quest's item is never said in the moment before the index is.
+    // One said on another machine is said as the folder's is, once, by its
+    // key, but for those standing the first time the daemon's were ever
+    // heard whole here (afarHeard): each is remembered as said with no
+    // notice, and that first hearing is written down, so every one after
+    // it rings. None of them is weighed before waiting-afar.json is read.
     function notice() {
         if (!remembered || !heardAll)
             return;
-        const fresh = now.filter(item => !noticed[identity(item)]);
-        if (fresh.length === 0)
-            return;
-        const next = Object.assign({}, noticed);
-        for (const item of fresh) {
-            next[identity(item)] = Date.now();
-            asking.createObject(root, { item: item });
+        const first = afarRemembered && afarNow && afarHeard === null;
+        const fresh = now.filter(item => !noticed[identity(item)]
+            && (item.far === undefined || afarRemembered));
+        if (fresh.length > 0) {
+            const next = Object.assign({}, noticed);
+            for (const item of fresh) {
+                next[identity(item)] = Date.now();
+                if (item.far !== undefined && afarHeard === null)
+                    continue;
+                asking.createObject(root, { item: item });
+                if (item.far !== undefined)
+                    console.info(`waiting: a notice was given for a to-do ${Afar.sayer(item)}`
+                        + " said on another machine");
+            }
+            noticed = next;
+            memory.setText(JSON.stringify(noticed));
         }
-        noticed = next;
-        memory.setText(JSON.stringify(noticed));
+        if (!first)
+            return;
+        const hushed = fresh.filter(item => item.far !== undefined).length;
+        afarHeard = Date.now();
+        afarMemory.setText(JSON.stringify({ heard: afarHeard, words: afarWords }));
+        console.info(`waiting: ${Afar.firstSaid(hushed)}`);
     }
+    onAfarNowChanged: Qt.callLater(notice)
     onNowChanged: {
         Qt.callLater(notice);
         withdrawing.restart();
