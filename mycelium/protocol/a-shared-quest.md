@@ -1369,7 +1369,8 @@ leaves out then is taken out.
 
 A mark that is no word of the maker's stands in the same folder:
 `siblings/<machine>/<quest>/on-its-word`, this machine's own record
-that it took the quest's handover on that machine's word, its maker
+that it took the quest's handover on that machine's word, or let a
+lane that machine sprouted here of a quest it gave, its maker
 having said nothing of the two (A Link). No `Shares` writes it, and
 nothing reads it as `given`: a machine beside is answered of no quest
 by it and no run is let by it. It goes as a person takes the quest
@@ -1518,6 +1519,16 @@ writes in the README after that first copy reaches the other by no
 road; what the worker landed on writes reaches the machine that
 made the two by none where that machine never hears of the carry;
 an attachment past a worker's sizes stays where it was written.
+
+A lane a worker's session sprouts of its own quest on a worker
+beside it (The Worker Socket) is brought the record the same way
+and on the same two words: the worker that sprouted it gave the
+quest to write for the lane, and the worker it begins on holds the
+quest on that worker's word before the lane starts (A Link). No
+handover crosses for it. Known wrong: what the lane writes of the
+quest reaches neither the worker that sprouted it nor the machine
+that made the two, until that machine gives the worker it runs on
+the quest.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
