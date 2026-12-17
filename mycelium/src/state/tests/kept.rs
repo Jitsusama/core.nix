@@ -74,6 +74,27 @@ fn a_day_of_more_messages_than_are_kept_whatever_their_age_is_held_whole() {
     );
 }
 
+// The count still bounds what is older than the day: a quiet week's
+// messages are held to as many, the oldest let go first.
+#[test]
+fn past_as_many_as_are_kept_whatever_their_age_one_sent_days_before_the_newest_is_let_go() {
+    let mut state = State::default();
+    let mut messages = sent_through("late", KEPT_MESSAGES, 1, NEWEST);
+    messages.extend(sent_through("old", 10, 1000, NEWEST - 2 * DAY));
+    state.add_messages(messages);
+    assert_eq!(
+        held(&state),
+        KEPT_MESSAGES,
+        "as many as are kept whatever their age are held, and no more of them"
+    );
+    assert!(
+        !state
+            .messages()
+            .any(|message| message.id.starts_with("old-")),
+        "those sent two days before the newest are the ones let go"
+    );
+}
+
 #[test]
 fn a_message_is_kept_a_minute_past_its_day_and_no_longer() {
     let mut state = State::default();
