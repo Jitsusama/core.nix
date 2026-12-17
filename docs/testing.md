@@ -132,7 +132,7 @@ builder keeps yet, `nix-offload there
 where main moved nothing beside it between the two, and runs it again on
 its own base when that fails. So a change meant to fail, a test's red run,
 pays for two runs. It evaluates a chunk
-of checks for every 4 cores and 6 GiB free, from 2 to 8 at once, and on a
+of checks for every 2 cores and 6 GiB free, from 2 to 8 at once, and on a
 builder up to 24 for the cores its load leaves idle, since one
 kept under 2 of 16 cores busy: on 2026-10-26 a working tree took 324 s one
 chunk at a time, peaking at 5.8 GB, and one a few commits later took

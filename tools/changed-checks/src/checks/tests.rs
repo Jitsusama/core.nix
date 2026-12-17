@@ -126,14 +126,14 @@ fn a_builder_with_little_memory_free_evaluates_two_at_once() {
 }
 
 #[test]
-fn a_big_idle_builder_evaluates_eight_at_once() {
-    assert_eq!(at_once(32, 0, 122 << 30, true), 8);
+fn an_idle_builder_of_32_cores_evaluates_sixteen_at_once() {
+    assert_eq!(at_once(32, 0, 122 << 30, true), 16);
 }
 
 #[test]
 fn a_builder_with_room_for_more_than_eight_evaluates_as_many_as_it_has_room_for() {
-    assert_eq!(at_once(48, 0, 300 << 30, true), 12);
-    assert_eq!(at_once(64, 0, 406 << 30, true), 16);
+    assert_eq!(at_once(20, 0, 300 << 30, true), 10);
+    assert_eq!(at_once(40, 0, 406 << 30, true), 20);
     assert_eq!(at_once(96, 0, 354 << 30, true), 24);
 }
 
@@ -144,15 +144,15 @@ fn no_builder_evaluates_more_than_twenty_four_at_once() {
 
 #[test]
 fn a_builder_takes_past_eight_only_for_the_cores_nothing_else_keeps_busy() {
-    assert_eq!(at_once(96, 24, 354 << 30, true), 18);
-    assert_eq!(at_once(96, 60, 354 << 30, true), 9);
+    assert_eq!(at_once(96, 60, 354 << 30, true), 18);
+    assert_eq!(at_once(96, 78, 354 << 30, true), 9);
 }
 
 #[test]
 fn a_busy_builder_still_evaluates_the_eight_it_has_room_for() {
     assert_eq!(at_once(96, 90, 354 << 30, true), 8);
     assert_eq!(at_once(48, 40, 300 << 30, true), 8);
-    assert_eq!(at_once(16, 16, 122 << 30, true), 4);
+    assert_eq!(at_once(8, 8, 122 << 30, true), 4);
     assert_eq!(at_once(96, 200, 11 << 30, true), 2);
     assert_eq!(at_once(48, 200, 300 << 30, true), 8);
 }
@@ -225,7 +225,7 @@ fn a_builder_that_says_no_load_takes_the_eight_it_always_took() {
 #[test]
 fn the_scarcer_of_cores_and_memory_sets_how_many() {
     assert_eq!(at_once(32, 0, 24 << 30, true), 4);
-    assert_eq!(at_once(12, 0, 122 << 30, true), 3);
+    assert_eq!(at_once(12, 0, 122 << 30, true), 6);
 }
 
 #[test]
