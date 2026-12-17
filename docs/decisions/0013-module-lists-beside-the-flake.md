@@ -12,16 +12,18 @@ three lists it held are files it reads by path.
 is found by opening it. Since then a merge gate has come to judge what a
 change reaches from a record of the files each check read as it was
 evaluated ([Testing][2], [The Net][3]). Every evaluation of a flake reads its
-`flake.nix`, so a change to that file reaches every check, 1,677 of them on
-this day: each gate begun after such a merge evaluates them all, about 25
-minutes, until a main past it has been kept evaluated.
+`flake.nix`, so a change to that file reaches every check, 1,708 of them
+for Linux on this day: each gate begun after such a merge evaluates them
+all, until a main past it has been kept evaluated.
 
 Adding a module is one line in one of those lists. In the 48 hours before
 this record, 16 merges on main moved `flake.nix`, most of them by such a
 line, and each sent the gates behind it to evaluating everything. A list's
-line is read only by the checks that build something from that output: by
-the record at main `42705574`, a home-manager list would be read by 848 of
-1,505 ordinary checks, a NixOS list by 1,099 and a nix-darwin list by 177.
+line is read only by the checks that build something from that output.
+With each list in turn made to fail when read, at the head that moved them,
+705 of the 1,708 no longer evaluated without the home-manager list, 1,089
+without the NixOS list and 121 without the nix-darwin list; naming every
+check read none of the three.
 
 ## Decision
 
@@ -54,8 +56,9 @@ and the shells.
 ## Consequences
 
 - Adding a module reaches the checks whose record holds that module system's
-  list, about half of them or fewer, and no gate behind it evaluates every
-  check because of it.
+  list: about two in five for a home-manager module, two in three for a
+  NixOS one and one in fourteen for a nix-darwin one. No gate behind it
+  evaluates every check because of it.
 - To see how a file fits, a reader searches `flake.nix` and the three lists
   for its path, four files where there was one. Each is still named by path
   from the one before it, and nothing is found by scanning.
