@@ -391,7 +391,13 @@ in
     launchd.agents.disk-guard = lib.mkIf isDarwin {
       enable = true;
       config = {
+        # Waits for the store's volume and then becomes the guard, as
+        # the machine's does: a job launchd starts before the store is
+        # there finds no program and is tried no more.
         ProgramArguments = [
+          "/bin/sh"
+          "-c"
+          "/bin/wait4path /nix/store && exec \"$0\" \"$@\""
           (lib.getExe package)
           "user"
           "--config"

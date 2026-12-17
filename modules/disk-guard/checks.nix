@@ -72,6 +72,12 @@
     let
       daemon = macWorkstation.config.launchd.daemons.disk-guard.serviceConfig;
       agent = (account macWorkstation).launchd.agents.disk-guard;
+      # What each job runs before it becomes the guard.
+      waits = [
+        "/bin/sh"
+        "-c"
+        "/bin/wait4path /nix/store && exec \"$0\" \"$@\""
+      ];
       system = macWorkstation.config.jitsusama.disk-guard.settings;
       user = (account macWorkstation).jitsusama.disk-guard.settings;
       # A Mac whose Nix the installer manages rather than nix-darwin.
@@ -95,15 +101,17 @@
       ];
     in
     holds "the-mac-guards-its-disk"
-      "A Mac's guards don't run under launchd, their config names Linux's paths or systemd-run, a Mac's guard links its store's files unasked, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
+      "A Mac's guards don't run under launchd, one starts before its store's volume is there, their config names Linux's paths or systemd-run, a Mac's guard links its store's files unasked, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
       (
-        builtins.elemAt daemon.ProgramArguments 1 == "system"
+        lib.take 3 daemon.ProgramArguments == waits
+        && builtins.elemAt daemon.ProgramArguments 4 == "system"
         && (user.nix.bin or null) == system.nix.bin
         && (installers.nix.bin or null) == "/nix/var/nix/profiles/default/bin/nix"
         && !((account workstation).jitsusama.disk-guard.settings.nix ? bin)
         && daemon.KeepAlive
         && agent.enable
-        && builtins.elemAt agent.config.ProgramArguments 1 == "user"
+        && lib.take 3 agent.config.ProgramArguments == waits
+        && builtins.elemAt agent.config.ProgramArguments 4 == "user"
         && agent.config.ProcessType == "Background"
         && system.dedupe.systemd_run == null
         && system.dedupe.every == null

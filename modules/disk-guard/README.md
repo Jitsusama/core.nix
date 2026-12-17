@@ -3985,7 +3985,11 @@ name.
   journals nothing of one. `src/pain.rs` and `src/daemon/pained.rs`
   hold it.
 - **A Mac.** The same daemons run under launchd, asking macOS through
-  `crate::sys`, which is `linux.rs` or `macos.rs`. Nothing hears who opens a
+  `crate::sys`, which is `linux.rs` or `macos.rs`. Each job waits for the
+  store's volume (`/bin/wait4path /nix/store`) and then becomes the
+  guard: launchd starts a job at boot before that volume is mounted,
+  and a program it can't find it tries no more, which left a machine's
+  guard down after a restart until the next switch (2026-12-17). Nothing hears who opens a
   file there without Apple's entitlement, so no older build is dated or
   offered; nothing freezes a writer yet; there's no scope for a linking run;
   and Time Machine's local snapshots are thinned once nearly full.

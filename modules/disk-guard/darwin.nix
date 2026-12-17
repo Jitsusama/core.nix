@@ -105,7 +105,14 @@ in
 
     launchd.daemons.disk-guard.serviceConfig = {
       Label = "org.jitsusama.disk-guard";
+      # At boot launchd starts the job before the store's volume is
+      # mounted, finds no program and tries it no more, so sh waits
+      # for the store first, as nix-darwin's own daemons do, and then
+      # becomes the guard.
       ProgramArguments = [
+        "/bin/sh"
+        "-c"
+        "/bin/wait4path /nix/store && exec \"$0\" \"$@\""
         (lib.getExe package)
         "system"
         "--config"

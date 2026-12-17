@@ -98,9 +98,12 @@ let
     alone = true;
     crossed = true;
   };
+  # A Mac's job waits for the store before it becomes the guard: what
+  # it starts is read from after those three words.
+  started = arguments: text (lib.drop 3 (lib.toList arguments));
   mac = {
     machine = macWorkstation;
-    starts = map text [
+    starts = map started [
       (macWorkstation.config.launchd.daemons.disk-guard.serviceConfig.ProgramArguments or "")
       ((account macWorkstation).launchd.agents.disk-guard.config.ProgramArguments or "")
     ];

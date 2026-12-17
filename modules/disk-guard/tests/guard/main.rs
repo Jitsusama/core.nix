@@ -355,3 +355,43 @@ fn odd(bytes: &[u8]) -> std::path::PathBuf {
     use std::os::unix::ffi::OsStrExt;
     std::path::PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
 }
+
+/// What the `date` on the path answers `asked` with, a case's second
+/// opinion of a local time from outside the guard, or nothing where it
+/// takes no such words: GNU's and a Mac's own ask the same question in
+/// different ones, and a Mac's build has either on its path.
+fn date(asked: &[&str]) -> Option<String> {
+    let out = std::process::Command::new("date")
+        .args(asked)
+        .output()
+        .expect("date runs");
+    let said = String::from_utf8(out.stdout).expect("date says text");
+    let said = said.trim();
+    (out.status.success() && !said.is_empty()).then(|| said.to_owned())
+}
+
+/// The local time `seconds` after the epoch, written in `format` by
+/// `date`, asked in GNU's words and then in a Mac's.
+fn date_at(seconds: u64, format: &str) -> String {
+    let (at, shown) = (seconds.to_string(), format!("+{format}"));
+    date(&["-d", &format!("@{at}"), &shown])
+        .or_else(|| date(&["-r", &at, &shown]))
+        .expect("date writes a time counted in seconds, asked in GNU's words or a Mac's")
+}
+
+/// Seconds since the epoch of the local time `stamp`, a day or a day
+/// with its time, as `date` reads it, asked in GNU's words and then in
+/// a Mac's. A day alone is its midnight, said whole: a Mac's `date`
+/// fills what it isn't given from the time it runs at.
+fn local(stamp: &str) -> f64 {
+    let whole = if stamp.contains('T') {
+        stamp.to_owned()
+    } else {
+        format!("{stamp}T00:00:00")
+    };
+    date(&["-d", &whole, "+%s"])
+        .or_else(|| date(&["-j", "-f", "%Y-%m-%dT%H:%M:%S", &whole, "+%s"]))
+        .expect("date reads a local time, asked in GNU's words or a Mac's")
+        .parse()
+        .expect("date says seconds")
+}
