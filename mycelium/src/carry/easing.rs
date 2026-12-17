@@ -1137,7 +1137,7 @@ impl Easing {
         now: Timestamp,
     ) -> Option<Value> {
         reading.held = Some(self.watch.take(&reading));
-        self.history.read(here.name, &reading);
+        self.history.looked(here, &reading, now);
         self.history
             .kept_eases(self.on_way_unread.clone().map_or(kept_eases, Err));
         // A session in a turn is awake, whatever it would have been put

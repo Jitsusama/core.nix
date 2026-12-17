@@ -3061,6 +3061,21 @@ the link, from that machine's queue. The queue's record also still
 names the sessions holding a heavy run, which can only keep a session
 here.
 
+A look weighs, beside the reading, the share of its machine's cores
+its node itself measured busy as it looked. Where the machine's
+pressure moves nothing and its looks have read half its cores busy or
+more for ten minutes, it carries one session, chosen and paced as any
+carry that eases it, to a machine that takes work, has room in the
+reading and has fewer than half its cores taken as placement counts
+them, and its line says `NAME over at load N with half its cores busy
+since TIME while OTHER has room`. Short of the ten minutes its line
+says, beside why it does nothing, `and half its cores have been busy
+only since TIME, not 10 minutes`. One look that reads fewer busy keeps
+the ten minutes running and carries nothing; a second on end starts
+them again. It puts no session to sleep for its cores, and a machine
+whose pressure can't be felt eases itself by this no more than by
+pressure.
+
 A session orchestrates others where this node's record of
 orchestrations holds a claim of its naming a quest, or where the
 quests' record names its quest as another quest's `orchestrator`, or
