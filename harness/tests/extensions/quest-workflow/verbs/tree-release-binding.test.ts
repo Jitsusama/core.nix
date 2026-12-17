@@ -90,10 +90,10 @@ describe("tree-release provider binding", () => {
 });
 
 // Git keeps an entry for each worktree in its repository, and one whose
-// folder has gone still holds its branch as checked out. Nothing but a
-// prune cleared it, which takes every gone tree's entry in the
-// repository and is refused a session; a release of the gone tree
-// clears that one entry, and its branch stays.
+// folder has gone still holds its branch as checked out. Short of a
+// cut at the same path, only a prune cleared it, which takes every
+// gone tree's entry in the repository and is refused a session; a
+// release of the gone tree clears that one entry, and its branch stays.
 describe("tree-release of a tree whose folder is gone", () => {
 	/** A hypha this session extends, loaded. */
 	async function hypha() {
@@ -195,6 +195,40 @@ describe("tree-release of a tree whose folder is gone", () => {
 		expect(await git(repo ?? "", "branch", "--list", "unrecorded")).toContain(
 			"unrecorded",
 		);
+	});
+
+	/** A hypha tracking one tree that stands, in the same repository. */
+	async function hyphaWithATree() {
+		const state = await hypha();
+		addTreeToQuest(state.questDir ?? "", {
+			path: await worktreeOn("tracked"),
+			providerId: "git-worktree",
+			repoRoot: repo ?? "",
+			origin: "scaffolded",
+		});
+		return state;
+	}
+
+	it("clears an unrecorded one found by the repository of a tree it tracks", async () => {
+		const path = gone(await worktreeOn("beside"));
+		const state = await hyphaWithATree();
+
+		const result = succeeded(await release(state, path, tmpRoot));
+
+		expect(result.message).toContain("its branch beside stays.");
+		expect(await listed()).not.toContain(path);
+	});
+
+	it("refuses as before an unrecorded one that stands, beside a tree it tracks", async () => {
+		const path = await worktreeOn("upright");
+		const state = await hyphaWithATree();
+
+		const result = refused(await release(state, path));
+
+		expect(result.guidance).toContain(
+			`No tree on the hypha this session extends holds ${displayPath(path)}.`,
+		);
+		expect(await listed()).toContain(path);
 	});
 
 	it("refuses as before one whose folder still stands", async () => {

@@ -262,7 +262,11 @@ the answer names the `work release` that gives it back. A
 legacy, unmarked tree may be a shared checkout, so its
 `tree-release` refuses unless you pass `force: true` after
 confirming with the person, and `force` deletes the folder
-of either. Once its hypha has ended, an adopted tree is no
+of either. A tree whose folder is already gone, tracked by
+the hypha or not, is released by naming its path:
+`tree-release` then clears the one entry git still keeps
+for it, the entry that holds its branch as checked out,
+and the branch stays. Once its hypha has ended, an adopted tree is no
 longer the hypha's to hold: `work tidy` and `work reclaim`
 judge it as any tree nothing holds, taking it only when it
 is clean and trunk holds its branch. Name the tree to

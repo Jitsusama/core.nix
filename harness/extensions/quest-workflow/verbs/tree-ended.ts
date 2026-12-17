@@ -26,6 +26,18 @@
  * A sealing asks the same plain release of one (seal.ts), and leaves
  * it standing, said with why, where its provider refuses.
  *
+ * A tree whose folder is already gone leaves the quest's record of
+ * it, and git's: the entry its repository keeps for it, which still
+ * holds its branch as checked out. Short of cutting a tree at that
+ * path again, only `git worktree prune` cleared that, taking every
+ * gone tree's entry in the repository, and a session is refused it;
+ * one repository's entry stood from 14 to 17 December 2026. So a
+ * release of a gone tree clears that one entry, the quest's record or
+ * no (`goneEntryCleared`, at this file's end), and the branch stays.
+ * Gone is as git judges it, the folder not standing at that path: a
+ * tree moved by hand and never repaired, or one on a disk not mounted,
+ * loses its entry and the staged work it holds, as a prune takes it.
+ *
  * Known wrong, each a read that fails toward the word: an entry of the
  * quest's sessions that won't parse is left out of a read that still
  * counts as whole; and at a sealing of several trees, which quests
@@ -33,7 +45,7 @@
  * it took.
  */
 
-import { lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { StoodIn } from "../../../lib/core/quest/state.ts";
 import {
@@ -43,6 +55,10 @@ import {
 	type TreeProvider,
 } from "../../../lib/core/tree/index.ts";
 import { oneLine } from "../../../lib/core/work/stranded.ts";
+import {
+	branchHeldAt,
+	forgetGoneEntry,
+} from "../../../lib/core/work/tree-entries.ts";
 import { logInUseAmong } from "../../../lib/internal/carry/log-in-use.ts";
 import {
 	everyRealmsDir,
@@ -64,6 +80,7 @@ import {
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
 	canonicalPath,
+	gitCommonDirOf,
 	isWithin,
 } from "../../../lib/internal/quest/workspace/git-signals.ts";
 import {
@@ -71,7 +88,10 @@ import {
 	treePlace,
 	treesHere,
 } from "../../../lib/internal/quest/workspace/tree-place.ts";
-import { setPendingPrune } from "../../../lib/internal/quest/workspace/trees.ts";
+import {
+	removeTreeFromQuest,
+	setPendingPrune,
+} from "../../../lib/internal/quest/workspace/trees.ts";
 import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
 import { noun } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
@@ -629,5 +649,80 @@ export function releasedFromHere(
 	return ok(
 		`Tree at ${displayPath(path)} released from this machine, where its folder stood with no record of this machine's. The hypha's ${stay} may no longer stand there.${also}`,
 		{ path, prunesSaid: said, recordedOn: machines },
+	);
+}
+
+/**
+ * Clear git's entry for the tree at `path`, whose folder is gone, in
+ * the first repository reached from one of `from` that lists it, as
+ * `git worktree prune` would but for that entry alone, and answer the
+ * sentence that says so, led by a space, or nothing where none was
+ * cleared. A folder that stands, an entry locked by hand or by a cut
+ * within the hour, and a path no such repository lists are left as
+ * they are (tree-entries.ts's `forgetGoneEntry`). `too` is said where
+ * a record went as well.
+ */
+export function goneEntryCleared(
+	state: QuestState,
+	path: string,
+	from: readonly (string | undefined)[],
+	too = " too",
+): string {
+	if (existsSync(path)) return "";
+	const asked = new Set<string>();
+	// Each place once: a quest's trees mostly share one repository.
+	for (const start of new Set(from)) {
+		const common = start ? gitCommonDirOf(start) : null;
+		if (!common || asked.has(common)) continue;
+		asked.add(common);
+		const branch = branchHeldAt(common, path);
+		if (!forgetGoneEntry(common, path)) continue;
+		const within = displayPath(common);
+		logHarnessEntry(
+			state,
+			`Cleared git's entry in ${within} for the gone tree at ${displayPath(path)}.`,
+		);
+		const stays = branch === undefined ? "" : `; its branch ${branch} stays`;
+		return ` Git's entry for it in ${within} was cleared${too}, that one alone, as a prune would${stays}.`;
+	}
+	return "";
+}
+
+/**
+ * Drop the record of a tree whose folder is already gone, and git's
+ * entry for it where its repository, or the one `cwd` is in, lists it.
+ */
+export function forgetTree(
+	state: QuestState,
+	{ path, repoRoot }: QuestTree,
+	cwd: string | undefined,
+	also = "",
+): QuestResult {
+	if (!state.questDir) return refuse("Extend a hypha first.");
+	const removal = removeTreeFromQuest(state.questDir, path);
+	if (!removal.ok) return refuse(`${removal.reason}${also}`);
+	setPendingPrune(state.questDir, null, { clearPath: path });
+	logHarnessEntry(state, `Forgot tree at ${path}, already gone.`);
+	const cleared = goneEntryCleared(state, path, [repoRoot, cwd]);
+	return ok(
+		`Tree at ${displayPath(path)} was already gone, so only its record was dropped.${cleared}${also}`,
+		{ path },
+	);
+}
+
+/**
+ * Clear git's entry for a gone tree the quest has no record of, or
+ * answer nothing, so the release is refused as it always was.
+ */
+export function clearedUnrecorded(
+	state: QuestState,
+	path: string | undefined,
+	from: readonly (string | undefined)[],
+): QuestResult | undefined {
+	const cleared = path ? goneEntryCleared(state, path, from, "") : "";
+	if (!path || cleared === "") return undefined;
+	return ok(
+		`No folder stands at ${displayPath(path)}, and this hypha has no record of a tree there.${cleared}`,
+		{ path },
 	);
 }

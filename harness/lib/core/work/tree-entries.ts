@@ -307,6 +307,23 @@ export function entriesNaming(commonDir: string, path: string): string[] {
 }
 
 /**
+ * The branch git's entries for a worktree at `path` hold checked out,
+ * read from each entry's `HEAD`, or nothing where none names one, as
+ * an entry left at a commit names none.
+ */
+export function branchHeldAt(
+	commonDir: string,
+	path: string,
+): string | undefined {
+	const ref = "ref: refs/heads/";
+	for (const entry of entriesNaming(commonDir, path)) {
+		const head = readPlain(join(entry, "HEAD"))?.trim();
+		if (head?.startsWith(ref)) return head.slice(ref.length);
+	}
+	return undefined;
+}
+
+/**
  * Whether git's entry `entry` is locked for a reason of somebody's own
  * rather than the word `worktree add` writes while it fills a tree. Git
  * writes its lock as a plain file, so a lock that is a link or a fifo,
