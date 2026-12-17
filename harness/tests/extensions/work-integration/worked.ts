@@ -13,6 +13,7 @@
 import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach } from "vitest";
 import {
 	forgetTreeBroker,
@@ -47,6 +48,7 @@ let scratch = "";
 let repo = "";
 let savedState: string | undefined;
 let tool: RegisteredTool | undefined;
+let host: ExtensionAPI | undefined;
 let said: { event: string; data: unknown }[] = [];
 let claimed: string[] = [];
 let claimedWhileWork: string[] = [];
@@ -99,6 +101,7 @@ beforeEach(async () => {
 		(claims.untilSpent ?? claims.paths).push(...claimedWhileWork);
 	});
 	said = stub.emitted;
+	host = stub.pi as unknown as ExtensionAPI;
 	tool = toolNamed(stub, "work");
 	registerTreeProvider(COPYING);
 });
@@ -115,6 +118,15 @@ afterEach(() => {
 /** The repository trees are cut from, on `main` with one commit. */
 export function checkout(): string {
 	return repo;
+}
+
+/**
+ * The pi the work tool was registered on, for a test of another
+ * package that asks the working layer something over its bus.
+ */
+export function workedPi(): ExtensionAPI {
+	if (host === undefined) throw new Error("workedPi called outside a test");
+	return host;
 }
 
 /** What the tool said on pi's bus, in order. */

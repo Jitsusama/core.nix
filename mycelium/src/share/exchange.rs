@@ -15404,8 +15404,8 @@ struct Untaken {
     /// be asked for only as each file next changed.
     read_holds: BTreeMap<String, BTreeMap<String, State>>,
     /// Each quest above one the worker is given to write or as a
-    /// session, by this machine's word kept as that gift was made, as
-    /// the link's last look found them ([`Exchange::finds_above`]):
+    /// session, by what this machine's READMEs last named, as the
+    /// link's last look found them ([`Exchange::finds_above`]):
     /// its README alone is served the worker
     /// ([`Exchange::serves_above`]).
     above: BTreeSet<String>,
@@ -15775,6 +15775,7 @@ mod tests {
                 home: dir.path().join("home"),
                 state: dir.path().join("state"),
             };
+            crate::place::settle_realm(&places.state, "work").expect("its realm recorded");
             Self {
                 _dir: dir,
                 places,
@@ -17991,7 +17992,7 @@ mod tests {
     /// The README [`under_top`] puts in the quest above, which links to
     /// what is beside it.
     const TOP_README: &str =
-        "---\nparent: null\n---\n# Top\n\nSee [the map](attachments/map.png).\n";
+        "---\nrealm: work\nparent: null\n---\n# Top\n\nSee [the map](attachments/map.png).\n";
 
     /// The files of `top`'s record beside its README that [`under_top`]
     /// puts there.
@@ -26812,7 +26813,7 @@ mod tests {
             &format!("{TWO_ABOVE}/attachments/map.png"),
             "a picture\n",
         );
-        let middle = format!("---\nparent: {TWO_ABOVE}\n---\n# Middle\n");
+        let middle = format!("---\nrealm: work\nparent: {TWO_ABOVE}\n---\n# Middle\n");
         put(quests, &format!("{ONE_ABOVE}/README.md"), &middle);
         let readme = format!("---\nparent: {ONE_ABOVE}\n---\n# Seated\n");
         put(quests, &format!("{QUEST}/README.md"), &readme);
@@ -26866,12 +26867,8 @@ mod tests {
             "each is said as a quest served, none as one above: {quests:?} {above:?}"
         );
 
-        let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
-        put(
-            &skiff.places.quests,
-            &format!("{TWO_ABOVE}/README.md"),
-            newer,
-        );
+        let newer = "---\nrealm: work\nparent: null\n---\n# Top, with a new rule\n";
+        written(&skiff, TWO_ABOVE, newer);
         talk(&mut near, &mut far);
         assert_eq!(
             there(&tern, TWO_ABOVE, "README.md").as_deref(),
@@ -26912,7 +26909,7 @@ mod tests {
             "the README two above is on the worker"
         );
         skiff.places.give("tern", QUEST).expect("only to read");
-        let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
+        let newer = "---\nrealm: work\nparent: null\n---\n# Top, with a new rule\n";
         put(
             &skiff.places.quests,
             &format!("{TWO_ABOVE}/README.md"),
@@ -26933,7 +26930,8 @@ mod tests {
     fn a_quest_given_a_new_parent_here_is_served_the_new_line_once_given_again() {
         let (skiff, tern, mut near, mut far) = given_a_session_under_two();
         let other = "QEST-20261026-IZH11J";
-        shared(&skiff, other, "---\nparent: null\n---\n# The new line\n");
+        let line = "---\nrealm: work\nparent: null\n---\n# The new line\n";
+        shared(&skiff, other, line);
         let moved = format!("---\nparent: {other}\n---\n# Seated\n");
         put(&skiff.places.quests, &format!("{QUEST}/README.md"), &moved);
         talk(&mut near, &mut far);
@@ -27086,7 +27084,7 @@ mod tests {
             skiff.places.given_a_session("tern", QUEST),
             "the seat's mark stands"
         );
-        let newer = "---\nparent: null\n---\n# Top, with a new rule\n";
+        let newer = "---\nrealm: work\nparent: null\n---\n# Top, with a new rule\n";
         put(
             &skiff.places.quests,
             &format!("{TWO_ABOVE}/README.md"),

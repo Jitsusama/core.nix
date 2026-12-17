@@ -1083,7 +1083,17 @@ The lines are:
    `now.forOthers`), never what that says it was handed: nobody
    shows it, and a terminal that joins moves its holder's count,
    which goes at once with all that was held back, while a holder
-   that says no count slows nothing. To a worker a change of only
+   that says no count slows nothing. Where that end says which
+   sessions its viewers show (the `Watched` frame, below), one it
+   names goes as one a terminal is joined to does, newly named no
+   sooner than its own pace allows; and what so waits of one it
+   leaves unnamed goes at most once every 10 minutes, as to a
+   worker, until it is named or joined. So does a change of only
+   what none reads of it: there its far `at` lags by about ten
+   minutes at most, and that end's node reads it older by that,
+   as a worker's does. An end that never said
+   what it shows, or whose last such frame was refused whole,
+   keeps the 60 seconds. To a worker a change of only
    what none reads goes at most once every 10 minutes, so there a
    far `at`
    lags by about ten minutes at most, and a worker's node reads one
@@ -1330,7 +1340,10 @@ The lines are:
    that a viewer there draws its own bar, with no status line, for each
    session it is told without one. No node says the frame yet: a node of
    this build takes it and says none, so no worker is told a `footer` by
-   it until one does. A whole-kind watch names no session
+   it until one does. An end that is no worker may say the frame
+   too: it is told every `footer` already, and what it names is
+   what the pace of a held session no terminal is joined to goes
+   by (4, above). A whole-kind watch names no session
    and counts for none.
    Beyond that, a session goes so only where one of the worker's own
    sessions shares its quest (the same `quest`, or a
@@ -2710,7 +2723,7 @@ The lines are:
     view only of one that said `views`, refusing the ask itself as
     `<machine>'s mycelium is too old to answer a quest's view`, and
     answers one only to an end that said `views`, refusing any other
-    as `<machine>'s link is too old to read a quest's view`.
+    as `<machine>'s link is too old to read a hypha's view`.
     Where `document` is `cell` or `cells`, `quest` names no quest
     but a cell, by its id or an address, or a machine, and the
     answer is how those cells stand ([A Cell's Open
@@ -3316,11 +3329,13 @@ The lines are:
     source the table says, each as its source's reader says a
     line: a unit the node holds beneath one asked that
     moved after `after`, as the file at rest says it, lowest count
-    first and each once. A unit nothing at the node sensed at some
-    time since a receptor last said it is told in no line until a
-    receptor says it again, since it may have moved with nothing
-    reading it, and is then told at the count of that saying, moved
-    or not. A change held with a state its ending
+    first and each once. A unit nothing at the node sensed, as
+    narrowly as what now asks of it does, at some time since a
+    receptor last said it is told in no line until a receptor says
+    it again, since it may have moved with nothing reading it, and
+    is then told at the count of that saying, moved or not: a sense
+    or an ask of a wider unit kept it read for none that asks of it
+    more narrowly, and an ask that stands keeps read what it is of. A change held with a state its ending
     disagrees with is told without `state`: one ended and still
     open, as one its reader ended with no state is, and one merged
     or closed and going on, as only a file at rest can have a node
@@ -3382,9 +3397,9 @@ The lines are:
     ask of a unit it didn't ask of before, or whose link opened anew, is
     to ask after nought, and is told all the node holds of what it
     asks of but such a unit, which it is told once a receptor has
-    read it for the ask. The five minutes pass as time awake does, so an end is
-    to ask more often than that for what it asks of to go on being
-    held. Nothing of a worker machine rests. No
+    read it for the ask. The five minutes pass as time awake does, so
+    an end is to ask more often than that for what it asks of to go on
+    being held. Nothing of a worker machine rests. No
     receptor is asked yet to read a unit only a worker machine senses;
     and as yet the node answers at once, holding no ask, so an asking
     end is to wait before it asks again; the five minutes run from

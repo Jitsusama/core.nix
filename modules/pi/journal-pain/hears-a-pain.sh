@@ -10,7 +10,8 @@
 # said; a plain line said as its row tells where the journal says the
 # row's process wrote it in the row's unit and slice and it opens as the
 # row says and holds its every word, and passed over in silence
-# otherwise, whatever identifier it carries; the journal asked for the
+# otherwise, whatever identifier it carries, and said as counted where
+# its row says its program counted it; the journal asked for the
 # account's lines with either kind and the table's processes' lines, from
 # now where no cursor is kept or the kept one can't be taken, after the
 # kept one where it can, and for the last hour where it is older; the
@@ -30,8 +31,9 @@
 # The count's script and the journalctl here are stand-ins: the one adds
 # the words it was given to a file, the other keeps what it was asked and
 # prints the lines the case laid that the journal would give for what
-# heard.sh asks: those with either kind, and the node's. The table is two
-# rows of the node's, one with an opening and one without.
+# heard.sh asks: those with either kind, and the node's. The table is
+# three rows of the node's: one with an opening, one without, and one
+# its program counted to a bar of its own.
 set -euo pipefail
 
 hears=$1
@@ -86,7 +88,15 @@ cat > "$work/lines.json" << 'EOF'
             "kind": "failed", "words": "Lanes ended with no end asked"},
            {"program": "mycelium", "comm": "mycelium", "unit": "mycelium", "slice": "agents",
             "holds": [" runs ten minutes after this node relayed an end of it"],
-            "kind": "failed", "words": "A session ran on after its end was relayed"}]}
+            "kind": "failed", "words": "A session ran on after its end was relayed"},
+           {"program": "mycelium", "comm": "mycelium", "unit": "mycelium", "slice": "agents",
+            "opens": "mycelium: ", "named": true, "counted": true,
+            "holds": ["was refused 3 times this UTC day on this machine"],
+            "ends": "refusal counts as a pain of the machine",
+            "kind": "refused", "words": "was refused at its bar"},
+           {"program": "mycelium", "comm": "mycelium", "unit": "mycelium", "slice": "agents",
+            "opens": "lane: ", "named": true, "holds": ["was left"], "ends": "unasked",
+            "kind": "failed", "words": "was left unasked"}]}
 EOF
 echo '{"agents": [], "persons": [], "lines": []}' > "$work/no-lines.json"
 
@@ -123,10 +133,12 @@ portal() {
 }
 # A plain line: its cursor, the process and the unit the journal says
 # wrote it, the identifier it carries, what it said and the slice the
-# unit stands in, the node's own where none is given.
+# unit stands in, the node's own where none is given, and when it was
+# written, where that is given.
 plain() {
   printf '{"__CURSOR":"%s","_COMM":"%s","_SYSTEMD_USER_UNIT":"%s"' "$1" "$2" "$3"
   printf ',"_SYSTEMD_CGROUP":"%s/%s/%s"' "$manager" "${6:-agents.slice}" "$3"
+  [ -z "${7:-}" ] || printf ',"__REALTIME_TIMESTAMP":"%s000000"' "$7"
   printf ',"SYSLOG_IDENTIFIER":"%s","MESSAGE":"%s"}\n' "$4" "$5"
 }
 
@@ -243,9 +255,18 @@ rm -rf "$cursor"
 # another slice, as an agent's command would start it, one that holds the
 # words but opens otherwise and one of no row are passed over in silence,
 # their cursors not kept. Known wrong, held here so it is seen: a row
-# with no opening counts a line that only quotes its words.
+# with no opening counts a line that only quotes its words. A line its
+# program counted to a bar of its own is said as counted, not as met,
+# with the one word it names before its row's words, so two kinds are
+# two pains; the same line come in from another machine, behind where it
+# came from, one whose name is no name's letters, one whose words don't
+# follow its name and one that goes on past its end, as a line that opens
+# as the node's and then says a file's name would, are passed over. A
+# line that names what it is about and was not counted is said as met.
 ended="told 0AB12C of 3 lanes ended with no end asked, 2 of them confirmed"
 ran="0AB12C on tern runs ten minutes after this node relayed an end of it, so"
+barred="was refused 3 times this UTC day on this machine, the bar at which a"
+barred+=" refusal counts as a pain of the machine"
 {
   plain t1 mycelium mycelium.service bash "$ended"
   plain t2 mycelium mycelium-home.service starts-its-link "$ended"
@@ -259,14 +280,25 @@ ran="0AB12C on tern runs ten minutes after this node relayed an end of it, so"
   plain t10 mycelium mycelium.service mycelium "$ran"
   plain t11 mycelium mycelium.service mycelium "a worker said: $ran"
   plain t12 mycelium mycelium.service mycelium "told 0AB12C of what it asked"
+  plain t13 mycelium mycelium.service mycelium "mycelium: link:run $barred"
+  plain t14 mycelium mycelium.service mycelium "link to tern: mycelium: link:run $barred"
+  plain t15 mycelium mycelium.service mycelium "mycelium: Link/Run $barred"
+  plain t16 mycelium mycelium.service mycelium "mycelium: link:run said tern $barred"
+  plain t17 mycelium mycelium.service mycelium "mycelium: socket:sprout-there $barred"
+  plain t18 mycelium mycelium.service mycelium "mycelium: x:y $barred.done.json in a folder"
+  plain t19 mycelium mycelium.service mycelium "lane: tern was left by its cell unasked"
+  plain t20 mycelium mycelium.service mycelium "told 0AB12C of what it asked"
 } > "$LAID"
 run 0
 counted "met|failed|mycelium|Lanes ended with no end asked|0" \
   "met|failed|mycelium|Lanes ended with no end asked|0" \
   "met|failed|mycelium|A session ran on after its end was relayed|0" \
-  "met|failed|mycelium|A session ran on after its end was relayed|0"
+  "met|failed|mycelium|A session ran on after its end was relayed|0" \
+  "counted|refused|mycelium|link:run was refused at its bar|0" \
+  "counted|refused|mycelium|socket:sprout-there was refused at its bar|0" \
+  "met|failed|mycelium|tern was left unasked|0"
 [ ! -s "$work/out" ] || fail "a plain line passed over was spoken of"
-[ "$(< "$cursor")" = t11 ] || fail "a plain line passed over moved the cursor"
+[ "$(< "$cursor")" = t19 ] || fail "a plain line passed over moved the cursor"
 
 # A line asked wrongly is passed over, said so once for each way, and its
 # cursor still kept; the line after it is said. So is one written from a
@@ -369,11 +401,52 @@ run 0
 times 12 "met|failed|named-" "one process under thirteen names is said twelve times"
 printed "Pains written by logger were said 12 times this hour" 1
 
-# The count failing fails nothing, and is said.
+# A line its program counted is the one line it writes of that pain, so
+# its writer's twelve an hour and all writers' twenty, both met here, let
+# it by, where a line that was only met is stopped. Counted lines have a
+# bound of their own, six an hour a writer, the first past it said. Read
+# over an hour late one is passed over as any is, each said by its words
+# as a whole pain gone.
+{
+  for n in 1 2 3 4 5 6; do plain "c$n" mycelium mycelium.service bash "$ended" "" "$now"; done
+  for n in 1 2 3 4 5 6; do plain "d$n" mycelium mycelium.service bash "$ran" "" "$now"; done
+  plain d7 mycelium mycelium.service bash "lane: tern was left unasked" "" "$now"
+  for n in 1 2 3 4; do portal "e$n" failed "A window failed" "${at[@]}"; done
+  for n in 1 2 3 4; do portal "g$n" failed "A row was lost" "${at[@]}"; done
+  portal g5 failed "A join did not begin again" "${at[@]}"
+  for kind in a b c d e f g; do
+    plain "k$kind" mycelium mycelium.service bash "mycelium: link:$kind $barred" "" "$now"
+  done
+  plain l1 mycelium mycelium.service bash "mycelium: link:start $barred" "" "$((now - 3900))"
+  plain l2 mycelium mycelium.service bash "mycelium: link:end $barred" "" "$((now - 3900))"
+} > "$LAID"
+run 0
+times 12 "met|failed|mycelium|" "the node's lines that were met are said twelve times an hour"
+times 8 "met|failed|portal|" "the writers together are said twenty times an hour"
+times 6 "counted|refused|mycelium|link:" "a writer's counted lines are said six times an hour"
+times 1 "counted|refused|mycelium|link:a was refused at its bar|" \
+  "a counted line is said past its writer's bound and all writers'"
+printed "Pains written by mycelium.service were said 12 times this hour" 1
+printed "Pains from the journal were said 20 times this hour" 1
+printed "Pains mycelium.service had counted were said 6 times this hour" 1
+printed "a whole pain went unsaid: link:start was refused at its bar." 1
+printed "a whole pain went unsaid: link:end was refused at its bar." 1
+
+# The count failing fails nothing, and is said; of a line its program
+# counted it is said with what most likely failed it.
 portal f1 failed "A window failed" > "$LAID"
 COUNT_ENDS=1 run 0
 counted "met|failed|portal|A window failed|0"
 printed "couldn't be told"
+plain f0 mycelium mycelium.service bash "mycelium: link:run $barred" > "$LAID"
+COUNT_ENDS=2 run 0
+printed "went unsaid: link:run was refused at its bar. A harness from before the word counted" 1
+COUNT_ENDS=1 run 0
+printed "went unsaid: link:run was refused at its bar." 1
+! grep -qF "A harness from before" "$work/out" ||
+  fail "a count that failed otherwise was said to be from before the word"
+portal f1 failed "A window failed" > "$LAID"
+COUNT_ENDS=1 run 0
 
 # A follower that ended failing ends it alike, its cursor kept for the next.
 : > "$LAID"
@@ -392,14 +465,19 @@ if [ -n "$built" ]; then
       __CURSOR: "b\(.key)", _COMM: .value.comm, _SYSTEMD_USER_UNIT: "\(.value.unit).service",
       _SYSTEMD_CGROUP: "\($manager)/\(.value.slice).slice/\(.value.unit).service",
       __REALTIME_TIMESTAMP: "\($now + .key * 3600)000000",
-      SYSLOG_IDENTIFIER: "bash", MESSAGE: ((.value.opens // "") + "X" + (.value.holds | join("X")))
+      SYSLOG_IDENTIFIER: "bash",
+      MESSAGE: ((.value.opens // "") + (if .value.named == true then "a.kind:of-it " else "X" end)
+        + (.value.holds | join("X")) + (if .value.named == true then "X" + .value.ends else "" end))
     }),
     (.agents | to_entries[] | {
       __CURSOR: "a\(.key)", OWN_PAIN: "failed", OWN_PAIN_WORDS: "An agent said so",
       SYSLOG_IDENTIFIER: "portal", _SYSTEMD_CGROUP: "\($manager)/\(.value)x.scope"
     })' "$built" > "$LAID"
   run 0 "$built"
-  want=$(jq --raw-output '.lines[] | "met|\(.kind)|\(.program)|\(.words)|0"' "$built")
+  want=$(jq --raw-output '.lines[]
+    | (if .counted == true then "counted" else "met" end) as $told
+    | (if .named == true then "a.kind:of-it " else "" end) as $name
+    | "\($told)|\(.kind)|\(.program)|\($name)\(.words)|0"' "$built")
   [ -n "$want" ] || fail "the table the unit is given holds no row"
   [ "$(< "$said")" = "$want" ] || fail "the unit's table counted [$(< "$said")], not [$want]"
   places=$(jq '.agents | length' "$built")

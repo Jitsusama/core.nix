@@ -45,6 +45,10 @@ The tests of a hold that named its next program, past those in
   a pause, a stop and a park waking none, a line that says who
   asked it waking as any and left whole in its inbox, and a hold
   no session presents in told of none.
+- `timed.rs`: the time a session names as it asks its hold marked
+  parked, kept by its node beside the hold, written anew by each
+  park, taken away by one that names none or is refused, and never
+  the park's to lose where it can't be read.
 - `unattended.rs`: whether nobody attends a hold's session, told
   beside who started it as the book's line of the newest start of
   that hold keeps it, an agent's or the person's, and left out where

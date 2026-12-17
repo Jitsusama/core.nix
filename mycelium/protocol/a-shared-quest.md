@@ -73,6 +73,35 @@ of its record or of its scratch; each map of the ledger (`files`,
 `clones`, `theirs`, `forgotten`, `away`, `read`, `held_by`,
 `cut_by`, `sent`, `written`, `landed` and `weighed`) it finds as
 the last whole write left it.
+A node may keep the lines of all its ledgers in one journal,
+`ledgers.since` in the folder of its ledgers, in place of a file
+beside each. This build writes no journal and reads one, so it runs
+beside a build that writes one, and such a build may be taken back
+to it. A line of the journal stands alone, written with a newline
+before it and after, so what a machine's stop cut short joins no
+line added later:
+`{"quest":"QEST-…","follows":N,"line":K,"moved":{…}}` names its
+quest, the number of the whole it follows, its count among the
+lines that follow that whole, from 1, and what moved, as a line
+beside a ledger holds it. A read of a ledger with no file of lines
+beside it lays the journal's lines that name its quest and its
+whole's number, each one past the count laid before it; a line
+whose count was laid already is no line, and one whose count is
+further on, or whose `moved` doesn't read, is passed over with each
+after it, as each of them is where a file of lines stands beside
+the ledger, no build keeping lines of one whole in both. A
+process reads the journal once for every ledger and then only what
+was added to it, and reads a journal put in the place of the one it
+read from its start. A keep of a ledger with any line in the
+journal writes the whole, which those lines follow no longer, and
+then keeps its lines beside it; where some were passed over the log
+says so once, and they stand in the journal. A link at
+`<QUEST>.since` is no lines: the keep that would begin lines there
+writes the whole and takes it away. A journal that can't be read
+fails the read of each ledger, naming itself. A node from before
+this reads no journal: beside a build that writes one, it reads and
+keeps a ledger as its whole and the file beside it left it, without
+the journal's lines.
 Two changes are written later than they are made, which come once
 a file
 for each worker a quest is given to: which copy a worker was sent,
@@ -332,13 +361,18 @@ and again each time the worker sends its README of the quest, by the
 README this machine then holds, so a quest a worker began, which has
 no README here as it is first taken up, is served what it names above
 once that README has come. The walk ends before the first quest that
-says it is none of this machine's realm: one whose README names a
-realm that is not the one this machine's state records, or marks the
-quest to keep its documents home; where the state records no realm, a
-README that names any ends it. A quest whose README names no realm
-and carries no such mark says neither, and is walked. What a quest
-says is asked again at each look, so one that comes to say so while
-its line stands is served no longer, nor is any above it. The walk
+doesn't say it is this machine's realm's: one whose README doesn't
+name the realm this machine's state records, and that one alone, or
+marks the quest to keep its documents home, or can't be read to the
+end of its front matter; where the state records no realm, every
+README ends it. A quest whose README names no realm says it of none,
+and ends the walk: it may be the person's own, and a worker names
+what stands above. What a quest says is asked again at each look, so
+one that says it no longer while its line stands is served no
+longer from the next look, nor is any above it. One that comes to
+say it is served from the next look where its line names it still;
+a line kept while it didn't ends before it until the line is next
+kept. The walk
 ends too before a quest a person stopped sharing here that nothing
 shares since, so a worker's word shares none again. A quest kept so
 that isn't shared here yet is shared for its README alone, with
@@ -362,8 +396,10 @@ machine given that quest or reaching it. What it says it changed of
 that quest, a journal of its own among it, is said once a link to the
 log and told to that quest's sessions as a reader's change is, in
 words of its own that name no gift. One given to the worker itself is
-served as that gift says. A wait counts those of them this machine
-shares still, where its node holds the worker as one by its way in.
+served as that gift says. A wait counts those of them served as it
+begins that this machine shares still, where its node holds the
+worker as one by its way in; one served no longer since is lacked
+by that wait until its bound.
 They are found again at each look, so a gift is served them within a
 look of being made, and one taken back, by `--read` or by `unshare`
 with `--from`, is served them no longer, nor is one of a quest this
@@ -2628,7 +2664,8 @@ all it needs. It counts every file of the record and of the named
 scratch this end holds, but those a wait for a worker leaves out as
 said below, and the README of each quest above it that the machine
 is served, which for a worker are those last kept for its gift of
-the quest to write or as a seat and no other, named by
+the quest to write or as a seat, as far as the first that doesn't
+say now that it is this machine's realm's, and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a deletion aren't

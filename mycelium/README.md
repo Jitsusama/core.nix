@@ -946,7 +946,7 @@ The harness mesh's messages and presence, carried between machines:
   much memory. Each reads
   what the node answers and
   never a quest store, so a document its node keeps isn't read, and
-  why is said: its quest is marked to keep its documents home, it
+  why is said: its hypha is marked to keep its documents home, it
   holds something shaped like a token, or it is longer than an answer
   may be. On a worker machine, where a session has no node's socket, each asks
   the worker socket it is told (`MYCELIUM_WORKER_SOCKET`). A node has

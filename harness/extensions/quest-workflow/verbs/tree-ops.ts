@@ -40,6 +40,7 @@ import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
 import { count, noun } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
 import { inventoryWorktrees, logHarnessEntry } from "../lifecycle.ts";
+import { NOBODYS, type OwnTree } from "../own-tree.ts";
 import type { QuestState } from "../state.ts";
 import {
 	currentSessionId,
@@ -174,11 +175,13 @@ export async function treeAdd(
  * without creating anything, marked `adopted` so conclude and retire
  * never auto-prune it. This is the deliberate, explicit alternative
  * to scaffolding a fresh worktree; the act of running it is the
- * consent, so there is no inference and no silent binding.
+ * consent, so there is no inference and no silent binding. `own` says
+ * the tree is one this session asked the work tool for (own-tree.ts).
  */
 export function treeAdopt(
 	state: QuestState,
 	params: QuestToolParams,
+	own = false,
 ): QuestResult {
 	if (!state.questDir || !state.questId) {
 		return refuse("Extend a hypha first.");
@@ -187,6 +190,7 @@ export function treeAdopt(
 		state,
 		defaultRepoRoot(state, params),
 		params.force === true,
+		own,
 	);
 	if (!adopted.ok) return refuse(adopted.reason);
 	const { tree } = adopted;
@@ -243,6 +247,7 @@ function adoptTreeAt(
 	state: QuestState,
 	start: string,
 	force: boolean,
+	own: boolean,
 ): Adoption {
 	if (!state.questDir) return { ok: false, reason: "Extend a hypha first." };
 	const root = gitTreeRootOf(start);
@@ -259,7 +264,8 @@ function adoptTreeAt(
 	// silently; tree-adopt stays first-class, the guard just makes a
 	// shared bind a deliberate act. A repository with no commits yet is
 	// one just made, by this quest, so nobody shares it and it is adopted
-	// as any tree is: one quest got Joel woken to run `git init`.
+	// as any tree is: one quest got Joel woken to run `git init`. Nor is
+	// a main checkout shared that this session asked the work tool for.
 	if (!force) {
 		const otherQuest = heldByAnotherQuest(state, root);
 		if (otherQuest) {
@@ -268,7 +274,7 @@ function adoptTreeAt(
 				reason: `${root} is already tracked by ${otherQuest}. Adopting one checkout on several hyphae is what makes a fresh session resolve to an arbitrary hypha. Pass force:true to adopt it here as well, or scaffold a private worktree with tree-add.`,
 			};
 		}
-		if (isMainWorkingTree(root) && !hasNoCommits(root)) {
+		if (!own && isMainWorkingTree(root) && !hasNoCommits(root)) {
 			return {
 				ok: false,
 				reason: `${root} is a repository's main working tree, not a scaffolded worktree. Adopting a shared main checkout binds this hypha to it. Pass force:true to confirm, or scaffold a private worktree with tree-add.`,
@@ -415,13 +421,15 @@ function namedTree(
  * a tree another quest holds, or a repository's main checkout, is still
  * refused, as `tree-adopt` refuses it.
  */
-function treeToExpand(
+async function treeToExpand(
 	state: QuestState,
 	trees: QuestTree[],
 	named: string | undefined,
-):
+	own: OwnTree,
+): Promise<
 	| { ok: true; tree: QuestTree; adopted: boolean }
-	| { ok: false; reason: string } {
+	| { ok: false; reason: string }
+> {
 	const recorded =
 		trees.length > 0
 			? namedTree(hereFirst(trees), named, "tree-expand")
@@ -434,7 +442,7 @@ function treeToExpand(
 		};
 	}
 	const path = resolve(expandHome(named));
-	const adoption = adoptTreeAt(state, path, false);
+	const adoption = adoptTreeAt(state, path, false, await own(path));
 	if (!adoption.ok) {
 		return {
 			ok: false,
@@ -715,6 +723,7 @@ function forgetTree(state: QuestState, path: string, also = ""): QuestResult {
 export async function treeExpand(
 	state: QuestState,
 	params: QuestToolParams,
+	own: OwnTree = NOBODYS,
 ): Promise<QuestResult> {
 	if (!state.questDir) return refuse("Extend a hypha first.");
 	const zone = params.ref?.trim();
@@ -731,7 +740,7 @@ export async function treeExpand(
 			"No trees on the hypha this session extends. Name the tree to expand with `cwd`, or run tree-add first.",
 		);
 	}
-	const chosen = treeToExpand(state, listing.trees, named);
+	const chosen = await treeToExpand(state, listing.trees, named, own);
 	if (!chosen.ok) return refuse(chosen.reason);
 	const { tree: target, adopted } = chosen;
 	const refused = notOursToChange(target, "expand", false);

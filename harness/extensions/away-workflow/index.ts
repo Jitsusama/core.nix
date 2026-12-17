@@ -144,13 +144,20 @@ import {
 	moveWaits,
 	sendOnHeldBack,
 } from "./held-back.ts";
-import { hereWants, judgeEarlier } from "./here.ts";
+import {
+	absenceEnded,
+	askJudge,
+	hereWants,
+	judgeAbsent,
+	judgeEarlier,
+} from "./here.ts";
 import { afterJobWait, freshJobWait } from "./job-wait.ts";
 import {
 	afterRun,
 	freshMemory,
 	NOTHING_RUN,
 	type RunSummary,
+	restsQuiet,
 	settledAborted,
 	summarize,
 } from "./keep-going.ts";
@@ -199,8 +206,6 @@ import {
 } from "./reach.ts";
 import {
 	beforeAsking,
-	carriedAsk,
-	EARLIER_ASK_ENTRY,
 	freshSettleFirst,
 	SETTLE_FIRST_ENTRY,
 } from "./settle-first.ts";
@@ -273,6 +278,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (standing.length > 0) data.carried[WANTS_CARRY] = standing;
 	});
 	const here = hereWants(wanting);
+	// What judging an ask a reply ended on says: in the log, and unasked.
+	const asks = askJudge(pi, STOPPED_MESSAGE);
 	// What a `Needs you: nothing` line took back, said in the log.
 	const tookBack = (taken: TakenBack | undefined) => {
 		if (taken !== undefined) pi.appendEntry(TAKEN_BACK_ENTRY, taken);
@@ -360,7 +367,9 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 				"held",
 				heldNotice(where(), now.since, now.held.length, reached),
 			);
-		}
+		} else if (latest)
+			// An ask the absence kept is judged as one made with them here.
+			run = absenceEnded(latest, restsQuiet(memory), run, askBefore, asks);
 	});
 
 	/** The person is here: end the absence and say what waited, and how. */
@@ -455,9 +464,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	const keepGoing = (finished: RunSummary, answers: boolean) => {
 		const since = snapshot().since;
 		if (since === undefined) return;
-		// Their absence raises no `Needs you:` line: the log says one was held.
-		const earlier = here.earlier(finished);
-		if (earlier) pi.appendEntry(EARLIER_ASK_ENTRY, carriedAsk(earlier, "away"));
 		const progress = planProgress();
 		const held = heldCalls().length;
 		const ending = endingOf(finished.lastText);
@@ -481,6 +487,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			},
 			memory,
 		);
+		if (latest) judgeAbsent(here, latest, verdict, asks);
 		if (wakers?.length === 0) {
 			const unwoken: Unwoken = {
 				line: lastLine(finished.lastText) ?? "",
@@ -510,10 +517,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 		if (verdict.kind === "stop") {
 			reach("resting", stopNotice(where(), since, verdict.note, reached));
-			pi.sendMessage(
-				{ customType: STOPPED_MESSAGE, content: verdict.note, display: true },
-				{ triggerTurn: false },
-			);
+			asks.tell(verdict.note);
 			return;
 		}
 		if (verdict.kind !== "nudge") return;
@@ -703,8 +707,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	const askBefore = (ctx: ExtensionContext, ran: RunSummary, weigh = true) =>
 		(ctx.hasUI || hosted()) &&
 		judgeEarlier(here, ctx, ran, {
+			...asks,
 			sendBack: (ask) => weigh && !ran.aborted && settlesFirst(ctx, ask, true),
-			log: (entry) => pi.appendEntry(EARLIER_ASK_ENTRY, entry),
 		});
 
 	/** A run settled with the person here: wait for them, then carry on. */

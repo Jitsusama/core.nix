@@ -371,7 +371,7 @@ async function arriveTimed(
 	};
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
-			together: ownInRoom(tree, here),
+			together: ownInRoom(tree, here, from),
 			work: () => turn(bring(tree)),
 		})),
 		TREES_AT_ONCE,

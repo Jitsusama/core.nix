@@ -140,10 +140,15 @@ export interface TreeMemory {
 	 * running, since one couldn't be told ended; `spaceless` where that
 	 * is only because a holder's record names no pid namespace and this
 	 * reader, outside the machine's first, can't say whether it ended.
+	 *
+	 * Asked of `among` where given, for a reader that may change no
+	 * record: `recall`, asked otherwise, drops the record of a tree gone
+	 * from the disk.
 	 */
 	heldNow(
 		facts?: ProcessFacts,
 		untold?: (tree: HeldTree, spaceless: boolean) => void,
+		among?: readonly HeldTree[],
 	): Promise<readonly HeldTree[]>;
 	/**
 	 * Those whose record does not say who cut them.
@@ -2645,7 +2650,7 @@ export function createTreeMemory(
 				: "gone";
 		},
 
-		async heldNow(facts = systemFacts, untold) {
+		async heldNow(facts = systemFacts, untold, among) {
 			const held: HeldTree[] = [];
 			// One question per process, not per record. Every reviewer of
 			// one round shares a session, so the same handful of pids
@@ -2663,7 +2668,7 @@ export function createTreeMemory(
 				facts === systemFacts ? tickFacts : facts,
 			);
 
-			for (const tree of this.recall()) {
+			for (const tree of among ?? this.recall()) {
 				// A marked record is its remover's while the removal runs, and
 				// nobody's once it stopped: a failed removal leaves it naming
 				// nobody, and read as held below, no sweep would finish it. A
