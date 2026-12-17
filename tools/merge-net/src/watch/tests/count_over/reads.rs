@@ -153,6 +153,11 @@ fn an_over_json_of_an_older_make_is_read_and_written_on() {
         "a count kept with no number was read as standing no higher than a search aims \
          past, or as a count main wasn't over there"
     );
+    assert!(
+        !said(&state).contains("written anew"),
+        "a part a file of an older make doesn't hold was said to be written anew: {}",
+        said(&state)
+    );
 }
 
 #[test]
@@ -183,6 +188,38 @@ fn an_over_json_whose_raisers_dont_read_is_written_on_all_the_same() {
         "a merge that raised a count wasn't told over a file whose merges that raised \
          one aren't kept as the net keeps them, or that they are written anew wasn't \
          said once: {log}"
+    );
+    // The same of each other part, kept as nothing the net keeps there.
+    let state = super::state("over-parts-unread");
+    for commit in ["bb", "ccc"] {
+        failed_saying(&state, commit, &run_said(38423, 77));
+    }
+    fs::write(
+        state.root.join("over.json"),
+        r#"{"told": ["bb"], "rose": {}, "heads": {}, "seen": 3, "began": "x"}"#,
+    )
+    .unwrap();
+    let told = tell_bb(&state, false);
+    let log = said(&state);
+    let anew = |part: &str, kept_as: &str| {
+        let line = format!(
+            "what over.json keeps under {part} doesn't read as {kept_as}, so it is \
+             written anew"
+        );
+        log.matches(&line).count()
+    };
+    assert_eq!(
+        (
+            told,
+            anew("told", "the merges told for each count"),
+            anew("rose", "the merges told for each count"),
+            ["heads", "seen", "began"].map(|part| anew(part, "a list")),
+            counts_told(&state, "bb").is_some(),
+        ),
+        (Ok(true), 1, 0, [1, 1, 1], true),
+        "a merge that crossed a figure wasn't told over a file none of whose parts is \
+         kept as the net keeps it, or each part written anew wasn't said once, or one \
+         that reads was said: {log}"
     );
 }
 
