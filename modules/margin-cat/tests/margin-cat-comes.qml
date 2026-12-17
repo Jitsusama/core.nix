@@ -324,6 +324,17 @@ QtObject {
                 Math.max.apply(null, air.map(on => on.stands.puppy.lifted)),
                 came.to.some(on => on.stands.puppy.pose.indexOf("Dropping") >= 0)],
             [true, true, 42, 10, 9, Follows.LEAPS.clear, false]);
+        const to = { slowdown: 1, ends: lies.ends, back: lies.back, closed: lies.closed,
+            screen: lies.screen };
+        const sat = Posts.shows(Mail.bare(), Ledge.want(1, false), to).done;
+        const went = Ledge.drawn(Posts.shows(sat, Ledge.want(0, false), Object.assign(
+            { chase: { exits: Comes.exits(lies, at, [tiles.lone]) } }, to)));
+        const aloft = went.filter(on => on.stands.puppy.lifted > 0);
+        expect("out he's off her top's end at his run and in the air at his gallop's pace as "
+            + "he came, 42 frames, never hung over the gap at his run's nor up to the screen's top",
+            [aloft.length, aloft[0].stands.puppy.x, aloft[aloft.length - 1].stands.puppy.x > 700,
+                went.some(on => on.stands.puppy.pose.includes("Springing"))],
+            [42, 314, true, false]);
         const far = sought("third", 704, ["third"]);
         expect("within 500 pixels of the glass and 48 frames at his gallop: a third alone on "
             + "his laptop is 502 from the edge, and there he drops yet; his desk's half, 676 "

@@ -228,6 +228,12 @@ function heads(lies, at, puppy, tops) {
         puppy: { x, faces: puppy.faces * lies.side * side, past: 1 } };
 }
 
+// The fastest pace of a `run` of steps, in its pixels a frame of `tick`.
+function fastest(run, tick) {
+    return Math.max.apply(null, run.slice(1).map((step, nth) =>
+        Math.abs(step.x - run[nth].x) / (step.ms / tick)));
+}
+
 // Its way's `steps` (Trots.way) with a jump over each of the `gaps` on
 // it, as hers is: off the ground as its drawing comes over the further
 // top's end, down as it's whole on the nearer, an arc as a thing thrown
@@ -254,12 +260,12 @@ function jumps(to, steps, gaps, bears) {
         const before = off > 1 ? run[off - 2].x : to.now.puppy.x;
         // A bound over more than a gap between tops, as between her top
         // and the screen's edge (Comes.bounds), is as long in the air as
-        // its pace takes, its gallop's where it's in the air from the
-        // first, and rises as far as there's room.
+        // the fastest pace of its way takes, in as out: off her top's end
+        // it's at its run yet, and at that it hung a second and a half
+        // over the gap. It rises as far as there's room.
         const long = gap.to - gap.from > Rounds.LEAPS + 0.5;
-        const bolt = run.length > 1 ? Math.abs(run[1].x - run[0].x) / (run[1].ms / tick) : 0;
-        const pace = off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick)
-            : long ? bolt : 0;
+        const pace = long && run.length > 1 ? fastest(run, tick)
+            : off > 0 ? Math.abs(from - before) / (run[off - 1].ms / tick) : 0;
         const ground = from - land;
         const most = Math.round(2 * Math.sqrt((2 * LEAPS.rises) / LEAPS.gravity) * 60);
         const frames = Math.max(LEAPS.frames,

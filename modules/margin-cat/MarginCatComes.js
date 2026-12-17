@@ -138,7 +138,9 @@ function trails(to, chase) {
 // the `puppy` as it's counted from her seat where its drawing is whole
 // past the screen's edge, `lifted` as far as that top is over hers; its
 // `legs` from there, the first with the gap from the edge to jump; and
-// her `pace`, which its trot keeps here too.
+// her `pace`, which its trot keeps here too. With no such top, where
+// the edge is within its bound of her own top's end (bounds()), it's in
+// by that one `bound`, in the air from the edge.
 function enters(lies, at, tiles) {
     if (!lies || !at.seat || !at.column || !tiles || lies.closed.ends
         || lies.screen.ends <= Rounds.LEAPS + 0.5) {
@@ -239,7 +241,8 @@ function sided(rows, at, tiles) {
 // on the glass: null where her own top goes to the screen's edge on the
 // pile's side or within a bound of it, since it goes out over that end
 // (Rounds.way), and where no run of tops level with hers, each a leap
-// from the last, ends at that edge or within a bound of it, and it
+// from the last, ends at that edge or within a bound of it, nor the
+// edge is within its one long bound of her top's end (bounds()), and it
 // springs out as ever. Else how far `out` it runs, its drawing whole
 // past the edge and on unseen for as far as it would slow in, so it's
 // at its gallop as it leaves the glass; the `gaps` it jumps, the last
