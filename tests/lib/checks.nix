@@ -31,6 +31,32 @@ in
         touch $out
       '';
 
+  # A check that reads the whole tree reads the copy its flake made
+  # (tests/rules/as-stored.nix), where a path put in a string writes a
+  # second: the tree handed over comes to the store path it already lies
+  # at, a folder inside it is copied under its own name as before, and a
+  # word that is no path is handed on. Were Nix to name a flake's copy another way, each head
+  # evaluated would cost its tree twice again with nothing to say so.
+  a-tree-read-whole-is-in-the-store-once =
+    let
+      asStored = import ../rules/as-stored.nix;
+      plain = builtins.unsafeDiscardStringContext;
+    in
+    pkgs.runCommandLocal "a-tree-read-whole-is-in-the-store-once"
+      {
+        whole = plain "${asStored ../..}";
+        lies = toString ../..;
+        inside = plain "${asStored ./.}";
+        copied = plain "${./.}";
+        word = asStored "a word";
+      }
+      ''
+        [ "$whole" = "$lies" ] || echo "the whole tree, at $lies, was copied to $whole" >&2
+        [ "$inside" = "$copied" ] || echo "a folder inside it came to $inside, not $copied" >&2
+        [ "$word" = "a word" ] || echo "a word that is no path came back as $word" >&2
+        [ "$whole $inside $word" = "$lies $copied a word" ] && touch $out
+      '';
+
   # A machine repository reads core by the flake's outputs, never by a path
   # into its source (docs/architecture.md), while core's own modules call
   # the files beside them. So nothing else here reads the outputs given
@@ -55,6 +81,44 @@ in
       clockBuilt = pkgs.callPackage ../../modules/quickshell/key-times/package.nix { };
       lint = self.lib.qmllintCounted pkgs;
       lintBuilt = pkgs.callPackage ./qmllint-counted.nix { };
+      # Each file the flake gives for its text, by where it lies in core
+      # and a line its reader looks for, so a file that moves or loses
+      # the line fails here and not in a machine's check.
+      writtenIn = {
+        builderRoomWrittenIn = {
+          lies = "modules/linux-builder/room.sh";
+          holds = "<offered> <state folder> <floor %> <hold s> <log>";
+        };
+        staleListMeasureWrittenIn = {
+          lies = "modules/cadence/src/hour/measures/listed.rs";
+          holds = "pub const KEY: &str = \"";
+        };
+        shaperLanesWrittenIn = {
+          lies = "modules/shaper/src/lanes.rs";
+          holds = "pub const NODE_CLASS: &str = \"1:";
+        };
+      };
+      # A row for each of those. The line is found by a split, since
+      # hasInfix runs a pattern over the whole file and the shaper's
+      # lanes are long enough to overflow the evaluator's stack.
+      writtenRow =
+        name:
+        let
+          inherit (writtenIn.${name}) holds lies;
+          file = ../.. + "/${lies}";
+          given = (self.lib.${name} or null) == file && builtins.pathExists file;
+          found = builtins.split (pkgs.lib.escapeRegex holds) (builtins.readFile file);
+        in
+        {
+          name = "lib.${name} is ${lies}, which holds `${holds}`";
+          value = given && builtins.length found > 1;
+        };
+      heldLies = self.lib.heldCountsLieIn;
+      heldRead = import ../rules/held-counts-name-their-days.nix (import (../.. + "/${heldLies}"));
+      spend = self.lib.spendWatch pkgs;
+      spendBuilt = pkgs.callPackage ../../modules/spend-watch/package.nix { };
+      empties = self.lib.emptiesAMachine pkgs;
+      emptiesBuilt = pkgs.callPackage ../../modules/mycelium/empties/package.nix { };
       # Each name of the shell's source the flake gives, by where it lies in
       # core, so a file that moves fails here and not in a machine's check.
       shellLies = {
@@ -117,6 +181,8 @@ in
           builtins.attrNames shell == builtins.attrNames shellLies;
         "lib.qmllintCounted of a package set is tests/lib's package, its command qmllint-counted" =
           lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
+        "lib.heldCountsLieIn is the file lib.heldCounts is read from, by its path from core's top" =
+          heldLies == "tests/rules/held-counts.nix" && heldRead == self.lib.heldCounts;
         "lib.carryBrings gives three texts: says, ends and folder" =
           builtins.attrNames brings == [
             "ends"
@@ -124,13 +190,20 @@ in
             "says"
           ];
       }
-      # The key clock builds on Linux alone, and its derivation can't be so
-      # much as read for another system, so only Linux holds its row.
+      # The key clock, spend-watch and the program that empties a machine
+      # build on Linux alone, and such a derivation can't be so much as
+      # read for another system, so only Linux holds their rows.
       // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         "lib.keyTimes of a package set is the shell's key clock built on that set's Qt" =
           clock.drvPath == clockBuilt.drvPath;
+        "lib.spendWatch of a package set is modules/spend-watch's package and command" =
+          spend.drvPath == spendBuilt.drvPath && hasSuffix "/bin/spend-watch" (getExe spend);
+        "lib.emptiesAMachine of a package set is modules/mycelium/empties' package and command" =
+          empties.drvPath == emptiesBuilt.drvPath
+          && hasSuffix "/bin/mycelium-empties-a-machine" (getExe empties);
       }
       // builtins.listToAttrs (map shellRow (builtins.attrNames shellLies))
+      // builtins.listToAttrs (map writtenRow (builtins.attrNames writtenIn))
       // builtins.listToAttrs [
         (believed "says" "brings its checkout, ")
         (believed "says" "leaves nothing of it behind. ")

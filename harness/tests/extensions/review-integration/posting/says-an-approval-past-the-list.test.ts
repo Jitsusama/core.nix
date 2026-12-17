@@ -19,6 +19,7 @@ import { dirname } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
+import { useStandInNode } from "../../../support/worker-node.ts";
 import {
 	drivenOver,
 	link,
@@ -26,6 +27,7 @@ import {
 	useNodeThePersonAsked,
 	windowHolding,
 } from "../../support/asked-review.ts";
+import { arranged, nodeHolding } from "../../support/bidden-node.ts";
 
 const LANDED = "session:landed:v1";
 const ASKED = "session:approval-withdraw:v1";
@@ -387,5 +389,23 @@ describe("an approval the person took back", () => {
 
 		expect(await reviews()).not.toMatch(/^⊘/);
 		expect(posts()).toBe(2);
+	});
+});
+
+describe("an approval the person took back, on a change whose author they arranged with", () => {
+	useStandInNode();
+
+	it("is not posted again by their arrangement, in a session nobody is behind", async () => {
+		await nodeHolding({ bidding: [], arrangement: [arranged()] });
+		const { reviews, withdraws, logs, posts } = over(3218, windowHolding());
+		await reviews();
+		logs();
+		await withdraws();
+		logs();
+
+		expect(await reviews()).toMatch(
+			/^⊘ The person took back this session's approval of this change/,
+		);
+		expect(posts()).toBe(1);
 	});
 });

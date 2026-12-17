@@ -8,24 +8,19 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import ask from "../../../extensions/ask-workflow/index.ts";
 import { resetAway } from "../../../lib/internal/away/state.ts";
 import { forgetNoPerson } from "../../../lib/internal/session/no-person.ts";
+import { boundWithNoScreen } from "../../../lib/internal/session/no-screen.ts";
+import type { WantEvent } from "../../../lib/internal/session/wants.ts";
 import {
-	boundWithNoScreen,
-	forgetNoScreen,
-} from "../../../lib/internal/session/no-screen.ts";
-import {
-	answerWant,
-	forgetWants,
-	type WantEvent,
-	wantId,
-} from "../../../lib/internal/session/wants.ts";
-import { closeEveryPanel } from "../../../lib/ui/panel/panel-registry.ts";
-import type { CalledTool } from "../../support/fake-pi.ts";
-import { hearWants } from "../../support/heard-wants.ts";
+	answerStanding,
+	forgetHeard,
+	hearWants,
+	type StandingWant,
+	standingWant,
+} from "../../support/heard-wants.ts";
+import { askedOf } from "./asked.ts";
 
 const SCOPE = {
 	id: "scope",
@@ -57,30 +52,17 @@ let scratch: string;
 
 /** What `ask` answers its caller for `questions`, in a session with no interface. */
 function asked(questions: unknown[]): Promise<string> {
-	let tool: CalledTool | undefined;
-	const pi = {
-		on: () => undefined,
-		registerTool: (definition: CalledTool) => {
-			tool = definition;
-		},
-	};
-	ask(pi as unknown as ExtensionAPI);
-	if (!tool) throw new Error("ask registered no tool");
-	return tool
-		.execute("t1", { questions }, undefined, undefined, {
-			hasUI: false,
-			ui: { theme: plain },
-			sessionManager: { getSessionId: () => "s-1" },
-		})
-		.then((result) => result.content[0]?.text ?? "");
+	return askedOf(questions, {
+		hasUI: false,
+		ui: { theme: plain },
+		sessionManager: { getSessionId: () => "s-1" },
+	});
 }
 
 /** The want standing, once one is said. */
-async function standing(): Promise<Extract<WantEvent, { since: string }>> {
+async function standing(): Promise<StandingWant> {
 	await expect.poll(() => heard.at(-1)?.said ?? null).not.toBeNull();
-	const last = heard.at(-1);
-	if (!last || last.said === null) throw new Error("no want stands");
-	return last;
+	return standingWant(heard);
 }
 
 beforeEach(() => {
@@ -95,9 +77,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	closeEveryPanel();
-	forgetWants();
-	forgetNoScreen();
+	forgetHeard();
 	vi.unstubAllEnvs();
 	rmSync(scratch, { recursive: true, force: true });
 });
@@ -127,12 +107,7 @@ describe("ask in a session bound with no screen", () => {
 				body: [" The cache is three days old.", "", " Which scope?"],
 			},
 		});
-		answerWant(
-			wantId(want.kind, want.since),
-			{ value: "large" },
-			undefined,
-			want.ask?.raised,
-		);
+		answerStanding(heard, { value: "large" });
 
 		await expect(answer).resolves.toBe("Q1: user selected: 2. Large");
 	});
@@ -141,13 +116,8 @@ describe("ask in a session bound with no screen", () => {
 		boundWithNoScreen();
 		const answer = asked([SCOPE]);
 
-		const want = await standing();
-		answerWant(
-			wantId(want.kind, want.since),
-			{ other: "Only today's rows" },
-			undefined,
-			want.ask?.raised,
-		);
+		await standing();
+		answerStanding(heard, { other: "Only today's rows" });
 
 		await expect(answer).resolves.toBe("Q1: user wrote: Only today's rows");
 	});

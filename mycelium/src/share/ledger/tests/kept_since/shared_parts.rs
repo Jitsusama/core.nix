@@ -189,7 +189,7 @@ fn bounding_what_machines_hold_to_the_files_held_copies_no_column_it_keeps_whole
         "a file this machine holds no longer drops from what tern holds"
     );
     assert_eq!(
-        held.ledger.theirs.get("tern").map(BTreeMap::len),
+        held.ledger.theirs.get("tern").map(Stretches::len),
         Some(1),
         "tern is left holding the one file this machine holds"
     );
@@ -216,7 +216,7 @@ fn forgetting_a_file_deleted_everywhere_copies_only_the_columns_that_held_it() {
         "tern holds it deleted and wren is given the README alone, so it is forgotten"
     );
     assert_eq!(
-        held.ledger.theirs.get("tern").map(BTreeMap::len),
+        held.ledger.theirs.get("tern").map(Stretches::len),
         Some(1),
         "tern is left holding the one file that stands"
     );
@@ -465,5 +465,55 @@ fn a_keep_compares_no_part_its_holder_left_as_it_was() {
         since::compared_here() - before,
         2,
         "wanted the keep to compare tern's column alone, its one key before and after"
+    );
+}
+
+/// The key of the file numbered `number` among a hypha's many.
+fn numbered(number: u32) -> String {
+    format!("record/attachments/note-{number:04}.md")
+}
+
+/// A ledger of a thousand files, kept: the folder and its ledgers.
+fn kept_holding_many() -> (tempfile::TempDir, Ledgers) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept(&ledgers, |ledger| {
+        for number in 0..1_000 {
+            ledger.files.insert(numbered(number), holding("one"));
+        }
+    });
+    (dir, ledgers)
+}
+
+// A file that crosses is entered in the ledger of a hypha that may
+// hold thousands, once a file: a map of them copied whole for each
+// made a file cost more the more files the hypha held.
+#[test]
+fn a_file_entered_among_many_copies_the_one_stretch_that_holds_it() {
+    let (_dir, ledgers) = kept_holding_many();
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let before = stretches::copied_keys_here();
+    held.ledger.files.insert(numbered(500), holding("two"));
+    let copied = stretches::copied_keys_here() - before;
+    assert!(
+        (1..=stretches::MOST).contains(&copied),
+        "wanted the one stretch of the files that holds the key copied, {} keys at most, \
+         and {copied} keys were",
+        stretches::MOST
+    );
+}
+
+#[test]
+fn a_keep_after_one_file_of_many_changed_compares_the_stretch_that_holds_it() {
+    let (_dir, ledgers) = kept_holding_many();
+    let mut held = ledgers.hold(QUEST).expect("held");
+    held.ledger.files.insert(numbered(500), holding("two"));
+    let before = since::compared_here();
+    held.keep().expect("kept");
+    let compared = since::compared_here() - before;
+    assert!(
+        compared <= 2 * stretches::MOST,
+        "wanted the keep to compare the one stretch that changed, before and after, and \
+         it compared {compared} keys"
     );
 }

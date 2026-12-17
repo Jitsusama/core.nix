@@ -50,6 +50,10 @@
  * rang for it, put it off or holds an answer to it; any other raising
  * counts anew. What keeps one reads its name as it stands
  * ({@link Wants.namedAs}): its want's start and its count.
+ * An ask its person answered that is put before them again is said a
+ * start's count past the one they answered (`WantMore.past`), as a
+ * later start of its session would say it: the answer they gave is
+ * none to it, and what rang for it reads it as that ask said again.
  * Wants held from before raisings, as a session reloaded onto this keeps
  * until it starts again, say none and read none named.
  *
@@ -80,6 +84,8 @@ import { scrubSecrets } from "../secrets/secrets.ts";
 import { noPersonHere } from "./no-person.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
+import { type Took, tookAs } from "./took.ts";
+import { choiceFrom, choiceSaid, type WantChoice } from "./want-choice.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
 /** Said on the bus when a want starts, changes or ends. */
@@ -163,7 +169,23 @@ export interface WantMore {
 	readonly raised?: number;
 	/** That it is another ask than the one standing: raised anew, never said in place. */
 	readonly anew?: true;
+	/**
+	 * The count this ask was answered under, where it is put before
+	 * its person again after their answer: it is said at least
+	 * {@link START_APART} past that count, and under no count kept.
+	 */
+	readonly past?: number;
 }
+
+/**
+ * How far past another count an ask said at a later start of its
+ * session counts, at the least. The bell of the person's shell and
+ * their daemon's putting off read one that says the same this far
+ * past a count they knew as that ask said again
+ * (modules/quickshell/WantRaisings.js and modules/agents/src/wants.rs
+ * keep the same number, each as `START_APART`).
+ */
+const START_APART = 1000;
 
 /** What an ask is known by beside its kind: its want's start and its count. */
 export interface WantName {
@@ -188,13 +210,6 @@ export function firstSinceOf(
 	return Number.isFinite(at) && at < Date.parse(since)
 		? new Date(at).toISOString()
 		: undefined;
-}
-
-/** One answer an ask offers. */
-export interface WantChoice {
-	readonly value: string;
-	readonly label: string;
-	readonly description?: string;
 }
 
 /**
@@ -408,20 +423,9 @@ export function askFrom(value: unknown): WantAsk | undefined {
 	if (!Array.isArray(choices)) return undefined;
 	const read: WantChoice[] = [];
 	for (const one of choices) {
-		if (typeof one !== "object" || one === null) return undefined;
-		const {
-			value: chosen,
-			label,
-			description,
-		} = one as Record<string, unknown>;
-		if (typeof chosen !== "string" || typeof label !== "string") {
-			return undefined;
-		}
-		read.push({
-			value: chosen,
-			label,
-			...(typeof description === "string" ? { description } : {}),
-		});
+		const choice = choiceFrom(one);
+		if (!choice) return undefined;
+		read.push(choice);
 	}
 	// A kind stands only beside the one answer that it was seen: a
 	// record that says one beside a choice, or beside words of the
@@ -669,21 +673,20 @@ export interface Wants {
 	/** Whether a want of this kind stands. */
 	stands?(kind: WantKind): boolean;
 	/**
-	 * Give the want `id` names an answer from away from its panel,
-	 * answering whether a panel took it. Nothing takes one for a want
-	 * that has ended, that is no ask, or whose ask offers no such answer,
-	 * nor one naming a raising the want doesn't say now, nor one naming
-	 * none where the ask says its panel. Wants a copy
-	 * from before raisings still holds after a reload read none named.
+	 * Give the want `id` names an answer from away from its panel, and
+	 * say what became of it. Nothing takes one for a want that has ended,
+	 * that is no ask, or whose ask offers no such answer, nor one naming
+	 * a raising the want doesn't say now, nor one naming none where the
+	 * ask says its panel. A copy from before raisings read none named.
 	 */
-	answer?(id: string, given: GivenAnswer, raised?: number): boolean | "line";
+	answer?(id: string, given: GivenAnswer, raised?: number): Took;
 	/** Say the wants on this bus from now on, and say those standing on it. */
 	bind(bus: EventBus): void;
 	/** Stop saying anything on this bus, if it is the one bound. */
 	unbind(bus: EventBus): void;
 }
 
-/** An ask's choices, and what takes an answer from away: `line-ask.ts` says what it may answer. */
+/** An ask's choices, and what takes an answer from away: `took.ts` names what it may answer. */
 export interface AskedWant extends WantAsk {
 	take(given: GivenAnswer): unknown;
 	/**
@@ -777,13 +780,7 @@ function sameSaid(one: Said | undefined, other: Said | undefined): boolean {
  */
 function choicesOf(ask: AskedWant, raised: number | undefined): WantAsk {
 	return {
-		choices: ask.choices.map((one) => ({
-			value: one.value,
-			label: one.label,
-			...(one.description === undefined
-				? {}
-				: { description: one.description }),
-		})),
+		choices: ask.choices.map(choiceSaid),
 		...(ask.recommended === undefined ? {} : { recommended: ask.recommended }),
 		...(ask.allowOther === undefined ? {} : { allowOther: ask.allowOther }),
 		...lookPart(unscrubbed(ask.look)),
@@ -889,8 +886,15 @@ export function createWants(from = Date.now()): Wants {
 	// The count a kept raising is said under again: one these wants are
 	// past, from before they began or counted by them, so they never
 	// count to it again, that no raising standing has. Any other counts
-	// anew.
-	const countOf = (kept: number | undefined): number => {
+	// anew. One said again past its answer counts a start past the
+	// count answered, and these wants count on from there: a start
+	// takes seconds, so the clock a later start counts from is past it.
+	const countOf = (more: WantMore | undefined): number => {
+		if (isRaising(more?.past)) {
+			raisings = Math.max(raisings, more.past + START_APART - 1);
+			return ++raisings;
+		}
+		const kept = more?.raised;
 		if (!isRaising(kept) || kept > raisings) return ++raisings;
 		for (const want of standing.values()) {
 			if (want.raisings.some((one) => one.raised === kept)) return ++raisings;
@@ -944,7 +948,7 @@ export function createWants(from = Date.now()): Wants {
 			held,
 			answer,
 			shows: onlyShows(kind, ask),
-			raised: countOf(more?.raised),
+			raised: countOf(more),
 		};
 		// Over those that only show, which stand first, and under the rest.
 		// A held call goes there too: nobody can answer it until back, so
@@ -1058,7 +1062,7 @@ export function createWants(from = Date.now()): Wants {
 				// be one to a panel said before it, and is refused.
 				if (ask?.panel !== undefined && raised === undefined) return false;
 				if (!(ask && offers(ask, given))) return false;
-				return ask.take(given) === "line" ? "line" : true;
+				return tookAs(ask.take(given));
 			}
 			return false;
 		},
@@ -1292,6 +1296,6 @@ export function answerWant(
 	given: GivenAnswer,
 	wants: Wants = sessionWants(),
 	raised?: number,
-): boolean | "line" {
+): Took {
 	return wants.answer?.(id, given, raised) ?? false;
 }

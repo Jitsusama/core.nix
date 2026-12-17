@@ -24,7 +24,7 @@ set -euo pipefail
 	"${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}"
 
 gives="--to osprey --for-a-session --wait --within 120"
-carries="--to osprey --why emptying a machine"
+carries="--to osprey --why emptying a machine --stands 1200"
 
 # Asked wrongly, it ends 64 and asks the node nothing.
 fresh
@@ -96,7 +96,8 @@ ends 0 "a realm named"
 asked "--realm work machines -o json" "a realm named"
 asked "--realm work sessions -o json" "a realm named"
 asked "--realm work share Q-ONE $gives" "a realm named"
-asked "--realm work carry Q-ONE --to osprey --why the machine is spare" "a realm named"
+asked "--realm work carry Q-ONE --to osprey --why the machine is spare --stands 1200" \
+	"a realm named"
 
 # Two sessions: the second is asked only after the first is read back,
 # the one nobody drives first though the other's id sorts ahead of it,

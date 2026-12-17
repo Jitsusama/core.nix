@@ -261,7 +261,7 @@ describe("the cut of spend elsewhere a report shows", () => {
 		(by) => {
 			expect(elsewhereCut(by)).toEqual({
 				dimension: by,
-				title: `Other machines by ${by}`,
+				title: `Other machines by ${by === "quest" ? "hypha" : by}`,
 			});
 		},
 	);

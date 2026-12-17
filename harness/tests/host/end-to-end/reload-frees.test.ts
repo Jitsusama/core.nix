@@ -30,8 +30,13 @@
  * running process-wide: its teller in priority's awaited registry, the
  * clock of its minute's look and the clocks of its folder mirrors, put
  * down with their watches, any of which would keep its copy's whole
- * module graph. It waits on that count itself, not on a moment after
- * the reload, and fails saying what was still left.
+ * module graph. It waits until one teller and one look clock run, the
+ * new copy's, and fails saying what was left where more do. A mirror
+ * kept shows only as a second clock, and only for a minute from its
+ * last ask, so the reading that ends the wait counts them, a second
+ * one fails the case, and the run says how long after its reload each
+ * was read and where that judged nothing
+ * (support/held/mirror-read.ts).
  *
  * Runs on the host's pi, as support/host-pi.ts finds it, skipped saying
  * why without one.
@@ -42,6 +47,8 @@ import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { MIRROR_ON_THE_CLOCK } from "../../../lib/internal/files/folder-mirror.ts";
+import { GIVES_TURN_BACK } from "../../../lib/internal/reload/turn.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { readUntilUnder } from "./support/held/falls-under.ts";
 import {
@@ -50,7 +57,8 @@ import {
 	keptScripts,
 	readOf,
 } from "./support/held/kept-copy.ts";
-import { heapOf, retainersOf } from "./support/held/retainers.ts";
+import { type MirrorRead, mirrorReadOf } from "./support/held/mirror-read.ts";
+import { heapOf, reached, retainersOf } from "./support/held/retainers.ts";
 import { type HostProcess, startHost } from "./support/host-process.ts";
 import {
 	onHostPi,
@@ -97,13 +105,9 @@ const SETTLE_MS = 3_000;
 const MOST_READINGS = 3;
 
 /**
- * The function a timer that gives a reload's turn back calls, by the
- * name lib/internal/reload/turn.ts gives it.
- */
-const GIVES_TURN_BACK = "giveSettledTurnBack";
-
-/**
- * How long every such timer is given to fire. Each is set for ten
+ * How long every timer that gives a reload's turn back is given to
+ * fire, found by the name of the function it calls, which
+ * lib/internal/reload/turn.ts says and its own test holds it to. Each is set for ten
  * seconds when its runtime starts, so the last one's is the wait; on
  * 16 December five runs at a load of 91 to 148 on 48 cores that counted
  * without waiting on it each found the last version replaced holding
@@ -127,9 +131,16 @@ const READING_MS = 45_000;
 const READ_AGAIN_MS = TURNS_BACK_MS + MOST_READINGS * (READING_MS + SETTLE_MS);
 
 /**
- * How long each old copy of mesh-workflow is given to end what it left
- * running: half the minute after which a mirror nobody asks stops its
- * own clock, so the wait itself lets no kept mirror run out and pass.
+ * How long a host is given, once a reload has landed, to run one
+ * teller and one look clock. pi awaits the old runtime's
+ * session_shutdown before it builds the new one, so the old copy's two
+ * are gone, or kept for good, before the reload is said to have
+ * landed: what the wait rides out is the new copy's start, which tells
+ * and sets its clock only after it has counted who is live. The
+ * mirrors are not waited on. One a copy kept stops its own clock a
+ * minute after it was last asked, so a wait on the count of them would
+ * see a kept one run out and pass, as this one did from 16 December,
+ * when it waited on all three, until the next day.
  */
 const LEFT_RUNNING_MS = 30_000;
 
@@ -183,13 +194,15 @@ async function openedOnOne(pi: string) {
  * Move the install onto `name` and steer the conversation into a run, so
  * it reloads between runs as a live one does; then give the old runtime's
  * teardown, which runs on after the new one says it landed, time to end.
+ * Answers when the reload was seen to have landed, on the clock
+ * `performance.now()` reads.
  */
 async function reloadOnto(
 	install: string,
 	conversation: { sessionId: string; file?: string },
 	name: string,
 	before: number,
-): Promise<void> {
+): Promise<number> {
 	moveTo(install, name);
 	await steerInbox(
 		sealed,
@@ -200,23 +213,42 @@ async function reloadOnto(
 		`the reload onto ${name}`,
 		async () => reloadsIn(conversation.file) > before,
 	);
+	const landed = performance.now();
 	// The old runtime's teardown runs on after the new one says it landed,
 	// with nothing to wait on from outside, and only what it has let go can
 	// be collected or counted.
 	await pause(SETTLE_MS);
+	return landed;
+}
+
+/** What the loaded copies of mesh-workflow leave running in a host, at one reading. */
+interface Left {
+	/** The tellers, the look clocks and whether a mirror is kept, as said. */
+	readonly said: string;
+	/**
+	 * Whether one teller and one look clock run: after a reload has
+	 * landed, the new copy's, with every old copy's ended.
+	 */
+	readonly ended: boolean;
+	/** How many timers call a mirror's clock, whichever copy's. */
+	readonly mirrors: number;
 }
 
 /** What each loaded copy of mesh-workflow leaves running in the host. */
-async function meshLeft(inspecting: Inspector): Promise<string> {
+async function meshLeft(inspecting: Inspector): Promise<Left> {
 	const tellers = await inspecting.evaluate(
 		`globalThis[Symbol.for("${AWAITED_TELLERS}")]?.size ?? 0`,
 	);
 	const looks = await inspecting.timersCalling("lookOnTheClock");
-	const mirrors = await inspecting.timersCalling("mirrorOnTheClock");
+	const mirrors = await inspecting.timersCalling(MIRROR_ON_THE_CLOCK);
 	// The running copy's mirror stops its own clock once nobody has asked
 	// it for a minute, and a session's end rests it: a second is a copy's.
 	const kept = mirrors > 1 ? `${mirrors} mirror clocks` : "no mirror kept";
-	return `${String(tellers)} awaited tellers, ${looks} look clocks, ${kept}`;
+	return {
+		said: `${String(tellers)} awaited tellers, ${looks} look clocks, ${kept}`,
+		ended: tellers === 1 && looks === 1,
+		mirrors,
+	};
 }
 
 /** What one count of the host's heap read. */
@@ -225,7 +257,7 @@ interface Counted {
 	readonly holds: readonly Holds[];
 	/** What holds the scripts each version left, the first among them. */
 	readonly holders: readonly string[];
-	/** How many scripts of the version running the snapshot named. */
+	/** How many scripts of the version running the walk of the heap reached. */
 	readonly running: number;
 }
 
@@ -236,10 +268,12 @@ async function counted(inspecting: Inspector): Promise<Counted> {
 		const mark = `/versions/${version}/`;
 		return { version, mark, scripts: heap.scriptsNamed(mark) };
 	});
+	const running = heap.scriptsNamed(`/versions/${VERSIONS.at(-1)}/`);
 	return {
-		// The version running holds its own code, so a snapshot that names
-		// none of it was not read, and one read blind would find no copy.
-		running: heap.scriptsNamed(`/versions/${VERSIONS.at(-1)}/`).named,
+		// The version running holds its own code, so a walk from the heap's
+		// roots that reaches none of it reached nothing, and would find no
+		// copy kept either.
+		running: reached(running),
 		holds: left
 			.filter(({ version }) => REPLACED.includes(version))
 			.map(({ version, scripts }) => ({
@@ -315,28 +349,40 @@ it(
 	ROUND_TRIP_MS * 4 + READ_AGAIN_MS,
 );
 
+/** What a reload left mesh-workflow running, and what was read of its mirrors. */
+interface LeftRunning {
+	/** The tellers, the look clocks and whether a mirror is kept, as said. */
+	readonly said: string;
+	/** The mirror clocks counted, and how long after the reload landed. */
+	readonly mirrors: MirrorRead;
+}
+
 /**
- * What mesh-workflow leaves running once it is down to `one` copy's
- * worth, or what it still left when the wait for that ran out.
+ * What mesh-workflow leaves running at the first reading, after a
+ * reload seen to land at `landed`, that finds one teller and one look
+ * clock, or what it still left when the wait for that ran out.
  */
 async function leftRunning(
 	inspecting: Inspector,
-	one: string,
-): Promise<string> {
-	let left = await meshLeft(inspecting);
+	landed: number,
+): Promise<LeftRunning> {
+	let left: (Left & { readonly afterMs: number }) | undefined;
 	let unread: { why: unknown } | undefined;
 	await untilAnswered(
-		"each old copy of mesh-workflow to end what it left running",
+		"one copy of mesh-workflow to be left running",
 		async () => {
 			try {
-				left = await meshLeft(inspecting);
+				const read = await meshLeft(inspecting);
+				// Once the count is back: a kept mirror's minute ran while it
+				// was asked for too.
+				left = { ...read, afterMs: performance.now() - landed };
 			} catch (why) {
 				// An inspector that can't be asked ends the wait, and is said
 				// below as itself, not as a copy left running.
 				unread = { why };
 				return true;
 			}
-			return left === one;
+			return left.ended;
 		},
 		LEFT_RUNNING_MS,
 	).catch(() => {
@@ -344,7 +390,10 @@ async function leftRunning(
 		// says more than that a wait ended.
 	});
 	if (unread) throw unread.why;
-	return left;
+	// The wait asks at once, so only a failed reading leaves none.
+	if (left === undefined) throw new Error("the host was never read");
+	const { said, mirrors, afterMs } = left;
+	return { said, mirrors: { clocks: mirrors, afterMs } };
 }
 
 it(
@@ -352,18 +401,31 @@ it(
 	async ({ skip }) => {
 		await onHostPi(skip, said, async (pi) => {
 			const { install, conversation, inspecting } = await openedOnOne(pi);
-			const opened = await meshLeft(inspecting);
+			const opened = (await meshLeft(inspecting)).said;
 			const ONE = "1 awaited tellers, 1 look clocks, no mirror kept";
 			expect(opened, "one conversation, one copy running").toBe(ONE);
 			const left: string[] = [];
+			const mirrors: { name: string; read: MirrorRead }[] = [];
 			for (const [moved, name] of VERSIONS.slice(1, 3).entries()) {
-				await reloadOnto(install, conversation, name, moved);
-				left.push(`onto ${name}: ${await leftRunning(inspecting, ONE)}`);
+				const landed = await reloadOnto(install, conversation, name, moved);
+				const running = await leftRunning(inspecting, landed);
+				left.push(`onto ${name}: ${running.said}`);
+				mirrors.push({ name, read: running.mirrors });
 			}
-			expect(
-				left,
-				"each old runtime's session_shutdown ended its copy's teller and clocks",
-			).toEqual([`onto two: ${ONE}`, `onto three: ${ONE}`]);
+			const read = mirrors
+				.map((one) => `onto ${one.name} ${mirrorReadOf(one.read)}`)
+				.join("; ");
+			// Said on a pass too: a mirror kept shows for a minute, so a pass
+			// read later than that judged nothing of them, and says so here.
+			process.stdout.write(`reload leaves one copy proof: ${read}\n`);
+			// What was left is in the words too: the host's own lines follow a
+			// failure here, and the comparison's two lists are cut from it.
+			const ended =
+				"each old runtime's session_shutdown ended its copy's teller and clocks";
+			expect(left, `${ended}; left ${left.join(", ")}; read ${read}`).toEqual([
+				`onto two: ${ONE}`,
+				`onto three: ${ONE}`,
+			]);
 		});
 	},
 	// An open and two reloads, as long as the case above's open and three

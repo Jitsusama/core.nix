@@ -11,6 +11,7 @@ use tokio::sync::watch;
 
 use super::*;
 
+pub(super) mod held_back;
 mod paced;
 
 /// How long a test waits for what it needs before failing, far past
@@ -110,6 +111,7 @@ impl Steers for Held {
         _: &str,
         _: &str,
         _: Option<&str>,
+        _: crate::carry::Standing,
     ) -> impl Future<Output = Result<Value, String>> + Send {
         std::future::ready(Err("not here".to_owned()))
     }

@@ -213,11 +213,18 @@ mod tests {
                 back.len(),
                 back.first().map(|one| &one["answeredAt"]),
                 back.first().map(|one| &one["answerRefused"]),
+                back.first().map(|one| &one["answerRefusedBy"]),
                 kept.to_give(NOON + 1_000 + SIX_MINUTES).len()
             ),
-            (1, Some(&json!(NOON + 2)), Some(&json!(ENDED)), 0),
-            "its ask didn't stand again saying when he answered and why, or the answer \
-             was handed on"
+            (
+                1,
+                Some(&json!(NOON + 2)),
+                Some(&json!(ENDED)),
+                Some(&json!("ended")),
+                0
+            ),
+            "its ask didn't stand again saying when he answered, why and the why's kind, \
+             or the answer was handed on"
         );
         let hour = kept.heard(&[], |_| Heard::Unheard, NOON + 3_700_000 + SIX_MINUTES);
         assert!(

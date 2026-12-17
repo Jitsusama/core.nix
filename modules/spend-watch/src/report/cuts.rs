@@ -152,9 +152,18 @@ impl Cut {
         }
     }
 
+    /// The word a person reads for it. A hypha's cut keeps `quest` as its
+    /// id, which the reports' keys and the launcher's rows name.
+    pub fn said(self) -> &'static str {
+        match self {
+            Cut::Quest => "hypha",
+            other => other.id(),
+        }
+    }
+
     pub fn words(self) -> &'static [&'static str] {
         match self {
-            Cut::Quest => &["quest", "quests"],
+            Cut::Quest => &["hypha", "hyphae", "quest", "quests"],
             Cut::Model => &["model", "models"],
             Cut::Agent => &["agent", "agents", "kind", "persona"],
             Cut::Repo => &["repo", "repos", "repository"],
@@ -418,7 +427,7 @@ impl Tally {
             left_out = Some((rest.len(), spent));
         }
         Report {
-            title: format!("Spend {} by {}", period.name(), cut.id()),
+            title: format!("Spend {} by {}", period.name(), cut.said()),
             period: period.id().into(),
             from: Zone::iso_day(self.from),
             to: Zone::iso_day(self.to),
@@ -428,7 +437,7 @@ impl Tally {
             rest: left_out,
             rows,
             notes,
-            columns: spend_columns(cut.id()),
+            columns: spend_columns(cut.said()),
         }
     }
 }
@@ -710,6 +719,7 @@ mod tests {
     fn periods_and_cuts_are_found_by_their_words() {
         assert_eq!(Period::parse("last week"), Some(Period::LastWeek));
         assert_eq!(Period::parse("this-month"), Some(Period::ThisMonth));
+        assert_eq!(Cut::parse("hyphae"), Some(Cut::Quest));
         assert_eq!(Cut::parse("quests"), Some(Cut::Quest));
         assert_eq!(Cut::parse("nonsense"), None);
     }

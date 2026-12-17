@@ -49,7 +49,7 @@ export interface ChangeRef {
 	/**
 	 * Short human name for this change, in whatever form its
 	 * own system uses: `Harbour/world#123` for a GitHub pull
-	 * request, and whatever Meteorite or GitLab call theirs.
+	 * request, and whatever GitLab or another forge calls its own.
 	 *
 	 * Carried on the reference rather than asked of the
 	 * provider, because a consumer that reloaded a reference
@@ -98,6 +98,13 @@ export interface Actor {
 	id: string;
 	/** Display name, when the provider offers one. */
 	name?: string;
+	/**
+	 * The number their host gives the account, where it gives one. An
+	 * `id` that is a login can be given up and taken by another; the
+	 * number stays the account's own, so what trusts someone for good
+	 * reads this.
+	 */
+	account?: string;
 }
 
 /** A hosted change, read back. */

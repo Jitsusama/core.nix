@@ -575,9 +575,17 @@ The harness mesh's messages and presence, carried between machines:
   how it went. An entry says no `start` where the node's file of the
   machines it stopped can't be read. A file that names no machine
   adds no `machines`. Where such a node is the one to act
-  and its watch would stop a machine the file names, it asks that
-  machine stopped, one machine at a time and none again inside
-  twenty minutes of its last asking's end. The asking judges anew:
+  and its watch would stop a machine the file names, it cordons
+  that machine first, as one it would empty is cordoned below,
+  says in a line of the day's file that the cordon began, and
+  asks nothing at that look. Its stop is asked no sooner than
+  three minutes on, at a look where its watch would stop it
+  still: a placer that reads the cordon sends new work there
+  last meanwhile, and the record the stop is judged by is
+  measured once the cordon stands. It asks one machine stopped
+  at a time and none again
+  inside twenty minutes of its last asking's end. The asking
+  judges anew:
   the machine is a make the node's own book holds standing, its
   time not up, whose provider the node still asks, or else one
   the file says the place and asker of, which itself says this
@@ -620,7 +628,8 @@ The harness mesh's messages and presence, carried between machines:
   shares no quests, each of which the log says once. A third
   file at `/etc/mycelium/fills`, held and read the same way,
   reads `fills` and then the whole path of the program that
-  fills a machine the node started; no file fills nothing. Where
+  fills a machine as its link is let in; no file fills nothing.
+  Where
   the node is the one to act
   and its watch would empty a machine the arming file names, which
   is its to stop, it cordons that machine and moves nothing yet:
@@ -628,8 +637,9 @@ The harness mesh's messages and presence, carried between machines:
   own placing sends new work there last, and it says the machine
   under `cordons` in its own machine's record, so every node that
   hears that record does the same for a machine that names this
-  node as its maker. One machine is cordoned at a time: while one
-  is, the node cordons no other, whichever its watch names. A line
+  node as its maker. One machine is cordoned to be emptied at a
+  time: while one is, the node cordons no other so, whichever its
+  watch names. A line
   of the day's file says the cordon began, as `{"at":
   "2026-12-16T09:00:00Z", "machine": "skiff", "word": "armed",
   "cordon": "osprey", "began": true}`, and one says it ended and
@@ -743,28 +753,43 @@ The harness mesh's messages and presence, carried between machines:
   look's start is, and its log says it was at need. A look
   begins no start while one of these is out, and these begin
   none inside ten minutes of a look's start that ended well.
-  A machine the node started, by a look or at need, is filled
-  where root's third file says how: a machine stopped keeps its
-  disks and loses the sign-ins a session there needs, and the
-  node is the first to know it is up. It waits, ten minutes at
-  the most, until its own store says a link with the machine it
-  asked started was let in since, by a key or a dial that proved
-  the name, and then runs the program once as `PROGRAM MACHINE`,
-  given five minutes. The name is the one the node asked
-  started and never a word a link said, and a link let in on
-  its hello's word alone runs nothing. Its end is a line of the
+  A machine is filled at each let-in of its link, where root's
+  third file says how: a machine that boots keeps its disks and
+  loses the sign-ins a session there needs, whoever booted it,
+  and the one thing every boot ends in is its link let in
+  again. The node whose look is the one to act reads its own
+  store, at each look and each reading between two, for the
+  machines the arming file names and the makes of its own book,
+  and for no other, whatever name a link says. A let-in counts
+  where the store says a link with that name was let in since
+  this node began, by a key or a dial that proved the name: a
+  link let in on its hello's word alone runs nothing. The node
+  then runs the program once for that let-in, given five
+  minutes, as `PROGRAM MACHINE`. It fills one machine at a time
+  for the whole node, the first let in first, and a machine let
+  in anew while it waits is filled once, for its newest let-in.
+  It fills none again inside two minutes of its last filling's
+  end, however that ended, a let-in inside them waiting them
+  out, and none while the node asks that machine's stop. Its
+  end is a line of the
   day's file, as `{"at": "2026-12-16T09:00:00Z", "machine":
   "skiff", "word": "armed", "fill": "osprey", "ended":
   "filled"}`: `ended` is `filled`, `unlinked` or `{"unfilled":
-  {"code": N, "said": WORDS}}`. Nothing is tried again: a
-  machine left unfilled says what it lacks in its own record,
-  and its keeper fills it.
+  {"code": N, "said": WORDS}}`. `unlinked` is a start's alone:
+  a machine the node started whose link is let in by no key or
+  dial inside ten minutes of the start, for which no program is
+  run. A program that ends badly is run again only at the
+  machine's next let-in: a machine left unfilled says what it
+  lacks in its own record, and its keeper fills it. A node
+  started again holds nothing of what it filled, and fills each
+  machine once more as its links are let in anew, so the
+  program is to end at once where a boot was filled already.
   Known of the start at need: two readings five seconds apart
   may say one more of a moment a third would take back, and the
   machine so started is paid for until a stop's twenty quiet
   minutes pass; a machine whose node says nothing of what a
   session there would lack is out the whole ten minutes; and
-  a machine started is filled only where root laid the third
+  a machine is filled only where root laid the third
   file. Known of the start: its
   watch names no machine to start, so the last stopped is
   started whatever its size; a machine a person stopped by hand

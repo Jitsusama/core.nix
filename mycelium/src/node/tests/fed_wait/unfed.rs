@@ -22,10 +22,10 @@ async fn a_start_waiting_for_a_machine_to_be_fed_waits_through_a_link_that_drops
         dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
     };
     assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let waited = turn(&mut placed).await;
     assert!(
-        waited.is_none() && told(WAITS_FOR_DELTA),
+        waited.is_none() && told(WAITS_FOR_ATOLL),
         "it waits while the machine lacks: {waited:?}"
     );
     osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
@@ -64,7 +64,7 @@ async fn a_machine_given_its_time_and_left_unfed_is_waited_for_once() {
             dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
         };
         assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
             .await
             .expect("it waits no longer than a machine has to be fed")
@@ -85,7 +85,7 @@ async fn a_machine_given_its_time_and_left_unfed_is_waited_for_once() {
             dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
         };
         assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
             .await
             .expect("a machine that lacks the same still is waited for no more")
@@ -93,13 +93,13 @@ async fn a_machine_given_its_time_and_left_unfed_is_waited_for_once() {
         let before = "osprey was given 1s before to be handed what it lacks, and \
                       lacks the same still";
         assert!(
-            refused.contains("would lack delta") && refused.contains(before),
+            refused.contains("would lack atoll") && refused.contains(before),
             "the next start it links for is refused at once, and told why, by the \
              time it was given and not the time a machine is given now: {refused}"
         );
         assert!(
             told(
-                "would lack delta still, as when it was given 1s to be handed that, so \
+                "would lack atoll still, as when it was given 1s to be handed that, so \
                  the start it linked for waits for nothing"
             ),
             "and the log is told it waited for nothing: {:?}",
@@ -133,13 +133,13 @@ async fn a_machine_left_unfed_is_waited_for_again_once_the_hour_is_up() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    let refused = left_unfed(&skiff, &mut dials, &["delta"]).await;
+    let refused = left_unfed(&skiff, &mut dials, &["atoll"]).await;
     assert!(refused.contains("was given 1s to be handed what it lacks"));
     tokio::time::pause();
     tokio::time::advance(UNFED_STANDS).await;
     tokio::time::resume();
     assert!(
-        waits_to_be_fed_delta(&skiff, &mut dials).await,
+        waits_to_be_fed_atoll(&skiff, &mut dials).await,
         "the hour up, a machine that lacks the same is given its time again: {:?}",
         crate::lines::said()
     );
@@ -155,7 +155,7 @@ async fn nothing_is_kept_of_a_machine_out_of_reach_as_its_time_ran_out() {
         let mut placed =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -177,7 +177,7 @@ async fn nothing_is_kept_of_a_machine_out_of_reach_as_its_time_ran_out() {
         );
     }
     assert!(
-        waits_to_be_fed_delta(&skiff, &mut dials).await,
+        waits_to_be_fed_atoll(&skiff, &mut dials).await,
         "a machine away as its time ran out may have been fed since, so it is given \
          its time again: {:?}",
         crate::lines::said()
@@ -194,14 +194,14 @@ async fn a_machine_left_unfed_is_kept_so_until_its_hour_is_up() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    left_unfed(&skiff, &mut dials, &["delta"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll"]).await;
     // A minute short of the hour, so a runner that stalls for less
     // while the clock runs again fails nothing.
     let short = Duration::from_secs(60);
     tokio::time::pause();
     tokio::time::advance(UNFED_STANDS.saturating_sub(short)).await;
     tokio::time::resume();
-    let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta"]).await;
+    let refused = refused_as_unfed_still(&skiff, &mut dials, &["atoll"]).await;
     assert!(
         refused.is_some(),
         "a minute short of its hour it is kept as unfed still: {:?}",
@@ -212,7 +212,7 @@ async fn a_machine_left_unfed_is_kept_so_until_its_hour_is_up() {
     tokio::time::resume();
     until_nothing_is_kept(&skiff).await;
     assert!(
-        waits_to_be_fed_delta(&skiff, &mut dials).await,
+        waits_to_be_fed_atoll(&skiff, &mut dials).await,
         "the hour up, it is given its time again: {:?}",
         crate::lines::said()
     );
@@ -223,13 +223,13 @@ async fn a_machine_left_unfed_that_falls_silent_is_kept_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    left_unfed(&skiff, &mut dials, &["delta"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll"]).await;
     watched().await;
     osprey_reads(&skiff, |osprey| {
         osprey.room.as_mut().expect("a room").lacks = None;
     });
     watched().await;
-    let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta"]).await;
+    let refused = refused_as_unfed_still(&skiff, &mut dials, &["atoll"]).await;
     assert!(
         refused.is_some() && !told("as the time it was given to be handed that ran out"),
         "a machine that says nothing of what it lacks was not seen to be handed a \
@@ -243,7 +243,7 @@ async fn a_machine_made_under_the_name_of_a_worker_machine_left_unfed_is_not_giv
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    left_unfed(&skiff, &mut dials, &["delta"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll"]).await;
     skiff.lock().fed_within = None;
     // Osprey reads linked and lacking the same still, as one made
     // under its name would at its first word.
@@ -276,17 +276,17 @@ async fn a_machine_seen_fed_since_its_time_ran_out_is_waited_for_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    let refused = left_unfed(&skiff, &mut dials, &["delta"]).await;
+    let refused = left_unfed(&skiff, &mut dials, &["atoll"]).await;
     assert!(refused.contains("was given 1s to be handed what it lacks"));
     // The feed comes late: the machine, up still, says it lacks nothing.
     osprey_links_lacking(&skiff, &[]);
     until_told(
         "osprey's own record says a session there would lack nothing, where it lacked \
-         delta as the time it was given to be handed that ran out",
+         atoll as the time it was given to be handed that ran out",
     )
     .await;
     assert!(
-        waits_to_be_fed_delta(&skiff, &mut dials).await,
+        waits_to_be_fed_atoll(&skiff, &mut dials).await,
         "its feed works, so the next start it links for waits for it: {:?}",
         crate::lines::said()
     );
@@ -297,7 +297,7 @@ async fn a_machine_seen_fed_in_part_since_its_time_ran_out_is_waited_for_again()
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll", "github"]).await;
     watched().await;
     // Away, whatever its record says there, and back saying the
     // same shows nothing.
@@ -306,9 +306,9 @@ async fn a_machine_seen_fed_in_part_since_its_time_ran_out_is_waited_for_again()
         osprey.state = Readiness::Unreachable;
     });
     watched().await;
-    osprey_links_lacking(&skiff, &["delta", "github"]);
+    osprey_links_lacking(&skiff, &["atoll", "github"]);
     watched().await;
-    let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta", "github"]).await;
+    let refused = refused_as_unfed_still(&skiff, &mut dials, &["atoll", "github"]).await;
     assert!(
         refused.is_some() && !told("as the time it was given to be handed that ran out"),
         "saying the same again, it was handed nothing, so it is kept as unfed: {:?}",
@@ -317,13 +317,13 @@ async fn a_machine_seen_fed_in_part_since_its_time_ran_out_is_waited_for_again()
     osprey_links_lacking(&skiff, &["github"]);
     until_told(
         "osprey's own record says a session there would lack github, where it lacked \
-         delta and github as the time it was given to be handed that ran out",
+         atoll and github as the time it was given to be handed that ran out",
     )
     .await;
     // Asked of a machine that lacks both again, which one kept as
     // unfed still would be refused for at once.
     osprey_is_stopped_again(&skiff);
-    let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta", "github"]).await;
+    let (refused, waits) = woken_lacking(&skiff, &mut dials, &["atoll", "github"]).await;
     assert!(
         refused.is_none() && waits,
         "handed one of the two, its feed works: {refused:?} {:?}",
@@ -345,7 +345,7 @@ async fn a_start_waits_no_longer_for_a_machine_stopped_again() {
         let mut placed =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -377,7 +377,7 @@ async fn a_start_waits_no_longer_for_a_machine_stopped_again() {
     // the machine it started is stopped, so its provider is asked
     // anew, where a start sharing the old answer would wait five
     // minutes for a link nothing brings.
-    let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta"]).await;
+    let (refused, waits) = woken_lacking(&skiff, &mut dials, &["atoll"]).await;
     assert!(
         refused.is_none() && waits,
         "it was never given its time, so nothing is kept of it: {refused:?} {:?}",
@@ -399,7 +399,7 @@ async fn a_start_waits_no_longer_for_a_machine_that_left_the_realm() {
     let mut placed =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut placed, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let waited = turn(&mut placed).await;
     assert!(
         waited.is_none(),
@@ -434,7 +434,7 @@ async fn a_machine_that_stops_saying_what_it_lacks_is_not_said_to_be_fed() {
     let mut placed =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut placed, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let waited = turn(&mut placed).await;
     assert!(
         waited.is_none(),
@@ -449,7 +449,7 @@ async fn a_machine_that_stops_saying_what_it_lacks_is_not_said_to_be_fed() {
     let said = asked.expect_err("no link reaches osprey in this test");
     assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
     assert!(
-        told("osprey's own record no longer says a session there would lack delta, ")
+        told("osprey's own record no longer says a session there would lack atoll, ")
             && !told("was handed"),
         "the log says what the machine no longer says, not that it was handed a \
          thing: {:?}",
@@ -470,7 +470,7 @@ async fn a_start_waits_on_for_a_machine_whose_record_cannot_be_read() {
     let mut placed =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut placed, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let waited = turn(&mut placed).await;
     assert!(
         waited.is_none(),
@@ -508,11 +508,11 @@ async fn a_machine_left_unfed_that_lacks_more_since_is_kept_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    left_unfed(&skiff, &mut dials, &["delta"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll"]).await;
     watched().await;
-    osprey_links_lacking(&skiff, &["delta", "github"]);
+    osprey_links_lacking(&skiff, &["atoll", "github"]);
     watched().await;
-    let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta"]).await;
+    let refused = refused_as_unfed_still(&skiff, &mut dials, &["atoll"]).await;
     assert!(
         refused.is_some() && !told("so it was handed something since"),
         "lacking more beside, it was handed nothing: {:?}",
@@ -525,11 +525,11 @@ async fn a_machine_left_unfed_that_says_the_same_in_another_order_is_kept_so() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll", "github"]).await;
     watched().await;
-    osprey_links_lacking(&skiff, &["github", "delta"]);
+    osprey_links_lacking(&skiff, &["github", "atoll"]);
     watched().await;
-    let refused = refused_as_unfed_still(&skiff, &mut dials, &["github", "delta"]).await;
+    let refused = refused_as_unfed_still(&skiff, &mut dials, &["github", "atoll"]).await;
     assert!(
         refused.is_some() && !told("so it was handed something since"),
         "the same names in another order are the same: {:?}",
@@ -562,7 +562,7 @@ async fn starts_that_waited_together_leave_one_watch_of_the_worker_machine() {
     };
     let mut both = std::pin::pin!(both);
     until_dialled(&mut both, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let (first, second) = tokio::time::timeout(PATIENCE, &mut both)
         .await
         .expect("neither waits longer than a machine has to be fed");
@@ -591,7 +591,7 @@ async fn starts_that_waited_together_leave_one_watch_of_the_worker_machine() {
 async fn a_start_of_a_machine_just_made_says_it_was_stopped_as_it_waited() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let later = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
     let made = made_by("/nowhere/provider", "osprey", later);
     let mut started =

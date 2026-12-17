@@ -220,7 +220,8 @@ shipped and tested.
   and that went a day with no write, by the node's one read of
   the hyphae it took up (`lib/internal/quest/discovery/left-behind.ts`),
   asked once a pass; its priority stands, no file of it changes,
-  and where the node gives no answer no hypha says `leftBehind`. What a
+  and a pass the node gives no answer to keeps the `leftBehind` the
+  list holds, except on a hypha a session runs on here. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its hypha and marks
@@ -972,12 +973,14 @@ while it waits its turn leaves without running.
   that machine in turn: it answers the hypha's record, its
   documents by name and its README's outline, one section or
   item with `title` or `query`, and a document of a hypha
-  shown this way by that document's id. A node is asked by a
-  long id alone, so a tag no folder here ends in is given the
-  one long id ending in it that the session holds, asking
-  nothing: a hypha it was shown this way, the one such a
-  record sits under, or the one a cell the mesh shows is on.
-  With none, or two, the refusal says to give the long id.
+  shown this way by that document's id. A tag no folder here
+  ends in is given the one long id ending in it that the
+  session holds, asking nothing: a hypha it was shown this
+  way, the one such a record sits under, or the one a cell
+  the mesh shows is on. With two, the refusal names them.
+  With none, the node is asked by the tag itself, and its
+  record says the long id; where it names none, its no is
+  said and the refusal says to give the long id.
   Nothing is laid on the
   room's disk and no verb that edits takes such an id; `load`
   keeps its own refusal and says where such a hypha is read,
@@ -1167,8 +1170,20 @@ while it waits its turn leaves without running.
   next line once that run has ended on a reply, where a yes,
   takes it with no row (after a run stopped or failed no yes is
   awaited); and a close tried
-  inside a run a line of theirs began puts the row that line
-  lowered back as it was, with no bell, for their press. Each
+  inside a run a line of theirs began puts the row they left
+  back as it was, with no bell, for their press: one a line
+  lowered under the count it had, and one they answered Keep It
+  Open a start's count past that, so the press they gave is no
+  answer to it. Their Keep It Open still holds the hypha open
+  against a delivery's close until they answer the row that came
+  back, and a session that takes that row back leaves it as they
+  answered it. That row says what its close asks at that moment:
+  where what is open changed since they kept it open, it says
+  the new words, and first that it changed, under the count it
+  had, so nothing rings, and the Journey says it was asked anew.
+  In a run no line of theirs began it is lowered instead, as
+  they left it, and their yes on it closes only what it showed.
+  Each
   such line of theirs is written whole in the hypha's Journey.
   The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of

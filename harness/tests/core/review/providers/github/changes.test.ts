@@ -76,6 +76,34 @@ describe("how big the change is", () => {
 		expect(proposal?.author.id).toBe("ghost");
 	});
 
+	// A login can be given up and taken by another account; the number
+	// GitHub gives an account stays its own, so what trusts an author
+	// for good reads the number.
+	it("says the author's account number beside their login, and none for the ghost", async () => {
+		const numbered = {
+			...JSON.parse(pullJson),
+			user: { login: "someone", id: 1284 },
+		};
+		const { provider: gh } = provider([
+			{
+				when: ["repos/Harbour/world/pulls/123"],
+				stdout: JSON.stringify(numbered),
+			},
+		]);
+		const { provider: gone } = provider([
+			{
+				when: ["repos/Harbour/world/pulls/123"],
+				stdout: JSON.stringify({ ...numbered, user: null }),
+			},
+		]);
+
+		expect((await gh.changes?.fetch(ref))?.author).toEqual({
+			id: "someone",
+			account: "1284",
+		});
+		expect((await gone.changes?.fetch(ref))?.author).toEqual({ id: "ghost" });
+	});
+
 	it("says nothing about size when the answer carries none", async () => {
 		// A count of zero and an unreported count are different
 		// things, and one of them must not be printed as the other.

@@ -301,7 +301,7 @@ export function writesOnRoom(
 	const given = place.grants?.write ?? [];
 	if (work === undefined) return given;
 	// What lies beside the work folder first, so a repository there, as
-	// `/world` holds `world.git`, is split as one granted outright is,
+	// a cloud machine's root holds its bare one, is split as one granted is,
 	// named by the machine or not (rounds 000022 and 000003 on #2660, A).
 	// Read as it really is, since Landlock grants where a link leads (C).
 	const granted = given.flatMap((path) =>
@@ -373,7 +373,7 @@ export function standingOnRoom(
 	);
 }
 
-/** Whether `path` is a bare repository's own folder, as `world.git` is. */
+/** Whether `path` is a bare repository's own folder, by what it holds. */
 function isBare(path: string): boolean {
 	return gitFolderAt(path) === path && isBareGit(path);
 }

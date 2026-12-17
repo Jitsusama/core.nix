@@ -12,9 +12,12 @@
  * both edited one file within ten minutes on one board (lease.ts); of
  * work committed an hour before, on another machine, nothing spoke.
  *
- * What is already shared everywhere is enough to say it. Each
- * session's presence names the trees it holds, by repository and
- * branch, on every machine; the remote holds each pushed branch's
+ * What is already shared is enough to say it. A session's presence
+ * names the trees it asked for, by repository and branch, to the
+ * sessions a node tells of them (on a machine another made, those
+ * beside it alone), and each hypha's record holds the open changes
+ * its sessions proposed wherever the hypha is shared
+ * (heads-recorded.ts); the remote holds each pushed branch's
  * head. So a session with unmerged commits asks the remote for the
  * heads of the branches other cells hold in its repository, and asks
  * git whether its own head joins with each. A clash is told only for a
@@ -66,18 +69,30 @@ export interface HeadClash extends OtherHead {
 	readonly paths: readonly string[];
 }
 
+/** Another branch that changes paths this session's does, joined or not. */
+export interface SharedHead extends OtherHead {
+	/** Its head, as a commit's id. */
+	readonly head: string;
+	/** The paths both changed since each left the trunk. */
+	readonly paths: readonly string[];
+}
+
 /** What one asking found for a session's branch. */
 export interface HeadsFound {
 	readonly branch: string;
 	/** The session's head, as a commit's id. */
 	readonly head: string;
+	/** The remote trunk's commit, where the remote was asked for it. */
+	readonly trunk?: string;
 	/** Paths of its own where the trunk has moved and git can't join. */
 	readonly behind: readonly string[];
 	readonly clashes: readonly HeadClash[];
+	/** Every other branch that changes a path this one does. */
+	readonly shared: readonly SharedHead[];
 }
 
 /** A branch as git and a note may name it: no space, no control, no option. */
-function isBranch(name: string): boolean {
+export function isBranch(name: string): boolean {
 	return (
 		/^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.test(name) && !name.includes("..")
 	);
@@ -125,6 +140,37 @@ export function otherHeads(
 		}));
 }
 
+/**
+ * The branches of several readings as one, by name: each branch once,
+ * with the cells every reading named on it. Past `MOST_HEADS` the
+ * branches an earlier reading named are kept over a later one's, so
+ * the reading that names only pushed branches goes first.
+ */
+export function joinedHeads(
+	...readings: readonly (readonly OtherHead[])[]
+): OtherHead[] {
+	const cells = new Map<string, Map<string, HeadCell>>();
+	for (const one of readings.flat()) {
+		const on = cells.get(one.branch) ?? new Map<string, HeadCell>();
+		for (const cell of one.cells) {
+			// The reading that names a cell's machine is kept over one that doesn't.
+			if (!on.has(cell.address) || cell.machine !== undefined) {
+				on.set(cell.address, cell);
+			}
+		}
+		cells.set(one.branch, on);
+	}
+	return [...cells]
+		.slice(0, MOST_HEADS)
+		.sort(([one], [other]) => one.localeCompare(other))
+		.map(([branch, on]) => ({
+			branch,
+			cells: [...on.values()].sort((one, other) =>
+				one.address.localeCompare(other.address),
+			),
+		}));
+}
+
 const HEADS = "refs/heads/";
 const ORIGIN = "refs/remotes/origin/";
 
@@ -134,7 +180,8 @@ const linesOf = (text: string) =>
 
 /**
  * What a pair of heads was found to clash on, kept by the two commits'
- * ids, so an asking weighs again only a head that moved.
+ * ids with a colon between, so an asking weighs again only a head that
+ * moved; and, with a plus between, the paths the two both changed.
  */
 export type KeptClashes = Map<string, readonly string[]>;
 
@@ -162,7 +209,13 @@ export async function headsFound(
 	if (!/^[0-9a-f]{40,64}$/.test(mine)) return undefined;
 	// Nothing unmerged by what this checkout last heard of the trunk:
 	// the remote is asked nothing.
-	const joins: HeadsFound = { branch, head: mine, behind: [], clashes: [] };
+	const joins: HeadsFound = {
+		branch,
+		head: mine,
+		behind: [],
+		clashes: [],
+		shared: [],
+	};
 	const ahead = await git("rev-list", "--count", `${trunkRef}..${mine}`);
 	if (ahead.code !== 0) return undefined;
 	if (ahead.stdout.trim() === "0") return joins;
@@ -233,20 +286,28 @@ export async function headsFound(
 	if (own.size === 0) return joins;
 	const behind = await unjoined(trunk, own);
 	const clashes: HeadClash[] = [];
+	const shared: SharedHead[] = [];
 	for (const other of others) {
 		const head = heads.get(other.branch);
 		if (head === undefined || head === mine) continue;
+		const alike = `${mine}+${head}`;
+		let both = kept.get(alike);
+		if (both === undefined) {
+			const theirs = await changedBy(head);
+			both = [...own].filter((path) => theirs.has(path)).sort();
+			kept.set(alike, both);
+		}
+		if (both.length === 0) continue;
+		shared.push({ ...other, head, paths: both });
 		const pair = `${mine}:${head}`;
 		let paths = kept.get(pair);
 		if (paths === undefined) {
-			const theirs = await changedBy(head);
-			const both = new Set([...own].filter((path) => theirs.has(path)));
-			paths = both.size === 0 ? [] : await unjoined(head, both);
+			paths = await unjoined(head, new Set(both));
 			kept.set(pair, paths);
 		}
 		if (paths.length > 0) clashes.push({ ...other, paths });
 	}
-	return { ...joins, behind, clashes };
+	return { ...joins, trunk, behind, clashes, shared };
 }
 
 /**

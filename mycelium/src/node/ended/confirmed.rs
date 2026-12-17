@@ -216,6 +216,9 @@ pub struct Confirming {
     /// The machines asked the same for whoever asked at this
     /// node's socket, one ask each ([`super::asked_there`]).
     pub(super) out: super::asked_there::Out,
+    /// The machines asked what sessions use there, one ask each and
+    /// apart from those above ([`super::asked_there::uses`]).
+    pub(super) uses_out: super::asked_there::Out,
 }
 
 impl Confirming {

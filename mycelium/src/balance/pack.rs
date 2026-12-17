@@ -1321,7 +1321,7 @@ pub(crate) mod tests {
     /// `machine` saying a session there would lack a thing, so one
     /// that takes runs and no session.
     fn lacking(mut machine: Machine) -> Machine {
-        machine.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        machine.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         machine
     }
 

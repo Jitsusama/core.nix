@@ -20,6 +20,12 @@
  * naming the boot it is rested in: one rested on and then read as
  * another boot's would be a conversation watched by its host and woken
  * by no sender.
+ *
+ * A marker a fault of the moment keeps from being read, as in a host
+ * out of file handles, is unread, and no park that is none: nothing is
+ * rested on it and nothing is written over it. Read as no marker, a
+ * rest wrote a new one over a park's own, which lost the addresses its
+ * pi said and could take another holder's.
  */
 import type { RosterEntry } from "../../lib/core/session/roster.ts";
 import {
@@ -28,6 +34,7 @@ import {
 } from "../../lib/internal/session/park.ts";
 import {
 	type JudgedBy,
+	type MarkerSaid,
 	markerRead,
 	markParked,
 	parkedPath,
@@ -44,6 +51,9 @@ const saidOnce = (() => {
 	};
 })();
 
+/** What is said of a marker a fault of the moment kept from being read. */
+const UNREAD = "couldn't be read for the moment";
+
 /**
  * Whether a host that starts may rest `sessionId` on its marker in
  * place of resuming it: the marker names `wake`, this host's file for
@@ -53,7 +63,9 @@ const saidOnce = (() => {
  * rests nothing: read a moment later as an earlier boot's, it would
  * leave its conversation resting where no sender wakes it, so that
  * start resumes it, as it does every conversation after a boot, and
- * `say` is told why, the host's log once a process unless given.
+ * `say` is told why, the host's log once a process unless given. One
+ * a fault of the moment keeps from being read through `read` rests
+ * nothing either, and `say` is told that.
  */
 export function restsOn(
 	sessionId: string,
@@ -61,14 +73,40 @@ export function restsOn(
 	folder: string = parkFolder(),
 	by?: JudgedBy,
 	say: (line: string) => void = saidOnce,
+	read: MarkerSaid | undefined = undefined,
 ): boolean {
-	const read = markerRead(parkedPath(sessionId, folder), by);
-	if (read?.marker.wake !== wake) return false;
-	if (read.made === "untold")
+	const marker = markerOf(sessionId, folder, by, read);
+	if (marker === "unread") {
+		say(
+			`host: ${sessionId}'s park marker ${UNREAD}, so nothing is rested on it. Said once, though others may follow.`,
+		);
+		return false;
+	}
+	if (marker?.marker.wake !== wake) return false;
+	if (marker.made === "untold")
 		say(
 			`host: the boot of ${sessionId}'s park marker can't be judged now, as while this boot's token won't read, so it is resumed rather than rested. Said once, though others may follow.`,
 		);
-	return read.made === "this";
+	return marker.made === "this";
+}
+
+/**
+ * `sessionId`'s marker and the boot it was made in, nothing where no
+ * marker reads, or "unread" where a fault of the moment kept its file
+ * from being read, which says nothing of whether it is parked.
+ */
+function markerOf(
+	sessionId: string,
+	folder: string,
+	by: JudgedBy | undefined,
+	read: MarkerSaid | undefined,
+): ReturnType<typeof markerRead> | "unread" {
+	try {
+		return markerRead(parkedPath(sessionId, folder), by, read);
+	} catch {
+		// Only a fault of the moment is thrown (park-marker.ts).
+		return "unread";
+	}
 }
 
 /** Where a given-up conversation is rested, as the engine keeps it. */
@@ -85,6 +123,8 @@ export interface GivenUpPlace {
 	folder?: string;
 	/** What tells a marker of an earlier boot: this boot's token and time; the machine's by default. */
 	booted?: JudgedBy;
+	/** How a marker's file is read; park-marker's own by default. */
+	read?: MarkerSaid;
 	/** The host process that rests it, named as the parker. */
 	readonly pid: number;
 }
@@ -101,7 +141,10 @@ export interface GivenUpPlace {
  * is rested in, so it can't read later as an earlier boot's. Then it
  * is taken on, unless its wake is watched already, as a woken one's
  * is, which keeps that watch. A take-on that throws removes the marker
- * it wrote, so no sender is sent to a wake nothing watches.
+ * it wrote, so no sender is sent to a wake nothing watches. Refused
+ * too while a fault of the moment keeps its marker from being read:
+ * the marker is left as it stands, and the next rest or the host's
+ * next start reads it again.
  */
 export function restGivenUp(
 	entry: RosterEntry,
@@ -111,7 +154,9 @@ export function restGivenUp(
 	if (place.runs(sessionId)) return "this host runs it now";
 	const folder = place.folder ?? parkFolder();
 	const wake = place.wakeFile(sessionId);
-	const read = markerRead(parkedPath(sessionId, folder), place.booted);
+	const read = markerOf(sessionId, folder, place.booted, place.read);
+	if (read === "unread")
+		return `its marker ${UNREAD}, so it is left as it stands`;
 	const stands = read?.made === "another" ? undefined : read;
 	if (stands !== undefined && stands.marker.wake !== wake)
 		return `its marker names another holder's wake, ${stands.marker.wake}`;

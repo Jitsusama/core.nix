@@ -46,9 +46,9 @@ import "../../scripts/host-gate.sh";
 import "../../scripts/host-test-there.sh";
 // Imported only to be named too: what test:host's setup loads from
 // outside tests/setup/, whose own changes rerun everything, so a change
-// to one, or to what one comes to import, runs the case below that
-// holds the gate's list to it.
+// to one, or to what it imports, runs the case below holding the gate to it.
 import "../../host/service/proof.ts";
+import "../host/end-to-end/support/left-behind.ts";
 import "../../lib/core/internal/keyring/secrets.ts";
 import "../../lib/internal/files/errno.ts";
 import "../../lib/internal/process/pid-namespace.ts";

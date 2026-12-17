@@ -18,7 +18,8 @@ in milliseconds.
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
 | `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
-| `carry` with `quest` and `to`, and `why` where a program asks | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told |
+| `carry` with `quest` and `to`, and `why` where a program asks, and `stands` where its order stands | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told, with `standsUntil` where the order stands |
+| `carry-withdrawn` with `quest` and `to` | `carried`, with `step` `withdrawn` and `sessions`, each session told that the order a program's carry left is taken back |
 | `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, `unread`, each session not read, and `unread_why`, why each wasn't |
 
 A record carries `key` (`session:<id>`, `machine:<name>`,
@@ -1044,7 +1045,12 @@ handover as it left, the mark there that the other machine started it,
 or that machine's own word of it standing there, each unless the
 session said something here later than one leaving by it could, an
 hour after the carry was ordered or a quarter of an hour after any of
-the others, as only one that came back does. What the node saw of a
+the others, as only one that came back does. Where sessions run as
+another account than the node's, a carry's order, a done file and the
+mark of a start each count only where written no earlier than the
+hold kept as the session's began. An older one is of a leaving the
+session came back from, into that hold, so the session's end there is
+an end. What the node saw of a
 leaving is kept with the ends, so a handover cleared away later makes
 no end of it. A node holds one presence a session, so one kept as
 ended that another machine then says anything of, by its own word or
@@ -1289,6 +1295,46 @@ following where it said any. A worker socket takes no such line.
 `mycelium stands --on MACHINE SESSION...` asks it, and prints each
 line opening with the machine, or with `-o json` the answer in one
 line.
+
+What sessions use on another machine is asked the same way, by
+`{"UsesOn": {"machine", "sessions"}}`, 256 ids at most and each
+within 128 bytes, and answered `{"Uses": {session: uses}}`, each
+`uses` the object a list of the sessions says of a session of the
+node's own machine (`uses`, The Socket): `at` is by the clock of the
+machine that read it, and a rate is made of two answers with
+different `at` and the same `since`. An id the machine says no
+`uses` of is left out, which is not nought: one of no session
+there, of another machine's, of a session no hold of its own keeps
+or one a pi host runs, and every session of a Mac's. Named its own
+machine, the node answers from its own holds. Of another it asks
+that machine once over the link that reaches it now (`Uses`, A
+Link), waiting thirty seconds, and passes on what came back of the
+ids asked alone, whole or not at all: a time longer than 128 bytes
+or one a log line would escape, and an answer to anything else, each
+pass on nothing. Those figures are the word of the machine a link
+here reaches under that name, and nothing a node does goes by them.
+The node dials nothing for it, a machine whose link it let rest no
+more than one no link reaches, and keeps one such ask out to a
+machine at a time, apart from the asks how sessions stand, a second
+refused while it is. Nothing is asked of a machine but when an asker
+here asks, so a reader that draws these figures asks only while
+something shows them; and the machine asked keeps a reading five
+seconds, so asking oftener brings the same reading again. Every
+refusal is
+in words that open with the machine's name and end on what to do,
+and a reader tells them apart by how they go on after the name,
+words that stay as they are. After the name and a space:
+`is reached by no link here now`;
+`is being asked what sessions use there for another ask`;
+`is asked what` of more ids than an ask carries; and `answered`
+where it answered nothing that can be passed on, in time or at
+all, its own words following where it said any. Straight after
+the name: `'s link here is too old to carry an ask what sessions
+use` and `'s mycelium is too old to say what a session uses
+there` of a build from before this. The
+crate keeps them in `src/wire/uses.rs` alone, and a reader that
+matches them keeps a check that holds its copy to that file. A
+worker socket takes no such line, and no command asks it.
 
 `mycelium claims FOLDER --socket SOCKET` is such a reader, and removes
 nothing: it says which trees may go, and what removes one is the harness
@@ -1693,6 +1739,42 @@ and the log says the same. The log says each ask made of a worker
 machine for a program and how it ended, naming the unit: a carry and an
 ask unanswered each time, every other ending once for the same words, of
 which the node holds 256 before it forgets them all.
+Said with `stands` too, a whole number of seconds from 1 to 3600,
+the order the machine's node tells its sessions stands that long
+through a refusal: each is told until when, a session that refuses
+keeps the order and goes once nothing holds it, and the node that
+carries it on waits the refusal out (The Socket, `"CarryAsked"`).
+The count goes in the frame as said, and the answer holds
+`standsUntil`, the time the machine's node told. A count of 0 or
+past 3600 is `refused` before any machine is asked, naming this
+machine and the count that works; a `stands` that is no whole
+number is read as unsaid, and so is one said with no `why`. A
+machine's node from before this drops the count: its answer holds
+no `standsUntil`, and a refusal spends the order. The quest's turn
+goes as any carry's does, so it goes as the session says in its
+presence that it refused, and a pair may then carry the sessions of
+more quests at once than it holds turns for, as orders that stand
+are taken up.
+A `carry-withdrawn` with `quest` and `to` takes back the order a
+program's `carry` of `quest` to `to` left standing, where the
+machine is to keep its sessions after all. Who asks and between which
+machines is judged as of a `carry` said with `why`, but it says no
+reason, holds no turn and waits for none: the node asks the
+machine the quest's sessions run on once, a `Carry` whose `asked`
+says an empty `why` and `withdrawn` true (A Link), and answers
+`carried` with what that machine's node answered: `step`
+`withdrawn` and, as `sessions`, the address of each session told,
+none where none of the quest runs there. An asker whose control
+group names no agents' unit is `refused`, and nothing is carried
+for it: `MACHINE takes back only a carry that a program in an
+agents' unit asked, and this asker runs in none: nothing was
+carried and nothing taken back`. Where the machine asked runs a
+node from before this, that node refuses the frame as a carry that
+says no reason, with no session told, and this node answers
+`refused`: `MACHINE's node is from before a carry's taking back, so
+nothing was taken back there: an order it took is spent as its
+session answers it`. A node from before this answers
+`carry-withdrawn` as an ask it doesn't answer, and carries nothing.
 A `recall` searches what sessions wrote, and only the person's own
 login may ask it: one an agent's process asks is `refused`, as a
 `carry` is, and so is one from a process a session claims or a

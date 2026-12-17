@@ -9,6 +9,14 @@
  * say nothing until it wakes. Whether a process runs is asked only
  * when some presence names the quest, which for most sessions none
  * does.
+ *
+ * A session of this machine whose process can't be told is asked of
+ * the node, which holds it busy or idle while it runs. A worker's
+ * presences are all such: each names its process by its start in
+ * ticks alone, which is read as naming none (`isOwner`), so with the
+ * machine's word alone two sessions sharing a quest on a worker were
+ * told of nobody (17 December, on the first machine that ran this).
+ * Where no node answers, such a session is left out as before.
  */
 
 import { answeringTo } from "./address.ts";
@@ -26,15 +34,20 @@ export interface LivenessAsked {
 }
 
 /** The machine and its node, the node asked once however many it judges. */
-function asMachineSays(): LivenessAsked {
+export function asMachineSays(ask: AskNode = askNode): LivenessAsked {
 	let answer: ReturnType<AskNode> | undefined;
 	const node: AskNode = () => {
-		answer ??= askNode();
+		answer ??= ask();
 		return answer;
 	};
 	return {
 		census: (everyone) => census(everyone, undefined, node),
-		liveness: (one) => livenessOf(one, undefined, node),
+		liveness: async (one) => {
+			const told = await livenessOf(one, undefined, node);
+			if (told !== "unknown" || one.machine !== undefined) return told;
+			const held = (await node())?.get(one.session);
+			return held === "busy" || held === "idle" ? "present" : told;
+		},
 	};
 }
 

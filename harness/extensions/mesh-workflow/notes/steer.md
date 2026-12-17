@@ -195,7 +195,12 @@ steer, or nothing. What the answer is read as:
 - **Nothing**, from a node that knows the word: its words reach the
   session under the harness's header, as a writer's nobody vouches
   for, and its act is not taken; the session is told which act lay
-  there. The log says so once a file, as `mesh-steer-unvouched`.
+  there. The log says so once a file, as `mesh-steer-unvouched`. An
+  answer so read is turned back as well: it may be his own pick, on
+  a steer whose mark was lost on its way, so its talk is marked
+  failed, with a why that says it still waits and to answer it
+  again, and his list never reads a pick as taken that no session
+  took. A close or a line so read is dropped, and only logged.
 - **The word refused as unknown**, by a node from before it, or a
   machine that names no node: the steer is read by the name its file
   claims, as before the word. The log says so once a session.
@@ -213,11 +218,37 @@ nothing and are taken from anything of his account: a line or a
 window undoes a stop and a park, and a cell may hold and wake a
 session anyway.
 
-A worker's node is asked nothing yet, so there a steer is read by
-its name too. A steer he typed at the machine that made the worker
-crosses a link whose end writes the inbox itself, and the worker's
-node holds no mark for it until that end lays one; a nothing there
-would say «not marked», not «not his».
+A session on a worker asks its node too, on the link that holds its
+presence ([`lib/mesh/worker-link.ts`](../../../lib/mesh/worker-link.ts)):
+a worker socket answers a steer's mark only on the connection that
+holds a presence going by the steer's address, since a pi and the
+commands it runs are one account there. The four answers read as they
+do at home, and a refusal that the connection holds no such presence
+is nothing. A link that holds no presence yet, as while it opens at a
+start or after a drop, never said the ask, so the session says it
+once more a second later; a link that still holds none reads as no
+node answering.
+
+That holds only until the link's node has answered for one steer, with
+its vouch or with nothing. From then the node is known to hold the
+word, so its silence is no longer an older node's: a steer it doesn't
+answer for within a second is asked again, three times in all, and the
+first answer to any of those asks is the one read, since a node
+answers once for a steer and a late answer to the first ask holds its
+vouch. One still unanswered is not taken: its words go under the
+harness's header, which says the node didn't say, and the session is
+told which act lay there. It is asked again first because his own pick
+turned away on one slow answer is an answer of his not delivered. An
+answer so left is turned back as one the node says nothing for is.
+
+The mark a worker's node answers is laid by the end of its link with
+the machine that made the worker, for a steer that machine's node
+proved his, before that end writes the inbox. Known and kept: on a
+worker whose node knows the word, a steer of his that reaches the
+inbox with no mark reads as a writer's nobody vouches for. That is
+one that crossed a link with another machine than the worker's maker,
+one the far node didn't prove his, and one whose mark the worker's
+node gave its link's end no answer for in two seconds.
 
 ## A Line a Page Said
 

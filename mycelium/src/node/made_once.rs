@@ -11,10 +11,48 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use super::written::Written;
 use super::{MadeFrom, MadeOf, MadeOnce, cell, network, same_but_heard};
-use crate::daemon;
+use crate::{daemon, networks};
+
+/// The cells and the networks one making wrote, each beside its
+/// record, for the making after ([`super::written`]).
+pub(super) type Kept = (Written<networks::Cell>, Written<networks::Network>);
 
 impl MadeOnce {
+    /// What `made`, a model made of `of`, gives of the cells and of
+    /// the networks, each kind where `asked` says it was asked for:
+    /// its records, each written only where the making before,
+    /// `last`, kept none the same ([`super::written`]). The cells
+    /// first, then the networks of what `made` still holds.
+    pub(super) fn of(
+        mut made: network::Made,
+        of: MadeOf,
+        [cells, networks]: [bool; 2],
+        last: Option<&Self>,
+    ) -> Self {
+        let none = Kept::default();
+        let last = last.map_or(&none, |last| &last.written);
+        let cells = cells.then(|| cell::records_of(&mut made, &last.0));
+        let heard_by = if networks {
+            network::heard_by(&made)
+        } else {
+            Vec::new()
+        };
+        let networks = networks.then(|| network::records_of(&mut made, &last.1));
+        let (cells, of_cells) = cells.map_or_else(Default::default, |(made, of)| (Some(made), of));
+        let (networks, of_networks) =
+            networks.map_or_else(Default::default, |(made, of)| (Some(made), of));
+        Self {
+            cells,
+            heard_by,
+            networks,
+            holding: made.holding,
+            of,
+            written: (of_cells, of_networks),
+        }
+    }
+
     /// Its records of the cells (`cells`), or of the networks, where
     /// they say what a making of `of` would on the node of
     /// `machine`: as they are where `of` is all this was made of;

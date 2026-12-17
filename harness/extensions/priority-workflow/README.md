@@ -253,7 +253,7 @@ version's own `push-hooks.mjs`, so sessions on different versions never
 rewrite each other's hooks. It runs
 the repository's own hooks as git would have found them, with the
 setting taken off. The differences are in pre-push. World's LFS hook
-asks `git lfs ls-files OLD NEW`, which walks a whole World tree; on
+asks `git lfs ls-files OLD NEW`, which walks a whole heavy tree; on
 5 November that held a push of 4 commits touching 5 paths for over 90
 minutes. So a push that updates one existing branch, and whose new
 commits add no LFS pointer, touch no path LFS filters and change no
@@ -285,7 +285,7 @@ A `find`, `rg`, recursive `grep` or `fd` started from the whole home
 folder, the disk or a folder holding the home (`~`, `$HOME`, `/`, or
 the folder it runs in when it names none) is spoken to by the
 `home-search` guard, on every platform. Such a search walks every
-World checkout and every cache: at 18:56 on 23 November one agent's
+heavy checkout and every cache: at 18:56 on 23 November one agent's
 `find ~ -maxdepth 6 -path '*cadence*'` held its call 60 s and ran on
 past its timeout. pi's installed packages
 (`~/.local/share/pi-packages`) and session logs (`~/.pi/agent/sessions`),

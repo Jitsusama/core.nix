@@ -17,25 +17,12 @@ import {
 	FIRST,
 	holding,
 	record,
+	stands,
 	UNIT,
 	useCells,
 } from "./support/sense.ts";
 
 useCells();
-
-/** A record that tells how the unit stands and names nothing as changed. */
-const stands = (seq: number) =>
-	record({
-		seq,
-		told: [
-			{
-				unit: UNIT,
-				at: "2026-12-04T23:39:00Z",
-				changed: [],
-				fields: { checks: ["passing"] },
-			},
-		],
-	});
 
 describe("a wait for word, as another machine takes it up", () => {
 	it("leaves when it ends, its cell and its own senses, and nothing its node read", async () => {
