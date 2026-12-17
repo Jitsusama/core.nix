@@ -7,4 +7,5 @@ Each file here is a module of `../room.rs`.
   half its cores are busy over the last minute, since the kernel's
   pressure counts a run held to its share of the cores beside idle
   ones.
+- `felt/`: that module's own parts, with a note of their own.
 - `tests/`: the room's cases kept apart, with a note of their own.
