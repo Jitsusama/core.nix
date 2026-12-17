@@ -1,9 +1,11 @@
 //! What a sprout refused for its asker's own fault ends on: the call
 //! that works from where that asker stands, letter for letter. Its
-//! words past the most a lane is told, and a folder named that is no
-//! folder within its asker's tree, each end on a sprout of its words
-//! alone, which begins in that tree; the words go after two dashes,
-//! since a lane's words may open with one. Where that tree is gone
+//! words past the most a lane is told end on a sprout of its words
+//! alone, after two dashes, since a lane's words may open with one,
+//! which begins in its asker's tree; a folder named that is no
+//! folder within that tree ends on what `--in` may name, a folder
+//! within it or a repository, a checkout outside the tree being the
+//! folder a cell most often names, and on leaving it out. Where that tree is gone
 //! no call from there begins a lane, and the refusal says so and who
 //! to tell.
 //!
@@ -14,10 +16,9 @@ use super::beside::{a_machine, sprouts};
 use super::*;
 
 /// What a folder named that a lane can't begin in is refused ending
-/// on, in a room whose realm is `work`, after why and that its hold
-/// sprouts nothing there.
-pub(super) const WITHIN_ITS_TREE: &str = ": a lane begins in a folder within its asker's tree, named with --in, or in that tree \
-     itself, with `mycelium --realm work sprout -- WORDS`";
+/// on, after why and that its hold sprouts nothing there.
+pub(super) const WITHIN_ITS_TREE: &str = ": name with --in a folder within its asker's tree or a repository as \
+     <host>:<owner>/<repo>, or leave --in out for that tree itself";
 
 // A sprout's words past 8192 bytes were refused «so nothing was
 // started», and what to do next was left to the asker. It says how
@@ -52,7 +53,9 @@ async fn words_past_the_most_are_refused_ending_on_the_sprout_that_works() {
 
 // A folder named that isn't there, isn't a folder or isn't within
 // the asker's tree was refused «so HOLD sprouts nothing there» and no
-// more. Each ends on the call that begins in the tree itself.
+// more, and then ending on the call that begins in the tree itself,
+// which a cell naming another repository's checkout had no use for.
+// Each ends on what `--in` may name, a repository among it.
 #[tokio::test]
 async fn a_folder_no_lane_begins_in_is_refused_ending_on_the_sprout_that_works() {
     let dir = tempfile::tempdir().expect("a temporary folder");

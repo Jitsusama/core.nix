@@ -14,6 +14,7 @@ import {
 import { socketName } from "../../../lib/internal/socket-name.ts";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
 import { TONE_READ_EVERY_MS } from "../../../lib/mesh/footer-tone.ts";
+import { STEP_MS } from "../../../lib/mesh/peer.ts";
 import { fixture, ownPresence, session, startSession } from "./support/mesh.ts";
 
 const footer = {
@@ -130,6 +131,31 @@ describe("a session's footer on the mesh", () => {
 		emit(SESSION_FOOTER, said({ ...footer, right: [] }));
 
 		expect(ownPresence()?.footer).toEqual({ ...footer, right: [] });
+	});
+
+	// The peer that stood holds words for their time
+	// (lib/mesh/presence-pace.ts), and the process lives on in a host.
+	it("says nothing more of the peer that stood, once its session started again", async () => {
+		const { emit, fire, restart } = await startSession();
+		const branch = (text: string) =>
+			said({ ...footer, right: [{ text, rank: 80 }] });
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+		try {
+			emit(SESSION_FOOTER, said());
+			emit(SESSION_FOOTER, branch("topic"));
+			emit(SESSION_FOOTER, branch("trunk"));
+			expect(ownPresence()?.footer?.right, "held by the first").toEqual([
+				{ text: "topic", rank: 80 },
+			]);
+
+			await restart();
+			await fire("agent_start");
+			vi.advanceTimersByTime(STEP_MS);
+
+			expect(ownPresence()).toMatchObject({ busy: true });
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("leaves the presence as it was for what is no footer", async () => {

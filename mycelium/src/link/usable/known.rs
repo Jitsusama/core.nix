@@ -15,6 +15,12 @@
 //! Each name is counted once for every presence that gives it
 //! ([`Counted`]), so one presence's share is taken back without
 //! asking what the others gave.
+//!
+//! A link asks it as it judges a message and as it tells of presence,
+//! where the stubs it tells are made by how many sessions standing go
+//! by each name ([`Known::standing_as`]): whichever asks first of a
+//! reading moves what is known to it, and neither builds it whole
+//! while what is kept stands.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -137,6 +143,10 @@ struct Share {
     /// upper case: those it is judged by ([`forage::judged_by`]),
     /// where it stands and its machine isn't long gone.
     held: Vec<Arc<str>>,
+    /// The names its session goes by, upper case, each once: its
+    /// id for as long as the store keeps it standing, and with it
+    /// those it holds ([`Known::standing_as`]).
+    goes_by: Vec<Arc<str>>,
     /// The machine it holds them on, none for this one: for a stub
     /// another node told of it, the machine that node named
     /// ([`stubs::RELAYED_FROM`]).
@@ -163,7 +173,19 @@ impl Share {
         let holds_until = names_lapse(std::slice::from_ref(presence), now);
         let holds = crate::link::stands(presence) && !long_gone(presence, now);
         let listed = body.get("addresses").unwrap_or(&Value::Null);
-        let held = holds.then(|| forage::judged_by(&presence.session, listed));
+        let judged = holds.then(|| forage::judged_by(&presence.session, listed));
+        let held: Vec<Arc<str>> = (judged.iter().flatten())
+            .map(|address| Arc::from(address.to_ascii_uppercase()))
+            .collect();
+        let mut goes_by: Vec<Arc<str>> = Vec::new();
+        if crate::link::kept_standing(presence) {
+            let id: Arc<str> = Arc::from(presence.session.to_ascii_uppercase());
+            for name in held.iter().chain([&id]) {
+                if !goes_by.contains(name) {
+                    goes_by.push(Arc::clone(name));
+                }
+            }
+        }
         let told = body.get(stubs::RELAYED_FROM).and_then(Value::as_str);
         let on = (presence.elsewhere.as_deref()).map(|sent| Arc::from(told.unwrap_or(sent)));
         Self {
@@ -178,9 +200,8 @@ impl Share {
             groups: (names(body, "groups").map(group_written))
                 .map(Arc::from)
                 .collect(),
-            held: (held.iter().flatten())
-                .map(|address| Arc::from(address.to_ascii_uppercase()))
-                .collect(),
+            held,
+            goes_by,
             on: on.filter(|_| holds),
             beyond,
             lapses: (counts_until.into_iter().chain(holds_until))
@@ -233,6 +254,9 @@ pub struct Known {
     held: Counted,
     /// Those of them held on each other machine, by its name.
     held_on: HashMap<Arc<str>, Counted>,
+    /// How many sessions standing go by each name, upper case
+    /// ([`Self::standing_as`]).
+    standing: Counted,
     /// Whether the reading it is of came up short, so none read
     /// holding an address is not none there
     /// ([`Self::held_elsewhere`]).
@@ -276,6 +300,9 @@ impl Known {
     /// reach too long to count, its addresses as that machine's
     /// still.
     fn count(&mut self, share: &Share, gives: bool) {
+        for name in &share.goes_by {
+            self.standing.count(name, gives);
+        }
         for address in &share.held {
             self.held.count(address, gives);
             if let Some(on) = &share.on {
@@ -337,6 +364,18 @@ impl Known {
         self.here.holds(&address)
             || (self.sent_by.iter()).any(|(machine, sent)| off(machine) && sent.lists(&address))
             || (self.beyond.iter()).any(|(machine, shown)| off(machine) && shown.holds(&address))
+    }
+
+    /// How many sessions standing go by `address`, upper case, as
+    /// addresses are matched. A session the store keeps standing,
+    /// living, parked this boot or woken here, goes by its own id
+    /// whatever its word says of an end; one that stands and whose
+    /// machine isn't long out of reach goes by each address it is
+    /// judged by as well, as a name is held against a worker's word.
+    /// A stub is told by the names no other such session goes by, so
+    /// a lane kept with a name is told with it.
+    pub(in crate::link) fn standing_as(&self, address: &str) -> usize {
+        self.standing.given(address)
     }
 
     /// Whether a session on a machine other than `there` holds

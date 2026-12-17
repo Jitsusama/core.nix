@@ -20,7 +20,16 @@
 # in and that unit's place, and never by its identifier, which a unit
 # started through a script files under the script's name and any program
 # may set. It is a pain where it opens as its row says and holds every
-# word of the row.
+# word of the row. A row whose program counted the thing to a bar of its
+# own before writing the line is said to the count as `counted`, so the
+# one line is sore; a harness from before that word takes none of it,
+# which is said here as the count not having been told, and why. Such a
+# line is the only one its program writes of that pain, so where it is
+# passed over as read too late, or the count isn't told, that is said as
+# a whole pain unsaid, by its words. In place of its writer's and the
+# whole's bounds it is held to six an hour of its writer's counted
+# lines. Known wrong: one written while this was down for over an hour,
+# or before its first cursor was kept, is never read and nothing is said.
 #
 # A line with the fields written from one of the units the machine runs
 # its agents in (places.nix) is passed over: an agent's commands run
@@ -50,8 +59,8 @@
 # unit or process the journal names and never the name a line gives itself;
 # and all of them twenty, which leaves a third of what the count keeps of
 # programs in an hour to the units and the command that say into it beside
-# this. The first line past a bound is said, and the rest of that hour's
-# aren't. A line asked wrongly is passed over and said so once an hour for
+# this, but for a writer's counted lines, six more of each. The first
+# line past a bound is said, and the rest of that hour's aren't. A line asked wrongly is passed over and said so once an hour for
 # each way, and the count failing fails nothing. It ends as journalctl
 # ended. Its help and failures take the shape every command of ours does
 # (docs/commands.md), by hand.
@@ -168,9 +177,9 @@ within() {
 }
 
 # Says one line of the journal, written in the hour `at` by `writer`, into
-# the count, or says why it is passed over.
+# the count as `told` says, or says why it is passed over.
 say() {
-  local at=$1 kind=$2 program=$3 words=$4 writer=$5 alike=$6 real
+  local at=$1 kind=$2 program=$3 words=$4 writer=$5 alike=$6 told=$7 real whole="" status=0
   if [ "$at" != stale ] && [ "$at" != "$hour" ]; then
     times=()
     once=()
@@ -206,15 +215,32 @@ say() {
       "A pain of ${program:0:60} came without words, or under too long a name, so it isn't counted."
     return
   fi
+  # A line its program counted is the only one it writes of that pain, so
+  # where one is passed over a whole pain goes with it, and that is said
+  # of each such pain by its words, which its row and a name's letters
+  # make.
+  if [ "$told" = counted ]; then
+    whole=" Its program had counted it, so a whole pain went unsaid: $words."
+  fi
   if [ "$at" = stale ]; then
-    first "stale $program" \
-      "A pain of $program was read over an hour after it was written, so it isn't counted."
+    first "stale $program${whole:+ $alike}" \
+      "A pain of $program was read over an hour after it was written, so it isn't counted.$whole"
     return
   fi
   # The narrowest bound first, so a pain past its own uses up none of its
-  # writer's or of all of theirs.
-  if ! within "$kind $program $alike" 6 "A pain of $program was said" ||
-    ! within "of $writer" 12 "Pains written by $writer were said" ||
+  # writer's or of all of theirs. A counted line is held to a bound of
+  # its own in place of the other two: they are for a pain said over and
+  # over, and would drop the one line a day its program writes behind a
+  # noisy hour, yet lines that each name another thing must not start a
+  # node apiece without end.
+  if ! within "$kind $program $alike" 6 "A pain of $program was said"; then
+    return
+  fi
+  if [ "$told" = counted ]; then
+    if ! within "counted by $writer" 6 "Pains $writer had counted were said"; then
+      return
+    fi
+  elif ! within "of $writer" 12 "Pains written by $writer were said" ||
     ! within all 20 "Pains from the journal were said"; then
     return
   fi
@@ -224,8 +250,13 @@ say() {
   # The count's own input is nothing: the journal's lines are this loop's.
   # A node that never ends would stop every pain after it.
   timeout 120 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$real" \
-    met "$kind" "$program" "${words:0:160}" < /dev/null ||
-    echo "The count couldn't be told of a pain of $program."
+    "$told" "$kind" "$program" "${words:0:160}" < /dev/null || status=$?
+  [ "$status" -ne 0 ] || return 0
+  # The count ends so only where it was asked wrongly, which of a counted
+  # line means it is from before that word.
+  [ -z "$whole" ] || [ "$status" -ne 2 ] ||
+    whole+=" A harness from before the word counted takes none of it."
+  echo "The count couldn't be told of a pain of $program.$whole"
 }
 
 # What each line of the journal is, pain-of.jq reads, and says what it
@@ -233,9 +264,10 @@ say() {
 ended=0
 "$journalctl" --user --follow --output=json "${from[@]}" "${asked[@]}" |
   jq --unbuffered --raw-output --slurpfile table "$table" --from-file "$reading" |
-  while IFS=$'\t' read -r cursor at kind program words writer alike; do
+  while IFS=$'\t' read -r cursor at kind program words writer alike told; do
     [ "$kind" != =none ] || continue
-    say "${at#=}" "${kind#=}" "${program#=}" "${words#=}" "${writer#=}" "${alike#=}"
+    say "${at#=}" "${kind#=}" "${program#=}" "${words#=}" "${writer#=}" "${alike#=}" \
+      "${told#=}"
     if [ -n "$kept" ] && [ "$cursor" != = ]; then
       # Written whole beside it and moved over it, so a stop midway leaves
       # the cursor before and never half of one.

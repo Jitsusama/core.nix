@@ -177,7 +177,7 @@ pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), St
 /// The first path origin's main moved, from `at` to `is` in the
 /// repository at `repo`, that the list `is` keeps names: none where
 /// it keeps no list or its list names no path, since the list's own
-/// move is one of the harness's folder, asked beside this (`met.rs`).
+/// move is asked beside this by its name (`met.rs`).
 pub(super) fn moved_a_judge(repo: &Path, at: &str, is: &str) -> Result<Option<String>, String> {
     let Some(list) = merged::kept_at(repo, is, LIST)? else {
         return Ok(None);

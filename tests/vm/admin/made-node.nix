@@ -29,6 +29,13 @@
 # machine before its maker dials. The builder's key and the signer's
 # are nixpkgs' own key for tests, which opens nothing anywhere else.
 #
+# The machine names no gateway, so its bridge carries worker's calls
+# to lend serve, the path the tests follow. What a gateway adds to a
+# machine's table only a kernel shows refusing, so the table this
+# machine would lay had it named one is kept beside it for a test to
+# load, over a listener on an address of the machine's own that stands
+# in for the gateway: no second machine boots to show the one rule.
+#
 # The tests are made-node-vm-test.py, which pytest runs inside the
 # driver (tests/lib/vm_pytest.py).
 { self, pkgs }:
@@ -39,6 +46,11 @@ let
   name = "made-gcp-machine-a";
   # The address every unit of the machine asks the metadata server at.
   address = "169.254.169.254";
+  # Where a gateway would answer, an address no network routes.
+  gateway = {
+    address = "192.0.2.7";
+    port = 7428;
+  };
   # The one key pair nixpkgs keeps for its tests, here both the
   # builder's key and the signer's.
   keys = import "${pkgs.path}/nixos/tests/ssh-keys.nix" pkgs;
@@ -47,9 +59,18 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "a-made-machine-starts-its-node";
 
   nodes.machine =
-    { config, pkgs, ... }:
+    {
+      config,
+      extendModules,
+      pkgs,
+      ...
+    }:
     let
       inherit (config.jitsusama.gcp-node) worker;
+      # This machine had it named the gateway, read for its table alone.
+      gated = extendModules {
+        modules = [ { jitsusama.gcp-node.lend.gateway = gateway; } ];
+      };
       # A level of runs as a machine's repository lays one: the program
       # sudo lets the node's account run as worker, and its launcher.
       level = pkgs.writeShellScript "made-level" ''
@@ -107,13 +128,41 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         pathsToLink = [ "/bin" ];
       };
 
-      # The metadata server's address, on the machine itself.
+      # The metadata server's address and the gateway's, on the machine
+      # itself.
       networking.interfaces.lo.ipv4.addresses = [
         {
           inherit address;
           prefixLength = 32;
         }
+        {
+          inherit (gateway) address;
+          prefixLength = 32;
+        }
       ];
+      # The table a machine naming the gateway lays, under a name of its
+      # own so a test loads it beside this machine's and takes it away.
+      environment.etc."made-gated.nft".text = ''
+        table inet made-gated {
+        ${gated.config.networking.nftables.tables.lend-to-worker.content}}
+      '';
+      systemd.services.gateway-stands-in = {
+        description = "Answers where a gateway would";
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          ExecStart = pkgs.lib.concatStringsSep " " [
+            (pkgs.lib.getExe pkgs.python3)
+            "-m http.server"
+            "--bind ${gateway.address}"
+            "--directory /var/empty"
+            (toString gateway.port)
+          ];
+          DynamicUser = true;
+          # The address may not be the machine's yet when this starts.
+          Restart = "on-failure";
+          RestartSec = 1;
+        };
+      };
       systemd.services.metadata-stands-in = {
         description = "Answers as the VM's metadata server";
         wantedBy = [ "multi-user.target" ];
@@ -143,6 +192,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     builtins.toJSON {
       inherit
         address
+        gateway
         guest
         realm
         name

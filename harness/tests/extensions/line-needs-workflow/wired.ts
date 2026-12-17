@@ -54,6 +54,9 @@ export const { default: lineNeedsWorkflow } = await import(
 const { onLineCounted } = await import(
 	"../../../lib/internal/firings/line-need.ts"
 );
+const { lineRef, lineRefKey } = await import(
+	"../../../lib/internal/firings/line-ref.ts"
+);
 const { announceNeedRoad } = await import("../../../lib/mesh/need-road.ts");
 const { announceTypedSayer, typedAnswered } = await import(
 	"../../../lib/mesh/typed-mark.ts"
@@ -96,6 +99,20 @@ afterEach(() => {
 	vi.unstubAllEnvs();
 	rmSync(root, { recursive: true, force: true });
 });
+
+/**
+ * The name `words` go by in the case's machine's count: their sum
+ * under the machine's key, which this makes where no session has.
+ */
+export async function refHere(words: string): Promise<string> {
+	const folder = laid(
+		"state",
+		"pi",
+		"agentic-harness.pi",
+		"line-needs-workflow",
+	);
+	return lineRef(await lineRefKey(folder, Buffer.alloc(32)), words);
+}
 
 /** Where each session's quest is recorded. */
 export const SESSIONS = (): string =>

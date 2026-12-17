@@ -108,7 +108,6 @@
     "puppyCrouchingA"
     "puppyCrouchingB"
     "puppyCrouchingC"
-    "puppyDowning"
     "puppyDroppingA"
     "puppyDroppingB"
     "puppyLanding"

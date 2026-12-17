@@ -30,7 +30,7 @@ use std::path::Path;
 use super::super::super::Shared;
 use super::Sprouting;
 use super::beside::Begins;
-use super::emptied;
+use super::{emptied, repository};
 use crate::declared;
 use crate::placement::{Need, Work};
 use crate::store::Store;
@@ -72,10 +72,12 @@ fn among_cloud<S>(shared: &Shared<S>, asked: &Sprouting) -> Option<Work> {
 /// among the cloud machines ([`among_cloud`], [`emptied::placed`]),
 /// looked for once: on a machine beside this
 /// one, in a tree cut there for the zone its asker's tree was cut
-/// for ([`Shared::tree_said`]), or with no repository where none was
-/// kept; and here, as it asked, where this machine costs nothing,
-/// where placement chooses this machine or none, or which machine
-/// made this one can't be read.
+/// for, or of the repository it was cut of ([`Shared::tree_said`]),
+/// or with no repository where none was kept; and here, as it asked,
+/// where this machine costs nothing, where placement chooses this
+/// machine or none, where the machine chosen declares no way to cut
+/// a tree of that repository, or which machine made this one can't
+/// be read.
 ///
 /// # Errors
 ///
@@ -100,10 +102,10 @@ pub(super) fn sent_on<S: Store>(
     let Some(machine) = beside else {
         return Ok((Begins::Here(folder), sent_on));
     };
-    let begins = match shared.tree_said(hold) {
-        Some(cut) => Begins::Beside {
-            machine,
-            zone: cut.zone,
+    let begins = match shared.tree_said(hold).and_then(|cut| cut.asked()) {
+        Some(cut_of) => match repository::zone_beside(shared, hold, &machine, Some(&cut_of)) {
+            Ok(zone) => Begins::Beside { machine, zone },
+            Err(_) => Begins::Here(folder),
         },
         None => Begins::OwnBeside(machine),
     };

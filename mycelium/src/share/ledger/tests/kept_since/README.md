@@ -2,6 +2,28 @@
 
 Cases that share the helpers of `../kept_since.rs`:
 
+- `journalled.rs`: a node's journal of what moved of its
+  ledgers, read by a build that writes none. The lines that name
+  a ledger's quest and its whole's number are laid in the order
+  of their counts, by a process that never read the ledger and by
+  one that reads it on with no whole parsed, and a line half
+  written once it is whole; those of another quest or another
+  whole are passed over, and each of them where a file of lines
+  stands beside the ledger or is laid there after they were
+  read; the first line of a count stands; a count missing,
+  or a line whose `moved` doesn't read, passes each line after it
+  over, of which a read says nothing, until the next keep writes
+  the whole and tells the log once; a keep of a ledger with a
+  line in the journal writes the whole, holding what the line
+  held, and adds nothing to the journal, and the keep after it
+  adds a line beside the whole; a keep over a line the journal
+  gained since its hold writes the whole; a line cut short joins
+  no line added after it; a journal put in the place of the one
+  read, or cut shorter than was read, is read from its start; a
+  file the journal says is held here no longer is found gone by
+  no scan; and a link under the name of a ledger's lines is no
+  lines, and is taken away by the keep that would begin lines
+  there, which writes the whole.
 - `passed_kept.rs`: a line kept of a ledger's changes that doesn't
   read. It and each line after it are passed over, by a process
   that never read the ledger and by one that reads it on, and the

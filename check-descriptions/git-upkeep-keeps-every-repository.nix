@@ -25,7 +25,8 @@
   mark's name aside whole and fails, so the next run rests, clears no probe or new file of a run's
   but a day-old one named as a run names its own, and no folder or link, goes on past a repository
   git fails in and fails, marks what git says as git's so none of it reads as the job's own line,
-  folds a large store's small packs in place of git's gc, removes nothing where lsof can't see,
+  folds a large store's small packs in place of git's gc, removes nothing where lsof can't see or
+  doesn't end in its time,
   keeps its line and its mark where no link can lead them, into a folder or out of one, nor one
   laid at its state folder's name as it runs, and reads no more than 5,000 lines of the
   repositories it remembers, nor more bytes than those could hold, nor any through a link, nor

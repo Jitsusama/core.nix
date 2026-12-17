@@ -67,7 +67,7 @@ keyed, and costs its ask that word alone.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as", "fence"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -112,7 +112,7 @@ keyed, and costs its ask that word alone.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or the hold that start's session stands in since (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?, "commit"?, "stranger"?, "laid"?, "ran"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a worker machine beside it a link proved, asked by that link's end alone (A Worker Machine Lends One Beside It) |
@@ -3390,6 +3390,24 @@ nowhere, so a tree cut for a start that began no session stands as it
 did. A `fell` that is no whole path is left out alone, and the machine
 cuts its trees and makes its sprouts' folders still; a build from
 before the word reads none.
+Beside those, `trees` may give `repository`, as `"repository":
+"/bin/repository-tree"`: a whole path to the program that cuts a tree
+of a repository this machine has a checkout of. A start whose `zone`
+is a repository as a node spells one, `<host>:<owner>/<repo>` in
+small letters and 160 bytes at most (a start's `zone`, below),
+begins behind it as a start carrying a zone
+begins behind `cut`: it is run as `REPOSITORY NAME
+<host>:<owner>/<repo>` in `cut`'s place and on `cut`'s terms
+throughout, its mark and a resume among them. It cuts a tree called
+`NAME` of the checkout this machine has of that repository, at the
+trunk its origin has, or takes up the one it cut before by that
+name, clones nothing, and prints alone the whole folder to begin in;
+it ends non-zero, saying why, where this machine has no checkout of
+that repository. A machine that gives none cuts no tree of a
+repository, and a start carrying one starts there as before. A
+`repository` that is no whole path is left out alone, and the machine
+cuts its trees still; a build from before the word reads none, and
+takes a `zone` that spells a repository as no zone a cut is given.
 Where given, `carry_takes` says what the program that lays a carried
 session's work down on this machine takes, as the one line that
 program prints of itself: a string of one line, its ends trimmed, with
@@ -6930,7 +6948,16 @@ for it, within the launcher that runs it, where the zone is a path of
 plain parts, each of ASCII letters, digits, `-`, `_` and `.` and none
 opening with `-`, spelled as its parts are: no `.` or `..` part, no
 doubled `/` and none ending it; any other, or a start no launcher runs, starts as
-before. The node placing a start carrying such a zone would rather a
+before. In `zone`'s place a start may carry a repository, as
+`example.com:owner/skiff`: a host, a colon, and an owner and a name
+of plain parts, the host whole, so `github.com` and never `github`,
+opening with a letter or a digit, and every letter small, as the
+node that asks it spells it from its asker's word (The Worker
+Socket). A machine whose `trees` give `repository` begins it in a
+tree that program cuts of its own checkout of that repository; one
+spelled any other way is no repository and no zone, and starts as
+before. It holds a colon, which no zone does, so neither is read as
+the other. The node placing a start carrying such a zone would rather a
 machine declaring `trees`, after every preference the start names and
 below its tier, so it still goes where none declares one; among offers
 to make, only at no greater price, offers costing nothing being one
@@ -7805,6 +7832,30 @@ its error stream `mycelium sprout: the node here is from before a
 sprout said the id its hypha is made under, so it is asked once
 more without it: its session makes that hypha under an id of its
 own`.
+`fence` is the fence its session is declared, where its asker says
+one: `"strict"` alone, as a sprout at a worker socket says it (The
+Worker Socket). An agent's sprout that says it has its start declare
+the strict fence, and the node raises who asks a start to the fence
+it declares, here and on a machine the start is relayed to, so the
+lane is a strict agent's whatever fence its asker runs in. Any other
+fence is refused once who asks is read, in the worker socket's
+words, `MACHINE starts a sprout in the strict fence or in its
+asker's, never a looser one, so nothing was started: ask again with
+--fence strict or without the option`. A known wrong: the person's
+own sprout can't ask for it. The node begins the person's own starts
+in no fence, so one that says `"fence": "strict"` is refused,
+`MACHINE starts the person's own sprout in no fence, so one that
+asks for the strict fence was started nowhere: ask again without
+--fence, or ask from a cell's session, whose sprout it starts
+strictly`, and never begun looser than it asked. The node's log
+says one line of either refusal. A node from before `fence` refuses
+a sprout that says it, as any field it doesn't know, naming the
+field, and begins nothing. The command asks that node nothing in
+its stead, not the start it judged itself either, and ends `the
+node here is from before --fence at its own socket, so nothing was
+started, since without the word a looser lane could start; ask from
+a worker's session, whose socket takes it, until a build of
+mycelium here reads it`.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
@@ -8263,7 +8314,13 @@ the folder that launcher was asked to begin it in or, where `tree`
 is said, the checkout that tree is cut from, and where it began
 the node can't read. `tree`, `{"name", "zone"}`, is the tree kept
 with its hold's lines, by the name its cut is given and the zone
-checked out in it; one that couldn't be kept there is said by
+checked out in it. One cut of a repository says `repository`
+beside them, the word its cut is given, 160 bytes at most, and its
+`zone` is then the empty string: `zone` is always said, so a build
+from before `repository` reads the answer, and joins nothing onto
+a folder by it. A `repository` beside a `zone` that isn't empty is
+no tree a node here knows, and is never read as the two joined.
+One that couldn't be kept there is said by
 none, cut or not. A start is answered before its cut runs, so
 `tree` is said whether or not the cut then makes it; a `"Sprout"`,
 answered once its session is present, says none where its hold on
@@ -8271,7 +8328,9 @@ the answering machine was marked as begun with none, and of a
 start on another machine says what that machine's node answered.
 A node from before this says neither key. `mycelium sprout`
 says by them, on the line that says the machine: `started on
-MACHINE in a tree NAME cut for ZONE` where `tree` is said, else
+MACHINE in a tree NAME cut for ZONE` where `tree` is said, `the
+repository <host>:<owner>/<repo>` in `ZONE`'s place where it is cut
+of one, else
 `started on MACHINE; its launcher was asked to begin it in FOLDER`
 where `launched` is, else `started on MACHINE in FOLDER`; and
 where either is said it judges no folder as begun elsewhere than
@@ -11663,6 +11722,13 @@ its age, so a record a slow writer set aside doesn't wait on the next
 64 MiB to go.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
+
+A run so asked is tied to its asker: the asker hangs up and it is
+stopped. `mycelium run --lay` lays one that isn't, held on its
+machine as a session is and asked of later by its name with
+`mycelium ran`; its `Run` says `"laid"`, and an ask of one says
+`"ran"`, each beside a `"command"` that is empty ([A Laid
+Run](the-socket/a-laid-run.md#a-laid-run)).
 
 `mycelium run --input` feeds the command its asker's standard input,
 on the machine whose node it asks or on one a link joins that node

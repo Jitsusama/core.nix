@@ -382,6 +382,33 @@ describe("removing a tree", () => {
 		}
 	});
 
+	it("removes a name holding read-only folders in the folder it is started in, when asked to", () => {
+		const cache = readOnlyCache();
+
+		removeNamedIn(folder, "cache", removerFolders(), { evenReadOnly: true });
+
+		expect(existsSync(cache), `${cache} is removed`).toBe(false);
+	});
+
+	// Root removes what a folder's mode refuses, so the tree would go.
+	it.skipIf(process.getuid?.() === 0)(
+		"leaves a name holding read-only folders, and says so, unless asked",
+		() => {
+			const cache = readOnlyCache();
+			try {
+				expect(() => removeNamedIn(folder, "cache")).toThrow(
+					/Permission denied/,
+				);
+				expect(existsSync(join(cache, "mod@v1", "pkg")), "what won't go").toBe(
+					true,
+				);
+			} finally {
+				chmodSync(join(cache, "mod@v1", "pkg"), 0o755);
+				chmodSync(join(cache, "mod@v1"), 0o755);
+			}
+		},
+	);
+
 	// Root removes what a folder's mode refuses, so the tree would go.
 	it.skipIf(process.getuid?.() === 0)(
 		"leaves a tree of read-only folders, and says so, unless asked",

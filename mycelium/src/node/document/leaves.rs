@@ -167,11 +167,11 @@ impl Stays {
     /// How the log says it.
     const fn why(self) -> &'static str {
         match self {
-            Self::NoQuest => "this node's record shows it on no quest",
-            Self::NoStore => "this node keeps no store of quests to show it by",
-            Self::NotShown => "its quest's README doesn't name this node's realm",
-            Self::KeptHome => "its quest keeps its documents home",
-            Self::Anothers => "its quest's README names another realm",
+            Self::NoQuest => "this node's record shows it on no hypha",
+            Self::NoStore => "this node keeps no store of hyphae to show it by",
+            Self::NotShown => "its hypha's README doesn't name this node's realm",
+            Self::KeptHome => "its hypha keeps its documents home",
+            Self::Anothers => "its hypha's README names another realm",
         }
     }
 }
@@ -316,7 +316,7 @@ impl<S: Store> Shared<S> {
             return Ok(());
         }
         Err(format!(
-            "{here} sends {to} no run of this session: its node finds it on no quest its realm \
+            "{here} sends {to} no run of this session: its node finds it on no hypha its realm \
              shares, so its words stay: run it on {here} instead",
             here = self.machine,
             to = to.escape_debug()
@@ -437,7 +437,7 @@ impl<S: Store> Shared<S> {
             return Some(true);
         };
         self.line_judged(message, session, *stays);
-        let why = "its node finds your session on no quest its realm shares, so nothing shows \
+        let why = "its node finds your session on no hypha its realm shares, so nothing shows \
                    its words may leave";
         self.line_stays(message, why, "say it to a cell here instead");
         Some(false)
@@ -507,7 +507,7 @@ impl<S: Store> Shared<S> {
     /// `way`, what its asker may do.
     fn not_carried(&self, address: &str, way: &str) -> String {
         format!(
-            "{} doesn't carry {address}: its node finds it on no quest its realm shares, so \
+            "{} doesn't carry {address}: its node finds it on no hypha its realm shares, so \
              nothing shows its words may leave: {way}",
             self.machine
         )
@@ -729,12 +729,21 @@ fn none_of(store: &Path, quest: &str, realm: &str) -> Option<Stays> {
     }
 }
 
-/// Whether the quest `quest` in `store` says it is none of
-/// `realm`'s, as a read of a session's words asks it ([`none_of`]).
-/// For the share, which serves a worker the README of a quest
-/// above one it writes only while that quest doesn't say so.
-pub(crate) fn says_anothers(store: &Path, quest: &str, realm: &str) -> bool {
-    none_of(store, quest, realm).is_some()
+/// Whether the quest `quest` in `store` says it is `realm`'s: its
+/// README on the disk names `realm` and no other ([`realm_named`])
+/// and surely bears no mark that keeps its documents home
+/// ([`super::readme_says_home`]). One that names no realm says it
+/// of none, so nothing says it where `realm` is none, nor does a
+/// README that can't be opened or read to the end of its front
+/// matter. For the share, which serves a worker the README of a
+/// quest above one it writes only while that quest says so: a
+/// worker names what stands above, and a quest that names no realm
+/// may be the person's own.
+pub(crate) fn says_it_is_of(store: &Path, quest: &str, realm: &str) -> bool {
+    let named = opened(store, quest).ok();
+    let named = named.and_then(|(_, readme)| realm_named(readme));
+    let home = || super::readme_says_home(store, quest);
+    named.as_deref() == Some(realm) && matches!(home(), Ok(super::OnDisk::Unmarked))
 }
 
 /// What `machine`'s node tells the sender of the message `id` that

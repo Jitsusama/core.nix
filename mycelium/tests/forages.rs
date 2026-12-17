@@ -72,7 +72,7 @@ mod counting;
 
 #[test]
 fn ten_thousand_cells_make_their_forage_records_within_the_bar() {
-    let store = tempfile::tempdir().expect("a quest store");
+    let store = tempfile::tempdir().expect("a store of hyphae");
     let quests = CELLS / SHARING;
     for n in 0..quests {
         write_quest(store.path(), n);
