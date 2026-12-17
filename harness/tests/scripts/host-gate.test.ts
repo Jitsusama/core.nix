@@ -50,8 +50,10 @@ import "../../scripts/host-test-there.sh";
 // holds the gate's list to it.
 import "../../host/service/proof.ts";
 import "../../lib/core/internal/keyring/secrets.ts";
+import "../../lib/internal/files/errno.ts";
 import "../../lib/internal/process/pid-namespace.ts";
 import "../../lib/internal/process/process-global.ts";
+import "../../lib/internal/reload/launcher-says.ts";
 import "../support/memory-secret-store.ts";
 
 const run = promisify(execFile);
@@ -1052,10 +1054,13 @@ describe("host-gate.sh", () => {
 		expect(answered.said).toContain("no node here");
 		expect(answered.said).toContain("needs git and node 24.2 or later");
 		expect(answered.said).toContain(`nothing ran test:host at ${sha}`);
+		// The store, the commits a gate named and the lock they are named under.
 		expect(
-			readdirSync(join(on.state, "pi", "agentic-harness.pi", "merge-gate")),
+			readdirSync(
+				join(on.state, "pi", "agentic-harness.pi", "merge-gate"),
+			).sort(),
 			"nothing of the walk left behind",
-		).toEqual(["objects.git"]);
+		).toEqual(["named", "objects.git", "objects.lock"]);
 	});
 
 	it("says so where the walk fails and says nothing", async () => {
@@ -1126,7 +1131,9 @@ describe("host-gate.sh", () => {
 			"touches nothing pi hosts run",
 		);
 		expect(readdirSync(home).sort(), "another gate's walk is left").toEqual([
+			"named",
 			"objects.git",
+			"objects.lock",
 			"walked.running",
 		]);
 	});

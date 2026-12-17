@@ -335,6 +335,8 @@
         touch $out
       '';
 
+  the-said-words-are-equal-in-every-copy = import ./said-words.nix { inherit lib pkgs; };
+
   # No VM test grows past twenty subtests, where docs/testing.md says one
   # splits by area (tests/repository/every-vm-test-keeps-to-the-pyramid.py).
   # Those past it today are listed with their counts, which may only

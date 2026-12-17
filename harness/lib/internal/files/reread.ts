@@ -35,6 +35,10 @@
  * left out: with every record laid anew a round it cost 90 ms a round
  * against 69 ms and let go 2.3 MB against 1.9 MB, since V8 by then
  * makes a parse where the old ones lie, kept or not.
+ *
+ * A parse that goes by more than its text, as one that scrubs goes by
+ * the credentials known, says so by `by`: a value is answered only
+ * while what `by` says is what it said when the value was weighed.
  */
 
 import { hash } from "node:crypto";
@@ -50,17 +54,20 @@ function digestOf(text: string): string {
  * one the value came from, and otherwise the text parsed, knowing it
  * from then on; handed a text alone, it parses it and takes no
  * digest. What a value came from is kept only as long as the value.
+ * `by` says in a few bytes what else the parse goes by, read before
+ * each parse it is kept with; nothing, where the text is all of it.
  */
 export function rereads<T extends object>(
 	parse: (text: string) => T | undefined,
+	by: () => string = () => "",
 ): (text: string, was?: T) => T | undefined {
 	const from = new WeakMap<T, string>();
 	return (text, was) => {
 		if (was === undefined) return parse(text);
-		const digest = digestOf(text);
-		if (from.get(was) === digest) return was;
+		const came = `${by()} ${digestOf(text)}`;
+		if (from.get(was) === came) return was;
 		const value = parse(text);
-		if (value !== undefined) from.set(value, digest);
+		if (value !== undefined) from.set(value, came);
 		return value;
 	};
 }

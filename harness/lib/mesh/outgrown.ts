@@ -9,7 +9,9 @@
  * The web's design had named, a month before, what a cell reads to
  * know its purpose has outgrown it: it summarizes itself more often
  * than its work moves on, needs wait behind it, and it has more work
- * handed out than it can follow. Nothing counted them: of the 42
+ * handed out than it can follow. A fourth is read beside them: many
+ * cells bring it what they would ask, which holds for a cell that
+ * answers each ask as it comes and so has none waiting. Nothing counted them: of the 42
  * session logs one cloud machine held that day, 13 held four or more
  * compactions, and nothing any of those sessions read said so. Here
  * they are counted from what the session
@@ -83,6 +85,32 @@ const WAITED_ON_FROM = 3;
  */
 const DELEGATING_PAST = 7;
 
+/**
+ * Questions and findings put to a session by address in an hour from
+ * which it is read as sought: the fifteen an hour the web's design
+ * aims the busiest cell under, here of what asks something of it
+ * alone, since news asks nothing a split would take. On 16 December
+ * 2026 eleven cells of one cloud machine were put that many in one
+ * hour. It is not the count of questions unanswered in two hours: a
+ * desk answers each ask at once, none waits behind it, and it is a
+ * funnel all the same, which spends its turns on answers.
+ */
+const SOUGHT_FROM = 15;
+
+/**
+ * Cells that must have put them: a funnel is many cells' asks meeting
+ * at one, and as with the questions that wait, no one cell's messages
+ * are the sign.
+ */
+const SOUGHT_BY_FROM = 5;
+
+/**
+ * The most a count is said as. No count here reaches it in a day, and
+ * the block's length is fixed, so every sentence must fit whatever its
+ * counts: a line of the record keeps each whole.
+ */
+const MOST_SAID = 999_999;
+
 /** Why the block was sent, as its header says it. */
 const REASON =
 	"signs, counted from this session's own record, that its work has outgrown one cell. It asks nothing and nobody wrote it";
@@ -98,7 +126,7 @@ const START_RULE =
 export type Sign = (typeof SIGNS)[number];
 
 /** Every sign, in the order they are named. */
-const SIGNS = ["summarizing", "waited-on", "delegating"] as const;
+const SIGNS = ["summarizing", "waited-on", "delegating", "sought"] as const;
 
 /** What of a session's own record the signs are read from, at one moment. */
 export interface Outgrowth {
@@ -119,6 +147,13 @@ export interface Outgrowth {
 	readonly liveUnder: number | undefined;
 	/** Cells the session started in the last day. */
 	readonly started: number;
+	/**
+	 * Questions and findings put to the session by address in the last
+	 * hour, where the mesh counted them.
+	 */
+	readonly sought: number | undefined;
+	/** The cells that put them, where the mesh counted. */
+	readonly soughtBy: number | undefined;
 }
 
 /** A count as it is said and kept: a whole number, nought or more. */
@@ -132,7 +167,8 @@ function whole(count: number): number {
  * compactions than landings from {@link SUMMARISING_FROM} on: a
  * session that lands as often as it compacts is moving on. Landings
  * that could not be read hold no such sign, as live quests that could
- * not be read hold none of delegating.
+ * not be read hold none of delegating, and asks the mesh did not
+ * count none of sought.
  */
 export function signsOf(counted: Outgrowth): Sign[] {
 	const compactions = whole(counted.compactions);
@@ -143,13 +179,21 @@ export function signsOf(counted: Outgrowth): Sign[] {
 			compactions > whole(counted.landings),
 		"waited-on": whole(counted.unanswered) >= WAITED_ON_FROM,
 		delegating: whole(counted.liveUnder ?? 0) > DELEGATING_PAST,
+		sought:
+			whole(counted.sought ?? 0) >= SOUGHT_FROM &&
+			whole(counted.soughtBy ?? 0) >= SOUGHT_BY_FROM,
 	};
 	return SIGNS.filter((sign) => holds[sign]);
 }
 
+/** A count as it is said: whole, and no more than {@link MOST_SAID}. */
+function said(count: number): string {
+	return String(Math.min(whole(count), MOST_SAID));
+}
+
 /** A count that may not have been read, as it is said. */
 function known(count: number | undefined): string {
-	return count === undefined ? "not known" : String(whole(count));
+	return count === undefined ? "not known" : said(count);
 }
 
 /**
@@ -158,7 +202,7 @@ function known(count: number | undefined): string {
  * no record of landings, so its lines claim neither.
  */
 export function outgrownSaid(counted: Outgrowth): string {
-	const compactions = `Compactions this session's log holds in the last day: ${whole(counted.compactions)}.`;
+	const compactions = `Compactions this session's log holds in the last day: ${said(counted.compactions)}.`;
 	const landings = counted.quest
 		? `Landings this hypha's record holds in that day: ${known(counted.landings)}.`
 		: "This session extends no hypha, so no landing is counted.";
@@ -166,9 +210,10 @@ export function outgrownSaid(counted: Outgrowth): string {
 	return [
 		automatedHeader(REASON),
 		`${compactions} ${landings}`,
-		`Cells with a question put here in two hours and unanswered: ${whole(counted.unanswered)}.`,
+		`Cells with a question put here in two hours and unanswered: ${said(counted.unanswered)}.`,
 		...(counted.quest ? [under] : []),
-		`Cells this session started in the last day: ${whole(counted.started)}.`,
+		`Cells this session started in the last day: ${said(counted.started)}.`,
+		`Questions and findings put here by address in the last hour: ${known(counted.sought)}, by ${known(counted.soughtBy)} cells.`,
 		START_RULE,
 	].join("\n");
 }
@@ -192,6 +237,13 @@ export interface OutgrownLine {
 	/** Nothing where it could not be read. */
 	readonly live_under: number | null;
 	readonly started: number;
+	/**
+	 * The questions and findings put to it in the hour; nothing where
+	 * the mesh did not count them, as in a line kept before it did.
+	 */
+	readonly sought: number | null;
+	/** The cells that put them; nothing where the mesh did not count. */
+	readonly sought_by: number | null;
 	/** The signs that held. */
 	readonly signs: readonly Sign[];
 }
@@ -269,6 +321,8 @@ export function outgrownLine(
 		plan_unchecked: maybe(counted.planUnchecked),
 		live_under: maybe(counted.liveUnder),
 		started: whole(counted.started),
+		sought: maybe(counted.sought),
+		sought_by: maybe(counted.soughtBy),
 		signs: signsOf(counted),
 	};
 }
@@ -325,7 +379,9 @@ export const isSigns = (value: unknown): value is Sign[] =>
  * The telling `kept` holds, as a session's log or a day's file gave it
  * back, with its own keys and no other: nothing where any key is
  * missing or holds what a line never does, so a torn or foreign record
- * is read as no telling at all.
+ * is read as no telling at all. The hour's asks alone may be missing,
+ * read as not counted: a telling kept before they were is a telling
+ * still, or its session would be told again for nothing new.
  */
 export function outgrownLineFrom(kept: unknown): OutgrownLine | undefined {
 	if (typeof kept !== "object" || kept === null || Array.isArray(kept)) {
@@ -341,6 +397,8 @@ export function outgrownLineFrom(kept: unknown): OutgrownLine | undefined {
 	const planUnchecked = read("plan_unchecked");
 	const liveUnder = read("live_under");
 	const started = read("started");
+	const sought = read("sought") ?? null;
+	const soughtBy = read("sought_by") ?? null;
 	const signs = read("signs");
 	if (read("kind") !== "outgrown" || !isName(session) || !isName(cell)) {
 		return undefined;
@@ -352,7 +410,9 @@ export function outgrownLineFrom(kept: unknown): OutgrownLine | undefined {
 		!isCount(unanswered) ||
 		!isCount(started) ||
 		!isMaybeCount(planUnchecked) ||
-		!isMaybeCount(liveUnder)
+		!isMaybeCount(liveUnder) ||
+		!isMaybeCount(sought) ||
+		!isMaybeCount(soughtBy)
 	) {
 		return undefined;
 	}
@@ -367,6 +427,8 @@ export function outgrownLineFrom(kept: unknown): OutgrownLine | undefined {
 		plan_unchecked: planUnchecked,
 		live_under: liveUnder,
 		started,
+		sought,
+		sought_by: soughtBy,
 		signs,
 	};
 }

@@ -229,7 +229,7 @@ impl<S: Store> Shared<S> {
         (quest, to): (&str, &str),
         (id, address): (&str, &str),
     ) -> Result<(), String> {
-        held_back(shares, (quest, to), address)?;
+        held_back(shares, &self.machine, (quest, to), address)?;
         self.has_room(to, address)?;
         self.came_back_its_most(paced::Asks::Program, (id, address))
     }
@@ -494,7 +494,7 @@ impl OnWay {
 }
 
 /// Refuses a carry of `address` to `to` at a program's asking where
-/// a person took `quest` back from `to` on this machine
+/// a person took `quest` back from `to` on this machine, `here`
 /// (`mycelium unshare`) and gave it there by hand no more since, or
 /// stopped sharing the whole quest here with nobody sharing it here
 /// by name since, or whether they took it back can't be told. A
@@ -505,10 +505,15 @@ impl OnWay {
 /// gives it, as of a carry this node makes to ease itself. It is
 /// read as the carry is asked: a quest taken back once its carry is
 /// kept is still given by it.
-fn held_back(places: &Places, (quest, to): (&str, &str), address: &str) -> Result<(), String> {
+fn held_back(
+    places: &Places,
+    here: &str,
+    (quest, to): (&str, &str),
+    address: &str,
+) -> Result<(), String> {
     if places.ledgers().unshared(quest) {
         return Err(format!(
-            "a person stopped sharing {quest} here and nobody shared it here by name since, \
+            "a person stopped sharing {quest} on {here} and nobody shared it by name since, \
              so {address} isn't carried at a program's asking"
         ));
     }
@@ -516,8 +521,8 @@ fn held_back(places: &Places, (quest, to): (&str, &str), address: &str) -> Resul
         Ok(None) => Ok(()),
         Ok(Some(_)) if places.given_by_hand_since(to, quest) => Ok(()),
         Ok(Some(at)) => Err(format!(
-            "{quest} was taken back from {to} here at {at}, and no person gave it there by \
-             hand since, so {address} isn't carried there at a program's asking"
+            "{quest} was taken back from {to} on {here} at {at}, and no person gave it back \
+             by hand since, so {address} isn't carried to {to} at a program's asking"
         )),
         Err(error) => {
             said!(
@@ -525,8 +530,9 @@ fn held_back(places: &Places, (quest, to): (&str, &str), address: &str) -> Resul
                  isn't carried there: {error}"
             );
             Err(format!(
-                "whether {quest} was taken back from {to} here can't be read now, as this \
-                 node's log says why, so {address} isn't carried there at a program's asking"
+                "whether {quest} was taken back from {to} on {here} can't be read now, as \
+                 this node's log says why, so {address} isn't carried to {to} at a program's \
+                 asking"
             ))
         }
     }

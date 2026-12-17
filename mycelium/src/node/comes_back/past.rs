@@ -1,11 +1,11 @@
 //! The lines of holds this machine outlived, laid aside for a day.
 //!
 //! A line goes two minutes after its hold ended with nobody asking
-//! ([`super::OUTLIVED`]), and until 16 December 2026 it went for
-//! good: from then nothing on the machine said in which folder, tree
-//! and fence the session had begun, so a regrow, which goes by that
-//! line alone, was refused for a session whose pi had given up at a
-//! question nobody answered, the very loss it was written for.
+//! ([`super::OUTLIVED`]). Were it to go for good, nothing on the
+//! machine would say in which folder, tree and fence the session had
+//! begun, and a regrow, which goes by that line alone, would be
+//! refused for a session whose pi had given up at a question nobody
+//! answered, the very loss a regrow is for.
 //!
 //! So the look that would take such a line lays it aside instead
 //! ([`Shared::lay_aside`]): the same line with when its hold ended,
@@ -18,7 +18,12 @@
 //! after a boot begins it either, and regrown by as any line is. A
 //! regrow refused after that leaves the line to the next look, which
 //! lays it aside again by the end it still says, so being asked
-//! lengthens no day.
+//! lengthens no day. Once the line is kept it is the session's line,
+//! whether or not what was laid aside could then be taken away: the
+//! log says one that couldn't, and the next look takes it, a line
+//! naming its session again. A machine whose boot's id can't be read
+//! takes none back, since a line is kept as a boot's: a regrow
+//! there is refused before it reads any line.
 //!
 //! What is laid aside is believed as a line is, only where it and
 //! its folder are this node's account's alone to write
@@ -159,7 +164,10 @@ impl<S: Store> Shared<S> {
     /// first, kept as a line of this boot so that no look after a
     /// boot begins it, and the log says so. One that isn't this
     /// node's account's alone to write is taken back by nothing,
-    /// which the log says once.
+    /// which the log says once, and none is where this boot's id
+    /// can't be read. What was laid aside is taken away once the
+    /// line is kept, and where it can't be the line stands all the
+    /// same and the log says so.
     ///
     /// # Errors
     ///
@@ -191,8 +199,12 @@ impl<S: Store> Shared<S> {
         }
         let (id, session) = (aside.id.clone(), aside.session.escape_debug().to_string());
         lines.keep(&Line { boot, ..aside })?;
-        lines.take_as(&id, KIND)?;
-        said!("the line laid aside of the hold {id} of {session} is taken back, for a regrow");
+        let left = (lines.take_as(&id, KIND).err()).map_or_else(String::new, |error| {
+            format!("; what was laid aside stays: {error}")
+        });
+        said!(
+            "the line laid aside of the hold {id} of {session} is taken back, for a regrow{left}"
+        );
         lines.lines()
     }
 }

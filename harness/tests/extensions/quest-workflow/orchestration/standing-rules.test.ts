@@ -377,7 +377,7 @@ describe("the standing rules for the loaded quest", () => {
 				brought.indexOf("Mine alone."),
 			);
 			expect(brought.indexOf("as old as that carry")).toBeLessThan(
-				brought.indexOf(`This quest, ${PICKY}, sets these`),
+				brought.indexOf(`This hypha, ${PICKY}, sets these`),
 			);
 		});
 

@@ -90,6 +90,28 @@ impl<S: Store> End<S> {
         ids
     }
 
+    /// Holds, as the link ends, what its first catch-up would have
+    /// taken from before its reach ([`Self::owed_from_before`]),
+    /// where no catch-up of its own took it: each as a word the
+    /// link after is handed ([`HeldBack::hand_on`]), named in the
+    /// record this one leaves. The first link to a worker marks its
+    /// machine linked as it is let in, so the link after one that
+    /// ended before its catch-up reaches ten minutes back and reads
+    /// no two hours: unnamed, what a session come to live there is
+    /// owed was sent it by no link. Only an end that leaves in
+    /// order keeps them, as it does all it holds.
+    ///
+    /// [`HeldBack::hand_on`]: crate::link::messages::sent::held_back::HeldBack::hand_on
+    pub(super) fn hand_on_what_is_owed(&mut self) {
+        let Some(from) = self.held_back.take_first_from() else {
+            return;
+        };
+        let owed = self.owed_from_before(from.max(self.has.reads_from()));
+        for id in self.lines_that_cross(owed) {
+            self.held_back.hand_on(id);
+        }
+    }
+
     /// `ids` where a line may cross this link, and none where the
     /// other end is the machine that keeps copies ([`copies`]): the
     /// writer would hold each back, so none is judged for it, noted
@@ -184,11 +206,10 @@ impl<S: Store> End<S> {
             // a session of another machine holds and none here
             // answers to, is no line of this machine's own sessions:
             // it is judged as one heard over a link is
-            // ([`Self::said_by_anothers`]).
+            // ([`Self::left_to_theirs`]).
             let passing = self.passing();
             let heard = heard_over_a_link(&body);
-            let theirs =
-                !heard && passing != Passing::EachOn && self.said_by_anothers(&body, &mut left);
+            let theirs = !heard && self.left_to_theirs(passing, &body, &mut left, &mut lives);
             match passing {
                 Passing::EachOn => {}
                 _ if !(heard || theirs) => {}
@@ -292,6 +313,38 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
+    /// Whether `body`, kept here with no word of a link, is left to
+    /// the machine its sender lives on, by an end that passes words
+    /// on as `passing` says: it was said under a name only a session
+    /// of another machine holds ([`Self::said_by_anothers`], which
+    /// counts it in `left`), and is no answer that goes after its
+    /// sayer to a proved worker beside
+    /// ([`Self::goes_after_its_sayer`]). An end that passes each
+    /// word on leaves none.
+    fn left_to_theirs(
+        &self,
+        passing: Passing,
+        body: &Value,
+        left: &mut LeftToTheirs,
+        lives: &mut Option<usable::Lives>,
+    ) -> bool {
+        passing != Passing::EachOn
+            && self.said_by_anothers(body, left)
+            && !self.goes_after_its_sayer(body, lives)
+    }
+
+    /// Whether `body`, kept here with no word of a link, is an answer
+    /// that goes after its sayer to the other end, a worker beside
+    /// that the link proved ([`usable::Lives::follows_its_sender`]),
+    /// as `lives` says, built here where its batch judged none yet.
+    /// The session that gave it lived here then and lives there now,
+    /// so no machine but this one holds it: left as one its sender's
+    /// machine says ([`Self::said_by_anothers`]), it reached nobody.
+    fn goes_after_its_sayer(&self, body: &Value, lives: &mut Option<usable::Lives>) -> bool {
+        self.hears_a_proven_sibling()
+            && (lives.get_or_insert_with(|| self.lives())).follows_its_sender(body)
+    }
+
     /// Whether `body`, a message this end sends, goes only after its
     /// own sender ([`usable::Lives::for_its_sender_alone`]), as
     /// `lives` says where its batch judged any: such a one is noted
@@ -308,7 +361,8 @@ impl<S: Store> End<S> {
     /// other end a worker or not as this end sends to it
     /// ([`Self::sends_to_a_worker`]), and a machine a reach holds as
     /// one ([`Self::holds_lines_for_a_hold`]); an answer follows its
-    /// sender there where this end reached the other as a worker
+    /// sender there where this end reached the other as a worker, or
+    /// the other is a worker beside this one that the link proved
     /// ([`usable::Lives::following`]). The reading is asked of the store
     /// at each use and never kept across a wait, so what was built of
     /// it is the one every link on this thread shares
@@ -337,6 +391,6 @@ impl<S: Store> End<S> {
         let known = usable::known(&self.store.reading(), now());
         usable::Lives::among(known, &self.other, worker)
             .hearing(self.spoken.values())
-            .following(self.worker)
+            .following(self.worker || self.hears_a_proven_sibling())
     }
 }

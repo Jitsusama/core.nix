@@ -27,6 +27,20 @@ declaration.
 - **Loads what a skill names.** When the model reads a `SKILL.md` that
   names a deferred tool by its whole name, that tool, and the rest of
   its namespace, is declared, and the read says so.
+- **Loads the tool a search names, alone.** pi's `tool_search` loads
+  as many tools as its limit, ranked by the query's words. Where the
+  query holds the whole name of a tool that loads on demand, what else
+  the search loaded is declared no more before any model call reads
+  it, and the result names it so one search more brings it. On 16
+  December, in 61 sessions of one cloud room, 220 of the 326 tools
+  such searches loaded were not the tool named, and 199 of those were
+  never called. A query that names no tool is left as pi ran it. A
+  name with an underscore names its tool anywhere. A name that is one
+  plain word (`jobs`, `spend`, `ask`) names its tool only where the
+  query opens with it and pi ranked that tool first, or the session
+  holds it already, or the query is names alone: "ask other models
+  about a change" opens with a word, not a name, and pi ranks
+  `review_ask` first for it.
 - **Puts down what a session stopped using.** At a compaction, a
   loaded tool nothing called or loaded since the compaction before is
   declared no more. A tool loaded again after being put down is kept
@@ -87,4 +101,6 @@ key for them wins over the package's.
 Register it with `exposure: "deferred"`, and give a set of tools that
 go together a shared `namespace` with a description. Defer a tool
 when sessions seldom call it; a tool most sessions call is cheaper
-declared.
+declared. A tool registered declared says why in
+`tests/package/tools/declared-up-front.ts`, with the count that earns
+it, or the merge gate refuses it.

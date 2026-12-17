@@ -8,6 +8,8 @@ import {
 	type Pausing,
 	type PausingHost,
 } from "../../../../extensions/mesh-workflow/pausing.ts";
+import type { StoppingJob } from "../../../../extensions/mesh-workflow/peer/carry-stops.ts";
+import type { LeftEnd } from "../../../../lib/jobs/leaving.ts";
 
 /** A session under pausing, with what it did, was told and journalled. */
 export interface Session {
@@ -51,6 +53,10 @@ export function session(
 		readonly untakenBy?: PausingHost["untakenBy"];
 		/** What it heard and has yet to be handed, settling once it is. */
 		readonly heard?: () => Promise<void> | undefined;
+		/** The background jobs running as it closes, as its job host names them. */
+		readonly stopping?: () => readonly StoppingJob[];
+		/** Leaves the ends a carry asks for, answering how to take them back. */
+		readonly leave?: (ends: readonly LeftEnd[]) => (() => void) | undefined;
 	} = {},
 ): Session {
 	const did: string[] = [];
@@ -138,6 +144,15 @@ export function session(
 						},
 					}),
 			...(closing.heard === undefined ? {} : { heard: closing.heard }),
+			...(closing.stopping === undefined ? {} : { stopping: closing.stopping }),
+			...(closing.leave === undefined
+				? {}
+				: {
+						leave: (ends: readonly LeftEnd[]) => {
+							did.push("leave");
+							return closing.leave?.(ends);
+						},
+					}),
 		}),
 		did,
 		told,

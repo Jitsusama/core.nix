@@ -322,11 +322,11 @@ export function formatPurposeCount(report: PurposeCount): string {
 	const same = sum(machines, (one) => one.same);
 	const unquested = sum(machines, (one) => one.unquested);
 	lines.push(
-		`Of ${count(live, "live cell")} on ${count(machines.length, "machine")}, ${stated} ${verb(stated, "states", "state")} what ${noun(stated, "it is", "they are")} for and what ends it, and ${cold} of those in words that read cold: no id, address, path or code a session coined, as far as a rule over the text can tell. ${shared} ${verb(shared, "shares", "share")} a quest with another live cell, ${same} ${verb(same, "states", "state")} another quest's purpose in the same words, and ${unquested} ${verb(unquested, "has", "have")} no quest. The aim is every cell stating one that reads cold, and none sharing. Read from this machine's mesh at ${report.at}.${uncounted === "" ? "" : ` ${uncounted}`}`,
+		`Of ${count(live, "live cell")} on ${count(machines.length, "machine")}, ${stated} ${verb(stated, "states", "state")} what ${noun(stated, "it is", "they are")} for and what ends it, and ${cold} of those in words that read cold: no id, address, path or code a session coined, as far as a rule over the text can tell. ${shared} ${verb(shared, "shares", "share")} a hypha with another live cell, ${same} ${verb(same, "states", "state")} another hypha's purpose in the same words, and ${unquested} ${verb(unquested, "has", "have")} no hypha. The aim is every cell stating one that reads cold, and none sharing. Read from this machine's mesh at ${report.at}.${uncounted === "" ? "" : ` ${uncounted}`}`,
 		"",
 		askedSaid(report.asked),
 		"",
-		"| Machine | Live | State a purpose | Read cold | Share a quest | Same purpose | No quest |",
+		"| Machine | Live | State a purpose | Read cold | Share a hypha | Same purpose | No hypha |",
 		"|---|---|---|---|---|---|---|",
 		...machines.map(
 			(one) =>

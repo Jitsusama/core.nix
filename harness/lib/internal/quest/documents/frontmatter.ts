@@ -559,7 +559,7 @@ export function explainDocumentFrontMatter(text: string): string[] {
 
 	const said: string[] = [];
 	if (!asString(raw.id)) said.push("it has no id");
-	if (!asString(raw.quest)) said.push("it names no quest");
+	if (!asString(raw.quest)) said.push("it names no hypha");
 	if (!asString(raw.updated)) said.push("it has no updated date");
 	// The two closed vocabularies, reported with the offending value,
 	// because "kind is invalid" sends the reader to go and look and the

@@ -11,13 +11,14 @@ import {
 import { restMirrors } from "../../../lib/internal/files/mirrors-running.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { contextUsageOf } from "../../../lib/internal/session/context-usage.ts";
-import { isPersonText } from "../../../lib/internal/session/driven.ts";
 import { runStarted } from "../../../lib/internal/session/first-prompt.ts";
 import { isParked } from "../../../lib/internal/session/park.ts";
+import { personSpeaksNow } from "../../../lib/internal/session/person-behind.ts";
 import {
 	leaveInParentLog,
 	ROLLOVER_CARRY,
 } from "../../../lib/internal/session/rollover.ts";
+import { isSaidLine } from "../../../lib/internal/session/said-line.ts";
 import { onTurnEnd } from "../../../lib/internal/session/turn-end.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
 import { keepHolding } from "../../../lib/mesh/kept-holding.ts";
@@ -156,8 +157,9 @@ export function onRuns(
 		}
 		// That the person wrote in it goes too, and when: the fresh log
 		// holds none of their words, and this presence may be gone by its
-		// start.
-		const spoken = m.presences.of(m.peer.session)?.spoken_at;
+		// start. Both are the peer's own word: the store read back may lag
+		// what it said, or hold no file of it where a node keeps them.
+		const spoken = m.peer.spokenAt;
 		(carry.carried as Record<string, unknown>)[CARRY_NAME] = {
 			session: m.peer.session,
 			...startedSoFar(m),
@@ -170,8 +172,13 @@ export function onRuns(
 	// what they typed is the run, never ended as it starts.
 	m.pi.on("input", async (event) => {
 		// As the log is read at start: a launcher talk or an RPC client's
-		// prompt is a person's too.
-		if (isPersonText(event.text)) m.peer?.setDriven(Date.now());
+		// prompt is a person's too, and a line pi's command line handed
+		// this start is whoever started pi's. Only a line they said is
+		// dated: the two the harness writes under no header (said-line.ts)
+		// come as an extension's too, and are no writing of theirs.
+		if (personSpeaksNow(event.text)) {
+			m.peer?.setDriven(isSaidLine(event.text) ? Date.now() : undefined);
+		}
 		// His first line may make the window his own (own-window.ts).
 		ownWindowNow(m);
 		if (event.source === "interactive") {

@@ -37,7 +37,7 @@ use crate::running;
 use crate::state::{Ran, State, now, short};
 use crate::subtests;
 
-mod built;
+pub mod built;
 mod folded;
 mod settling;
 mod trailing;

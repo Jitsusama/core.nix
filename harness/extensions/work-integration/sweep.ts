@@ -73,15 +73,11 @@ import {
 } from "./sweep-call.ts";
 import { holdsAsked } from "./sweep-holds.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
+import { saySweepPain } from "./sweep-pain.ts";
 import { logSetAsideTaken, setAsideCounted } from "./sweep-set-aside.ts";
 import { tellOrKeep, tellWaiting } from "./sweep-untold.ts";
 import { tendLeftFolders } from "./tree-taken.ts";
-import {
-	agedParks,
-	type ParkedPassed,
-	signsSaid,
-	useSigns,
-} from "./use-signs.ts";
+import { agedParks, signsHeard, signsSaid, useSigns } from "./use-signs.ts";
 
 /** How long after a session starts its first sweep runs. */
 const FIRST_SWEEP_MS = 3 * 60 * 1000;
@@ -389,8 +385,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	let holds: SweepHolds | undefined;
 	// The records as this run read them, read for that file from no other.
 	let memory: ReturnType<typeof createTreeMemory> | undefined;
-	const parkedPassed: ParkedPassed = new Map();
-	const signs = useSigns(machineBooted, parkedPassed);
+	const heard = signsHeard();
+	const signs = useSigns(machineBooted, heard.parked, { ended: heard.ended });
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -495,11 +491,11 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			outcome.skipped === undefined
 				? await tendLeftFolders(
 						outcome.taken,
-						agedParks(parkedPassed),
+						agedParks(heard.parked),
 						signs.busyAmong,
 					)
 				: {};
-		line = { ...said(outcome), ...signsSaid(parkedPassed), ...left };
+		line = { ...said(outcome), ...signsSaid(heard, outcome.taken), ...left };
 		const aside = await setAsideCounted(outcome);
 		line = { ...line, ...aside.line };
 		setAsideTold = aside.told;
@@ -607,6 +603,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	}
 	// Last, in a line of its own, so a long take holds nothing above.
 	if (swept !== undefined && whole) await logSetAsideTaken(asks, logSweep);
+	// Said into the machine's count where the run was a pain (sweep-pain.ts).
+	await saySweepPain(end, swept);
 	return end;
 }
 

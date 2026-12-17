@@ -1,0 +1,10 @@
+# One item: real material every arm is given. Say where it came from.
+from = "A made-up session, written for this folder; put a real one in its place."
+# Items of one scenario are tabled together; a rung names one of several asks of one context.
+scenario = "status"
+# What an arm holds before the person's line, and the line itself.
+context = "context.txt"
+ask = "where are we at overall?"
+# An item is private unless it says otherwise: `trial publish` copies out this file, the
+# person's line in it, only of an item that says `private = false`, and never its context.
+# Its context is sent to every model asked.

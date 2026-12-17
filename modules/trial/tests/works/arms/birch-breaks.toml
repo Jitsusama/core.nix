@@ -1,0 +1,10 @@
+# The arm that answers wrongly and deletes a file another test reads.
+model = "birch"
+effort = "high"
+way = "session"
+start = "scripts/session.py"
+
+[caps]
+turns = 10
+usd = 50.0
+minutes = 5.0

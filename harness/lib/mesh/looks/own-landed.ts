@@ -67,6 +67,7 @@ import {
 	time,
 	titled,
 } from "./stands-kept.ts";
+import { type WrittenBy, writtenBy } from "./written-by.ts";
 
 /** The version of a kept standing's shape. */
 const STANDS_VERSION = 1;
@@ -92,8 +93,8 @@ const MOST_WHY = 160;
 /** What a host with no word of its trunk is taken to call one. */
 const TRUNKS: ReadonlySet<string> = new Set(["main", "master", "trunk"]);
 
-/** How a change stands on its host, as last read. */
-export interface Stands {
+/** How a change stands on its host, as last read, and who wrote it. */
+export interface Stands extends WrittenBy {
 	readonly state: "open" | "merged" | "closed";
 	/** When the ask that read it began, in milliseconds. */
 	readonly readAt: number;
@@ -550,6 +551,12 @@ export function standsFrom(
 				? Date.parse(pull.mergedAt)
 				: Number.NaN;
 		const trunk = branch(fields(repository?.defaultBranchRef)?.name);
+		const author = loginOf(pull.author);
+		// The signed-in account's own change, in its own repository.
+		const own =
+			signedIn !== undefined &&
+			loginOf(repository?.owner) === signedIn &&
+			author === signedIn;
 		return {
 			state: "merged",
 			readAt: now,
@@ -558,12 +565,8 @@ export function standsFrom(
 				? { onTrunk: base === trunk }
 				: {}),
 			...named,
-			...landedAsSaid(
-				pull,
-				signedIn !== undefined &&
-					loginOf(repository?.owner) === signedIn &&
-					loginOf(pull.author) === signedIn,
-			),
+			...writtenBy(author, own),
+			...landedAsSaid(pull, own),
 		};
 	});
 }

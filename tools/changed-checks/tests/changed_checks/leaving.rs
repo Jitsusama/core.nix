@@ -1,6 +1,7 @@
-//! What a run that builds leaves to the writers' gate (`src/left.rs`),
-//! through the whole program: which checks it builds and which it
-//! doesn't, what it says and names of those left, and what it asks git.
+//! What a run that builds leaves to the writers' gate (`src/left.rs`)
+//! and to the net at main (`src/left/net.rs`), through the whole
+//! program: which checks it builds and which it doesn't, what it says
+//! and names of those left, and what it asks git.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -8,12 +9,23 @@ use std::os::unix::fs::PermissionsExt;
 use super::{BASE, GATING, StandIn, WORKING, text};
 
 /// git as such a run asks it, before the stand-in every case shares:
-/// the list at the base is `left-list`, where a case wrote one; the
-/// paths the change moves are `moved` and its lines `lines`, each ask
-/// for either kept as a line of `gate-asks`.
+/// the list at the base is `left-list`, where a case wrote one, and no
+/// other file is read from a commit; the paths the change moves are
+/// `moved` and its lines `lines`, each ask for either kept as a line of
+/// `gate-asks`. The net's list at the base is `net-list`, and whether
+/// the change moves that list is `net-moved`, each ask kept as a line
+/// of `net-asks`.
 const GIT: &str = r#"#!/bin/sh
 if [ "$1" = -C ] && [ "$3" = cat-file ]; then
-  cat "$STAND_IN/left-list" 2>/dev/null || exit 128
+  case "$5" in
+    *:tools/merge-net/left-to-the-gate.txt) list=left-list ;;
+    *:tools/merge-net/left-to-the-net.txt) list=net-list ;;
+    *) exit 128 ;;
+  esac
+  cat "$STAND_IN/$list" 2>/dev/null || exit 128
+elif [ "$1" = -C ] && [ "$3 $4" = "diff --no-renames" ]; then
+  echo "$*" >> "$STAND_IN/net-asks"
+  cat "$STAND_IN/net-moved" 2>/dev/null || true
 elif [ "$1" = -C ] && [ "$3 $4" = "diff --no-ext-diff" ]; then
   echo "$*" >> "$STAND_IN/gate-asks"
   case " $* " in
@@ -24,6 +36,21 @@ else
   exec "$STAND_IN/bin/git-standing" "$@"
 fi
 "#;
+
+/// What a run that only names says of the tree every case shares: each
+/// check as it moved, the listed `a` as changed.
+const MOVED: &str = "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n";
+
+/// What a run in `stand_in` that only names says, which succeeds.
+fn named(stand_in: &StandIn) -> String {
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--name-only"]);
+    assert!(
+        ran.status.success(),
+        "the run failed: {}",
+        text(&ran.stderr)
+    );
+    text(&ran.stdout)
+}
 
 /// The lines of a change to one file of the crate's that adds `line`.
 fn lines_adding(line: &str) -> String {
@@ -61,12 +88,107 @@ fn asked_to_build(stand_in: &StandIn) -> Vec<String> {
         .collect()
 }
 
+/// How many lines the stand-in git kept in `file`, one for each ask.
+fn asks(stand_in: &StandIn, file: &str) -> usize {
+    // A file never written is one git was never asked for.
+    let kept = fs::read_to_string(stand_in.path(file));
+    kept.unwrap_or_default().lines().count()
+}
+
 /// How many times git was asked what the change moves or for its lines.
 fn gate_asks(stand_in: &StandIn) -> usize {
-    fs::read_to_string(stand_in.path("gate-asks"))
-        .unwrap_or_default()
-        .lines()
-        .count()
+    asks(stand_in, "gate-asks")
+}
+
+/// A tree that is its commit, whose change moved the check `a` and
+/// added `new`, where main's list at the base leaves `a` to the net
+/// with `new` its twin, and the writers' gate's list names nothing.
+fn netting(test: &str) -> StandIn {
+    let stand_in = listing_a(test, "modules/x.nix\n", "fn new() {}");
+    fs::remove_file(stand_in.path("left-list")).expect("the gate's list names nothing");
+    fs::write(stand_in.path("net-list"), "# why\na new\n").expect("written");
+    stand_in
+}
+
+#[test]
+fn a_check_main_leaves_to_the_net_is_unbuilt_whatever_moved_and_named_on_standard_output() {
+    let stand_in = netting("nets");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "the run failed: {said}");
+    assert_eq!(
+        asked_to_build(&stand_in),
+        ["new"],
+        "the check left was built, or its twin wasn't: {said}"
+    );
+    assert_eq!(
+        text(&ran.stdout),
+        "changed-checks: left to the net at main: a; its twin new is built here, where the \
+         change moved it\nKIND     CHECK\nadded    new\nleft     a\nchanged  vm-x\nremoved  gone\n",
+        "what is left is said where a record of the pass keeps it, and named as left"
+    );
+    let runs = stand_in.runs();
+    assert_eq!(
+        runs.last().map(|run| run["left"].clone()),
+        Some(serde_json::json!(["a"])),
+        "the run's line in the log names what it left: {runs:?}"
+    );
+    assert_eq!(
+        asks(&stand_in, "net-asks"),
+        1,
+        "git is asked once whether the change moves the list"
+    );
+}
+
+#[test]
+fn a_change_that_moves_the_nets_list_has_the_listed_check_built() {
+    let stand_in = netting("nets-moved");
+    fs::write(
+        stand_in.path("net-moved"),
+        "tools/merge-net/left-to-the-net.txt\n",
+    )
+    .expect("written");
+
+    let ran = stand_in.run(&GATING);
+
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "the run failed: {said}");
+    assert_eq!(
+        asked_to_build(&stand_in),
+        ["new", "a"],
+        "a change to the list itself has each check it names built: {said}"
+    );
+    assert!(
+        said.contains(
+            "changed-checks: a is built here, not left to the net at main, since the change \
+             moves tools/merge-net/left-to-the-net.txt"
+        ),
+        "the run didn't say why the listed check is built here: {said}"
+    );
+    assert_eq!(
+        text(&ran.stdout),
+        MOVED,
+        "a check built is named as changed, and nothing is said left"
+    );
+}
+
+#[test]
+fn a_run_that_only_names_leaves_nothing_to_the_net_so_the_net_is_told_what_moved() {
+    let stand_in = netting("nets-naming");
+
+    let said = named(&stand_in);
+
+    assert_eq!(
+        said, MOVED,
+        "the net builds what such a run names as changed, the listed check among it"
+    );
+    assert_eq!(
+        asks(&stand_in, "net-asks"),
+        0,
+        "a run that builds nothing asks git nothing of the list"
+    );
 }
 
 #[test]
@@ -247,16 +369,10 @@ fn a_run_for_a_system_the_gate_builds_nothing_for_leaves_nothing() {
 fn a_run_that_only_names_leaves_nothing_and_names_the_listed_check_as_changed() {
     let stand_in = listing_a("leaves-naming", "mycelium/src/a.rs\n", "fn new() {}");
 
-    let ran = stand_in.run(&["--system", "x86_64-linux", "--name-only"]);
+    let said = named(&stand_in);
 
-    assert!(
-        ran.status.success(),
-        "the run failed: {}",
-        text(&ran.stderr)
-    );
     assert_eq!(
-        text(&ran.stdout),
-        "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n",
+        said, MOVED,
         "a run that builds nothing leaves nothing, so what moved is named as it moved"
     );
     assert_eq!(

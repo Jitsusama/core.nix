@@ -3,10 +3,13 @@
 //! one left is the machine's shared temporary folder, which any account
 //! may make first: a node serves no socket there and a command looks
 //! for none, each told which variable names the folder. A command that
-//! names its socket asks that socket all the same, and a node told a
-//! temporary folder alone serves in it. The cases run off macOS alone,
-//! where the system itself names the account's folder.
+//! names its socket asks that socket all the same, and looks for the
+//! sessions held beside it, never in the shared folder; a node told a
+//! temporary folder alone serves in it, and a command told one looks
+//! for the sessions held there whatever socket it names. The cases run
+//! off macOS alone, where the system itself names the account's folder.
 
+use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -38,6 +41,26 @@ fn named_no_folder(home: &Path, words: &[&str]) -> Command {
         .env_remove("XDG_RUNTIME_DIR")
         .env_remove("TMPDIR");
     command
+}
+
+/// A hold that ended, `id`, its outcome kept in the folder of held
+/// sessions beside the sockets in `folder`, which is made.
+fn ended_beside(folder: &Path, id: &str) {
+    let held = folder.join("work.held");
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&held)
+        .expect("the folder of held sessions");
+    let outcome = serde_json::json!({
+        "id": id,
+        "command": ["true"],
+        "since": "2026-12-01T19:00:00Z",
+        "at": "2026-12-01T19:00:01Z",
+        "code": 3,
+        "tail": [],
+    });
+    std::fs::write(held.join(format!("{id}.ended")), outcome.to_string()).expect("its outcome");
 }
 
 /// What `asked` wrote to stdout and to stderr.
@@ -185,5 +208,48 @@ fn a_node_told_a_temporary_folder_alone_serves_its_socket_there() {
         served.is_ok(),
         "a node serving at {} within {PATIENCE:?}, as a fenced one does",
         socket.display()
+    );
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_command_that_names_its_socket_looks_for_held_sessions_beside_it() {
+    let home = tempfile::tempdir().expect("a home");
+    let beside = home.path().join("n");
+    ended_beside(&beside, "gone1");
+    let socket = beside.join("work.sock");
+    let named = socket.to_str().expect("a path in plain letters");
+
+    let asked = named_no_folder(home.path(), &["--socket", named, "holds", "gone1"])
+        .stdin(Stdio::null())
+        .output()
+        .expect("holds runs");
+    let (_, err) = said(&asked);
+
+    assert!(
+        err.contains("nothing is held as gone1: it exited 3 at 2026-12-01T19:00:01Z"),
+        "wanted the hold that ended beside the socket named, read there: {err}"
+    );
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_command_told_a_temporary_folder_looks_for_held_sessions_there_whatever_socket_it_names() {
+    let home = tempfile::tempdir().expect("a home");
+    let temporary = home.path().join("t");
+    ended_beside(&temporary.join("mycelium"), "gone1");
+    let socket = home.path().join("n").join("work.sock");
+    let named = socket.to_str().expect("a path in plain letters");
+
+    let asked = named_no_folder(home.path(), &["--socket", named, "holds", "gone1"])
+        .env("TMPDIR", &temporary)
+        .stdin(Stdio::null())
+        .output()
+        .expect("holds runs");
+    let (_, err) = said(&asked);
+
+    assert!(
+        err.contains("nothing is held as gone1: it exited 3 at 2026-12-01T19:00:01Z"),
+        "wanted the hold that ended under the temporary folder, read there: {err}"
     );
 }

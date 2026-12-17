@@ -29,6 +29,9 @@
 //! the machine that told it, in the file as in memory, and is handed
 //! to no link: a node tells the machines it reaches only what was
 //! made at it, an ended one as any ([`Arrangements::telling`]).
+//!
+//! What root's list declares is kept as made here as the node starts
+//! ([`Arrangements::declaring`]), over nothing a press made.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -40,6 +43,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 use tokio::sync::watch;
 
+mod declares;
 mod started;
 
 use super::super::own_file;

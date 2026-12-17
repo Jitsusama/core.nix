@@ -78,9 +78,24 @@ const CUES: readonly (readonly [Asks, RegExp])[] = [
 	],
 ];
 
-/** What `text` asks for, by the first cue it says. */
+/**
+ * What a question's `text` asks: its sentences that end in a question
+ * mark, another's quoted words left out, or the whole of it where it
+ * has none. A question on the mesh is a report that ends in what it
+ * asks, and a cue read over the report counts what it tells: on 16
+ * December, of 191 questions one machine took as context put to a
+ * hub, 77 said the cue only in what they told or quoted.
+ */
+function askedIn(text: string): string {
+	const own = text.replace(/«[^»]*»|⟦[^⟧]*⟧|"[^"\n]*"/gu, " ");
+	const asked = [...own.matchAll(/[^.?!\n]*\?/gu)].map((found) => found[0]);
+	return asked.length === 0 ? text : asked.join(" ");
+}
+
+/** What `text` asks for, by the first cue what it asks says. */
 export function asksFor(text: string): Asks {
-	return CUES.find(([, cue]) => cue.test(text))?.[0] ?? "other";
+	const asked = askedIn(text);
+	return CUES.find(([, cue]) => cue.test(asked))?.[0] ?? "other";
 }
 
 /** A need as its day's file keeps it, as far as this counts it. */
@@ -282,7 +297,7 @@ export function formatContext(day: string, count: ContextCount): string {
 		"",
 		`Recalls: ${count.recalls} askings of ${count.recallsSaid} said, ${count.recallsByNeed} by a need (lost, or sent by one word alone); a record held ${count.held}, ${count.heldByEnded} of them only in what ended cells left; the asker then asked a cell it named ${count.thenAsked}${within(count.thenHalf)} of the recall; no record held ${count.recalls - count.held}.`,
 		"",
-		`Known wrong: one machine's mesh, which keeps what its own cells sent and heard. Context is told by a few cues in a question's words, so it counts some that ask for no context and misses those asked otherwise. A hub is the person's steward by the asker's presence as it stands now, or one that ${HUB_ASKERS} or more cells asked by address that day. A record that held a need's words is counted as found whether or not it answered it.`,
+		`Known wrong: one machine's mesh, which keeps what its own cells sent and heard. Context is told by a few cues in what a question asks, so it counts some that ask for no context and misses those asked otherwise. A hub is the person's steward by the asker's presence as it stands now, or one that ${HUB_ASKERS} or more cells asked by address that day. A record that held a need's words is counted as found whether or not it answered it.`,
 		"",
 	].join("\n");
 }

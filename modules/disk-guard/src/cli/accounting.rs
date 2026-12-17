@@ -236,7 +236,8 @@ fn counted(
                     UNREACHED,
                 ));
             }
-            crate::walked::disk(&on, &real, classes, &swaps, "the machine's guard", &|| {
+            let who = "the machine's guard";
+            crate::walked::disk(&on, &real, classes, &swaps, &env.system_state, who, &|| {
                 false
             })
         }
@@ -248,7 +249,7 @@ fn counted(
 /// roots are walked.
 #[cfg(target_os = "macos")]
 fn counted(
-    _env: &Env,
+    env: &Env,
     classes: &std::collections::BTreeMap<String, crate::config::Class>,
     path: &Path,
 ) -> std::io::Result<Option<crate::accounting::Counted>> {
@@ -259,7 +260,8 @@ fn counted(
     let real = std::fs::canonicalize(path)?;
     let how = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let on = rustix::fs::open(&real, how, rustix::fs::Mode::empty())?;
-    crate::walked::disk(&on, &real, classes, &[], "the machine's guard", &|| false)
+    let who = "the machine's guard";
+    crate::walked::disk(&on, &real, classes, &[], &env.system_state, who, &|| false)
 }
 
 /// A class's row: its name, what only it holds, what it shares and

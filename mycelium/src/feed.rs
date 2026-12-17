@@ -59,6 +59,7 @@ mod claimant;
 mod desked;
 mod ground;
 mod said;
+mod unstaffed;
 
 pub use asked::{Asked, asked_by};
 use asked::{asked_rightly, may_say_asked};
@@ -69,6 +70,7 @@ use ground::holding;
 pub use said::{change_by, change_of, event_of, is_missaid};
 pub(crate) use said::{is_address, is_login, is_repo, may_say_by};
 use said::{may_name, said_rightly};
+pub use unstaffed::Unstaffed;
 
 /// The kind of a feeding's records in the daemon interface.
 pub const KIND: &str = "fed";
@@ -813,6 +815,9 @@ pub struct Feeder {
     /// them: [`Feeder::reach`] says which of them a desk's feeding
     /// reaches.
     woken: Vec<String>,
+    /// The desks, by quest, it asked a cell started for and hasn't
+    /// heard answered ([`Feeder::asking`]).
+    asking: BTreeSet<String>,
 }
 
 impl Feeder {
@@ -1138,16 +1143,6 @@ impl Feeder {
             }
         }
         held
-    }
-
-    /// Whether `cell`'s turn may be started at `now`: none was within
-    /// the [`QUIET_FOR`] before it. A start kept as ahead of the clock,
-    /// as one is once the clock is set back, holds nothing off, since
-    /// it would for as long as the clock was moved and then some.
-    fn start_due(&self, cell: &str, now: Timestamp) -> bool {
-        self.started
-            .get(cell)
-            .is_none_or(|at| !(0..QUIET_FOR).contains(&(now.as_second() - at.as_second())))
     }
 
     /// Lets go of what was fed [`SHOWN_FOR`] or more before `now`, saying

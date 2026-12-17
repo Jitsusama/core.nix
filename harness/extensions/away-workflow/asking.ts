@@ -188,6 +188,12 @@ const NAMES_THE_PERSON = /(?<![a-z])you(?:rs?)?(?![a-z])/i;
  * own name reads as the judge's does ("until Joel's approval"),
  * since nothing here knows it from a reviewer's. Each fails quiet:
  * it lists no new ask, and takes back none that stands.
+ *
+ * Known wrong the other way: a yes named after the word is read as
+ * the person's ("the OK from the gate", "approval from the
+ * council"), lists an ask and rings for nothing. Such a row is told
+ * by its line, which opens "nothing" or "none" and holds the word
+ * with "from", "by" or "of" and somebody who is not "you" after it.
  */
 const WANTS_A_YES =
 	/(?<![a-z]|'s\s)(?:approv\w*|sign(?:s|ed)?[- ]off|go[- ]ahead|green[- ]?li(?:ght\w*|t)|authori[sz]\w*|a yes|(?:an|the) ok(?:ay)?|please)(?![a-z])/i;

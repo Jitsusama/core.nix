@@ -68,7 +68,17 @@ function activate(active: string[]) {
 		declared = [...new Set([...declared, ...names])];
 		await fire("tool_result", called("tool_search"));
 	};
-	return { fire, search, declared: () => declared, told };
+	// The same, with the words it searched for and what it says it loaded.
+	const searchFor = (query: string, names: string[]) => {
+		declared = [...new Set([...declared, ...names])];
+		return fire("tool_result", {
+			...called("tool_search"),
+			input: { query },
+			content: [{ type: "text", text: `Loaded ${names.length} tools.` }],
+			details: { loaded: names },
+		});
+	};
+	return { fire, search, searchFor, declared: () => declared, told };
 }
 
 /**
@@ -396,6 +406,152 @@ describe("putting down what a session stopped using", () => {
 			"browser_go",
 			"browser_see",
 		]);
+	});
+});
+
+// 16 December: of 326 tools a search that named a tool loaded on one
+// cloud room, 220 were not the one named, and 199 of those were never
+// called: 5,819 characters on every turn.
+describe("loading the tool a search names, alone", () => {
+	it("declares the named tool and not what came with it, and says so", async () => {
+		const { fire, searchFor, declared } = activate(["bash"]);
+		await fire("session_start", {});
+
+		const result = await searchFor("render_mermaid draw a diagram", [
+			"render_mermaid",
+			"browser_see",
+		]);
+
+		expect(declared()).toEqual(["bash", "tool_search", "render_mermaid"]);
+		expect(result).toEqual({
+			content: [
+				{
+					type: "text",
+					text: expect.stringMatching(
+						/^Loaded 1 tool, the one the search named\..*\n- render_mermaid: .*\nMatched too and not loaded: browser_see\./,
+					),
+				},
+			],
+			details: { loaded: ["render_mermaid"] },
+		});
+	});
+
+	it("leaves a search that names no tool, and one that loaded only what it named", async () => {
+		const { fire, searchFor, declared } = activate(["bash"]);
+		await fire("session_start", {});
+
+		const found = await searchFor("read a page", ["browser_see"]);
+		const named = await searchFor("render_mermaid", ["render_mermaid"]);
+
+		expect(found).toBeUndefined();
+		expect(named).toBeUndefined();
+		expect(declared()).toEqual([
+			"bash",
+			"tool_search",
+			"browser_see",
+			"render_mermaid",
+		]);
+	});
+
+	it("declares a tool the search named and its limit left out", async () => {
+		const { fire, searchFor, declared } = activate(["bash"]);
+		await fire("session_start", {});
+
+		const result = await searchFor("browser_see render_mermaid", [
+			"browser_see",
+		]);
+
+		expect(declared()).toEqual([
+			"bash",
+			"tool_search",
+			"browser_see",
+			"render_mermaid",
+		]);
+		expect(result).toMatchObject({
+			details: { loaded: ["browser_see", "render_mermaid"] },
+		});
+	});
+
+	it("declares a tool one search named though another of the turn, read first, left it", async () => {
+		const { fire, search, searchFor, declared } = activate(["bash"]);
+		await fire("session_start", {});
+		await fire("turn_start", {});
+		const both = ["render_mermaid", "browser_see"];
+
+		await search(both);
+		await searchFor("render_mermaid draw a diagram", both);
+		await searchFor("browser_see read a page", ["browser_go"]);
+
+		expect(declared()).toEqual([
+			"bash",
+			"tool_search",
+			"render_mermaid",
+			"browser_see",
+		]);
+	});
+
+	// A skill read in the same turn uses browser_see, which a search for
+	// another tool loaded beside the one it named.
+	it("keeps a tool a skill read in the same turn uses", async () => {
+		const { fire, search, searchFor, declared } = activate(["bash", "read"]);
+		await fire("session_start", {});
+		await fire("turn_start", {});
+		const both = ["render_mermaid", "browser_see"];
+
+		await search(both);
+		await fire("tool_result", {
+			toolName: "read",
+			input: { path: "/skills/browser-guide/SKILL.md" },
+			content: [{ type: "text", text: "Use browser_see to read a page." }],
+			isError: false,
+		});
+		await searchFor("render_mermaid draw a diagram", both);
+
+		expect(declared()).toContain("browser_see");
+	});
+
+	// Two searches of one turn run at once, and their results are read in
+	// either order: the one that named browser_see found it loaded by the
+	// other and said so, before the other's result was read.
+	it("keeps a tool another search of the same turn named, and no longer than the turn", async () => {
+		const { fire, search, searchFor, declared } = activate(["bash"]);
+		await fire("session_start", {});
+		await fire("turn_start", {});
+		const both = ["render_mermaid", "browser_see"];
+
+		await search(both);
+		await searchFor("browser_see read a page", ["browser_go"]);
+		await searchFor("render_mermaid draw a diagram", both);
+		expect(declared()).toEqual([
+			"bash",
+			"tool_search",
+			"render_mermaid",
+			"browser_see",
+		]);
+
+		await fire("turn_start", {});
+		await searchFor("render_mermaid draw a diagram", both);
+		expect(declared(), "a turn later it is what came with it").toEqual([
+			"bash",
+			"tool_search",
+			"render_mermaid",
+		]);
+	});
+
+	// What a search left was never declared, so its own search later is
+	// its loading, and it is kept until a compaction passes without a call.
+	it("counts what it left as never loaded", async () => {
+		const { fire, searchFor, declared } = activate(["bash"]);
+		await fire("session_start", {});
+
+		await searchFor("render_mermaid", ["render_mermaid", "browser_see"]);
+		await fire("session_compact", {});
+		await searchFor("browser_see", ["browser_see"]);
+		await fire("session_compact", {});
+
+		expect(declared(), "loaded since the last compaction").toContain(
+			"browser_see",
+		);
 	});
 });
 

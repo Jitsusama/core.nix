@@ -134,6 +134,21 @@ export function machineRecordUnread(error: unknown): string {
 	return `this machine's record of its name, ${record}, ${said}`;
 }
 
+/** A program's name as a machine steer's `by` may give it. */
+const PROGRAM_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+
+/**
+ * The program a steer names in `by` as the one that wrote it, where the
+ * name is one a program's may be; nothing where it names none.
+ */
+export function programNamed(parsed: object): string | undefined {
+	return "by" in parsed &&
+		typeof parsed.by === "string" &&
+		PROGRAM_NAME.test(parsed.by)
+		? parsed.by
+		: undefined;
+}
+
 /**
  * Whether a steer's writer is the person: one who names nobody, Joel, or
  * the node writing on the person's word.

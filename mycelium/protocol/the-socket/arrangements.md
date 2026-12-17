@@ -6,7 +6,8 @@ are answered in their name, `post`, each goes, or `show`, each review
 is done whole and held for one press of theirs. The node keeps one
 for each author and repository, and posts nothing itself: an
 arrangement is the person's say, kept for whatever answers a request
-to read. No arrangement covers every repository.
+to read. No arrangement covers every repository but one root's list
+declared ([What Root's List Declares](#what-roots-list-declares)).
 
 A surface of theirs asks the node to keep one with
 `{"Arrange": {"host", "author", "repository", "paths", "mode",
@@ -217,3 +218,82 @@ links reaches no other: an end the other machine dialled tells none
 yet, and takes none from a machine beside its own. A worker machine's
 node keeps none of its own asking: nothing an agent runs is a surface
 the node proves.
+
+#### What Root's List Declares
+
+A node keeps one more kind of arrangement, made by no ask: what
+root's list for its realm declares. The list is the file
+`/etc/mycelium/arranged-<realm>.json`, which the machine's own
+configuration lays and no session writes: a list of
+`{"host", "author", "repository", "paths", "mode"}`, each field
+required, read as an ask to arrange reads it, and no other read, as
+`[{"host": "harbour.example", "author": "wren", "repository":
+"wren/oars", "paths": [], "mode": "post"}]`. It holds 65536 bytes
+and 256 entries at the most.
+
+An entry's `repository` may be `*`, with `paths` empty: every
+repository of its `host` for its `author`. The person's word may
+name an author for any repository, and no list can name each one
+there is, so the list alone says it. Such an arrangement is kept by
+the key any is, its repository the one letter. The arrangement for
+the one repository stands over it, standing or ended: a reader
+takes that one where the node keeps one and the `*` one only where
+it keeps none, so a press of theirs still ends one repository. An
+entry that says `*` and names paths is no arrangement. A node or a
+reader from before this reads `*` as one repository of that name,
+which covers nothing.
+
+The node reads it once, as it starts, unless another machine made
+this one: a made machine reads no list of its own, since every
+session there may be root, and its log says so where one lies
+there. It is taken only where no
+account but root can change what its way names, each folder on the
+way and each link passed through root's and written by no other;
+within the Nix store nothing is asked. No file declares nothing. One
+that isn't root's so, one past its bounds and one that is no list
+declare nothing too, and the log says why. An entry that reads as no
+arrangement, or shares the key of one before it, is left out by
+itself, and the log names it by its place in the list.
+
+Each entry is kept as an arrangement of the person that stands, made
+at this node: `by` is `declared`, `surface` is `root`, whose file it
+is, since no surface was proved for it, and `at` is the start that
+first read it.
+A press and a declared one for the same author and repository are
+one arrangement, and the press's stands: the list writes over nothing
+a press made, standing or ended, here or at another machine, so the
+person ends one author's by a press whatever the list says. One the
+list still declares as it is held is left as it is, its `at` with
+it; one it declares otherwise takes the place of the one held, later
+than it. One a list declared here that a later list no longer names
+is ended, at the start that read the later list, and no arrangement
+made any other way is ended by a list.
+
+It is told as any made here is: to each machine an end the node
+keeps reaches, an ending as any. So a name added to the list on the
+machine the person's worker machines are made from reaches each of
+them when that node next starts, and a name taken out leaves each of
+them the same way, with nothing restarted there.
+
+Nothing else makes one, and the two refusals that hold that open
+with the node's own machine. An ask to arrange whose `by` is
+`declared` is refused, before its surface is proved, ``<machine>
+keeps no arrangement: `by` says `declared`, which only root's list on
+a machine makes; say what the person did, as `press` ``. One a link
+brought that says `declared` is kept only from the machine this
+node's record says made it, where that record was laid as the
+machine was made and not kept on an end's first word, and refused
+from any other, a node no machine made keeping none: `<machine>
+keeps no arrangement: <from> says root's list declared it, and one
+so declared is kept only from the machine that made <machine>;
+declare it in root's list there`. A node from before this keeps one
+a link brought that says `declared` from whom it keeps any, reads no
+list, and refuses no ask for its `by`.
+
+Only the list arranges every repository. An ask to arrange whose
+`repository` is `*` is refused ``<machine> keeps no arrangement:
+`repository` says `*`, every repository, which only root's list on a
+machine arranges; name the one repository``, and one a link brought
+for `*` that doesn't say `declared` is refused `<machine> keeps no
+arrangement: <from> tells one for every repository that no list of
+root's declared; arrange it there for one repository`.

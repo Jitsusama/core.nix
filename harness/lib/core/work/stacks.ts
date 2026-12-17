@@ -25,6 +25,7 @@
  */
 
 import type { Exec } from "../exec/index.ts";
+import { type Ahead, aheadOf } from "./ahead.ts";
 import type { SettledFile, StaleCitation } from "./appends.ts";
 import { keptLine, type Landed } from "./landed.ts";
 import {
@@ -90,6 +91,8 @@ export type RestackOutcome =
 			results: readonly ReplayResult[];
 			at: string;
 			conflicted: readonly string[];
+			/** Commits of that branch still to replay that change one of those paths too. */
+			ahead?: Ahead;
 	  }
 	| { kind: "faulted"; fault: StackFault }
 	| { kind: "refused"; reason: string };
@@ -668,11 +671,13 @@ export function createGitStacks(deps: {
 							outcome: "skipped",
 						});
 					}
+					const ahead = await aheadOf(exec, treePath, conflicted);
 					return {
 						kind: "halted",
 						results,
 						at: step.branch,
 						conflicted,
+						...(ahead === undefined ? {} : { ahead }),
 					};
 				}
 

@@ -10,13 +10,8 @@
  * checkout.
  */
 
-import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runCommandsWith } from "../../../../extensions/review-integration/commands.ts";
 import {
 	type AuthoringCapabilities,
 	type Change,
@@ -25,47 +20,38 @@ import {
 	registerReviewProvider,
 } from "../../../../lib/core/review/index.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
+import { ownChangesBeside } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
-	keepProposed,
-	ownChangesBeside,
-} from "../../../../lib/mesh/looks/own-changes.ts";
-import { signedInAs, stubProvider } from "../../../support/stub-provider.ts";
+	MERGES_ONLY,
+	signedInAs,
+	stubProvider,
+	unused,
+} from "../../../support/stub-provider.ts";
 import {
-	activate,
-	HEADLESS,
-	toolNamed,
-} from "../../support/review-extension.ts";
+	BRANCH,
+	git,
+	type Offered,
+	offered,
+	PLAIN_FORGE,
+	proposedHere,
+	remoteBesideCheckout,
+	stands,
+	tidyChange,
+} from "../../support/forge-beside-checkout.ts";
 
 // Each case runs some twenty real git commands, more than the default
 // five seconds allow on a busy machine.
 vi.setConfig({ testTimeout: 20_000 });
 
-const BRANCH = "lane/tidy-the-shelf";
-const URL = "https://forge.example/acme/tern/pull/7";
-const KEY = "plain-forge:acme/tern";
-
 /** Where the forge here keeps a change's head, whatever its branch does. */
 const KEPT = "refs/pull/7/head";
 
 const CAN_CLOSE: AuthoringCapabilities = {
-	propose: false,
-	proposeStack: false,
-	reviewersAt: "never",
-	retarget: "never",
-	setDraft: false,
+	...MERGES_ONLY,
 	close: true,
 	reopen: true,
 	merge: false,
-	labels: false,
-	assignees: false,
-	identifies: "login",
-	rerunChecks: false,
-	refusesWhileEnqueued: false,
 	endsMergedBranch: true,
-};
-
-const unused = (method: string) => async (): Promise<never> => {
-	throw new Error(`this test never asks a provider to ${method}`);
 };
 
 let root: string;
@@ -73,37 +59,8 @@ let origin: string;
 let checkout: string;
 let head: string;
 
-const git = (...args: string[]): string =>
-	execFileSync("git", args, { encoding: "utf8" }).trim();
-
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "close-ends-"));
-	// Named as a host names a repository, which is how the checkout's
-	// origin is told to be the change's own.
-	mkdirSync(join(root, "acme"));
-	origin = join(root, "acme", "tern");
-	checkout = join(root, "checkout");
-	execFileSync("git", ["init", "-q", "--bare", origin]);
-	const stamp = "committer Test <test@example.com> 1700000000 +0000";
-	execFileSync("git", ["--git-dir", origin, "fast-import", "--quiet"], {
-		input: [
-			"commit refs/heads/main",
-			stamp,
-			"data 5",
-			"main",
-			"",
-			`commit refs/heads/${BRANCH}`,
-			stamp,
-			"data 5",
-			"tidy",
-			"from refs/heads/main",
-			"",
-		].join("\n"),
-	});
-	git("--git-dir", origin, "symbolic-ref", "HEAD", "refs/heads/main");
-	git("clone", "-q", origin, checkout);
-	git("-C", checkout, "branch", "-q", BRANCH, `origin/${BRANCH}`);
-	head = git("-C", checkout, "rev-parse", BRANCH);
+	({ root, origin, checkout, head } = remoteBesideCheckout("close-ends-"));
 	git("--git-dir", origin, "update-ref", KEPT, head);
 });
 
@@ -114,17 +71,6 @@ afterEach(() => {
 	rmSync(ownChangesBeside(stateDir("looks")), { recursive: true, force: true });
 });
 
-/** Whether `ref` stands in the repository at `at`. */
-function stands(at: string, ref: string): boolean {
-	try {
-		git("-C", at, "rev-parse", "--verify", "--quiet", ref);
-		return true;
-	} catch {
-		// Git exits non-zero for a ref that is not there.
-		return false;
-	}
-}
-
 /** What a forge here does beyond closing and opening one change. */
 interface Forge {
 	/** It says a change's branch is not the tool's to end. */
@@ -133,6 +79,8 @@ interface Forge {
 	readonly keepsNone?: true;
 	/** It fails when asked which ref it keeps. */
 	readonly keptThrows?: true;
+	/** It keeps a change's head itself, under no ref the remote shows. */
+	readonly keepsHead?: true;
 	/** It refuses to open a change again, whatever its branch. */
 	readonly opensNone?: true;
 	/** Where the change stands at first; open, unless said. */
@@ -148,42 +96,19 @@ interface Forge {
 function forge(more: Forge = {}) {
 	let state: Change["state"] = more.state ?? "open";
 	const seen = { opened: 0 };
-	const proposal = (): Change => ({
-		ref: {
-			provider: "plain-forge",
-			repo: { key: KEY },
-			id: "7",
-			label: "acme/tern#7",
-		},
-		title: "Tidy the Shelf",
-		body: "It was untidy.\n",
-		state,
-		draft: false,
-		author: { id: "somebody" },
-		base: "main",
-		head: BRANCH,
-		headCommit: head,
-		url: URL,
-	});
 	const provider = stubProvider({
-		id: "plain-forge",
-		priority: 50,
-		claimRepo: () => ({ key: KEY }),
-		claimReference: (input) => ({
-			provider: "plain-forge",
-			repo: { key: KEY },
-			id: input,
-			label: `acme/tern#${input}`,
-		}),
+		...PLAIN_FORGE,
 		capabilities: {
-			authoring: more.endsNone
-				? { ...CAN_CLOSE, endsMergedBranch: false }
-				: CAN_CLOSE,
+			authoring: {
+				...CAN_CLOSE,
+				...(more.endsNone ? { endsMergedBranch: false } : {}),
+				...(more.keepsHead ? { keepsClosedHead: true } : {}),
+			},
 		},
 		facets: {
 			conversation: signedInAs("somebody"),
 			changes: {
-				fetch: async () => proposal(),
+				fetch: async () => tidyChange(head, state),
 				diff: unused("diff a change"),
 				list: async () => [],
 			},
@@ -204,7 +129,9 @@ function forge(more: Forge = {}) {
 					}
 					state = "open";
 				},
-				...(more.keepsNone ? {} : { keptHead: () => keptBy(more) }),
+				...(more.keepsNone || more.keepsHead
+					? {}
+					: { keptHead: () => keptBy(more) }),
 			},
 		},
 	});
@@ -217,47 +144,9 @@ function keptBy(more: Forge): string {
 	return KEPT;
 }
 
-/** Real commands, in place of the stub's empty answers. */
-const REAL = {
-	exec: async (command: string, args: string[] = []) => {
-		try {
-			const { stdout, stderr } = await promisify(execFile)(command, args);
-			return { code: 0, stdout, stderr, killed: false };
-		} catch (error) {
-			const e = error as { code?: number; stdout?: string; stderr?: string };
-			return {
-				code: typeof e.code === "number" ? e.code : 1,
-				stdout: e.stdout ?? "",
-				stderr: e.stderr ?? "",
-				killed: false,
-			};
-		}
-	},
-};
-
 /** Close or reopen the change through the tool, from the checkout. */
-async function did(
-	action: "close" | "reopen",
-): Promise<{ said: string; details: unknown }> {
-	const stub = activate();
-	runCommandsWith(REAL as never);
-	try {
-		const answer = (await toolNamed(stub, "review_offer").execute(
-			"1",
-			{ action, change: "7", repo: checkout },
-			undefined,
-			undefined,
-			HEADLESS,
-		)) as { content: { text: string }[]; details: unknown };
-		return { said: answer.content[0]?.text ?? "", details: answer.details };
-	} finally {
-		runCommandsWith(undefined);
-	}
-}
-
-/** Keep the change as one a tool on this machine proposed. */
-function proposedHere(): void {
-	keepProposed(ownChangesBeside(stateDir("looks")), "0193-session", [URL]);
+function did(action: "close" | "reopen"): Promise<Offered> {
+	return offered({ action, repo: checkout });
 }
 
 describe("closing a change through the tool", () => {
@@ -312,6 +201,53 @@ describe("closing a change through the tool", () => {
 		expect(said).toContain("acme/tern#7 closed.");
 		expect(said).not.toContain("Its branch");
 		expect(details).not.toHaveProperty("branchEnded");
+		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(true);
+	});
+});
+
+describe("a change whose forge keeps its head itself, under no ref the remote shows", () => {
+	it("loses its branch on origin as it closes, with no ref of the forge's read", async () => {
+		proposedHere();
+		git("--git-dir", origin, "update-ref", "-d", KEPT);
+		registerReviewProvider(forge({ keepsHead: true }).provider);
+
+		const { said, details } = await did("close");
+
+		expect(said).toContain("acme/tern#7 closed.");
+		expect(said).toContain(
+			`Its branch ${BRANCH} (${head.slice(0, 12)}) went from origin, whose host keeps the head it closed at; a reopen through this tool puts it back. This checkout's own stays, since nothing merged it.`,
+		);
+		expect(details).toMatchObject({
+			branchEnded: { remote: true, local: false },
+		});
+		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(false);
+	});
+
+	it("has its branch put back from that head before it is opened again", async () => {
+		proposedHere();
+		git("--git-dir", origin, "update-ref", "-d", KEPT);
+		const { provider, seen } = forge({ keepsHead: true });
+		registerReviewProvider(provider);
+		await did("close");
+
+		const { said } = await did("reopen");
+
+		expect(said).toContain("acme/tern#7 reopened.");
+		expect(said).toContain(
+			`Its branch ${BRANCH} was put back on origin at ${head.slice(0, 12)}, from the head its host keeps.`,
+		);
+		expect(seen.opened, "asked once, and not refused").toBe(1);
+		expect(git("-C", origin, "rev-parse", `refs/heads/${BRANCH}`)).toBe(head);
+	});
+
+	it("keeps its branch where the forge says neither a ref nor that it keeps the head", async () => {
+		proposedHere();
+		git("--git-dir", origin, "update-ref", "-d", KEPT);
+		registerReviewProvider(forge({ keepsNone: true }).provider);
+
+		const { said } = await did("close");
+
+		expect(said).toContain(`Its branch ${BRANCH} stays, since `);
 		expect(stands(origin, `refs/heads/${BRANCH}`), "remote").toBe(true);
 	});
 });

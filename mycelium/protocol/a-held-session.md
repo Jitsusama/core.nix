@@ -467,10 +467,33 @@ which a login that lingers keeps until a reboot, or else the temporary
 folder where there is none, or a Mac's cache folder, on disk all week.
 The node sends none of it over a link but the `code` or `signal` of a
 lane that ended with no end asked, which it puts in the finding to the
-cells that started and own it, a message as any other; only what runs
+cells that started and own it, a message as any other, and the one
+word of how a hold ended in its answer of how the session there
+stands (`Stands`, The Socket); only what runs
 as this login reads the file. An attach asked through a machine's
 link key is told only that nothing is held, and that the session
 ended, never how.
+
+A holder is told to end by a mark and a signal and knows nothing of
+who asked, so a node that passes an end on keeps who asked it first,
+beside the hold's record, as `<id>.asker` (mode 0600): `{"since",
+"by"}`, `since` when the hold began, as its record says it, and `by`
+one word: the address of the cell that asked, in capitals, as the
+node the end was first asked of proved it; `person`, the person's own
+login; or `itself`, where the ask came from inside the hold, which
+the kernel proves and no address does. It is written whole, by a
+name of its own first, before the hold is told anything, so whatever
+reads how the hold ended finds it there. It is read only beside an
+`<id>.ended` that says the same `since` and that it was asked, so
+what was kept of one hold is never read as the word of who asked the
+end of a later one taken as that id; and it goes as that file does,
+as a hold is taken again as its id and past a week. One that can't
+be kept costs the end nothing but that word. An end the node asks of
+itself keeps none: of a parked hold nothing wakes, and of what a hold
+sprouted once that hold's end was asked. What is kept of an end that
+then failed stands, and is read if that hold is ended as asked later
+with nobody kept. Where sessions run as the node's own account the
+file is as much a session's to write as the outcome is.
 
 `mycelium holds <id> end` asks the node `{"End": {"held"}}` to end a
 held session for good, on whichever machine holds it: here, or over the
@@ -654,6 +677,31 @@ there `mycelium holds <id> end` asks the worker socket
 `{"EndStarted": {"held"}}` (The Worker Socket), which ends only the
 lane that session's cell sprouted on a worker machine beside its own,
 from the hold it sprouted it from.
+
+A hold lasts no longer than its program, and a lane may: the node
+that holds it begins its session again in another hold where a
+regrow asks it or after a boot, and the starter's machine keeps the
+id of the first. So a node asked to end for its starter a hold its
+book took as relayed from the asking machine, which nothing is held
+as now, follows it one step to the hold its session stands in now
+and ends that one. It follows by what it alone keeps: the file that
+says which session the hold asked held last (`OLD.back`, The
+Socket); the one line, its account's alone to write, that names
+that session in a hold lying there; and its book's line of that
+hold, which is its own bringing back of the session (a start
+relayed from nowhere and no carry's arrival, saying
+`left_with_no_starter` of that session) or names the asking cell
+its starter. A line that names a cell the hold's starter lets no
+other cell end it. Where its session is kept in no hold lying there
+or in two, and where the hold it stands in is a hand's, a carry's
+arrival's or another cell's, the node ends nothing, and its refusal
+says which and names the session to ask, which ends itself; where
+it kept no session of the hold asked it follows nowhere, and
+refuses as of any hold nothing is held as. What ends is that hold and what it sprouted, never
+what the hold asked sprouted beside it; the answer is of the hold
+asked, which the asking node holds it to; and the log names both
+holds. An orphan's end is followed the same way, barred by what the
+node sees of the hold the session stands in now.
 
 Once the cell the book names as a hold's starter has ended, no
 session on any machine standing at any address it goes by, nor as a
@@ -1396,7 +1444,11 @@ it.
 A line is taken away, which the log says, at the look that finds its
 hold ended as asked or its session carried from here since that hold
 began, and, once its own hold is gone, as its session is seen
-standing in a newer hold. A session's id is its own word, so
+standing in a newer hold. An end this node's own regrow asked of a
+hold (The Socket, `"Regrow"`) is read as one nobody asked, for as
+long as the node that asked it runs: the regrow meant to begin that
+session, so where its begin was refused the line is kept as below.
+A session's id is its own word, so
 while two holds that lie here say one id both lines are kept. A carry
 ordered before a hold began is one its session came back from, and
 takes no line of it. Any other end keeps the
@@ -1415,7 +1467,12 @@ tells or counts it. It is there for a regrow alone (The Socket,
 the newest laid aside of that session back, by the end each says,
 kept as a line of the boot it is asked in, so that no look after a
 boot begins it, and the log says `the line laid aside of the hold
-ID of SESSION is taken back, for a regrow`. It is believed as a
+ID of SESSION is taken back, for a regrow`, and after it `; what
+was laid aside stays: WHY` where that file couldn't then be taken
+away: the line stands all the same, and the next look takes the
+file, a line naming its session again. A machine whose boot's id
+can't be read takes none back, since a line is kept as a boot's,
+and a regrow there is refused before it reads any. It is believed as a
 line is, only where the file and its folder are the node's
 account's own and neither a group nor any other may write them;
 else the log says once `the line laid aside of the hold ID isn't

@@ -28,6 +28,7 @@ import {
 	queuedIn,
 } from "../../../lib/internal/session/queued-notes.ts";
 import { keepLanding, kept } from "../../../lib/mesh/landing-history.ts";
+import { keepCarried } from "../../../lib/mesh/looks/carried.ts";
 import {
 	keepProposed,
 	ownChangesBeside,
@@ -341,5 +342,43 @@ describe("a change a keeper's loop merged for its writer", () => {
 			}),
 		]);
 		expect(told, "its reply says what the line would have").toHaveLength(1);
+	});
+});
+
+// A done file names a carried change, and a fenced command can write
+// one: its title stands on their list only where their own account
+// wrote the change in a repository of its own, and its session is
+// told its name alone, always.
+describe("a change a carry brought here that merged after it came", () => {
+	/** The change as `stands` says, carried in a minute before it merged. */
+	function carriedIn(stands: Partial<Stands>): void {
+		merged(stands);
+		const [change] = ownChanges(dir, QUEST);
+		keepCarried(change?.file ?? "", MERGED_AT - MINUTE);
+	}
+
+	it("is said by its title where it is their own account's own, its session told its name alone", async () => {
+		carriedIn({ author: "acme", own: true });
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings.map((one) => one.what)).toEqual([
+			"Count the Widgets Twice",
+		]);
+		expect(told).toHaveLength(1);
+		expect(told[0]).toContain("widgets#7, widgets#7 merged, which");
+		expect(told[0]).not.toContain("Count the Widgets Twice");
+	});
+
+	it("is said by its name alone, to their list and its session, where another account wrote it", async () => {
+		carriedIn({ author: "others" });
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings.map((one) => one.what)).toEqual(["widgets#7 merged"]);
+		expect(told).toHaveLength(1);
+		expect(told[0]).toContain("widgets#7, widgets#7 merged, which");
 	});
 });

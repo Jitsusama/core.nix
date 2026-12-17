@@ -9,6 +9,7 @@ use super::{Followed, Machine, Session, goes, machine, now, pack, pressed, read,
 use crate::balance::{over, said, stretch_said};
 use crate::facts::Readiness;
 
+mod short_of_none;
 mod whose_word;
 
 /// A machine that costs nothing and places runs, saying `age`
@@ -200,13 +201,13 @@ fn one_more_is_held_to_what_the_placers_lists_are_short_of() {
         [
             one_more(1, None),
             one_more(3, Some(3)),
-            one_more(0, Some(0)),
+            (json!("as_is"), Value::Null, Some(json!(0))),
             one_more(2, Some(5)),
             one_more(3, Some(3)),
         ],
         "four hundred and seventy-seven cores short on no list say one and no number; \
          a list three short says three, where the cores alone are ten machines, and \
-         one short of none says none; a list short of more than the cores are raises \
+         one short of none asks for no machine; a list short of more than the cores are raises \
          nothing; and two lists are summed"
     );
 }

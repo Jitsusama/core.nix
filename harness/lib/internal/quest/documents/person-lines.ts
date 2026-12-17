@@ -17,7 +17,11 @@
  * Journey's folder has the backup keep it. Each entry is the line's
  * sha256, when and to which session it was typed, how, by what it came
  * (a need, or the session's own judgement) and the words, fenced; a
- * line a need carried in says who the mesh says sent it as well. A
+ * line a need carried in says who the mesh says sent it as well, and
+ * a line a machine's node was asked of says what it answered: its mark
+ * of the line as typed at a terminal, that it doesn't vouch, or that
+ * the line was typed on another machine and no node was asked
+ * (lib/mesh/typed-mark.ts). A
  * state is an entry of its own naming the line by its sum, the newest
  * one read: `live` says the machine a behaviour was read on, when, and
  * the check that read it, which any cell can run again there; `dropped`
@@ -33,6 +37,7 @@ import {
 	JOURNEY_FOLDER_NAME,
 	PERSON_LINES_FILE_NAME,
 } from "../../../core/internal/quest/record.ts";
+import { type Vouch, vouchFrom, vouchSaid } from "../../../mesh/typed-mark.ts";
 import { atomicWriteFile, withQuestLock } from "../io.ts";
 import { journeyMachine } from "./journey.ts";
 
@@ -67,6 +72,11 @@ export interface KeptLine {
 	 * any session can send those words; who sent them is the mesh's word.
 	 */
 	readonly sentBy?: string;
+	/**
+	 * What a machine's node said when asked whether it holds the line's
+	 * mark as typed at a terminal; left out where none was asked.
+	 */
+	readonly node?: Vouch;
 	/** When the quest came to hold it. */
 	readonly kept: string;
 	readonly words: string;
@@ -170,6 +180,7 @@ export function renderLine(line: KeptLine): string {
 		...(line.sentBy !== undefined && SENDER.test(line.sentBy)
 			? [`- sent-by: ${line.sentBy}`]
 			: []),
+		...(line.node !== undefined ? [`- node: ${vouchSaid(line.node)}`] : []),
 		`- kept: ${line.kept}`,
 		"",
 		`${fence}text`,
@@ -229,6 +240,7 @@ function lineFrom(
 		return undefined;
 	}
 	const sentBy = fields.get("sent-by");
+	const node = vouchFrom(fields.get("node") ?? "");
 	return {
 		sha,
 		at,
@@ -237,6 +249,7 @@ function lineFrom(
 		machine,
 		came,
 		...(sentBy !== undefined && SENDER.test(sentBy) && { sentBy }),
+		...(node !== undefined && { node }),
 		kept: fields.get("kept") ?? at,
 		words,
 	};
@@ -395,6 +408,40 @@ export function linesSaid(count: LinesCount): string | undefined {
 	return `Lines of the person's: ${count.held} held whole, ${count.nothing} with nothing live against them, ${count.live} live${unread}${dropped}.`;
 }
 
+/** How many lines a machine's node marked, doesn't vouch for, or was not asked of. */
+export interface MarksCount {
+	/** The node holds the line's own mark as typed at a terminal. */
+	readonly marked: number;
+	/** The node was asked and doesn't vouch. */
+	readonly unvouched: number;
+	/** Typed on another machine, or kept with no node asked. */
+	readonly unasked: number;
+}
+
+/** How many lines `held` is, by what a node said of each. */
+export function countMarks(held: HeldLines): MarksCount {
+	const of = (kind: Vouch["kind"]) =>
+		held.lines.filter((line) => line.node?.kind === kind).length;
+	const marked = of("marked");
+	const unvouched = of("unvouched");
+	return { marked, unvouched, unasked: held.lines.length - marked - unvouched };
+}
+
+/** What a listing says of the lines it holds, by what a node said of each. */
+export function marksSaid(count: MarksCount): string {
+	return `Of a machine's node: ${count.marked} marked as typed at a terminal, ${count.unvouched} it was asked of and doesn't vouch for, ${count.unasked} not asked.`;
+}
+
+/** What a machine's node said of a line, in a few words. */
+export function nodeSaidOf(line: KeptLine): string {
+	const { node } = line;
+	if (node === undefined) return "no node asked";
+	if (node.kind !== "marked") return vouchSaid(node);
+	const { at, machine, joined, fenced } = node.mark;
+	const counted = joined === null ? "not counted" : joined ? "yes" : "no";
+	return `its node marked it typed at ${new Date(at).toISOString().slice(11, 19)}Z on ${machine} (a terminal joined: ${counted}; fenced: ${fenced ? "yes" : "no"})`;
+}
+
 /** What stands against a line, in a few words. */
 export function stateSaid(state: LineState | undefined): string {
 	if (state === undefined) return "nothing live";
@@ -426,8 +473,8 @@ export function cameSaidOf(line: KeptLine): string {
 		return `${to} on ${line.machine}, carried here by ${need}${sender}`;
 	}
 	const judged = {
-		within: "judged this quest's own",
-		stayed: "asked beyond this quest and went nowhere",
+		within: "judged this hypha's own",
+		stayed: "asked beyond this hypha and went nowhere",
 		unjudged: "judged by nothing",
 	}[line.came];
 	return `${to} on ${line.machine}, ${judged}`;
@@ -504,7 +551,7 @@ export function setLineState(
 		);
 		const [line, another] = named;
 		if (line === undefined) {
-			return { refused: `This quest holds no line whose sum starts ${start}.` };
+			return { refused: `This hypha holds no line whose sum starts ${start}.` };
 		}
 		if (another !== undefined) {
 			return {

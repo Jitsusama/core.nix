@@ -22,10 +22,15 @@
 //! and so is one whose end this node relayed, once it keeps that no
 //! more.
 //!
-//! The read takes nothing and writes nothing, in the book or the log.
+//! The read takes nothing and writes nothing in the book, and in the
+//! log only why a look stopped, where one did. It holds the book
+//! once, however many lanes it tells, and looks for each lane's end
+//! apart from the node's thread, so a cell with many starts holds no
+//! other ask back while it is told them.
 
-use std::collections::BTreeMap;
 use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -34,6 +39,7 @@ use tokio::net::unix::OwnedWriteHalf;
 use super::super::super::{Shared, write};
 use super::super::{Reply, Said, own};
 use crate::forage;
+use crate::node::ended::lost::Telling;
 use crate::record::{Session, State};
 use crate::store::Store;
 
@@ -76,18 +82,108 @@ pub(super) fn listed_on<'a>(
     }
 }
 
+/// Why which cell asks from `hold` on `machine` can't be told, where
+/// `sessions` list no one session there ([`listed_on`]) but `several`,
+/// or none: one line for every ask of that hold, which names no act.
+/// Where no session at all says the hold, its own may not have said
+/// its presence yet, so the line ends on asking again. Where one
+/// says it that ended, or that goes by no address, asking again
+/// changes nothing, and the line ends on no way.
+pub(super) fn untold(sessions: &[Session], machine: &str, hold: &str, several: bool) -> String {
+    let says = |one: &Session| one.machine == machine && one.held.as_deref() == Some(hold);
+    let (how_many, again) = if several {
+        ("more than one", "")
+    } else if sessions.iter().any(says) {
+        ("no", "")
+    } else {
+        ("no", "; ask again once its session is listed")
+    };
+    format!("{how_many} session is listed in {hold}, so which cell asks can't be told{again}")
+}
+
 /// Whether the lane held as `held` on `machine` ended, by what this
 /// node keeps of an end. Here, how it ended is kept among the held
 /// sessions, or neither its record nor its socket lies there; one
 /// that can't be looked for is taken to live, so its cell is told of
 /// it and an end asked of it says what stands. Beside, this node
 /// keeps that it relayed an end of it, answered or not.
-fn ended<S: Store>(shared: &Shared<S>, machine: &str, held: &str) -> bool {
-    if machine != shared.machine {
-        return shared.lost.end_relayed(machine, held);
+pub(super) fn ended(looks: &Looks, machine: &str, held: &str) -> bool {
+    #[cfg(test)]
+    looked_on(&looks.held);
+    if machine != looks.machine {
+        return looks.lost.end_relayed(machine, held);
     }
-    let how = crate::hold::outcome::path(&shared.held, held);
-    fs::symlink_metadata(how).is_ok() || matches!(crate::hold::lies(&shared.held, held), Ok(false))
+    let how = crate::hold::outcome::path(&looks.held, held);
+    fs::symlink_metadata(how).is_ok() || matches!(crate::hold::lies(&looks.held, held), Ok(false))
+}
+
+/// What a look for a lane's end reads of its node, taken from it so
+/// the look is made apart from the node's thread: the machine, the
+/// folder of its held sessions and what it keeps of the ends it
+/// relayed.
+pub(super) struct Looks {
+    pub(super) machine: String,
+    pub(super) held: PathBuf,
+    pub(super) lost: Arc<Telling>,
+}
+
+impl Looks {
+    /// Each lane of `booked`, by its machine and its hold, that hasn't
+    /// ended ([`ended`]) or whose end went to the link unanswered, with
+    /// when that was asked, as a cell is told them: with the address
+    /// of the one session of `sessions` listed in its hold, and none
+    /// where more than one session claims it, listed or not.
+    fn lanes(&self, booked: Vec<(String, String)>, sessions: &[Session]) -> Vec<Sprouted> {
+        let mut lanes = Vec::new();
+        // What is no id is no lane, and no path is made of it to look.
+        let ids = |(_, held): &(String, String)| super::is_an_id(held);
+        for (machine, held) in booked.into_iter().filter(ids) {
+            // Whether an end is kept is read before whether it went
+            // unanswered, so one answered between the two reads as
+            // ended.
+            let gone = ended(self, &machine, &held);
+            let end_asked = gone.then(|| self.lost.end_asked(&machine, &held));
+            let end_asked = end_asked.flatten();
+            if !gone || end_asked.is_some() {
+                let its = |claim: &(&str, &str)| *claim == (machine.as_str(), held.as_str());
+                let shared = crate::node::claims(sessions).filter(its).nth(1).is_some();
+                let listed = listed_on(sessions, &machine, &held).ok();
+                let address = listed.filter(|_| !shared).map(|one| one.address.clone());
+                lanes.push(Sprouted {
+                    machine,
+                    held,
+                    address,
+                    end_asked,
+                });
+            }
+        }
+        lanes
+    }
+}
+
+/// The thread that last looked for a lane's end, by the folder of
+/// held sessions its node keeps: a case reads which thread looks.
+#[cfg(test)]
+static LOOKED_ON: std::sync::Mutex<std::collections::BTreeMap<PathBuf, std::thread::ThreadId>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// Keeps that this thread looked for a lane's end in `held`.
+#[cfg(test)]
+fn looked_on(held: &std::path::Path) {
+    let mut looked = LOOKED_ON
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    looked.insert(held.to_owned(), std::thread::current().id());
+}
+
+/// The thread that last looked for a lane's end in `held`; none
+/// where none has.
+#[cfg(test)]
+pub(super) fn looked_from(held: &std::path::Path) -> Option<std::thread::ThreadId> {
+    let looked = LOOKED_ON
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    looked.get(held).copied()
 }
 
 /// Answers the read of the lanes a cell sprouted, asked by the
@@ -100,7 +196,7 @@ pub(in crate::node::worker) async fn tell_own<S: Store>(
     mut writing: OwnedWriteHalf,
 ) {
     // A client that hung up already hears nothing either way.
-    let _ = write(&mut writing, &lanes_of(shared, client, named)).await;
+    let _ = write(&mut writing, &lanes_of(shared, client, named).await).await;
 }
 
 /// Tells the cell of the hold the process `client` runs in, while
@@ -115,8 +211,12 @@ pub(in crate::node::worker) async fn tell_own<S: Store>(
 /// A lane more than one session claims is told with no address, and
 /// its end is the person's. A read that names anything, as `named`
 /// holds what it named, is refused whole, so a word a later build
-/// gives it is never read as none by this one.
-fn lanes_of<S: Store>(
+/// gives it is never read as none by this one. The book is held
+/// once ([`crate::node::starts::Starts::sprouted_by`]), and each
+/// lane's end is looked for apart from the node's thread
+/// ([`Looks::lanes`]); a look that stopped tells none, and the log
+/// says why.
+async fn lanes_of<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
     named: &serde_json::Map<String, Value>,
@@ -130,36 +230,28 @@ fn lanes_of<S: Store>(
     }
     let below = own::asker_hold(&shared.held, client, &shared.processes)?;
     let address = super::asking_in(shared, &below)?.address;
-    // Read once, as an end reads it: who started each hold, and then
-    // what each machine's holds were sprouted from, a machine at a
-    // time as its first lane is met.
-    let booked = shared.starts.starters();
+    // Read once, as an end reads it, under one hold of the book: the
+    // holds it names this cell the starter of, sprouted from the hold
+    // it runs in, each on the machine its newest start landed on.
+    let booked = shared.starts.sprouted_by(&address, &below);
     let sessions = shared.lock().state.sessions();
-    let alone = booked.clone().but_shared(crate::node::claims(&sessions));
-    let mut sprouted: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
-    let mut lanes = Vec::new();
-    for (machine, held) in booked.started_by(&address) {
-        let from = sprouted
-            .entry(machine)
-            .or_insert_with(|| shared.starts.sprouted(machine));
-        let its = super::is_an_id(held)
-            && from.get(held) == Some(&below)
-            && shared.starts.landed_on(held).as_deref() == Some(machine);
-        // Whether an end is kept is read before whether it went
-        // unanswered, so one answered between the two reads as ended.
-        let gone = its && ended(shared, machine, held);
-        let end_asked = gone.then(|| shared.lost.end_asked(machine, held));
-        let end_asked = end_asked.flatten();
-        if its && (!gone || end_asked.is_some()) {
-            let listed =
-                (alone.of(machine, held)).and_then(|_| listed_on(&sessions, machine, held).ok());
-            lanes.push(Sprouted {
-                machine: machine.to_owned(),
-                held: held.to_owned(),
-                address: listed.map(|one| one.address.clone()),
-                end_asked,
-            });
+    let looks = Looks {
+        machine: shared.machine.clone(),
+        held: shared.held.clone(),
+        lost: Arc::clone(&shared.lost),
+    };
+    // Whether each ended is looked for among files, a lane at a time,
+    // so apart from the node's thread, which every other ask waits on.
+    let looked = tokio::task::spawn_blocking(move || looks.lanes(booked, &sessions));
+    match looked.await {
+        Ok(lanes) => Ok(Said::SproutedOwn { lanes }),
+        Err(stopped) => {
+            said!("the look for the lanes sprouted from {below} stopped: {stopped}");
+            Err(format!(
+                "{}'s node stopped as it looked for the lanes this cell sprouted, as its log \
+                 says, so none is told; ask again",
+                shared.machine
+            ))
         }
     }
-    Ok(Said::SproutedOwn { lanes })
 }

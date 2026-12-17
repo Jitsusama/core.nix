@@ -187,7 +187,7 @@ function saidOf(carried: CarriedBy, own: string): Said {
 		return {
 			how: `by ${carried.by}`,
 			why,
-			whose: `The person didn't carry it: ${carried.by}, the orchestrator above its quest, ordered it, and the mycelium node checked that it may.`,
+			whose: `The person didn't carry it: ${carried.by}, the orchestrator above its hypha, ordered it, and the mycelium node checked that it may.`,
 		};
 	}
 	const [, unit, machine, words] = ASKED_BY.exec(why) ?? [];

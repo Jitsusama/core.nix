@@ -48,7 +48,7 @@ Provider {
             side: String(said[folder !== "" ? "gone" : "nowhere"] ?? "")
                 .replace("{cwd}", homely(one.gone.cwd ?? ""))
                 .replace("{folder}", homely(folder)),
-            afresh: folder !== "" ? () => Sessions.start(one.quest, folder, false, one.name)
+            afresh: folder !== "" ? () => Sessions.start(one.quest, folder, one.name)
                 : null
         };
     }
@@ -190,7 +190,7 @@ Provider {
         const last = one.resume ?? "";
         const folder = one.start ?? "";
         if (last === "") {
-            Sessions.start(one.quest, folder || Sessions.home, false, one.name);
+            Sessions.start(one.quest, folder || Sessions.home, one.name);
             return;
         }
         const name = one.name;

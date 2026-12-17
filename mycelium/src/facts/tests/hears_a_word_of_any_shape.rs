@@ -277,6 +277,7 @@ fn a_word_past_reading_under_each_key_costs_a_record_read_from_text_only_itself(
         "talked",
         "attended",
         "keeps_unattended",
+        "takes_hyph",
         "state",
         "held_for",
     ] {

@@ -158,6 +158,7 @@ fn asking<S: Store>(
     // Judged before any machine is named, so a hold that asks none is
     // told nothing of the machines here.
     sprout::said_looser(shared, &hold).map_err(|why| {
+        super::unlike::counted(shared, crate::unlike::Kind::RunFence, None);
         format!(
             "{why}, so {hold} asks no run on a room beside {}: only a hold its node says \
              it started looser than strict asks one",

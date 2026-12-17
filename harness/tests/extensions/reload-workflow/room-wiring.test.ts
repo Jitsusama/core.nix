@@ -561,7 +561,7 @@ describe("a room's seat, from its start to its quit", () => {
 			const said = await room.reload();
 
 			expect(said).toBe(
-				`Another harness is laid for this room than this session runs (${join(dir, "store", "now")}). Nothing is reloaded: the session starts again on it by itself, on this conversation, once this run has ended and nothing it holds would be lost. Carry on with your work. To read this folder's settings again now, on the code it runs, call reload with onto "installed".`,
+				`Another harness is laid for this machine than this session runs (${join(dir, "store", "now")}). Nothing is reloaded: the session starts again on it by itself, on this conversation, once this run has ended and nothing it holds would be lost. Carry on with your work. To read this folder's settings again now, on the code it runs, call reload with onto "installed".`,
 			);
 			expect(reloadSlot().request, "no reload waits").toBeUndefined();
 			await room.fire("agent_settled");
@@ -583,7 +583,7 @@ describe("a room's seat, from its start to its quit", () => {
 			const said = await room.reload();
 
 			expect(said).toBe(
-				`Another harness is laid for this room than this session runs (${join(dir, "store", "now")}). Nothing is reloaded, and it keeps the code it runs: this machine's launcher did not say, as this session began, that it keeps a conversation across a start. To read this folder's settings again all the same, call reload with onto "installed".`,
+				`Another harness is laid for this machine than this session runs (${join(dir, "store", "now")}). Nothing is reloaded, and it keeps the code it runs: this machine's launcher did not say, as this session began, that it keeps a conversation across a start. To read this folder's settings again all the same, call reload with onto "installed".`,
 			);
 			expect(reloadSlot().request, "no reload waits").toBeUndefined();
 		},

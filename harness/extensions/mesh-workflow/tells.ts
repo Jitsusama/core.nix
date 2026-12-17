@@ -128,7 +128,8 @@ export function tellOrderer(
  * where its ask stands, in the words `said`
  * (lib/internal/reload/begin-again.ts): a finding where the session
  * `refused`, since that is the asker's to mend, and else an fyi;
- * nothing, as `tellOrchestrator`.
+ * nothing, when this peer isn't made yet or the asker has stopped
+ * this peer, since a stop is absolute.
  */
 export function tellAgainAsker(
 	peer: Peer | undefined,

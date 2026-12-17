@@ -89,6 +89,7 @@ import { type QueueRecord, queueRecord, shapeOf } from "./queue-record.ts";
 import { type CopyFault, recordCopyAt } from "./record-copy.ts";
 import { type BuildSeen, isVmCommand, type Reading } from "./room.ts";
 import { turnedAwayIn } from "./turned-away.ts";
+import { withKindRead } from "./walk-kind.ts";
 
 export type { QueueRecord } from "./queue-record.ts";
 
@@ -208,7 +209,9 @@ export function readQueue(
 ): QueueRecord | undefined {
 	if (!isKept(dir, now)) return undefined;
 	const record = parsed<QueueRecord>(join(dir, "queue.json"));
-	return record?.v === 1 && Array.isArray(record.jobs) ? record : undefined;
+	return record?.v === 1 && Array.isArray(record.jobs)
+		? { ...record, jobs: record.jobs.map(withKindRead) }
+		: undefined;
 }
 
 /** What keeping the queue reads the processes through. */
@@ -356,7 +359,7 @@ export function queueFolder(
 			.filter((name) => name.endsWith(".job"))
 			.flatMap((name) => {
 				const job = parsed<Job>(join(dir, name));
-				return job && typeof job.id === "string" ? [job] : [];
+				return job && typeof job.id === "string" ? [withKindRead(job)] : [];
 			});
 
 	const shellOf = (id: string): number | undefined => {

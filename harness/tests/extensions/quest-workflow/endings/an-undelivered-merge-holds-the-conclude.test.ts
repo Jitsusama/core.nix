@@ -62,12 +62,19 @@ const kestrelHolds = (made: number) => place.kestrelHolds(made, NOON);
 /**
  * A quest the person asked for, made and loaded in a session whose
  * rows are `shown` to them or not, with `changes` of its merged onto
- * main at `mergedAt`, numbered from 51.
+ * main at `mergedAt`, numbered from 51. Its log holds one line of
+ * theirs unless `wrote` says not: a record that names nobody is
+ * theirs all the same.
  */
-const quest = async (mergedAt: number, shown = true, changes = 1) => {
+const quest = async (
+	mergedAt: number,
+	shown = true,
+	changes = 1,
+	wrote = true,
+) => {
 	const { state, ctx, act, row, picks, startsAgain } = theirSession(
 		place.root(),
-		["make it so"],
+		wrote ? ["make it so"] : [],
 		shown,
 	);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
@@ -97,9 +104,12 @@ const quest = async (mergedAt: number, shown = true, changes = 1) => {
 	/** Have its record say a cell asked for it, and not the person. */
 	const becomesACells = () => {
 		const readme = join(state.questDir ?? "", "README.md");
+		const kept = readFileSync(readme, "utf8");
 		writeFileSync(
 			readme,
-			readFileSync(readme, "utf8").replace(/^asker: .*$/mu, "asker: K7RNQD"),
+			/^asker: /mu.test(kept)
+				? kept.replace(/^asker: .*$/mu, "asker: K7RNQD")
+				: kept.replace(/^id: /mu, "asker: K7RNQD\nid: "),
 		);
 	};
 	return {
@@ -181,7 +191,7 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 
 		expect(state.questStatus).toBe("concluded");
 		expect(sealed.message).not.toContain("merged");
-		expect(row(), "a row was raised for a quest delivered").toBeUndefined();
+		expect(row(), "a row was raised for a hypha delivered").toBeUndefined();
 	});
 
 	it("concludes where no node answers, saying the merge is all that is known", async () => {
@@ -270,7 +280,9 @@ describe("a row that stands from before, over a hypha of theirs", () => {
 		expect(row(), "they were asked again inside the half day").toBeUndefined();
 	});
 
-	it("is lowered by a conclude that goes on since a cell asked for the hypha", async () => {
+	// Its session holds a line of theirs, so naming a cell frees nothing:
+	// the cases after it are of a session they wrote nothing in.
+	it("stands on where its record comes to name a cell, since they wrote in its session", async () => {
 		const { state, concludes, proposed, becomesACells, row } = await quest(
 			NOON - MINUTE,
 		);
@@ -279,14 +291,20 @@ describe("a row that stands from before, over a hypha of theirs", () => {
 		expect(row(), "no row stood to be lowered").toBeDefined();
 		becomesACells();
 
-		succeeded(await concludes());
+		const held = await concludes();
 
-		expect(state.questStatus).toBe("concluded");
-		expect(row(), "a row stood on over a cell's hypha").toBeUndefined();
+		expect(held.ok, "it concluded on the session's word").toBe(false);
+		expect(state.questStatus).not.toBe("concluded");
+		expect(row(), "the row was lowered").toBeDefined();
 	});
 
 	it("is lowered by a retire that goes on since a cell asked for the hypha", async () => {
-		const { state, retires, becomesACells, row } = await quest(NOON - MINUTE);
+		const { state, retires, becomesACells, row } = await quest(
+			NOON - MINUTE,
+			true,
+			1,
+			false,
+		);
 		await retires();
 		expect(row(), "no row stood to be lowered").toBeDefined();
 		becomesACells();
@@ -300,7 +318,7 @@ describe("a row that stands from before, over a hypha of theirs", () => {
 	it.each(["conclude", "retire"] as const)(
 		"is raised by no later start of its session once a %s went on for a cell's hypha",
 		async (verb) => {
-			const asked = await quest(NOON - MINUTE);
+			const asked = await quest(NOON - MINUTE, true, 1, false);
 			if (verb === "conclude") asked.proposed("open");
 			const ends = verb === "conclude" ? asked.concludes : asked.retires;
 			await ends();

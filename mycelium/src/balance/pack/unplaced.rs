@@ -13,7 +13,8 @@
 //! reader tells whose word moved a verdict.
 //! Their cores raise how many machines more a reading says only
 //! where one of them says what its placer's list is short of: a
-//! word that names no list asks for one more and no number. One
+//! word that names no list asks for one more and no number, and
+//! one whose list is short of no machine asks for none. One
 //! whose word is older than
 //! [`STALE_AFTER`] is still summed, and the sum says it is stale:
 //! what it held may have grown since, so one fewer isn't said on it.
@@ -80,10 +81,14 @@ impl Unplaced {
     }
 
     /// Those of them that ask for one more: all, once a run has
-    /// waited [`WAITED_LONG`], and none before.
+    /// waited [`WAITED_LONG`], and none before. None either where
+    /// their placers say their lists are short of no machine: what
+    /// waits then waits on something a machine more wouldn't give,
+    /// as a run that names one machine does.
     pub(in crate::balance) fn asking(held: Option<&Self>) -> f64 {
-        let waited = |held: &&Self| held.longest_seconds >= WAITED_LONG;
-        Self::wanted(held.filter(waited))
+        let asks =
+            |held: &&Self| held.longest_seconds >= WAITED_LONG && held.machines_short != Some(0);
+        Self::wanted(held.filter(asks))
     }
 
     /// Whether `taken` cores, with those of `held` that ask for one

@@ -108,7 +108,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 		expect(
 			laidSaid({ ...all, stayed, more: 2, stayedNeeded: 4 }, "skiff"),
 		).toBe(
-			"its quest's scratch was laid but for these, which stay as they stand here: notes.md (newer here); labs/ (a link stands in its way here), and 2 more",
+			"its hypha's scratch was laid but for these, which stay as they stand here: notes.md (newer here); labs/ (a link stands in its way here), and 2 more",
 		);
 		expect(
 			laidSaid(
@@ -122,7 +122,22 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 				"skiff",
 			),
 		).toBe(
-			`its quest's scratch wasn't laid whole: ${NAME} (the archive isn't here); what wasn't laid is on skiff while that machine stands`,
+			`its hypha's scratch wasn't laid whole: ${NAME} (the archive isn't here); what wasn't laid is on skiff while that machine stands`,
+		);
+		expect(
+			laidSaid(
+				{
+					laid: false,
+					files: 1,
+					bytes: 4,
+					stayed: [{ path: "bulk/skiff/a.tar", why: "a link", needed: true }],
+					stayedNeeded: 1,
+					partsHere: true,
+				},
+				"skiff",
+			),
+		).toBe(
+			"its hypha's scratch wasn't laid whole: bulk/skiff/a.tar (a link); what wasn't laid is in the parts that stay here, and an arrival of it asked again lays on from them",
 		);
 	});
 
@@ -165,7 +180,7 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 			"labs/.git/hooks/post-merge",
 			/a hidden name/,
 		],
-		["lies in the quest's temporary folder", "tmp/x", /temporary folder/],
+		["lies in the hypha's temporary folder", "tmp/x", /temporary folder/],
 		["is build output", "labs/node_modules/x/index.js", /build output/],
 		["is the harness's own", "handover/skiff/x.done.json", /the harness keeps/],
 		["is the harness's own outbox", "outbox.from-skiff/x", /the harness keeps/],
@@ -311,6 +326,32 @@ describe("a carried scratch's archive, laid where its session lands", () => {
 		expect(readFileSync(join(scratch, "stale.txt"), "utf8")).toBe("came\n");
 		expect(readFileSync(join(scratch, "fresh.txt"), "utf8")).toBe("stood\n");
 		expect(lstatSync(join(scratch, "same.txt")).mtimeMs).toBe(LATER * 1000);
+	});
+
+	// A file is weighed against what stands a mebibyte at a time.
+	it("weighs a file past one piece against what stands to its last byte", () => {
+		const long = "0123456789abcde".repeat(140_000);
+		const ends = `${long.slice(0, -1)}X`;
+		const { scratch, said } = laidOf(
+			[
+				{ path: "same.bin", holds: long, modified: EARLIER },
+				{ path: "ends.bin", holds: long, modified: EARLIER },
+			],
+			(stood) => {
+				writtenAt(wrote(stood, "same.bin", long), LATER);
+				writtenAt(wrote(stood, "ends.bin", ends), LATER);
+			},
+		);
+
+		expect(said).toEqual({
+			laid: true,
+			files: 1,
+			bytes: long.length,
+			stayed: [{ path: "ends.bin", why: "newer here", needed: true }],
+			stayedNeeded: 1,
+		});
+		expect(lstatSync(join(scratch, "same.bin")).mtimeMs).toBe(LATER * 1000);
+		expect(readFileSync(join(scratch, "ends.bin"), "utf8").at(-1)).toBe("X");
 	});
 
 	it("lays a file with the time it was written where it left, and no later than now", () => {

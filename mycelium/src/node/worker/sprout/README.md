@@ -48,6 +48,8 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `within.rs`: the folder a lane below its asker's hold begins in,
   the hold's tree or one within it as the disk has it, and the word
   that asks for no repository where that tree holds nothing so named.
+  A folder named beyond that tree is counted as it is refused, as
+  one a session on a machine made for the person may name.
 - `tests.rs`: a lane sprouted through the worker socket. Its words and
   folder are judged, it starts on this machine within the asking hold's
   tree in the strict fence, it counts toward the asking session, and its

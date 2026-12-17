@@ -101,6 +101,18 @@ export function elsewhere(
 	};
 }
 
+/** Why an ended tree holding a change is kept. */
+export const UNCOMMITTED_KEPT =
+	"it has uncommitted changes, which exist nowhere else";
+
+/** Why an ended tree at a commit nothing else holds is kept. */
+export const UNHELD_KEPT =
+	"nothing holds it, but no branch or tag holds the commit it sits at, so the tree may be all that keeps that commit";
+
+/** What a keep says after its reason where the sweep paces no removals. */
+export const UNPACED =
+	"; not put aside: this sweep paces no removals, as one inside a session's host doesn't";
+
 /** How long the sweeps rest in the test of resting. */
 export const REST_MS = 20 * 60 * 1000;
 

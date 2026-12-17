@@ -24,7 +24,7 @@ const plain = (line: string) => line.replace(/<\/?[a-z]+>/g, "");
  * them, or the owner, whose quest can be checked.
  */
 const grants = (person: string) =>
-	`Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${person}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address.`;
+	`Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${person}, or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha), named by address.`;
 
 const message = (over: Partial<Message> = {}): Message => ({
 	v: 1,
@@ -52,7 +52,7 @@ const THE_SENDERS =
 
 /** How a room's session with somebody above it tells the person. */
 const TOLD_FROM_A_ROOM =
-	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
+	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person (load it with tool_search) and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target, which is taken only with choices; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
 
 describe("glances in a digest", () => {
 	const OTHERS =
@@ -224,7 +224,7 @@ describe("the mesh on screen", () => {
 	it("has the steward's own session tell the person in its reply", () => {
 		const own = advisory({ stewards: "WCJQSG" });
 		expect(own).toContain(
-			"otherwise in your next reply, since your quest is the person's steward",
+			"otherwise in your next reply, since your hypha is the person's steward",
 		);
 		expect(own).toContain(
 			"find the owner in mesh_groups and ask it by address.",

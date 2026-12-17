@@ -118,13 +118,25 @@ left Landed naming the change before.
   landings its quest's record holds in that day, the cells with a
   question put to it and unanswered, its plan's unchecked items and
   the live quests under its own, the cells it started in that day,
-  and then the start rule whole and the tool that starts a cell.
-  - Three signs, each a named number with its reason: three or more
+  the questions and findings put to it by address in the last hour
+  with the cells that put them, and then the start rule whole and
+  the tool that starts a cell.
+  - Four signs, each a named number with its reason: three or more
     compactions in a day and more of them than landings; three or
     more cells with a question put to it unanswered in two hours;
-    more than seven live quests under its own. Nothing is told while
-    none holds, and landings or live quests that could not be read
-    are said as not known and hold no sign. The second and third are
+    more than seven live quests under its own; fifteen or more
+    questions and findings put to it by address in an hour by five
+    cells or more. The last is not the second counted over an hour:
+    a desk answers each ask as it comes, none waits behind it, and
+    it is a funnel all the same, which spends its turns on answers.
+    On 16 December eleven cells of one cloud machine were put that
+    many in an hour; what many cells ask of one is that cell's own
+    work to split.
+    Nothing is told while none holds, and landings, live quests or
+    asks that could not be read are said as not known and hold no
+    sign. A count is said to six figures at the most, which no day
+    reaches, so every sentence fits the block's fixed length; the
+    record keeps each whole. The second, third and fourth are
     other cells' to move, by putting a question or filing a quest
     under this one; cells are counted and not questions so that no
     one cell brings the block about alone. A cell is the address a
@@ -209,8 +221,28 @@ left Landed naming the change before.
   (mesh-workflow) as how it ends itself, and orders nothing.
   - Flow is read from the session's own log: the time of its newest
     message, a person's line, a peer's word or a turn of its own,
-    never a note the harness keeps for itself. So a session that works is never told, and one
-    parked has no process and is never woken to be.
+    never a note the harness keeps for itself. So a session that
+    works is never told.
+  - A parked session has no process to look, and idle sessions park
+    within the half hour, so nearly every starving one is parked long
+    before its stretch runs out: a day after the telling merged no
+    cell on the person's desktop had been told. So a session keeps a
+    will as it parks (`will.ts`, `lib/mesh/own-wake.ts`): the time
+    its quiet will have run its stretch, as `wakes_at` in a file of
+    its own under `fallow/wakes/`. It names none where the look would
+    say nothing: held, paused, on no hypha, or on a mission that
+    stands. Once that time has come, the look of any session awake on
+    the machine asks the parked one's holder to wake it, the one
+    whose time came first, no sooner than an hour after it parked,
+    under the tellings' pace and at most 24 in a UTC day, since a
+    wake is most often a turn on a whole context. Whoever wakes it
+    carries out its own word, judges nothing and ends nothing; its
+    own look tells it, at its first look, and it is not parked again
+    before that. Each wake is a line (`kind: "wake"`, `why:
+    "its-time"`). A session lets its will go as it starts, so it is
+    woken once and never after something else woke it. A seat in a
+    room names no file to be woken by, so its will waits for its
+    node to read.
   - The stretch is a day, or the whole hours its quest's README
     states as `fallow-after` (1 to 720), and none for a mission that
     stands by design, for a quest that can't be read, or for a

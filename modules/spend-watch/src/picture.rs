@@ -159,25 +159,13 @@ pub struct Picture {
     pub lead: (u32, u32),
 }
 
-/// How long the windows a pass reads over weeks are kept between a running
-/// daemon's passes. Ten minutes moves a thirty-day window by 0.02%, while
-/// reading one again took a fifth of each pass on 7 November, when the
-/// history held 1.5 million turns.
-pub const SETTLED: f64 = 600.0;
-
 /// What a running daemon keeps from one pass to the next, so that a pass
-/// every thirty seconds reads again only what can have moved.
+/// reads again only what can have moved.
 #[derive(Debug, Default)]
 pub struct Kept {
-    /// The eight weeks before the last seven days, which are whole days
-    /// gone, by the day they were read on: exact until the day changes.
-    waste_before: Option<(i64, Vec<f64>)>,
-    /// The last seven days' waste and the last thirty days' work, by when
-    /// they were read and the week's start they were read from.
-    weeks: Option<Weeks>,
-    /// Each period's share rebuilt, by when it was read and the day it was
-    /// read on: a month's turns are too many to sum every pass.
-    rebuilt: Option<(f64, i64, BTreeMap<&'static str, f64>)>,
+    /// The hours the waste, the work and the shares rebuilt are summed
+    /// from, read again only once they move.
+    wasted: crate::wasted::Wasted,
     /// The eight weeks of spend by minute a burn is judged on.
     pub minutes: crate::detect::Minutes,
     /// Every hour's turns, read again only once they move.
@@ -193,91 +181,15 @@ pub struct Kept {
     pub logs_unread: Option<u64>,
 }
 
-#[derive(Debug)]
-struct Weeks {
-    at: f64,
-    week_start: f64,
-    waste: Waste,
-    work: Vec<waste::Work>,
-}
-
 impl Kept {
-    /// What a picture read for its spend alone takes as read already: no
-    /// waste, no work and no share rebuilt, which a period cut one way
-    /// never reads. They were four fifths of what a whole picture read off
-    /// the disk, 15,600 of 19,270 pages of the Mac's history on 28
-    /// November, so a cut read from the history with no watch to ask
-    /// reads a fifth of it.
-    pub fn spend_alone(zone: &Zone, now: f64) -> Kept {
-        let today = zone.day(now);
+    /// What a picture read for its spend alone keeps: nothing of the
+    /// waste, the work and the shares rebuilt but today's hours
+    /// (`Wasted::spend_alone`).
+    pub fn spend_alone() -> Kept {
         Kept {
-            waste_before: Some((today, Vec::new())),
-            weeks: Some(Weeks {
-                at: now,
-                week_start: zone.day_start(today - 6),
-                waste: Waste::default(),
-                work: Vec::new(),
-            }),
-            rebuilt: Some((now, today, BTreeMap::new())),
+            wasted: crate::wasted::Wasted::spend_alone(),
             ..Kept::default()
         }
-    }
-
-    fn waste_before(
-        &mut self,
-        history: &History,
-        zone: &Zone,
-        today: i64,
-    ) -> Result<Vec<f64>, String> {
-        if let Some((day, shares)) = &self.waste_before
-            && *day == today
-        {
-            return Ok(shares.clone());
-        }
-        let shares = waste_before(history, zone, today)?;
-        self.waste_before = Some((today, shares.clone()));
-        Ok(shares)
-    }
-
-    fn rebuilt(
-        &mut self,
-        history: &History,
-        zone: &Zone,
-        now: f64,
-    ) -> Result<BTreeMap<&'static str, f64>, String> {
-        let today = zone.day(now);
-        if let Some((at, day, shares)) = &self.rebuilt
-            && *day == today
-            && (0.0..SETTLED).contains(&(now - at))
-        {
-            return Ok(shares.clone());
-        }
-        let shares = rebuilt_shares(history, zone, now)?;
-        self.rebuilt = Some((now, today, shares.clone()));
-        Ok(shares)
-    }
-
-    fn weeks(
-        &mut self,
-        history: &History,
-        week_start: f64,
-        now: f64,
-    ) -> Result<(Waste, Vec<waste::Work>), String> {
-        if let Some(weeks) = &self.weeks
-            && weeks.week_start.total_cmp(&week_start).is_eq()
-            && (0.0..SETTLED).contains(&(now - weeks.at))
-        {
-            return Ok((weeks.waste.clone(), weeks.work.clone()));
-        }
-        let waste = waste::waste(history, week_start, now + 1.0)?;
-        let work = waste::work(history, now - 30.0 * DAY, now + 1.0)?;
-        self.weeks = Some(Weeks {
-            at: now,
-            week_start,
-            waste: waste.clone(),
-            work: work.clone(),
-        });
-        Ok((waste, work))
     }
 }
 
@@ -291,8 +203,7 @@ impl Picture {
     /// rebuilt, which are left empty (`Kept::spend_alone`): enough for a
     /// period cut one way, and nothing else.
     pub fn read_spend(history: &History, config: &Config, now: f64) -> Result<Picture, String> {
-        let mut kept = Kept::spend_alone(&config.zone()?, now);
-        Picture::read_keeping(history, config, now, &mut kept)
+        Picture::read_keeping(history, config, now, &mut Kept::spend_alone())
     }
 
     /// How things stand now, taking what `kept` holds that can't have moved
@@ -350,10 +261,7 @@ impl Picture {
             .db
             .query_row("SELECT MAX(at) FROM turns", [], |row| row.get(0))
             .map_err(fail)?;
-        let week_start = zone.day_start(today - 6);
-        let waste_before = kept.waste_before(history, &zone, today)?;
-        let (waste, work) = kept.weeks(history, week_start, now)?;
-        let rebuilt_today = waste::rebuilt_by_session(history, zone.day_start(today), now + 1.0)?;
+        let wasted = kept.wasted.said(history, &zone, now)?;
         let quests = read_quests(history)?;
         let crossings = crate::over::open(history)?;
         Ok(Picture {
@@ -375,11 +283,11 @@ impl Picture {
             sources,
             actions,
             said,
-            waste,
-            waste_before,
-            work,
-            rebuilt_today,
-            rebuilt: kept.rebuilt(history, &zone, now)?,
+            waste: wasted.waste,
+            waste_before: wasted.before,
+            work: wasted.work,
+            rebuilt_today: wasted.rebuilt_today,
+            rebuilt: wasted.rebuilt,
             roots: roots(&quests),
             titles: quests
                 .iter()
@@ -663,38 +571,6 @@ fn first_hour(history: &History, now: f64) -> Result<i64, String> {
         )
         .map_err(fail)?
         .unwrap_or(crate::time::hour_of(now)))
-}
-
-/// The share of each period's spend that went on rebuilding context, by
-/// the period's id, counted as `waste` counts it, for those that spent.
-fn rebuilt_shares(
-    history: &History,
-    zone: &Zone,
-    now: f64,
-) -> Result<BTreeMap<&'static str, f64>, String> {
-    let mut shares = BTreeMap::new();
-    for period in crate::report::Period::ALL {
-        let (from, to) = period.days(zone, now);
-        let end = zone.day_start(to + 1).min(now + 1.0);
-        if let Some(share) = waste::share(history, zone.day_start(from), end)? {
-            shares.insert(period.id(), share);
-        }
-    }
-    Ok(shares)
-}
-
-/// The share of each of the eight weeks before this one that was rebuilt
-/// context, for the weeks that spent.
-fn waste_before(history: &History, zone: &Zone, today: i64) -> Result<Vec<f64>, String> {
-    Ok((1..=8)
-        .map(|weeks| {
-            let first = today - 6 - 7 * weeks;
-            waste::share(history, zone.day_start(first), zone.day_start(first + 7))
-        })
-        .collect::<Result<Vec<_>, _>>()?
-        .into_iter()
-        .flatten()
-        .collect())
 }
 
 /// Each quest's root, the quest at the top of its family.
@@ -1317,32 +1193,35 @@ mod tests {
         );
     }
 
-    // A running daemon reads the windows that span weeks at most every
-    // SETTLED seconds, and today's spend on every pass.
+    // A running daemon reads every hour the weeks are summed from once,
+    // and after that the one hour a turn moved: the month's work a minute
+    // on is the work a picture read alone says then.
     #[test]
-    fn a_kept_picture_reads_the_weeks_again_only_once_they_could_have_moved() {
+    fn a_kept_picture_reads_again_only_the_hours_of_the_weeks_that_moved() {
         let history = History::memory();
         let mut kept = Kept::default();
-        turn(&history, "one", "proxy", NOW - HOUR, 10.0);
+        turn(&history, "one", "proxy", NOW - 3.0 * HOUR, 10.0);
         let first = Picture::read_keeping(&history, &budgeted(), NOW, &mut kept).unwrap();
         assert_eq!(first.work.len(), 1);
-        turn(&history, "two", "proxy", NOW - 60.0, 20.0);
+        turn(&history, "two", "proxy", NOW - HOUR, 20.0);
         let soon = Picture::read_keeping(&history, &budgeted(), NOW + 60.0, &mut kept).unwrap();
-        assert!(
-            soon.today.dollars > first.today.dollars,
-            "{} then {}",
-            first.today.dollars,
-            soon.today.dollars
-        );
-        assert_eq!(
-            soon.work.len(),
-            1,
-            "the month's work as it was a minute ago"
-        );
-        let later = Picture::read_keeping(&history, &budgeted(), NOW + SETTLED, &mut kept).unwrap();
-        assert_eq!(later.work.len(), 2);
         let fresh = Picture::read(&history, &budgeted(), NOW + 60.0).unwrap();
-        assert_eq!(fresh.work.len(), 2, "a picture read alone keeps nothing");
+        assert_eq!(soon.work.len(), 2, "the turn of an hour gone was missed");
+        assert_eq!(soon.work, fresh.work);
+        let (whole, reread, _) = kept.wasted.counts();
+        assert_eq!((whole, reread), (1, 1), "every hour, then the hours moved");
+    }
+
+    // A picture read for its spend alone keeps today's hours of waste and
+    // no others: the hour of three days ago is none of them.
+    #[test]
+    fn a_picture_read_for_its_spend_alone_keeps_only_today_s_hours() {
+        let history = History::memory();
+        turn(&history, "old", "proxy", NOW - 3.0 * DAY, 10.0);
+        turn(&history, "new", "proxy", NOW - HOUR, 20.0);
+        let mut kept = Kept::spend_alone();
+        Picture::read_keeping(&history, &budgeted(), NOW, &mut kept).unwrap();
+        assert_eq!(kept.wasted.counts().1, 1, "an hour before today was kept");
     }
 
     // A running daemon's picture, read from the hours it keeps, says what a

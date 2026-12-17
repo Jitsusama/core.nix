@@ -1,0 +1,7 @@
+{
+	"name": "AHEAD_AGAIN_MS",
+	"where": "extensions/reload-workflow/room.ts",
+	"number": 3,
+	"unit": "s",
+	"why": "How long after a session tried to start again ahead of a background result, and stayed, the results that follow are said without asking again. The job outbox looks again each second, so the result that try kept back is said at the next look and never waits on a second try; past it, the next result's moment is asked for afresh."
+}

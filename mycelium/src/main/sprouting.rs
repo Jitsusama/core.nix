@@ -1,7 +1,10 @@
 //! What `mycelium sprout` takes, what refuses it before a socket is
 //! asked, what of it a worker socket is named, and what it says of a
 //! node from before a sprout said nobody attends its session, what
-//! it tolerates, or that its session has no screen of pi's.
+//! it tolerates, or that its session has no screen of pi's. Each
+//! option opens on one line, which is all its short help says of it;
+//! the options only a cell's session says are left out of that help,
+//! and listed by the one asked at length.
 
 use std::io;
 use std::path::PathBuf;
@@ -13,6 +16,8 @@ use super::{Output, model, need};
 
 #[derive(clap::Args)]
 pub(super) struct Sprouting {
+    /// The machine it starts on; if none, placement chooses.
+    ///
     /// The machine it starts on, by name; if none, where placement
     /// chooses, where its folder is a repository's own checkout under
     /// `~/src` fetching from a remote or a bare repository's trunk (this
@@ -20,16 +25,20 @@ pub(super) struct Sprouting {
     /// one for work on what a checkout holds uncommitted. From a
     /// worker's session, a machine beside its own, with `--in` its zone,
     /// or `none` for no repository.
-    #[arg(long)]
+    #[arg(long, value_name = "MACHINE")]
     pub(super) on: Option<String>,
+    /// What that machine must be, such as `cloud`.
+    ///
     /// What the machine it starts on must be, as for `place`, such as
     /// `cloud`; given again for each. Where no `--on` names one, it
     /// starts on whichever meets them, made for the person if none does.
     /// From a worker's session they choose no machine: it starts below
     /// its own hold, or on the machine `--on` names, only where that
     /// machine is what they say, and none is made for it.
-    #[arg(long = "need", value_parser = need)]
+    #[arg(long = "need", value_name = "NEED", value_parser = need)]
     pub(super) needs: Vec<Need>,
+    /// A taint of that machine the work doesn't mind.
+    ///
     /// A taint of the machine it starts on that the work doesn't
     /// mind, by its key, such as `on-battery`, as for `place`; given
     /// again for each. A machine that takes only work tolerating a
@@ -38,11 +47,15 @@ pub(super) struct Sprouting {
     /// command says so.
     #[arg(long = "tolerate", value_name = "KEY")]
     pub(super) tolerates: Vec<String>,
+    /// The model its session runs on.
+    ///
     /// The model its session runs on, as pi names one, such as
     /// `anthropic/claude-fable-5-2`; if none, the one the machine it
     /// starts on chooses.
     #[arg(long, value_parser = model)]
     pub(super) model: Option<mycelium::wire::Model>,
+    /// The folder or place it works in, or `none`.
+    ///
     /// The folder it works in, or a place by name, such as
     /// `//system/reef` or `reef`; or `none`, for work with no
     /// repository, which begins in a folder of its own on whichever
@@ -56,26 +69,36 @@ pub(super) struct Sprouting {
     /// no tree.
     #[arg(long = "in")]
     pub(super) folder: Option<PathBuf>,
+    /// The cell it comes from.
+    ///
     /// The cell it comes from, by its address or its quest's id: one
     /// to forty letters, digits and dashes, opening with no dash. A
     /// seed names it by an address alone: a quest's id is left out
     /// of the seed, and the log of the node asked says so.
-    #[arg(long)]
+    #[arg(long, value_name = "CELL", hide_short_help = true)]
     pub(super) from: Option<String>,
+    /// Says a cell asks, not the person.
+    ///
     /// Says a cell asks, not the person: its words are weighed as a
     /// peer's. The cell by its address, with words and never a link
     /// alone, `--typed` or `--behind`; its session is told that cell
     /// sprouted it. The node proves nothing of it and trusts nothing
     /// by it. Not from a worker's session, whose node knows who
     /// asks. A node older than the option starts nothing for it.
-    #[arg(long, value_name = "ADDRESS")]
+    #[arg(long, value_name = "ADDRESS", hide_short_help = true)]
     pub(super) asker: Option<String>,
-    /// From a worker's session: a name for this one start, given
-    /// again when asking again after no answer came, so the lane
-    /// already beginning is joined, not begun twice. With `--on` and
-    /// none, it is asked under a fresh name, said where the ask fails.
-    #[arg(long)]
+    /// A name for this one start, given again when asking again.
+    ///
+    /// A name for this one start, given again when asking again
+    /// after no answer came, so the start already beginning is
+    /// joined, not begun twice. From a worker's session with `--on`
+    /// and none, it is asked under a fresh name, said where the ask
+    /// fails. A node from before its own socket took a name is asked
+    /// once more under none, and this command says so.
+    #[arg(long, value_name = "NAME", hide_short_help = true)]
     pub(super) once: Option<String>,
+    /// What the person typed, as a cell's session says it.
+    ///
     /// From a cell's session: what the person typed that this
     /// start is asked for, as that session says it, in JSON:
     /// `{"line": the SHA-256 of the typed line, "at": when it was
@@ -85,15 +108,19 @@ pub(super) struct Sprouting {
     /// one that could not be so is left out, as is one said by a
     /// command the session fenced or started through a shell, and
     /// the lane starts all the same.
-    #[arg(long)]
+    #[arg(long, value_name = "JSON", hide_short_help = true)]
     pub(super) typed: Option<String>,
+    /// Says the person is behind the cell's session that asks.
+    ///
     /// From a cell's session: the person is behind that session, as
     /// it says. The lane is told so as that session's word, beside
     /// how its hold stood then as the node read it; it is left out
     /// as `--typed` is where a command the session fenced or started
     /// through a shell says it, and the lane starts all the same.
-    #[arg(long)]
+    #[arg(long, hide_short_help = true)]
     pub(super) behind: bool,
+    /// The quest its session works, where one is made.
+    ///
     /// The quest its session works, by that quest's id, where one is
     /// already made for the work: its session is told to load that
     /// quest and make none, and where the load is refused there, to
@@ -105,6 +132,8 @@ pub(super) struct Sprouting {
     /// nothing for it, and this command says so.
     #[arg(long, value_name = "ID")]
     pub(super) quest: Option<String>,
+    /// Says nobody attends its session.
+    ///
     /// Nobody attends its session: it is started to work with nobody
     /// watching, so it is to put nothing to the person, and neither
     /// is any session it starts. The node's own --unattended says
@@ -115,6 +144,8 @@ pub(super) struct Sprouting {
     /// so.
     #[arg(long)]
     pub(super) unattended: bool,
+    /// Has pi draw nothing of its session.
+    ///
     /// Its session has no screen of pi's: pi draws nothing of it,
     /// since what asks draws it itself. `none` is the one value; left
     /// out, pi draws the session as it draws any. The person's alone
@@ -123,21 +154,38 @@ pub(super) struct Sprouting {
     /// command says so.
     #[arg(long, value_name = "none")]
     pub(super) screen: Option<mycelium::wire::Screen>,
+    /// Declares its lane the strict fence, from a cell's session.
+    ///
+    /// The fence its lane is declared, `strict` alone: a lane below a
+    /// worker's session is then strict whatever that session's own
+    /// fence, begun where a strict session's lane is or nowhere. The
+    /// word only tightens, so no other is taken, and the node's own
+    /// socket takes none. A node older than the option starts nothing
+    /// for it.
+    #[arg(long, value_name = "strict", value_parser = strict, hide_short_help = true)]
+    pub(super) fence: Option<String>,
+    /// Joins it from this terminal once it starts.
+    ///
     /// Joins it from this terminal once it starts, rather than leaving it
     /// running in no window for Go To to open when it is wanted.
     #[arg(long)]
     pub(super) join: bool,
     #[command(flatten)]
     pub(super) output: Output,
-    /// The work: a link alone, or words. Options go before them or among
-    /// them; words that open with a dash go after `--`.
+    /// The work: a link alone, or words.
+    ///
+    /// Options go before them or among them; words that open with a dash
+    /// go after `--`.
     #[arg(required = true)]
     pub(super) words: Vec<String>,
 }
 
 impl Sprouting {
     /// What it asks the node's own socket to start, beginning in
-    /// `folder` where one was found for it, asked from `cwd`.
+    /// `folder` where one was found for it, asked from `cwd`. It says
+    /// this command is the surface that asks, where the person asks
+    /// it: one that says a cell asks names no surface, since no
+    /// surface of the person's asked it.
     pub(super) fn asks(&self, folder: Option<PathBuf>, cwd: &std::path::Path) -> Sprout {
         Sprout {
             words: self.words.clone(),
@@ -154,11 +202,31 @@ impl Sprouting {
             quest: self.quest.clone(),
             unattended: self.unattended.into(),
             once: None,
-            surface: None,
+            surface: self.asker.is_none().then(|| Sprout::COMMAND.to_owned()),
             screen: self.screen.unwrap_or_default(),
+            quest_as: None,
         }
     }
 }
+
+/// The one fence `--fence` takes, as said, or why another is none.
+fn strict(said: &str) -> Result<String, String> {
+    if said == "strict" {
+        return Ok(said.to_owned());
+    }
+    Err(
+        "a sprout asks for the strict fence or names none, since its lane is never looser \
+         than its asker's: say --fence strict or leave the option out"
+            .to_owned(),
+    )
+}
+
+/// What refuses `--fence` at the node's own socket, before it is
+/// asked: that socket takes no fence for a sprout, which is not
+/// built, and the same ask without the word could start a lane
+/// looser than the one asked for.
+const FENCE_OWN: &str = "this build's node takes --fence only from a worker's session, so \
+                         nothing was started: ask again without it, or from a worker's session";
 
 /// What refuses `--asker` from a worker's session, before its socket
 /// is asked: the node there knows who asks by its hold.
@@ -196,14 +264,6 @@ fn refused_before_screen(answer: &Answer) -> bool {
     let unread = "not a request: unknown field `screen`";
     let no_sprouts = |why: &str| why.starts_with("not a request") && why.contains("Sprout");
     matches!(answer, Answer::Err(why) if why.starts_with(unread) || no_sprouts(why))
-}
-
-/// What refuses `--once` where the sprout is asked of the node's own
-/// socket, which this command sends no name.
-pub(super) fn once_names_none() -> io::Error {
-    let why = "--once names a sprout a worker's session asks, which the node's own socket \
-               takes no name for";
-    io::Error::new(io::ErrorKind::InvalidInput, why)
 }
 
 /// What `mycelium sprout --unattended` says where the node it asked is
@@ -254,8 +314,8 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
 
 /// What refuses the sprout `asked` in `realm` before either socket
 /// is asked, as a call asked wrongly: `--asker` or `--screen` given
-/// where it is asked `below`, of a worker socket; the word `--quest`
-/// was given,
+/// where it is asked `below`, of a worker socket; `--fence` given
+/// where it is asked of the node's own; the word `--quest` was given,
 /// where it is no quest's id, said in the option's own name; or the
 /// taints it says it tolerates, where they are more or longer than a
 /// sprout may name ([`mycelium::sprout::keys_refused`]), said as a
@@ -267,6 +327,9 @@ pub(super) fn asked_wrongly(asked: &Sprouting, realm: &str, below: bool) -> Opti
     }
     if below && asked.screen.is_some() {
         return Some(super::asked_wrongly_by(SCREEN_BELOW));
+    }
+    if !below && asked.fence.is_some() {
+        return Some(super::asked_wrongly_by(FENCE_OWN));
     }
     let quest = asked.quest.as_deref();
     let quest = quest.and_then(|quest| mycelium::sprout::a_quests_id(quest, "--quest", None).err());
@@ -376,7 +439,8 @@ pub(super) fn waits_on(once: Option<&str>) -> String {
 /// What the sprout `asked` names beside its words and where it
 /// begins, as the worker socket takes each: the name it goes under,
 /// `once`, its model, what its machine must be and what it tolerates
-/// of it, the cell it comes from, and the quest its session works,
+/// of it, the cell it comes from, the quest its session works and
+/// the fence it asks for,
 /// each only where it is named, so a node from before it took
 /// one refuses the ask naming the field rather than dropping it. And
 /// what its asker says the person typed, where `--typed` says it in
@@ -408,6 +472,9 @@ pub(super) fn named_too(
     }
     if asked.unattended {
         more.insert("unattended".to_owned(), true.into());
+    }
+    if let Some(fence) = &asked.fence {
+        more.insert("fence".to_owned(), fence.as_str().into());
     }
     if asked.behind {
         more.insert("behind".to_owned(), true.into());
@@ -453,19 +520,33 @@ pub(super) fn typed_as_fits(said: Option<&str>) -> Option<mycelium::wire::Typed>
 }
 
 /// The words of the person a sprout's asker says, each by its key
-/// on the ask, how a line says a sprout said it, and what a lane
-/// asked without it is told nothing of.
-const OF_THE_PERSON: [(&str, &str, &str); 2] = [
-    ("typed", "what was typed", "what was typed"),
-    ("behind", "the person is behind it", "who is behind it"),
+/// on the ask, how a line says a sprout said it, and what comes of
+/// a sprout asked without it.
+const OF_THE_PERSON: [(&str, &str, &str); 3] = [
+    (
+        "typed",
+        "what was typed",
+        "the lane is told nothing of what was typed",
+    ),
+    (
+        "behind",
+        "the person is behind it",
+        "the lane is told nothing of who is behind it",
+    ),
+    (
+        "surface",
+        "which surface asks it",
+        "its start is kept as one no surface asked",
+    ),
 ];
 
 /// What its asker is told of a sprout asked once more without the
-/// word a node from before it refused it for.
-fn asked_without(said: &str, of: &str) -> String {
+/// word a node from before it refused it for, and what `comes` of
+/// that.
+fn asked_without(said: &str, comes: &str) -> String {
     format!(
         "the node here is from before a sprout said {said}, so it is asked once more without \
-         it: the lane is told nothing of {of}"
+         it: {comes}"
     )
 }
 
@@ -475,11 +556,11 @@ fn asked_without(said: &str, of: &str) -> String {
 /// doesn't know.
 fn unread(why: &str, asked: &str) -> Option<(&'static str, String)> {
     let named = why.strip_prefix(asked)?.strip_prefix(": unknown field `")?;
-    let (key, said, of) = OF_THE_PERSON.iter().find(|(key, ..)| {
+    let (key, said, comes) = OF_THE_PERSON.iter().find(|(key, ..)| {
         let after = named.strip_prefix(*key);
         after.is_some_and(|rest| rest.starts_with('`'))
     })?;
-    Some((*key, asked_without(said, of)))
+    Some((*key, asked_without(said, comes)))
 }
 
 /// Takes out of `ask`, a sprout as a worker socket is asked it, the
@@ -498,16 +579,27 @@ pub(super) fn below_before_word(
     ask["Sprout"].as_object_mut()?.remove(key).map(|_| without)
 }
 
+/// What its asker is told of a sprout asked once more under no name,
+/// of a node from before its own socket took one.
+const UNDER_NONE: &str = "the node here is from before its own socket took a sprout's name, so \
+                          it is asked once more under none: asking again begins a second";
+
 /// As [`below_before_word`], of `asked`, a sprout as the node's own
 /// socket is asked it, which refuses an ask it can't read as no
-/// request.
+/// request. Its name is taken out the same way where that node
+/// refuses the ask naming `once`, and of no other refusal or silence,
+/// under which the first ask may have begun something.
 pub(super) fn before_word(asked: &mut Sprout, answer: &Answer) -> Option<String> {
     let Answer::Err(why) = answer else {
         return None;
     };
+    if why.starts_with("not a request: unknown field `once`") {
+        return asked.once.take().map(|_| UNDER_NONE.to_owned());
+    }
     let (key, without) = unread(why, "not a request")?;
     let said = match key {
         "typed" => asked.typed.take().is_some(),
+        "surface" => asked.surface.take().is_some(),
         _ => std::mem::take(&mut asked.behind),
     };
     said.then_some(without)

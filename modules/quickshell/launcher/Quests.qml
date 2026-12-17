@@ -352,7 +352,7 @@ Provider {
             Sessions.wakeToGo(resting, resting);
         } else {
             starting(quest, "start");
-            Sessions.start(quest.id, quest.folder, false, quest.title);
+            Sessions.start(quest.id, quest.folder, quest.title);
         }
     }
 
@@ -439,26 +439,6 @@ Provider {
         // Return goes to its session, wakes the one parked, or starts one.
         const first = !session ? "verb:quest:open"
             : session.parked ? "verb:quest:wake" : "verb:quest:switch";
-        // One with no session, that orchestrates nothing yet, can start one
-        // that orchestrates it and the quests under it, as an act beside
-        // Start Here rather than a question asked first (VKCF3Z,
-        // 2026-11-07 [9a4b1dd0]). One listed as orchestrating reopens on
-        // its own row in Agents.
-        const orchestrating = (provider.launcher?.sources ?? [])
-            .find(one => one.settings.name === "orchestrators")?.listed ?? [];
-        const orchestrate = !session && !orchestrating.some(one => one.quest === quest.id)
-            ? thing({
-                key: "verb:quest:orchestrate",
-                verb: Words.verb("verb:quest:orchestrate"),
-                name: Words.name("verb:quest:orchestrate"),
-                glyph: Words.glyph("verb:quest:orchestrate"),
-                hue: "action",
-                later: true,
-                run: () => {
-                    provider.starting(quest, "start");
-                    Sessions.start(quest.id, quest.folder, true, quest.title);
-                }
-            }) : null;
         // A quest with a session is that cell's, found after what Return does.
         return provider.withItsCell([thing({
             key: first,
@@ -470,7 +450,7 @@ Provider {
             later: true,
             verbs: choosing ? () => provider.machines(quest) : null,
             run: () => provider.go(quest)
-        }), orchestrate,
+        }),
             fact("id", quest.id),
             fact("status", [quest.status, quest.open ? quest.priority : ""]
                 .filter(part => part !== "").join(" \u00b7 ")),

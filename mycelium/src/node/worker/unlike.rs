@@ -39,17 +39,36 @@ pub(super) struct Saying {
 /// said one, kept in this node's memory alone: a node that starts
 /// again counts each hold from nothing, which lets a hold be counted
 /// [`SAID_MOST`] times more that day and no more.
-#[derive(Default)]
 pub(super) struct Says {
+    /// What says the second it is: the machine's clock, but where a
+    /// case gives its own, so none is judged by the day it runs on.
+    clock: fn() -> i64,
     day: i64,
     said: BTreeMap<(String, Kind), u64>,
 }
 
+impl Default for Says {
+    fn default() -> Self {
+        Self {
+            clock: || jiff::Timestamp::now().as_second(),
+            day: 0,
+            said: BTreeMap::new(),
+        }
+    }
+}
+
 impl Says {
+    /// Whether `hold`'s saying of `kind` now, by this count's clock,
+    /// is one it takes ([`Self::takes`]).
+    pub(super) fn takes_now(&mut self, hold: &str, kind: Kind) -> bool {
+        let now = (self.clock)();
+        self.takes(hold, kind, now)
+    }
+
     /// Whether `hold`'s saying of `kind` at `now`, in seconds, is one
     /// of its first [`SAID_MOST`] of the UTC day, noting it where it
     /// is. A day that began since the last drops every count before.
-    pub(super) fn takes(&mut self, hold: &str, kind: Kind, now: i64) -> bool {
+    fn takes(&mut self, hold: &str, kind: Kind, now: i64) -> bool {
         let day = now.div_euclid(86_400);
         if day != self.day {
             (self.day, self.said) = (day, BTreeMap::new());
@@ -58,6 +77,13 @@ impl Says {
         let takes = *said < SAID_MOST;
         *said += u64::from(takes);
         takes
+    }
+
+    /// Has this count read `clock` for the second it is, in place of
+    /// the machine's own: a case names its day by it.
+    #[cfg(test)]
+    pub(super) fn told_by(&mut self, clock: fn() -> i64) {
+        self.clock = clock;
     }
 }
 

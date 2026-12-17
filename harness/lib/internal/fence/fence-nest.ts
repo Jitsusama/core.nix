@@ -1,12 +1,12 @@
 /**
- * The fence's nest: a test partition, or tec, run from inside the fence
- * but outside its Landlock, where a sandbox of its own can be made.
+ * The fence's nest: a program the machine names, run from inside the
+ * fence but outside its Landlock, where a sandbox of its own can be made.
  *
- * World's test partitions run under a bubblewrap of their own
+ * Some builds run their tests under a bubblewrap of their own
  * (`--unshare-user --unshare-net`, binding a scratch folder at /build,
  * where their compiled binaries look), and the kernel refuses mount(2),
  * a propagation change included, to any process under Landlock's
- * filesystem rules, which no right lifts. So inside the fence no tec test
+ * filesystem rules, which no right lifts. So inside the fence no such test
  * ran: "Failed to make / slave: Operation not permitted" (S99IA2, 30
  * November). Landlock binds everything a process starts, so nothing the
  * agent runs can leave it; the nest is a runner pi-fence starts inside
@@ -14,17 +14,21 @@
  * runs what the agent asks of it through a socket in the fence's own
  * emptied runtime folder.
  *
- * It runs only tec, or a test partition's `bin/run`, as Nix built them:
- * a program whose real path is in the store, never matched by its name
- * or by `PATH`, so a `./tec` or a link a command made runs nowhere but
- * under Landlock. It sees what the fence's bubblewrap shows, with no
- * bind and no variable of its own, and each run is journalled outside,
- * on a descriptor no fenced command holds (ISXEG8, a62de224, a2390632).
+ * It runs only the programs the machine's config names
+ * (`../workplace/nest-programs.ts`), as Nix built them: a program whose
+ * real path is in the store, never matched by its name or by `PATH`, so
+ * one of that name a command wrote, or a link it made, runs nowhere but
+ * under Landlock. A machine whose config is silent runs what the nest
+ * ran before configs could say (`nest-told-before.ts`). It sees what
+ * the fence's bubblewrap shows, with no bind and no variable of its
+ * own, and each run is journalled outside, on a descriptor no fenced
+ * command holds (ISXEG8, a62de224, a2390632).
  * It runs only where the machine's owner asks for it, in the grants
  * file only root writes (`machine-grants.ts`), so a machine that doesn't
  * runs as before. A program the nest runs may be any a lane built, so
- * what it reaches is the fence's bubblewrap alone, whatever kind ran it:
- * R-strict-tec-escapes-landlock, MEDIUM, with ISXEG8. Where only
+ * what it reaches is the fence's bubblewrap alone, whatever kind ran it
+ * and whichever programs the config names: the finding that a nested
+ * program escapes Landlock, MEDIUM, with ISXEG8. Where only
  * Landlock kept a socket shut, the bubblewrap of a run laying the nest
  * hides it too (`hidden`): each absolute `NEVER_THROUGH` socket and the
  * Nix daemon's own, which on the desktop show through the whole disk's
@@ -40,9 +44,18 @@ import { stateDir } from "../paths.ts";
 import type { MachineGrants } from "../sandbox/machine-grants.ts";
 import { quoted } from "../sandbox/sandbox-shell.ts";
 import type { Rule } from "../sandbox/strict-rules.ts";
+import {
+	type NestProgram,
+	nestProgramOf,
+	nestProgramsNamed,
+	nestProgramWord,
+	storeShape,
+	toldNestPrograms,
+} from "../workplace/nest-programs.ts";
 import { NEVER_THROUGH } from "./fence.ts";
 import { GCLOUD_DOOR } from "./fence-gcloud-door.ts";
 import { ROOM_NIX_DOOR } from "./fence-nix-door.ts";
+import { NEST_TOLD_BEFORE } from "./nest-told-before.ts";
 
 /**
  * The folder the socket lies in, in the fence's runtime folder: one of
@@ -102,9 +115,11 @@ export interface Nest {
  * The nest a strict run lays, when the machine's grants ask for it and
  * the run has a runtime folder to lay its socket in; nothing otherwise,
  * or why it can't be laid. `nixDoor` is the door to Nix the run took,
- * whose folder its nested programs see as the run does. `journal` is
- * where its runs are journalled, `store` where its programs must lie,
- * `hide` what it hides and `standing` what stands at a path, in a test.
+ * whose folder its nested programs see as the run does. `home` is the
+ * home whose config names the programs it runs, or `programs` those
+ * programs themselves. `journal` is where its runs are journalled,
+ * `store` where its programs must lie, `hide` what it hides and
+ * `standing` what stands at a path, in a test.
  */
 export function layNest(
 	grants: MachineGrants,
@@ -115,6 +130,8 @@ export function layNest(
 		readonly hide?: readonly string[];
 		readonly nixDoor?: string;
 		readonly standing?: (path: string) => Standing;
+		readonly home?: string;
+		readonly programs?: readonly NestProgram[];
 	} = {},
 ): Nest | { readonly refused: string } | undefined {
 	const {
@@ -133,16 +150,30 @@ export function layNest(
 		return { refused: `the nest's journal folder couldn't be made: ${why}` };
 	}
 	const socket = nestSocket(runtimeDir);
+	const programs = given.programs ?? machineNestPrograms(given.home);
 	return {
 		rule: ["--unix", dirname(socket)],
 		passed: { [NEST_SOCKET_VARIABLE]: socket },
 		journal,
 		served: (inner) =>
-			`exec ${nestServeWords(socket, ["bash", "-c", inner], store).map(quoted).join(" ")}`,
+			`exec ${nestServeWords(socket, ["bash", "-c", inner], store, programs).map(quoted).join(" ")}`,
 		hidden: hide
 			.filter((path) => path !== taken)
 			.flatMap((path) => hiding(path, standing(path))),
 	};
+}
+
+/**
+ * The programs the nest of the machine whose home is `home` runs: those
+ * its config names; what the nest ran before configs could say, where
+ * it is silent; and none where it tried to say and can't be read.
+ */
+export function machineNestPrograms(
+	home?: string,
+	told = toldNestPrograms(home),
+): readonly NestProgram[] {
+	if (told.unread !== undefined) return [];
+	return told.value ?? NEST_TOLD_BEFORE;
 }
 
 /** What stands at a path to hide: a folder, something else, or nothing. */
@@ -178,12 +209,14 @@ export function nestJournal(): string {
 /**
  * The words that start the runner in front of `words`, the fence's own
  * Landlock and command: node running pi-fence's `nest-serve`, listening on
- * `socket` and journalling on {@link NEST_JOURNAL_FD}.
+ * `socket`, journalling on {@link NEST_JOURNAL_FD} and running
+ * `programs` alone.
  */
 function nestServeWords(
 	socket: string,
 	words: readonly string[],
 	store: string | undefined,
+	programs: readonly NestProgram[],
 ): string[] {
 	return [
 		process.execPath,
@@ -196,6 +229,7 @@ function nestServeWords(
 		"--journal-fd",
 		`${NEST_JOURNAL_FD}`,
 		...(store === undefined ? [] : ["--store", store]),
+		...programs.flatMap((program) => ["--runs", nestProgramWord(program)]),
 		"--",
 		...words,
 	];
@@ -203,7 +237,7 @@ function nestServeWords(
 
 /** How pi-fence's two nest words are asked, said when they were asked wrongly. */
 export const NEST_USAGE =
-	"usage: pi-fence nest -- PROGRAM [ARGUMENT...], or pi-fence nest-serve --socket PATH [--journal-fd N] [--store DIR] -- PROGRAM [ARGUMENT...]";
+	"usage: pi-fence nest -- PROGRAM [ARGUMENT...], or pi-fence nest-serve --socket PATH [--journal-fd N] [--store DIR] [--runs NAME[@WORD]]... -- PROGRAM [ARGUMENT...]";
 
 /** What pi-fence's nest words ask: a run of the nest, or its runner. */
 export type NestAsked =
@@ -213,6 +247,8 @@ export type NestAsked =
 				readonly socket: string;
 				readonly journalFd?: number;
 				readonly store?: string;
+				/** The programs it runs, each a `--runs`; none where none is given. */
+				readonly programs: readonly NestProgram[];
 				readonly words: readonly string[];
 			};
 	  }
@@ -220,8 +256,9 @@ export type NestAsked =
 
 /**
  * What `args` ask when they open with `nest` or `nest-serve`, or nothing
- * when they open otherwise. The runner's `--store` is for tests: one a
- * fenced command starts runs under its Landlock all the same.
+ * when they open otherwise. The runner's `--store` is for tests, and
+ * its `--runs` are whatever its starter gives: one a fenced command
+ * starts runs under its Landlock all the same, whatever it names.
  */
 export function nestAsked(args: readonly string[]): NestAsked | undefined {
 	const [word, ...rest] = args;
@@ -238,8 +275,17 @@ export function nestAsked(args: readonly string[]): NestAsked | undefined {
 			: { wrong: `nest takes no option. ${NEST_USAGE}` };
 	}
 	const given = new Map<string, string>();
+	const programs: NestProgram[] = [];
 	for (let at = 0; at < options.length; at += 2) {
 		const [name, value] = [options[at] ?? "", options[at + 1]];
+		if (name === "--runs") {
+			const program = nestProgramOf(value ?? "");
+			if (program === undefined) {
+				return { wrong: `--runs names no program. ${NEST_USAGE}` };
+			}
+			programs.push(program);
+			continue;
+		}
 		if (
 			!["--socket", "--journal-fd", "--store"].includes(name) ||
 			given.has(name)
@@ -263,30 +309,20 @@ export function nestAsked(args: readonly string[]): NestAsked | undefined {
 			socket,
 			...(fd === undefined ? {} : { journalFd: Number(fd) }),
 			...(store === undefined ? {} : { store }),
+			programs,
 			words,
 		},
 	};
 }
 
-/** A program's name in the store: its hash, a dash, then its name. */
-const STORED = "[0-9a-z]{32}-[^/]+";
-
-/**
- * The programs the nest runs, by where they lie in the store: tec, and
- * a test partition's runner.
- */
-const NESTED = [
-	new RegExp(`^${STORED}/bin/tec$`),
-	/^[0-9a-z]{32}-[^/]*testPartition[0-9]+[^/]*\/bin\/run$/,
-];
-
 /**
  * The program at `path` as the nest runs it, its real path, or why it
- * won't: it must be tec or a test partition's `bin/run` in `store`,
- * once every link to it is followed.
+ * won't: it must be one of `programs` in `store`, once every link to
+ * it is followed.
  */
 export function nestedProgram(
 	path: string,
+	programs: readonly NestProgram[],
 	store: string = NIX_STORE,
 	real: (path: string) => string = realpathSync,
 ): { readonly program: string } | { readonly refused: string } {
@@ -301,10 +337,11 @@ export function nestedProgram(
 	const within = program.startsWith(prefix)
 		? program.slice(prefix.length)
 		: undefined;
-	if (within !== undefined && NESTED.some((shape) => shape.test(within))) {
-		return { program };
-	}
+	const named =
+		within !== undefined &&
+		programs.some((one) => storeShape(one).test(within));
+	if (named) return { program };
 	return {
-		refused: `the nest runs only tec or a test partition's bin/run as Nix built them in ${store}, and ${path} is ${program}`,
+		refused: `the nest runs ${nestProgramsNamed(programs)}, as Nix built them in ${store}, and ${path} is ${program}`,
 	};
 }

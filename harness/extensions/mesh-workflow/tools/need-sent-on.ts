@@ -12,7 +12,9 @@
  * starts it a cell once nobody is left to take it. What it did is said
  * under the answer's words, as the mesh's and not the answering
  * cell's, so the asker's next turn knows where its need is without
- * sending it again.
+ * sending it again. A need this peer's own overload put goes no
+ * further once that overload has passed: it asked for load to be
+ * taken, and a cell sent it then, or started for it, finds none.
  *
  * Only the cell a need was sent to may turn it away, and only its own
  * asker's harness sends it on, once for each sending: an answer naming
@@ -101,12 +103,15 @@ const THE_MESH = "(The mesh, not its sender:";
  * it reached that it is no work of its own, and says what became of
  * it; nothing where the message is no such word about a need this
  * peer sent that cell, or one in `done`, the sendings already acted on.
+ * `passed` answers what this peer was put in the last hour where the
+ * need was its own overload's and that has passed.
  */
 export async function needSentOn(
 	at: Local,
 	message: Message,
 	done: Set<string>,
 	now: number = Date.now(),
+	passed?: (need: string, now: number) => Promise<number | undefined>,
 ): Promise<string | undefined> {
 	const said = notMineIn(message);
 	const first =
@@ -122,9 +127,13 @@ export async function needSentOn(
 	const by = await tookAs(at, first, message.from);
 	if (by === undefined) return undefined;
 	done.add(first.id);
-	const passed = [...new Set([...put.passed, by])];
 	const open = `${THE_MESH} ${by} said need ${put.id} is no work of its own`;
-	const named = await namedHolder(at, said.holder, passed);
+	const heard = await passed?.(put.id, now);
+	if (heard !== undefined) {
+		return `${open}. It was put for this cell's own overload, which has passed: the last hour's count by address is ${heard}. So it was sent on to nobody, and no cell was started for it.)`;
+	}
+	const turned = [...new Set([...put.passed, by])];
+	const named = await namedHolder(at, said.holder, turned);
 	if (named !== undefined) {
 		const sent = at.transport.send({
 			from: at.peer.signature,
@@ -133,7 +142,7 @@ export async function needSentOn(
 			text: first.text,
 			...senderIdentity(),
 			...stillBears(first),
-			omni: needPutOmni({ ...put, by: [], passed }),
+			omni: needPutOmni({ ...put, by: [], passed: turned }),
 		});
 		at.sent(sent);
 		await at.needKept?.({
@@ -146,12 +155,12 @@ export async function needSentOn(
 			cells: 0,
 			// Its asker may have passed itself over (strain-need.ts), and no
 			// line says an asker turned its own need away.
-			notMine: passed.filter((one) => !at.peer.addresses.includes(one)),
+			notMine: turned.filter((one) => !at.peer.addresses.includes(one)),
 			named: true,
 		});
 		return `${open} and named ${named} as holding it, so it was sent on to ${named} as [${shortId(sent)}]. Don't send it again.)`;
 	}
-	const went = await routedOn(at, first, put, passed, now);
+	const went = await routedOn(at, first, put, turned, now);
 	return `${open}${said.holder === undefined ? "" : `, naming ${said.holder}, which is not there to take it`}. ${went})`;
 }
 

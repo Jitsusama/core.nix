@@ -104,6 +104,22 @@ describe("what a question asks for, by its words", () => {
 			].map(asksFor),
 		).toEqual(["state", "state", "yes", "yes", "other"]);
 	});
+
+	// Read by hand on 17 December 2026: a question on the mesh is a
+	// report that ends in what it asks, and of 191 one machine counted
+	// as context put to a hub the day before, 77 said the cue only in
+	// the report: a landing's lines, a quoted line of the person's.
+	it("reads what a report asks, not what it tells or quotes", () => {
+		expect(
+			[
+				"The pusher is a person who holds no grant. Will you lay it again?",
+				"He typed «why was i sent to this cell?» twice. Shall I end?",
+				'It answers "why did you ask me?", said twice. Shall I end?',
+				"Merged at 0f6b5d3c, his words kept. Who holds the gate now?",
+				"The head is laid. Say who holds the gate.",
+			].map(asksFor),
+		).toEqual(["other", "other", "other", "context", "context"]);
+	});
 });
 
 describe("a day's count", () => {

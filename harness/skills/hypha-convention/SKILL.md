@@ -516,8 +516,8 @@ own", is answered without fuzzy matching.
 
 Unresolved subjects fall back by the fallback setting:
 `silent` keeps the bare name, `warn` records it and flags
-the gap in tool results, `ask` raises it for the agent to
-ask the person. The default is `warn`.
+the gap in tool results, and the third, ask, raises it for
+the agent to ask the person. The default is `warn`.
 
 ## Migration from the Old Substrate
 
