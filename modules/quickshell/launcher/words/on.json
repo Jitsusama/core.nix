@@ -490,7 +490,7 @@
         "answerRefusedWhole": "given {clock} \u00b7 could not be given: {why}",
         "changedAfter": "changed since your word {clock} \u00b7 needs your answer",
         "changedAfterThere": "changed since your word {clock} \u00b7 answer in its window",
-        "changedAfterWhole": "It asks something else since your word in its session, {clock}.",
+        "changedAfterWhole": "asks something else since your word in its session, {clock}",
         "wordsLaid": "what you typed before is laid in",
         "wordsLaidMaybe": "what you typed before is laid in \u00b7 it may not be all of it",
         "wordsLaidCut": "what you typed before is laid in \u00b7 it was cut short",

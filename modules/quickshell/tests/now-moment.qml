@@ -5824,7 +5824,7 @@ ShellRoot {
                 && changedAfter.side === `changed since your word ${heardLostSaid} \u00b7 needs`
                     + " your answer"
                 && JSON.stringify(changedFacts.slice(-2)) === JSON.stringify([["Changed",
-                    `It asks something else since your word in its session, ${heardLostSaid}.`],
+                    `asks something else since your word in its session, ${heardLostSaid}`],
                     ["Session", "Session B"]])
                 && JSON.stringify(actsOf(changedAfter)) === JSON.stringify(actsOf(heardAsking))
                 && changedUnmarked.side === "needs your answer \u00b7 2 choices"
