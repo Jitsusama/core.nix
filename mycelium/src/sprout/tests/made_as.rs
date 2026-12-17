@@ -159,6 +159,43 @@ fn a_refusal_of_the_id_a_quest_is_made_under_is_under_240_where_its_machine_is_3
     }
 }
 
+// A cell's brief to another runs to pages, and most are said at
+// the socket of a worker's node, which takes 8192 bytes of words.
+// A seed holds twice that in UTF-16 units, so a brief of any
+// length said there keeps its seed and the id in it, as does one
+// twice as long at the node's own socket, and one unit more goes
+// unseeded as ever. Held to 4000, a seed left most briefs' ids
+// behind, and their askers with an address nothing answers to.
+#[test]
+fn a_brief_of_pages_keeps_its_seed_and_the_id_its_quest_is_made_under() {
+    let named = serde_json::json!({"quest_as": UNDER});
+    for units in [8192, 16_384] {
+        let brief = "a".repeat(units);
+        let asked = started_saying(&[&brief], &named).expect("it starts");
+        let seed = seed_given(&asked.start);
+        let held = seed.as_ref().map(|seed| {
+            let words = seed["words"].as_str().map(str::len);
+            (words, seed["quest_as"].clone())
+        });
+        assert_eq!(
+            held,
+            Some((Some(units), serde_json::json!(UNDER))),
+            "words of {units} units keep their seed, whole, and the id in it"
+        );
+        assert_eq!(
+            asked.left_out.reasons,
+            Vec::<String>::new(),
+            "words of {units} units leave nothing out"
+        );
+    }
+    let past = "a".repeat(16_385);
+    let unseeded = started_saying(&[&past], &named).expect("it starts all the same");
+    assert!(
+        seed_given(&unseeded.start).is_none(),
+        "one unit more goes unseeded"
+    );
+}
+
 /// What a seed left out says of the id `id` that went with it.
 fn goes_with_its_seed(id: &str) -> String {
     format!(
