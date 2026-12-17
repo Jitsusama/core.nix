@@ -31,6 +31,9 @@ const EACH = 6;
 // The longest its coming along the tops may take, in ms: a cap and not
 // its pace, past which it drops in beside her as it did.
 const LONGEST = 5000;
+// The longest a whole coming may take, laid out and sat, in ms: what
+// Rounds.ALONG keeps a coming over her own top's end to.
+const WHOLE = 8500;
 
 // Whether it can come in behind her, her square at `place` on her way
 // to her seat to be, the ledge laid `at` it (as Letters.laid takes it):
@@ -91,7 +94,7 @@ function trails(to, chase) {
     const hurried = (out, back) => {
         const after = out > 0 ? { most: 1, pace: her.pace }
             : { from: Math.max(Trots.HURRIES, back), pace: her.pace };
-        const paced = Object.assign(Rounds.gaited(bears),
+        const paced = Object.assign(Rounds.gaited(bears, to),
             { stops: true, slowdown: to.slow, trails: after });
         return Follows.jumps(to, Trots.way(edge, Mail.OVER, paced), gaps, bears);
     };

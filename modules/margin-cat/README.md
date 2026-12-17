@@ -381,11 +381,15 @@ trot for the last 64 pixels to its halt at the bag's place, the letter
 somebody waits on in its jaws all the way. On his laptop it halts 2.9
 to 3.7 seconds after the mail came, two or three windows side by side.
 A way of over five seconds isn't taken (`Comes.LONGEST`, a cap and not
-its pace): then, as where no top ends beside that edge, it drops in
-beside her as above. Known wrong: on his desk monitor two windows side
-by side are 5.4 to 6.4 seconds, so it drops there yet, as it does onto
-a stack's lower window from the next column (6.1); its way in is one
-stretch nothing cuts short; and gone after her by the air it drops yet.
+its pace), nor one that would have it laid out and sat later than 8.5
+seconds after the mail came (`Comes.WHOLE`, as no coming is): then, as
+where no top ends beside that edge, it drops in beside her as above.
+Known wrong: on his desk monitor two windows side by side are 3.8 to
+4.7 seconds, so with one letter, whose laying out is the longest, it
+drops there yet from most seats, as it does onto a stack's lower
+window from the next column (6.1 on his laptop); its way in is one
+stretch nothing cuts short until it's on her top; and gone after her
+by the air it drops yet.
 
 Where no top serves so, or where her next top has no room for it on the
 side it comes by, it goes after her by
@@ -440,7 +444,10 @@ comes to by their ends as before.
 Within 240 pixels of the pile nothing of it moves over two pixels a
 frame (`AGENTS.md`'s bar). Further off than that it goes at her chase's
 pace, four pixels a frame, and past 480 pixels at ten, so no way in is
-over five seconds on his laptop's top, or six across his monitor's. At
+over five seconds on his laptop's top. On his desk's screen, where a
+pixel of its is two thirds of one of the screen's, those two are six
+and fifteen, as fast to the eye on both, as her walk is (`Trots.far`'s
+`glass`, which the view says from its pixel). At
 those two paces it gallops, in the four drawings the theme has of it
 with its bag on: off in the first from whichever stride its trot was in,
 and down to its trot from the last. Its trot's drawings skated there

@@ -152,13 +152,15 @@ QtObject {
         const lies = Letters.laid(at);
         return { lies, way: Comes.enters(lies, at, glass?.map(name => tiles[name]) ?? null) };
     }
-    // His coming with three letters to that seat, told his way in or
-    // not, a letter `waited` on or not: every frame of it to his halt.
-    function brought(tile: string, glass: var, waited: bool): var {
-        const { lies, way } = sought(tile, 500, glass);
+    // His coming with three letters to a seat at 500, or as `how` says
+    // (`seat`, `count`), told his way in or not, a letter `waited` on or
+    // not: every frame of it to his halt.
+    function brought(tile: string, glass: var, how: var): var {
+        const { lies, way } = sought(tile, how.seat ?? 500, glass);
         const at = { slowdown: 1, ends: lies.ends, back: lies.back, closed: lies.closed,
             screen: lies.screen, chase: way === null ? null : { enters: way } };
-        const showing = Posts.shows(Mail.bare(), Ledge.want(3, waited, { side: lies.side }), at);
+        const showing = Posts.shows(Mail.bare(),
+            Ledge.want(how.count ?? 3, how.waited ?? false, { side: lies.side }), at);
         const all = [];
         for (const on of Ledge.drawn(showing)) {
             for (let more = Math.round(on.ms / Trots.TICK); more > 0; more -= 1)
@@ -192,7 +194,7 @@ QtObject {
     // Along the tops to her, galloping, and under five seconds or by
     // the drop as before.
     function arrives(expect) {
-        const came = brought("west", ["west", "east"], false);
+        const came = brought("west", ["west", "east"], {});
         const poses = came.to.map(on => on.stands.puppy.pose.replace(/^puppyPosting/, ""))
             .filter((pose, at, all) => at === 0 || pose !== all[at - 1]);
         const air = came.to.filter(on => on.stands.puppy.lifted > 0);
@@ -209,17 +211,27 @@ QtObject {
         expect("he's at the bag's place inside four seconds, and lays the pile out there",
             [came.to.length, came.to.length < 4 * 60, came.showing.done.lie,
                 came.showing.done.puppy.set], [195, true, [14, 19, 24], "sat"]);
-        const bore = brought("west", ["west", "east"], true);
+        const bore = brought("west", ["west", "east"], { waited: true });
         expect("somebody waiting, that letter is in his jaws all the way in",
             [bore.to.length, bore.to.every(on => on.stands.held !== null),
                 Ledge.beats(bore.showing), bore.showing.done.offers],
             [195, true, ["follows", "hails", "unloads", "sweeps", "sits", "offers"], true]);
-        const long = brought("under", ["west", "east", "under"], false);
-        const plain = brought("under", null, false);
+        const long = brought("under", ["west", "east", "under"], {});
+        const plain = brought("under", null, {});
         expect("a way along the tops of over five seconds isn't taken: he drops in beside "
             + "her as he did",
             [long.way !== null, Ledge.beats(long.showing)[0], long.to.length],
             [true, "comes", plain.to.length]);
+        // From the far end of her window his way in is four seconds:
+        // with three letters he's sat inside eight and a half, and with
+        // one, whose laying out is longer, he wouldn't be.
+        const sat = showing => Ledge.seated(showing) <= 8500;
+        const far = count => brought("west", ["west", "east"], { seat: 100, count });
+        expect("no whole coming is over eight and a half seconds, laid out and sat: where "
+            + "his way along the tops would make it so, he drops in as he did",
+            [[1, 3].map(count => Ledge.beats(far(count).showing)[0]), far(3).to.length,
+                [1, 3].map(count => sat(far(count).showing))],
+            [["comes", "follows"], 235, [true, true]]);
         // Not there with a pile he has seen, her top ending beside the
         // screen's edge: where he's first drawn, told it's a first
         // coming or not.

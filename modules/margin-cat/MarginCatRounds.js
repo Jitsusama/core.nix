@@ -264,7 +264,7 @@ function ended(to, out) {
 // nothing said of the screen it trots, as ever. Facing away from her at
 // the bag's place, it stands short of it by its turn.
 function passes(to, end, inward, bears) {
-    const paced = Object.assign(gaited(bears), { stops: inward, slowdown: to.slow });
+    const paced = Object.assign(gaited(bears, to), { stops: inward, slowdown: to.slow });
     const away = inward ? end.out < 0 : end.out > 0 && end.past > Mail.OVER;
     const near = away ? Mail.OVER - Mail.TURNS : Mail.OVER;
     const land = end.past - (end.out * Letters.SQUARE) / 2;
@@ -305,11 +305,12 @@ function way(to, along, inward, bears) {
 }
 
 // The drawings it goes in with its bag on, as Trots.way takes them: its
-// trot, and its gallop far off; or, as it `bears` a letter in its jaws
-// too, those drawn with both.
-function gaited(bears) {
-    return bears ? { gait: Mail.DRAWN.bears, gallops: Mail.DRAWN.rushes }
-        : { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops };
+// trot, and its gallop far off, or those drawn with a letter in its jaws
+// too as it `bears` one; and the glass the script `to` plays on.
+function gaited(bears, to) {
+    const glass = to?.glass ?? 1;
+    return bears ? { gait: Mail.DRAWN.bears, gallops: Mail.DRAWN.rushes, glass }
+        : { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, glass };
 }
 
 // It stands with its bag on at `x`, facing as said, the letter it bears
@@ -442,7 +443,8 @@ function comes(to, along, waited) {
 function follows(to) {
     const before = to.steps.length;
     const bears = to.now.held !== null;
-    const paced = Object.assign(gaited(bears), { starts: true, stops: true, slowdown: to.slow });
+    const paced = Object.assign(gaited(bears, to),
+        { starts: true, stops: true, slowdown: to.slow });
     const trots = out => {
         const steps = Trots.way(to.now.puppy.x, out, paced);
         if (steps.length === 0) {

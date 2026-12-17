@@ -131,7 +131,7 @@ function still(to, frames) {
 // that says, for the last of its way.
 function strides(to, up, out, how) {
     const bears = to.now.held !== null;
-    const paced = Object.assign(Rounds.gaited(bears), { stops: true, slowdown: to.slow },
+    const paced = Object.assign(Rounds.gaited(bears, to), { stops: true, slowdown: to.slow },
         how.lands ? { trails: { from: Trots.HURRIES, pace: how.lands } }
             : { starts: true, hurries: how.hurries });
     const shim = { slow: to.slow, now: to.now,

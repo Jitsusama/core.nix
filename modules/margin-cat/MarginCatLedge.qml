@@ -238,7 +238,8 @@ Item {
     // with a roll, which its fixed times are spread by (Rests.spread).
     function paced(): var {
         return { slowdown: Theme.motion.slowdown, ends: lies?.ends ?? 0, back: lies?.back ?? 0,
-            closed: lies?.closed, screen: lies?.screen, roll: Math.random() };
+            closed: lies?.closed, screen: lies?.screen, roll: Math.random(),
+            glass: Trots.hers(pixel) / Trots.STEP };
     }
 
     // Sat at ease with nothing to do, its head goes after her as she

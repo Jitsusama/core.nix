@@ -363,7 +363,7 @@ function runs(to, chase) {
     const turned = to.steps.slice(begun).reduce((ms, step) => ms + step.ms, 0);
     const her = { tick, out: chase.her, pace: chase.pace ?? Trots.STEP,
         sits: Math.max(0, (chase.left - turned) / tick) };
-    const paced = Object.assign(Rounds.gaited(bears),
+    const paced = Object.assign(Rounds.gaited(bears, to),
         { starts: true, stops: true, slowdown: to.slow });
     const hurried = (out, back) => jumps(to, Trots.way(from, Mail.OVER,
         Object.assign({ hurries: { out, back, pace: her.pace } }, paced)), chase.gaps, bears);

@@ -198,13 +198,14 @@ function count(stands) {
 // their drawings to: its `steps`, how it stands `now`, the theme's `slow`
 // and how far out her top `ends` on the pile's side and how far `back` on
 // her other, which of those is `closed`, no end to go by, and how far
-// off the `screen`'s edges are (Letters.laid). A step is the ledge for its `ms`,
-// with the gesture's name as its `beat`; one it may stop at, the puppy at
-// rest, says `rest`.
+// off the `screen`'s edges are (Letters.laid), and the `glass` its run
+// is scaled to (Trots.far). A step is the ledge for its `ms`, with the
+// gesture's name as its `beat`; one it may stop at, the puppy at rest,
+// says `rest`.
 function script(from, at) {
     return { steps: [], now: copied(from), slow: at.slowdown ?? 1, ends: at.ends,
         back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false }, screen: at.screen,
-        roll: at.roll };
+        roll: at.roll, glass: at.glass ?? 1 };
 }
 
 // Adds a drawing held `frames`: what `sets` it apart from the one before.

@@ -105,6 +105,19 @@ QtObject {
             [[1, 2 / 3, 2].map(Trots.hers), most(trails(3)), took(trails(2)) - took(trails(3)),
                 turns(trails(2)) - turns(trails(3))],
             [[2, 3, 2], 3, 107, 0]);
+        // As fast to the eye on both: 1,500 of his pixels on his desk's
+        // screen are as far across the glass as 1,000 on his laptop's.
+        const desk = span => Trots.way(46 + span, 46, Object.assign(Rounds.gaited(false),
+            { starts: true, stops: true, slowdown: 1, glass: 1.5,
+                hurries: { out: 0, back: 0, pace: 3 } }));
+        const drawn = steps => steps.filter(on => on.pose.indexOf("Bolting") >= 0)
+            .map(on => on.pose).filter((pose, at, all) => at === 0 || pose !== all[at - 1]).length;
+        expect("on his desk's screen his run and his bolt are half again the pixels a frame, "
+            + "each step whole pixels and his gallop's drawings turning as fast",
+            [most(way(1600, both)), most(desk(1600)), took(way(1000, both)), took(desk(1500)),
+                desk(1500).every(on => Number.isInteger(on.x)), most(desk(300)),
+                drawn(desk(1500))],
+            [10, 15, 267, 232, true, 6, 48]);
     }
 
     // Whether he can run after her, and where he's counted from once the
