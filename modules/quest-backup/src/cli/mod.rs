@@ -86,7 +86,7 @@ const COMMANDS: [&str; 2] = ["back-up", "restore"];
 pub fn help() -> Help {
     Help::new(
         "quest-backup",
-        "backs up the quest records as a chain of sealed git bundles, and restores one",
+        "backs up the hyphae's records as a chain of sealed git bundles, and restores one",
     )
     .group()
     // Each command reads only the options its help lists (`line`), so
@@ -136,14 +136,14 @@ pub fn help() -> Help {
         )
         .example(
             "quest-backup restore --from laptop --quest QEST-20260924-AAAAAA --replace",
-            "that quest, over the one here",
+            "that hypha, over the one here",
         )
         .option("--from MACHINE", "the machine whose chain to restore")
         .option(
             "--quest QUEST",
-            "restore only this quest, or each one named",
+            "restore only this hypha, or each one named",
         )
-        .option("--replace", "replace the local quests it names")
+        .option("--replace", "replace the local hyphae it names")
         .option("-n, --dry-run", "say what it would do")
         .option("--snapshot FOLDER", "where the stores as they were go")
         .option(

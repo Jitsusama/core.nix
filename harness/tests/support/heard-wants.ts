@@ -5,11 +5,16 @@
  * all its person's window has to draw, and answered as that window
  * would answer it. And a process's wants of a test's own making, for
  * the tests of the rows a session holds for its person's word, with
- * such a row as its session says it.
+ * such a row as its session says it. And a case's session bound with
+ * no screen of pi's, as its host binds one, until the case ends.
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
-import { forgetNoScreen } from "../../lib/internal/session/no-screen.ts";
+import { onTestFinished } from "vitest";
+import {
+	boundWithNoScreen,
+	forgetNoScreen,
+} from "../../lib/internal/session/no-screen.ts";
 import type { Took } from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
@@ -25,6 +30,16 @@ import { closeEveryPanel } from "../../lib/ui/panel/panel-registry.ts";
 
 /** A want that stands: said, and not yet taken back. */
 export type StandingWant = Extract<WantEvent, { since: string }>;
+
+/**
+ * Bind the running case's session with no screen of pi's, forgotten
+ * once the case ends, so the case after it runs in a session pi draws
+ * whether or not this one passed.
+ */
+export function bindNoScreen(): void {
+	boundWithNoScreen();
+	onTestFinished(() => forgetNoScreen());
+}
 
 /**
  * Hear the session's wants from here on, having forgotten those said

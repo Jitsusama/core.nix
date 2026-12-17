@@ -32,6 +32,7 @@ move is tested beside that step, pause or move.
 | `scrubbed-once.test.ts` | one listing of the environment's credentials a record read |
 | `reread.test.ts`        | what a file replaced keeps of the presence it read as   |
 | `stuck.test.ts`         | its own stuck word, held still and never said of a pause |
+| `to-dos-held.test.ts`   | which to-dos it still holds, running and as it ends     |
 
 - `support/`: what they share, this session's id, a peer's presence and
   the surroundings its own peer runs in.

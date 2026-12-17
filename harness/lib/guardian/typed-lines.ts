@@ -3,7 +3,10 @@
  * takes one as their yes. Whoever hears what is typed decides whose
  * words they are and keeps them here (`review-integration/typed.ts`:
  * interactive input in the person's own window, never a start prompt,
- * a relayed message or a command to pi); a guard only reads.
+ * a relayed message or a command to pi); a guard only reads. A line
+ * is also told, as it is kept, to whoever asked to be told
+ * ({@link tellTypedLines}): what takes a line of theirs as it comes,
+ * as the hold a session's own end laid does (lib/mesh/typed-say.ts).
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -25,15 +28,54 @@ function kept(session: ExtensionContext): KeptLine[] {
 	return sessionSlot<KeptLine[]>("pi:persons-typed-lines", session, () => []);
 }
 
-/** Keep `text`, which the person typed in `session` at `at`. */
+/** A line the person typed, as a hearer is told of it. */
+export interface TypedLine {
+	readonly text: string;
+	readonly at: number;
+	/** Whether it was typed into a run under way, which it began none of. */
+	readonly into: boolean;
+}
+
+/** What is told of each line the person typed in `session`, as it is kept. */
+type Hearer = (session: ExtensionContext, line: TypedLine) => void;
+
+function hearers(session: ExtensionContext): Map<string, Hearer> {
+	return sessionSlot("pi:persons-typed-line-hearers", session, () => new Map());
+}
+
+/**
+ * Tell `hearer` of each line the person types in `session` from now
+ * on, under `name`: named again, as by a load that takes a reload's
+ * place, it is told in place of the hearer that stood under it.
+ */
+export function tellTypedLines(
+	session: ExtensionContext,
+	name: string,
+	hearer: Hearer,
+): void {
+	hearers(session).set(name, hearer);
+}
+
+/**
+ * Keep `text`, which the person typed in `session` at `at`, `into` a
+ * run under way or beginning one, and tell each hearer of it.
+ */
 export function keepTypedLine(
 	session: ExtensionContext,
 	text: string,
 	at: number,
+	into = false,
 ): void {
 	const lines = kept(session);
 	lines.push({ text, at });
 	if (lines.length > LINES_MOST) lines.shift();
+	for (const hearer of hearers(session).values()) {
+		try {
+			hearer(session, { text, at, into });
+		} catch {
+			// A hearer's fault is its own: the line is kept, and the others told.
+		}
+	}
 }
 
 /** The lines the person typed in `session`, oldest first. */

@@ -211,7 +211,7 @@ async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = booted(dir.path());
     let told = feels_its_room(&mut skiff, dir.path());
-    room_lacks(&told, "delta");
+    room_lacks(&told, "atoll");
     let none = json!({"ran": "none"});
     for held in 0..30 {
         let (id, session) = (format!("t{held:02}"), format!("s-{held:02}"));

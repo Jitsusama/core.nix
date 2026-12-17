@@ -32632,7 +32632,7 @@ mod tests {
                 "fed with it only where feeding: {feeding}"
             );
             let minted = crate::lend::Fed {
-                name: "delta".to_owned(),
+                name: "atoll".to_owned(),
                 token: crate::lend::Key(FED.to_owned()),
                 until: 4_000_000_000,
             };
@@ -32701,7 +32701,7 @@ mod tests {
         let fed = dir.join("feeds.json");
         let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
         let printed = format!("printf '%s\\n' {FED}");
-        let feeds = json!({"delta": {"command": [shell, "-c", printed]}});
+        let feeds = json!({"atoll": {"command": [shell, "-c", printed]}});
         std::fs::write(&fed, feeds.to_string()).expect("the feeds written");
         let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
         handing_tern(dir).feeding(Some(Feeds::new(fed, declarers)))

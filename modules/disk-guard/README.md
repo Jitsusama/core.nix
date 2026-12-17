@@ -3214,7 +3214,18 @@ name.
   while a folder that lay on it can't be looked up, since a device
   that fails says so of its folders as of its room; a folder that
   is gone lies on no disk, and a disk is held no longer once another
-  answers where it was mounted (`src/daemon/watching.rs`). The guard
+  answers where it was mounted (`src/daemon/watching.rs`). A
+  folder whose lookup fails with no disk to hold, as at a guard
+  started while it fails or once its hold has ended, is said
+  itself by a step, as a warning that the guard knows no disk it
+  lies on and watches none for it, as that begins and a day on, and
+  plainly once it has been looked up for a minute; one a disk comes
+  to be held for is said by that disk from then, after one plain
+  line that it is. Its disk may be watched all the same, for
+  another folder on it, which the guard can't tell. The journal
+  alone says it: the status has no row to say it in. A `plan` or an
+  `explain` looks once with no folder found before, so says none of
+  it. The guard
   says the failing lookup as a warning as it begins and a day on,
   and plainly once no lookup has failed for a minute, whether the
   folder was found or went. A disk

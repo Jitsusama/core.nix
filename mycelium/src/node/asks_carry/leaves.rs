@@ -121,7 +121,7 @@ impl<S: Store> Shared<S> {
     ) -> Reply {
         let here = self.machine.as_str();
         if standing.withdrawn {
-            return self.order_taken_back((quest, to), (here, unit));
+            return self.order_taken_back((quest, to), (here, unit)).await;
         }
         let whole = reason(unit, here, why)?;
         let until = order_stands::until(standing, jiff::Timestamp::now());
