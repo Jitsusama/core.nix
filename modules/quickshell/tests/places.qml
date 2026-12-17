@@ -3319,11 +3319,11 @@ QtObject {
         const reef = "/home/anchor/my quests/reef";
         const loads = ["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "pi"];
         expect("a start elsewhere names a machine, a folder and a quest only where each is given",
-            [SessionStarts.elsewhere("home", "tern", "QEST-1", reef),
-                SessionStarts.elsewhere("home", "room", "QEST-1", ""),
-                SessionStarts.elsewhere("home", "", "QEST-1", reef),
-                SessionStarts.elsewhere("work", "room", "", ""),
-                SessionStarts.elsewhere("work", "", "", "")],
+            [SessionStarts.elsewhere({ realm: "home", on: "tern" }, "QEST-1", reef, []),
+                SessionStarts.elsewhere({ realm: "home", on: "room" }, "QEST-1", "", []),
+                SessionStarts.elsewhere({ realm: "home", on: "" }, "QEST-1", reef, []),
+                SessionStarts.elsewhere({ realm: "work", on: "room" }, "", "", []),
+                SessionStarts.elsewhere({ realm: "work", on: "" }, "", "", [])],
             [["mycelium", "--realm", "home", "start", "--need", "machine=tern", "--folder", reef,
                 "--"].concat(loads),
                 ["mycelium", "--realm", "home", "start", "--need", "machine=room", "--"]
@@ -3331,6 +3331,15 @@ QtObject {
                 ["mycelium", "--realm", "home", "start", "--folder", reef, "--"].concat(loads),
                 ["mycelium", "--realm", "work", "start", "--need", "machine=room", "--", "pi"],
                 ["mycelium", "--realm", "work", "start", "--", "pi"]]);
+        // What his start says of its realm goes to the pi the node begins, after the quest
+        // it loads and with no quest alike (Sessions.qml's chose).
+        const chose = ["PI_REALM_CHOSEN_BY=launcher"];
+        expect("a start elsewhere leaves its pi the word that he chose its realm, where given one",
+            [SessionStarts.elsewhere({ realm: "home", on: "tern" }, "QEST-1", "", chose),
+                SessionStarts.elsewhere({ realm: "home", on: "" }, "", "", chose)],
+            [["mycelium", "--realm", "home", "start", "--need", "machine=tern", "--", "env",
+                "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", chose[0], "pi"],
+                ["mycelium", "--realm", "home", "start", "--", "env", chose[0], "pi"]]);
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);
