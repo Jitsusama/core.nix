@@ -33,6 +33,27 @@ const README = [
 	"",
 ].join("\n");
 
+/** One day of the hypha's Journey, as its node lists and answers it. */
+const DAY = "attachments/journey/2026-12-17-from-kestrel.md";
+const DAY_TEXT = [
+	"# Journey",
+	"",
+	"- **2026-12-17 09:40 +00:00**: Chose the node's own socket.",
+	"",
+].join("\n");
+
+/** The list a node answers for a hypha's attachments, a line a file. */
+const listing = (names: readonly string[], unsaid = 0) =>
+	[
+		...names.map((name) => JSON.stringify({ name, bytes: 120 })),
+		JSON.stringify({ unsaid, past: 0 }),
+		"",
+	].join("\n");
+
+/** How an answer that read less than the whole Journey ends. */
+const RECALL =
+	"`mesh_recall` with the words sought names each record that says them, with the passage.";
+
 /** What a node asked at either socket was asked for. */
 interface Asked {
 	readonly quest: string;
@@ -343,6 +364,92 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 			expect(asked).toEqual([]);
 		},
 	);
+
+	/** What osprey's node answers of the hypha's `documents`, by name. */
+	const holding = (documents: Record<string, unknown>) => (ask: Asked) => ({
+		Ok: {
+			Hypha: {
+				record: record(),
+				...(ask.document !== undefined && ask.document in documents
+					? { document: documents[ask.document] }
+					: {}),
+				from: "osprey",
+			},
+		},
+	});
+
+	it("searches such a hypha's Journey for words, saying it read it through this machine's node", async () => {
+		const { asked, run } = await machine(
+			holding({
+				"README.md": { Said: README },
+				attachments: { Said: listing([DAY]) },
+				[DAY]: { Said: DAY_TEXT },
+			}),
+		);
+
+		const shown = succeeded(
+			await run({ action: "show", id: QUEST, query: "socket" }),
+		);
+
+		expect(asked).toEqual(
+			["README.md", "attachments", DAY].map((document) => ({
+				Hypha: { quest: QUEST, document },
+			})),
+		);
+		expect(shown.message).toContain(
+			"Its Journey, the line holding it, the newest day first, kept on osprey and read through this machine's node, each numbered as its file counts them:",
+		);
+		expect(shown.message).toContain(
+			`${DAY}:\n- 3, 2026-12-17 09:40 +00:00: Chose the node's own socket.`,
+		);
+	});
+
+	it("says this machine's node gave no list where it gave none of the hypha's attachments", async () => {
+		const { run } = await machine(holding({ "README.md": { Said: README } }));
+
+		const shown = succeeded(
+			await run({ action: "show", id: QUEST, query: "velocity" }),
+		);
+
+		expect(shown.message).toContain(
+			`This machine's node gave no list of its attachments, where its Journey is kept (its node answered with no text of it), so its Journey was not read: ${RECALL}`,
+		);
+	});
+
+	it("says this machine's node gave none of the Journey's files where they stay at home", async () => {
+		const { run } = await machine(
+			holding({
+				"README.md": { Said: README },
+				attachments: { Said: listing([DAY]) },
+				[DAY]: { Kept: "Home" },
+			}),
+		);
+
+		const answer = refused(
+			await run({ action: "show", id: QUEST, query: "socket" }),
+		);
+
+		expect(answer.guidance).toContain(
+			`This machine's node gave 0 of the 1 Journey file it names: 1 stayed on the machine that keeps it. Its Journey was not read: ${RECALL}`,
+		);
+	});
+
+	it("says this machine's node named no file of a Journey whose list leaves files unnamed", async () => {
+		const { run } = await machine(
+			holding({
+				"README.md": { Said: README },
+				attachments: { Said: listing([], 2) },
+			}),
+		);
+
+		const answer = refused(
+			await run({ action: "show", id: QUEST, query: "socket" }),
+		);
+
+		expect(answer.guidance).toContain(
+			`This machine's node named no file of its Journey: it left 2 files of the hypha's unnamed, any of which may be its Journey's. Its Journey was not read: ${RECALL}`,
+		);
+	});
 
 	it("asks the worker socket, and not its own node's, where the machine names one", async () => {
 		const { asked: own } = await machine();
