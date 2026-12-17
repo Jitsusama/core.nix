@@ -27,9 +27,15 @@ mission.
   before it is asked of, the answer held to the line's session and
   time, one row counted a line, and a carried line asked of only
   where it was typed on this machine.
-- **`index.test.ts`**: the wiring, driven through pi's events with the
-  model call stood in for: the session's own quest, address and model
-  reach the road, pi is answered before any model is, and a session's
-  end waits on a road under way. A stand-in node hears what is said
-  and asked: the terminal's line alone is said typed, before the
-  judge is asked, and a carried line is kept with the node's word.
+- **`wired.ts`**: the workflow wired into a stand-in pi with the
+  model call stood in for, on a machine laid in a folder of its own
+  before each case; the two files below drive it.
+- **`index.test.ts`**: the wiring, driven through pi's events: the
+  session's own quest, address and model reach the road, pi is
+  answered before any model is, a session's end waits on a road under
+  way, and a quest's record holds the lines that are its own.
+- **`index-marks.test.ts`**: the wiring and the machine's node. A
+  stand-in node hears what is said and asked: the terminal's line
+  alone is said typed, before the judge is asked, a carried line is
+  kept with the node's word, and a line said into the void is asked
+  of no node.

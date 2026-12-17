@@ -115,6 +115,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/ts-import-specifiers.ts": () =>
 		import("../../../scripts/ts-import-specifiers.ts"),
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
+	"scripts/void-line.ts": () => import("../../../scripts/void-line.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
 	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),
 	"scripts/what-left.ts": () => import("../../../scripts/what-left.ts"),
@@ -143,6 +144,7 @@ const STARTED_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../lib/subagent/runpi/supervisor.mjs"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
 	"scripts/host-join.ts": () => import("../../../scripts/host-join.ts"),
+	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
 	"scripts/pi-fence.ts": () => import("../../../scripts/pi-fence.ts"),
 };
 

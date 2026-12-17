@@ -76,7 +76,9 @@ that is handed a carried line asks its own machine's node instead,
 and only where the line says it was typed on that machine, since a
 node answers for its own machine's terminals and asks no other. A
 line typed on another machine is kept as «typed on MACHINE, not
-asked here».
+asked here». A line said into the void was typed to no session, so
+no node holds a mark of it: none is asked, and it is kept with no
+word of a node.
 
 ## Where Lines May Be Carried
 

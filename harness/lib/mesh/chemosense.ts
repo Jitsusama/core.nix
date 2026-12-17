@@ -159,11 +159,16 @@ function saidIn(value: Record<string, unknown>): ChemosenseSaid {
 	};
 }
 
-/** The machine `value` is, or nothing where it names none or says neither. */
+/**
+ * The machine `value` is, or nothing where it names none, or says both
+ * what it said and why it was silent, or neither: rows beside a reason
+ * for silence are no machine's answer.
+ */
 function machineIn(value: unknown): ChemosenseMachine | undefined {
 	if (!isRecord(value)) return undefined;
 	const { machine, said, silent } = value;
 	if (typeof machine !== "string" || !isName(machine)) return undefined;
+	if (said !== undefined && silent !== undefined) return undefined;
 	if (isRecord(said)) return { machine, said: saidIn(said) };
 	if (typeof silent !== "string") return undefined;
 	const why = cutWhole(oneLine(silent), WHY_CHARS);

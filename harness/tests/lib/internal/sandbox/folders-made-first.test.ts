@@ -67,10 +67,11 @@ describe("the folders made before a fence is laid", () => {
 		expect((made?.mode ?? 0) & 0o777, "the person's alone").toBe(0o700);
 	});
 
-	// Made where none of the four has run yet: a link a command laid
+	// Made where none of the five has run yet: a link a command laid
 	// at the folder's name would be followed by every write its
 	// program makes from outside the fence, and a clone laid whole
-	// would be the one the watch's git, or the to-do daemon's, reads.
+	// would be the one the watch's git, the to-do daemon's or the
+	// quest backup's reads.
 	it.each([
 		["the pains' listener's state folder", ".local/state/pain-points"],
 		["the folder of the readers' marks", ".local/state/sense-reader"],
@@ -79,6 +80,10 @@ describe("the folders made before a fence is laid", () => {
 			".local/state/cadence/core.git",
 		],
 		["the folder of the to-do daemon's own clone", ".local/state/to-do"],
+		[
+			"the folder of the quest backup's repository",
+			".local/share/quest-backup",
+		],
 	])("makes %s too, the person's alone", (_what, folder) => {
 		const at = home();
 		mkdirSync(join(at, ".local"));

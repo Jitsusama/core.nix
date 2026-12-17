@@ -29,6 +29,7 @@ import {
 	LINE_NEED_OPENS,
 	lineNeedIn,
 	type ReadLine,
+	VOID_HOW,
 } from "../../lib/mesh/line-need.ts";
 import { shortId } from "../../lib/mesh/message.ts";
 import type { Vouch } from "../../lib/mesh/typed-mark.ts";
@@ -71,13 +72,20 @@ export interface TypedLine {
 	readonly node?: Vouch;
 }
 
-/** What a quest keeps of `line` however it came, kept now. */
-function entryOf(line: TypedLine, keeps: Keeps): Omit<KeptLine, "came"> {
+/**
+ * What a quest keeps of `line` however it came, kept now; `typedTo`
+ * is the session it was typed to, where it was typed to one.
+ */
+function entryOf(
+	line: Omit<TypedLine, "address" | "session">,
+	typedTo: KeptLine["typedTo"],
+	keeps: Keeps,
+): Omit<KeptLine, "came"> {
 	return {
 		sha: line.sha,
 		at: line.at,
 		how: line.how,
-		typedTo: { address: line.address, session: line.session },
+		...(typedTo !== undefined && { typedTo }),
 		machine: line.machine,
 		...(line.node !== undefined && { node: line.node }),
 		kept: (keeps.now ?? (() => new Date()))().toISOString(),
@@ -96,7 +104,8 @@ export function holdTyped(
 	came: "within" | "stayed" | "unjudged",
 	keeps: Keeps,
 ): boolean {
-	return keep(quest, { ...entryOf(line, keeps), came }, keeps);
+	const typedTo = { address: line.address, session: line.session };
+	return keep(quest, { ...entryOf(line, typedTo, keeps), came }, keeps);
 }
 
 /** A message's text, where it is one a carried line can reach a session in. */
@@ -179,10 +188,19 @@ export function holdCarried(
 	keeps: Keeps,
 ): boolean {
 	const { line, need, sender, node } = carried;
+	// A line said into the void was typed to no session.
+	const typedTo =
+		line.how === VOID_HOW
+			? undefined
+			: { address: line.address, session: line.session };
 	return keep(
 		quest,
 		{
-			...entryOf({ ...line, ...(node !== undefined && { node }) }, keeps),
+			...entryOf(
+				{ ...line, ...(node !== undefined && { node }) },
+				typedTo,
+				keeps,
+			),
 			came: { need },
 			...(sender !== undefined && { sentBy: sender }),
 		},

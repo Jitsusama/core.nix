@@ -206,25 +206,30 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 		keepWaiting(ctx);
 		const carried = carriedIn(event.message);
 		if (carried === undefined) return;
-		if (carried.line.session === ctx.sessionManager.getSessionId()) return;
-		const kept = (node: Vouch) => {
+		const { line } = carried;
+		const own = "session" in line ? line.session : undefined;
+		if (own === ctx.sessionManager.getSessionId()) return;
+		const kept = (node?: Vouch) => {
+			const held = { ...carried, ...(node !== undefined && { node }) };
 			const quest = questNow(ctx);
-			if (quest !== undefined)
-				holdCarried(quest, { ...carried, node }, keeps());
-			else if (waiting.length < MOST_WAITING)
-				waiting.push({ ...carried, node });
+			if (quest !== undefined) holdCarried(quest, held, keeps());
+			else if (waiting.length < MOST_WAITING) waiting.push(held);
 		};
+		// A line said into the void was typed to no session, so no node
+		// holds a mark of it and none is asked.
+		if (!("session" in line)) {
+			kept();
+			return;
+		}
 		// A node asks no other machine, so a line typed on another is
 		// kept at once; one typed here is kept once this machine's node
 		// has said whether it holds the line's mark, off pi's own loop.
 		const door = nodeDoor(env, bus, () => undefined);
-		const elsewhere = typedElsewhere(carried.line, door.machine);
+		const elsewhere = typedElsewhere(line, door.machine);
 		if (elsewhere !== undefined) kept(elsewhere);
 		else {
 			under(
-				carriedVouch(carried.line, door).then((node) =>
-					kept(olderSaid(node, ctx)),
-				),
+				carriedVouch(line, door).then((node) => kept(olderSaid(node, ctx))),
 			);
 		}
 	});

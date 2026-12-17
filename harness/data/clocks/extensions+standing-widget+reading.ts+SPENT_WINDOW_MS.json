@@ -1,0 +1,7 @@
+{
+	"name": "SPENT_WINDOW_MS",
+	"where": "extensions/standing-widget/reading.ts",
+	"number": 7,
+	"unit": "d",
+	"why": "How far back a session's own reading counts what its quest spent: the seven days its sentence names, the span the spend report's missions hold a quest's spend against what it landed."
+}

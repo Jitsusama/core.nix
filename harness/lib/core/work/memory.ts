@@ -255,8 +255,8 @@ export interface TreeMemory {
 	 * Mark a tree's records going, as {@link holdWhileUnheld} does, whoever
 	 * holds it, but only while no session has asked for it after `since`:
 	 * no record at its path used or written after it, and none already
-	 * marked by another removal. For a snapshot another provider cut that a
-	 * live session pinned and left, which can't be moved aside and whose
+	 * marked by another removal. For a snapshot another provider cut, left
+	 * by a live session or naming no holder, that can't be moved aside and whose
 	 * removal takes longer than a record's lock may be held: marked, a
 	 * session asking for it waits for the removal and cuts afresh. Answers
 	 * and throws as {@link holdWhileUnheld} does.
