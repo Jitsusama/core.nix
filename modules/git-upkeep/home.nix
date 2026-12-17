@@ -49,7 +49,12 @@
 # memory pressure passes 1.00 (upkeep.sh says how). night-shift can lay
 # no read limit on a disk that isn't there and fails the try, so the
 # unit starts only where each disk named is: a stick or a test's VM that
-# has none skips it, which fails nothing.
+# has none skips it, which fails nothing, and so does a machine whose
+# disk is misnamed, where systemctl --user status of the unit is all
+# that says so. It runs forty minutes of a night at most, its pauses
+# aside, after which night-shift stops it and a later try goes on:
+# with the ten it may wait for the turn, that leaves the unit's hour
+# ten more for pauses before systemd would end it as failed.
 #
 # journalctl --user -u night-shift-git-upkeep says how each night went,
 # and ~/.local/state/git-upkeep/lines keeps the last sixty runs' lines,
@@ -70,13 +75,18 @@ let
   upkeep = pkgs.callPackage ./package.nix { };
   mayStart = pkgs.callPackage ./package.nix { program = "may-start"; };
   aCallIsOn = pkgs.callPackage ../calls/package.nix { };
+  # A folder's name as a pattern: any but none, a dot and two dots.
+  folder = "([^/.][^/]*|[.][^/.][^/]*|[.][.][^/]+)";
   # A root under the home folder, with how many folders down it is
   # listed: none for a repository named by itself.
   root = lib.types.submodule {
     options = {
       under = lib.mkOption {
-        type = lib.types.str;
-        description = "The root's path under the home folder.";
+        # Each name between slashes is a folder's own: none empty and
+        # none a dot or two, so no root is the home folder whole, lies
+        # outside it or is read as reached through a link.
+        type = lib.types.strMatching "${folder}(/${folder})*";
+        description = "The root's path under the home folder, as src or .local/state.";
       };
       down = lib.mkOption {
         type = lib.types.ints.unsigned;
@@ -160,6 +170,7 @@ in
         swapMax = "0";
         readsAtMost = settings.reads;
         waitsAtMost = 600;
+        runsAtMost = 2400;
         longest = "1h";
       };
 

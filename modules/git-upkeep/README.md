@@ -23,20 +23,28 @@ jitsusama.git-upkeep = {
 - `name` is for every other root: its repositories are counted, and named once they
   are past git's bars, for a hand to clean.
 - `reads` holds the job's reads from each disk it names, and the job starts only
-  where each is there.
+  where each is there. A disk misnamed is a job that never starts and fails nothing:
+  `systemctl --user status night-shift-git-upkeep` says it was skipped, and nothing
+  else does.
 
 An account that names no root gets the `git-upkeep` command and no job. On Linux the
-job is night-shift's, tried three times an hour from 01:00 to 05:59 and resting twenty
-hours once it has run; `home.nix` says its bounds and why.
+job is night-shift's, tried three times an hour from 01:00 to 05:59, stopped after forty
+minutes of a night for a later try to go on, and resting twenty hours once it has run;
+`home.nix` says its bounds and why.
 
 ## Reading a Night
 
 - `journalctl --user -u night-shift-git-upkeep` holds each run's line. A run that
-  failed opens it with `failed run:`.
+  failed opens it with `failed run:`, and that line and each resting try's are
+  warnings there, which is how health hears of a failed night. What git itself said
+  is marked `git said:`.
 - `~/.local/state/git-upkeep/lines` keeps the last sixty lines, in a folder an
   agent's fenced command can write, so the journal is the one to go by.
 - `~/.local/state/git-upkeep/failed` is the mark a failed run leaves, with what
   failed. The tries of the next twenty hours rest behind it, and a good run removes it.
+- `~/.local/state/git-upkeep/small-steps` lists the repositories git was once stopped
+  in under memory pressure, a path a line. Each gets git's smaller, incremental repack
+  from then on, and nothing takes one off the list but removing its line by hand.
 - `git-upkeep --look GIT STATE (--keep|--name) ROOT DEPTH...` says what a run would do
   and changes nothing; the unit's own command holds the words after `--then`.
 

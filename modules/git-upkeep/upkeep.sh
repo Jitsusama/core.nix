@@ -52,8 +52,9 @@
 # passes 1.00, stops git in that repository, names it and gives it
 # git's incremental repack from the next run on: the machine's figure
 # counts this job's, and others on the machine read that one and give
-# way. A repack writes the new pack before it deletes the old, so none starts with under 10 GiB free, or less
-# than twice the objects of a repository past git's bars.
+# way. A repack writes the new pack before it deletes the old, so none
+# starts with under 10 GiB free, or less than twice the objects of a
+# repository past git's bars.
 #
 # git runs with its hooks off, hearing no GIT_ variable of the caller's
 # but those naming the account's config files, reaching for no remote,
@@ -82,8 +83,9 @@
 # be written or lsof can't say what is held, 64 when called wrongly, 66
 # when GIT isn't a program and 75 while it rests after a failure;
 # --help says so, as the command convention asks, before it reads
-# anything. GIT and STATE are whole paths, since a run goes into STATE. Only its test sets the UPKEEP_ variables, each said where
-# it is read. may-start.sh says what a night's run waits for first.
+# anything. GIT and STATE are whole paths, since a run goes into STATE.
+# Only its test sets the UPKEEP_ variables, each said where it is read.
+# may-start.sh says what a night's run waits for first.
 
 if (($# >= 1)) && [[ $1 == --help || $1 == -h ]]; then
 	cat <<'HELP'
@@ -131,6 +133,11 @@ fi
 git=$1
 state=$2
 shift 2
+# A name that ends in a slash is read through a link there, which the
+# look for one would then miss.
+while [[ ${state} == ?*/ ]]; do
+	state=${state%/}
+done
 # A run goes into STATE, so neither is named from where it started.
 [[ ${git} == /* ]] || wrongly "GIT is a whole path, not ${git@Q}"
 [[ ${state} == /* ]] || wrongly "STATE is a whole path, not ${state@Q}"
@@ -200,6 +207,20 @@ shopt -s nullglob dotglob
 say() {
 	echo "git-upkeep: $*"
 }
+# Where the journal takes what this says, a failed run's line and a
+# resting try's are said as warnings: the unit reads well again after
+# the next try's 75, so a health check that follows the journal hears
+# of a failed night by these alone. JOURNAL_STREAM names the stream by
+# its device and inode, and a shell a unit started carries it on to a
+# terminal, so it counts only where this output is that stream.
+warns=
+if [[ -n ${JOURNAL_STREAM:-} ]]; then
+	out=$(stat -L -c '%d:%i' "/proc/$$/fd/1" 2>/dev/null) || out=
+	[[ ${out} != "${JOURNAL_STREAM}" ]] || warns='<4>'
+fi
+warn() {
+	echo "${warns}git-upkeep: $*"
+}
 
 # git hears nothing the caller's environment says of a repository, its
 # objects or its settings, only which config files the account reads;
@@ -245,7 +266,7 @@ if [[ -z ${look} && -f ${folder}/failed && ! -L ${folder}/failed ]]; then
 	now=$(date +%s)
 	# A mark dated ahead of the clock rests nothing.
 	if ((now >= failed_at && now - failed_at < rests_after_failing)); then
-		say "the last run failed $(((now - failed_at) / 60)) minutes ago and said what failed in its line, which the journal holds where its unit ran it, so this one rests; it runs again twenty hours after it, or once ${state}/failed is removed"
+		warn "the last run failed $(((now - failed_at) / 60)) minutes ago and said what failed in its line, which the journal holds where its unit ran it, so this one rests; it runs again twenty hours after it, or once ${state}/failed is removed"
 		exit 75
 	fi
 fi
@@ -553,9 +574,13 @@ reads_its_config() {
 	done < <(
 		# Its config, and the one git reads beside it for the main
 		# worktree where the first says so, each given ten seconds.
-		timeout "${config_at_most}" "${git}" --git-dir="$1" config --local --includes --list -z 2>/dev/null || unread $? || true
+		# git is named its repository for both, so an include that
+		# holds only for this repository is read as git's clean-up
+		# would read it, and is run from the root folder, since the
+		# one a run stands in is a fenced command's to write.
+		timeout "${config_at_most}" "${git}" -C / --git-dir="$1" config --local --includes --list -z 2>/dev/null || unread $? || true
 		[[ ! -e $1/config.worktree ]] ||
-			timeout "${config_at_most}" "${git}" config --file "$1/config.worktree" --includes --list -z 2>/dev/null || unread $? || true
+			timeout "${config_at_most}" "${git}" -C / --git-dir="$1" config --file "$1/config.worktree" --includes --list -z 2>/dev/null || unread $? || true
 	)
 	if [[ ${auto} =~ ^0+$ || ${triggered} == false || ${triggered} == no || ${triggered} == off || ${triggered} =~ ^0+$ ]]; then
 		own_setting=yes
@@ -569,7 +594,9 @@ borrows() {
 
 # Whether a link lies anywhere among what an agent's fenced command
 # may write in a clone: its objects, refs, logs and the stores beside
-# them. git's clean-up writes through one wherever it leads. It is
+# them, and the folders git keeps there for its worktrees, since a
+# session writes its own worktree's and git's gc expires the logs in
+# each. git's clean-up writes through one wherever it leads. It is
 # asked just before git runs, since one can be laid after the listing;
 # one laid while git runs is seen by nothing here. Where find can't
 # read through them, or not in a minute, nothing is known of them, and
@@ -591,7 +618,7 @@ holds_a_link() {
 	local at status=0
 	local -a where=()
 	unlooked=
-	for at in objects refs logs reftable lfs rr-cache; do
+	for at in objects refs logs reftable lfs rr-cache worktrees; do
 		[[ ! -e $1/${at} && ! -L $1/${at} ]] || where+=("$1/${at}")
 	done
 	((${#where[@]} > 0)) || return 1
@@ -657,6 +684,21 @@ pause() {
 	wait "$!" 2>/dev/null || true
 }
 
+# What git says reaches the journal through this one reader, each line
+# marked as git's and with no control character: a clone's refs and
+# objects are a fenced command's to name, git says those names, and no
+# line of git's may read as this job's own. It outlasts a stop, so git
+# never writes to a reader that has gone.
+says_for_git() {
+	local said
+	trap '' TERM INT
+	while IFS= read -r said || [[ -n ${said} ]]; do
+		echo "git-upkeep: git said: ${said//[[:cntrl:]]/?}"
+	done
+}
+exec {git_says}> >(says_for_git || true)
+git_sayer=$!
+
 # git's clean-up in one repository, with every hook it could run turned
 # off, waited for so a stop of this program reaches it: timeout moves
 # itself and git into a group of their own, so the trap tells the
@@ -664,6 +706,14 @@ pause() {
 # own locks. Between two reads of the memory pressure it waits for git
 # or for five seconds, whichever ends first, and stops git under
 # pressure as a stop from outside would. hard_pressed says that it did.
+#
+# git's time in a repository is counted in those waits and not by the
+# clock: night-shift freezes a job while one Joel waits on has the
+# turn, a clock runs on through that, and git would be stopped as it
+# thawed for time it never had. A frozen program counts nothing, so
+# timeout is given a day it never reaches, and is there to carry a stop
+# to git's whole group and to kill what thirty seconds of it don't end,
+# under the minute a unit's stop allows.
 worker='' stopping='' hard_pressed=''
 pass_on() {
 	stopping=$1
@@ -672,15 +722,15 @@ pass_on() {
 trap 'pass_on TERM' TERM
 trap 'pass_on INT' INT
 maintain() {
-	local dir=$1 status=0 ended sleeper
+	local dir=$1 status=0 ended sleeper waited=0 timed=''
 	shift
 	hard_pressed=
-	timeout --signal=TERM --kill-after=60 "${each_at_most}" \
-		"${git}" --git-dir="${dir}" \
+	timeout --signal=TERM --kill-after=30 1d \
+		"${git}" -C / --git-dir="${dir}" \
 		-c core.hooksPath=/dev/null -c hook.pre-auto-gc.enabled=false \
 		-c hook.reference-transaction.enabled=false -c core.fsmonitor=false \
 		-c pack.threads=2 -c pack.windowMemory=256m \
-		maintenance run --auto "$@" &
+		maintenance run --auto "$@" >&"${git_says}" 2>&1 &
 	worker=$!
 	# A stop that came before the worker had a name is passed on now.
 	[[ -z ${stopping} ]] || kill -TERM "${worker}" 2>/dev/null || true
@@ -702,12 +752,19 @@ maintain() {
 			status=70
 			break
 		fi
-		if [[ -z ${stopping} && -z ${hard_pressed} ]] && under_pressure; then
+		[[ ${ended} != "${sleeper}" ]] || waited=$((waited + looks_every))
+		if [[ -z ${stopping} && -z ${timed} && -z ${hard_pressed} ]] && ((waited >= each_at_most)); then
+			timed=yes
+			kill -TERM "${worker}" 2>/dev/null || true
+		fi
+		if [[ -z ${stopping} && -z ${timed} && -z ${hard_pressed} ]] && under_pressure; then
 			hard_pressed=yes
 			kill -TERM "${worker}" 2>/dev/null || true
 		fi
 	done
 	worker=
+	# One stopped at its time ends as timeout's own stop would.
+	[[ -z ${timed} ]] || status=124
 	return "${status}"
 }
 
@@ -974,7 +1031,8 @@ done
 
 # A run that failed says so in its line's first word, for whoever reads
 # a night by its line alone, as on a machine with no unit to read as
-# failed; a line or mark it then can't keep is said in a line after it.
+# failed; a line or mark it then can't keep is said in a line after it
+# that opens the same way.
 would=${look:+only looked: }
 ((${#failed[@]} == 0 && problems == 0)) || would="failed run: ${would}"
 stopped=${stopping:+stopped by ${stopping} after ${done_with} of them; }
@@ -1009,7 +1067,18 @@ lists "${absent[@]}"
 line+="roots not there: ${listed}; "
 line+="disk used: ${used_before} before, ${used_after} after"
 line=${line//[[:cntrl:]]/?}
-say "${line}"
+# git's last words are let through before the run's own line.
+exec {git_says}>&-
+sleep "${looks_every}" >/dev/null 2>&1 &
+sleeper=$!
+wait -n "${git_sayer}" "${sleeper}" 2>/dev/null || true
+kill "${sleeper}" 2>/dev/null || true
+wait "${sleeper}" 2>/dev/null || true
+if ((${#failed[@]} == 0 && problems == 0)); then
+	say "${line}"
+else
+	warn "${line}"
+fi
 
 ended=0
 if ((${#failed[@]} > 0 || problems > 0)); then
@@ -1039,11 +1108,11 @@ if [[ -z ${look} ]]; then
 		exec {new_fd}>&-
 		if ! mv -fT -- "${new}" "${folder}/lines" 2>/dev/null; then
 			rm -f -- "${new}" 2>/dev/null || true
-			say "couldn't keep the line in ${state@Q}"
+			warn "failed run: couldn't keep the line in ${state@Q}"
 			ended=1 unkept=yes
 		fi
 	else
-		say "couldn't keep the line in ${state@Q}"
+		warn "failed run: couldn't keep the line in ${state@Q}"
 		ended=1 unkept=yes
 	fi
 	# The mark a failed run rests behind, which holds what failed in
@@ -1059,16 +1128,16 @@ if [[ -z ${look} ]]; then
 			# run's mark can be laid, and the run fails either way.
 			aside=failed.aside.$$.${RANDOM}
 			if [[ ! -e ${folder}/${aside} && ! -L ${folder}/${aside} ]] && mv -nT -- "${folder}/failed" "${folder}/${aside}" 2>/dev/null && [[ ! -e ${folder}/failed && ! -L ${folder}/failed ]]; then
-				say "moved what lay at ${state@Q}/failed, where a failed night is marked, aside to ${aside} beside it, so this run fails"
+				warn "failed run: moved what lay at ${state@Q}/failed, where a failed night is marked, aside to ${aside} beside it, so this run fails"
 			else
-				say "couldn't remove what lies at ${state@Q}/failed, where a failed night is marked, so this run fails"
+				warn "failed run: couldn't remove what lies at ${state@Q}/failed, where a failed night is marked, so this run fails"
 			fi
 			ended=1 unkept=yes
 		fi
 		if ((ended != 0)) && opens_new failed; then
 			# How many repositories it failed in, then what else
-			# failed, in words health.sh knows one by one, and last
-			# the repositories, which may run past what that reads.
+			# failed, in words a health check can know one by one, and
+			# last the repositories, which may run past what one reads.
 			lists "${failed[@]}"
 			what="failed in ${#failed[@]}"
 			((${#cut[@]} == 0 && ${#through_links[@]} == 0)) || what+="; a root cut short or reached through a link"

@@ -2,6 +2,7 @@
 # folder's; its opening comment says what each kind of check proves.
 {
   account,
+  bareDarwin,
   bareNixos,
   holds,
   lib,
@@ -15,20 +16,42 @@ onLinux {
   # night-shift, at the hours and bounds home.nix gives, over those
   # roots and no other, asking first whether a call is on or the pool's
   # balance at work, and starting only where each disk it reads from is
-  # there; one that names none gets the command on its path and no job.
+  # there; one that names none gets the command on its path and no job,
+  # as a Mac's does whatever it names. The module is read alone, on the
+  # least machine of each kind, so the night-shift it sets is the one
+  # it brings itself. A root that is the home folder whole, lies outside
+  # it or holds a dot's folder is refused.
   git-upkeep-runs-at-night =
     let
-      importing =
-        settings:
-        account (bareNixos [
-          self.nixosModules.workstation
+      alone = settings: {
+        home-manager.users.someone.imports = [
+          self.homeModules.git-upkeep
+          settings
+        ];
+      };
+      importing = settings: account (bareNixos [ (alone settings) ]);
+      roots = {
+        jitsusama.git-upkeep.keep = [
           {
-            home-manager.users.someone.imports = [
-              self.homeModules.git-upkeep
-              settings
-            ];
+            under = "src";
+            down = 4;
           }
-        ]);
+        ];
+      };
+      mac = account (bareDarwin [ (alone roots) ]);
+      refused =
+        under:
+        !(builtins.tryEval (
+          toString
+            (importing {
+              jitsusama.git-upkeep.name = [
+                {
+                  inherit under;
+                  down = 1;
+                }
+              ];
+            }).jitsusama.night-shift.jobs.git-upkeep.command
+        )).success;
       kept = importing {
         jitsusama.git-upkeep = {
           keep = [
@@ -70,7 +93,7 @@ onLinux {
       onPath = lib.any (each: lib.getName each == "git-upkeep");
     in
     holds "git-upkeep-runs-at-night"
-      "an account naming roots doesn't run git-upkeep at night through night-shift with a git and its state folder, or runs it without first asking git-upkeep-may-start whether a call is on, by a-call-is-on, or the pool's balance, chunks-given-back.service, at work; is told roots other than those it names, in the order kept then named, each with its depth; tries it other than at 9, 29 and 49 past from 01:00 to 05:59 or rests other than twenty hours after a run; gives it other than 2 GB before it is held back, 3 at most and no swap; reads other than as fast as it says from each disk it names; starts at other than 10% of the machine's memory wait, or stops at other than 1% of the apps' and the desktop's, 25% of the machine's and 50% of the disk's, or at agents'; waits other than ten minutes for the turn, or fails a try that waited them out; lets a run pass an hour; runs it outside jobs.slice; starts it where a disk it reads from is missing, or holds a start condition where it names none; or an account naming no root gets a job, or no git-upkeep on its path."
+      "an account naming roots doesn't run git-upkeep at night through night-shift with a git and its state folder, or runs it without first asking git-upkeep-may-start whether a call is on, by a-call-is-on, or the pool's balance, chunks-given-back.service, at work; is told roots other than those it names, in the order kept then named, each with its depth; tries it other than at 9, 29 and 49 past from 01:00 to 05:59 or rests other than twenty hours after a run; gives it other than 2 GB before it is held back, 3 at most and no swap; reads other than as fast as it says from each disk it names; starts at other than 10% of the machine's memory wait, or stops at other than 1% of the apps' and the desktop's, 25% of the machine's and 50% of the disk's, or at agents'; waits other than ten minutes for the turn, or fails a try that waited them out; lets a run pass an hour; runs it outside jobs.slice; starts it where a disk it reads from is missing, or holds a start condition where it names none; runs it other than forty minutes of a night, its pauses aside; takes a root that is empty, a whole path, a dot's folder or one with nothing between two slashes; or an account naming no root gets a job, or no git-upkeep on its path, or a Mac's gets a job, or none on its path."
       (
         lib.take 7 command == [
           (lib.head command)
@@ -119,6 +142,8 @@ onLinux {
         && lib.hasInfix " --wait-at-most 600 " started
         && service.SuccessExitStatus == 75
         && service.RuntimeMaxSec == "1h"
+        && job.runsAtMost == 2400
+        && lib.hasInfix " --runs-at-most 2400 " started
         && service.Slice == "jobs.slice"
         &&
           lib.sort lib.lessThan (lib.toList unit.ConditionPathExists) == [
@@ -131,6 +156,18 @@ onLinux {
         && !(unnamed.systemd.user.services ? night-shift-git-upkeep)
         && onPath unnamed.home.packages
         && onPath kept.home.packages
+        && onPath mac.home.packages
+        && !(mac.jitsusama.night-shift.jobs ? git-upkeep)
+        && lib.all refused [
+          ""
+          "/srv/git"
+          "./src"
+          "src/../.."
+          "src//deep"
+          "src/"
+        ]
+        && !(refused ".local/state")
+        && !(refused "..a/...")
       );
 
   # The program, over repositories git itself makes

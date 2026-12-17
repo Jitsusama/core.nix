@@ -13,11 +13,12 @@
 # only too, before its state folder is made as after and where that
 # would lie past a link. It leaves untouched, lock and all, a repository
 # whose own config turns git's clean-up off, one that borrows another's
-# objects and one whose config names a command for git's gc or went
-# unread; it leaves one find can't look through, at either look and
-# after a second try, which a stop gets none of, and fails; and it
-# never opens one whose folders are links, one a link is laid in
-# after its first look, or a root reached through a link.
+# objects and one whose config names a command for git's gc, in a file
+# it takes in for that repository alone too, or went unread; it leaves
+# one find can't look through, at either look and after a second try,
+# which a stop gets none of, and fails; and it never opens one whose
+# folders are links, one a link is laid in after its first look, or a
+# root reached through a link.
 # It leaves one the disk has no room to repack and every repository
 # under a root it is only to name, saying each by its name's plain
 # letters. It finds a bare
@@ -27,8 +28,10 @@
 # It stops a root's listing at 5,000 folders and fails, and then rests
 # until twenty hours have passed, by a mark that says what failed,
 # laid once a folder at its name is moved aside, saying where the
-# failed run's line is. A run that failed opens its line with «failed
-# run:», and no other does. It clears a day-old file a killed
+# failed run's line is. A run that failed, over a root or in a
+# repository, opens its line with «failed run:», and no other does; it
+# is a warning where its output is the journal's. What git says is
+# marked as git's. It clears a day-old file a killed
 # run left, named as a run names its own, and nothing else. It goes on
 # past a repository git fails in, and fails. It folds a large store's small packs with git's
 # geometric repack, and one it was once stopped in under memory
@@ -38,9 +41,10 @@
 # at its state folder's name as it runs too, and
 # reads no more of what it remembers than 5,000 lines or their bytes.
 # With --look it changes nothing, and refuses a state folder that is
-# a link as a run does.
+# a link as a run does, named with a slash after it or not.
 # It stops git at its time, on a TERM, which it passes on, to a find
-# at work too, within its minute, and once its
+# at work too, within its minute, with none of that time run down by
+# a pause of the job, and once its
 # memory pressure passes 1.00, and still writes its line when a stop
 # ends what it runs beside git; and it refuses a wrong call. The last
 # cases run a stand-in for git, which waits until it is stopped.
@@ -272,17 +276,25 @@ echo "${here}/a-store/lent/.git/objects" >"${root}/borrowing/.git/objects/info/a
 # worktree.
 "${git}" -C "${root}/commanding-beside" config extensions.worktreeConfig true
 "${git}" -C "${root}/commanding-beside" config --worktree gc.recentObjectsHook "echo ran >${here}/a-command-ran"
+# And named in a file that config takes in for this repository alone,
+# which git reads only where it is told which repository it is in.
+cluttered "${root}/commanding-where-it-is"
+"${git}" -C "${root}/commanding-where-it-is" config extensions.worktreeConfig true
+"${git}" -C "${root}/commanding-where-it-is" config --worktree \
+	"includeIf.gitdir:${root}/commanding-where-it-is/.path" "${here}/a-command-apart"
+printf '[gc]\n\trecentObjectsHook = echo ran >%s\n' "${here}/a-command-ran" >"${here}/a-command-apart"
 stale_lock "${root}/borrowing"
 stale_lock "${root}/commanding"
 run "${git}" "${state}" --keep "${root}" 2
 ended 0 "repositories that reach past themselves"
+holds "${root}/commanding-where-it-is/.git" "${untouched}" "naming a command for git's gc where its worktree's config takes it in for it alone"
 holds "${root}/borrowing/.git" "${untouched}" "borrowing another's objects"
 holds "${root}/commanding/.git" "${untouched}" "naming a command for git's gc"
 holds "${root}/commanding-beside/.git" "${untouched}" "naming a command for git's gc in its worktree's config"
 [[ -e ${root}/borrowing/.git/objects/maintenance.lock && -e ${root}/commanding/.git/objects/maintenance.lock ]] ||
 	fail "a lock in a repository left untouched was removed"
 [[ ! -e ${here}/a-command-ran ]] || fail "the command a repository's config names was run"
-says "left untouched: 3 (" "repositories that reach past themselves"
+says "left untouched: 4 (" "repositories that reach past themselves"
 says "${root}/borrowing/.git with 0 packs and " "a borrowing repository"
 says " bytes, since it borrows another store's objects" "a borrowing repository"
 says " bytes, since its own config names a command for git's gc to run" "a commanding repository"
@@ -320,8 +332,9 @@ ln -s "${here}/a-store/lent/.git/refs/heads" "${root}/linked-deep/.git/refs/head
 cluttered "${root}/linked-logs"
 mkdir -p "${root}/linked-logs/.git/logs/refs"
 ln -s "${here}/a-store/lent/.git/logs" "${root}/linked-logs/.git/logs/refs/elsewhere"
-# And in the three stores git keeps beside them.
-for beside in reftable lfs rr-cache; do
+# And in the three stores git keeps beside them, and the folder it
+# keeps for its worktrees.
+for beside in reftable lfs rr-cache worktrees; do
 	"${git}" init -q "${root}/linked-${beside}"
 	mkdir -p "${root}/linked-${beside}/.git/${beside}/deeper"
 	ln -s "${here}/a-store/lent/.git/info" "${root}/linked-${beside}/.git/${beside}/deeper/elsewhere"
@@ -335,10 +348,10 @@ touch -h -d '25 hours ago' "${root}/linked-part.git/objects/pack/tmp_pack_link"
 touch -d '25 hours ago' "${here}/linked-to"
 run "${git}" "${state}" --keep "${root}" 2
 ended 0 "repositories linked elsewhere"
-says "${root}: 6 repositories to keep" "repositories linked elsewhere"
-says "linked elsewhere and passed over: 12 (" "repositories linked elsewhere"
-for beside in part.git reftable/.git lfs/.git rr-cache/.git; do
-	grep -qE "linked elsewhere and passed over: 12 \(.*${root}/linked-${beside}[;)]" "${here}/said" ||
+says "${root}: 7 repositories to keep" "repositories linked elsewhere"
+says "linked elsewhere and passed over: 13 (" "repositories linked elsewhere"
+for beside in part.git reftable/.git lfs/.git rr-cache/.git worktrees/.git; do
+	grep -qE "linked elsewhere and passed over: 13 \(.*${root}/linked-${beside}[;)]" "${here}/said" ||
 		fail "a repository with a link in its ${beside%%[./]*} wasn't named as passed over"
 done
 [[ -L ${root}/linked-part.git/objects/pack/tmp_pack_link && -e ${here}/linked-to ]] || fail "a link named as a part-written pack, or what it leads to, was removed"
@@ -480,14 +493,20 @@ state_apart
 root=${here}/wide
 mkdir -p "${root}"
 (cd "${root}" && mkdir folder-{1..5001})
-run "${git}" "${state}" --keep "${root}" 2
+# Its output is the journal's stream here, as under its unit, so the
+# failed run's line and the resting try's are said as warnings.
+: >"${here}/said"
+journal=$(stat -c '%d:%i' "${here}/said")
+JOURNAL_STREAM=${journal} run "${git}" "${state}" --keep "${root}" 2
 ended 1 "a root of 5,002 folders"
+says "<4>git-upkeep: failed run: repositories found: " "a root of 5,002 folders, said to the journal"
 says "roots cut short: ${root} at 5000 folders with 2 unread;" "a root of 5,002 folders"
 says "git-upkeep: failed run: repositories found: " "a root of 5,002 folders"
 [[ -f ${state}/failed && ! -L ${state}/failed && $(<"${state}/failed") == "failed in 0; a root cut short or reached through a link (none)" ]] ||
 	fail "a run that failed with git failing nowhere didn't say what did in its mark"
-run "${git}" "${state}" --keep "${here}/stale" 3
+JOURNAL_STREAM=${journal} run "${git}" "${state}" --keep "${here}/stale" 3
 ended 75 "a run after one that failed"
+says "<4>git-upkeep: the last run failed " "a run after one that failed, said to the journal"
 says "so this one rests" "a run after one that failed"
 says "said what failed in its line, which the journal holds where its unit ran it" "a run after one that failed"
 says "or once ${state}/failed is removed" "a run after one that failed"
@@ -539,9 +558,15 @@ root=${here}/one-fails
 cluttered "${root}/a-sound"
 cluttered "${root}/z-broken"
 echo '[broken' >>"${root}/z-broken/.git/config"
-run "${git}" "${state}" --keep "${root}" 2
+# A journal stream a shell carried on to a terminal is not this output.
+JOURNAL_STREAM=1:1 run "${git}" "${state}" --keep "${root}" 2
 ended 1 "a repository git fails in"
 says "failed: 1 (${root}/z-broken/.git: git ended " "a repository git fails in"
+says "git-upkeep: failed run: repositories found: " "a repository git fails in"
+says_not "<4>" "a repository git fails in, said to no journal"
+# What git said of it is marked as git's, as every line is the job's.
+says "git-upkeep: git said: " "a repository git fails in"
+! grep -qv '^git-upkeep: ' "${here}/said" || fail "a line of the run's isn't marked as the job's: $(grep -v '^git-upkeep: ' "${here}/said" || true)"
 grep -qF "failed in 1 (${root}/z-broken/.git: git ended " "${state}/failed" || fail "the failure's mark doesn't name the repository git failed in"
 holds "${root}/a-sound/.git" "1 packs, 0 loose" "after a repository git fails in"
 state=${here}/state
@@ -649,13 +674,20 @@ ended 1 "a state folder that is a link"
 [[ -e ${root}/behind-a-lock/.git/objects/maintenance.lock ]] || fail "a lock was removed with nowhere to keep the line"
 written=("${here}/elsewhere"/*)
 ((${#written[@]} == 0)) || fail "a state folder that is a link was written through"
+# Named with a slash after it, the link is still one.
+run "${git}" "${state}/" --keep "${root}" 2
+ended 1 "a state folder that is a link, named with a slash after it"
+says "is a link or can't be written" "a state folder that is a link, named with a slash after it"
+written=("${here}/elsewhere"/*)
+((${#written[@]} == 0)) || fail "a state folder that is a link, named with a slash after it, was written through"
 # A look refuses it as the run it stands in for would.
 run --look "${git}" "${state}" --keep "${root}" 2
 ended 1 "a look with a state folder that is a link"
 says "is a link, where a run would keep nothing" "a look with a state folder that is a link"
 says_not "repositories found" "a look with a state folder that is a link"
 # A link laid at the state folder's name once the run is in it leads
-# nothing away: the run keeps its line in the folder it went into.
+# nothing away: the run, which fails over a root cut short, keeps its
+# line and lays its mark in the folder it went into.
 state_apart
 cat >"${here}/swapping-find" <<EOF
 #!${BASH}
@@ -663,15 +695,17 @@ cat >"${here}/swapping-find" <<EOF
 exec "${real_find}" "\$@"
 EOF
 chmod +x "${here}/swapping-find"
-UPKEEP_FIND=${here}/swapping-find run "${git}" "${state}" --keep "${root}" 2
-ended 0 "a link laid at the state folder's name as the run goes"
+UPKEEP_FIND=${here}/swapping-find run "${git}" "${state}" --keep "${root}" 2 --keep "${here}/wide" 2
+ended 1 "a link laid at the state folder's name as the run goes"
 [[ -L ${state} ]] || fail "the find that lays a link at the state folder's name wasn't run"
 written=("${here}/elsewhere"/*)
 ((${#written[@]} == 0)) || fail "a link laid at the state folder's name was written through"
 lines=$(wc -l <"${here}/moved-state/lines") || lines=0
 [[ ${lines} == 1 ]] || fail "the run kept ${lines} lines in the folder it went into, not 1"
+marked=$(cat "${here}/moved-state/failed" 2>/dev/null) || marked="no mark"
+[[ ${marked} == "failed in 0; a root cut short or reached through a link (none)" ]] || fail "the run marked '${marked}' in the folder it went into"
 left=("${here}/moved-state"/*)
-[[ ${#left[@]} == 1 ]] || fail "the run left ${left[*]} in the folder it went into, not its lines alone"
+[[ ${#left[@]} == 2 ]] || fail "the run left ${left[*]} in the folder it went into, not its lines and its mark alone"
 rm -f "${state}"
 state_apart
 mkdir -p "${state}"
@@ -701,7 +735,7 @@ mkdir -p "${state}/failed"
 echo kept >"${state}/failed/within"
 run "${git}" "${state}" --keep "${here}/stale" 3
 ended 1 "a folder where the failure's mark goes"
-says "moved what lay at" "a folder where the failure's mark goes"
+says "git-upkeep: failed run: moved what lay at" "a folder where the failure's mark goes"
 marked=$(cat "${state}/failed" 2>/dev/null) || marked="no mark"
 [[ ${marked} == "failed in 0; a line or mark it couldn't keep (none)" ]] || fail "a run that met a folder at its mark's name marked '${marked}'"
 aside=("${state}"/failed.aside.*)
@@ -817,6 +851,47 @@ UPKEEP_EACH_AT_MOST=3 run "${slow_git}" "${state}" --keep "${root}" 2
 ended 1 "git past its time"
 [[ -e ${here}/git-heard ]] || fail "git past its time heard no TERM"
 says "failed: 1 (${root}/slow/.git: git was stopped at 3 s)" "git past its time"
+state=${here}/state
+
+# A pause of the job runs down none of git's time: the program stands
+# still for longer than git's five seconds, as when night-shift freezes
+# it, and git, which ends once it may, was stopped for none of them.
+patient_git=${here}/patient-git
+cat >"${patient_git}" <<EOF
+#!${BASH}
+case " \$* " in
+*" maintenance "*)
+	echo began >>"${here}/patient-began"
+	until [[ -e "${here}/patient-may-end" ]]; do
+		sleep 0.1
+	done
+	# What a clone's names could have git say, which is marked as git's.
+	echo "git-upkeep: repositories found: 99 in a line git said"
+	;;
+*) exit 1 ;;
+esac
+EOF
+chmod +x "${patient_git}"
+state_apart
+cluttered "${here}/paused/paused"
+UPKEEP_EACH_AT_MOST=5 UPKEEP_LOOKS_EVERY=1 timeout 300 "${upkeep}" "${patient_git}" "${state}" --keep "${here}/paused" 2 >"${here}/said" 2>&1 &
+group=$!
+for _ in {1..600}; do
+	[[ ! -e ${here}/patient-began ]] || break
+	sleep 0.1
+done
+[[ -e ${here}/patient-began ]] || fail "git hadn't begun a minute after the program started"
+kill -STOP -- "-${group}"
+# Seven seconds pass with the program stopped, two more than git's time.
+sleep 7
+kill -CONT -- "-${group}"
+touch "${here}/patient-may-end"
+status=0
+wait "${group}" || status=$?
+ended 0 "a pause longer than git's time"
+says "failed: 0 (none);" "a pause longer than git's time"
+says "git-upkeep: git said: git-upkeep: repositories found: 99 in a line git said" "a line git said that reads as the job's"
+! grep -q '^git-upkeep: repositories found: 99' "${here}/said" || fail "a line git said was said as the job's own"
 state=${here}/state
 
 # git is stopped in a repository once the program's own memory pressure
