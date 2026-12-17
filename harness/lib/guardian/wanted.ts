@@ -63,6 +63,17 @@
  * context pi takes away at a reload; and a row says what its yes
  * covers where that is more than its act. A row's yes is taken
  * however long it stood, since it names the act it is for.
+ *
+ * A row was a new ask each time its words changed or a line of
+ * theirs had ended it. On 17 December a retire held for their word
+ * raised three rows in four minutes, and two rang: they typed a
+ * question, which lowered the row and left nothing behind, and the
+ * session tried again with other words for its reason. So a row may
+ * say what it asks apart from why ({@link HeldRow.asks}), and is
+ * then one ask however often its act is tried: tried again asking
+ * the same, it stands with its start and its first words, and a
+ * line they type that takes it by no yes is kept as their answer, as
+ * leaving it on its row is, for the half day an act waits.
  */
 
 import { createHash } from "node:crypto";
@@ -131,6 +142,11 @@ interface Held {
 	readonly typed?: boolean;
 	/** Set once they left it on its row: no yes typed after takes it. */
 	readonly left?: true;
+	/**
+	 * Set with `left` where a line they typed left it, and no answer
+	 * on its row: the line was no yes that takes it.
+	 */
+	readonly line?: true;
 	/** Lowers its row, while one stands. */
 	readonly lower?: () => void;
 	/** Its row's words, where it was raised as one: what a start says again. */
@@ -147,7 +163,36 @@ interface Held {
 }
 
 /** What a row says beside its act, as its file keeps it. */
-type RowWords = Pick<HeldRow, "yes" | "more" | "leave" | "since">;
+type RowWords = Pick<HeldRow, "yes" | "more" | "leave" | "since" | "asks">;
+
+/**
+ * `held` as they left it undone: by a `line` they typed, or on its
+ * row. Its row's words stay, so a start keeps it as left.
+ */
+function leftAs(held: Held, line: boolean): Held {
+	return {
+		what: held.what,
+		at: held.at,
+		typed: held.typed !== false,
+		left: true,
+		...(line ? { line: true as const } : {}),
+		...(held.row === undefined ? {} : { row: held.row }),
+	};
+}
+
+/**
+ * Whether `held` asks what an act said as `what`, asking `asks`,
+ * does: by what its row said it asks, or by its words where it has
+ * no row, or one a build raised before a row said what it asks.
+ */
+function asksTheSame(
+	held: Held | undefined,
+	what: string,
+	asks: string,
+): boolean {
+	const asked = held?.row?.asks;
+	return asked === undefined ? held?.what === what : asked === asks;
+}
 
 /** The words of `row` alone, with nothing a test or a call gave beside them. */
 function wordsOf(row: RowWords): RowWords {
@@ -156,6 +201,7 @@ function wordsOf(row: RowWords): RowWords {
 		...(row.more === undefined ? {} : { more: row.more }),
 		...(row.leave === undefined ? {} : { leave: row.leave }),
 		...(row.since === undefined ? {} : { since: row.since }),
+		...(row.asks === undefined ? {} : { asks: row.asks }),
 	};
 }
 
@@ -194,6 +240,7 @@ function rowsOf(state: Wanted): KeptRow[] {
 			at: held.at,
 			typed: held.typed !== false,
 			...(held.left ? { left: true as const } : {}),
+			...(held.line ? { line: true as const } : {}),
 			...(name === undefined ? {} : { raised: name.raised, began: name.since }),
 			...held.row,
 		});
@@ -239,11 +286,13 @@ export interface HeldRow {
 	 */
 	readonly since?: string;
 	/**
-	 * Raise it in place of what the act is held as, inside the half
-	 * day, where its words differ and they have not left it: an act
-	 * whose row must say what the session last said of it.
+	 * What it asks, apart from why, where it is one ask however often
+	 * its act is tried. Tried again asking the same, inside the half
+	 * day, its row stands with its start and its first words; asking
+	 * another, it is raised in place, unless they left it. A line they
+	 * type that takes it by no yes is kept as their answer.
 	 */
-	readonly replaces?: true;
+	readonly asks?: string;
 }
 
 /**
@@ -341,13 +390,7 @@ function raiseRow(
 					});
 					state.held.delete(key);
 				} else {
-					state.held.set(key, {
-						what: held.what,
-						at: held.at,
-						typed: held.typed !== false,
-						left: true,
-						...(held.row === undefined ? {} : { row: held.row }),
-					});
+					state.held.set(key, leftAs(held, false));
 				}
 				lower();
 				// Answered once: no start after this raises it to be answered again.
@@ -367,8 +410,8 @@ function raiseRow(
  * their word since `at`. Answers whether it is newly held, so the
  * caller tells them once: an act asked again while it waits is the
  * same wait, and one that waited half a day is asked anew, as is one
- * whose `row` replaces it. With a `row` it is raised as one too, in
- * place of any row it had.
+ * whose `row` asks another thing than it is held as. With a `row` it
+ * is raised as one too, in place of any row it had.
  */
 export function noteWanted(
 	session: ExtensionContext,
@@ -380,7 +423,9 @@ export function noteWanted(
 	const state = wanted(session);
 	const held = state.held.get(key);
 	const anew =
-		row?.replaces === true && held?.left !== true && held?.what !== what;
+		row?.asks !== undefined &&
+		held?.left !== true &&
+		!asksTheSame(held, what, row.asks);
 	if (held !== undefined && held.at > at - HELD_FOR_MS && !anew) return false;
 	held?.lower?.();
 	state.held.set(key, {
@@ -433,7 +478,8 @@ export function raiseKeptRows(
 		const typed = has?.typed ?? false;
 		const words = wordsOf(kept);
 		if (kept.left) {
-			state.held.set(key, { what, at, typed, left: true, row: words });
+			const left = { what, at, typed, row: words };
+			state.held.set(key, leftAs(left, kept.line === true));
 			continue;
 		}
 		try {
@@ -469,7 +515,9 @@ export function raiseKeptRows(
  * line ends the wait. Their line also ends each yes before it where
  * it `ends` them: one that begins other work or takes a yes back,
  * not one that speaks to the run a yes began. An act held where no
- * window stands waits on: its row alone answers it.
+ * window stands waits on: its row alone answers it. An act that is
+ * one ask ({@link HeldRow.asks}) and that the line does not take is
+ * kept as left: by this line, or as they left it on its row.
  */
 export function answerWanted(
 	session: ExtensionContext,
@@ -483,10 +531,18 @@ export function answerWanted(
 	let answered = false;
 	for (const [key, held] of [...state.held]) {
 		if (held.typed === false) continue;
+		const oneAsk = held.row?.asks !== undefined;
+		// Left already, and one ask: their answer stands as it is.
+		if (oneAsk && held.left) continue;
 		held.lower?.();
-		state.held.delete(key);
 		answered = true;
-		if (!yes || held.left || held.at <= line.at - HELD_FOR_MS) continue;
+		const takes = yes && !held.left && held.at > line.at - HELD_FOR_MS;
+		if (!takes && oneAsk) {
+			state.held.set(key, leftAs(held, true));
+			continue;
+		}
+		state.held.delete(key);
+		if (!takes) continue;
 		state.yeses.set(key, { line: line.text, at: line.at });
 		took.push(held.what);
 	}
@@ -547,9 +603,24 @@ export function waitsOnWord(session: ExtensionContext, key: string): boolean {
 	return wanted(session).held.has(key);
 }
 
-/** Whether the person left the act `key` undone on its row. */
+/**
+ * Whether the person left the act `key` undone: on its row, or by a
+ * line they typed that was no yes ({@link leftByTheirLine}).
+ */
 export function leftOnItsRow(session: ExtensionContext, key: string): boolean {
 	return wanted(session).held.get(key)?.left === true;
+}
+
+/**
+ * Whether the act `key` was left undone by a line the person typed
+ * in the session's window that was no yes, and by no answer on its
+ * row.
+ */
+export function leftByTheirLine(
+	session: ExtensionContext,
+	key: string,
+): boolean {
+	return wanted(session).held.get(key)?.line === true;
 }
 
 /**
