@@ -128,4 +128,18 @@ lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     Exec=${lib.getExe' pkgs.coreutils "false"}
     SystemdService=notices.service
   '';
+
+  # A program judged by who Joel is in it with no daemon to say who
+  # that is would knock at its every notice for good, since no machine
+  # gives his names: louder than one not judged so at all, and reached
+  # by writing `true` where a typed list was.
+  assertions = lib.mapAttrsToList (name: sender: {
+    assertion = !(sender.addressed or false) || (sender.posted or null) != null;
+    message = ''
+      jitsusama.quickshell.notices.senders.${name}.addressed is set with no
+      `posted`: who Joel is in the program is read only from its daemon, so
+      name the daemon's socket, or leave `addressed` out to judge the
+      program's notices by its level alone.
+    '';
+  }) (config.jitsusama.quickshell.notices.senders or { });
 }

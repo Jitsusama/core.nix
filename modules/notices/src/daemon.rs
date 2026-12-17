@@ -1404,7 +1404,23 @@ mod tests {
 
     #[test]
     fn what_a_daemon_read_that_he_set_is_judged_by_and_stands_while_it_cant_say() {
-        let mut state = asked_of("set");
+        let mut state = state("set");
+        let addressed = r#"{"slack": {"posted": "chat.sock"}}"#;
+        state.judge = Judge::default().addressing(addressed).expect("it reads");
+        // Until its daemon first says, nothing is known of him, so a
+        // reply in a thread reads as to him, knocks, and is asked of
+        // nobody.
+        let unread = state.notify(busy("Grace: on it"), 1);
+        let judged = (true, None, None, Some(Kind::Needs));
+        assert_eq!(heard(&state, unread), judged, "one before any reading");
+        assert!(state.asking.is_empty(), "one to him was asked of");
+        // Known wrong, and held as it is, not as it should be: that
+        // knock is the channel's one, so a mention there once the
+        // reading lands is silent while the reply lies unread.
+        assert!(sounded(&mut state, unread, 2), "nothing was marked");
+        known_as_ada(&mut state, &["busy"]);
+        let named = state.notify(busy("Grace: @ada lunch?"), 3);
+        assert!(!heard(&state, named).0, "a channel knocked twice");
         let direct = |from: &str| Sent {
             summary: format!("[work] from {from}"),
             ..busy("shipped")
@@ -1438,7 +1454,7 @@ mod tests {
         assert_eq!(state.set("slack", None), posted::RETRY, "no reading");
         let id = state.notify(quiet(), 20);
         assert_eq!(kind(&state, id), Some(Kind::Interest), "the last forgotten");
-        // One no machine says who he is in is asked of nothing.
+        // A sender not judged by who he is in it holds no reading.
         assert_eq!(state.set("mail", None), posted::RETRY, "another sender");
     }
 

@@ -5,5 +5,6 @@
   for the bots it knows, which nothing takes when it stops, and takes its ask in For You
   with it however it stops,
   while its socket, systemd's and held only once pi has signed in, stays, and is the one the
-  notices daemon asks who Joel is in Slack, no machine giving a name, a bot or a channel
+  notices daemon is told to ask who Joel is in Slack, no machine giving a name, a bot or a
+  channel, and a home that judges Slack so with no socket to ask is refused
 ''

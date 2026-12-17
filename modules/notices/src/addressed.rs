@@ -21,8 +21,9 @@
 //! with them it says whose direct messages are a bot's, as it learns
 //! them. No machine gives any of the three: the read held a day with
 //! no reading failed, and the channels typed shared none with those he
-//! had set so. Until the daemon first says, nothing is known of him,
-//! so every notice of a known shape is to him. Inside
+//! had set so. What the daemon last said is kept through a restart
+//! (store.rs); until it first says on a machine, nothing is known of
+//! him, so every notice of a known shape is to him. Inside
 //! the channels he set to every message, a post and a reply in a thread
 //! he follows read alike, so where the sender's daemon can say which
 //! from the channel's history (`posted`), it's asked, and a reply stands
@@ -43,7 +44,9 @@
 //! person's is.
 //!
 //! Known wrong, each reading as a thread's reply and making no sound: a
-//! mention by a group's handle that isn't among his names, or one past
+//! mention by a group's handle, which no machine can name for him, or
+//! by a name he goes by in a workspace the daemon isn't signed in to,
+//! or one past
 //! where Slack cut a long notice's words short, inside a thread's reply
 //! the daemon doesn't find, as one in a thread begun further back than
 //! it reads; a post or a reply that names him so
@@ -53,9 +56,12 @@
 //! can't be told from a private channel's notice, and which the
 //! sender's daemon knows by its people. And one that sounds wrongly: the ask names a channel
 //! with no workspace, so where two workspaces hold a channel of one
-//! name, the daemon's one may answer for the other's.
+//! name, the daemon's one may answer for the other's. And one quieter
+//! for a loud start: a channel's plain notice before the first reading
+//! knocks, and so spends the conversation's one knock (daemon.rs), and
+//! a mention there makes none while that lies unread.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 /// What's to Joel, for one sender: where the machine says to ask, and
 /// what was last read there.
@@ -66,15 +72,16 @@ pub struct Addressed {
     /// notice was a post, from the runtime folder where it isn't
     /// absolute, as `daemons/slack-unreads.sock`; none to ask none.
     pub posted: Option<String>,
-    /// What that daemon last said he set in the program itself: nothing
-    /// until it has.
+    /// What that daemon last said he set in the program itself, kept
+    /// through a restart: nothing until it first has.
     #[serde(skip)]
     pub set: Set,
 }
 
 /// What Joel set in a chat program itself, as its daemon reads it there
-/// and answers `addressed` with.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+/// and answers `addressed` with, and as the last one is kept through a
+/// restart (store.rs).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Set {
     /// The names he's mentioned by, as his display name and his handle:
@@ -580,8 +587,10 @@ mod tests {
         assert_eq!(told("[work] in #busy", Some(true)), Batched, "a busy post");
         assert_eq!(told("[work] in #busy", Some(false)), Followed, "its reply");
         assert_eq!(told("[work] in #busy", None), Followed, "its silence");
-        // With no name read, no answer makes a channel's less his.
-        let nameless = who(&[], &["busy"]);
+        // With no name known, no answer makes a channel's less his. A
+        // reading with none of his names is refused (posted.rs), so
+        // this is one whose names hold nothing.
+        let nameless = who(&["@"], &["busy"]);
         let reply = nameless.told("[work] in #busy", "Grace: on it", Some(false));
         assert_eq!(reply, Him, "a reply to one no name was read of");
     }
@@ -594,8 +603,8 @@ mod tests {
     }
 
     #[test]
-    fn with_no_name_read_a_channels_notice_cant_be_told_a_reply_so_is_to_him() {
-        let nameless = who(&[], &["busy"]);
+    fn with_only_a_name_that_holds_nothing_read_a_channels_notice_is_to_him() {
+        let nameless = who(&["@"], &["busy"]);
         assert_eq!(nameless.to("[work] in #quiet", "Grace: done"), Him);
         assert_eq!(nameless.to("[work] in #busy", "Grace: lunch?"), Batched);
     }

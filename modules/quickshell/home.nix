@@ -1218,8 +1218,9 @@ in
             write to him are read from the program itself, as its
             daemon says them, and no machine gives any (2026-12-15,
             asked why channel names were typed into a list at all).
-            Until they're read, as for the seconds after the notices
-            daemon starts or where the program has no daemon to ask, a
+            So it needs `posted`, the daemon to ask; the notices
+            daemon refuses one without. What was last read is kept
+            through a restart; until the first reading on a machine, a
             mention can't be told from such a reply nor a bot from a
             person, so each sounds. The
             rest is counted, without a card. A program without this is
@@ -1254,6 +1255,7 @@ in
       Slack = {
         level = "card";
         addressed = true;
+        posted = "daemons/slack-unreads.sock";
       };
     };
     description = ''
@@ -1271,8 +1273,8 @@ in
     defaultText = lib.literalMD "a soft, low knock on wood, struck by modules/notices/tock.sh";
     description = ''
       The sound a message to Joel himself makes as its card shows: one the
-      notices daemon says chimes, from a chat program the machine says who
-      he is in (`notices.senders.<name>.addressed`). The calendar's notice
+      notices daemon says chimes, from a chat program judged by who he is
+      in it (`notices.senders.<name>.addressed`). The calendar's notice
       makes it too as a meeting he's in with others starts, the daemon
       saying it chimes then, since the people in it are waiting on him.
       Quieter and shorter

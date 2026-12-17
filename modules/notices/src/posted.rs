@@ -14,7 +14,8 @@
 //! (modules/slack's settings.rs): his names there and the channels he
 //! set to tell him every message, so nobody types either into a list.
 //! It's asked as the notices daemon starts and every few minutes after,
-//! and what it last said stands while it can't say.
+//! sooner while it's still learning his bots, and what it last said
+//! stands while it can't say, and through a restart (store.rs).
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
@@ -212,6 +213,9 @@ pub fn set(socket: &Path, patience: Duration) -> Option<Set> {
 /// which: the journal holds no word of a sender's. It says so again
 /// as the bots the daemon knows grow, since it learns them over its
 /// first minutes and the first count would else stand for the day.
+/// Where it can't say and nothing it said before stands, the line says
+/// that each of its notices is then taken as to him, since it's the
+/// one clue to why the program went loud.
 #[derive(Debug, Default)]
 pub struct Reads {
     /// Whether anything was said yet.
@@ -219,17 +223,49 @@ pub struct Reads {
     /// How many bots the daemon knew when it last said, none where it
     /// couldn't say.
     bots: Option<usize>,
+    /// Whether a reading stands: one made since this began, or one
+    /// kept from before it.
+    stands: bool,
+    /// Whether the daemon just said another number of bots than the
+    /// time before, so it's likely still learning them.
+    learning: bool,
 }
 
 impl Reads {
+    /// One for a daemon of which a reading kept from before `stands`,
+    /// or none does.
+    #[must_use]
+    pub fn after(stands: bool) -> Reads {
+        Reads {
+            stands,
+            ..Reads::default()
+        }
+    }
+
+    /// How long until the daemon is asked again, where what it said
+    /// would stand for `stands`: no longer than after a failed read
+    /// while its bots still change in number. It learns them a few a
+    /// round after a boot, and each it has learned and this hasn't
+    /// heard of knocks as a person does.
+    #[must_use]
+    pub fn again(&self, stands: Duration) -> Duration {
+        if self.learning {
+            stands.min(RETRY)
+        } else {
+            stands
+        }
+    }
+
     /// What the journal says of the daemon at `socket` now it said
     /// `set`, or couldn't.
     pub fn line(&mut self, socket: &Path, set: Option<&Set>) -> Option<String> {
         let read = set.map(|set| set.bots.len());
+        self.learning = read.is_some() && self.bots != read;
         if self.said && self.bots == read {
             return None;
         }
-        (self.said, self.bots) = (true, read);
+        let stood = self.stands;
+        (self.said, self.bots, self.stands) = (true, read, stood || read.is_some());
         let named = socket.display();
         let bots = read.unwrap_or_default();
         Some(match set {
@@ -245,9 +281,14 @@ impl Reads {
                 set.names.len(),
                 set.every_message.len()
             ),
-            None => format!(
+            None if stood => format!(
                 "{named} can't say what Joel set in it; until it does, what it last said \
                  stands"
+            ),
+            None => format!(
+                "{named} can't say what Joel set in it, and nothing it said before is \
+                 kept; until it does, each of its notices of a known shape is taken as \
+                 to him"
             ),
         })
     }
@@ -481,7 +522,12 @@ mod tests {
             !first.contains("secret-plans") && !first.contains("Secret Bot"),
             "a channel or a bot was named: {first}"
         );
+        // The first count may be of a daemon still learning, so it's
+        // asked again within a failed read's wait; the same count twice
+        // stands its whole while.
+        assert_eq!(reads.again(STANDS), RETRY, "a first count stood");
         assert_eq!(reads.line(chat, Some(&read)), None, "said at each read");
+        assert_eq!(reads.again(STANDS), STANDS, "one settled asked soon");
         // The daemon learns its bots over its first minutes, so one
         // more known is said, and the same read again isn't.
         let mut more = read.clone();
@@ -491,17 +537,28 @@ mod tests {
             grown.contains("4 bots"),
             "a bot more went unsaid: {grown:?}"
         );
+        assert_eq!(reads.again(STANDS), RETRY, "one learning stood");
         assert_eq!(reads.line(chat, Some(&more)), None, "said at each read");
         let fell = reads.line(chat, None).unwrap_or_default();
         assert!(
-            fell.contains("can't say"),
-            "its failing wasn't said: {fell:?}"
+            fell.contains("can't say") && fell.contains("what it last said stands"),
+            "its failing wasn't said as what it is: {fell:?}"
         );
         assert_eq!(reads.line(chat, None), None, "said at each try");
         assert!(reads.line(chat, Some(&read)).is_some(), "not said back");
-        // One that can't say from the first is said too.
-        let never = Reads::default().line(chat, None);
-        assert!(never.is_some(), "one never read went unsaid");
+        // One that can't say from the first has said nothing that
+        // stands, and the journal says what that makes of its notices.
+        let never = Reads::default().line(chat, None).unwrap_or_default();
+        assert!(
+            never.contains("nothing it said before is kept") && never.contains("to him"),
+            "one never read wasn't said as that: {never:?}"
+        );
+        // Where a reading was kept from before, that one stands.
+        let kept = Reads::after(true).line(chat, None).unwrap_or_default();
+        assert!(
+            kept.contains("what it last said stands"),
+            "one kept wasn't said to stand: {kept:?}"
+        );
         let all = Set {
             every_unset: true,
             not_every: vec!["quiet".into()],

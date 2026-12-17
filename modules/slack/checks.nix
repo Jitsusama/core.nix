@@ -79,12 +79,40 @@ onLinux {
   # them: nothing takes that file as it stops, nor systemd its folder.
   # The bots it knows are kept beside them, for the same restart. Its
   # socket is the one the notices daemon asks who Joel is in Slack, and
-  # Slack's notices are judged by that with nothing given by a machine.
+  # Slack's notices are judged by that with nothing given by a machine:
+  # the notices daemon is told of Slack and that socket, and of no
+  # program named for its level alone, and a home that takes the
+  # socket away from Slack is refused, since nothing then says who he
+  # is and every notice of Slack's would knock.
   slack-unreads-go-with-the-service =
     let
-      home = account (bareNixos [ { home-manager.sharedModules = [ self.homeModules.slack ]; } ]);
+      # With the notices daemon, which is told whom to ask, and a
+      # program named only for how far its notices reach.
+      with-notices = more: [
+        self.homeModules.slack
+        self.homeModules.notices
+        { jitsusama.quickshell.notices.senders.Tunes.level = "history"; }
+        more
+      ];
+      home = account (bareNixos [ { home-manager.sharedModules = with-notices { }; } ]);
+      unasked = account (bareNixos [
+        {
+          home-manager.sharedModules = with-notices {
+            jitsusama.quickshell.notices.senders.Slack.posted = lib.mkForce null;
+          };
+        }
+      ]);
       unit = home.systemd.user.services.slack-unreads;
       notices = home.jitsusama.quickshell.notices.senders.Slack;
+      # What the notices daemon is told, as modules/notices/home.nix
+      # writes it: a file's path in the store says its whole text. Only
+      # its name is looked for, so the path is kept as plain text.
+      told = builtins.unsafeDiscardStringContext "${pkgs.writeText "notices-addressed.json" (
+        builtins.toJSON { slack.posted = "daemons/slack-unreads.sock"; }
+      )}";
+      judging = lib.concatStringsSep " " (
+        lib.toList home.systemd.user.services.notices.Service.ExecStart
+      );
       socket = home.systemd.user.sockets.slack-unreads;
       waiting = "${home.xdg.stateHome}/mission/waiting/slack.json";
       done = "%t/slack-unreads/done.json";
@@ -114,6 +142,9 @@ onLinux {
         && !(unit.Service ? RuntimeDirectory)
         && notices.addressed == true
         && "%t/${notices.posted}" == socket.Socket.ListenStream
+        && lib.hasInfix "--addressed ${told} " judging
+        && lib.all (held: held.assertion) home.assertions
+        && lib.any (held: !held.assertion) unasked.assertions
       );
   # The daemon reads Slack for cells only where the machine says both a
   # realm and the workspace's word: it is then told its mycelium, the

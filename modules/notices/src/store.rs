@@ -17,13 +17,24 @@
 //! shell's (`notices.json` in Quickshell's state), so moving notices out
 //! of the shell keeps what Joel had. The shell's ids were its server's,
 //! begun again at each start, so each taken gets a new one.
+//!
+//! Beside the history lies what each chat program's daemon last said
+//! Joel set in the program (`said.json`), written the same way, so its
+//! notices are judged by that from the moment this starts and while the
+//! program's daemon can't say. No machine gives his names, so a start
+//! that knew nothing would have every reply in a thread and every bot's
+//! message knock until the daemon was asked, and for as long as it
+//! couldn't say. One that doesn't read is said, and nothing is held to
+//! until the daemon says again.
 
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::addressed::Set;
 use crate::held::Holding;
 use crate::notice::{Notice, Urgency};
 
@@ -93,12 +104,46 @@ pub fn write(file: &Path, holding: &Holding) -> std::io::Result<()> {
         "next": holding.next(),
         "notices": holding.kept().collect::<Vec<_>>(),
     });
+    lay(file, &saved.to_string())
+}
+
+/// What each chat program's daemon last said Joel set in it, by the
+/// sender's name, as `keep` wrote it: none where nothing was kept yet.
+/// One with none of his names is no reading, as an answer without
+/// them is none (posted.rs).
+///
+/// # Errors
+///
+/// Why the file, there, doesn't read.
+pub fn said(file: &Path) -> Result<BTreeMap<String, Set>, String> {
+    let text = match std::fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(none) if none.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+        Err(why) => return Err(why.to_string()),
+    };
+    let mut said: BTreeMap<String, Set> =
+        serde_json::from_str(&text).map_err(|why| why.to_string())?;
+    said.retain(|_, set| !set.names.is_empty());
+    Ok(said)
+}
+
+/// Keeps what each chat program's daemon last said Joel set in it.
+///
+/// # Errors
+///
+/// Why it couldn't be written.
+pub fn keep(file: &Path, said: &BTreeMap<String, Set>) -> std::io::Result<()> {
+    lay(file, &serde_json::json!(said).to_string())
+}
+
+/// Writes `text` whole to a file beside `file` and moves it over it.
+fn lay(file: &Path, text: &str) -> std::io::Result<()> {
     if let Some(folder) = file.parent() {
         std::fs::create_dir_all(folder)?;
     }
     let beside = file.with_extension("json.new");
     let mut written = std::fs::File::create(&beside)?;
-    written.write_all(saved.to_string().as_bytes())?;
+    written.write_all(text.as_bytes())?;
     // On the disk before it's moved into place, and the move on the disk
     // after, so neither a crash nor a battery running out between them
     // leaves a name over a file not yet written.
@@ -236,6 +281,43 @@ mod tests {
             !folder.join("notices").join("notices.json.new").exists(),
             "the file written first is moved into place, not left beside it"
         );
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn what_a_daemon_said_he_set_is_read_back_and_one_that_doesnt_read_says_why() {
+        let folder = folder("said");
+        let file = folder.join("notices").join("said.json");
+        assert_eq!(said(&file), Ok(BTreeMap::new()), "one never written");
+        let read = Set {
+            names: vec!["ada".into()],
+            every_message: vec!["busy".into()],
+            every_unset: true,
+            not_every: vec!["quiet".into()],
+            bots: vec!["Merge Bot".into()],
+        };
+        // One with none of his names is no reading, so it isn't held to.
+        let nameless = Set {
+            every_unset: true,
+            ..Set::default()
+        };
+        let kept = BTreeMap::from([
+            ("slack".to_owned(), read.clone()),
+            ("chat".into(), nameless),
+        ]);
+        keep(&file, &kept).expect("it's written");
+        let back = said(&file);
+        let wanted = BTreeMap::from([("slack".to_owned(), read)]);
+        assert_eq!(back, Ok(wanted), "not what was kept");
+        assert!(
+            !file.with_extension("json.new").exists(),
+            "the file beside it was left"
+        );
+        for torn in [&b"{ not json"[..], &b""[..], &[0xff, 0xfe][..]] {
+            std::fs::write(&file, torn).expect("written");
+            let why = said(&file).expect_err("one torn reads as nothing said");
+            assert!(!why.is_empty(), "{torn:?} doesn't say why");
+        }
         let _ = std::fs::remove_dir_all(&folder);
     }
 
