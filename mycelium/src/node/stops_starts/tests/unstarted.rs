@@ -79,7 +79,8 @@ fn what_the_node_asked_of_a_stopped_machine_is_said_before_all_else() {
 // its records prove stopped twenty minutes or more, the last
 // stopped first: one its provider stopped a minute ago is none of
 // them and says nothing proves its stop, as does the node's own
-// machine and one it kept that says itself now.
+// machine and one it kept that says itself now. One it kept that
+// root's file names no longer is none of them either.
 #[test]
 fn a_machine_nothing_proves_stopped_is_none_a_start_may_ask() {
     let now = Timestamp::now();
@@ -89,7 +90,7 @@ fn a_machine_nothing_proves_stopped_is_none_a_start_may_ask() {
         stopped_since("tern", (now, 1200), TERMINATED),
         osprey(Some(0), 0, 0),
     ];
-    let kept = names(&["osprey", "skiff", "heron"]);
+    let kept = names(&["osprey", "skiff", "heron", "gull"]);
 
     let asked = order("skiff", &armed, &others, &kept, now);
 
@@ -137,7 +138,9 @@ fn with_no_one_more_wanted_a_stopped_machine_says_no_need() {
 
 // The starts that are out count against what is wanted, and a
 // look's own start that ended well holds every other for ten
-// minutes: a machine neither leaves room for is settling.
+// minutes: a machine neither leaves a start for is settling. The
+// machines whose starts are out, and one asked lately, are passed
+// over for the next to ask.
 #[test]
 fn starts_that_are_out_or_one_just_ended_well_cover_the_want() {
     let out = |more: usize| Held {
@@ -158,6 +161,19 @@ fn starts_that_are_out_or_one_just_ended_well_cover_the_want() {
         vec![(Start::Due, None)],
         "three wanted and two out"
     );
+    let passed = Held {
+        just_asked: names(&["heron"]),
+        ..out(3)
+    };
+    assert_eq!(
+        each(
+            &passed,
+            &["kestrel", "tern", "heron", "osprey"],
+            &["osprey"]
+        ),
+        vec![(Start::Due, None)],
+        "those out and the one asked lately are passed over"
+    );
     let (hands, began) = (Hands::default(), Instant::now());
     let short = read(Some(Verdict::OneMore), 0);
     hands.starting.started.at(began);
@@ -177,19 +193,23 @@ fn starts_that_are_out_or_one_just_ended_well_cover_the_want() {
 
 // As many machines are due as are wanted and not out, the last
 // stopped first, and each machine behind them names the one asked
-// first.
+// first: the want read from the node's own count of the readings
+// between its looks and from how many its reading says are short,
+// at a look whose watch would start none.
 #[test]
 fn as_many_are_due_as_are_wanted_and_the_rest_name_the_first() {
-    let held = Held {
-        together: true,
-        more: 2,
-        ..Held::default()
-    };
-    let said = each(
-        &held,
-        &["osprey", "heron", "wren"],
-        &["osprey", "heron", "wren"],
-    );
+    let mut hands = Hands::default();
+    let mut short = read(Some(Verdict::OneMore), 0);
+    short.pack.as_deref_mut().expect("a pack").more = Some(2);
+    let need = &mut hands.starting.need;
+    assert_eq!(need.read(short.pack.as_deref()), 0, "one reading alone");
+    assert_eq!(need.read(short.pack.as_deref()), 2, "two together");
+    let held = Held::of(&short, &hands, &[], Instant::now());
+    let stops = line(true, Act::Stop, Some("kestrel"));
+    let order = names(&["osprey", "heron", "wren"]);
+    let said: Vec<_> = (order.iter())
+        .map(|machine| held.holds(machine, &stops, &order))
+        .collect();
     assert_eq!(
         said,
         vec![
@@ -202,24 +222,30 @@ fn as_many_are_due_as_are_wanted_and_the_rest_name_the_first() {
 
 // A look's line says what holds the start of each machine that
 // reads stopped beside why it isn't stopped, read from the node's
-// own file of those it stopped, and says it of no other machine.
-// Where that file can't be read, it says nothing of any start.
+// own file of those it stopped, with the machine asked first where
+// that is another, and says it of no other machine. Where that
+// file can't be read, it says nothing of any start.
 #[tokio::test]
 async fn a_looks_line_says_what_holds_the_start_of_a_machine_that_reads_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = skiff_beside_osprey(dir.path(), &osprey(Some(0), 0, 600), "exit 0");
     let folder = looks(dir.path());
     keep_stopped(&folder, "osprey").expect("osprey is kept as stopped");
-    let armed = may(&["kestrel", "osprey"]);
+    keep_stopped(&folder, "kestrel").expect("kestrel is kept as stopped");
+    let armed = may(&["heron", "kestrel", "osprey"]);
     let start = line(true, Act::Start, None);
     let mut reading = read(Some(Verdict::OneMore), 0);
-    let stopped = Some(TERMINATED.to_owned());
+    let stopped = || Some(TERMINATED.to_owned());
     let row = |machine: &str, stopped: Option<String>| Load {
         machine: machine.to_owned(),
         stopped,
         ..Load::default()
     };
-    reading.machines = vec![row("kestrel", None), row("osprey", stopped)];
+    reading.machines = vec![
+        row("heron", None),
+        row("kestrel", stopped()),
+        row("osprey", stopped()),
+    ];
     let weighing = Weighing::of(&reading);
     let held = Held::of(&reading, &Hands::default(), &[], Instant::now());
     let mut machines = Looking::default().whys(&start, &armed, &weighing);
@@ -233,8 +259,10 @@ async fn a_looks_line_says_what_holds_the_start_of_a_machine_that_reads_stopped(
     assert_eq!(
         kept["machines"],
         json!([
-            {"machine": "kestrel", "sessions": 0, "why": "unweighed"},
-            {"machine": "osprey", "sessions": 0, "why": "stopped", "start": "due"},
+            {"machine": "heron", "sessions": 0, "why": "unweighed"},
+            {"machine": "kestrel", "sessions": 0, "why": "stopped", "start": "due"},
+            {"machine": "osprey", "sessions": 0, "why": "stopped", "start": "another",
+             "of": "kestrel"},
         ])
     );
     fs::remove_file(folder.join(STOPPED)).expect("the file goes");
@@ -246,7 +274,8 @@ async fn a_looks_line_says_what_holds_the_start_of_a_machine_that_reads_stopped(
     assert_eq!(
         serde_json::to_value(&machines).expect("what it says of them"),
         json!([
-            {"machine": "kestrel", "sessions": 0, "why": "unweighed"},
+            {"machine": "heron", "sessions": 0, "why": "unweighed"},
+            {"machine": "kestrel", "sessions": 0, "why": "stopped"},
             {"machine": "osprey", "sessions": 0, "why": "stopped"},
         ]),
         "a file that can't be read"
