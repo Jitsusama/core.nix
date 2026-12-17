@@ -446,7 +446,9 @@ to a pick is not listed as answering you):
     is said in the session's log with both lines whole
     (`reworded`, `askedAs`), so one that was in truth a new
     question can be found. A session nobody reads keeps it only
-    on the very line.
+    on the very line. A reply that asks so with another reply
+    after it before the session settled is held to the same
+    rule, by what every reply of that settling may have changed.
   - A rewording after a run that may have changed something is
     another ask: it is
     raised anew and rings, at most once for each line you write.
