@@ -3,7 +3,9 @@
 //! reads that machine and says its line alone, and every machine is
 //! read only where a move named none or none was read yet; with the
 //! store's word of a machine's move kept by its name, and the
-//! machine said to the tray as the store tells of it.
+//! machine said to the tray as the store tells of it, for which the
+//! store is asked of that machine alone and no session of another
+//! is copied.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -15,6 +17,7 @@ use crate::node::sensed::kept_said::{Moved, Named, Reach, owed, said_at};
 use crate::record::Session;
 use crate::sense::kept::{CELLS, MACHINES};
 use crate::store::Change;
+use crate::store::folders::rows::{COPIED, tests::store};
 
 /// What moved over `moves` moves of the machines, those of `named`
 /// each having named one.
@@ -254,7 +257,7 @@ async fn a_machines_move_the_store_tells_of_is_kept_by_its_name() {
 }
 
 /// Each unit AAAAAA was told of at the node of `shared`.
-fn told_of(shared: &Shared<Memory>) -> Vec<Value> {
+fn told_of<S: Store>(shared: &Shared<S>) -> Vec<Value> {
     let records = read(&shared.sensing.tray, 0);
     let told = |record: &Value| record["told"].as_array().cloned().unwrap_or_default();
     let units = records.iter().flat_map(told);
@@ -263,7 +266,7 @@ fn told_of(shared: &Shared<Memory>) -> Vec<Value> {
 
 /// Waits until AAAAAA was told of `unit` at the node of `shared`,
 /// looking again as the tray tells of each move.
-async fn told_in_time(shared: &Shared<Memory>, unit: &str) {
+async fn told_in_time<S: Store>(shared: &Shared<S>, unit: &str) {
     let mut moves = shared.sensing.tray.moves();
     let looking = async {
         while !told_of(shared).contains(&json!(unit)) {
@@ -293,5 +296,75 @@ async fn a_machine_the_store_says_moved_is_said_to_the_tray_with_no_minute_passi
     shared.store.put_machine(&tern).expect("tern's record");
     shared.changed(Change::Machine("tern".to_owned()));
     told_in_time(&shared, "machines/skiff/tern").await;
+    saying.abort();
+}
+
+/// Keeps in the store of `shared` what the machine `name` says of
+/// itself.
+fn says<S: Store>(shared: &Shared<S>, name: &str) {
+    let said = facts::measure(name, &facts::Sources::nowhere());
+    shared.store.put_machine(&said).expect("its record");
+}
+
+/// Has AAAAAA sense the machines of the node of `shared`, which says
+/// its lists from now until what this answers is ended, and waits
+/// until it was told of the machine `first`: every machine was read
+/// then, none having been read before.
+async fn sensed<S: Store>(shared: &Shared<S>, first: &str) -> tokio::task::JoinHandle<()> {
+    let mark = jiff::Timestamp::now().as_millisecond();
+    shared.sensing.tray.stand(&one(&["machines/skiff"]), mark);
+    let saying = tokio::spawn(shared.clone().say_unread());
+    told_in_time(shared, &format!("machines/skiff/{first}")).await;
+    saying
+}
+
+/// Tells the node of `shared` that the store's record of tern, which
+/// it holds from now, moved, and waits until AAAAAA was told of tern.
+async fn tern_moves<S: Store>(shared: &Shared<S>) {
+    says(shared, "tern");
+    shared.changed(Change::Machine("tern".to_owned()));
+    told_in_time(shared, "machines/skiff/tern").await;
+}
+
+// A node of forty machines is told of one's record many times a
+// minute, and at each it had its store copy out the row of every
+// machine that stays, to keep the one the move named: about a
+// twelfth of what a cloud node with no session at work spent, by
+// one profile of it.
+#[tokio::test]
+async fn a_machines_move_that_names_it_has_the_store_copy_out_that_machines_row_alone() {
+    let (dir, store, _claims) = store();
+    let shared = node_over(dir.path(), store);
+    says(&shared, "kestrel");
+    says(&shared, "wren");
+    let saying = sensed(&shared, "wren").await;
+    let copied = COPIED.get();
+    tern_moves(&shared).await;
+    assert_eq!(
+        COPIED.get() - copied,
+        1,
+        "wanted tern's row alone copied out at tern's move, not kestrel's and wren's beside it"
+    );
+    saying.abort();
+}
+
+// A machine's line counts the sessions that run on it, and for that
+// count every session the node holds was copied whole at each move of
+// a machine, those of every other machine among them.
+#[tokio::test]
+async fn a_machines_move_that_names_it_copies_no_session_of_another_machine() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = node(dir.path());
+    let held = vec![runs_on("kestrel", "BBBBBB"), runs_on("skiff", "CCCCCC")];
+    drop(shared.lock().state.set_moved(|_| true, held));
+    says(&shared, "kestrel");
+    let saying = sensed(&shared, "kestrel").await;
+    let copied = crate::state::COPIED.get();
+    tern_moves(&shared).await;
+    assert_eq!(
+        crate::state::COPIED.get() - copied,
+        0,
+        "wanted no session copied at tern's move, which runs none: not kestrel's, nor skiff's"
+    );
     saying.abort();
 }
