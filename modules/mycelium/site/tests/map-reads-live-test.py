@@ -4413,7 +4413,10 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # keys. Talk's line and his words shown back took it to 84 files, 670.4 KB and 255 elements. A
 # question waiting between two cells, drawn as a ring with its words, on a main grown since, took
 # it to 85 files, 679.9 KB and 261 elements: what is read and drawn of a wait (waits.ts), its ink,
-# and its words in the modules that open a cell, describe a mark and lay a row's asides.
+# and its words in the modules that open a cell, describe a mark and lay a row's asides. A cap on
+# each cell that landed work on the reading's day, on a main grown since, took it to 87 files,
+# 686.5 KB and 261 elements: what is counted and capped of its landings (landed.ts), the cap's ink,
+# and its words in the modules that describe a mark and open a cell.
 BUDGET = Budget(files=89, kilobytes=688, elements=277)
 
 

@@ -187,12 +187,23 @@ export const owingWords = (owing: Owing | undefined): string[] => {
   return [owes, awaits].filter(Boolean);
 };
 
+/** The work a cell landed today: how many changes, and when the last landed (landed.ts). */
+export interface Landed {
+  readonly count: number;
+  readonly last: string;
+}
+
+/** What `landed` comes to in words: how many changes a cell landed today; nothing where none. */
+export const landedWords = (landed: Landed | undefined): string[] =>
+  landed === undefined ? [] : [`landed ${plural(landed.count, "change")} today`];
+
 /** What a mark is, in words a screen reader says as the keys land on it. */
 export const described = (mark: {
   readonly cell: Cell | null;
   readonly degree: number;
   readonly audience?: Audience;
   readonly owing?: Owing;
+  readonly landed?: Landed;
 }): string => {
   const { cell } = mark;
   if (cell === null) {
@@ -201,7 +212,8 @@ export const described = (mark: {
   const alone = mark.degree === 0 && mark.audience === undefined;
   const talks = alone ? ["talks with no one"] : tiesOf(mark);
   const stands = cell.receptor ? "a receptor" : STANDING_WORD[cell.standing];
-  return [cell.short, stands, ...talks, ...owingWords(mark.owing)].join(", ");
+  const said = [...owingWords(mark.owing), ...landedWords(mark.landed)];
+  return [cell.short, stands, ...talks, ...said].join(", ");
 };
 
 /** How many parts the line under a name on the map holds at the most. */

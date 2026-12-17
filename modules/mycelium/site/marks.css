@@ -4,8 +4,9 @@
    (rows.ts's marked). Filled at work, a ring where it waits, small and
    faint where it talks with no one, a dashed gold ring for a maker that
    has ended and a square for a receptor; ringed where it needs him, is
-   stuck, or the keys are on it. Loaded after outline.css, which sets a
-   group's marks out on its line. */
+   stuck, or the keys are on it; capped on the map where it landed work
+   today. Loaded after outline.css, which sets a group's marks out on its
+   line. */
 
 /* ---- On the map, and on a row. ---- */
 
@@ -83,6 +84,14 @@
   fill: none;
   stroke: var(--tint);
   stroke-width: 1.5;
+}
+
+/* A cell that landed work today wears a cap, a fruiting body's, above
+   every ring: in the mark's own strong ink, since it is the cell's own
+   doing, and told from the rings by its shape, never by its colour. */
+.mark .cap {
+  fill: var(--strong);
+  pointer-events: none;
 }
 
 /* The keys rest on a mark, so the ring round it is the map's focus. */
