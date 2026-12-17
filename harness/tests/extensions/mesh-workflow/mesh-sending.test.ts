@@ -394,8 +394,9 @@ describe("sending", () => {
 
 		const answer = await send(tools, "zq7k2m", "fyi", "the seat's line");
 
+		// Refused as before, in what the node's record of its going says.
 		expect(answer).toContain(
-			"Not sent: no session in this realm goes by ZQ7K2M, there or ended.",
+			"Not sent: room-a, the machine ZQ7K2M was last on, tells of no session by that address here: its cell ended or room-a is out of reach.",
 		);
 	});
 
@@ -478,7 +479,7 @@ describe("sending", () => {
 
 	it.each([
 		[119_999, "It is written to ZQ7K2M, which shows no presence"],
-		[120_000, "Not sent: no session in this realm goes by ZQ7K2M"],
+		[120_000, "Not sent: room-a, the machine ZQ7K2M was last on, tells of no"],
 	])(
 		"holds a going the node kept to two minutes: %i ms",
 		async (kept, says) => {
@@ -596,8 +597,9 @@ describe("sending", () => {
 
 		const above = await send(tools, "5gv2ah", "fyi", "the seat's line");
 
+		// Its record knows it, so it is said as it stands and not as nobody's.
 		expect(above).toContain(
-			"Not sent: no session in this realm goes by 5GV2AH, there or ended.",
+			"Not sent: no session goes by 5GV2AH, and no record here names the machine it was on. Its hypha QEST-20261021-5GV2AH «QEST-20261021-5GV2AH» is growing with no live cell on it:",
 		);
 	});
 

@@ -23,6 +23,26 @@ presence and said nothing lately: the node takes a presence
 file away and makes it again while its session lives. A send
 that was not sent, for any reason, is the tool's error and
 not its answer, with the same words.
+An address no presence holds that the records know as a
+cell's is never said as one nobody goes by: its hypha's
+record in the hyphae's folder on this machine, or one this
+machine's node names for the tag inside the three seconds a
+lost need's refusal waits on the records, or the node's
+record that a session by it went from a linked machine. It
+is left out or refused all the same, and nothing is written
+to be held, since a cell whose machine is only out of reach
+keeps its presence here and is written to as any peer is,
+and past that nothing says a session will read it. Its
+words say what stands: the machine it was last on, the
+node's word of where it went before its record's newest
+session's, and that the machine is out of reach or stopped
+as the node's `Machines` says, or that its cell ended,
+where that machine is ready or the hypha is sealed, or
+either where no node says; then the hypha with its status,
+or the machine that keeps its record; and the way: the
+address of each live cell on that hypha, or with none,
+`hypha show` with its id and `mesh_send` to `need`. A tag
+no record knows is refused as before.
 With `realm`, it goes into that realm through the node
 instead, if the node has a flow there (see Flow in [the map](../README.md)): refused
 here, naming the realms it may send to, when it has none,

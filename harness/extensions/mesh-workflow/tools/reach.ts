@@ -25,7 +25,9 @@ import { wantingOf } from "./said.ts";
  * The peers' home groups among `groups` that no session in this mesh
  * goes by, there or ended. The node writes the presence of every
  * session in this realm here, those on other machines too, so such an
- * address is mistyped or belongs to a realm kept apart from this one.
+ * address is mistyped, belongs to a realm kept apart from this one, or
+ * is a cell's whose session a node let go, which the records still
+ * know (unheard.ts).
  * `known` names homes heard of otherwise, as a message's sender.
  */
 export function unheardOf(
