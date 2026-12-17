@@ -145,7 +145,7 @@ it("opens to how many it landed today and when the last did, first among its fac
 
 /** The cap's dome as numbers: its left, its right, its base and its top, from its path. */
 function domeOf(d: string): { left: number; right: number; base: number; top: number } {
-  const numbers = d.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+  const numbers = d.match(/-?\d+(\.\d+)?/gu)?.map(Number) ?? [];
   const [left, base, , rise, , , , right] = numbers;
   assert.ok(left !== undefined && base !== undefined && rise !== undefined && right !== undefined);
   return { left, right, base, top: base - rise };
@@ -160,6 +160,6 @@ it("draws a cap as a low dome above a mark, clear of its rings, as wide as it is
     assert.ok(top < base, "a cap's dome rises away from its mark");
     assert.ok(right - left >= 7 && right - left <= 16, "a cap is never lost, nor a canopy");
   }
-  const [small, large] = [domeOf(capOf(4, ring).d), domeOf(capOf(9, ring).d)];
-  assert.ok(large.right > small.right, "a larger mark wears a wider cap");
+  const [narrow, wide] = [domeOf(capOf(4, ring).d), domeOf(capOf(9, ring).d)];
+  assert.ok(wide.right > narrow.right, "a larger mark wears a wider cap");
 });

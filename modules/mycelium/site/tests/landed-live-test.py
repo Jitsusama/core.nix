@@ -28,6 +28,8 @@ KEY = f"{CELL}:repo#1"
 # What landed and where, which the node keeps and the feed must not pass.
 WHAT = "Splice the jib sheet"
 WHERE = "https://example.com/kestrel/pull/1"
+# How many of the newest landings the feed asks the node for.
+NEWEST = 500
 
 
 def land(node: StandIn, ago: float) -> None:
@@ -50,7 +52,7 @@ def test_a_cell_that_landed_today_wears_one_cap_said_in_words(page: Page, node: 
     capped = page.locator("#cells .mark .cap")
     expect(capped, "a cap was drawn where nothing landed").to_have_count(0, timeout=SOON_MS)
     assert node.asked["landing"].get("fields") == ["at", "address"], node.asked["landing"]
-    assert node.asked["landing"].get("limit") == 500, node.asked["landing"]
+    assert node.asked["landing"].get("limit") == NEWEST, node.asked["landing"]
     land(node, ago=2 * 86_400)
     expect(mark(page, CELL), "yesterday's landing was said as today's").not_to_have_attribute(
         "aria-label", re.compile("landed"), timeout=SOON_MS

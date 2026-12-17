@@ -290,10 +290,10 @@ function webOf(now: Now): Web | undefined {
     }
   }
   // A cap stands on a living cell: a husk is gone, and a receptor lands nothing.
-  for (const { address, count, last } of now.landed ?? []) {
+  for (const { address, ...landed } of now.landed ?? []) {
     const mark = marks.get(address);
     if (asked(address) && mark !== undefined) {
-      marks.set(address, { ...mark, landed: { count, last } });
+      marks.set(address, { ...mark, landed });
     }
   }
   return { at: now.at, marks, pairs, makings, wants, hears, forages, looks, talks, waits };
