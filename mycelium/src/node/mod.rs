@@ -11503,6 +11503,7 @@ impl<S: Store> Shared<S> {
             stand.extend(coming.into_iter().map(|one| one.session));
             gone = ended;
         }
+        self.stand_again(&stand, now);
         self.takes_leavings(&gone, &|one| seen(one, None), now);
         let rules: &[&str] = if has_sessions {
             &every::SEATED
@@ -11536,8 +11537,7 @@ impl<S: Store> Shared<S> {
     /// it went to started it, which alone names that machine; and
     /// another machine's own word of it standing there, as `stands`
     /// says. The first three count only where written no earlier
-    /// than `since`, when the hold the session is kept in began
-    /// ([`ended::signs`]).
+    /// than `since`, what the session is held to ([`ended::signs`]).
     fn left_for(
         &self,
         (one, kept_refused): (&ended::every::Gone, Option<jiff::Timestamp>),
