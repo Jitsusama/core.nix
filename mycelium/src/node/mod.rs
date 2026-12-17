@@ -45533,8 +45533,8 @@ exec sleep 30 >/dev/null 2>&1
 
         assert!(
             refused.as_ref().is_err_and(|why| why.starts_with(
-                "only the person, the session a hold runs, its orchestrator or its starter \
-                 ends a hold, and none asks: "
+                "only the person, the session a hold runs or its starter ends a hold, and \
+                 none asks: "
             )),
             "a stranger is refused, saying why: {refused:?}"
         );
