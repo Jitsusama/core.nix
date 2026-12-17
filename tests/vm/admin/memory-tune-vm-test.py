@@ -97,10 +97,18 @@ def test_an_administrator_spaces_the_watermarks_without_a_password(
     assert read(reverted, SCALE) == "100"
 
 
-def test_an_administrator_chooses_huge_pages_without_a_password(reverted: BaseMachine) -> None:
+def test_an_administrator_chooses_huge_pages_and_who_makes_their_room_without_a_password(
+    reverted: BaseMachine,
+) -> None:
     status, said = start(reverted, "someone", "memory-hugepages@always")
     assert status == 0, said
     assert chosen(read(reverted, HUGEPAGES)) == "always"
+    # Both words, the trial's first: a trial alternates them, and ends on the one at rest.
+    for word in ("defer", "madvise"):
+        status, said = start(reverted, "someone", f"memory-thp-defrag@{word}")
+        assert status == 0, said
+        left = chosen(read(reverted, HUGEPAGE_ROOM))
+        assert left == word, f"who makes a huge page's room read {left} after {word}"
 
 
 def test_an_administrator_turns_the_multi_gen_lru_on_and_off_over_the_older_ranking_at_boot(
@@ -175,23 +183,6 @@ def test_an_administrator_turns_zswaps_shrinker_on_and_off_without_a_password(
         assert shrinker == said_back, f"zswap's shrinker read {shrinker} after {given}"
 
 
-def test_an_administrator_defers_a_huge_pages_room_and_puts_it_back_without_a_password(
-    reverted: BaseMachine,
-) -> None:
-    for word in ("defer", "madvise"):
-        status, said = start(reverted, "someone", f"memory-thp-defrag@{word}")
-        assert status == 0, said
-        left = chosen(read(reverted, HUGEPAGE_ROOM))
-        assert left == word, f"who makes a huge page's room read {left} after {word}"
-
-
-def test_a_making_of_room_the_rules_dont_list_needs_a_password(reverted: BaseMachine) -> None:
-    before = read(reverted, HUGEPAGE_ROOM)
-    status, said = start(reverted, "someone", "memory-thp-defrag@always")
-    assert status != 0, said
-    assert read(reverted, HUGEPAGE_ROOM) == before, "an unlisted making of room was written"
-
-
 def test_the_machine_boots_with_room_for_65536_pipes(reverted: BaseMachine) -> None:
     # Not 0, no limit: a program that opens pipes without end still gets small ones.
     room = read(reverted, PIPE_ROOM)
@@ -241,11 +232,15 @@ def test_a_value_the_rules_dont_list_needs_a_password(reverted: BaseMachine) -> 
     assert read(reverted, SCALE) == before
 
 
-def test_a_defrag_mode_the_rules_dont_list_needs_a_password(reverted: BaseMachine) -> None:
-    before = read(reverted, DEFRAG)
-    status, said = start(reverted, "someone", "memory-defrag-mode@2")
-    assert status != 0, said
-    assert read(reverted, DEFRAG) == before, "an unlisted defrag_mode was written"
+def test_a_defrag_mode_or_a_huge_page_defrag_the_rules_dont_list_needs_a_password(
+    reverted: BaseMachine,
+) -> None:
+    unlisted = (("memory-defrag-mode@2", DEFRAG), ("memory-thp-defrag@always", HUGEPAGE_ROOM))
+    for unit, file in unlisted:
+        before = read(reverted, file)
+        status, said = start(reverted, "someone", unit)
+        assert status != 0, said
+        assert read(reverted, file) == before, f"{unit}, which the rules don't list, was written"
 
 
 def test_a_zswap_shrinker_value_the_rules_dont_list_needs_a_password(

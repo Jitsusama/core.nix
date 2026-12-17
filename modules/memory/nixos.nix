@@ -299,9 +299,7 @@ in
     tune "pageblock defrag_mode" defragMode
   );
   systemd.services."memory-zswap-shrinker@" = tune "zswap shrinker" (write zswapShrinker);
-  systemd.services."memory-thp-defrag@" = tune "making of room for huge pages" (
-    write hugepageDefrag
-  );
+  systemd.services."memory-thp-defrag@" = tune "huge-page defrag" (write hugepageDefrag);
 
   # What kswapd is woken for, when it is more than a page, only root can
   # read: the kernel says it in its vmscan events and in no counter an
