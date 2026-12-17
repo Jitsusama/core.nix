@@ -1,0 +1,137 @@
+"""A made machine, built from core's outputs alone, boots to a running node.
+
+made-node.nix, beside this, runs this through pytest inside the driver
+(tests/lib/vm_pytest.py), and says what stands in for the metadata server. Root keeps the
+keys and the node's words of that server, mycelium's own manager starts the node and lend
+serve on them with nobody logged in, and the machine says its host key and its node's word
+back by its guest attributes.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+from typing import TYPE_CHECKING, Any
+
+import pytest
+from vm_helpers import as_account
+
+if TYPE_CHECKING:
+    from test_driver.machine import BaseMachine
+
+NODE = "systemctl --user --machine=mycelium@ is-active mycelium-node.service"
+LEND = "systemctl --user --machine=mycelium@ is-active mycelium-lend.service"
+# A machine with two units of root's to run and one account's node to start has started
+# them well inside this, on a host busy with other tests.
+STARTING = dt.timedelta(minutes=4)
+# The worker account's runtime folder, the second account's.
+WORKER = "/run/user/1001"
+# What follows the node running comes within seconds of it: its answer, the lend's socket.
+FOLLOWING = dt.timedelta(minutes=1)
+
+
+@pytest.fixture(scope="module")
+def made(machine: BaseMachine) -> BaseMachine:
+    """Give the machine once root kept its metadata and its node runs."""
+    machine.wait_for_unit("multi-user.target")
+    machine.wait_for_unit("node-keys.service")
+    machine.wait_for_unit("node-said.service")
+    try:
+        machine.wait_until_succeeds(NODE, timeout=STARTING)
+    finally:
+        print(machine.execute("journalctl _UID=1000 --no-pager | tail -n 60")[1])
+    return machine
+
+
+def test_the_node_runs_in_the_realm_and_under_the_name_root_kept(
+    made: BaseMachine, values: dict[str, Any]
+) -> None:
+    """The node the account's manager started answers for the metadata's realm and name."""
+    realm = values["realm"]
+    made.wait_until_succeeds(f"test -S /run/user/1000/mycelium/{realm}.sock", timeout=FOLLOWING)
+    health = json.loads(as_account(made, f"mycelium --realm {realm} health", account="mycelium"))
+    assert health.get("realm") == realm, f"the node answers for another realm: {health}"
+    said = as_account(made, f"mycelium --realm {realm} machines", account="mycelium")
+    names = [one["name"] for one in json.loads(said).get("Ok", {}).get("Machines", [])]
+    assert values["name"] in names, f"the node knows no machine of the kept name: {said}"
+    started = made.succeed(
+        "systemctl --user --machine=mycelium@ show mycelium-node.service -p MainPID --value"
+    ).strip()
+    words = made.succeed(f"tr '\\0' '\\n' </proc/{started}/cmdline")
+    assert "--lends-from\nhome\n" in words, f"the node lends from another maker: {words}"
+    worker = f"/run/mycelium/{realm}-worker.sock"
+    assert worker in words, f"the node opens no worker socket: {words}"
+    made.succeed(f"test -S {worker}")
+
+
+def test_lend_serve_runs_beside_the_node(made: BaseMachine) -> None:
+    """Lend serve starts in the same manager and listens where its unit names."""
+    made.wait_until_succeeds(LEND, timeout=FOLLOWING)
+    made.wait_until_succeeds("test -S /run/user/1000/lend/agents.sock", timeout=FOLLOWING)
+
+
+def test_the_links_key_runs_a_mycelium_the_machine_holds(made: BaseMachine) -> None:
+    """The line sshd lets the link in by runs a program on the system's path that stands."""
+    line = made.succeed("cat /var/lib/mycelium-keys/mycelium")
+    ran = re.search(r'command="(\S+) --realm \S+ ssh --steer (\S+) --from home"', line)
+    assert ran, f"the kept key runs no mycelium for the realm and the maker: {line}"
+    made.succeed(f"test -x {ran.group(1)}")
+    # The steers' folder the same line names, the group's to write and nobody else's.
+    owned = made.succeed(f"stat -c '%U %G %a' {ran.group(2)}").strip()
+    assert owned == "root mesh 2770", f"the steers' folder is {owned}"
+
+
+def test_the_nodes_health_is_kept_where_any_account_reads_it(
+    made: BaseMachine, values: dict[str, Any]
+) -> None:
+    """The node's account of its realm reaches the file the worker account reads."""
+    made.wait_until_succeeds("test -s /run/room-bar/health.json", timeout=STARTING)
+    said = as_account(made, "cat /run/room-bar/health.json", account="worker", runtime=WORKER)
+    health = json.loads(said)
+    assert health.get("realm") == values["realm"], f"the kept line is another realm's: {said}"
+
+
+def test_every_account_runs_the_mycelium_that_follows_the_nodes_take(made: BaseMachine) -> None:
+    """The mycelium first on the system's path is the one that follows the node's take."""
+    first = made.succeed("readlink -f /run/current-system/sw/bin/mycelium")
+    assert "MYCELIUM_AS_TAKEN_FOLLOWED" in made.succeed(f"cat {first}"), (
+        f"the system's mycelium, {first.strip()}, follows no take"
+    )
+    # No take is committed, so each account is answered by the image's own.
+    as_account(made, "mycelium --version", account="worker", runtime=WORKER)
+
+
+def test_nothing_the_machine_starts_has_failed(made: BaseMachine) -> None:
+    """No unit of root's or of the node's account's has failed once the node runs."""
+    failed = made.succeed("systemctl --failed --no-legend --plain")
+    assert not failed.strip(), f"units of root's failed: {failed}"
+    own = made.succeed("systemctl --user --machine=mycelium@ --failed --no-legend --plain")
+    assert not own.strip(), f"units of the node's account's failed: {own}"
+    # Before the room bar lays its key the machine says no way, and ends well.
+    made.succeed("systemctl start mycelium-way.service")
+    made.fail("test -e /run/mycelium-way/way")
+
+
+def test_the_machine_says_its_key_and_its_node_to_its_maker(
+    made: BaseMachine, values: dict[str, Any]
+) -> None:
+    """The host key and the node's word reach the guest attributes its maker reads."""
+    guest = values["guest"]
+    made.wait_for_unit("host-key-published.service")
+    key = made.succeed("cut -d' ' -f1-2 /etc/ssh/ssh_host_ed25519_key.pub").strip()
+    published = made.succeed(f"cat {guest}/hostkeys/ssh-ed25519")
+    assert published == key, f"the machine published {published!r}, not its host key"
+    made.succeed("systemctl start node-down-said.service")
+    word = made.succeed(f"cat {guest}/room/node")
+    assert word == "up", f"the machine says its node is {word!r}"
+
+
+def test_only_root_reaches_the_metadata_server(made: BaseMachine, values: dict[str, Any]) -> None:
+    """The account the node runs as is refused the server root's units asked."""
+    ask = (
+        "curl -q --noproxy '*' -sS --max-time 5 -H 'Metadata-Flavor: Google' "
+        f"http://{values['address']}/computeMetadata/v1/instance/name"
+    )
+    assert made.succeed(ask) == values["name"], "root isn't answered its own name"
+    as_account(made, ask, account="mycelium", succeed=False)

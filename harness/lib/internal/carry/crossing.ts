@@ -27,7 +27,9 @@
  * done file has no pace to read, as one begun after they crossed or
  * one whose done file stopped reading and read again, and gives the
  * archive its minute alone; one still crossing a slow share then is
- * left, and nothing lays an archive that comes later.
+ * left, and an archive that comes later is laid by `pi-carry lays`,
+ * which the session's pi asks as a run of it begins
+ * (scratch-late.ts).
  */
 
 import { ARRIVAL_WAIT_MS } from "./carried-join.ts";
@@ -39,7 +41,7 @@ import {
 	sizeIn,
 	treeFiles,
 } from "./handover.ts";
-import { archiveNamedIn } from "./scratch-laid.ts";
+import { ARCHIVE_ABSENT, archiveNamedIn } from "./scratch-laid.ts";
 
 const MIB = 1024 * 1024;
 
@@ -195,7 +197,9 @@ export function waitsUntil(waited: Waited): {
  * Why the archive `name` of `handover` wasn't laid where it isn't
  * beside its done file as the arrival lays it: the size its done
  * file gives it, which is the leaving session's word, so the session
- * knows what it lacks, and that one landing later stays unlaid.
+ * knows what it lacks, and what lays one that lands later
+ * (scratch-late.ts): the program is named and not the session's pi,
+ * which asks it only where it runs a harness that knows to.
  */
 export function absentSaid(handover: Handover, name: string): string {
 	const bytes = sizeIn(handover, name);
@@ -203,7 +207,7 @@ export function absentSaid(handover: Handover, name: string): string {
 		bytes === undefined
 			? "of a size its done file doesn't say"
 			: `${bytes < MIB ? `${bytes} bytes` : `${(bytes / MIB).toFixed(1)} MiB`} by its done file`;
-	return `the archive isn't here, ${size}, and nothing lays one that comes later`;
+	return `${ARCHIVE_ABSENT}, ${size}, and where it lands later \`pi-carry lays\` lays it`;
 }
 
 /**
