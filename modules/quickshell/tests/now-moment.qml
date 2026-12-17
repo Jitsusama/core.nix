@@ -5727,6 +5727,74 @@ ShellRoot {
         const heardWhyless = forYou().find(row => row.key === "on:waiting:want:WANTB");
         expect("a why of no words reads as an answer lost with its daemon",
             heardWhyless.side === heardLost.side, String(heardWhyless.side));
+        // His own words of an answer let go come back on the ask they were given to
+        // (wants/kept/let_words.rs's `answerWords`), where he would else type them anew.
+        // Known whole (`answerWordsCut` false), they are first inside its row, one Return
+        // sending them as they are, line breaks his own; they are a line of its drawer,
+        // and In Your Own Words opens on them, to change them.
+        const typedBefore = "the blue key,\nnot the red one";
+        const letGo = more => Object.assign({ answers: twoWays, answeredAt: heardLostAt,
+            answerRefused: "its session asked this again before your answer reached it",
+            answerWords: typedBefore }, more);
+        const ownOf = row => row.verbs().find(act => act.key.startsWith("verb:on:waiting:own:"));
+        agents.wants = { WANTB: letGo({ answerWordsCut: false }) };
+        const wordsBack = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        const sendsAgain = wordsBack.verbs()[0];
+        const fromAgain = agents.answered.length;
+        const footOfLetGo = theLauncher.said;
+        sendsAgain.run();
+        const wordsBackSaid = [actsOf(wordsBack), sendsAgain.name, sendsAgain.side,
+            sendsAgain.drawer().body,
+            agents.answered.slice(fromAgain).map(one => [one.address, one.fields.other]),
+            ownOf(wordsBack).offered(), ownOf(wordsBack).side,
+            wordsBack.drawer().facts.slice(-2).map(one => [one.label, one.value])];
+        agents.answered = agents.answered.slice(0, fromAgain);
+        theLauncher.said = footOfLetGo;
+        expect("words of his let go, known whole, are sent again at one Return, first in its row",
+            JSON.stringify(wordsBackSaid) === JSON.stringify([
+                ["verb:on:waiting:sendAgain"].concat(actsOf(heardAsking)),
+                "Send What You Typed Again", "the blue key, not the red one", typedBefore,
+                [["WANTB", typedBefore]], typedBefore, "what you typed before is laid in",
+                [["What You Typed", "the blue key, not the red one"], ["Session", "Session B"]]]),
+            JSON.stringify(wordsBackSaid));
+        // Not known to be whole, as a daemon from before the mark hands them, or said
+        // cut: no Return sends them as they are. They are laid in his own words' line,
+        // which says so, for him to finish.
+        const laidOf = more => {
+            agents.wants = { WANTB: letGo(more) };
+            const row = forYou().find(one => one.key === "on:waiting:want:WANTB");
+            return [actsOf(row), ownOf(row).offered(), ownOf(row).side];
+        };
+        const laidSaid = [laidOf({}), laidOf({ answerWordsCut: true }),
+            laidOf({ answerWordsCut: "no" })];
+        expect("words of his not known whole are sent at no one Return, and are laid in to finish",
+            JSON.stringify(laidSaid) === JSON.stringify([
+                [actsOf(heardAsking), typedBefore,
+                    "what you typed before is laid in \u00b7 it may not be all of it"],
+                [actsOf(heardAsking), typedBefore,
+                    "what you typed before is laid in \u00b7 it was cut short"],
+                [actsOf(heardAsking), typedBefore,
+                    "what you typed before is laid in \u00b7 it may not be all of it"]]),
+            JSON.stringify(laidSaid));
+        // Words beside no why, or that say nothing, are none: the daemon says them only
+        // of an answer it let go, and the row is as it was. An ask that takes no words
+        // of his offers none back, whatever its record bears.
+        const wordless = [
+            { answers: twoWays, answeredAt: heardLostAt, answerWords: typedBefore,
+                answerWordsCut: false },
+            letGo({ answerWords: " \n ", answerWordsCut: false }),
+            letGo({ answers: Object.assign({}, twoWays, { own: false }), answerWordsCut: false })
+        ].map(want => {
+            agents.wants = { WANTB: want };
+            const row = forYou().find(one => one.key === "on:waiting:want:WANTB");
+            return [actsOf(row).includes("verb:on:waiting:sendAgain"),
+                String(ownOf(row)?.offered?.() ?? ""), String(ownOf(row)?.side ?? ""),
+                row.drawer().facts.some(one => one.label === "What You Typed")];
+        });
+        expect("words beside no why, words that say nothing and an ask taking none offer none back",
+            JSON.stringify(wordless) === JSON.stringify([[false, "", "", false],
+                [false, "", "", false], [false, "", "", false]]),
+            JSON.stringify(wordless));
         agents.wants = {};
         // Joel's own report: a plain ask's Put It Off names the ask the
         // row shows, and one asked anew makes the row again with it.
@@ -5990,6 +6058,42 @@ ShellRoot {
                 && refusedUnmarked.drawer().facts.some(one => one.label === "Your Answer"
                     && one.value === refusedUnmarked.side),
             JSON.stringify([refusedUnmarked.side, refusedUnmarked.drawer().facts]));
+        // His words of an answer let go come back on an unheard session's ask as on a
+        // heard one's: first inside it, one Return asking them kept again as they are.
+        const goneTyped = "take the north road,\nthen wait";
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: lostAt,
+            answerRefused: "no reason was given", answerWords: goneTyped,
+            answerWordsCut: false })];
+        const typedGone = goneRow();
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "GONEA" };
+        typedGone?.verbs()[0].run();
+        const typedGoneSaid = [actsOf(typedGone ?? { verbs: () => [] }),
+            typedGone?.verbs()[0].side, Sessions.unheardAnswered,
+            typedGone?.verbs()[3]?.offered?.(), typedGone?.verbs()[3]?.side];
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = null;
+        expect("an unheard session's ask gives his let-go words back, sent again at one Return",
+            JSON.stringify(typedGoneSaid) === JSON.stringify([
+                ["verb:on:waiting:sendAgain"].concat(actsOf(gone)),
+                "take the north road, then wait",
+                [["GONEA", { want: `question@${goneAt}`, other: goneTyped }]],
+                goneTyped, "what you typed before is laid in"]),
+            JSON.stringify(typedGoneSaid));
+        // One whose machine is out of reach and whose answer was let go says both: the
+        // why at its side, what became of his own act coming first, and that its machine
+        // is out of reach in its drawer, as what stands (DM2UB0, 2026-12-17).
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { beyondReach: true, unheard: false,
+            parked: false, answeredAt: lostAt, answerRefused: "no reason was given" })];
+        const beyondRefused = goneRow();
+        const beyondRefusedSaid = [beyondRefused?.side, (beyondRefused?.drawer().facts ?? [])
+            .slice(-2).map(one => [one.label, one.value])];
+        expect("an ask out of reach whose answer was let go says why at its side, reach in its drawer",
+            JSON.stringify(beyondRefusedSaid) === JSON.stringify([
+                "your answer could not be given: no reason was given",
+                [["Your Answer", `given ${lostSaid} \u00b7 could not be given: no reason was given`],
+                    ["Session", "out of reach"]]]),
+            JSON.stringify(beyondRefusedSaid));
         // One its session holds for its wake says it is parked and that his answer
         // wakes it: at its side, in its drawer, on its words' prompt and on the foot
         // his answer leaves. On its way back it says it is waking. One whose record
