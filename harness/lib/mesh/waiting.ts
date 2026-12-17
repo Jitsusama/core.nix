@@ -164,6 +164,18 @@ export interface WaitingItem {
 	 */
 	readonly said?: number;
 	/**
+	 * The saying their machine's to-do daemon said is laid at the
+	 * person's side, on a worker machine (waiting-laid.ts): the item is
+	 * laid there exactly while this is its `said`.
+	 */
+	readonly laid?: number;
+	/**
+	 * The saying its session was told stands unmarked, on a worker
+	 * machine never sent the word `laid`, so it is told once
+	 * (waiting-laid.ts).
+	 */
+	readonly unlaidTold?: number;
+	/**
 	 * Set while an item only the person settles was ready but no session
 	 * runs on its quest, so it waits later rather than now (see
 	 * {@link sweptItems}); a session that takes the quest up makes it

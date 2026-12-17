@@ -273,10 +273,35 @@ Pieces, so a change to one piece touches that piece's note.
     session's presence, and the steward is told as a courtesy:
     nothing confirms it is at the person's side, so the call says
     so, says neither kept nor that it holds the session, and ends
-    nothing. The session puts the ask to them on its own
-    `Needs you:` line and rests until the row is answered or taken
-    back. Such a row is not taken back where no steward was told,
-    so their own answer by the presence still finds it. Then its
+    nothing. Their machine's to-do daemon confirms it, by the
+    word `laid` in the session's steer inbox
+    (`lib/mesh/steer-laid.ts`): the machine's word
+    alone, from its to-do program, naming the row's key and the
+    saying it was laid for. It starts no turn and tells the
+    session nothing; it marks the row for that saying
+    (`lib/mesh/waiting-laid.ts`), and this machine as one that
+    was sent the word. A later call reads the marks: a row marked
+    for the saying it was last written under holds the session as
+    a row at home does; unmarked on a machine that was sent the
+    word, it is not confirmed yet and the session rests; unmarked
+    on a machine never sent it, the session puts the ask to them
+    on its own `Needs you:` line, once. The first answer names no
+    such line, which would be a second row for one hold once
+    theirs is laid. So that a session at rest on a machine never
+    sent the word still asks, it is told once, in a line that
+    starts its turn, of a row unmarked two minutes after it was
+    written; the two minutes bound a wait on the word, and the
+    telling goes once every machine of the person's says it
+    (`UNLAID_AFTER_MS` there). Until then such a machine,
+    with the person's machine asleep past the two minutes, may
+    show them the ask beside the row once it wakes. Such a row is
+    not taken back where no steward was told, so their own answer
+    by the presence still finds it. A record that names nobody
+    has no row written on a worker machine where nothing shows
+    they asked for the work: no line of theirs in the session and
+    no word of its node that they asked its start. The session is
+    told to write who asked, or to say what is open to the cell
+    that started it or to need. Then its
     remains (what its quest holds open by
     kind, its own words of what it learnt and leaves undone, and
     what it asks the person, which leaves their list as it ends)
