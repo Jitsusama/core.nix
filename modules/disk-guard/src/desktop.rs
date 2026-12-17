@@ -133,10 +133,9 @@ impl Buses {
 }
 
 impl crate::serve::Desk for Buses {
-    fn heed(&mut self) {
-        if let Some(notifier) = &mut self.notifier {
-            notifier.heed();
-        }
+    fn heed(&mut self) -> Vec<String> {
+        let notifier = self.notifier.as_mut();
+        notifier.map(Notifier::heed).unwrap_or_default()
     }
 
     fn saving(&mut self) -> bool {
@@ -196,6 +195,8 @@ struct Shown {
     /// The id the server gave it.
     id: u32,
     told: Told,
+    /// Its summary, by which the journal says it was put away.
+    summary: String,
     /// Where the server's answer to its showing came among all the
     /// connection read. A server answers a notice replaced with the
     /// id it had, so a close read before that answer is of the one
@@ -227,6 +228,9 @@ pub struct Notifier {
     /// it is shown again, so a disk that goes between two states
     /// brings back neither notice once each was put away.
     put_away: Vec<Told>,
+    /// The summary of each notice put away that the journal hasn't
+    /// been given yet.
+    unsaid: Vec<String>,
 }
 
 /// How many of the server's words of notices closed wait unread
@@ -254,14 +258,26 @@ impl Notifier {
             shown: None,
             closes: None,
             put_away: Vec::new(),
+            unsaid: Vec::new(),
         }
     }
 
     /// Takes in what the server said of notices closed, waiting for
     /// none. It is asked at each step and not only at a telling, so
     /// what every program's notices closing say doesn't wait unread
-    /// on the bus between two tellings days apart.
-    pub fn heed(&mut self) {
+    /// on the bus between two tellings days apart. It answers the
+    /// summary of each notice put away since it was last asked, a
+    /// telling's own hearing included, for the journal to say once:
+    /// a notice that stops coming otherwise reads as a guard that
+    /// stopped telling.
+    pub fn heed(&mut self) -> Vec<String> {
+        self.hear();
+        std::mem::take(&mut self.unsaid)
+    }
+
+    /// Takes in what the server said of notices closed, waiting for
+    /// none.
+    fn hear(&mut self) {
         let mut said = Vec::new();
         let mut context = Context::from_waker(Waker::noop());
         taken(self.closes.as_mut(), &mut context, &mut said);
@@ -277,10 +293,11 @@ impl Notifier {
             if !self.shown.as_ref().is_some_and(ours) {
                 continue;
             }
-            let told = self.shown.take().map(|shown| shown.told);
-            let news = |told: &Told| why == PUT_AWAY && !self.put_away.contains(told);
-            if let Some(told) = told.filter(news) {
-                self.put_away.push(told);
+            let shown = self.shown.take();
+            let news = |shown: &Shown| why == PUT_AWAY && !self.put_away.contains(&shown.told);
+            if let Some(shown) = shown.filter(news) {
+                self.put_away.push(shown.told);
+                self.unsaid.push(shown.summary);
             }
         }
     }
@@ -323,7 +340,7 @@ impl Notifier {
             let closes = MessageIterator::for_match_rule(CLOSED, &self.connection, Some(UNREAD));
             self.closes = closes.ok().map(MessageIterator::into_inner);
         }
-        self.heed();
+        self.hear();
         match change {
             Change::Show(notice) => {
                 let told = (notice.matter.clone(), notice.urgency);
@@ -349,6 +366,7 @@ impl Notifier {
                 self.shown = Some(Shown {
                     id: answer.body().deserialize()?,
                     told,
+                    summary: notice.summary.clone(),
                     since: answer.recv_position(),
                 });
                 self.take(said);

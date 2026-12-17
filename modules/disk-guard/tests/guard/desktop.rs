@@ -624,8 +624,11 @@ impl Desk for Heeding {
         Ok(())
     }
 
-    fn heed(&mut self) {
+    fn heed(&mut self) -> Vec<String> {
         self.0 += 1;
+        // Its person puts a notice away before the second step alone.
+        let put_away = (self.0 == 2).then(|| "Disk nearly full".to_owned());
+        put_away.into_iter().collect()
     }
 
     fn power(&mut self) -> Result<Power, String> {
@@ -649,15 +652,60 @@ fn the_loop_has_its_desk_take_in_what_the_desktop_said_at_each_step() {
         left -= 1;
         left == 0
     };
-    steps(
-        &mut guard,
-        Duration::ZERO,
-        stop,
-        &mut desk,
-        &mut Vec::<u8>::new(),
-    );
+    let mut journal = Vec::<u8>::new();
+    steps(&mut guard, Duration::ZERO, stop, &mut desk, &mut journal);
     assert_eq!(
         desk.0, 3,
         "the desk didn't take in the desktop's word once a step"
+    );
+    let journal = String::from_utf8(journal).unwrap();
+    let said: Vec<&str> = journal
+        .lines()
+        .filter(|line| line.contains("put away"))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "disk-guard: the notice \"Disk nearly full\" was put away on the desktop: it isn't \
+          shown again until there is something else to tell"
+        ],
+        "the journal didn't say once that a notice was put away"
+    );
+}
+
+// A notice that stops coming reads as a guard that stopped telling, so
+// the journal is given each one its person put away, once and by its
+// summary: not one that lapsed, which is shown anew, nor one already
+// said.
+#[test]
+fn a_notice_put_away_is_answered_once_by_its_summary_and_one_that_lapsed_never() {
+    let (connection, _, server) = closing();
+    let mut notifier = Notifier::new(connection.clone());
+    let nearly = asking(
+        "Disk nearly full",
+        "nearly full",
+        "3 GiB free",
+        Urgency::Normal,
+    );
+    notifier.tell(&nearly).unwrap();
+    closed(&server, &connection, [41], LAPSED);
+    assert_eq!(
+        notifier.heed(),
+        [""; 0],
+        "a notice that lapsed was answered as put away"
+    );
+    notifier.tell(&nearly).unwrap();
+    closed(&server, &connection, [42], PUT_AWAY);
+    let critical = show("Disk critically full", Urgency::Critical);
+    notifier.tell(&critical).unwrap();
+    assert_eq!(
+        notifier.heed(),
+        ["Disk nearly full"],
+        "a notice put away, heard as the next was told, wasn't answered by its summary"
+    );
+    assert_eq!(
+        notifier.heed(),
+        [""; 0],
+        "a notice put away was answered again"
     );
 }

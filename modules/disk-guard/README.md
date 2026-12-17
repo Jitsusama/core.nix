@@ -3965,11 +3965,13 @@ name.
   more; a critical ask put away stays away however the figures
   worsen, until what it asks or the band changes; every pass that
   failed asks one thing, to read the journal, so another failure
-  after one put away isn't shown; nothing in the journal says a
-  notice was kept back; a notice left to lapse on a desktop that
-  closes none is replaced in place as before; and a Mac's guard
-  can't hear
-  one put away, so it tells as before. What stands to be told now, once
+  after one put away isn't shown; a notice left to lapse on a
+  desktop that closes none is replaced in place as before; and a
+  Mac's guard can't hear one put away, so it tells as before. The
+  journal says once, by its summary, that a notice was put away and
+  isn't shown again until there is something else to tell, since a
+  notice that stops coming otherwise reads as a guard that stopped
+  telling. What stands to be told now, once
   a disk is filling, is the status file's `notice` too, for whoever looks after
   the machine. A notice is plain text on one line: a writer's name
   and a tool's last words are another process's to choose, and a
