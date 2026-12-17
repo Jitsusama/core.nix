@@ -12,6 +12,8 @@
 //! is then let go, and meets no later raising of that gate, and his
 //! answer to its question goes as words that say how it was kept.
 
+use std::collections::HashMap;
+
 use serde_json::Value;
 
 use super::{Kept, Reach, Stood, capitals, let_go, quoted, raised};
@@ -96,6 +98,12 @@ impl Stood {
 }
 
 impl Kept {
+    /// Takes the sessions that say a presence under each address at
+    /// `now_ms` (`saying`), each by its key in the node's listing.
+    pub fn begun(&mut self, saying: &HashMap<String, Vec<String>>, now_ms: i64) {
+        let _ = (&self.asks, saying, now_ms);
+    }
+
     /// Marks as kept for reach each ask kept under one of
     /// `addresses`: those whose sessions the node lists on a machine
     /// out of reach. The one writer of that mark, which the file
@@ -196,6 +204,8 @@ impl Kept {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use serde_json::json;
 
     use super::super::tests::{AT, NOON, asks, let_go_at, served};
@@ -442,14 +452,203 @@ mod tests {
     /// SKIFF's gate, served as its session read heard, and his yes to
     /// it kept as the node refused to hand it on, a second later.
     fn yes_kept_for_reach() -> (Kept, Value) {
+        yes_kept_by(&["session:a"])
+    }
+
+    /// The same, the gate asked by the sessions the node lists under
+    /// `askers`, none where no daemon holds who asked.
+    fn yes_kept_by(askers: &[&str]) -> (Kept, Value) {
         let mut gate = asks("SKIFF", AT, "aa");
         gate["wants"] = json!("approval");
         let mut kept = Kept::default();
         let _ = served(&mut kept, std::slice::from_ref(&gate), Heard::Held, NOON);
+        let keys: Vec<String> = askers.iter().map(|key| (*key).to_owned()).collect();
+        kept.said_by("SKIFF", &keys);
         let yes = json!({"want": format!("approval@{AT}"), "value": "yes", "unreached": OUT});
         let (laid, _) = kept.laid("SKIFF", &yes, NOON + 1_000);
         assert!(laid, "his yes the node refused to hand on wasn't kept");
         (kept, gate)
+    }
+
+    /// The sessions the node lists saying a presence under SKIFF's
+    /// address, by their `keys`.
+    fn under_skiff(keys: &[&str]) -> HashMap<String, Vec<String>> {
+        let keys = keys.iter().map(|key| (*key).to_owned()).collect();
+        HashMap::from([("SKIFF".to_owned(), keys)])
+    }
+
+    /// His yes kept, and another session than the one that asked
+    /// heard under SKIFF's address without the gate, three seconds
+    /// past noon; the keep told who says a presence there six
+    /// seconds on.
+    fn another_session_begun() -> (Kept, Value) {
+        let (mut kept, gate) = yes_kept_for_reach();
+        kept.begun(&under_skiff(&["session:b"]), NOON + 3_000);
+        let _ = kept.heard(&[], |_| Heard::Without, NOON + 3_000);
+        kept.begun(&under_skiff(&["session:b"]), NOON + 9_000);
+        (kept, gate)
+    }
+
+    /// The session that asked the gate ended and another began under
+    /// its address: one started again says its presence before it
+    /// raises again what it was asking, so heard without the gate it
+    /// settled nothing. His yes stands thirty seconds from when that
+    /// session was first heard, held or quiet alike, the rows due
+    /// again as they end though an answer was handed since, and is
+    /// then let go, the line saying another session began. Let go at
+    /// once, the gate that session raised seconds on was asked of
+    /// him again (DM2UB0, 2026-12-17).
+    #[test]
+    fn a_yes_kept_for_reach_stands_thirty_seconds_once_another_session_begins() {
+        let (mut kept, gate) = yes_kept_for_reach();
+        let _ = served(
+            &mut kept,
+            std::slice::from_ref(&gate),
+            Heard::Held,
+            NOON + 2_000,
+        );
+        let _ = kept.given("SKIFF", &Gave::Missed(OUT.to_owned()));
+        let began = NOON + 3_000;
+        let mut heard_at = |heard: Heard, now_ms: i64| {
+            kept.begun(&under_skiff(&["session:b"]), now_ms);
+            let lines = kept.heard(&[], |_| heard, now_ms);
+            (lines, kept.wait(now_ms), kept.standing(Vec::new()))
+        };
+        assert_eq!(
+            (
+                heard_at(Heard::Without, began),
+                heard_at(Heard::Held, began + 29_999)
+            ),
+            (
+                (Vec::new(), Some(Duration::from_secs(30)), Vec::new()),
+                (Vec::new(), Some(Duration::from_millis(1)), Vec::new())
+            ),
+            "his yes didn't stand, kept and unshown, the rows due as thirty seconds end, \
+             while another session under its address had yet to say what it asks"
+        );
+        assert_eq!(
+            heard_at(Heard::Without, began + 30_000).0,
+            vec![
+                "agents: the person's yes kept for SKIFF while its machine was out of reach \
+                 is let go, never given: another session began under its address and raises \
+                 that gate no more. It was to what it asked (approval) at \
+                 2026-12-15T12:00:00.000Z, and was kept 32 s. It was asked (approval) at \
+                 2026-12-15T12:00:00.000Z. The person answered at 2026-12-15T12:00:01.000Z: \
+                 chose \"Yes\""
+                    .to_owned()
+            ],
+            "his yes wasn't let go, with its line, thirty seconds after another session \
+             began under its address and raised the gate no more"
+        );
+    }
+
+    /// What the loop says of an address where another session began
+    /// (`Heard::Anew`) holds his yes the same, with no word of who
+    /// says a presence there.
+    #[test]
+    fn a_yes_kept_for_reach_stands_where_its_address_is_said_begun_anew() {
+        let (mut kept, _) = yes_kept_for_reach();
+        let first = kept.heard(&[], |_| Heard::Anew, NOON + 3_000);
+        let within = kept.heard(&[], |_| Heard::Without, NOON + 32_999);
+        let past = kept.heard(&[], |_| Heard::Without, NOON + 33_000);
+        assert_eq!(
+            (first, within, past.len()),
+            (Vec::new(), Vec::new(), 1),
+            "his yes didn't stand thirty seconds, and no longer, from when its address was \
+             said begun anew: {past:?}"
+        );
+        assert!(
+            past[0].contains("another session began under its address"),
+            "the line doesn't say another session began: {past:?}"
+        );
+    }
+
+    /// Only a session known to be another holds his yes. The one
+    /// that asked, heard without the gate, settled it another way,
+    /// alone or with another beside it; and a daemon started since
+    /// holds nobody as having asked, so it can't tell, and lets go
+    /// as it did.
+    #[test]
+    fn a_yes_kept_for_reach_is_held_for_no_session_but_one_known_to_be_another() {
+        let listings: [(&[&str], &[&str], &str); 3] = [
+            (&["session:a"], &["session:a"], "the session that asked"),
+            (
+                &["session:a"],
+                &["session:a", "session:b"],
+                "the session that asked beside another",
+            ),
+            (
+                &[],
+                &["session:b"],
+                "a session nobody is known to have asked before",
+            ),
+        ];
+        for (askers, now, what) in listings {
+            let (mut kept, _) = yes_kept_by(askers);
+            kept.begun(&under_skiff(now), NOON + 3_000);
+            let lines = kept.heard(&[], |_| Heard::Without, NOON + 3_000);
+            assert!(
+                lines.len() == 1
+                    && lines[0].contains("is heard again and raises that gate no more"),
+                "{what}, heard without the gate, didn't let his yes go at once: {lines:?}"
+            );
+        }
+    }
+
+    /// No yes is taken on like words. The session begun under the
+    /// address takes it only where it raises the gate under the id
+    /// and the raising his row showed, as a guard's held row raised
+    /// again from its session's file is, its answers marked by the
+    /// act it holds. A gate in the same words raised afresh is
+    /// another raising: the yes is let go and the gate asked again,
+    /// saying so. And where that session asks something else, the
+    /// line says another session began.
+    #[test]
+    fn a_yes_kept_for_reach_goes_to_another_session_only_under_the_raising_shown() {
+        let (mut same, gate) = another_session_begun();
+        let lines = same.heard(std::slice::from_ref(&gate), |_| Heard::Held, NOON + 9_000);
+        assert_eq!(
+            (
+                lines,
+                same.to_give(NOON + 9_000)
+                    .first()
+                    .map(|give| &give.ask["ask"])
+            ),
+            (Vec::new(), Some(&json!("answer"))),
+            "his yes wasn't handed the gate another session raised under the id and \
+             raising his row showed"
+        );
+        let (mut afresh, gate) = another_session_begun();
+        let mut like = gate;
+        like["since"] = json!("2026-12-15T12:00:08.000Z");
+        like["answers"]["want"] = json!("approval@2026-12-15T12:00:08.000Z");
+        let lines = afresh.heard(std::slice::from_ref(&like), |_| Heard::Held, NOON + 9_000);
+        assert!(
+            lines.len() == 1 && lines[0].contains("raises that gate anew"),
+            "his yes wasn't let go in one line as a gate in like words was raised afresh: \
+             {lines:?}"
+        );
+        assert_eq!(
+            (
+                afresh.to_give(NOON + 9_000).len(),
+                afresh.standing(vec![like.clone()])
+            ),
+            (0, vec![let_go_at(like, NOON + 1_000, let_go::RAISED_ANEW)]),
+            "his yes was taken on like words, or the gate raised afresh doesn't stand \
+             saying when he said yes and why it is asked again"
+        );
+        let (mut other, _) = another_session_begun();
+        let asked = asks("SKIFF", "2026-12-15T12:00:08.000Z", "bb");
+        let lines = other.heard(std::slice::from_ref(&asked), |_| Heard::Held, NOON + 9_000);
+        assert!(
+            lines.len() == 1
+                && lines[0].contains(
+                    "is let go, never given: another session began under its address and \
+                     asks something else. It was to what it asked (approval)"
+                ),
+            "his yes wasn't let go, saying another session began, as that session asked \
+             something else: {lines:?}"
+        );
     }
 
     /// His yes closes only what his row showed him. Its session heard

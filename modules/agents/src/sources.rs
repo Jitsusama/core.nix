@@ -2795,6 +2795,49 @@ pub(crate) mod tests {
         );
     }
 
+    /// His yes kept for a gate asked from a machine that went out of
+    /// reach stands while a session begun anew under its address has
+    /// yet to say what it asks, and goes to the gate that session
+    /// raises again as it was: the keep is told at each making who
+    /// says a presence under each address (`begun`). The loop's own
+    /// word of a session begun anew is said only of an address that
+    /// asked at the making before, which one out of reach past a
+    /// redial did not, so the yes was let go the moment the new
+    /// session was heard.
+    #[test]
+    fn a_yes_kept_for_reach_waits_on_a_session_begun_anew_to_raise_its_gate() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-begun-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let gated = |mut session: Value, key: &str| {
+            session["key"] = json!(key);
+            session["presence"]["wants"]["kind"] = json!("approval");
+            session
+        };
+        let listed = |records: Value| Heard::Sessions(json!({"records": [records]}));
+        let mut inputs = Inputs::default();
+        let asking = listed(gated(skiff_asking(), "session:a"));
+        let _ = heard_at(&mut inputs, &paths, asking, NOON);
+        let yes = json!({"want": "approval@2026-12-15T12:00:00.000Z", "value": "ebb",
+            "unreached": "skiff is out of reach, so SKIFF can't be told now"});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), yes, NOON + 1_000);
+        let _ = heard_at(&mut inputs, &paths, kept, NOON + 1_000);
+        let past = NOON + 1_000 + crate::ride::REDIAL_MS;
+        let lost = listed(gated(skiff_out_of_reach(NOON + 1_000), "session:a"));
+        let _ = heard_at(&mut inputs, &paths, lost, past);
+        let begun = json!({"records": [skiff_anew()], "gone": ["session:a"]});
+        let _ = heard_at(&mut inputs, &paths, Heard::Sessions(begun), past + 1_000);
+        let again = listed(gated(skiff_asking(), "session:b"));
+        let _ = heard_at(&mut inputs, &paths, again, past + 5_000);
+        let give = inputs.kept_wants.to_give(past + 5_000).len();
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            give, 1,
+            "his yes kept for reach wasn't handed the gate a session begun anew under its \
+             address raised again, under the id and raising it had"
+        );
+    }
+
     /// One that only shows him something is its session's still with
     /// its machine out of reach, however long: the shell lists a look
     /// out of reach by its session, so said unheard too it was two
