@@ -936,8 +936,12 @@ compared, while its head is read again as any gate's is:
   { "command": "zone-gate ready", "base": "queued" } } } }
 ```
 
-Only a forge known here to land every change through a queue may
-say it, and today that is `delta` alone. On any other the gate is
+Only a gate on a repo whose provider says a queue lands every
+change may say it: `landsByQueue`, among what a provider can author
+(`queueLands` in `merge-gate.ts`), since the package holds no
+forge's name for it. A forge read so before a provider could say it
+is read so still, from the one list that file keeps until that
+provider says it on every machine. On any other the gate is
 refused as unreadable when a merge is asked, since the base its
 gate read may be the one the change lands on. A queued change that
 names no base is still refused.

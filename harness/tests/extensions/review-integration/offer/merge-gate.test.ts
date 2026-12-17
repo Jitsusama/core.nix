@@ -10,6 +10,8 @@ import {
 	gateRefusal,
 	gateRunner,
 	MOST_GATE_MINUTES,
+	QUEUE_LANDS_BEFORE,
+	queueLands,
 	type RunGate,
 } from "../../../../extensions/review-integration/merge-gate.ts";
 import { withCallSignal } from "../../../../lib/core/exec/index.ts";
@@ -179,12 +181,16 @@ describe("a repo's merge gate", () => {
 		}
 	});
 
-	it("accepts a queued base only on a forge whose queue lands the change", () => {
+	it("accepts a queued base only where a queue is said to land the change", () => {
 		// 23 November: World's main moved 40 times in 140 seconds, so a
 		// gate that compared it before and after refused nearly every merge.
 		const WORLD = "delta:quay/world";
 		const queued = (repo: string, base: unknown) =>
-			gateFor({ merge: { gates: { [repo]: { command: "x", base } } } }, repo);
+			gateFor(
+				{ merge: { gates: { [repo]: { command: "x", base } } } },
+				repo,
+				repo === WORLD,
+			);
 		expect(queued(WORLD, "queued"), "Delta's queue lands it").toEqual({
 			kind: "gate",
 			command: "x",
@@ -197,13 +203,19 @@ describe("a repo's merge gate", () => {
 		).toEqual({ kind: "gate", command: "x", minutes: DEFAULT_GATE_MINUTES });
 		expect(
 			queued(CORE, "queued"),
-			"a forge not known to queue every change has its base read",
+			"a forge not said to queue every change has its base read",
 		).toMatchObject({
 			kind: "malformed",
-			problem: expect.stringContaining(
-				"github isn't known here to land every change through a queue",
-			),
+			problem:
+				'review.merge.gates["github:Jitsusama/core.nix"].base is "queued", but github isn\'t known here to land every change through a queue onto its base\'s newest tip, so the base its gate read must be read; a provider says so of itself, and this one doesn\'t.',
 		});
+		expect(
+			gateFor(
+				{ merge: { gates: { [WORLD]: { command: "x", base: "queued" } } } },
+				WORLD,
+			),
+			"and one handed no word of a queue is read as having none",
+		).toMatchObject({ kind: "malformed" });
 		expect(
 			queued(WORLD, "unread"),
 			"a base that isn't queued is refused, naming it",
@@ -690,5 +702,33 @@ describe("a repo's merge gate", () => {
 		);
 		expect(ran.aborted, "a stopped call is an Escape").toBe(true);
 		expect(ran.stderr, "nothing the gate said, as it never ran").toBe("");
+	});
+});
+
+describe("whether a queue lands a repo's changes", () => {
+	/** What a provider that authors declares, `landsByQueue` as `says`. */
+	const authoring = (says?: boolean) => ({
+		authoring: says === undefined ? {} : { landsByQueue: says },
+	});
+	const QUAY = "wharf:quay/harbour";
+
+	it("is its provider's to say of itself, on any forge", () => {
+		expect(queueLands(authoring(true), QUAY), "said, so it does").toBe(true);
+		expect(queueLands(authoring(), QUAY), "nothing said of it").toBe(false);
+		expect(queueLands(authoring(false), QUAY), "said not to").toBe(false);
+		expect(queueLands({}, QUAY), "a provider that authors nothing").toBe(false);
+	});
+
+	it("is so on a forge read so before a provider could say it", () => {
+		const [forge] = [...QUEUE_LANDS_BEFORE];
+		expect(forge, "the list still holds a forge to go").toBeDefined();
+		expect(
+			queueLands(authoring(), `${forge}:quay/harbour`),
+			"its provider says nothing yet",
+		).toBe(true);
+		expect(
+			queueLands(authoring(), `wharf:${forge}/harbour`),
+			"by the key's part before its colon alone",
+		).toBe(false);
 	});
 });

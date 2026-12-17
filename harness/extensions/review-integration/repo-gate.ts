@@ -93,12 +93,19 @@ function ended(ran: GateRun): string {
  * the file as origin's own branch holds it there, or as origin's
  * `base` does where the clone doesn't say which branch is origin's own.
  * A session whose commands run in `sandbox` reads none, and that is
- * said as the reason none ran.
+ * said as the reason none ran. `queueLands` says whether a queue lands
+ * the repo's changes, as its provider tells it, so the file may say
+ * its base is queued.
  */
 export async function repoGate(
 	repo: string,
 	base: string,
-	{ cwd, run, sandbox }: { cwd: string; run: RunGate; sandbox?: string },
+	{
+		cwd,
+		run,
+		sandbox,
+		queueLands = false,
+	}: { cwd: string; run: RunGate; sandbox?: string; queueLands?: boolean },
 ): Promise<RepoGate> {
 	const none = (why: string): RepoGate => ({ kind: "none", why });
 	if (sandbox !== undefined) {
@@ -172,7 +179,7 @@ export async function repoGate(
 			problem: `${where} isn't JSON, so the gate it names can't be read. ${mend}`,
 		};
 	}
-	const gate = gateNamed(named, repo, where);
+	const gate = gateNamed(named, repo, where, queueLands);
 	if (gate.kind === "malformed") {
 		return { kind: "malformed", problem: `${gate.problem} ${mend}` };
 	}

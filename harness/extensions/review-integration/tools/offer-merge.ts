@@ -39,6 +39,7 @@ import {
 	gateMethodRefusal,
 	gateRefusal,
 	missingCheckout,
+	queueLands,
 	type RunGate,
 } from "../merge-gate.ts";
 import { forgetQueued, noteQueued } from "../queued.ts";
@@ -335,7 +336,8 @@ async function gated(
 			refused: `${gating.unread.replace(/\.$/, "")}. So whether ${change.repo.key} names a merge gate can't be known, and nothing was merged; mend the file, then merge again.`,
 		};
 	}
-	const here = gateFor(gating.review, change.repo.key);
+	const queue = queueLands(bound.capabilities, change.repo.key);
+	const here = gateFor(gating.review, change.repo.key, queue);
 	if (here.kind === "malformed") {
 		// A refusal with no file named leaves a session nobody watches
 		// with nothing to mend, and every merge on the machine stopped.
@@ -352,7 +354,9 @@ async function gated(
 	const head = read?.headCommit;
 	const base = read?.base ?? "";
 	const gate =
-		here.kind === "gate" ? here : await repoGate(change.repo.key, base, gating);
+		here.kind === "gate"
+			? here
+			: await repoGate(change.repo.key, base, { ...gating, queueLands: queue });
 	if (gate.kind === "none") return { unnamed: gate.why };
 	if (gate.kind === "malformed") {
 		return { refused: `${gate.problem} Not merged.` };
