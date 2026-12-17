@@ -629,7 +629,8 @@ A round's roster is chosen in layers, and the first that applies wins:
 
 1. The set the round names with `set`, from `review.ask.sets`, or
    `built-in` for the package's own.
-2. The set `review.ask.quests` names for the loaded quest.
+2. The set `review.ask.quests` names for the hypha the session
+   extends.
 3. The set `review.ask.projects` names for the change's repository,
    keyed like `github:Jitsusama/agentic-harness.pi`.
 4. The roster written straight under `review.ask`.

@@ -61,7 +61,7 @@ pub struct HyphaPiece {
     /// says, read and logged as [`super::Request::Hypha`]'s is.
     #[serde(
         default,
-        deserialize_with = "super::asked_by",
+        deserialize_with = "asked_by",
         skip_serializing_if = "Option::is_none"
     )]
     pub asked_by: Option<AskedBy>,
@@ -75,6 +75,16 @@ pub struct AskedBy {
     pub machine: String,
     /// Who asked that machine's node, in its words.
     pub by: String,
+}
+
+/// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
+/// of a shape this build doesn't read: it is for the log alone, so an
+/// ask is never refused for its shape.
+pub(super) fn asked_by<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<AskedBy>, D::Error> {
+    let said = crate::heard::word(said)?;
+    Ok(serde_json::from_value(said).ok())
 }
 
 /// A document asked of the node that holds it, or a view asked for by

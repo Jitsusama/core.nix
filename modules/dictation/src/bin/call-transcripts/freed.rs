@@ -128,6 +128,11 @@ const HELD: &str = "its account holding no more above its own floors";
 /// to the account's service and to root's unit alike.
 const LEAST_FREE: &str = "SUMMARIZER_LEAST_FREE";
 
+/// What names, in hundredths, how much of the idle cache a room's
+/// making is counted on to free before it begins: the machine's one
+/// setting (modules/call-transcripts), given to both programs too.
+const IDLE_COUNTED: &str = "SUMMARIZER_IDLE_COUNTED";
+
 /// The memory a model loads into, so a case can stand in for the kernel.
 pub trait Memory {
     /// The memory no program or cache holds, in bytes.
@@ -136,6 +141,11 @@ pub trait Memory {
     /// bytes, none where the machine names none; or why what it names
     /// isn't read (ask.rs says why a making waits for it).
     fn least_free(&mut self) -> Result<u64, String>;
+    /// How much of the idle cache a room's making is counted on to
+    /// free here, in hundredths, all of it where the machine names no
+    /// share; or why what it names isn't read (ask.rs says what the
+    /// share was measured on).
+    fn idle_counted(&mut self) -> Result<u64, String>;
     /// The memory a new program could have, in bytes, idle cache it
     /// would have to give up first among it.
     fn available(&mut self) -> Result<u64, String>;
@@ -351,6 +361,35 @@ pub struct Kernel {
     /// The least memory free a room's making begins with, or why what
     /// the machine names for it isn't read.
     least: Result<u64, String>,
+    /// The hundredths of the idle cache a making is counted on to
+    /// free, or why what the machine names for it isn't read.
+    counted: Result<u64, String>,
+}
+
+/// The hundredths of the idle cache a room's making is counted on to
+/// free, as this process is told them.
+pub(crate) fn idle_counted_here() -> Result<u64, String> {
+    match std::env::var(IDLE_COUNTED) {
+        Ok(said) => idle_counted_said(Some(&said)),
+        Err(std::env::VarError::NotPresent) => idle_counted_said(None),
+        Err(why) => Err(format!("{IDLE_COUNTED} isn't read: {why}")),
+    }
+}
+
+/// The hundredths of the idle cache a room's making is counted on to
+/// free where the machine says them as `said`: all of it where it
+/// says nothing, as on a machine with no such setting, and no figure
+/// where what it says is no count of hundredths up to the whole, so
+/// that no making begins on a share nobody set.
+fn idle_counted_said(said: Option<&str>) -> Result<u64, String> {
+    let Some(said) = said else {
+        return Ok(100);
+    };
+    said.trim()
+        .parse::<u64>()
+        .ok()
+        .filter(|hundredths| *hundredths <= 100)
+        .ok_or_else(|| format!("{IDLE_COUNTED} says {said:?}, no count of hundredths up to 100"))
 }
 
 /// The least memory free a room's making begins with, in bytes, as
@@ -445,6 +484,7 @@ impl Kernel {
     pub fn here() -> Self {
         Self {
             least: least_free_here(),
+            counted: idle_counted_here(),
             ..Self::run_under(
                 fs::read_to_string("/proc/self/cgroup")
                     .map_err(|why| format!("reading /proc/self/cgroup: {why}")),
@@ -454,7 +494,7 @@ impl Kernel {
 
     /// The kernel as a process finds it whose `/proc/PID/cgroup` says
     /// `cgroup`, or why that wasn't read, a room's making beginning
-    /// with any memory free.
+    /// with any memory free and counted on to free all the idle cache.
     fn run_under(cgroup: Result<String, String>) -> Self {
         let found = cgroup.and_then(|cgroup| {
             users_group(&cgroup)
@@ -475,6 +515,7 @@ impl Kernel {
             uncounted: BTreeSet::new(),
             lists: Lists::here(),
             least: Ok(0),
+            counted: Ok(100),
         }
     }
 
@@ -531,6 +572,10 @@ impl Memory for Kernel {
 
     fn least_free(&mut self) -> Result<u64, String> {
         self.least.clone()
+    }
+
+    fn idle_counted(&mut self) -> Result<u64, String> {
+        self.counted.clone()
     }
 
     fn available(&mut self) -> Result<u64, String> {
@@ -812,6 +857,10 @@ pub mod stand_in {
         pub least: u64,
         /// Why what the machine names for it can't be read.
         pub unread_least: Option<String>,
+        /// The hundredths of the idle cache a making is counted on to
+        /// free, all of it unless a case names fewer, or why what the
+        /// machine names for it can't be read.
+        pub counted: Result<u64, String>,
         /// The idle cache [`GROUP`] says it holds above the floors.
         pub idle: u64,
         /// The cache [`GROUP`] gives when asked, all it says is idle
@@ -871,6 +920,7 @@ pub mod stand_in {
                 free,
                 least: 0,
                 unread_least: None,
+                counted: Ok(100),
                 idle,
                 gives: idle,
                 others: Vec::new(),
@@ -912,6 +962,10 @@ pub mod stand_in {
 
         fn least_free(&mut self) -> Result<u64, String> {
             self.unread_least.clone().map_or(Ok(self.least), Err)
+        }
+
+        fn idle_counted(&mut self) -> Result<u64, String> {
+            self.counted.clone()
         }
 
         fn available(&mut self) -> Result<u64, String> {
@@ -1447,6 +1501,7 @@ mod tests {
             uncounted: BTreeSet::new(),
             lists: Lists::Generations,
             least: Ok(0),
+            counted: Ok(100),
         }
     }
 
@@ -1521,6 +1576,31 @@ mod tests {
         let mut kernel = kernel_in(tempfile::tempdir().unwrap().path());
         kernel.least = least_free_said(Some("1340"));
         assert_eq!(kernel.least_free(), Ok(1340 * MIB));
+    }
+
+    #[test]
+    fn the_idle_cache_counted_on_is_the_machines_hundredths_or_all_of_it() {
+        assert_eq!(
+            idle_counted_said(None),
+            Ok(100),
+            "a machine that names no share counted on less than all the idle cache"
+        );
+        assert_eq!(idle_counted_said(Some("80")), Ok(80));
+        assert_eq!(idle_counted_said(Some(" 0\n")), Ok(0));
+        assert_eq!(idle_counted_said(Some("100")), Ok(100));
+        for said in ["101", "0.8", "four fifths", "-1"] {
+            assert_eq!(
+                idle_counted_said(Some(said)),
+                Err(format!(
+                    "SUMMARIZER_IDLE_COUNTED says {said:?}, no count of hundredths up to 100"
+                )),
+                "a share that reads as no hundredths of the whole was taken for one"
+            );
+        }
+        let mut kernel = kernel_in(tempfile::tempdir().unwrap().path());
+        assert_eq!(kernel.idle_counted(), Ok(100));
+        kernel.counted = idle_counted_said(Some("80"));
+        assert_eq!(kernel.idle_counted(), Ok(80));
     }
 
     #[test]
@@ -1891,6 +1971,7 @@ mod tests {
             uncounted: BTreeSet::new(),
             lists: Lists::Generations,
             least: Ok(0),
+            counted: Ok(100),
         };
         assert_eq!(
             kernel.idle(),

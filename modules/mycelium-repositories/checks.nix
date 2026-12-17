@@ -20,9 +20,10 @@ let
   inherit (pkgs) lib;
   # Two repositories of a machine that declares itself, one fetched over
   # the network and named in small letters and a dash, which says
-  # nothing of which commits are laid, the other from a folder and named
-  # in every kind of letter a name takes, which says any branch's; both
-  # made up.
+  # nothing of which commits are laid nor of who pushes there, the
+  # other from a folder and named in every kind of letter a name
+  # takes, which says any branch's and that nobody else pushes there;
+  # both made up.
   repositories = {
     some-work = {
       source = "https://example.org/someone/some-work.git";
@@ -31,6 +32,7 @@ let
     Other_1 = {
       source = "/srv/git/other";
       held = "branch";
+      othersPush = false;
       says = "another";
     };
   };
@@ -65,15 +67,21 @@ let
   # file and starts no node again.
   linked = "/etc/profiles/per-user/someone/bin/mycelium-lays-a-commit";
   # What a machine naming those two declares of them, and no word more:
-  # one that says nothing of which commits are laid lays its trunk's.
-  declared = lib.mapAttrs (_: repository: {
-    lays = [
-      linked
-      (repository.held or "trunk")
-      repository.source
-    ];
-    inherit (repository) says;
-  }) repositories;
+  # one that says nothing of which commits are laid lays its trunk's,
+  # and one that says nothing of who pushes there says others do, where
+  # one that says nobody else does writes no such key.
+  declared = lib.mapAttrs (
+    _: repository:
+    {
+      lays = [
+        linked
+        (repository.held or "trunk")
+        repository.source
+      ];
+      inherit (repository) says;
+    }
+    // lib.optionalAttrs (repository.othersPush or true) { others_push = true; }
+  ) repositories;
   program = machine: (account machine).jitsusama.mycelium.laysACommit;
   # Whether a machine declares those two as the node reads them and
   # links the program their words name.
@@ -109,14 +117,16 @@ onLinux {
   # program, named where the system links the account's packages,
   # which commits it lays, the trunk's where the machine says nothing
   # and any branch's only where it says so, and the source, on NixOS
-  # and on a Mac alike, with that program among the account's packages. A machine that names none says no
+  # and on a Mac alike, with that program among the account's packages.
+  # It says others push to each but one it says nobody else pushes to,
+  # which writes no such key. A machine that names none says no
   # repositories at all and is handed no program. One named with a
   # letter mycelium wouldn't take, one whose source git would read as an
   # option or as two words, and one on a machine that declares nothing
   # of itself are each refused in this module's words.
   mycelium-declares-the-repositories-a-machine-names =
     holds "mycelium-declares-the-repositories-a-machine-names"
-      "A machine naming two repositories doesn't declare each as the words that lay a commit of it, one program its system links, then trunk where it says nothing of which commits are laid and branch only where it says so, and then the source, with what it is and no word more, on NixOS or on a Mac, or doesn't hold that program among the account's packages; one naming none declares repositories or holds the program; or a name mycelium wouldn't take, a source that opens with a dash or holds a space, or a machine that declares nothing of itself is refused nothing, or more than its own line."
+      "A machine naming two repositories doesn't declare each as the words that lay a commit of it, one program its system links, then trunk where it says nothing of which commits are laid and branch only where it says so, and then the source, with what it is, that others push there unless it says nobody else does, and no word more, on NixOS or on a Mac, or doesn't hold that program among the account's packages; one naming none declares repositories or holds the program; or a name mycelium wouldn't take, a source that opens with a dash or holds a space, or a machine that declares nothing of itself is refused nothing, or more than its own line."
       (
         declares (linux repositories)
         && declares mac

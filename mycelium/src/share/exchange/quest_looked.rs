@@ -148,10 +148,13 @@ impl Exchange {
 
 /// What a look says of the quests `shares` holds, as told, and of
 /// the quests in `reached`, which the other end reaches and isn't
-/// served: the machines given each.
+/// served: the machines given each. With them it names `known`, the
+/// quests the other end named that this machine knows and never
+/// gave it.
 pub(super) fn shares_said(
     shares: &BTreeMap<String, Told>,
     reached: &BTreeMap<String, BTreeSet<String>>,
+    known: BTreeSet<String>,
 ) -> Say {
     Say::Shares {
         quests: shares.keys().cloned().collect(),
@@ -190,5 +193,6 @@ pub(super) fn shares_said(
             .filter(|(_, told)| !told.reaches.is_empty())
             .map(|(id, told)| (id.clone(), told.reaches.clone()))
             .collect(),
+        known,
     }
 }

@@ -73,7 +73,7 @@ pub use saying::Saying;
 mod sprout;
 pub use sprout::{Screen, Sprout};
 mod stands;
-pub use stands::Stands;
+pub use stands::{Stands, StandsOn};
 mod started;
 pub use started::{CutTree, Started};
 mod stay;
@@ -151,6 +151,10 @@ pub enum Request {
     /// something in a session's name asks it, to learn whether that
     /// session is over; a worker socket takes the same line.
     Stands(Vec<String>),
+    /// How each session named stands on the machine named, asked of
+    /// it by this node over the link that reaches it now, once
+    /// ([`StandsOn`]). A node takes it at its own socket alone.
+    StandsOn(StandsOn),
     /// How each line the end of a link judged fared there, said by an
     /// end that runs apart from this node, as one another machine
     /// dialled does, whose notes of its far end the node can't read.
@@ -277,7 +281,7 @@ pub enum Request {
         /// an ask that can't be read.
         #[serde(
             default,
-            deserialize_with = "asked_by",
+            deserialize_with = "hypha::asked_by",
             skip_serializing_if = "Option::is_none"
         )]
         asked_by: Option<AskedBy>,
@@ -1591,14 +1595,6 @@ pub struct Run {
     /// of a machine that says the words such a run goes through.
     #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
     pub stranger: crate::run::stranger::Whose,
-}
-
-/// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
-/// of a shape this build doesn't read: it is for the log alone, so an
-/// ask is never refused for its shape.
-fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>, D::Error> {
-    let said = crate::heard::word(said)?;
-    Ok(serde_json::from_value(said).ok())
 }
 
 /// The word that asks for a quest's open view ([`Open`]), standing

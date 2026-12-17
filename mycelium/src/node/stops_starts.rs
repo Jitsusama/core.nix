@@ -40,7 +40,8 @@
 //! lies outside its state folder and names the machines it may stop
 //! ([`armed`]): then a look whose line says to stop one of those
 //! begins an asking of it ([`acts`]), whose end is a line of its
-//! own beside the looks'.
+//! own beside the looks'. How long a start or a stop it asked took
+//! is a line of the node's timings ([`timed`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -65,6 +66,7 @@ mod acts;
 mod armed;
 mod empties;
 mod starts;
+mod timed;
 
 /// How often a node that looks does: as often as a follower reads
 /// the realm, so the verdict it holds counts the minutes a

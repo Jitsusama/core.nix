@@ -386,6 +386,13 @@ pub struct Told {
     /// presences, and taken by `gone`: none, where nothing says so.
     #[serde(skip)]
     pub blind: Blind,
+    /// How the journal's line opens at a tick that found its machine
+    /// too busy, given by whoever read the machine's load (see
+    /// `here::Load::holds`) and taken by `asks::wakes`, which then
+    /// holds every ask but one of a session idle two hours: none where
+    /// the machine is under its bound, or its load unread.
+    #[serde(skip)]
+    pub loaded: Option<String>,
     /// Whether what was read of the last tick's file left out something
     /// it held, so its bytes are set aside before this tick writes over
     /// them (see `kept`).
