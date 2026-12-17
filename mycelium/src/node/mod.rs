@@ -12199,7 +12199,9 @@ impl<S: Store> Shared<S> {
     /// has carried it for a day, under that machine's claim, so never
     /// while a link holds it: the claim is what keeps each put of what
     /// a machine told apart from the next ([`link::run`] takes it
-    /// before it keeps anything a machine told).
+    /// before it keeps anything a machine told). What it owes the
+    /// machine that made it past a carry's day it lays apart, for the
+    /// end that tells that machine alone ([`Self::own_carries_told`]).
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second
@@ -12207,12 +12209,7 @@ impl<S: Store> Shared<S> {
     /// changes instead.
     fn tell_carries(&self) {
         let since = shown_since();
-        let here = self.carries_here(since);
-        let here = here.iter().map(|carry| {
-            let seen = self.handed(carry);
-            let told = kept::told(carry, seen.refused.as_deref(), seen.left);
-            (carry.at, told)
-        });
+        let here = self.own_carries_told(since).into_iter();
         let asked = self.asked_carries_read(since);
         let asked = asked
             .iter()
