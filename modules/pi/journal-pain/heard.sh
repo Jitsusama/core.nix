@@ -20,7 +20,10 @@
 # in and that unit's place, and never by its identifier, which a unit
 # started through a script files under the script's name and any program
 # may set. It is a pain where it opens as its row says and holds every
-# word of the row.
+# word of the row. A row whose program counted the thing to a bar of its
+# own before writing the line is said to the count as `counted`, so the
+# one line is sore; a harness from before that word takes none of it,
+# which is said here as the count not having been told.
 #
 # A line with the fields written from one of the units the machine runs
 # its agents in (places.nix) is passed over: an agent's commands run
@@ -168,9 +171,9 @@ within() {
 }
 
 # Says one line of the journal, written in the hour `at` by `writer`, into
-# the count, or says why it is passed over.
+# the count as `told` says, or says why it is passed over.
 say() {
-  local at=$1 kind=$2 program=$3 words=$4 writer=$5 alike=$6 real
+  local at=$1 kind=$2 program=$3 words=$4 writer=$5 alike=$6 told=$7 real
   if [ "$at" != stale ] && [ "$at" != "$hour" ]; then
     times=()
     once=()
@@ -224,7 +227,7 @@ say() {
   # The count's own input is nothing: the journal's lines are this loop's.
   # A node that never ends would stop every pain after it.
   timeout 120 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$real" \
-    met "$kind" "$program" "${words:0:160}" < /dev/null ||
+    "$told" "$kind" "$program" "${words:0:160}" < /dev/null ||
     echo "The count couldn't be told of a pain of $program."
 }
 
@@ -233,9 +236,10 @@ say() {
 ended=0
 "$journalctl" --user --follow --output=json "${from[@]}" "${asked[@]}" |
   jq --unbuffered --raw-output --slurpfile table "$table" --from-file "$reading" |
-  while IFS=$'\t' read -r cursor at kind program words writer alike; do
+  while IFS=$'\t' read -r cursor at kind program words writer alike told; do
     [ "$kind" != =none ] || continue
-    say "${at#=}" "${kind#=}" "${program#=}" "${words#=}" "${writer#=}" "${alike#=}"
+    say "${at#=}" "${kind#=}" "${program#=}" "${words#=}" "${writer#=}" "${alike#=}" \
+      "${told#=}"
     if [ -n "$kept" ] && [ "$cursor" != = ]; then
       # Written whole beside it and moved over it, so a stop midway leaves
       # the cursor before and never half of one.

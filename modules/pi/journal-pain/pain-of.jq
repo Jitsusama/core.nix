@@ -1,10 +1,12 @@
 # From one line of the journal, as its follower gives it, the line heard.sh
 # reads: its cursor, the hour it was written in and the pain it is, as its
-# kind, its program and its words, then who wrote it and the words as the
-# count would know them, a tab between and `=` before each, so an empty one
-# still stands in its place. $table is the table heard.sh was given,
-# slurped: the units the machine runs its agents in, the part of those
-# that is the person's own, and the rows of lines.nix.
+# kind, its program and its words, then who wrote it, the words as the
+# count would know them and how the count is told, `met` or, for a row
+# whose program counted it to a bar of its own, `counted`; a tab between
+# and `=` before each, so an empty one still stands in its place. $table
+# is the table heard.sh was given, slurped: the units the machine runs
+# its agents in, the part of those that is the person's own, and the
+# rows of lines.nix.
 #
 # A line that carries the field is the pain it says, or of kind `session`
 # where it was written from one of the agents' units and `unplaced` where
@@ -59,12 +61,14 @@ def among($parts): . as $place | any($parts[]; . as $part | $place | contains("/
           and all(.holds[]; . as $held | $said | contains($held))
         )
     ) // null)
-    | if . == null then ["none", "", ""] else [.kind, .program, .words] end
+    | if . == null then ["none", "", ""]
+      else [.kind, .program, .words, (if .counted == true then "counted" else "met" end)]
+      end
   end) as $pain
 | (if $at > 0 and now - $at > 3600 then "stale" else ($at / 3600 | floor | tostring) end)
   as $hour
 | ($pain[2] | gsub("[0-9]+"; "N") | split(" ") | map(select(. != "")) | .[0:6] | join(" "))
   as $alike
-| [(.__CURSOR | text), $hour] + $pain + [$writer, $alike]
+| [(.__CURSOR | text), $hour] + $pain[0:3] + [$writer, $alike, ($pain[3] // "met")]
 | map("=" + .)
 | @tsv

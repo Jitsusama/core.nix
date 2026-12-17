@@ -24,7 +24,8 @@ let
   # journal can, a kind of pain, words of a length the count keeps with
   # no digit in them, and one line of the file it names that opens its
   # words as the row says, where it says, and holds every word the row
-  # looks for, none of them part of the line's pattern.
+  # looks for, none of them part of the line's pattern; and where it
+  # says its program counted it, says so as yes or no.
   sound =
     row:
     let
@@ -36,6 +37,7 @@ let
     && builtins.match "[A-Za-z0-9_.-]{1,15}" row.comm != null
     && builtins.match "[a-z0-9-]+" row.unit != null
     && builtins.match "[a-z0-9-]+" row.slice != null
+    && builtins.isBool (row.counted or false)
     && lib.all printed ([ (row.opens or "") ] ++ row.holds)
     && lib.elem row.kind [
       "failed"
@@ -78,7 +80,7 @@ onLinux {
   # source fails here rather than being read by nothing from then on.
   pi-reads-words-their-programs-still-write =
     holds "pi-reads-words-their-programs-still-write"
-      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words or for a brace or backslash, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
+      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process, unit or slice the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words or for a brace or backslash, says other than yes or no whether its program counted it, or looks for an opening and words that no one line of the source file it names writes any more; or a row whose words no source says, or whose opening none does, is read as sound."
       (
         lib.all sound rows
         && lib.all (

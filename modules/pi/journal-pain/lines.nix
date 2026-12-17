@@ -22,6 +22,11 @@
 # itself: a link that failed to dial is not, since every move between
 # networks fails some.
 #
+# A row marked `counted` is a line its program writes only once it has
+# counted the thing to a bar of its own, so the one line is the pain and
+# the count is told so: it is sore at that line, where five would never
+# come.
+#
 # Known wrong: a row with no opening trusts every line of its process.
 # The node quotes what other machines and workers sent it, so a line of
 # its own that quotes such a row's words is counted as that pain. What
@@ -50,5 +55,20 @@
     holds = [ " lanes ended with no end asked" ];
     kind = "failed";
     words = "Lanes ended with no end asked";
+  }
+  {
+    # A kind of refusal reached the machine's bar for a day: the node
+    # counts each and says this once a kind a day. The line opens with
+    # the kind's name, which the words told leave out, so every kind is
+    # one pain here and the node's log says which.
+    program = "mycelium";
+    comm = "mycelium";
+    unit = "mycelium";
+    slice = "agents";
+    said = ../../../mycelium/src/unlike.rs;
+    holds = [ "was refused 3 times this UTC day on this machine" ];
+    kind = "refused";
+    words = "A kind of refusal reached its bar for the day";
+    counted = true;
   }
 ]
