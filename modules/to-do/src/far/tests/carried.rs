@@ -71,26 +71,6 @@ fn one_whose_session_was_carried_is_taken_back_only_once_said_where_it_runs() {
         "as it is once said there"
     );
 
-    let mut left = far("SKIFF1", &none);
-    left["presence"]["ended"] = json!("2026-12-17T04:00:00Z");
-    let mut arrived = far("SKIFF1", &none);
-    (arrived["key"], arrived["machine"]) = (json!("session:quay:s-SKIFF1"), json!("quay"));
-    arrived["presence"]["toDosHeld"] = none.clone();
-    let both = |records: Value| {
-        let mut said = Said::default();
-        let _ = said.heard(&whole(&session));
-        let _ = said.news();
-        let _ = said.heard(&json!({"id": 2, "records": records}));
-        (states(&said), said.news())
-    };
-    let ended = (alone(json!("ended")), vec![ENDED.to_owned()]);
-    assert_eq!(
-        [both(json!([left, arrived])), both(json!([arrived, left]))],
-        [ended.clone(), ended],
-        "of two records of its name and address the one on its own machine is its own, \
-         and that one's end takes nothing back"
-    );
-
     let (_folder, path) = book();
     let mut said = Said::keeping(path.clone());
     let _ = said.heard(&whole(&session));
@@ -106,5 +86,105 @@ fn one_whose_session_was_carried_is_taken_back_only_once_said_where_it_runs() {
         alone(Value::Null),
         "that it was carried is kept with it, so a daemon started after it came back \
          takes nothing back either"
+    );
+}
+
+/// SKIFF1's record on the machine it said its sign-in from, ended.
+fn left() -> Value {
+    let mut left = far("SKIFF1", &json!([]));
+    left["state"] = json!("ended");
+    left["presence"]["ended"] = json!("2026-12-17T04:00:00Z");
+    left
+}
+
+/// The record SKIFF1 arrives as on quay where the node keys a session
+/// by its machine, its presence as `more` has it.
+fn arrived(more: &Value) -> Value {
+    let mut arrived = far("SKIFF1", &json!([]));
+    (arrived["key"], arrived["machine"]) = (json!("session:quay:s-SKIFF1"), json!("quay"));
+    for (name, value) in more.as_object().into_iter().flatten() {
+        arrived["presence"][name] = value.clone();
+    }
+    arrived
+}
+
+/// That record once its session has gone from quay again.
+fn gone_again() -> Value {
+    let mut gone = arrived(&json!({"ended": "2026-12-17T05:00:00Z"}));
+    gone["state"] = json!("ended");
+    gone
+}
+
+// Where the node keys a session by its machine a carry is two records,
+// the one left, which ends, and the one that arrives: the session is
+// carried all the same, and is so still once the first record is live
+// again (MJ1XJC a6401a2e).
+#[test]
+fn a_carry_that_ends_one_record_and_makes_another_is_a_carry_all_the_same() {
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let heard = |then: &[Value]| {
+        let mut said = Said::default();
+        let _ = said.heard(&whole(&session));
+        let _ = said.news();
+        for changed in then {
+            let _ = said.heard(&json!({"id": 2, "changed": changed}));
+        }
+        (states(&said), said.news())
+    };
+    let none = json!([]);
+    let names_none = || arrived(&json!({"toDosHeld": []}));
+    let stays = (alone(Value::Null), vec![CARRIED.to_owned()]);
+    assert_eq!(
+        [
+            heard(&[json!([left(), names_none()])]),
+            heard(&[json!([names_none(), left()])])
+        ],
+        [stays.clone(), stays.clone()],
+        "its record here ended and one of its name and address running on another machine, \
+         it was carried: the row stays, its session live for his done"
+    );
+    let without = || change(&session, &presence("SKIFF1", Some(&none)));
+    let back = json!([far("SKIFF1", &none), gone_again()]);
+    assert_eq!(
+        heard(&[
+            json!([left(), names_none()]),
+            back.clone(),
+            without()["changed"].clone(),
+            without()["changed"].clone(),
+            without()["changed"].clone()
+        ]),
+        stays,
+        "its first record live again and the other ended, three sayings without it take \
+         nothing back"
+    );
+    let mut lists_none = far("SKIFF1", &none);
+    lists_none["presence"]["toDosHeld"] = none.clone();
+    assert_eq!(
+        heard(&[
+            json!([left(), names_none()]),
+            json!([lists_none, gone_again()])
+        ]),
+        stays,
+        "nor does a list of what it holds there that lacks it"
+    );
+
+    let there = |items: &Value| json!([arrived(&json!({"toDos": items}))]);
+    let (listed, told) = heard(&[
+        json!([left(), names_none()]),
+        there(&json!([sign_in()])),
+        there(&none),
+        there(&none),
+    ]);
+    assert_eq!(
+        (listed, told.last().map(String::as_str)),
+        (Vec::new(), Some(LEFT)),
+        "said where it arrived, it is that machine's, and is taken back there though \
+         the record it left stands ended: {told:?}"
+    );
+    let both_ended = heard(&[json!([left(), gone_again()])]);
+    assert_eq!(
+        both_ended,
+        (alone(json!("ended")), vec![ENDED.to_owned()]),
+        "where no record of its name and address runs, its session has ended"
     );
 }
