@@ -255,6 +255,22 @@ pub enum Frame {
             skip_serializing_if = "Option::is_none"
         )]
         surface: Option<String>,
+        /// The machine the steer's session lives on, where that is
+        /// another than the other end's: one whose session the
+        /// other end's node told this one of by a stub, and passes
+        /// the steer on to. Left out of a steer for the other end's
+        /// own machine, and said only to an end that says
+        /// `steers_on`: one older drops it unread and writes the
+        /// steer into an inbox of its own machine. Read whatever
+        /// its shape, a null among them, and never as left out: a
+        /// word that names no machine the hearing end told a stub
+        /// from refuses the steer, and fails no frame.
+        #[serde(
+            default,
+            deserialize_with = "as_said",
+            skip_serializing_if = "Option::is_none"
+        )]
+        on: Option<Value>,
     },
     /// Update the other end's machine to its configuration's main.
     Update {
@@ -756,6 +772,15 @@ where
     D: serde::Deserializer<'de>,
 {
     crate::heard::word(said).map(|said| said.as_str().map(str::to_owned))
+}
+
+/// The word `said` is, whatever its shape, so one an end says as
+/// null reads as said and never as one left out.
+fn as_said<'de, D>(said: D) -> Result<Option<Value>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    crate::heard::word(said).map(Some)
 }
 
 mod alone;

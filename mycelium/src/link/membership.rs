@@ -381,6 +381,14 @@ pub struct Hello {
     /// page asked.
     #[serde(default)]
     pub steers_surface: bool,
+    /// Whether it passes on a steer whose frame names another
+    /// machine as the one its session lives on
+    /// ([`Frame::Steer`](super::Frame::Steer)). An end older than
+    /// this drops the word unread and writes the steer into an
+    /// inbox of its own machine, where no session reads it, so
+    /// none that doesn't say it is sent a steer for another machine.
+    #[serde(default)]
+    pub steers_on: bool,
     /// Whether it takes a worker's word of the lines it got by
     /// other links ([`Frame::Got`](super::Frame::Got)) and sends no
     /// copy of one so named. An end older than this skips the
@@ -607,6 +615,9 @@ impl Membership for Realm {
             ended_here: true,
             chemosense: true,
             steers_surface: true,
+            // An end of this build refuses such a steer in words and
+            // writes none of it: its node is handed none to pass on.
+            steers_on: false,
             got: true,
             swears: true,
             settles: true,
