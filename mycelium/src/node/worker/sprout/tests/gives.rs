@@ -230,6 +230,28 @@ async fn a_gift_left_standing_by_a_lane_refused_in_other_words_is_told_too() {
     );
 }
 
+// A gift taken back is nobody's to write under, so the machine that
+// made both is told of none: told, it would give tern a quest no
+// lane of skiff's began there under.
+#[tokio::test]
+async fn a_gift_taken_back_as_nothing_started_is_told_to_nobody() {
+    let refused = "nothing started: tern starts no lane of QEST-20261106-KP0L6A for skiff, \
+                   since it keeps no word of the machine that made it that skiff was given it";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    keeps_carries_in(&mut skiff, dir.path());
+    quest_reads(&skiff, WORKED);
+    let _tern = skiff.asks.refusing_starts_as("tern", refused);
+    let came = sprouts(&skiff, lane_on("tern", Some(WORKED))).await;
+    came.expect_err("tern started nothing");
+    skiff.tell_carries();
+    assert_eq!(
+        told_given(&skiff),
+        Vec::<Value>::new(),
+        "nothing is told of a gift that was taken back"
+    );
+}
+
 // Each sprout of a quest on a machine gives it again, and a cell may
 // sprout many: told each, they would crowd the node's carries out of
 // what it may tell at once, and the newest says all the older do.
