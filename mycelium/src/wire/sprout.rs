@@ -1,5 +1,6 @@
 //! New work to start a session on, as either socket of a node is
-//! asked for it, and what it says of the screen its session has.
+//! asked for it, what it says of the screen its session has, and
+//! the models it says the person named ([`PersonsModel`]).
 
 use std::path::PathBuf;
 
@@ -7,6 +8,11 @@ use serde::{Deserialize, Serialize};
 
 use super::{Model, Typed, Unattended};
 use crate::placement::Need;
+
+#[path = "persons_model.rs"]
+mod persons_model;
+
+pub use persons_model::PersonsModel;
 
 /// New work to start a session on: the session's first words come from
 /// `words`, a link or what the work is, and its folder is the one named,
@@ -171,6 +177,17 @@ pub struct Sprout {
     /// none begins a lane looser than the one asked for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fence: Option<String>,
+    /// The models its asker says the person named, each with when
+    /// they typed it ([`PersonsModel`]): a session's word alone,
+    /// which the node keeps and drops as it does what that session
+    /// says was typed, and lays in the seed its start hands its
+    /// session and nowhere else. Left out where it says none, and
+    /// any other shape is no sprout. A node from before it refuses
+    /// a sprout that says it, as any field it doesn't know, naming
+    /// the field, so its asker asks again without it and the
+    /// session is told none.
+    #[serde(default, skip_serializing_if = "PersonsModel::unsaid")]
+    pub persons_model: PersonsModel,
 }
 
 impl Sprout {
