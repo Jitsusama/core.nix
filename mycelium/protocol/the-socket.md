@@ -6444,13 +6444,15 @@ or stands, no session is told who is behind its asker, and nothing
 tells the asker so.
 
 A sprout a session asks through its node's worker socket (The Worker
-Socket) is said apart. Its command hands its lane no seed, and its
+Socket) is said apart. Its command hands its lane no seed, but
+where it names `quest_as`, and its
 node says an `asked` of it all the same: `by` the cell
 whose session asked, `at` when it counted the start, `words` the hash
 a seed of what the lane is told first and no link would have (the
 SHA-256 of those first words, byte for byte as the lane's command
 hands them to its session, then one line feed, so a session hashes what
-it was handed and parses nothing), `asker` the session that asked,
+it was handed and parses nothing), or the hash of its seed where it
+was handed one, `asker` the session that asked,
 above, and, where it could read how the asking hold stood, among
 those up to three keys more. A node from before this says one only
 where it could read how that hold stood. `"joined":
@@ -7699,9 +7701,8 @@ log says so by the sprout's id. A node from before `quest_as`
 refuses a sprout that says it, as any field it doesn't know, naming
 the field, and begins nothing: its asker asks once more without the
 key and learns the id once the session is up. A worker's session's
-sprout takes no `quest_as` in this build: the worker socket (The
-Worker Socket) refuses the key as one it doesn't know, so a cell on
-a worker machine asks without it.
+sprout names the id on these terms too (The Worker Socket), its
+lane handed a seed as a sprout naming its `asker` is.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start

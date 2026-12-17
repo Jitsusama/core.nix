@@ -82,6 +82,21 @@ to an area, each a module of `tests.rs` that shares its helpers:
   agent fence opens a secret or a forge, or the hold wasn't said
   looser than strict by the node's word alone, with the log saying
   which bar held it.
+- `made_as.rs`: a sprout that names the id its lane's quest is made
+  under. The lane is handed the id in a seed of the first shape, the
+  cell that asked named as the one it came from where the sprout
+  names no other, and told first what a lane naming none is; its
+  start says that seed's hash and has no such key, and nothing else
+  of it moves. Below its asker's hold it runs a sprout's own command,
+  the seed in it, within the launcher the lane naming none runs in,
+  and one with no repository is told so in its seed. An id that is
+  none, and one said beside a quest that stands, are refused before
+  the asker's hold is read, in the words of the node's own socket,
+  each under 240 characters and said in the log by a clause. Words
+  past what a seed holds leave the lane as one naming none, the log
+  saying the id went with its seed. Where pi fences itself the lane
+  begins within the strict fence's launcher, and where none is
+  declared it is refused in the words the lane naming none is.
 - `made_there.rs`: a lane's own folder where its sessions run as
   another account than the node's, whose home the node can't write.
   A machine that declares the program that makes one has the lane's
