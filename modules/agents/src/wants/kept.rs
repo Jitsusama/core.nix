@@ -1020,7 +1020,8 @@ impl Kept {
             }
             match (one.unheard, one.answer.is_some()) {
                 (_, true) if one.taken => one.leaves(left::TAKEN, &mut lines),
-                (_, true) if one.yes_is_old(now_ms) => {
+                // One with the node stands until the node's word of it.
+                (_, true) if one.yes_is_old(now_ms) && !one.flying(now_ms) => {
                     // Never given is said only of one that never went.
                     lines.push(one.old_yes_gone(now_ms).unwrap_or_else(|| {
                         format!(
