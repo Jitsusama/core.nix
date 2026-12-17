@@ -535,8 +535,18 @@ name.
   tree's build is finished whatever its hypha or its branch says,
   and every build and store root keeps as one a live session works
   beside (`workspaces::held_trees`), which the same line of the log
-  says by the records' folder. A snapshot such a record names is
-  kept as any tree is. Known and left: the
+  says by the records' folder, in words that speak of the hyphae
+  still going alone. A folder of either that is a link to one that
+  is gone is there and won't list, and a file of either refused by
+  a fault that stays is left out, as a torn one is. A snapshot such
+  a record names is kept as any tree is. Known and left: a finished
+  hypha's tree first found spent while the records don't read has
+  its own pass then, which takes nothing, and its build waits for
+  the disk's next upkeep once they read. So does the build of a
+  tree taken up and left again within a stop whose looks read no
+  record: found spent before the stop, it stays as found, where
+  dropped every tree spent before would be walked again once the
+  files read. Known and left: the
   same fault at the folder's listing reads no marker at all, so the
   guard keeps what one that read none kept. What
   a marker holds

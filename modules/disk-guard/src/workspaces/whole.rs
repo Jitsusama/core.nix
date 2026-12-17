@@ -11,6 +11,9 @@ use std::path::Path;
 /// can't be read; and the fault of the moment that kept it from
 /// being read, as `parks::passing` tells one, where it says nothing.
 pub(super) fn told_at<T: DeserializeOwned>(path: &Path) -> io::Result<Option<T>> {
+    // One refused by a fault that stays holds nothing a later try
+    // would read, as a folder left where a file goes: the harness
+    // writes each file whole.
     match fs::read(path) {
         Ok(read) => Ok(serde_json::from_slice(&read).ok()),
         Err(error) if crate::parks::passing(&error) => Err(error),
@@ -23,7 +26,9 @@ pub(super) fn told_at<T: DeserializeOwned>(path: &Path) -> io::Result<Option<T>>
 /// or a fault of the moment keeps a file from being read. Why names
 /// the folder, never the file, which is another at each try for a
 /// guard out of open files. No folder holds nothing, as where no
-/// host runs and no broker ever cut a tree.
+/// host runs and no broker ever cut a tree; a folder that is a link
+/// to one that is gone is there and won't list, as the account's
+/// reader of the same folders takes it (`holds`).
 pub(super) fn each_in<T>(
     folder: &Path,
     at: impl Fn(io::Result<fs::DirEntry>) -> io::Result<Option<T>>,
@@ -31,7 +36,11 @@ pub(super) fn each_in<T>(
     let why = |error: io::Error| format!("{}: {error}", crate::quoted(folder));
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error)
+            if error.kind() == io::ErrorKind::NotFound && fs::symlink_metadata(folder).is_err() =>
+        {
+            return Ok(Vec::new());
+        }
         Err(error) => return Err(why(error)),
     };
     let read: io::Result<Vec<T>> = entries.filter_map(|entry| at(entry).transpose()).collect();

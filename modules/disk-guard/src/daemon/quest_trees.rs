@@ -199,8 +199,8 @@ pub(super) fn spent_trees(
 /// held tree is held to the folders walked and searched as a lived
 /// one is: a record that named a home folder, or the root, would
 /// keep every build beneath it. Where the records don't read whole
-/// any tree may be held, and each build and root is kept so. A build is its checkout's, as a
-/// finished tree's is.
+/// any tree may be held, and each build and root is kept so. A
+/// build is its checkout's, as a finished tree's is.
 pub(super) fn mark_lived(
     config: &Config,
     offers: &mut [Offer],

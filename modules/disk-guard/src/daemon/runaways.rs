@@ -637,9 +637,12 @@ impl Guard {
             && !unread.is_empty()
             && before.boot == tick.boot
         {
-            // A record unread may name any tree as taken up.
+            // Records unread say of no tree that it was taken up: a
+            // look out of open files reads no quest and no record, and
+            // dropped for it each tree spent before would be walked
+            // again once the files read.
             let taken_up = |tree: &PathBuf| {
-                let held = held.as_ref().map_or(true, |held| held.contains(tree));
+                let held = held.as_ref().is_ok_and(|held| held.contains(tree));
                 held || lived.iter().any(|(lived, _)| lived == tree)
             };
             let still = |tree: &&PathBuf| tree.exists() && !taken_up(tree);
