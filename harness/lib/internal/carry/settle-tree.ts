@@ -33,7 +33,7 @@ import type { ViewGit } from "./origin-view.ts";
  * it after `--not`, and the check stops there. In a room that is the
  * needs, each of which the store was asked of and holds whole. Any
  * other tree knows a need only by its commit being here, which a
- * bundle refused before may have left with a hole, so there it is
+ * bundle refused before may have left with a hole, so unsaid it is
  * `--all`: what the tree's own names reach, as the fetch's walk
  * stopped at.
  *
@@ -49,7 +49,7 @@ export async function takeBundle(
 	git: ViewGit,
 	tree: HandedTree,
 	from: string,
-	whole: readonly string[],
+	whole: readonly string[] = ["--all"],
 ): Promise<string | undefined> {
 	const came = async () =>
 		(await git.ok("cat-file", "-e", `${tree.head}^{commit}`))
