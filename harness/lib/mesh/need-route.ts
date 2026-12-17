@@ -61,9 +61,11 @@ import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, rmSync } from "node:fs";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { thisMachine } from "../internal/machine/machine.ts";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
 import { MOST_NOT_MINE } from "./need-onward.ts";
+import { serveNeed } from "./needs-served.ts";
 import { listAt, TIE_HALF_LIFE_MS } from "./node.ts";
 import { MOST_SUBJECTS } from "./subjects.ts";
 
@@ -184,11 +186,16 @@ export interface NeedRecord
 	/**
 	 * `worker` where it was routed at the door a worker machine's node
 	 * serves its sessions, which lists the realm's cells and hubs whole
-	 * and only the ties its own machine's messages make: a need lost
-	 * there may be lost for want of a far tie. Left out at a node's own
-	 * socket.
+	 * and only the ties its own machine's messages make. Left out at a
+	 * node's own socket.
 	 */
 	readonly door?: "worker";
+	/**
+	 * Set where no hub or tie reached its fit and it went by the list of
+	 * cells, as {@link Reach.far} lets it, so the measure tells a need
+	 * the list placed from one the web did.
+	 */
+	readonly byList?: true;
 	/**
 	 * Set where a worker machine's need was never looked for, neither
 	 * its door nor its node's own socket listing cells and ties: kept so
@@ -225,6 +232,13 @@ export interface Reach {
 	 * cell has.
 	 */
 	readonly stopped?: (address: string) => boolean;
+	/**
+	 * Set where `ties` are only one machine's, as at a worker machine's
+	 * door: a need no hub or tie reaches then goes to the cell there to
+	 * take it that works on most of it, rather than being lost for a tie
+	 * kept elsewhere. Left out, such a need is lost.
+	 */
+	readonly far?: true;
 }
 
 /** The most ties a need passes along before it counts as lost. */
@@ -1013,6 +1027,15 @@ function routeAs(
 		if (path !== undefined && fit !== undefined)
 			finds.push({ word, path, fit });
 	}
+	// A session a need started on a worker machine has no tie there, so
+	// its own needs found nobody though the list held their cells.
+	const byList = finds.length === 0 && reach.far === true;
+	if (byList) {
+		for (const { word } of within) {
+			const fit = best(holders(word).map(({ address }) => address));
+			if (fit !== undefined) finds.push({ word, path: [fit], fit });
+		}
+	}
 	// Hubs' finds first, then walks', each rarest word first, so of fits
 	// working on as much of the need the first found wins, as before.
 	const foundFit = best(finds.map(({ fit }) => fit));
@@ -1082,7 +1105,12 @@ function routeAs(
 			named.add(address);
 		}
 	}
-	return { ...record(found.path, found.fit, named), ...saidUnheld, by };
+	return {
+		...record(found.path, found.fit, named),
+		...saidUnheld,
+		by,
+		...(byList ? { byList } : {}),
+	};
 
 	/**
 	 * The chain along ties, strongest first, from the asker to the
@@ -1491,6 +1519,7 @@ export async function needAt(
 			hubs: hubs === undefined ? [] : hubsFrom(hubs),
 			live: how.live,
 			stopped: how.stopped,
+			...(workers ? { far: true as const } : {}),
 		});
 		const record: NeedRecord = workers ? { ...routed, door: "worker" } : routed;
 		await keep(record);
@@ -1541,6 +1570,10 @@ export async function keepNeedOnce(
 		}
 	}
 	await keepNeed(dir, record);
+	// The day's file holds the line by now, so a record the node can't
+	// be served (a lock held, a full disk) costs the count one need and
+	// the asker nothing.
+	await serveNeed(dir, record, thisMachine()).catch(() => undefined);
 }
 
 /** Whether `file` holds `record`'s ask, kept within `NEED_AGAIN_MS`. */

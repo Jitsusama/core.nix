@@ -8,12 +8,13 @@
 
 import { homedir } from "node:os";
 import { QUICK_OUTRUN_MS, VM_SETTLE_MS } from "./bounds.ts";
+import type { Where } from "./heavy-walks.ts";
 import { isQuick, type Job } from "./job.ts";
 import type { Kind } from "./needs.ts";
 import { JOINS_FOR_MS, PASS_AFTER_MS } from "./next-turn.ts";
 import { heavyStepAt } from "./queue.ts";
 import { markedStepsOf, valuesAtSteps } from "./step-variable.ts";
-import type { Where } from "./world-walk.ts";
+import { WALK } from "./walk-kind.ts";
 
 /**
  * The variable a command sets to say when its work is due to start by,
@@ -68,7 +69,7 @@ export const DUE_WITHIN_MS: Readonly<Record<Kind, number>> = {
 	"vm-check": VM_SETTLE_MS,
 	benchmark: PASS_AFTER_MS,
 	build: PASS_AFTER_MS,
-	"world-walk": JOINS_FOR_MS,
+	[WALK]: JOINS_FOR_MS,
 	stamp: PASS_AFTER_MS,
 	"timed-run": PASS_AFTER_MS,
 };

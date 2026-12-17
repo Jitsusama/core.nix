@@ -14,7 +14,15 @@
  *
  * What is kept is the process's, by session, for the newest few: a
  * host loads a copy of this for each conversation, and a reload loads
- * a new one in the same process.
+ * a new one in the same process. A restart of pi ends the process,
+ * and the first request after one adds the most: the messages that
+ * waited while the session was down, and a block for each tool the
+ * new harness changed. So the request the session kept on disk
+ * (`kept-request.ts`) says where it ended, once, as the session
+ * starts again (`lastEndOfKept`). On 16 December 23 of 128 first
+ * calls after a restart that changed nothing at the head read only
+ * the head and wrote the rest again, 18 of them with more than
+ * twenty blocks added.
  *
  * A marker too many refuses the request whole (a 400), every request
  * after it would be refused the same way, and a session left alone
@@ -93,6 +101,22 @@ function keepNewest<T>(map: Map<string, T>, key: string, value: T): void {
 		if (map.size <= MOST_SESSIONS) break;
 		map.delete(oldest);
 	}
+}
+
+/**
+ * Take where the request a session kept on disk ended as its last end,
+ * unless the process keeps one for it already. The request is the last
+ * the session sent, answered or not: a marker where nothing was cached
+ * finds nothing and costs nothing, and pi's own stands as before.
+ */
+export function lastEndOfKept(
+	session: string,
+	sent: { readonly payload: unknown },
+): void {
+	const { ends } = kept();
+	if (ends.has(session)) return;
+	const end = endOf(sent.payload);
+	if (end !== undefined) keepNewest(ends, session, end);
 }
 
 /** Append one step's line to the log. */

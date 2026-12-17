@@ -26,7 +26,9 @@
 //! program writing the one log.
 //!
 //! A line is taken away at the look that finds its hold ended as
-//! asked or its session carried from here since that hold began, and
+//! asked, by anything but this node's own regrow of its session
+//! ([`super::regrown`]), or its session carried from here since
+//! that hold began, and
 //! at the first look two minutes or more after any other end of its
 //! hold ([`OUTLIVED`]). A carry ordered before the hold began is one
 //! its session came back from, and takes no line of it. A
@@ -630,7 +632,10 @@ impl<S: Store> Shared<S> {
             }
             let over = over.get_or_insert_with(|| hold::outcome::kept(&self.held));
             let outcome = over.iter().find(|one| one.id == line.id);
-            if outcome.is_some_and(|one| one.asked) {
+            // A regrow's own end of a hold is asked for a session it
+            // means to begin, so it reads as one nobody asked.
+            let regrew = super::regrown::ended_hold(&self.held, &line.id);
+            if outcome.is_some_and(|one| one.asked) && !regrew {
                 self.forget(&folder, line, "it ended as asked");
                 continue;
             }

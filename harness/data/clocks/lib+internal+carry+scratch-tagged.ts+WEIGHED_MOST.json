@@ -1,0 +1,7 @@
+{
+	"name": "WEIGHED_MOST",
+	"where": "lib/internal/carry/scratch-tagged.ts",
+	"number": 500000,
+	"unit": "entries",
+	"why": "The most entries one packing of a scratch weighs over all the folders it leaves as made again, to say their bytes: a folder past it is named with no bytes."
+}

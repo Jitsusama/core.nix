@@ -26,6 +26,15 @@
 //! across power cycles, so a fade's dozens of writes a change could wear
 //! whatever holds them.
 //!
+//! Speakers that don't take a command, or can't be heard, are left alone
+//! for a second and asked again, then for twice as long each time they
+//! still don't answer, five minutes at the most, and the journal is told
+//! once, when they first don't, and again when they answer: asked at every
+//! change with a line each time, speakers that answered nothing for an
+//! hour on 16 December 2026 were asked 4,542 times and made over a quarter
+//! of all a laptop logged. Speakers unplugged and plugged back are asked
+//! at once.
+//!
 //! Someone switching the lighting at the speakers wins: switched off there,
 //! it stays off until it's switched on again, and switched on there, it
 //! counts as someone using them.
@@ -66,6 +75,9 @@ const SWITCHED: u8 = 0x26;
 const IDLE: Duration = Duration::from_mins(15);
 /// How long the speakers have to acknowledge a command.
 const ANSWERING: Duration = Duration::from_millis(300);
+/// The longest speakers that don't answer are left before they're asked
+/// again.
+const LEFT_ALONE: Duration = Duration::from_mins(5);
 
 const O_NONBLOCK: c_int = 0o4000;
 const IN_NONBLOCK: c_int = 0o4000;
@@ -366,6 +378,13 @@ impl Watches {
     }
 }
 
+/// How long speakers that have gone `unanswered` asks in a row without
+/// answering are left before the next: a second, then twice as long each
+/// time, and never longer than `LEFT_ALONE`.
+fn patience(unanswered: u32) -> Duration {
+    Duration::from_secs(1 << unanswered.min(16)).min(LEFT_ALONE)
+}
+
 /// What the daemon knows.
 struct Lights {
     lock: PathBuf,
@@ -383,6 +402,10 @@ struct Lights {
     told: Option<bool>,
     /// Whether someone switched it off at the speakers.
     by_hand: bool,
+    /// How many asks in a row the speakers haven't answered, and when
+    /// they're asked next, while they're left alone for it.
+    unanswered: u32,
+    again: Option<Instant>,
     /// Where what it's doing is said, and what was last said there.
     said: PathBuf,
     saying: Option<&'static str>,
@@ -405,17 +428,49 @@ impl Lights {
             lit: None,
             told: None,
             by_hand: false,
+            unanswered: 0,
+            again: None,
         }
+    }
+
+    /// Whether the speakers are being left alone for not answering.
+    fn resting(&self) -> bool {
+        self.again.is_some_and(|again| Instant::now() < again)
+    }
+
+    /// Leaves speakers that didn't take a command, or couldn't be heard,
+    /// alone for a while, saying so only when they first don't answer.
+    fn leave(&mut self, what: &str, error: &io::Error) {
+        if self.unanswered == 0 {
+            eprintln!(
+                "<4>can't {what}: {error}; they're asked again less and less often, and \
+                 nothing more is said until they answer"
+            );
+        }
+        self.again = Some(Instant::now() + patience(self.unanswered));
+        self.unanswered = self.unanswered.saturating_add(1);
+        self.speakers = None;
     }
 
     /// Looks at everything again: which speakers there are, what plays, and
     /// whether the screen is locked.
     fn look(&mut self) {
         let node = control(Path::new("/sys"), Path::new("/dev"));
-        if node != self.node || (node.is_some() && self.speakers.is_none()) {
+        if node != self.node {
+            // Speakers that went or came are asked afresh.
+            self.unanswered = 0;
+            self.again = None;
+        }
+        if node != self.node || (node.is_some() && self.speakers.is_none() && !self.resting()) {
+            // Their wait ends as they're asked, whatever comes of it: one
+            // left standing, already over, would wake this at every turn
+            // for speakers that can't be opened.
+            self.again = None;
             self.speakers = node.as_deref().and_then(|node| Speakers::open(node).ok());
             if self.speakers.is_some() {
-                eprintln!("<6>the Pebble X Plus's lighting is followed");
+                if self.unanswered == 0 {
+                    eprintln!("<6>the Pebble X Plus's lighting is followed");
+                }
                 self.lit = None;
                 self.told = None;
                 self.by_hand = false;
@@ -488,6 +543,14 @@ impl Lights {
         let mut heard = Vec::new();
         match speakers.tell(&[SWITCH, u8::from(on)], &mut |said| heard.push(said)) {
             Ok(()) => {
+                if self.unanswered > 0 {
+                    eprintln!(
+                        "<6>the Pebble X Plus answers again, after {} asks it didn't",
+                        self.unanswered
+                    );
+                    self.unanswered = 0;
+                    self.again = None;
+                }
                 eprintln!(
                     "<6>the Pebble X Plus's lighting goes {}: {why}",
                     if on { "on" } else { "out" }
@@ -497,10 +560,7 @@ impl Lights {
                 self.lit = Some(on);
                 self.hear(&heard);
             }
-            Err(error) => {
-                eprintln!("<4>can't switch the Pebble X Plus's lighting: {error}");
-                self.speakers = None;
-            }
+            Err(error) => self.leave("switch the Pebble X Plus's lighting", &error),
         }
     }
 
@@ -545,6 +605,19 @@ impl Lights {
         (self.lit == Some(true) && !self.playing && !self.locked && !self.by_hand)
             .then(|| self.idle.saturating_sub(self.active.elapsed()))
     }
+
+    /// How long until something is due with nothing having changed: the
+    /// lighting going out of itself, or speakers left alone being asked
+    /// again.
+    fn until_due(&self) -> Option<Duration> {
+        let asked = self
+            .again
+            .map(|again| again.saturating_duration_since(Instant::now()));
+        match (self.until_quiet(), asked) {
+            (Some(quiet), Some(asked)) => Some(quiet.min(asked)),
+            (quiet, asked) => quiet.or(asked),
+        }
+    }
 }
 
 fn run(lock: PathBuf, idle: Duration) -> ExitCode {
@@ -565,6 +638,10 @@ fn run(lock: PathBuf, idle: Duration) -> ExitCode {
             .map_or(Ok(Vec::new()), Speakers::heard);
         match heard {
             Ok(heard) => lights.hear(&heard),
+            Err(error) if lights.node.as_deref().is_some_and(Path::exists) => {
+                lights.leave("hear the Pebble X Plus", &error);
+            }
+            // Their node went with them, which the next look sees.
             Err(_) => lights.speakers = None,
         }
         let on = lights.wanted();
@@ -594,7 +671,7 @@ fn run(lock: PathBuf, idle: Duration) -> ExitCode {
                 revents: 0,
             },
         ];
-        let timeout = lights.until_quiet().map_or(-1, |left| {
+        let timeout = lights.until_due().map_or(-1, |left| {
             c_int::try_from(left.as_millis() + 1).unwrap_or(c_int::MAX)
         });
         // SAFETY: three valid pollfds for the length given.

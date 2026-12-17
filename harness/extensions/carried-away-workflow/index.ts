@@ -68,6 +68,11 @@ import { doubtSaid } from "../../lib/internal/carry/carry-failed.ts";
 import { followedFor } from "../../lib/internal/carry/crossing.ts";
 import { messageOf } from "../../lib/internal/carry/message.ts";
 import {
+	LAID_LATE_TOLD,
+	lateArchives,
+	toldLateIn,
+} from "../../lib/internal/carry/scratch-late.ts";
+import {
 	byHand,
 	dropFailedCarries,
 	dropWrongCarries,
@@ -118,8 +123,13 @@ export interface CarriedLooking {
 	readonly workspaces?: string;
 	/** The folder the work tool's records of trees lie in. */
 	readonly records?: string;
-	/** How long a start waits on its look at those records, in milliseconds. */
+	/**
+	 * How long a start waits on its look at those records, and a run's
+	 * beginning on a late scratch's laying, in milliseconds.
+	 */
 	readonly lookMs?: number;
+	/** What lays a scratch's archive that landed late; pi-carry unless said. */
+	readonly lays?: (session: string) => Promise<void>;
 	/** This machine, as its carries name their handover. */
 	readonly here?: string;
 	/** Every session the node holds, or nothing where it didn't answer. */
@@ -290,6 +300,37 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 			if (turnedAway(ctx.sessionManager.getSessionId()) === undefined) return;
 			ctx.abort();
 		});
+		// A session that came on without its scratch's archive has it laid
+		// once it has landed, as a run begins, and a run is told what its
+		// arrival's record then says: an arrival waits a minute for it and
+		// nothing else looks after. Never in a pi that turned the session
+		// away, whose copy runs elsewhere, nor told where the session was
+		// turned away, or the pi took another, while the run was held.
+		const late = lateArchives({
+			workspaces: () => looking.workspaces ?? questWorkspacesRoot(),
+			now: looking.now ?? Date.now,
+			...(looking.lays === undefined ? {} : { lays: looking.lays }),
+			...(looking.lookMs === undefined ? {} : { heldMs: looking.lookMs }),
+		});
+		pi.on("before_agent_start", async (_event, ctx) => {
+			const session = ctx.sessionManager.getSessionId();
+			if (turnedAway(session) !== undefined) return undefined;
+			const told = await late(session, (at) =>
+				toldLateIn(ctx.sessionManager.getEntries()).has(at),
+			);
+			if (told === undefined || turnedAway(session) !== undefined) {
+				return undefined;
+			}
+			if (ctx.sessionManager.getSessionId() !== session) return undefined;
+			return {
+				message: {
+					customType: LAID_LATE_TOLD,
+					content: told.said,
+					display: true,
+					details: { late: told.at },
+				},
+			};
+		});
 	};
 }
 
@@ -309,7 +350,7 @@ const LOOK = "`mycelium sessions` says where each session runs.";
 function stoodOf(session: string, stood: Stood): string {
 	const { file, why } = stood;
 	if (stood.unsaid) return `carried-away: ${session}: ${leftUnsaid(stood)}`;
-	return `carried-away: ${session}: its carry from here failed before it left, but its done file, ${file}, couldn't be set aside, so a later carry of its quest would push it again: ${byHand(stood)}. What moving it said: ${why}`;
+	return `carried-away: ${session}: its carry from here failed before it left, but its done file, ${file}, couldn't be set aside, so a later carry of its hypha would push it again: ${byHand(stood)}. What moving it said: ${why}`;
 }
 
 /**

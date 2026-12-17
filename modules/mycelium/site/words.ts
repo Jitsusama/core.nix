@@ -72,6 +72,22 @@ export interface Cell {
   readonly out?: { readonly since: string | null; readonly parked: boolean };
   /** Of a cell its person, or a cell for them, paused, however it stands. */
   readonly paused?: true;
+  /** Of a cell that asks what he can answer from away from its window: by what. */
+  readonly answers?: Answers;
+}
+
+/**
+ * What a cell that asks is answered by, as the node's record of it says:
+ * the want, by the id its session knows it by; which raising of it the ask
+ * is, or null where its session counts none; the choices it offers, the
+ * one it recommends first; and whether its question says more than the
+ * one line the map shows.
+ */
+export interface Answers {
+  readonly want: string;
+  readonly raised: number | null;
+  readonly choices: readonly { readonly value: string; readonly label: string }[];
+  readonly more: boolean;
 }
 
 /** A machine, or a basin standing for the machines in it. */

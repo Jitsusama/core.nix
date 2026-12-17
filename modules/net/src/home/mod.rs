@@ -45,6 +45,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use terminal_kit::failure::shell_word;
 
+use crate::companion;
 use crate::homekit::thermostat::Mode;
 use crate::homekit::{COLDEST, HOTTEST};
 use crate::model::{Device, Ink, Network, Offline, Role, ScreenApp};
@@ -134,6 +135,27 @@ const TELEVISION_KEYS: [(&str, &[&str]); 3] = [
     ("input", &["source"]),
 ];
 
+/// An Apple TV's keys, by the control each is in, as its `press` names
+/// them (src/companion/remote.rs's `KEYS`): its remote has no mute and no
+/// source, and its power is set rather than pressed, as a TV's is.
+const APPLE_TV_KEYS: [(&str, &[&str]); 2] = [
+    ("volume", &["volume-down", "volume-up"]),
+    (
+        "remote",
+        &[
+            "up", "down", "left", "right", "ok", "back", "home", "play", "pause",
+        ],
+    ),
+];
+
+/// Its keys as the controls that press them.
+fn keys(declared: &[(&'static str, &[&'static str])]) -> impl Iterator<Item = Control> {
+    declared.iter().map(|&(name, keys)| Control::Keys {
+        name,
+        keys: keys.to_vec(),
+    })
+}
+
 /// A device in the house, as Home shows it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Place<'a> {
@@ -155,8 +177,8 @@ pub struct Place<'a> {
     pub last_on: Option<u64>,
 }
 
-/// The device as a place in the house, a thermostat, a TV, a game
-/// console or a printer, or none for one that is only on the network, as
+/// The device as a place in the house, a thermostat, a TV or an Apple
+/// TV, a game console or a printer, or none for one that is only on the network, as
 /// an eero or a laptop is.
 #[must_use]
 pub fn place(device: &Device) -> Option<Place<'_>> {
@@ -203,16 +225,24 @@ pub fn place(device: &Device) -> Option<Place<'_>> {
                 .filter(|_| television.answering)
                 .map(|app| app.id.clone()),
         });
-        controls.extend(TELEVISION_KEYS.iter().map(|&(name, keys)| Control::Keys {
-            name,
-            keys: keys.to_vec(),
-        }));
+        controls.extend(keys(&TELEVISION_KEYS));
         (
             Kind::Television,
             television.answering,
             device.read_at,
             controls,
         )
+    } else if companion::is_apple_tv(device) {
+        // It answered AirPlay this minute, or it wouldn't be one. Its power
+        // is asked only as it's set, so none stands now; its apps are asked
+        // only as they're listed, so its rows hold none.
+        let mut controls = vec![Control::Choice {
+            name: "power",
+            choices: POWER.to_vec(),
+            now: None,
+        }];
+        controls.extend(keys(&APPLE_TV_KEYS));
+        (Kind::Television, true, device.read_at, controls)
     } else if device.roles.contains(&Role::GameConsole) {
         (Kind::GameConsole, true, device.read_at, Vec::new())
     } else if device.roles.contains(&Role::Printer) {
@@ -310,8 +340,11 @@ fn said(network: &Network, place: &Place, device: &Device) -> Value {
     let mut answer = json!(place);
     let figures = match place.kind {
         Kind::Thermostat => json!(device.thermostat),
-        Kind::Television => json!(device.television),
-        Kind::GameConsole => console_figures(device.vendor.as_deref(), device.model.as_deref()),
+        Kind::Television => device.television.as_ref().map_or_else(
+            || made(device.vendor.as_deref(), device.model.as_deref()),
+            |television| json!(television),
+        ),
+        Kind::GameConsole => made(device.vendor.as_deref(), device.model.as_deref()),
         Kind::Printer => json!(device.printer),
     };
     answer["figures"] = figures;
@@ -327,9 +360,9 @@ fn ink_low(ink: &Ink) -> bool {
         .is_some_and(|state| state.ends_with("low"))
 }
 
-/// A game console's figures: who made it and what model it is, which is
-/// all the network says of one.
-fn console_figures(vendor: Option<&str>, model: Option<&str>) -> Value {
+/// A game console's or an Apple TV's figures: who made it and what model
+/// it is, which is all the network says of one.
+fn made(vendor: Option<&str>, model: Option<&str>) -> Value {
     json!({"vendor": vendor, "model": model})
 }
 
@@ -337,7 +370,7 @@ fn console_figures(vendor: Option<&str>, model: Option<&str>) -> Value {
 /// line to its entry, since the network holds none for it while it's away.
 fn said_away(place: &Place, off: &Offline) -> Value {
     let mut answer = json!(place);
-    answer["figures"] = console_figures(off.vendor.as_deref(), off.model.as_deref());
+    answer["figures"] = made(off.vendor.as_deref(), off.model.as_deref());
     answer["network"] = Value::Null;
     answer
 }

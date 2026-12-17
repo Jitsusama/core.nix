@@ -86,7 +86,7 @@ function heldBy(
 		case "vms":
 			return `the VMs allowed at once (${room.vms} running)`;
 		case "walks":
-			return "the walks of World's objects allowed at once";
+			return "the walks of a heavy checkout's objects allowed at once";
 		case "behind":
 			return "a VM check, beside which the builds allowed already run";
 		case "lending":

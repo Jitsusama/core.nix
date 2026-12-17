@@ -225,8 +225,8 @@ describe("listing verbs: brief, expanded and pagination", () => {
 		expect(result.message).toContain("Bravo quest");
 		// R1: the brief text the agent reads carries parsable
 		// words, not glyphs. The default kind is sidequest.
-		expect(result.message).toContain("kind=sidequest");
-		expect(result.message).toContain("status=active");
+		expect(result.message).toContain("kind=anastomosis");
+		expect(result.message).toContain("status=growing");
 		expect(result.message).not.toMatch(/[\u25c6\u25c7\u25c8]/);
 		const details = result.details as { total: number; remaining: number };
 		expect(details.total).toBe(2);

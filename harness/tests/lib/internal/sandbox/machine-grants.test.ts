@@ -410,7 +410,7 @@ describe("a machine's grants to the strict profile", () => {
 		const given = disk(JSON.stringify({ read: [], writes: ["/world"] }));
 		expect(machineGrants(MACHINE_GRANTS, given), "no grant").toEqual(NONE);
 		expect(given.said.join("\n"), "why it grants nothing").toContain(
-			"it names writes, which is neither read, write nor nest",
+			"it names writes, which is neither read, write, nest nor network",
 		);
 	});
 

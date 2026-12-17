@@ -162,7 +162,7 @@ function landedOf(reading: OwnReading) {
 /** Who the record names as its asker, as the first sentence says it. */
 function askerSaid(asker: Asker): string {
 	if (asker.by === "no-quest") {
-		return "This session is on no quest, so no record names an asker.";
+		return "This session is on no hypha, so no record names an asker.";
 	}
 	const names = {
 		person: "names the person as its asker",
@@ -174,7 +174,7 @@ function askerSaid(asker: Asker): string {
 				? `names the cell ${asker.address} as its asker`
 				: "names a cell as its asker",
 	}[asker.by];
-	return `This quest's record ${names}.`;
+	return `This hypha's record ${names}.`;
 }
 
 /**
@@ -186,8 +186,8 @@ function askerSaid(asker: Asker): string {
 function openSaid(reading: OwnReading): string {
 	const counted =
 		reading.asker.by === "no-quest"
-			? "Open things counted with no quest"
-			: "This quest's unchecked plan items, live quests under it, open changes, changes merged and not on the person's machines, and what it has waiting on the person";
+			? "Open things counted with no hypha"
+			: "This hypha's unchecked plan items, live hyphae under it, open changes, changes merged and not on the person's machines, and what it has waiting on the person";
 	return `${counted}: ${whole(reading.open)}.`;
 }
 
@@ -235,8 +235,8 @@ function landingsSaid(reading: OwnReading, named: boolean): string {
 	const since = reading.mission ? " since the mission was stated" : "";
 	const held =
 		reading.asker.by === "no-quest"
-			? "Landings counted with no quest"
-			: `Landings this quest's record holds${since}`;
+			? "Landings counted with no hypha"
+			: `Landings this hypha's record holds${since}`;
 	const kinds = [
 		reached > 0 && `reached: ${reached}`,
 		mergedOnly > 0 && `merged and not reached: ${mergedOnly}`,
@@ -270,7 +270,7 @@ function spentSaid(reading: OwnReading): string[] {
 	if (spent === undefined) return [];
 	const dollars = (amount: number) => `$${amount.toFixed(2)}`;
 	return [
-		`Spent on this quest in seven days: ${dollars(spent.all)} (of it ${dollars(spent.said)} said from other machines).`,
+		`Spent on this hypha in seven days: ${dollars(spent.all)} (of it ${dollars(spent.said)} said from other machines).`,
 	];
 }
 
@@ -373,6 +373,13 @@ export interface ReadingLine {
 	 * turn, so a saying is never compared with the one before by it.
 	 */
 	readonly spent_7d: number | null;
+	/**
+	 * How many of `merged_only` are not known either way, or null where
+	 * a line kept before this count says none. A saying is due where it
+	 * fell, since a landing known as not reached is a firmer thing than
+	 * one not known; a rise moves nothing.
+	 */
+	readonly not_known: number | null;
 }
 
 /** The keys a saying is compared with the one before by. */
@@ -407,7 +414,7 @@ export function readingLine(
 	if (!Number.isFinite(said.at) || Math.abs(said.at) > MOST_TIME) {
 		return undefined;
 	}
-	const { reached, all } = landedOf(reading);
+	const { reached, unknown, all } = landedOf(reading);
 	const delivered = all > 0 && reached === all;
 	const spent = spentOf(reading);
 	return {
@@ -427,6 +434,7 @@ export function readingLine(
 				: "unstated",
 		unanswered: reading.unanswered.length,
 		spent_7d: spent === undefined ? null : Math.round(spent.all * 100) / 100,
+		not_known: unknown,
 	};
 }
 
@@ -457,7 +465,8 @@ const isName = (value: unknown): value is string =>
  * missing or holds what a line never does, so a torn or foreign
  * record is read as no reading at all. What was spent is the one key
  * a line may lack, as every line kept before it was counted does: one
- * that keeps no amount there is read as saying none.
+ * that keeps no amount there is read as saying none. How many were
+ * not known is the other, read the same way.
  */
 export function readingLineFrom(kept: unknown): ReadingLine | undefined {
 	if (typeof kept !== "object" || kept === null || Array.isArray(kept)) {
@@ -470,6 +479,7 @@ export function readingLineFrom(kept: unknown): ReadingLine | undefined {
 	const when = read("when");
 	const mission = read("mission");
 	const spent = read("spent_7d");
+	const notKnown = read("not_known");
 	const [undelivered, open, landings, reached, mergedOnly, unanswered] =
 		COUNTS.map(read);
 	if (read("kind") !== "reading" || !isName(session) || !isName(cell)) {
@@ -504,20 +514,31 @@ export function readingLineFrom(kept: unknown): ReadingLine | undefined {
 		mission,
 		unanswered,
 		spent_7d: typeof spent === "number" && isAmount(spent) ? spent : null,
+		not_known: isCount(notKnown) ? notKnown : null,
 	};
 }
 
+/** Whether fewer landings are not known in `after` than `before` said. */
+const fewerNotKnown = (before: ReadingLine, after: ReadingLine): boolean =>
+	before.not_known !== null &&
+	after.not_known !== null &&
+	after.not_known < before.not_known;
+
 /**
  * Whether `after` differs from the saying `before` it in any count or
- * in the mission's kind: a reading is said again only where one moved,
- * and always where none was said before.
+ * in the mission's kind, or says fewer landings as not known: a
+ * reading is said again only where one moved, and always where none
+ * was said before. More landings not known than before is no move,
+ * and neither is a count beside a line that says none.
  */
 export function countsMoved(
 	before: ReadingLine | undefined,
 	after: ReadingLine,
 ): boolean {
 	return (
-		before === undefined || COUNTED.some((key) => before[key] !== after[key])
+		before === undefined ||
+		COUNTED.some((key) => before[key] !== after[key]) ||
+		fewerNotKnown(before, after)
 	);
 }
 

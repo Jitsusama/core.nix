@@ -1,7 +1,7 @@
 /**
- * The commands a shell is given as one quoted word, as `bash -c 'tec
- * build //a:b'` gives them, read where the shell is the program its
- * step runs. The queue reads their kind and the World-build refusal
+ * The commands a shell is given as one quoted word, as `bash -c 'forge
+ * make //a:b'` gives them, read where the shell is the program its
+ * step runs. The queue reads their kind and the heavy-build refusal
  * their builders, so this reading changes apart from either: each fix
  * to it once changed the queue's own file (CADENCE, 4 December).
  */
@@ -12,15 +12,15 @@ import { wrappedPrograms } from "./wrapped-program.ts";
 
 /**
  * A shell given its commands as one quoted word after `-c`, as `bash -c
- * 'tec build //a:b'`, `sh -ec "nix build"`, `sh -ce 'make'`, `bash -O
+ * 'forge make //a:b'`, `sh -ec "nix build"`, `sh -ce 'make'`, `bash -O
  * globstar -c 'x'` and `bash -c $'x'` are, or any other quoted string or
  * escape, read past whole, so a shell named inside one, as `echo "bash
  * -c 'x y'"` names it, is never taken for one run. An option read one way
  * that the next word refutes ends there, so no reading backtracks far
  * (lean 000004 on #2715, C); an option's word never opens with `-`, or
  * each `-o -o` reads two ways and twenty take seconds. `watch` and
- * `flock` hand their quoted words to a shell too, as `watch -n 60 'tec
- * build'` and `flock /tmp/l -c 'tec build'` do (round 000001 on #2765,
+ * `flock` hand their quoted words to a shell too, as `watch -n 60 'forge
+ * make'` and `flock /tmp/l -c 'forge make'` do (round 000001 on #2765,
  * D).
  */
 const SHELL_BODIES =
@@ -87,13 +87,13 @@ function unquoted(body: string): string {
 
 /**
  * The commands `command` runs through a shell given them as one quoted
- * word, as `timeout 600 bash -c 'tec build //a:b'` does, unquoted as the
+ * word, as `timeout 600 bash -c 'forge make //a:b'` does, unquoted as the
  * shell reads them. A shell counts only where it is the program its
  * step runs, as the shell reads the command up to it: one under
  * `nix-offload there` or `ssh` runs elsewhere, one after `echo` is
  * printed, and one in a comment or a heredoc runs nowhere. A quoted
- * word is otherwise prose (the queue's `kindOf`), so `bash -c 'tec
- * build'` waited for no turn at all (lean 000039 on #2709).
+ * word is otherwise prose (the queue's `kindOf`), so `bash -c 'forge
+ * make'` waited for no turn at all (lean 000039 on #2709).
  */
 export function shellBodies(command: string): string[] {
 	return bodiesRun(command).found.map(({ body }) => unquoted(body));

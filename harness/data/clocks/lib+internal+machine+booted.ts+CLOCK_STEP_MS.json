@@ -1,0 +1,7 @@
+{
+	"name": "CLOCK_STEP_MS",
+	"where": "lib/internal/machine/booted.ts",
+	"number": 1,
+	"unit": "s",
+	"why": "How far the wall clock may move against the monotonic one before a kept boot time is read again: past a second's rounding of the kernel's boot time, and under any step that would misjudge a marker written since."
+}

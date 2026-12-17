@@ -6,7 +6,7 @@
 // the places the realm's node says work can begin in (mycelium's Places,
 // asked through the agents daemon's places.rs: a big repository's zones by
 // name, checkouts, folders lately begun in), so typing "pond" finds
-// //system/pond (Joel, 24 November: "the list of things to start in
+// //strait/pond (Joel, 24 November: "the list of things to start in
 // was shit"). The node's words are drawn, and a zone's name is said to
 // the node as where to start, so each is read again here.
 

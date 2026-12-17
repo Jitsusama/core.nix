@@ -17,25 +17,24 @@ Plain pi keeps its pid fallback. A hosted peer keeps its child session
 hint and heavy-call carry in its own environment and slot; command paths
 come from the calling conversation rather than the host directory.
 
-mesh_end closes just the addressed conversation when it belongs to the
-installed host. A hosted owner in another process, once its host's list
+mesh_end closes only the conversation that called it, on its own
+address; on any other it ends nothing. One that belongs to the
+installed host is closed there. A hosted owner in another process, once its host's list
 still holds the conversation, is closed through that host's control
 socket, `pi-host/<realm>-<kind>.sock` in the runtime folder
 (AGENTS_RUNTIME_DIR, else XDG_RUNTIME_DIR, else a Mac's cache
 folder), named by the host
 key `<realm>-<kind>`. The request carries the host's whole process
 identity as expectedHost, so a successor on the same socket refuses it,
-and says who asked (`by`, as `mesh_end from <address>`), which the
+and says who asked (`by`, as `mesh_end from <address>, of itself`), which the
 host's journal writes as it lets the conversation go; a move's release
 says the move the same way.
-A conversation ending itself goes the same way, its `by` saying `of
-itself`, but only after its turn's `agent_end`, run detached. The host's
+The close goes only after the turn's `agent_end`, run detached. The host's
 close runs in the conversation's own control turn and waits for it, so
 a close sent from inside the tool call could wait on itself. A plain pi
-is refused its own end, which would be its own SIGTERM.
+quits then, as it does once its quest has ended, and is never signalled.
 An unreachable socket, a refusal or a lost reply leaves the conversation
-alone and is never retried; the shared pid is never signalled. Plain pi
-still receives SIGTERM after its process identity is checked. The steer
+alone and is never retried; the shared pid is never signalled. The steer
 inbox taker remains a process id: each peer has its own address directory,
 so it identifies a process taking one inbox, not a conversation.
 

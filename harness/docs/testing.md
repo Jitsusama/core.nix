@@ -376,8 +376,13 @@ only that origin's branches say its commit has moved: one that names
 another origin, or none, lies out its seven days unless main holds its
 commit. So `here/` holds the last three hours' runs and the heads
 still standing unmerged. The gate's store beside it holds origin's
-history once, as any clone does, and grows only as the repository
-does.
+history once, as any clone does, and the heads its gates named in the
+last fourteen days (`GATE_STORE_KEPT_DAYS`). `merge-gate.sh` takes a
+commit no gate has named since as its own work ends, never one its
+run named, and has git collect what such commits alone held, once in
+a day (`scripts/gate-store-kept.sh`). A commit that went is fetched
+again by the gate next asked for it, so the store grows only as the
+repository does.
 
 The runs take minutes, so a
 `review.merge.gates` entry names its time, on a room and on a machine
@@ -496,8 +501,8 @@ no failing test again, so a red there may be main's own.
 
 A path both moved is passed over where main's own
 `scripts/both-moved-by-rules.txt` names it: a `README.md`, a list
-under `tests/package`, and a data file named singly that nothing
-but those rules reads. Each line of the list is a path under the
+under `tests/package`, a rule there that holds its rows itself,
+and a data file named singly that nothing but those rules reads. Each line of the list is a path under the
 package, and one that could name a path outside it leaves the whole
 list unread. Git must still join the two, and the result
 names each path passed so on a line opening `by-rules `. Any other
@@ -559,7 +564,22 @@ pushes the ref forward to the last it reached, never back and
 over no main no run judged (the first naming alone reads back
 from the tip to the newest listed). A landing whose tree is the
 one its gate judged is so named with no net; one merged past its
-gate's tree waits for its net. A machine that follows the harness
+gate's tree waits for its net. Main gains landings faster than a
+net each can end, so a net told `SINCE_JUDGED=1` beside `NET=1`
+judges its main against the main the ref names as the run begins,
+which it reads itself (`read`, by the commit's own copy), in
+place of the main before it, and records the tree with that main
+after it (`record TREE SINCE`). At a main whose tree isn't listed,
+`move` steps to the newest main ahead whose tree was recorded
+since a main among main's first parents at or behind where the ref
+has reached, over the mains between, and walks on: the tree was
+judged whole against a judged main, so one net answers for every
+landing between, a red one a later landing mended among them. A
+main recorded since one ahead of the ref, or since a commit off
+main's landings, steps nothing, and the first naming reads no such
+line. Such a net ends 96 where the ref names nothing or no landing
+of main's, and 0 with nothing judged where it names the net's main
+or one past it. A machine that follows the harness
 is to read
 that ref (`read`) rather than main's tip. The list is the
 account's to write and the ref is anyone's who may push to
@@ -574,7 +594,9 @@ is told none) and ends 96 where main's gate reads another, and the
 script reads it from the gates' own word. A net of a landing
 that moved nothing under the folder installs and judges nothing:
 it ends 0 only where the ref then names a main that holds the
-same tree in the folder.
+same tree in the folder. A net told `SINCE_JUDGED=1` that finds
+the folder as the ref's main left it judges nothing either, and
+records the tree since that main, so the ref steps to its main.
 
 New library modules should ship with tests that assert
 **observable behaviour through the public API**, never

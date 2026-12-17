@@ -48,9 +48,17 @@ QtObject {
         const all = Object.values(Drawings.poses).concat(Object.values(Drawings.pixels));
         const square = MarginCat.CELLS * MarginCat.FINE;
         expect("and each drawing of it, its yarn and the puppy in those alone, 32 pixels square",
-            [square, all.filter(drawing => /[^#'+\-.=@ow]/.test(drawing.join(""))
+            [square, all.filter(drawing => /[^#'+\-.=@ow%&~;:]/.test(drawing.join(""))
                 || drawing.length !== square || drawing.some(row => row.length !== square))],
             [32, []]);
+        // What the puppy wears isn't of him (Joel, 2026-12-16 19:24Z: "the bag on
+        // his back doesn't look great"): his pack is canvas's two shades and the
+        // letters in it paper's three, a sign each, and nothing else is drawn in them.
+        const packed = /^(mailbag|puppy(Posting|Bearing|Bolting|Rushing|Shouldering|Unslinging))/;
+        expect("but his pack and the letters in it, in canvas's two and paper's three besides",
+            Object.keys(Drawings.poses).filter(name => !packed.test(name)
+                && /[%&~;:]/.test(Drawings.poses[name].join(""))),
+            []);
     }
 
     // Her face, wherever she faces him with her mouth shut (Joel,

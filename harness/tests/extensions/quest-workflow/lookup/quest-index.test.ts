@@ -3,6 +3,7 @@
  */
 
 import {
+	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
@@ -24,6 +25,7 @@ import {
 	clearDiscoveryCache,
 	discoverQuests,
 } from "../../../../lib/internal/quest/discovery/discovery.ts";
+import { takenUpFrom } from "../../../../lib/internal/quest/discovery/left-behind.ts";
 import { sessionRegistryDir } from "../../../../lib/internal/quest/sessions/loaded.ts";
 import type { LivenessSnapshot } from "../../../../lib/internal/quest/sessions/session-liveness.ts";
 import { settle } from "../../../lib/internal/quest/support/discovery-tree.ts";
@@ -131,8 +133,9 @@ describe("the quests the desktop lists", () => {
 				status: "active",
 				priority: "active",
 				rank: 1,
+				// Its parent, and no `orchestrator`, though the hypha above it
+				// still carries a mark: an entry names no session above it.
 				parent: MISSION,
-				orchestrator: "MISSON",
 				documents: [
 					{
 						id: "PLAN-20260101-ABCDEF",
@@ -337,6 +340,66 @@ describe("the quests the desktop lists", () => {
 		expect(unnamed).not.toHaveProperty("swarm");
 	});
 
+	describe("say which a worker machine left behind", () => {
+		/** The node's answer of the child, taken up from kestrel. */
+		const taken = (namedBy: readonly string[]) =>
+			takenUpFrom({
+				made: "2026-01-03T12:00:00Z",
+				quests: {
+					[CHILD]: {
+						began_on: "kestrel",
+						taken_up: "2026-01-01T09:00:00Z",
+						last_write: "2026-01-02T11:00:00Z",
+						named_by: namedBy,
+					},
+				},
+			});
+		const listedWith = (answer: ReturnType<typeof takenUpFrom>) => {
+			quest(MISSION, "status: active", "# Began here");
+			quest(CHILD, "status: active", "# Began on kestrel");
+			return questsIn(
+				discoverQuests(root).index,
+				nothingKnown,
+				root,
+				undefined,
+				undefined,
+				undefined,
+				answer,
+			);
+		};
+
+		it("one no living session names, a day past its last write, with its machine and that write", () => {
+			const listed = listedWith(taken([]));
+
+			expect(listed.find((entry) => entry.id === CHILD)?.leftBehind).toEqual({
+				on: "kestrel",
+				written: "2026-01-02T11:00:00Z",
+				takenUp: "2026-01-01T09:00:00Z",
+			});
+			expect(listed.find((entry) => entry.id === MISSION)).not.toHaveProperty(
+				"leftBehind",
+			);
+		});
+
+		it("never one a living session names", () => {
+			const listed = listedWith(taken(["CHILDQ"]));
+
+			expect(listed.find((entry) => entry.id === CHILD)).not.toHaveProperty(
+				"leftBehind",
+			);
+		});
+
+		it("and nothing where the node gave no answer: the list reads as it did", () => {
+			const listed = listedWith(undefined);
+
+			expect(listed).toEqual(
+				questsIn(discoverQuests(root).index, nothingKnown, root),
+			);
+			for (const entry of listed)
+				expect(entry).not.toHaveProperty("leftBehind");
+		});
+	});
+
 	it("leave the ended ones to their own list, by id, each starting in its newest session's folder and naming who held it", () => {
 		const newer = mkdtempSync(join(tmpdir(), "quest-index-newer-"));
 		try {
@@ -487,12 +550,10 @@ describe("the quests the desktop lists", () => {
 					kind: "quest",
 					"quest.kind": "quest",
 					status: "concluded",
+					// Its parent, and no `orchestrator`, though a marked hypha
+					// stands two above it; and none of the sessions an open
+					// quest now answers for.
 					parent: MIDDLE,
-					// What the node proves a held session's orchestrator by, as
-					// an open quest's record says it (KP0L6A, 17 November): the
-					// orchestrator above, not the parent, and none of the sessions
-					// an open quest now answers for.
-					orchestrator: "MISSON",
 					sessions: [
 						"s-first",
 						"s-back",
@@ -514,11 +575,47 @@ describe("the quests the desktop lists", () => {
 		}
 	});
 
-	it("are written with the orchestrators from one pass over the store", async () => {
+	it("are written in one pass over the store, which makes no list of orchestrators", async () => {
 		const state = mkdtempSync(join(tmpdir(), "quest-index-state-"));
 		const before = process.env.XDG_STATE_HOME;
 		process.env.XDG_STATE_HOME = state;
 		try {
+			quest(
+				MISSION,
+				"status: active\norchestrator: true",
+				"# Bootstrap osprey",
+			);
+
+			await keepDesktopListsCurrent(root);
+
+			expect(existsSync(questIndexPath()), "the index is written").toBe(true);
+			expect(
+				existsSync(orchestratorsPath()),
+				"a marked hypha makes no list where none was",
+			).toBe(false);
+		} finally {
+			if (before === undefined) delete process.env.XDG_STATE_HOME;
+			else process.env.XDG_STATE_HOME = before;
+			rmSync(state, { recursive: true, force: true });
+		}
+	});
+
+	it("are written in one pass over the store, which empties the list of orchestrators an earlier install left", async () => {
+		const state = mkdtempSync(join(tmpdir(), "quest-index-state-"));
+		const before = process.env.XDG_STATE_HOME;
+		process.env.XDG_STATE_HOME = state;
+		try {
+			// What an install before 16 December wrote of a marked hypha, and
+			// what the desktop went on listing after its mark stood unread.
+			mkdirSync(join(orchestratorsPath(), ".."), { recursive: true });
+			writeFileSync(
+				orchestratorsPath(),
+				JSON.stringify({
+					orchestrators: [
+						{ quest: MISSION, address: "MISSON", title: "Bootstrap osprey" },
+					],
+				}),
+			);
 			// A session that went back to the ended quest: only the registry
 			// says so, since its README stamps keep its first attach to each.
 			// And one moved to it headless, after the registry last said where
@@ -592,12 +689,30 @@ describe("the quests the desktop lists", () => {
 				}),
 			);
 
-			await keepDesktopListsCurrent(root);
+			// The node, asked once in the pass, says kestrel left the open one.
+			await keepDesktopListsCurrent(root, async () =>
+				takenUpFrom({
+					made: "2026-01-03T12:00:00Z",
+					quests: {
+						[MISSION]: {
+							began_on: "kestrel",
+							taken_up: "2026-01-01T09:00:00Z",
+							last_write: null,
+							named_by: [],
+						},
+					},
+				}),
+			);
 
 			const read = (path: string) => JSON.parse(readFileSync(path, "utf8"));
-			expect(read(orchestratorsPath()).orchestrators).toEqual([
-				{ quest: MISSION, address: "MISSON", title: "Bootstrap osprey" },
-			]);
+			expect(read(questIndexPath()).quests[0].leftBehind).toEqual({
+				on: "kestrel",
+				takenUp: "2026-01-01T09:00:00Z",
+			});
+			expect(
+				read(orchestratorsPath()),
+				"the marked hypha is listed no more",
+			).toEqual({ orchestrators: [] });
 			expect(
 				read(questIndexPath()).quests.map((one: { id: string }) => one.id),
 			).toEqual([MISSION]);
@@ -626,7 +741,7 @@ describe("the quests the desktop lists", () => {
 			quest(OLD, "status: concluded", "# Old");
 			settle(join(root, OLD, "README.md"));
 
-			await keepDesktopListsCurrent(root);
+			await keepDesktopListsCurrent(root, async () => undefined);
 
 			const ended = JSON.parse(readFileSync(endedQuestsPath(), "utf8"));
 			expect(ended.quests.map((one: { id: string }) => one.id)).toEqual([OLD]);

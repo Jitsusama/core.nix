@@ -15,6 +15,7 @@ import {
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { BudgetKeeper } from "../../../../extensions/quest-workflow/budget.ts";
 import {
@@ -30,6 +31,7 @@ import {
 } from "../../../../extensions/quest-workflow/workspace.ts";
 import { addAliasesToQuest } from "../../../../lib/core/quest/front-matter.ts";
 import { withSession } from "../../../../lib/core/session/index.ts";
+import { forgetWanted, noteWanted } from "../../../../lib/guardian/wanted.ts";
 import {
 	automatedText,
 	START_WORDS_REASON,
@@ -51,6 +53,7 @@ import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
+import { socketFolder } from "../../../setup/temp-root.ts";
 import { type FakePi, fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard } from "../_helpers.ts";
 
@@ -68,10 +71,14 @@ const TIES = /^(PI_|MYCELIUM_|XDG_STATE_HOME$)/u;
 let savedTies: [string, string][] = [];
 /** A stand-in for the machine's node, closed after each test. */
 let node: Server | undefined;
+/** Where that node's socket lies, short enough to be listened on. */
+let sockets = "";
 
 beforeEach(() => {
 	registerBuiltinRefTypes();
 	envGuard.enter();
+	// Made before the ties go, the run's short folder being named by one.
+	sockets = socketFolder("she-");
 	savedTies = Object.entries(process.env).flatMap(([name, value]) =>
 		TIES.test(name) && value !== undefined && value !== "off"
 			? [[name, value] as [string, string]]
@@ -90,9 +97,12 @@ beforeEach(() => {
 afterEach(async () => {
 	// A session with a window listens for the signals that take it away.
 	removeSignalStamp();
+	// What a test held for the person's word is kept by the process.
+	forgetWanted(contextWith([]) as ExtensionContext);
 	const serving = node;
 	node = undefined;
 	if (serving) await new Promise((closed) => serving.close(closed));
+	rmSync(sockets, { recursive: true, force: true });
 	if (savedHome !== undefined) process.env.HOME = savedHome;
 	else delete process.env.HOME;
 	if (savedCache !== undefined) process.env.XDG_CACHE_HOME = savedCache;
@@ -115,7 +125,7 @@ const cellAsked = (): Record<string, unknown> => ({
 
 /** Serve `said` as the node's answer of who started this process's hold. */
 async function nodeSays(said: () => Record<string, unknown>): Promise<void> {
-	const socket = join(tmpRoot, "worker.sock");
+	const socket = join(sockets, "worker.sock");
 	const serving = createServer((client) => {
 		client.setEncoding("utf8");
 		client.on("data", () => {
@@ -323,6 +333,25 @@ it("leaves it where its log holds a line of the person's", async () => {
 
 	expect(made.status()).toBe("active");
 });
+
+it.each(["retire", "conclude"])(
+	"leaves it where a %s of it waits on the person's word",
+	async (act) => {
+		await nodeSays(cellAsked);
+		const made = await sprout();
+		// As the seal's guard holds the act its session tried.
+		noteWanted(
+			contextWith(made.log) as ExtensionContext,
+			`seal:${act}:${made.id}`,
+			`${act} of the hypha its start made`,
+			Date.now(),
+		);
+
+		await made.ends();
+
+		expect(made.status()).toBe("active");
+	},
+);
 
 it.each<[string, (made: Sprouted) => void]>([
 	[

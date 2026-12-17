@@ -163,3 +163,94 @@ fn a_sprouts_command_is_known_behind_the_guard_that_says_either_cause_too() {
         behind(NO_SUCH_FOLDER).get(2)
     );
 }
+
+/// A sprout of `tidy the rows` in `src/rows` that says its session
+/// has no screen of pi's, and `more` too, read as its asker says it.
+fn with_no_screen(more: &[(&str, &str)]) -> Sprout {
+    let mut said = serde_json::json!({
+        "words": ["tidy", "the", "rows"],
+        "folder": "src/rows",
+        "screen": "none",
+    });
+    for (key, word) in more {
+        said[*key] = (*word).into();
+    }
+    serde_json::from_value(said).expect("a sprout may say its session has no screen of pi's")
+}
+
+/// The command `asked` starts, judged from `kestrel`'s home on
+/// `osprey`, which has the folder it names.
+fn begins_with(asked: &Sprout) -> Vec<String> {
+    let disk = Held::of(&["/home/kestrel/src/rows"], &[]);
+    let home = Path::new("/home/kestrel");
+    let sprouted = starting(asked, home, home, "osprey", &disk).expect("it starts");
+    sprouted.start.command
+}
+
+// A window draws a session itself only where pi draws nothing, and pi
+// is told so by one variable. A sprout that asks for it has the
+// variable set just before pi, the model it names still last, and
+// its command is a sprout's own still, so a machine it is placed on
+// keeps the fence it declares as it does any sprout's.
+#[test]
+fn a_sprout_with_no_screen_of_pis_sets_the_variable_before_pi_and_stays_a_sprouts_own() {
+    let bare = begins_with(&with_no_screen(&[]));
+    assert_eq!(
+        bare[bare.len() - 2..],
+        ["PI_SCREEN=none", "pi"],
+        "wanted the variable set just before pi: {bare:?}"
+    );
+    assert!(is_a_sprouts(&bare), "a sprout's own still: {bare:?}");
+
+    let model = "anthropic/claude-fable-5-2";
+    let named = begins_with(&with_no_screen(&[("model", model)]));
+    assert_eq!(
+        named[named.len() - 4..],
+        ["PI_SCREEN=none", "pi", "--model", model],
+        "wanted the model it names last still: {named:?}"
+    );
+    assert!(is_a_sprouts(&named), "a sprout's own still: {named:?}");
+
+    let plain = begins_with(&sprouting("tidy the rows", Some("src/rows"), None));
+    assert!(
+        !plain.iter().any(|word| word.starts_with("PI_SCREEN")),
+        "a sprout that says nothing of a screen sets no such variable: {plain:?}"
+    );
+}
+
+// A command is known as a sprout's by equality and never by shape,
+// so the one word more is taken only as a sprout's command is made
+// with it: once, just before pi, with its one value.
+#[test]
+fn the_screen_word_is_a_sprouts_own_only_once_just_before_pi_with_its_one_value() {
+    const SEED: &str = r#"{"v":1}"#;
+    let with = |at: usize, word: &str| {
+        let mut said = command("hello", Some(SEED));
+        said.insert(at, word.to_owned());
+        said
+    };
+    let pi = command("hello", Some(SEED)).len() - 1;
+    assert!(
+        is_a_sprouts(&with(pi, "PI_SCREEN=none")),
+        "wanted the word just before pi taken: {:?}",
+        with(pi, "PI_SCREEN=none")
+    );
+    let mut unseeded = command("hello", None);
+    unseeded.insert(unseeded.len() - 1, "PI_SCREEN=none".to_owned());
+    assert!(is_a_sprouts(&unseeded), "and with no seed: {unseeded:?}");
+    for (at, word, why) in [
+        (pi, "PI_SCREEN=pi", "another value"),
+        (pi, "PI_SCREEN=", "no value"),
+        (pi, "PI_SCREENS=none", "another variable"),
+        (pi, "NODE_OPTIONS=none", "a variable no sprout sets"),
+        (pi + 1, "PI_SCREEN=none", "after pi"),
+        (pi - 1, "PI_SCREEN=none", "before its seed"),
+        (pi - 2, "PI_SCREEN=none", "before its first words"),
+    ] {
+        let said = with(at, word);
+        assert!(!is_a_sprouts(&said), "{why} is no sprout's own: {said:?}");
+    }
+    let mut twice = with(pi, "PI_SCREEN=none");
+    twice.insert(pi, "PI_SCREEN=none".to_owned());
+    assert!(!is_a_sprouts(&twice), "said twice: {twice:?}");
+}

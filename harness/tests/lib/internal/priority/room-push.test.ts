@@ -19,10 +19,11 @@ import type { Exec } from "../../../../lib/core/exec/index.ts";
 import { queueFolder } from "../../../../lib/internal/priority/folder.ts";
 import { pushesFolder } from "../../../../lib/internal/priority/pushes.ts";
 import {
-	pushesRoomWorld,
-	pushesWorld,
+	pushesApart,
+	pushesHeavy,
 } from "../../../../lib/internal/priority/queue.ts";
 import { queuedExec } from "../../../../lib/internal/priority/queued-exec.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 import {
 	queuedCommand,
 	queueHeavyWork,
@@ -65,6 +66,7 @@ function keepQueue(): void {
 			pressure: { cpu: 0, memory: 0, io: 0 },
 		}),
 		cgroupFor: () => undefined,
+		told: () => BEFORE_TOLD,
 	});
 }
 
@@ -80,10 +82,11 @@ describe("a push read as one of a room's World", () => {
 		const push = "git push origin HEAD:refs/heads/x";
 
 		expect([
-			pushesRoomWorld(push, { home, cwd: TREE }),
-			pushesRoomWorld(`cd ${TREE} && ${push}`, { home, cwd: home }),
-			pushesRoomWorld(`git -C ${TREE} push origin x`, { home }),
-			pushesRoomWorld(`git fetch -q origin main && ${push}`, {
+			pushesApart(push, { ...BEFORE_TOLD, home, cwd: TREE }),
+			pushesApart(`cd ${TREE} && ${push}`, { ...BEFORE_TOLD, home, cwd: home }),
+			pushesApart(`git -C ${TREE} push origin x`, { ...BEFORE_TOLD, home }),
+			pushesApart(`git fetch -q origin main && ${push}`, {
+				...BEFORE_TOLD,
 				home,
 				cwd: TREE,
 			}),
@@ -94,30 +97,61 @@ describe("a push read as one of a room's World", () => {
 		const push = "git push origin HEAD:refs/heads/x";
 
 		expect([
-			pushesRoomWorld("git fetch -q origin main", { home, cwd: TREE }),
-			pushesRoomWorld("git rebase origin/main", { home, cwd: TREE }),
+			pushesApart("git fetch -q origin main", {
+				...BEFORE_TOLD,
+				home,
+				cwd: TREE,
+			}),
+			pushesApart("git rebase origin/main", {
+				...BEFORE_TOLD,
+				home,
+				cwd: TREE,
+			}),
 			// A tree the work tool cut, from a git that keeps no hooks.
-			pushesRoomWorld(push, { home, cwd: "/world/trees/85pkb2/h-lfs" }),
+			pushesApart(push, {
+				...BEFORE_TOLD,
+				home,
+				cwd: "/world/trees/85pkb2/h-lfs",
+			}),
 			// A folder that only starts as the room's World does.
-			pushesRoomWorld(push, { home, cwd: "/world/home/worldly/src" }),
+			pushesApart(push, {
+				...BEFORE_TOLD,
+				home,
+				cwd: "/world/home/worldly/src",
+			}),
 			// World on a person's machine, which the queue takes whole.
-			pushesRoomWorld(push, { home, cwd: join(home, "world/trees/a/src") }),
-			pushesRoomWorld(`cd ~/world/trees/a/src && ${push}`, { home }),
+			pushesApart(push, {
+				...BEFORE_TOLD,
+				home,
+				cwd: join(home, "world/trees/a/src"),
+			}),
+			pushesApart(`cd ~/world/trees/a/src && ${push}`, {
+				...BEFORE_TOLD,
+				home,
+			}),
 			// The work tool's look for a branch: dry, its hooks off, none to set.
-			pushesRoomWorld(
+			pushesApart(
 				`git -C ${TREE} push --dry-run --porcelain --no-verify -- origin x`,
-				{ home },
+				{ ...BEFORE_TOLD, home },
 			),
 			// A machine whose home keeps World in that very folder: the
 			// queue takes its pushes whole, as it always did.
-			pushesRoomWorld(push, { home: "/world/home", cwd: TREE }),
+			pushesApart(push, { ...BEFORE_TOLD, home: "/world/home", cwd: TREE }),
 		]).toEqual([false, false, false, false, false, false, false, false]);
 		expect(
 			[
-				pushesWorld(push, { home, cwd: TREE }),
-				pushesWorld(push, { home, cwd: join(home, "world/trees/a/src") }),
-				pushesWorld(push, { home, cwd: join(home, "src/harness") }),
-				pushesWorld(push, { home: "/world/home", cwd: TREE }),
+				pushesHeavy(push, { ...BEFORE_TOLD, home, cwd: TREE }),
+				pushesHeavy(push, {
+					...BEFORE_TOLD,
+					home,
+					cwd: join(home, "world/trees/a/src"),
+				}),
+				pushesHeavy(push, {
+					...BEFORE_TOLD,
+					home,
+					cwd: join(home, "src/harness"),
+				}),
+				pushesHeavy(push, { ...BEFORE_TOLD, home: "/world/home", cwd: TREE }),
 			],
 			"the home's World is read as it was",
 		).toEqual([false, true, false, true]);

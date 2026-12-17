@@ -67,11 +67,22 @@ STAMP = "%Y-%m-%dT%H:%MZ"
 # How a node says a cell stands that is up to take a turn: five of the seven words
 # mycelium/src/swarm/standing.rs counts a standing by.
 UP = {"moving", "quiet", "needs-you", "stuck", "paused"}
+# How a node says a cell stands that parked within its reach: an ended session is no cell.
+DORMANT = "dormant"
 FAR = "unreachable"
 HIDDEN = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 SPACE = re.compile(r"\s+")
 # How a quest is marked, in the order the record lists them.
 MARKS = ("driving", "active", "queued", "bench", "someday")
+# What the hypha tool says for each mark a record keeps, a copy of the tool's pairs: the
+# record is read beside that tool, so it names a hypha's growth by the same words.
+SAID = {
+    "driving": "apical",
+    "active": "vegetative",
+    "queued": "primordial",
+    "bench": "sclerotial",
+    "someday": "latent",
+}
 
 
 class UnwrittenError(Exception):
@@ -87,6 +98,9 @@ class Cell:
     machine: str
     quest: str
     up: bool
+    # Whether it parked where its node can wake it: it takes no turn until a message meant
+    # for it comes, so what it leaves open is neither held nor nobody's.
+    dormant: bool
     # Whether its node sees it now, however it stands there.
     reached: bool
 
@@ -224,6 +238,12 @@ def marked(quest: Json) -> str:
     return priority if priority in MARKS else "unmarked"
 
 
+def growth(quest: Json) -> str:
+    """Give a hypha's mark as the hypha tool says it, or `unmarked` for one unknown."""
+    mark = marked(quest)
+    return SAID.get(mark, mark)
+
+
 def listed(folder: pathlib.Path, now: dt.datetime) -> Listed:
     """Read the list whole, or say why a record can't be made from it."""
     index = parsed(raw(folder / INDEX, MOST_READ), INDEX)
@@ -296,6 +316,7 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         machine=plain(line.get("machine"))[:MOST_OF_A_LINE],
         quest=quest if its_quest(quest) else "",
         up=not parked and (standing in UP or far),
+        dormant=not parked and standing == DORMANT,
         reached=standing != FAR,
     )
 

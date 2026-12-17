@@ -366,23 +366,23 @@ export function createBeside(deps: BesideDeps = {}): Beside {
 }
 
 const UNKEPT =
-	"A run was not added to this quest's run table for its other machines";
+	"A run was not added to this hypha's run table for its other machines";
 
 const UNSENT =
-	"This room's run table for this quest was not put where its node takes it home from";
+	"This room's run table for this hypha was not put where its node takes it home from";
 
 /** What the quest's log is told where home will leave a worker's table unread. */
 const UNREAD_AT_HOME =
-	"This room's run table for this quest will be left unread at home";
+	"This room's run table for this hypha will be left unread at home";
 
 /** What a reader is told where home will leave a worker's table unread. */
 function notReadAtHome(why: string): string {
-	return `This room's runs for this quest are left unread at home, so they are seen only here: ${why}.`;
+	return `This room's runs for this hypha are left unread at home, so they are seen only here: ${why}.`;
 }
 
 /** What a reader is told where a worker's table didn't reach its outbox. */
 function notSentHome(why: string): string {
-	return `This room's runs for this quest are not going home, so they are seen only here: its run table could not be put in the quest's outbox (${why}).`;
+	return `This room's runs for this hypha are not going home, so they are seen only here: its run table could not be put in the hypha's outbox (${why}).`;
 }
 
 /** Whether the record was sound, whatever the runs were. */
@@ -392,7 +392,7 @@ function wrote(kept: Kept): boolean {
 
 /** What a reader is told where no run reaches the record. */
 function noneReach(why: string): string {
-	return `This machine's runs for this quest are not reaching its record, so its other machines don't see them: ${why}.`;
+	return `This machine's runs for this hypha are not reaching its record, so its other machines don't see them: ${why}.`;
 }
 
 /**
@@ -401,7 +401,7 @@ function noneReach(why: string): string {
  * none reaching the record (the round on #2739, D).
  */
 function someLeftOut(why: string): string {
-	return `Some of this machine's runs for this quest were left out of its record, where its other machines read them: ${why}.`;
+	return `Some of this machine's runs for this hypha were left out of its record, where its other machines read them: ${why}.`;
 }
 
 /** Why runs didn't reach the record: undefined where every one did. */
@@ -410,7 +410,7 @@ function whyUnkept(kept: Kept): string | undefined {
 		case "unheld":
 			return "none of those last recorded is a run a file may hold";
 		case "behind":
-			return "other sessions of the quest wrote the table each time this one looked";
+			return "other sessions of the hypha wrote the table each time this one looked";
 		case "unwritable":
 			return kept.readOnly
 				? "the record may only be read on this machine"
@@ -490,9 +490,9 @@ export function foundElsewhere(
 
 /** Whose file a run was read from, said after its summary. */
 export function fromSays(found: FoundElsewhere): string {
-	const says = `As ${found.machine}'s run table ${found.sentHome ? "sent home for this quest" : "beside this quest's record"} says, written ${found.written}: it ran on that machine, and this machine's own table holds none of it.`;
+	const says = `As ${found.machine}'s run table ${found.sentHome ? "sent home for this hypha" : "beside this hypha's record"} says, written ${found.written}: it ran on that machine, and this machine's own table holds none of it.`;
 	return found.unchecked
-		? `${says} Not every run table beside this quest's record was read, so none there is known to say otherwise.`
+		? `${says} Not every run table beside this hypha's record was read, so none there is known to say otherwise.`
 		: says;
 }
 
@@ -537,8 +537,8 @@ export function elsewhereSays(view: RunsView | undefined): string | undefined {
 	if (view.from.length > 0) {
 		lines.push(
 			view.from.some((table) => table.sentHome)
-				? "On this quest's other machines, as each one's run table for it says, beside its record or sent home (read-only here, and in no figure above):"
-				: "On this quest's other machines, as each one's run table beside its record says (read-only here, and in no figure above):",
+				? "On this hypha's other machines, as each one's run table for it says, beside its record or sent home (read-only here, and in no figure above):"
+				: "On this hypha's other machines, as each one's run table beside its record says (read-only here, and in no figure above):",
 			...view.from.flatMap((table, at) => tableLines(table, at < TABLES_NAMED)),
 			"Pass a runId from one to summarize it.",
 		);
@@ -557,11 +557,11 @@ const TAKEN_PREFIX = TAKEN_UNLISTED.slice(0, -1);
 /** A file that wasn't read, as a digest's line says it. */
 function unreadSays(name: string, why: string): string {
 	if (name === TAKEN_UNLISTED) {
-		return `No run table a room sent home for this quest was read: the quest's scratch could not be listed (${why}).`;
+		return `No run table a room sent home for this hypha was read: the hypha's scratch could not be listed (${why}).`;
 	}
 	return name.startsWith(TAKEN_PREFIX)
 		? `${name}, a room's run table sent home, was not read: ${why}.`
-		: `${name} beside this quest's record was not read: ${why}.`;
+		: `${name} beside this hypha's record was not read: ${why}.`;
 }
 
 /**
@@ -582,5 +582,5 @@ export function pastSays(view: RunsView | undefined): string | undefined {
 			? `${unread} more ${unread === 1 ? "file" : "files"} could not be read`
 			: undefined,
 	].filter((part) => part !== undefined);
-	return `Not all of what lies beside this quest's record was taken: ${parts.join("; ")}. A run not found here may be in one of them.`;
+	return `Not all of what lies beside this hypha's record was taken: ${parts.join("; ")}. A run not found here may be in one of them.`;
 }

@@ -1,7 +1,8 @@
 //! The tests of which keys of a machine's record are noted as said
 //! and read as none said, how a record carries them and says them
 //! to no reader, and the one line in ten minutes the end of the
-//! machine's link tells its log of them.
+//! machine's link tells its log of them, which names the keys that
+//! fit it and counts the rest.
 
 use std::time::{Duration, Instant};
 
@@ -9,6 +10,7 @@ use super::hears_a_word_of_any_shape::{named, said_alone};
 use super::hears_each_key_in_any_shape::KEYS;
 use crate::facts::Machine;
 use crate::facts::misread::{Told, told};
+use crate::node::demand::MOST_NAME_BYTES;
 
 /// A commit as a build says one.
 const COMMIT: &str = "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}";
@@ -27,9 +29,31 @@ const MORE: [(&str, &str); 6] = [
     ("node", "{\"since\":1,\"seconds\":1}"),
 ];
 
+/// A record read without each key these tests list, in the order
+/// they list them, and those keys.
+fn read_without_each() -> (Machine, Vec<&'static str>) {
+    let mut machine: Machine = serde_json::from_str(&said_alone("reached", "7")).expect("kept");
+    machine.misread = KEYS.into_iter().chain(MORE).map(|(key, _)| key).collect();
+    let keys = machine.misread.clone();
+    (machine, keys)
+}
+
+/// What `line` says before ` in a way`: its machine and the keys.
+fn told_of(line: &str) -> &str {
+    let cut = line.split_once(" in a way ");
+    let (told_of, _) = cut.unwrap_or_else(|| panic!("no line of keys: {line}"));
+    told_of
+}
+
+/// `keys`, each as a line names it.
+fn as_named(keys: &[&str]) -> String {
+    let named: Vec<String> = keys.iter().map(|key| format!("`{key}`")).collect();
+    named.join(", ")
+}
+
 /// The keys a record of a machine named `tern` is read without,
 /// where it says `word` under `key` and no other word under it.
-fn noted(key: &str, word: &str) -> Vec<&'static str> {
+pub(super) fn noted(key: &str, word: &str) -> Vec<&'static str> {
     let machine: Machine = serde_json::from_str(&said_alone(key, word))
         .unwrap_or_else(|why| panic!("{word} as {key} costs the record: {why}"));
     machine.misread
@@ -211,8 +235,8 @@ fn the_keys_are_taken_out_of_the_record_and_told_in_one_line_of_its_machine() {
         machine.misread
     );
     let line = "tern said `reached`, `declared` in a way skiff's build doesn't read, so each is \
-                read as none said, or without what isn't read; update whichever holds the older \
-                build";
+                read as none said, or without what isn't read; where the two builds differ, \
+                update the older";
     let lines = crate::lines::said_holding("build doesn't read");
     assert_eq!(lines, [line], "one line, of the two machines and each key");
 
@@ -227,32 +251,101 @@ fn the_keys_are_taken_out_of_the_record_and_told_in_one_line_of_its_machine() {
     assert_eq!(lines, [line], "no second line of it at once");
 }
 
-// The line names each of the two machines once, so with every key
-// the one reader reads and two names as long as a made machine's
-// it and its newline are no more than the 512 bytes a pipe keeps
-// whole in one write on every system: the write the end that reads
-// makes of it. What a dialling node says of it again, behind `link
-// to` and a name, is a longer write of its own and is not held here.
+// The line names each of the two machines once and is 384 bytes at
+// the most: of more keys than fit it, it names the first noted for
+// as long as they do and counts the rest. Held for the keys these
+// tests list, a reading machine named in the 64 bytes a machine's
+// name may hold and a far one named in 24 to 64, one of which
+// fills a line to the byte, so it is the bound that cuts each.
 #[test]
-fn a_line_of_every_key_names_each_machine_once_and_stays_short() {
-    let (far, near) = ("m".repeat(34), "n".repeat(34));
-    let mut machine: Machine = serde_json::from_str(&said_alone("reached", "7")).expect("kept");
-    machine.misread = KEYS.into_iter().chain(MORE).map(|(key, _)| key).collect();
-    told(&far, &near, &mut machine);
-    let lines = crate::lines::said_holding("build doesn't read");
-    let [line] = lines.as_slice() else {
-        panic!("one line of the machine is told: {lines:?}");
-    };
-    for name in [&far, &near] {
+fn a_line_names_each_machine_once_and_the_keys_that_fit_it_and_counts_the_rest() {
+    let near = "n".repeat(MOST_NAME_BYTES);
+    let mut longest = 0;
+    for bytes in 24..=MOST_NAME_BYTES {
+        let far = "m".repeat(bytes);
+        let (mut machine, keys) = read_without_each();
+        told(&far, &near, &mut machine);
+        let line = crate::lines::said().pop().expect("a line of the machine");
+        for name in [&far, &near] {
+            assert_eq!(
+                line.matches(name.as_str()).count(),
+                1,
+                "each machine is named once: {line}"
+            );
+        }
+        let fit = line.matches('`').count() / 2;
+        let (first, rest) = keys.split_at(fit.min(keys.len()));
         assert_eq!(
-            line.matches(name.as_str()).count(),
-            1,
-            "each machine is named once: {line}"
+            told_of(&line),
+            format!("{far} said {} and {} more", as_named(first), rest.len()),
+            "the first keys noted are named in their order and the rest counted"
         );
+        assert!(
+            line.len() <= 384,
+            "{} bytes, where a line is 384 at the most: {line}",
+            line.len()
+        );
+        longest = longest.max(line.len());
     }
-    let keys = line.matches('`').count() / 2;
-    assert_eq!(keys, 24, "each key the one reader reads is named: {line}");
-    assert!(line.len() < 512, "{} bytes: {line}", line.len());
+    assert_eq!(
+        longest, 384,
+        "no line of these names fills the 384 bytes, so they bound none"
+    );
+}
+
+// The first key is named whatever it takes, so a line of two names
+// longer than a machine's may be still says which key to look at
+// first: such a line is held to no length.
+#[test]
+fn a_line_of_names_longer_than_a_machines_names_its_first_key_and_counts_the_rest() {
+    let (far, near) = ("m".repeat(200), "n".repeat(200));
+    let (mut machine, keys) = read_without_each();
+    told(&far, &near, &mut machine);
+    let line = crate::lines::said().pop().expect("a line of the machine");
+    let (first, rest) = keys.split_at(1);
+    assert_eq!(
+        told_of(&line),
+        format!("{far} said {} and {} more", as_named(first), rest.len()),
+        "the first key noted is named and the rest counted"
+    );
+}
+
+// What a dialling node says again of a line of an end that came
+// in, behind `link to`, the place it dialled and a colon, is one
+// write of the 512 bytes a pipe keeps whole on every system or
+// fewer, where that place is named in 117 bytes or fewer. Held for
+// the keys these tests list, a reading machine named in 64 bytes
+// and, of far ones named in 24 to 64, the one whose line is longest.
+#[tokio::test]
+async fn a_dialling_node_says_a_line_of_keys_again_in_a_write_a_pipe_keeps_whole() {
+    let near = "n".repeat(MOST_NAME_BYTES);
+    let mut line: Vec<u8> = Vec::new();
+    for bytes in 24..=MOST_NAME_BYTES {
+        let far = "m".repeat(bytes);
+        let (mut machine, _) = read_without_each();
+        told(&far, &near, &mut machine);
+        let written = crate::lines::written().pop().expect("the line is written");
+        if written.len() > line.len() {
+            line = written;
+        }
+    }
+    let from = format!("link to {}", "p".repeat(117));
+    let heard = crate::link::refused::turned_away(line.as_slice(), from.clone()).await;
+    assert!(
+        heard.is_none(),
+        "a line of keys is heard as the far machine turning this one away"
+    );
+    let again = crate::lines::written().pop().expect("said again");
+    let said = String::from_utf8_lossy(&again);
+    assert!(
+        again.starts_with(from.as_bytes()) && again.ends_with(&line),
+        "the line is said again behind its source, whole: {said}"
+    );
+    assert!(
+        again.len() <= 512,
+        "{} bytes in the one write, where a pipe keeps 512 whole: {said}",
+        again.len()
+    );
 }
 
 // One line of a machine in ten minutes: the first key is told at

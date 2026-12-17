@@ -50,10 +50,10 @@ use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
-use asked::{command, first_words, stood};
+use asked::{lane, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
-pub(crate) use ends_with::end_with_its_sprouts;
+pub(crate) use ends_with::{end_asked, end_with_its_sprouts};
 pub(super) use lanes::{Sprouted, tell_own};
 use within::{asks_none, folder_within};
 
@@ -68,7 +68,9 @@ use within::{asks_none, folder_within};
 /// begun here is answered once a session of it is present, with that
 /// session's address, or with none where none is present by the time
 /// its answer must leave ([`below::present`]). Its start says how
-/// the asking hold stood and what was said typed ([`stood`]). One that
+/// the asking hold stood and what was said typed ([`stood`]). One
+/// that names the id its quest is made under runs a sprout's own
+/// command here too, that id in its seed ([`lane`]). One that
 /// names a room beside this one ([`begins`]) is placed there by the
 /// same start, which asks it of that room through the link reaching
 /// it, saying which cell asked and declaring the agent fence, under
@@ -87,7 +89,7 @@ pub(super) async fn sprout<S: Store>(
 ) -> Result<(Started, crate::placement::FenceKind), String> {
     let taken_up = tokio::time::Instant::now();
     // Held to what a sprout may say before its asker's hold is read.
-    let (words, from, quest) = early::judged(asked, &shared.realm)?;
+    let (words, names) = early::judged(asked, (&shared.realm, &shared.machine))?;
     let words = words.as_str();
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
@@ -101,15 +103,13 @@ pub(super) async fn sprout<S: Store>(
     let there = matches!(begins, Begins::Beside { .. } | Begins::OwnBeside(_));
     let fence = match maker::fenced(shared, &begins) {
         Some(strict) => strict,
-        None => fenced_as(shared, &hold, there)?,
+        None => fenced_as(shared, &hold, there, asked.looser(shared, &hold))?,
     };
     let own = matches!(begins, Begins::Own | Begins::OwnBeside(_));
     let (on, folder, zone) = named(shared, (&hold, &session.address), begins, sent_on);
     let beside = on != shared.machine;
-    let mut first = first_words(&session.address, from, quest, words);
-    if own {
-        first = format!("{first} {}", crate::sprout::NO_REPOSITORY);
-    }
+    let who = (hold.as_str(), session.address.as_str());
+    let (command, hashed) = lane(who, names, words, (own, beside), asked.model.as_ref());
     let needs = std::iter::once(Need::Machine(on));
     let start = Start {
         work: Work {
@@ -128,11 +128,11 @@ pub(super) async fn sprout<S: Store>(
         asked: Some(stood(
             shared,
             (&record, (&session.id, &session.address)),
-            &first,
+            hashed,
             client,
             asked.says(),
         )),
-        command: command(first, beside, asked.model.as_ref()),
+        command,
         may_cost: false,
         carries: false,
         none_joined: false.into(),
@@ -220,18 +220,13 @@ fn said_of(address: &str, hold: &str, keys: &[String], came: Result<&Started, &s
 }
 
 /// The one session the node lists as running in `hold` here, by an
-/// address, which is the cell a sprout from it counts toward; or why
-/// there is none to count it toward.
+/// address, which is the cell an ask from it counts toward; or why
+/// which cell asks can't be told, in the one line every ask from that
+/// hold is refused in ([`lanes::untold`]).
 pub(super) fn asking_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Session, String> {
-    listed_in(shared, hold).map_err(|several| {
-        if several {
-            format!(
-                "more than one session is listed in {hold}, so whose sprout it is can't be told"
-            )
-        } else {
-            format!("no session is listed in {hold}, so no cell is there to sprout")
-        }
-    })
+    let sessions = shared.lock().state.sessions();
+    let listed = lanes::listed_on(&sessions, &shared.machine, hold).cloned();
+    listed.map_err(|several| lanes::untold(&sessions, &shared.machine, hold, several))
 }
 
 /// That one session; or whether the node lists several there, where

@@ -638,9 +638,9 @@
           "status": "active"
         },
         "worksOn": "Reef Survey: surveys the reef for the chart",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-lamp02": {
       "standing": "running",
@@ -697,9 +697,9 @@
           "status": "active"
         },
         "worksOn": "Mend the Nets: mends the nets before the run",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-chan01": {
       "standing": "running",

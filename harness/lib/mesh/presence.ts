@@ -20,7 +20,7 @@
  * presence says, is read in its own file (presence-shares.ts).
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile as readFileOff } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -34,7 +34,11 @@ import {
 	type Mirrored,
 	type MirroredFiles,
 } from "../internal/files/folder-mirror.ts";
-import { readStamped, type Stamped } from "../internal/files/stamped-read.ts";
+import {
+	readStamped,
+	type Stamped,
+	stampAt,
+} from "../internal/files/stamped-read.ts";
 import { everyRealmsDir, stateDir } from "../internal/paths.ts";
 import { keepTicks, type TickedOwner } from "../internal/process-ticks.ts";
 import { parsedFiles } from "../internal/quest/documents/parsed-file.ts";
@@ -58,6 +62,7 @@ import { type Doing, isDoing } from "../internal/quest/sessions/doing.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { readmeFor } from "../internal/quest/workspace/above.ts";
 import { isRecord } from "../internal/record.ts";
+import { rereadsScrubbed } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
@@ -101,6 +106,7 @@ import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
 import { type Outgrown, outgrownSaid } from "./presence-outgrown.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
+import { type RealmChoice, realmChosenSaid } from "./presence-realm.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
@@ -149,7 +155,7 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles, Spoke, CarriesOn, Run {
+export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -739,9 +745,6 @@ export function workOf(
 		scopes: scopesOf({
 			questChain: questChain(quest, parsed.frontMatter.parent, read),
 			repositories,
-			orchestrations: [orchestration.by, orchestration.heads].filter(
-				(one): one is string => one !== undefined,
-			),
 		}),
 		orchestration,
 		workspace: questAddress(windowWorkspaceOf(quest, read) ?? quest),
@@ -926,7 +929,7 @@ export function createPresences(
 				// writer's, so it is kept. One landing between the re-stat
 				// and the unlink is still lost: the race is narrowed, not
 				// closed, since nothing unlinks a path only at one inode.
-				if (stampOf(path) !== stamp) continue;
+				if (stampAt(path) !== stamp) continue;
 				removeQuietly(path);
 				folder().drop(path);
 			}
@@ -1039,21 +1042,6 @@ interface Judged {
 }
 
 /**
- * What a file's stat says of which file it is and when it last changed,
- * or nothing once it is gone: a publish renames a new file over the
- * path, which changes it.
- */
-function stampOf(path: string): string | undefined {
-	try {
-		const { ino, mtimeMs, size } = statSync(path);
-		return `${ino}:${mtimeMs}:${size}`;
-	} catch {
-		// Gone, or not ours to stat: nothing to judge or remove.
-		return undefined;
-	}
-}
-
-/**
  * The presence files in a folder untouched since `before` whose text was
  * read and holds no presence: torn, or refused at the read boundary.
  * Only what was read is judged, so a read that failed (too many open
@@ -1072,7 +1060,7 @@ function unreadable(dir: string, before: number): Judged[] {
 	}
 	return files.flatMap((file) => {
 		const path = join(dir, file);
-		const stamp = stampOf(path);
+		const stamp = stampAt(path);
 		if (stamp === undefined || touchedAt(path) >= before) return [];
 		let text: string;
 		try {
@@ -1098,17 +1086,23 @@ function holdsNoPresence(text: string): boolean {
 /** A presence as its file's text says it, or nothing. */
 const parsed = (text: string) => presenceFrom(JSON.parse(text));
 
-function read(path: string): Presence | undefined {
+/** A presence file's text read, handed what the file read as before (scrubbed-reread.ts). */
+const reread = rereadsScrubbed(parsed);
+
+function read(path: string, was?: Presence): Presence | undefined {
 	try {
-		return presenceFrom(JSON.parse(readFileSync(path, "utf8")));
+		return reread(readFileSync(path, "utf8"), was);
 	} catch {
 		return undefined;
 	}
 }
 
-async function readOff(path: string): Promise<Presence | undefined> {
+async function readOff(
+	path: string,
+	was?: Presence,
+): Promise<Presence | undefined> {
 	try {
-		return presenceFrom(JSON.parse(await readFileOff(path, "utf8")));
+		return reread(await readFileOff(path, "utf8"), was);
 	} catch {
 		// Gone or torn since it was listed: no presence to read.
 		return undefined;
@@ -1369,6 +1363,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			? { boot: one.boot }
 			: {}),
 		...runSaid(one),
+		...realmChosenSaid(one),
 		...(typeof one.repo === "string" ? { repo: one.repo } : {}),
 		...(standingFrom(one.wanting).length > 0
 			? { wanting: standingFrom(one.wanting) }

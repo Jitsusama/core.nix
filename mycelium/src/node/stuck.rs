@@ -36,7 +36,7 @@
 //! reading it judged, and the session's record says it whole, words
 //! this build knows nothing of among them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
@@ -58,6 +58,10 @@ pub(super) struct Book {
     /// Those the judge of a worker's connections says are not
     /// presenting now, by id, each until that judge takes it back.
     unpresenting: Mutex<HashMap<String, Stuck>>,
+    /// Those of them whose word weighs above nothing by parked
+    /// sessions alone, by id, each until its judge takes the word
+    /// back or a look finds nothing hanging on it any more.
+    by_parked: Mutex<HashSet<String>>,
     /// What the reading last judged held said of each session
     /// another machine runs.
     heard: Mutex<Said>,
@@ -95,17 +99,27 @@ impl Book {
         (self.unpresenting.lock()).unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Those whose word weighs by parked sessions alone, by id.
+    fn by_parked(&self) -> MutexGuard<'_, HashSet<String>> {
+        (self.by_parked.lock()).unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Keeps `stuck` as what the judge says of `session`, or that it
     /// says nothing of it, and answers whether that differs from what
     /// it said before, and whether a look's own finding of that
-    /// session stands over it.
+    /// session stands over it. A word taken back is kept as weighing
+    /// by parked sessions no more.
     fn judged(&self, session: &str, stuck: Option<Stuck>) -> (bool, bool) {
+        let stuck_gone = stuck.is_none();
         let mut kept = self.unpresenting();
         let moved = match stuck {
             Some(stuck) => kept.insert(session.to_owned(), stuck.clone()) != Some(stuck),
             None => kept.remove(session).is_some(),
         };
         drop(kept);
+        if stuck_gone {
+            self.by_parked().remove(session);
+        }
         let found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
         (moved, found.contains_key(session))
     }
@@ -253,6 +267,36 @@ impl<S: Store> Shared<S> {
         self.stuck.unpresenting().keys().cloned().collect()
     }
 
+    /// Keeps whether the word the judge says of `session` weighs
+    /// above nothing by parked sessions alone, as it is weighed. It
+    /// is kept no longer than the word: the judge taking that back
+    /// lets it go.
+    pub(super) fn weighs_by_parked(&self, session: &str, alone: bool) {
+        let mut kept = self.stuck.by_parked();
+        if alone {
+            kept.insert(session.to_owned());
+        } else {
+            kept.remove(session);
+        }
+    }
+
+    /// Each session the judge says is not presenting now whose word
+    /// weighs by parked sessions alone, with that word.
+    pub(super) fn weighing_by_parked(&self) -> Vec<(String, Stuck)> {
+        // Each is held shut alone, and let go before the other.
+        let kept: Vec<String> = self.stuck.by_parked().iter().cloned().collect();
+        if kept.is_empty() {
+            return Vec::new();
+        }
+        let said = self.stuck.unpresenting();
+        (kept.into_iter())
+            .filter_map(|session| {
+                let stuck = said.get(&session)?.clone();
+                Some((session, stuck))
+            })
+            .collect()
+    }
+
     /// Each of `sessions` that went with nothing said of its end
     /// ([`went_unsaid`]) and that the record of every end tells as
     /// ended at `now`, since when that record first saw it so; none
@@ -289,7 +333,7 @@ impl<S: Store> Shared<S> {
         // Newest first as read, so the newer of two is laid last.
         let mut carries = self.carries_here(shown_since());
         carries.reverse();
-        let sightings = self.sightings();
+        let sightings = self.sightings_for(&carries);
         carries
             .into_iter()
             .filter_map(|carry| {

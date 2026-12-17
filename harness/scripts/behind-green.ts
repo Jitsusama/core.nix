@@ -8,7 +8,8 @@
  * (`mycelium stood`, a few at a time), reads what the checked commit
  * is now from core's remote where git reaches it, and prints the count
  * `lib/mesh/behind-green.ts` describes. A machine that doesn't answer
- * how its take went is still counted by the build it says it runs.
+ * how its take went is counted by what the list says of its last take,
+ * and failing that by the build it says it runs.
  * `--json` writes the count whole, for a reader to check a row against.
  *
  * Node runs it as it stands, stripping the types:
@@ -25,6 +26,7 @@ import {
 	type Machine,
 	renderBehind,
 	type Stood,
+	type Taken,
 } from "../lib/mesh/behind-green.ts";
 
 /** Where core's checked commit is read from. */
@@ -73,6 +75,17 @@ function number(value: unknown): number | undefined {
 	return typeof value === "number" ? value : undefined;
 }
 
+/** A machine's last take in the list's word of it, where it says one. */
+function takenIn(value: unknown): Taken | undefined {
+	if (!isRecord(value)) return undefined;
+	return {
+		kind: text(value.kind),
+		ended: text(value.ended),
+		at: text(value.at),
+		path: text(value.path),
+	};
+}
+
 /** The machines in what `mycelium machines -o json` printed, or undefined where it isn't that. */
 export function machinesIn(printed: string | undefined): Machine[] | undefined {
 	const answer = parsed(printed);
@@ -82,6 +95,7 @@ export function machinesIn(printed: string | undefined): Machine[] | undefined {
 	return list.flatMap((one): Machine[] => {
 		const name = isRecord(one) ? text(one.name) : undefined;
 		if (!isRecord(one) || name === undefined) return [];
+		const taken = takenIn(one.taken);
 		return [
 			{
 				name,
@@ -89,6 +103,7 @@ export function machinesIn(printed: string | undefined): Machine[] | undefined {
 				revision: number(one.revision),
 				madeBy: text(one.made_by),
 				holds: number(one.holds),
+				...(taken === undefined ? {} : { taken }),
 			},
 		];
 	});

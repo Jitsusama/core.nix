@@ -239,6 +239,13 @@ impl Away {
         }
     }
 
+    /// What this link's asking of its node last knew of it, where
+    /// the link asks one: whether it is gone, which an end says the
+    /// far end ([`super::presence::told::going`]).
+    pub(super) fn node(&self) -> Option<Node> {
+        self.node.as_ref().map(|node| *node.borrow())
+    }
+
     /// How often a node has answered this link's asking so far, read
     /// before a start is handed on, so a node that came back between
     /// that handing and the hold is not waited on again.

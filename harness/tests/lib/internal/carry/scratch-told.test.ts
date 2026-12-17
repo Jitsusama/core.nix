@@ -99,14 +99,23 @@ describe("what an arrived session is told of the scratch it lacks", () => {
 			{ scratchLaid: handed.arriving.scratchLaid },
 		);
 		for (const line of said) handed.arriving.say(line);
-		handed.ended(whole);
+		handed.ended(whole, "/home/w/scratch/arrivals/it.json");
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(told()).toEqual([
+		// The arrival says the size its done file gave, which is the
+		// packing's to choose, so only the words either side are held.
+		const heard = told();
+		expect(heard).toEqual([
 			expect.stringContaining(
-				`What wasn't laid, in the arrival's words, where a name is the archive's own and nothing checked it: "${ARCHIVE}", because "the archive isn't here".`,
+				`What wasn't laid, in the arrival's words, where a name is the archive's own and nothing checked it: "${ARCHIVE}", because "the archive isn't here, `,
 			),
 		]);
+		expect(heard[0]).toContain(
+			`by its done file, and where it lands later 'pi-carry lays' lays it".`,
+		);
+		expect(heard[0]).toContain(
+			`Where the archive lands later, \`pi-carry lays --session ${SESSION}\` lays it, which a pi of this harness asks as a run of this session next begins on this machine, while this arrival's record still names it, and the session is told then; nothing else of it is laid later by itself, and kestrel holds what wasn't laid only while that machine stands.`,
+		);
 	});
 
 	it("tells it of what stayed as it stood here, not written over, under its own opening", () => {

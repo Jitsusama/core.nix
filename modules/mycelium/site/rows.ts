@@ -234,6 +234,14 @@ function aside({ kind, lead, named, rest, note }: Aside): string {
  * acts are only those this page may ask (acts.ts).
  */
 function ways(found: readonly Way[], acts: readonly Act[]): string {
+  /** What an answer's press carries of the choice it picks, which the press hands on whole. */
+  const picked = ({ picks }: Act): string =>
+    picks === undefined
+      ? ""
+      : ` title="${escaped(picks.label)}"` +
+        ` data-want="${escaped(picks.want)}" data-value="${escaped(picks.value)}"` +
+        `${picks.raised === null ? "" : ` data-raised="${picks.raised}"`}` +
+        `${picks.more ? " data-more" : ""}`;
   const links = found.map(
     (each) =>
       `<a href="${escaped(each.href)}" data-way="${each.key}">${escaped(each.words)} <kbd>${each.key}</kbd></a>`,
@@ -241,7 +249,7 @@ function ways(found: readonly Way[], acts: readonly Act[]): string {
   const presses = acts.map(
     (each) =>
       `<button type="button" data-act="${each.act}" data-for="${escaped(each.address)}"` +
-      `${each.twice ? " data-twice" : ""} data-way="${each.key}">` +
+      `${each.twice ? " data-twice" : ""}${picked(each)} data-way="${each.key}">` +
       `${escaped(each.words)} <kbd>${each.key}</kbd></button>`,
   );
   const out = links.length === 0 ? "" : `<i>open in</i> ${links.join(" ")}`;

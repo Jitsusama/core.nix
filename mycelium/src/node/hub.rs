@@ -248,11 +248,31 @@ impl Doubled {
     }
 }
 
-/// The quests among `sessions`, by id, that more than one living
-/// session works on: each is flagged, and none refused. A session lives
-/// while it runs, busy or idle, and its presence doesn't say it parked.
+/// A living session that works on a quest, as [`doubles`] reads it:
+/// all it reads of one, so whoever keeps what it answered knows what
+/// that was made of. A session lives while it runs, busy or idle, and
+/// its presence doesn't say it parked ([`crate::state::lives`]).
+#[derive(Debug, Clone, Copy)]
+pub struct Working<'a> {
+    /// The quest it works on, by id.
+    pub quest: &'a str,
+    /// The machine it runs on.
+    pub machine: &'a str,
+    /// Its id.
+    pub id: &'a str,
+    /// Its address.
+    pub address: &'a str,
+    /// Whether the node's own book started it.
+    pub booked: bool,
+    /// Whether it is a holder, as [`holds`] reads.
+    pub holds: bool,
+}
+
+/// The quests among `working`, the living sessions that work on one,
+/// by id, that more than one of them works on: each is flagged, and
+/// none refused.
 /// One id is one session wherever it runs, so the two places of a carry
-/// make no double. Its holder is one `booked` says the node's own book
+/// make no double. Its holder is one the node's own book
 /// started, since a quest is a presence's own word and any session may
 /// say another's (a security read of 10 December 2026); then one that
 /// declares a subject, as [`holds`] reads, else any; of several, the
@@ -261,18 +281,10 @@ impl Doubled {
 /// hears no room beside it says fewer doubles than home, and two nodes
 /// may name different holders.
 #[must_use]
-pub fn doubles<'a>(
-    sessions: impl IntoIterator<Item = &'a Session>,
-    booked: impl Fn(&Session) -> bool,
-) -> HashMap<String, Doubled> {
-    let mut living: HashMap<&str, Vec<&Session>> = HashMap::new();
-    for session in sessions
-        .into_iter()
-        .filter(|session| crate::state::lives(session))
-    {
-        if let Some(quest) = session.quest.as_deref() {
-            living.entry(quest).or_default().push(session);
-        }
+pub fn doubles<'a>(working: impl IntoIterator<Item = Working<'a>>) -> HashMap<String, Doubled> {
+    let mut living: HashMap<&str, Vec<Working<'a>>> = HashMap::new();
+    for session in working {
+        living.entry(session.quest).or_default().push(session);
     }
     living
         .into_iter()
@@ -280,13 +292,13 @@ pub fn doubles<'a>(
         .filter_map(|(quest, sessions)| {
             let holder = sessions
                 .iter()
-                .min_by_key(|one| (!booked(one), !holds(one), &one.machine, &one.id))?;
-            let mut ids: Vec<String> = sessions.iter().map(|session| session.id.clone()).collect();
+                .min_by_key(|one| (!one.booked, !one.holds, one.machine, one.id))?;
+            let mut ids: Vec<String> = sessions.iter().map(|one| one.id.to_owned()).collect();
             ids.sort();
             let doubled = Doubled {
                 ids,
-                holder: holder.id.clone(),
-                holder_address: holder.address.clone(),
+                holder: holder.id.to_owned(),
+                holder_address: holder.address.to_owned(),
             };
             Some((quest.to_owned(), doubled))
         })

@@ -45,6 +45,17 @@ helpers:
   its leases go, until the program its hold wakes takes it over or
   the hold ends; the node marks which it kept beside the hold, and
   one started after it takes the presence up by that mark alone.
+- `last_word.rs`: the last word of a session that ends for good.
+  The machine that made a worker machine lists the session last by
+  the presence that says its end, over a link's two ends, where it
+  listed it by what it asked before that. On the worker machine an
+  end written stands a minute past the node's hold of its session,
+  from the hang-up or from the look that wrote it, and then goes;
+  it holds no name against the next session of its address, is
+  taken over by its own session presenting again, and stands so
+  where its connection went on as another session. A hang-up that
+  says no end, and the end of a session that left for a carry, go
+  as they close.
 - `node_before.rs`: a session the node before this one left in a
   hold that still runs a program, whether that node saw its close
   or ended with it connected. The node that starts counts it from
@@ -61,6 +72,12 @@ helpers:
   45 s and said to stand still; one that works, itself or by what
   it started, is judged once it has stood still 30 s, and at
   three minutes whatever it uses, said as still working.
+- `parked_weigh.rs`: what hangs on a session so judged where the
+  sessions it started or leads are parked. Each whose hypha stands
+  open weighs as a living one does, by the index of hyphae's word
+  over its last presence's, and is told nothing; a judgement they
+  alone raise is said in the log; and the weight goes once nothing
+  hangs on the session, with nothing put back after.
 - `left_unsaid.rs`: what the telling of a session nothing said again
   said untruly or to the session itself: the reason the log gives
   where a session this node can not read is told to nobody, and a
@@ -92,9 +109,11 @@ helpers:
 - `read_once.rs`: which sessions are parked here is read once a
   change: the kinds built after a judgement share one reading, and a
   marker's move has it made again and wakes the sessions' watches.
-  A judgement that finds the holds as they were listed leaves the
-  parks as read; one after a park's holder ended, or over a hold
-  that says no count of its joins, has them read again.
+  A judgement that finds the holds as they were listed and the
+  markers as they were looked at leaves the parks as read; one after
+  a park's holder ended, after a marker was laid or lifted with no
+  watch's word heard, or over a hold that says no count of its
+  joins, has them read again.
   The node's own mark of a presence it keeps, and the marks it looks
   through as it starts, have it made again too, and nothing is kept
   where no folder is watched or one can't be.

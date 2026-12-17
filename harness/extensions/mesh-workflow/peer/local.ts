@@ -15,6 +15,7 @@ import {
 	isParked,
 } from "../../../lib/internal/session/park.ts";
 import { bearingsIn } from "../../../lib/mesh/bearing.ts";
+import { askChemosense } from "../../../lib/mesh/chemosense.ts";
 import { cross } from "../../../lib/mesh/crossing.ts";
 import { crossAt } from "../../../lib/mesh/flow.ts";
 import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
@@ -37,7 +38,7 @@ import { asksHeldTrue } from "../tools/asks-true.ts";
 import { loggedIn } from "../tools/logged.ts";
 import { needSentOn } from "../tools/need-sent-on.ts";
 import { hasADoorToStartAt, startCellFor } from "../tools/need-start.ts";
-import { strainHearer } from "../tools/strain-need.ts";
+import { overloadPassed, strainHearer } from "../tools/strain-need.ts";
 import { type Local, registerTools } from "../tools.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
@@ -178,6 +179,14 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					asks: join(m.paths.mesh, "asks"),
 					bearings: bearingsIn(m.paths.mesh),
 					recalls: m.paths.mesh,
+					// A worker machine's node asks the machine it hangs from too.
+					chemosense: (words, most, patience) =>
+						askChemosense(
+							workerSocket(m.env) ?? nodeSocket(m.env),
+							words,
+							most,
+							patience,
+						),
 					asksRun,
 					...(m.waiting ? { waiting: m.waiting } : {}),
 				}
@@ -205,7 +214,9 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 		const at = local();
 		if (!at || stopStands()) return undefined;
 		try {
-			return await needSentOn(at, message, sentOn);
+			return await needSentOn(at, message, sentOn, Date.now(), (need, now) =>
+				overloadPassed(at, m.paths.mesh, need, now),
+			);
 		} catch {
 			// A need that could not be sent on is left to its asker, which
 			// reads the cell's word as it would have without this.

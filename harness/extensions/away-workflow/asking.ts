@@ -65,8 +65,22 @@ import type { WantParts } from "../../lib/internal/session/want-parts.ts";
 /** Markdown a model dresses a line's start in: a bullet, a number, a heading, emphasis. */
 const DRESSING = /^(?:(?:[-*+]|#{1,6}|\d+[.)])\s+)*[*_]*/;
 
-/** The mark a line opens with when its reply needs its person. */
-const NEEDS_YOU = /^needs you[*_]*:[*_]*\s*/i;
+/**
+ * The mark a line opens with when its reply needs its person, its
+ * two words apart by any space, one that never breaks included.
+ */
+const NEEDS_YOU = /^needs\s+you[*_]*:[*_]*\s*/i;
+
+/**
+ * Characters nobody sees, which change nothing a reply says: a soft
+ * hyphen, a zero-width space, a word joiner and a byte-order mark
+ * anywhere, and a zero-width joiner or non-joiner between two
+ * letters of the mark's own alphabet. Between anything else a joiner
+ * makes one picture of two, and stays. A mark with one in it listed
+ * its ask nowhere, and one in "you" hid whom a put-off waits on.
+ */
+const UNSEEN =
+	/[\u00ad\u200b\u2060\ufeff]|(?<=[a-z])(?:\u200c|\u200d)+(?=[a-z])/gi;
 
 /**
  * The label a line under the mark opens with when it says a part of
@@ -165,9 +179,24 @@ const NAMES_THE_PERSON = /(?<![a-z])you(?:rs?)?(?![a-z])/i;
  * somebody's by name is theirs to give ("the judge's approval"), and
  * "decide" and "confirm" are none, being a council's and a gate's
  * words as often as the person's.
+ *
+ * Known wrong: the words for a yes are a list, and a put-off on one
+ * it lacks is read as no ask. "A decision", "permission" and
+ * "allowed" are left off it as "decide" is: a fence allows and a
+ * step "needs no permission" far more often than the person is
+ * asked for either, and each would ring for nothing. The person's
+ * own name reads as the judge's does ("until Joel's approval"),
+ * since nothing here knows it from a reviewer's. Each fails quiet:
+ * it lists no new ask, and takes back none that stands.
+ *
+ * Known wrong the other way: a yes named after the word is read as
+ * the person's ("the OK from the gate", "approval from the
+ * council"), lists an ask and rings for nothing. Such a row is told
+ * by its line, which opens "nothing" or "none" and holds the word
+ * with "from", "by" or "of" and somebody who is not "you" after it.
  */
 const WANTS_A_YES =
-	/(?<![a-z]|'s\s)(?:approv\w*|sign(?:s|ed)?[- ]off|go[- ]ahead|authori[sz]\w*|a yes|please)(?![a-z])/i;
+	/(?<![a-z]|'s\s)(?:approv\w*|sign(?:s|ed)?[- ]off|go[- ]ahead|green[- ]?li(?:ght\w*|t)|authori[sz]\w*|a yes|(?:an|the) ok(?:ay)?|please)(?![a-z])/i;
 
 /**
  * What makes a put-off or a spaced reason an ask after all: it goes
@@ -194,9 +223,14 @@ const HEADING = /^(?:#{1,6}\s|\*\*[^*]+\*\*$|__[^_]+__$)/;
 /** How many of a reply's last paragraphs its mark is looked for in. */
 const MARKED_WITHIN = 2;
 
+/** A reply as it is read: without the characters nobody sees. */
+function seen(text: string): string {
+	return text.replace(UNSEEN, "");
+}
+
 /** A reply's paragraphs as their lines, its fenced code set aside. */
 function paragraphs(text: string): string[][] {
-	return text
+	return seen(text)
 		.replace(FENCED, "")
 		.split(/\n\s*\n/)
 		.map((block) =>
@@ -320,7 +354,7 @@ function asksAllTheSame(reason: string): boolean {
  * a quoted one, which is somebody else's.
  */
 export function needsNothing(text: string): boolean {
-	const bare = undressed(lastLineOf(text));
+	const bare = undressed(lastLineOf(seen(text)));
 	if (!NEEDS_YOU.test(bare)) return false;
 	return flatNothing(undressed(bare.replace(NEEDS_YOU, "")));
 }

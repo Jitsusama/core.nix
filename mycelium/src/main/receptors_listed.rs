@@ -1,9 +1,9 @@
 //! What is asked of the receptors, by the words after `receptors`, and
-//! the list of them. `mycelium receptors` alone was a usage error, the
-//! group having only what a receptor itself runs, though a person
-//! types it to read how each receptor stands, as `mycelium cells`
-//! alone lists the cells. So the group alone lists them, and
-//! `mycelium receptors list` is the same said in full. Into a pipe it
+//! the list of them. The group held only what a receptor itself runs,
+//! though a person types it to read how each receptor stands. So
+//! `mycelium receptors list` lists them, and the group typed alone
+//! prints its help, which names that leaf, as every group does
+//! (`helped.rs`). Into a pipe the list
 //! is the rows `mycelium cells` draws under its «receptors» heading,
 //! and with `-o json` the lines `mycelium cells -o json` prints for
 //! them, each byte for byte, so a program that read them there reads
@@ -23,15 +23,11 @@ use super::{Output, ReceptorFound, ReceptorSaid, ReceptorWants};
 /// What is said where no receptor says how it stands.
 const NONE: &str = "no receptor says how it stands here";
 
-/// What is asked of the receptors, by the words after `receptors`: the
-/// list of them where nothing follows.
+/// What is asked of the receptors, by the words after `receptors`.
 #[derive(clap::Args)]
-#[command(args_conflicts_with_subcommands = true)]
 pub(super) struct ReceptorsAsked {
     #[command(subcommand)]
-    pub(super) act: Option<ReceptorAct>,
-    #[command(flatten)]
-    pub(super) output: Output,
+    pub(super) act: ReceptorAct,
 }
 
 /// What a receptor does, and the list of them.
@@ -39,9 +35,8 @@ pub(super) struct ReceptorsAsked {
 pub(super) enum ReceptorAct {
     /// Lists each receptor and how it stands.
     ///
-    /// As `mycelium receptors` alone does: the rows `mycelium cells`
-    /// draws under its receptors, and with `-o json` the lines it
-    /// prints for them.
+    /// The rows `mycelium cells` draws under its receptors, and with
+    /// `-o json` the lines it prints for them.
     #[command(after_help = "Example:\n  mycelium receptors list")]
     List {
         #[command(flatten)]

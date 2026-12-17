@@ -38,7 +38,8 @@ export interface HandedTree {
 	 * Where its origin is, which the other machine clones or fetches. Read
 	 * whatever it says; arrival refuses only this tree where it begins
 	 * with a dash, or a part of its branch or a need's does, as
-	 * {@link flagIn} tells it, so git is never given one.
+	 * {@link flagIn} tells it, so git is never given one, or where
+	 * it names a program for git to start ({@link helperIn}).
 	 */
 	readonly origin: string;
 	/** The branch it was on. */
@@ -284,7 +285,8 @@ function isHandover(value: unknown): value is Handover {
 	);
 }
 
-function isHandedTree(value: unknown): value is HandedTree {
+/** Whether `value` holds up as one tree of a done file: each name in the shape it may have, climbing nowhere. */
+export function isHandedTree(value: unknown): value is HandedTree {
 	if (typeof value !== "object" || value === null) return false;
 	const tree = value as Record<string, unknown>;
 	return (
@@ -355,4 +357,54 @@ export function flagIn(tree: HandedTree): string | undefined {
 	if (flagLike(tree.branch)) return tree.branch;
 	return tree.needs.find((need) => need.on !== undefined && flagLike(need.on))
 		?.on;
+}
+
+/** The schemes git reaches itself, or by a program of its own that runs nothing an address names. */
+const GITS_OWN = new Set([
+	"file",
+	"ftp",
+	"ftps",
+	"git",
+	"git+ssh",
+	"http",
+	"https",
+	"ssh",
+	"ssh+git",
+]);
+
+/** Why a tree whose origin names a program stays where it is, as a carry says it before it leaves. */
+export const HELPER_ORIGIN =
+	"Its origin names a program for git to start, which no machine takes from a done file, so it isn't carried: point its origin at an address git reaches itself first.";
+
+/** The longest name of a program an origin gives that is said on. */
+const HELPER_SAID = 40;
+
+/**
+ * The program `tree`'s origin would have git start, by the name
+ * the origin gives it, or none. Git hands an origin written
+ * `<name>::<address>` to a program named `git-remote-<name>`, a
+ * digit taken as a name's first character too, and the one named
+ * `ext` runs its address as a command; an origin written
+ * `<name>://` with a scheme git doesn't reach itself goes to the
+ * program of that name the same way. Git refuses `ext` unless the
+ * person's settings allow it, and tells it by its letters as
+ * written, where a Mac's disk finds the same program by `EXT`; so
+ * no name is weighed here and every origin so written is told. An
+ * origin is a stranger's word where its checkout was packed inside
+ * a session's fence (start-fenced.ts), and where a done file was
+ * written by anything but a carry. Its cost: a tree whose origin is
+ * reached through such a program, as a Mercurial bridge, is not
+ * carried, and is refused where it would leave, so its work is
+ * never found stranded where it arrives.
+ *
+ * Not held: an origin names what the arriving machine clones as the
+ * person, with the person's credentials, and nothing here weighs
+ * whether its session could reach that repository itself.
+ */
+export function helperIn(tree: Pick<HandedTree, "origin">): string | undefined {
+	const named = /^([A-Za-z0-9][A-Za-z0-9+.-]*):(:|\/\/)/.exec(tree.origin);
+	if (named?.[1] === undefined) return undefined;
+	const name = named[1];
+	if (named[2] === "//" && GITS_OWN.has(name.toLowerCase())) return undefined;
+	return name.slice(0, HELPER_SAID);
 }

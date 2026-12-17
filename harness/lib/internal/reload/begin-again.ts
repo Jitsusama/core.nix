@@ -285,6 +285,32 @@ export function owedAsksIn(
 		);
 }
 
+/**
+ * When a process of `branch` left to begin again for an ask, at or
+ * after `since`, oldest first, in milliseconds: what a count of such
+ * leaves in a while is made of. A quit that didn't hold is among them,
+ * since it cost the session the same checks and its asker the same
+ * word.
+ */
+export function leftSince(branch: readonly unknown[], since: number): number[] {
+	const left: number[] = [];
+	for (const entry of branch) {
+		if (
+			!isRecord(entry) ||
+			entry.type !== "custom" ||
+			entry.customType !== BEGIN_AGAIN_ENTRY ||
+			!isRecord(entry.data) ||
+			entry.data.is !== "leaving" ||
+			typeof entry.data.when !== "string"
+		) {
+			continue;
+		}
+		const when = Date.parse(entry.data.when);
+		if (!Number.isNaN(when) && when >= since) left.push(when);
+	}
+	return left.sort((a, b) => a - b);
+}
+
 /** A time as an answer says it: to the second, in UTC. */
 function clock(at: string): string {
 	const read = Date.parse(at);

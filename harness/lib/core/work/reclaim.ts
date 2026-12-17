@@ -31,7 +31,7 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { displayPath } from "../../ui/path.ts";
 import { type Exec, run } from "../exec/index.ts";
-import { detachedAt, onlyDeleted } from "./history.ts";
+import { detachedAt, onlyDeleted, quietGit } from "./history.ts";
 import { dropMergedBranch } from "./merged-branch.ts";
 import { KEPT_MAIN_CHECKOUT, type Reclaimable } from "./tidy.ts";
 
@@ -86,8 +86,7 @@ async function onlyDeletedStill(
 	tree: Reclaimable,
 ): Promise<boolean> {
 	if (tree.deletedAt === undefined || tree.branch !== undefined) return false;
-	const git = (...args: string[]) =>
-		exec("git", ["-C", tree.path, "--no-optional-locks", ...args]);
+	const git = quietGit(exec, tree.path);
 	const own = await git("rev-parse", "--absolute-git-dir");
 	if (
 		own.code !== 0 ||

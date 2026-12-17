@@ -28,7 +28,11 @@ onLinux {
   # the letters beside it and the puppy's round with the mail, as
   # tests/margin-cat-letters.qml holds them, and how it follows the cat
   # with them, as tests/margin-cat-rounds.qml holds it, and runs after it
-  # in sight, as tests/margin-cat-follows.qml holds it, in Qt's own engine.
+  # in sight, as tests/margin-cat-follows.qml holds it, and leaps after it
+  # where its way climbs, as tests/margin-cat-leaps.qml holds it, and
+  # comes in behind it on its next workspace, as tests/margin-cat-comes.qml
+  # holds it, and is alive at rest, as tests/margin-cat-rests.qml holds
+  # it, in Qt's own engine.
   the-margin-cat-sits-above-its-column =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -38,10 +42,13 @@ onLinux {
           ./MarginCat.js
           ./MarginCatCarried.js
           ./MarginCatChases.js
+          ./MarginCatComes.js
           ./MarginCatFalls.js
           ./MarginCatFloats.js
           ./MarginCatFollows.js
           ./MarginCatGames.js
+          ./MarginCatHops.js
+          ./MarginCatLeaps.js
           ./MarginCatLedges.js
           ./MarginCatLetters.js
           ./MarginCatMail.js
@@ -49,6 +56,7 @@ onLinux {
           ./MarginCatPlays.js
           ./MarginCatPosed.js
           ./MarginCatPosts.js
+          ./MarginCatRests.js
           ./MarginCatPuppy.js
           ./MarginCatRounds.js
           ./MarginCatRoutes.js
@@ -57,6 +65,7 @@ onLinux {
           ./MarginCatStacked.js
           ./MarginCatTiles.js
           ./MarginCatTrots.js
+          ./MarginCatWaits.js
           ./MarginCatWays.js
           ./MarginCatYarn.js
           ./tests/Cases.js
@@ -64,14 +73,17 @@ onLinux {
           ./tests/Seated.js
           ./tests/margin-cat.qml
           ./tests/margin-cat-chases.qml
+          ./tests/margin-cat-comes.qml
           ./tests/margin-cat-floats.qml
           ./tests/margin-cat-follows.qml
           ./tests/margin-cat-games.qml
           ./tests/margin-cat-journeys.qml
+          ./tests/margin-cat-leaps.qml
           ./tests/margin-cat-letters.qml
           ./tests/margin-cat-one-screen.qml
           ./tests/margin-cat-pets.qml
           ./tests/margin-cat-puppy.qml
+          ./tests/margin-cat-rests.qml
           ./tests/margin-cat-rides.qml
           ./tests/margin-cat-rounds.qml
           ./tests/margin-cat-scenes.qml

@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 mod named;
+mod person;
 mod roles;
 
 /// Where the harness keeps the mesh and its parked sessions.
@@ -87,6 +88,15 @@ pub struct Presence {
     /// pid and boot are that machine's, so only its state says it's there.
     #[serde(default)]
     pub machine: Option<String>,
+    /// Whether a person wrote in its log, where it says so with a bool;
+    /// whatever else stands there is read as none (see
+    /// `Presence::driven`), and never as a presence that can't be read.
+    #[serde(default)]
+    pub driven: serde_json::Value,
+    /// When its person last wrote in it, read the same way (see
+    /// `Presence::spoke`).
+    #[serde(default)]
+    pub spoken_at: serde_json::Value,
 }
 
 /// When `strip`, a presence's, last named what its session waits on, in
@@ -1326,6 +1336,8 @@ mod tests {
             wanting: serde_json::Value::Null,
             strip: serde_json::Value::Null,
             machine: None,
+            driven: serde_json::Value::Null,
+            spoken_at: serde_json::Value::Null,
         };
         assert!(alive(Some(&parked), |_| false));
         let gone = Presence {

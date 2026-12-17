@@ -21,7 +21,7 @@
 
 import { homedir } from "node:os";
 import { stepsOf } from "../shell/steps.ts";
-import { kindOf, type Where } from "./queue.ts";
+import { kindOf, type Told, type Where } from "./queue.ts";
 import {
 	MOST_SHELLS_DEEP,
 	pastShellBodies,
@@ -63,11 +63,8 @@ interface At {
  * the queue would read it. A flag that keeps a run here
  * ({@link HERE_ONLY}) anywhere in it makes it none.
  */
-export function runsVmHere(
-	command: string,
-	timedProjects: readonly string[],
-): boolean {
-	return runsVm(command, command, { home: homedir(), timedProjects });
+export function runsVmHere(command: string, told: Told): boolean {
+	return runsVm(command, command, { ...told, home: homedir() });
 }
 
 /**
@@ -98,14 +95,14 @@ function runsVm(text: string, read: string, where: Where): boolean {
 export function vmStepsHere(
 	command: string,
 	cwd: string,
-	timedProjects: readonly string[],
+	told: Told,
 	home = homedir(),
 ): VmStep[] | undefined {
 	return vmStepsWithin(withoutComments(command), {
 		folder: cwd,
 		moves: [],
 		depth: 0,
-		where: { home, timedProjects },
+		where: { ...told, home },
 	});
 }
 

@@ -18,25 +18,23 @@ import {
 	type TreeAsks,
 	type UncountedBroker,
 } from "./asks.ts";
+import type { BeingCut, TreeStanding } from "./being-cut.ts";
+import { asAnswered, cutAfresh, releaseCut, WHOLE } from "./cut-afresh.ts";
 import {
-	endTwinsRemoval,
 	GOING_WAIT_MS,
 	type GoingMark,
+	type GoingWait,
 	waitWhileGoing,
 } from "./going.ts";
+import { heldByOthers } from "./holders.ts";
 import { TreeGoing, TreeHalfGone, type TreeMemory } from "./memory.ts";
 import { chooseTreeProvider, type TreeProviderInfo } from "./provider.ts";
 import { StuckAside } from "./stranded.ts";
-import {
-	satisfies,
-	type TreeIdentity,
-	type TreeRequest,
-	treeIdentity,
-} from "./tree.ts";
+import { satisfies, type TreeIdentity, type TreeRequest } from "./tree.ts";
 import type { TreeEndedOptions } from "./tree-ended.ts";
 
 /** A tree the broker is holding on somebody's behalf. */
-export interface HeldTree {
+export interface HeldTree extends BeingCut {
 	/** What this tree is, which is what makes it reusable. */
 	identity: TreeIdentity;
 	/** Absolute path to the working directory. */
@@ -59,8 +57,8 @@ export interface HeldTree {
 	 * Optional because a record written before this existed has none,
 	 * and because a machine that will not report a start time gives
 	 * half an identity, which is worse than none: a pid alone reads as
-	 * whoever holds that number next. Absent means "nobody can say",
-	 * which every reader here treats as still held.
+	 * whoever holds that number next. Absent means "nobody can say": no
+	 * rule reads it as ended, and the idle rules judge it by its use.
 	 */
 	owners?: Owner[];
 	/**
@@ -114,7 +112,7 @@ export interface TreeCallOptions {
 }
 
 /** Something that can cut a tree and take it back. */
-export interface TreeProvider extends TreeProviderInfo {
+export interface TreeProvider extends TreeProviderInfo, TreeStanding {
 	/**
 	 * Cut a tree for this request. The broker has already decided that
 	 * no held tree answers it, so a provider does not need to dedupe.
@@ -506,7 +504,7 @@ export function createTreeBroker(
 			// by a sweep that put it back is found again below.
 			let again = askedAgain(request);
 			const waitMs = deps.goingWaitMs ?? GOING_WAIT_MS;
-			const wait = { until: Date.now() + waitMs, ms: waitMs };
+			const wait: GoingWait = { until: Date.now() + waitMs, ms: waitMs };
 			let reusable: HeldTree | undefined;
 			// The tree last waited for while a sweep removed it, cut afresh
 			// below when its record went meanwhile.
@@ -541,10 +539,7 @@ export function createTreeBroker(
 				if (!found.identity.shareable && !ours) {
 					const others = await memory.otherHolders(found.path);
 					if (others.length > 0) {
-						const pids = others.map((owner) => `pid ${owner.pid}`).join(", ");
-						throw new Error(
-							`${found.path} is the worktree for this branch, and another running session (${pids}) is working in it. A worktree is one session's at a time, so name a different branch for this work.`,
-						);
+						throw new Error(heldByOthers(found.path, others));
 					}
 				}
 				// Taking a tree is holding it, however it was obtained. A
@@ -623,10 +618,8 @@ export function createTreeBroker(
 				// hands back the checkout inside it, and a record from before
 				// kept every later status, record and release running git in
 				// the container, where it is not a repository (2026-10-26).
-				const taken =
-					answer !== undefined && answer.path !== found.path
-						? { ...found, path: answer.path }
-						: found;
+				// A tree a killed cut left is whole once its provider answers.
+				const taken = asAnswered(found, answer);
 				// Held locally as well, since our own list is what makes this
 				// session's answer true whatever the record on disk says.
 				const mine = trees.findIndex((tree) => tree.path === found.path);
@@ -634,7 +627,9 @@ export function createTreeBroker(
 				else if (!trees.some((tree) => tree.path === taken.path)) {
 					trees.push(taken);
 				}
-				if (taken !== found) await memory?.rememberHeldByUs(taken);
+				if (taken !== found) {
+					await memory?.rememberHeldByUs(taken, undefined, WHOLE);
+				}
 				// A sweep may have taken the tree before the hold above was
 				// written, since it judges under the record's lock and only
 				// then did we date our ask. That holds for a tree this session
@@ -671,46 +666,9 @@ export function createTreeBroker(
 				);
 			}
 
-			for (;;) {
-				const { path } = await choice.provider.ensure(request, options);
-				// One handed back where a tree is held under another key stood.
-				const stood = everything().some((tree) => tree.path === path);
-				const held: HeldTree = {
-					identity: treeIdentity(request),
-					path,
-					providerId: choice.provider.id,
-				};
-				trees.push(held);
-				// Awaited, though it costs a `ps` on the way out of every cut.
-				// Left running in the background it is a write that may not
-				// have happened when the caller gets the tree, and a one-shot
-				// session can be gone by then: the record exists precisely so
-				// the next session finds the tree, so losing the race loses
-				// the tree, which is the fault this whole module was written
-				// for. A few milliseconds against cutting a worktree is not a
-				// cost worth that.
-				try {
-					await memory?.rememberHeldByUs(held);
-					count.answered(held.path, !stood);
-					return held;
-				} catch (error) {
-					if (
-						memory === undefined ||
-						!(error instanceof TreeGoing || error instanceof TreeHalfGone)
-					) {
-						throw error;
-					}
-					// The provider handed back a path a twin record under another
-					// key names, as World files one tree under two, and a sweep
-					// marked that twin: the tree isn't this session's while it is
-					// removed, so it leaves the list, and the removal is waited
-					// out or finished as the loop above does for a record of its
-					// own, before the tree is cut afresh.
-					const at = trees.indexOf(held);
-					if (at >= 0) trees.splice(at, 1);
-					await endTwinsRemoval(memory, roster(), held, error, wait, options);
-				}
-			}
+			// Written down before it is cut, and made whole after (cut-afresh.ts).
+			const by = { memory, roster, trees, count, everything, wait };
+			return await cutAfresh(choice.provider, request, options, by);
 		},
 
 		async release(held, options) {
@@ -731,7 +689,7 @@ export function createTreeBroker(
 				};
 			}
 
-			return await giveBack(held, () => owner.release(held, options));
+			return await giveBack(held, () => releaseCut(owner, held, options));
 		},
 
 		setAside: (held, move) => moveAside(held, move),

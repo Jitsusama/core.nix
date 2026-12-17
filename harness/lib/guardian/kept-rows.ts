@@ -28,7 +28,7 @@
  * written by a pi and by no command a session ran.
  */
 
-import { readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { sweepUnwritten } from "../internal/files/swept-daily.ts";
 import { stateDir } from "../internal/paths.ts";
@@ -191,6 +191,59 @@ export function takeKeptRows(
 		dir,
 	);
 	writeKeptRows(from, [], dir);
+}
+
+/** The sessions that keep a file of rows in `dir`, by the ids their files are named for. */
+function sessionsKept(dir: string): string[] {
+	try {
+		return readdirSync(dir)
+			.filter((name) => name.endsWith(".json"))
+			.map((name) => name.slice(0, -".json".length));
+	} catch {
+		// No session kept a row on this machine.
+		return [];
+	}
+}
+
+/**
+ * Take the rows of the acts `keys` name out of every session's file,
+ * as what did such an act by another road than its session does:
+ * the act is done, so no start of a session that held a row for it
+ * raises one over it. It is for acts whose sessions have ended: a
+ * session that runs holds its rows in its process and writes its
+ * file anew from what it holds. A file its session wrote between
+ * the reading and the writing here is left as that session wrote it.
+ */
+export function dropKeptRowsOf(
+	keys: readonly string[],
+	dir = keptRowsDir(),
+): void {
+	for (const session of sessionsKept(dir)) {
+		const rows = readKeptRows(session, dir);
+		const stand = rows.filter(({ key }) => !keys.includes(key));
+		if (stand.length === rows.length) continue;
+		const now = JSON.stringify(readKeptRows(session, dir));
+		if (now === JSON.stringify(rows)) writeKeptRows(session, stand, dir);
+	}
+}
+
+/**
+ * How the row of the act `key` is kept by the sessions of this
+ * machine, past the end of the one that held it: `left` where a
+ * file says the person left it undone on its row, `stands` where one
+ * holds it unanswered, and nothing where none holds it.
+ */
+export function keptRowOf(
+	key: string,
+	dir = keptRowsDir(),
+): "left" | "stands" | undefined {
+	let stands = false;
+	for (const session of sessionsKept(dir)) {
+		const row = readKeptRows(session, dir).find((one) => one.key === key);
+		if (row?.left === true) return "left";
+		stands ||= row !== undefined;
+	}
+	return stands ? "stands" : undefined;
 }
 
 /**

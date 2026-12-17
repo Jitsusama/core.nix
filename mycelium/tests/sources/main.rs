@@ -12,9 +12,12 @@ use std::path::{Path, PathBuf};
 
 mod ats;
 mod calls;
+mod ended;
 mod heard;
 mod holds;
+mod leaves;
 mod links;
+mod modes;
 mod old;
 mod opens;
 mod reads;
@@ -44,6 +47,33 @@ fn walk(folder: &Path, left: &[&str], found: &mut Vec<PathBuf>) {
             found.push(path);
         }
     }
+}
+
+/// The kinds of frame a link carries, in the order its code lists
+/// them: each name at the first depth of `pub enum Frame`.
+fn frame_kinds() -> Vec<String> {
+    let link = std::fs::read_to_string(src().join("link/frames/kinds.rs")).expect("the link");
+    let from = link
+        .find("\npub enum Frame {\n")
+        .expect("the link's frames");
+    let kinds: Vec<String> = link[from..]
+        .lines()
+        .skip(2)
+        .take_while(|line| *line != "}")
+        .filter(|line| line.starts_with("    ") && !line.starts_with("     "))
+        .map(str::trim)
+        .filter(|line| line.starts_with(char::is_uppercase))
+        .map(|line| line.split(['(', ' ', ',', '{']).next().unwrap_or_default())
+        .map(str::to_owned)
+        .collect();
+    assert!(
+        kinds.len() > 30
+            && ["Hello", "Carries"]
+                .iter()
+                .all(|kind| kinds.iter().any(|read| read == kind)),
+        "the link's kinds are read: {kinds:?}"
+    );
+    kinds
 }
 
 /// `text`, a source, as far as its tests, which begin at a line `mod
@@ -155,8 +185,9 @@ fn names(code: &str, name: &str) -> bool {
 
 /// `text`, a source, but for each tests module at its own level,
 /// whatever its visibility: from the line that opens it to the first
-/// line after that closes at the margin. Unlike [`before_its_tests`]
-/// it reads the code after a file's tests too.
+/// line after that closes at the margin, no string being open there.
+/// Unlike [`before_its_tests`] it reads the code after a file's tests
+/// too.
 fn outside_its_tests(text: &str) -> String {
     let opens = |line: &str| {
         line.strip_suffix("mod tests {").is_some_and(|before| {
@@ -164,10 +195,12 @@ fn outside_its_tests(text: &str) -> String {
         })
     };
     let mut within = false;
+    let mut open = Open::Code;
     let mut kept = Vec::new();
     for line in text.lines() {
         if within {
-            within = line != "}";
+            within = line != "}" || open != Open::Code;
+            open = open.after(line);
         } else if opens(line) {
             within = true;
         } else {
@@ -175,6 +208,71 @@ fn outside_its_tests(text: &str) -> String {
         }
     }
     kept.join("\n")
+}
+
+/// What a line of a source leaves open at its end: nothing, a string,
+/// or a raw string closed by a quote and that many `#`s. A character
+/// and a lifetime open nothing, nor does a comment after `//`; one
+/// between `/*` and `*/` is read as code, as [`uncommented`] reads it.
+#[derive(Clone, Copy, PartialEq)]
+enum Open {
+    Code,
+    Text,
+    Raw(usize),
+}
+
+impl Open {
+    /// What is open after `line`, read from what this leaves open.
+    fn after(self, line: &str) -> Self {
+        let bytes = line.as_bytes();
+        let mut open = self;
+        let mut at = 0;
+        while at < bytes.len() {
+            (open, at) = open.step(bytes, at);
+        }
+        open
+    }
+
+    /// What is open after the byte at `at`, and where to read next.
+    fn step(self, bytes: &[u8], at: usize) -> (Self, usize) {
+        let named = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_';
+        match (self, bytes[at]) {
+            (Open::Text, b'\\') => (Open::Text, at + 2),
+            (Open::Text, b'"') => (Open::Code, at + 1),
+            (Open::Raw(hashes), b'"') => {
+                let closes = bytes[at + 1..].iter().take_while(|b| **b == b'#').count();
+                if closes >= hashes {
+                    (Open::Code, at + 1 + hashes)
+                } else {
+                    (self, at + 1)
+                }
+            }
+            (Open::Code, b'/') if bytes.get(at + 1) == Some(&b'/') => (Open::Code, bytes.len()),
+            (Open::Code, b'"') => (Open::Text, at + 1),
+            (Open::Code, b'\'') => match (bytes.get(at + 1), bytes.get(at + 2)) {
+                (Some(b'\\'), _) => {
+                    let escaped = bytes.get(at + 3..).unwrap_or_default();
+                    let closes = escaped.iter().position(|b| *b == b'\'');
+                    (Open::Code, closes.map_or(bytes.len(), |to| at + 4 + to))
+                }
+                (Some(_), Some(b'\'')) => (Open::Code, at + 3),
+                _ => (Open::Code, at + 1),
+            },
+            (Open::Code, byte) if named(byte) => {
+                let word = bytes[at..].iter().take_while(|b| named(**b)).count();
+                let after = at + word;
+                let hashes = bytes[after..].iter().take_while(|b| **b == b'#').count();
+                let raw = matches!(&bytes[at..after], b"r" | b"br")
+                    && bytes.get(after + hashes) == Some(&b'"');
+                if raw {
+                    (Open::Raw(hashes), after + hashes + 1)
+                } else {
+                    (Open::Code, after)
+                }
+            }
+            _ => (self, at + 1),
+        }
+    }
 }
 
 /// The modules `text` names in a file of their own under a

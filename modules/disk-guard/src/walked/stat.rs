@@ -66,14 +66,17 @@ fn entry(name: &OsStr, said: rustix::io::Result<rustix::fs::Stat>, device: u64) 
     Some(entry)
 }
 
-/// Every entry of `folder`.
-pub(super) fn list(folder: &Folder) -> io::Result<Vec<Entry>> {
+/// Every entry of `folder`, where it holds no more than `room`.
+pub(super) fn list(folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
     let mut entries = Vec::new();
     for listed in rustix::fs::Dir::read_from(&folder.fd)? {
         let listed = listed?;
         let name = listed.file_name();
         if matches!(name.to_bytes(), b"." | b"..") {
             continue;
+        }
+        if entries.len() >= room {
+            return Err(super::wide(room));
         }
         let said = rustix::fs::statat(&folder.fd, name, AtFlags::SYMLINK_NOFOLLOW);
         entries.extend(entry(

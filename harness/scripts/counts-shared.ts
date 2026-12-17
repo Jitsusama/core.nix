@@ -46,6 +46,27 @@ import { isRecord } from "../lib/internal/record.ts";
  * named here is written nowhere, whatever it holds.
  */
 const SHARED: Readonly<Record<string, readonly string[]>> = {
+	"judge-answers": [
+		// Its columns.
+		"road",
+		"answer",
+		"count",
+		// The roads a node's judge of what leaves a machine is asked on.
+		"entries",
+		"carry",
+		"typed-line",
+		"run",
+		// Lines of the day's file that say no road and answer listed.
+		"unread",
+		// What the judge answered.
+		"may-leave",
+		"persons-word",
+		"no-quest",
+		"no-store",
+		"not-shown",
+		"kept-home",
+		"another-realm",
+	],
 	"runs-by-pair": [
 		// Its columns.
 		"kind",

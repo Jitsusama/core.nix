@@ -293,8 +293,23 @@ function killedIn(branch: readonly unknown[]): CutOff | undefined {
 	return undefined;
 }
 
-/** What the restored session is told, its time said by `time`. */
-export function resumeText(cut: CutOff, time: (at: number) => string): string {
+/**
+ * What the restored session is told, its time said by `time`. Where
+ * its node regrew it, `nodesWord` is what the node says of that, and
+ * goes first: what went with the old hold is read before «rerun»
+ * (nodes-word.ts).
+ */
+export function resumeText(
+	cut: CutOff,
+	time: (at: number) => string,
+	nodesWord?: string,
+): string {
+	const own = ownResumeText(cut, time);
+	return nodesWord === undefined ? own : `${nodesWord}\n\n${own}`;
+}
+
+/** What this extension says of the cut-off itself. */
+function ownResumeText(cut: CutOff, time: (at: number) => string): string {
 	const when = endedWhen(cut, time);
 	const what = cut.runCarried
 		? `${when}. Its host carried on the run it had under way, but nothing has taken up its background work.`
