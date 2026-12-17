@@ -20,6 +20,10 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	type GuardReport,
+	setGuardReportSink,
+} from "../../../../lib/guardian/report.ts";
 import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
 import { GONE, UNVOUCHED } from "../../../../lib/internal/session/took.ts";
 import {
@@ -127,6 +131,21 @@ describe("a guard's gate on pi's screen, left unanswered", () => {
 		expect(await answer).toEqual({ type: "action", key: "__enter__" });
 		expect(panel.verdict()).toBe("Picked, from outside this window");
 		expect(heard.at(-1)?.said, "its row is lowered").toBeNull();
+	});
+
+	it("writes its one entry saying it was approved from their list", async () => {
+		const entries: GuardReport[] = [];
+		setGuardReportSink((report) => entries.push(report));
+		const gated = { gate: "writes", kind: "tool", name: "send_message" };
+		const answer = asked(gate({ gated }));
+
+		answerStanding(heard, { value: "approve" });
+		await answer;
+		setGuardReportSink(undefined);
+
+		expect(entries).toMatchObject([
+			{ guard: "writes", kind: "approved", answered: { road: "list" } },
+		]);
 	});
 
 	it("takes one of its own actions picked there as that action's key", async () => {
