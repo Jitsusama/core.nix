@@ -2396,7 +2396,13 @@ that carries the rest shares from places of its own. Every carry a
 node makes is judged so, on its own socket and its worker socket
 alike: an orchestrator's order, a program's ask of a made machine's
 session and the node's own look to ease its machine, as well as a
-session's own.
+session's own. A carry the person types is none the node makes:
+the command's own steps make it, and the node only tells its
+session. The command asks whether the quest's record waits and
+never whether the quest has a folder on that machine. So the node
+asks both, of the quest the carry's line is kept in, once it is
+asked to tell the session and before the carry is judged to leave
+or anything is kept, and refuses in the same words.
 So does a node whose person stopped agents' starts, of a session
 that asks as an agent, a made machine's session among them, while that
 stop stands or whether it stands can't be told: the stop would refuse
