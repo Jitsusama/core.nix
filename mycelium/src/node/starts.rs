@@ -49,7 +49,7 @@ pub(super) use lives::Stood;
 pub use lives::{Began, Ended, FirstSession, KIND, LIVE};
 pub(super) use named::found_asking;
 pub use named::{Named, Naming, Starters};
-pub use new_pi::opens_a_new_pi;
+pub use new_pi::{opens_a_new_pi, persons_pi};
 pub use told::tells_what_it_opens;
 
 #[cfg(test)]
@@ -57,11 +57,6 @@ pub(super) use lives::PAST_MOST;
 
 /// The program whose sessions a start may bring back.
 const PI: &str = "pi";
-
-/// Where a pi named by its path is the person's own: folders only the
-/// system's own build points, so no agent can put a program of its own
-/// there named `pi`. The store is not one, since anyone may build into it.
-const PIS_FOLDERS: [&str; 2] = ["/run/current-system/sw/bin/", "/etc/profiles/per-user/"];
 
 /// The word before the session pi is to bring back. Never
 /// `--session-id`, with which pi, finding no session of that id, begins
@@ -552,8 +547,8 @@ impl Kept {
 /// `-` and `_`, never first `-`, which pi would read as a flag, since a
 /// presence's id is its writer's word. Only pi itself is read, named
 /// bare, as the person's login finds it, or by a path in
-/// [`PIS_FOLDERS`], so no shell, nor a program an agent wrote and named
-/// `pi` elsewhere, hides other work behind the words; and only an ended
+/// [`new_pi::PIS_FOLDERS`], so no shell, nor a program an agent wrote and
+/// named `pi` elsewhere, hides other work behind the words; and only an ended
 /// session, so one running, or on a machine out of reach, where it may
 /// still run, is never brought back uncounted. A bare `pi` is fenced by
 /// habit alone, since the login finds it on a path an agent may write:
@@ -599,16 +594,6 @@ pub fn begins_another(session: &Session, sessions: &[Session]) -> bool {
             && other.id != session.id
             && other.id.starts_with(&session.id)
     })
-}
-
-/// Whether `program` is the person's pi: named bare, as the person's
-/// login finds it, or by a path in [`PIS_FOLDERS`].
-#[must_use]
-pub fn persons_pi(program: &str) -> bool {
-    let persons = program == PI
-        || (PIS_FOLDERS.iter().any(|folder| program.starts_with(folder))
-            && !program.contains("/../"));
-    new_pi::named_pi(program) && persons
 }
 
 /// The session `command` reopens and does nothing more: the person's pi,
@@ -1432,7 +1417,7 @@ mod tests {
 
     const NOW: i64 = 1_800_000_000_000;
 
-    /// The person's pi by a path in [`PIS_FOLDERS`].
+    /// The person's pi by a path in [`new_pi::PIS_FOLDERS`].
     const PERSONS_PI: &str = "/run/current-system/sw/bin/pi";
 
     // The login finds a bare pi on its path, and on a room the first

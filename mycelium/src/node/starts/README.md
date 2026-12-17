@@ -4,10 +4,6 @@ What `../starts.rs` keeps apart from itself, each a module of it:
 
 - `asked.rs`: a start's line as it is first written, of what its
   ask says and nothing the node judged of it.
-- `landed.rs`: who started each hold the book's lines landed as,
-  and what the newest start of each named of it, read of the lines
-  once and handed out again until a line is borrowed to be changed,
-  which the lines themselves mark.
 - `lives.rs`: the starts held past the book's bound. The newest start
   of each hold says who asked for its cell, what it is called, who may
   end it and what it sprouted from, and nothing else keeps those, so
@@ -27,8 +23,9 @@ What `../starts.rs` keeps apart from itself, each a module of it:
   a machine keeps as sprouted, and the lanes one cell sprouted from
   one hold, read under a single hold of the book.
 - `new_pi.rs`: whether a start's command opens a new session of pi
-  named bare, as a harness's held spawn or a sprout starts one, and
-  whether a program is named pi at all.
+  named bare, as a harness's held spawn or a sprout starts one,
+  whether a program is named pi at all, and whether it is the
+  person's pi.
 - `tests/`: tests of `../starts.rs` that its own file has no room
   for.
 - `told.rs`: whether the session a start's command opens is told,
