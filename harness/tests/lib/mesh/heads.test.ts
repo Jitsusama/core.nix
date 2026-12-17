@@ -136,6 +136,27 @@ describe("where a head stands against the remote's", () => {
 		expect(found?.clashes).toEqual([]);
 	});
 
+	it("names every branch that changes a path this one does, whether or not git joins them", async () => {
+		await land(theirs, "same-line", { "shared.txt": withLine(2, "theirs") });
+		await land(theirs, "far-line", { "shared.txt": withLine(11, "theirs") });
+		await land(theirs, "elsewhere", { "new.txt": "theirs\n" });
+		await land(mine, "mine", { "shared.txt": withLine(2, "mine") });
+
+		const found = await headsFound(exec, mine, "mine", [
+			other("same-line"),
+			other("far-line"),
+			other("elsewhere"),
+		]);
+
+		expect(
+			found?.shared.map((one) => [one.branch, one.paths, one.head.length]),
+		).toEqual([
+			["same-line", ["shared.txt"], 40],
+			["far-line", ["shared.txt"], 40],
+		]);
+		expect(found?.trunk).toMatch(/^[0-9a-f]{40}$/);
+	});
+
 	it("lays no clash on a branch for what main changed under it", async () => {
 		await land(theirs, "stale", { "moved.txt": "as theirs has it\n" });
 		await land(theirs, "main", { "moved.txt": "as main now has it\n" });
@@ -212,6 +233,7 @@ describe("what a session is told of its head", () => {
 		head: "1".repeat(40),
 		behind: [],
 		clashes: [],
+		shared: [],
 		...over,
 	});
 

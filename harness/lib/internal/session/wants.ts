@@ -50,6 +50,10 @@
  * rang for it, put it off or holds an answer to it; any other raising
  * counts anew. What keeps one reads its name as it stands
  * ({@link Wants.namedAs}): its want's start and its count.
+ * An ask its person answered that is put before them again is said a
+ * start's count past the one they answered (`WantMore.past`), as a
+ * later start of its session would say it: the answer they gave is
+ * none to it, and what rang for it reads it as that ask said again.
  * Wants held from before raisings, as a session reloaded onto this keeps
  * until it starts again, say none and read none named.
  *
@@ -165,7 +169,23 @@ export interface WantMore {
 	readonly raised?: number;
 	/** That it is another ask than the one standing: raised anew, never said in place. */
 	readonly anew?: true;
+	/**
+	 * The count this ask was answered under, where it is put before
+	 * its person again after their answer: it is said at least
+	 * {@link START_APART} past that count, and under no count kept.
+	 */
+	readonly past?: number;
 }
+
+/**
+ * How far past another count an ask said at a later start of its
+ * session counts, at the least. The bell of the person's shell and
+ * their daemon's putting off read one that says the same this far
+ * past a count they knew as that ask said again
+ * (modules/quickshell/WantRaisings.js and modules/agents/src/wants.rs
+ * keep the same number, each as `START_APART`).
+ */
+const START_APART = 1000;
 
 /** What an ask is known by beside its kind: its want's start and its count. */
 export interface WantName {
@@ -866,8 +886,15 @@ export function createWants(from = Date.now()): Wants {
 	// The count a kept raising is said under again: one these wants are
 	// past, from before they began or counted by them, so they never
 	// count to it again, that no raising standing has. Any other counts
-	// anew.
-	const countOf = (kept: number | undefined): number => {
+	// anew. One said again past its answer counts a start past the
+	// count answered, and these wants count on from there: a start
+	// takes seconds, so the clock a later start counts from is past it.
+	const countOf = (more: WantMore | undefined): number => {
+		if (isRaising(more?.past)) {
+			raisings = Math.max(raisings, more.past + START_APART - 1);
+			return ++raisings;
+		}
+		const kept = more?.raised;
 		if (!isRaising(kept) || kept > raisings) return ++raisings;
 		for (const want of standing.values()) {
 			if (want.raisings.some((one) => one.raised === kept)) return ++raisings;
@@ -921,7 +948,7 @@ export function createWants(from = Date.now()): Wants {
 			held,
 			answer,
 			shows: onlyShows(kind, ask),
-			raised: countOf(more?.raised),
+			raised: countOf(more),
 		};
 		// Over those that only show, which stand first, and under the rest.
 		// A held call goes there too: nobody can answer it until back, so

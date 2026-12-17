@@ -1052,6 +1052,18 @@ impl Inputs {
         }
     }
 
+    /// Has `routes` hold who may hear a line now (tell.rs): the
+    /// sessions, the node's quests and the agent-window records
+    /// `served`. No window's record is among Landed's, so those
+    /// aren't read.
+    pub fn routed(&self, routes: &crate::tell::Routes, served: &Served) {
+        routes.hold(
+            self.sessions.records().map(|(_, one)| Session(one)),
+            self.quests.records().map(|(_, one)| one),
+            served.but_landed(),
+        );
+    }
+
     /// The rows and the records every making makes (served.rs's
     /// `LIGHT`), judged at `now_ms`: each row as a whole making makes
     /// it, with no drawer drawn and no Recent, Landed or talks made,
@@ -1325,6 +1337,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::weighed;
 
     fn inputs() -> Inputs {
         let mut inputs = Inputs {
@@ -2033,7 +2046,7 @@ mod tests {
         let said = ["unreachable", "ended", "parked", "paused", "busy", "tide"].map(Value::from);
         let others = [json!(true), json!(false), json!({"now": 9}), Value::Null];
         let mut brought = Vec::new();
-        for (field, session) in served::DOING
+        for (field, session) in weighed::DOING
             .iter()
             .flat_map(|field| ["session:p", "session:e"].map(|session| (*field, session)))
         {
@@ -2066,6 +2079,132 @@ mod tests {
             "each field a light making is made for, said each way of a session here \
              and of one elsewhere that asks, leaves every record only a whole making \
              makes, but a fold, as there as it was"
+        );
+    }
+
+    /// The fixture's sessions with one elsewhere that asks Joel, one in
+    /// a window, and two more under the orchestrator: one that only
+    /// waits and one working, so a second that waits brings their fold.
+    fn held_with_a_fold_to_come() -> Inputs {
+        let mut inputs = inputs();
+        let under = |address: &str, busy: bool| {
+            json!({"key": format!("session:{}", address.to_lowercase()),
+                "standing": "running", "here": true,
+                "presence": {"addresses": [address], "session": format!("s-{address}"),
+                    "busy": busy, "orchestratedBy": "O"}})
+        };
+        inputs.sessions.took(&json!({"changed": [
+            {"key": "session:e", "standing": "running", "here": false, "machine": "reef",
+             "presence": {"addresses": ["E"], "session": "s-e", "machine": "reef",
+                "wants": {"kind": "question", "said": "which tide?",
+                    "since": "2026-11-13T05:00:00Z"}}},
+            {"key": "session:w", "standing": "running", "here": true,
+             "window": {"terminal": "kitty", "within": "unix:@kitty-7", "id": 1},
+             "presence": {"addresses": ["W"], "session": "s-w"}},
+            under("Q", false),
+            under("R", true)
+        ]}));
+        inputs
+    }
+
+    /// `inputs` with `session` saying `field` as `value`.
+    fn saying(mut inputs: Inputs, session: &str, field: &str, value: &Value) -> Inputs {
+        let mut record = json!({"key": session});
+        match field.strip_prefix("presence.") {
+            Some(under) => {
+                let mut presence = inputs.sessions.get(session).expect("held")["presence"].clone();
+                presence[under] = value.clone();
+                record["presence"] = presence;
+            }
+            None => record[field] = value.clone(),
+        }
+        inputs.sessions.took(&json!({"changed": [record]}));
+        inputs
+    }
+
+    // No making is let run for a field told at a pace (floor.rs), so
+    // none of them may move a record a light making makes, nor bring
+    // the fold it looks for: the bell, the bar and a window found by
+    // its session would each be as late as the launcher's pace.
+    #[test]
+    fn what_is_told_at_a_pace_moves_no_record_told_at_once() {
+        let now = 1_800_000_000_000;
+        let served = || {
+            let mut served = served::Served::default();
+            let _ = served.take(held_with_a_fold_to_come().made_as(now));
+            served
+        };
+        // What a light making of `inputs` moves of what is served, or
+        // none where it gives way to one of the rows.
+        let moves = |inputs: &Inputs, served: &mut served::Served| {
+            let made = inputs.made_light(now, served)?;
+            Some(served.take(made))
+        };
+        let mut as_served = served();
+        let kinds = as_served
+            .but_landed()
+            .filter_map(|one| one["kind"].as_str());
+        let kinds: HashSet<String> = kinds.map(str::to_owned).collect();
+        let folds = saying(
+            held_with_a_fold_to_come(),
+            "session:r",
+            "presence.busy",
+            &json!(false),
+        );
+        assert_eq!(
+            (
+                ["want", "agent-window", "agent-cell"].map(|kind| kinds.contains(kind)),
+                moves(&held_with_a_fold_to_come(), &mut as_served),
+                moves(&folds, &mut as_served),
+            ),
+            ([true; 3], Some(served::Moved::default()), None),
+            "a want, a window and a cell are served, a light making of the same moves \
+             none, and a second session that only waits brings a fold: {kinds:?}"
+        );
+        let said = [
+            "unreachable",
+            "ended",
+            "parked",
+            "paused",
+            "busy",
+            "waiting",
+            "tide",
+        ];
+        let said = said.map(Value::from);
+        let others = [
+            json!(true),
+            json!(false),
+            json!({"now": 9}),
+            json!(7),
+            Value::Null,
+        ];
+        let sessions = [
+            "session:p",
+            "session:e",
+            "session:w",
+            "session:q",
+            "session:o",
+        ];
+        let mut brought = Vec::new();
+        for (field, session) in weighed::PACED
+            .iter()
+            .flat_map(|field| sessions.map(|session| (*field, session)))
+        {
+            for value in said.iter().chain(&others) {
+                let inputs = saying(held_with_a_fold_to_come(), session, field, value);
+                if moves(&inputs, &mut as_served) != Some(served::Moved::default()) {
+                    brought.push((field, session, value.clone()));
+                    as_served = served();
+                }
+            }
+        }
+        assert_eq!(
+            brought,
+            Vec::new(),
+            "each field told at a pace, said each way of a session that works under \
+             another, one elsewhere that asks, one in a window, one that only waits \
+             and one that orchestrates, moves no record a light making makes and \
+             brings no fold"
         );
     }
 

@@ -3612,17 +3612,15 @@ Provider {
     }
     // What For You holds of them, as the daemon serves it (landed.rs's
     // `try`): each waiting in To Try, `read` null, and each read since,
-    // for its History, with when, its landing beside it. For You had sifted
-    // all two thousand for the few at each change.
+    // for its History, with when, its landing beside it (Landed.tries, held
+    // by tests/landed.qml). For You had sifted all two thousand for the few
+    // at each change.
     property int triesMoves: 0
     readonly property var tries: {
         void triesMoves;
         void landedMoves;
-        const held = rowsKind?.held ?? {};
-        const served = Object.values(held).filter(one => one?.kind === "try" && one.try);
-        return Order.sorted(served, Order.smaller(one => one.order))
-            .map(one => ({ one: held[one.try.landing]?.landed ?? null, read: one.try.read }))
-            .filter(tried => tried.one !== null);
+        return Landed.tries(rowsKind?.held ?? {},
+            served => Order.sorted(served, Order.smaller(one => one.order)));
     }
     // The keys of the drawers watched ahead, each landing's served apart
     // and told only to a watch naming it (landed.rs): the one drawn and
@@ -4361,14 +4359,15 @@ Provider {
         const kept = (one, fields) => provider.keptOr(forYouKeeping, fields.key,
             JSON.stringify([one, fields.hue, today]), () => row(one, fields));
         provider.keepingBegun(forYouKeeping);
-        const given = tries.filter(tried => tried.read === null).map(tried => tried.one).map(one => ({
+        const sifted = Landed.sifted(tries);
+        const given = sifted.waiting.map(one => ({
             row: kept(one, {
                 key: `on:waiting:try:${one.key}`,
                 hue: "action",
                 forYou: { kind: "try", source: "sessions" }
             }),
             thing: { kind: "try", ready: true, since: one.at }
-        })).concat(tries.filter(tried => typeof tried.read === "number").map(tried => ({
+        })).concat(sifted.read.map(tried => ({
             row: kept(tried.one, { key: `on:waiting:tried:${tried.one.key}`, hue: "muted" }),
             done: { how: String(said.read ?? ""), at: tried.read }
         })));

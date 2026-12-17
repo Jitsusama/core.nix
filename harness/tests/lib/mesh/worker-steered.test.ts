@@ -7,12 +7,12 @@
 import { describe, expect, it } from "vitest";
 import { until } from "../../support/until.ts";
 import {
-	type Answer,
 	agreed,
+	answering,
 	answersRead,
+	held,
 	link,
 	linked,
-	type Node,
 	node,
 	presence,
 	useStandInNode,
@@ -28,19 +28,7 @@ const asksSteered = (said: unknown): boolean =>
 	typeof said === "object" && said !== null && "WasSteered" in said;
 
 /** The node as agreed, answering each `WasSteered` with `answer`. */
-const vouching =
-	(answer: string): Answer =>
-	(asked, on) =>
-		"WasSteered" in asked ? [answer] : agreed()(asked, on);
-
-/** A link whose presence its node holds, and that node. */
-async function held(answer: Answer): Promise<Node> {
-	const standIn = await node(answer);
-	const session = linked();
-	link?.present(presence());
-	await answersRead(session);
-	return standIn;
-}
+const vouching = (answer: string) => answering("WasSteered", answer);
 
 describe("a steer asked of at a worker socket", () => {
 	it("goes on the connection that holds the session's presence, after it, and reads the vouch", async () => {

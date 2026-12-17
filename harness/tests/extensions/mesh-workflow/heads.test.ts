@@ -24,6 +24,7 @@ import {
 	type RemoteHeads,
 	remoteHeads,
 	withLine,
+	withLines,
 } from "./support/remote-heads.ts";
 
 const QUEST = "QEST-20261021-7M6JKG";
@@ -121,6 +122,42 @@ describe("a session's reading of where its head stands", () => {
 				cell: "7M6JKG",
 				session: "self",
 				with: ["ABC123"],
+			},
+		]);
+	});
+
+	it("tells the session of a file many cells change that its head changes most, and keeps that once", async () => {
+		for (const [address, branch, at] of [
+			["BBB111", "eight", 8],
+			["CCC222", "ten", 10],
+			["DDD333", "twelve", 12],
+		] as const) {
+			await remote.land(remote.theirs, branch, {
+				"shared.txt": withLine(at, branch),
+			});
+			everyone.push(cell(address, branch));
+		}
+		await remote.land(remote.mine, "mine", {
+			"shared.txt": withLines([4, 5, 6], "mine, where git joins it"),
+		});
+		const one = heads();
+
+		await looked(one);
+		clock += HEADS_ASKED_EVERY_MS;
+		await looked(one);
+
+		expect(one.said()).toContain(
+			"shared.txt, changed too by ABC123, BBB111, CCC222, DDD333.",
+		);
+		expect(
+			overlapsOf(join(quests, QUEST)).filter(
+				(line) => line.about === "crowded",
+			),
+		).toMatchObject([
+			{
+				kind: "told",
+				session: "self",
+				with: ["ABC123", "BBB111", "CCC222", "DDD333"],
 			},
 		]);
 	});
