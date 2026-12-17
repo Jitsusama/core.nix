@@ -20,6 +20,12 @@
  * is named with why ({@link aboveGathered}), so the session is told
  * before it leaves which of its lead's rules it arrives without.
  *
+ * A carry from a machine nothing made asks one thing more of each
+ * ({@link WhyStays}, above-realm.ts): that it name the node's realm
+ * as its own, since such a machine keeps what is none of the realm's
+ * work and any cell names what is above a hypha. One that doesn't is
+ * left as the others are.
+ *
  * Read on the other machine, what a done file names is trusted for
  * nothing: a fenced command can write the handover, so each is checked
  * again there, and one that doesn't hold up is left out, never
@@ -74,6 +80,13 @@ export interface AboveLeft {
 	readonly why: string;
 }
 
+/**
+ * Why a README may not leave this machine, as the end of a sentence,
+ * or nothing where it may: what a carry from a machine nothing made
+ * asks of each README above the one it takes (above-realm.ts).
+ */
+export type WhyStays = (readme: string) => string | undefined;
+
 /** What a carry takes of the quests above one, and what it leaves. */
 export interface AboveGathered {
 	/** The README of each it takes, the nearest first. */
@@ -88,11 +101,13 @@ export interface AboveGathered {
  * its parents while it orchestrates, then its parent, and so on up
  * from each one taken. With them, each quest so named whose README
  * isn't taken, and why: the chain stops there, so what is above it is
- * neither taken nor named.
+ * neither taken nor named. Each is asked `stays` too, where it is
+ * given, whatever name it was reached by.
  */
 export function aboveGathered(
 	quest: string,
 	read: (id: string) => string | undefined,
+	stays?: WhyStays,
 ): AboveGathered {
 	const above: CarriedAbove[] = [];
 	const left: AboveLeft[] = [];
@@ -110,7 +125,7 @@ export function aboveGathered(
 			continue;
 		}
 		const readme = read(id);
-		const why = whyLeft(id, readme);
+		const why = whyLeft(id, readme, stays);
 		if (readme === undefined || why !== undefined) {
 			left.push({ quest: id, why: why ?? NONE_HERE });
 			continue;
@@ -133,14 +148,16 @@ export function readmesAbove(
  * What a carry takes and leaves of the quests above `quest` as this
  * machine holds them: the quests root's at `quests`, or, where a carry
  * brought `quest` here and is carrying it on, the copies that carry
- * laid beside the scratches at `workspaces`.
+ * laid beside the scratches at `workspaces`. Each is asked `stays`
+ * where a carry off a machine nothing made gives it.
  */
 export function aboveGatheredHere(
 	quests: string,
 	workspaces: string,
 	quest: string,
+	stays?: WhyStays,
 ): AboveGathered {
-	return aboveGathered(quest, (id) => {
+	const read = (id: string) => {
 		try {
 			return readFileSync(
 				readmeFor(quests, id, { workspaces, quest }).path,
@@ -150,16 +167,21 @@ export function aboveGatheredHere(
 			// No README of it here: the chain stops below it.
 			return undefined;
 		}
-	});
+	};
+	return aboveGathered(quest, read, stays);
 }
 
-/** The README of each quest above `quest` as this machine holds them. */
+/**
+ * The README of each quest above `quest` as this machine holds them,
+ * and of those only the ones `stays` lets go where it is given.
+ */
 export function readmesAboveHere(
 	quests: string,
 	workspaces: string,
 	quest: string,
+	stays?: WhyStays,
 ): CarriedAbove[] {
-	return aboveGatheredHere(quests, workspaces, quest).above;
+	return aboveGatheredHere(quests, workspaces, quest, stays).above;
 }
 
 /**
@@ -179,9 +201,11 @@ function namedAbove(said: QuestFrontMatter): string[] {
 }
 
 /**
- * Whether `one` may go, and be laid: a README of that quest, not kept
- * home, naming nothing above it by anything but a quest's id, since a
- * reader follows those names into the quests root.
+ * Whether `one` may be laid where it arrives: a README of that quest,
+ * not kept home, naming nothing above it by anything but a quest's
+ * id, since a reader follows those names into the quests root. Its
+ * realm is asked of nothing here: which realm sent it, nothing on the
+ * machine arriving can tell.
  */
 function holdsUp(one: CarriedAbove): boolean {
 	return whyLeft(one.quest, one.readme) === undefined;
@@ -193,17 +217,22 @@ const NONE_HERE = "this machine holds no README of it";
 /**
  * Why the README `readme` of `quest` may not go or be laid, as the end
  * of a sentence, or nothing where it may; nothing too where there is
- * none to judge.
+ * none to judge. Where it leaves a machine that asks `stays` of it,
+ * that is asked before its mark to keep home, as the node asks a
+ * hypha's realm first: of one that isn't the realm's, no more is said.
  */
 function whyLeft(
 	quest: string,
 	readme: string | undefined,
+	stays?: WhyStays,
 ): string | undefined {
 	if (readme === undefined) return undefined;
 	if (!isQuest(quest)) return "it is named by what is no hypha's id";
 	if (readme.length > ABOVE_LARGEST) {
 		return `its README is longer than the ${ABOVE_LARGEST} characters a carry takes`;
 	}
+	const unshown = stays?.(readme);
+	if (unshown !== undefined) return unshown;
 	if (readmeKeepsHome(readme)) return "it keeps its documents home";
 	const said = parseQuestFrontMatter(readme)?.frontMatter;
 	if (said?.id !== quest) return "its README doesn't name it as its id";

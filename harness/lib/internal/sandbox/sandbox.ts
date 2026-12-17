@@ -160,6 +160,7 @@ import { insideMacSandbox, macSandboxExec } from "./mac-sandbox.ts";
 import {
 	type GrantsReader,
 	grantPlace,
+	type MachineGrants,
 	machineGrants,
 	NO_GRANTS,
 } from "./machine-grants.ts";
@@ -1265,9 +1266,16 @@ export function wrapFor(
 			const nixAgents = agentsNixDoor(sandbox.nixDoors, { room: false });
 			// A language server runs for no one's ask, so the machine
 			// grants it nothing: its grants are for the person's commands.
-			const grants = served
-				? NO_GRANTS
-				: (sandbox.grants ?? machineGrants)(grantPlace(home, runtimeDir));
+			// What the grants close, though, they close to it too: a
+			// network shut to every command is shut to what serves them.
+			const machines = (sandbox.grants ?? machineGrants)(
+				grantPlace(home, runtimeDir),
+			);
+			const servedGrants: MachineGrants =
+				machines.network === false
+					? { ...NO_GRANTS, network: false }
+					: NO_GRANTS;
+			const grants = served ? servedGrants : machines;
 			const closed: NetworkClosed | undefined =
 				grants.network === false
 					? { by: "bwrap", bwrap: sandbox.bwrap }

@@ -13,7 +13,7 @@
  * off a machine asks before it orders a carry.
  *
  * The checkout judged is the one the folder lies in: its top, at the
- * folder or above it and below home. It is judged one of five ways.
+ * folder or above it and below home. It is judged one of six ways.
  * It is `brought` where it holds work of its own and the carry takes
  * it whole: a commit no remote has, a change, or a file never added,
  * on a branch, with an origin to clone from where it arrives. It is
@@ -22,17 +22,18 @@
  * would be a tree on the other machine that nothing lets go. It is
  * `apart` where no carry takes it by its folder and the session goes
  * as it always did: in no checkout, the home folder, a folder a
- * room's shared trees are reached through, in a hypha's scratch or in
- * the work tool's trees, each of which goes by a road of its own or
- * is the person's; a folder outside home, which on a room is a
- * checkout every session there shares; a worktree linked to a
+ * room's shared trees are reached through or in the work tool's
+ * trees, each of which goes by a road of its own or is the
+ * person's; a folder outside home, which on a room is a checkout
+ * every session there shares; a worktree linked to a
  * checkout elsewhere, or a submodule, which is a part of another's
  * checkout and where sessions a hypha's own tree was cut for are
  * started, who leave today and must still; one on no branch, as the
- * tree road passes such a tree over and says so; any on a machine
+ * tree road passes such a tree over and says so; and any on a machine
  * whose work tool cuts its trees outside home, since a tree is named
- * to another machine from home; and one whose git folder the fence
- * doesn't keep read-only, as below. It is `refused` where it is a
+ * to another machine from home. It is `fenced` where it is a checkout
+ * of its own whose git folder the fence doesn't keep read-only, as
+ * below: nothing more is read of it here. It is `refused` where it is a
  * checkout the carry would bring only in part, which keeps the
  * session where it is: a rebase, merge, cherry-pick, revert or bisect
  * half done, a repository inside it holding commits or changes of its
@@ -45,10 +46,15 @@
  * takes its changes: a filter or a monitor its own settings name is a
  * program that git starts. The fence keeps those settings read-only
  * only for a repository in the folders under home it guards (`src`
- * and those the person names), so only such a checkout is taken, and
- * one anywhere else is `apart`: a fenced command could have chosen a
- * program for the carry to run. A repository inside the checkout that
- * the index names is entered by the git that takes the changes
+ * and those the person names), so only such a checkout is read and
+ * taken so. In one anywhere else, a clone in a hypha's scratch among
+ * them, a fenced command could have chosen a program for the carry
+ * to run, so no git of this process is started in it: it is `fenced`,
+ * and its session's carry reads and takes it by a pi-carry run
+ * inside that session's fence (start-fenced.ts), which reads it with
+ * {@link checkoutRead} as it is read here. A repository inside the
+ * checkout that the index names is entered by the git that takes
+ * the changes
  * whatever it is told, so one whose git folder lies in the work tree,
  * where a fenced command writes, refuses the checkout; a submodule as
  * git makes one keeps its git folder in the checkout's own.
@@ -94,6 +100,7 @@ import { count } from "../../ui/count.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { isGone } from "../files/errno.ts";
 import { ROOM_TREES_LINK } from "./arrival-place.ts";
+import { HELPER_ORIGIN, helperIn } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
 import { sparseOf } from "./sparse.ts";
@@ -115,8 +122,6 @@ export interface StartPlaces {
 	readonly home: string;
 	/** The folder the work tool cuts its trees in. */
 	readonly trees: string;
-	/** The folder every hypha's scratch lies in. */
-	readonly scratches: string;
 	/** The largest file the share takes; `SHARE_TAKES` unless a test names one. */
 	readonly largest?: number;
 }
@@ -131,6 +136,18 @@ export type StartFolder =
 			readonly linked: number;
 			/** Those lying inside it and never added, as git names each from its top: its patch leaves them out. */
 			readonly inside: readonly string[];
+			/** How many files in it were never added, which go in its patch. */
+			readonly added: number;
+	  }
+	| {
+			/**
+			 * A checkout of its own whose git settings a fenced command
+			 * can write, so no git is started in it here: only a read
+			 * made inside its session's fence says more.
+			 */
+			readonly kind: "fenced";
+			/** The checkout's top, as the disk has it. */
+			readonly folder: string;
 	  }
 	| {
 			/**
@@ -152,6 +169,11 @@ export function linkedSaid(linked: number): string {
 	return linked === 0
 		? ""
 		: `, and so ${linked === 1 ? "does" : "do"} the ${count(linked, "worktree")} linked to it, which no carry of it reads or takes`;
+}
+
+/** What is said, after a checkout's changes, of the `added` files in it never added; nothing where it has none. */
+export function addedSaid(added: number): string {
+	return added === 0 ? "" : `, ${count(added, "file")} never added among them,`;
 }
 
 /** Git as a start folder's read runs it: bounded, taking no lock, fetching nothing. */
@@ -211,10 +233,6 @@ function liesApart(real: string, places: StartPlaces): string | undefined {
 		if (root !== undefined && within(real, root)) {
 			return "It lies in the folder a room's shared trees are reached through, where a carry takes a tree by the work tool's record of it and never by a session's folder.";
 		}
-	}
-	const scratches = leadsTo(places.scratches);
-	if (scratches !== undefined && within(real, scratches)) {
-		return "It lies in a hypha's scratch folder, which goes by that scratch's archive and not by a session's folder.";
 	}
 	const trees = leadsTo(places.trees);
 	if (trees !== undefined && within(real, trees)) {
@@ -452,6 +470,8 @@ async function submodulesWhole(
 interface Held {
 	/** Whether a commit no remote has, or a file never added, is among it. */
 	readonly any: boolean;
+	/** How many files in it were never added. */
+	readonly added: number;
 	/** The worktrees linked to it lying inside it and never added. */
 	readonly inside: readonly string[];
 }
@@ -517,11 +537,11 @@ async function heldWithin(
 			`Its files never added take ${sized(added)}, over the ${sized(largest)} the share carries in one file: have git ignore what needn't go, or move it out, first.`,
 		);
 	}
-	return { any: ahead > 0 || files.length > 0, inside };
+	return { any: ahead > 0 || files.length > 0, added: files.length, inside };
 }
 
-/** How many worktrees git keeps linked to the repository whose folder is `dotGit`. */
-function linkedTo(dotGit: string): number {
+/** How many worktrees git keeps linked to the repository whose folder is `dotGit`, by its folder's listing: no git is asked. */
+export function linkedTo(dotGit: string): number {
 	try {
 		return readdirSync(join(dotGit, "worktrees"), {
 			withFileTypes: true,
@@ -533,7 +553,7 @@ function linkedTo(dotGit: string): number {
 }
 
 /** The checkout at `real`, read by git: brought, clean, or thrown as why not. */
-async function checkoutRead(
+async function gitRead(
 	exec: Exec,
 	real: string,
 	dotGit: string,
@@ -559,12 +579,14 @@ async function checkoutRead(
 			"Its settings name another folder as its work tree (core.worktree), so git would read that folder's files as its own: unset that setting first.",
 		);
 	}
-	if (
-		((await asks("config", "--get", "remote.origin.url")) ?? "").trim() === ""
-	) {
+	const origin = (await asks("config", "--get", "remote.origin.url")) ?? "";
+	if (origin.trim() === "") {
 		throw new Refused(
 			"It has no origin, so the other machine has nowhere to clone it from.",
 		);
+	}
+	if (helperIn({ origin: origin.trim() }) !== undefined) {
+		throw new Refused(HELPER_ORIGIN);
 	}
 	const sparse = await sparseOf(async (...words) =>
 		(await asks(...words))?.trim(),
@@ -592,7 +614,51 @@ async function checkoutRead(
 		folder: real,
 		linked: linkedTo(dotGit),
 		inside: held.inside,
+		added: held.added,
 	};
+}
+
+/** `thrown` by a read, as what it says of the checkout: refused or unread, with why. */
+function thrownAs(thrown: unknown): StartFolder {
+	if (thrown instanceof Refused) {
+		return { kind: "refused", why: thrown.message };
+	}
+	if (thrown instanceof Unread) return { kind: "unread", why: thrown.message };
+	return { kind: "unread", why: `It couldn't be read: ${messageOf(thrown)}` };
+}
+
+/** Throws `Refused` where something is half done in the repository whose folder is `dotGit`. */
+function noneHalfDone(dotGit: string): void {
+	const half = HALF_DONE.find(([file]) => stands(join(dotGit, file)));
+	if (half !== undefined) {
+		throw new Refused(
+			`It can't go while ${half[1]} is half done in it, which no bundle or patch carries: finish it or abort it first.`,
+		);
+	}
+}
+
+/**
+ * What a carry would do with the checkout of its own whose top is
+ * `top`, read through `exec` as the note above says and wherever it
+ * lies: for whoever has judged where it lies, which is this file's
+ * own read of a checkout the fence keeps and the read of any other
+ * made inside a session's fence (fenced-forms.ts). It never throws.
+ */
+export async function checkoutRead(
+	exec: Exec,
+	top: string,
+	largest: number = SHARE_TAKES,
+): Promise<StartFolder> {
+	try {
+		const dotGit = join(top, ".git");
+		if (!lstatSync(dotGit).isDirectory()) {
+			return { kind: "apart", why: "It is no checkout of its own." };
+		}
+		noneHalfDone(dotGit);
+		return await gitRead(exec, top, dotGit, largest);
+	} catch (error) {
+		return thrownAs(error);
+	}
 }
 
 /**
@@ -632,21 +698,13 @@ export async function startFolderRead(
 			);
 		}
 		if (!guardsGitFolder(dotGit, home ?? places.home)) {
-			return apart(
-				"Its git settings are ones a sandboxed command can write, since it lies in none of the folders under home the fence keeps a repository's settings read-only in, and a carry's git runs outside the fence and would start what they name. A checkout under ~/src goes.",
-			);
+			// Told here, with no git, so that whoever asks before a carry
+			// is ordered hears of it without a session's fence to read in.
+			noneHalfDone(dotGit);
+			return { kind: "fenced", folder: top };
 		}
-		const half = HALF_DONE.find(([file]) => stands(join(dotGit, file)));
-		if (half !== undefined) {
-			throw new Refused(
-				`It can't go while ${half[1]} is half done in it, which no bundle or patch carries: finish it or abort it first.`,
-			);
-		}
-		return await checkoutRead(exec, top, dotGit, places.largest ?? SHARE_TAKES);
+		return await checkoutRead(exec, top, places.largest);
 	} catch (error) {
-		if (error instanceof Refused)
-			return { kind: "refused", why: error.message };
-		if (error instanceof Unread) return { kind: "unread", why: error.message };
-		return { kind: "unread", why: `It couldn't be read: ${messageOf(error)}` };
+		return thrownAs(error);
 	}
 }

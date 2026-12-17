@@ -28,4 +28,7 @@ Cases that share the helpers of `../kept_since.rs`:
   what machines hold copies no column it keeps whole;
   forgetting a file copies only the columns that held it;
   letting a machine go copies no column of one kept; and a
-  walk of the disk that finds each file as held copies none.
+  walk of the disk that finds each file as held copies none,
+  nor does one that walks one shared folder of two, one that
+  reads a file again whose time is too new to stand and finds
+  it as held, or a look at a file never held that isn't there.

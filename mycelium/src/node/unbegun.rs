@@ -26,6 +26,12 @@
 //! what its record of carries keeps, so a node started again asks
 //! the same. What bounds the asking is said beside each bound here
 //! and in RETRIES.md.
+//!
+//! A carry kept as failed at its answer step has had no word that it
+//! failed: its wait was cut short, or ran out with nobody to ask.
+//! So while the machine it went to answers that the hold its arrival
+//! started in still runs, the carry reads as carrying, by that
+//! machine's newest answer alone ([`Asking::arriving`]).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -99,6 +105,11 @@ pub(super) struct Asking {
     /// What this node said lately in its log of the asks after
     /// arrivals it answered ([`Self::says`]).
     said: Mutex<AnswersSaid>,
+    /// The carries, each by its id, whose machine said, when it was
+    /// last asked after one, that the hold its arrival started in
+    /// still runs there ([`HOLD_RUNS`]): such a carry may land yet,
+    /// and nothing has said that it failed.
+    arriving: Mutex<HashSet<String>>,
 }
 
 impl Asking {
@@ -114,6 +125,26 @@ impl Asking {
         let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
         let wait = next.get(id).map_or(AGAIN_AFTER, |(_, wait)| *wait);
         next.insert(id.to_owned(), (now + wait, (wait * 2).min(AGAIN_MOST)));
+    }
+
+    /// Keeps whether the machine the carry `id` went to answered
+    /// that its arrival's hold still runs there: `runs`, by its
+    /// newest answer alone, so any other answer, or none, takes an
+    /// earlier one back.
+    fn answered(&self, id: &str, runs: bool) {
+        let mut arriving = self.arriving.lock().unwrap_or_else(PoisonError::into_inner);
+        if runs {
+            arriving.insert(id.to_owned());
+        } else {
+            arriving.remove(id);
+        }
+    }
+
+    /// Whether the machine the carry `id` went to said, when it was
+    /// last asked after it, that its arrival's hold still runs there.
+    pub(super) fn arriving(&self, id: &str) -> bool {
+        let arriving = self.arriving.lock().unwrap_or_else(PoisonError::into_inner);
+        arriving.contains(id)
     }
 
     /// Whether a look's asks are out still.
@@ -154,11 +185,14 @@ impl Asking {
         Some(unsaid)
     }
 
-    /// Lets go of every carry not among `standing`, so what is kept
-    /// is bounded by the carries a day's record holds.
+    /// Lets go of every carry not among `standing`, its wait and
+    /// what its machine answered of its arrival's hold, so what is
+    /// kept is bounded by the carries a day's record holds.
     fn keep_only(&self, standing: &HashSet<&str>) {
         let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
         next.retain(|id, _| standing.contains(id.as_str()));
+        let mut arriving = self.arriving.lock().unwrap_or_else(PoisonError::into_inner);
+        arriving.retain(|id| standing.contains(id.as_str()));
     }
 }
 
@@ -495,6 +529,8 @@ impl<S: Store> Shared<S> {
             let there = Some(carry.said(kept::THERE)).filter(|held| !held.is_empty());
             let answered = self.asks.unbegun(to, session, there).await;
             let shown = carry.said("address").escape_debug().to_string();
+            let runs = matches!(&answered, Ok(Err(no)) if no.ends_with(HOLD_RUNS));
+            self.unbegun.answered(&carry.id, runs);
             let why = match answered {
                 Ok(Ok(Response::Noted)) => {
                     self.back_unbegun(&carry).await;

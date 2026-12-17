@@ -61,6 +61,12 @@ helpers:
   45 s and said to stand still; one that works, itself or by what
   it started, is judged once it has stood still 30 s, and at
   three minutes whatever it uses, said as still working.
+- `parked_weigh.rs`: what hangs on a session so judged where the
+  sessions it started or leads are parked. Each whose hypha stands
+  open weighs as a living one does, by the index of quests' word
+  over its last presence's, and is told nothing; a judgement they
+  alone raise is said in the log; and the weight goes once nothing
+  hangs on the session, with nothing put back after.
 - `left_unsaid.rs`: what the telling of a session nothing said again
   said untruly or to the session itself: the reason the log gives
   where a session this node can not read is told to nobody, and a

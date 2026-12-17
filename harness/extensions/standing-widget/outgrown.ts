@@ -338,6 +338,8 @@ async function tellingCounted(
 		// messages are the sign.
 		unanswered: new Set(mesh.unanswered).size,
 		started: inLastDay(logged.starts, now),
+		sought: mesh.sought?.count,
+		soughtBy: mesh.sought?.by,
 		...(quest === undefined
 			? { landings: 0, planUnchecked: undefined, liveUnder: undefined }
 			: await questCounted(places, quest, now)),

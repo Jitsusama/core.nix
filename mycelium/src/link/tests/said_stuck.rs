@@ -7,12 +7,12 @@
 //! session it relays; and read by an end apart from its node from a
 //! watch of that node's records.
 //!
-//! WFWFK9's measure, 16 December 2026: a session held in a program in
-//! which nothing presented was said `stuck` in its own node's record
-//! inside a minute and for three, and the laptop's node, reading the
-//! same session each half second, read none: no link said the word or
-//! kept one. The store kept such a word and a frame had the key
-//! (#11657), and nothing between them did.
+//! A session held in a program in which nothing presents is said
+//! `stuck` in its own node's record inside a minute, and a node that
+//! reads that session over a link reads the word only where the link
+//! says it and the end that hears it keeps it. The store keeps such a
+//! word and a frame has the key, so these hold what lies between the
+//! two: with neither, a machine away reads a stuck session as well.
 
 use super::node_away::goes;
 use super::*;
@@ -186,9 +186,13 @@ async fn a_word_alone_after_a_moved_lease_waits_its_pace_and_one_beside_a_read_c
     let both = heard_until(&mut lines, of_it).await;
     let last = both.last().expect("a presence of it");
     assert!(
-        matches!(last, Frame::Presence { body, .. } if body["step"] == "editing")
-            && stuck_said(last) == Some(&later),
-        "the step and the word went together: {both:?}"
+        matches!(last, Frame::Presence { body, .. } if body["step"] == "editing"),
+        "the step went: {both:?}"
+    );
+    assert_eq!(
+        stuck_said(last),
+        Some(&later),
+        "and the word went with it, in the one presence: {both:?}"
     );
     assert!(
         tokio::time::Instant::now() < alone_at + paced::PACE,

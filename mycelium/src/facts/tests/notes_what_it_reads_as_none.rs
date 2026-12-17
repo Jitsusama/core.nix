@@ -29,7 +29,7 @@ const MORE: [(&str, &str); 6] = [
 
 /// The keys a record of a machine named `tern` is read without,
 /// where it says `word` under `key` and no other word under it.
-fn noted(key: &str, word: &str) -> Vec<&'static str> {
+pub(super) fn noted(key: &str, word: &str) -> Vec<&'static str> {
     let machine: Machine = serde_json::from_str(&said_alone(key, word))
         .unwrap_or_else(|why| panic!("{word} as {key} costs the record: {why}"));
     machine.misread

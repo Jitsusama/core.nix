@@ -804,6 +804,7 @@ gather {
     ./modules/to-do/checks.nix
     ./modules/touchpad/checks.nix
     ./modules/treefmt/checks.nix
+    ./modules/trial/checks.nix
     ./modules/tuple/checks.nix
     ./modules/udp/checks.nix
     ./modules/unlisted/checks.nix
