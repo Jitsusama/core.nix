@@ -5,7 +5,7 @@
  * through the look's file and through the want a cloud machine raises.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -33,7 +33,7 @@ import {
 	NO_PERSON,
 } from "../../../lib/internal/session/no-person.ts";
 import { askFrom } from "../../../lib/internal/session/wants.ts";
-import { pointAt, refusalOf } from "../../../lib/mesh/looks/looks.ts";
+import { looksIn, pointAt, refusalOf } from "../../../lib/mesh/looks/looks.ts";
 import { bound } from "./support/looks.ts";
 
 const CHANGE = "https://harbour.example/wren/oars/pull/12";
@@ -98,6 +98,42 @@ describe("what answers an ask to show a held review", () => {
 		expect(shown).toMatchObject({ laid: false });
 		expect(shown.laid === false && shown.why).toMatch(/can't place/);
 	});
+
+	/** The same review asked to be shown again, its row a day and more old. */
+	const unanswered = () => ({ ...review(), again: "unanswered" }) as HeldReview;
+
+	it("lays no row again for the same review while its row still stands on their list, and tells nobody", async () => {
+		const first = pointAt(
+			dir,
+			heldReviewLook(review()),
+			{ session: "s1" },
+			new Date(Date.now() - 25 * 60 * 60 * 1000),
+		);
+
+		const shown = await asked(keeping, unanswered());
+
+		expect(shown).toEqual({
+			laid: false,
+			stands: true,
+			why: "Its row still stands on their list, so it is not laid again.",
+		});
+		expect(
+			looksIn(dir),
+			"the row as it was first laid: one, unopened, its words unchanged",
+		).toEqual([first]);
+	});
+
+	it("lays none either where their list can't be read, since the row may stand, and says so", async () => {
+		const file = join(dir, "not-a-folder");
+		writeFileSync(file, "");
+		const at = () => ({ ...keeping(), looks: file }) as Local;
+
+		expect(await asked(at, unanswered())).toEqual({
+			laid: false,
+			stands: true,
+			why: "Their list couldn't be read here, so its row, which may still stand, is not laid again.",
+		});
+	});
 });
 
 describe("the row a held review is shown on", () => {
@@ -137,6 +173,43 @@ describe("the row a held review is shown on", () => {
 			"You asked to see it before it is posted. It approves the change with 1 remark.",
 		);
 	});
+
+	/** `review()` shown again for `again`, as the review tools would ask it. */
+	const shownAgain = (again: string, over: Partial<HeldReview> = {}) =>
+		heldReviewLook({ ...review(over), again } as HeldReview);
+
+	it("says their press could not be matched, where it is shown again for one, and not that nothing they said lets it go", () => {
+		expect(shownAgain("pressed").matters).toBe(
+			"Your press to post it could not be matched to this review, so nothing was posted. It asks for changes with 2 remarks.",
+		);
+	});
+
+	it("says the review changed, where it is shown again for that", () => {
+		expect(shownAgain("changed").matters).toBe(
+			"It changed since it was shown to you. Nothing you said or arranged lets it be posted in your name. It asks for changes with 2 remarks.",
+		);
+	});
+
+	it("says it went unanswered, where it is shown again once its row has left their list", () => {
+		expect(shownAgain("unanswered", { held: "asked" }).matters).toBe(
+			"It was shown to you before and went unanswered. You asked to see it before it is posted. It asks for changes with 2 remarks.",
+		);
+	});
+
+	it.each([["pressed"], ["changed"], ["unanswered"]])(
+		"passes what every look is held to, shown again as %s",
+		(again) => {
+			expect(
+				refusalOf(
+					shownAgain(again, {
+						author: "a-very-long-name-of-an-account-that-goes-on-and-on",
+						verdict: "request-changes",
+						remarks: 120,
+					}),
+				),
+			).toBeUndefined();
+		},
+	);
 
 	it("takes the place of the row shown before for the same change", () => {
 		const who = { session: "S1", address: "85PKB2" };
