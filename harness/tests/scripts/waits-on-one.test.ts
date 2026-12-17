@@ -12,11 +12,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { notHeld, wordsOf } from "../../scripts/counts-shared.ts";
 import {
 	count,
 	eachLine,
 	messagesIn,
 	saidIn,
+	sharedOf,
 	told,
 } from "../../scripts/waits-on-one.ts";
 
@@ -193,6 +195,16 @@ describe("a mesh folder", () => {
 	it("holds nothing where there is no folder", () => {
 		expect(messagesIn(join(tmpdir(), "no-such-mesh"))).toEqual([]);
 	});
+
+	it("keeps of a message's text only what names another message", () => {
+		const { mesh } = machine();
+		message(join(mesh, "messages"), 1, {
+			text: "On 00000007 and 1797465601622-CELL0C-1-a1864a9c: the fence refused it, so no.",
+		});
+		expect(messagesIn(mesh).map((one) => one.text)).toEqual([
+			"00000007 1797465601622 a1864a9c",
+		]);
+	});
 });
 
 describe("a machine's count", () => {
@@ -280,6 +292,112 @@ describe("a machine's count", () => {
 		const { mesh, sessions, log } = machine();
 		written(log, -72, open);
 		expect(counted(mesh, sessions).logs).toBe(0);
+	});
+
+	it("takes as an answer a line that names the question by the end of its id", () => {
+		const { mesh, sessions } = machine();
+		message(join(mesh, "messages"), 1, {});
+		message(join(mesh, "messages"), 2, {
+			from: "CELL0B",
+			to: ["@CELL0A"],
+			intent: "fyi",
+			text: "To your 00000001: yes, it ran.",
+		});
+		expect(counted(mesh, sessions).days.at(-1)).toMatchObject({
+			asks: 1,
+			unanswered: 0,
+		});
+	});
+});
+
+describe("the count where a run from another machine reads it", () => {
+	/** A machine whose one session waited and whose one question drew an answer. */
+	function read() {
+		const { mesh, sessions, log } = machine();
+		written(log, 4, [
+			standing(1, "CELL0B's yes; the gate run"),
+			standing(3, "the laptop's update"),
+			JSON.stringify({ type: "message", timestamp: iso(4) }),
+		]);
+		message(join(mesh, "messages"), 1, {});
+		message(join(mesh, "messages"), 2, {
+			from: "CELL0B",
+			to: ["@CELL0A"],
+			intent: "fyi",
+			re: `${DAY + 1}-CELL0A-1-00000001`,
+		});
+		message(join(mesh, "messages"), 3, { to: ["@CELL0D77"] });
+		return counted(mesh, sessions);
+	}
+
+	it("says each day, each day's most-asked cells and each act as a row", () => {
+		const shared = sharedOf(read(), "2026-12-15");
+		expect(shared).toMatchObject({ name: "waits-on-one", day: "2026-12-15" });
+		expect(shared.rows.filter((row) => row.day === "2026-12-15")).toEqual([
+			{
+				kind: "day",
+				day: "2026-12-15",
+				sessions: 1,
+				needless: 1,
+				"needless-hours": 2,
+				"one-place": 1,
+				"one-place-hours": 1,
+				questions: 2,
+				asks: 2,
+				unanswered: 1,
+				"share-to-most-asked": 1,
+				"median-minutes": 1,
+				"slow-minutes": 1,
+			},
+			{ kind: "asked", day: "2026-12-15", cell: "CELL0B", count: 1 },
+			{ kind: "asked", day: "2026-12-15", cell: "another cell", count: 1 },
+		]);
+		const acts = shared.rows.filter((row) => row.kind === "act");
+		expect(acts.map((row) => row.act).sort()).toEqual(
+			"end home key lay merge other owner restart review say work".split(" "),
+		);
+		expect(acts.filter((row) => row.waits !== 0)).toEqual([
+			{
+				kind: "act",
+				act: "say",
+				safely: "itself",
+				waits: 1,
+				hours: 2,
+				"longest-hours": 2,
+			},
+			{
+				kind: "act",
+				act: "lay",
+				safely: "program",
+				waits: 1,
+				hours: 1,
+				"longest-hours": 1,
+			},
+		]);
+	});
+
+	it("leaves out of a day's row what the day gives no number for", () => {
+		const [first] = sharedOf(read(), "2026-12-15").rows;
+		expect(first).toEqual({
+			kind: "day",
+			day: "2026-12-14",
+			sessions: 0,
+			needless: 0,
+			"needless-hours": 0,
+			"one-place": 0,
+			"one-place-hours": 0,
+			questions: 0,
+			asks: 0,
+			unanswered: 0,
+		});
+	});
+
+	it("holds only what such a count may: no word a session said", () => {
+		const { rows } = sharedOf(read(), "2026-12-15");
+		expect(notHeld(rows, wordsOf("waits-on-one") ?? [], new Set())).toBe(
+			undefined,
+		);
+		expect(JSON.stringify(rows)).not.toMatch(/yes|gate run|update/);
 	});
 });
 

@@ -12,6 +12,12 @@
  * record that can't be read is passed over, never thrown: the daily
  * measure carries this count and must still be written.
  *
+ * The measure also offers the count where a run asked from another
+ * machine may read it (`counts-shared.ts`), as numbers, days, acts'
+ * names and cells' addresses. A cell that owed this count "read on
+ * his machines" asked a cell on that machine for it: on 17 December
+ * the first such read passed through three cells.
+ *
  * Node runs it as it stands, stripping the types:
  *
  *   node scripts/waits-on-one.ts [--days N] [--json <file>]
@@ -38,7 +44,12 @@ import {
 	backupIndexPath,
 	sessionLogs,
 } from "../lib/internal/logs/session-logs.ts";
-import { stateDir } from "../lib/internal/paths.ts";
+import { sessionRealm } from "../lib/internal/machine/realm.ts";
+import {
+	everyRealmsDir,
+	stateDir,
+	whyRealmsUnlisted,
+} from "../lib/internal/paths.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import type { Message } from "../lib/mesh/message.ts";
 import { readMessage } from "../lib/mesh/message-file.ts";
@@ -55,6 +66,8 @@ import {
 	type Wait,
 	waitsOf,
 } from "../lib/mesh/waits-on-one.ts";
+import type { LeftOut, Counted as Shared } from "./counts-shared.ts";
+import { nodesRealm } from "./runs-by-pair.ts";
 
 const DAY_MS = 86_400_000;
 /** How many days a count reads unless told: what the mesh keeps. */
@@ -62,11 +75,28 @@ const DAYS = 7;
 /** How much of a log is read at a time: logs pass 400 MB. */
 const CHUNK_BYTES = 1 << 22;
 const DAY_FOLDER = /^\d{4}-\d{2}-\d{2}$/;
+/** What a text may name a message by: the last part of its id. */
+const NAMES_ONE = /[0-9a-f]{8,}/g;
+
+/**
+ * `message` holding of its text only what a count reads there: the
+ * runs of hex a text names another message by. A week of a busy
+ * machine's mesh is tens of thousands of messages of over a thousand
+ * characters each, held at once: over one machine's 45,448 the
+ * count's memory peaked at 889 MB with each text whole and at 507 MB
+ * with it thinned. The kept text is copied, so it holds no part of
+ * the text it was read from.
+ */
+function thinned(message: Message): Message {
+	const named = message.text.match(NAMES_ONE) ?? [];
+	return { ...message, text: Buffer.from(named.join(" ")).toString() };
+}
 
 /**
  * The messages in a mesh folder: its top and each day's folder, each
  * once, in the order sent. A link to another machine can write a moved
- * message back at the top, where it stays beside its day's copy.
+ * message back at the top, where it stays beside its day's copy. Each
+ * holds of its text only what names another message.
  */
 export function messagesIn(mesh: string): Message[] {
 	const folder = join(mesh, "messages");
@@ -81,7 +111,7 @@ export function messagesIn(mesh: string): Message[] {
 		for (const name of names(one)) {
 			if (!name.endsWith(".json")) continue;
 			const message = readMessage(join(one, name));
-			if (message !== undefined) messages.set(message.id, message);
+			if (message !== undefined) messages.set(message.id, thinned(message));
 		}
 	}
 	return [...messages.values()].sort((a, b) =>
@@ -292,26 +322,120 @@ export function count(where: {
 	};
 }
 
+/** The count's name where a run from another machine reads it. */
+const SHARED_AS = "waits-on-one";
+
+/** A cell's address as such a count's row may hold one. */
+const SIX = /^[A-Z0-9]{6}$/;
+
 /**
- * The count over the `days` to `now` as one section of the daily
- * measure, read from this machine's own mesh record and logs. A
- * failure is said in the section's place rather than costing the
- * morning its whole report.
+ * The count as rows a run from another machine may read, offered for
+ * `day`: a row a day, each day's most-asked cells, and a row an act
+ * over the span. They hold numbers, days, acts' names and cells'
+ * addresses, and never a word a session said: a wait's line is
+ * written for the person. A cell asked under an address of other
+ * than six characters is said as another cell.
  */
-export function waitsSection(now: number, days: number): string {
+export function sharedOf(counted: Counted, day: string): Shared {
+	const rows: Record<string, string | number>[] = [];
+	for (const one of counted.days) {
+		rows.push({
+			kind: "day",
+			day: one.day,
+			sessions: one.sessions,
+			needless: one.needless,
+			"needless-hours": one.needlessHours,
+			"one-place": one.onOnePlace,
+			"one-place-hours": one.onOnePlaceHours,
+			questions: one.questions,
+			asks: one.asks,
+			unanswered: one.unanswered,
+			...(one.mostAskedShare === null
+				? {}
+				: { "share-to-most-asked": one.mostAskedShare }),
+			...(one.medianMinutes === null
+				? {}
+				: { "median-minutes": one.medianMinutes }),
+			...(one.slowMinutes === null ? {} : { "slow-minutes": one.slowMinutes }),
+		});
+		for (const [cell, asked] of one.mostAsked) {
+			rows.push({
+				kind: "asked",
+				day: one.day,
+				cell: SIX.test(cell) ? cell : "another cell",
+				count: asked,
+			});
+		}
+	}
+	for (const act of counted.acts) {
+		rows.push({
+			kind: "act",
+			act: act.act,
+			safely: act.safely,
+			waits: act.waits,
+			hours: act.hours,
+			"longest-hours": act.longestHours,
+		});
+	}
+	return { name: SHARED_AS, day, rows };
+}
+
+/**
+ * Why this machine's count is of more than the work realm, or
+ * undefined where it is of that realm alone. The mesh read is the
+ * first realm's, which this machine's node names, but a machine keeps
+ * every realm's session logs in one folder and no log says its realm,
+ * so a machine that keeps a second realm's folders is one whose
+ * waits can't be told apart, and its count stays where it is.
+ */
+function beyondWork(): string | undefined {
+	if (nodesRealm() !== "work" || sessionRealm().kind !== "home") {
+		return "this machine's mesh is not the work realm's";
+	}
+	const realms = everyRealmsDir("state", "mesh-workflow").length;
+	if (realms > 1 || whyRealmsUnlisted("state") !== undefined) {
+		return "this machine's sessions are of more than one realm";
+	}
+	return undefined;
+}
+
+/**
+ * The count over the `days` to `now` as the daily measure takes it,
+ * read from this machine's own mesh record and logs: its section,
+ * and its rows offered for `day` where a run from another machine
+ * reads them. The rows are offered only where the count is of the
+ * work realm alone ({@link beyondWork}). A failure is said
+ * in the section's place rather than costing the morning its whole
+ * report, and its rows are left out in fixed words, since a
+ * failure's own may name a path.
+ */
+export function waitsOfSpan(
+	now: number,
+	days: number,
+	day: string,
+): { readonly section: string; readonly counted: Shared | LeftOut } {
 	try {
-		return renderWaits(
-			count({
-				mesh: stateDir("mesh-workflow"),
-				sessions: sessionsDir(),
-				index: backupIndexPath(),
-				now,
-				days,
-			}),
-		).replace(/^#/gm, "##");
+		const counted = count({
+			mesh: stateDir("mesh-workflow"),
+			sessions: sessionsDir(),
+			index: backupIndexPath(),
+			now,
+			days,
+		});
+		const leftOut = beyondWork();
+		return {
+			section: renderWaits(counted).replace(/^#/gm, "##"),
+			counted:
+				leftOut === undefined
+					? sharedOf(counted, day)
+					: { name: SHARED_AS, leftOut },
+		};
 	} catch (error) {
 		const why = error instanceof Error ? error.message : String(error);
-		return `## Waits on One Named Cell or Machine\n\nNot counted this time: ${why}\n`;
+		return {
+			section: `## Waits on One Named Cell or Machine\n\nNot counted this time: ${why}\n`,
+			counted: { name: SHARED_AS, leftOut: "it wasn't counted this time" },
+		};
 	}
 }
 
