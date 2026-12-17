@@ -46,8 +46,9 @@
 # longer than is left of them, so a busy machine or a long log costs it
 # that pass and never its end, and ends itself, 70,
 # where one machine's part of a pass took over sixty seconds of asks or
-# answered over a mebibyte, where a run was refused, and where the node
-# refuses the watch, saying which; it is then started no more until
+# answered over a mebibyte, where a run was refused for anything but
+# what its machine minds, which is asked again as tolerating it, and
+# where the node refuses the watch, saying which; it is then started no more until
 # someone has read why and starts it. Each pass is said there as it begins,
 # by what began it: the watch starting, a day gone, a pass that failed,
 # or so many ends the node told of and machines come back or first met, with which of

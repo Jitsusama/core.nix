@@ -137,7 +137,7 @@ fn found(
         let finding = Instant::now();
         let mut found = Vec::new();
         for _ in 0..watchers.max(1) {
-            found = build.changes(before, None, deep).0;
+            found = build.changes(before, None, deep, |_, _| false).0;
         }
         took.push(finding.elapsed());
         let bytes = serde_json::to_vec(&found).map_or(0, |bytes| bytes.len());

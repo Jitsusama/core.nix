@@ -58,6 +58,7 @@ import {
 	yesTo,
 } from "../../lib/guardian/wanted.ts";
 import { isPersonsOwnText } from "../../lib/internal/session/driven.ts";
+import { endedOnReply } from "../../lib/internal/session/ended-on-reply.ts";
 import { startPrompts } from "../../lib/internal/session/first-prompt.ts";
 import { firstPromptSlot } from "../../lib/internal/session/first-prompt-slot.ts";
 import {
@@ -140,32 +141,12 @@ function isStartPrompt(state: Heard, text: string): boolean {
 }
 
 /**
- * Whether a run whose `messages` these are ended on a reply of the
- * session's: words it finished, not a run stopped, failed or cut
- * short. Only such a run has told the person anything, so a yes
- * they type after another ("go ahead") is for something else.
- */
-function endedOnReply(messages: readonly unknown[]): boolean {
-	const last = messages.at(-1);
-	if (typeof last !== "object" || last === null) return false;
-	const { role, stopReason, content } = last as Record<string, unknown>;
-	if (role !== "assistant" || stopReason !== "stop") return false;
-	return (
-		Array.isArray(content) &&
-		content.some(
-			(part) =>
-				part?.type === "text" &&
-				typeof part.text === "string" &&
-				part.text.trim() !== "",
-		)
-	);
-}
-
-/**
  * Keep the last thing the person types to a session, and for how
  * long the run under way is on a line of theirs: until it ends.
  */
 export function hearTypedWords(pi: ExtensionAPI): void {
+	// Only a run that ended on a reply has told the person anything, so
+	// a yes they type after another ("go ahead") is for something else.
 	pi.on("agent_end", (event, ctx) =>
 		theirRunEnded(ctx, endedOnReply(event.messages)),
 	);

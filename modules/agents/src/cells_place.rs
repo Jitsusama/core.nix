@@ -590,12 +590,14 @@ mod tests {
     }
 
     #[test]
-    fn a_stuck_with_no_reason_notes_as_at_rest_and_its_line_is_held_to_one() {
+    fn a_stuck_with_no_reason_says_so_and_its_line_is_held_to_one() {
+        // It noted what the cell would at rest, so a cell said stuck
+        // read as one that lost its words (B3QV1X, 2026-12-17).
         for by in ["node", "session"] {
             assert_eq!(
                 stuck_noted("", by, Some("left over")),
-                "mends the nets before the run",
-                "one its {by} says is stuck for no reason said notes what it would at rest"
+                "it says it is stuck, and not why \u{b7} left over",
+                "one its {by} says is stuck for no reason said notes that, in words"
             );
         }
         // A session writes its own presence, so its line is held to one

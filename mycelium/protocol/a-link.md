@@ -46,7 +46,7 @@ The lines are:
    "brakes", "homes", "lists", "unbegun", "regrows", "secrets", "stops",
    "weighs", "stands", "uses", "starts_of", "entries", "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
-   "steers_surface", "ended_here", "got"}}`,
+   "steers_surface", "ended_here", "got", "swears"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -244,6 +244,12 @@ The lines are:
    sends on itself for that word; an end older than it skips the
    frame, as one it can't read, so none is sent to an end that
    doesn't say it. Each end says `"got": true`.
+   `swears` says it keeps the key its carries are sworn by, said it
+   by the machine that made its own (`SwearBy`, frame 44), and takes
+   the lines of carries a made machine swore to (`Sworn`, frame 45);
+   an end older than it skips both frames, as ones it can't read,
+   so neither is sent to an end that doesn't say it. Each end says
+   `"swears": true`.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -393,9 +399,18 @@ The lines are:
    it lands, and each minute any since the link began, sent no more
    than a week before that minute, that it hasn't yet sent or heard,
    which a watch that missed a write would otherwise leave behind
-   for good. Each id a link sent, heard or was told the other end
+   for good. A minute's keep reads that week only where the link
+   read it at no time in the ten minutes before: one that comes
+   sooner reads what was sent from an hour before that reading on,
+   by the wall clock, and what was held back. So a line no watch
+   told of goes at the next keep where it was sent in that hour or
+   since, and within ten minutes and one keep more where it was
+   sent before; where the wall clock was set back further than
+   that hour since the week was read, a line sent after waits for
+   the next reading of the week. Each id
+   a link sent, heard or was told the other end
    has is forgotten once its line was sent over a week before, and
-   one that says no time at the next of those minutes, unless the
+   one that says no time, at the next reading of the week, unless the
    line is set aside past its hour or was heard in the last ten
    minutes. The week and the ten minutes are counted on
    the link's own clock: what the wall clock read as the link began
@@ -412,7 +427,8 @@ The lines are:
    folders its links share one listing of the messages it holds,
    which names each the watch tells of and each the node writes,
    and is read from the disk again half a minute on: so one a
-   watch missed goes within that minute and half of one more, and
+   watch missed, where a minute's keep reads it, goes within that
+   minute and half of one more, and
    a node's links list the folder as few as twice a minute between
    them, once more for each that asks from before the time the one
    kept was read from. Only a worker's end says `path`,
@@ -4547,6 +4563,57 @@ The lines are:
     connected. The asking node dials nothing for it and waits for
     no link, and the answer is waited on thirty seconds; an ask
     whose link dropped before it answered is not asked again.
+44. `{"SwearBy": {"key"}}`: the key the receiving end's machine
+    swears its carries by (frame 45), 64 hex digits. The machine
+    that made a worker says it, over its own dial of a name a make
+    of its node's booked and only to an end whose hello says
+    `swears`, once as the link opens and again where the key
+    changed. The key is that machine's one secret hashed with the
+    worker's name, so it keeps nothing of a worker and reads the
+    word of one long gone. The secret is the file `sworn-secret` of
+    its node's state, its account's alone to read, made as the
+    first key is asked for. A machine that lost its secret makes
+    another, says each worker a new key at its next dial, and takes
+    no line sworn under the old. The end that hears a key keeps it,
+    as the file `sworn-by` of its node's state, its account's alone
+    to read, only from the machine kept as having made its own
+    (`made-by`, A Shared Quest), over a link a key a hand pinned
+    proved; any other end's is let go, which its log says once a
+    link. A key is written to no log, told to no watch and relayed
+    by no end.
+45. `{"Sworn": {"carries"}}`: the lines of carries a made machine
+    swore to, each `{"from", "to", "quest", "session", "at",
+    "sworn"}`: the machine a session left, the one it went to, its
+    quest's id, the session's id, when its node told of the carry,
+    and the hash of those five under the key of the machine it
+    left (frame 44), as 64 hex digits: each word's length in eight
+    bytes, least first, and then the word, in that order. Only to
+    an end whose hello says `swears`. A made machine that keeps a
+    key swears the made machine beside it, one a pinned key proved,
+    a line of each carry its node told of that left it for that
+    machine, its session gone and nothing refused, 32 at the most,
+    first as there is one and again as they change. The machine
+    that hears them, where both are worker machines, neither made
+    the other and a pinned key proved the sender, keeps them
+    under the sender's name (`sworn/<machine>` of its node's
+    state) where each names the sender as `from` and itself as
+    `to`. Each takes the place of the line it kept of the same
+    quest; it keeps 32 of one machine and 64 of all, for six hours
+    and for as long after as it holds some of the quest, and none
+    of a quest a person took back from that machine there. Lines
+    past either count, or with one among them that is no such line,
+    are dropped whole, which its log says once a link. A line kept
+    is nobody's word there: it lets no arrival, no run and no read.
+    A made machine tells the end kept as having made it the lines
+    it keeps so: as each link opens, even where it keeps none, and
+    at the catch-up after they change. That end keeps them under
+    the made machine's name (`sworn-told/<machine>`) where a make
+    of its own node's booked that name and each line names that
+    machine as `to`, 64 at the most, in place of what it told
+    before. Any other telling is dropped whole, which its log says
+    once a link, and what a machine told over one link is let go as
+    the next under its name opens. What its node gives by them is
+    in Carrying a Quest. From any other end the frame is let go.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -6385,9 +6452,11 @@ Three seams shape a link:
   What that session writes of the quest here is taken by the
   machine that made this one once it gives this machine the quest,
   as it does on hearing of the carry from the machine the session
-  left (Carrying a Quest), and not before: it takes nothing of a
-  quest it never gave this machine. KNOWN WRONG: where it never
-  hears of the carry, what was written stays here.
+  left, or from this machine by the line that one swore to it
+  (`Sworn`; Carrying a Quest), and not before: it takes nothing of
+  a quest it never gave this machine. KNOWN WRONG: where it hears
+  of the carry neither way, as where the machine the session left
+  kept no key to swear by, what was written stays here.
   An arrival that names who ordered it or its reason wrongly is
   refused saying how, since those are its asker's words. One refused by
   what this machine keeps, its maker's word, its own share of

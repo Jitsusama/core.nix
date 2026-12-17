@@ -53,19 +53,9 @@ pub(super) struct Weighed {
     pub clash: Option<String>,
 }
 
-/// The key under which the config `git` reads names a program to
-/// merge files by, if it names one. The plain merge starts such a
-/// program itself: the driver it pins is `text`, a name git looks for
-/// among the config's own first, and a mark in the repository's
-/// `info/attributes` reaches it too. So a tree whose git names any is
-/// weighed by no merge here: one would run a program of the asker's
-/// with no limit of time, and commit what it wrote as the plain merge.
-fn driven(git: &Git) -> Result<Option<String>, String> {
-    let keys = git(&["config", "--list", "--name-only", "-z"])?;
-    let mut keys = keys.split('\0');
-    let driver = keys.find(|key| key.starts_with("merge.") && key.ends_with(".driver"));
-    Ok(driver.map(str::to_owned))
-}
+/// How many files' marks git is asked of at once. Each name is a word
+/// of its command line, which a machine holds to so many bytes.
+const ASKED: usize = 200;
 
 /// The setting by which the tree `git` reads merges another way
 /// than the plain merge, if one does: each word `plain` pins
@@ -75,6 +65,9 @@ fn driven(git: &Git) -> Result<Option<String>, String> {
 /// set to in a diff. Git reads a yes or a no itself: it takes an
 /// empty value and a zero written any way for a no, which no reading
 /// of the word here would, and a value it can't read is no answer.
+/// One word more is read that the plain merge pins nothing for: how
+/// lines are laid beside each other, which a merge of the tree's
+/// own heeds and the plain one, made without a tree, never reads.
 fn set_apart(git: &Git) -> Result<Option<String>, String> {
     let read = |kind: &str, key: &str, unset: &str| {
         git(&["config", kind, "--default", unset, "--get", key])
@@ -86,6 +79,7 @@ fn set_apart(git: &Git) -> Result<Option<String>, String> {
     let renormalize = read("--type=bool", "merge.renormalize", "false")?;
     let folders = read("--no-type", "merge.directoryRenames", "conflict")?;
     let driver = read("--no-type", "merge.default", "text")?;
+    let lines = read("--no-type", "diff.algorithm", "histogram")?;
     let each = [
         ("merge.renames or diff.renames", unfollowed, renames, "true"),
         (
@@ -101,6 +95,12 @@ fn set_apart(git: &Git) -> Result<Option<String>, String> {
             "conflict",
         ),
         ("merge.default", driver != "text", driver, "text"),
+        (
+            "diff.algorithm",
+            !lines.eq_ignore_ascii_case("histogram"),
+            lines,
+            "histogram",
+        ),
     ];
     let found = each.into_iter().find(|(_, apart, ..)| *apart);
     Ok(found.map(|(key, _, set, plain)| {
@@ -124,7 +124,18 @@ struct Moved {
 
 /// What `side` moved since `base`, as `git` names it.
 fn moved_by(git: &Git, base: &str, side: &str) -> Result<Moved, String> {
-    let said = git(&["diff", "--name-status", "--no-renames", "-z", base, side])?;
+    // The commits' place is ended, so a file of the tree's named as one
+    // is no doubt.
+    let asked = [
+        "diff",
+        "--name-status",
+        "--no-renames",
+        "-z",
+        base,
+        side,
+        "--",
+    ];
+    let said = git(&asked)?;
     // Git answers how a file moved and then its name.
     let words: Vec<&str> = said.split_terminator('\0').collect();
     let (pairs, odd) = words.as_chunks::<2>();
@@ -147,55 +158,74 @@ fn moved_by(git: &Git, base: &str, side: &str) -> Result<Moved, String> {
 /// among those the merge of `main` into `head` may make of what both
 /// wrote, if it marks one. Only such a file is merged by its lines,
 /// so a mark on any other costs nothing: a tree that marks its
-/// pictures `binary` is still moved where one side changed one. A
-/// file both moved is one. So is each file a side added where it
-/// took away one the other moved: git follows a rename there, writes
-/// the file under its new name and reads the mark by that name, and
+/// pictures `binary` is still moved where one side changed or added
+/// one. A file both moved and neither took away is one. So is each
+/// file a side added where it took away one the other moved and
+/// kept: git follows a rename there, writes the file under its new
+/// name and reads the mark by that name, never by the old one, and
 /// which file it takes for the renamed one isn't asked, so each
-/// added is. Git is asked what the mark is and runs no driver for it.
+/// added is, and is said as that. Git is asked what the mark is and
+/// runs no driver for it.
+///
+/// The files each side moved are read from the one commit the two
+/// meet at. Where they meet at more, git makes the merge from a base
+/// of its own making, a file can be one both wrote there that one
+/// side left alone since the commit read here, and the tree is left.
 fn marked(git: &Git, head: &str, main: &str) -> Result<Option<String>, String> {
-    let base = git(&["merge-base", head, main])?;
-    let sides = [moved_by(git, &base, head)?, moved_by(git, &base, main)?];
+    let bases = git(&["merge-base", "--all", head, main])?;
+    let bases: Vec<&str> = bases.lines().collect();
+    let [base] = bases.as_slice() else {
+        let crossed = "the head and origin's main meet at more than one commit, where the \
+                       files a merge makes of both aren't told";
+        return Err(crossed.to_owned());
+    };
+    let sides = [moved_by(git, base, head)?, moved_by(git, base, main)?];
     let [ours, theirs] = &sides;
-    let shared = ours.all.iter().filter(|file| theirs.all.contains(file));
-    let mut files: Vec<&String> = shared.collect();
+    let kept = |side: &Moved, file: &String| side.all.contains(file) && !side.gone.contains(file);
+    let both = |file: &&String| kept(ours, file) && kept(theirs, file);
+    // Each file with whether it is asked of as one a side added.
+    let shared = ours.all.iter().filter(both);
+    let mut files: Vec<(&String, bool)> = shared.map(|file| (file, false)).collect();
     for (side, other) in [(ours, theirs), (theirs, ours)] {
-        if side.gone.iter().any(|file| other.all.contains(file)) {
-            files.extend(&side.added);
+        if side.gone.iter().any(|file| kept(other, file)) {
+            files.extend(side.added.iter().map(|file| (file, true)));
         }
     }
     files.sort();
-    files.dedup();
-    if files.is_empty() {
-        return Ok(None);
-    }
+    files.dedup_by_key(|(file, _)| *file);
     // What git said was read as text, so a name that isn't text is
     // another name here, and its mark would be asked of the wrong file.
-    if files.iter().any(|file| file.contains('\u{fffd}')) {
+    if files.iter().any(|(file, _)| file.contains('\u{fffd}')) {
         return Err("a file the merge may make of both has a name that isn't text".to_owned());
     }
-    let asked: Vec<&str> = ["check-attr", "-z", "merge", "--"]
-        .into_iter()
-        .chain(files.iter().copied().map(String::as_str))
-        .collect();
-    let said = git(&asked)?;
-    // Git answers a file, the attribute's name and what it is set to,
-    // for each file asked of: fewer is no answer for the rest.
-    let words: Vec<&str> = said.split_terminator('\0').collect();
-    if words.len() != files.len() * 3 {
-        return Err("git said the mark of fewer files than it was asked of".to_owned());
+    for asked in files.chunks(ASKED) {
+        let mut words = vec!["check-attr", "-z", "merge", "--"];
+        words.extend(asked.iter().map(|(file, _)| file.as_str()));
+        let said = git(&words)?;
+        // Git answers a file, the attribute's name and what it is set
+        // to, for each file asked of: fewer is no answer for the rest.
+        let words: Vec<&str> = said.split_terminator('\0').collect();
+        if words.len() != asked.len() * 3 {
+            return Err("git said the mark of fewer files than it was asked of".to_owned());
+        }
+        let (answers, _) = words.as_chunks::<3>();
+        let mut answers = answers.iter().zip(asked);
+        let apart =
+            answers.find(|(answer, _)| !matches!(answer[2], "unspecified" | "set" | "text"));
+        if let Some((answer, (_, added))) = apart {
+            let which = if *added {
+                "the name git may give a file one side renamed and the other moved"
+            } else {
+                "which both moved"
+            };
+            return Ok(Some(format!(
+                "this tree marks {}, {which}, to merge another way (merge: {})",
+                plainly(answer[0]),
+                plainly(answer[2])
+            )));
+        }
     }
-    let (answers, _) = words.as_chunks::<3>();
-    let mut answers = answers.iter();
-    let apart = answers.find(|answer| !matches!(answer[2], "unspecified" | "set" | "text"));
-    Ok(apart.map(|answer| {
-        format!(
-            "this tree marks {}, which the merge may make of what both wrote, to merge \
-             another way (merge: {})",
-            plainly(answer[0]),
-            plainly(answer[2])
-        )
-    }))
+    Ok(None)
 }
 
 /// How the tree `git` reads would merge `main` into `head` another
@@ -269,27 +299,14 @@ pub(super) fn weighed(folder: &Path, head: &str, main: &str) -> Result<Weighed, 
             plainly(why.trim())
         )
     };
-    let asked = |arguments: &[&str]| crate::git_at(folder, arguments);
-    match driven(&asked) {
-        Ok(None) => {}
-        Ok(Some(key)) => {
-            return Err(format!(
-                "merge-net weighs no merge of origin's main here, so it takes main in for \
-                 no one here: this tree's git names a program to merge files by ({}), and \
-                 the merge merge-net makes would start it",
-                plainly(&key)
-            ));
-        }
-        Err(why) => return Err(unweighed(&why)),
-    }
     // Git is set for the plain merge (`gits.rs`), so what is taken
     // in is the tree the host makes of the two, and the tree `ready`
-    // weighs.
+    // weighs. Where none is made, as in a tree whose git names a
+    // program the merge would start, none is weighed.
     let ran = |arguments: &[&str]| {
-        crate::gits::plain(folder)
-            .args(arguments)
-            .output()
-            .map_err(|error| unweighed(&format!("running git: {error}")))
+        let mut git = crate::gits::plain(folder).map_err(|why| unweighed(&why))?;
+        let made = git.args(arguments).output();
+        made.map_err(|error| unweighed(&format!("running git: {error}")))
     };
     let merged = ran(&[
         "merge-tree",

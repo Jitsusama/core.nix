@@ -106,7 +106,9 @@ no caller reads by.
   process started, which only a new process loads afresh; and, on a
   room, where its node's harness link leads and the asks that have
   the node start a seat's hold again, at once or at its next wake,
-  or end it (`laid.ts`), what an ask from outside to begin again
+  or end it (`laid.ts`), when a seat's follower saw the first lay
+  it lacks land, which places it against the bar a carry goes
+  inside (`lacked.ts`), what an ask from outside to begin again
   is answered (`begin-again.ts`), the asking of the room's own program
   where a carried seat's start begins (`begins-asked.ts`), and
   whether the tree a sprout's seat runs in is still the one that

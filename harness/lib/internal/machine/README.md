@@ -87,8 +87,8 @@ Every reader of a marker's boot, and what it judges by:
 | Its left folders (`extensions/work-integration/tree-taken.ts`)  | Token, else time             |
 | A log-out's spare (`../session-ending/here.ts`)                 | Token, else time; known only |
 | A host's rest at its start (`host/engine/given-up.ts`)          | Token, else time; known only |
-| The node's wake (`mycelium/src/wake.rs`), outside the harness   | Time alone                   |
-| The disk guard (`modules/disk-guard/src/parks.rs`), outside it  | Time alone                   |
+| The node's wake (`mycelium/src/wake.rs`), outside the harness   | Token, else time             |
+| The disk guard (`modules/disk-guard/src/parks.rs`), outside it  | Token on Linux, else time    |
 
 "Known only" readers take a marker only where what judges it reads
 now: a marker naming a token while this boot's can't be read, or
@@ -101,9 +101,37 @@ nothing can be judged by it. A marker that a fault of the moment
 keeps from being read, as in a process out of file handles, is of a
 boot untold for that one ask, and nothing is remembered of the read.
 
-The two outside the harness read the same file and can read its
-`boot`; until they do, a stepped clock still hides a live park from
-the node's wake and from the disk guard's holds.
+What a marker says beside its boot is read whole (`markerRead`), and
+a fault of the moment there is thrown to whoever would act on a park
+that is none. A host's rest writes nothing over such a marker and
+says why (`host/engine/given-up.ts`), and a sweep keeps each folder
+it made again while one is unread
+(`extensions/work-integration/tree-taken.ts`). `readParked` answers
+no marker for it, and its readers miss by it for that one ask: a
+wake isn't asked (`askWake`), a holder's clear clears nothing and
+says none stood (`clearParkedNaming`), a hold reads as kept for
+resume, a steer finds no address, a line says less, and a sweep
+keeps an aged park's folder. A marker set aside that reads so is put
+back (`markerIn`).
+
+The two outside the harness read the same file and its `boot`, so a
+stepped clock hides from neither a park whose marker names one.
+
+The node's wake holds a marker that names a boot to this boot's id
+alone. One that names none, or any while the node can't read its
+boot's id, is this boot's where written since the boot began, and
+where the node can't say when that was. A marker it can't read wakes
+nobody for that message.
+
+The disk guard, on Linux, holds a marker that names a boot to the
+kernel's `boot_id`, and one that names none to its file's time. It
+holds a parked session whose marker names a boot while its own token
+won't read, and one whose marker a fault of the moment keeps it from
+opening, counting each among the markers that told less. Its faults
+of the moment are a copy of the six in `../files/errno.ts`, pinned
+on both sides. Every marker ends a week awake after its writing. On
+a Mac the guard asks for no token, and the week alone ends a park
+there, since a Mac's boot is its clock's zero.
 
 What else a boot's time is read for is no park marker's boot: the
 day a parked session keeps its trees past a boot
