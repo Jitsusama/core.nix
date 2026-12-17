@@ -24,6 +24,7 @@ import {
 } from "../../lib/guardian/policy.ts";
 import {
 	GUARD_REPORT_ENTRY,
+	type GuardReport,
 	sayGuardReport,
 	setGuardReportSink,
 } from "../../lib/guardian/report.ts";
@@ -37,11 +38,36 @@ import {
 import { list } from "../../lib/internal/guardian/registry.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import { leaveInParentLog } from "../../lib/internal/session/rollover.ts";
+import { sessionWants } from "../../lib/internal/session/wants.ts";
 import { expandable } from "../../lib/ui/expandable.ts";
 import { view } from "../../lib/ui/panel.ts";
+import { answeredTold } from "./answered-told.ts";
 import { guardsCompletions, parseGuardsCommand } from "./command.ts";
 import { loadModes, saveModes } from "./lifecycle.ts";
 import { drawnReport, guardReportLines, guardTableLines } from "./render.ts";
+
+/** The message that tells a session its approval was answered. */
+const GUARD_ANSWERED = "guard-answered";
+
+/**
+ * Tell the session of `report` where the person answered it and a
+ * `Needs you:` of the session's stands, which may ask the same yes.
+ * With no such line the call's own result says the answer. A telling
+ * that fails costs the report nothing.
+ */
+function tellAnswered(pi: ExtensionAPI, report: GuardReport): void {
+	const content = answeredTold(report, Date.now());
+	if (!content || !sessionWants().stands?.("question")) return;
+	try {
+		pi.sendMessage(
+			{ customType: GUARD_ANSWERED, content, display: true },
+			// It starts the turn that takes the line back.
+			{ triggerTurn: true, deliverAs: "steer" },
+		);
+	} catch {
+		// The entry stands without its telling.
+	}
+}
 
 /** Where the machine's tally of guard reports is kept, a file a day. */
 const tallyFolder = () => join(stateDir("guard-policy-workflow"), "tally");
@@ -65,6 +91,7 @@ export default function guardPolicyWorkflow(pi: ExtensionAPI) {
 			// For whoever counts what the guards did: a session's peer says
 			// calls refused in a row in its presence (lib/mesh/own-stuck.ts).
 			if (pi.events) sayGuardReport(pi.events, report);
+			tellAnswered(pi, report);
 			// Counted for `/guards` in any session; never waited on. The
 			// mode is this conversation's, which a report is made in.
 			void tally(tallyFolder(), {
