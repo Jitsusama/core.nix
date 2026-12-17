@@ -3971,6 +3971,38 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A bot Slack's daemon knew stays known while it learns them
+  again** (2026-12-17). With no bot typed, a boot left every bot's
+  direct message knocking: Slack's daemon keeps the bots it learned
+  in the runtime folder, which a boot clears, and names them again a
+  few conversations a round. The notices daemon already keeps what
+  it was last told, so Slack's daemon now says with its bots whether
+  its rounds are still naming the conversations he's read
+  (`learning`), and while it is, each bot the notices daemon held
+  stands beside those said now: a list still filling isn't one a bot
+  left. Once every conversation is named the bots are those it
+  says, so one it let go is a person again. A bot a person goes by
+  the name of is said too (`notBots`) and stands through no
+  learning: a person silenced costs more than a bot that knocks. A
+  conversation Slack won't name however often it's asked, as one
+  since deleted, is asked once a run and no more, so it holds up
+  neither those behind it nor the learning's end; and the notices
+  daemon asks again within a minute while the learning lasts. Known
+  wrong: a
+  bot that stands is let go only once some run of Slack's daemon
+  says it's done, so while Slack is too busy or out of reach for a
+  conversation's name, or pi is signed out, one that left Slack
+  stays one of the many, through a restart of either daemon too; a
+  bot whose direct message he never read, or Slack won't name, is
+  learned by no round after a boot, so it's let go as the learning
+  ends and knocks once, at its next message, before a round names
+  it; a person named after the bot whose name they took is held as
+  it until a round names them; the learning is said done at the
+  first round with none left to name and for the rest of the run,
+  so a listing Slack answered short would end it early, and each
+  bot not yet named would knock until a round named it; and a bot
+  he first hears from after a boot knocks until a round names it,
+  as before.
 - **Nothing about Joel's Slack is typed** (2026-12-17). A machine
   could still give his names, the bots that write to him and the
   channels he set to every message, held together with what Slack's
@@ -4003,9 +4035,8 @@ What each studio round settled, newest first, with the reason.
   the channel's one knock, leaving a mention there within the half
   hour silent while it lies unread. After a boot Slack's daemon has
   forgotten its bots, which it keeps in the runtime folder, and a
-  bot's message knocks until a round names it again and the notices
-  daemon asks next, within a minute while the count still changes
-  and within ten otherwise; three bots were typed before. A mention
+  bot's message knocked until a round named it again (cured in the
+  entry above); three bots were typed before. A mention
   by a group's handle inside a reply the daemon doesn't find, or
   with no other word, can no longer be cured by typing the handle.
   The read is of the one workspace pi is signed in to, and no

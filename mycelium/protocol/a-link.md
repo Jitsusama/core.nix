@@ -1364,7 +1364,8 @@ The lines are:
    only to an end whose hello says `watched` and `watched_most`; any
    other is sent none and tells as it did. A node no program said
    `shows` to sends none, and a link the other machine dialled names
-   none yet. While a session is so named, the end that tells it sends it with
+   none yet. While a session is so named,
+   the end that tells it sends it with
    its `footer` and reads its `footer` as an end told whole does, so a
    change of that alone goes no sooner than 10 seconds after the session
    last went. That holds only for a session that goes whole to that
@@ -6761,8 +6762,15 @@ Three seams shape a link:
   last session of them, in one line by the clock once that time is
   up, at a keep or ahead of the next such line, or as the link
   ends. It says so too of the presences its store refuses as not
-  the other end's to say, each said once a session as well. One of
-  a machine the node's own link says the sessions
+  the other end's to say, each said once a session as well. Where
+  a link runs beside a node, a line of a session the node holds or
+  held, whole or a count, is said only where no other link of that
+  node said one in the ten minutes before: one that comes sooner
+  is counted, and the next such line said ends with how many were
+  kept from the log so, what they counted in all and the machine
+  whose link the first was; a line of a presence refused is said
+  whatever the node's other links said. One
+  of a machine the node's own link says the sessions
   of is dropped with nothing said: a worker machine tells of each
   machine it links until it hears which the node reaches, as at each
   opening of its link. The

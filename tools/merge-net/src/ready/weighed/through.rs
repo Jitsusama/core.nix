@@ -4,7 +4,6 @@
 //! person, so a line that can't be kept costs no answer.
 
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 
 use serde_json::json;
@@ -46,23 +45,29 @@ fn unkept(on: &str, file: &Path, why: &std::io::Error) -> String {
 /// `through.jsonl` under `root` dated `at`: so each can be counted,
 /// and a red main traced to one. A yes that stood past that move,
 /// and a move that stopped one, are lines of it too, each under a
-/// word of its own (`apart.rs`). One that can't be kept is said as
-/// the kind it was.
+/// word of its own (`apart.rs`), and a stop bears `why` too: what
+/// stopped the yes, as the head was told it, since `moved` names
+/// only main's first few files. One that can't be kept is said as
+/// the kind it was. The line is added in one write: every head a
+/// move of main stops adds one at that move, and lines written in
+/// pieces come out woven into each other.
 pub(super) fn heard_through(
     root: &Path,
     (commit, main): (&str, &str),
     (weighed_at, on): (&str, &str),
-    moved: &str,
+    (moved, why): (&str, Option<&str>),
     at: u64,
 ) {
-    let line = json!({
+    let mut line = json!({
         "at": at, "head": commit, "main": main, "weighed_at": weighed_at, "moved": moved,
         "on": on,
     });
+    if let Some(why) = why {
+        line["why"] = json!(why);
+    }
     let file = root.join("through.jsonl");
-    let added = fs::create_dir_all(root)
-        .and_then(|()| fs::OpenOptions::new().create(true).append(true).open(&file))
-        .and_then(|mut file| writeln!(file, "{line}"));
+    let added =
+        fs::create_dir_all(root).and_then(|()| crate::state::append_line(&file, &line.to_string()));
     if let Err(why) = added {
         eprintln!("merge-net: {}", unkept(on, &file, &why));
     }
@@ -131,8 +136,20 @@ mod tests {
     #[test]
     fn each_weighing_heard_through_a_landing_is_a_line_that_can_be_counted() {
         let root = scratch("through");
-        heard_through(&root, ("0123", "b2"), ("a1", "weighing"), "m, n", 1000);
-        heard_through(&root, ("4567", "c3"), ("b2", "pass"), "p", 1060);
+        heard_through(
+            &root,
+            ("0123", "b2"),
+            ("a1", "weighing"),
+            ("m, n", None),
+            1000,
+        );
+        heard_through(&root, ("4567", "c3"), ("b2", "pass"), ("p", None), 1060);
+        // Council 000064, F1 and F11: a stop bears what stopped the yes.
+        let stop = (
+            "q, r, s and 1 more",
+            Some("moved t, which the head moves too"),
+        );
+        heard_through(&root, ("89ab", "d4"), ("c3", apart::STOPPED), stop, 1120);
         let kept = fs::read_to_string(root.join("through.jsonl")).unwrap();
         fs::remove_dir_all(&root).unwrap();
         let lines: Vec<Value> = kept
@@ -146,8 +163,12 @@ mod tests {
                     "moved": "m, n", "on": "weighing"}),
                 json!({"at": 1060, "head": "4567", "main": "c3", "weighed_at": "b2",
                     "moved": "p", "on": "pass"}),
+                json!({"at": 1120, "head": "89ab", "main": "d4", "weighed_at": "c3",
+                    "moved": "q, r, s and 1 more", "on": "stopped",
+                    "why": "moved t, which the head moves too"}),
             ],
-            "each weighing heard through a landing isn't kept as a line of its own, whole"
+            "each weighing heard through a landing isn't kept as a line of its own, whole, \
+             or a stop doesn't bear what stopped the yes"
         );
     }
 }

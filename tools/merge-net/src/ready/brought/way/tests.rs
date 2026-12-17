@@ -274,32 +274,172 @@ fn a_link_not_committed_on_the_way_to_what_main_adds_keeps_the_tree_from_being_m
     );
 }
 
-// Council 000061, F2, F14 and F21: the merge made here is committed
-// on the writer's branch with no merge of the host's after it. It
-// is weighed by the plain merge whatever the tree marks, and a tree
-// whose own git would make another of the two is left.
-#[test]
-fn a_tree_whose_own_git_merges_main_another_way_is_weighed_plain_and_left_to_its_writer() {
-    let (repo, _, main) = tree("brought-marked", "w", "w");
-    write(&repo, ".gitattributes", "w merge=union\n");
-    git_in(&repo, &["add", ".gitattributes"]);
-    git_in(&repo, &["commit", "-qm", "the tree marks a file"]);
+/// What `f` holds at a base, as a head rewrote its first line and
+/// as main rewrote its last: the plain merge makes one file of them.
+const APART: [&str; 3] = [
+    "a\nb\nc\nd\ne\nf\ng\n",
+    "A\nb\nc\nd\ne\nf\ng\n",
+    "a\nb\nc\nd\ne\nf\nG\n",
+];
+
+/// A tree whose base holds `f` as the first of `words`, whose head
+/// rewrote it as the second and laid `marks` as its `.gitattributes`,
+/// and whose main rewrote it as the third: the repository, the head
+/// and main.
+fn rewritten(name: &str, marks: &str, words: [&str; 3]) -> (PathBuf, String, String) {
+    let (repo, ..) = tree(name, "ours", "theirs");
+    let base = main_gains(&repo, &[], &[("f", words[0])]);
+    git_in(&repo, &["checkout", "-q", "-B", "topic", &base]);
+    let main = main_gains(&repo, &[], &[("f", words[2])]);
+    write(&repo, "f", words[1]);
+    write(&repo, ".gitattributes", marks);
+    git_in(&repo, &["add", "-A"]);
+    git_in(&repo, &["commit", "-qm", "the head rewrites f"]);
     let head = git_in(&repo, &["rev-parse", "HEAD"]);
-    // The tree's own git makes one file of the two sides' lines.
+    (repo, head, main)
+}
+
+/// A tree left for `what` the merge made here wouldn't heed.
+fn unheeded_as(what: &str) -> Brought {
+    Brought::Left(Some(format!(
+        "merge-net takes origin's main in itself only by the plain merge the host makes, \
+         and {what}, which the merge made here wouldn't heed"
+    )))
+}
+
+/// Whether `ready` took main in for the tree of [`rewritten`].
+fn taken((repo, head, main): &(PathBuf, String, String)) -> bool {
+    let did = brought(repo, head, main, [false, false]).0;
+    let _ = fs::remove_dir_all(repo);
+    matches!(did, Brought::Taken { .. })
+}
+
+// Councils 000061 (F2, F14, F21) and 000064 (F2, F6, F12, F20): the
+// merge made here is committed on the writer's branch with no merge
+// of the host's after it, so a tree that marks a file both moved to
+// merge another way is left, where the plain merge would have been
+// committed. A clash is told first, with its files, and a mark on a
+// file only main moved costs nothing.
+#[test]
+fn a_tree_that_marks_a_file_both_moved_to_merge_another_way_is_left_to_its_writer() {
+    let unmarked = taken(&rewritten("brought-unmarked", "", APART));
+    let one_side = [APART[0], APART[0], APART[2]];
+    let unshared = taken(&rewritten("brought-one-side", "f -merge\n", one_side));
+    // By no line: the plain merge makes one file and the tree's own
+    // git refuses the two.
+    let (repo, head, main) = rewritten("brought-unmerged", "f -merge\n", APART);
+    let refused = crate::gits::git()
+        .arg("-C")
+        .arg(&repo)
+        .args(["merge-tree", "--write-tree", &head, &main])
+        .output()
+        .unwrap()
+        .status
+        .code();
+    let clean = weighed(&repo, &head, &main).is_ok_and(|merge| merge.clash.is_none());
+    let unmerged = tried(&repo, &head, &main, "f");
+    assert_eq!(
+        (refused, [unmarked, unshared, clean]),
+        (Some(1), [true; 3]),
+        "the tree's own git merges a file marked `-merge`, a tree that marks no file \
+         both moved wasn't moved, or the plain merge clashes, so the case shows nothing"
+    );
+    let marked = "this tree marks f, which both moved, to merge another way (merge: unset)";
+    assert_eq!(
+        unmerged,
+        (
+            unheeded_as(marked),
+            [head, "false".to_owned(), APART[1].to_owned()]
+        ),
+        "a tree that marks a file both moved to merge by no line had main taken in by \
+         lines, or wasn't told which file and what its mark is"
+    );
+    // By a union of lines, where both rewrote one line: the tree's
+    // own git makes one file and the plain merge clashes.
+    let alike = [APART[0], APART[1], "B\nb\nc\nd\ne\nf\ng\n"];
+    let (repo, head, main) = rewritten("brought-union", "f merge=union\n", alike);
+    git_in(&repo, &["merge-tree", "--write-tree", &head, &main]);
+    assert_eq!(
+        tried(&repo, &head, &main, "f").0,
+        Brought::Left(Some(
+            "merge-net takes origin's main in itself only where git merges it with no \
+             clash, and merging it here clashes in f"
+                .to_owned()
+        )),
+        "a merge the tree marks for a driver wasn't weighed by the plain merge, which \
+         clashes, or its writer wasn't told the file it clashes in"
+    );
+}
+
+// Council 000064, F4, F10, F19 and F20: what the plain merge pins is
+// read as the tree has it, with no merge made and no driver run,
+// and a tree set otherwise is told the setting. One set to what is
+// pinned, or to follow copies, is moved.
+#[test]
+fn a_tree_set_to_merge_another_way_than_the_plain_merge_is_left_and_told_the_setting() {
+    let unfollowed = "merge.renames or diff.renames is false";
+    for (key, set, said) in [
+        ("merge.renames", "false", unfollowed),
+        ("diff.renames", "false", unfollowed),
+        ("merge.renormalize", "true", "merge.renormalize is true"),
+        (
+            "merge.directoryRenames",
+            "true",
+            "merge.directoryRenames is true",
+        ),
+        ("merge.default", "union", "merge.default is union"),
+    ] {
+        let (repo, head, main) = rewritten(&format!("brought-set-{key}"), "", APART);
+        git_in(&repo, &["config", key, set]);
+        assert_eq!(
+            tried(&repo, &head, &main, "f"),
+            (
+                unheeded_as(&format!(
+                    "this tree's git is set to merge another way ({said})"
+                )),
+                [head, "false".to_owned(), APART[1].to_owned()]
+            ),
+            "a tree whose {key} is {set} had main taken in by the plain merge, or wasn't \
+             told the setting"
+        );
+    }
+    for [key, set] in [
+        ["merge.renames", "true"],
+        ["diff.renames", "copies"],
+        ["merge.renormalize", "false"],
+        ["merge.directoryRenames", "conflict"],
+        ["merge.default", "text"],
+    ] {
+        let made = rewritten(&format!("brought-pinned-{key}"), "", APART);
+        git_in(&made.0, &["config", key, set]);
+        assert!(
+            taken(&made),
+            "a tree whose {key} is {set}, as the plain merge pins it, wasn't moved"
+        );
+    }
+}
+
+// Council 000064, F7: the plain merge leaves line ends as they are
+// whatever the tree's git is set to, so one that renormalizes, and
+// so makes one file of the two, has the merge weighed as a clash.
+#[test]
+fn a_merge_is_weighed_with_line_ends_left_though_the_trees_git_renormalizes() {
+    let ends = [
+        "a\r\nb\r\nc\r\nd\r\n",
+        "a\nb\nc\nd\n",
+        "a\r\nb\r\nc\r\nD\r\n",
+    ];
+    let (repo, head, main) = rewritten("brought-line-ends", "", ends);
+    for [key, set] in [["merge.renormalize", "true"], ["core.autocrlf", "input"]] {
+        git_in(&repo, &["config", key, set]);
+    }
     git_in(&repo, &["merge-tree", "--write-tree", &head, &main]);
     let clashes = weighed(&repo, &head, &main).is_ok_and(|merge| merge.clash.is_some());
-    let (did, after) = tried(&repo, &head, &main, "w");
-    assert_eq!(
-        (clashes, did),
-        (true, Brought::Left(Some(OTHERWISE.to_owned()))),
-        "a merge the tree marks for a driver wasn't weighed by the plain merge, which \
-         clashes, or a tree whose own git makes another merge wasn't left to its \
-         writer and told why"
-    );
-    assert_eq!(
-        after,
-        [head, "false".to_owned(), "ours\n".to_owned()],
-        "a tree whose own git merges main another way than the plain merge was moved"
+    let _ = fs::remove_dir_all(&repo);
+    assert!(
+        clashes,
+        "a merge was weighed with line ends made alike, as the tree's git is set to, \
+         where the plain merge the host makes clashes"
     );
 }
 

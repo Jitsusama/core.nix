@@ -62,7 +62,12 @@ import {
 	wasStopped,
 } from "./origin-view.ts";
 import { LEFT_AFTER_MS, type Room, roomTree } from "./room-tree.ts";
-import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
+import {
+	manyHands,
+	standOnBranch,
+	standsAsCarried,
+	takeBundle,
+} from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
 import { openWhereStood, standSparse } from "./sparse.ts";
 import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
@@ -657,7 +662,7 @@ async function settleTree(
 ): Promise<string | undefined> {
 	return (
 		(await takeCommits(git, tree, from, left)) ??
-		(await standOnBranch(git, tree, from))
+		(await standOnBranch(git, tree, from, await manyHands(git)))
 	);
 }
 
