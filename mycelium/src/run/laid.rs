@@ -542,13 +542,26 @@ pub struct Laying<'a> {
     pub record: Kept,
 }
 
+/// How the scope that holds a run laid `by` is named, ahead of the
+/// run's letters: an agent's apart from one the person lays. A node
+/// reads who asks at its socket by the unit the asker runs in
+/// (`node::asker`), and its name is all a scope keeps of who laid
+/// its run. Both open alike, so what finds a run's scope by that
+/// opening finds either, and no letters hold a dash, so neither name
+/// is ever the other's.
+const fn scope_opens(by: By) -> &'static str {
+    match by {
+        By::Person => "mycelium-run-",
+        By::Agent(_) => "mycelium-run-a-",
+    }
+}
+
 /// The words that start `program` as the holder of the run `letters`
-/// name in `scope`: a user scope of its own in the slice the machine
-/// runs its agents in, named apart from a session's, or the program
-/// beside what starts it where nothing has a service manager.
+/// name in `scope`, laid `by`: a user scope of its own in the slice
+/// the machine runs its agents in, named apart from a session's and
+/// by who laid it ([`scope_opens`]), or the program beside what
+/// starts it where nothing has a service manager.
 pub(crate) fn scoped(scope: Scope, program: &Path, letters: &str, by: By) -> Vec<String> {
-    // A stand-in: who asks names no scope yet.
-    let _ = by;
     let program = program.to_string_lossy().into_owned();
     if scope == Scope::None {
         return vec![program];
@@ -565,7 +578,8 @@ pub(crate) fn scoped(scope: Scope, program: &Path, letters: &str, by: By) -> Vec
     ]
     .map(str::to_owned)
     .into();
-    words.extend([format!("--unit=mycelium-run-{letters}"), "--".to_owned()]);
+    let unit = format!("--unit={}{letters}", scope_opens(by));
+    words.extend([unit, "--".to_owned()]);
     words.push(program);
     words
 }
