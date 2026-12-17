@@ -47,6 +47,12 @@ use crate::search::Searched;
 /// same start said again inside them is silent.
 const STARTED: i64 = 600_000;
 
+/// How long a sender that says the machine is about to stop is held to
+/// one knock, in milliseconds. The disk guard says a full disk again at
+/// each pass, a minute on, as a notice anew once its card is put away,
+/// and a battery wavers at its threshold, and each would knock again.
+const STOPPING: i64 = 600_000;
+
 /// A signal owed to the senders, as the specification names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Signal {
@@ -173,7 +179,8 @@ pub struct State {
     /// last made, which a search or a `rows` ask answers with.
     unserved: BTreeMap<String, Value>,
     /// The meeting each sender that tells of them last knocked for, by
-    /// its notice's summary, and when.
+    /// its notice's summary, and when; and when each sender that says
+    /// the machine is about to stop last knocked, with no summary.
     knocked: BTreeMap<String, (String, i64)>,
 }
 
@@ -276,20 +283,54 @@ impl State {
     /// being told and comes back, as when Joel closes its call or the
     /// calendar's daemon restarts, and nobody began waiting on him then.
     /// One said in place after its knock so loses the mark, which only
-    /// a raise would sound.
+    /// a raise would sound. One saying the machine is about to stop is
+    /// held the same way inside `STOPPING`, by its sender alone, since
+    /// its words count down: so one put away that its sender says anew
+    /// while it still holds, and one that wavers, knock for nothing.
     fn once(&mut self, notice: &mut Notice, now: i64) {
-        if !notice.chimes || !self.judge.of_meetings(notice) {
+        if !notice.chimes {
             return;
         }
+        let (told, held) = if self.judge.of_meetings(notice) {
+            (notice.summary.clone(), STARTED)
+        } else if self.judge.stopping(notice) {
+            (String::new(), STOPPING)
+        } else {
+            return;
+        };
         let sender = notice.app.to_lowercase();
-        let knocked = self.knocked.get(&sender).is_some_and(|(meeting, at)| {
-            *meeting == notice.summary && now.saturating_sub(*at) <= STARTED
-        });
+        let knocked = self
+            .knocked
+            .get(&sender)
+            .is_some_and(|(what, at)| *what == told && now.saturating_sub(*at) <= held);
         if knocked {
             notice.chimes = false;
         } else {
-            self.knocked.insert(sender, (notice.summary.clone(), now));
+            self.knocked.insert(sender, (told, now));
         }
+    }
+
+    /// Whether one said again in place knocks, set on it, answering
+    /// whether it's to be raised here. It knocks as it was judged, but
+    /// for a meeting's, which knocks as the shell raises it at its
+    /// start, and one that turns to say the machine is about to stop,
+    /// which the daemon raises itself: the shell knocks for one said in
+    /// place only as it's raised, and the disk guard raises nothing. The
+    /// turn is read from what it said before and not from whether that
+    /// chimed, so one said again while it still says so stands as it
+    /// did: held under Quiet by its sender's level, it isn't knocked
+    /// for once Quiet lifts, and another's words over it spend no turn.
+    fn said_again(&mut self, notice: &mut Notice, quiet: bool, now: i64) -> bool {
+        let was = self.holding.get(notice.id);
+        let chimed = was.is_some_and(|was| was.chimes);
+        let stopped = was.is_some_and(|was| self.judge.stopping(was));
+        if stopped && self.judge.stopping(notice) {
+            notice.chimes = chimed;
+            return false;
+        }
+        notice.chimes = self.judge.knocks(notice, quiet).unwrap_or(chimed);
+        self.once(notice, now);
+        notice.chimes && self.judge.stopping(notice)
     }
 
     /// Takes the paged places' rows their watches aren't served now, each
@@ -349,8 +390,9 @@ impl State {
     /// one whose place it took or was told by its sender's daemon: those
     /// that say one again, the shell's own and the disk guard, take no
     /// other's place and are asked of by nothing. One that turns in
-    /// place to say the machine is about to stop knocks and is raised,
-    /// once a turn. One judged to knock
+    /// place to say the machine is about to stop knocks and is raised
+    /// (`said_again`), its sender held to one knock in ten minutes
+    /// however it's said (`once`). One judged to knock
     /// whose conversation knocked with nothing of it read since makes no
     /// sound (`one_knock`), and is left for the journal to say.
     pub fn notify(&mut self, sent: Sent, now: i64) -> u32 {
@@ -413,14 +455,7 @@ impl State {
         let mut stops = false;
         if replacing {
             notice.notice_kind = self.judge.kind(&notice);
-            let was = self.holding.get(id);
-            // Whether it knocks stays with the rest of its judging, but
-            // for a meeting's, which knocks as it's raised at its start,
-            // and one that turns to say the machine is about to stop.
-            let chimed = was.is_some_and(|was| was.chimes);
-            notice.chimes = self.judge.knocks(&notice, quiet).unwrap_or(chimed);
-            self.once(&mut notice, now);
-            stops = notice.chimes && !chimed && self.judge.stopping(&notice);
+            stops = self.said_again(&mut notice, quiet, now);
             let was = self.holding.get(id).map(|was| was.picture.clone());
             if let Some(was) = was.filter(|was| *was != notice.picture) {
                 picture::forget(&was, &self.pictures);
@@ -440,8 +475,6 @@ impl State {
             picture::forget(&passing, &self.pictures);
             self.owed.push(Signal::Closed(id, why as u32));
         }
-        // The shell knocks for one said in place only as it's raised,
-        // and the disk guard raises nothing, so the turn is raised here.
         if stops {
             self.holding.raise(id, now);
         }
@@ -1369,7 +1402,10 @@ mod tests {
         let held = state.holding.get(id).expect("held");
         let judged = (held.level.as_str(), held.notice_kind);
         assert_eq!(judged, ("card", Some(Kind::Needs)), "it turned critical");
+        let knocks = (held.chimes, held.raised_at);
+        assert_eq!(knocks, (true, Some(20)), "a battery running out was silent");
         // And charging again, it's no more than its new words say.
+        // (An assertion here once held that it never came to knock.)
         let charging = Sent {
             app: "Battery".into(),
             replaces: id,
@@ -1389,29 +1425,92 @@ mod tests {
             replaces,
             ..with_hint(sent(words, &[]), "urgency", json!(urgency))
         };
+        // Whether it's marked to knock, when it was raised, whether it's
+        // read and whether it rests off the screen.
         let knocks = |state: &State, id: u32| {
             let held = state.holding.get(id).expect("held");
-            (held.chimes, held.raised_at, held.read)
+            (held.chimes, held.raised_at, held.read, held.resting)
+        };
+        let put_by = |state: &mut State, id: u32, now: i64| {
+            state.holding.mark(&[id], true, None, now);
+            state.holding.rest(id);
         };
         let id = state.notify(said("The disk is filling", 1, 0), 10);
-        assert_eq!(knocks(&state, id), (false, None, false), "only filling");
-        // Read, and then critical in place: it knocks, raised and unread.
-        state.holding.mark(&[id], true, None, 15);
+        assert_eq!(knocks(&state, id), (false, None, false, false), "filling");
+        // Read and resting, then critical in place: it knocks, raised,
+        // unread and back on the screen.
+        put_by(&mut state, id, 15);
         assert_eq!(state.notify(said("The disk is full", 2, id), 20), id);
-        assert_eq!(knocks(&state, id), (true, Some(20), false), "it turned");
-        // Said again while it holds, it isn't raised a second time.
+        let turned = (true, Some(20), false, false);
+        assert_eq!(knocks(&state, id), turned, "it turned");
+        // Said again while it holds, it isn't raised a second time, as
+        // the guard's next pass says it, and its freezing what fills it.
         state.notify(said("The disk is still full", 2, id), 30);
-        assert_eq!(knocks(&state, id), (true, Some(20), false), "no turn");
-        // Eased, it knocks for nothing, and full again is a turn anew.
+        assert_eq!(knocks(&state, id), turned, "no turn");
+        // Eased, it knocks for nothing; full again inside ten minutes
+        // it only wavered, and past them it's a turn anew.
         state.notify(said("The disk is filling", 1, id), 40);
-        assert_eq!(knocks(&state, id), (false, Some(20), false), "it eased");
+        assert_eq!(knocks(&state, id), (false, Some(20), false, false), "eased");
         state.notify(said("The disk is full", 2, id), 50);
-        assert_eq!(knocks(&state, id), (true, Some(50), false), "a turn anew");
-        // One that arrives critical knocks as it comes, raised by nothing,
-        // and is outside a conversation's one knock.
-        let anew = state.notify(said("Another disk is full", 2, 0), 60);
-        assert_eq!(knocks(&state, anew), (true, None, false), "as it came");
-        assert!(state.ruled.is_empty(), "one knock's rule took it");
+        assert_eq!(
+            knocks(&state, id),
+            (false, Some(20), false, false),
+            "wavered"
+        );
+        state.notify(said("The disk is filling", 1, id), 60);
+        put_by(&mut state, id, 70);
+        let later = 20 + STOPPING + 1;
+        state.notify(said("The disk is full", 2, id), later);
+        let anew = (true, Some(later), false, false);
+        assert_eq!(knocks(&state, id), anew, "a turn anew");
+        // Put away while it holds, the guard's next pass says it anew
+        // under the id it kept: it comes back and knocks for nothing,
+        // until ten minutes on.
+        state.ask(&json!({ "ask": "dismiss", "notices": [id] }), later + 10);
+        let back = state.notify(said("The disk is full", 2, id), later + 20);
+        assert_ne!(back, id, "one put away was said in place");
+        assert_eq!(knocks(&state, back), (false, None, false, false), "back");
+        state.ask(&json!({ "ask": "dismiss", "notices": [back] }), later + 30);
+        let much_later = later + STOPPING + 1;
+        let last = state.notify(said("The disk is full", 2, back), much_later);
+        assert_eq!(
+            knocks(&state, last),
+            (true, None, false, false),
+            "as it came"
+        );
+    }
+
+    #[test]
+    fn one_kept_from_the_screen_as_it_turns_to_say_the_machine_stops_never_knocks() {
+        let mut state = state("kept");
+        let senders = r#"{"stopping": ["disk guard"]}"#;
+        let levels = r#"{"disk guard": "card"}"#;
+        state.judge = Judge::read(levels, senders).expect("they read");
+        let said = |words: &str, urgency: u8, replaces: u32| Sent {
+            app: "Disk guard".into(),
+            replaces,
+            ..with_hint(sent(words, &[]), "urgency", json!(urgency))
+        };
+        let knocks = |state: &State, id: u32| {
+            let held = state.holding.get(id).expect("held");
+            (held.chimes, held.raised_at)
+        };
+        // Kept to a card by its sender's level, it turns while notices
+        // are held, and is said again once they're let through: a knock
+        // held is never made later.
+        let id = state.notify(said("The disk is filling", 1, 0), 10);
+        state.sharing = true;
+        state.notify(said("The disk is full", 2, id), 20);
+        assert_eq!(knocks(&state, id), (false, None), "it knocked while held");
+        state.sharing = false;
+        state.notify(said("The disk is still full", 2, id), 30);
+        assert_eq!(knocks(&state, id), (false, None), "a held knock came later");
+        // Kept to a count, it turns with no card to show and no knock.
+        let levels = r#"{"disk guard": "count"}"#;
+        state.judge = Judge::read(levels, senders).expect("they read");
+        let counted = state.notify(said("Another disk is filling", 1, 0), 40);
+        state.notify(said("Another disk is full", 2, counted), 50);
+        assert_eq!(knocks(&state, counted), (false, None), "one only counted");
     }
 
     #[test]
@@ -1446,6 +1545,7 @@ mod tests {
         // Its start is said in place, then raised, which the shell
         // knocks at where the mark is set.
         state.notify(meeting("Standup", true, id), 20);
+        assert_eq!(stands(&state, id), (true, None, false), "raised here");
         raise(&mut state, id, 21);
         assert_eq!(stands(&state, id), (true, Some(21), false), "its start");
         // The same start said again, in place or anew, is silent though
