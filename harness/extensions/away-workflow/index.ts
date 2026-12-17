@@ -135,6 +135,7 @@ import {
 	takeBackOnNothingLeft,
 } from "./carry-on.ts";
 import { FOLDED_ENTRY } from "./folded.ts";
+import { keptBeforeStart, takeUpAtStart } from "./forgotten-ask.ts";
 import { hearFromAway } from "./from-away.ts";
 import {
 	HELD_BACK_ENTRY,
@@ -278,7 +279,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (standing.length > 0) data.carried[WANTS_CARRY] = standing;
 	});
 	const here = hereWants(wanting);
-	// What judging an ask a reply ended on says: in the log, and unasked.
 	const asks = askJudge(pi, STOPPED_MESSAGE);
 	// What a `Needs you: nothing` line took back, said in the log.
 	const tookBack = (taken: TakenBack | undefined) => {
@@ -699,10 +699,9 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	};
 
 	/**
-	 * Judge the ask and the `Blocked:` earlier replies of the settling
-	 * ended on, before its last reply is (here.ts): an ask is weighed as
-	 * a first ask is, unless a stopped run takes no send-back. Answers
-	 * whether it was sent back.
+	 * Judge what earlier replies of the settling ended on before its
+	 * last is (here.ts): an ask is weighed as a first ask is, unless a
+	 * stopped run takes no send-back. Answers whether it was sent back.
 	 */
 	const askBefore = (ctx: ExtensionContext, ran: RunSummary, weigh = true) =>
 		(ctx.hasUI || hosted()) &&
@@ -745,11 +744,12 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		if (ctx.hasUI || hosted()) {
 			sessionWants().bind(pi.events);
 			sayHeld(snapshot());
+			const kept = keptBeforeStart(ctx);
 			start(ctx);
 			// Only a session opened on the log takes it up, as a move's jobs
 			// are (job-workflow); a reload's copy keeps the session's own look.
 			if (OPENINGS.has(event.reason)) sendOnHeldBack(pi, ctx);
-			here.restore();
+			run = takeUpAtStart(here, ctx, run, asks, settleFirst, kept);
 			unlistenKeys?.();
 			stopWatching();
 			const session = sessionKeyOf(ctx);

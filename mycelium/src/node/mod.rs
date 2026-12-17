@@ -32,8 +32,7 @@ use crate::guarded::{Guarded, Guards};
 use crate::handover::{self, Sleeping, Told};
 use crate::hold::{self, start, start::Starter};
 use crate::hosted_attach;
-use crate::lend::lender::STOPPING;
-use crate::lend::{Lend, Lent};
+use crate::lend::{Lend, Lent, lender::STOPPING};
 use crate::link::dial::{Dial, Program};
 use crate::link::discovery::{Discovery, Found, Named};
 use crate::link::refused::{self, Refusals};
@@ -194,6 +193,7 @@ pub mod recall_bounds {
 }
 mod dial_turn;
 mod machines_made;
+mod machines_read;
 mod machines_stopped;
 mod rested;
 mod rests;
@@ -215,6 +215,7 @@ mod signals;
 mod spares;
 mod spawned;
 mod sprouted;
+mod taken_up;
 mod tends;
 pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
@@ -240,6 +241,7 @@ pub use tie::{
     HALF_LIFE as TIE_HALF_LIFE, KIND as TIE_KIND, Talk, aliases as tie_aliases,
     records as tie_records, talk,
 };
+mod laid_run;
 mod run_asked;
 mod run_at_commit;
 mod run_launcher;
@@ -6919,6 +6921,9 @@ struct Shared<S> {
     /// The networks' and the cells' records as last made, both of one
     /// making, kept until anything it was made of moves.
     made_once: Arc<MadeKept>,
+    /// The machines' records as the kinds built at one moment share
+    /// them.
+    machines_read: Arc<machines_read::Read>,
     /// What the networks read of each session the last model read.
     leans: Arc<session_read::Leans>,
     /// The quests served, as the teams were last named by them.
@@ -7433,14 +7438,24 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             .standing(|| jiff::Timestamp::now().as_millisecond())
             .unwrap_or_else(|| self.woven());
         Some(match kind {
-            network::KIND | cell::KIND => self.kept_records(kind == cell::KIND, &weave, None),
+            network::KIND | cell::KIND => self.kept_records(kind == cell::KIND, &weave, None, None),
             _ => self.woven_records_of(&weave),
         })
     }
 
     fn records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
+        self.records_at(kind, None)
+    }
+
+    // The kinds built as of one moment share one reading of the
+    // machines ([`Self::machines_as_of`]).
+    fn records_at(
+        &self,
+        kind: &str,
+        as_of: machines_read::AsOf,
+    ) -> Option<BTreeMap<String, daemon::Record>> {
         let made = match kind {
-            network::KIND => return Some(self.network_records()),
+            network::KIND => return Some(self.network_records(as_of)),
             formed::KIND => {
                 // The making is what forms a network, so it runs first;
                 // no tie forms one, so it weaves none.
@@ -7450,9 +7465,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             }
             bidding::KIND => return Some(self.biddings.records(jiff::Timestamp::now())),
             arrangements::KIND => return Some(self.arrangements.records()),
-            cell::KIND => return Some(self.cell_records()),
+            cell::KIND => return Some(self.cells_as_of(as_of)),
             "session" => return Some(self.session_records()),
-            "machine" => Some(self.machines_served()),
+            "machine" => Some(self.machines_served(as_of)),
             "message" => return Some(self.message_records()),
             team::KIND => Some(self.teams_told(&self.telling()).as_ref().clone()),
             unanswered::KIND => Some(self.unanswered_records()),
@@ -7673,8 +7688,11 @@ struct MadeOf {
     /// The machines', the receptors' and the builders' records, read
     /// at each ask: a machine come is counted by the link that
     /// brought it and not by the store that keeps it, so no count
-    /// is taken as the word that none came.
-    records: [BTreeMap<String, serde_json::Value>; 3],
+    /// is taken as the word that none came. The machines' are those
+    /// the kinds built as of one moment share
+    /// ([`Shared::machines_as_of`]), which the next making finds the
+    /// same with none of them compared.
+    records: [machines_read::Machines; 3],
     /// The weaving whose networks of ties it was made with.
     weave: Arc<woven::Weave>,
     /// The tree and files networks formed, as they stood when it was
@@ -10113,6 +10131,7 @@ impl<S: Store> Shared<S> {
             sessions_made: Arc::default(),
             messages_made: Arc::default(),
             made_once: Arc::default(),
+            machines_read: Arc::default(),
             leans: Arc::default(),
             quests: Arc::default(),
             telling: Arc::default(),
@@ -12657,37 +12676,24 @@ impl<S: Store> Shared<S> {
             .records(jiff::Timestamp::now().as_second(), &purposes)
     }
 
-    /// Every machine of the realm as the node holds it, each saying
-    /// whether it is this one, and this one whether its boot's first
-    /// look is over ([`Self::lays_own_word`]). The `machine` kind is
-    /// served with more laid on each ([`Self::machines_served`]).
-    fn machine_records(&self) -> BTreeMap<String, serde_json::Value> {
-        let kind = "machine";
-        self.known_machines()
-            .into_iter()
-            .map(|machine| {
-                let heard = millis_at(&machine.measured_at);
-                let mut fields = json_of(&machine);
-                if let Some(fields) = fields.as_object_mut() {
-                    self.lays_own_word(&machine.name, fields);
-                }
-                let record = daemon::record(kind, &machine.name, heard, fields);
-                (daemon::key(kind, &machine.name), record)
-            })
-            .collect()
-    }
-
     /// The realm's networks as the daemon interface holds them, as the
     /// networks view makes them of the node's teams, sessions, machines,
-    /// receptors and builders.
-    fn network_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.kept_records(false, &self.woven(), Some(&self.telling()))
+    /// receptors and builders, for an asker that waited until `as_of`.
+    fn network_records(&self, as_of: machines_read::AsOf) -> BTreeMap<String, daemon::Record> {
+        self.kept_records(false, &self.woven(), Some(&self.telling()), as_of)
     }
 
     /// The realm's cells as the daemon interface holds them, as the
-    /// networks view makes them of the same records as its networks.
+    /// networks view makes them of the same records as its networks,
+    /// for an asker that waited until `as_of`.
+    fn cells_as_of(&self, as_of: machines_read::AsOf) -> BTreeMap<String, daemon::Record> {
+        self.kept_records(true, &self.woven(), Some(&self.telling()), as_of)
+    }
+
+    /// The realm's cells, for an asker that waited to no moment.
+    #[cfg(test)]
     fn cell_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.kept_records(true, &self.woven(), Some(&self.telling()))
+        self.cells_as_of(None)
     }
 
     /// The ties between the realm's cells, and each cell's talk, as the
@@ -12905,12 +12911,14 @@ impl<S: Store> Shared<S> {
     /// told them, so one fades on time though nothing is made. What
     /// the node holds of it is read once for the kinds built at one
     /// `telling`, and anew where none is given, as a get or a list
-    /// gives none.
+    /// gives none; the machines are read once for the kinds built as
+    /// of one moment, `as_of`.
     fn kept_records(
         &self,
         cells: bool,
         weave: &Arc<woven::Weave>,
         telling: Option<&Telling>,
+        as_of: machines_read::AsOf,
     ) -> BTreeMap<String, daemon::Record> {
         let kept = &*self.made_once;
         let asked = if cells { &kept.cells } else { &kept.networks };
@@ -12920,7 +12928,7 @@ impl<S: Store> Shared<S> {
             let here = session.machine == self.machine;
             standing::standing(session, here, &parked, &self.boot)
         };
-        let of = self.made_of(weave, &standing, telling);
+        let of = self.made_of(weave, &standing, telling, as_of);
         let mut last = kept
             .last
             .lock()
@@ -12976,20 +12984,22 @@ impl<S: Store> Shared<S> {
     /// the networks of ties `weave` wove, each session standing as
     /// `standing` says: what the node holds of it as `telling` shares
     /// it, read now where neither kind asked for it since that began
-    /// or none is given.
+    /// or none is given, and the machines as an asker that waited
+    /// until `as_of` is handed them.
     fn made_of(
         &self,
         weave: &Arc<woven::Weave>,
         standing: &Standing<'_>,
         telling: Option<&Telling>,
+        as_of: machines_read::AsOf,
     ) -> MadeOf {
         let read = || Arc::new(self.made_from(standing, telling));
         MadeOf {
             from: telling.map_or_else(read, |told| Arc::clone(told.model.get_or_init(read))),
             records: [
-                self.machine_records(),
-                self.receptor_records(),
-                self.builder_records(),
+                self.machines_as_of(as_of),
+                Arc::new(self.receptor_records()),
+                Arc::new(self.builder_records()),
             ],
             weave: weave.clone(),
             formed: (self.formed).names(jiff::Timestamp::now().as_millisecond()),
@@ -13688,23 +13698,11 @@ impl<S: Store> Shared<S> {
         here.power
     }
 
-    /// Every machine of the realm as last known: this one as its minute's
-    /// measure found it, once there has been one, then each other one as
-    /// its links last carried it.
-    fn known_machines(&self) -> Vec<facts::Machine> {
-        let here = self
-            .measured
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .clone();
-        here.into_iter().chain(self.others()).collect()
-    }
-
     /// Each other machine of the realm that hasn't left, as its links last
     /// carried it, held for agents where this node names it a room
     /// ([`made::Book::agent_machines`]), reaching and refusing as its maker
-    /// marked it ([`demand::Demand::mark`]), and refusing too what the
-    /// taints file gives it ([`demand::Demand::tainted`]). One stopped
+    /// marked it ([`demand::Demand::mark`]), and tainted as its taints
+    /// file and the cordons it hears say (`demand/heard.rs`). One stopped
     /// reads so only where [`Shared::stop_stands`], else out of reach, so
     /// placement and a start waiting for a redial judge a stop as health
     /// does. One no way in names any more ([`given::Unnamed`]) is left
@@ -13718,10 +13716,10 @@ impl<S: Store> Shared<S> {
         let booked =
             |name: &String| shared.contains(name) || until.contains_key(name) || doubt.of(name);
         let mut unnamed = self.run.unnamed(&self.store);
-        let tainted = self.demand.tainted();
         // Its own and those that left are the store's to leave out,
         // which copies no row it doesn't answer.
-        (self.store.machines_staying(&self.machine, now).into_iter())
+        let (staying, tainted) = self.tainted(self.store.machines_staying(&self.machine, now));
+        (staying.into_iter())
             .filter(|one| booked(&one.name) || !unnamed.leaves_out(&one.name))
             .map(|mut one| {
                 // Held as the node names it, set both ways, so a carry
@@ -14443,18 +14441,6 @@ impl<S: Store> Shared<S> {
         (self.shown).beside(&held, &self.machine, || self.store.claimed_here())
     }
 
-    /// What this node has on each machine whose claim its own process
-    /// holds ([`business::of`]): read from the store's claims, the
-    /// sessions held and each machine's mark as a worker, so asking
-    /// it moves nothing. The three are read one after another, so an
-    /// answer made as a link comes or goes may hold two moments. The
-    /// sessions are counted under the node's lock and none copied.
-    fn business(&self) -> crate::wire::Business {
-        let linked = self.store.claimed_here();
-        let held = business::counted(self.lock().state.each_session());
-        business::of(&linked, &held, |machine| self.store.is_worker(machine))
-    }
-
     /// Which of the machines whose claim its own process holds this
     /// node would let its link with rest ([`rests::of`]): read from
     /// the store's claims, the sessions held and the starts placed,
@@ -14639,6 +14625,7 @@ impl<S: Store> Shared<S> {
             Request::Chemosense(_) => Err("answered by `chemosense`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
+            Request::TakenUp {} => Ok(Response::TakenUp(self.taken_up())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
             Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) | Request::LendBeside { .. } => Err(Self::LEND_BY.into()),
@@ -14674,7 +14661,8 @@ impl<S: Store> Shared<S> {
             | Request::Stops(_)
             | Request::StartsOf(_)
             | Request::RelayedEnded(_)
-            | Request::EndedFrom(_) => Err("answered by `of_an_end`".to_owned()),
+            | Request::EndedFrom(_)
+            | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -23524,11 +23512,9 @@ impl<S: Store> Shared<S> {
             // is counted until this ends, which is once that group is
             // gone, not once it is asked to stop: one that goes on past
             // that word keeps its place until it is killed.
-            tokio::spawn(async move {
-                let told = (session, temporary);
-                run::fed::here(words, folder, told, by, (unset, bounds), input, ran).await;
-                drop(beside);
-            });
+            let run = (words, folder, (session, temporary));
+            let (how, to) = ((by, unset, bounds), (ran, beside));
+            self.begins(asked.laid.take(), run, how, input, to, &mut started);
             run_at_commit::ends(laid, said)
         } else if bounds {
             // Its needs pin it here ([`run_beside::misses`]), where it
@@ -25968,6 +25954,7 @@ mod tests {
     pub(super) use kept_beside::runs_of;
     use kept_beside::{held_of, inboxes, parks_of, procs_of};
     // And a run fed its asker's input at a node's socket.
+    mod laid_run;
     mod run_fed;
     // And a start that waits for a machine to be fed.
     mod fed_wait;
@@ -26225,6 +26212,8 @@ mod tests {
     mod chemosense;
     // And which networks it says it was started to guard.
     mod guards;
+    // And which hyphae it says it took up from the workers that began them.
+    pub(in crate::node) mod taken_up;
     // And whether it says a hold on another machine reads as here.
     mod reads_as_here;
     // And a document past one answer, asked of it a piece an ask.
@@ -26307,6 +26296,8 @@ mod tests {
     // And a folder a boot took, made again for its session.
     mod made_again;
     mod made_said;
+    // And the machines read once for the kinds built at one moment.
+    mod machines_read;
     // And a session that ran in a cut tree, begun again in it.
     mod tree_again;
     // And what a session's row says of its return.

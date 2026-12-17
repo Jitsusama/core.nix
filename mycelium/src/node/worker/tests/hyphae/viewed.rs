@@ -449,19 +449,28 @@ async fn a_view_falls_to_the_machine_that_keeps_copies_where_the_lender_is_asked
         "a document's words are handed to nobody as a view"
     );
 
-    // The word is for a view alone: a record is asked of tern no more
-    // than it was before any line said tern keeps copies.
+    // The word is for a view alone: a record is asked of tern as of
+    // any machine a link here proves, with no word that it keeps
+    // copies, and what it has none of is refused as of any.
     let mut read = asking(&machine, json!({"Hyphae": {"quest": OSPREY}}));
-    let refused = tokio::select! {
-        refused = &mut read => refused.expect("the reader's run"),
-        asked = heard(&mut lines) => panic!("tern is asked for no record by it: {asked}"),
-    };
+    let asked = handed(&mut lines, &mut read).await;
     assert_eq!(
-        refused,
+        asked["asked"],
+        json!({"Hypha": {
+            "quest": OSPREY, "by": "the worker's session in 5e551011", "held": "5e551011",
+        }}),
+        "the record's ask, as any machine beside is asked it"
+    );
+    let none = json!({"Err": "tern answers skiff for no such hypha"});
+    said(&mut writing, &json!({"ask": asked["ask"], "reply": none})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
         json!({"Err": format!(
             "this node's index holds no {OSPREY}, so it asked osprey, the machine it hangs \
-             from: no link reaches osprey now"
+             from: no link reaches osprey now; nor did any machine beside it that a link \
+             here proves answer for it: 1 asked"
         )}),
+        "tern's copies answer no record, and it is counted as a machine that held none"
     );
 }
 

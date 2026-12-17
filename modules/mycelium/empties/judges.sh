@@ -13,7 +13,7 @@ shopt -s inherit_errexit
 : "${from:?a-machine.sh reads this once it knows the machine left}"
 : "${to:?a-machine.sh reads this once it knows the landing machine}"
 : "${asks[0]:?a-machine.sh reads this once it knows whom it asks}"
-: "${all?}" "${named?}" "${with_waits?}" "${typed?}" "${state?}" "${tab?}"
+: "${all?}" "${named?}" "${typed?}" "${state?}" "${tab?}"
 # Whether the landing machine says a carry onto it lays again what a
 # session has standing to the person, as `unfit` last read it.
 : "${to_wants?}"
@@ -123,8 +123,7 @@ unfit() {
 }
 
 # Each session on the machine left, a line each: whether it is asked
-# (`ask`), passed over for what a minute may end, a turn or a command
-# out (`wait`), or passed over for the whole run (`pass`), its id,
+# (`ask`) or passed over (`pass`), its id,
 # address, quest, whether the person drives it, whether it is asked
 # after the others, the others of its quest on the machine (`-` or an
 # `ID=ADDRESS` each, a comma between), and why it is passed over;
@@ -132,8 +131,11 @@ unfit() {
 # those not driven first. The node carries every session of a quest
 # on a machine in one carry, so those are judged as one: none is
 # asked unless each is named and fit, one barred or not named bars
-# them all, one a minute may free has them all wait, and all are
-# asked after the others where one of them is.
+# them all, and all are asked after the others where one of them is.
+# One in a turn and one with a command out are asked as any other:
+# a session's harness lets the turn it is on end before it carries,
+# and refuses a carry that would lose a command of its own, so
+# neither is looked for here.
 # One the person spoke to is passed over for that never: it is asked
 # after the others, as one they spoke to inside a day (1), one whose
 # word of when can't be read (2) and, asked for every session, one
@@ -144,25 +146,15 @@ unfit() {
 # What a presence says under `leases`
 # is what its harness leases, never a lease held, so it is no reason
 # here: a lease a session holds is in no list, and its carry is
-# refused by the session itself. What a session says of its own
-# command is said with no control character in it, since a session's
-# words must reach nobody's terminal as they came.
+# refused by the session itself.
 judged() {
 	local day brought
 	day=$(($(date -u +%s) - 86400))
 	brought=$(brought_there)
 	jq -r --arg from "$from" --argjson all "$all" --argjson only "$named" \
 		--argjson brought "$brought" \
-		--argjson waits "$with_waits" --argjson day "$day" --argjson typed "$typed" \
+		--argjson day "$day" --argjson typed "$typed" \
 		--arg to "$to" --argjson wants "$to_wants" '
-		# The commands a session has out that its harness does not say
-		# it lays again where the session arrives: only `true` says so,
-		# and what is no list is one command not laid again.
-		def kept: (try .presence.waits catch null)
-			| if . == null then []
-				elif type == "array"
-				then map(select((try .laidAgain catch null) != true))
-				else [.] end;
 		# What a session has standing to the person, as its harness lays
 		# it in its presence (`wanting`): a question, an approval or a
 		# block of theirs to answer. `unread` where that is no list or
@@ -198,8 +190,6 @@ judged() {
 				else 0 end;
 		# Whether the run was asked to move a session.
 		def named: $all != 0 or ((.address as $a | $only | index($a)) != null);
-		# Whether what bars a session is what a minute may end.
-		def passing: . == "it is in a turn" or startswith("it has a command out: ");
 		# Whether one of a quest stands apart from those the run moves:
 		# on a machine that is neither the one left nor, for one this
 		# program asked a carry of, the landing machine. A
@@ -217,17 +207,12 @@ judged() {
 			then "its quest has a session on a second machine"
 			elif .presence == null
 			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
-			elif (.state == "busy") or (.presence.busy // false)
-			then "it is in a turn"
 			elif .window != null then "a terminal is joined to it"
 			elif $wants == 0 and stands == "unread"
 			then "what it has standing to the person can'"'"'t be read"
 			elif $wants == 0 and stands != null
 			then "it has \(stands) standing to the person, "
 				+ "which \($to) doesn'"'"'t say it lays again"
-			elif $waits == 0 and (kept | length) > 0
-			then "it has a command out: " + ((try kept[0].label catch null) // "" | tostring
-				| gsub("\\p{Cc}"; " ") | .[0:80])
 			else "" end;
 		.Ok.Sessions as $every
 		| $every[] | select(.machine == $from) | . as $one
@@ -236,20 +221,15 @@ judged() {
 		| alone($kin) as $own
 		| ([$with[] | {address: (.address | tostring), named: named, why: alone($kin)}]) as $theirs
 		| ([$theirs[] | select(.named | not)][0]) as $unnamed
-		| ([$theirs[] | select(.named and .why != "" and (.why | passing | not))][0]) as $barred
-		| ([$theirs[] | select(.named and .why != "")][0]) as $busy
+		| ([$theirs[] | select(.named and .why != "")][0]) as $barred
 		| (if (named | not) then ["pass", "not named"]
-			elif $own != "" and ($own | passing | not) then ["pass", $own]
+			elif $own != "" then ["pass", $own]
 			elif $unnamed != null
 			then ["pass", "its quest goes whole, and \($unnamed.address) of it on this "
 				+ "machine isn'"'"'t named: name it too"]
 			elif $barred != null
 			then ["pass", "its quest goes whole, and \($barred.address) of it is passed "
 				+ "over: \($barred.why)"]
-			elif $own != "" then ["wait", $own]
-			elif $busy != null
-			then ["wait", "its quest goes whole, and \($busy.address) of it isn'"'"'t at "
-				+ "rest: \($busy.why)"]
 			else ["ask", ""] end) as $judged
 		| [$judged[0], .id, .address, (.quest // "-"),
 			((.presence.driven // false) | tostring),
@@ -283,8 +263,8 @@ asked_lately() {
 }
 
 # How the session of an id reads by a list read now: «ask», «gone»
-# where it no longer stands on the machine, else how it is passed
-# over (`wait` or `pass`, as `judged` says), a tab and its why; nothing
+# where it no longer stands on the machine, else that it is passed
+# over (`pass`, as `judged` says), a tab and its why; nothing
 # where the list can't be read. After «ask», a tab and the others of
 # its quest on the machine as `judged` says them, and on a line of its
 # own what the session says of its carry in that same list.

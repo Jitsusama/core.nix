@@ -79,6 +79,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Messages { .. }
         | Action::Unanswered(_)
         | Action::Vita(_)
+        | Action::TakenUp(_)
         | Action::Forage(_) => Taken::Read,
         Action::Receptors(ReceptorsAsked { act }) => match act {
             // The list of them is read as the cells are.
@@ -91,6 +92,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Regrow(_)
         | Action::Cells(_)
         | Action::Networks(_)
+        | Action::Ran(_)
         | Action::Act(_) => Taken::Begun,
         Action::Share(sharing) => match sharing.to {
             None => Taken::Begun,
@@ -157,6 +159,7 @@ pub(super) fn of(action: &Action) -> Taken {
         // going on where nothing answers. The rest ask no node's
         // socket.
         Action::Holder { .. }
+        | Action::RunHolder(_)
         | Action::Again { .. }
         | Action::Node(_)
         | Action::Ssh { .. }

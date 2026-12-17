@@ -185,6 +185,14 @@ pub struct Hello {
     /// comes, and none is asked of it.
     #[serde(default)]
     pub unbegun: bool,
+    /// Whether it hands its node the other end's ask to regrow a
+    /// session its machine keeps the line of
+    /// ([`Frame::Regrow`](super::Frame::Regrow)), or refuses it
+    /// saying why; an end older than this skips the frame, as one it
+    /// can't read, so the asker would wait on an answer that never
+    /// comes, and none is asked of it.
+    #[serde(default)]
+    pub regrows: bool,
     /// Whether it weighs an arrival the other end would ask, as it
     /// would answer one, and starts nothing
     /// ([`Frame::Weigh`](super::Frame::Weigh)), or refuses it saying
@@ -554,6 +562,7 @@ impl Membership for Realm {
             stood: true,
             stays: true,
             unbegun: true,
+            regrows: true,
             weighs: true,
             stands: true,
             secrets: true,

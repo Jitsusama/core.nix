@@ -12,6 +12,8 @@
  * change.
  */
 
+import { keptHeading } from "../../../core/quest/said.ts";
+
 /** A document split where its front matter ends. */
 export interface SplitDocument {
 	/** Everything up to and including the closing fence's line. */
@@ -458,7 +460,9 @@ export type MissingSection = "refuse" | "append" | "readme";
  * next one.
  *
  * The heading is matched by its words, ignoring case and any emoji in
- * front, so `Purpose` finds `## 🎯 Purpose`. The new text may not hold
+ * front, so `Purpose` finds `## 🎯 Purpose`, and by the mycelium's
+ * word for it or the one it had, so `Tropism` finds it too. The new
+ * text may not hold
  * a heading of its own level, which would split the section in two
  * and leave the document with a shape nobody asked for. Journey is
  * append-only, and has `journal` for that.
@@ -578,8 +582,8 @@ function plain(text: string): string {
 
 /** A heading's words, without the emoji the quest format puts first. */
 function headingWords(heading: string): string {
-	return normalise(
-		heading.replace(/^#+\s*/, "").replace(/^[^\p{L}\p{N}]+/u, ""),
+	return keptHeading(
+		normalise(heading.replace(/^#+\s*/, "").replace(/^[^\p{L}\p{N}]+/u, "")),
 	);
 }
 

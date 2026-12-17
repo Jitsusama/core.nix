@@ -124,11 +124,18 @@ up:
 
 - **rivus**: a channel drawn off a stream, for one reader's filtered view
   of the flumen, such as the launcher's or Joel's asks.
-- **tie**: what joins two cells, by its cause: talk between them, a tree
-  or a file they share, one starting the other, a need one answers or a
-  change one reviews; a link joins machines. A network then becomes the
-  cells working with each other now, across hyphae, joined by their ties
-  and named by what most of them share.
+- **tie**: what joins two cells, counted from their talk, or two hyphae,
+  declared on one's record, by its cause. Between cells the cause is talk
+  between them, a tree or a file they share, one starting the other, a
+  need one answers or a change one reviews; a link joins machines. A
+  network then becomes the cells working with each other now, across
+  hyphae, joined by their ties and named by what most of them share.
+  Between hyphae the cause is one of three the hypha tool's `tie` takes:
+  it `fuses` with another it came up beside, as hyphae that meet do, it
+  `nourishes` one its landings go to, or it `draws` from one whose
+  landings it lives on; the hypha a ramus came off is said as «branched
+  from». A hypha's tie is kept on one record, the other end read from it,
+  and reaches no hypha on another machine yet.
 - **spore**: what a cell germinates from, as a new cell's brief or the
   bundle a moved cell travels as and regrows from; today's carry bundle
   and a spawned session's first words.

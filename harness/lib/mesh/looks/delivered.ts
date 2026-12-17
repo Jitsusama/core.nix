@@ -581,7 +581,7 @@ function buildsNamed(to: readonly DeliveredTo[]): string {
 export function deliveredLine(
 	delivery: Extract<Delivery, { found: "delivered" }>,
 ): string {
-	return `Concluded by delivery, on no session's word: ${changesSaid(delivery.changes)} ${delivery.changes.length === 1 ? "is" : "are"} on ${buildsNamed(delivery.to)}. No session was on this hypha and nothing else of it was open; \`reopen\` opens it again.`;
+	return `Autolysed by delivery, on no session's word: ${changesSaid(delivery.changes)} ${delivery.changes.length === 1 ? "is" : "are"} on ${buildsNamed(delivery.to)}. No session was on this hypha and nothing else of it was open; \`reopen\` opens it again.`;
 }
 
 /**
@@ -594,7 +594,7 @@ export function leftOpenLine(
 	delivery: Extract<Delivery, { found: "delivered" }>,
 	open: string,
 ): string {
-	return `The hypha ${named}, which you asked for, has no session on it, and what it merged is delivered: ${changesSaid(delivery.changes)} ${delivery.changes.length === 1 ? "is" : "are"} on ${buildsNamed(delivery.to)}. It stays open, since it has ${open}, and nothing concludes it by itself. This is said once.`;
+	return `The hypha ${named}, which you asked for, has no session on it, and what it merged is delivered: ${changesSaid(delivery.changes)} ${delivery.changes.length === 1 ? "is" : "are"} on ${buildsNamed(delivery.to)}. It stays open, since it has ${open}, and nothing autolyses it by itself. This is said once.`;
 }
 
 /**
@@ -602,5 +602,5 @@ export function leftOpenLine(
  * it merged was undone on its trunk: it is never read as delivered.
  */
 export function undoneLine(named: string, changes: readonly string[]): string {
-	return `The hypha ${named}, which you asked for, has no session on it, and ${changesSaid(changes)} ${changes.length === 1 ? "was" : "were"} merged and then undone on trunk. What is undone is never read as delivered, so the hypha stays open and nothing concludes it by itself. This is said once.`;
+	return `The hypha ${named}, which you asked for, has no session on it, and ${changesSaid(changes)} ${changes.length === 1 ? "was" : "were"} merged and then undone on trunk. What is undone is never read as delivered, so the hypha stays open and nothing autolyses it by itself. This is said once.`;
 }

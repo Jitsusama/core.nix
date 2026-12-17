@@ -42,6 +42,8 @@ mod business;
 pub use business::{Business, Linked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
+mod dial_turn;
+pub use dial_turn::DialTurn;
 mod draft;
 pub use draft::Draft;
 mod entries;
@@ -51,9 +53,13 @@ pub use event::Event;
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
-pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
+pub use hypha::{
+    AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece, Shares, Taken, TakenUp,
+};
 mod joined;
 pub use joined::{Afar, Joined};
+mod laid;
+pub use laid::{Laid, LaidAs, LaidStands, OfLaid};
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
 pub mod marked;
@@ -66,7 +72,7 @@ pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
 mod regrow;
-pub use regrow::{Regrew, Regrow};
+pub use regrow::{Regrew, Regrow, RegrowFor};
 pub mod relayed_ended;
 mod rests;
 pub use rests::{Rest, Rests};
@@ -79,7 +85,7 @@ pub use sprout::{Screen, Sprout};
 mod stands;
 pub use stands::{Stands, StandsOn};
 mod started;
-pub use started::{CutTree, Started};
+pub use started::{CutTree, NOTHING_STARTED, Started, nothing_started};
 mod stay;
 pub use stay::Stay;
 mod starts_act;
@@ -247,6 +253,12 @@ pub enum Request {
     /// session of this machine not strictly fenced or the node asks
     /// it. Answered once it is present, with [`Response::Regrew`].
     Regrow(Regrow),
+    /// As [`Request::Regrow`], asked of another machine's node and
+    /// handed to this one by the end of its link with that machine
+    /// alone ([`RegrowFor`]). A variant of its own: no asker's
+    /// `Regrow` says where it came from, and a node too old to know
+    /// this refuses it whole.
+    RegrowFor(RegrowFor),
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
@@ -259,6 +271,10 @@ pub enum Request {
     /// from it ([`crate::guarded`]): answered with
     /// [`Response::Guarded`].
     Guarded {},
+    /// The hyphae this node took up from the workers that began
+    /// them, for a reader that tells one left behind on a worker
+    /// from live work: answered with [`Response::TakenUp`].
+    TakenUp {},
     /// Whether a session in a hold on another machine reads a quest
     /// here as it would here, as an end of a link asks before it
     /// hands on that machine's ask for a quest it was not given:
@@ -807,6 +823,12 @@ pub enum Request {
         /// can't read; a link that doesn't say is handed none.
         #[serde(default)]
         chemosense: bool,
+        /// Whether the link carries a node's ask to regrow a session
+        /// of the machine it reaches ([`RegrowFor`]), which one
+        /// older than that can't read; a link that doesn't say is
+        /// handed none.
+        #[serde(default)]
+        regrows: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1589,9 +1611,9 @@ pub struct Run {
     /// runs, only in a machine's name's shape, and steers nothing by
     /// it. Left out where none, so a run is read as it was, and a
     /// node or an end from before the word reads past it. Only a node
-    /// handing on its worker's run says it: one asked here keeps none.
+    /// handing on its worker's run says it. Boxed to keep a frame small.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asked_on: Option<String>,
+    pub asked_on: Option<Box<Box<str>>>,
     /// The commit this run runs at, where it runs at one, and the
     /// command it runs there ([`crate::run::at_commit`]): it names
     /// none of its own then. Left out where none, so an older node
@@ -1605,6 +1627,14 @@ pub struct Run {
     /// of a machine that says the words such a run goes through.
     #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
     pub stranger: crate::run::stranger::Whose,
+    /// The command this run lays, where it is laid ([`Laid`]): it
+    /// names none of its own then, as for [`Self::fed`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub laid: Option<Box<Laid>>,
+    /// The run laid before that it asks of ([`OfLaid`]), naming no
+    /// command: an older node or end reads past it and runs nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ran: Option<Box<OfLaid>>,
 }
 
 /// The word that asks for a quest's open view ([`Open`]), standing
@@ -1883,17 +1913,6 @@ pub struct Keeps {
     pub copies_in: Option<String>,
 }
 
-/// Where a node keeps the quests it shares.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Shares {
-    /// The quest store: a folder a quest.
-    pub quests: PathBuf,
-    /// The quests' scratch folders: one a quest, by its id.
-    pub scratch: PathBuf,
-    /// The account's home folder.
-    pub home: PathBuf,
-}
-
 /// How lines fared on a link with `machine`, as its end on this
 /// machine says to its node ([`Request::Fared`]). An end with nothing
 /// to say of any line still says so, naming none, so its node knows
@@ -1937,32 +1956,6 @@ pub type Reply = Result<Response, String>;
 /// follows, after `: `. An asker of a later build knows an older node
 /// by these words, so they stay as they are.
 pub const NO_SUCH_ASK: &str = "not an ask of the worker socket";
-
-/// What a link's end opens its refusal of a carried session's arrival
-/// with, to an end that said it reads this (`seats` in its hello):
-/// that ask started nothing and never will, since the end refused it
-/// before it handed anything to its machine's node. Why follows. No
-/// other failure of an end that says `seats` opens so: what its node
-/// answers of a start handed on is never worded this way by the end
-/// that sends it back, to any end, and an end older than these words
-/// refuses in others and sends its node's words back as they came.
-/// The words speak for the one ask they answer: a start asked before
-/// under the same name, with no answer heard, may have been handed
-/// on then. So the asker may start its session again where it was
-/// only where every ask it made of that start was answered in these
-/// words by an end that said `seats`, and on no other failure, after
-/// which the session may have started there.
-pub const NOTHING_STARTED: &str = "nothing started: ";
-
-/// Whether `why`, a start's failure as another machine's end of a
-/// link answered it, says that the ask started nothing there
-/// ([`NOTHING_STARTED`]). It reads the words alone: that the end
-/// which answered said `seats`, and that no earlier ask of that start
-/// went unanswered, are the caller's to hold before it goes by them.
-#[must_use]
-pub fn nothing_started(why: &str) -> bool {
-    why.starts_with(NOTHING_STARTED)
-}
 
 /// The node's answer to a request that may be refused by a flow: a
 /// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells
@@ -2032,6 +2025,9 @@ pub enum Response {
     /// The networks the node was started to guard, in the order given;
     /// none where it was started with none ([`Request::Guarded`]).
     Guarded(Vec<String>),
+    /// The hyphae the node took up from the workers that began them;
+    /// none where it shares none ([`Request::TakenUp`]).
+    TakenUp(TakenUp),
     /// Whether the hold asked of reads a quest here as it would here
     /// ([`Request::ReadsAsHere`]).
     ReadsAsHere(ReadsAs),
@@ -2280,25 +2276,6 @@ pub enum Response {
     /// let as it was asked, by all its end reads: nothing was
     /// marked, handed on or started for it.
     Weighed,
-}
-
-/// A node's answer to what asks its turn to dial a machine
-/// ([`Request::DialTurn`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum DialTurn {
-    /// Dial once this long has passed.
-    In {
-        /// How long from the answer, in milliseconds.
-        millis: u64,
-    },
-    /// No dial yet. Either the node's own link to the machine is
-    /// down, so a dial now would reach nothing the node could carry;
-    /// or as many dials of the machine as may are not known to have
-    /// reached their login, seven in fifteen seconds and five of
-    /// them turns asked, so one more could shut its sshd to the
-    /// address they come from. Ask again, held (`within`), to be
-    /// told as the link stands and the count clears.
-    NotYet,
 }
 
 /// A session a node keeps a line of, so that it comes back after a

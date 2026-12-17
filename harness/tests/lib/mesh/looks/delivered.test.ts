@@ -229,7 +229,7 @@ describe("holding a change to the harness against the code their sessions run", 
 			deliveredLine(delivery),
 			"the line of a hypha concluded so names no code",
 		).toBe(
-			"Concluded by delivery, on no session's word: widgets#51 is on kestrel, built from d3049eb44b15 and running a harness built from 89abcdef0123. No session was on this hypha and nothing else of it was open; `reopen` opens it again.",
+			"Autolysed by delivery, on no session's word: widgets#51 is on kestrel, built from d3049eb44b15 and running a harness built from 89abcdef0123. No session was on this hypha and nothing else of it was open; `reopen` opens it again.",
 		);
 	});
 

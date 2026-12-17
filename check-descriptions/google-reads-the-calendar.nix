@@ -27,7 +27,8 @@
   new versions of it, never a second file for one it may not replace, saying which program
   saved each as the picker named it, keeping each staged copy and letting go of those sent a
   week ago, with what was kept beside them, and serves the same in the daemon interface, a record
-  for each meeting, mail, document and the account, a watch told them all and then only those a
+  for each meeting, mail, document and the account, mail that wants Joel saying it's of his
+  kind important and mail he had lately saying none, a watch told them all and then only those a
   change touched and those gone, of the kinds it watches, an act handed on as the old socket's
   asks are, on the socket systemd hands it; and Calendar's, Documents' and Mail's rows and
   drawers, read in the account's own vocabulary each apart, so one lacking a word serves none

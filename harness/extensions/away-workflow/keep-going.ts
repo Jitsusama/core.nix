@@ -35,6 +35,7 @@
  * an ask no list held. So the ask is kept ({@link KeepGoingMemory})
  * until a reply ends it, named in each send-back, and handed on in
  * the verdict once the session rests on it, to be listed (here.ts).
+ * A start of the session takes it up from the log (forgotten-ask.ts).
  */
 
 import type { PlanProgress } from "../../lib/internal/away/state.ts";

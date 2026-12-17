@@ -70,10 +70,9 @@ pub struct Parked {
 }
 
 /// Every session parked on this machine as the markers in `park` say,
-/// each written since `booted` (milliseconds since the epoch) where that
-/// is known, since a marker from before the machine started names a
-/// holder that is gone. Only a marker this account wrote, in a folder no
-/// other account may write, is read.
+/// each made this boot ([`marker`]), since a marker from before the
+/// machine started names a holder that is gone. Only a marker this
+/// account wrote, in a folder no other account may write, is read.
 #[must_use]
 pub fn parked(park: &Path, booted: Option<i64>) -> Vec<Parked> {
     let Ok(folder) = Folder::open(park, &[]) else {
@@ -82,19 +81,25 @@ pub fn parked(park: &Path, booted: Option<i64>) -> Vec<Parked> {
     if !folder.own() {
         return Vec::new();
     }
+    let boot = crate::store::folders::boot_id();
     let names = folder.names().unwrap_or_default();
     names
         .into_iter()
         // The harness names markers in lower case, so a name ending
         // otherwise is no marker.
         .filter(|(name, _)| name.strip_suffix(".json").is_some() && !name.starts_with('.'))
-        .filter_map(|(name, _)| marker(&folder, &name, booted))
+        .filter_map(|(name, _)| marker(&folder, &name, booted, boot.as_deref()))
         .collect()
 }
 
-/// The marker `name` in `folder`, if it is this account's, written since
-/// `booted`, and says what a marker says.
-fn marker(folder: &Folder, name: &str, booted: Option<i64>) -> Option<Parked> {
+/// The marker `name` in `folder`, if it is this account's, made this
+/// boot, and says what a marker says. One that names its boot is held
+/// to `boot`, this boot's id, alone, as its harness holds it: the
+/// boot's time is the wall clock less the time since boot, which a
+/// clock stepped forward puts after a live park's file. One that
+/// names none, or any while `boot` isn't known, is this boot's where
+/// written since `booted` (milliseconds since the epoch), if known.
+fn marker(folder: &Folder, name: &str, booted: Option<i64>, boot: Option<&str>) -> Option<Parked> {
     use std::os::unix::fs::MetadataExt;
     let file = folder.file(name).ok()??;
     let found = file.metadata().ok()?;
@@ -107,10 +112,15 @@ fn marker(folder: &Folder, name: &str, booted: Option<i64>) -> Option<Parked> {
         .duration_since(UNIX_EPOCH)
         .ok()
         .and_then(|since| i64::try_from(since.as_millis()).ok())?;
-    if booted.is_some_and(|booted| written < booted) {
+    let said: Value = serde_json::from_slice(&folder.read(name).ok()??).ok()?;
+    let named = said.get("boot").and_then(Value::as_str);
+    let this_boot = match (named.filter(|named| !named.is_empty()), boot) {
+        (Some(named), Some(boot)) => named == boot,
+        _ => booted.is_none_or(|booted| written >= booted),
+    };
+    if !this_boot {
         return None;
     }
-    let said: Value = serde_json::from_slice(&folder.read(name).ok()??).ok()?;
     let session = said.get("session")?.as_str()?.to_owned();
     let addresses = said
         .get("addresses")?
@@ -416,6 +426,7 @@ pub fn wake_for(
 
 #[cfg(test)]
 mod tests {
+    mod boots;
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
 
@@ -766,19 +777,6 @@ mod tests {
             "two woken, one left for its next start"
         );
         assert_eq!(all.iter().filter(|wake| wake.exists()).count(), 2);
-    }
-
-    #[test]
-    fn a_marker_from_before_the_machine_started_wakes_nothing() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let (park, wakes) = (dir.path().join("park"), dir.path().join("held"));
-        let wake = park_one(&park, &wakes, "s1", "SAK9FZ");
-        let message = json!({"from": "WCJQSG", "to": ["@SAK9FZ"], "intent": "question"});
-        let later = jiff::Timestamp::now().as_millisecond() + 60_000;
-
-        let (woken, _) = wake_for(&park, Some(later), "m2", &message, &[], |_| None, None);
-        assert_eq!(woken, Vec::<String>::new(), "none is woken before its time");
-        assert!(!wake.exists());
     }
 
     #[test]

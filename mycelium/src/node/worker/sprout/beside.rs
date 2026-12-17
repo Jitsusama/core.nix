@@ -13,7 +13,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use tokio::net::unix::OwnedWriteHalf;
 
-use super::super::super::{Shared, cut, no_repository, shown_by, write};
+use super::super::super::{Shared, no_repository, shown_by, write};
 use super::super::{Reply, Said, own, reads};
 use super::Sprouting;
 use crate::declared::Kind;
@@ -29,7 +29,8 @@ use crate::wire::{Response, Started};
 pub(super) enum Begins {
     /// On this machine, in a folder within its asker's tree.
     Here(PathBuf),
-    /// On a machine beside this one, in a tree it cuts for a zone.
+    /// On a machine, beside this one or this one, in a tree it cuts
+    /// for a zone or of a repository ([`super::repository`]).
     Beside { machine: String, zone: PathBuf },
     /// On this machine, with no repository: below no tree, in a folder
     /// of its own the node makes ([`crate::node::no_repository`]).
@@ -504,7 +505,7 @@ pub(in crate::node::worker) fn lacking<S: Store>(
 /// Refused in a line where it names a machine that is no such room,
 /// saying which it could be; a folder with one; a zone with none or
 /// with its own machine, saying that the zone left out begins here;
-/// or no zone a cut may be given ([`cut::is_a_zone`]).
+/// or no zone a cut may be given ([`super::repository::zone_beside`]).
 pub(super) fn begins<S: Store>(
     shared: &Shared<S>,
     hold: &str,
@@ -552,16 +553,9 @@ pub(super) fn begins<S: Store>(
     if let Some(on) = asked.on.clone().filter(|_| none) {
         return Ok(Begins::OwnBeside(on));
     }
-    match asked.zone.as_deref().filter(|zone| cut::is_a_zone(zone)) {
-        Some(zone) => Ok(Begins::Beside {
-            machine: named.to_owned(),
-            zone: zone.to_owned(),
-        }),
-        None => Err(format!(
-            "a sprout on {named} names a zone, a path of plain parts within its checkout, \
-             which {named} cuts a tree of its own for, so {hold} sprouts nothing there"
-        )),
-    }
+    let zone = super::repository::zone_beside(shared, hold, named, asked.zone.as_deref())?;
+    let machine = named.to_owned();
+    Ok(Begins::Beside { machine, zone })
 }
 
 /// An end of a lane the asker's cell sprouted, below its own hold or

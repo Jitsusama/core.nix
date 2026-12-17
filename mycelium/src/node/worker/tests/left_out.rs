@@ -14,6 +14,7 @@ use serde_json::json;
 use super::super::super::document;
 use super::super::super::hyphae::tests::faults::{Step, faulty};
 use super::far::{LATER, OSPREY, PLAN, SKIFF, asking, dialled, first_handed, hanging};
+use crate::link::starts::Asks;
 
 // KP0L6A 9773fc1e, our council 000039 (F2, F13, F17, F23, F32): the
 // rule of a store unread, in `far`, held for one quest. A quest a
@@ -75,8 +76,11 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
         "unasked"
     );
     // Only the quest left out is refused so: one the store has no
-    // folder of is still one the index lacks (council 000043, F10).
-    let lacked = asking(&alone, json!({"Hyphae": {"quest": LATER}})).await;
+    // folder of is still one the index lacks (council 000043, F10),
+    // as a node no link reaches says at once.
+    let mut unlinked = alone.clone();
+    unlinked.asks = Asks::default();
+    let lacked = asking(&unlinked, json!({"Hyphae": {"quest": LATER}})).await;
     assert_eq!(
         lacked.expect("the reader's run"),
         json!({"Err": "this node's index holds no such hypha"}),
@@ -116,7 +120,7 @@ async fn a_quest_a_look_left_out_is_asked_of_no_machine_until_a_look_reads_it() 
     fs::remove_file(store.join(OSPREY).join("README.md")).expect("its README gone");
     disk.mend();
     look(3).await.expect("the look's run");
-    let unheld = asking(&alone, ask).await.expect("the reader's run");
+    let unheld = asking(&unlinked, ask).await.expect("the reader's run");
     assert_eq!(
         unheld,
         json!({"Err": "this node's index holds no such hypha"}),
