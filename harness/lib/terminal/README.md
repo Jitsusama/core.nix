@@ -2,7 +2,7 @@
 
 Opens shells in a window, a tab or a pane of whatever terminal you
 use, types into them, and asks whether they are still there. The
-quest workflow uses it for `spawn`, `spawn-tab`, `spawn-pane`,
+hypha workflow uses it for `spawn`, `spawn-tab`, `spawn-pane`,
 `spawn-window` and `reopen-sessions`. Its drivers live in
 `lib/core/internal/terminal`.
 
@@ -108,7 +108,7 @@ changes that.
 In the `terminal` section of
 `~/.config/pi/agentic-harness.pi/config.json`. The terminal
 (`driver`), the `layout` and the `nesting` are each taken from the
-first layer that names them: the call, the quest, the project, the
+first layer that names them: the call, the hypha, the project, the
 defaults, then what discovery finds and `tab`.
 
 ```json

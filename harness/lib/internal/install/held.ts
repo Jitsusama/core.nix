@@ -138,6 +138,30 @@ function nixStore(): string | undefined {
 	return folder === undefined ? undefined : join(folder, "nix-store");
 }
 
+/**
+ * What `nix-store` is asked, to root `storePath` at `link`: the path's
+ * own name back, made sure of and rooted on the way, which asks the
+ * store for the path and the root alone. `--realise` roots it too, but
+ * asks the store to build, and a Nix daemon that collects by itself
+ * once its store runs low (`min-free`) starts a whole collection in
+ * the process that answers a build. That process waits its turn for
+ * the store's one collector lock after pi has its answer and has gone
+ * on, and nothing ends it early: on 17 December a cloud room's daemon
+ * held 504 such processes in that line, 502 of them for askers that
+ * had gone, each a pass of minutes, and a build that had to clear
+ * paths waited over an hour behind them. Every pi start asked three.
+ */
+function rootingWords(link: string, storePath: string): string[] {
+	return [
+		"--query",
+		"--outputs",
+		"--force-realise",
+		"--add-root",
+		link,
+		storePath,
+	];
+}
+
 /** `nix-store` adding an indirect root, refused after ten seconds. */
 export const addRootWithNixStore: AddRoot = (link, storePath) =>
 	new Promise((resolve, reject) => {
@@ -148,7 +172,7 @@ export const addRootWithNixStore: AddRoot = (link, storePath) =>
 		}
 		execFile(
 			program,
-			["--add-root", link, "--realise", storePath],
+			rootingWords(link, storePath),
 			{ timeout: ADD_ROOT_MS },
 			(error, _stdout, stderr) =>
 				error ? reject(new Error(stderr.trim() || error.message)) : resolve(),

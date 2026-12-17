@@ -9,9 +9,16 @@
 //! `addressed` says those of the workspace signed in to; and they're
 //! kept in a file through a restart, since the rounds take minutes to
 //! name every conversation again and a bot's message would knock until
-//! they had. Read on 2026-12-16: of Joel's 85 direct messages 14 were
-//! a bot's, each with a real name and none with a name it shows, and
-//! each of the three a machine typed was one of them by that name.
+//! they had. After a boot that file is gone, so `addressed` says with
+//! them whether the rounds are still naming the conversations he's
+//! read, `learning`: until they've named them all the list may be short
+//! of a bot it knew before, and the notices daemon, which keeps what it
+//! was last told, holds to those too meanwhile, but for any said in
+//! `notBots`, the bots a person goes by the name of, which it would
+//! otherwise hold a person silent by. Read on 2026-12-16: of
+//! Joel's 85 direct messages 14 were a bot's, each with a real name and
+//! none with a name it shows, and each of the three a machine typed was
+//! one of them by that name.
 //!
 //! Anybody who may add a program to the workspace names it, so a bot
 //! that goes by the name of a person he has a direct message with is
@@ -80,6 +87,9 @@ struct Known {
     /// Whether the journal said they can't be kept, so it says so once
     /// and not at every round until they can.
     failed: bool,
+    /// The workspaces this run's rounds have named every conversation
+    /// he's read of, so no bot among them is still to be learned.
+    settled: BTreeSet<String>,
 }
 
 impl Bots {
@@ -134,17 +144,48 @@ impl Bots {
         known.unkept |= new && called.with == With::Bot;
     }
 
+    /// The rounds have named every conversation he's read in the
+    /// workspace `team`, for the rest of this run: one read later is
+    /// named the round it's first seen in.
+    pub fn settle(&self, team: &str) {
+        self.lock().settled.insert(team.to_owned());
+    }
+
+    /// Whether the rounds are still naming the conversations he's read
+    /// in the workspace `team` since this started, so a bot known
+    /// before may not be said yet.
+    #[must_use]
+    pub fn learning(&self, team: &str) -> bool {
+        !self.lock().settled.contains(team)
+    }
+
     /// The bots of the workspace `team`, in order, but for any that
     /// goes by a person's name there.
     #[must_use]
     pub fn of(&self, team: &str) -> Vec<String> {
+        self.named(team, false)
+    }
+
+    /// The bots of the workspace `team` that a person goes by the name
+    /// of, in order, which `of` leaves out: said too, so one that was
+    /// said a bot before isn't held to as one.
+    #[must_use]
+    pub fn not_bots(&self, team: &str) -> Vec<String> {
+        self.named(team, true)
+    }
+
+    /// The bots of `team` that a person there does, or doesn't, go by
+    /// the name of.
+    fn named(&self, team: &str, as_a_person: bool) -> Vec<String> {
         let known = self.lock();
         let person = |bot: &&String| {
             let people = known.people.get(team);
             people.is_some_and(|people| people.contains(*bot))
         };
         let bots = known.bots.get(team).into_iter().flatten();
-        bots.filter(|bot| !person(bot)).cloned().collect()
+        bots.filter(|bot| person(bot) == as_a_person)
+            .cloned()
+            .collect()
     }
 
     /// Keeps them in their file, written whole for its owner alone,
@@ -200,6 +241,13 @@ mod tests {
         bots.learn("T2", &named("Pager", With::Bot));
         bots.learn("T2", &named("#deploys", With::Many));
         assert_eq!(bots.of("T1"), ["Deploys", "Merge Bot"]);
+        // Until the rounds say every conversation is named, more may
+        // come, and it says so.
+        assert!(bots.learning("T1"), "one still naming said it was done");
+        bots.settle("T1");
+        assert!(!bots.learning("T1"), "one done naming said it wasn't");
+        // Each workspace is named by rounds of its own.
+        assert!(bots.learning("T2"), "another's naming was said done");
         assert_eq!(bots.of("T2"), ["Pager"]);
         assert_eq!(bots.of("T3"), Vec::<String>::new());
         bots.keep();
@@ -233,8 +281,11 @@ mod tests {
         assert_eq!(bots.of("T1"), ["Ada L", "Deploys"], "before she's named");
         bots.learn("T1", &named("Ada L", With::Person));
         assert_eq!(bots.of("T1"), ["Deploys"], "a person was said a bot");
+        // She's said as no bot, so nothing that held her as one does.
+        assert_eq!(bots.not_bots("T1"), ["Ada L"], "she wasn't said none");
         // Another workspace's person is nobody here.
         assert_eq!(bots.of("T2"), ["Ada L"]);
+        assert_eq!(bots.not_bots("T2"), Vec::<String>::new());
     }
 
     #[test]

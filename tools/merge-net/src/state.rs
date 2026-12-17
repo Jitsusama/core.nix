@@ -48,7 +48,7 @@
 //!   at the merge with none of its checks built, kept apart so it
 //!   begins no VM test's count (`ready/weighed/pass.rs`).
 //! - `through.jsonl`: a line for each weighing, pass or yes that held past a
-//!   move of main, and each move that met a harness head's gate (`ready/weighed.rs`).
+//!   move of main, and each move that stopped a yes (`ready/weighed/through.rs`).
 //! - `left.jsonl`: a line for each yes `ready` said on a pass that
 //!   main's moves left stale, where git merges the two with no
 //!   conflict, with the main, what it moved and how many paths the
@@ -1077,7 +1077,7 @@ fn append(path: &Path, value: &Value) -> Result<(), String> {
 /// Add `line` to the end of `path` in one write. Two tests ending at once
 /// append from two threads, and a line written in pieces, as `writeln!`
 /// writes a JSON value, comes out woven into the other.
-fn append_line(path: &Path, line: &str) -> std::io::Result<()> {
+pub fn append_line(path: &Path, line: &str) -> std::io::Result<()> {
     fs::OpenOptions::new()
         .create(true)
         .append(true)

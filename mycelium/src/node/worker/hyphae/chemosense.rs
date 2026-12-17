@@ -15,6 +15,16 @@
 //! workers beside this one are ([`beside`]). A machine asked passes
 //! the ask on to none.
 //!
+//! A node that hangs from no machine holds no worker's records but
+//! those shared with it, so one a worker alone keeps is no file
+//! there. It asks each machine its links reach the same words,
+//! once, at the same time as its own records are read
+//! ([`beside`]), and only for a session in a hold: on the worker
+//! socket, and on the node's own where sessions ask that one
+//! ([`own_asker`], [`beside_own`]). A process in no hold starts no
+//! such round, so the end of a link, which asks its node on that
+//! socket for another machine, is answered of this machine alone.
+//!
 //! Who asks is judged as a read of the quests is ([`reads::reader`]),
 //! by the hold the kernel's word names and the fence the node said it
 //! started that hold in, before the ask's bounds are looked at or the
@@ -34,7 +44,7 @@ use tokio::net::unix::OwnedWriteHalf;
 use super::super::super::{Shared, write};
 use super::super::reads::{self, Asker};
 use super::super::{Reply, Said};
-use super::{reader_in, session_in};
+use super::{own_socket, reader_in, session_in};
 use crate::link::starts::chemosense::Sought;
 use crate::store::Store;
 use crate::wire::{Chemosense, Chemosensed, OneMachine};
@@ -46,7 +56,9 @@ mod beside;
 /// for the ask and the answer to cross. It is asked once, and one
 /// that says nothing inside it is said to be silent (RETRIES.md).
 /// What is left of it once that machine is silent is all the
-/// workers beside this one are waited on.
+/// workers beside this one are waited on. Where this node hangs
+/// from none, it is how long the machines its links reach are
+/// waited on, all of them together.
 const MAKER_WITHIN: Duration = Duration::from_secs(45);
 
 /// Answers a connection whose first ask is `asking` on `writing`, and
@@ -76,10 +88,52 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Chemosense) -
     Ok(Said::Chemosense(Chemosensed { machines }))
 }
 
+/// The hold the client of this node's own socket runs in, where
+/// its chemosense `asking` is asked of other machines too
+/// ([`beside_own`]), its ask counted toward what that hold is
+/// answered in a minute on either socket: this node hangs from no
+/// machine, the ask isn't one a link's end puts for another
+/// machine's session (`of_realm`), and the asker is a session in a
+/// hold here, judged as that socket judges one a hypha is asked
+/// round for ([`own_socket::held_asker`]). None for any other
+/// asker, whose ask is counted as nothing.
+///
+/// # Errors
+///
+/// Where the hold was answered as many as it is in a minute, in
+/// the words the worker socket refuses one more in.
+pub(in crate::node) async fn own_asker<S: Store>(
+    shared: &Shared<S>,
+    asking: &Chemosense,
+) -> Result<Option<String>, String> {
+    if shared.lends_from.is_some() || asking.of_realm {
+        return Ok(None);
+    }
+    let Some(held) = own_socket::held_asker(shared).await else {
+        return Ok(None);
+    };
+    shared.documents.paced(&session_in(&held))?;
+    Ok(Some(held))
+}
+
+/// What the machines this node's links reach say of their own
+/// records to `asking`, asked on this node's own socket by a
+/// session in `held` ([`own_asker`]), as [`elsewhere`] has them.
+pub(in crate::node) async fn beside_own<S: Store>(
+    shared: &Shared<S>,
+    held: &str,
+    asking: Chemosense,
+) -> Vec<OneMachine> {
+    elsewhere(shared, held, format!("the session in {held}"), asking).await
+}
+
 /// What the machine this node hangs from says of its own records to
 /// `asking`, for the session in `held`, or why it says nothing and,
 /// after that, what the workers beside this one say
-/// ([`beside::asked`]); none where this node hangs from no machine.
+/// ([`beside::asked`]). Where this node hangs from no machine, what
+/// each machine its links reach says, all asked at once; and none
+/// for an ask that reads only this realm's named quests, which a
+/// link's end puts and no machine passes on.
 /// Each is told the hold and the one session this node lists there,
 /// by which its own book of starts judges whether that session reads
 /// its quests, and what it answers is held to an answer's bounds
@@ -91,11 +145,14 @@ async fn elsewhere<S: Store>(
     by: String,
     asked: Chemosense,
 ) -> Vec<OneMachine> {
-    let Some(maker) = shared.lends_from.clone() else {
+    if asked.of_realm {
         return Vec::new();
-    };
+    }
     let reader = reader_in(shared, held);
     let sought = Sought { asked, by, reader };
+    let Some(maker) = shared.lends_from.clone() else {
+        return beside::asked(&shared.asks, None, &sought, MAKER_WITHIN).await;
+    };
     let began = tokio::time::Instant::now();
     let said = (shared.asks)
         .chemosense_within(&maker, sought.clone(), MAKER_WITHIN)
@@ -105,7 +162,7 @@ async fn elsewhere<S: Store>(
         Err(why) => why,
     };
     let left = MAKER_WITHIN.saturating_sub(began.elapsed());
-    let beside = beside::asked(&shared.asks, &maker, &sought, left).await;
+    let beside = beside::asked(&shared.asks, Some(&*maker), &sought, left).await;
     let mut machines = vec![OneMachine::silent(maker.to_string(), why)];
     machines.extend(beside);
     machines

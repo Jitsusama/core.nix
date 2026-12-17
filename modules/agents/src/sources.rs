@@ -542,10 +542,7 @@ impl Inputs {
     /// whose session came back without it, and an answer the node took
     /// for the session that ended is owed again.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
-        // One whose presence says it ended asks nothing as a session
-        // that runs, whatever standing the record still says.
-        let running = self.sessions.records().map(|(_, one)| Session(one));
-        let live = session::in_order(running.filter(|one| ended_at(*one).is_none()), &|_| 0);
+        let (live, beyond) = self.asking_in_reach(ms);
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
         let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
@@ -631,14 +628,14 @@ impl Inputs {
             if anew.iter().any(|one| one == address) {
                 return wants::kept::Heard::Anew;
             }
-            let stands = heard.get(address).copied();
-            stands.unwrap_or(if unlisted(address) {
+            let stands = heard.get(address).filter(|_| !beyond.contains(address));
+            stands.copied().unwrap_or(if unlisted(address) {
                 wants::kept::Heard::Unlisted
             } else {
                 wants::kept::Heard::Unheard
             })
         };
-        self.kept_wants.near(&wants::kept::listed_near(&live));
+        self.kept_wants.near(&near_listed(&self.sessions));
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
         }
@@ -651,6 +648,43 @@ impl Inputs {
             })
             .collect();
         self.write_kept_wants(paths);
+    }
+
+    /// The sessions that ask as ones that run at `ms`, in order, and
+    /// the addresses of those left out of them for asking from a
+    /// machine out of reach past the minute a redial takes (ride.rs):
+    /// nothing can be handed such a one, so what it asks stands as an
+    /// unheard session's does, his answer kept for when it says the
+    /// ask again, and its address is read from no other session's
+    /// presence, which says nothing of an ask it never made. One that
+    /// only shows him something stays its session's, the shell
+    /// listing that out of reach however long. One whose presence
+    /// says it ended asks nothing as a session that runs, whatever
+    /// standing the record still says.
+    fn asking_in_reach(&self, ms: i64) -> (Vec<Session<'_>>, BTreeSet<String>) {
+        let running = || {
+            let all = self.sessions.records().map(|(_, one)| Session(one));
+            all.filter(|one| ended_at(*one).is_none())
+        };
+        let beyond = running()
+            .filter(|one| self.beyond_reach(*one, ms))
+            .map(|one| capitals(one.address()))
+            .collect();
+        let within = running().filter(|one| !self.beyond_reach(*one, ms));
+        (session::in_order(within, &|_| 0), beyond)
+    }
+
+    /// Whether a session asks him from a machine out of reach for
+    /// longer than a redial takes at `ms` (ride.rs's `rides`), counted
+    /// as the rows count it, which are made again as that minute ends
+    /// (inputs.rs's `ride_ended`). Never one whose want only shows him
+    /// something (joels.rs's `only_shows`), which rides nothing.
+    pub(crate) fn beyond_reach(&self, one: Session<'_>, ms: i64) -> bool {
+        let shows = one
+            .presence()
+            .and_then(|presence| presence.get("wants"))
+            .is_some_and(crate::joels::only_shows);
+        !one.reachable() && !shows && !one.rides(ms, self.reached.get(one.address()).copied())
     }
 
     /// Takes what was heard of an ask kept (wants/kept.rs) and writes
@@ -1201,6 +1235,18 @@ pub(crate) fn reads(listed: &'static str, answer: &Value) -> Option<bool> {
 /// for a while after (mycelium's src/node/worker).
 fn ended_at(one: Session) -> Option<i64> {
     clock::ms_of(one.presence()?.get("ended")?)
+}
+
+/// The addresses the node's listing has wholly on one machine in
+/// reach (the keep's `listed_near`), read of every session not
+/// ended: one asking from out of reach, which `asking_in_reach`
+/// leaves out of those that run, still says its address is not near.
+/// Of the listing alone, so the keep can be told while those sessions
+/// are still read.
+fn near_listed(sessions: &Held) -> Vec<String> {
+    let all = sessions.records().map(|(_, one)| Session(one));
+    let live: Vec<Session<'_>> = all.filter(|one| ended_at(*one).is_none()).collect();
+    wants::kept::listed_near(&live)
 }
 
 /// Whether the session of a record says its end was chosen
@@ -2645,6 +2691,136 @@ pub(crate) mod tests {
             skiff_want(&same, NOON + 1_000),
             None,
             "an ask its own session says no more, heard, stood on: he answered it there"
+        );
+    }
+
+    /// SKIFF's session as the node lists it asking still with its
+    /// machine out of reach, marked so at `since`.
+    fn skiff_out_of_reach(since: i64) -> Value {
+        let mut lost = skiff_asking();
+        lost["state"] = json!("unreachable");
+        lost["here"] = json!(false);
+        lost["presence"]["unreachableSince"] = json!(since);
+        lost
+    }
+
+    /// What a session asks him stands, said unheard and silent, for as
+    /// long as its machine is out of reach past the minute a redial
+    /// takes (ride.rs): nothing can be handed a session there, as
+    /// nothing can one that moved, so his answer is kept and owed as
+    /// that one's is, and given when its session says the ask again.
+    /// Served as a heard session's, the ask left his list at that
+    /// minute's end and stayed off it, the shell listing no ask he
+    /// can't act on. Inside the minute it is its session's still.
+    #[test]
+    fn what_a_session_asks_stands_unheard_while_its_machine_is_out_of_reach() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-reach-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Heard, ms: i64| heard_at(inputs, &paths, said, ms);
+        let lost = || Heard::Sessions(json!({"records": [skiff_out_of_reach(NOON + 1_000)]}));
+        let asking = || Heard::Sessions(json!({"records": [skiff_asking()]}));
+        let mut inputs = Inputs::default();
+        let _ = heard(&mut inputs, asking(), NOON);
+        let _ = heard(&mut inputs, lost(), NOON + 1_000);
+        let riding =
+            skiff_want(&inputs, NOON + 1_000).expect("the ask of a session riding a redial");
+        assert!(
+            riding["unheard"].is_null(),
+            "an ask whose machine went out of reach this second is said unheard: {riding}"
+        );
+        let past = NOON + 1_000 + crate::ride::REDIAL_MS;
+        let stood: Vec<_> = [past, past + 600_000]
+            .into_iter()
+            .map(|at| {
+                let _ = heard(&mut inputs, lost(), at);
+                let want = skiff_want(&inputs, at)?;
+                Some(["unheard", "rings", "parked"].map(|part| want[part].clone()))
+            })
+            .collect();
+        assert_eq!(
+            stood,
+            vec![Some([json!(true), json!(false), Value::Null]); 2],
+            "an ask whose machine is out of reach past a redial, and ten minutes on, isn't \
+             served unheard and silent, or says a wake that can't happen"
+        );
+        let answer = json!({"want": "question@2026-12-15T12:00:00.000Z", "value": "ebb"});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), answer, past + 601_000);
+        let _ = heard(&mut inputs, kept, past + 601_000);
+        assert_eq!(
+            (
+                skiff_want(&inputs, past + 601_000),
+                inputs.kept_wants.to_give(past + 601_000).len()
+            ),
+            (None, 0),
+            "an ask he answered while its machine was out of reach stood on, or his answer \
+             was handed to a session nothing reaches"
+        );
+        let _ = heard(&mut inputs, asking(), past + 602_000);
+        let give = inputs.kept_wants.to_give(past + 602_000).len();
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            give, 1,
+            "his answer wasn't handed as its session, back in reach, said the ask again"
+        );
+    }
+
+    /// What a session asks from a machine out of reach stands though
+    /// another session under its address is heard in reach and asks
+    /// nothing: that one's presence says nothing of an ask it never
+    /// made. Read from it, the ask was let go at once as one its
+    /// session came back without, and a yes kept for it with it
+    /// (DM2UB0, 2026-12-17).
+    #[test]
+    fn an_ask_out_of_reach_stands_though_another_session_under_its_address_is_heard() {
+        let folder =
+            std::env::temp_dir().join(format!("agents-kept-beside-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let beside = json!({"key": "session:b", "standing": "running",
+            "presence": {"addresses": ["SKIFF"]}});
+        let mut inputs = Inputs::default();
+        let asking = Heard::Sessions(json!({"records": [skiff_asking(), beside.clone()]}));
+        let _ = heard_at(&mut inputs, &paths, asking, NOON);
+        let past = NOON + 1_000 + crate::ride::REDIAL_MS + 600_000;
+        let lost = json!({"records": [skiff_out_of_reach(NOON + 1_000), beside]});
+        let _ = heard_at(&mut inputs, &paths, Heard::Sessions(lost), past);
+        let stood = skiff_want(&inputs, past).map(|want| want["unheard"].clone());
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            stood,
+            Some(json!(true)),
+            "an ask whose machine is out of reach was let go, or not said unheard, for another \
+             session heard under its address"
+        );
+    }
+
+    /// One that only shows him something is its session's still with
+    /// its machine out of reach, however long: the shell lists a look
+    /// out of reach by its session, so said unheard too it was two
+    /// rows, and a kept answer is nothing a look takes.
+    #[test]
+    fn what_a_session_only_shows_him_is_its_own_while_its_machine_is_out_of_reach() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-shown-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let shown = |mut session: Value| {
+            session["presence"]["wants"] = json!({"kind": "approval", "said": "Look: Read It",
+                "since": "2026-12-15T12:00:00.000Z",
+                "ask": {"choices": [{"value": crate::joels::SEEN, "label": "Seen"}]}});
+            Heard::Sessions(json!({"records": [session]}))
+        };
+        let mut inputs = Inputs::default();
+        let _ = heard_at(&mut inputs, &paths, shown(skiff_asking()), NOON);
+        let past = NOON + 1_000 + crate::ride::REDIAL_MS + 600_000;
+        let lost = shown(skiff_out_of_reach(NOON + 1_000));
+        let _ = heard_at(&mut inputs, &paths, lost, past);
+        let stood = skiff_want(&inputs, past).map(|want| want["unheard"].clone());
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            stood,
+            Some(Value::Null),
+            "a look whose session's machine is out of reach is said unheard, or is served no more"
         );
     }
 

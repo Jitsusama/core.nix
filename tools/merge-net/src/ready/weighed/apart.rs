@@ -44,17 +44,24 @@
 //!   move where the line that list can't say by lies outside it
 //!   (`ready/harness/met.rs`). A head so met is told how, and the
 //!   move is kept as a line of `through.jsonl` under a word for how,
-//!   so what still has such a head weighed again can be counted by
-//!   its cause.
+//!   so what meets such a head can be counted by its cause. The
+//!   line counts a meet, and not a weighing the meet alone caused:
+//!   it is kept whatever else stopped the yes too.
 //! - Under a weighing one of whose gates judged nothing of the head
 //!   and let it by, its question left to a weighing made again
-//!   (`lists.rs`). The head is told which gate, so this stop can be
-//!   counted too.
+//!   (`lists.rs`). The head is told which gate, and the move is
+//!   kept as a line too, so this stop can be counted.
 //! - Of this program's own files. The ask is then handed to the
 //!   program main builds (`handed.rs`), which the weighing made
 //!   again does.
 //! - To a main that doesn't come after the one weighed, or one git
-//!   couldn't read the moves of, which is said.
+//!   couldn't read the moves of, which is said, ahead of any stop.
+//!
+//! Whatever else stops a yes, a path, a merge git can't make or a
+//! name of a path taken away, the head is told which, and the move
+//! is kept as a line under one word with what stopped the yes
+//! beside it (`apart/lines.rs`): the stops a night of fast moves
+//! repeats most were the ones nobody could count.
 //!
 //! What this gives up: two changes that each fit under a whole-tree
 //! figure and land within one weighing redden main. The net judges
@@ -65,8 +72,7 @@
 //! head's under a word of its own: its suite's red on main after a
 //! merge is laid beside those. One that stood past a page both
 //! moved has a word of its own too (`apart/yes.rs`). A crate's head
-//! gives up two things
-//! more. Two changes of the crate that each
+//! gives up two things more. Two changes of the crate that each
 //! pass at the main weighed and don't compile together both land,
 //! and what pays for that is the whole run made of main once a
 //! writer's change has landed, clippy in it, which says the red to
@@ -83,11 +89,14 @@ use crate::ready::harness;
 use crate::ready::plainly;
 use crate::state::{State, now, short};
 
+mod lines;
 mod names;
 mod yes;
 
+use lines::{CLASH, leant_line, met_line, shared_in_a_crate, stopped_line};
+pub(super) use lines::{STOPPED, UNJUDGED};
 use names::{
-    CRATE, GATED, builder, in_a_crate, may_stand, names_a_path_gone, pages_of_both, under,
+    CRATE, GATED, builder, in_a_crate, names_a_path_gone, pages_of_both, stopped_by, under,
 };
 pub(super) use yes::YES;
 use yes::{Moves, kept_under, line};
@@ -122,59 +131,6 @@ pub fn begun(last: bool) {
     LAST.set(last);
 }
 
-/// What is told of a head weighed again past main's move from `at`
-/// to `is` because the gate for `of` judged nothing in its weighing,
-/// said as [`met_line`] is, so the weighings this stop costs can be
-/// counted.
-fn leant_line(of: &str, (at, is): (&str, &str), last: bool) -> String {
-    let then = if last {
-        String::new()
-    } else {
-        format!(
-            "; so the head is weighed again at {}, that gate with it",
-            short(is)
-        )
-    };
-    format!(
-        "origin's main moved from {} to {} while this was weighed, and in that weighing \
-         the gate for {of} judged nothing{then}",
-        short(at),
-        short(is)
-    )
-}
-
-/// What is told of a head of the harness's that main's move from
-/// `at` to `is` met, `how`: said before the line that says the head
-/// is weighed again, or, of a weighing that is its ask's `last`,
-/// that it is to be asked again. It promises nothing of what that
-/// weighing asks: one made past a main that moved the harness's
-/// folder refuses the gate's pass, and the writer gates again.
-/// Where the harness's gate asks nothing of the head at that
-/// weighing, the line doesn't send it there, and a head met by a
-/// list that can't say is told what ends such meetings.
-fn met_line(how: &harness::met::Met, (at, is): (&str, &str), last: bool) -> String {
-    let again = if last {
-        String::new()
-    } else {
-        format!("; so the head is weighed again at {}", short(is))
-    };
-    let asked = if last || !how.asks() {
-        ""
-    } else {
-        ", and that weighing says what is asked of you"
-    };
-    let cure = how
-        .cure()
-        .map_or_else(String::new, |cure| format!(". {cure}"));
-    format!(
-        "origin's main moved from {} to {} while this was weighed and met the harness's \
-         gate: {}{again}{asked}{cure}",
-        short(at),
-        short(is),
-        how.said()
-    )
-}
-
 /// A head main left alone, and what main moved.
 type Alone = (Moves, String);
 
@@ -185,11 +141,11 @@ enum Left {
     /// It met the harness's gate, so: how, and what main moved.
     Met(harness::met::Met, String),
     /// It moved under a weighing that judged nothing of this, as
-    /// the head is told it.
-    Leant(&'static str),
-    /// It reached the head some other way, which the weighing made
-    /// again says.
-    Reached,
+    /// the head is told it, and: what main moved.
+    Leant(&'static str, String),
+    /// Something else stops the yes: what, as the head is told it,
+    /// and what main moved.
+    Stopped(String, String),
 }
 
 /// What main's move from `at` to `is` did to the head at `commit` in
@@ -208,19 +164,24 @@ fn left_alone(
     // The names cost nothing. A head of the harness's is asked on
     // past them, so it is told what met its gate, and the move is
     // counted, whatever else has it weighed again.
-    let stopped = leaning() || !may_stand(&head, &main);
-    let stop = || LEANT.get().map_or(Left::Reached, Left::Leant);
-    if stopped && !gated {
-        return Ok(stop());
-    }
+    let by_names = stopped_by(&head, &main);
+    let stopped = leaning() || by_names.is_some();
+    let stop = |why: String| match LEANT.get() {
+        Some(of) => Left::Leant(of, named(&main)),
+        None => Left::Stopped(why, named(&main)),
+    };
     // The names of a main that doesn't come after the one weighed
-    // are no move of main's, and it is said here.
+    // are no move of main's, and it is said here, ahead of any stop:
+    // a stop is told and kept as a move of main's that made it.
     crate::git_at(repo, &["merge-base", "--is-ancestor", at, is])
         .map_err(|_| format!("{} doesn't come after {}", short(is), short(at)))?;
+    if stopped && !gated {
+        return Ok(stop(by_names.unwrap_or_default()));
+    }
     // Git writes the merge's tree to answer this. Two it can't merge
     // land no folder, and the weighing made again says so.
     let Some(joined) = crate::earlier::merged_tree(repo, is, commit) else {
-        return Ok(Left::Reached);
+        return Ok(stop(by_names.unwrap_or_else(|| CLASH.to_owned())));
     };
     // Asked of a head of the harness's alone, and ahead of what is
     // read below: it reads main's list of judges, and a join's file
@@ -232,19 +193,26 @@ fn left_alone(
         None
     };
     if let Some(how) = met {
+        // A head something else stops is promised nothing of what
+        // the weighing made again asks of it.
+        let how = if stopped { how.asked() } else { how };
         return Ok(Left::Met(how, named(&main)));
     }
     if stopped {
-        return Ok(stop());
+        return Ok(stop(by_names.unwrap_or_default()));
     }
     // Read last, and only for a head nothing has stopped: the files
     // each side moved, where the other took a path away, and then
     // the tree the two make, where a page is shared.
     let (sides, pages) = ((&head[..], &main[..]), pages_of_both(&head, &main));
-    let gone = names_a_path_gone(repo, (base.as_str(), commit), (at, is), sides)?
-        || in_a_crate(repo, &joined, &pages)?;
-    if gone {
-        return Ok(stop());
+    let naming = names_a_path_gone(repo, (base.as_str(), commit), (at, is), sides)?;
+    let why = if naming.is_some() {
+        naming
+    } else {
+        in_a_crate(repo, &joined, &pages)?.map(|page| shared_in_a_crate(&page))
+    };
+    if let Some(why) = why {
+        return Ok(stop(why));
     }
     let kinds = [under(&head, CRATE), gated, builder(&head)];
     Ok(Left::Alone(((head.len(), kinds, pages), named(&main))))
@@ -257,10 +225,26 @@ pub struct Past<'a> {
     commit: &'a str,
     /// The folder the harness's pass lies in, where one is named.
     gate: Option<PathBuf>,
-    /// The main weighed at, the main that is, what main moved, and
-    /// the word the line kept of it bears: a yes that stood, a
-    /// harness head's apart, or how the move met the harness's gate.
-    stood: RefCell<Option<(String, String, String, &'static str)>>,
+    /// The move of main this ask heard last, as a line is kept of it.
+    stood: RefCell<Option<Stood>>,
+}
+
+/// A move of main one ask heard, as a line of `through.jsonl` keeps
+/// it.
+struct Stood {
+    /// The main weighed at, and the main that is.
+    mains: (String, String),
+    /// What main moved, as a line names it.
+    moved: String,
+    /// The word the line bears: a yes that stood, a harness head's
+    /// apart, how the move met the harness's gate, or that it
+    /// stopped the yes another way.
+    on: &'static str,
+    /// What stopped the yes, as the head was told it, where a path
+    /// or a merge did: a move names its first few files only, so
+    /// the one that stopped the yes may be none of them, and one
+    /// word is kept for every such stop.
+    why: Option<String>,
 }
 
 impl<'a> Past<'a> {
@@ -273,9 +257,8 @@ impl<'a> Past<'a> {
     /// pass lies in the folder that gate's own word names, and a word
     /// that is empty names none.
     fn of_with(commit: &'a str, named: &dyn Fn(&str) -> Option<OsString>) -> Self {
-        let gate = named(harness::FOLDER).filter(|folder| !folder.is_empty());
         Self {
-            gate: gate.map(PathBuf::from),
+            gate: harness::gate_named(named),
             ..Self::of_in(Path::new("."), commit)
         }
     }
@@ -291,28 +274,39 @@ impl<'a> Past<'a> {
 
     /// What is said where the yes weighed at the main `at` stands
     /// though origin's main is now `is`; nothing where main's move has
-    /// the head weighed again, which is told with `tell` where the
-    /// move met the harness's gate or couldn't be read.
+    /// the head weighed again, which is told with `tell`, with what
+    /// stopped the yes or that the move couldn't be read.
     pub fn said(&self, at: &str, is: &str, tell: &dyn Fn(&str)) -> Option<String> {
-        let keep = |moved: String, on: &'static str| {
-            self.stood
-                .replace(Some((at.to_owned(), is.to_owned(), moved, on)));
+        let keep = |moved: String, on: &'static str, why: Option<String>| {
+            let mains = (at.to_owned(), is.to_owned());
+            let stood = Stood {
+                mains,
+                moved,
+                on,
+                why,
+            };
+            self.stood.replace(Some(stood));
         };
         match left_alone(&self.repo, self.commit, (at, is), self.gate.as_deref()) {
             Ok(Left::Alone((files, moved))) => {
-                keep(moved, kept_under(&files));
+                keep(moved, kept_under(&files), None);
                 Some(line(&files, at, is))
             }
             Ok(Left::Met(how, moved)) => {
-                keep(moved, how.word());
+                keep(moved, how.word(), None);
                 tell(&met_line(&how, (at, is), LAST.get()));
                 None
             }
-            Ok(Left::Leant(of)) => {
+            Ok(Left::Leant(of, moved)) => {
+                keep(moved, UNJUDGED, None);
                 tell(&leant_line(of, (at, is), LAST.get()));
                 None
             }
-            Ok(Left::Reached) => None,
+            Ok(Left::Stopped(why, moved)) => {
+                tell(&stopped_line(&why, (at, is)));
+                keep(moved, STOPPED, Some(why));
+                None
+            }
             Err(why) => {
                 let again = if LAST.get() {
                     ""
@@ -333,17 +327,19 @@ impl<'a> Past<'a> {
 
     /// `answer`, what the ask came to: a yes that stood past a move
     /// of main is kept as a line of `through.jsonl`, and so is a move
-    /// that met the harness's gate, whatever the answer, under the
-    /// word of how it did.
+    /// that stopped one, whatever the answer, under the word of how
+    /// it did.
     pub fn kept(self, answer: ExitCode) -> ExitCode {
         self.kept_in(&State::from_env().root, answer)
     }
 
     fn kept_in(self, root: &Path, answer: ExitCode) -> ExitCode {
         let stood = self.stood.into_inner();
-        let kept = stood.filter(|(.., on)| !on.starts_with(YES) || answer == ExitCode::SUCCESS);
-        if let Some((at, is, moved, on)) = kept {
-            heard_through(root, (self.commit, &is), (&at, on), &moved, now());
+        let kept = stood.filter(|stood| !stood.on.starts_with(YES) || answer == ExitCode::SUCCESS);
+        if let Some(stood) = kept {
+            let (at, is) = (stood.mains.0.as_str(), stood.mains.1.as_str());
+            let moved = (stood.moved.as_str(), stood.why.as_deref());
+            heard_through(root, (self.commit, is), (at, stood.on), moved, now());
         }
         answer
     }
@@ -351,6 +347,9 @@ impl<'a> Past<'a> {
 
 #[cfg(test)]
 mod paths;
+
+#[cfg(test)]
+mod stops;
 
 #[cfg(test)]
 mod told;
@@ -406,13 +405,17 @@ mod tests {
         on_head: &[&str],
     ) -> (Option<String>, Vec<String>) {
         let (repo, at, is, head) = moved(name, &[], on_main, on_head);
-        let told = RefCell::new(Vec::new());
-        let said = Past::of_in(&repo, &head).said(&at, &is, &|line| {
-            told.borrow_mut().push(line.to_owned());
-        });
+        let got = heard(&Past::of_in(&repo, &head), &at, &is);
         let _ = fs::remove_dir_all(&repo);
-        let plain = |line: String| line.replace(short(&at), "AT").replace(short(&is), "IS");
-        (said.map(plain), told.into_inner())
+        got
+    }
+
+    /// What a head is told where main's move stopped its yes, `why`,
+    /// in a weighing that isn't its ask's last.
+    pub(super) fn stopped_as(why: &str) -> Vec<String> {
+        vec![format!(
+            "origin's main moved from AT to IS while this was weighed and {why}"
+        )]
     }
 
     /// What is heard of a yes that stands past a move of main that
@@ -469,97 +472,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_main_that_moved_what_may_meet_the_head_or_judges_it_has_the_head_weighed_again() {
-        for (name, on_main, on_head, why) in [
-            // The two merge with no conflict, as the base's lines lie.
-            (
-                "apart-same",
-                &["both"][..],
-                &["both", "c"][..],
-                "a file of the head's",
-            ),
-            // A folder of the head's where main laid a file: no name is
-            // both's, and git merges the two only with a conflict.
-            (
-                "apart-clash",
-                &["a"][..],
-                &["a/b"][..],
-                "a name the head's folder has",
-            ),
-            (
-                "apart-none",
-                &["docs/b.md"][..],
-                &[][..],
-                "under a head that moves nothing",
-            ),
-            // What the crate is built from, and what every check is.
-            (
-                "apart-lock",
-                &["mycelium/Cargo.lock"][..],
-                &["mycelium/src/b.rs", "c"][..],
-                "the crate's lock under a head of the crate's",
-            ),
-            (
-                "apart-top-lock",
-                &["Cargo.lock"][..],
-                &["mycelium/src/b.rs"][..],
-                "the top's lock under a head of the crate's",
-            ),
-            (
-                "apart-manifest",
-                &["mycelium/Cargo.toml"][..],
-                &["mycelium/src/b.rs"][..],
-                "the crate's Cargo.toml under a head of the crate's",
-            ),
-            // Council 000050, F1, F14 and F23: any crate's, not one's.
-            (
-                "apart-any-lock",
-                &["modules/net/Cargo.lock"][..],
-                &["modules/net/src/x.rs"][..],
-                "the lock of the crate a file of the head's is in",
-            ),
-            (
-                "apart-gate",
-                &["mycelium/nix/counts.sh"][..],
-                &["mycelium/src/b.rs"][..],
-                "a script the crate's gate is made of under a head of the crate's",
-            ),
-            (
-                "apart-flake",
-                &["flake.nix"][..],
-                &["docs/b.md"][..],
-                "the flake's own file",
-            ),
-            (
-                "apart-flake-lock",
-                &["flake.lock"][..],
-                &["docs/b.md"][..],
-                "the flake's lock",
-            ),
-            (
-                "apart-list",
-                &["home-modules.nix"][..],
-                &["docs/b.md"][..],
-                "a list of modules the flake reads",
-            ),
-            // F4, F8, F16 and F23: the ask goes to main's program.
-            (
-                "apart-program",
-                &["tools/merge-net/must-run.txt"][..],
-                &["docs/b.md"][..],
-                "a file this program is built from",
-            ),
-        ] {
-            assert_eq!(
-                told(name, on_main, on_head),
-                (None, vec![]),
-                "a yes was left standing though main moved {why}, or a move that was read \
-                 was told as unread"
-            );
-        }
-    }
-
     /// What a yes that stands says main didn't move under a head of
     /// the crate's, and under one of the harness's.
     const LOCK: &str = ", a Cargo.lock under mycelium/, a file the crate's gate is made of";
@@ -607,9 +519,9 @@ mod tests {
     }
 
     /// How a head is told its gate's pass is read at a join.
-    pub(super) const JOINED: &str = "the gate's pass is read at a join, and the main that \
-                                     join was made with couldn't be read from its file, so \
-                                     what main moved since it can't be told";
+    pub(super) const JOINED: &str = "the gate's pass is read at a join, and that join's \
+                                     file names no main the one weighed holds for this \
+                                     head, so what main moved since the join can't be told";
 
     /// What a harness head is told where main's move met its gate,
     /// `how`, in a weighing that isn't its ask's last.
@@ -720,7 +632,9 @@ mod tests {
     // Council 000300, F6, F12, F19 and F27: the arm that fails closed.
     #[test]
     fn a_move_git_cant_read_or_to_a_main_not_after_the_one_weighed_is_told_and_weighed_again() {
-        let (repo, at, is, head) = moved("apart-back", &[], &["docs/b.md"], &["c"]);
+        // Council 000064, F3: main moved a file that stops any head,
+        // and its going back is still no move of main's.
+        let (repo, at, is, head) = moved("apart-back", &[], &["docs/b.md", "flake.nix"], &["c"]);
         let told = RefCell::new(Vec::new());
         let tell = |line: &str| told.borrow_mut().push(line.replace(short(&at), "AT"));
         let past = Past::of_in(&repo, &head);

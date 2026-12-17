@@ -123,9 +123,12 @@ Forms:
            its patch, each as long as the line says
   lays     lay the archive of a scratch that landed after its
            session started here without it, write the arrival's
-           record anew and, on a room, say the same home; the
+           record anew and, on a room, say the same home; then
+           take away the archive a scratch was laid whole from,
+           once each file it holds stands in the scratch, the
+           record saying so first, or saying why it stays; the
            session's pi asks it as a run begins, and a hand may
-           for any archive that record says wasn't laid
+           for any archive that record says wasn't laid or stays
 
 A value starting with a dash goes in one word, as --why=-h.
 

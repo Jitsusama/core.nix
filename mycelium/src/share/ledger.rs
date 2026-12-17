@@ -35,6 +35,7 @@ use super::tree::{Met, Quest, Shared};
 use super::version::Version;
 
 mod apart;
+mod heard;
 mod lies;
 pub mod part;
 mod read;
@@ -708,26 +709,6 @@ impl Ledger {
             return false;
         };
         self.landed.insert(path.to_owned(), landed).is_none()
-    }
-
-    /// Enters what `machine` said it holds of `files`, answering whether
-    /// that changed what the ledger holds of it. A file it holds deleted,
-    /// as this machine and every other sharing the quest do, is forgotten
-    /// ([`Self::deleted_everywhere`]).
-    pub fn heard(&mut self, machine: &str, files: BTreeMap<String, State>) -> bool {
-        let before = self.theirs.get(machine).cloned();
-        let deleted: Vec<String> = files
-            .iter()
-            .filter(|(_, state)| state.hash.is_none())
-            .map(|(key, _)| key.clone())
-            .collect();
-        self.theirs
-            .entry(machine.to_owned())
-            .or_default()
-            .extend(files);
-        self.bound_theirs();
-        let forgot = self.forget_deleted(&deleted);
-        forgot || self.theirs.get(machine) != before.as_ref()
     }
 
     /// Names `machine` as sharing the quest, holding nothing yet if it

@@ -12,6 +12,14 @@
 import { describe, expect, it } from "vitest";
 import { remotePollRefusal } from "../../../../lib/internal/shell/remote-poll.ts";
 
+/**
+ * A loop a cell was refused for on the day the guard reached its
+ * machine, as it sent it but for a machine's and a hypha's name: it
+ * reads a file on its own machine each minute, and asks the remote
+ * only where that file names a commit its checkout lacks.
+ */
+const A_LOCAL_WATCH = `cd ~/src/core.nix && M=a8934aa8b7f8fd2c770fce28055575b35837729c; for i in $(seq 1 100); do H=$(cat /nix/var/nix/profiles/node-harness/share/agentic-harness/commit 2>/dev/null); if [ -n "$H" ]; then git cat-file -e "$H^{commit}" 2>/dev/null || git fetch --no-tags -q origin "$H" 2>/dev/null; if git merge-base --is-ancestor "$M" "$H" 2>/dev/null; then echo "HELD: harness $H at $(date -u +%H:%M:%SZ)"; exit 0; fi; fi; sleep 60; done; echo "not held after 100 min: harness $H"; exit 1`;
+
 /** The loop one cell ran in the background for two hours, word for word. */
 const A_CELLS_OWN = `cd ~/.local/state/pi/agentic-harness.pi/work/trees/worktree-github-Jitsusama-core.nix-jitsusama-seal-gives-back-carried-trees && H=674a6ad16b2d1f251186a318ee40c9ff8502e4ad; last=""; for i in $(seq 1 96); do m=$(git ls-remote origin refs/heads/main | cut -f1); if [ -n "$m" ] && [ "$m" != "$last" ]; then last=$m; git fetch -q origin main; if git merge-base --is-ancestor $H origin/main; then echo "MERGED: main $m holds $H"; git log --first-parent --format='%H %P %cI %s' origin/main | grep -m1 "$H"; exit 0; fi; fi; sleep 300; done; echo "NOT MERGED after 8 hours; main at $last"`;
 
@@ -66,6 +74,22 @@ describe("a loop that polls a remote", () => {
 			"a loop a transient service runs",
 			'systemd-run --user --unit=watch-main --collect -- bash -c "while ! git ls-remote origin main | grep -q abc; do sleep 120; done > log 2>&1"',
 		],
+		[
+			"a fetch each round whose failure skips the round",
+			"for i in $(seq 1 24); do sleep 110; git fetch -q --no-tags origin main 2>/dev/null || continue; git merge-tree --write-tree HEAD origin/main > /dev/null || exit 3; done",
+		],
+		[
+			"a fetch each round after a change of folder",
+			"while true; do cd ~/src/core && git fetch -q origin main; git merge-base --is-ancestor $SHA origin/main && break; sleep 60; done",
+		],
+		[
+			"a fetch each round in an if's own test",
+			"while sleep 60; do if git fetch -q origin main && git merge-base --is-ancestor $SHA origin/main; then break; fi; done",
+		],
+		[
+			"a listing each round, though its fetch waits on a test",
+			'while sleep 120; do j=$(git ls-remote origin refs/heads/main | cut -f1); [ "$j" != "$last" ] && git fetch -q origin "$j"; last=$j; done',
+		],
 	])("is turned toward a sense: %s", (_, command) => {
 		const reason = remotePollRefusal(command);
 
@@ -117,6 +141,19 @@ describe("what is no poll of a remote", () => {
 		[
 			"a fetch, then a loop that waits on a local file",
 			"git fetch origin main; until grep -q rc= run.log; do sleep 20; done",
+		],
+		["a cell's own watch of a file on its machine", A_LOCAL_WATCH],
+		[
+			"a fetch only where a local test failed",
+			"while true; do c=$(cat $TMPDIR/commit); git cat-file -e $c 2>/dev/null || git fetch -q origin $c; git merge-base --is-ancestor $M $c && break; sleep 60; done",
+		],
+		[
+			"a fetch only inside an if a local test opens",
+			"until [ -f $TMPDIR/stop ]; do if ! git cat-file -e $(cat $TMPDIR/commit); then\n  git fetch -q origin main\nelse\n  echo held\nfi; sleep 30; done",
+		],
+		[
+			"a fetch only where a test in brackets passes",
+			"for i in $(seq 1 100); do [ -s $TMPDIR/wants-main ] && git fetch -q origin main; test -f $TMPDIR/done && break; sleep 30; done",
 		],
 		[
 			"a retry of a fetch that failed",

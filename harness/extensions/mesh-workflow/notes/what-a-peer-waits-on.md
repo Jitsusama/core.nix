@@ -110,12 +110,12 @@ which cell asked, by the address the spawning session signs with.
 Only the mesh knows that address, so the spawn asks for it
 (`session:signing-ask:v1`, see `lib/internal/session/signing.ts`)
 and the mesh says its peer's, read afresh, before the ask returns:
-its quest's while it holds it, and its own where another live
-session of the quest does.
+its hypha's while it holds it, and its own where another live
+session of the hypha does.
 
 What a session lands is its status, so presence keeps it
 rather than leaving it to be sent. Each change merged through
-`review_offer merge` and each plan item ticked with `quest tick`
+`review_offer merge` and each plan item ticked with `hypha tick`
 is said over the bus (`session:landed:v1`, see
 `lib/internal/session/landings.ts`), and presence carries the
 newest five from the last day as `landings`:

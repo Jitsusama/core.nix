@@ -256,22 +256,22 @@ export interface KeptWants extends OwnWants {
 	 */
 	endedByWord(kind: KeptKind, now?: Date): void;
 	/**
-	 * Mark the question as written to by its person at `at`. It stays
-	 * the want it was, said in place with the mark, so whoever reads
-	 * it sees only the mark come: their line is not what closes their
-	 * own ask, the reply to it is. A mark already there keeps the time
-	 * of the first line. Answers whether a question of the session's
-	 * own stood to be marked: never an answer kept to be read, which
-	 * their line ends, nor a question a look asks, whose row is the
-	 * look's.
+	 * Mark the question, or the block where `kind` says so, as written
+	 * to by its person at `at`. It stays the want it was, said in place
+	 * with the mark, so whoever reads it sees only the mark come: their
+	 * line is not what closes their own ask, the reply to it is. A mark
+	 * already there keeps the time of the first line. Answers whether
+	 * one of the session's own stood to be marked: never an answer kept
+	 * to be read, which their line ends, nor a question a look asks,
+	 * whose row is the look's. Only a question's session is told.
 	 */
-	written(at: Date): boolean;
+	written(at: Date, kind?: KeptKind): boolean;
 	/**
-	 * Take the mark off the question their line was written to, since
-	 * the run that line started ended with no reply to settle it: the
-	 * ask stands as it did, said in place, and the session's log says
-	 * it was kept and by which `cause`. Answers whether a mark was
-	 * there to take off.
+	 * Take the mark off the question and the block their line was
+	 * written to, since the run that line started ended with no reply
+	 * to settle it: each stands as it did, said in place, and the
+	 * session's log says a question was kept and by which `cause`.
+	 * Answers whether a mark was there to take off.
 	 */
 	unwritten(cause: KeptCause, now?: Date, parts?: WantParts): boolean;
 	/**
@@ -553,7 +553,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		const next = said === undefined ? bare : { ...bare, parts: said };
 		held.set(kept.kind, next);
 		sayKept(next);
-		logOutcome(kept, cause, now);
+		if (kept.kind === "question") logOutcome(kept, cause, now);
 	};
 	/** The question that ended, if `said` asks it again at `now`. */
 	const takenAgain = (said: string, now: Date): TakenAsk | undefined => {
@@ -709,15 +709,15 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			}
 			if (ended || forgot) save();
 		},
-		written(at) {
+		written(at, kind = "question") {
 			session();
-			const kept = held.get("question");
+			const kept = held.get(kind);
 			const theirs = kept?.answered !== true && kept?.look === undefined;
 			if (kept === undefined || !theirs) return false;
-			store.written?.(kept.said);
+			if (kind === "question") store.written?.(kept.said);
 			if (kept.writtenTo !== undefined) return true;
 			const next = { ...kept, writtenTo: at.toISOString() };
-			held.set("question", next);
+			held.set(kind, next);
 			sayKept(next);
 			save();
 			return true;
@@ -725,10 +725,13 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		unwritten(cause, now = new Date(), parts = undefined) {
 			session();
 			const kept = held.get("question");
-			if (kept?.writtenTo === undefined) return false;
-			unmark(kept, cause, now, parts);
-			save();
-			return true;
+			const block = held.get("blocked");
+			const asked = kept?.writtenTo !== undefined;
+			const blocked = block?.writtenTo !== undefined;
+			if (asked) unmark(kept, cause, now, parts);
+			if (blocked) unmark(block, cause, now);
+			if (asked || blocked) save();
+			return asked || blocked;
 		},
 		reworded(said, now = new Date()) {
 			session();

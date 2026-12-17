@@ -478,6 +478,18 @@ to a pick is not listed as answering you):
     line asking where things stood, and rang as new twenty-two
     minutes on. A question a look asks, and an answer kept for
     you to read, end at your line as before.
+  - A line of yours ends no `Blocked:` either. It is marked as
+    written to the same way, and the reply to your line settles
+    it: one that ends on that very `Blocked:` line, word for
+    word, keeps the want it was, the mark off, and any other
+    reply with words ends it as of your line, so another
+    `Blocked:` line rises anew. A run that is stopped, one that
+    ends with no words and a session that starts again take the
+    mark off and leave it as it stood. Your line once ended it
+    at once, and such a run then put nothing back: your answer
+    was spent, nothing had taken it, and the ask was off your
+    list. A `Blocked:` that names nothing is kept by no reply,
+    since nothing tells two of those apart.
   - The session is told so with your line, each time one comes
     while its ask stands (`away-written-to`, `written-to.ts`):
     the ask's line, that a reply which leaves it unanswered ends
@@ -555,7 +567,8 @@ to a pick is not listed as answering you):
   and the last bullet here are what reach those.
 - **A run that ends `Blocked:`,** which was listed only while you
   were away, though the machine's word of an absence stood wrong for
-  23 hours that week. It stands until you write to the session or a
+  23 hours that week. It stands until the reply to a line you write
+  to the session rests on it no more, or a
   later run ends `Done:` or `Waiting:`, past the end of the absence
   it was said in: back at the machine, you have still not given it
   what it needs. A later run that ends unmarked or on
@@ -644,7 +657,7 @@ now is let go, and a question kept under it is listed. A change
 taken back while a question is kept under a look leaves that
 question unlisted until its session next asks or starts.
 
-Your words from the launcher end a `Blocked:` and mark a question as
+Your words from the launcher mark a `Blocked:` and a question as
 a typed line does, unless they were written before the want first
 stood.
 The question and the `Blocked:` are written to a file of the
@@ -755,8 +768,8 @@ A reply that ended `Blocked:` while you are not away, with another
 reply after it before the session settled, is listed the same way,
 from when its reply ended and never sent back. A later reply of the
 settling that ends `Done:` or `Waiting:` ends it, one that ends
-`Blocked:` stands in its place, and a line you wrote after it ends
-it as it ends any; an ask or `Needs you: nothing` after it leaves it
+`Blocked:` stands in its place, and a line you wrote after it leaves
+it to the reply to that line; an ask or `Needs you: nothing` after it leaves it
 listed. Its `away-ask-carried` entry holds the whole line with its
 `Blocked:` mark, and says `raised` or `stood`. While you are away
 the run is sent back for not ending on a line, as before.

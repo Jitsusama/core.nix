@@ -128,6 +128,8 @@ describe("bus names are declared by a library, not an extension", () => {
 			"session:footer-laid:v1",
 			"session:footer:v1",
 			"session:guard-report:v1",
+			"session:held-asks-due:v1",
+			"session:held-asks:v1",
 			"session:landed:v1",
 			"session:merge-faulted:v1",
 			"session:naming-taken-back:v1",

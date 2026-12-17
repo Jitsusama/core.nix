@@ -19,6 +19,10 @@ import {
 	heldCalls,
 	resetAway,
 } from "../../../lib/internal/away/state.ts";
+import {
+	boundWithNoScreen,
+	forgetNoScreen,
+} from "../../../lib/internal/session/no-screen.ts";
 
 const GUARD = "t-send";
 
@@ -42,6 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.unstubAllEnvs();
+	forgetNoScreen();
 });
 
 describe("an approval gate while the person is here", () => {
@@ -144,5 +149,17 @@ describe("a gate with no screen", () => {
 			"Hand what you would have sent to the session's person, or to the cell that asked for this work, for them to send.",
 		);
 		expect(said).not.toContain("orchestrator");
+	});
+
+	// Its person reads it from a window that is not pi's, so «no one is
+	// at this session» is false there, and nobody else is to send for it.
+	it("says a session bound with no screen of pi's can't ask there, and to say what waits in its reply", () => {
+		boundWithNoScreen();
+
+		const said = unattendedRefusal("Send");
+
+		expect(said).toBe(
+			"Not done: Send waits on the person's yes, and this session has no screen of pi's to ask it on: so far only a question with its choices is answered from the window that reads it. Say in your reply what waits on their yes and why, so they read it there. Nothing is done in their name unseen.",
+		);
 	});
 });

@@ -50,7 +50,7 @@ Should the old log start again in the same process, it joins
 nothing: no presence, no catch-up and no turns, since on
 2026-11-03 one took 13 messages the fresh session never got.
 
-Two sessions can have one quest loaded at once, which happens
+Two sessions can have one hypha loaded at once, which happens
 often, as when a second session is opened on it.
 Both signing with its address, each took the other's messages
 for its own and heard none, and one read marker served both.
@@ -70,34 +70,34 @@ again in another process starts afresh: handed to a plain pi,
 or reopened by a host that runs each conversation in a child
 of its own, since the child ends as it closes. The holder is
 told on the mesh and the one yielding is told in its session,
-each asked to agree which part of the quest it takes, since two
-sessions on one quest are how work gets done twice. Both still
-hear the quest's group; its address reaches only the holder.
+each asked to agree which part of the hypha it takes, since two
+sessions on one hypha are how work gets done twice. Both still
+hear the hypha's group; its address reaches only the holder.
 Who is still there is counted at start and once a minute, so a
 peer takes the address back within a minute of its holder
 ending, and a holder that ended never keeps it from anyone.
 
 A holder on a machine this one can't see is known only by a
 node's word. A room links to some machines, so a lane may sign
-with its quest's address while another machine's session holds
+with its hypha's address while another machine's session holds
 it, and a node between them then takes its words no further and
 says so to the lane's session address. On that word the lane
 signs with its session address until it starts or reloads
 again, so what it says is taken, and goes on answering to its
-quest's address, so what is put there still arrives. It says
+hypha's address, so what is put there still arrives. It says
 so once in its log (`mesh-held-elsewhere`). It does not give
 the address up on such a word: on 5 December a room started
 with an old store told eight live seats their names were
 another's, each gave its name up whole, and lines put to those
 names reached nobody. Two lanes on machines that can't see each
-other may so both take what is put to their quest's address,
+other may so both take what is put to their hypha's address,
 which is said twice rather than to nobody. On one machine it
 still holds the address as before: its presence lists its own
-address first and the quest's next, which every rule for the
+address first and the hypha's next, which every rule for the
 one holder of an address reads as holding it, so a second
-session of the quest there leaves it the address. A line signed with the address
+session of the hypha there leaves it the address. A line signed with the address
 after that is the other holder's, and is heard. The same goes
-for an older quest's address a session with no quest loaded
+for an older hypha's address a session with no hypha loaded
 signs with. The lane's own node
 refusing its presence is another matter: that node sees the
 other holder, so the lane answers to the address no longer and
