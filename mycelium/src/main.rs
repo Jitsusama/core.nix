@@ -4111,10 +4111,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             limit,
             lines: Lines,
         } => tabled::read(reads, &Request::Messages { groups, limit }),
-        Action::Send(sending) => {
-            let (said, text) = sending.said();
-            send(&socket, said, text)
-        }
+        Action::Send(sending) => sending.sent(&socket, via_worker),
         Action::Flows(Lines) => print_reply(&socket, &Request::Flows),
         Action::Attach(asked) => return attach_asked(&realm, &socket, asked),
         Action::Holder {
