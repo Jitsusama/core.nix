@@ -3,5 +3,13 @@
 What `../discovery.rs` keeps beside it, so the file that follows a
 node's links files grows no longer.
 
+`woken.rs` holds what wakes a read of those files ahead of the next
+by the clock: a change to one of them, heard through its folder,
+read a moment after and no oftener than a second apart.
+
+`lines.rs` holds the lines a links file says to dial, as a read by
+the clock takes them and as a read a change woke does, which settles
+no last line that no newline ends.
+
 `as_changed.rs` holds cases of a links file read as it changes,
 ahead of the next read its node makes by the clock.
