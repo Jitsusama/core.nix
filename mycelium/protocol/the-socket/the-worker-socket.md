@@ -2146,7 +2146,7 @@ says anything more.
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
 "needs"?, "tolerates"?, "from"?, "quest"?, "quest_as"?, "typed"?,
-"behind"?, "unattended"?, "fence"?}}`, a
+"behind"?, "unattended"?, "fence"?, "persons_model"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -2307,6 +2307,35 @@ placed no lane, whichever it names. A node from
 before it took the key refuses a sprout that says it, as it does
 any key it doesn't know, and begins nothing: its asker asks once
 more without the key and learns the id once the session is up. It
+may say `persons_model`, which models the person named to the asking
+session, in the shape a sprout at the node's own socket says them
+in (`"Sprout"`): a list of one to eight `{"model", "at"}`, and any
+other shape is no ask of this socket, its reason that socket's
+words after `not an ask of the worker socket:`. The node keeps them
+where it keeps `typed` (below): of a hold that counts its
+terminals, from a process the asking session's pi started itself.
+Those kept it lays in the seed the lane's command hands its
+session, as `persons_model` there, and nowhere else. A lane is
+handed no seed otherwise, so one whose asker named models runs a
+sprout's own command, as one that names `quest_as` does, and one
+that names both is handed both in the one seed. Of any other
+process the node's log says `ADDRESS in HOLD said which models the
+person named, and none of it is kept:` and on as it says of what
+was typed, ending `its sprout goes on as one that said nothing of
+the models the person named`; and of a hold that counts no
+terminals its line ends `, nor of the models it said the person
+named`. A lane that names the `quest` it works is handed no seed
+that holds them: the log says `ADDRESS in HOLD sprouts a lane and
+says which models the person named: its lane works a hypha the
+sprout names, and a session started so is handed no seed to hold
+them, so its session is told of none`, and the lane is the lane
+that said none.
+Where the seed is left out they go with it, and among that lane's
+lines of why the log says `the models its asker said the person
+named go with its seed, so its session is told of none`. A node
+from before the key refuses a sprout that says it and begins
+nothing, and `mycelium sprout --persons-model` then asks once more
+without it (`"Sprout"`). It
 names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
 so one that says the key, in any shape, is refused before its

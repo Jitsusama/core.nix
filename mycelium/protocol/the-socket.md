@@ -70,7 +70,7 @@ keyed, and costs its ask that word alone.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?, "fence"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as", "fence"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as", "fence", "persons_model"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -7923,6 +7923,48 @@ its error stream `mycelium sprout: the node here is from before a
 sprout said the id its hypha is made under, so it is asked once
 more without it: its session makes that hypha under an id of its
 own`.
+`persons_model` is which models the person named to the asking
+session, where a cell's session says them: a list of one to eight
+`{"model": NAME, "at": MILLISECONDS}`, `NAME` a model's name, one to
+64 small letters, digits, dots, dashes and underscores, a letter or
+digit first, and `at` when the person typed it, a whole number none
+below zero. A list of any other shape, or an entry with a key beside
+the two, is no request, and its reason opens ``not a request:
+`persons_model` on a sprout takes a list of one to eight {"model": a
+model's name in small letters, "at": when the person typed it, in
+milliseconds}, so nothing was started: say it so, or leave it out``:
+a list read in part would hand a session fewer models than the
+person named with nothing said. The node keeps them only where it
+keeps `typed` (above, in the table of whose word each key is): of a
+cell's sprout it counts, handed by a process the asking session's pi
+started itself, and of no other, its log saying which words went.
+Those kept go into the seed the session is given, as `persons_model`
+there (below), as they were said, and nowhere else: a `"Start"` has
+no such key, and the hash a start says of its seed, of its words and
+link, stands as it was. That is all the node does with them. It
+names no model for the session and judges nothing by one: what a
+session does with a model the person named to another is its
+harness's. Only a seed whose `v` is 1 holds them, so where the
+sprout names the `quest` its session works, or its seed is left
+out, the node's log says `a sprout at the node's own socket said
+which models the person named, and its command hands its session no
+seed that holds them, so its session is told of none`, and the
+start goes on. Beside `asker` it is refused `not_a_cell`, ``a
+sprout that says a cell asks it says nothing of the person, and
+this one says which models they named, so nothing was started:
+leave `persons_model` out, or leave the asker out where the person
+asks``. A known wrong: where a node can tell of no process that its
+session's pi started it, as on a Mac, it keeps none of them, as it
+keeps nothing typed there. A node from before the key refuses a
+sprout that says it, as any field it doesn't know, naming the field,
+and begins nothing. A worker's session's sprout says them on these
+terms too (The Worker Socket). `mycelium sprout --persons-model
+JSON` says them to either socket; refuses a list of any other shape
+before a socket is asked, in the words above after `not a request:`;
+and of such a node, at either socket, asks once more without the
+key, saying on its error stream `mycelium sprout: the node here is
+from before a sprout said which models the person named, so it is
+asked once more without it: its session is told of none`.
 `fence` is the fence its session is declared, where its asker says
 one: `"strict"` alone, as a sprout at a worker socket says it (The
 Worker Socket). An agent's sprout that says it has its start declare
@@ -8028,7 +8070,10 @@ works, with `quest`, a string, that quest's id, which its harness
 loads, making none; exactly one of `link`, a string, for a link alone,
 or `words`, a string, for words; `quest_as`, a string, only in a
 seed whose `v` is 1 and where the sprout names the id its quest is
-made under, which its harness makes the quest under; `from`, a
+made under, which its harness makes the quest under;
+`persons_model`, a list as a sprout says it, only in a seed whose
+`v` is 1 and where the node kept the models its sprout said the
+person named; `from`, a
 string, only where
 `from` is an address, so its harness makes and ties the quest itself;
 and `id`, a string of at most 64 letters, digits, dots, dashes and
