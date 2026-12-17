@@ -80,9 +80,10 @@ a module of `tests.rs` that shares its helpers:
   at the most, for the node's account alone, never through a link,
   with no cell's address in it: a minute of its last hour and an
   hour before. A find at a node keeps the feeding it counts, and a
-  node started there says it. Not held here: a node that stops
-  inside a minute of its last write, which loses what it counted
-  since.
+  node started there says it, and so is one counted inside a
+  minute of the last write said by a node started where the node
+  that counted it stopped. Not held here: a node that falls over
+  inside that minute, which loses what it counted since.
 - `fences.rs`: a room's ask that says the fence each unit's cell
   runs in there, on the helpers of `machines.rs`. Each unit is judged
   at the fence said for it, and one with none said at the
