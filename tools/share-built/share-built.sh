@@ -39,7 +39,8 @@
 # and never handed on twice; one it didn't carry goes again at a later
 # run. Every run keeps there as well, with the time, all that lies
 # beneath its main and every output of that, which is what its main
-# names: a run that bounds reads it.
+# names, and the first to do so keeps since when: a run that bounds
+# reads both.
 #
 #   bash tools/share-built/share-built.sh --bound FOLDER
 #   bash tools/share-built/share-built.sh --bound FOLDER -- TAKE [WORD...]
@@ -72,7 +73,9 @@
 # is its own, or a command that asks whoever may remove them. It takes
 # nothing where no main was handed on for within the hours, or where
 # none names anything in the folder, which reads as a keeper stopped or
-# another store's folder rather than a store to empty.
+# another store's folder rather than a store to empty; and none, nor
+# lists, until names have been kept for its hours, since what a main
+# named before they were is kept nowhere and reads as named by none.
 #
 # Its help and failures take the shape every command of ours does
 # (docs/commands.md), by hand.
@@ -202,9 +205,12 @@ state=${XDG_STATE_HOME:-$home/.local/state}/share-built
 handed=$state/handed-on
 # What the runs that hand on keep for one that bounds: the last time a
 # main named each path, as that time and what the path's name opens
-# with, and the last time each main was handed on for, a line each.
+# with, and the last time each main was handed on for, a line each; and
+# the time the first of those runs kept any, which a lost state folder
+# sets anew.
 names=$state/named
 named_for=$state/named-for
+named_since=$state/named-since
 
 if [ -n "$bounds" ]; then
   # What the bound keeps of its own, beside those: each nar no narinfo
@@ -221,6 +227,20 @@ if [ -n "$bounds" ]; then
       "end within $within s"
   now=$(date +%s)
   since=$((now - hours * 3600))
+  # Names kept for less than the hours don't say what a main named
+  # before they were kept: when this first runs on a machine, or its
+  # state folder was lost, one run that hands on would open the bound
+  # to all that earlier mains named and the folder still holds.
+  kept_since=''
+  if [ -r "$named_since" ]; then read -r kept_since < "$named_since" || true; fi
+  [[ $kept_since =~ ^[1-9][0-9]{0,11}$ ]] ||
+    said "took nothing: no run that hands on has kept here what a main names"
+  if [ "$kept_since" -gt "$since" ]; then
+    kept_from=$(date -u -d "@$kept_since" '+%H:%MZ %-d %b')
+    whole_from=$(date -u -d "@$((kept_since + hours * 3600))" '+%H:%MZ %-d %b')
+    said "took nothing: what a main names is kept here only since $kept_from, under" \
+      "$hours h ago; a run from $whole_from reads $hours h of it"
+  fi
   mains=$(awk -v since="$since" '$1 >= since' "$named_for" | grep -c . || true)
   [ "$mains" -gt 0 ] || said "took nothing: this handed on for no main in the last $hours h"
 
@@ -442,7 +462,9 @@ beneath=$(grep '\.drv$' <<< "$rested_on" | sort -u || true)
 # collects a check's derivation once nothing holds it: of the 1,703 one
 # record named on 17 December, 230 were gone a minute after it was kept.
 # Each is kept once, at the last time named, and none of over a day ago,
-# which no bound's hours reach.
+# which no bound's hours reach. The first run to keep any keeps when,
+# since a run that bounds can't take by names kept for less than its
+# hours.
 now=$(date +%s)
 day=$((now - 86400))
 touch "$names" "$named_for"
@@ -457,6 +479,7 @@ mv "$names.next" "$names"
   printf '%s\n' "$now $main"
 } | sort -k 2,2 -k 1,1nr | awk -v day="$day" '$1 >= day && !seen[$2]++' > "$named_for.next"
 mv "$named_for.next" "$named_for"
+[ -s "$named_since" ] || printf '%s\n' "$now" > "$named_since"
 
 # A keeper builds those of them the record names, as it did before
 # this took what lies beneath: their builds make what they rest on.
