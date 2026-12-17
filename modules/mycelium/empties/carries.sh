@@ -33,10 +33,6 @@ arriving_within=3600
 out=()
 declare -A out_address=() out_quest=() out_began=() out_before=()
 declare -A out_waited=() out_bound=() out_under=()
-# Those of them asked before the others, which one asked after the
-# others waits for, and how many of those are out (`counts_early`).
-declare -A out_early=()
-early=0
 
 # Asks the node the carry of a quest, whose session an address names,
 # and keeps how that ended (`carried`), what was said (`answer`) and
@@ -64,13 +60,12 @@ asks_carry() {
 }
 
 # A carry is out: of the session of an id, with its address, its
-# quest, what it said of its carry before the asking, the second it
-# was asked and whether it was asked before the others (0).
+# quest, what it said of its carry before the asking and the second
+# it was asked.
 goes_out() {
 	out+=("$1")
 	out_address[$1]=$2 out_quest[$1]=$3 out_before[$1]=$4 out_began[$1]=$5
 	out_waited[$1]=0 out_bound[$1]=$within out_under[$1]=""
-	out_early[$1]=$(($6 == 0))
 }
 
 # Waits until one of the carries out came in, where the node refused
@@ -87,15 +82,6 @@ comes_one() {
 		say "asks $many from here: the node kept the turn of $from and $to from one more"
 	fi
 	waits_one
-}
-
-# Counts the carries out of sessions asked before the others.
-counts_early() {
-	local id
-	early=0
-	for id in "${out[@]+"${out[@]}"}"; do
-		early=$((early + out_early[$id]))
-	done
 }
 
 # Looks at the carries out until one of them came in.
@@ -153,7 +139,7 @@ comes_in() {
 	done
 	out=("${kept[@]+"${kept[@]}"}")
 	unset "out_address[$1]" "out_quest[$1]" "out_began[$1]" "out_before[$1]"
-	unset "out_waited[$1]" "out_bound[$1]" "out_under[$1]" "out_early[$1]"
+	unset "out_waited[$1]" "out_bound[$1]" "out_under[$1]"
 }
 
 # One look at each carry out: after a second while one of them has
