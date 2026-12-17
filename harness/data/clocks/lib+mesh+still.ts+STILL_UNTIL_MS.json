@@ -1,0 +1,7 @@
+{
+	"name": "STILL_UNTIL_MS",
+	"where": "lib/mesh/still.ts",
+	"number": 1,
+	"unit": "d",
+	"why": "The oldest rest a turn is given for, and how far back a cell's turns are counted in the record. A session whose last word is older is a hypha gone quiet, which its flow reading tells, and opening an old session to read it starts no turn."
+}

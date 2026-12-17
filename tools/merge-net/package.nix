@@ -31,6 +31,7 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.lock
       ./at-the-merge.txt
       ./build.rs
+      ./held-pulls.txt
       ./lock-after.txt
       ./must-run.txt
       ./src

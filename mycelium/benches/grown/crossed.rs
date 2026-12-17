@@ -12,8 +12,14 @@
 //! it links itself. A link says nothing until it has kept its first
 //! tally, so one silent at the first read is counted from its
 //! beginning, not the hold's, and how many were is said.
+//!
+//! Read with them, from each worker's node's log: how many of its
+//! links ended or failed, so a link between two workers that went
+//! while the realm was held is counted on the part it went on, one a
+//! newer link with the same machine took over counted apart.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::io;
 use std::path::Path;
 use std::process::Stdio;
@@ -95,6 +101,9 @@ struct Sent {
     home: u64,
     /// How many links that stood had said nothing of what they sent.
     silent: usize,
+    /// How many other workers a link stood with: of one node, never
+    /// summed.
+    beside: usize,
     /// Each kind of frame's bytes.
     kinds: BTreeMap<String, u64>,
 }
@@ -132,6 +141,13 @@ impl Sent {
                 .iter()
                 .filter(|link| link.state == "up" && link.sent.is_none())
                 .count(),
+            beside: health
+                .links
+                .iter()
+                .filter(|link| link.state == "up" && link.machine != MACHINE)
+                .map(|link| link.machine.as_str())
+                .collect::<BTreeSet<_>>()
+                .len(),
             kinds: health
                 .sent
                 .kinds
@@ -163,6 +179,7 @@ impl Sent {
             between: self.between.saturating_sub(before.between),
             home: self.home.saturating_sub(before.home),
             silent: before.silent,
+            beside: self.beside,
             kinds: self
                 .kinds
                 .iter()
@@ -191,18 +208,58 @@ impl Sent {
 pub struct Crossed {
     /// When it was read.
     at: Instant,
-    /// What the person's node sent, or why that was not read.
-    person: Result<Sent, String>,
+    /// What the person's node sent, or why that was not read: none
+    /// where it runs on another part's machine.
+    person: Option<Result<Sent, String>>,
     /// What the workers' nodes that answered sent, summed.
     workers: Sent,
     /// How many workers' nodes did not answer, and why the first
     /// did not.
     unread: (usize, Option<String>),
+    /// The fewest other workers any worker's node that answered had
+    /// a link standing with.
+    beside: Option<usize>,
+    /// How many links the workers' nodes' logs say ended or failed
+    /// since each began with none taking their place, and how many
+    /// they say a newer link with the same machine took over.
+    gone: (usize, usize),
+    /// How many workers' nodes were asked: those that run here.
+    asked: usize,
 }
 
-/// Reads what the person's node and each worker's sent over their
-/// links, the workers [`READERS`] at once.
-pub fn read(person: &Home, workers: &[&Home], mycelium: &Path) -> Crossed {
+/// Whether `line` of a node's log says a link ended or failed.
+pub fn link_gone(line: &str) -> bool {
+    line.starts_with("the link over ") && (line.ends_with(" ended") || line.contains(" failed: "))
+}
+
+/// Whether `line` of a node's log says a newer link with a machine
+/// took over the one it held with it.
+pub fn taken_over(line: &str) -> bool {
+    line.contains(" failed: a newer link with ") && line.ends_with(" took over")
+}
+
+/// How many links the node's log at `log` says ended or failed with
+/// none taking their place, and how many it says a newer link took
+/// over.
+pub fn gone_in(log: &Path) -> (usize, usize) {
+    // A node that wrote no log said no link ended.
+    let log = fs::read_to_string(log).unwrap_or_default();
+    let gone = log.lines().filter(|line| link_gone(line));
+    let (taken, lost): (Vec<&str>, Vec<&str>) = gone.partition(|line| taken_over(line));
+    (lost.len(), taken.len())
+}
+
+impl Crossed {
+    /// The fewest other workers any worker's node here has a link
+    /// standing with: none where one did not answer.
+    pub fn fewest_beside(&self) -> Option<usize> {
+        self.beside.filter(|_| self.unread.0 == 0)
+    }
+}
+
+/// Reads what the person's node, where it runs here, and each
+/// worker's sent over their links, the workers [`READERS`] at once.
+pub fn read(person: Option<&Home>, workers: &[&Home], mycelium: &Path) -> Crossed {
     let at = Instant::now();
     let each = workers.len().div_ceil(READERS).max(1);
     let read: Vec<io::Result<Sent>> = thread::scope(|scope| {
@@ -223,9 +280,13 @@ pub fn read(person: &Home, workers: &[&Home], mycelium: &Path) -> Crossed {
     });
     let mut summed = Sent::default();
     let mut unread = (0, None);
+    let mut beside: Option<usize> = None;
     for one in read {
         match one {
-            Ok(sent) => summed = summed.and(&sent),
+            Ok(sent) => {
+                beside = Some(beside.map_or(sent.beside, |fewest| fewest.min(sent.beside)));
+                summed = summed.and(&sent);
+            }
             Err(why) => {
                 unread.0 += 1;
                 unread.1.get_or_insert_with(|| why.to_string());
@@ -234,10 +295,45 @@ pub fn read(person: &Home, workers: &[&Home], mycelium: &Path) -> Crossed {
     }
     Crossed {
         at,
-        person: Sent::of(person, mycelium).map_err(|why| why.to_string()),
+        person: person.map(|home| Sent::of(home, mycelium).map_err(|why| why.to_string())),
         workers: summed,
         unread,
+        beside,
+        gone: (workers.iter().map(|home| gone_in(&home.log())))
+            .fold((0, 0), |(lost, taken), (more, over)| {
+                (lost + more, taken + over)
+            }),
+        asked: workers.len(),
     }
+}
+
+/// How many of the workers' links here went between the read
+/// `before` and the read `after`: those that ended or failed with
+/// none taking their place, which should be none, and those a newer
+/// link with the same machine took over.
+fn gone(before: &Crossed, after: &Crossed) -> [Measure; 2] {
+    let lost = Measure::said(
+        "links",
+        "workers' links here that ended or failed while held",
+        to_f64(after.gone.0.saturating_sub(before.gone.0)),
+        "",
+    )
+    .within(
+        0.0,
+        "a link between two workers that ends leaves their cells to the person's \
+         own line until another is dialled",
+    );
+    let taken = Measure::said(
+        "links",
+        "workers' links here a newer link took over while held",
+        to_f64(after.gone.1.saturating_sub(before.gone.1)),
+        "",
+    )
+    .noted(
+        "two workers that dialled each other, the later dial taking the earlier's \
+         place: the pair is linked throughout",
+    );
+    [lost, taken]
 }
 
 /// What crossed the links between the read `before` and the read
@@ -245,7 +341,10 @@ pub fn read(person: &Home, workers: &[&Home], mycelium: &Path) -> Crossed {
 /// of it was one worker's for another, what the workers sent, what
 /// the person's own line carried both ways (what its node sent and
 /// what each worker sent over its link to it), and, where the workers
-/// sent each other anything, that apart.
+/// sent each other anything, that apart; and how many of the workers'
+/// links ended or failed between the two. Of a realm of `machines`
+/// workers of which only some run here, the person's line is said in
+/// its halves, the workers' on each part's own table.
 pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measure> {
     let seconds = after.at.duration_since(before.at).as_secs_f64().max(1.0);
     let up = after.workers.since(&before.workers);
@@ -253,12 +352,14 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
     let mut why = after.unread.1.clone().or_else(|| before.unread.1.clone());
     let mut measures = Vec::new();
     let down = match (&before.person, &after.person) {
-        (Ok(before), Ok(after)) => Some(after.since(before)),
-        (Err(error), _) | (_, Err(error)) => {
+        (Some(Ok(before)), Some(Ok(after))) => Some(after.since(before)),
+        (Some(Err(error)), _) | (_, Some(Err(error))) => {
             why = Some(error.clone());
             None
         }
+        _ => None,
     };
+    let unasked = before.person.is_none() || after.person.is_none();
     if let Some(down) = &down {
         measures.push(
             Measure::said(
@@ -284,25 +385,15 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
             "kB/s",
         )
         .noted(format!(
-            "{} of {machines} read: {}",
-            machines - failed,
+            "{} of {} here read: {}",
+            after.asked.saturating_sub(failed),
+            after.asked,
             up.kinds_said()
         )),
     );
-    if let Some(down) = &down {
-        measures.push(
-            Measure::said(
-                "links",
-                "the person's own line carried, both ways, a second",
-                kilobytes(down.whole + up.home) / seconds,
-                "kB/s",
-            )
-            .noted(
-                "what its node sent and what each worker sent over its link to it, \
-                 were every worker elsewhere",
-            ),
-        );
-    }
+    let whole = after.asked >= machines;
+    measures.extend(own_line(down.as_ref(), whole, &up, seconds));
+    measures.extend(gone(before, after));
     let between = up.whole.saturating_sub(up.home);
     if between > 0 {
         measures.push(
@@ -328,7 +419,7 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
              above say too much",
         ),
     );
-    let unread = usize::from(down.is_none()) + failed;
+    let unread = usize::from(down.is_none() && !unasked) + failed;
     let mut unread = Measure::said(
         "links",
         "nodes that did not say what they sent",
@@ -340,6 +431,35 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
     }
     measures.push(unread);
     measures
+}
+
+/// What the person's own line carried in `seconds`: both ways, of a
+/// `whole` realm whose every worker is here, where what its node
+/// sent `down` was read; and of one part, the half this part's
+/// workers sent `up` it.
+fn own_line(down: Option<&Sent>, whole: bool, up: &Sent, seconds: f64) -> Option<Measure> {
+    if !whole {
+        let half = Measure::said(
+            "links",
+            "this part's workers sent the person's node, a second",
+            kilobytes(up.home) / seconds,
+            "kB/s",
+        );
+        return Some(half.noted(
+            "the person's own line carried what its node sent and this of every \
+             part: the reader's to add",
+        ));
+    }
+    let both = Measure::said(
+        "links",
+        "the person's own line carried, both ways, a second",
+        kilobytes(down?.whole + up.home) / seconds,
+        "kB/s",
+    );
+    Some(both.noted(
+        "what its node sent and what each worker sent over its link to it, \
+         were every worker elsewhere",
+    ))
 }
 
 /// `bytes` in whole kilobytes of a thousand, which a figure holds

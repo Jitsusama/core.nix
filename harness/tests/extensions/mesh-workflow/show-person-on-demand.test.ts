@@ -40,7 +40,7 @@ describe("show_person, declared only where a session reaches for it", () => {
 		);
 
 		expect(index).toContain(
-			"- show_person: Point the person at something to look at (a PR, a page, a file, a diff, a terminal): it goes on their look list, never opened for them.",
+			"- show_person: Point the person at something to look at (a PR, a page, a file, a diff): it goes on their look list, never opened for them.",
 		);
 	});
 });

@@ -1,0 +1,143 @@
+//! The cell next passes: one that wants him only to have seen a look that
+//! asks nothing of him and is read in that cell, nothing of it opening here.
+//! He walked by the key onto three such cells of sessions on other machines
+//! and typed to each to ask why he was there (16 December 2026).
+
+use super::*;
+
+/// The key that goes to the next cell that needs him.
+const NEXT: (KeyCode, KeyModifiers) = (KeyCode::Char('n'), KeyModifiers::ALT);
+
+/// A session as the node lists one that wants him for a look of
+/// `kind` at `target`, which offers him `choices`.
+fn points_at(id: &str, kind: &str, target: &str, choices: &Value) -> Value {
+    let look = json!({"title": "What changed", "kind": kind, "target": target});
+    json!({"key": format!("session:{id}"), "wants": {"kind": "look",
+        "since": "2026-12-08T11:00:00Z", "said": "Look: What changed",
+        "ask": {"look": look, "choices": choices, "raised": 1}}})
+}
+
+/// The node's answer to the waits last asked for, its sessions
+/// listed as `sessions`, read as the thread that asks reads it.
+fn waited(opened: &mut Opened, sessions: &[Value]) {
+    let asked = cells::wants(&opened.window.held);
+    let answered = reach::waited(asked, Some(sessions));
+    opened.window.hear(Told::Reach(answered)).expect("it hears");
+}
+
+/// What the line says at its right, the keys the window's.
+fn counted(opened: &Opened) -> String {
+    at_right(&opened.rows()[13]).to_owned()
+}
+
+/// A window on the gate, the mirror alone needing him, with what
+/// its line counts before the node says what the mirror wants.
+fn before_the_mirror_says() -> (Opened, Instant) {
+    let mut opened = opened_in(ONCE, (60, 15));
+    opened.until("ready");
+    assert_eq!(counted(&opened), "W 1", "the mirror wasn't counted");
+    (opened, Instant::now() + Duration::from_secs(60))
+}
+
+#[test]
+fn next_passes_a_cell_that_wants_only_a_look_read_in_it_and_the_line_counts_it_out() {
+    let (mut opened, pressed) = before_the_mirror_says();
+    let seen = json!([{"value": "seen"}]);
+    // The mirror's session runs on another machine and points him
+    // at a file there, asking nothing back: nothing here opens it.
+    let there = points_at("s2", "file", "/work/notes/changed.md", &seen);
+    waited(&mut opened, &[there]);
+    assert_eq!(counted(&opened), "", "a cell that asks nothing was counted");
+    opened.struck_at(NEXT.0, NEXT.1, pressed);
+    let none = "next asked for a cell that asks nothing of him";
+    assert_eq!(opened.asked(), [""; 0], "{none}");
+    said_in_normal(&opened, "no other cell needs you");
+    // Another comes to need him: the line counts that one alone,
+    // and next goes to it, the mirror passed still.
+    node_says(
+        &mut opened,
+        &[says("NEARBY", "Lanes Are Woven", "needs-you")],
+    );
+    assert_eq!(
+        counted(&opened),
+        "W 1",
+        "the one that asks wasn't counted alone"
+    );
+    opened.struck_at(NEXT.0, NEXT.1, pressed + Duration::from_secs(60));
+    assert_eq!(
+        opened.asked(),
+        ["join NEARBY"],
+        "next went to no cell that asks"
+    );
+}
+
+#[test]
+fn next_stops_at_a_cell_whose_look_asks_him_to_pick_or_opens_from_here() {
+    let picks = json!([{"value": "keep"}, {"value": "drop"}]);
+    let seen = json!([{"value": "seen"}]);
+    let stops = [
+        (
+            "a pick",
+            points_at("s2", "file", "/work/notes/changed.md", &picks),
+        ),
+        (
+            "a page",
+            points_at("s2", "page", "https://tern.example/plan", &seen),
+        ),
+    ];
+    for (why, wants) in stops {
+        let (mut opened, pressed) = before_the_mirror_says();
+        waited(&mut opened, &[wants]);
+        assert_eq!(counted(&opened), "W 1", "a look with {why} was counted out");
+        opened.struck_at(NEXT.0, NEXT.1, pressed);
+        assert_eq!(
+            opened.asked(),
+            ["join MIRROR"],
+            "next passed a look with {why}"
+        );
+    }
+}
+
+#[test]
+fn a_cell_passed_is_a_stop_again_once_it_asks_something_else() {
+    let (mut opened, pressed) = before_the_mirror_says();
+    let seen = json!([{"value": "seen"}]);
+    let there = points_at("s2", "file", "/work/notes/changed.md", &seen);
+    waited(&mut opened, &[there]);
+    assert_eq!(counted(&opened), "", "a cell that asks nothing was counted");
+    // Its session asks him a question in the look's place: what
+    // was read of the look is no word on what it asks now.
+    let mut asks = says("MIRROR", "The Mirror Builds", "needs-you");
+    (asks["id"], asks["asks"]) = (json!("s2"), json!("Run it now?"));
+    node_says(&mut opened, &[asks]);
+    assert_eq!(counted(&opened), "W 1", "a cell that asks wasn't counted");
+    opened.struck_at(NEXT.0, NEXT.1, pressed);
+    assert_eq!(
+        opened.asked(),
+        ["join MIRROR"],
+        "next passed a cell that asks"
+    );
+}
+
+#[test]
+fn the_line_counts_a_cell_he_is_in_that_wants_only_a_look_as_any_he_is_in() {
+    let (mut opened, pressed) = before_the_mirror_says();
+    let seen = json!([{"value": "seen"}]);
+    // The gate he is in comes to want him so, and the mirror asks.
+    let mut gate = says("GATE01", "Gate on a Room", "needs-you");
+    gate["id"] = json!("s1");
+    node_says(&mut opened, &[gate]);
+    let there = points_at("s1", "file", "/work/notes/changed.md", &seen);
+    waited(&mut opened, &[there]);
+    assert_eq!(
+        counted(&opened),
+        "W 2",
+        "the cell shown hid the one that asks"
+    );
+    opened.struck_at(NEXT.0, NEXT.1, pressed);
+    assert_eq!(
+        opened.asked(),
+        ["join MIRROR"],
+        "next went to no cell that asks"
+    );
+}

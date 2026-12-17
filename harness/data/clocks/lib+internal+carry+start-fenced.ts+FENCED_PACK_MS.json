@@ -1,0 +1,7 @@
+{
+	"name": "FENCED_PACK_MS",
+	"where": "lib/internal/carry/start-fenced.ts",
+	"number": 7,
+	"unit": "min",
+	"why": "How long the making of a checkout's bundle and patch may take where pi-carry makes them inside its session's fence, for a checkout whose git settings a fenced command can write. Git hashes every changed file and packs every commit no remote has, up to what the share carries of each, and a filter the checkout names runs on each file; seven minutes is past any seen. A carry holds its session a quarter hour at most (CARRY_HOLDS_MOST_MS) and reads such a checkout twice before it packs it (FENCED_READ_MS), so the three runs take ten minutes of that at their longest and leave five for the rest of the carry. A pack still going then is stopped and the carry refused, so the session stays where it is; a folder such a pack left is taken away by the next one once it is twice this old."
+}

@@ -2507,8 +2507,8 @@ async function removeMarked(
 }
 
 /**
- * Take a snapshot another provider cut that a live session holds and
- * nothing has used since `idle.usedAt`, through its provider, unless a
+ * Take a snapshot another provider cut that a live session or nobody
+ * holds, unused since `idle.usedAt`, through its provider, unless a
  * session asks for it meanwhile. Marked going first, under this run's
  * `lock`, since its provider's removal outlasts what a record's lock may
  * be held for: a session asking for it then waits and cuts it afresh.
@@ -2544,7 +2544,7 @@ async function takeIdleProvided(
 			? { sessions: [...tree.sessions] }
 			: {}),
 		commit,
-		why: `unasked for ${hours} h while its session stayed open`,
+		why: `unasked for ${hours} h${heldAs(tree)}`,
 	};
 	// Who works in it is read again just before the mark, since the takes
 	// before it may have taken minutes. A reading that can't say keeps it.

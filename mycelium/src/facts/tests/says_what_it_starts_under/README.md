@@ -11,6 +11,8 @@ What `../says_what_it_starts_under.rs` keeps apart from itself:
   at the seam a measure reads through.
 - `read_where_looked.rs`: a build's file read at the place its look
   found, the link, or a link among the build's folders, pointed
-  anew between the look and the read not followed anew. Each case
-  moves the way itself at that step, by no clock, and asks after
-  that the way did move.
+  anew between the look and the read not followed anew; and what
+  that doesn't hold, a plain folder of the place found, or the
+  file itself, changed for a link in that while, which is followed.
+  Each case moves the way itself at that step, by no clock, and
+  asks after that the way did move.

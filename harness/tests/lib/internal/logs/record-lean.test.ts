@@ -389,7 +389,7 @@ describe("an entry said lean", () => {
 			id: "e5",
 			parentId: "e4",
 			customType: "a-note",
-			display: true,
+			display: false,
 			details: { more: 1 },
 			content: `${"x".repeat(1023)}é and more`,
 		});
@@ -398,9 +398,26 @@ describe("an entry said lean", () => {
 			type: "custom_message",
 			id: "e5",
 			parentId: "e4",
-			display: true,
+			display: false,
 			content: "x".repeat(1023),
 		});
+	});
+
+	// Peers' messages can come as one note, and a page rows each.
+	it("keeps a note that is shown whole, past a start, to its own bound", () => {
+		const second = "Mesh message [2b] (fyi) from TERN42:\n\nIt waits.";
+		const content = `${"a".repeat(1500)}\n\n${second}`;
+		const note = (display: boolean, content: string) =>
+			leanEntry({ type: "custom_message", id: "e5", display, content });
+		const said = (entry: Record<string, unknown>) =>
+			[entry.content, entry.leanWhole] as const;
+
+		expect(said(note(true, content))).toEqual([content, true]);
+		expect(said(note(false, content))).toEqual(["a".repeat(1024), undefined]);
+		expect(said(note(true, `${"x".repeat(65_535)}é and more`))).toEqual([
+			"x".repeat(65_535),
+			undefined,
+		]);
 	});
 
 	it("keeps of a note its start and whether it is shown, from parts too", () => {
@@ -745,7 +762,7 @@ describe("an entry said lean says whether a page's reader holds all of it", () =
 				role: "bashExecution",
 				command: `${most}x`,
 			}),
-			"a note too long": note(`${most}x`),
+			"a note too long": note("x".repeat(65_537)),
 			"a note given with a picture": note([
 				{ type: "text", text: "Look" },
 				picture("image/png"),

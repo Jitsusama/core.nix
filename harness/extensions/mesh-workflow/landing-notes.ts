@@ -18,6 +18,12 @@
  * still rebases over it, and its fixed line for the person says
  * nothing a peer needs.
  *
+ * A merge that said its change alters nothing the person meets keeps
+ * no line for them (lib/internal/session/landing-line.ts), and its
+ * note says so in the word the merge said: left out, the note read as
+ * one of a merge that gave no line at all, and what counts the merges
+ * that showed the person nothing never weighed it.
+ *
  * The note is also the one word of a landing every machine hears,
  * whatever made the merge, so its reader lives here beside its
  * writer ({@link landingNoted}): a session that hears a change of its
@@ -25,6 +31,7 @@
  * nobody told the person of (peer/landing-heard.ts).
  */
 
+import { NOTHING_FOR_PERSON } from "../../lib/internal/session/landing-line.ts";
 import type { Landing } from "../../lib/internal/session/landings.ts";
 import { namesChange, proposedKey } from "../../lib/mesh/looks/own-changes.ts";
 import type { Message } from "../../lib/mesh/message.ts";
@@ -128,12 +135,15 @@ export function tellRepository(
 	const named = peer.keepsHome
 		? landing.ref
 		: `${landing.ref}, ${quoted(landing.what)}`;
+	const forPerson = landing.nothingForPerson
+		? NOTHING_FOR_PERSON
+		: landing.person && quoted(landing.person);
 	const said = [
 		landing.untold
 			? `${peer.signature} found ${named}, merged, and nobody had said it landed.`
 			: `${peer.signature} ${LANDED} ${named}.`,
-		...(landing.person && !landing.untold && !peer.keepsHome
-			? [`For the person: ${quoted(landing.person)}.`]
+		...(forPerson && !landing.untold && !peer.keepsHome
+			? [`For the person: ${forPerson}.`]
 			: []),
 		...(landing.url ? [landing.url] : []),
 		closing(peer.signature),
