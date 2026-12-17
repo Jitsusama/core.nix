@@ -16,7 +16,9 @@ apart from itself:
   own login, by the sum of the first words the start hands its
   session, and takes it back where the start began nothing on this
   machine; and a sprout that says its words were typed where it was
-  asked is refused of a link alone and of any other asker.
+  asked is refused of a link alone and of any asker but that login
+  in a session signed in to at the machine itself, or as the
+  program proved to ask for the surface the sprout names.
 
 The marks at a worker socket are in `../worker/own/marks.rs`. The
 store has no cases beside it: what its two bounds let go, that a
