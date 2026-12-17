@@ -2912,9 +2912,10 @@ its facts are, not how long ago they were measured: facts dated ahead
 read fresh for the five minutes around the time they say, whenever
 that comes, and are stale before and after.
 
-Each choice to sleep or carry, and each change in why it does nothing,
-is a JSON line in the state folder's `eases`, a file each day of at
-most 8 MiB but for carries, the folder its owner's alone. Each line
+Each choice to sleep or carry, each change in why it does nothing, and
+the same reason again ten minutes after a line last said it, is a JSON
+line in the state folder's `eases`, a file each day of at most 8 MiB
+but for carries, the folder its owner's alone. Each line
 holds `at`, `would: true`, `choice` (`nothing` with `why`, `sleep`
 with `sessions`, or `carry` with `session`, `to` and `why`) and the
 `reading` it was chosen by. A sleep made only because no carry could
