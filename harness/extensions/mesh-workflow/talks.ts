@@ -34,6 +34,7 @@ import {
 } from "../../lib/internal/quest/creation/id.ts";
 import type { Steer } from "../../lib/mesh/steer.ts";
 import {
+	isTalkId,
 	overTalks,
 	pruneTalks,
 	sayTalk,
@@ -395,6 +396,54 @@ function textAs(message: unknown, role: string): string {
 				: "",
 		)
 		.join("");
+}
+
+/** What an answer's talk says the session made of it, when it took it. */
+export const ANSWER_TAKEN = "Taken: this session has the answer.";
+
+/** Why an answer's talk says it failed, when nothing took it. */
+export const ANSWER_NOT_TAKEN =
+	"nothing here waits for it any more, so nothing took it";
+
+/**
+ * Why an answer's talk says it failed where its session is being
+ * carried, or was, and takes nothing here: what it answers goes with the
+ * session and waits where it lands, so the person's list must not
+ * say nothing does. Said under no other failure, so the talks that
+ * hold it are the answers of theirs turned back at a carry.
+ */
+export const ANSWER_CARRIED =
+	"this session is moving, or has moved, to another machine and takes nothing here, so nothing took the answer: it still waits with the session, so answer it again in a moment, where it now shows";
+
+/**
+ * Mark an answer under the talk the node gave it, as a talk is marked,
+ * so the person's list says it was taken, or that nothing took it,
+ * rather than leaving every answer "not taken up" (KP0L6A, 2 Dec).
+ * Nothing took it for `why`, where what it answers gave a reason of
+ * its own: a look shown again still waits, and his list must not say
+ * nothing does. An answer is no talk this file follows (steer.ts gives
+ * it to its ask), and is marked here since its mark is a talk's.
+ */
+export function markAnswer(
+	inbox: string,
+	talk: string,
+	session: string,
+	taken: boolean,
+	at: Date = new Date(),
+	why: string = ANSWER_NOT_TAKEN,
+): void {
+	if (!isTalkId(talk)) return;
+	try {
+		if (!taken) {
+			sayTalk(inbox, talk, { stage: "failed", why }, at);
+			return;
+		}
+		sayTalk(inbox, talk, { stage: "delivered", session, text: "" }, at);
+		sayTalk(inbox, talk, { stage: "replied", text: ANSWER_TAKEN }, at);
+	} catch {
+		// The answer stands either way; its mark only tells his list of it,
+		// and an inbox that can't be written says nothing either way.
+	}
 }
 
 /** What the session's screen says of a talk whose lines can't be written. */

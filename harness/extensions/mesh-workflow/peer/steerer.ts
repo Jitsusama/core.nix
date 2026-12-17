@@ -60,18 +60,17 @@ import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
 import {
-	ANSWER_CARRIED,
 	answerLookSteered,
 	answerSteered,
 	createSteering,
 	EARLIER_ENTRY,
 	LOOK_GONE,
-	markAnswer,
 	steerDelivery,
 	steerText,
 	takenAtNextLook,
 	type WroteEarlier,
 } from "../steer.ts";
+import { ANSWER_CARRIED, markAnswer } from "../talks.ts";
 import {
 	answerToDo,
 	sayToDos,

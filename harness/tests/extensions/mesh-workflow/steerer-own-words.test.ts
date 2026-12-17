@@ -19,11 +19,13 @@ import {
 } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import {
 	ANSWER_GONE,
-	ANSWER_NOT_TAKEN,
-	ANSWER_TAKEN,
 	EARLIER_ENTRY,
 	OVER,
 } from "../../../extensions/mesh-workflow/steer.ts";
+import {
+	ANSWER_NOT_TAKEN,
+	ANSWER_TAKEN,
+} from "../../../extensions/mesh-workflow/talks.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import {
 	PERSON_ANSWERED,
