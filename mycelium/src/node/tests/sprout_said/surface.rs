@@ -761,3 +761,19 @@ async fn a_sprout_the_command_asks_from_a_service_a_command_started_keeps_no_wor
         "wanted no line keeping who asked of a service a command started"
     );
 }
+
+// A service the machine declares is the person's to run the command
+// from, as a timer of theirs does: their manager keeps it among
+// nothing a command had it start, and the word stays proved of it.
+#[tokio::test]
+async fn the_word_command_stays_proved_of_a_service_the_machine_declares() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    in_a_service(&dir, "tidy.service", false);
+    assert_eq!(
+        said_of(&skiff, &dir, Some("command")).await,
+        [COMMANDED],
+        "wanted the word proved of a service the machine declares"
+    );
+}
