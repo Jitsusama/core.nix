@@ -202,6 +202,50 @@ fn a_gate_main_has_moved_a_file_of_between_the_two_bases_lends_nothing() {
     let _ = fs::remove_dir_all(&made.repo);
 }
 
+/// The two scripts that cut and test the pages, which stand in the
+/// folder of the gate's scripts and which no gate runs or reads.
+const OF_THE_PAGES: [&str; 2] = [
+    "mycelium/scripts/protocol-pages-test.sh",
+    "mycelium/scripts/protocol-pages.sh",
+];
+
+#[test]
+fn a_gate_is_lent_across_a_script_of_the_pages_that_main_moved_between_the_two_bases() {
+    let cases = ["lent-past-cases", "lent-past-cut"];
+    for (case, moved) in cases.into_iter().zip(OF_THE_PAGES) {
+        let made = recut_over(case, "mycelium/RETRIES.md", &[], moved);
+        let folder = folder(case);
+        log_at(&folder, &made.earlier, "rc=0", "none");
+        let told = made.lent_in(&folder, &made.again);
+        assert!(
+            matches!(&told, Ok(Some(told)) if told.contains("is lent that one")),
+            "a head made again once main moved {moved}, which no gate runs or reads, wasn't \
+             lent the earlier head's gate: {told:?}"
+        );
+        let _ = fs::remove_dir_all(&folder);
+        let _ = fs::remove_dir_all(&made.repo);
+    }
+}
+
+#[test]
+fn a_gate_main_moved_a_script_of_lends_nothing_though_it_moved_one_of_the_pages_too() {
+    let repo = scratch("lent-past-both");
+    let gate = "mycelium/scripts/writers-gate.sh";
+    let base = laid_as(&repo, &[(RUST, "fn a() {}\n")]);
+    let moved = [(OF_THE_PAGES[0], ""), (OF_THE_PAGES[1], ""), (gate, "")];
+    let branched = laid_as(&repo, &moved);
+    assert_eq!(
+        regated(&repo, &base, &branched),
+        Err(format!(
+            "main moved {gate}, which the gate is made of, between that head's base and \
+             this one's"
+        )),
+        "a gate whose own script main moved wasn't held back by it, or was held back by a \
+         script of the pages"
+    );
+    let _ = fs::remove_dir_all(&repo);
+}
+
 #[test]
 fn a_gate_lends_nothing_where_main_moved_a_file_of_the_change_that_is_no_page() {
     let (page, more) = ("mycelium/RETRIES.md", "mycelium/src/more.rs");

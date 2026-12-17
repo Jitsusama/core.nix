@@ -6979,8 +6979,15 @@ judged as placement judges any start.
 Each minute a node tells the cells that started and own a lane that
 sat idle. A session counts as such a lane where it is held, idle,
 waiting on nothing its person must answer (no `wants`), and idle for
-30 minutes or more since its last turn ended, by its presence's
-`usage.turns.last.at`, else its `since`, else its `at`. A session
+35 minutes or more since its last turn ended, by its presence's
+`usage.turns.last.at`, else its `since`, else its `at`: the 30 at
+which a harness parks a session at rest, and five more for that park
+to be made and heard. The finding is said only of a lane that holds
+a process. A parked session holds none: its presence says `parked`,
+it reads as `ended`, and nothing is said of it, so the cells of a
+lane that parks at the half hour are told nothing, and those of one
+no harness parks are told five minutes later than the half hour the
+finding names. A session
 waiting on work of its own is no such lane: one holding a heavy lease
 whose subject opens with the word `background` and whose `until`
 hasn't passed, or one
@@ -7666,15 +7673,22 @@ again. One word is proved by less: `"command"`, which means the
 typed or run by a unit of theirs. Whatever program of the person's
 says it at this socket is a command of theirs, so the node keeps it
 of any asker that is the person's by every mark it reads of who asks
-and is still the process that connected, in whatever unit and
-program it runs and whatever its machine declares, on a Mac as
-elsewhere; it reads no unit and no program for it. The log's line of
+and is still the process that connected, whatever program it runs
+and whatever its machine declares, on a Mac as elsewhere; it reads
+no program for it, and of its unit one thing. On Linux the word is
+dropped of a process in a service a command had the person's
+service manager start, told as the asker of a `"Steer"` that speaks
+as the person is (below): a session starts such a service for a run
+that must outlive it, so a session asks what runs there. The log's
+line of
 it is `a sprout is asked by the surface command: its asker is a
 process of the person's own, which is all the word says of it`, and
 a word dropped is said as any is, WHY then one of `its asker is an
 agent's process`, which a session that runs the command is,
-`nothing names the process that asks it` and `the process that asked
-can't be told from one that took its number since`. The word is so
+`nothing names the process that asks it`, `the process that asked
+can't be told from one that took its number since` and `its asker
+runs in UNIT, a unit a command started`, UNIT the service's name,
+its first forty letters. The word is so
 proved of a sprout alone: a steer, a bid or an arrangement that says
 it is proved as any surface's word. `mycelium sprout` says it where
 it asks this socket and says no cell asks (`asker`, above); a node

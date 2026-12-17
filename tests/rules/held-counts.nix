@@ -515,6 +515,12 @@
 # past 100 again. What ends the race is the merge weighing a change by
 # its own rise against the main its gate was joined on, which is the
 # merge's to hold and no figure's.
+# Later that day update-to-main's cases said each setup they had copied
+# once, in helpers they call, and main's 38110 at ee44fe6b7edb fell by
+# 263, to the 37847 counted with it. By the figure's reviewer the figure
+# follows this fold down by 263, to 38152; the loan of 300 stands until
+# the merge judges a head by its own rise, and the figure drops to main's
+# count and 100 in the first fold after that.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -550,7 +556,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 38415;
+    duplicated-lines = 38152;
     suppressions = 714;
     vm-test-lines = 51414;
   };

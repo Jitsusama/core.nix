@@ -8,6 +8,7 @@
 import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
+import { MAX_TITLE_LENGTH } from "../../../lib/core/title/index.ts";
 import { loadOnce } from "../../../lib/internal/process/single-flight.ts";
 import {
 	NOTICE_KIND_WORDS,
@@ -85,8 +86,9 @@ const OFFER_PARAMETERS = Type.Object({
 	),
 	title: Type.Optional(
 		Type.String({
-			description:
-				"For propose and edit: the title, in Title Case and at most 72 characters, naming the value the change brings; conventional commit form ('fix(auth): ...') is refused, so never give a commit's subject. Left out on propose, it is made from the last commit's subject: a conventional type and scope taken off and the rest put in Title Case.",
+			// The length is the judge's own bound, so the limit a session reads
+			// here and the one a title is refused past can't come apart.
+			description: `For propose and edit: the title, in Title Case and at most ${MAX_TITLE_LENGTH} characters, naming the value the change brings; conventional commit form ('fix(auth): ...') is refused, so never give a commit's subject. Left out on propose, it is made from the last commit's subject: a conventional type and scope taken off and the rest put in Title Case.`,
 		}),
 	),
 	...sectionParameters(),

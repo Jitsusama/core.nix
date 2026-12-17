@@ -106,10 +106,12 @@ folder that lands: main's `harness/` is the same tree, the `harness/` git
 makes of the head and main is the same tree, main moved no entry that gate
 refuses and no path its list of judges names, and the pass is not read at a
 join (`tools/merge-net/src/ready/harness/met.rs`). The yes then says which
-main its gate was read on. Where the move met the gate, the head is told
-which of those it was before it is weighed again, and the move is kept as a
-line of `through.jsonl` under a word for it (`met-folder`, `met-refused`,
-`met-join`, `met-judge` or `met-landed`), so the causes can be counted. A head
+main its gate was read on. Where the move met the gate and git can merge the
+two, the head is told which of those it was before it is weighed again,
+whatever else has it weighed again, and that the weighing made again says
+what is asked of its writer. The move is kept as a line of `through.jsonl`
+under a word for it (`met-folder`, `met-refused`, `met-join`, `met-judge` or
+`met-landed`), so the causes can be counted. A head
 that moves a file under `mycelium/` is read so only where main moved no file
 of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
 nothing of the head: the crate's folder then lands as it was
@@ -181,7 +183,9 @@ pages alone: the pages the road names below, and a folder's note while no
 Rust takes one in for the compiler. A log lends nothing where main moved a
 file under `mycelium/scripts/` or `mycelium/nix/`, or the list of checks
 left to the gate, between the two heads' bases, since the gate that ran is
-then not the one that would run. Nor does it where main moved, between the
+then not the one that would run; `protocol-pages.sh` and
+`protocol-pages-test.sh` are read as no such file, since the gate neither
+runs nor reads them. Nor does it where main moved, between the
 two bases, a file of the change that is no page: git merges it with no
 conflict, but no gate compiled it as it lands, and the road's words, read
 from the new head's base, would no longer say so. The earlier head's

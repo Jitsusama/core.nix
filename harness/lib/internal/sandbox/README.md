@@ -92,7 +92,8 @@ sandbox its hour-long tokens.
   the git folder a call outside the fence is held to there.
 - **`quest-folders.ts`**: the folders a session's quest keeps on this
   machine, as the sandbox binds them: its scratch, its shared folder,
-  and those a fenced command's direnv trusts an `.envrc` in.
+  its temporary folder where those lie apart from the scratches, and
+  those a fenced command's direnv trusts an `.envrc` in.
 - **`sandbox-files.ts`**: the check `sandbox-file-interceptor` holds
   pi's own file tools to, under either sandbox.
 - **`session-file-fence.ts`**: that check asked for a session, with
