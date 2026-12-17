@@ -10,6 +10,12 @@ nothing the machine holds, the turns and the pace it is answered in,
 the node's two asks, how long an answer may be written, and what the
 log says of each, never a word asked.
 
+`tagged.rs` holds a quest asked for by its tag, the six letters or
+digits its id ends in: what a tag is and which id one names, for
+every reader of a quest's ask, and how this end asks its node which
+id a tag names before it judges who reaches the quest, since each
+mark it judges by is kept under the whole id.
+
 `tests.rs` holds the tests of `../hyphae.rs`, its `tests` module, kept
 beside it so the file that says which quests an end reaches stays
 short: what a link answers through its node and refuses before it,

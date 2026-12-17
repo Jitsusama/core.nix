@@ -69,7 +69,7 @@ mod filed;
 mod frames;
 pub mod hands;
 pub mod here_watch;
-mod hyphae;
+pub(crate) mod hyphae;
 mod last_words;
 mod late;
 mod leaving;
