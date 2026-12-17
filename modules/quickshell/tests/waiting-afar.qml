@@ -4,10 +4,12 @@
 // the Waiting.js it weighs by, and runs `qml -platform offscreen
 // waiting-afar.qml`. Each record is as the to-do daemon lays one a
 // session on another machine said (modules/to-do's far.rs, stream.rs and
-// acts.rs): its item whole, `far`, who says it, and its acts' asks.
+// acts.rs): its item whole, `far`, who says it, and its acts' asks, as
+// far-record.js beside this file gives it.
 import QtQuick
 import "Waiting.js" as Waiting
 import "WaitingAfar.js" as Afar
+import "far-record.js" as FarRecord
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml
@@ -37,17 +39,7 @@ QtObject {
     // One to-do of a session on a cloud machine, as the daemon's record
     // says it: `item` laid over what it says, `more` over its record.
     function record(id, item, more) {
-        const said = Object.assign({ v: 2, id: id, quest: "QEST-20261215-KTT752",
-            title: `Do ${id}`, why: "Only he can.", minutes: 5, ready: true, steps: ["Open it"],
-            raisedAt: "2026-12-15T18:00:00.000Z", said: 3, doneWhen: { by: "person" },
-            owner: { session: "s-ktt", address: "KTT752", machine: "cloud-1" } }, item);
-        const key = `${said.quest}:${said.id}`;
-        const of = `${said.owner.address}/${said.owner.session}`;
-        const ask = act => ({ key: `verb:on:waiting:${act}`, ask: { ask: "act", act: act,
-            item: key, of: of, said: `${said.said} ${Waiting.said(said)}` } });
-        return Object.assign({ key: `to-do:${key}`, kind: "to-do", state: "now", order: 0,
-            ready: true, item: said, far: true, of: of, acts: [ask("done"), ask("notNow")] },
-            more);
+        return FarRecord.record("QEST-20261215-KTT752", id, item, more);
     }
     // The records held, by key, as Daemon.qml holds them.
     function heldOf(records) {

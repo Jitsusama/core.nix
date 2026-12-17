@@ -31,7 +31,10 @@ let
       "Mending.js" = ../Mending.js;
       "Tries.js" = ../Tries.js;
       "Expect.js" = ../../../tests/lib/Expect.js;
+      "far-record.js" = ../tests/far-record.js;
       "shell.qml" = test;
+      # Kept in Nix because it only stands in for what WaitingOnYou.qml
+      # reads of the sessions, answering nothing but that a wake may go.
       "Sessions.qml" = singleton "Sessions.qml" ''
         readonly property string nodePath: Quickshell.env("XDG_RUNTIME_DIR") + "/node.sock"
         property var present: ({})
@@ -414,9 +417,12 @@ in
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "needs-you-is-true" { } ''
       cp ${../tests/waiting-on-you.qml} waiting-on-you.qml
       cp ${../tests/waiting-afar.qml} waiting-afar.qml
+      cp ${../tests/far-record.js} far-record.js
       cp ${../tests/wants-left.qml} wants-left.qml
       ${copied [
         "Rides.js"
@@ -478,6 +484,9 @@ in
         cat ${run}.log
       '';
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, sets what the shell runs them with, or names a line Nix
+    # quotes that the run's journal is held to.
     pkgs.runCommandLocal "for-you-holds-to-dos-said-on-other-machines" { } ''
       cp -L ${waitingShell ../tests/waiting-afar-heard.qml}/* .
       mkdir -m 700 runtime

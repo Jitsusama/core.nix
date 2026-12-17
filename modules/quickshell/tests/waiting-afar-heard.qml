@@ -15,7 +15,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "Expect.js" as Expect
-import "Waiting.js" as Waiting
+import "far-record.js" as FarRecord
 
 ShellRoot {
     id: root
@@ -45,20 +45,10 @@ ShellRoot {
     readonly property string listed: "QEST-20261216-ZE2DMZ"
 
     // One to-do of a session on a cloud machine, as the to-do daemon's
-    // record says it (modules/to-do): `item` laid over what it says,
-    // `more` over its record.
+    // record says it (modules/to-do), as far-record.js beside this file
+    // gives it: `item` laid over what it says, `more` over its record.
     function far(id, item, more) {
-        const said = Object.assign({ v: 2, id: id, quest: root.quest, title: `Do ${id}`,
-            why: "Only he can.", minutes: 5, ready: true, steps: ["Open it"],
-            raisedAt: "2026-12-15T18:00:00.000Z", said: 3, doneWhen: { by: "person" },
-            owner: { session: "s-ktt", address: "KTT752", machine: "cloud-1" } }, item);
-        const key = `${said.quest}:${said.id}`;
-        const of = `${said.owner.address}/${said.owner.session}`;
-        const ask = act => ({ key: `verb:on:waiting:${act}`, ask: { ask: "act", act: act,
-            item: key, of: of, said: `${said.said} ${Waiting.said(said)}` } });
-        return Object.assign({ key: `to-do:${key}`, kind: "to-do", state: "now", order: 0,
-            ready: true, item: said, far: true, of: of, acts: [ask("done"), ask("notNow")] },
-            more);
+        return FarRecord.record(root.quest, id, item, more);
     }
     function askOf(record, act) {
         return record.acts.find(one => one.ask.act === act).ask;
@@ -199,7 +189,7 @@ ShellRoot {
             Expect.same("one is from its quest by the index's title, else its session's",
                 [WaitingOnYou.questOf(item("third")), WaitingOnYou.questOf(item("sign")),
                     WaitingOnYou.questOf(item("wait"))],
-                ["Agents Place", "Delta Ready", "Delta Ready"]);
+                ["Agents Place", "Skiff Ready", "Skiff Ready"]);
             Expect.same("a far one's quest makes no session stand as wanting him",
                 Object.keys(WaitingOnYou.standing).sort(), ["SLACK", "slack"]);
             root.waiting = "the daemon to be told each one drawn";
@@ -344,7 +334,7 @@ ShellRoot {
     // first run holds back.
     Component.onCompleted: {
         Sessions.wants = again ? {} : { KTT752: { kind: "want", address: "KTT752" } };
-        Sessions.running = [{ address: "KTT752", title: "Delta Ready",
+        Sessions.running = [{ address: "KTT752", title: "Skiff Ready",
             presence: { session: "s-ktt", addresses: ["KTT752"] } }];
     }
 
