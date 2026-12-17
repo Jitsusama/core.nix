@@ -2,7 +2,7 @@
  * Which worktrees a held path holds beside itself.
  *
  * A claim or a record may name a folder that holds its checkout rather
- * than the checkout: a World tree is cut as a folder with its checkout
+ * than the checkout: a heavy checkout's tree is a folder with its checkout
  * in `src/`, a quest lists the folder, and git lists only the checkout.
  * Compared path for path, three live quests' trees read as nobody's,
  * and a reclaim took them on 4 December.

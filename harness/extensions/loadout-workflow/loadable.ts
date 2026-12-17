@@ -84,7 +84,7 @@ export function loadable(
  *
  * A namespace of more than `MOST_NAMED` tools is said as the areas its
  * names cover, since `tool_search` finds the one wanted. Naming every
- * tool of the Tool Gateway's MCP server, 306 of them, ran to 17,430
+ * tool of one place's MCP server, 306 of them, ran to 17,430
  * characters on every turn.
  *
  * The line says no count and keeps its areas in order, because the index

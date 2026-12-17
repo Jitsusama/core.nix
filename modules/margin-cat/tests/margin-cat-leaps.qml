@@ -30,6 +30,7 @@ QtObject {
             crosses(expect);
             floats(expect);
             quits(expect);
+            scrolls(expect);
         });
         for (const failure of failures)
             console.warn(failure);
@@ -342,6 +343,76 @@ QtObject {
             [gone.steps.length, all[0].up, all[0].pose, all[all.length - 1].up - 434,
                 all.every((on, at) => at === 0 || on.up >= all[at - 1].up), gone.done.puppy],
             [1, 434, "puppyPostingSquatting", 32, true, null]);
+    }
+
+    // niri scrolls the strip under him as he goes after her, the keys
+    // gone on to a column off the glass (Joel, 2026-12-16 19:24Z: "the
+    // puppy is not racing across the screen, he jumps up and down from the
+    // top"): the window her seat is counted from says so, and all the
+    // ledge keeps of the screen goes over with the tops.
+    function scrolls(expect) {
+        const sat = { id: 7, column: 2, row: 1, left: 736, top: 34, width: 688, height: 832 };
+        const said = more => Waits.scrolled(sat, Object.assign({}, sat, more));
+        expect("a scroll is her sat window moved across in its column, at its top and its size",
+            [said({ left: 32 }), said({ left: 736.4 }), said({ id: 8, left: 32 }),
+                said({ column: 1, left: 32 }), said({ left: 32, width: 300 }),
+                said({ left: 32, top: 400 }), said({ left: 32, height: 400 }),
+                Waits.scrolled(null, sat), Waits.scrolled(sat, null),
+                Waits.scrolled(Object.assign({}, sat, { column: null }),
+                    Object.assign({}, sat, { column: null, left: 32 }))],
+            [-704, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        const top = left => ({ left, top: 34, width: 688 });
+        const kept = { drawnAt: { x: 98, y: 2 }, laidAt: null, drawnOn: top(32), perch: null,
+            heard: { at: 5, bound: { x: 98, y: 2, left: 900, column: top(32),
+                tops: [top(736), top(32)], tiles: null } },
+            leapt: { to: "98,2", hops: 1 }, backed: "", tailed: "98,2",
+            wantedFor: JSON.stringify({ laid: false, along: "98,2 waits" }) };
+        const over = Waits.shifted(kept, -704.5);
+        expect("all it keeps goes over with the tops, and each seat's name with it",
+            [over.drawnAt, over.laidAt, over.drawnOn, over.perch, over.heard.at,
+                [over.heard.bound.x, over.heard.bound.left, over.heard.bound.column.left],
+                over.heard.bound.tops.map(one => one.left), over.heard.bound.tiles, over.leapt,
+                over.backed, over.tailed, over.wantedFor, Waits.shifted(Object.assign({}, kept,
+                    { wantedFor: "" }), 8).wantedFor],
+            [{ x: -606.5, y: 2 }, null, top(-672.5), null, 5, [-606.5, 900, -672.5],
+                [31.5, -672.5], null, { to: "-606.5,2", hops: 1 }, "", "-606.5,2",
+                JSON.stringify({ laid: false, along: "-606.5,2 waits" }), ""]);
+        // His laptop's halves after a scroll: the window she left off the
+        // glass, the one she's over and the one she's bound for.
+        const [left, mid, right] = [top(-656), top(64), top(784)];
+        const to = { x: 1112, y: 2, column: right, tiles: [mid, right] };
+        const lower = { left: 784, top: 450, width: 688 };
+        expect("the top he packs on is ground to run from: before hers where it's a leap from "
+            + "them, with the tiles between where none are said, and never by a climb, a "
+            + "gap too wide or to a window that floats",
+            [Waits.grounds([mid, right], left, to, 1),
+                Waits.grounds([left, mid, right], left, to, 1),
+                Waits.grounds(null, left, to, 1), Waits.grounds([right], left, to, 1),
+                Waits.grounds(null, left, Object.assign({}, to, { tiles: [right] }), 1),
+                Waits.grounds(null, left, Object.assign({}, to, { column: lower }), 1),
+                Waits.grounds(null, right, to, 1), Waits.grounds(null, null, to, 1),
+                Waits.grounds(null, left, Object.assign({}, to,
+                    { column: Object.assign({ floats: true }, right) }), 1),
+                Waits.grounds(null, right, Object.assign({}, to, { column: left }), 1)],
+            [[left, mid, right], [left, mid, right], [left, mid, right], [right], null, null,
+                null, null, null, [left, mid, right]]);
+        const whole = { wide: 32, across: 1440, part: false };
+        const part = { wide: 32, across: 1440, part: true };
+        expect("a seat's name is one though two sums of it differ in the last place; and he's "
+            + "off the glass wholly only with no pixel on it, in part with any off it",
+            [Waits.named({ x: 653.3333333333334, y: 2 }) === Waits.named({ x: 653.3333333333333,
+                y: 2 }), Waits.named(null), Waits.unseen(-32, whole), Waits.unseen(-31, whole),
+                Waits.unseen(1440, whole), Waits.unseen(-1, part), Waits.unseen(0, part),
+                Waits.unseen(1408, part), Waits.unseen(1409, part)],
+            [true, "", true, false, true, true, false, false, true]);
+        const at = { her: 188, puppy: 234, way: -1, free: true, over: 0 };
+        expect("on her ground he's held where his next drawing would have him nearer her than "
+            + "his bag's place, and not while she's that far on",
+            [Waits.crowds({ x: 233, set: "afoot" }, at),
+                Waits.crowds({ x: 233, set: "afoot" }, Object.assign({}, at, { her: 180 })),
+                Waits.crowds({ x: 235, set: "afoot" }, at),
+                Waits.crowds({ x: 233, lifted: 40, set: "afoot" }, at)],
+            [true, false, false, false]);
     }
 
     // To a window that floats: one arc across the face of the one under.

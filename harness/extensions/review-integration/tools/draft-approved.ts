@@ -61,7 +61,8 @@ export interface Approving {
 /**
  * What a review of the change `label` is said with once it lands,
  * where its verdict approves and only the person behind the session
- * lets it go; nothing for any other.
+ * lets it go, or what they arranged with its author at their node,
+ * since no line of theirs was typed for it; nothing for any other.
  */
 export function approving(
 	posting: PostingHere & { may: true },
@@ -69,7 +70,8 @@ export function approving(
 	label: string,
 	branch: readonly unknown[],
 ): Approving | undefined {
-	if (verdict !== "approve" || posting.behind === undefined) return undefined;
+	const theirs = posting.behind !== undefined || posting.bidden !== undefined;
+	if (verdict !== "approve" || !theirs) return undefined;
 	// None in a session only its node vouches for, whose log holds none.
 	const line = personsNewestLine(branch);
 	return {

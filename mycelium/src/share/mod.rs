@@ -30,6 +30,7 @@ mod plain;
 pub mod reached;
 pub mod readme;
 pub mod settle;
+pub mod shed;
 pub mod tree;
 pub mod version;
 pub mod watch;

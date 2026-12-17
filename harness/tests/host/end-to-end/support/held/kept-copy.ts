@@ -38,7 +38,7 @@ export interface Reloaded {
 	/** What each version replaced since the first reload landed still holds. */
 	readonly holds: readonly Holds[];
 	/**
-	 * How many scripts of the version running the snapshot named: the
+	 * How many scripts of the version running the walk reached: the
 	 * proof it was read at all, since a reading that finds no script
 	 * anywhere finds none kept either.
 	 */
@@ -58,14 +58,14 @@ export function keptScripts(holds: readonly Holds[]): number {
  * nothing where it let each go. A script node loaded itself is no copy:
  * node keeps every module it loads, by its address, for the life of the
  * process, whatever the harness lets go. A run that read no replaced
- * version let none go, and neither did one whose snapshot named no
+ * version let none go, and neither did one whose walk reached no
  * script of the version running, which read nothing: both are said as
  * a copy kept would be, so a reading that went blind fails.
  */
 export function keptCopy(run: Reloaded): string | undefined {
 	if (run.holds.length === 0) return "no replaced version was read";
 	if (run.running === 0) {
-		return "the snapshot named no script of the version running, so nothing was read";
+		return "the walk reached no script of the version running, so nothing was read";
 	}
 	const kept = run.holds
 		.filter((held) => held.kept.length > 0)

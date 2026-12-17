@@ -87,7 +87,7 @@ describe("a copy kept at a reload", () => {
 		expect(keptCopy(run)).toBe("no replaced version was read");
 	});
 
-	it("is a snapshot that named no script of the version running, which read nothing", () => {
+	it("is a walk that reached no script of the version running, which read nothing", () => {
 		const run = {
 			heap: [183.4 * MB, 183.9 * MB, 184.3 * MB],
 			holds: [
@@ -97,7 +97,7 @@ describe("a copy kept at a reload", () => {
 			running: 0,
 		};
 		expect(keptCopy(run)).toBe(
-			"the snapshot named no script of the version running, so nothing was read",
+			"the walk reached no script of the version running, so nothing was read",
 		);
 	});
 });

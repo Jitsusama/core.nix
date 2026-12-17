@@ -3,8 +3,8 @@
 # holds agents' downloads to their cap together, from its start and after
 # a restart: a call coming down an empty line passes the CAKE by, loses
 # nothing and waits no longer than with the cap switched off, a fetch of a
-# git repository from the account's background slice, as World's prefetch
-# makes, is held near the cap while the call comes down beside it, and
+# git repository from the account's background slice, as a heavy
+# checkout's prefetch makes, is held near the cap while the call comes down beside it, and
 # with the cap's switch file there, or with no call on, the account's
 # jobs download past it.
 # The tests are shaper-cap-vm-test.py, run through pytest.
@@ -136,8 +136,8 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       exec ${lib.getExe pkgs.iperf3} --server --port 5301
     '';
     # A repository whose one commit holds 40 MB that no pack compresses,
-    # served over git's own protocol, as a fetch of World's brings a pack
-    # of hundreds of MB over the VPN (git-repository.sh).
+    # served over git's own protocol, as a fetch of a heavy checkout's
+    # brings a pack of hundreds of MB over the VPN (git-repository.sh).
     systemd.services.repository = {
       wantedBy = [ "multi-user.target" ];
       serviceConfig = {
@@ -149,7 +149,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         pkgs.coreutils
         pkgs.git
       ];
-      script = "exec ${lib.getExe pkgs.bash} ${./git-repository.sh} /var/lib/git/world";
+      script = "exec ${lib.getExe pkgs.bash} ${./git-repository.sh} /var/lib/git/wharf";
     };
     systemd.services.git-daemon = {
       wantedBy = [ "multi-user.target" ];

@@ -41,6 +41,14 @@ export const TURN_MS = 2 * 60_000;
  */
 export const SETTLE_MS = 10_000;
 
+/**
+ * The name of the function a timer that gives a settled turn back
+ * calls. A host test finds those timers by it, and a name that matched
+ * none would read as every timer fired, so turn.test.ts holds the
+ * function to this name.
+ */
+export const GIVES_TURN_BACK = "giveSettledTurnBack";
+
 /** How soon a session refused a turn asks again, before its own share. */
 export const TURN_RETRY_MS = 5_000;
 
@@ -267,7 +275,7 @@ export function giveTurnBack(
  * until it fired. Keep this module's imports small for that reason;
  * tests/host/end-to-end/reload-frees.test.ts counts what a reload
  * leaves, and waits first for every timer set here to have fired,
- * which it finds by the name of the function they call.
+ * which it finds by the name of the function they call, GIVES_TURN_BACK.
  */
 export function giveTurnBackAfter(
 	session: string,

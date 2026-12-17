@@ -34,6 +34,11 @@
 //! where it is let go for its age too (`Stood::old_yes_gone`). And a
 //! yes that is with the node is let go by nothing its session says
 //! until the node's word of it is heard (`Stood::with_the_node`).
+//!
+//! Long because more than two thirds of it is its cases: when a yes
+//! kept for reach stands, when it is let go and what is said of it
+//! then are one table, and each row of it has a case, which walks
+//! the keep through the makings that lead to that row.
 
 use std::collections::HashMap;
 

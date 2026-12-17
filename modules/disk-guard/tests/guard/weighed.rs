@@ -315,7 +315,10 @@ fn a_step_that_fails_after_a_beat_read_dates_its_outage_from_that_failure() {
 // read, and the step that read between dated the next from their
 // last failure. The journal's outage is the step's own and spans
 // that read: it counts the early beat with those after, where the
-// status dates the disk from the first after.
+// status dates the disk from the first after. The count is what
+// this case holds of the journal: its date is said to the second,
+// and these beats are less than one apart, so that the date
+// outlasts a read is the crate's case of what the beats missed.
 #[test]
 fn a_pass_that_read_between_beats_that_couldnt_dates_the_outage_from_the_first_after() {
     let name = "weighed::\
@@ -353,7 +356,9 @@ fn a_pass_that_read_between_beats_that_couldnt_dates_the_outage_from_the_first_a
 // told of: uncounted, the status said a disk unmeasured that the
 // journal held no line of. The disk is unmeasured from the first
 // measure to fail, the pass's own, and no earlier, as its last read
-// or the step's beginning are. A beat of the pass's pacer, due ten
+// or the step's beginning are: held from below alone, since the
+// pass and its pacer ask on threads of their own and which stamped
+// first is nothing a case can say. A beat of the pass's pacer, due ten
 // seconds in, fails its measure too and says the disk unmeasured
 // whatever the pass told: the journal's count is held to the
 // measures that failed, and the case in the crate holds the telling.

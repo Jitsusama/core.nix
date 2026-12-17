@@ -9,11 +9,10 @@ use tokio::sync::mpsc;
 
 use super::{Dial as _, Discovery as _, Filed, Found, Named, Way};
 
-/// How long a case waits on what it needs before failing.
-const PATIENCE: Duration = Duration::from_secs(10);
-
-/// How long a case waits on what must not come.
-const QUIET: Duration = Duration::from_millis(300);
+/// How long a case waits on what it needs before failing: a watch's
+/// word of a change and the read it wakes come by the machine's own
+/// clock, late on a crowded one.
+const PATIENCE: Duration = Duration::from_secs(30);
 
 /// So long between two reads by the clock that only the first, made
 /// as the file is first followed, falls within a case.
@@ -100,17 +99,28 @@ async fn a_read_a_change_wakes_takes_no_line_out() {
     let (first, _) = next(&mut found, "osprey, in a file that lost tern's line").await;
     written(dir.path(), "moorage-link:osprey\nmoorage-link:skiff\n");
     let (second, _) = next(&mut found, "skiff, in a file that lacks tern's line still").await;
-    let ended = tokio::time::timeout(QUIET, tern.unnamed()).await;
+    written(
+        dir.path(),
+        "moorage-link:osprey\nmoorage-link:skiff\nmoorage-link:gull\n",
+    );
+    let (third, _) = next(&mut found, "gull, by a read after the two that missed tern").await;
+    // Asked once and not waited on: the two reads that could have
+    // ended tern's link are both past, since a later one dialled gull.
+    let ended = tokio::time::timeout(Duration::ZERO, tern.unnamed()).await;
 
     assert_eq!(
-        (first.as_str(), second.as_str()),
-        ("moorage-link osprey", "moorage-link skiff"),
-        "each change is read as it comes, so two reads found tern's line gone"
+        (first.as_str(), second.as_str(), third.as_str()),
+        (
+            "moorage-link osprey",
+            "moorage-link skiff",
+            "moorage-link gull"
+        ),
+        "each change is read as it comes, so three reads found tern's line gone"
     );
     assert!(
         ended.is_err(),
-        "two reads a change woke found tern's line gone and its link was ended for them: \
-         only two reads by the clock take a line out"
+        "reads a change woke found tern's line gone, and its link was ended for them by \
+         the time a later one dialled gull: only two reads by the clock take a line out"
     );
 }
 
@@ -134,17 +144,23 @@ async fn a_read_a_change_wakes_dials_no_last_line_without_its_newline() {
         "moorage-link:tern\nmoorage-link:osprey\nmoorage-link:gull\nmoorage-link:skiff",
     );
     let (second, _) = next(&mut found, "gull, a whole line over the same cut one").await;
-    let more = tokio::time::timeout(QUIET, found.recv()).await;
+    written(
+        dir.path(),
+        "moorage-link:tern\nmoorage-link:osprey\nmoorage-link:gull\nmoorage-link:heron\n\
+         moorage-link:skiff",
+    );
+    let (third, _) = next(&mut found, "heron, a whole line over that cut one still").await;
 
     assert_eq!(
-        (first.as_str(), second.as_str()),
-        ("moorage-link osprey", "moorage-link gull"),
-        "each whole line added is dialled as the file changes"
-    );
-    let more = more.ok().flatten().map(|found| found.dial.describe());
-    assert_eq!(
-        more, None,
-        "two reads a change woke found the last line the same with no newline, and it was \
-         dialled for them: only two reads by the clock settle it"
+        (first.as_str(), second.as_str(), third.as_str()),
+        (
+            "moorage-link osprey",
+            "moorage-link gull",
+            "moorage-link heron"
+        ),
+        "each whole line added is dialled as the file changes, and nothing between them: \
+         two reads a change woke found the last line the same with no newline, and a \
+         dial of it for them would come ahead of heron's, where only two reads by the \
+         clock settle it"
     );
 }

@@ -4,9 +4,9 @@
  * The fence lays the whole disk writable, then empties the session's
  * runtime folder and lays its own `/dev`; so of a machine's grants
  * (`../sandbox/machine-grants.ts`), only those in one of those two are
- * missing inside it. A World node keeps its Delta token in the worker's
+ * missing inside it. A cloud machine keeps a host's token in the worker's
  * runtime folder and grants it, and grants `/dev/kvm`: without them a
- * fenced lane's git finds no credential for Delta and asks for a name.
+ * fenced lane's git finds no credential for the host and asks for a name.
  * Everything else a grant names the fence already shows as it is, and
  * binding it again, read-only, would take from a fenced command what it
  * writes today, such as a repository's packed refs.
