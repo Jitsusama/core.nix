@@ -2,7 +2,9 @@
 //! name cells: the fold follows the hubs, so a name goes to a holder
 //! of this machine's, then to a holder elsewhere at its own address,
 //! then to a session here that lists it, and only then to any other
-//! session another machine says.
+//! session another machine says. And when the names are made: once,
+//! and anew only when a session comes, goes or moves a word that
+//! bears a name, or one arrives.
 
 use super::*;
 
@@ -12,6 +14,14 @@ fn says(session: &str, addresses: &[&str], subjects: &[&str]) -> Value {
     json!({"session": session, "addresses": addresses, "groups": [],
            "busy": true, "state": "working", "subjects": subjects,
            "at": jiff::Timestamp::now().to_string()})
+}
+
+/// Where the names `who` holds are kept in memory, by one of them.
+/// Two askings held at once say one place only where the second was
+/// handed the very names the first was: names made anew of the
+/// sessions are others, kept elsewhere.
+fn kept_at(who: &impl std::borrow::Borrow<woven::Who>) -> Option<*const u8> {
+    who.borrow().values().next().map(|name| name.as_ptr())
 }
 
 /// `session` of `shared`'s machine arrived from kestrel as `cell`,
@@ -37,6 +47,66 @@ fn arrived(shared: &mut Shared<Memory>, session: &str, cell: &str) -> tempfile::
     shared.arrivals.carried(session, carried);
     shared.read_arrivals();
     scratch
+}
+
+// A node that makes the names every cell goes by at each ask of a
+// weaving, of the ties, of the hubs and of what the machine says of
+// its talk makes them of every session, 452 of them, more than a
+// hundred times in a minute in which no name moves, most of them to
+// ask whether a weaving still stands: a fortieth of the node.
+#[tokio::test]
+async fn the_names_asked_again_while_none_moved_are_the_very_ones_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _store, _) = skiff_asked_of_both(dir.path());
+    let first = shared.who();
+    let again = shared.who();
+    assert!(
+        kept_at(&first).is_some(),
+        "the node names its cells: {first:?}"
+    );
+    assert_eq!(
+        kept_at(&again),
+        kept_at(&first),
+        "asked again with nothing moved, the names are the ones kept, made of no session anew"
+    );
+}
+
+// Most of what a session says moves no name: it goes from work to
+// rest and back, and says another title, many times an hour. WADE01
+// holds a subject and lists SPARE5, then rests under another title.
+#[tokio::test]
+async fn a_session_that_moves_a_word_bearing_no_name_has_no_names_made_anew() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let works = says("s-wade", &["WADE01", "SPARE5"], &["harbour:tides"]);
+    store.start_here("s-wade", works, true);
+    shared.read_sessions();
+    let first = shared.who();
+    let mut rests = says("s-wade", &["WADE01", "SPARE5"], &["harbour:tides"]);
+    rests["busy"] = json!(false);
+    rests["state"] = json!("listening");
+    rests["title"] = json!("Counts the Tides");
+    store.start_here("s-wade", rests, true);
+    shared.read_sessions();
+    let stands = (shared.lock().state.sessions().into_iter())
+        .find(|one| one.id == "s-wade")
+        .map(|one| (one.state, one.title));
+    assert_eq!(
+        stands,
+        Some((record::State::Idle, Some("Counts the Tides".to_owned()))),
+        "the node took the session as it rests"
+    );
+    let again = shared.who();
+    assert_eq!(
+        again.get("SPARE5").map(String::as_str),
+        Some("WADE01"),
+        "it goes by the names it did"
+    );
+    assert_eq!(
+        kept_at(&again),
+        kept_at(&first),
+        "a session at rest under another title moved no name, so none is made anew"
+    );
 }
 
 // Every own address elsewhere was laid before a name a session here
