@@ -57,12 +57,12 @@ import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
 import {
 	crossingRefusal,
+	listedSaid,
 	looksCross,
 	lowerLook,
 	pickTeller,
 	targetSaid,
 	tellLooksThrough,
-	whereSaid,
 } from "./look-want.ts";
 import { sayLookCopy, sayLooks } from "./looks-clock.ts";
 import { refusedSection } from "./refusals.ts";
@@ -499,7 +499,7 @@ export function registerTools(
 			matters: Type.Optional(
 				Type.String({
 					description:
-						"Why it matters to him, at most 200 characters, e.g. 'At 76 columns it showed only the folder, so you couldn't see what a session cost.'",
+						"Why it matters to him, at most 200 characters, e.g. 'At 76 columns it showed only the folder, so you couldn't see what a session cost.' Where its choices ask a decision, say here which you would choose and why, within the 200 characters.",
 				}),
 			),
 			stake: Type.Optional(
@@ -621,7 +621,7 @@ export function registerTools(
 				? await raisedShared(look, tellPick, ctx, quest, signal, (copy) =>
 						sayLookCopy(at.peer, dir, pointer, look, copy),
 					)
-				: whereSaid(look.title, true);
+				: listedSaid(look);
 			return answer(
 				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },
