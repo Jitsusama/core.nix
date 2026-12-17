@@ -60,11 +60,11 @@ OPENS = "launcher: "
 # length of time; a time of day the shell wrote; a session's address, six
 # letters and digits; a key of the launcher's own vocabulary, as a place's
 # name in the Nix config or a kind's word; a file of the shell's own; words
-# the shell's own code wrote, each handed text within them quoted; a name
-# or a call whose own making quotes it whole, which this reading can't
-# follow; and, owed, one of the few that escape a handed text and then cut
-# its quotes off, listed until each says it whole, and never added to.
-KINDS = ("number", "clock", "address", "key", "file", "words", "quoted", "owed")
+# the shell's own code wrote, each handed text within them quoted; and a
+# name or a call whose own making quotes it whole, which this reading can't
+# follow. None is owed its quotes: the six that escaped a handed text and
+# then cut its quotes off say it whole, so that kind is one no longer.
+KINDS = ("number", "clock", "address", "key", "file", "words", "quoted")
 # A ledger line's fields, its part last and holding what spaces it likes,
 # and how its times are written: a number from 1.
 FIELDS = 4
