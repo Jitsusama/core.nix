@@ -402,7 +402,7 @@ mod tests {
         // A tree that could read as more of the line is no tree.
         let long = format!("/{}", "a".repeat(1024));
         for tree in [
-            "/trees/core on optimus",
+            "/trees/core on kiln-shed",
             "/trees/{machine}",
             "/trees/core\n",
             "/trees/caf\u{e9}",

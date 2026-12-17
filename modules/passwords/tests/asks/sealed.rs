@@ -6,15 +6,13 @@
 //! the ask named, for the command the line showed. One for a reference
 //! that isn't listed is refused unseen, as any is.
 
-use std::collections::BTreeMap;
-
 use hpke::aead::ChaCha20Poly1305;
 use hpke::kdf::HkdfSha256;
 use hpke::kem::X25519HkdfSha256;
 use hpke::{Deserializable, Kem, OpModeR};
 use serde_json::{Value, json};
 
-use super::{LISTED, NOT_LISTED, UNLISTED, answer, nowhere, released, row_of, yes};
+use super::{LISTED, NOT_LISTED, UNLISTED, answer, facts, nowhere, released, row_of, yes};
 use crate::common::{RELEASED_VALUE, Running, until};
 
 /// The machine the asks here say they're from, and the tree there.
@@ -51,14 +49,6 @@ fn put_up(running: &Running, id: &str, ask: &Value) {
     let aside = asks.join(format!(".{id}.writing"));
     std::fs::write(&aside, ask.to_string()).unwrap();
     std::fs::rename(&aside, asks.join(format!("{id}.ask.json"))).unwrap();
-}
-
-/// The names of the facts a row's drawer says, with what each says.
-fn facts(row: &Value) -> BTreeMap<&str, &Value> {
-    let said = row["drawer"]["facts"].as_array().unwrap();
-    said.iter()
-        .map(|fact| (fact["name"].as_str().unwrap(), &fact["said"]))
-        .collect()
 }
 
 /// base64url with no padding, as bytes.
