@@ -17,7 +17,8 @@ named.
 says of a session where the machine that would take it says more
 than seven tenths of its work disk used: the session stays, said of
 that machine by name, where it is the one machine to take it, and
-would go to a busier machine with three tenths left.
+would go to a busier machine with a GiB over three tenths left,
+since placement refuses new work at seven tenths used.
 
 `set_apart.rs` holds what the look of a machine told to empty says
 of a session that neither runs nor is parked this boot, which a look

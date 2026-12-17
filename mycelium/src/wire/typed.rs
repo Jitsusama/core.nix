@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::words::Word;
 use super::{Keys, OrNone, once, text};
 
 /// Whether `said` is a SHA-256 as these words write one: 64 lowercase
@@ -98,7 +99,7 @@ impl Keys for TypedSaid {
         key: &str,
         said: &mut A,
     ) -> Result<(), A::Error> {
-        let value = said.next_value::<serde_json::Value>()?;
+        let Word(value) = said.next_value()?;
         match key {
             "line" => self.line.push(text(value)),
             "at" => self.at.push(value.as_i64()),

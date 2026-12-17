@@ -141,6 +141,13 @@ pub struct Queue {
 #[cfg(test)]
 pub const ALL: [&Queue; 3] = [&WALKS, &BUILDS, &SENDS];
 
+/// The words the harness's queue records a walk of a heavy checkout's git
+/// objects under: the one every harness writes, and the one that follows
+/// it. The queue's sessions don't all run one harness, so the word
+/// changes in two steps and a record may hold either: both are the one
+/// kind here, and the first goes once no harness writes it.
+pub const WALK_KINDS: [&str; 2] = ["world-walk", "heavy-walk"];
+
 /// A World git run waits for a turn so runs don't collide; a turn longer
 /// than a minute is work held for nothing most of the time, since the
 /// median run takes seconds.
@@ -180,12 +187,12 @@ struct Passed {
 }
 
 /// Each wait in `outcomes`, the harness's priority workflow's records, of
-/// the kind `kind` that ended within the day before `now`. Each line is a
-/// job that ended, written then, with how long it waited for its turn,
+/// a kind in `kinds` that ended within the day before `now`. Each line is
+/// a job that ended, written then, with how long it waited for its turn,
 /// given up or given.
-fn turns(outcomes: &str, kind: &str, now: i64) -> Passed {
+fn turns(outcomes: &str, kinds: &[&str], now: i64) -> Passed {
     let ended: Vec<serde_json::Value> = lines(outcomes)
-        .filter(|o| o["kind"].as_str() == Some(kind))
+        .filter(|o| o["kind"].as_str().is_some_and(|kind| kinds.contains(&kind)))
         .filter(|o| seconds(&o["ended"]).is_some_and(|at| at > now - DAY && at <= now))
         .collect();
     let waits: Vec<f64> = ended
@@ -462,8 +469,8 @@ pub struct Records<'a> {
 #[must_use]
 pub fn queues(read: &Records, now: i64, kept: &mut Sent) -> Vec<Measure> {
     vec![
-        measure(&WALKS, read.outcomes.map(|o| turns(o, "world-walk", now))),
-        measure(&BUILDS, read.outcomes.map(|o| turns(o, "build", now))),
+        measure(&WALKS, read.outcomes.map(|o| turns(o, &WALK_KINDS, now))),
+        measure(&BUILDS, read.outcomes.map(|o| turns(o, &["build"], now))),
         read.sends.map_or_else(
             || measure(&SENDS, None),
             |(text, read_at)| sent(text, read_at, kept),

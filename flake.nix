@@ -328,6 +328,7 @@
         tpm-signing = ./modules/tpm-signing/home.nix;
         tree = ./modules/tree/home.nix;
         tree-sitter = ./modules/tree-sitter/home.nix;
+        trial = ./modules/trial/home.nix;
         tuple = moduleFrom ./modules/tuple/home.nix {
           inherit (self.homeModules) niri people quickshell;
         };

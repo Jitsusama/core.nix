@@ -280,7 +280,7 @@ export function readableBy(
  * let be read, whatever sandbox the session asked; and only where its
  * own write tool may write.
  */
-function keepingBy(
+export function keepingBy(
 	ctx: ExtensionContext | undefined,
 	root: string,
 	quest: string | undefined,

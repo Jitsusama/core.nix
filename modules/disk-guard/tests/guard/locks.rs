@@ -24,10 +24,10 @@ fn target(root: &Path) -> PathBuf {
 /// has open until it's dropped, as a child another test thread forks
 /// holds them until it execs: a lock belongs to its open file description,
 /// so the guard's let go only if it unlocks rather than just closing.
-struct Forked(libc::pid_t);
+pub(super) struct Forked(libc::pid_t);
 
 impl Forked {
-    fn now() -> Self {
+    pub(super) fn now() -> Self {
         // SAFETY: the child calls only prctl, pause and _exit, which a
         // child of a threaded process may.
         let pid = unsafe { libc::fork() };

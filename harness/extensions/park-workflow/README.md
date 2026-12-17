@@ -337,6 +337,15 @@ seat's command started never parks: its
 node finds a hold by the asker's forebears, so its park would name
 and mark the seat's.
 
+Each thing a launcher says here is read as the park is judged, from
+the file its machine lays at `/etc/pi-launcher/says`, a word a line
+(`keeps-sessions`, `begins-carried`, `begins-where-held`,
+`cut-takes-moved`), and from the variable named above only where no
+file is laid (`lib/internal/reload/launcher-says.ts`). So a launcher
+laid under a running session is read at its next look, and a word
+the file lacks is taken back whatever the session began with.
+Something laid there that can't be read says nothing.
+
 Nothing takes the node's mark back, and a marked hold is parked by
 its next exit whatever the code. So a turn or a typed line begun
 while the node was asked only puts the park off, as does anything

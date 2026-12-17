@@ -101,11 +101,11 @@ and `first`, two addresses at the most, of the sessions
 `orchestrates` counts and then of those `started` counts.
 A session is counted where it lives, and where it is parked, as
 its node says how it stands, with its hypha standing open: the
-quest it names has a status that is neither `concluded` nor
-`retired`, by the node's index of quests where that holds the
-quest and says one, else by the `questInfo` its own presence last
-said of that quest. A parked session that names no quest, or of
-whose quest neither says a status, is not counted, and none parked
+hypha it names has a status that is neither `concluded` nor
+`retired`, by the node's index of hyphae where that holds the
+hypha and says one, else by the `questInfo` its own presence last
+said of that hypha. A parked session that names no hypha, or of
+whose hypha neither says a status, is not counted, and none parked
 is told of the judgement, which would wake it. Nothing says
 whether an open hypha has anything undelivered, so one that rests
 unsealed is counted too. A word that only parked sessions gave a
@@ -217,11 +217,11 @@ was refused is on a record only where something else made one. A refusal
 a build from before the word kept is dated too, by the writing of the
 file that keeps it, and a state folder copied without its files' times
 dates each by the copy. Only a file a refusal is read from is dated, so
-the record says `refused` of no machine `mycelium health` could say no
-why of. It is each node's own count: two nodes may say different numbers
-of one machine, each right of what it keeps; no link carries it, and
-this machine's own record says none. A node from before the word says
-none either, and a reader that finds no `link` on another machine's
+the record says `refused` only of a machine `mycelium health` has a why
+to say of. It is each node's own count: two nodes may say different
+numbers of one machine, each right of what it keeps; no link carries it,
+and this machine's own record says none. A node from before the word
+says none either, and a reader that finds no `link` on another machine's
 record is on such a node: it knows nothing of that link by this record.
 No change of `link` tells a watch by itself, not a refusal kept, a link
 admitted, a drop marked, nor the count falling by the clock as a drop
