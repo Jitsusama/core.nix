@@ -28,6 +28,7 @@ use crate::wire::{By, Ran, Run};
 
 pub mod at_commit;
 pub mod fed;
+pub mod stranger;
 
 /// How long what a run started has to end once asked to stop, before it
 /// is killed.
