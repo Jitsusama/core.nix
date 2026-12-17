@@ -10,6 +10,9 @@ machine reads it, and where its sessions keep the work tool's trees.
 - **`layout-told-before.test.ts`**: the layout held before a config
   could tell one, written out, and in the shape a config may tell. It
   goes with the file it pins.
+- **`said.test.ts`**: the layout's line in a config's report, over
+  real folders: what a told layout that takes the fences' hold off a
+  machine's work folder is told, and a root that is a link.
 - **`place.test.ts`**: where a lane's trees go on a room and off one,
   when they fall back to its home, and the folders a room's sessions
   share, on a room whose layout the cases tell themselves.

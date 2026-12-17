@@ -44,6 +44,7 @@ import {
 } from "../../../../lib/internal/fence/fence-preflight-checks.ts";
 import { fenceRunText } from "../../../../lib/internal/fence/fence-run.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
+import { roomLayout } from "../../../../lib/internal/room/layout.ts";
 import {
 	type Sandbox,
 	wrapFor,
@@ -317,6 +318,12 @@ describe("each door, handed no reading", () => {
 		const linked = join(base, "linked");
 		symlinkSync(home, linked);
 		const throughLink = packageConfigPath({}, linked);
+		// A cloud machine's layout is its own reading, made once for the
+		// process by whichever asks first (`room/layout.ts`), and a fence
+		// asks it for the folders it keeps. It is asked here, so what is
+		// counted below is the fence's own reading of its rows.
+		roomLayout(home);
+		roomLayout(linked);
 		vi.resetModules();
 		const sandbox = await import("../../../../lib/internal/sandbox/sandbox.ts");
 		const files = await import(

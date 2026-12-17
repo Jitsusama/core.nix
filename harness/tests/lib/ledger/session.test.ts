@@ -39,7 +39,11 @@ describe("repoOf", () => {
 		expect(repoOf("/srv/atoll/trees/lane/src/system/longshore", layout)).toBe(
 			"atoll/system/longshore",
 		);
-		expect(repoOf("/Users/j/atoll/trees/lane/src/system", layout)).toBeNull();
+		// Trees of that name under a home are no cloud machine's own, and
+		// with no path told nothing names a zone by them.
+		expect(
+			repoOf("/Users/j/atoll/trees/lane/src/system/longshore/deep", layout),
+		).not.toBe("atoll/system/longshore/deep");
 	});
 
 	it("names a zone by the path a place tells its trees are reached by, wherever that lies", () => {

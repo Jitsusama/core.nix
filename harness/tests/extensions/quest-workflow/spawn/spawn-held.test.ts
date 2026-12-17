@@ -92,7 +92,7 @@ describe("the folder a start names", () => {
 		expect(folderFor("/wharf/src/mycelium", "/home/joel", false)).toBe(
 			"/wharf/src/mycelium",
 		);
-		expect(folderFor("/worldly", "/home/joel", false)).toBeUndefined();
+		expect(folderFor("/wharfly", "/home/joel", false)).toBeUndefined();
 	});
 
 	// A strict start naming nothing begins at home, which its node refuses

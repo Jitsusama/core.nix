@@ -1822,7 +1822,7 @@ describe("spawn into a host", () => {
 		onARoomsDisk();
 		try {
 			expect(await report()).toContain(
-				"a name that opens tern-room-. This machine is laid out as it was before a config could say, under /wharf, and no fence keeps the work folder there while the config tells another root: tell /wharf as the root, or move what the machine's sessions share\n",
+				"a name that opens tern-room-. This machine is laid out as it was before a config could say, under /wharf and marked by wharf.git there, and no fence keeps the work folder there while the config tells another layout: tell /wharf as the root and wharf.git as the store, or move what the machine's sessions share\n",
 			);
 		} finally {
 			vi.mocked(MACHINE_DISK.isFolder).mockRestore();
