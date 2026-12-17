@@ -251,8 +251,8 @@ function resolveIn(
  * The provider that claims the checkout's `origin`, when a pin's provider
  * claimed it through another remote; nothing otherwise.
  *
- * A pin is honoured as far as it reaches origin. A World checkout keeps
- * a `github` mirror beside its Delta `origin`, and a pin written before
+ * A pin is honoured as far as it reaches origin. A heavy checkout keeps
+ * a `github` mirror beside its own `origin`, and a pin written before
  * the cut-over named GitHub for it: on 15 November that sent two
  * proposals to the read-only mirror (WCJQSG [d5024ee5], [b260d80e]).
  * Changes go where origin points, so a provider that claims origin

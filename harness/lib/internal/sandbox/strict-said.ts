@@ -2,8 +2,8 @@
  * What a strict session is told its sandbox holds.
  *
  * The strict profile hands a command no credential of the session's,
- * but a machine's owner may grant it more (`machine-grants.ts`): a World
- * cloud node grants its Delta token, for git's credential helper, and
+ * but a machine's owner may grant it more (`machine-grants.ts`): a cloud
+ * machine grants its change host's token, for git's credential helper, and
  * its signing key, so a lane can fetch and push. A session told "no
  * credentials" there finds git pushing anyway, and either pushes against
  * its own rule text or refuses the work the grant exists for. So where

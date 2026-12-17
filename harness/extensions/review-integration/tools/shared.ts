@@ -174,7 +174,7 @@ export async function boundFor(
 	// reference we kept rather than parsing its label back into a
 	// provider guess. A label is for people to read, and is also what
 	// they name back: two providers can both claim `owner/repo#number`,
-	// and parsing it afresh sent a remark on a Delta change to `gh`.
+	// and parsing it afresh sent a remark on another's change to `gh`.
 	const held = attached.find((a) => a.change.label === chosen.label);
 	if (held) return engine.bound(held.change);
 	return engine.resolve(chosen.label, cwd);
