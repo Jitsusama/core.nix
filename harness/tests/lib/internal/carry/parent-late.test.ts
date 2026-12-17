@@ -5,13 +5,7 @@
  * it has, writes the arrival's record anew and says the same home.
  */
 
-import {
-	existsSync,
-	readdirSync,
-	readFileSync,
-	realpathSync,
-	renameSync,
-} from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { arrivalHomeOf } from "../../../../lib/internal/carry/arrival-home.ts";
@@ -25,62 +19,23 @@ import {
 	readHandover,
 } from "../../../../lib/internal/carry/handover.ts";
 import { PARENT } from "../../../../lib/internal/carry/log-rolled.ts";
-import type { ParentCame } from "../../../../lib/internal/carry/parent-laid.ts";
 import {
 	awaitsParent,
 	lateParents,
 	oneAtATime,
 	parentLays,
 } from "../../../../lib/internal/carry/parent-late.ts";
-import { sessionFolderOf } from "../../../../lib/internal/quest/reopening/carried.ts";
-import { arrivals, SESSION, scratchOf } from "./support/arriving.ts";
+import { SESSION, scratchOf } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
-import { RECORD_ID, rolledOf } from "./support/rolling.ts";
+import { CAME, LOG, rolledArrivals } from "./support/rolled-arrival.ts";
+import { RECORD_ID } from "./support/rolling.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-const { carried, arriveAt } = arrivals(made);
+const { carriedRolled, arrived } = rolledArrivals(made);
 
-const LOG = `2026-11-07_${SESSION}.jsonl`;
-const CAME = Date.parse("2026-12-17T12:00:00.000Z");
 const iso = (at: number) => new Date(at).toISOString();
-
-/** A session carried with its log rolled, whatever its size. */
-const carriedRolled = () =>
-	carried(undefined, {
-		rolls: { past: 0, roll: (parent) => rolledOf(parent, ["b"]) },
-	});
-
-/**
- * The session arrived at a home of its own, its parent taken out of
- * the handover first where it is `late`; answers what the arrival
- * said of the parent, where the log was placed, and the arrival's
- * record written as `pi-carry` writes it.
- */
-async function arrived(from: string, late: boolean) {
-	const parent = join(from, `${LOG}${PARENT}.gz`);
-	if (late) renameSync(parent, `${parent}.crossing`);
-	let came: ParentCame | undefined;
-	const home = folder(made, "arriving");
-	const { whole, said, store } = await arriveAt(home, from, undefined, [], {
-		parentCame: (one) => {
-			came = one;
-		},
-	});
-	const cwd = realpathSync(join(home, "src", "app"));
-	const placed = join(sessionFolderOf(store, cwd), LOG);
-	const record = {
-		at: iso(CAME),
-		from: "kestrel",
-		whole,
-		said,
-		...came,
-	} as ArrivalRecord;
-	recordArrival(scratchOf(from), SESSION, record);
-	const lands = () => renameSync(`${parent}.crossing`, parent);
-	return { came, placed, store, lands, workspaces: dirname(scratchOf(from)) };
-}
 
 /** The record of the session's arrival, as it reads now. */
 const recordOf = (from: string) =>
